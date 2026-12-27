@@ -214,12 +214,14 @@ export interface VisioTextRun {
 	/** Char.AsianFont, on a run that has Chinese, Japanese or Korean characters. */
 	asianFontFamily?: string;
 	/**
-	 * How much of the font size Visio puts above the baseline, the rest being below it, for the font
-	 * and for the one of the Chinese, Japanese and Korean characters. Only on the runs of a text that
-	 * mixes fonts, and only for the fonts this is known of.
+	 * How much of the font size Visio puts above the baseline, the rest being below it: for the font,
+	 * and for those that ideographs, kana (with full-width forms and Asian punctuation) and Hangul are
+	 * drawn in. Only on the runs of a text that mixes fonts, and only for the fonts this is known of.
 	 */
 	ascent?: number;
-	eastAsianAscent?: number;
+	hanAscent?: number;
+	kanaAscent?: number;
+	hangulAscent?: number;
 	/** The size of superscript or subscript and how far it is above the baseline, by font size. */
 	positionSize?: number;
 	positionShift?: number;

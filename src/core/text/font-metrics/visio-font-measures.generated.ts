@@ -3,7 +3,9 @@
  * of the size is above the baseline (the rest is below it), then the rise of superscript, the drop of
  * subscript and the size of both. Without a size it is 650; without any of the three they are what
  * Visio uses in place of the font's own: 300, 140 and 667. Each row is `<numbers>:<families>`; `|b`,
- * `|i` and `|bi` after a family mark a bold or italic face whose share is not the regular one.
+ * `|i` and `|bi` after a family mark a bold or italic face whose share is not the regular one. `~`
+ * before a family says that Yu Gothic, not MS Gothic, stands in for the Japanese and Chinese letters it
+ * lacks.
  *
  * These are not the ascents and descents of `office-font-metrics.generated.ts`, which are the
  * Windows ones: Visio goes by the typographic ones, scaled to the size.
@@ -13,29 +15,30 @@
  * @module text/font-metrics/visio-font-measures.generated
  */
 export const VISIO_FONT_MEASURES: readonly string[] = [
-	'713 229 92:garamond',
-	'720 273 0 601:palatino linotype',
+	'713 229 92:~garamond',
+	'720 273 0 601:~palatino linotype',
 	'725 453 143:candara',
-	'743 477 140:consolas',
-	'744 453 143:comic sans ms',
+	'743 477 140:~consolas',
+	'744 453 143:~comic sans ms',
 	'744 477 140:corbel',
 	'750:calibri,calibri light',
 	'750 207 69:gill sans mt',
 	'750 477 140:carlito',
-	'751 477 140:constantia',
+	'751 477 140:~constantia',
 	'752 422 139:courier new|b,courier new|bi,liberation mono|b,liberation mono|bi',
 	'758 453 143:liberation serif|b,liberation serif|bi,times new roman|b,times new roman|bi',
-	'762:microsoft yahei',
-	'763 453 143:liberation serif,symbol,times new roman',
-	'765 422 139:courier new,liberation mono',
+	'761:microsoft yahei light',
+	'762:microsoft yahei,microsoft yahei ui',
+	'763 453 143:symbol,~liberation serif,~times new roman',
+	'765 422 139:~courier new,~liberation mono',
 	'772 214 63:arial black',
 	'776:nirmala ui,segoe ui emoji,segoe ui symbol,yu gothic ui',
 	'776 255 72:arial narrow',
 	'776 477 138:arial,leelawadee ui,liberation sans,microsoft sans serif,segoe ui,segoe ui light,segoe ui semibold,segoe ui semilight',
-	'777 265 76:georgia',
-	'778:cambria',
+	'777 265 76:~georgia',
+	'778:~cambria',
 	'778 255 72:arial narrow|i',
-	'778 350 75 600:caladea',
+	'778 350 75 600:~caladea',
 	'778 477 138:arial|i,liberation sans|i',
 	'782 453 143:trebuchet ms',
 	'783 259 67:century gothic',
@@ -43,11 +46,11 @@ export const VISIO_FONT_MEASURES: readonly string[] = [
 	'787 245 66:franklin gothic book,franklin gothic medium',
 	'787 453 143:tahoma,verdana',
 	'790 386 386 601:wingdings,wingdings 2,wingdings 3',
-	'792 229 80:lucida console',
+	'792 229 80:~lucida console',
 	'793 242 80:lucida sans unicode',
-	'800:malgun gothic',
+	'800:malgun gothic,malgun gothic semilight',
 	'859:ms gothic,ms pgothic,ms ui gothic,nsimsun,simsun',
 	'876 391 0 528:impact',
-	'880:yu gothic,yu gothic light',
-	'890:microsoft jhenghei',
+	'880:yu gothic,yu gothic light,yu gothic medium',
+	'890:microsoft jhenghei,microsoft jhenghei light,microsoft jhenghei ui',
 ];

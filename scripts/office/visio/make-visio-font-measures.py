@@ -5,15 +5,17 @@ baseline of a font when a line mixes fonts, and its superscript and subscript.
     pwsh scripts/office/visio/record-visio-text-lines.ps1 -Cases <directory>/cases.json -OutputDirectory <directory>
     python scripts/office/visio/make-visio-font-measures.py table <directory>
 
-`cases` lists one page per installed family of FAMILIES: a letter,
-the letter raised and lowered at 100 pt, and a paragraph mark in Calibri. `table` reads the heights
-and positions of what Visio exports. The numbers are the published `OS/2` metrics of the fonts, read
+`cases` lists two pages per installed family of FAMILIES: a letter,
+the letter raised and lowered at 100 pt, and a paragraph mark in Calibri; and a Japanese letter without
+`Char.AsianFont`. `table` reads the heights, positions and fonts of what Visio exports. The numbers are the published `OS/2` metrics of the fonts, read
 with fontTools: a font lies with `sTypoAscender / (sTypoAscender + |sTypoDescender|)` of its size
 above the baseline and the rest below, and a raised or lowered letter has its `ySuperscript*` and
 `ySubscript*` values, but in some fonts (Calibri, Cambria, most Asian ones) two thirds of the size,
 0.3 up and 0.14 down, which only the recording tells. A family Visio does not lay out by these numbers
 is left out. The recording is of the regular faces; those of bold and italic ones follow the same rule
-(checked in Arial, Times New Roman, Courier New and Ebrima). Needs fontTools and PyMuPDF. Only output is measured; no outlines are read or written.
+(checked in Arial, Times New Roman, Courier New and Ebrima). Which font stands in for a missing
+Japanese letter is Windows' choice for the serif or sans serif font asked for: it was recorded on Windows 11 with
+its English language set. Needs fontTools and PyMuPDF. Only output is measured; no outlines are read or written.
 """
 import json
 import os
@@ -34,11 +36,12 @@ arial;arial black;arial narrow;caladea;calibri;calibri light;cambria;candara
 carlito;century gothic;comic sans ms;consolas;constantia;corbel;courier new;franklin gothic book
 franklin gothic medium;garamond;georgia;gill sans mt;impact;leelawadee ui;liberation mono
 liberation sans;liberation serif;lucida console;lucida sans unicode;malgun gothic
-microsoft jhenghei;microsoft sans serif;microsoft yahei;ms gothic;ms pgothic;ms ui gothic
+malgun gothic semilight;microsoft jhenghei;microsoft jhenghei light;microsoft jhenghei ui
+microsoft sans serif;microsoft yahei;microsoft yahei light;microsoft yahei ui;ms gothic;ms pgothic;ms ui gothic
 nirmala ui;nsimsun;palatino linotype;segoe ui;segoe ui emoji;segoe ui light
 segoe ui semibold;segoe ui semilight;segoe ui symbol;simsun;symbol;tahoma;times new roman
 trebuchet ms;tw cen mt;verdana;wingdings;wingdings 2;wingdings 3;yu gothic;yu gothic light
-yu gothic ui
+yu gothic medium;yu gothic ui
 '''
 FAMILIES = set(FAMILIES.strip().replace('\n', ';').split(';'))
 MARGINS = ['LeftMargin', 'RightMargin', 'TopMargin', 'BottomMargin']
@@ -50,7 +53,9 @@ HEAD = '''
  * of the size is above the baseline (the rest is below it), then the rise of superscript, the drop of
  * subscript and the size of both. Without a size it is 650; without any of the three they are what
  * Visio uses in place of the font's own: 300, 140 and 667. Each row is `<numbers>:<families>`; `|b`,
- * `|i` and `|bi` after a family mark a bold or italic face whose share is not the regular one.
+ * `|i` and `|bi` after a family mark a bold or italic face whose share is not the regular one. `~`
+ * before a family says that Yu Gothic, not MS Gothic, stands in for the Japanese and Chinese letters it
+ * lacks.
  *
  * These are not the ascents and descents of `office-font-metrics.generated.ts`, which are the
  * Windows ones: Visio goes by the typographic ones, scaled to the size.
@@ -106,6 +111,11 @@ def cases(directory):
             {'id': 'f%d' % index, 'text': 'HHH', 'width': 8, 'height': 3, 'cells': cells}
             | {'chars': chars, 'paragraphs': []}
         )
+        cells = {'Char.Size': '100 pt', 'Char.Font': font['Font']}
+        pages.append(
+            {'id': 'a%d' % index, 'text': '\u3042', 'width': 8, 'height': 3, 'cells': cells}
+            | {'chars': [], 'paragraphs': []}
+        )
     os.makedirs(directory, exist_ok=True)
     json.dump(pages, open(os.path.join(directory, 'cases.json'), 'w', encoding='utf-8'))
     print(len(pages), 'pages')
@@ -132,7 +142,10 @@ def recorded(directory):
 def table(directory):
     groups, left_out = {}, []
     faces = families()
-    for (family, measures), (height, letters) in zip(faces.items(), recorded(directory)):
+    pages = list(recorded(directory))
+    for index, (family, measures) in enumerate(faces.items()):
+        (height, letters), (_, asian) = pages[2 * index : 2 * index + 2]
+        mark = '~' if 'YuGothic' in asian[0][0] and 'Yu Gothic' not in family else ''
         ascent, script = measures['']
         expected = 0.12 * (max(750, ascent) + max(250, 1000 - ascent))
         substituted = letters and 'Calibri' in letters[0][0] and 'Calibri' not in family
@@ -153,7 +166,8 @@ def table(directory):
             size, rise, low, drop = own
             assert abs(size - low) < 2, family
             entry = (share,) if plain else (share, rise, drop) + (() if size == 650 else (size,))
-            groups.setdefault(entry, []).append(family.lower() + ('|' + face if face else ''))
+            name = family.lower() + '|' + face if face else mark + family.lower()
+            groups.setdefault(entry, []).append(name)
     print('left out:', ', '.join(left_out))
     rows = '\n'.join(
         "\t'%s:%s'," % (' '.join(map(str, key)), ','.join(sorted(names)))

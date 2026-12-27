@@ -545,10 +545,11 @@ export async function parseVsdxWithSheets(
 					'Custom patterns are not drawn: that part of the app could not be loaded.',
 				);
 	}
-	await measureRunFonts(
-		[...pages, ...documentMasters].map(({ shapes }) => shapes),
-		checkTime,
-	);
+	if (!(await measureRunFonts([...pages, ...documentMasters], checkTime)))
+		report(
+			'font-measures-unavailable',
+			'Lines that mix fonts can be too low: that part of the app could not be loaded.',
+		);
 	// The caller keeps the model, not the XML, unless a document cache holds on to its parts.
 	if (!cache) pkg.releaseXml();
 	return {

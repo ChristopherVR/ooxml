@@ -527,3 +527,30 @@ it('scales an exact line height with the size its text is shown at, which has a 
 	expect([style.direction, style.textAlign]).toEqual(['rtl', 'right']);
 	view.end();
 });
+
+it('gives the lines of mixed fonts the height they are painted with', async () => {
+	const view = await setup();
+	const rows = ['Arial', 'Courier New'].map(
+		(font, index) => `<Row IX="${index}">${cell('Font', font)}${cell('Size', 12 / 72)}</Row>`,
+	);
+	await view.ui.controller.load(
+		await fixture({
+			pages: [
+				{
+					id: '1',
+					contents: `<Shapes>${shape(
+						'1',
+						`${cell('Width', 2)}${cell('Height', 1)}${rectangle}${section(
+							'Character',
+							rows.join(''),
+						)}<Text><cp IX="0"/>one <cp IX="1"/>two</Text>`,
+					)}</Shapes>`,
+				},
+			],
+		}),
+	);
+	view.ui.select(['1']);
+	view.editor.start();
+	expect(Number(view.editor.input.style.lineHeight)).toBeCloseTo(1.2 * (0.776 + 1 - 0.765), 6);
+	view.end();
+});

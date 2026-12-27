@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { designTextWidthEm } from '../text/font-metrics/advance-width';
 import type { VisioDocument } from './model';
 import { parseVsdx } from './parser';
 import { layoutVisioText } from './text-block';
-import { visioTextExtents } from './text-extent';
+import { setVisioTextMeasurer, visioTextExtents } from './text-extent';
 import { assertViewableDocument } from './ui/scene-validation';
+import { eastAsian } from './run-measures';
 import { copySnapshotScene } from './ui/snapshot-scene';
 import recorded from './__fixtures__/text-fonts-native.json';
 
@@ -13,7 +14,14 @@ let drawing: VisioDocument;
 beforeAll(async () => {
 	const url = new URL('./__fixtures__/text-fonts-native.vsdx', import.meta.url);
 	drawing = await parseVsdx(new Uint8Array(readFileSync(url)));
+	// The recorded Asian letters are one em wide in each of their fonts.
+	setVisioTextMeasurer({
+		tolerance: 0.001,
+		width: (text, { fontSize }) =>
+			[...text].every(eastAsian) ? [...text].length * fontSize : undefined,
+	});
 });
+afterAll(() => setVisioTextMeasurer(undefined));
 
 /** Each page has one text; its parts are recorded as text, font size and baseline, in points. */
 it.each(Object.entries(recorded).map(([name, expected], page) => ({ name, expected, page })))(
@@ -63,11 +71,13 @@ it('leaves a line with a font it does not know as high as in one font', () => {
 	expect(layoutVisioText(one, { measure: () => 0.1 }).height * 72).toBeCloseTo(24, 6);
 });
 
-it('knows the fonts of a text in one font only where it raises or lowers letters', () => {
-	const runs = (page: number) => drawing.pages[page]!.shapes[0]!.text.runs;
-	const plain = Object.keys(recorded).indexOf('superscript in Arial');
-	expect(runs(plain).some((run) => run.positionSize === 0.65)).toBe(true);
-	expect(runs(0).every((run) => run.positionSize === undefined && run.ascent! > 0.7)).toBe(true);
+it('looks the font of a text in one font up only where it raises or lowers letters', () => {
+	const runs = (name: string) =>
+		drawing.pages[Object.keys(recorded).indexOf(name)]!.shapes[0]!.text.runs;
+	expect(runs('superscript in Arial').some((run) => run.positionSize === 0.65)).toBe(true);
+	const mixed = runs('a word in another font');
+	expect(mixed.every((run) => run.positionSize === undefined && run.ascent! > 0.7)).toBe(true);
+	expect(runs('one font').some((run) => run.ascent !== undefined)).toBe(false);
 });
 
 it('keeps them in the copy that is printed, and refuses numbers no font has', () => {

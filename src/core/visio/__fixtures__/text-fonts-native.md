@@ -6,14 +6,27 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   ascent and descent of its `OS/2` table, scaled so that they add up to the size. A line is its line
   spacing times the most any font on it has above plus the most any has below. In one font that is
   the size itself. The baseline stays at three quarters of the height, and exact spacing stays exact.
-- Every font on the line counts: that of a space at its end, of a line break and of the paragraph mark,
-  a bold or italic face with other numbers, and the font of raised or lowered letters at full size.
-- Chinese, Japanese and Korean letters are in the run's font where it has them, else in
-  `Char.AsianFont`, else in MS Gothic, or Malgun Gothic for Hangul. The run's own font counts only
-  where another of its characters, its line break or the paragraph mark is on the line.
+- What counts on the line: the fonts of its text, that of a space at its end, of a line break and of
+  the paragraph mark, a bold or italic face with other numbers, and the font of raised or lowered
+  letters at full size. The font of a bullet counts in Visio too (Arial with the default bullet is 1.3%
+  higher), which is not done here.
+- Each Chinese, Japanese or Korean letter counts with the font it is drawn in. In a run whose own font
+  is for such letters that is the font of the run. Else Hangul is in Malgun Gothic, and
+  `Char.AsianFont` has the others: a Japanese font all of them, a Chinese or Korean one only the
+  ideographs, not kana, full-width forms or punctuation. The run's own font counts only where another of
+  its characters, its line break or the paragraph mark is on the line.
+- What `Char.AsianFont` does not give comes from MS Gothic beside a sans serif font (Calibri, Arial,
+  Segoe UI, Verdana, Tahoma) and from Yu Gothic beside a serif, monospaced or script one (Times New
+  Roman, Georgia, Cambria, Consolas, Comic Sans MS). This is Windows' choice, not the file's: it was
+  recorded on Windows 11 in English and can differ on another computer. The table marks each font it
+  has; a font it does not have is laid out as before, so it needs no default. An Asian font that is
+  not installed gives the same result as none, and one that is not in the table counts as such:
+  Meiryo, MS Mincho, SimHei, DengXian, MingLiU and Batang were not installed, and no published numbers
+  for them were found.
 - Superscript and subscript have the size and offsets of the font's `OS/2` table (Arial 0.65 and 0.477
-  up, Georgia 0.65 and 0.265). Calibri, Cambria and most Asian fonts have two thirds, 0.3 up and
-  0.14 down instead, whatever their table says.
+  up, Georgia 0.65 and 0.265). Calibri, Cambria and the Asian fonts have two thirds, 0.3 up and
+  0.14 down instead, whatever their table says. Asian letters in a raised Latin run have those of the
+  Asian font, so one run can have letters of two sizes.
 
 ![Visio 16, the renderer before the change and after it](text-fonts-native.png)
 
@@ -21,7 +34,7 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
 for each page, the `TEXTHEIGHT` of the text (and the `TEXTWIDTH` where letters are raised or lowered)
 and the parts of its lines: the text, its font size and its baseline, in points from the top of the
 shape. They were read from the PDF Visio 16.0 (build 20625) exports
-(`scripts/office/visio/record-visio-text-lines.ps1`); its PNG export shows the same. Only output was
+(`scripts/office/visio/record-visio-text-lines.ps1`); its PNG export shows the same for those of the first 17 pages. Only output was
 measured; no Visio binary was inspected.
 
 The numbers of the fonts are in `src/core/text/font-metrics/visio-font-measures.generated.ts`, which
@@ -29,7 +42,12 @@ The numbers of the fonts are in `src/core/text/font-metrics/visio-font-measures.
 each regular face with what Visio exports at 100 pt. They are not the ascents and descents
 Word and PowerPoint go by (`office-font-metrics.generated.ts`), which are the Windows ones.
 
-Also recorded, and not followed: an emoji, a check mark or a Thai letter that the font lacks counts
-with the font Visio finds for it (Segoe UI Emoji, Segoe UI Symbol, Leelawadee UI), 2.6% more in Calibri; and
-a simplified Chinese character that MS Gothic lacks, without an Asian font set, counts as Microsoft
-JhengHei, 2.8% more than here.
+Also recorded, and not followed:
+
+- A symbol, emoji or Thai letter that the font lacks counts with the font Visio finds for it. That can be
+  `Char.AsianFont` (U+203B, U+2163, U+25C6 in Arial with Yu Gothic: 10%; U+25A0 in Calibri: 13%), or Segoe
+  UI Symbol, Cambria Math, Arial or Leelawadee UI (up to 3%). It takes the character list of each font.
+- An ideograph that the Asian font lacks: Malgun Gothic has the traditional forms, but not U+56FD or
+  U+753B, which Visio takes from MS Gothic (5% more than here). A simplified Chinese character that MS Gothic
+  lacks, without an Asian font set, counts as Microsoft JhengHei, 2.8% more than here.
+- Ideographs outside the Basic Multilingual Plane come from MingLiU-ExtB, 5% less than here.

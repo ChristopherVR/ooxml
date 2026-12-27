@@ -10,7 +10,9 @@ type RunExtras = Pick<
 	| 'textCase'
 	| 'language'
 	| 'ascent'
-	| 'eastAsianAscent'
+	| 'hanAscent'
+	| 'kanaAscent'
+	| 'hangulAscent'
 	| 'positionSize'
 	| 'positionShift'
 >;
@@ -34,7 +36,14 @@ export function assertRunExtras(run: RunExtras): void {
 		(!Number.isSafeInteger(run.language) || run.language <= 0 || run.language > 0xffff)
 	)
 		fail('text language');
-	for (const share of [run.ascent, run.eastAsianAscent, run.positionSize, run.positionShift])
+	for (const share of [
+		run.ascent,
+		run.hanAscent,
+		run.kanaAscent,
+		run.hangulAscent,
+		run.positionSize,
+		run.positionShift,
+	])
 		if (share !== undefined && (!Number.isFinite(share) || Math.abs(share) > 1))
 			fail('font measure');
 }

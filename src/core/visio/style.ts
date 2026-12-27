@@ -25,6 +25,7 @@ import { textBackground } from './text-background';
 import { characterExtras } from './text-character';
 import { textFieldDisplay } from './text-field-display';
 import type { VisioFieldContext } from './text-fields';
+import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
 import { decodeVisioPlainText } from './plain-text';
@@ -316,14 +317,16 @@ export function shapeText(
 	let textOffset = 0,
 		terminalDirectText = false;
 	const used = new Set<Cells>();
-	const append = (text: string, direct = false) => {
+	const append = (text: string, direct = false, pageName = false) => {
 		terminalDirectText = direct;
 		if (text) {
 			used.add(currentCells);
 			consume(text.length);
-			const asian = eastAsian(text, 'some')
-				? literalFont(currentCells.get('AsianFont')?.value, resources)
-				: undefined;
+			// A page name can become another page's (`background-fields.ts`), with other letters.
+			const asian =
+				pageName || eastAsian(text)
+					? literalFont(currentCells.get('AsianFont')?.value, resources)
+					: undefined;
 			runs.push({
 				text,
 				...runStyle(currentCells, resources, report, cells),
@@ -360,7 +363,7 @@ export function shapeText(
 							? {}
 							: { index: field.index, format: field.format!, sourceKey: field.sourceKey! }),
 					});
-					append(field.text);
+					append(field.text, false, PAGE_NAME.test(field.formula ?? ''));
 				} else if (element.localName !== 'pp' && element.localName !== 'tp') {
 					report(
 						'unsupported-text-element',

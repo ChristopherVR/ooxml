@@ -1,7 +1,6 @@
 import type { VisioTabStop } from './shape-sections-types';
 import type { VisioTextRun } from './model';
 import { visioTabPlace, visioTabStop } from './tab-stops';
-import { eastAsian } from './run-measures';
 import { SOFT_HYPHEN, visioTextUnits, type VisioTextUnit } from './text-breaks';
 
 /** Widths in inches, as everything here. */
@@ -53,6 +52,7 @@ const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	!!a.strikethrough === !!b.strikethrough &&
 	(a.letterSpacing ?? 0) === (b.letterSpacing ?? 0) &&
 	a.position === b.position &&
+	a.positionSize === b.positionSize &&
 	a.textCase === b.textCase;
 
 /**
@@ -83,16 +83,9 @@ export function breakVisioLines(
 	// Above and below the baseline; not a number once a font on the line is unknown.
 	let above = 0,
 		below = 0;
-	/** Counts the fonts `text` is drawn in, or that of a mark without text. */
-	const count = (run: VisioTextRun, text = '') => {
-		const { fontSize: size, ascent = NaN, eastAsianAscent } = run;
-		const fonts: number[] = [];
-		if (eastAsianAscent !== undefined && eastAsian(text, 'some')) fonts.push(eastAsianAscent);
-		if (!fonts.length || !eastAsian(text, 'every')) fonts.push(ascent);
-		for (const share of fonts) {
-			above = Math.max(above, size * share);
-			below = Math.max(below, size * (1 - share));
-		}
+	const count = ({ fontSize: size, ascent = NaN }: VisioTextRun) => {
+		above = Math.max(above, size * ascent);
+		below = Math.max(below, size * (1 - ascent));
 		line.size = Math.max(line.size, size);
 	};
 	// The text since the last tab, and where that tab leaves it: see `visioTabPlace`.
@@ -122,7 +115,7 @@ export function breakVisioLines(
 			fragment?.();
 			line.runs.push({ ...run, text });
 		}
-		count(run, text);
+		count(run);
 	};
 	/** The line's width with `more` text after what it holds, hanging spaces included. */
 	const reach = (more: number) => {

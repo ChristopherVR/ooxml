@@ -12,7 +12,14 @@ import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
 const RUN_EXTRAS = ['letterSpacing', 'position', 'textCase', 'language'] as const;
-const RUN_MEASURES = ['ascent', 'eastAsianAscent', 'positionSize', 'positionShift'] as const;
+const RUN_MEASURES = [
+	'ascent',
+	'hanAscent',
+	'kanaAscent',
+	'hangulAscent',
+	'positionSize',
+	'positionShift',
+] as const;
 
 /** Copy only named scalar fields, never arbitrary host properties or their getters. */
 function fields<T, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {

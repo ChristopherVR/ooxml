@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { visioBackgroundFieldShapes } from './background-fields';
 import type { VisioPage, VisioShape, VisioTextRun } from './model';
+import { measureRunFonts } from './run-measures';
+import { layoutVisioText } from './text-block';
 import { demoDocument } from './ui/demo-document';
 
 const run = (text: string, bold = false): VisioTextRun => ({
@@ -103,4 +105,14 @@ describe('page fields on a background page', () => {
 		visioBackgroundFieldShapes(page, { name: 'Orders', number: 1 });
 		expect(performance.now() - started).toBeLessThan(500);
 	});
+});
+
+it('gives a page name in Japanese the height of its font', async () => {
+	const { page } = background();
+	const height = (text: NonNullable<VisioShape['text']>) =>
+		layoutVisioText(text, { measure: () => 0 }).height / 0.15;
+	await measureRunFonts([page], () => {});
+	const [shape] = visioBackgroundFieldShapes(page, { name: '\u8a08\u753b', number: 1 });
+	expect(height(page.shapes[0]!.text!)).toBeCloseTo(1, 6);
+	expect(height(shape!.text!)).toBeCloseTo(0.859 + 1 - 0.776, 6);
 });
