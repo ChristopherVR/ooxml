@@ -120,6 +120,17 @@ export const officeObjectShared = {
 	},
 };
 
+/** Takes the picture filters from the source of the core: see the entry that uses this. */
+const pictureFiltersInline = {
+	name: 'picture-filters-inline',
+	setup(build: { onResolve: Function }) {
+		build.onResolve({ filter: /^ooxml-core\/visio\/ui$/ }, () => ({
+			path: resolve(PACKAGE, '../core/visio/ui/picture-filter.ts'),
+			sideEffects: false,
+		}));
+	},
+};
+
 /**
  * The small `bindings/angular` and `bindings/element-state` entries take the kit from
  * `ooxml-ui/bindings` instead of sharing chunks with it: built with the other entries, they would
@@ -222,11 +233,8 @@ export default defineConfig([
 		},
 	},
 	{
-		// Built apart: they share nothing with the other entries, so none is split or grows for them.
-		entry: {
-			'rules-worker': 'src/visio/rules-worker.ts',
-			'picture-filter-worker': 'src/visio/picture-filter-worker.ts',
-		},
+		// Built apart: it shares nothing with the other entries, so none is split or grows for it.
+		entry: { 'rules-worker': 'src/visio/rules-worker.ts' },
 		outDir: 'dist',
 		tsconfig: 'tsconfig.build.json',
 		format: ['esm'],
@@ -236,6 +244,23 @@ export default defineConfig([
 		treeshake: true,
 		platform: 'browser',
 		external,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
+	},
+	{
+		// Holds the few modules of the core it needs, or a host bundles all of `visio/ui` into it.
+		entry: { 'picture-filter-worker': 'src/visio/picture-filter-worker.ts' },
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		esbuildPlugins: [pictureFiltersInline],
+		noExternal: [/^ooxml-core\/visio\/ui$/],
+		splitting: false,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},
