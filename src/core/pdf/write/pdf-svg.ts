@@ -129,7 +129,7 @@ class Converter {
 		this.#glow = undefined;
 	}
 	#ids: Map<string, Element> | undefined;
-	#byId(id: string | undefined): Element | undefined {
+	readonly #byId = (id: string | undefined): Element | undefined => {
 		if (!id) return undefined;
 		if (!this.#ids) {
 			this.#ids = new Map();
@@ -137,6 +137,22 @@ class Converter {
 				if (node.hasAttribute('id')) this.#ids.set(elementId(node), node);
 		}
 		return this.#ids.get(id);
+	};
+	/** What draws into a pattern tile, which shares the budget of the clip paths. */
+	#tile(root: Element, tile: PdfVectorPage, images: ReadonlyMap<string, PdfImageResource>) {
+		const { clips } = this;
+		return new Converter(
+			root,
+			tile,
+			images,
+			undefined,
+			undefined,
+			true,
+			false,
+			undefined,
+			undefined,
+			clips,
+		);
 	}
 	/** Office preset geometry, a single image covering the entire repeating tile, or a tiled picture. */
 	#pattern(value: string | null): { tile: PdfVectorPage; matrices: AffineMatrix[] } | undefined {
@@ -167,18 +183,7 @@ class Converter {
 		const tile = new PdfVectorPage(width, height);
 		if (!pattern.hasAttribute('data-office-pattern')) {
 			// A picture that repeats, with copies of it mirrored in place.
-			const converter = new Converter(
-				this.root,
-				tile,
-				this.images,
-				undefined,
-				undefined,
-				true,
-				false,
-				undefined,
-				undefined,
-				this.clips,
-			);
+			const converter = this.#tile(this.root, tile, this.images);
 			for (const copy of childElements(pattern)) {
 				tile.save();
 				for (const matrix of parseTransform(copy.getAttribute('transform'))) tile.concat(matrix);
@@ -189,18 +194,7 @@ class Converter {
 			matrices.push([1, 0, 0, 1, x!, y!]);
 			return { tile, matrices };
 		}
-		const converter = new Converter(
-			pattern,
-			tile,
-			new Map(),
-			undefined,
-			undefined,
-			true,
-			false,
-			undefined,
-			undefined,
-			this.clips,
-		);
+		const converter = this.#tile(pattern, tile, new Map());
 		for (const child of childElements(pattern)) {
 			if (!['defs', 'rect', 'circle', 'line', 'polygon', 'path'].includes(child.localName))
 				throw new PdfFallback('unsupported Office pattern tile');
@@ -260,7 +254,7 @@ class Converter {
 		const target = this.#byId(urlId(value));
 		// As for outlines: a tile has no room for a pattern of its own, and a glow has one colour.
 		if (!target || !this.allowPatterns || this.#glow !== undefined) return undefined;
-		const paint = this.regions?.regionPaint(target, bounds, (id) => this.#byId(id));
+		const paint = this.regions?.regionPaint(target, bounds, this.#byId);
 		if (paint?.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 		this.#nodes += paint?.regions.length ?? 0;
 		return paint;
@@ -289,7 +283,7 @@ class Converter {
 		const context: CollectContext = {
 			fonts: this.fonts,
 			familyOf: this.familyOf,
-			resolve: (id) => this.#byId(id),
+			resolve: this.#byId,
 			letters: this.letters,
 			opaque: (picture) => {
 				const image = this.images.get(imageHref(this.root, picture) ?? '');
@@ -298,7 +292,7 @@ class Converter {
 		};
 		let opacity = alpha * number(element.getAttribute('opacity'), 1);
 		const transforms = parseTransform(element.getAttribute('transform'));
-		const clips = this.clips.steps(element, (id) => this.#byId(id), this.allowPathClip);
+		const clips = this.clips.steps(element, this.#byId, this.allowPathClip);
 		const wrap = transforms.length > 0 || clips.length > 0;
 		if (wrap) {
 			this.page.save();

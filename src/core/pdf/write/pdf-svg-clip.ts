@@ -1,5 +1,6 @@
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
 import { isRectanglePath, parsePath, pathOperators, type PathSegment } from './pdf-path';
+import { transformed } from './pdf-raster';
 import { childElements } from './pdf-svg-dom';
 import { basicShapePath } from './pdf-svg-shapes';
 import { number, parseTransform, PdfFallback, urlId } from './pdf-svg-style';
@@ -14,66 +15,61 @@ const MAX_CLIP_DEPTH = 32;
 const MAX_CLIP_SEGMENTS = 1_000_000;
 
 interface ClipPath {
+	/** The clip path and its shape, each of which may be cut by others. */
 	target: Element;
 	shape: Element;
-	/** The transforms of the clip path and of its shape, one after the other. */
+	/** The transforms of the two, one after the other. */
 	placed: AffineMatrix;
-	segments: readonly PathSegment[];
-	/** The sides of a rectangle, which is written as one while nothing moves it. */
-	rect: readonly number[] | undefined;
+	segments: PathSegment[];
 	rule: 'W n' | 'W* n';
 }
-interface ClipStep {
-	clip: ClipPath;
-	matrix: AffineMatrix;
-}
+type ClipStep = readonly [clip: ClipPath, matrix: AffineMatrix];
 
-const still = (matrix: AffineMatrix) =>
-	matrix.every((value, index) => value === IDENTITY_AFFINE[index]);
+/** A rectangle that nothing moves is written as one. */
+const upright = ({ shape }: ClipPath, matrix: AffineMatrix) =>
+	shape.localName === 'rect' && still(matrix);
+const still = (matrix: AffineMatrix) => matrix.join() === IDENTITY_AFFINE.join();
+const POINTS = [
+	['x', 'y'],
+	['x1', 'y1'],
+	['x2', 'y2'],
+] as const;
 
-function moved(segments: readonly PathSegment[], matrix: AffineMatrix): readonly PathSegment[] {
+function moved({ segments }: ClipPath, matrix: AffineMatrix): readonly PathSegment[] {
 	if (still(matrix)) return segments;
-	const [a, b, c, d, e, f] = matrix;
-	const x = (px: number, py: number) => a * px + c * py + e;
-	const y = (px: number, py: number) => b * px + d * py + f;
 	return segments.map((segment) => {
-		if (segment.t === 'Z') return segment;
-		const end = { x: x(segment.x, segment.y), y: y(segment.x, segment.y) };
-		if (segment.t !== 'C') return { t: segment.t, ...end };
-		const { x1, y1, x2, y2 } = segment;
-		return { t: 'C', x1: x(x1, y1), y1: y(x1, y1), x2: x(x2, y2), y2: y(x2, y2), ...end };
+		const to = { ...segment } as unknown as Record<string, number>;
+		for (const [x, y] of POINTS)
+			if (x in to) [to[x], to[y]] = transformed(matrix, to[x]!, to[y]!) as [number, number];
+		return to as unknown as PathSegment;
 	});
 }
 
 /** Reads a clip path. Only one of a single shape is supported: a PDF clip has no union of outlines. */
-function parseClip(target: Element): ClipPath | undefined {
-	const [shape, extra] = childElements(target);
+export function readClip(target: Element | undefined): ClipPath | undefined {
+	const [shape, extra] = target ? childElements(target) : [];
 	if (
-		target.localName !== 'clipPath' ||
-		target.getAttribute('clipPathUnits') === 'objectBoundingBox' ||
 		!shape ||
-		extra
+		extra ||
+		target!.localName !== 'clipPath' ||
+		target!.getAttribute('clipPathUnits') === 'objectBoundingBox'
 	)
 		return undefined;
-	const rect = shape.localName === 'rect';
-	const d = rect ? basicShapePath(shape) : shape.localName === 'path' && shape.getAttribute('d');
+	const d = shape.localName === 'path' ? shape.getAttribute('d') : basicShapePath(shape);
 	return {
-		target,
+		target: target!,
 		shape,
-		placed: [target, shape]
+		placed: [target!, shape]
 			.flatMap((node) => parseTransform(node.getAttribute('transform')))
 			.reduce<AffineMatrix>(composeAffine, IDENTITY_AFFINE),
 		segments: parsePath(d || '') ?? [],
-		rect: rect
-			? ['x', 'y', 'width', 'height'].map((side) => number(shape.getAttribute(side)))
-			: undefined,
-		rule: !rect && shape.getAttribute('clip-rule') === 'evenodd' ? 'W* n' : 'W n',
+		rule: shape.getAttribute('clip-rule') === 'evenodd' ? 'W* n' : 'W n',
 	};
 }
 
 /** The clip paths of one drawing: each is read once, and all that is written is counted. */
 export class SvgClips {
-	readonly #read = new Map<Element, ClipPath | undefined>();
+	readonly #read = new Map<Element | undefined, ClipPath | undefined>();
 	constructor(
 		/** What may still be written; drawings that share it are bounded together. */
 		readonly work: { left: number } = { left: MAX_CLIP_SEGMENTS },
@@ -95,35 +91,28 @@ export class SvgClips {
 		const id = urlId(element.getAttribute('clip-path'));
 		if (!id) return [];
 		const target = byId(id);
-		if (target && !this.#read.has(target)) this.#read.set(target, parseClip(target));
-		const clip = target && this.#read.get(target);
+		if (!this.#read.has(target)) this.#read.set(target, readClip(target));
+		const clip = this.#read.get(target);
 		if (!clip || depth >= MAX_CLIP_DEPTH) throw new PdfFallback('clip path');
-		const { segments } = clip;
-		this.work.left -= 1 + segments.length;
-		if (this.work.left < 0) throw new PdfFallback('too many clip path segments');
+		const { length } = clip.segments;
+		if ((this.work.left -= 1 + length) < 0) throw new PdfFallback('too many clip path segments');
 		const inner = composeAffine(matrix, clip.placed);
-		if (
-			!(clip.rect && still(inner)) &&
-			(!segments.length || !(paths || isRectanglePath(moved(segments, inner))))
-		)
+		if (!upright(clip, inner) && !(length && (paths || isRectanglePath(moved(clip, inner)))))
 			throw new PdfFallback('clip path');
-		const steps: ClipStep[] = [];
-		for (const [node, space] of [
-			[clip.target, matrix],
-			[clip.shape, inner],
-		] as const)
-			for (const step of this.steps(node, byId, paths, space, depth + 1)) steps.push(step);
-		steps.push({ clip, matrix: inner });
-		return steps;
+		return [
+			...this.steps(clip.target, byId, paths, matrix, depth + 1),
+			...this.steps(clip.shape, byId, paths, inner, depth + 1),
+			[clip, inner],
+		];
 	}
 }
 
 export function writeSvgClips(page: PdfVectorPage, steps: readonly ClipStep[]): void {
-	for (const { clip, matrix } of steps) {
-		if (clip.rect && still(matrix)) {
-			const [x, y, width, height] = clip.rect;
-			page.rect(x!, y!, width!, height!);
-		} else for (const operator of pathOperators(moved(clip.segments, matrix))) page.op(operator);
+	for (const [clip, matrix] of steps) {
+		if (upright(clip, matrix)) {
+			const side = (name: string) => number(clip.shape.getAttribute(name));
+			page.rect(side('x'), side('y'), side('width'), side('height'));
+		} else for (const operator of pathOperators(moved(clip, matrix))) page.op(operator);
 		page.op(clip.rule);
 	}
 }

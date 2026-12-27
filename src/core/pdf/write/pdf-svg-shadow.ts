@@ -5,6 +5,7 @@
  * hard-edged. A subtree holding pictures that show what is behind them is left to the caller,
  * which reports it.
  */
+import { composeAffine } from '../../geometry/affine';
 import { paintPdfText } from './pdf-drawing';
 import type { SvgLetters } from './pdf-svg-on-demand';
 import { drawBlurredSilhouette, type SilhouettePart } from './pdf-blur-mask';
@@ -12,6 +13,7 @@ import type { PdfCidFont } from './pdf-cid-font';
 import { PdfEmbeddedFont, type PdfFontSet } from './pdf-embedded-font';
 import { runOutlines } from './pdf-glyph-outlines';
 import { parsePath, type PathSegment } from './pdf-path';
+import { readClip } from './pdf-svg-clip';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { basicShapePath } from './pdf-svg-shapes';
@@ -121,14 +123,10 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 	return undefined;
 }
 
-export const compose = (a: readonly number[], b: readonly number[]): number[] => [
-	a[0]! * b[0]! + a[2]! * b[1]!,
-	a[1]! * b[0]! + a[3]! * b[1]!,
-	a[0]! * b[2]! + a[2]! * b[3]!,
-	a[1]! * b[2]! + a[3]! * b[3]!,
-	a[0]! * b[4]! + a[2]! * b[5]! + a[4]!,
-	a[1]! * b[4]! + a[3]! * b[5]! + a[5]!,
-];
+export const compose = composeAffine as unknown as (
+	a: readonly number[],
+	b: readonly number[],
+) => readonly number[];
 
 interface StandardTextRun {
 	font: string;
@@ -236,23 +234,6 @@ function pictureIn(element: Element, resolve: CollectContext['resolve']): Elemen
 	return undefined;
 }
 
-/** The outline of a clip path's single shape and its place, or `undefined` for anything else. */
-function clipOutline(
-	element: Element,
-	resolve: CollectContext['resolve'],
-	matrix: readonly number[],
-): { segments: PathSegment[]; matrix: readonly number[] } | undefined {
-	const target = resolve?.(urlId(element.getAttribute('clip-path')));
-	const [shape, extra] = childElements(target ?? element);
-	if (!shape || extra || !element.hasAttribute('clip-path')) return undefined;
-	const d = shape.localName === 'path' ? shape.getAttribute('d') : basicShapePath(shape);
-	const segments = d && parsePath(d);
-	if (!segments) return undefined;
-	const place = (from: readonly number[], node = shape) =>
-		parseTransform(node.getAttribute('transform')).reduce<readonly number[]>(compose, from);
-	return { segments, matrix: place(place(matrix, target)) };
-}
-
 /** The shapes and text an element draws, in its own space; `false` for see-through pictures. */
 export function collect(
 	element: Element,
@@ -277,8 +258,8 @@ export function collect(
 	};
 	if (name === 'g' && resolve && picture) {
 		// A picture fill covers the outline it is clipped to.
-		const clip = clipOutline(element, resolve, matrix);
-		if (clip) return outline(clip.segments, clip.matrix);
+		const clip = readClip(resolve(urlId(element.getAttribute('clip-path'))));
+		if (clip?.segments.length) return outline(clip.segments, compose(matrix, clip.placed));
 	}
 	// What repeats a picture is as see-through as the picture.
 	if (picture && name !== 'g') {
