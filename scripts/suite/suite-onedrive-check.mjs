@@ -10,6 +10,7 @@ import {
 	checkOverlappingText,
 } from '../test-support/onedrive-merge-checks.mjs';
 import { checkCustomStorage } from '../test-support/custom-storage-checks.mjs';
+import { checkLinkDialog } from '../test-support/link-dialog-checks.mjs';
 import {
 	checkBrowse,
 	checkHostSignIn,
@@ -291,6 +292,7 @@ try {
 	await checkHostSignIn({ browser, base, fixtures });
 	await checkUnconnected({ browser, base });
 	await checkCustomStorage({ browser, base, bytes: fixtures.docx });
+	await checkLinkDialog({ browser, base, bytes: fixtures.docx });
 } finally {
 	await context.close();
 	await browser.close();

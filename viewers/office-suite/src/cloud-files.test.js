@@ -424,3 +424,44 @@ test('closing the open dialog during the download adds nothing to the library', 
 	assert.equal(transfer.onProgress, onProgress);
 	assert.deepEqual(await library.list(), []);
 });
+
+test('an open that has downloaded its file completes, although it is aborted by then', async () => {
+	const controller = new AbortController();
+	const { cloud, library } = harness('docx', {
+		stale: async () => {
+			controller.abort();
+			return 'latest';
+		},
+	});
+	const first = await cloud.open('https://1drv.ms/input');
+	await library.commit([
+		{
+			document: {
+				...first,
+				cloud: { ...first.cloud, pending: true, file: { ...first.cloud.file, eTag: 'v0' } },
+			},
+			expected: first.revision,
+		},
+	]);
+	const opened = await cloud.open('https://1drv.ms/input', { signal: controller.signal });
+	assert.equal(controller.signal.aborted, true);
+	assert.equal(opened.id, first.id);
+	assert.equal(opened.cloud.file.eTag, 'v1');
+	assert.equal((await library.list()).length, 2);
+});
+
+test('an aborted download is no failure, however the provider answers it', async () => {
+	const controller = new AbortController();
+	const cloud = new SuiteOneDrive({
+		client: {
+			open: async () => {
+				controller.abort();
+				throw new Error('Network error for https://1drv.ms/secret');
+			},
+		},
+		store: store(),
+	});
+	await assert.rejects(cloud.open('https://1drv.ms/secret', { signal: controller.signal }), {
+		name: 'AbortError',
+	});
+});

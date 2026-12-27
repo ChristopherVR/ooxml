@@ -36,7 +36,7 @@ function cloudFormFeedback(form) {
 }
 
 /** Shared shell controls for Word, Excel, PowerPoint and Visio, including standalone apps. */
-export function mountOneDrive({ store, sessions, open, refresh, showView, isActive, openLocal }) {
+export function mountOneDrive({ store, sessions, open, refresh, showView, isActive }) {
 	const options = resolveCloudOptions();
 	const label = options.label;
 	const message = (text) => text.replaceAll('OneDrive', () => label);
@@ -91,7 +91,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 	cloud.showOpen = ({ link = '' } = {}) =>
 		task(async () => {
 			const { showCloudLink } = await import('./cloud-open.js');
-			showCloudLink({ cloud, options, link, open, refresh, openLocal });
+			showCloudLink({ cloud, options, link, open, refresh });
 		});
 	cloud.showShare = (doc, { unsaved = false } = {}) => {
 		const content = document.createElement('form');
@@ -148,7 +148,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		choose(message('Share in OneDrive'), content);
 	};
 	cloud.hasBrowser = Boolean(options.fileProvider);
-	/** The browsing view when the host can list files; otherwise the link dialog (or its notice). */
+	/** The browsing view when the host can list files; otherwise the link dialog. */
 	cloud.showFiles = async () => {
 		if (!cloud.hasBrowser) return cloud.showOpen();
 		await showView();

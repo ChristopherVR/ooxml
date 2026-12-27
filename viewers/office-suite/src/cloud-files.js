@@ -61,11 +61,20 @@ export class SuiteCloudStorage {
 		);
 		return match ? this.store.get(match.id) : undefined;
 	}
-	/** `transfer` is `{ signal, onProgress }`; an aborted open adds nothing to the library. */
+	/**
+	 * `transfer` is `{ signal, onProgress }`. Aborting ends the download, and nothing is added to the
+	 * library. Once the file has arrived the open completes: the user may be answering a question
+	 * about it by then.
+	 */
 	async open(link, transfer) {
 		if (!this.client) throw this.error('OneDrive sign-in is not configured by this host.');
-		const opened = await this.client.open(link, transfer);
-		transfer?.signal?.throwIfAborted();
+		let opened;
+		try {
+			opened = await this.client.open(link, transfer);
+		} finally {
+			// However the provider answers an aborted download, it is no failure to report.
+			transfer?.signal?.throwIfAborted();
+		}
 		return this.adopt(opened);
 	}
 	/** Adds an opened cloud file ({ file, bytes }) to the library, or reuses its existing document. */

@@ -31,36 +31,43 @@ export function mountCloudBrowser({ cloud, options, open, refresh }) {
 
 /**
  * The "Open from OneDrive" dialog: the shared `<office-ui-cloud-link>` over the suite's cloud flow.
- * The file opens in its editor once the dialog has closed, so the editor keeps the focus.
+ * The file opens in its editor once the dialog has closed, so the editor keeps the focus. Closing
+ * it during the download ends the open; after that the file still opens, also when the user has a
+ * question about it to answer first.
  */
-export function showCloudLink({ cloud, options, link, open, refresh, openLocal }) {
+export function showCloudLink({ cloud, options, link, open, refresh }) {
 	defineCloudLink();
+	// A second click while this code loaded: its dialog is already there.
+	if (document.querySelector('office-ui-cloud-link')) return;
 	const element = document.createElement('office-ui-cloud-link');
-	let doc;
+	let opening;
 	Object.assign(element, {
 		provider: options.label,
 		link,
 		reference: options.id !== 'onedrive',
 		live: Boolean(options.live),
-		disconnected: !cloud.configured(),
 		opener: async (value, transfer) => {
+			opening = cloud.open(value, transfer);
 			try {
-				doc = await cloud.open(value, transfer);
+				await opening;
 			} catch (error) {
+				if (element.isConnected) opening = undefined;
 				// A sign-in the user closed is no failure. Any other reason can hold parts of the link.
 				if (error?.name === 'AbortError') throw error;
 				throw new Error('', { cause: error });
 			}
 		},
 	});
-	element.addEventListener('office-cloud-link-device', openLocal);
 	element.addEventListener('office-cloud-link-closed', () => {
 		element.remove();
-		if (doc)
-			void task(async () => {
-				await open(doc.id, undefined, { focus: true });
-				await refresh();
+		void task(async () => {
+			const doc = await opening?.catch((error) => {
+				if (error?.name !== 'AbortError') throw error;
 			});
+			if (!doc) return;
+			await open(doc.id, undefined, { focus: true });
+			await refresh();
+		});
 	});
 	document.body.append(element);
 }

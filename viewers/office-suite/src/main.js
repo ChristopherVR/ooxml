@@ -78,7 +78,6 @@ const cloud = mountOneDrive({
 		renderTabs();
 		history.replaceState(null, '', '#/onedrive');
 	},
-	openLocal: openLocalFilePicker,
 });
 sessions.remote = cloud;
 function openLocalFilePicker() {
@@ -880,7 +879,8 @@ document.addEventListener('keydown', (event) => {
 		!event.ctrlKey &&
 		!event.metaKey &&
 		!event.altKey &&
-		// Also inside the shadow root of a shared control, and behind an open dialog.
+		// Not behind an open dialog, wherever the focus is, nor in a field of a shared control.
+		!document.querySelector('dialog:modal, office-ui-cloud-link, office-ui-options-dialog[open]') &&
 		!event
 			.composedPath()
 			.some((node) =>
