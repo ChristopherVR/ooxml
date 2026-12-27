@@ -16,7 +16,6 @@ import { setVisioPageAltText } from './edit-page-alt-text';
 import { setVisioDocumentProtection } from './edit-document-protection';
 import { setVisioSnapGlue } from './edit-snap-glue';
 import { loadOnDemand } from './load-on-demand';
-import { setVisioPageDecoration } from './edit-page-decoration';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
 import type { VisioPageEdit } from './edit-commands';
@@ -113,6 +112,7 @@ export async function editVsdxPages(
 			continue;
 		}
 		if (command.type === 'set-page-decoration') {
+			const { setVisioPageDecoration } = await loadOnDemand();
 			await setVisioPageDecoration(
 				{ pkg, pages, parts: parts_, packageParts: parts, removed, check },
 				command,

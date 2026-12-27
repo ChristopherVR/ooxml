@@ -71,7 +71,7 @@ export class ViewerLayoutCommands {
 			case 'assign-layers':
 				return this.layers.open();
 			case 'layer-properties':
-				return this.layerProperties.open();
+				return void this.layerProperties.open();
 			case 'select-by-type':
 				return this.select.open();
 			case 'paste-special':

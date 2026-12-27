@@ -7,6 +7,7 @@ export { editVsdxMasterInstance } from './edit-master-instance';
 export { visioFormulaWriter } from './edit-formula-writer';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { setVisioPageCell } from './edit-page-cell';
+export { setVisioPageDecoration } from './edit-page-decoration';
 export { applyShapeName, applyShapeProtection, applyShapeSpecial } from './edit-shape-design-write';
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';

@@ -270,7 +270,7 @@ describe('shared viewer display layer state', () => {
 
 /** Home > Layers > Layer Properties, and the dialog's OK. */
 function layerProperties(root: ShadowRoot) {
-	const open = () => {
+	const open = async () => {
 		openRibbonMenu(root, 'layers');
 		root.querySelector('[command="layer-properties"]')!.dispatchEvent(
 			new CustomEvent('office-command', {
@@ -279,6 +279,8 @@ function layerProperties(root: ShadowRoot) {
 				composed: true,
 			}),
 		);
+		// The dialog loads when it is first opened.
+		await vi.waitFor(() => expect(dialog()?.open).toBe(true));
 	};
 	const dialog = () =>
 		root.querySelector<HTMLElement & { open: boolean }>('.layer-properties-dialog')!;
@@ -301,7 +303,7 @@ describe('shared layer controls and rendering', () => {
 		const viewer = mountViewer(host, { document: model() }),
 			root = viewer.element.shadowRoot!;
 		const properties = layerProperties(root);
-		properties.open();
+		await properties.open();
 		expect(properties.dialog().open).toBe(true);
 		expect(properties.dialog().getAttribute('heading')).toBe('Layer Properties');
 		const titles = [...properties.dialog().querySelectorAll('thead th')].map(
@@ -324,7 +326,7 @@ describe('shared layer controls and rendering', () => {
 		expect(root.querySelectorAll('svg [data-shape-id]')).toHaveLength(0);
 		expect(viewer.controller.state.layerVisibilityOverrides).toHaveLength(1);
 		// Putting the box back to the saved value removes the override.
-		properties.open();
+		await properties.open();
 		expect(properties.box('1', '0', 'visible').checked).toBe(false);
 		properties.box('1', '0', 'visible').checked = true;
 		properties.ok();
@@ -361,7 +363,7 @@ describe('shared layer controls and rendering', () => {
 		host.append(viewer.element);
 		// The override survives reconnecting, and the dialog still drives one set of listeners.
 		const properties = layerProperties(viewer.element.shadowRoot!);
-		properties.open();
+		await properties.open();
 		const input = properties.box('1', '0', 'visible');
 		expect(input.checked).toBe(false);
 		input.checked = true;
@@ -379,7 +381,7 @@ describe('shared layer controls and rendering', () => {
 		])
 			expect(command).toThrow('destroyed');
 	});
-	it('bounds the table, treats hostile labels as text and resets overrides away from their page', () => {
+	it('bounds the table, treats hostile labels as text and resets overrides away from their page', async () => {
 		const source = model();
 		source.pages[0]!.layers = Array.from({ length: VIEWER_LAYER_LIMITS.controls + 1 }, (_, i) => ({
 			...layer(String(i)),
@@ -388,7 +390,7 @@ describe('shared layer controls and rendering', () => {
 		const viewer = mountViewer(document.createElement('div'), { document: source }),
 			root = viewer.element.shadowRoot!;
 		const properties = layerProperties(root);
-		properties.open();
+		await properties.open();
 		expect(properties.dialog().querySelectorAll('tr[data-layer-id]')).toHaveLength(
 			VIEWER_LAYER_LIMITS.controls,
 		);
