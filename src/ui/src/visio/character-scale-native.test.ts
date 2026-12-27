@@ -48,6 +48,55 @@ it('gives each scale of a line its own place', () => {
 	expect(left[2]! - left[1]!).toBeCloseTo(7 * 0.55 * size);
 });
 
+it('draws one straight underline below raised letters of another scale', () => {
+	const run = { fontFamily: 'Arial', fontSize: 0.2, color: '#000000', underline: true };
+	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
+	text.runs = [
+		{ ...text.runs[0]!, ...run, text: 'Red ', fontScale: 0.6 },
+		{ ...text.runs[0]!, ...run, text: 'up', fontScale: 1.5, position: 'superscript' },
+		{ ...text.runs[0]!, ...run, text: ' on', fontScale: 1 },
+	];
+	delete text.runs[2]!.fontScale;
+	text.plainText = 'Red up on';
+	text.paragraphs = [{ ...text.paragraphs![0]!, start: 0, end: text.plainText.length }];
+	const group = renderText(text, new Set());
+	const [line, ...others] = group.querySelectorAll('.underline');
+	expect(others).toEqual([]);
+	const width = text.runs.reduce((sum, each) => sum + measureBrowserText(each.text, each), 0);
+	expect(Number(line!.getAttribute('width'))).toBeCloseTo(width);
+	// Outside the stretched elements, and the letters have no line of their own.
+	expect(line!.closest('[transform*="scale(0.6"], [transform*="scale(1.5"]')).toBeNull();
+	expect(group.querySelector('[text-decoration]')).toBeNull();
+});
+
+it('draws the parts of a right-to-left paragraph in the order of Visio', () => {
+	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
+	const [first] = text.runs;
+	const order = (...parts: [string, number?][]) => {
+		text.runs = parts.map(([value, fontScale]) => {
+			const { fontScale: _, ...run } = { ...first!, text: value };
+			return fontScale ? { ...run, fontScale } : run;
+		});
+		text.plainText = parts.map(([value]) => value).join('');
+		text.paragraphs = [
+			{ ...text.paragraphs![0]!, start: 0, end: text.plainText.length, direction: 'rtl' },
+		];
+		return [...renderText(text, new Set()).querySelectorAll('text')]
+			.filter((node) => node.querySelector('tspan')?.textContent)
+			.map((node) => [node.textContent, node.getAttribute('direction')]);
+	};
+	expect(order(['xx'], ['xx yy', 1.6], ['yy a.'])).toEqual([
+		['xx', 'ltr'],
+		['xx yy', 'ltr'],
+		['yy a.', 'ltr'],
+	]);
+	expect(order(['\u05e9\u05dc'], ['\u05d5 ab', 1.6])).toEqual([
+		['ab', 'ltr'],
+		['\u05d5 ', 'rtl'],
+		['\u05e9\u05dc', 'rtl'],
+	]);
+});
+
 it('repeats scaled letters and bullets for a glow in the place they are drawn', async () => {
 	const model = await parseVsdx(new Uint8Array(readFileSync(fixture)));
 	const page = model.pages[0]!;

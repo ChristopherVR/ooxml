@@ -1,4 +1,4 @@
-import { visioBoxPath } from 'ooxml-core/visio/ui';
+import { visioBoxPath, visioScaleParts } from 'ooxml-core/visio/ui';
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { note } from './render-silhouette';
@@ -54,28 +54,28 @@ function appendRuns(
 /** Letters that a browser can place in another order than they are stored in. */
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
-/** Draws the runs of a row that starts at `x`, and in `under` the lines that `levelUnderlines` finds. */
-function appendUnderlinedRuns(
-	row: SVGElement,
+/**
+ * Draws in `under` the lines that `levelUnderlines` finds for a row that starts at `x`, and returns
+ * the runs that need no line of their own.
+ */
+function joinUnderlines(
 	runs: readonly VisioTextRun[],
 	text: VisioText,
 	under: SVGElement,
 	budget: TextLayoutBudget,
 	{ x, y, wordSpacing, edge }: { x: number; y: number; wordSpacing?: number; edge: number },
-): void {
+): ReadonlySet<VisioTextRun> | undefined {
 	if (!runs.some((run) => run.underline && run.position) || runs.some((run) => RTL.test(run.text)))
-		return appendRuns(row, runs, text);
+		return undefined;
 	let level: ReturnType<typeof levelUnderlines>;
 	try {
 		const measure: MeasureText = (value, run) => budget.measure(value, run, measureBrowserText);
 		level = levelUnderlines(runs, measure, wordSpacing, edge);
 	} catch {
 		// Without room to measure, the letters keep their own lines.
-		return appendRuns(row, runs, text);
+		return undefined;
 	}
-	const { covered, rectangles } = level;
-	appendRuns(row, runs, text, covered);
-	for (const { run, ...box } of rectangles) {
+	for (const { run, ...box } of level.rectangles) {
 		const line = svgElement('rect');
 		line.setAttribute('class', 'underline');
 		line.setAttribute('x', String(x + box.x));
@@ -86,6 +86,7 @@ function appendUnderlinedRuns(
 		line.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
 		under.append(line);
 	}
+	return level.covered;
 }
 
 /** Where a line of text begins and ends. */
@@ -126,6 +127,8 @@ interface ScaledRow {
 	wordSpacing?: number;
 	/** The width to spread the characters over (distributed text). */
 	fill?: number;
+	/** The runs whose underline is drawn already. */
+	underlined?: ReadonlySet<VisioTextRun> | undefined;
 }
 /**
  * A row with condensed or expanded letters (Char.FontScale). SVG can only stretch a whole text
@@ -135,46 +138,39 @@ function scaledRow(
 	node: SVGElement,
 	runs: readonly VisioTextRun[],
 	text: VisioText,
-	{ x, y, direction, wordSpacing = 0, fill }: ScaledRow,
+	{ x, y, direction, wordSpacing = 0, fill, underlined }: ScaledRow,
 ): SVGElement[] {
-	const result: SVGElement[] = [];
-	const parts: { scale: number; runs: VisioTextRun[]; width: number; characters: number }[] = [];
-	for (const run of runs) {
-		const scale = run.fontScale ?? 1;
-		let part = parts.at(-1);
-		if (!part || part.scale !== scale)
-			parts.push((part = { scale, runs: [], width: 0, characters: 0 }));
-		part.runs.push(run);
-		part.width += measureBrowserText(run.text, run);
-		part.characters += Array.from(run.text).length;
-	}
+	const parts = visioScaleParts(runs, direction).map((part) => ({
+		...part,
+		width: part.runs.reduce((sum, run) => sum + measureBrowserText(run.text, run), 0),
+		characters: part.runs.reduce((sum, run) => sum + Array.from(run.text).length, 0),
+	}));
 	const total = (key: 'width' | 'characters') => parts.reduce((sum, part) => sum + part[key], 0);
 	const spread =
 		fill === undefined ? 0 : (fill - total('width')) / Math.max(1, total('characters'));
 	let left = x;
-	for (const part of direction === 'rtl' ? parts.reverse() : parts) {
+	return parts.map((part) => {
 		const advance = part.width + spacesIn(part.runs) * wordSpacing + part.characters * spread;
 		const row = svgElement('tspan');
-		row.setAttribute('x', String(direction === 'rtl' ? advance / part.scale : 0));
+		row.setAttribute('x', String(part.rtl ? advance / part.scale : 0));
 		row.setAttribute('y', '0');
-		row.setAttribute('direction', direction);
-		row.setAttribute('unicode-bidi', 'plaintext');
 		row.setAttribute('text-anchor', 'start');
 		if (wordSpacing) row.setAttribute('word-spacing', String(wordSpacing / part.scale));
 		if (fill !== undefined) {
 			row.setAttribute('textLength', String(advance / part.scale));
 			row.setAttribute('lengthAdjust', 'spacing');
 		}
-		appendRuns(row, part.runs, text);
+		appendRuns(row, part.runs, text, underlined);
 		const stretched = node.cloneNode(false) as SVGElement;
+		// On the element itself: a space at the end goes by the direction of that, not of the row.
+		stretched.setAttribute('direction', part.rtl ? 'rtl' : 'ltr');
 		stretched.append(row);
 		const frame = () => visioBoxPath([0, -0.65 * text.fontSize, advance / part.scale, 0]);
 		const place = stretchedAt(left, y, part.scale);
 		place.append(note(stretched, { frame }));
-		result.push(place);
 		left += advance;
-	}
-	return result;
+		return place;
+	});
 }
 
 /** One rectangle behind the whole block: as wide as its widest line, all its lines high. */
@@ -262,10 +258,25 @@ export function renderText(
 		const scaled = line.runs.some((run) => run.fontScale !== undefined);
 		const spaces = line.align === 'justify' && !line.last ? spacesIn(line.runs) : 0;
 		const wordSpacing = spaces ? Math.max(0, (line.availableWidth - line.width) / spaces) : 0;
+		// The browser spreads the letters of a distributed line itself, so it draws their lines too.
+		const underlined =
+			tabbed || line.align === 'distributed'
+				? undefined
+				: joinUnderlines(line.runs, text, underlines, budget, {
+						x: left,
+						y: y + line.y,
+						wordSpacing,
+						edge: edge - left,
+					});
 		if (tabbed) {
 			for (const part of tabbed) {
+				const underlined = joinUnderlines(part.runs, text, underlines, budget, {
+					x: part.x,
+					y: y + line.y,
+					edge: edge - part.x,
+				});
 				if (scaled) {
-					const row: ScaledRow = { x: part.x, y: y + line.y, direction: 'ltr' };
+					const row: ScaledRow = { x: part.x, y: y + line.y, direction: 'ltr', underlined };
 					stretched.push(...scaledRow(node, part.runs, text, row));
 					continue;
 				}
@@ -274,11 +285,7 @@ export function renderText(
 				segment.setAttribute('y', lineY);
 				segment.setAttribute('direction', 'ltr');
 				segment.setAttribute('text-anchor', 'start');
-				appendUnderlinedRuns(segment, part.runs, text, underlines, budget, {
-					x: part.x,
-					y: y + line.y,
-					edge: edge - part.x,
-				});
+				appendRuns(segment, part.runs, text, underlined);
 				node.append(segment);
 			}
 		} else if (scaled) {
@@ -288,6 +295,7 @@ export function renderText(
 					y: y + line.y,
 					direction: line.direction,
 					wordSpacing,
+					underlined,
 					...(line.align === 'distributed' ? { fill: line.availableWidth } : {}),
 				}),
 			);
@@ -304,16 +312,7 @@ export function renderText(
 				row.setAttribute('textLength', String(line.availableWidth));
 				row.setAttribute('lengthAdjust', 'spacing');
 			}
-			// The browser spreads the letters of a distributed line itself, so it draws their lines too.
-			if (line.align === 'distributed') appendRuns(row, line.runs, text);
-			else {
-				appendUnderlinedRuns(row, line.runs, text, underlines, budget, {
-					x: left,
-					y: y + line.y,
-					wordSpacing,
-					edge: edge - left,
-				});
-			}
+			appendRuns(row, line.runs, text, underlined);
 			node.append(row);
 			if (line.trimmed) {
 				// A place of its own keeps it out of the alignment; without it a copy, a search or a

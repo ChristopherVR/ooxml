@@ -29,6 +29,7 @@ export * from './effect-budget';
 export { visioShadowCast } from '../shadow';
 export { visioGradientInstances } from './gradient-details';
 export { visioPatternShapes } from '../pattern-shapes';
+export { visioScaleParts, type VisioScalePart } from '../scale-parts';
 export {
 	childScene,
 	drawingOrder,
