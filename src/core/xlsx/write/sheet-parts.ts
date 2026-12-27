@@ -22,7 +22,7 @@ import { createGridMetrics } from '../layout/metrics';
 import { relativeTarget, savedDrawingShape, writeDrawing } from './drawing';
 import { embeddedObjectXml, mergeOleObjects } from './local-object';
 import type { MetadataPlan } from './metadata';
-import type { PackageWriter, RelationshipSet } from './package-writer';
+import { RelationshipSet, type PackageWriter } from './package-writer';
 import type { SharedStringTable } from './shared-strings';
 import { sameModel } from './snapshot';
 import type { StyleWriter } from './styles';
@@ -110,7 +110,17 @@ export function writeComments(
 	const writeVml = (xml: string) => {
 		let vmlPart = sourceVml;
 		if (base && vmlPart) {
-			writer.carry(vmlPart);
+			if (removed.size && source) {
+				// The picture of a removed control or object leaves the file with it.
+				const pictures = new RelationshipSet();
+				for (const [id, rel] of source.rels(vmlPart)) {
+					if (!xml.includes(`"${id}"`) && !xml.includes(`'${id}'`)) continue;
+					pictures.keep(id, rel);
+					const target = source.target(vmlPart, rel);
+					if (target) writer.carry(target);
+				}
+				writer.rels(vmlPart, pictures);
+			} else writer.carry(vmlPart);
 			writer.add(vmlPart, xml, CONTENT_TYPES.vml);
 		} else {
 			vmlPart = name((n) => `xl/drawings/vmlDrawing${n}.vml`);

@@ -284,6 +284,7 @@ function readWorksheet(
 		}
 	}
 	const drawing = byName.get('drawing');
+	let objectIds: string[] = [];
 	if (drawing) {
 		const rel = ctx.source.rels(partName).get(relAttr(drawing, 'id') ?? '');
 		const target = rel ? ctx.source.target(partName, rel) : undefined;
@@ -295,6 +296,7 @@ function readWorksheet(
 			sheet.drawings = parseDrawing(ctx.source, target, (m) => ctx.warn(m), embedded);
 			repairTurnedAnchors(sheet);
 			if (oleObjects && embedded?.read.size) {
+				objectIds = Array.from(embedded.read, ({ shapeId }) => String(shapeId));
 				for (const item of embedded.read) oleObjects.removeChild(item.node);
 				if (elements(oleObjects).length)
 					sheet.preserved.set('oleObjects', [selfContainedXml(oleObjects)]);
@@ -316,6 +318,12 @@ function readWorksheet(
 			byName.get('legacyDrawing'),
 			ctx.maxXmlElements,
 		);
+	// A save writes these objects anew, without the VML shapes that Excel gave them.
+	if (objectIds.length && byName.has('legacyDrawing'))
+		sheet.preserved.set('source:controlIds', [
+			...(sheet.preserved.get('source:controlIds') ?? []),
+			...objectIds,
+		]);
 	readTables(ctx, partName, byName.get('tableParts'), sheet);
 	const named = readNamedSheetViews(
 		ctx.source,

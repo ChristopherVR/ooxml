@@ -171,4 +171,93 @@ describe('local worksheet objects', () => {
 			'not an object',
 		);
 	});
+
+	it('edits, keeps and removes an object as Excel saves it, with its frame and VML shape', async () => {
+		const workbook = createWorkbook();
+		const format = embeddableOfficePackageFormat('xlsx');
+		if (!format) throw new Error('Missing XLSX embedding format');
+		const bytes = await saveXlsx(createWorkbook());
+		createEditSession(workbook).insertLocalObject(0, {
+			kind: 'object',
+			name: 'Excel Worksheet',
+			bytes,
+			format,
+			preview,
+			showContent: true,
+			anchor: pictureAnchorAt({ row: 0, col: 0 }, 96, 96),
+		});
+		const file = await openZip(await saveXlsx(workbook), { label: 'Workbook' });
+		const read = async (part: string) => (await file.file(part)?.async('string')) ?? '';
+		const sheetPart = 'xl/worksheets/sheet1.xml';
+		const relPart = 'xl/worksheets/_rels/sheet1.xml.rels';
+		const drawingPart = 'xl/drawings/drawing1.xml';
+		const mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
+		const anchor = (await read(drawingPart)).match(/<xdr:from>[\s\S]*<\/xdr:to>/)?.[0] ?? '';
+		const xml = await read(sheetPart);
+		const id = /shapeId="(\d+)"/.exec(xml)?.[1] ?? '';
+		file.file(
+			sheetPart,
+			xml
+				.replace(' dvAspect="DVASPECT_CONTENT"', '')
+				.replace('defaultSize="0"', 'defaultSize="0" print="0" altText="A &amp; B"')
+				.replace(
+					/<oleObject .*<\/oleObject>/s,
+					(object) =>
+						`<mc:AlternateContent ${mc}><mc:Choice Requires="x14">${object}</mc:Choice>` +
+						`<mc:Fallback>${object.replace(/<objectPr.*<\/objectPr>/s, '')}</mc:Fallback></mc:AlternateContent>`,
+				)
+				.replace('<oleObjects', '<legacyDrawing r:id="rIdVml"/><oleObjects'),
+		);
+		file.file(
+			relPart,
+			(await read(relPart)).replace(
+				'</Relationships>',
+				`<Relationship Id="rIdVml" Type="${RELATIONSHIP_TYPES.vmlDrawing}" Target="../drawings/vmlDrawing1.vml"/></Relationships>`,
+			),
+		);
+		file.file(
+			drawingPart,
+			`<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><mc:AlternateContent ${mc}><mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14"><xdr:twoCellAnchor editAs="oneCell">${anchor}<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${id}" name="Excel Worksheet" hidden="1"><a:extLst><a:ext uri="{63B3BB69-23CF-44E3-9099-C40C66FF867C}"><a14:compatExt spid="_x0000_s${id}"/></a:ext></a:extLst></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></mc:Choice><mc:Fallback/></mc:AlternateContent></xdr:wsDr>`,
+		);
+		const vmlPart = 'xl/drawings/vmlDrawing1.vml';
+		file.file(
+			vmlPart,
+			`<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shape id="Excel_x0020_Worksheet" o:spid="_x0000_s${id}"><v:imagedata o:relid="rId1"/><x:ClientData ObjectType="Pict"><x:Anchor>0, 0, 0, 0, 1, 0, 1, 0</x:Anchor></x:ClientData></v:shape></xml>`,
+		);
+		file.file(
+			'xl/drawings/_rels/vmlDrawing1.vml.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RELATIONSHIP_TYPES.image}" Target="../media/image1.png"/></Relationships>`,
+		);
+		const excel = await file.generateAsync({ type: 'uint8array' });
+
+		const opened = await loadXlsx(excel);
+		const [object] = opened.sheets[0]?.drawings ?? [];
+		expect(object).toMatchObject({
+			kind: 'embeddedObject',
+			name: 'Excel Worksheet',
+			showContent: true,
+			properties: { print: '0', altText: 'A & B' },
+			previewContentType: 'image/png',
+		});
+		const session = createEditSession(opened);
+		const parts = async () => {
+			const saved = await loadXlsx(await saveXlsx(opened));
+			return {
+				objects: saved.sheets[0]?.drawings.map(({ kind }) => kind),
+				files: [...(saved.source?.parts.keys() ?? [])].filter((part) =>
+					/embeddings|media|vml/.test(part),
+				).length,
+				sheet: saved.source?.parts.get(sheetPart),
+			};
+		};
+		// The file and the picture; the shape that Excel draws it with is not written again.
+		const kept = { objects: ['embeddedObject'], files: 2 };
+		const untouched = await parts();
+		expect(untouched).toMatchObject(kept);
+		expect(new TextDecoder().decode(untouched.sheet)).toContain('print="0" altText="A &amp; B"');
+		session.replaceEmbeddedObject(0, 0, { bytes, preview });
+		await expect(parts()).resolves.toMatchObject(kept);
+		session.deleteDrawing(0, 0);
+		await expect(parts()).resolves.toMatchObject({ objects: [], files: 0 });
+	});
 });

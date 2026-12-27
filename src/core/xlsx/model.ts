@@ -800,6 +800,8 @@ export interface EmbeddedDocumentObject extends LocalAssetDrawing {
 	showContent?: true;
 	progId: string;
 	contentType: string;
+	/** The other attributes of its `objectPr` (alternative text, printing, locking), as read. */
+	properties?: Readonly<Record<string, string>>;
 }
 
 export type ChartType = ChartSummaryType;

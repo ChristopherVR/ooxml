@@ -1,7 +1,12 @@
 import { MODEL3D_REL, MODEL3D_URI } from '../../drawingml/model3d';
 import { embeddableOfficePackageFormat, RELATIONSHIP_TYPES } from '../../opc/index';
 import { NS, elements, first, relAttr, type XmlElement } from '../../xml/index';
-import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject } from '../model';
+import type {
+	DrawingAnchor,
+	EmbeddedDocumentObject,
+	FormControlObject,
+	Model3DObject,
+} from '../model';
 import type { SourceIndex } from './package';
 import { att, selfContainedXml } from './xml-util';
 
@@ -45,13 +50,16 @@ export function readModel3D(
 }
 
 interface EmbeddedDeclaration {
+	/** What holds the declaration in the list of the worksheet. */
 	node: XmlElement;
+	shapeId: number;
 	partName: string;
 	contentType: string;
 	progId: string;
 	previewPartName: string;
 	relationIds: string[];
 	showContent?: true;
+	properties?: Record<string, string>;
 }
 
 export function matchesOfficePackage(part: string, contentType: string, progId: string): boolean {
@@ -75,16 +83,22 @@ export function readEmbeddedDeclarations(
 	node: XmlElement,
 ): EmbeddedObjectDeclarations {
 	const found = new Map<number, EmbeddedDeclaration>();
-	for (const child of elements(node)) {
-		if (child.localName !== 'oleObject' || child.namespaceURI !== NS.x) continue;
+	for (const entry of elements(node)) {
+		// Excel gives the object with its picture as the choice, and one without for old versions.
+		const child =
+			entry.namespaceURI === NS.mc
+				? first(first(entry, 'Choice', NS.mc), 'oleObject', NS.x)
+				: entry;
+		if (child?.localName !== 'oleObject' || child.namespaceURI !== NS.x) continue;
 		const id = relAttr(child, 'id');
-		const previewId = relAttr(first(child, 'objectPr', NS.x), 'id');
+		const objectPr = first(child, 'objectPr', NS.x);
+		const previewId = relAttr(objectPr, 'id');
 		const shapeId = Number(att(child, 'shapeId'));
 		const progId = att(child, 'progId');
 		const partName = relatedPart(source, sheetPart, id, RELATIONSHIP_TYPES.package);
 		const previewPartName = relatedPart(source, sheetPart, previewId, RELATIONSHIP_TYPES.image);
 		const contentType = partName ? source.contentType(partName) : undefined;
-		const aspect = att(child, 'dvAspect');
+		const aspect = att(child, 'dvAspect') ?? 'DVASPECT_CONTENT';
 		if (
 			(aspect !== 'DVASPECT_ICON' && aspect !== 'DVASPECT_CONTENT') ||
 			att(child, 'autoLoad') !== undefined ||
@@ -100,8 +114,13 @@ export function readEmbeddedDeclarations(
 		)
 			continue;
 		if (!matchesOfficePackage(partName, contentType, progId)) continue;
+		const properties = Array.from(objectPr?.attributes ?? []).flatMap(({ name, value }) =>
+			/^(?:defaultSize$|xmlns|.*:)/.test(name) ? [] : [[name, value] as const],
+		);
 		found.set(shapeId, {
-			node: child,
+			node: entry,
+			shapeId,
+			...(properties.length ? { properties: Object.fromEntries(properties) } : {}),
 			...(aspect === 'DVASPECT_CONTENT' ? { showContent: true } : {}),
 			partName,
 			contentType,
@@ -122,15 +141,39 @@ export function embeddedPicture(
 	if (!found || found.previewPartName !== picture.partName) return undefined;
 	objects?.read.add(found);
 	return {
-		kind: 'embeddedObject',
-		...(found.showContent ? { showContent: true } : {}),
-		name: picture.name ?? found.partName.split('/').pop() ?? '',
-		anchor: picture.anchor,
-		partName: found.partName,
-		progId: found.progId,
-		contentType: found.contentType,
-		previewPartName: found.previewPartName,
+		...embedded(found, picture),
 		previewContentType: picture.contentType,
 		...(picture.sourceXml ? { sourceXml: picture.sourceXml } : {}),
 	};
+}
+
+const embedded = (
+	found: EmbeddedDeclaration,
+	{ name, anchor }: { name?: string; anchor: DrawingAnchor },
+) => ({
+	kind: 'embeddedObject' as const,
+	...(found.showContent ? { showContent: true as const } : {}),
+	...(found.properties ? { properties: found.properties } : {}),
+	name: name ?? found.partName.split('/').pop() ?? '',
+	anchor,
+	partName: found.partName,
+	progId: found.progId,
+	contentType: found.contentType,
+	previewPartName: found.previewPartName,
+});
+
+/**
+ * An object as Excel saves it: the drawing has only a hidden frame for it, like that of a form
+ * control, and its picture is the one of the declaration and of the legacy VML shape.
+ */
+export function embeddedFrame(
+	source: SourceIndex,
+	frame: FormControlObject,
+	objects: EmbeddedObjectDeclarations | undefined,
+): EmbeddedDocumentObject | undefined {
+	const found = objects?.found.get(frame.shapeId);
+	const contentType = found && source.contentType(found.previewPartName);
+	if (!found || !contentType?.startsWith('image/')) return undefined;
+	objects?.read.add(found);
+	return { ...embedded(found, frame), previewContentType: contentType };
 }

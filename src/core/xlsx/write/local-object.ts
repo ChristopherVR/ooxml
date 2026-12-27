@@ -11,7 +11,7 @@ import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout
 import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject, Worksheet } from '../model';
 import type { PackageWriter, RelationshipSet } from './package-writer';
-import { escapeAttr, inlineFragment } from './xml-out';
+import { attrs, escapeAttr, inlineFragment } from './xml-out';
 import { selfContainedXml } from '../read/xml-util';
 
 export function localPartRelationship(
@@ -61,7 +61,7 @@ export function embeddedObjectXml(
 	if (!to) return undefined;
 	return (
 		`<oleObject progId="${escapeAttr(object.progId)}" dvAspect="${object.showContent ? 'DVASPECT_CONTENT' : 'DVASPECT_ICON'}" shapeId="${id}" r:id="${packageId}">` +
-		`<objectPr defaultSize="0" r:id="${previewId}"><anchor moveWithCells="1">` +
+		`<objectPr defaultSize="0"${attrs(object.properties ?? {})} r:id="${previewId}"><anchor moveWithCells="1">` +
 		`<from>${objectMarkerXml(from)}</from><to>${objectMarkerXml(to)}</to>` +
 		'</anchor></objectPr></oleObject>'
 	);
