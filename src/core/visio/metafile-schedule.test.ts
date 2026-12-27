@@ -188,6 +188,33 @@ describe('the time of the metafiles of a drawing', () => {
 		const pictures = [{ ms: 20 }, ...many(6, { ms: SLOW, unused: true })];
 		expect(await read(pictures)).toMatchObject({ shown: [true], calls: 1, ms: 20 });
 	});
+	it('looks for a chart in a workbook once, however many shapes show it', async () => {
+		const object =
+			'<ForeignData ForeignType="Object" ObjectType="16"><Rel r:id="rId1"/></ForeignData>';
+		const pkg = await VisioPackage.open(
+			await fixture({
+				pages: [
+					{
+						id: '0',
+						contents: `<Shapes>${Array.from({ length: 50 }, (_, index) => shape(String(index + 1), object, 'Type="Foreign"')).join('')}</Shapes>`,
+					},
+				],
+				edit: (zip) => {
+					const link = (type: string, target: string) =>
+						relations(`<Relationship Id="rId1" Type="${R}/${type}" Target="${target}"/>`);
+					zip.file('visio/pages/_rels/page1.xml.rels', link('package', '../embeddings/1.xlsx'));
+					zip.file('visio/embeddings/1.xlsx', 'a workbook without a picture of its data');
+					zip.file('visio/embeddings/_rels/1.xlsx.rels', link('image', '../media/1.emf'));
+					zip.file('visio/media/1.emf', metafile({ ms: 20 }, 0));
+				},
+			}),
+		);
+		const reads = vi.spyOn(pkg, 'readBytes');
+		expect(await visioMetafileJobs(pkg, 10)).toMatchObject([
+			{ part: 'visio/media/1.emf', preview: true },
+		]);
+		expect(reads.mock.calls.filter(([part]) => part === 'visio/embeddings/1.xlsx')).toHaveLength(1);
+	});
 	it('goes to no preview of a chart or an equation that is drawn itself', async () => {
 		vi.restoreAllMocks();
 		const native = await readFile(

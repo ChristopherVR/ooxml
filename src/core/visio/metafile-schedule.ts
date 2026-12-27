@@ -10,8 +10,9 @@ import { attribute, child, children, yes } from './sheet';
 export const VISIO_METAFILE_TIME = Object.freeze({
 	/**
 	 * On a computer four times slower than ours that is some 70 drawings and clip arts with six photos
-	 * of two million pixels in 16 colors, or three to five in 24-bit color. It does not count towards the deadline of the read (10 s), so a drawing is never refused for its pictures, and
-	 * leaves 6 of the 15 seconds of the parsing worker for the rest of the drawing.
+	 * of two million pixels in 16 colors, or three to five in 24-bit color. It does not count towards
+	 * the deadline of the read (10 s), so a drawing is never refused for its pictures, and leaves 6 of
+	 * the 15 seconds of the parsing worker for the rest of the drawing.
 	 */
 	totalMs: 9000,
 	/** Of the runtime a host allows, when that is less. */
@@ -48,13 +49,28 @@ function foreignData(sheet: Element): Element[] {
 	});
 }
 
-/** True for an object that is shown as the chart or the equations in it, not as its preview. */
-async function drawsItself(pkg: VisioPackage, sheet: string, data: Element, object: string) {
-	if (yes(attribute(data, 'ShowAsIcon'))) return false;
-	if (await readEmbeddedEquationPreview(pkg, sheet, data, () => undefined)) return true;
+async function hasChart(pkg: VisioPackage, object: string): Promise<boolean> {
 	if (pkg.getPartByteLength(object) > VISIO_CHART_OBJECT_MAX_BYTES) return false;
 	// A zip stores the names of its parts as they are.
 	return new TextDecoder('latin1').decode(await pkg.readBytes(object)).includes('xl/charts/');
+}
+
+/**
+ * True for an object that is shown as the chart or the equations in it, not as its preview.
+ * `charts` keeps the answers: many shapes may share one large workbook.
+ */
+async function drawsItself(
+	pkg: VisioPackage,
+	sheet: string,
+	data: Element,
+	object: string,
+	charts: Map<string, boolean>,
+): Promise<boolean> {
+	if (yes(attribute(data, 'ShowAsIcon'))) return false;
+	if (await readEmbeddedEquationPreview(pkg, sheet, data, () => undefined)) return true;
+	let chart = charts.get(object);
+	if (chart === undefined) charts.set(object, (chart = await hasChart(pkg, object)));
+	return chart;
 }
 
 /** The metafile a foreign shape shows. */
@@ -62,6 +78,7 @@ async function metafileOf(
 	pkg: VisioPackage,
 	sheet: string,
 	data: Element,
+	charts: Map<string, boolean>,
 ): Promise<{ part: string; preview?: boolean } | undefined> {
 	const type = attribute(data, 'ForeignType');
 	const refs = children(data, 'Rel');
@@ -76,7 +93,7 @@ async function metafileOf(
 		(candidate) => candidate.type === `${NS.r}/image` && candidate.mode === 'Internal',
 	);
 	if (!saved || !/\.[ew]mf$/i.test(saved.target)) return undefined;
-	if (zipped && (await drawsItself(pkg, sheet, data, rel.target))) return undefined;
+	if (zipped && (await drawsItself(pkg, sheet, data, rel.target, charts))) return undefined;
 	return { part: saved.target, preview: true };
 }
 
@@ -86,6 +103,7 @@ async function metafileOf(
  */
 export async function visioMetafileJobs(pkg: VisioPackage, most: number): Promise<MetafileJob[]> {
 	const jobs = new Map<string, MetafileJob>();
+	const charts = new Map<string, boolean>();
 	const { pages } = pictureMemory(pkg);
 	const document = await related(pkg, '', 'document');
 	for (const [type, root, name] of [
@@ -98,7 +116,7 @@ export async function visioMetafileJobs(pkg: VisioPackage, most: number): Promis
 			if (type === 'pages' && pages && !pages.includes(attribute(node, 'ID') ?? '')) continue;
 			const sheet = await indexedPart(pkg, index, node, name.toLowerCase());
 			for (const data of foreignData(await visioXml(pkg, sheet, `${name}Contents`))) {
-				const found = await metafileOf(pkg, sheet, data).catch(() => undefined);
+				const found = await metafileOf(pkg, sheet, data, charts).catch(() => undefined);
 				if (!found || jobs.size >= most || jobs.has(found.part)) continue;
 				jobs.set(found.part, { ...found, size: pkg.getPartByteLength(found.part) });
 			}
