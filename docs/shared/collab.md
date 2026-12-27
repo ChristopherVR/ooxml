@@ -219,9 +219,7 @@ Limits of the room format, which released clients share: an edit made to the ver
 
 ## PowerPoint limits
 
-This is shared as a whole value, so when two people change it at the same moment, one person's change is lost:
-
-- A text box one person converts to SmartArt while another types in it: the diagram has the text as it was at the conversion.
+A text box that one person converts to SmartArt while others type in it keeps its text in the room, where their letters arrive as always, and the diagram knows the paragraphs it was made of and the item of each (`sourceText` in its data). Every reader brings the difference into the items (`shared-text/converted-text.ts`): words, new, broken, joined and deleted paragraphs. The next write puts the result in the room. An item somebody changed meanwhile keeps that change; when both changed the same word, there is an item for each. Undoing the conversion gives the text back with everything typed. Limits: only text is taken over, so bold or a new colour given to unchanged words at that moment is not; a box emptied at that moment, one with more than 300 paragraphs or 100,000 letters, and a diagram with more than 2,000 items stay as they are; and a client of an earlier release shows the diagram without those words until a newer one writes, and still loses them when it is the one that converts.
 
 Edits to the Slide, Notes and Handout Masters are not shared at all; they stay with the person who made them. Undo and Redo in a room only know the shared slides, so they are off while a master view is open (`setMasterView` on the history controller), and the title bar says why.
 

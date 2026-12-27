@@ -62,5 +62,6 @@ export function textSmartArtData(
 		{ colorScheme: 'colorful1', style: 'flat', nodes },
 		layoutId,
 	);
-	return { ...data, drawingShapes: [] };
+	const sourceText = nodes.map(({ id, text }) => ({ id, text }));
+	return { ...data, sourceText, drawingShapes: [] };
 }

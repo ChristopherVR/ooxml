@@ -1,7 +1,9 @@
 /** People who share one text box, for the tests of `shared-text/`. */
 import * as Y from 'yjs';
 
-import type { PptxSlide } from '../../../../index';
+import { listBuiltinSmartArtLayouts } from '../../../../core/utils/smartart-builtin-layouts';
+import { textSmartArtData } from '../../../../core/utils/smartart-builtin-layouts/text-layout';
+import type { PptxElement, PptxSlide, PptxSmartArtData } from '../../../../index';
 import { reconcileSlidesInYDoc } from '../../collaboration-reconcile';
 import { sharedTextsOf } from '../../collaboration-shared-texts';
 import type { YDocLike, YjsFactories } from '../../collaboration-sync';
@@ -39,9 +41,8 @@ export class Person {
 	}
 
 	get text(): string {
-		const [element] = this.#slides()[0]!.elements;
 		return (
-			element as unknown as { textSegments: { text?: string; isParagraphBreak?: boolean }[] }
+			this.element as unknown as { textSegments: { text?: string; isParagraphBreak?: boolean }[] }
 		).textSegments
 			.map((run) => (run.isParagraphBreak ? '\n' : (run.text ?? '')))
 			.join('');
@@ -49,7 +50,7 @@ export class Person {
 
 	/** Whether a warning says that a change of this person's was not kept. */
 	get isTold(): boolean {
-		return (this.#slides()[0]!.warnings ?? []).some(
+		return (this.slides[0]!.warnings ?? []).some(
 			({ code }) => code === 'COLLABORATION_EDIT_DROPPED',
 		);
 	}
@@ -60,8 +61,41 @@ export class Person {
 		return element.get('textBody') as Y.Text;
 	}
 
-	#slides(): PptxSlide[] {
+	get slides(): PptxSlide[] {
 		return readSlidesFromYDoc(this.doc as unknown as YDocLike);
+	}
+
+	get element(): PptxElement {
+		return this.slides[0]!.elements[0]!;
+	}
+
+	/** The items of the diagram the text became, each with as many dashes as it is levels down. */
+	get items(): string[] {
+		const { nodes } = (this.element as { smartArtData?: PptxSmartArtData }).smartArtData!;
+		const depth = (parentId: string | undefined): number => {
+			const parent = nodes.find(({ id }) => id === parentId);
+			return parent ? depth(parent.parentId) + 1 : 0;
+		};
+		return nodes.map(({ text, parentId }) => `${'-'.repeat(depth(parentId))}${text}`);
+	}
+
+	/** Convert to SmartArt, with what this page has of the text. */
+	convert(): void {
+		const layout = listBuiltinSmartArtLayouts().find(({ title }) => title === 'Basic Block List')!;
+		const paragraphs = this.text.split('\n').map((text) => ({ text, level: 0 }));
+		const smartArtData = textSmartArtData(paragraphs, layout.id, 'made')!;
+		this.#publish({ id: 'a', type: 'smartArt', x: 0, y: 0, width: 90, height: 90, smartArtData });
+	}
+
+	/** Change the diagram, as this page has it. */
+	change(run: (data: PptxSmartArtData) => PptxSmartArtData): void {
+		const { element } = this as { element: { smartArtData?: PptxSmartArtData } };
+		this.#publish({ ...element, smartArtData: run(element.smartArtData!) });
+	}
+
+	#publish(element: object): void {
+		const slides = [{ ...this.slides[0], elements: [element] }] as unknown as PptxSlide[];
+		reconcileSlidesInYDoc(slides, this.doc as unknown as YDocLike, factories);
 	}
 
 	/** Write all of it at once, as an edit that was kept back until now is. */

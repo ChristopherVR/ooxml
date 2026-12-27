@@ -3,6 +3,7 @@ export {
 	DEFAULT_BULLET_CHAR,
 	DEFAULT_AUTONUM_TYPE,
 	bulletInfoForKind,
+	groupSegmentParagraphs,
 	isBulletMarkerSegment,
 	paragraphBulletKind,
 	withoutListType,
@@ -20,4 +21,5 @@ export type {
 	BulletParagraphRange,
 	ElementBulletPatch,
 	BulletParagraph,
+	ParagraphGroup,
 } from 'ooxml-core/pptx/editor/render/bullet-toggle';

@@ -69,7 +69,7 @@ import {
 } from './collaboration-remote-values';
 import { type RoomValues, roomValues, valuesOfDeck } from './collaboration-room-values';
 import type { DeltaOp, YTextLike } from './collaboration-text-codec';
-import { sharedTextsOf } from './collaboration-shared-texts';
+import { sharedTextsOf, takeInText } from './collaboration-shared-texts';
 import {
 	encodeTextBody,
 	decodeDelta,
@@ -550,6 +550,11 @@ export function readElementFromYMap(
 	readAssetFields(ymap, assets, element);
 	if (media) {
 		inboundFields(element, Object.keys(element), media, issues);
+	}
+	if (element.type === 'smartArt') {
+		takeInText(element, element.textSegments);
+		delete element.textSegments;
+		delete element.text;
 	}
 	// The scalar mirror is last-writer-wins; rich text merges character-wise.
 	// Derive its body after a remote merge, but retain legacy scalar-only text

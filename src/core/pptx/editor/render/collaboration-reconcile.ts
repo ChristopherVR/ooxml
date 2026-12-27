@@ -58,7 +58,7 @@ import {
 	writeTextDelta,
 } from './collaboration-text-codec';
 import { hasCollaborationTextLease } from './collaboration-text-lease';
-import { sharedTextsOf } from './collaboration-shared-texts';
+import { hasSourceText, sharedTextsOf } from './collaboration-shared-texts';
 import { isYTextEditable, mergeDeltaIntoYText } from './collaboration-text-merge';
 import { at } from '../../../geometry/indexed';
 import { longestIncreasing } from '../../../geometry/longest-increasing';
@@ -161,7 +161,7 @@ export function reconcileElementTextBody(
 	const segments = rec.textSegments;
 	const current = ymap.get('textBody');
 	if (!Array.isArray(segments)) {
-		if (current !== undefined) {
+		if (current !== undefined && !hasSourceText(rec)) {
 			ymap.delete('textBody');
 		}
 		return;

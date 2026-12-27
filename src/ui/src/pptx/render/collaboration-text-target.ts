@@ -69,6 +69,7 @@ export function createCollaborationTextTarget({
 	if (!element || !isYTextEditable(text) || !factories.createTextPositions || !isWritable()) {
 		return undefined;
 	}
+	const type = element.get('type');
 	const positions = factories.createTextPositions(text);
 	let disposed = false;
 	let applying = false;
@@ -76,7 +77,8 @@ export function createCollaborationTextTarget({
 		!disposed &&
 		isWritable() &&
 		findElementYMap(doc, slideId, elementId) === element &&
-		element.get('textBody') === text;
+		element.get('textBody') === text &&
+		element.get('type') === type;
 	const session = createCollaborationTextSession({
 		text,
 		positions,

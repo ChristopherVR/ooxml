@@ -31,6 +31,7 @@ import { rebaseGrid } from './collaboration-rebase-grid';
 import { rebaseSequence } from './collaboration-rebase-sequence';
 import { rebaseTextSegments } from './collaboration-rebase-text';
 import { droppedEditWarning, REMOTE_EDIT_DROPPED } from './collaboration-remote-values';
+import { takeInText } from './collaboration-shared-texts';
 import { inlineListBodyText } from './inline-list-body';
 import { segmentsToPlainText } from './notes-segments';
 
@@ -246,6 +247,7 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry, merged: R
 	if (!changed) {
 		return room;
 	}
+	takeInText(result, result.textSegments ?? room.textSegments);
 	// The plain text mirrors the runs, which may now hold both people's typing.
 	if (Array.isArray(result.textSegments) && result.textSegments.length > 0) {
 		result.text = inlineListBodyText(result.textSegments as TextSegment[]);

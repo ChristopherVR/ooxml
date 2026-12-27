@@ -17,6 +17,7 @@ import { loadCollaborationModule } from './collaboration-failure';
 import { createCollabProvider } from './collaboration-provider';
 import type { YDocLike, YjsFactories } from './collaboration-sync';
 import { createSnapshotTextPositions } from './collaboration-text-snapshot-positions';
+import { reflowSmartArtData } from './smartart-reflow-element';
 
 /** The Y.Doc surface the factories and the session need. */
 interface YDocInstance {
@@ -94,7 +95,7 @@ export async function openCollaborationYSession(
 	const external = config.externalSession;
 	if (external) {
 		const borrowed = borrowExternalCollaborationAwareness(external.awareness);
-		const leaveTexts = shareTexts(external.doc);
+		const leaveTexts = shareTexts(external.doc, reflowSmartArtData);
 		return {
 			doc: external.doc,
 			factories: createYjsFactories(Y, external.doc),
@@ -106,7 +107,7 @@ export async function openCollaborationYSession(
 		};
 	}
 	const doc = new Y.Doc() as YDocInstance;
-	const leaveTexts = shareTexts(doc);
+	const leaveTexts = shareTexts(doc, reflowSmartArtData);
 	try {
 		const provider = modules.createProvider
 			? await modules.createProvider(transport, config, doc)

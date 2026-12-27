@@ -209,6 +209,11 @@ export interface PptxSmartArtData extends DiagramData {
 	builtinColorsXml?: string | undefined;
 	/** A built-in quick-style definition (`dgm:styleDef` XML) picked in SmartArt Styles; as above. */
 	builtinQuickStyleXml?: string | undefined;
+	/**
+	 * The paragraphs of the text box that Convert to SmartArt made this of, and the item of each.
+	 * A shared session finds by them what somebody typed in the box at that moment. Not saved.
+	 */
+	sourceText?: { id: string; text: string }[] | undefined;
 	/** Internal save hint: the layout definition changed in the editor. */
 	layoutDirty?: boolean | undefined;
 	/** Internal save hint: typed layout-definition metadata changed. */

@@ -6,7 +6,9 @@
  * (word-conflicts.ts); everybody else is shown the text without them.
  */
 import type { DeltaOp } from '../collaboration-text-codec';
-import { type SharedTexts, setSharedTexts } from '../collaboration-shared-texts';
+import { type SharedTexts, setSharedTexts, setTakeInText } from '../collaboration-shared-texts';
+import type { PptxSmartArtData, TextSegment } from '../../../index';
+import { withTypedText } from './converted-text';
 import { missingSpaces } from './missing-spaces';
 import { TextBreaks } from './text-breaks';
 import { forget, indexAt, insertParts, keyOf, sliceOf, type TextPage } from './text-page';
@@ -429,9 +431,30 @@ class RoomTexts implements SharedTexts, TextPage {
 /** What each document has, and for how many sessions of this page. */
 const open = new WeakMap<object, { readonly texts: RoomTexts; sessions: number }>();
 
-/** Keep the words of everybody in the texts of `doc` whole, until the result is called. */
-export function shareTexts(doc: unknown): () => void {
+/** Draws the items of a diagram that changed, for a box of that size. */
+export type RedrawDiagram = (
+	data: PptxSmartArtData,
+	elementId: string,
+	box: { width: number; height: number },
+) => PptxSmartArtData;
+
+/**
+ * Keep the words of everybody in the texts of `doc` whole, until the result is called, also in a
+ * diagram that a text becomes while others type in it.
+ */
+export function shareTexts(doc: unknown, redraw: RedrawDiagram = (data) => data): () => void {
 	const key = doc as object;
+	setTakeInText((element, typed) => {
+		const data = element.smartArtData as PptxSmartArtData;
+		try {
+			const next = withTypedText(data, typed as TextSegment[]);
+			const { id, width, height } = element as { id: string; width: number; height: number };
+			return next.nodes === data.nodes ? next : redraw(next, id, { width, height });
+		} catch {
+			// Somebody wrote a diagram that is none.
+			return data;
+		}
+	});
 	const found = open.get(key) ?? { texts: new RoomTexts(doc as SharedTextDoc), sessions: 0 };
 	open.set(key, found);
 	setSharedTexts(key, found.texts);

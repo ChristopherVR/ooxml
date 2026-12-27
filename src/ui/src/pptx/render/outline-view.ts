@@ -31,10 +31,12 @@
  * @module render/outline-view
  */
 
-import type { PptxElement, PptxSlide, TextSegment, TextStyle } from 'ooxml-core/pptx';
+import type { PptxElement, PptxSlide, TextStyle } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
-import { isBulletMarkerSegment } from './bullet-toggle';
+import { groupSegmentParagraphs, type ParagraphGroup } from './bullet-toggle';
+
+export type { ParagraphGroup } from './bullet-toggle';
 
 // ---------------------------------------------------------------------------
 // DOM contract
@@ -239,42 +241,6 @@ export function resolveSlideOutlineElements(
 // Paragraph read / write
 // ---------------------------------------------------------------------------
 
-/** One paragraph's segments, split into its display bullet marker and its runs. */
-export interface ParagraphGroup {
-	/** The core-inserted display marker segment, when the paragraph has one. */
-	marker?: TextSegment;
-	/** Everything else: the paragraph's actual runs. */
-	content: TextSegment[];
-}
-
-/**
- * Whether a segment is the display-only bullet marker core inserts on load.
- *
- * Mirrors the save writer's own `isRenderedBulletMarker`: the marker is not
- * authored text, it is a rendering convenience, and letting it into an outline
- * row would show "• Item" in the editable line and then write the glyph back
- * into the deck as literal characters on the next keystroke.
- */
-function isBulletMarker(segment: TextSegment): boolean {
-	const bullet = segment.bulletInfo;
-	if (!bullet) {
-		return false;
-	}
-	if (bullet.autoNumType) {
-		return bullet.paragraphIndex !== undefined && isBulletMarkerSegment(segment);
-	}
-	const marker = bullet.char
-		? `${bullet.char} `
-		: bullet.imageRelId || bullet.imageDataUrl
-			? '\u{1F4CE} '
-			: '• ';
-	return segment.text === marker;
-}
-
-function isParagraphSeparator(segment: TextSegment): boolean {
-	return Boolean(segment.isParagraphBreak) || (segment.text === '\n' && !segment.isLineBreak);
-}
-
 /**
  * Split an element's segments into paragraph groups.
  *
@@ -291,20 +257,7 @@ export function groupElementParagraphs(element: PptxElement): ParagraphGroup[] {
 			content: [{ text, style: { ...style } }],
 		}));
 	}
-	const groups: ParagraphGroup[] = [{ content: [] }];
-	for (const segment of segments) {
-		if (isParagraphSeparator(segment)) {
-			groups.push({ content: [] });
-			continue;
-		}
-		const current = groups[groups.length - 1];
-		if (current.content.length === 0 && current.marker === undefined && isBulletMarker(segment)) {
-			current.marker = segment;
-			continue;
-		}
-		current.content.push(segment);
-	}
-	return groups;
+	return groupSegmentParagraphs(segments);
 }
 
 /**
