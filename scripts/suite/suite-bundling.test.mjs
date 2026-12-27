@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
-import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
+import { AI_SDK_NAMES, chunkFileNames, deferredImports } from './suite-chunks.mjs';
 import { packageSources, sourceOf } from './suite-source.mjs';
 import { suiteWorkers } from './suite-workers.mjs';
 
@@ -187,4 +187,13 @@ test('workers become entries of the page build and preload nothing', () => {
 	assert.deepEqual(resolveFor('suite-assets/shared.js'), []);
 	assert.deepEqual(resolveFor('suite-assets/main.js'), deps);
 	assert.equal(plugin.transform.call(context, 'new Worker(url)', importer), undefined);
+});
+
+test('the suite has every part of the AI SDK that the assistant uses', () => {
+	const folder = join(ROOT, 'src/ui/src/pptx/ai');
+	const used = readdirSync(folder, { recursive: true })
+		.filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+		.flatMap((file) => [...readFileSync(join(folder, file), 'utf8').matchAll(/\bsdk\.(\w+)/g)])
+		.map(([, name]) => name);
+	assert.deepEqual([...new Set(used)].sort(), AI_SDK_NAMES);
 });

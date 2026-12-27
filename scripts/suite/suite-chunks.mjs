@@ -81,3 +81,36 @@ export function withoutUnusedPdfParts() {
 		},
 	};
 }
+
+/** What the assistant uses of the AI SDK (`sdk.x` in `src/ui/src/pptx/ai`, which a test compares). */
+export const AI_SDK_NAMES = [
+	'AbstractChat',
+	'DefaultChatTransport',
+	'DirectChatTransport',
+	'ToolLoopAgent',
+	'lastAssistantMessageIsCompleteWithToolCalls',
+	'stepCountIs',
+	'tool',
+];
+const AI_SDK = '\0suite-ai-sdk:';
+
+/**
+ * The Vite plugin that leaves the rest of the AI SDK out (its gateway, speech, images, realtime).
+ * The loader imports the package as a whole, since a host may have none, and the bundler then keeps
+ * every export of it.
+ */
+export function onlyUsedAiSdk() {
+	return {
+		name: 'suite-used-ai-sdk',
+		enforce: 'pre',
+		async resolveId(id, importer, options) {
+			if (id !== 'ai' || !/[\\/]pptx[\\/]ai[\\/]loader\.ts$/.test(importer ?? '')) return undefined;
+			const found = await this.resolve(id, importer, { ...options, skipSelf: true });
+			return found ? `${AI_SDK}${found.id}` : undefined;
+		},
+		load(id) {
+			if (!id.startsWith(AI_SDK)) return undefined;
+			return `export { ${AI_SDK_NAMES.join(', ')} } from ${JSON.stringify(id.slice(AI_SDK.length))};`;
+		},
+	};
+}

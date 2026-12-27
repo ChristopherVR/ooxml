@@ -8,7 +8,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageSources } from './suite-source.mjs';
 import { suiteWorkers } from './suite-workers.mjs';
-import { chunkFileNames, deferredImports, withoutUnusedPdfParts } from './suite-chunks.mjs';
+import {
+	chunkFileNames,
+	deferredImports,
+	onlyUsedAiSdk,
+	withoutUnusedPdfParts,
+} from './suite-chunks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -32,7 +37,13 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 		root: join(ROOT, 'viewers/office-suite/src'),
 		base: './',
 		publicDir: false,
-		plugins: [packageSources(ROOT), workers.plugin, deferredImports(), withoutUnusedPdfParts()],
+		plugins: [
+			packageSources(ROOT),
+			workers.plugin,
+			deferredImports(),
+			withoutUnusedPdfParts(),
+			onlyUsedAiSdk(),
+		],
 		resolve: {
 			alias: [
 				{
