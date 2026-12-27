@@ -15,6 +15,28 @@ const LETTER_OR_DIGIT = /[\p{L}\p{Nd}\u200e\u200f\u061c]/u;
 const markOf = (letter: string) =>
 	ARABIC_LETTER.test(letter) ? ARABIC : needsBidi(letter) ? RIGHT_TO_LEFT : LEFT_TO_RIGHT;
 
+/** A language of right-to-left letters (`a:rPr/@lang`). */
+const RIGHT_TO_LEFT_LANGUAGE = /^(?:ar|ckb|dv|fa|he|iw|ks|prs|ps|sd|syr|ug|ur|yi)(?:-|$)/i;
+const inRightToLeft = (run: TextSegment | undefined) =>
+	RIGHT_TO_LEFT_LANGUAGE.test(run?.style.language ?? '');
+
+const letters = (text: string) => text.replace(/\s/g, '').length;
+
+/** How many characters of `source`, spaces aside, stand before each of its line breaks. */
+function breaksOf(source: readonly TextSegment[]): Set<number> {
+	const breaks = new Set<number>();
+	let count = 0;
+	for (const { text, isLineBreak } of source) {
+		if (isLineBreak) breaks.add(count);
+		else
+			for (const [index, part] of text.split('\n').entries()) {
+				if (index) breaks.add(count);
+				count += letters(part);
+			}
+	}
+	return breaks;
+}
+
 const textOf = (line: readonly TextSegment[]) => line.map(({ text }) => text).join('');
 
 /** An invisible run: without a size, it takes no room and has no say in the height of its line. */
@@ -25,8 +47,16 @@ const markRun = (text: string): TextSegment => ({ text, style: { fontSize: 0 } }
  * line. The direction of a sign or a number at its start or end can depend on the letters of the
  * lines beside it ("hello," before a line break stays "hello," in a right-to-left paragraph). Where
  * it does, an invisible direction mark stands in for the nearest letter there.
+ *
+ * PowerPoint 16 does not look across a line break from a sign whose run is in Hebrew, Arabic or
+ * another right-to-left language: the comma of such a "hello," stands at the left. `source` holds
+ * the runs the lines were broken from, which tell a line break from a line that was full.
  */
-export function markLineDirections(lines: TextSegment[][], rtl: boolean): void {
+export function markLineDirections(
+	lines: TextSegment[][],
+	rtl: boolean,
+	source: readonly TextSegment[] = [],
+): void {
 	const texts = lines.map(textOf);
 	if (lines.length < 2 || (!rtl && !texts.some(needsBidi))) return;
 	const base = rtl ? 'rtl' : 'ltr';
@@ -48,17 +78,24 @@ export function markLineDirections(lines: TextSegment[][], rtl: boolean): void {
 		after[index] = next;
 		next = LETTER_OR_DIGIT.exec(texts[index]!)?.[0] ?? next;
 	}
+	const breaks = breaksOf(source);
+	let count = 0;
+	let broken = false;
 	let at = 0;
 	for (const [index, line] of lines.entries()) {
 		const text = texts[index]!;
 		const own = bidiLevels(text, base);
 		const differs = own.some((level, unit) => level !== levels[at + unit]);
 		at += text.length + 1;
+		count += letters(text);
+		const alone = broken && inRightToLeft(line[0]);
+		broken = breaks.has(count);
 		if (!differs) continue;
+		const endsAlone = broken && inRightToLeft(line.at(-1));
 		const previous = before[index];
-		if (previous) line.unshift(markRun(markOf(previous)));
+		if (previous && !alone) line.unshift(markRun(markOf(previous)));
 		let following = after[index];
-		if (!following) continue;
+		if (!following || endsAlone) continue;
 		// A number goes with the letters before it: left to right after Latin ones, else like Hebrew.
 		if (!LETTER.test(following)) {
 			const letter = before[index + 1];

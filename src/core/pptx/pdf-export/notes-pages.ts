@@ -158,7 +158,7 @@ export function paintPptxPdfNotes({
 			lineWidth(text, font, fonts),
 		);
 		const styles = lines.map((line) => line[0]?.style);
-		directed?.markLineDirections(lines, rtl);
+		directed?.markLineDirections(lines, rtl, segments);
 		return lines.map((line, index) => ({ line, rtl, paragraph: styles[index] }));
 	});
 	const layout = lines.map(({ line, rtl, paragraph }) => {

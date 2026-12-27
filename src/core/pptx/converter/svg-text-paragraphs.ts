@@ -72,7 +72,9 @@ interface Options {
 	/** Text follows a long marker directly, not from the next tab stop. */
 	stacked?: boolean | undefined;
 	/** Tells lines of right-to-left text what stands beside them (`svg-line-direction.ts`). */
-	markDirections?: ((lines: TextSegment[][], rtl: boolean) => void) | undefined;
+	markDirections?:
+		| ((lines: TextSegment[][], rtl: boolean, source: readonly TextSegment[]) => void)
+		| undefined;
 }
 
 /** PowerPoint's implicit DrawingML text tab interval, in slide pixels. */
@@ -171,7 +173,7 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 				latinLineBreak: own?.latinLineBreak ?? body?.latinLineBreak,
 			}),
 		});
-		options.markDirections?.(lines, rtl);
+		options.markDirections?.(lines, rtl, prepared);
 		const props = resolveParagraphSpacingProperties(own, body, carrier?.paragraphLevel);
 		const applyEdgeSpacing = body?.spaceFirstLastParagraph === true;
 		return lines.map((runs, index) => {

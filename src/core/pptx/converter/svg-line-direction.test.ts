@@ -20,6 +20,33 @@ describe('the direction marks of broken lines', () => {
 		expect(marked([`(${ALEF}`, `${BEH})`], false)[0]!.at(-1)!.style.fontSize ?? 0).toBe(0);
 	});
 
+	it('keeps to the line at a break after a sign in a right-to-left language', () => {
+		// As PowerPoint 16 draws it; a line that was full goes by the paragraph in every language.
+		const ends = (language: string | undefined, isLineBreak: true | undefined) => {
+			const style = language ? { language } : {};
+			const lines = [[run('hello,', style)], [run('world', style)]];
+			const between = { ...run(isLineBreak ? '\n' : ' ', style), isLineBreak };
+			markLineDirections(lines, true, [lines[0]![0]!, between, lines[1]![0]!]);
+			return lines.map(textOf);
+		};
+		for (const language of ['he-IL', 'ar-SA', 'fa-IR'])
+			expect(ends(language, true), language).toEqual(['hello,', 'world']);
+		for (const language of ['en-US', undefined])
+			expect(ends(language, true), language).toEqual(['hello,\u200e', 'world']);
+		expect(ends('he-IL', undefined)).toEqual(['hello,\u200e', 'world']);
+	});
+
+	it('asks the run of the sign for its language', () => {
+		const broken = (first: string, last: string) => {
+			const line = [run('abc', { language: first }), run(',', { language: last })];
+			const source = [...line, { ...run('\n'), isLineBreak: true as const }, run('def')];
+			markLineDirections([line, [run('def')]], true, source);
+			return textOf(line);
+		};
+		expect(broken('en-US', 'he-IL')).toBe('abc,');
+		expect(broken('he-IL', 'en-US')).toBe('abc,\u200e');
+	});
+
 	it('gives a number the letters before it', () => {
 		// After an Arabic letter a number and its signs are Arabic, on the next line too.
 		expect(textOf(marked([BEH, '1+2'], false)[1]!)).toBe('\u061c1+2');
