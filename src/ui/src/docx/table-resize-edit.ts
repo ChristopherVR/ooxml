@@ -3,6 +3,7 @@
 // shared document too, and Track Changes records one formatting change of the table.
 import type { Table } from 'ooxml-core/docx';
 import {
+	isSharedDocument,
 	RESTRUCTURE_TABLE_META,
 	type ColumnDragMode,
 	type MovedColumnEdge,
@@ -112,9 +113,16 @@ function assign(tr: Transaction, pos: number, node: ProseMirrorNode, attrs: obje
 }
 
 /** Dispatches as one undo step; false when the document refused it. */
-function commit(view: EditorView, tr: Transaction, { table }: TableAt): boolean {
+function commit(view: EditorView, tr: Transaction, { table, tablePos }: TableAt): boolean {
 	const before = view.state.doc;
-	if (table.attrs.structureEditable === false) tr.setMeta(RESTRUCTURE_TABLE_META, true);
+	const isLocked = (node: ProseMirrorNode) => node.attrs.structureEditable === false;
+	// A table pasted into a cell of a table with merged cells changes that table too.
+	const $table = before.resolve(tablePos);
+	const inLocked = Array.from({ length: $table.depth }, (_, at) => $table.node(at + 1)).some(
+		isLocked,
+	);
+	if (isLocked(table) || (inLocked && !isSharedDocument(view.state)))
+		tr.setMeta(RESTRUCTURE_TABLE_META, true);
 	dispatchTableEdit(view, tr);
 	return !tr.docChanged || view.state.doc !== before;
 }

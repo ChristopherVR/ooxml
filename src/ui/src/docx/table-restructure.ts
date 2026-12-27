@@ -41,6 +41,14 @@ export const gridOf = (table: ProseMirrorNode): number[] | undefined => {
 	}
 };
 
+/** What names a cell in the model: the id of its first paragraph, also in a cell pasted since. */
+export const cellKeyOf = (cell: ProseMirrorNode): string =>
+	String(
+		cell.attrs.sourceCellKey ||
+			cell.children.find(({ type }) => type.name === 'paragraph')?.attrs.id ||
+			'',
+	);
+
 /** The slots of each row of a table node, left to right. */
 export function slotsOf(table: ProseMirrorNode): Slot[][] {
 	const pending = new Map<number, Slot[]>();
@@ -64,7 +72,7 @@ export function slotsOf(table: ProseMirrorNode): Slot[][] {
 			const cell = cells[next++];
 			if (!cell) break;
 			const span = Number(cell.attrs.colspan) || 1;
-			const key = String(cell.attrs.sourceCellKey || cell.firstChild?.attrs.id || '');
+			const key = cellKeyOf(cell);
 			slots.push({ row: r, col, span, cell, offset: 0, key });
 			// No further than the table goes, whatever a co-author's editor says.
 			const rowspan = Math.min(Number(cell.attrs.rowspan) || 1, table.childCount - r);
@@ -222,14 +230,16 @@ export function nodeFromResult(
 			const keys = continuationsOf(grid, entry).map((c) => c.cell.paragraphs[0]?.id ?? '');
 			const ids = model.paragraphs.map((p) => p.id);
 			const source = ids.map((id) => cellOf.get(id)).find(Boolean);
+			const lead = source?.children.find((child) => child.type.name === 'paragraph');
 			const attrs: Record<string, unknown> = {
 				...(source?.attrs ?? {}),
-				sourceCellKey: ids.includes(String(source?.firstChild?.attrs.id))
+				sourceCellKey: ids.includes(String(lead?.attrs.id))
 					? source?.attrs.sourceCellKey || ids[0] || ''
 					: ids[0] || '',
 				colspan: entry.span,
 				rowspan,
 				widthTwips: model.widthTwips ?? null,
+				...(model.widthTwips !== undefined && { widthPercent: null }),
 				continueKeys: keys.length ? JSON.stringify(keys) : null,
 			};
 			if (!source) {
@@ -250,7 +260,6 @@ export function nodeFromResult(
 			const wanted = new Set(ids);
 			// A split deals the paragraphs out over several cells. What else the source holds (a nested
 			// table) goes with its first paragraph, into one of them.
-			const lead = source?.children.find((child) => child.type.name === 'paragraph');
 			const first = lead !== undefined && wanted.has(String(lead.attrs.id));
 			source?.forEach((child) => {
 				if (child.type.name === 'paragraph' ? wanted.has(String(child.attrs.id)) : first)

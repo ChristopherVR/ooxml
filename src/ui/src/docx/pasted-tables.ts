@@ -18,7 +18,7 @@ import {
 	tableCellViews,
 } from 'ooxml-core/docx/ui';
 import { Fragment, Slice, type Node } from 'prosemirror-model';
-import type { Selection } from 'prosemirror-state';
+import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cellFormatAttrs, rowFormatAttrs, tableFormatAttrs } from './table-model-adapter';
 import { cellData, spanOf, tableData } from './table-clipboard';
@@ -133,30 +133,40 @@ export function settlePastedTables(
 }
 
 /**
- * Pastes a table or paragraphs into a cell of a table with merged cells, which takes no new blocks
- * from a plain edit: false leaves the paste to the editor. Others may be editing the cells of a shared table.
+ * Pastes a table, or paragraphs where the table has merged cells, into a cell: false leaves the paste
+ * to the editor. That would put a table which starts the slice outside of the cell and take the
+ * cell away, and may add nothing to a table with merged cells. In a shared document others may be
+ * editing those.
  */
 export function pasteBlocksInCell(view: EditorView, slice: Slice): boolean {
 	const { state } = view;
 	const { $from, $to } = state.selection;
-	const depth = $from.sharedDepth($to.pos);
-	const locked = Array.from({ length: depth + 1 }, (_, level) => $from.node(level)).some(
-		({ type, attrs }) => type.name === 'table' && attrs.structureEditable === false,
-	);
+	const around = Array.from({ length: $from.sharedDepth($to.pos) + 1 }, (_, at) => $from.node(at));
+	const parts = around.map(({ type }) => type.name).filter((name) => name.startsWith('table'));
+	const inCell = parts.at(-1) === 'tableCell';
+	const isTable = ({ type }: Node) => type.name === 'table';
+	const { content: children } = slice.content;
+	const locked = around.some((node) => isTable(node) && node.attrs.structureEditable === false);
 	if (
-		!locked ||
-		!$from.node(depth).inlineContent ||
-		isSharedDocument(state) ||
-		(slice.content.childCount < 2 && slice.content.firstChild?.type.name !== 'table')
+		!inCell ||
+		!$from.parent.inlineContent ||
+		!$to.parent.inlineContent ||
+		!(children.some(isTable) || (locked && children.length > 1)) ||
+		(locked && isSharedDocument(state))
 	)
 		return false;
-	view.dispatch(
-		state.tr
-			.replaceSelection(slice)
-			.scrollIntoView()
-			.setMeta(RESTRUCTURE_TABLE_META, true)
-			.setMeta('paste', true)
-			.setMeta('uiEvent', 'paste'),
-	);
+	const { tr } = state;
+	// A table at the start of a paragraph leaves no empty one before it.
+	const before = isTable(children[0]!) && !$from.parentOffset ? $from.before() : $from.pos;
+	const empty = $from.pos === $to.pos;
+	if (empty && before < $from.pos && !slice.openEnd) tr.insert(before, slice.content);
+	else tr.replace(before, $to.pos, slice);
+	const end = tr.doc.resolve(tr.mapping.map($to.pos));
+	tr.setSelection(Selection.near(end, end.parent.inlineContent ? 1 : -1))
+		.scrollIntoView()
+		.setMeta('paste', true)
+		.setMeta('uiEvent', 'paste');
+	if (locked) tr.setMeta(RESTRUCTURE_TABLE_META, true);
+	view.dispatch(tr);
 	return true;
 }

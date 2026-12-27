@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { docx } from '../../../core/docx/test-support/compare-docs';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { readBytes } from './picture-commands';
+import { executeTableCommand } from './table-commands';
 
 registerDocxEditor();
 afterEach(() => document.body.replaceChildren());
@@ -101,6 +102,20 @@ describe('where a pasted table goes', () => {
 		expect((await saved(editor)).table.rows[1]![1]!.paragraphs).toHaveLength(2);
 	});
 
+	it.each([
+		['a plain table', TABLE.replaceAll(/<w:vMerge[^>]*>/g, ''), 'one'],
+		['a table with merged cells', TABLE, 'one'],
+	])('stays in the cell at the start of the first one of %s', async (_name, table, first) => {
+		const { view, editor } = await open(table + p('end'));
+		select(view, first, first, 0, 0);
+		paste(view, PLAIN);
+		expect(view.state.doc.childCount).toBe(2);
+		const [row] = view.state.doc.firstChild!.children;
+		expect(shape(row!.firstChild!)).toEqual([[['1', '2']], 'one']);
+		expect(view.state.selection.$from.parent.textContent).toBe('one');
+		expect((await saved(editor)).xml.match(/<w:tbl>/g)).toHaveLength(2);
+	});
+
 	it('pastes text cut from within one cell as text', async () => {
 		const { view } = await open(TABLE + p('abcd'));
 		select(view, 'three', 'three', 1, 3);
@@ -187,6 +202,38 @@ it('saves a table with cells merged down in both columns', async () => {
 		['restart', undefined, 'restart'],
 		['continue', undefined, 'continue'],
 	]);
+});
+
+it.each(['a', 'd'])(
+	'saves what is typed into cell %s of a table with merged cells',
+	async (text) => {
+		const { editor, view } = await open(p('end'));
+		select(view, 'end', 'end', 0, 0);
+		paste(view, '<table><tr><td rowspan=2>a</td><td>b</td></tr><tr><td>d</td></tr></table>');
+		for (const typed of ['1', '2']) {
+			select(view, text, text, text.length);
+			view.dispatch(view.state.tr.insertText(typed));
+			text += typed;
+			const { table } = await saved(editor);
+			expect(
+				table.rows.flat().flatMap((each) => each.paragraphs[0]!.runs.map((run) => run.text)),
+			).toContain(text);
+		}
+	},
+);
+
+it('ends every cell with a paragraph, also one that ends with a table on the page', async () => {
+	const { editor, view } = await open(p('end'));
+	select(view, 'end', 'end', 0, 0);
+	paste(
+		view,
+		'<table><tr><td>a<table><tr><td>in</td></tr></table></td><td rowspan=2>b</td></tr><tr><td>c</td></tr></table>',
+	);
+	select(view, 'c', 'c', 1);
+	expect(executeTableCommand(view, 'rowAfter')).toBe(true);
+	const { xml, table } = await saved(editor);
+	expect(xml).not.toContain('</w:tbl></w:tc>');
+	expect(table.rows).toHaveLength(3);
 });
 
 it('takes only known properties from the slice a page says to be ours', async () => {

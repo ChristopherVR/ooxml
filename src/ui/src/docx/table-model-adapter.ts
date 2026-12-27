@@ -36,7 +36,7 @@ import {
 	tablesInCells,
 	type NestedConverter,
 } from './table-restructure-convert';
-import { gridOf, keysOf } from './table-restructure';
+import { cellKeyOf, gridOf, keysOf } from './table-restructure';
 import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
@@ -318,7 +318,8 @@ export function convertSimpleTable(
 			};
 			setCellContent(target, cell, convertParagraph, convertNested, known);
 			cells.push(target);
-			if (cell.attrs.shadingEdited) {
+			// A cell that an undo brought back has no source: what the editor holds is all there is.
+			if (cell.attrs.shadingEdited || (!source && cell.attrs.directShadingFill)) {
 				delete target.shadingThemeFill;
 				delete target.percentageShading;
 				target.shadingFill = String(cell.attrs.directShadingFill);
@@ -359,7 +360,7 @@ export function convertMergedTable(
 	});
 	node.forEach((row) =>
 		row.forEach((cellNode) => {
-			const target = cellByKey.get(String(cellNode.attrs.sourceCellKey || ''));
+			const target = cellByKey.get(cellKeyOf(cellNode));
 			if (!target) return;
 			setCellContent(target, cellNode, convertParagraph, convertNested, known);
 			const borders = editedBorders(cellNode);
