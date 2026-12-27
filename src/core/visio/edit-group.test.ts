@@ -297,6 +297,30 @@ describe('group-shapes and ungroup-shape', () => {
 			await expect(editVsdx(await layered(1), [edit])).rejects.toThrow(/locked layer/);
 	});
 
+	it('keeps a group together while anything in it is on a locked layer, as Visio does', async () => {
+		const nested = (lock: number) =>
+			fixture({
+				pages: [
+					{
+						id: '0',
+						pageCells: `<Section N="Layer"><Row IX="0">${cell('Name', 'Plan')}${cell('Lock', lock)}</Row></Section>`,
+						contents: `<Shapes>${shape('5', groupCells + `<Shapes>${shape('6', groupCells + `<Shapes>${box('7', 1, 1, 1, 1, cell('LayerMember', '0'))}</Shapes>`, 'Type="Group"')}</Shapes>`, 'Type="Group"')}${box('1', 6, 6, 1, 1)}</Shapes>`,
+					},
+				],
+			});
+		const apart = { type: 'ungroup-shape', pageId: '0', shapeId: '5' } as const;
+		const together = {
+			type: 'group-shapes',
+			pageId: '0',
+			shapeId: '9',
+			memberIds: ['5', '1'],
+		} as const;
+		await expect(editVsdx(await nested(1), [apart])).rejects.toThrow(/locked layer/);
+		await expect(editVsdx(await nested(0), [apart])).resolves.toBeDefined();
+		// Visio does put such a group in another one.
+		await expect(editVsdx(await nested(1), [together])).resolves.toBeDefined();
+	});
+
 	it('validates command shape', async () => {
 		const source = await three();
 		for (const memberIds of [['1'], ['1', '1'], ['1', '9'], ['01', '2']])

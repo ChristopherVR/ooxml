@@ -133,19 +133,26 @@ async function memberTemplate(shape: Element, template: MasterTemplate): Promise
 	}
 }
 
-/** Visio selects nothing on a locked layer, so such a shape is not grouped and such a group kept. */
+/**
+ * Visio selects nothing on a locked layer, so such a shape is not grouped. A group is kept while
+ * anything in it is on one.
+ */
 async function assertGroupingLayersUnlocked(
 	pkg: VisioPackage,
 	roots: ReadonlyMap<string, Element>,
 	command: VisioGroupEdit,
 ): Promise<void> {
 	const root = roots.get(command.pageId);
-	const ids = new Set(command.type === 'group-shapes' ? command.memberIds : [command.shapeId]);
+	const apart = command.type === 'ungroup-shape';
+	const ids = new Set(apart ? [command.shapeId] : command.memberIds);
 	const memberships = new Set<string>();
-	for (const shape of root ? children(children(root, 'Shapes')[0], 'Shape') : []) {
-		if (!ids.has(attribute(shape, 'ID') ?? '')) continue;
+	const pending = (root ? children(children(root, 'Shapes')[0], 'Shape') : []).filter((shape) =>
+		ids.has(attribute(shape, 'ID') ?? ''),
+	);
+	for (const shape of pending) {
 		const layers = children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'LayerMember');
 		memberships.add(attribute(layers, 'V') ?? '');
+		if (apart) pending.push(...children(children(shape, 'Shapes')[0], 'Shape'));
 	}
 	for (const membership of memberships)
 		await assertInstanceLayersUnlocked(pkg, command.pageId, membership);
