@@ -141,7 +141,6 @@ import {
 } from 'ooxml-core/visio/ui';
 import { registerViewerControls } from './office-ui';
 import { exportPageSvg, type SvgExportOptions, type SvgExportResult } from './export-svg';
-import { exportPagePng } from './viewer-export';
 import { pdfOptionsFor } from './viewer-pdf-options';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
@@ -784,9 +783,11 @@ export class VisioViewerElement extends BaseElement {
 				const { document: model, pageIndex } = this.controller.state;
 				if (!model) throw new Error('Open a drawing before exporting.');
 				const doc = this.ownerDocument;
-				if (format === 'png')
+				// What writes a file loads on first use, so opening a drawing never downloads it.
+				if (format === 'png') {
+					const { exportPagePng } = await import('./viewer-export');
 					return { blob: await exportPagePng(doc, model, pageIndex), pageIndex };
-				// The PDF writer loads on first use, so opening a drawing never downloads it.
+				}
 				const { exportDocumentPdfDetailed } = await import('./viewer-pdf');
 				const result = await exportDocumentPdfDetailed(doc, model, {
 					...pdfOptionsFor(choice ?? { scope: 'all' }, pageIndex),
