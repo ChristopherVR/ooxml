@@ -8,6 +8,11 @@ ignored it, so condensed text was too wide and wrapped too early.
 - Lines break by the scaled widths (64 random combinations of font, size, scale, spacing and alignment).
 - `Letterspace` between the letters and the positions of tab stops are not scaled.
 - A bullet has the scale of the first letter of its paragraph.
+- A file can hold a scale from 0 to 6.5535. With 0 the letters have no width; a negative or larger scale counts as 1.
+- An underline below raised letters and those beside them is one straight line, whatever their scales.
+- A line that mixes directions is ordered from the direction of its paragraph, not from its first letter, and digits
+  go with the words that run from the left. Without right-to-left letters the order never changes. Compared in 7 texts at
+  60%, 100% and 160% in both directions; Visio leaves out some spaces between the directions, the renderer keeps them.
 
 ![Visio 16, the renderer before the fix and after it](character-scale-native.png)
 

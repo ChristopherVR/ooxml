@@ -2282,8 +2282,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
       of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
       inner shadows are left out. A hatched fill casts an even shadow, where Visio casts the hatch
-      itself in the shadow color. A group whose `DisplayMode` comes from a style draws its own
-      geometry behind its members, not in front. A line gradient that is on without stops of its own is drawn in the line color, where
+      itself in the shadow color. A group that takes another `DisplayMode` than 2 from
+      a style is drawn as if it had 2: its own geometry and text in front of its members. A line gradient that is on without stops of its own is drawn in the line color, where
       Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
       a PDF, a blurred member shadow inside a group's shadow has a hard edge.
 
@@ -2365,8 +2365,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       filled in its hole here, in the view and in every export; Visio 16 leaves it open. The renderer fills each
       section by itself.
 
-- [ ] **P3** The text of a Visio group that is flipped vertically is upside down here; Visio 16 keeps it
-      upright. A bevel lacks the bright line Visio paints along the top edge. Both are recorded in
+- [ ] **P3** A bevel in Visio lacks the bright line Visio 16 paints along the top edge, recorded in
       `group-effects-edges-native.png`.
 
 - [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
@@ -2406,28 +2405,34 @@ installed Visio 16 build is used to check that saved files open without repair.
       the bevel's light out and reports it. Firefox and Safari were not compared.
 
 - [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16
-      (`text-lines-native.test.ts`), measured with browser fonts, so a missing font still breaks
-      lines elsewhere, and text can run past its saved text-box height, which the viewer reports.
-      Open: the width of a bullet and the tab after it are ignored, so a bulleted paragraph breaks
-      at other words and its first line can be drawn over the bullet; Thai text breaks between the
+      (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where
+      a font is drawn in another than Visio's (a missing one on a system with neither Calibri nor Carlito),
+      and text can run past its saved text-box height, which the viewer reports.
+      Open: Helvetica, Times, Courier and MS Sans Serif, which Visio draws in Calibri where they are not
+      installed, are drawn in Arial, Times New Roman and so on by a browser on Windows, which takes these
+      names for its own fonts before it looks at the list, and Aptos Serif, Aptos Mono and missing Chinese,
+      Japanese and Korean fonts draw Latin letters in their substitutes; in a PDF without fonts from the host, a
+      missing font is drawn in Helvetica, Times or Courier by its name, with its lines broken for Calibri; Carlito
+      is not among the fonts requested for a missing font when font downloads are on; the bullet and
+      the tab stops of a right-to-left line with tabs are misplaced; text flipped in a shape with vertical text
+      (`TextDirection`) was not compared; overlines and double underlines
+      (`Char.Overline`, `Char.DblUnderline`) are not drawn as such; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
-      the lines of a justified paragraph with tabs are not stretched, and tabs in a right-to-left
-      paragraph are not checked; a line that mixes fonts has Visio's height only with the common
+      the lines of a justified or distributed paragraph with tabs are not stretched; a line that mixes fonts has Visio's height only with the common
       fonts of Windows and Office listed in `visio-font-measures.generated.ts`: with any other font Visio's
       line is up to 18% higher; so it is by up to 13% where a symbol (such as U+203B, U+2163, U+25C6 or
       U+25A0) comes from the Asian font because the font of the text lacks it, by up to 3% where it, an
       emoji or a Thai letter comes from another font, and by 1 to 4% beside a bullet, whose font does
-      not count here; Chinese, Japanese and Korean letters count with the font Visio picks, but
+      not count here unless it is larger than the text; Chinese, Japanese and Korean letters count with the font Visio picks, but
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
       SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
-      a font that is not listed have the size and offsets of Arial; an underline below
+      a font that is installed but not listed have the size and offsets of Calibri; an underline below
       raised letters and those beside them is not one straight line where the line is distributed or has
       right-to-left letters, and is up to 0.8 pt off where they have several sizes; a strikethrough
       through letters of several fonts is not in steps, and is about 2 pt too high for Arial at 30 pt;
-      initial capitals start a word after a curly apostrophe, an underscore or a combining accent; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
-      a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
-      and UML class shapes); and in a left-to-right paragraph Visio puts Hebrew words in order from
-      the left, where the browser runs them from the right.
+      initial capitals start a word after a curly apostrophe, an underscore or a combining accent; and Visio orders a line of mixed directions from the
+      direction of its paragraph, where the browser goes by its first letter unless the line mixes character
+      scales, so Hebrew words in a left-to-right paragraph run from the right here.
 - [ ] **P3** Somebody who joins a shared Visio drawing whose master part names have gaps can get
       masters under names its pages do not use.
 
