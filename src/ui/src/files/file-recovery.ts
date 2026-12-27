@@ -1,7 +1,7 @@
 import type { DocumentStorage } from 'ooxml-core/embedding';
 import { createRecoveryScheduler } from '../recovery-scheduler';
 import type { OfficeOptionValues } from '../dialog/options-dialog';
-import type { RecoverDialog } from './recover-dialog';
+import { RecoverDialog } from './recover-dialog';
 import { DEFAULT_RECOVERY_OPTIONS, recoverMinutes } from './recovery-options';
 import type { RestoredCopy } from './restored-save';
 import {
@@ -274,14 +274,6 @@ export class FileRecovery {
 			return;
 		}
 		if (!current() || !root) return;
-		const loaded = await import('./recover-dialog').catch(() => undefined);
-		if (!current()) return;
-		if (!loaded) {
-			// The copy is kept: nothing replaces one that was not offered.
-			this.host.report(this.host.t('Reopen the file to restore the recovery copy.'), true);
-			return;
-		}
-		const { RecoverDialog } = loaded;
 		this.#dialog ??= new RecoverDialog(
 			root,
 			this.host.report,
