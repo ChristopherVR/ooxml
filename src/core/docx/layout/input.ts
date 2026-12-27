@@ -295,6 +295,8 @@ export interface LayoutNote {
 	paragraphs: LayoutParagraph[];
 	/** Ordered story content when the note includes tables. */
 	blocks?: LayoutBlock[];
+	/** Space after and space before add up between the note's paragraphs. */
+	addParagraphSpacing?: true;
 }
 
 export type ParagraphAlign = 'left' | 'center' | 'right' | 'justify';

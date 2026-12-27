@@ -116,9 +116,9 @@ import {
 	endnoteGroups,
 	endnoteSections,
 	endnotesAtSectionEnds,
+	footnotesByParagraph,
 	noteLabels,
 	notesInReferenceOrder,
-	paragraphFootnotes,
 } from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
@@ -522,6 +522,12 @@ export function adaptDocumentModel(
 		return { formatting, family, color };
 	}
 	const noteLabel = noteLabels(visibleModel);
+	const paragraphFootnotes = footnotesByParagraph(
+		visibleModel,
+		noteLabel,
+		adaptFootnoteBlock,
+		addParagraphSpacing,
+	);
 	function adaptRunWithFormatting(
 		run: TextRun,
 		paragraphStyleId: string | undefined,
@@ -1053,10 +1059,7 @@ export function adaptDocumentModel(
 				),
 		);
 		const visible = visibleReviewParagraph(paragraph, reviewMode);
-		const footnotes =
-			markLabel === undefined
-				? paragraphFootnotes(visible, visibleModel, noteLabel, adaptFootnoteBlock)
-				: [];
+		const footnotes = markLabel === undefined ? paragraphFootnotes(visible) : [];
 		const { betweenBorder, ...box } = paragraphBox(resolved, model.theme);
 		const edges = blockTags.get(paragraph);
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;

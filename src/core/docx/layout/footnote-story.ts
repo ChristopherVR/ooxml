@@ -15,8 +15,19 @@ export function layoutFootnoteStory(
 	report: (message: string) => void,
 	starts?: ReadonlyMap<string, TokenPosition>,
 ): LayoutFootnoteBox {
+	const stackOf = (paragraphs: LayoutParagraph[]) =>
+		stackParagraphs(
+			paragraphs,
+			widthPx,
+			measurer,
+			report,
+			0,
+			starts,
+			undefined,
+			note.addParagraphSpacing,
+		);
 	if (!note.blocks) {
-		const stack = stackParagraphs(note.paragraphs, widthPx, measurer, report, 0, starts);
+		const stack = stackOf(note.paragraphs);
 		const paragraphs = markWidowControl(stack.boxes, note.paragraphs);
 		return { id: note.id, yPx: 0, heightPx: stack.heightPx, paragraphs };
 	}
@@ -35,7 +46,7 @@ export function layoutFootnoteStory(
 	let pending: LayoutParagraph[] = [];
 	const flush = () => {
 		if (!pending.length) return;
-		const stack = stackParagraphs(pending, widthPx, measurer, report, 0, starts);
+		const stack = stackOf(pending);
 		let position = 0;
 		for (const [index, paragraph] of markWidowControl(stack.boxes, pending).entries()) {
 			const next = stack.boxes[index + 1]?.yPx ?? stack.heightPx;

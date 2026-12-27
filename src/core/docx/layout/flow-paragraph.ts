@@ -311,9 +311,15 @@ export function placeParagraph(
 			// margin too: unlike the space after, they cannot run past it (#389).
 			const insetTop = opensFrame() ? layout.insetTopPx : 0;
 			const insetBottom = i === layout.lines.length - 1 ? layout.insetBottomPx : 0;
-			// Overhang at a trial limit can admit a line that makes the balancing trial fail.
+			// Overhang at a trial limit can admit a line that makes the balancing trial fail. In mode 15
+			// the extra space may not run into the notes, as the space after may not (Word 16, 15 of 60
+			// note heights under text of 1.08 to 2 lines).
 			const overhang =
-				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
+				line.extraBelowPx &&
+				!insetBottom &&
+				lineHeight(line, i) &&
+				cursor.allowsLineSpacingOverhang &&
+				!(placement.spacingAfterAboveNotes && cursor.notesBelowBody)
 					? line.extraBelowPx
 					: 0;
 			// In mode 15 the final space after must fit above a note area too; only the bottom margin

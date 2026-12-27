@@ -138,7 +138,12 @@ export class SectionFlow {
 					new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph])),
 				);
 			const stacked = layoutFootnoteStory(
-				{ id: source.id, paragraphs, ...(blocks ? { blocks } : {}) },
+				{
+					id: source.id,
+					paragraphs,
+					...(blocks ? { blocks } : {}),
+					...(source.addParagraphSpacing ? { addParagraphSpacing: true as const } : {}),
+				},
 				width,
 				measurer,
 				note,

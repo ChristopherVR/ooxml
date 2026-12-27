@@ -8,6 +8,7 @@ import {
 } from '../index';
 import { noteReferencesInOrder } from '../notes';
 import type { LayoutBlock, LayoutNote } from './input';
+import { noteStorySpacing } from './note-spacing';
 
 type NoteKind = 'footnote' | 'endnote';
 type AdaptNoteBlock = (block: Block, label: string) => LayoutBlock;
@@ -59,26 +60,43 @@ function adaptNote(note: Note, label: string, adaptBlock: AdaptNoteBlock): Layou
 }
 
 /** The footnotes a paragraph references, laid out at the bottom of the page it starts on. */
-export function paragraphFootnotes(
-	paragraph: Paragraph,
+export function footnotesByParagraph(
 	model: DocumentModel,
 	label: (kind: NoteKind, id: string) => string,
 	adaptBlock: AdaptNoteBlock,
-): LayoutNote[] {
-	const notes: LayoutNote[] = [];
-	for (const run of paragraph.runs) {
-		const reference = run.noteReference;
-		if (reference?.kind !== 'footnote') continue;
-		const note = model.footnotes?.find((item) => item.id === reference.id);
-		if (!note) continue;
-		const blocks = adaptNote(note, label('footnote', note.id), adaptBlock);
-		notes.push({
-			id: note.id,
-			paragraphs: blocks.filter((block) => block.kind === 'paragraph'),
-			...(blocks.some((block) => block.kind === 'table') ? { blocks } : {}),
+	addParagraphSpacing: boolean,
+): (paragraph: Paragraph) => LayoutNote[] {
+	let ordered: Note[] | undefined;
+	const adapted = new Map<Note, LayoutBlock[]>();
+	const blocksOf = (note: Note | undefined): LayoutBlock[] | undefined => {
+		if (!note) return undefined;
+		let blocks = adapted.get(note);
+		if (!blocks)
+			adapted.set(note, (blocks = adaptNote(note, label('footnote', note.id), adaptBlock)));
+		return blocks;
+	};
+	return (paragraph) =>
+		paragraph.runs.flatMap(({ noteReference: reference }): LayoutNote[] => {
+			if (reference?.kind !== 'footnote') return [];
+			const note = model.footnotes?.find((item) => item.id === reference.id);
+			if (!note) return [];
+			ordered ??= notesInReferenceOrder(model, 'footnote');
+			const at = ordered.indexOf(note);
+			const blocks = noteStorySpacing(
+				blocksOf(note)!,
+				at > 0 ? blocksOf(ordered[at - 1])?.at(-1) : undefined,
+				at >= 0 ? blocksOf(ordered[at + 1])?.[0] : undefined,
+				addParagraphSpacing,
+			);
+			return [
+				{
+					id: note.id,
+					paragraphs: blocks.filter((block) => block.kind === 'paragraph'),
+					...(blocks.some((block) => block.kind === 'table') ? { blocks } : {}),
+					...(addParagraphSpacing ? { addParagraphSpacing: true as const } : {}),
+				},
+			];
 		});
-	}
-	return notes;
 }
 
 /** The notes of a kind in the order the body references them, each once. */

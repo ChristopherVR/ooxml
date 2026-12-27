@@ -81,6 +81,40 @@ describe('space after the last body paragraph above the notes in mode 15 (R-apre
 	});
 });
 
+// Word 16.0.20625, 180 documents of 1.08 to 2 lines above notes of 12 to 34 pt.
+describe('extra space of multiple line spacing above the notes', () => {
+	// The text of the double-spaced line ends at 160px, its extra space at 180px, past 168px.
+	const double: LayoutParagraph = {
+		kind: 'paragraph',
+		id: 'test',
+		runs: [{ text: 'T' }],
+		lineSpacingTwips: twips(480),
+		lineSpacingRule: 'auto',
+	};
+	const placed = (section: object, notes: boolean, count: number) =>
+		pageOf(
+			layoutSections(
+				{
+					sections: [
+						{ page, ...section, blocks: [reference(notes), lines('body', count), double] },
+					],
+				},
+				measurer,
+			),
+			'test',
+		);
+
+	it('must fit above them in mode 15, but may run past the bottom margin', () => {
+		expect(placed(modern, true, 6)).toBe(1);
+		expect(placed(modern, true, 5)).toBe(0);
+		expect(placed(modern, false, 8)).toBe(0);
+	});
+
+	it('runs into the separator before mode 15', () => {
+		expect(placed({}, true, 6)).toBe(0);
+	});
+});
+
 describe('space after the last body paragraph above the notes before mode 15 (#1095)', () => {
 	it('runs into the note separator', () => {
 		const result = layoutSections(
