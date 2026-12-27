@@ -2,7 +2,11 @@ import { buildXml, type XmlElement } from '../xml/index';
 import { appendSvg, createSvg, setSvgAttributes } from './svg-elements';
 import { WARP_PATH_GENERATORS } from './text-warp-path';
 import { WORD_ART_FONT, type WordArtStyle } from './word-art';
-import { wordArtGradientRadii, type WordArtGradientPaint } from './word-art-gradient';
+import {
+	wordArtGradientLine,
+	wordArtGradientRadii,
+	type WordArtGradientPaint,
+} from './word-art-gradient';
 import { wordArtShadowValues } from './word-art-effects';
 import { wordArtLayout } from './word-art-layout';
 
@@ -39,8 +43,6 @@ export function appendWordArtGradient(
 	{ angle, stops, center }: WordArtGradientPaint,
 	aspect: number,
 ): void {
-	const turn = (angle / 10800000) * Math.PI;
-	const [dx, dy] = [Math.cos(turn) / 2, Math.sin(turn) / 2];
 	const defs = appendSvg(svg, 'defs');
 	let paint: XmlElement;
 	if (center) {
@@ -50,11 +52,10 @@ export function appendWordArtGradient(
 			...{ cx: 0, cy: 0, r: 1 },
 			gradientTransform: `translate(${center.x} ${center.y}) scale(${rx} ${ry})`,
 		});
-	} else
-		paint = appendSvg(defs, 'linearGradient', {
-			id,
-			...{ x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy },
-		});
+	} else {
+		const [x1, y1, x2, y2] = wordArtGradientLine(angle, aspect);
+		paint = appendSvg(defs, 'linearGradient', { id, x1, y1, x2, y2 });
+	}
 	for (const { offset, color, opacity } of stops)
 		appendSvg(paint, 'stop', {
 			offset,

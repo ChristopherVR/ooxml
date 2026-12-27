@@ -259,6 +259,21 @@ export function wordArtGradientRadii(
 	return { rx: radius / aspect, ry: radius };
 }
 
+/**
+ * The ends of a gradient along a line, in parts of the painted box, whose width is `aspect` times its
+ * height. As Word draws it, the angle is that of the page and the outer stops are at two corners.
+ */
+export function wordArtGradientLine(
+	angle: number,
+	aspect: number,
+): [x1: number, y1: number, x2: number, y2: number] {
+	const turn = (angle / 10800000) * Math.PI;
+	const [x, y] = [Math.cos(turn) * aspect, Math.sin(turn)];
+	const half = (Math.abs(x) + Math.abs(y)) / (x * x + y * y) / 2;
+	const at = (value: number) => Math.round((0.5 + value * half) * 1e6) / 1e6 + 0;
+	return [at(-x), at(-y), at(x), at(y)];
+}
+
 export interface GradientPaintSource {
 	/** `RRGGBB`; of a theme colour, what it was in the theme at hand, for callers that know none. */
 	fill: string;

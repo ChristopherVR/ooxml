@@ -6,7 +6,11 @@
  */
 import type { TextBoxContent } from '../index';
 import type { WordArtLayoutLine } from '../../drawingml/index';
-import { wordArtGradientRadii, type WordArtGradientPaint } from '../../drawingml/word-art-gradient';
+import {
+	wordArtGradientLine,
+	wordArtGradientRadii,
+	type WordArtGradientPaint,
+} from '../../drawingml/word-art-gradient';
 import type { GlyphPointMap } from '../../pdf/write/pdf-glyph-outlines';
 import { parsePath, type PathSegment } from '../../pdf/write/pdf-path';
 import { pathSampler, type PathPoint } from '../../pdf/write/pdf-path-sampler';
@@ -113,9 +117,6 @@ export function paintGradient(
 		...gradient.stops,
 		...(end.offset < 1 ? [{ ...end, offset: 1 }] : []),
 	];
-	const angle = (gradient.angle / 10800000) * Math.PI;
-	const dx = Math.cos(angle) / 2;
-	const dy = Math.sin(angle) / 2;
 	const [width, height] = [bounds[2] || 1, bounds[3] || 1];
 	const matrices: PdfShadingMatrices = [
 		...(space ? [space] : []),
@@ -130,7 +131,7 @@ export function paintGradient(
 		{
 			...(center
 				? { kind: 'radial', coords: [0, 0, 0, 0, 0, 1] }
-				: { kind: 'axial', coords: [0.5 - dx, 0.5 - dy, 0.5 + dx, 0.5 + dy] }),
+				: { kind: 'axial', coords: wordArtGradientLine(gradient.angle, width / height) }),
 			stops: stops.map(({ offset, color, opacity = 1 }) => {
 				const { r, g, b } = rgb(color);
 				return { offset, r, g, b, a: opacity };

@@ -8,6 +8,7 @@ import {
 	wordArtSrgb,
 	type WordArtGradientStop,
 	wordArtGradientCss,
+	wordArtGradientLine,
 	wordArtGradientPaint,
 	wordArtOpacity,
 } from './word-art-gradient';
@@ -160,6 +161,25 @@ describe('WordArt gradients', () => {
 		expect(xml).toContain('rotWithShape="1"');
 		expect(xml).toContain('<a:tileRect l="1"/>');
 		expect(xml).not.toContain('scaled');
+	});
+
+	it('runs a slanted gradient from corner to corner at the angle of the page', () => {
+		// Word 16.0.20625 (PDF export): red to blue at 45 degrees over letters of 345 by 113 px. The
+		// share of the way at each place, read from the same colours of a level gradient.
+		const [x1, y1, x2, y2] = wordArtGradientLine(45 * 60000, 345 / 113);
+		const [dx, dy] = [x2 - x1, y2 - y1];
+		const at = (x: number, y: number) => ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy);
+		for (const [x, y, share] of [
+			[0.5, 0.05, 0.39],
+			[0.97, 0.05, 0.74],
+			[0.03, 0.95, 0.25],
+			[0.5, 0.5, 0.5],
+		] as const)
+			expect(Math.abs(at(x, y) - share)).toBeLessThan(0.02);
+		expect(at(0, 0)).toBeCloseTo(0);
+		expect(at(1, 1)).toBeCloseTo(1);
+		expect(wordArtGradientLine(0, 3)).toEqual([0, 0.5, 1, 0.5]);
+		expect(wordArtGradientLine(90 * 60000, 3)).toEqual([0.5, 0, 0.5, 1]);
 	});
 
 	it('paints a path gradient round its focus, in SVG and in CSS', () => {

@@ -13,6 +13,5 @@ text is recorded letter by letter.
 
 _WordArt with styles from Word's own gallery. The yellow handle changes the curve._
 
-Gradients are drawn the way Word fills them, from corner to corner or out from the middle, with their
-transparency, on the page and in the exported PDF. WordArt from Excel can be edited in Excel in the
+Gradients run from corner to corner or in rings from the middle, as in Word, with their transparency, on the page and in the exported PDF. WordArt from Excel can be edited in Excel in the
 same way.

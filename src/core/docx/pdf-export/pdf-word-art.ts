@@ -328,7 +328,6 @@ export function paintWordArt(
 	return true;
 }
 
-/** Turns a text box by its shape's rotation: in this chunk so the export's entry loads one path. */
 /** How WordArt made in Word looks, when its letters have more than a colour. */
 export function officeWordArtLook(
 	content: TextBoxContent | undefined,
@@ -343,6 +342,8 @@ export function officeWordArtLook(
 		: undefined;
 }
 
+/** Turns a text box by its shape's rotation: in this chunk so the export's entry loads one path. */
 export { turnTextBox } from './pdf-text-box-turn';
+
 /** Bends a text box's laid-out lines by its `prstTxWarp`: in this chunk for the same reason. */
 export { canPaintStyledEnvelope, DocxPdfInvisibleText, paintWarpedText } from './pdf-text-warp';
