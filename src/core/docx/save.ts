@@ -45,6 +45,7 @@ import {
 	withNewPartNames,
 } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
+import { withoutLostNotes } from './lost-notes';
 import { writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
 import { releaseDeletedPictures } from './released-pictures';
@@ -330,7 +331,12 @@ export async function saveDocx(
 	// A new document starts without notes, so every note is created along with its part.
 	await applyNoteEdits(
 		zip,
-		model,
+		withoutLostNotes(
+			model,
+			binding?.base,
+			await zip.file(mainPart)!.async('string'),
+			binding?.sourceXml,
+		),
 		binding?.base ?? { ...model, footnotes: [], endnotes: [] },
 		pendingMedia,
 		docPrIds,
