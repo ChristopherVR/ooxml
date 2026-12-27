@@ -58,6 +58,7 @@ import {
 	writeTextDelta,
 } from './collaboration-text-codec';
 import { hasCollaborationTextLease } from './collaboration-text-lease';
+import { sharedTextsOf } from './collaboration-shared-texts';
 import { isYTextEditable, mergeDeltaIntoYText } from './collaboration-text-merge';
 import { at } from '../../../geometry/indexed';
 import { longestIncreasing } from '../../../geometry/longest-increasing';
@@ -439,6 +440,7 @@ export function reconcileSlidesInYDoc(
 ): void {
 	const assets = getAssetsMap(ydoc);
 	const media = collaborationMedia(ydoc);
+	const texts = sharedTextsOf(ydoc);
 	const shared = collectSharedMedia(
 		() =>
 			ydoc.transact(() => {
@@ -458,6 +460,7 @@ export function reconcileSlidesInYDoc(
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),
 				});
 				edits.finish(arr, origin);
+				texts?.note();
 				pruneUnusedAssets(assets, filesInUse(ydoc).assets);
 			}, origin),
 		media.dataUrlIds(),

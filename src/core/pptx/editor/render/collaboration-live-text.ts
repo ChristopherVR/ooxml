@@ -9,6 +9,7 @@
 import type { PptxSlide, TextSegment } from '../../index';
 import type { DeltaOp } from './collaboration-text-codec';
 import { decodeDelta } from './collaboration-text-codec';
+import { sharedTextsOf } from './collaboration-shared-texts';
 
 type Notes = Map<string, readonly DeltaOp[]>;
 
@@ -31,6 +32,7 @@ export function noteLiveText(
 		notesOf.set(doc, (notes = new Map()));
 	}
 	notes.set(keyOf(slideId, elementId), delta);
+	sharedTextsOf(doc)?.note(true);
 }
 
 /** The whole deck was written: the baseline now has every live text. */

@@ -1,0 +1,204 @@
+/**
+ * text-units.ts: the letters of a shared text with who wrote each, in the order Yjs keeps them,
+ * also those deleted since.
+ *
+ * Yjs has no public way to ask for this. Only what every 13.x version has is used, and a text that
+ * holds anything else is left alone.
+ */
+import { wordUnits } from '../../../../text/words';
+
+export interface YId {
+	readonly client: number;
+	readonly clock: number;
+}
+
+interface YItem {
+	readonly id: YId;
+	readonly length: number;
+	readonly deleted: boolean;
+	readonly origin: YId | null;
+	readonly rightOrigin: YId | null;
+	readonly redone: YId | null;
+	readonly right: YItem | null;
+	readonly content: Readonly<Record<'str' | 'key' | 'embed' | 'type', unknown>>;
+}
+
+export interface YText {
+	/** Where Yjs found some places before. */
+	readonly _searchMarker?: unknown[] | null;
+	readonly doc: unknown;
+	readonly _start: YItem | null;
+	readonly _item: YItem | null;
+	toDelta(): { insert?: unknown; attributes?: Record<string, unknown> | undefined }[];
+	toString(): string;
+	insert(index: number, text: string, attributes: Record<string, unknown>): void;
+	delete(index: number, length: number): void;
+	format(index: number, length: number, attributes: Record<string, unknown>): void;
+}
+
+export interface YTransaction {
+	readonly local: boolean;
+	readonly origin: unknown;
+	readonly beforeState: ReadonlyMap<number, number>;
+	readonly changed: ReadonlyMap<unknown, ReadonlySet<string | null>>;
+	readonly deleteSet: {
+		readonly clients: ReadonlyMap<number, readonly { clock: number; len: number }[]>;
+	};
+}
+
+export const isYText = (value: unknown): value is YText =>
+	typeof (value as YText | null)?.toDelta === 'function' && '_start' in (value as object);
+
+/** One letter. */
+export interface Unit {
+	readonly client: number;
+	readonly clock: number;
+	/** Empty when it was deleted and Yjs has forgotten it. */
+	readonly char: string;
+	readonly alive: boolean;
+	/** Written, or deleted, in the transaction that was asked about. */
+	readonly isNew: boolean;
+	readonly isGone: boolean;
+	/** What was before and after its piece when that was written. */
+	readonly origin: YId | null;
+	readonly rightOrigin: YId | null;
+}
+
+/** Longer texts are what Yjs makes of them. */
+const MAX_UNITS = 200_000;
+
+/** The place of `text` in its document, the same for everybody. */
+export function textIdOf(text: YText): string | undefined {
+	const id = text._item?.id;
+	return id && `${id.client}.${id.clock}`;
+}
+
+type Ranges = ReadonlyMap<number, readonly { clock: number; len: number }[]>;
+
+const holds = (ranges: Ranges, client: number, clock: number): boolean =>
+	ranges.get(client)?.some((item) => clock >= item.clock && clock < item.clock + item.len) ?? false;
+
+/** Undefined for a text this cannot be done for. */
+export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undefined {
+	const units: Unit[] = [];
+	for (let item = text._start; item; item = item.right) {
+		const { content, deleted, id, length, origin, rightOrigin } = item;
+		if (
+			content.embed !== undefined ||
+			content.type !== undefined ||
+			units.length + length > MAX_UNITS
+		) {
+			return undefined;
+		}
+		if (typeof content.key === 'string') {
+			continue;
+		}
+		const { str } = content;
+		const { client } = id;
+		const born = transaction?.beforeState.get(client) ?? 0;
+		for (let at = 0; at < length; at++) {
+			const clock = id.clock + at;
+			const isNew = transaction !== undefined && clock >= born;
+			units.push({
+				client,
+				clock,
+				char: typeof str === 'string' ? str.charAt(at) : '',
+				alive: !deleted,
+				isNew,
+				isGone:
+					deleted &&
+					!isNew &&
+					transaction !== undefined &&
+					holds(transaction.deleteSet.clients, client, clock),
+				origin,
+				rightOrigin,
+			});
+		}
+	}
+	return units;
+}
+
+/** One word, as places in the list of units. */
+export interface Word {
+	readonly text: string;
+	readonly at: readonly number[];
+}
+
+const READABLE = /[\p{L}\p{N}]/u;
+/** In a script without spaces a "word" can be a whole paragraph, which stays letters. */
+const MAX_WORD = 80;
+
+/** The words that the units at `places` make. At each of `starts` another word starts in any case. */
+export function wordsAt(
+	units: readonly Unit[],
+	places: readonly number[],
+	starts: ReadonlySet<number> = new Set(),
+): Word[] {
+	const words: Word[] = [];
+	let start = 0;
+	const read = (end: number): void => {
+		const part = places.slice(start, end);
+		for (const text of wordUnits(part.map((place) => units[place]!.char).join(''))) {
+			if (text.length <= MAX_WORD && READABLE.test(text)) {
+				words.push({ text, at: places.slice(start, start + text.length) });
+			}
+			start += text.length;
+		}
+	};
+	if (starts.size > 0) {
+		places.forEach((place, index) => index > 0 && starts.has(place) && read(index));
+	}
+	read(places.length);
+	return words;
+}
+
+/** Letters written one after the other. */
+export interface Range {
+	readonly client: number;
+	readonly clock: number;
+	readonly length: number;
+}
+
+export const overlaps = (a: Range, b: Range): boolean =>
+	a.client === b.client && a.clock < b.clock + b.length && b.clock < a.clock + a.length;
+
+/** Whether two lists have a letter in common. */
+export const shareLetters = (one: readonly Range[], other: readonly Range[]): boolean =>
+	one.some((range) => other.some((item) => overlaps(range, item)));
+
+export const isWithin = (range: Range, { client, clock }: YId): boolean =>
+	range.client === client && clock >= range.clock && clock < range.clock + range.length;
+
+/** Part of a word, unlike a space or a sign. Half a pair counts as one: most are letters or emoji. */
+export const isLetter = (unit: Unit | undefined): boolean =>
+	unit !== undefined && /^[\p{L}\p{N}\p{M}_\ud800-\udfff]$/u.test(unit.char);
+
+/** Spaces and the like that are gone: Yjs does not remember that they were no letters. */
+export interface GoneRange extends Range {
+	readonly isGap?: boolean;
+}
+
+export function goneRangesOf(units: readonly Unit[]): GoneRange[] {
+	const ranges: GoneRange[] = [];
+	for (let start = 0, end = 0; start < units.length; start = end) {
+		const isGap = !isLetter(units[start]);
+		while (end < units.length && !isLetter(units[end]) === isGap) {
+			end++;
+		}
+		ranges.push(...rangesOf(units.slice(start, end)).map((range) => ({ ...range, isGap })));
+	}
+	return ranges;
+}
+
+export function rangesOf(units: readonly YId[]): Range[] {
+	const ranges: { client: number; clock: number; length: number }[] = [];
+	for (const { client, clock } of units) {
+		const last = ranges.at(-1);
+		if (last?.client === client && last.clock + last.length === clock) {
+			last.length++;
+		} else {
+			ranges.push({ client, clock, length: 1 });
+		}
+	}
+	return ranges;
+}

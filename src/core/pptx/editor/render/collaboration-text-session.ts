@@ -10,6 +10,7 @@ import {
 	textSessionUnits,
 } from './collaboration-text-session-delta';
 import { at } from '../../../geometry/indexed';
+import { sharedTextsOf } from './collaboration-shared-texts';
 
 /** Supplied by the binding's existing Yjs runtime, bound to this exact Y.Text. */
 export interface TextSessionPositions<Position> {
@@ -55,6 +56,44 @@ export function createCollaborationTextSession<Position>({
 	/** Checks edit permission and the exact document/element/text identity. */
 	isCurrent: () => boolean;
 }): CollaborationTextSession | undefined {
+	const settle = (): void => {
+		const { doc } = text as { doc?: object | null };
+		if (doc) {
+			sharedTextsOf(doc)?.settle(text);
+		}
+	};
+	/** A word that is changed is written again as a whole, with the same letters: follow them. */
+	const noteWords = (
+		units: ObservedTextSessionUnit<Position>[] | undefined,
+	): ObservedTextSessionUnit<Position>[] | undefined => {
+		const { doc } = text as { doc?: object | null };
+		const texts = doc ? sharedTextsOf(doc) : undefined;
+		if (!units || !texts || positions.refresh?.() === false) {
+			return units;
+		}
+		const places = units.map(({ start, end }) => [
+			positions.resolve(start),
+			positions.resolve(end),
+		]);
+		texts.note(true);
+		if (positions.refresh?.() === false) {
+			return units;
+		}
+		return units.map((unit, index) => {
+			const [start, end] = places[index]!;
+			return start === null || end === null
+				? unit
+				: {
+						...unit,
+						start: positions.capture(start!, 0),
+						// Its letter is gone when both are the same.
+						end: end === start ? positions.capture(start!, 0) : positions.capture(end!, -1),
+					};
+		});
+	};
+	if (isCurrent()) {
+		settle();
+	}
 	if (!isCurrent() || positions.refresh?.() === false) {
 		positions.dispose?.();
 		return undefined;
@@ -142,14 +181,16 @@ export function createCollaborationTextSession<Position>({
 				if (!active()) {
 					return;
 				}
-				next = applyTextSessionPlan(
-					text,
-					positions,
-					previous,
-					desired,
-					indices,
-					emptyBoundary,
-					paragraphSources,
+				next = noteWords(
+					applyTextSessionPlan(
+						text,
+						positions,
+						previous,
+						desired,
+						indices,
+						emptyBoundary,
+						paragraphSources,
+					),
 				);
 			});
 			if (!next || !active()) {

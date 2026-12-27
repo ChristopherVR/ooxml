@@ -86,17 +86,27 @@ export async function openCollaborationYSession(
 	modules: CollabYjsModules,
 ): Promise<CollabYSession> {
 	const Y = (await loadCollaborationModule('yjs', () => modules.loadYjs())) as YjsModuleLike;
+	// Only a session has more than one person in a text, so nothing else loads this.
+	const { shareTexts } = await loadCollaborationModule(
+		'ooxml-core/pptx/editor/render/shared-text/shared-texts',
+		() => import('ooxml-core/pptx/editor/render/shared-text/shared-texts'),
+	);
 	const external = config.externalSession;
 	if (external) {
 		const borrowed = borrowExternalCollaborationAwareness(external.awareness);
+		const leaveTexts = shareTexts(external.doc);
 		return {
 			doc: external.doc,
 			factories: createYjsFactories(Y, external.doc),
 			awareness: borrowed.awareness,
-			dispose: borrowed.dispose,
+			dispose() {
+				leaveTexts();
+				borrowed.dispose();
+			},
 		};
 	}
 	const doc = new Y.Doc() as YDocInstance;
+	const leaveTexts = shareTexts(doc);
 	try {
 		const provider = modules.createProvider
 			? await modules.createProvider(transport, config, doc)
@@ -107,11 +117,13 @@ export async function openCollaborationYSession(
 			awareness: provider.awareness,
 			provider,
 			dispose() {
+				leaveTexts();
 				provider.destroy();
 				doc.destroy();
 			},
 		};
 	} catch (error) {
+		leaveTexts();
 		doc.destroy();
 		throw error;
 	}

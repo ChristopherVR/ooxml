@@ -69,7 +69,13 @@ import {
 } from './collaboration-remote-values';
 import { type RoomValues, roomValues, valuesOfDeck } from './collaboration-room-values';
 import type { DeltaOp, YTextLike } from './collaboration-text-codec';
-import { encodeTextBody, decodeTextBody, isYTextLike } from './collaboration-text-codec';
+import { sharedTextsOf } from './collaboration-shared-texts';
+import {
+	encodeTextBody,
+	decodeDelta,
+	decodeTextBody,
+	isYTextLike,
+} from './collaboration-text-codec';
 import type { YTextEditableLike } from './collaboration-text-merge';
 import type { TrackedTextPosition } from './collaboration-text-positions';
 import type { TextSessionPositions } from './collaboration-text-session';
@@ -498,7 +504,14 @@ export function readElementFromYMap(
 		if (key === 'textBody') {
 			if (isYTextLike(value)) {
 				try {
-					const segments = decodeTextBody(value);
+					const { doc } = value as { doc?: object | null };
+					const texts = doc ? sharedTextsOf(doc) : undefined;
+					const whole = texts?.read(value);
+					const segments = whole ? decodeDelta([...whole]) : decodeTextBody(value);
+					const notice = texts?.lost(value);
+					if (notice !== undefined) {
+						lost.push(notice);
+					}
 					element.textSegments = media ? mapInboundText(media, segments, issues) : segments;
 				} catch {
 					// Formatting nested too deep to follow: the element keeps its plain text.
