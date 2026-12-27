@@ -99,7 +99,7 @@ describe('Text dialog formatting (Font, Character, Paragraph, Text Block, Bullet
 		const text = (await parsed(saved.bytes)).text;
 		expect(text.margins.left).toBe(0.125);
 		expect(text.margins.top).toBeCloseTo(3 / 72);
-		expect(text.margins.right).toBe(0.04);
+		expect(text.margins.right).toBe(0);
 		expect(text).toMatchObject({ backgroundColor: '#ffee00', verticalAlign: 'top' });
 		expect(text.backgroundOpacity).toBeCloseTo(0.6);
 		expect(await xml(saved.bytes)).toContain('N="TextBkgnd" V="#ffee00" F="RGB(255,238,0)+1"');

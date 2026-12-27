@@ -431,10 +431,10 @@ export function shapeText(
 			number(cells, 'TxtAngle', 0, report),
 		),
 		margins: {
-			left: number(cells, 'LeftMargin', 0.04, report),
-			right: number(cells, 'RightMargin', 0.04, report),
-			top: number(cells, 'TopMargin', 0.04, report),
-			bottom: number(cells, 'BottomMargin', 0.04, report),
+			left: number(cells, 'LeftMargin', 0, report),
+			right: number(cells, 'RightMargin', 0, report),
+			top: number(cells, 'TopMargin', 0, report),
+			bottom: number(cells, 'BottomMargin', 0, report),
 		},
 		...(tabSpacing !== VISIO_DEFAULT_TAB_SPACING ? { defaultTabStop: tabSpacing } : {}),
 	};
