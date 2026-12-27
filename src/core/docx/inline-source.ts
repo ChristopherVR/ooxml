@@ -15,6 +15,9 @@ export function samePictureSource(a: InlineImage | undefined, b: InlineImage | u
 	);
 }
 
+/** What says that a drawing is unchanged, whatever the order its values were read in. */
+export const drawingKey = (image: InlineImage) => JSON.stringify(Object.entries(image).sort());
+
 export function inlineSourceLookup(
 	runs: TextRun[],
 	base: TextRun[] | undefined,
@@ -35,9 +38,9 @@ export function inlineSourceLookup(
 	 * runs, and matching it by position gave it another run's source (77: the save was refused).
 	 */
 	const drawingSource = (index: number): number | undefined => {
-		const key = JSON.stringify(runs[index]!.image);
+		const key = drawingKey(runs[index]!.image!);
 		const free = (at: number) => sourceDrawings.includes(at) && !usedDrawings.has(at);
-		const same = (at: number) => free(at) && JSON.stringify(base![at]!.image) === key;
+		const same = (at: number) => free(at) && drawingKey(base![at]!.image!) === key;
 		let at = same(index) ? index : sourceDrawings.find(same);
 		if (at === undefined && free(index)) at = index;
 		if (at === undefined && drawings.length === sourceDrawings.length) {

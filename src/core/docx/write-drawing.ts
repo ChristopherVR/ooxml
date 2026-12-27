@@ -1,3 +1,4 @@
+import { drawingKey } from './inline-source';
 import { writePictureFrame } from './write-picture-frame';
 import { setSvgPictureRelationship } from '../drawingml/svg-picture';
 import { applyPictureCrop } from '../drawingml/picture-crop';
@@ -103,7 +104,7 @@ function el(doc: XmlDocument, ns: string, qualified: string): XmlElement {
 function isSamePlaceholder(image: InlineImage, base: InlineImage, old: XmlElement): boolean {
 	const described = named(old, 'drawing');
 	const artwork = ({ altText, title, drawingName, decorative, ...rest }: InlineImage) =>
-		JSON.stringify(described ? rest : { ...rest, altText, title, drawingName, decorative });
+		drawingKey({ ...rest, ...(!described && { altText, title, drawingName, decorative }) });
 	return artwork(image) === artwork(base);
 }
 
