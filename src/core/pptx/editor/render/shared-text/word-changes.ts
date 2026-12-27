@@ -114,7 +114,10 @@ export function wordChanges(
 				was.some((item) => letters(item).some((unit) => isWithin(note, unit))) &&
 				!units.some((unit) => unit.alive && isWithin(note, unit)),
 		);
-		if (kept.every((place) => units[place]!.client === own) && keepsNote) {
+		const isOwn = kept.every((place) => units[place]!.client === own) && keepsNote;
+		const isNoted = (unit: Unit): boolean =>
+			noted.some((note) => note.kind !== 'edge' && isWithin(note, unit));
+		if (isOwn && !was.some((item) => letters(item).some(isNoted))) {
 			continue;
 		}
 		const targets = rangesOf(was.flatMap(letters));
@@ -126,6 +129,9 @@ export function wordChanges(
 			typed.at(-1)! < kept[0]!
 		) {
 			edge = { range: rangesOf(typed.map((place) => units[place]!))[0]!, targets };
+			continue;
+		}
+		if (isOwn) {
 			continue;
 		}
 		was.forEach((item) => replaced.add(item));

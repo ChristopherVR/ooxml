@@ -27,7 +27,7 @@ import {
 import { TypedAhead } from './typed-ahead';
 import { TypedVersion } from './typed-version';
 import { TypedWords } from './typed-words';
-import { undoneWords } from './undone-words';
+import { undoneSpaces, undoneWords } from './undone-words';
 import { type WordChanges, wordChanges } from './word-changes';
 import { wordConflicts } from './word-conflicts';
 import { type NotesMap, type WordNote, WordNotes, YDOC_TEXTS_KEY } from './word-notes';
@@ -335,7 +335,11 @@ class RoomTexts implements SharedTexts, TextPage {
 			unit.isGone ||
 			(!unit.alive &&
 				own.some((note) => isWithin(note, unit)) &&
-				!own.some(({ targets }) => targets.some((range) => isWithin(range, unit))));
+				!own.some(
+					({ kind, targets }) =>
+						// These two are about the word next to them, which stays.
+						kind !== 'typing' && kind !== 'edge' && targets.some((range) => isWithin(range, unit)),
+				));
 		if (!units.some((unit) => this.ids.has(unit.client) && wasTaken(unit))) {
 			return new Map();
 		}
@@ -462,8 +466,14 @@ class RoomTexts implements SharedTexts, TextPage {
 			}
 			this.#own.set(textId, text);
 			const undone = undoneWords(text, units);
+			const { undoing } = transaction.origin as { undoing?: unknown };
+			const spaces = undoing === true ? undoneSpaces(units, this.clientID) : [];
 			if (undone.words.length + undone.deleted.length + undone.joined.length > 0) {
 				this.repair(() => {
+					for (const place of spaces.reverse()) {
+						const index = indexAt(units, place);
+						text.insert(index, ' ', { ...sliceOf(text, index, index + 1)[0]?.attributes });
+					}
 					this.#join();
 					for (const { range, targets } of undone.words) {
 						this.notes.add(textId, { kind: 'undone', ...range, targets });

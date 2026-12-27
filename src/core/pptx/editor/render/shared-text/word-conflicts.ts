@@ -120,6 +120,7 @@ class ConflictSearch implements Conflicts {
 			const ids = [origin, rightOrigin].flatMap((id) => id ?? []);
 			return (
 				client === note.client &&
+				!this.#ahead.has(place) &&
 				(!isGone ||
 					(!this.#written.has(place) &&
 						ids.some((id) => isWithin(note, id)) &&

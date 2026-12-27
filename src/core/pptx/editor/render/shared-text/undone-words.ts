@@ -1,6 +1,7 @@
 /** undone-words.ts: an undo or redo writes the words it brings back again; which they stand for. */
 import { keyOf } from './text-page';
 import {
+	isLetter,
 	type Range,
 	rangesOf,
 	type Unit,
@@ -25,6 +26,40 @@ function sourcesOf(text: YText): Map<string, YId> {
 		}
 	}
 	return sources;
+}
+
+/** Whether the second letter was written as the next one of a word, or the first one in front of it. */
+const areNeighbours = (last: Unit, unit: Unit): boolean =>
+	(last.client === unit.client && last.clock + 1 === unit.clock) ||
+	(unit.origin !== null && keyOf(unit.origin) === keyOf(last)) ||
+	(last.rightOrigin !== null && keyOf(last.rightOrigin) === keyOf(unit));
+
+/**
+ * The places that need a space in front, because the undo of `own` took out the one it had put
+ * there with a word, and somebody else has made another word of that since.
+ */
+export function undoneSpaces(units: readonly Unit[], own: number): number[] {
+	const found: number[] = [];
+	let last: Unit | undefined;
+	let isGap = false;
+	units.forEach((unit, place) => {
+		if (!unit.alive) {
+			isGap ||= unit.isGone && unit.char !== '' && !isLetter(unit);
+			return;
+		}
+		if (
+			isGap &&
+			last &&
+			isLetter(last) &&
+			isLetter(unit) &&
+			(last.client !== own || unit.client !== own) &&
+			!areNeighbours(last, unit)
+		) {
+			found.push(place);
+		}
+		[last, isGap] = [unit, false];
+	});
+	return found;
 }
 
 export interface UndoneWords extends Pick<WordChanges, 'deleted' | 'joined'> {
