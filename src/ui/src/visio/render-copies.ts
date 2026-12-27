@@ -6,6 +6,7 @@
 import type { VisioMatrix, VisioShape } from 'ooxml-core/visio';
 import {
 	composeVisioTransform,
+	drawnBoxes,
 	invertVisioTransform,
 	moveVisioBox,
 	padVisioBox,
@@ -18,7 +19,6 @@ import {
 	spentAgain,
 	type Spent,
 } from 'ooxml-core/visio/ui';
-import { drawnBoxes } from './render-boxes';
 import {
 	append,
 	applyFilter,

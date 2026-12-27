@@ -21,6 +21,7 @@ import { renderEmbeddedChart } from './render-embedded-chart';
 import { pictureFrame } from './render-picture-clip';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
 import {
+	castsWhole,
 	ForeignVectorBudget,
 	childScene,
 	drawingOrder,
@@ -42,7 +43,7 @@ import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawPattern, takePointer } from './render-pattern';
-import { castsWhole, renderShadow, type ShadowContext } from './render-shadow';
+import { renderShadow, type ShadowContext } from './render-shadow';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';

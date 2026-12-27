@@ -1,5 +1,6 @@
 import { visioArrowPlacement, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
 import {
+	bluntLineEnds,
 	joinVisioBoxes,
 	moveVisioBox,
 	padVisioBox,
@@ -112,27 +113,6 @@ const painted = (path: SVGPathElement, name: 'fill' | 'stroke') =>
 	(path.getAttribute(name) ?? 'none') !== 'none' &&
 	Number(path.getAttribute(`${name}-opacity`) ?? 1) > 0.001;
 
-/**
- * Both ends of every open part of a path: the edges across them, and the half squares that extended
- * caps add before those edges.
- */
-function bluntEnds(d: string, width: number, beyond: number): { edges: string; squares: string } {
-	const edges: string[] = [],
-		squares: string[] = [];
-	for (const [part] of d.matchAll(/M[^M]*/g))
-		for (const side of ['start', 'end'] as const) {
-			const place = visioArrowPlacement(part, side, beyond);
-			if (!place) continue;
-			const [x, y, , , right, top] = place;
-			const across = [(-y * width) / 2, (x * width) / 2] as const;
-			edges.push(
-				`M ${right - across[0]} ${top - across[1]} L ${right + across[0]} ${top + across[1]}`,
-			);
-			if (beyond) squares.push(`M ${right - x * beyond} ${top - y * beyond} L ${right} ${top}`);
-		}
-	return { edges: edges.join(' '), squares: squares.join(' ') };
-}
-
 /** A stroke that widens an outline by `spread` with round corners. */
 export const wideStroke = (stroke: string, width: number, spread: number, cap = 'round') => ({
 	stroke,
@@ -177,7 +157,7 @@ export function glowOutlines(
 		if (dash && !fill) line.setAttribute('stroke-dasharray', dash);
 		if (blunt) {
 			// Widen each blunt end itself.
-			const ends = bluntEnds(d, width, cap === 'square' ? width / 2 : 0);
+			const ends = bluntLineEnds(d, width, cap === 'square' ? width / 2 : 0);
 			if (ends.squares) add(ends.squares, false, width, undefined, 'butt');
 			if (ends.edges) add(ends.edges, false, 0);
 		}

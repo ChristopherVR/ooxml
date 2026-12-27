@@ -24,6 +24,7 @@ export * from './shape-group';
 export * from './fill-pattern-transform';
 export * from './path-box';
 export * from './shape-box';
+export * from './effect-boxes';
 export * from './effect-budget';
 export { visioShadowCast } from '../shadow';
 export { visioGradientInstances } from './gradient-details';

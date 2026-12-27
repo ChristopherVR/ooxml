@@ -4,8 +4,8 @@ import { padVisioBox, type VisioBox } from './path-box';
  * What the effects of a page may cost. A browser paints a filter or a mask pixel by pixel, so its
  * time grows with the area it covers and, zoomed in, with the reach of its blur; nodes that are
  * drawn again cost what nodes cost. Measured in Chromium without a graphics card
- * (`docs/visio/parity.md`): a page that uses all of it is painted in about a second at 100% and two
- * at 400%.
+ * (`docs/visio/parity.md`): glows and reflections that use all of it are painted in about a second at
+ * 100% and two at 400%, shadows of soft edges in up to three.
  */
 const MAX_AREA = 20_000;
 /** What an inch of blur adds, as a share of the area. */

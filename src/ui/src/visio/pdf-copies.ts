@@ -1,4 +1,4 @@
-import { dashedPath } from 'ooxml-core/visio/ui';
+import { dottedEnds } from 'ooxml-core/visio/ui';
 import { append, setAttributes, wideStroke } from './render-effects';
 
 /** Text in a standard font is widened by copies around it; more of it than this stays narrow. */
@@ -6,17 +6,12 @@ const MAX_WIDE_TEXT = 64;
 
 const amount = (element: Element, name: string) => Number(element.getAttribute(name)) || 0;
 
-/** The writer blurs whole lines with flat ends: this cuts the dashes and puts a dot on every end. */
+/** The writer blurs whole lines with flat ends. */
 function plainLine(path: Element): void {
 	const dash = path.getAttribute('stroke-dasharray')?.split(' ').map(Number);
 	path.removeAttribute('stroke-dasharray');
-	const d = path.getAttribute('d') ?? '';
-	const line = (dash && path.getAttribute('fill') === 'none' && dashedPath(d, dash)) || d;
-	const round = line.replace(/M[^MZ]*(?=M|$)/g, (part) => {
-		const values = part.match(/-?[\d.]+(?:e[-+]?\d+)?/gi) ?? [];
-		return `${part} M ${values.slice(0, 2).join(' ')} Z M ${values.slice(-2).join(' ')} Z `;
-	});
-	path.setAttribute('d', round);
+	const open = path.getAttribute('fill') === 'none';
+	path.setAttribute('d', dottedEnds(path.getAttribute('d') ?? '', open ? dash : undefined));
 }
 
 /**

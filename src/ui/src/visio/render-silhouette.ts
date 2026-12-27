@@ -1,6 +1,7 @@
 import type { VisioMatrix } from 'ooxml-core/visio';
 import {
 	composeVisioTransform,
+	COPY_RING,
 	cutVisioPath,
 	invertVisioTransform,
 	moveVisioPath,
@@ -38,13 +39,6 @@ export function note<E extends Element>(node: E, more: DrawnNote): E {
 	return node;
 }
 
-/** Where copies of a picture lie around it, in shares of the width added on every side. */
-const RING = [12, 5].flatMap((count, inner) =>
-	Array.from({ length: count }, (_, index) => {
-		const angle = (index * 2 * Math.PI) / count;
-		return [Math.cos(angle) / (inner + 1), Math.sin(angle) / (inner + 1)] as const;
-	}),
-);
 /**
  * What the copies and wide lines around text and pictures may cost one silhouette, in the units of
  * `effect-budget.ts`. Past this they glow around their frames. A browser widens letters one by one,
@@ -54,7 +48,7 @@ const MAX_DETAIL = 2000;
 /** The cost of a letter in a line an inch wide; measured from 18 to 180 pt. */
 const LETTER = 12.5;
 /** A picture of more nodes than this (a chart, a drawing of vectors) glows around its frame. */
-const MAX_RING_NODES = 60;
+const MAX_COPY_RING_NODES = 60;
 /** Longer path data, and all once a page has more than this of what was cut, is clipped instead. */
 const MAX_CUT = 20_000;
 const MAX_CUTS = 1_000_000;
@@ -193,18 +187,18 @@ export class Silhouette {
 		const [left, bottom, right, top] = visioPathBox(frame, world) ?? [0, 0, 0, 0];
 		const each = node.querySelector('[filter]') ? 1 : 0.1;
 		if (
-			count > MAX_RING_NODES ||
-			!this.#affords(RING.length * each * (right - left) * (top - bottom))
+			count > MAX_COPY_RING_NODES ||
+			!this.#affords(COPY_RING.length * each * (right - left) * (top - bottom))
 		)
 			return this.#frame(frame, spread, world);
-		this.nodes += count * RING.length;
+		this.nodes += count * COPY_RING.length;
 		const radius = spread / scale(world);
 		const group = append(this.#within(this.#end), 'g', {
 			transform: matrix(world),
 			'stroke-width': radius * 2,
 		});
 		group.dataset.frame = frame;
-		for (const [x, y] of [[0, 0] as const, ...RING]) {
+		for (const [x, y] of [[0, 0] as const, ...COPY_RING]) {
 			const copy = this.#copy(node);
 			setAttributes(copy, { x: x * radius, y: y * radius });
 			group.append(copy);

@@ -1,12 +1,11 @@
+import type { VisioMatrix, VisioShadow, VisioShape } from 'ooxml-core/visio';
 import {
-	type VisioFillGradient,
-	type VisioMatrix,
-	type VisioShadow,
-	type VisioShape,
-} from 'ooxml-core/visio';
-import {
+	castsWhole,
 	composeVisioTransform,
+	drawnBoxes,
 	invertVisioTransform,
+	placedShadow,
+	shadowGradient,
 	moveVisioBox,
 	visioShadowCast,
 	turnMatrix,
@@ -20,7 +19,7 @@ import {
 	type EffectBudget,
 	shapeBox,
 } from 'ooxml-core/visio/ui';
-import { drawnBoxes, type Drawn, type DrawnShapes } from './render-boxes';
+import type { Drawn, DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
 import {
 	append,
@@ -50,16 +49,6 @@ export interface ShadowContext extends EffectBudget {
 	drawn: DrawnShapes;
 }
 
-/**
- * Whether a group casts the shadow of all it draws. Visio also does so for a group that casts the
- * shadow of its own geometry (`shadowScope`), once it has a glow or a reflection; one without
- * geometry then still casts none.
- */
-export const castsWhole = ({ kind, geometry, style }: VisioShape): boolean =>
-	!!style.shadow &&
-	(!!style.shadow.group ||
-		(kind === 'group' && geometry.length > 0 && !!(style.glow || style.reflection)));
-
 /** Counts work done again for the copies in a group's shadow. True once a page is over the limit. */
 function overspent(context: ShadowContext, cost: number): boolean {
 	context.castCost += cost;
@@ -70,13 +59,6 @@ function overspent(context: ShadowContext, cost: number): boolean {
 /** The shadow of the glow of a member, while the page has room for it. */
 const memberGlow = (context: ShadowContext, { glow }: Drawn, color: string) =>
 	glow && !overspent(context, 1) && admitEffect(context, glow, OMITTED) ? [glow.draw(color)] : [];
-
-const inColor = (gradient: VisioFillGradient, color: string): VisioFillGradient => ({
-	...gradient,
-	stops: gradient.stops.map((stop) => ({ ...stop, color })),
-});
-const fades = (gradient: VisioFillGradient | undefined) =>
-	!!gradient?.stops.some((stop) => stop.opacity < 1);
 
 /** Copies of a shape's own paths in one colour, each as strong as the paint it stands for. */
 function silhouettes(
@@ -92,27 +74,13 @@ function silhouettes(
 	const { paths: sources, line: lines, turned, glow } = drawn;
 	const { defs, resources, pageHeight } = context;
 	const cast = visioShadowCast(style);
-	const fill =
-		style.fillGradient && fades(style.fillGradient)
-			? fillPaint(
-					{ fill: color, fillGradient: inColor(style.fillGradient, color) },
-					defs,
-					resources,
-					world,
-					pageHeight,
-				)
-			: color;
-	const line =
-		style.lineGradient && fades(style.lineGradient)
-			? linePaint(
-					{ ...style, lineColor: color, lineGradient: inColor(style.lineGradient, color) },
-					defs,
-					resources,
-					world,
-					pageHeight,
-					[shape.width, shape.height],
-				)
-			: color;
+	const fillGradient = shadowGradient(style.fillGradient, color);
+	const lineGradient = shadowGradient(style.lineGradient, color);
+	const page = [defs, resources, world, pageHeight] as const;
+	const fill = fillGradient ? fillPaint({ fill: color, fillGradient }, ...page) : color;
+	const line = lineGradient
+		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, [shape.width, shape.height])
+		: color;
 	let result: SVGElement[] = [];
 	for (const source of sources) {
 		const d = source.getAttribute('d') ?? '';
@@ -216,17 +184,6 @@ function groupSilhouettes(
 	return [...halo, ...own, ...members];
 }
 
-/** Where a shadow falls in the shape's own inches: offsets are page inches (Y up). */
-function placed(world: VisioMatrix, shadow: VisioShadow) {
-	const [a, b, c, d] = world;
-	const det = a * d - b * c;
-	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;
-	return {
-		x: (d * shadow.offsetX - c * shadow.offsetY) / det,
-		y: (-b * shadow.offsetX + a * shadow.offsetY) / det,
-		blur: shadow.blur / Math.sqrt(Math.abs(det)),
-	};
-}
 /** Where a shape's own outline is, seen from inside or from outside the wrapper that turns it. */
 function ownBox(shape: VisioShape, context: ShadowContext, inside = false): VisioBox {
 	const { bounds, turned } = context.drawn.get(shape) ?? {};
@@ -254,7 +211,7 @@ function castShadow(
 	inGroup = false,
 ): SVGGElement | undefined {
 	if (shadow.opacity <= 0) return undefined;
-	const at = placed(world, shadow);
+	const at = placedShadow(world, shadow);
 	if (!at) return undefined;
 	const color = safeColor(shadow.color, '#000000');
 	const whole = castsWhole(shape);
