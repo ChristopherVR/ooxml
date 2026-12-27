@@ -83,7 +83,7 @@ describe('mobile action sheets bottom bar adapter', () => {
 		hidden.sheets.setEditable(true);
 		hidden.sheets.toggle('menu');
 		const labels = [...hidden.sheets.el.querySelectorAll('button')].map((b) => b.textContent);
-		expect(labels).toContain('Slide Show');
+		expect(labels).toContain('Slide show');
 		expect(labels).not.toContain('Record');
 	});
 
