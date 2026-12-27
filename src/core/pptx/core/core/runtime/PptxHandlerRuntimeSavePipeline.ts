@@ -41,6 +41,7 @@ import { validateElementGeometry, validateSlideGeometry } from './save-geometry-
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
 import type { SlidePartPlan } from './slide-part-registry';
+import { clipParts } from '../../utils/new-picture-parts';
 import { REMOTE_VALUE_REJECTED } from '../../utils/remote-value-code';
 import { chartDataFromBaseline, matchesChartDataBaseline } from './chart-data-baseline';
 import { anyNeedsPlacing, CARRIED_PART_LEFT_OUT, deckRecord } from '../../carried/copy-source';
@@ -676,6 +677,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Every ZIP entry gets one date (1980-01-01 by default, as PowerPoint
 		// writes), not the time each part was last written.
 		// A room names its pictures by part: a colleague who opens this file needs them for an undo.
+		// It carries a new sound or video itself, so what was undone or cleared there goes.
 		const inRoom = this.saveSharedSession || shared !== undefined;
 		const output = options?.keepUnusedPictures
 			? archive
@@ -683,7 +685,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					archive,
 					slides,
 					inRoom
-						? undefined
+						? { shown: this.shownPictures, removed: new Map(), only: clipParts(this.zip) }
 						: { shown: this.shownPictures, removed: this.slideParts.removedRelationships() },
 				);
 		dateZipEntries(output, saveEnvironmentOf(this.zip).zipDate);

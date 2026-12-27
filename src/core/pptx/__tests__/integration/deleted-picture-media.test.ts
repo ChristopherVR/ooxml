@@ -8,6 +8,7 @@ import { createLayout } from '../../core/builders/sdk/layout-operations';
 import { renameLayout } from '../../core/builders/sdk/master-layout-crud-layout';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxElement, PptxSlide } from '../../core/types';
+import { shareModel } from '../../core/utils/shared-model';
 
 const DECK = resolve(__dirname, '../fixtures/e2e/accessibility-images.pptx');
 const PNG =
@@ -257,6 +258,41 @@ describe('sounds and videos that a saved file no longer plays', () => {
 		slides[0]!.elements = [];
 		expect(clips(await save({ sharedSession: true }))).toHaveLength(1);
 		expect(clips(await save())).toEqual([]);
+		handler.dispose();
+	});
+
+	it('saves a clip that is new in a shared session once, and not after its undo', async () => {
+		const { handler, createSlide } = await PptxHandler.createBlank();
+		const told = createSlide('Blank').addMedia('video', CLIP, { name: 'A' }).build();
+		(told.elements[0] as { posterFrameData?: string }).posterFrameData = PNG;
+		const rest = createSlide('Blank').addText('Text').build();
+		// The session gives every save the slides anew, without the parts of an earlier one.
+		const media = async (...slides: PptxSlide[]) => {
+			const room = slides.map((slide) => shareModel({ ...structuredClone(slide), isDirty: true }));
+			const zip = await JSZip.loadAsync(await handler.save(room, { sharedSession: true }));
+			return Object.keys(zip.files).filter((name) => /^ppt\/media\/./u.test(name));
+		};
+		const parts = await media(told, rest);
+		expect(parts).toHaveLength(2);
+		expect(await media(told, rest)).toEqual(parts);
+		expect(await media({ ...told, elements: [] }, rest)).toEqual([]);
+		expect(await media(told, rest)).toHaveLength(2);
+		expect(await media(rest)).toEqual([]);
+		handler.dispose();
+	});
+
+	it('writes no timing for a clip that a shared session could not take', async () => {
+		const { handler, createSlide } = await PptxHandler.createBlank();
+		const slide = createSlide('Blank').addMedia('audio', CLIP, { name: 'A' }).build();
+		Object.assign(slide.elements[0]!, {
+			mediaData: `ooxml-media:${'0'.repeat(32)}`,
+			isNarration: true,
+			autoPlay: true,
+		});
+		const zip = await JSZip.loadAsync(await handler.save([slide]));
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		expect(xml).not.toContain('<p:pic>');
+		expect(xml).not.toContain('<p:timing');
 		handler.dispose();
 	});
 });

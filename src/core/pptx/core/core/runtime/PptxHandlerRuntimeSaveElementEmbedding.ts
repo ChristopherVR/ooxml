@@ -29,6 +29,8 @@ import {
 	isSafeExternalMediaUrl,
 	parseDrawingMediaReference,
 } from '../../utils/drawing-media-reference';
+import { noteClipPart } from '../../utils/new-picture-parts';
+import { isSharedSlide } from '../../utils/shared-model';
 import { ensureXmlChild } from '../../utils/xml-access';
 import { reorderObjectKeys } from '../../utils/xml-reorder';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
@@ -540,15 +542,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					ctx.slide.id,
 					mediaElement.mediaData,
 				);
-				if (!targetMediaPath || !use) {
-					targetMediaPath = ctx.saveSession.nextMediaPath(parsedMedia.extension, mediaType);
+				if (!shape && !use && isSharedSlide(ctx.slide)) {
+					targetMediaPath = ctx.saveSession.clipPathForContent(
+						parsedMedia.bytes,
+						parsedMedia.extension,
+						mediaType,
+					);
+				} else {
+					if (!targetMediaPath || !use) {
+						targetMediaPath = ctx.saveSession.nextMediaPath(parsedMedia.extension, mediaType);
+					}
+					if (use !== 'keep') this.zip.file(targetMediaPath, parsedMedia.bytes);
 				}
-				if (use !== 'keep') this.zip.file(targetMediaPath, parsedMedia.bytes);
 				const relationshipTarget = targetMediaPath.replace(/^ppt\//u, '../');
-				mediaRelationshipId = ctx.slideRelationshipRegistry.ownRelationshipId(
-					mediaRelationshipId,
-					relTypes.media,
-				);
+				mediaRelationshipId = shape
+					? ctx.slideRelationshipRegistry.ownRelationshipId(mediaRelationshipId, relTypes.media)
+					: ctx.slideRelationshipRegistry.relationshipIdFor(relTypes.media, relationshipTarget);
 				// The new picture also gets a separate DrawingML video/audio
 				// relationship for its legacy r:link, created below.
 				ctx.slideRelationshipRegistry.upsertRelationship(
@@ -772,7 +781,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (hadShape && shape?.['p:nvPicPr'] && !mediaElement.posterFramePath) {
 			const poster = this.posterBytes(mediaElement);
 			if (poster) {
-				shape = rebindPictureBlip(shape, this.embedEditedPictureBytes(poster, ctx)) ?? shape;
+				shape = rebindPictureBlip(shape, this.embedPoster(poster, ctx)) ?? shape;
 			}
 		}
 		return shape;
@@ -781,6 +790,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	private posterBytes({ posterFrameData }: MediaPptxElement) {
 		const poster = posterFrameData ? this.parseDataUrlToBytes(posterFrameData) : null;
 		return poster && ['png', 'jpg', 'jpeg'].includes(poster.extension) ? poster : undefined;
+	}
+
+	private embedPoster(
+		poster: { bytes: Uint8Array; extension: string },
+		ctx: SaveSlideContext,
+	): string {
+		const path = ctx.saveSession.mediaPathForContent(poster.bytes, poster.extension);
+		if (isSharedSlide(ctx.slide)) noteClipPart(this.zip, path);
+		return this.relationshipForCopiedImage(path, ctx);
 	}
 
 	private createMediaPicture(
@@ -792,21 +810,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const poster = this.posterBytes(media) ?? this.parseDataUrlToBytes(TRANSPARENT_PNG_DATA_URL)!;
 		const picture = this.createPictureXml(
 			{ ...media, type: 'picture' },
-			this.embedEditedPictureBytes(poster, ctx),
+			this.embedPoster(poster, ctx),
 		);
 		const nv = ensureXmlChild(picture, 'p:nvPicPr')!;
 		const nvPr = ensureXmlChild(nv, 'p:nvPr')!;
 		const audio = media.mediaType === 'audio';
 		const legacyId = media.isLinked
 			? relationshipId
-			: ctx.slideRelationshipRegistry.nextRelationshipId();
-		if (!media.isLinked) {
-			ctx.slideRelationshipRegistry.upsertRelationship(
-				legacyId,
-				audio ? ctx.slideAudioRelationshipType : ctx.slideVideoRelationshipType,
-				target,
-			);
-		}
+			: ctx.slideRelationshipRegistry.relationshipIdFor(
+					audio ? ctx.slideAudioRelationshipType : ctx.slideVideoRelationshipType,
+					target,
+				);
 		applyDrawingMediaReference(
 			nvPr,
 			{

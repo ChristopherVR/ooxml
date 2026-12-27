@@ -4,7 +4,7 @@ import type { PptxCommentAuthor, XmlObject } from '../../types';
 import { at } from '../../../../geometry/indexed';
 import { isFiniteNumber } from '../../../../units/finite';
 import { MediaParts } from '../../utils/media-parts';
-import { newPicturePart } from '../../utils/new-picture-parts';
+import { newPicturePart, noteClipPart } from '../../utils/new-picture-parts';
 
 export type PptxSaveMediaKind = 'image' | 'audio' | 'video';
 
@@ -113,6 +113,19 @@ export class PptxSaveState {
 	public mediaPathForContent(bytes: Uint8Array, extension: string): string {
 		const path = newPicturePart(this.zip, bytes, extension, () => this.nextMediaPath(extension));
 		this.media.hold(path);
+		return path;
+	}
+
+	/**
+	 * The same for a new sound or video of a shared session, which gives each save the clip anew: it
+	 * would get one more copy each time. Such a part leaves the file with its clip.
+	 */
+	public clipPathForContent(bytes: Uint8Array, extension: string, kind: PptxSaveMediaKind): string {
+		const path = newPicturePart(this.zip, bytes, extension, () =>
+			this.nextMediaPath(extension, kind),
+		);
+		this.media.hold(path);
+		noteClipPart(this.zip, path);
 		return path;
 	}
 

@@ -40,6 +40,21 @@ export function newPicturePart(
 	return path;
 }
 
+/**
+ * The parts that saves made for the sounds and videos of a shared session, with their posters. The
+ * session carries such a clip itself and never names its part, so a part of these that nothing
+ * shows can go. A picture of the deck is named by its part and stays (`save-picture-media`).
+ */
+const clipPartsOf = new WeakMap<JSZip, Set<string>>();
+
+export function noteClipPart(zip: JSZip, path: string): void {
+	clipPartsOf.set(zip, (clipPartsOf.get(zip) ?? new Set()).add(path));
+}
+
+export function clipParts(zip: JSZip): ReadonlySet<string> {
+	return clipPartsOf.get(zip) ?? new Set();
+}
+
 /** `previous` was saved and opened again as `next`, where its parts have the names they had. */
 export function continueNewPictureParts(previous: JSZip, next: JSZip): void {
 	const continued = new Map<string, NewPicturePart[]>();
@@ -51,6 +66,7 @@ export function continueNewPictureParts(previous: JSZip, next: JSZip): void {
 		if (found.length > 0) continued.set(key, found);
 	}
 	if (continued.size > 0) partsOf.set(next, continued);
+	for (const path of clipParts(previous)) if (next.file(path)) noteClipPart(next, path);
 }
 
 function fnv1a(bytes: Uint8Array): number {

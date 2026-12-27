@@ -95,6 +95,8 @@ export interface DetachedPictures {
 	readonly shown: ReadonlyMap<string, ReadonlySet<string>>;
 	/** The relationships of the slides that were deleted. */
 	readonly removed: ReadonlyMap<string, Pick<JSZip.JSZipObject, 'async'>>;
+	/** Set while the deck is shared: nothing but these parts may go (`clipParts`). */
+	readonly only?: ReadonlySet<string>;
 }
 
 /**
@@ -113,6 +115,8 @@ export async function archiveWithEditedPictures(
 			const part = mediaPart(zip, owner, rel);
 			if (part) candidates.set(partNameKey(part), part);
 		}
+	const only = detached?.only;
+	for (const part of only ?? []) if (zip.file(part)) candidates.set(partNameKey(part), part);
 	const shown = detached?.shown ?? new Map<string, ReadonlySet<string>>();
 	const replacements = new Map<string, Map<string, Relationship>>();
 	const edited = slides.filter((slide) => hasEditedPicture(slide.elements)).map(({ id }) => id);
@@ -130,7 +134,7 @@ export async function archiveWithEditedPictures(
 		for (const [id, rel] of rels) {
 			if (values.has(id) || (before && !before.has(id))) continue;
 			const part = mediaPart(zip, owner, rel);
-			if (!part) continue;
+			if (!part || (before && only && !only.has(part))) continue;
 			candidates.set(partNameKey(part), part);
 			rels.delete(id);
 			changed = true;
