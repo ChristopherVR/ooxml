@@ -56,7 +56,14 @@ export function inspectVisioPicture(bytes: Uint8Array): VisioPictureInfo {
 	try {
 		const { mimeType, pixelWidth, pixelHeight, ...info } = inspectPictureInput(bytes);
 		const decode = 'decode' in info && info.decode;
-		return { mimeType, pixelWidth, pixelHeight, ...(decode && { decode }) };
+		const inches = 'inches' in info ? info.inches : undefined;
+		return {
+			mimeType,
+			pixelWidth,
+			pixelHeight,
+			...(decode && { decode }),
+			...(inches && { inches }),
+		};
 	} catch (error) {
 		if (error instanceof RasterImageError) throw new VisioImageError(error.code, error.message);
 		throw error;

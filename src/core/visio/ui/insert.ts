@@ -5,7 +5,7 @@ import type {
 	VisioDocumentObjectInsertEdit,
 } from '../edit-chart-object-commands';
 import { DEFAULTS } from '../package-common';
-import type { VisioRasterImageInfo } from '../media';
+import type { VisioPictureInfo } from '../picture-inspection';
 import { visioNextShapeId } from './shape-id';
 
 /** Pixels per inch used for a picture's natural size (Visio's default for untagged images). */
@@ -44,7 +44,7 @@ export function visioDocumentObjectInsertCommand(
  */
 export function visioPictureInsertCommand(
 	page: VisioPage,
-	info: Pick<VisioRasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
+	info: Pick<VisioPictureInfo, 'pixelWidth' | 'pixelHeight' | 'inches'>,
 	image: Uint8Array,
 	/** The PNG drawn from an SVG `image`; see {@link visioSvgRasterSide}. */
 	raster?: Uint8Array,
@@ -54,8 +54,10 @@ export function visioPictureInsertCommand(
 		throw new Error('The page size or drawing scale is unusable for inserting a picture.');
 	if (!(info.pixelWidth > 0) || !(info.pixelHeight > 0))
 		throw new Error('The picture has no usable pixel size.');
-	const width = info.pixelWidth / VISIO_PICTURE_DPI,
-		height = info.pixelHeight / VISIO_PICTURE_DPI;
+	const { width, height } = info.inches ?? {
+		width: info.pixelWidth / VISIO_PICTURE_DPI,
+		height: info.pixelHeight / VISIO_PICTURE_DPI,
+	};
 	const scale = Math.min(1, (page.width * 0.8) / width, (page.height * 0.8) / height);
 	return {
 		type: 'insert-picture',
@@ -76,7 +78,7 @@ export function visioPictureInsertCommand(
  */
 export function visioSvgRasterSide(
 	page: VisioPage,
-	info: Pick<VisioRasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
+	info: Pick<VisioPictureInfo, 'pixelWidth' | 'pixelHeight' | 'inches'>,
 ): number {
 	const { width, height } = visioPictureInsertCommand(page, info, new Uint8Array());
 	const inches = Math.max(width, height) * (page.drawingToPageScale ?? 1);

@@ -10,7 +10,7 @@ import { inspectSvgPicture } from '../drawingml/static-svg-picture';
 import { hasTiffSignature, inspectTiff } from '../drawingml/tiff-picture';
 import { inspectVisioEmfAdmission } from './emf-admission';
 import { emfInputView } from './emf-admission-input';
-import { emfFrameSize } from './metafile-played';
+import { emfFrameInches, emfFrameSize } from './metafile-played';
 
 import {
 	VISIO_EMF_CONVERSION_LIMITS,
@@ -27,6 +27,8 @@ export type VisioPictureInfo = Omit<RasterImageInfo, 'mimeType'> & {
 	mimeType: VisioPictureMime;
 	/** Not for a browser's own decoder: inserting it stores the decoded picture as a PNG. */
 	decode?: true;
+	/** The size a metafile was made for; other pictures are inserted by their pixels. */
+	inches?: { width: number; height: number };
 };
 
 /** The check a browser-ready file passes, else `decodable`'s for one this library decodes itself. */
@@ -88,7 +90,13 @@ export function inspectPicture(bytes: Uint8Array, limits: ImageLimits, allowEmf:
 		const pixelHeight = frame ? Math.max(1, Math.round(frame.height)) : header.pixelHeight;
 		if (Math.max(pixelWidth, pixelHeight) > VISIO_EMF_CONVERSION_MAX_DIMENSION)
 			throw new RasterImageError('image-limit', 'EMF dimensions exceed 2048 pixels.');
-		return { mimeType: 'image/x-emf' as const, pixelWidth, pixelHeight };
+		const inches = emfFrameInches(data);
+		return {
+			mimeType: 'image/x-emf' as const,
+			pixelWidth,
+			pixelHeight,
+			...(inches && { inches }),
+		};
 	}
 	const prefix = new TextDecoder().decode(data.subarray(0, 64)).trimStart();
 	if (prefix.startsWith('<')) {

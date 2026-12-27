@@ -2391,8 +2391,8 @@ reopen and pixel comparison of styles and shadows have not been done.
 Insert > Pictures and canvas file drops embed validated PNG, JPEG, GIF, BMP,
 TIFF, static SVG and bounded classic EMF as `Type="Foreign"` shapes. Each
 has `ImgWidth`/`ImgHeight` cells, a `visio/media` part and an internal image
-relationship. Pictures are centred at their 96 DPI natural size, scaled down
-to fit 80% of the page. Selection, move, resize and delete use the existing
+relationship. Pictures are centred at their 96 DPI natural size, an EMF at the
+size of its frame in millimetres, scaled down to fit 80% of the page. Selection, move, resize and delete use the existing
 edits. Deletion leaves the media and relationship in the package.
 
 Image limits are 8 MiB, 16 megapixels and 16384 pixels per side, with tighter

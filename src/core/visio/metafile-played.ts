@@ -23,6 +23,18 @@ export function emfFrameSize(bytes: Uint8Array): { width: number; height: number
 		: undefined;
 }
 
+/**
+ * The size an enhanced metafile was made for, in inches. Its pixels depend on the screen it was
+ * recorded on, so this is what Visio inserts it at.
+ */
+export function emfFrameInches(bytes: Uint8Array): { width: number; height: number } | undefined {
+	const view = viewOf(bytes);
+	const extent = (at: number) => (view.getInt32(at + 8, true) - view.getInt32(at, true)) / 2540;
+	const width = extent(24);
+	const height = extent(28);
+	return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
 /** Where the records of a Windows metafile start, or its end when it has no header. */
 function wmfRecords(view: DataView): number {
 	const isHeader = (at: number) =>
