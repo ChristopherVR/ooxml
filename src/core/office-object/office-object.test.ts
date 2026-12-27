@@ -93,6 +93,8 @@ describe('an object shown as an icon', () => {
 		expect([widthPx, heightPx]).toEqual([100, 65]);
 		expect(svg).toContain('>A &amp; &lt;b&gt;</text>');
 		expect(addresses(svg)).toEqual([]);
+		// A character that XML has no form for would make the whole picture unreadable.
+		expect(officeObjectIcon('docx', 'A\u0001B').svg).toContain('>AB</text>');
 	});
 
 	it('breaks a long caption and shortens one that needs more than three lines', () => {

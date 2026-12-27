@@ -27,7 +27,7 @@ const MAX_TEXT = 1_000;
 const roughEm = (letter: string) =>
 	letter > '\u2e7f'
 		? 1
-		: /[\s.,:;'|!()/\-]/.test(letter)
+		: /[\s.,:;'|!()/-]/.test(letter)
 			? 0.28
 			: /[A-Z%@&mw]/.test(letter)
 				? 0.62

@@ -91,7 +91,10 @@ export async function editedObject(
 	caption: string,
 	asIcon: boolean,
 ): Promise<EditedObject> {
-	const bytes = asIcon ? saved : await officeObjectAfterEdit(before, saved, kind);
+	// A workbook too large to be read here shows the cells it showed before; the edits are stored.
+	const bytes = asIcon
+		? saved
+		: await officeObjectAfterEdit(before, saved, kind).catch(() => saved);
 	const preview = await objectPreview(bytes, kind, caption, asIcon);
 	const same = { bytes, preview: preview.png, scaleX: 1, scaleY: 1 };
 	if (!preview.showContent) return same;

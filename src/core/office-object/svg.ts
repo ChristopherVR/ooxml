@@ -88,6 +88,10 @@ export function nestedSvg(
 	return `<svg ${place} overflow="visible"${root.slice(4)}${svg.slice(end)}`;
 }
 
+/** Characters XML has no form for. A cell can hold them, and a file with one cannot be drawn. */
+// eslint-disable-next-line no-control-regex
+const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
+
 /** The SVG document around `content`, showing the part of it that starts at `x`, `y`. */
 export function svgDocument(
 	content: string,
@@ -101,7 +105,7 @@ export function svgDocument(
 		svg:
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view}">` +
 			`<rect x="${px(area.x)}" y="${px(area.y)}" width="${w}" height="${h}" fill="${escapeSvg(background)}"/>` +
-			`${content}</svg>`,
+			`${content.replace(NOT_XML, '')}</svg>`,
 		widthPx: w,
 		heightPx: h,
 	};
