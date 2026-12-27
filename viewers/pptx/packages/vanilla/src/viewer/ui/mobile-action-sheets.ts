@@ -249,7 +249,7 @@ export function createMobileActionSheets(
 					close();
 					recordShow(handlers.slideShow, 'current');
 				};
-				buttons.push([t('pptx.ribbon.tab.record'), record, 'fullscreen']);
+				buttons.push([t('pptx.ribbon.tab.record'), record, 'record']);
 			}
 			for (const [label, run, actionId] of buttons) {
 				if (actionId && isActionHidden(actionId, hiddenActions)) {

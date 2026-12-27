@@ -347,7 +347,7 @@
 		root: () => rootEl ?? null,
 		slides: () => editor.slides,
 		canvasSize: () => loader.canvasSize,
-		canEdit: () => editor.editable,
+		canEdit: () => editor.editable && customization.isFeatureEnabled('recordNarration'),
 		startShow(from) {
 			if (from === 'beginning') {
 				vm.presentation.firstSlide();

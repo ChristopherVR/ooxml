@@ -3048,7 +3048,7 @@ export class PowerPointViewerComponent
 		});
 		this.narration.bind({
 			root: () => this.viewerRoot()?.nativeElement ?? null,
-			canEdit: () => this.canEdit(),
+			canEdit: () => this.canEdit() && this.customizationService.featureEnabled('recordNarration'),
 			locale: () => this.displayLanguage() ?? undefined,
 		});
 		inject(ElementRenderErrors, { self: true }).reporter = () => this.onElementRenderError();

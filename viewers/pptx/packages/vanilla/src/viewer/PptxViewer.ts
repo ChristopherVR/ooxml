@@ -25,6 +25,7 @@ import {
 	endAudienceDisplay,
 	insertSlidePaste,
 	isEditingAllowed,
+	isFeatureEnabled,
 	isPendingSlide,
 	pendingSlidesIntact,
 	isPanelVisible,
@@ -368,7 +369,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		root: () => this.lifecycle.chrome.root,
 		slides: () => this.store.get().slides,
 		canvasSize: () => this.store.get().canvasSize,
-		canEdit: () => this.canMutate(),
+		canEdit: () => this.canNarrate(),
 		startShow: (from) => {
 			if (from === 'beginning') {
 				this.goToSlide(this.firstShowSlideIndex());
@@ -1945,9 +1946,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 	}
 
+	private canNarrate(): boolean {
+		return this.canMutate() && isFeatureEnabled(this.getResolvedCustomization(), 'recordNarration');
+	}
+
 	/** Record > From Beginning and From Current Slide. */
 	recordShow(from: NarrationStart): void {
-		if (this.canMutate()) {
+		if (this.canNarrate()) {
 			this.narration.start(from);
 		} else {
 			this.startRehearsal();

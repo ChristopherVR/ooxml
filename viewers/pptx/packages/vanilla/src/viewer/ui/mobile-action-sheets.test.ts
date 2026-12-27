@@ -78,6 +78,13 @@ describe('mobile action sheets bottom bar adapter', () => {
 		sheets.toggle('menu');
 		record()?.click();
 		expect(handlers.slideShow.record).toHaveBeenCalledExactlyOnceWith('current');
+
+		const hidden = open(['record']);
+		hidden.sheets.setEditable(true);
+		hidden.sheets.toggle('menu');
+		const labels = [...hidden.sheets.el.querySelectorAll('button')].map((b) => b.textContent);
+		expect(labels).toContain('Slide Show');
+		expect(labels).not.toContain('Record');
 	});
 
 	it('toggles the notes drawer through the handlers', () => {

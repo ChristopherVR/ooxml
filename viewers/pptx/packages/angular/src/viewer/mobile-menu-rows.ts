@@ -106,7 +106,7 @@ export function buildMobileMenuRows(
 			disabled: noSlides,
 			emit: actions.present,
 		},
-		...(editable
+		...(editable && !hidden('record')
 			? [
 					{
 						key: 'record',

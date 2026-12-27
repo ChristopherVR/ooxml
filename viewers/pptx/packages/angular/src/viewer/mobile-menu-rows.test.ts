@@ -1,3 +1,4 @@
+import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildMobileMenuRows } from './mobile-menu-rows';
@@ -86,12 +87,13 @@ describe('buildMobileMenuRows', () => {
 
 	it('records from the phone menu, where the presentation can be edited', () => {
 		const actions = noopActions();
-		const record = (canEdit: boolean) =>
+		const record = (canEdit: boolean, hiddenActions: ToolbarActionId[] = []) =>
 			buildMobileMenuRows(
-				{ slideCount: 3, exporting: false, showNotes: false, canEdit, hiddenActions: [] },
+				{ slideCount: 3, exporting: false, showNotes: false, canEdit, hiddenActions },
 				actions,
 			).find((row) => row.key === 'record');
 		expect(record(false)).toBeUndefined();
+		expect(record(true, ['record'])).toBeUndefined();
 		record(true)?.emit();
 		expect(actions.record).toHaveBeenCalledOnce();
 	});

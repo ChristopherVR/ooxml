@@ -16,6 +16,8 @@ let sound: FakeSound;
 let show: RunningShow | undefined;
 /** The show is over and asks about its ink. */
 let isAsking = false;
+/** Another presentation takes the place of the open one. */
+let replace: (() => void) | undefined;
 
 beforeEach(() => {
 	sound = fakeSound();
@@ -45,7 +47,13 @@ function create(options: CoachHostOptions = {}, more: { slides?: PptxSlide[] } =
 		root: () => root,
 		slides: () => more.slides ?? slides,
 		startShow,
-		live: { runningShow: () => show },
+		live: {
+			runningShow: () => show,
+			onReplaced(listener) {
+				replace = listener;
+				return () => undefined;
+			},
+		},
 		options: () => options,
 		locale: () => 'en',
 		translate: (key) => key,
@@ -246,4 +254,18 @@ it('does nothing when the host turned it off, or without slides', async () => {
 	create({}, { slides: [] }).controller.start();
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	expect(document.querySelector('pptx-ui-coach-start')).toBeNull();
+});
+
+it('ends with the presentation it runs in, but keeps the report of a show that is over', async () => {
+	const { bar } = await rehearse();
+	expect(document.querySelector('[data-pptx-held-text]')).toBeNull();
+	replace?.();
+	expect(sound.track.stop).toHaveBeenCalled();
+	expect(bar.isConnected).toBe(false);
+
+	show = undefined;
+	send((await rehearse()).bar, 'coach-stop');
+	const report = await find<PptxUiCoachReport>('pptx-ui-coach-report');
+	replace?.();
+	expect(report.isConnected).toBe(true);
 });

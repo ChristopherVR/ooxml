@@ -33,4 +33,5 @@ export const createNarrationController = (host: NarrationHost): NarrationControl
 		() => host.canEdit(),
 		() => import('../../narration/narration-session'),
 		(code, root, signal, from) => code.recordNarration(host, root, from, signal),
+		true,
 	);

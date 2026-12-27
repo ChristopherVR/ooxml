@@ -305,6 +305,9 @@ that others in a shared session get it. When live captions are on at the same ti
 (above) holds, and the bar says that they may send the voice away. A viewer in an `<iframe>`
 needs `allow="microphone"`.
 
+`disabledFeatures: ['recordNarration']` turns this off: the commands then only rehearse the times of the
+slides, without the microphone, as they do where the presentation is only read.
+
 Record > Clear Recording takes the narration off the slides. As with other deleted media, an undo can
 bring it back until the presentation is closed.
 

@@ -198,7 +198,9 @@ export type ViewerFeatureId =
 	 * Copied elements also go to the clipboard of the system, for viewers in other windows, and are
 	 * taken from there. Without it only their text and picture do.
 	 */
-	| 'copyBetweenWindows';
+	| 'copyBetweenWindows'
+	/** The microphone while Record runs the slide show. Without it, the show is a rehearsal. */
+	| 'recordNarration';
 
 /**
  * The click-to-place drawing tools of Insert > Shapes > Lines: Freeform:

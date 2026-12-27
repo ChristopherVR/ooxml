@@ -2398,7 +2398,7 @@ provideNarration({
 	root: () => viewerRootRef.value,
 	slides: () => slides.value,
 	canvasSize: () => canvasSize.value,
-	canEdit: () => canEditEffective.value,
+	canEdit: () => canEditEffective.value && customization.featureEnabled('recordNarration'),
 	startShow: (from) =>
 		from === 'beginning' ? presentation.presentFromBeginning() : presentation.startPresenting(),
 	commitSlides(next) {

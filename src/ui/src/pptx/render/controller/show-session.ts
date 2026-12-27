@@ -48,6 +48,8 @@ export function createShowSession<T, Code>(
 	mayStart: () => boolean,
 	load: () => Promise<Code>,
 	run: (code: Code, root: HTMLElement, signal: AbortSignal, how: T) => Promise<void>,
+	/** What it makes goes onto the slides that are open now, so they have to stay until then. */
+	isForSlides = false,
 ): ShowSession<T> {
 	let current: AbortController | undefined;
 	const follow = async (root: HTMLElement, { signal }: AbortController, how: T): Promise<void> => {
@@ -64,11 +66,12 @@ export function createShowSession<T, Code>(
 			const root = host.root();
 			if (current || !root || !host.slides().length || !mayStart()) return;
 			const own = (current = new AbortController());
-			const release = holdDeck(root.ownerDocument);
-			// The slides of the next presentation may have the same ids.
-			const forget = host.live.onReplaced?.(() => own.abort());
+			const release = isForSlides ? holdDeck(root.ownerDocument) : undefined;
+			const forget = host.live.onReplaced?.(() => {
+				if (isForSlides || host.live.runningShow()) own.abort();
+			});
 			void follow(root, own, how).finally(() => {
-				release();
+				release?.();
 				forget?.();
 				own.abort();
 				if (current === own) current = undefined;

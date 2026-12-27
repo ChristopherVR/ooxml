@@ -1608,7 +1608,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			rootRef: containerRef,
 			slides,
 			canvasSize,
-			canEdit,
+			canEdit: canEdit && isFeatureEnabled(customizationResolved, 'recordNarration'),
 			startShow: (from) =>
 				from === 'beginning'
 					? presentation.enterPresentModeFromBeginning()

@@ -165,6 +165,9 @@ resolver:
   Edge) offer it. Other programs on the device can read the clipboard: what is
   written is listed in the project's
   [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#copying-slide-elements).
+- `disabledFeatures: ['recordNarration']` keeps the microphone out of the slide
+  show: Record > From Beginning and From Current Slide then only rehearse, for
+  the times of the slides. `ribbon.hiddenButtons: ['record']` removes them.
 - `hiddenExportFormats` removes individual File > Export cards; hiding all six
   removes the Export button and page too.
 - Hiding a panel removes the ribbon controls and shortcuts that open it:
@@ -2006,6 +2009,7 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 | `presentMode`        | Slide-show entry points: the Slide Show ribbon tab.                                                                                  |
 | `editPoints`         | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.                                                 |
 | `copyBetweenWindows` | Copied elements on the system clipboard for viewers in other windows, and pasting from them; without it only their text and picture. |
+| `recordNarration`    | The microphone in Record > From Beginning and From Current Slide; without it they only rehearse, for the times.                      |
 
 ### Dialogs (`hiddenDialogs`)
 

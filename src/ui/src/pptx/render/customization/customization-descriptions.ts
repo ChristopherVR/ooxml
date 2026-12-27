@@ -57,6 +57,8 @@ export const VIEWER_FEATURE_DESCRIPTIONS: Record<ViewerFeatureId, string> = {
 		'Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.',
 	copyBetweenWindows:
 		'Copied elements on the system clipboard for viewers in other windows, and pasting from them; without it only their text and picture.',
+	recordNarration:
+		'The microphone in Record > From Beginning and From Current Slide; without it they only rehearse, for the times.',
 };
 
 export const VIEWER_DIALOG_DESCRIPTIONS: Record<ViewerDialogId, string> = {

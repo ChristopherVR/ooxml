@@ -111,6 +111,7 @@ const customization: ViewerCustomization = {
 - `disabledFeatures: ['ai']` 移除 AI 开关和面板、“询问 AI” / “用 AI 修复”右键菜单项以及“文件 > 选项”的 AI 页面，即使宿主传入了 `ai` 配置也是如此。
 - `disabledFeatures: ['comments']` 移除“添加批注”右键菜单项以及“插入”和“审阅”选项卡的批注组。
 - `disabledFeatures: ['presentMode']` 移除“幻灯片放映”功能区标签页以及 F5 / Shift+F5 开始放映快捷键。
+- `disabledFeatures: ['recordNarration']` 使放映过程不使用麦克风：“录制 > 从头开始”和“从当前幻灯片开始”只进行排练，仅记录每张幻灯片的时间。
 - `hiddenExportFormats` 移除“文件 > 导出”中的单个卡片；六个全部隐藏时，导出按钮和页面也会被移除。
 - 隐藏面板会移除打开它的功能区控件和快捷键：`findReplace` 会连带移除“开始 > 查找 / 替换”和 Ctrl+F / Ctrl+H，`selectionPane` 移除“视图 > 选择窗格”，`accessibilityPane` 移除“审阅 > 检查辅助功能”和“帮助 > 辅助功能检查器”，`comparePane` 移除“审阅 > 比较”，`notes` 移除备注按钮。
 - 隐藏对话框对其入口同样如此：`hyperlink` 移除“插入 > 链接”、链接菜单项和 Ctrl+K；`equation` 移除“插入 > 公式”；`pasteSpecial` 移除其快捷键；`slideTemplates` 移除“开始 > 新建幻灯片”中的幻灯片模板项；`passwordProtection` 和 `signatures` 移除其“文件 > 信息”卡片。
@@ -1587,6 +1588,7 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 | `presentMode`        | Slide-show entry points: the Slide Show ribbon tab.                                                                                  |
 | `editPoints`         | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.                                                 |
 | `copyBetweenWindows` | Copied elements on the system clipboard for viewers in other windows, and pasting from them; without it only their text and picture. |
+| `recordNarration`    | The microphone in Record > From Beginning and From Current Slide; without it they only rehearse, for the times.                      |
 
 ### Dialogs (`hiddenDialogs`)
 
