@@ -2,6 +2,7 @@ import {
 	borrowExternalCollaborationAwareness,
 	observeExternalCollaborationSession,
 	registerCollaborationTeardown,
+	shareSessionTexts,
 } from 'ooxml-ui/pptx';
 import type { BorrowedCollaborationAwareness, ExternalCollaborationSession } from 'ooxml-ui/pptx';
 import { useEffect, useRef, useState } from 'react';
@@ -65,8 +66,10 @@ export function useExternalYjsSession(
 						},
 					});
 				});
+				const leaveTexts = shareSessionTexts(session.doc);
 				detach = () => {
 					unsubscribe();
+					leaveTexts();
 					borrowed.dispose();
 				};
 			} catch {

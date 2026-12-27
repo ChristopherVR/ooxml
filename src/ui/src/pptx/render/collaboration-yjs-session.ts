@@ -77,6 +77,35 @@ export function createYjsFactories(Y: YjsModuleLike, doc: unknown): YjsFactories
 	};
 }
 
+/** Only a session has more than one person in a text, so nothing else loads this. */
+const loadSharedTexts = () =>
+	loadCollaborationModule(
+		'ooxml-core/pptx/editor/render/shared-text/shared-texts',
+		() => import('ooxml-core/pptx/editor/render/shared-text/shared-texts'),
+	);
+
+/**
+ * Keep words whole that several people change in the texts of `doc`, as soon as the code for it is
+ * here and until the result is called: for a binding that attaches to a host's session by itself.
+ */
+export function shareSessionTexts(doc: unknown): () => void {
+	let isOver = false;
+	let leaveTexts: (() => void) | undefined;
+	loadSharedTexts().then(
+		({ shareTexts }) => {
+			if (!isOver) {
+				leaveTexts = shareTexts(doc, reflowSmartArtData);
+			}
+		},
+		// Without it the texts are merged letter by letter.
+		() => {},
+	);
+	return () => {
+		isOver = true;
+		leaveTexts?.();
+	};
+}
+
 /**
  * Open the session for `config`: a borrowed host session (`externalSession`,
  * no transport, a presence lease) or a fresh Y.Doc with the requested provider.
@@ -87,11 +116,7 @@ export async function openCollaborationYSession(
 	modules: CollabYjsModules,
 ): Promise<CollabYSession> {
 	const Y = (await loadCollaborationModule('yjs', () => modules.loadYjs())) as YjsModuleLike;
-	// Only a session has more than one person in a text, so nothing else loads this.
-	const { shareTexts } = await loadCollaborationModule(
-		'ooxml-core/pptx/editor/render/shared-text/shared-texts',
-		() => import('ooxml-core/pptx/editor/render/shared-text/shared-texts'),
-	);
+	const { shareTexts } = await loadSharedTexts();
 	const external = config.externalSession;
 	if (external) {
 		const borrowed = borrowExternalCollaborationAwareness(external.awareness);

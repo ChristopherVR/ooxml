@@ -14,14 +14,8 @@ import type {
 	ExternalCollaborationSession,
 	YDocLike,
 	YjsFactories,
-	YjsModuleLike,
 } from 'ooxml-ui/pptx';
-import {
-	borrowExternalCollaborationAwareness,
-	createYjsFactories,
-	loadCollaborationModule,
-	openCollaborationYSession,
-} from 'ooxml-ui/pptx';
+import { openCollaborationYSession } from 'ooxml-ui/pptx';
 
 import { collabModules } from './collaboration-modules';
 
@@ -61,14 +55,9 @@ export const createDefaultSession: CollabSessionFactory = async (transport, conf
 export async function createExternalSession(
 	session: ExternalCollaborationSession,
 ): Promise<CollabYSession> {
-	const Y = (await loadCollaborationModule('yjs', () => collabModules.loadYjs())) as YjsModuleLike;
-	const borrowed = borrowExternalCollaborationAwareness(session.awareness);
-	return {
-		doc: session.doc,
-		factories: createYjsFactories(Y, session.doc),
-		awareness: borrowed.awareness,
-		dispose: borrowed.dispose,
-	};
+	const config = { roomId: '', serverUrl: '', userName: '', externalSession: session };
+	// A borrowed session has no transport.
+	return openCollaborationYSession(config, 'websocket', collabModules);
 }
 
 /** The shared session shape of a factory-built session. */

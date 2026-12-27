@@ -869,6 +869,19 @@ describe('collaborationController external sessions', () => {
 		second.doc.destroy();
 	});
 
+	it('keeps words whole in the texts of the host while it is attached', async () => {
+		const host = externalHost();
+		const keepsWordsWhole = (): boolean =>
+			(globalThis as unknown as Record<symbol, { texts: WeakMap<object, unknown> } | undefined>)[
+				Symbol.for('ooxml-core.shared-texts')
+			]?.texts.has(host.doc) ?? false;
+		const session = await sessionModule.createExternalSession(host.session);
+		expect(keepsWordsWhole()).toBe(true);
+		session.dispose();
+		expect(keepsWordsWhole()).toBe(false);
+		host.doc.destroy();
+	});
+
 	it('cancels an automatic attachment when its config is cleared before initialization', async () => {
 		const host = externalHost();
 		const session = await sessionModule.createExternalSession(host.session);

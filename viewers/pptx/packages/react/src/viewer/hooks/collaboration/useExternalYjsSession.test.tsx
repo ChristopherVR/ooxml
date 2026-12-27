@@ -86,7 +86,21 @@ afterEach(() => {
 	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+/** Whether the words that several people change in the texts of `doc` are kept whole. */
+const keepsWordsWhole = (doc: object): boolean =>
+	(globalThis as unknown as Record<symbol, { texts: WeakMap<object, unknown> } | undefined>)[
+		Symbol.for('ooxml-core.shared-texts')
+	]?.texts.has(doc) ?? false;
+
 describe('host-owned collaboration sessions', () => {
+	it('keeps words whole in the texts of the host while it is attached', async () => {
+		const host = createSession();
+		render(host.session);
+		await vi.waitFor(() => expect(keepsWordsWhole(host.doc)).toBe(true));
+		act(() => root.render(<Probe />));
+		expect(keepsWordsWhole(host.doc)).toBe(false);
+	});
+
 	it('stays attached after a cancellable beforeunload and leaves on pagehide', () => {
 		const host = createSession();
 		render(host.session);
