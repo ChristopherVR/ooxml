@@ -2290,7 +2290,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
       behaviour). A rectangular gradient that stays upright in a turned shape
       (`FillGradientDir` 8 to 12 with `RotateGradientWithShape` 0) and a
-      theme line gradient with a direction are not drawn as gradients. A line thinner than a pixel is
+      theme line gradient with a direction are not drawn as gradients. Beside a fill gradient that
+      stays upright (`RotateGradientWithShape` 0), Visio shifts and wraps the colors of a line
+      gradient, and here it turns with the shape. Beside any fill gradient, a line gradient that runs
+      across a straight line has the color of its first stop in Visio and the whole blend here.
+      A line thinner than a pixel is
       drawn paler than Visio's export draws it. The Format Shape pane reads the theme of a group
       member from the page, not from its group. Visio paints its own
       themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a

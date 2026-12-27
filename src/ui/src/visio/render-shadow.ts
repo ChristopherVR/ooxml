@@ -6,7 +6,6 @@ import {
 	invertVisioTransform,
 	placedShadow,
 	shadowGradient,
-	shadowHatch,
 	moveVisioBox,
 	visioShadowCast,
 	turnMatrix,
@@ -79,7 +78,7 @@ function silhouettes(
 	const lineGradient = shadowGradient(style.lineGradient, color);
 	const page = [defs, resources, world, pageHeight] as const;
 	// The lines of a hatch cast the shadow, not the gaps between them.
-	const hatch = shadowHatch(style, color);
+	const hatch = resources.shadowHatch(style, color);
 	const fill = hatch
 		? fillPaint({ fill: color, fillPattern: hatch.tile }, ...page)
 		: fillGradient

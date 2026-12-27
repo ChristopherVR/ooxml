@@ -9,10 +9,10 @@ colours were shifted, and a shape whose width and height are 0 lost its gradient
 | Classic gradient, linear or radial (`FillPattern` 25 to 30 and 36 to 40) | the bounds of all sections, with a fill or not |
 | Classic gradient, rectangular (`FillPattern` 31 to 35) | the bounds of all sections with a fill |
 | Line gradient | the bounds of all sections, with a line or not, half a line width larger on every side |
-| Line gradient of a shape whose fill gradient is on | the bounds of all sections with a line, without the width of the line |
+| Line gradient of a shape whose fill gradient is on | the bounds of all sections with a line, without the width of the line, also for a straight line; one across a straight line is the colour of its first stop |
 | Sections hidden by `NoShow` | never count |
 | Curves | their outline, not their control points |
-| `RotateGradientWithShape` 0 on a turned or mirrored shape, or in such a group | the bounds of the outline as it lies upright on the page; a line gradient turns all the same |
+| `RotateGradientWithShape` 0 on a turned or mirrored shape, or in such a group | the bounds of the outline as it lies upright on the page; a line gradient turns all the same, unless the fill gradient is on (then Visio shifts and wraps its colours, which the viewer does not follow) |
 
 The rules on sections and groups were recorded with [another drawing](gradient-sections-native.md). They hold for linear, radial,
 rectangular and path gradients and for those of a theme. A rectangular gradient that has to stay upright in a turned shape is

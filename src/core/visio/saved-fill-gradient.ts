@@ -62,7 +62,8 @@ export function savedShapeGradient(
 	// normalized angles until the renderer supplies the physical line-width margin.
 	const quarter = Math.round(wrapped / (Math.PI / 2));
 	const orthogonal = Math.abs(wrapped - quarter * (Math.PI / 2)) < 1e-12;
-	// A gradient along a line turns with it all the same, and direction 13 follows the outline.
+	// A line gradient turns with its shape here (beside a fill gradient Visio shifts and wraps its
+	// colors instead), and direction 13 follows the outline.
 	const turn = paint === 'Fill' && turns === 0 && direction !== 13 ? turnOf(toPage) : undefined;
 	const back = turn && invertAffine(turn);
 	// Next to a fill gradient, a line gradient leaves out the sections without a line and its width.
@@ -131,7 +132,12 @@ export function savedShapeGradient(
 										boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
 										bounds: [area.x, area.y, width, height] as const,
 									}),
-							...(beside && width > 0 && height > 0 && { inside: true }),
+							// Without the width, a gradient across a straight line would have no length.
+							...(beside &&
+								Math.abs(Math.cos(wrapped)) * width + Math.abs(Math.sin(wrapped)) * height >
+									1e-9 && {
+									inside: true,
+								}),
 							stops,
 						};
 	if (!shaped) return reject();
