@@ -171,7 +171,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const mediaByShapeId = new Map<string, MediaPptxElement>();
 		mediaElements.forEach((mediaElement) => {
 			const shapeId = getXmlShapeIdFromXml(mediaElement.rawXml) ?? ids.get(mediaElement.id);
-			if (!shapeId) {
+			// A clip that was too large for a shared session has no bytes here, and gets no shape.
+			const isAbsent =
+				!mediaElement.rawXml &&
+				!mediaElement.mediaPath &&
+				mediaElement.mediaData?.startsWith('ooxml-media:');
+			if (!shapeId || isAbsent) {
 				return;
 			}
 			mediaByShapeId.set(shapeId, mediaElement);
