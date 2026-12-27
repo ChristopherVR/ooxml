@@ -1,5 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, webkit, type Page } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { openPdf } from 'ooxml-core/pdf';
 import { openDemo } from './demo-page';
 import { fileBackstage } from './ribbon';
 
@@ -139,23 +141,184 @@ for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme', 'edg
 	});
 }
 
-test('a pdf blurs the effects around text and pictures too', async ({ page }) => {
-	await page.setViewportSize({ width: 1600, height: 1000 });
+interface Case {
+	page: string;
+	name: string;
+	left: number;
+	bottom: number;
+}
+/** A picture on a page, in inches from its top left corner. */
+interface Layer {
+	url: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Its rows run from the bottom up. */
+	flipped?: boolean;
+}
+const casesOf = async (kind: string, page: string) =>
+	(JSON.parse(await read(`${kind}.json`).then(String)) as { cases: Case[] }).cases.filter(
+		(entry) => entry.page === page,
+	);
+async function show(page: Page, name: string): Promise<void> {
 	await openDemo(page);
 	await page.locator('#file').setInputFiles({
-		name: 'group-effects-native.vsdx',
+		name,
 		mimeType: 'application/vnd.ms-visio.drawing',
-		buffer: await read('group-effects-native.vsdx'),
+		buffer: await read(name),
 	});
-	await expect(page.locator('#file-name')).toHaveText('group-effects-native.vsdx');
+	await expect(page.locator('#file-name')).toHaveText(name);
+}
+/** The exported page `name` as one picture. */
+const exported = (page: Page, name: string): Promise<Layer> =>
+	page.evaluate(async (name) => {
+		const { exportPageSvg } = await import(/* @vite-ignore */ '/test-api.js' as string);
+		const { document: model } = document.querySelector('visio-viewer') as unknown as {
+			document: { pages: { name: string; width: number; height: number }[] };
+		};
+		const index = model.pages.findIndex((candidate) => candidate.name === name);
+		const { width, height } = model.pages[index]!;
+		const svg = encodeURIComponent(exportPageSvg(model, index).svg);
+		return { url: `data:image/svg+xml;charset=utf-8,${svg}`, x: 0, y: 0, width, height };
+	}, name);
+/** The colours of part of a page, `[left, top, width, height]` in inches, at `dpi` pixels per inch. */
+const pixels = (page: Page, layers: Layer[], part: number[], dpi = 96): Promise<number[]> =>
+	page.evaluate(
+		async ({ layers, part, dpi }) => {
+			const [left, top, width, height] = part as [number, number, number, number];
+			const canvas = document.createElement('canvas');
+			[canvas.width, canvas.height] = [Math.round(width * dpi), Math.round(height * dpi)];
+			const context = canvas.getContext('2d')!;
+			context.fillStyle = 'white';
+			context.fillRect(0, 0, canvas.width, canvas.height);
+			for (const { url, x, y, width, height, flipped } of layers) {
+				const image = new Image();
+				image.src = url;
+				await image.decode();
+				context.setTransform(
+					1,
+					0,
+					0,
+					flipped ? -1 : 1,
+					0,
+					(y - top + (flipped ? height : 0)) * dpi,
+				);
+				context.drawImage(image, (x - left) * dpi, 0, width * dpi, height * dpi);
+			}
+			return [...context.getImageData(0, 0, canvas.width, canvas.height).data];
+		},
+		{ layers, part, dpi },
+	);
+/** How far two pictures lie apart on average, of 255. */
+function apart(one: readonly number[], other: readonly number[]): number {
+	expect(one).toHaveLength(other.length);
+	let sum = 0;
+	for (let at = 0; at < one.length; at += 4)
+		sum += Math.max(
+			...[0, 1, 2].map((channel) => Math.abs(one[at + channel]! - other[at + channel]!)),
+		);
+	return sum / (one.length / 4);
+}
+/** The square of a case. */
+const square = ({ left, bottom }: Case, height: number) => [left, height - bottom - 3, 3, 3];
+
+test('three glows around each other are as wide as in a finer picture from Visio 16', async ({
+	page,
+}) => {
+	// At 96 pixels per inch Visio rounds each glow to whole pixels, which hides how wide it is.
+	await show(page, 'group-effects-edges-native.vsdx');
+	const recorded = await read('group-effects-three-glows-native.png');
+	const native = {
+		url: `data:image/png;base64,${recorded.toString('base64')}`,
+		...{ x: 0, y: 0, width: 3, height: 2 },
+	};
+	const drawn = await exported(page, 'edges');
+	// Three inches right of 9.05 and two up from 22.05.
+	const part = [9.05, drawn.height - 24.05, 3, 2];
+	const difference = apart(
+		await pixels(page, [drawn], part, 192),
+		await pixels(page, [native], [0, 0, 3, 2], 192),
+	);
+	// 5.4, and 10.4 with glows that start where the one inside is half as strong.
+	expect(difference).toBeLessThan(7.5);
+});
+
+test('a small group has its effects in WebKit too', async ({ page, baseURL }) => {
+	test.skip(!existsSync(webkit.executablePath()), 'WebKit is not installed');
+	const browser = await webkit.launch();
+	try {
+		const other = await browser.newPage({ baseURL: baseURL! });
+		for (const [name, group, ...names] of [
+			[
+				'group-effects-edges-native',
+				'edges',
+				'soft edges 5 pt, shadow',
+				'soft edges, soft shadow',
+				'soft edges, turned, shadow',
+				'group shadow, soft member',
+			],
+			['group-effects-native', 'glow', 'member effect only'],
+			['group-effects-native', 'mixed', 'blurred reflection'],
+		] as const) {
+			await Promise.all([show(page, `${name}.vsdx`), show(other, `${name}.vsdx`)]);
+			const cases = await casesOf(name, group);
+			for (const entry of names) {
+				const drawn = await Promise.all(
+					[page, other].map(async (each) => {
+						const layer = await exported(each, group);
+						const part = square(
+							cases.find((one) => one.name === entry)!,
+							layer.height,
+						);
+						return pixels(each, [layer], part, 48);
+					}),
+				);
+				// At most 1.9, and 3 to 15 while WebKit left out what is smaller than an inch.
+				expect.soft(apart(drawn[0]!, drawn[1]!), entry).toBeLessThan(2.5);
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+});
+
+test('a pdf blurs the effects around text and pictures too', async ({ page }) => {
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await show(page, 'group-effects-native.vsdx');
 	const viewer = page.locator('visio-viewer');
 	await fileBackstage(viewer, 'export');
 	const downloading = page.waitForEvent('download');
 	await viewer.locator('[data-backstage-action="export-pdf"]').first().click();
-	await downloading;
+	const file = await (await downloading).path();
 	const report = viewer.locator('[data-pdf-report]');
 	await expect(report).toContainText('PDF created: 5 page(s)');
-	await expect(report).not.toContainText(/not blurred|not applied/);
+	await expect(report).not.toContainText(/simplified|not applied/);
+
+	// These cases are nothing but pictures, so what the reader finds of them is all there is.
+	const pdf = await openPdf(new Uint8Array(await readFile(file)));
+	const pages = ['glow', 'reflection', 'soft', 'mixed', 'more'];
+	for (const [name, entry] of [
+		['mixed', 'picture glow'],
+		['more', 'picture, large glow'],
+	] as const) {
+		const { images } = await pdf.page(pages.indexOf(name));
+		// The reader gives the rows of a picture as they are stored, which for an effect is upwards.
+		const layers = images.map(({ data, format, pixelWidth, x, y, width, height }) => ({
+			flipped: pixelWidth !== 40,
+			url: `data:image/${format};base64,${Buffer.from(data!).toString('base64')}`,
+			...{ x: x / 72, y: y / 72, width: width / 72, height: height / 72 },
+		}));
+		const drawn = await exported(page, name);
+		const cases = await casesOf('group-effects-native', name);
+		const part = square(
+			cases.find((one) => one.name === entry)!,
+			drawn.height,
+		);
+		const difference = apart(await pixels(page, layers, part), await pixels(page, [drawn], part));
+		// A glow around the box of the picture is off by 16 and more.
+		expect.soft(difference, entry).toBeLessThan(2.5);
+	}
 });
 
 test('a reflection takes no clicks, and a shape that has one still shows its state', async ({

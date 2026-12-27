@@ -6,6 +6,7 @@ The theme of the second is the one of `theme-paint-native.vsdx`. `group-effects-
 at 96 pixels per inch, reduced to 128 colors; `group-effects-native.json` says where each case lies, in inches.
 
 `group-effects-edges-native.vsdx`, its picture and its cases (page `edges`) come from the same script with `-Only edges`.
+`group-effects-three-glows-native.png` is the case `three glows` from an export of that page at 192 pixels per inch.
 
 ![Visio 16, the renderer before the fix and after it](group-effects-native.png)
 
