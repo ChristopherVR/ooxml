@@ -1,7 +1,7 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
 import { renderPage } from './render-svg';
-import { shadeColor } from 'ooxml-core/visio';
+import { shadeColor, type VisioShape } from 'ooxml-core/visio';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -75,36 +75,90 @@ it('draws a depth only on a shape with a top bevel', async () => {
 	ui.controller.destroy();
 });
 
-it('leaves out a depth of more paths than a page has room for, and draws the rest', async () => {
-	const ui = await setup();
-	const document = ui.controller.state.document!;
-	const [page] = document.pages;
-	const [shape] = page!.shapes;
-	const boxes = (count: number) =>
-		Array.from({ length: count }, (_, i) => `M ${i} 0 L ${i} 1 L ${i + 0.5} 1 L ${i + 0.5} 0 Z`);
-	const solid = (id: string, count: number) => ({
-		...shape!,
+describe('many solids on a page', () => {
+	/** Draws shapes made of the first one of a drawing. */
+	async function draw(shapes: (first: VisioShape) => VisioShape[]) {
+		const ui = await setup();
+		const document = ui.controller.state.document!;
+		const [page] = document.pages;
+		page!.shapes = shapes(page!.shapes[0]!);
+		const { svg, warnings, dispose } = renderPage(document, page!);
+		dispose();
+		ui.dispose();
+		ui.controller.destroy();
+		const count = (id: string, selector: string) =>
+			svg.querySelectorAll(`[data-shape-id="${id}"] ${selector}`).length;
+		return { svg, warnings, count };
+	}
+	const box = (left: number, low = 0, size = 0.5) =>
+		`M ${left} ${low} L ${left} ${low + size} L ${left + size} ${low + size} L ${left + size} ${low} Z`;
+	const solid = (shape: VisioShape, id: string, path: string, contour = true): VisioShape => ({
+		...shape,
 		id,
-		geometry: [{ path: boxes(count).join(' '), fill: true, stroke: true }],
+		geometry: [{ path, fill: true, stroke: true }],
 		style: {
-			...shape!.style,
+			...shape.style,
 			bevel: { type: 1, width: 0.1, height: 0.1 },
 			extrusion: { depth: 0.5, color: '#336699' },
-			contour: { size: 0.05, color: '#663399' },
+			...(contour && { contour: { size: 0.05, color: '#663399' } }),
 			rotation3d: { x: 0.5, y: 0.4, z: 0, perspective: 0, keepTextFlat: false },
 		},
 	});
-	// Two sides of each box show, once for the depth and once for the contour.
-	page!.shapes = [solid('few', 100), solid('many', 15_000), solid('last', 100)];
-	const rendered = renderPage(document, page!);
-	const depth = (id: string) =>
-		rendered.svg.querySelectorAll(`[data-shape-id="${id}"] [data-solid] path`).length;
-	expect(depth('few')).toBeGreaterThan(400);
-	expect(depth('many')).toBe(0);
-	expect(rendered.svg.querySelector('[data-shape-id="many"] [data-geometry]')).not.toBeNull();
-	expect(depth('last')).toBe(depth('few'));
-	expect(rendered.warnings).toContainEqual(expect.stringContaining('safe rendering node limit'));
-	rendered.dispose();
-	ui.dispose();
-	ui.controller.destroy();
+	const boxes = (count: number) => Array.from({ length: count }, (_, i) => box(i)).join(' ');
+	const missing = expect.stringContaining('inner walls of holes');
+
+	it('leaves out a depth of more paths than there is room for, and draws the rest', async () => {
+		// Two sides of each box show, once for the depth and once for the contour.
+		const { count, warnings } = await draw((shape) => [
+			solid(shape, 'few', boxes(100)),
+			solid(shape, 'many', boxes(15_000)),
+			solid(shape, 'last', boxes(100)),
+		]);
+		const depth = '[data-solid] path';
+		expect(count('few', depth)).toBeGreaterThan(400);
+		expect(count('many', depth)).toBe(0);
+		expect(count('many', '[data-geometry]')).toBeGreaterThan(0);
+		expect(count('last', depth)).toBe(count('few', depth));
+		expect(warnings).toContainEqual(expect.stringContaining('depth or contour of some 3-D shapes'));
+	});
+	it('draws every flat shape after solids that have used up their room', async () => {
+		const { svg, warnings, count } = await draw((shape) => [
+			solid(shape, 'near', boxes(12_400)),
+			solid(shape, 'none', boxes(1000)),
+			...Array.from({ length: 300 }, (_, i) => ({ ...shape, id: `flat${i}` })),
+		]);
+		expect(count('near', '[data-solid] path')).toBeGreaterThan(49_000);
+		expect(count('none', '[data-solid] path')).toBe(0);
+		expect(svg.querySelectorAll('[data-shape-id^="flat"] > [data-geometry]')).toHaveLength(300);
+		expect(warnings).not.toContainEqual(expect.stringContaining('safe rendering node limit'));
+	});
+	it('says once that a hole may have no inner walls', async () => {
+		const hole = `${box(0, 0, 4)} ${box(1, 1, 2)}`;
+		const plain = await draw((shape) => [solid(shape, 'hole', hole, false)]);
+		expect(plain.warnings).not.toContainEqual(missing);
+		// More edges than are compared.
+		const large = `${boxes(300)} ${hole}`;
+		const { warnings } = await draw((shape) =>
+			['a', 'b'].map((id) => solid(shape, id, large, false)),
+		);
+		expect(warnings.filter((text) => text.includes('inner walls of holes'))).toHaveLength(1);
+	});
+	it('gives sixty plates with nineteen holes all of their walls', async () => {
+		// A plate and holes of 48 edges.
+		const circle = (x: number, y: number) =>
+			`M ${Array.from({ length: 48 }, (_, i) => {
+				const angle = (i * Math.PI) / 24;
+				return `${x + 0.3 * Math.cos(angle)} ${y + 0.3 * Math.sin(angle)}`;
+			}).join(' L ')} Z`;
+		const holes = Array.from({ length: 19 }, (_, i) => circle(1 + (i % 5), 1 + Math.floor(i / 5)));
+		const path = [box(0, 0, 6), ...holes].join(' ');
+		const { svg, warnings } = await draw((shape) =>
+			Array.from({ length: 60 }, (_, i) => solid(shape, `p${i}`, path, false)),
+		);
+		// A hole without inner walls shows as many, on its other side.
+		const walls = (id: string) =>
+			svg.querySelector(`[data-shape-id="${id}"] [data-solid]`)!.innerHTML;
+		expect(walls('p59') === walls('p0')).toBe(true);
+		expect(warnings).not.toContainEqual(missing);
+	});
 });

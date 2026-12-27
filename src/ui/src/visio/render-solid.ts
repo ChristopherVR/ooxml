@@ -1,6 +1,9 @@
 import { closedOutline, visioFillOutline, type SolidRender } from 'ooxml-core/visio/ui';
 import { extrudePaths, extrusionPathData, shadeColor, type VisioShape } from 'ooxml-core/visio';
-import { admitNodes, svgElement } from './render-svg';
+import { MAX_NODES, svgElement } from './render-svg';
+
+/** What the inner walls of the solids of a page may still cost (`extrusion-walls.ts`). */
+export type WallBudget = NonNullable<Parameters<typeof extrudePaths>[4]>;
 
 const layer = (name: 'extrusion' | 'contour'): SVGGElement => {
 	const group = svgElement('g');
@@ -33,7 +36,7 @@ export function renderSolid(
 	shape: VisioShape,
 	solid: SolidRender,
 	projectedPaths: readonly string[],
-	context: { nodes: number; warnings: Set<string>; walls: { pairs: number } },
+	context: { solids: number; warnings: Set<string>; walls: WallBudget },
 ): SVGGElement | undefined {
 	const { extrusion, contour } = shape.style;
 	if (!extrusion && !contour) return undefined;
@@ -52,7 +55,18 @@ export function renderSolid(
 			)
 		: undefined;
 	const sides = faces ? faces.sides.length + 1 : 0;
-	if (!admitNodes(context, (contour ? projectedPaths.length + sides : 0) + sides)) return undefined;
+	const count = (contour ? projectedPaths.length + sides : 0) + sides;
+	if (context.solids + count > MAX_NODES) {
+		context.warnings.add(
+			'The depth or contour of some 3-D shapes was omitted because it exceeds the safe drawing limit.',
+		);
+		return undefined;
+	}
+	context.solids += count;
+	if (context.walls.short)
+		context.warnings.add(
+			'The inner walls of holes in some 3-D shapes may be missing because they exceed the safe drawing limit.',
+		);
 	const group = svgElement('g');
 	group.dataset.solid = away && faces ? 'over' : '';
 	group.setAttribute('pointer-events', 'none');

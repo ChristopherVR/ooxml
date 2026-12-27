@@ -16,6 +16,8 @@ const MAX_PIECES = 4 * MAX_COMPARED;
 /** How many pairs of edges a page may still compare; without any left, each outline counts as solid. */
 export interface WallBudget {
 	pairs: number;
+	/** Set once some outlines were not compared, so that a hole among them has no inner walls. */
+	short?: boolean;
 }
 /** How far from an edge its two sides are looked at, as a share of its length. */
 const BESIDE = 1e-4;
@@ -77,17 +79,21 @@ export function wallsAround(
 		budget.pairs -= pairs;
 		return true;
 	};
-	if (edges.length > MAX_COMPARED || !spend(edges.length)) return edges;
 	const cuts: number[][] = [];
 	let pieces = 0;
+	const uncompared = () => {
+		if (outlines.length > 1 || pieces > edges.length) budget.short = true;
+		return edges;
+	};
+	if (edges.length > MAX_COMPARED || !spend(edges.length)) return uncompared();
 	// All crossings come first: a star of n points has about n * n of them, each with a look around it.
 	for (const edge of edges) {
 		const at = crossings(edge, edges);
 		pieces += at.length - 1;
-		if (pieces > MAX_PIECES) return edges;
+		if (pieces > MAX_PIECES) return uncompared();
 		cuts.push(at);
 	}
-	if (!spend(2 * pieces)) return edges;
+	if (!spend(2 * pieces)) return uncompared();
 	return edges.flatMap((edge, index) => {
 		const { from, to, x, y } = edge;
 		const along = (t: number): Point2 => ({

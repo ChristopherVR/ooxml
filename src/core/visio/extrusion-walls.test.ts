@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wallsAround } from './extrusion-walls';
+import { wallsAround, type WallBudget } from './extrusion-walls';
 
 const box = (low: number, high: number, bottom = low, top = high) => [
 	{ x: low, y: bottom },
@@ -53,7 +53,10 @@ describe('the walls of an extruded area', () => {
 		expect(wallsAround([star(999)])).toHaveLength(999);
 	});
 	it('are not worked out once a page has compared too many edges', () => {
-		const budget = { pairs: 300 };
+		const budget: WallBudget = { pairs: 300 };
+		wallsAround([box(0, 1)], budget);
+		expect(budget.short).toBeUndefined();
+		budget.pairs = 300;
 		const ring = [box(0, 4), box(1, 3)];
 		const holes = Array.from({ length: 3 }, () =>
 			wallsAround(ring, budget).filter((wall) => wall.x > 0.99 && wall.from.x === 1),
@@ -61,6 +64,7 @@ describe('the walls of an extruded area', () => {
 		// Each takes 8 edges against 8, and against both sides of 8 pieces.
 		expect(holes.map((walls) => walls.length)).toEqual([1, 0, 0]);
 		expect(budget.pairs).toBeLessThan(300 - 64 * 3 + 1);
+		expect(budget.short).toBe(true);
 	});
 	it('are not worked out against each other for very many edges', () => {
 		const boxes = Array.from({ length: 20_000 }, (_, i) => box(i * 2, i * 2 + 1, 0, 1));

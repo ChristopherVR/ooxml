@@ -14,6 +14,23 @@ const BACKGROUND_CODES = new Set(['background-cycle', 'missing-background-page']
 const MAX_SPLICED_DIAGNOSTICS = 1000;
 const DEFAULT_MAX_SHAPES = 25_000;
 
+/** A polyline of more lines than this counts towards the limit of the drawing (`parser.ts`). */
+const LONG_POLYLINE = 256;
+const DEFAULT_MAX_GEOMETRY = 500_000;
+
+/** The points of long polylines, with those of other outlines as long, which look the same here. */
+function longPoints(shapes: readonly VisioShape[]): number {
+	let sum = 0;
+	for (const { geometry, pictureClip = '', children } of shapes) {
+		for (const path of [pictureClip, ...geometry.map((section) => section.path)]) {
+			const lines = path.length > LONG_POLYLINE * 4 ? path.split('L').length - 1 : 0;
+			if (lines > LONG_POLYLINE) sum += lines;
+		}
+		sum += longPoints(children);
+	}
+	return sum;
+}
+
 const countShapes = (shapes: readonly VisioShape[]): number =>
 	shapes.reduce((sum, shape) => sum + 1 + countShapes(shape.children), 0);
 
@@ -30,7 +47,7 @@ export function mergeVisioPages(
 	previous: VisioDocument,
 	partial: VisioDocument,
 	pageIds: readonly string[],
-	options: { maxShapes?: number } = {},
+	options: { maxShapes?: number; maxGeometryCommands?: number } = {},
 ): VisioDocument | undefined {
 	if (previous.format !== 'vsdx' || partial.format !== 'vsdx') return undefined;
 	const wanted = new Set(pageIds);
@@ -50,6 +67,12 @@ export function mergeVisioPages(
 		return undefined;
 	// Custom patterns share the limits of the drawing, so a page alone may show more of them.
 	if (!patternsMerge(pages, options.maxShapes)) return undefined;
+	// Long polylines share one as well: past it a whole read leaves some of them out.
+	if (
+		pages.reduce((sum, page) => sum + longPoints(page.shapes), 0) >
+		(options.maxGeometryCommands ?? DEFAULT_MAX_GEOMETRY) / 2
+	)
+		return undefined;
 	const diagnostics = spliceDiagnostics(previous.diagnostics, partial.diagnostics, wanted);
 	if (!diagnostics) return undefined;
 	return { ...previous, pages, diagnostics };
@@ -99,5 +122,8 @@ export async function parseVsdxPages(
 	const partial = await parseVsdx(input, { ...options, pages: pageIds });
 	return mergeVisioPages(previous, partial, pageIds, {
 		...(options.maxShapes !== undefined ? { maxShapes: options.maxShapes } : {}),
+		...(options.maxGeometryCommands !== undefined
+			? { maxGeometryCommands: options.maxGeometryCommands }
+			: {}),
 	});
 }
