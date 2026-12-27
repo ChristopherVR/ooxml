@@ -12,7 +12,7 @@ import { pathSampler } from './pdf-path-sampler';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds } from './pdf-svg-gradient';
 import { inherited, number, parseColor, PdfFallback, urlId } from './pdf-svg-style';
-import type { SvgFontFamilyMapper } from './pdf-svg-text';
+import { directedText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import type { PdfVectorPage } from './pdf-vector';
 
 export interface GradientFrame {
@@ -87,6 +87,7 @@ export function drawSvgTextOnPath(
 	/** Paints one letter; `frame` is where the gradient of the whole line lies. */
 	paint: (run: PdfPaintedText, frame: GradientFrame) => void,
 ): boolean {
+	text = directedText(text) ?? text;
 	const line = childElements(text).find((child) => child.localName === 'textPath');
 	const path = byId(line?.getAttribute('href')?.replace(/^#/, ''));
 	const segments = parsePath(path?.getAttribute('d') ?? '');

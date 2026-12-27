@@ -10,6 +10,7 @@ import {
 	PdfVectorPage,
 	prepareSvgText,
 } from './index';
+import { drawSvgTextOnPath } from './pdf-svg-letters';
 
 const [ALEF, BET, GIMEL] = ['\u05d0', '\u05d1', '\u05d2'] as const;
 const BEH = '\u0628';
@@ -41,6 +42,9 @@ interface Shown {
 }
 
 const shown: Shown[] = [];
+
+const parsedPath = (d: string) =>
+	({ getAttribute: (name: string) => (name === 'd' ? d : null) }) as unknown as Element;
 
 beforeEach(() => {
 	shown.length = 0;
@@ -181,5 +185,17 @@ describe('right-to-left text of a page SVG', () => {
 		expect(path!.localName).toBe('textPath');
 		expect(path!.getAttribute('href')).toBe('#bend');
 		expect(path!.textContent).toBe(`(12) ${BET}${ALEF}`);
+		const bend = parsedPath('M 10 100 A 90 90 0 0 1 190 100');
+		const drawn: string[] = [];
+		drawSvgTextOnPath(
+			new PdfVectorPage(400, 400),
+			text!,
+			1,
+			new PdfFontSet([{ family: 'Test', data }]),
+			undefined,
+			(id) => (id === 'bend' ? bend : undefined),
+			(run) => drawn.push(run.text),
+		);
+		expect(drawn.join('')).toBe(`(12) ${BET}${ALEF}`);
 	});
 });
