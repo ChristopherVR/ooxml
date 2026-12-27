@@ -191,20 +191,28 @@ describe('a reflection', () => {
 		);
 	});
 	it('glows no further than it is seen', () => {
-		const { all, find } = draw(only('mixed', 'group glow, reflected member'));
-		const [clipped] = all('[data-glow] [clip-path]');
+		const { all, find, svg } = draw(only('mixed', 'group glow, reflected member'));
 		const { y1, y2 } = Object.fromEntries(
 			[...find(all('mask rect')[0]!.getAttribute('fill')).attributes].map(({ name, value }) => [
 				name,
 				Number(value),
 			]),
 		);
-		const d = find(clipped!.getAttribute('clip-path')).querySelector('path')!.getAttribute('d')!;
-		const [, bottom, , top] = d.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
-		// The band the reflection fades over, wider by the glow on both sides.
-		expect(bottom).toBeLessThan(y2!);
-		expect(top! - bottom!).toBeGreaterThan(y1! - y2!);
-		expect(top! - bottom!).toBeLessThan(y1! - y2! + 0.6);
+		// The outline ends where the reflection has faded out, so the glow goes round its corners.
+		const up = Number(
+			svg.querySelector('[data-shape-id]')!.getAttribute('transform')!.slice(0, -1).split(' ')[5],
+		);
+		const mirrored = all('[data-glow] g:not([transform]) > path').map((path) =>
+			path
+				.getAttribute('d')!
+				.match(/[-\d.e]+ [-\d.e]+/g)!
+				.map((point) => up + Number(point.split(' ')[1])),
+		);
+		expect(mirrored).toHaveLength(1);
+		expect(Math.min(...mirrored[0]!)).toBeCloseTo(y2! + 0.5 / 72, 3);
+		expect(Math.max(...mirrored[0]!)).toBeLessThan(y1!);
+		// Nothing is left to clip.
+		expect(all('[data-glow] [clip-path], clipPath[id^="visio-glow-clip"]')).toEqual([]);
 	});
 	const size = 0.6,
 		distance = 6 / 72,

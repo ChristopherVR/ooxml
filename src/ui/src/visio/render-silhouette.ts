@@ -1,6 +1,8 @@
 import type { VisioMatrix } from 'ooxml-core/visio';
 import {
 	composeVisioTransform,
+	cutVisioPath,
+	invertVisioTransform,
 	moveVisioPath,
 	padVisioBox,
 	visioPathBox,
@@ -50,6 +52,8 @@ const MAX_DETAIL = 2000;
 const LETTER = 12.5;
 /** A picture of more nodes than this (a chart, a drawing of vectors) glows around its frame. */
 const MAX_RING_NODES = 60;
+/** Longer path data is not cut where a reflection ends, but clipped. */
+const MAX_CUT = 20_000;
 const NOT_DRAWN = 'title,desc,defs,[data-text-hit],[data-bevel],[data-geometry="mark"]';
 
 /** The transform of a node as the renderer writes it. */
@@ -84,6 +88,15 @@ export class Silhouette {
 	/** What its text and pictures cost beyond that. */
 	detail = 0;
 	#skipped: Set<Element>;
+	/** Where the reflection being looked at has faded out: what is drawn above goes `into` a group. */
+	#end?:
+		| {
+				line: readonly [number, number, number];
+				spread: number;
+				into: SVGGElement;
+				clip: SVGClipPathElement;
+		  }
+		| undefined;
 	constructor(
 		private readonly context: { defs: SVGDefsElement; static: boolean },
 		/** Nodes to look at before giving up. */
@@ -103,6 +116,7 @@ export class Silhouette {
 		for (const inner of surrounds) this.#skipped.add(inner);
 		const world = composeVisioTransform(within, transformOf(node));
 		const wider = spread + (reach + width / 2) * scale(world);
+		const end = this.#end;
 		const target = band ? this.#clipped(band, spread, world, into) : into;
 		if (repeats) this.add(repeats, wider, world, target);
 		else if (node.localName === 'text') this.#text(node, wider, world, target);
@@ -110,13 +124,27 @@ export class Silhouette {
 		else if (node.localName === 'path' || node.localName === 'rect')
 			this.#outline(node, wider, world, target);
 		else for (const child of node.children) this.add(child, wider, world, target);
+		if (!band) return;
+		if (!target.hasChildNodes()) {
+			target.remove();
+			this.#end?.clip.remove();
+		}
+		this.#end = end;
 	}
+	/** A group for what cannot be cut where the reflection ends, and a note of where that is. */
 	#clipped(band: VisioBox, spread: number, world: VisioMatrix, into: SVGGElement): SVGGElement {
 		const clip = append(this.context.defs, 'clipPath', { id: uniqueId('visio-glow-clip') });
 		append(clip, 'path', {
 			d: boxPath(padVisioBox(band, spread / scale(world))),
 			transform: matrix(world),
 		});
+		const inverse = invertVisioTransform(world);
+		this.#end = inverse && {
+			line: [inverse[1], inverse[3], inverse[5] - band[1]],
+			spread,
+			into,
+			clip,
+		};
 		return append(into, 'g', { 'clip-path': `url(#${clip.id})` });
 	}
 	#outline(node: Element, spread: number, world: VisioMatrix, into: SVGGElement): void {
@@ -135,13 +163,28 @@ export class Silhouette {
 		const [a, b, c, e] = world;
 		const even = Math.abs(a * c + b * e) + Math.abs(a * a + b * b - c * c - e * e) < 1e-6;
 		const unit = scale(world);
+		const filled = path.getAttribute('fill') !== 'none' && !arrows.length && d.length < MAX_CUT;
+		const cut = filled && this.#cut(d, world, spread + (side('stroke-width') * unit) / 2);
+		const local = even && !cut;
 		setAttributes(
 			path,
-			even ? { d } : { d: moveVisioPath(d, world), 'stroke-width': side('stroke-width') * unit },
+			local
+				? { d }
+				: { d: cut || moveVisioPath(d, world), 'stroke-width': side('stroke-width') * unit },
 		);
-		const outlines = glowOutlines([path], () => arrows, '#000', even ? spread / unit : spread);
+		const outlines = glowOutlines([path], () => arrows, '#000', local ? spread / unit : spread);
 		if (outlines.length)
-			append(into, 'g', even ? { transform: matrix(world) } : {}).append(...outlines);
+			append(cut ? this.#end!.into : into, 'g', local ? { transform: matrix(world) } : {}).append(
+				...outlines,
+			);
+	}
+	/** The outline as far as its reflection is seen, for the glow to go round the corners there. */
+	#cut(d: string, world: VisioMatrix, spread: number): string | undefined {
+		if (!this.#end) return undefined;
+		const [a, b, c] = this.#end.line;
+		// Its line and its blur are seen no further either, so they are taken off first.
+		const more = (spread - this.#end.spread) * Math.hypot(a, b);
+		return cutVisioPath(d, world, [a, b, c - more])?.trim();
 	}
 	#text(node: Element, spread: number, world: VisioMatrix, into: SVGGElement): void {
 		const { frame } = notes.get(node) ?? {};
