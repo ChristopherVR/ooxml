@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { WordArtText } from '../../drawingml/word-art';
-import { loadDocx, saveDocx, type DocumentModel, type Paragraph } from '../index';
+import type { WordArtText } from '../drawingml/word-art';
+import { loadDocx, saveDocx, type DocumentModel, type Paragraph } from './index';
 import { editOfficeWordArt, officeWordArt } from './office-word-art';
 
 const NS = [

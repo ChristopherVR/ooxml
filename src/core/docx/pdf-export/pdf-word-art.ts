@@ -19,7 +19,7 @@ import { wordArtOpacity } from '../../drawingml/word-art-gradient';
 import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { diagramColorTheme } from '../diagram-theme';
-import { officeWordArt, type WordArtDocument } from '../ui/office-word-art';
+import { officeWordArt, type WordArtDocument } from '../office-word-art';
 import { drawBlurredSilhouette, type SilhouettePart } from '../../pdf/write/pdf-blur-mask';
 import type { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfLiteral, pdfTextWidth } from '../../pdf/write/pdf-fonts';

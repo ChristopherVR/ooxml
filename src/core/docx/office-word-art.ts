@@ -1,8 +1,8 @@
 // WordArt made in Word: a text box whose letters have an outline, a gradient, an effect or a
 // transform, in any font. This gives what the WordArt dialog shows of its paragraphs, and changes in
 // them only what the dialog changed, so everything else is saved as it was.
-import { lineSources } from '../../drawingml/text-lines';
-import { spreadText } from '../../drawingml/text-spread';
+import { lineSources } from '../drawingml/text-lines';
+import { spreadText } from '../drawingml/text-spread';
 import {
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_SHADOW,
@@ -11,7 +11,7 @@ import {
 	wordArtRgb,
 	type WordArtStyle,
 	type WordArtText,
-} from '../../drawingml/word-art';
+} from '../drawingml/word-art';
 import {
 	wholeGradient,
 	wordArtColorIn,
@@ -19,18 +19,18 @@ import {
 	wordArtSolidFill,
 	wordArtSrgb,
 	type GradientPaintSource,
-} from '../../drawingml/word-art-gradient';
-import { wordArtColors } from '../../drawingml/word-art-theme';
-import type { DrawingColor } from '../../drawingml/types';
-import { resolveThemeFontReference } from '../default-theme';
-import { diagramColorTheme } from '../diagram-theme';
-import { WORD_2010_NS } from '../ligatures';
-import type { DocumentModel, Paragraph, TextBoxContent, TextRun } from '../model';
-import { resolveRunFormatting } from '../run-formatting';
-import { isEffectOff, resolveTextEffectColor } from '../text-effect-color';
-import type { TextEffectColor } from '../text-effects';
-import type { ThemeCatalog } from '../theme-model';
-import { schemeColorName, wordThemeColorName } from '../word-art';
+} from '../drawingml/word-art-gradient';
+import { wordArtColors } from '../drawingml/word-art-theme';
+import type { DrawingColor } from '../drawingml/types';
+import { resolveThemeFontReference } from './default-theme';
+import { diagramColorTheme } from './diagram-theme';
+import { WORD_2010_NS } from './ligatures';
+import type { DocumentModel, Paragraph, TextBoxContent, TextRun } from './model';
+import { resolveRunFormatting } from './run-formatting';
+import { isEffectOff, resolveTextEffectColor } from './text-effect-color';
+import type { TextEffectColor } from './text-effects';
+import type { ThemeCatalog } from './theme-model';
+import { schemeColorName, wordThemeColorName } from './word-art';
 
 /** WordArt as the dialog shows it, with what drawing it needs besides. */
 export interface OfficeWordArtText extends WordArtText {

@@ -38,7 +38,7 @@ import {
 	type ShapeRectangle,
 } from './pdf-shape-rectangles';
 import { paintRunEffects, paintsRunEffects } from './pdf-run-effects';
-import type { WordArtDocument } from '../ui/office-word-art';
+import type { WordArtDocument } from '../office-word-art';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
