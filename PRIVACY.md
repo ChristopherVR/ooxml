@@ -134,8 +134,11 @@ and pages that you let read it, can read.
 
 - The HTML says more than the text shows, so that a paste in the editor is complete: the formatting
   and style names of the selected paragraphs and tables, field instructions, the author and date of
-  tracked changes, the numbers of notes and comments, and the settings (such as title and tag) of
+  tracked changes, the names of bookmarks, the numbers of notes and comments, the names that pictures
+  have inside the file (such as `word/media/image1.png`), and the settings (such as title and tag) of
   content controls that are selected as a whole.
+- Text that is deleted as a tracked change, and hidden text, is copied with the text around it, also
+  while Show Markup leaves it out of the view.
 - It does not hold the text of footnotes, endnotes and comments, style and list definitions, or
   shapes and charts. It holds a random name for the copy instead. Those parts, and the document as it
   was, stay in the memory of the page for its last eight copies and drags, also after that document
