@@ -793,6 +793,7 @@ const configs: Options[] = [
 		entry: visioEntries,
 		format: ['esm'],
 		splitting: true,
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'visio/chunks/[name]-[hash]';
 			options.minifySyntax = true;
