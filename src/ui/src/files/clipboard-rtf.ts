@@ -14,8 +14,8 @@ export function clipboardRtf(
 export function readClipboardRtf(source: string, plain = '') {
 	if (!source || !/^\s*\{\\rtf1\b/i.test(source)) return;
 	const fallback = { html: '', text: plain };
-	return import('ooxml-core/docx/load')
-		.then(({ rtfClipboardContent }) => rtfClipboardContent(source))
+	return import('./clipboard-rtf-reader')
+		.then(({ readRtf }) => readRtf(source))
 		.then(
 			(content) => content ?? fallback,
 			() => fallback,
