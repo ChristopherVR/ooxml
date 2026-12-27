@@ -113,6 +113,21 @@ describe('the glow of a group', () => {
 		expect(member.svg.querySelectorAll('text')).toHaveLength(1);
 		expect(own.svg.querySelectorAll('text')).toHaveLength(1);
 	});
+	it('takes in the line below raised letters of a member', () => {
+		const lines = (underline: boolean) => {
+			const { model, shape } = only('glow', 'filled member with text');
+			const member = shape.children.find((child) => child.text.plainText)!;
+			const [run] = member.text.runs;
+			member.text.runs = [
+				{ ...run!, text: 'Abc', underline },
+				{ ...run!, text: 'de', underline, position: 'superscript' },
+			];
+			const drawn = draw({ model });
+			expect(drawn.all('.underlines rect')).toHaveLength(underline ? 1 : 0);
+			return drawn.all('[data-glow] path').length;
+		};
+		expect(lines(true)).toBe(lines(false) + 1);
+	});
 	it('makes a group cast the shadow of all it draws', () => {
 		const outlines = (name: string) =>
 			draw(only('more', name)).all('[data-shadow] path[fill="#000000"]').length;

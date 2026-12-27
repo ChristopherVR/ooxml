@@ -4,8 +4,8 @@ import type { RenderResources } from './render-resources';
 import { clipPicture } from './render-picture-clip';
 import { svgElement, uniqueId } from './render-svg';
 
-/** The PDF export finds these filters by their id. */
-export const TONE_FILTER_PREFIX = 'visio-image-adjust-';
+/** The PDF export finds these filters by the start of their id. */
+export const TONE_FILTER = 'visio-image-adjust';
 
 /** Brightness, contrast and gamma of a picture as colour transfers per channel. */
 function toneFilter(image: VisioImage): SVGFilterElement | undefined {
@@ -13,7 +13,7 @@ function toneFilter(image: VisioImage): SVGFilterElement | undefined {
 	if (!tone) return undefined;
 	const { slope, intercept, exponent } = tone;
 	const filter = svgElement('filter') as SVGFilterElement;
-	filter.id = uniqueId(TONE_FILTER_PREFIX.slice(0, -1));
+	filter.id = uniqueId(TONE_FILTER);
 	filter.setAttribute('color-interpolation-filters', 'sRGB');
 	const transfer = (attributes: Record<string, string | number>) => {
 		const step = svgElement('feComponentTransfer');

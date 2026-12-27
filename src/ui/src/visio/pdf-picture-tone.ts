@@ -1,6 +1,6 @@
 import type { PdfImageResource } from 'ooxml-core/pdf/write';
 import { decodePdfImage } from '../export/pdf-image';
-import { TONE_FILTER_PREFIX } from './render-image';
+import { TONE_FILTER } from './render-image';
 
 /** The most pixels a page has recoloured, a small picture counted as if it were larger. */
 const MAX_PIXELS = 64_000_000;
@@ -32,7 +32,7 @@ export async function bakePictureTones(
 	svg: Element,
 	images: Map<string, PdfImageResource>,
 ): Promise<void> {
-	const pictures = svg.querySelectorAll(`use[filter^="url(#${TONE_FILTER_PREFIX}"]`);
+	const pictures = svg.querySelectorAll(`use[filter^="url(#${TONE_FILTER}-"]`);
 	if (!pictures.length) return;
 	const byId = new Map(
 		Array.from(svg.querySelectorAll('filter, symbol'), (node) => [node.id, node]),
