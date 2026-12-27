@@ -293,7 +293,7 @@ describe('opt-in isolated package converter integration', () => {
 		now.mockImplementation(() => clock);
 		const text = record(70, [4, 0x2b464d45]);
 		const converter = vi.fn(async () => {
-			clock += 6000;
+			clock += 10_000;
 			return inertTree();
 		});
 		try {

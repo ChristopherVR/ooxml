@@ -1,12 +1,11 @@
 import { convertMetafileToSvgTree } from 'emf-converter';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { encodePng } from '../drawingml/raster-encode';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { emf, polygon16, record } from './emf-admission.test-fixtures';
 import { convertMetafileToImage } from './metafile-image';
 import { inspectMetafileImage } from './metafile-markup';
 import { rasterPixels } from './metafile-pixels';
-import { drawMetafilePreview } from './metafile-preview';
 import { playedMetafile } from './metafile-played';
 import {
 	metafileDrawing,
@@ -18,7 +17,6 @@ import {
 } from './metafile-test-fixtures';
 import { parseVsdx } from './index';
 import type { VisioShape } from './model';
-import { VisioPackage } from './package';
 import { assertViewableDocument } from './ui/scene-validation';
 
 const metafileConverter = convertMetafileToSvgTree as VisioMetafileTreeConverter;
@@ -131,8 +129,8 @@ describe('metafiles that ask for too much', () => {
 		expect(isShown(model.pages[0]!.shapes[1]!)).toBe(true);
 		expect(() => assertViewableDocument(model)).not.toThrow();
 	});
-	it('shows the picture behind many of them, and says once why each is missing', async () => {
-		const files = Array.from({ length: 5 }, (_, index) =>
+	it('shows the picture behind two of them, and says once why each is missing', async () => {
+		const files = Array.from({ length: 2 }, (_, index) =>
 			picture(text, ...hatch, polygon16(tangle(50_000 + index, SIDE))),
 		);
 		const input = await metafileDrawing([...files, picture(text, coast(9))]);
@@ -218,38 +216,5 @@ describe('the pixels of the pictures in a metafile', () => {
 		const extended = bytes('RIFF', 0, 0, 0, 0, 'WEBPVP8X', 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 4);
 		expect(rasterPixels(extended)).toBe(50);
 		expect(rasterPixels(bytes('\0\0\0 ftypavif'))).toBe(Infinity);
-	});
-});
-
-describe('the saved preview of an object', () => {
-	it('gets one share of the time, and one that used it up is not drawn again', async () => {
-		const input = await metafileDrawing([emf([text]), emf([text, text])]);
-		const pkg = await VisioPackage.open(input);
-		const now = vi.spyOn(performance, 'now');
-		let clock = 1000;
-		now.mockImplementation(() => clock);
-		const toPng = vi.fn(async (_bytes: Uint8Array, { timeoutMs }: { timeoutMs: number }) => {
-			clock += timeoutMs;
-			throw new DOMException('late', 'TimeoutError');
-		});
-		const converter = Object.assign(vi.fn(), { toPng }) as unknown as VisioMetafileTreeConverter;
-		try {
-			const { usePictureCache } = await import('./picture-memory');
-			const cache = {};
-			usePictureCache(pkg, cache);
-			const draw = (from: VisioPackage) =>
-				Promise.all(
-					[0, 1].map((file) => drawMetafilePreview(from, `visio/media/${file}.emf`, converter)),
-				);
-			expect(await draw(pkg)).toEqual([undefined, undefined]);
-			expect(toPng.mock.calls.map(([, options]) => options.timeoutMs)).toEqual([2000, 1000]);
-			const next = await VisioPackage.open(input);
-			usePictureCache(next, cache);
-			await draw(next);
-			// The first had its full share, the second gets it now.
-			expect(toPng.mock.calls.map(([, options]) => options.timeoutMs)).toEqual([2000, 1000, 2000]);
-		} finally {
-			now.mockRestore();
-		}
 	});
 });

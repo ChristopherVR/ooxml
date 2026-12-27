@@ -4,11 +4,12 @@ import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { playedMetafile } from './metafile-played';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
-import { keptPicture, metafileShare, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
+import { drawInTurns, timed, VISIO_METAFILE_TIME, type MetafileJob } from './metafile-schedule';
+import { keptPicture } from './picture-memory';
 
 /**
  * What drawing the saved previews of one document may cost, beside the time all its pictures share
- * (`VISIO_PICTURE_TIME`).
+ * (`VISIO_METAFILE_TIME`).
  */
 export const VISIO_METAFILE_PREVIEW_LIMITS = Object.freeze({
 	maxAssets: 32,
@@ -20,45 +21,65 @@ export const VISIO_METAFILE_PREVIEW_LIMITS = Object.freeze({
 const SCALE = 3;
 
 interface State {
-	results: Map<string, Promise<VisioImage | undefined>>;
+	results: Map<string, VisioImage | undefined>;
 	tail: Promise<unknown>;
+	/** Read once however often they are tried. */
+	stored: Map<string, Uint8Array>;
 	bytes: number;
 	pixels: number;
 }
 const states = new WeakMap<VisioPackage, State>();
+function stateOf(pkg: VisioPackage): State {
+	let state = states.get(pkg);
+	if (!state) {
+		state = {
+			results: new Map(),
+			tail: Promise.resolve(),
+			stored: new Map(),
+			bytes: 0,
+			pixels: 0,
+		};
+		states.set(pkg, state);
+	}
+	return state;
+}
 
-/**
- * No image when this preview cannot be drawn. Undefined when that is not certain, so that the next
- * read tries again: the converter did not load, or the others left it too little time.
- */
+/** No image when this preview cannot be drawn, undefined when a later try might draw it. */
 async function draw(
 	pkg: VisioPackage,
-	part: string,
+	{ part, size }: MetafileJob,
 	converter: VisioMetafileTreeConverter,
 	toPng: NonNullable<VisioMetafileTreeConverter['toPng']>,
-	state: State,
+	ms: number,
 ): Promise<{ image?: VisioImage } | undefined> {
 	const limits = VISIO_METAFILE_PREVIEW_LIMITS;
-	const size = pkg.getPartByteLength(part);
+	const state = stateOf(pkg);
 	if (size > limits.maxAssetBytes) return {};
-	const timeoutMs = metafileShare(pkg);
-	if (state.bytes + size > limits.maxTotalBytes || !timeoutMs) return undefined;
-	const stored = await pkg.readBytes(part);
-	state.bytes += stored.byteLength;
-	const bytes = playedMetafile(stored);
-	if (!isMetafilePicture(bytes)) return {};
+	if (!ms) return undefined;
+	let bytes = state.stored.get(part);
+	if (!bytes) {
+		if (state.stored.size >= limits.maxAssets || state.bytes + size > limits.maxTotalBytes)
+			return undefined;
+		state.bytes += size;
+		bytes = playedMetafile(await pkg.readBytes(part));
+		state.stored.set(part, bytes);
+	}
+	const metafile = bytes;
+	if (!isMetafilePicture(metafile)) return {};
 	try {
 		await converter.load?.();
 	} catch {
 		return undefined;
 	}
-	const start = performance.now();
+	const started = Date.now();
 	try {
-		const png = await toPng(Uint8Array.from(bytes), {
-			...METAFILE_PICTURE_OPTIONS,
-			dpiScale: SCALE,
-			timeoutMs,
-		});
+		const png = await timed(pkg, () =>
+			toPng(Uint8Array.from(metafile), {
+				...METAFILE_PICTURE_OPTIONS,
+				dpiScale: SCALE,
+				timeoutMs: ms,
+			}),
+		);
 		if (!png) return {};
 		const { mimeType, pixelWidth, pixelHeight } = inspectRasterImageStructure(
 			png,
@@ -71,40 +92,47 @@ async function draw(
 			: {};
 	} catch {
 		// Damaged, too large or out of time: the caller shows a file icon.
-		return performance.now() - start >= VISIO_PICTURE_TIME.metafileMs ? {} : undefined;
-	} finally {
-		pictureMemory(pkg).ms += performance.now() - start;
+		return Date.now() - started < ms || ms >= VISIO_METAFILE_TIME.fullMs ? {} : undefined;
 	}
+}
+
+/** Draws a preview within `ms`; false when that was not enough. */
+export async function attemptPreview(
+	pkg: VisioPackage,
+	job: MetafileJob,
+	converter: VisioMetafileTreeConverter,
+	ms: number,
+): Promise<boolean> {
+	const { toPng } = converter;
+	if (!toPng) return true;
+	const kept = await keptPicture(pkg, 'preview', job.part, () =>
+		draw(pkg, job, converter, toPng, ms),
+	);
+	if (kept) stateOf(pkg).results.set(job.part, kept.image);
+	return !!kept;
 }
 
 /**
  * The EMF or WMF preview saved with an embedded object, drawn as a PNG by the host's converter.
- * Each part is drawn once, one at a time, under the budgets of the document.
+ * Each part is drawn once, one at a time, under the budgets of the document. Most are drawn ahead
+ * with the other metafiles (`prepare-metafiles.ts`).
  */
 export async function drawMetafilePreview(
 	pkg: VisioPackage,
 	part: string,
 	converter: VisioMetafileTreeConverter,
 ): Promise<VisioImage | undefined> {
-	const { toPng } = converter;
-	if (!toPng) return undefined;
-	let state = states.get(pkg);
-	if (!state) {
-		state = { results: new Map(), tail: Promise.resolve(), bytes: 0, pixels: 0 };
-		states.set(pkg, state);
-	}
-	const current = state;
-	let result = current.results.get(part);
-	if (!result) {
-		if (current.results.size >= VISIO_METAFILE_PREVIEW_LIMITS.maxAssets) return undefined;
-		result = current.tail.then(async () => {
-			const kept = await keptPicture(pkg, 'preview', part, () =>
-				draw(pkg, part, converter, toPng, current),
+	const state = stateOf(pkg);
+	const run = state.tail.then(async () => {
+		if (!state.results.has(part)) {
+			const job = { part, size: pkg.getPartByteLength(part) };
+			await drawInTurns(pkg, 'preview', [job], (item, ms) =>
+				attemptPreview(pkg, item, converter, ms),
 			);
-			return kept?.image;
-		});
-		current.results.set(part, result);
-		current.tail = result.catch(() => undefined);
-	}
-	return result;
+			if (!state.results.has(part)) state.results.set(part, undefined);
+		}
+		return state.results.get(part);
+	});
+	state.tail = run.catch(() => undefined);
+	return run;
 }

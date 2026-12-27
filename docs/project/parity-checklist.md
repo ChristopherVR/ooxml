@@ -2490,8 +2490,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more
       than 8 MiB of SVG, or when the pictures in it have more than 32 million pixels. A drawing gives its
-      pictures four seconds, so some of very many slow ones are left out
-      (`docs/visio/dev/metafile-conversion.md`).
+      pictures nine seconds, the quick ones first, so of more than about four slow ones the others are
+      left out, and quick ones only behind some 80 of them (`docs/visio/dev/metafile-conversion.md`).
+
+- [ ] **P3** Hatches in a metafile picture look finer and paler than in the picture Visio 16 exports of
+      the same page.
 
 - [ ] **P2** Thin lines of a metafile that is kept as an SVG picture (one with text, bitmaps, EMF+ or
       more than 512 records, or a WMF) fade when it is shown smaller than it was drawn, where Visio 16

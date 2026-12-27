@@ -80,7 +80,7 @@ describe('a metafile that takes too long', () => {
 		try {
 			const input = await drawing([0, 1, 2, 3].map(large));
 			const model = await parseVsdx(input, { metafileConverter: converter });
-			expect(timeouts).toEqual([2000, 950, 425, 162]);
+			expect(timeouts).toEqual([100, 100, 100, 100, 2000, 2000, 2000, 1900]);
 			expect(notices(model)).toEqual([
 				'emf-picture-time',
 				'emf-picture-time',

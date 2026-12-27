@@ -1,18 +1,10 @@
 import type { VisioPackage } from './package';
 
 /**
- * The time one read of a drawing may spend on turning its metafiles and bitmaps into pictures the
- * page can show. All kinds share it, so that pictures alone never use up the read's own deadline.
+ * The time one read of a drawing may spend on turning its bitmaps into pictures the page can show.
+ * Those past it are shown as they are stored. Metafiles have `VISIO_METAFILE_TIME`.
  */
-export const VISIO_PICTURE_TIME = Object.freeze({
-	totalMs: 4000,
-	/** One metafile. The converter stops at it, also within a record. */
-	metafileMs: 2000,
-	/** What a metafile may take at least while there is time left. */
-	leastMs: 50,
-	/** All bitmaps. Those past it are shown as they are stored. */
-	bitmapMs: 2000,
-});
+export const VISIO_BITMAP_MS = 2000;
 
 /** The most bytes of one metafile that is drawn. */
 export const VISIO_METAFILE_BYTES = 16 * 1024 * 1024;
@@ -34,11 +26,21 @@ export const VISIO_METAFILE_PIXELS = Object.freeze({
  */
 export interface VisioPictureCache {
 	entries?: Map<string, unknown>;
+	/** Spent by later reads on metafiles that an earlier one had too little time for. */
+	againMs?: number;
 }
 
 interface Memory {
+	/** Spent on pictures, and on bitmaps alone. */
 	ms: number;
 	bitmapMs: number;
+	/** The pages that are read, when not all are. */
+	pages?: readonly string[];
+	/** Metafiles left out for now, which the next read tries again. */
+	open?: Set<string>;
+	cache?: VisioPictureCache;
+	/** What `cache.againMs` may reach in this read. */
+	againMost?: number;
 	last?: Map<string, unknown>;
 	now?: Map<string, unknown>;
 }
@@ -51,20 +53,11 @@ export function pictureMemory(pkg: VisioPackage): Memory {
 	return memory;
 }
 
-/**
- * The time the next metafile may take, or 0 when none is left. It is at most half of what is left,
- * so that however many slow ones come first, an ordinary one behind them is still drawn.
- */
-export function metafileShare(pkg: VisioPackage): number {
-	const { totalMs, metafileMs, leastMs } = VISIO_PICTURE_TIME;
-	const left = totalMs - pictureMemory(pkg).ms;
-	return left > 0 ? Math.floor(Math.min(metafileMs, Math.max(leastMs, left / 2))) : 0;
-}
-
 /** Lets a read of `pkg` take over the pictures of the read before it, and keep its own. */
 export function usePictureCache(pkg: VisioPackage, cache: VisioPictureCache): void {
 	const memory = pictureMemory(pkg);
 	if (cache.entries) memory.last = cache.entries;
+	memory.cache = cache;
 	memory.now = cache.entries = new Map();
 }
 
@@ -81,7 +74,7 @@ export async function keptPicture<T>(
 	const { last, now } = pictureMemory(pkg);
 	if (!now) return make();
 	const key = `${kind}\0${part}\0${pkg.printOf(part)}`;
-	const result = (last?.get(key) as T | undefined) ?? (await make());
+	const result = ((now.get(key) ?? last?.get(key)) as T | undefined) ?? (await make());
 	if (result !== undefined) now.set(key, result);
 	return result;
 }

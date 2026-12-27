@@ -27,10 +27,20 @@ pictures do not count as decoded pixels by their own size, which says nothing ab
 of a document 64 million (`metafile-pixels.ts`). They are counted from the header of each picture, when the markup is written
 and again when a scene is validated.
 
-**Time.** All pictures of a drawing share four seconds, saved previews and bitmaps included; loading the converter does not
-count. A metafile may take two seconds of that, but never more than half of what is left, so an ordinary metafile behind
-several slow ones is still drawn. One that failed with its full two seconds is not tried again after an edit; one that was
-cut short is. `emf-converter` looks at the clock inside its long loops as well as between records, clips every shape to the
+**Time.** All pictures of a drawing share nine seconds, saved previews and bitmaps included; loading the converter does not
+count (`metafile-schedule.ts`). With the first metafile, all those of the masters and of the pages that are read are drawn.
+Each gets a tenth of a second first (up to 0.4 s of what quicker ones left), the smallest file first and those over 1 MiB
+not at all. Those that were late then get up to two seconds each, in the same order, until the time is used up. So a picture
+that takes less than a tenth of a second is drawn behind some 80 slow ones, not behind any number of them, and one that takes
+longer is lost behind about four.
+
+Nine seconds is what an ordinary drawing with many metafiles, or six large photos, takes on a computer four times slower than
+the one we measure on. It does not count towards the ten seconds a read has, and leaves six of the fifteen seconds of the
+parsing worker for the rest of the drawing, as much as before. A host that allows a read less time gives pictures nine tenths
+of it.
+
+One that failed with its full two seconds is not tried again after an edit. One that had less is, with two seconds for each
+edit and four in all, so that edits do not wait for the same pictures again and again. `emf-converter` looks at the clock inside its long loops as well as between records, clips every shape to the
 picture before it works on it, and bounds the pixels it decodes. So there is no estimate of the work beforehand.
 
 A metafile past any limit is left out and stays in the file. The notice says why: `emf-picture-size`, `-time`,

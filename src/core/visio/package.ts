@@ -50,6 +50,8 @@ export class VisioPackage {
 	private readonly byteCache = new Map<string, Promise<Uint8Array>>();
 	private readonly decodedNames = new Map<string, string>();
 	private noted: Set<string> | undefined;
+	/** Time that has a limit of its own, such as that of pictures, and does not count here. */
+	pausedMs = 0;
 	private totalOutput = 0;
 	private totalXmlNodes = 0;
 	/** The budget of the read or edit that opened this package, shared with its other packages. */
@@ -72,7 +74,7 @@ export class VisioPackage {
 			if (!entry.directory) this.decodedNames.set(decodePath(entry.name), entry.name);
 	}
 	private check = () => {
-		if (Date.now() >= this.deadline)
+		if (Date.now() >= this.deadline + this.pausedMs)
 			fail('LIMIT_RUNTIME', 'Visio package processing deadline exceeded');
 	};
 
@@ -150,6 +152,19 @@ export class VisioPackage {
 			if (this.noted === noted) this.noted = undefined;
 			return [...noted].sort().map((path) => [path, this.printOf(path)]);
 		};
+	}
+	/** Runs `work`, which reads ahead, without noting its parts in a record. */
+	async unrecorded<T>(work: () => Promise<T>): Promise<T> {
+		const { noted } = this;
+		this.noted = undefined;
+		try {
+			return await work();
+		} finally {
+			this.noted = noted;
+		}
+	}
+	get maxRuntimeMs(): number {
+		return this.limits.maxRuntimeMs;
 	}
 	/** The declared CRC-32 and size of a part, or an empty string when the package lacks it. */
 	printOf(path: string): string {

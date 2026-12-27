@@ -5,7 +5,7 @@ import { inspectPicture, inspectPictureInput, type VisioPictureInfo } from './pi
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
 import { svgRelationshipId } from './svg-original';
 import type { VisioImage } from './model';
-import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
+import { keptPicture, pictureMemory, VISIO_BITMAP_MS } from './picture-memory';
 
 export type { VisioPictureInfo } from './picture-inspection';
 
@@ -169,7 +169,7 @@ export async function readVisioImagePart(
 /** A stored bitmap as a PNG, unless it cannot be read or the time for bitmaps is used up. */
 async function bitmapPicture(pkg: VisioPackage, bytes: Uint8Array) {
 	const clock = pictureMemory(pkg);
-	if (clock.bitmapMs >= VISIO_PICTURE_TIME.bitmapMs) return undefined;
+	if (clock.bitmapMs >= VISIO_BITMAP_MS) return undefined;
 	// The converter loads with the first bitmap; a drawing without one never downloads it.
 	const { visioBitmapToPng } = await import('./bitmap-picture');
 	const started = Date.now();
@@ -198,7 +198,7 @@ async function prepareImage(
 ): Promise<VisioImage> {
 	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
 		const png = await keptPicture(pkg, 'bitmap', target, () => bitmapPicture(pkg, bytes));
-		if (!png && pictureMemory(pkg).bitmapMs >= VISIO_PICTURE_TIME.bitmapMs)
+		if (!png && pictureMemory(pkg).bitmapMs >= VISIO_BITMAP_MS)
 			report(
 				'bitmap-not-converted',
 				'The bitmaps of this drawing take long to convert; this one is shown as it is stored, without transparency.',
