@@ -132,6 +132,13 @@ export type WordCustomization = EditorCustomization<
 	 * that the picture was not downloaded. The PDF export never requests them.
 	 */
 	readonly allowExternalContent?: boolean | undefined;
+	/**
+	 * `false` keeps the notes, comments, bookmarks, styles, lists, shapes, charts and pictures of
+	 * copied text in the page: another browser tab or window, or this page once it is loaded again,
+	 * then gets the text alone. On by default: Copy puts them on the clipboard with the text, where
+	 * other programs can read them.
+	 */
+	readonly copyBetweenWindows?: boolean | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -179,6 +186,8 @@ export interface ResolvedWordCustomization {
 	readonly protectionUser: EditingUser | undefined;
 	/** `customization.allowExternalContent`. */
 	readonly allowExternalContent: boolean;
+	/** `customization.copyBetweenWindows`. */
+	readonly copyBetweenWindows: boolean;
 	/** `customization.forceTrackChanges.restoreOnSave`. */
 	readonly restoreTrackingOnSave: boolean;
 	/** The host's people directory for @mentions in comments; without one `@` is plain text. */
@@ -221,6 +230,7 @@ export function resolveWordCustomization(
 		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
 		protectionUser: customization?.protectionUser ?? undefined,
 		allowExternalContent: customization?.allowExternalContent === true,
+		copyBetweenWindows: customization?.copyBetweenWindows !== false,
 		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
 		people: customization?.people,
 		proofing: customization?.proofing ?? {},

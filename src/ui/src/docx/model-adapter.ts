@@ -36,6 +36,7 @@ import {
 	tableNode,
 	tableFormattingFromNode,
 	tablePropertiesFromNode,
+	withoutRowlessTables,
 } from './table-model-adapter';
 import { withOwnIds } from './table-copy';
 import { withoutEmptyRows } from './table-restructure';
@@ -89,7 +90,7 @@ export function modelToDoc(model: DocumentModel) {
 				: (model.endnoteNumFmt ?? 'lowerRoman');
 		return { number, label: formatNoteNumber(number, format) };
 	};
-	const blocks = model.blocks.map((block) => {
+	const blocks = withoutRowlessTables(model.blocks).map((block) => {
 		if (block.type === 'paragraph') return paragraphNode(block, labels, noteNumber);
 		return tableNode(
 			block,

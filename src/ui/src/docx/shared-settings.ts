@@ -11,6 +11,7 @@ import {
 	type DocumentModel,
 	type Paragraph,
 	type SectionProperties,
+	type NumberingCatalog,
 	type StyleCatalogs,
 	type Table,
 } from 'ooxml-core/docx';
@@ -251,11 +252,23 @@ function soundCatalog(value: unknown, prior: Fields | undefined, kind: string): 
 	});
 }
 
-/** Whether the lists that come with styles are ones a save writes. */
+/** Whether each level of `lists` says how its number looks. */
+const haveNumbers = ({ abstractNums }: NumberingCatalog): boolean =>
+	Object.values(abstractNums).every(({ levels }) =>
+		Object.values(levels).every(
+			(level) => typeof level.lvlText === 'string' && typeof level.numFmt === 'string',
+		),
+	);
+
+/** Whether the lists that come with styles are ones a save writes and the page shows. */
 function areLists(value: unknown): boolean {
 	try {
 		const model = { ...createDocument(), numberingCatalog: value } as DocumentModel;
-		return isObject(value) && !validateDocumentModel(model).length;
+		return (
+			isObject(value) &&
+			!validateDocumentModel(model).length &&
+			haveNumbers(value as unknown as NumberingCatalog)
+		);
 	} catch {
 		return false;
 	}

@@ -199,6 +199,11 @@
 			"import": "./dist/drawingml/word-art-edit/index.mjs",
 			"require": "./dist/drawingml/word-art-edit/index.cjs"
 		},
+		"./drawingml/plain-picture": {
+			"types": "./dist/drawingml/plain-picture/index.d.ts",
+			"import": "./dist/drawingml/plain-picture/index.mjs",
+			"require": "./dist/drawingml/plain-picture/index.cjs"
+		},
 		"./drawingml/text-warp": {
 			"types": "./dist/drawingml/text-warp/index.d.ts",
 			"import": "./dist/drawingml/text-warp/index.mjs",

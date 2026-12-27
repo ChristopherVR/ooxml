@@ -18,7 +18,7 @@ import {
 	type DOMOutputSpec,
 	type Node as ProseMirrorNode,
 } from 'prosemirror-model';
-import { Plugin, TextSelection } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	copiedDrawing,
@@ -26,6 +26,7 @@ import {
 	copiedNotes,
 	copiedParts,
 	COPY_ATTRIBUTE,
+	COPY_FORMAT,
 	keepCopy,
 	loadPasteTools,
 	pasteTools,
@@ -39,6 +40,7 @@ import { translate, type EditorLocale } from './localization';
 import { PICTURE_TYPES } from './picture-commands';
 import { schema } from './schema';
 import { pasteReferences } from './word-paste';
+import { waitingPastes } from './waiting-pastes';
 
 export interface PictureCopyHost {
 	media(partName: string): Uint8Array | undefined;
@@ -49,6 +51,8 @@ export interface PictureCopyHost {
 	source(): object;
 	/** What is shown is imported content, which has styles, lists and notes of its own. */
 	imported?: boolean;
+	/** A copy may bring what its text names into another window, and take it from one. */
+	sharesCopies?(): boolean;
 	model(): DocumentModel;
 	locale(): EditorLocale;
 	reportError(error: Error): void;
@@ -59,6 +63,7 @@ const stamp = (bytes: Uint8Array) => `${crc32(bytes) >>> 0}-${bytes.length}`;
 export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	const base = DOMSerializer.fromSchema(schema);
 	let copy: ReturnType<typeof keepCopy> | undefined;
+	let copied: Slice | undefined;
 	let wholeControls: ReadonlySet<string> = new Set();
 	/** Keeps the image of `partName` for a paste, and names it. */
 	const keep = (partName: string): string | undefined => {
@@ -95,7 +100,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	/** Brings the copied image `mark` into this document; its part, or undefined. */
 	const bring = (partName: string, contentType: string, mark: string): string | undefined => {
 		const bytes = copiedImage(mark);
-		if (!bytes) return undefined;
+		if (!bytes || !/^image\/[\w.+-]+$/.test(contentType)) return undefined;
 		// Pasted again, it is the image that is here already.
 		for (const [name, part] of host.pendingMedia) if (part.bytes === bytes) return name;
 		try {
@@ -177,38 +182,36 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		return dom;
 	};
 	let dragged = false;
-	/** Where a paste waits for its code, as the text changes meanwhile. */
-	let waiting: { from: number; to: number } | undefined;
-	const pasteWhenLoaded = (view: EditorView, html: string, event: ClipboardEvent) => {
-		const { from, to } = view.state.selection;
-		const at = (waiting = { from, to });
-		void loadPasteTools().then(() => {
-			if (waiting !== at || view.isDestroyed || !view.editable) return;
-			waiting = undefined;
-			const { state } = view;
-			const typed = state.selection.from - at.from;
-			const start = TextSelection.between(state.doc.resolve(at.from), state.doc.resolve(at.to));
-			if (!state.selection.eq(start)) view.dispatch(state.tr.setSelection(start));
-			view.pasteHTML(html, event);
-			// The caret stays behind what was typed while the paste was waiting.
-			if (typed > 0) {
-				const caret = view.state.doc.resolve(view.state.selection.to + typed);
-				view.dispatch(view.state.tr.setSelection(TextSelection.near(caret, -1)));
-			}
-		});
-	};
+	const waiting = waitingPastes(host);
 	return new Plugin({
 		pasteMedia: media,
 		pasteSource: () => host.source(),
 		state: {
 			init: () => null,
 			apply: (tr) => {
-				if (waiting && tr.docChanged) {
-					waiting.from = tr.mapping.map(waiting.from, -1);
-					waiting.to = tr.mapping.map(waiting.to, -1);
-				}
+				waiting.follow(tr);
 				return null;
 			},
+		},
+		view: (view) => {
+			// After ProseMirror's own listener, which writes the text and the HTML.
+			const send = (event: ClipboardEvent) => {
+				const text =
+					event.defaultPrevented && copy && copied && host.sharesCopies?.()
+						? pasteTools()?.packCopy(copy.parts, copied)
+						: undefined;
+				copied = undefined;
+				if (text) event.clipboardData?.setData(COPY_FORMAT, text);
+			};
+			const events = ['copy', 'cut'] as const;
+			for (const type of events) view.dom.addEventListener(type, send);
+			return {
+				destroy: () => {
+					for (const type of events) view.dom.removeEventListener(type, send);
+				},
+				// Text is selected before it is copied: the code for that is then there.
+				update: ({ state }) => void (state.selection.empty || pasteTools() || loadPasteTools()),
+			};
 		},
 		props: {
 			clipboardSerializer: serializer,
@@ -218,13 +221,18 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 					dragged = true;
 					return false;
 				},
-				// Pasted at once after the first copy: when the code for it is there.
+				// Pasted at once after the first copy, or from another window: when it is ready.
 				paste: (view, event) => {
 					if (!view.editable) return false;
 					const html = event.clipboardData?.getData('text/html') ?? '';
-					if (pasteTools() || !copiedParts(html)) return false;
+					const known = copiedParts(html);
+					const sent =
+						known || !host.sharesCopies?.() || !html.includes(COPY_ATTRIBUTE)
+							? undefined
+							: event.clipboardData?.getData(COPY_FORMAT);
+					if (!sent && (pasteTools() || !known)) return false;
 					event.preventDefault();
-					pasteWhenLoaded(view, html, event);
+					waiting.paste(view, html, event, sent);
 					return true;
 				},
 			},
@@ -236,6 +244,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 					host.imported ? undefined : host.model(),
 				);
 				dragged = false;
+				copied = slice;
 				void loadPasteTools();
 				const { parts } = copy;
 				wholeControls = wholeBlockControls(parts.doc, parts.from, parts.to);

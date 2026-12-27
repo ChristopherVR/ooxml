@@ -381,6 +381,7 @@ export class EditorCore {
 				return name && name !== DEFAULT_FILE_NAME ? name : undefined;
 			},
 			userName: () => modifiedStamp(this.reviewAuthor).author,
+			sharesCopies: () => this.viewOptions.customization.copyBetweenWindows,
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),

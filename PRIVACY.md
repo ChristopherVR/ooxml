@@ -140,8 +140,21 @@ and pages that you let read it, can read.
   shapes and charts. It holds a random name for the copy instead. Those parts, and the document as it
   was, stay in the memory of the page for its last eight copies and drags, also after that document
   is closed, and are gone when the page is closed or loaded again.
-- That name means nothing to another page, and nothing that another page puts on the clipboard can
-  stand for a note, comment or tracked change of the open document.
+- Copy and Cut (not dragging) also write a format of their own,
+  `application/x-ooxml-docx-copy+json`, so that the editor in another tab or window, or in this page
+  once it is loaded again, can paste the text complete. **Default:** on. The host turns off both
+  writing and reading it with `customization.copyBetweenWindows: false`. It holds only what the
+  selected text uses: the text of its footnotes and endnotes, the comments on it when all the text
+  they are on is selected (with their replies, authors and dates), its bookmarks, the definitions of
+  its styles and lists, and its shapes, text boxes, charts (with the values they show, not their
+  workbook) and pictures.
+- The rest of the document, its name and its properties are not in it. Pictures lose the text, camera
+  and location data stored in their file; one of a kind other than PNG, JPEG or SVG, a picture linked
+  to a file or web address, and a drawing that names a folder or file on the device are left out.
+  Browsers keep the format from other kinds of programs only by its name: a program that looks for it
+  can read it.
+- What another page puts on the clipboard cannot stand for a note, comment or tracked change of the
+  open document. That format is checked when it is pasted, and nothing it names is downloaded.
 
 ## Excel linked pictures
 

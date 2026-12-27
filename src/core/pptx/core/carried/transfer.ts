@@ -20,9 +20,9 @@ import type { LeftOutReason } from './detach';
 import { carriedPath, isCarriedPath, readCarried, writeCarried, type CarriedPart } from './format';
 import { extensionOf, partKind, relationshipKind } from './part-kinds';
 import { renameParts, rootedTarget } from './part-names';
-import { plainPicture } from './plain-picture';
+import { plainPicture } from '../../../drawingml/plain-picture';
 import { plainWorkbook } from './plain-workbook';
-import { isTransferLink, namesPath } from './private-traces';
+import { isTransferLink, namesPath } from '../../../drawingml/plain-picture/private-traces';
 
 export { isTransferLink };
 

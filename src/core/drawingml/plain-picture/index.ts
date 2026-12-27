@@ -1,11 +1,9 @@
-/**
- * A picture without what its file says besides the picture: title, author, document, camera, place.
- *
- * Only for the kinds whose structure is known here; of any other kind nothing is said.
- *
- * @module core/carried/plain-picture
- */
+// A picture without what its file says besides the picture: title, author, document, camera, place.
+// Only for the kinds whose structure is known here; of any other kind nothing is said. For what a
+// copy puts on the clipboard of the system, where other programs read it.
 import { bytesNamePath, namesPath } from './private-traces';
+
+export { namesPath };
 
 /** Chunks of a PNG, besides the critical ones, that decide how it looks. */
 const PNG_LOOK: ReadonlySet<string> = new Set(

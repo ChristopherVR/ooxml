@@ -118,6 +118,8 @@ export interface InsertControllerHost {
 	loadLimits?(): DocxLoadLimits | undefined;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
+	/** `customization.copyBetweenWindows`. */
+	sharesCopies?(): boolean;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
 	/** The Print Layout pages, while they are what is on screen, for a picture's preview. */
 	printedPages?(): PrintedPages | undefined;
@@ -468,6 +470,7 @@ export class InsertController {
 			model: () => this.host.model(),
 			source: () => (imported ? other : this.openDocument),
 			imported,
+			sharesCopies: () => this.host.sharesCopies?.() ?? false,
 		});
 	}
 

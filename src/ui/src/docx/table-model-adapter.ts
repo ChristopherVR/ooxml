@@ -11,6 +11,7 @@ import {
 	twips,
 } from 'ooxml-core/docx';
 import type {
+	Block,
 	ContentControl,
 	DocumentModel,
 	Paragraph,
@@ -100,6 +101,10 @@ export const cellFormatAttrs = (cell: TableCell, attrs: TableCellView['attrs']) 
 	styleMargins: attrs.styleMargins,
 });
 
+/** A table without a row shows nothing, and the editor has no node for it. */
+export const withoutRowlessTables = (blocks: readonly Block[]) =>
+	blocks.filter((block) => block.type === 'paragraph' || block.rows.length > 0);
+
 export function tableNode(
 	block: Table,
 	paragraphNode: (paragraph: Paragraph) => ProseMirrorNode,
@@ -111,7 +116,7 @@ export function tableNode(
 	const rows = tableCellViews(block, tableStyles, theme).map((views, rowIndex) => {
 		const cells = views.map(({ cell, rowspan, continues, attrs }) => {
 			const children = cell.sourceBlocks
-				? cellSourceBlocks(cell).map((child) =>
+				? withoutRowlessTables(cellSourceBlocks(cell)).map((child) =>
 						child.type === 'paragraph'
 							? paragraphNode(child)
 							: tableNode(child, paragraphNode, tableStyles, theme, true),

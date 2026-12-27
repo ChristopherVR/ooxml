@@ -345,6 +345,7 @@ const shared = {
 		'opc/compress-pictures': 'opc/compress-pictures.ts',
 		'opc/vba': 'opc/vba.ts',
 		'drawingml/index': 'drawingml/index.ts',
+		'drawingml/plain-picture/index': 'drawingml/plain-picture/index.ts',
 		'drawingml/text-warp/index': 'drawingml/text-warp/index.ts',
 		'drawingml/picture-look/index': 'drawingml/picture-look/index.ts',
 		'drawingml/model-import/index': 'drawingml/model-import/index.ts',

@@ -1,13 +1,7 @@
-/**
- * What a file says about the device and the documents it comes from: folders, file names, authors.
- *
- * Copied elements that leave the page (`transfer.ts`) must say none of it. What is known to be about
- * the file alone, such as the properties of a workbook, is taken out (`plain-picture.ts`,
- * `plain-workbook.ts`). Everything else is only looked at here, and a trace that is left means that
- * the elements do not leave the page.
- *
- * @module core/carried/private-traces
- */
+// What a file says about the device and the documents it comes from: folders, file names, authors.
+// What is copied for another window must say none of it. What is known to be about the file alone is
+// taken out (`index.ts`, and `plain-workbook.ts` of PowerPoint); everything else is only looked at
+// here, and a trace that is left means that it does not leave the page.
 
 /** A folder or file of a device or a network: `C:\x`, `file:`, `\\server\share`, `/Users/x`. */
 const PATH =

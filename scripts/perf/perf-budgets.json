@@ -32,6 +32,7 @@
 		"package/ooxml-core/drawingml": 98304,
 		"package/ooxml-core/drawingml/model-import": 27648,
 		"package/ooxml-core/drawingml/picture-look": 13312,
+		"package/ooxml-core/drawingml/plain-picture": 3072,
 		"package/ooxml-core/drawingml/text-warp": 10240,
 		"package/ooxml-core/drawingml/word-art-edit": 9216,
 		"package/ooxml-core/email": 39936,

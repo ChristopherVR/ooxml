@@ -83,8 +83,8 @@ content controls or text boxes stays read-only.
 
 ## Copy text to another document
 
-Text you copy in one document and paste into another one that is open on the same page brings what
-belongs to it:
+Text you copy in one document and paste into another one, on the same page or in another browser tab
+or window, brings what belongs to it:
 
 | In the copied text              | In the other document                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -94,6 +94,7 @@ belongs to it:
 | Styles                          | The document's own style with that name. A style it does not have is added, with the ones it is based on.                   |
 | Lists                           | One new list for all the pasted items, with the same numbering format.                                                      |
 | Tracked changes, block controls | The same, with ids of their own.                                                                                            |
+| Shapes, text boxes and charts   | The same, and they can still be edited. A chart gets a new workbook with the values it shows.                               |
 
 In the same document a copy of a note is a new note, and text that you cut and paste keeps its note. A
 header, a footer, a note and a text box cannot hold notes, so the numbers are left out there, as in
@@ -104,8 +105,12 @@ document, a picture bullet becomes a character, and a control loses its link to 
 file it came from. While several people edit one document, a style that it does not have is not added,
 and its text is plain.
 
-After the page is loaded again, and in another browser tab, a note reference is pasted as its number,
-and comments, bookmarks and lists do not come along.
+Between tabs, and after the page is loaded again, use Ctrl+C and Ctrl+V (Command on a Mac): the
+ribbon's Paste button pastes the text there, with a note reference as its number and without comments,
+bookmarks and lists. So does a text of more than about 32 million characters with its pictures.
+Pictures other than PNG, JPEG and SVG, and drawings that name a file on your device, do not go to
+another tab. An application that embeds the editor can turn this off with
+[`copyBetweenWindows`](./api.md).
 
 ## Fields in pasted and dragged text
 

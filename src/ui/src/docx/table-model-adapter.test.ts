@@ -246,3 +246,17 @@ describe('a table the loaded document did not have', () => {
 		expect(shape(again.model.blocks[0] as Table)).toEqual(shape(table));
 	});
 });
+
+it('opens a document with tables that have no row', () => {
+	const line = (id: string) => ({ type: 'paragraph' as const, id, runs: [{ text: id }] });
+	const rowless: Table = { type: 'table', id: 'none', rows: [] };
+	const outer: Table = {
+		type: 'table',
+		id: 'outer',
+		structureEditable: false,
+		rows: [[{ paragraphs: [line('inside')], sourceBlocks: [rowless, line('inside')] }]],
+	};
+	const doc = modelToDoc({ ...createDocument(), blocks: [rowless, outer, line('after')] });
+	expect(doc.childCount).toBe(2);
+	expect(doc.textContent).toBe('insideafter');
+});

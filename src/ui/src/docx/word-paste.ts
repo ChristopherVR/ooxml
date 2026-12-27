@@ -263,7 +263,9 @@ export function wordPastePlugin(
 				const normalized = wordHtmlForPaste(html, model(), mode(), pictures?.(), styles, notes);
 				fromWord = normalized !== null;
 				from = fromWord ? undefined : copiedParts(html);
-				return normalized ?? readTablesOfHtml(from ? html : withPlainContext(html));
+				return (
+					normalized ?? readTablesOfHtml(from && !from.foreign ? html : withPlainContext(html))
+				);
 			},
 			transformPasted: (pasted, view, plain) => {
 				const { state, dragging } = view;

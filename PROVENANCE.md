@@ -3476,3 +3476,9 @@ each old module re-exports the new one:
 - `remap-text-indents.ts` and `remap-text-paragraph-match.ts` there, with their tests, from the files
   of those names in `src/ui/src/pptx/render/`, verbatim: which paragraph of an edited text each
   indent belongs to. The UI module re-exports the first.
+
+### What a picture file says besides the picture (2026-12-27)
+
+- `src/core/drawingml/plain-picture/` (`index.ts` and `private-traces.ts`), from
+  `src/core/pptx/core/carried/plain-picture.ts` and `private-traces.ts` of this repository after
+  `a4f4f4c0c0`, without a change of behaviour, so that Word clears what it copies as PowerPoint does.

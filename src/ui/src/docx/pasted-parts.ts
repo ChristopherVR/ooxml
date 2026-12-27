@@ -30,6 +30,8 @@ import { knownLists } from './known-lists';
 import type { NoteKind } from './note-commands';
 import type { StagedParts } from './word-paste';
 
+export { packCopy } from './copied-transfer';
+export { readCopy } from './received-copy';
 export { pastedDrawing } from './drawing-paste';
 
 /** The spec field `field` of the plugin that has one. */
@@ -188,7 +190,9 @@ function commentsInto(
 		if (ids.has(id)) return ids.get(id);
 		const comment = from.comments?.find((each) => each.id === id);
 		if (!comment || !here.threads(view.state)) return undefined;
-		whole ??= wholeComments(from.doc, from.from, from.to);
+		whole ??= from.foreign
+			? new Set(from.comments?.map((each) => each.id))
+			: wholeComments(from.doc, from.from, from.to);
 		if (!whole.has(id)) return undefined;
 		const root = comment.parentId ?? id;
 		const thread = [
@@ -231,10 +235,10 @@ export function referencesInto(
 	const list = listsInto(from, model, source, doc);
 	const style = stylesInto(from, staged.styles, own, list, staged.styles.canCreate);
 	const comment = commentsInto(view, from, own);
-	specOf(
-		view,
-		'bringRanges',
-	)?.(copiedRanges(from.doc, from.from, from.to, collectAnchors(from.doc, BOOKMARK_ANCHORS)));
+	const ranges = from.foreign
+		? from.ranges
+		: copiedRanges(from.doc, from.from, from.to, collectAnchors(from.doc, BOOKMARK_ANCHORS));
+	specOf(view, 'bringRanges')?.(ranges);
 
 	const revision = newRevisionIds();
 

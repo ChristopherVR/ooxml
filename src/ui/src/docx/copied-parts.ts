@@ -2,7 +2,7 @@
 // notes, comments, styles and lists that the copied text names, and the images and drawings in it.
 // The clipboard only has a random name for it, so that no markup of another page is read as one.
 import type { Comment, DocumentModel, InlineImage } from 'ooxml-core/docx';
-import { pastedCommentsOf, restoreNoteParts } from 'ooxml-core/docx/ui';
+import { pastedCommentsOf, restoreNoteParts, type CutRanges } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 
@@ -27,10 +27,15 @@ export interface CopiedParts {
 	/** What the images in the copied notes are, by their part. */
 	pictures: Map<string, string>;
 	drawings: Map<string, CopiedDrawing>;
+	/** It comes from another window, with nothing but what was copied and whole threads and ranges. */
+	foreign?: true;
+	ranges?: CutRanges | null;
 }
 
 /** Names the copy on the first element of its markup. */
 export const COPY_ATTRIBUTE = 'data-docx-copy';
+/** The clipboard format of a copy for another window (`copied-transfer.ts`). */
+export const COPY_FORMAT = 'application/x-ooxml-docx-copy+json';
 
 const page = crypto.getRandomValues(new Uint32Array(2)).join('-');
 let serial = 0;
@@ -50,6 +55,10 @@ export function newRevisionIds(): (id: string) => string {
 const kept = new Map<string, CopiedParts>();
 const MAX_KEPT = 8;
 let drag: CopiedParts | undefined;
+
+const trim = () => {
+	for (const oldest of kept.keys()) if (kept.size > MAX_KEPT) kept.delete(oldest);
+};
 
 /** Begins a copy of the selection of `state`, or a drag of it. */
 export function keepCopy(
@@ -74,7 +83,7 @@ export function keepCopy(
 	};
 	if (how === 'drag') drag = parts;
 	kept.set(token, parts);
-	for (const oldest of kept.keys()) if (kept.size > MAX_KEPT) kept.delete(oldest);
+	trim();
 	return { token, parts };
 }
 
@@ -85,9 +94,11 @@ export const copiedNotes = ({
 }: CopiedParts): Pick<DocumentModel, 'footnotes' | 'endnotes'> =>
 	restoreNoteParts(doc.attrs.noteParts, model ?? {});
 
-/** What the clipboard's `html` was copied from, when that was on this page. */
+const tokenOf = (html: string) => / data-docx-copy="([\d-]+)"/.exec(html)?.[1] ?? '';
+
+/** What the clipboard's `html` was copied from, when that was on this page or has been received. */
 export function copiedParts(html: string): CopiedParts | undefined {
-	const token = / data-docx-copy="([\d-]+)"/.exec(html)?.[1] ?? '';
+	const token = tokenOf(html);
 	const found = kept.get(token);
 	if (found) {
 		kept.delete(token);
@@ -96,12 +107,21 @@ export function copiedParts(html: string): CopiedParts | undefined {
 	return found;
 }
 
+/** Keeps `parts`, which another window sent with `html`, for the pastes of it. */
+export function keepReceived(html: string, parts: CopiedParts): void {
+	kept.set(tokenOf(html), parts);
+	copiedParts(html);
+	trim();
+}
+
 /** What is dragged in this editor. */
 export const keptDrag = (): CopiedParts | undefined => drag;
 
 function find<T>(key: string, of: (parts: CopiedParts) => ReadonlyMap<string, T>): T | undefined {
-	for (const parts of kept.values()) {
-		const found = of(parts).get(key);
+	// The one that is pasted is the last: what another window sent is only for its own paste.
+	const all = [...kept.values()].reverse();
+	for (const [at, parts] of all.entries()) {
+		const found = at && parts.foreign ? undefined : of(parts).get(key);
 		if (found) return found;
 	}
 	return undefined;
@@ -113,7 +133,7 @@ type PasteTools = typeof import('./pasted-parts');
 let tools: PasteTools | undefined;
 let loading: Promise<PasteTools | undefined> | undefined;
 
-/** The code that brings the copied parts into a document, loaded with the first copy. */
+/** The code that brings the copied parts into a document, loaded when text is first selected. */
 export const pasteTools = (): PasteTools | undefined => tools;
 export const loadPasteTools = (): Promise<PasteTools | undefined> =>
 	(loading ??= import('./pasted-parts').then(

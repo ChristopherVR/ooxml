@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+// Text copied in one window and pasted in another: the clipboard carries what the text names, and a
+// page that puts something else there can do no harm with it.
+import { newChartImage, newDocxChart, type InlineImage, type Paragraph } from 'ooxml-core/docx';
+import type { EditorView } from 'prosemirror-view';
+import { describe, expect, it } from 'vitest';
+import {
+	blocksText,
+	copyText,
+	notesShown,
+	pasteAfter,
+	placeOf,
+	sourcePackage,
+	targetPackage,
+} from './__fixtures__/copied-text';
+import { openPackage, setUpEditors } from './__fixtures__/picture-stories';
+import { COPY_ATTRIBUTE, copiedParts, keepReceived } from './copied-parts';
+import { packCopy } from './copied-transfer';
+import { readCopy } from './received-copy';
+
+setUpEditors();
+
+let windows = 0;
+/** What is on the clipboard after a copy of `first` to `last`, as another window finds it. */
+function send(view: EditorView, first: string, last = first) {
+	const html = copyText(view, first, last);
+	const data = packCopy(copiedParts(html)!, view.state.selection.content());
+	return {
+		html: html.replace(
+			new RegExp(`${COPY_ATTRIBUTE}="[^"]+"`),
+			`${COPY_ATTRIBUTE}="9-9-${++windows}"`,
+		),
+		data,
+	};
+}
+async function receive(view: EditorView, after: string, html: string, data: string | undefined) {
+	const parts = data && (await readCopy(data));
+	if (parts) keepReceived(html, parts);
+	pasteAfter(view, after, html);
+	return parts;
+}
+const open = async () => ({
+	from: await openPackage(await sourcePackage()),
+	to: await openPackage(await targetPackage()),
+});
+const TARGET = ['target one', 'target two'];
+const paragraph = (...runs: object[]) => ({ type: 'paragraph', id: 'p', runs });
+const withNote = (...blocks: object[]) =>
+	JSON.stringify({ version: 1, stories: { footnotes: [{ id: '1', blocks }] } });
+
+describe('a copy for another window', () => {
+	it('brings the notes, comments, styles, lists and bookmarks of the text', async () => {
+		const { from, to } = await open();
+		const { html, data } = send(from.view, 'First', 'Source end');
+		await receive(to.view, 'Target end', html, data);
+		const { model } = await to.save();
+		expect(notesShown(model)).toEqual([
+			...TARGET,
+			'source one',
+			'source two boldlink[picture]',
+			'source end',
+		]);
+		expect(model.comments?.map(({ author, text }) => `${author}: ${text}`)).toEqual([
+			'Bob: target comment',
+			'Ann: source comment',
+			'Zed: second',
+		]);
+		expect(Object.keys(model.paragraphStyles!.styles)).toEqual(
+			expect.arrayContaining(['Callout', 'Base']),
+		);
+		const items = (model.blocks as Paragraph[]).filter(({ numbering }) => numbering);
+		expect(items.map((block) => blocksText([block]))).toEqual([
+			'target item',
+			'item one',
+			'item two',
+		]);
+		expect(new Set(items.map(({ numbering }) => numbering!.numId)).size).toBe(2);
+		expect(to.errors).toEqual([]);
+	});
+
+	it('says nothing of the document but what was selected', async () => {
+		const { from } = await open();
+		const { data } = send(from.view, 'First', ' second');
+		expect(data).toContain('source one');
+		for (const other of ['source two', 'source end', 'source comment', 'Callout', 'Heading1', '%1'])
+			expect(data).not.toContain(other);
+		expect(send(from.view, 'Source end').data).toBeUndefined();
+	});
+
+	it('has no names of files or relationships of the package', async () => {
+		const { from } = await open();
+		const { data } = send(from.view, 'First', ' done.');
+		expect(data).toContain('source two');
+		expect(data).not.toMatch(/word\/|media\/|sourcePartName/);
+	});
+
+	it('brings a chart that can be edited', async () => {
+		const { from, to } = await open();
+		const { unsupported, widthPx, heightPx, chart } = newChartImage(newDocxChart());
+		const { state } = from.view;
+		const node = state.schema.nodes.image!.create({
+			...{ unsupported, widthPx, heightPx },
+			chart: JSON.stringify(chart),
+		});
+		from.view.dispatch(state.tr.insert(placeOf(from.view, 'Source end') + 'Source'.length, node));
+		const { html, data } = send(from.view, 'Source', ' end');
+		await receive(to.view, 'Target end', html, data);
+		const { model } = await to.save();
+		const images = (model.blocks as Paragraph[]).flatMap(({ runs }) =>
+			(runs ?? []).flatMap((run): InlineImage[] => (run.image ? [run.image] : [])),
+		);
+		expect(images).toHaveLength(1);
+		expect(images[0]!.chart).toBeDefined();
+	});
+});
+
+describe('clipboard data that another page wrote', () => {
+	it.each([
+		['no JSON', 'x'],
+		['no object', '5'],
+		['another version', '{"version":2,"stories":{}}'],
+		['arrays in arrays', `{"version":1,"stories":${'['.repeat(100_000)}${']'.repeat(100_000)}}`],
+		[
+			'a note that cannot be saved',
+			withNote(paragraph({ text: 'x', link: { href: 'javascript:void 0' } })),
+		],
+	])('is not used when it is %s', async (_name, data) => {
+		const { from, to } = await open();
+		const { html } = send(from.view, 'First', ' done.');
+		expect(await receive(to.view, 'Target end', html, data)).toBeUndefined();
+		// The numbers of the references stay as text: never a note of this document.
+		expect(notesShown((await to.save()).model)).toEqual(TARGET);
+	});
+
+	it('names no address to load, part or relationship', async () => {
+		const image = { relId: 'rId1', partName: 'word/media/image1.png', contentType: 'image/png' };
+		const size = { widthPx: 9, heightPx: 9 };
+		const parts = await readCopy(
+			withNote(
+				paragraph(
+					{ text: 'kept' },
+					{ text: '', image: { ...image, ...size, linkedPicture: { url: 'https://evil.test/' } } },
+				),
+				{ ...paragraph({ text: 'too' }), sourceParagraphPropertiesXml: '<w:pPr r:id="rId1"/>' },
+			),
+		);
+		const text = JSON.stringify(parts?.model?.footnotes);
+		expect(text).toContain('kept');
+		expect(text).toContain('too');
+		expect(text).not.toMatch(/evil|r:id/);
+	});
+
+	it('brings no list whose numbers have no text', async () => {
+		const listed = (level: object) => ({
+			version: 1,
+			numbering: {
+				...{ nums: { 1: { id: '1', abstractNumId: '1' } }, warnings: [] },
+				abstractNums: { 1: { id: '1', levels: { 0: { level: 0, start: 1, ...level } } } },
+			},
+		});
+		const lists = async (level: object) =>
+			(await readCopy(JSON.stringify(listed(level))))?.model?.numberingCatalog?.nums['1'];
+		expect(await lists({ numFmt: 'decimal', lvlText: '%1.' })).toBeDefined();
+		expect(await lists({ numFmt: 'decimal' })).toBeUndefined();
+	});
+
+	it('is pasted only with the copy it came with', async () => {
+		const { from, to } = await open();
+		const sent = send(from.view, 'First', ' done.');
+		keepReceived(sent.html, (await readCopy(sent.data!))!);
+		const other = sent.html.replace(/data-docx-copy="[^"]+"/, 'data-docx-copy="8-8-8"');
+		pasteAfter(to.view, 'Target end', other);
+		expect(notesShown((await to.save()).model)).toEqual(TARGET);
+	});
+});

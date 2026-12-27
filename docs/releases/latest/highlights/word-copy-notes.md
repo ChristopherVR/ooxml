@@ -13,6 +13,7 @@ Comments with their replies, bookmarks, tracked changes, lists and styles that t
 does not have come along too. Undo takes all of it away again, and people who edit the document with
 you see the notes as well.
 
-This works between documents that are open on the same page.
+This works on the same page and, with Ctrl+C and Ctrl+V, between browser tabs, where shapes, text
+boxes and charts now stay what they are as well.
 [Copy text to another document](../../../docx/editing.md#copy-text-to-another-document) says what
 stays behind.

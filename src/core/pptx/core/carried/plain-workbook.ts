@@ -15,7 +15,11 @@ import {
 } from '../../../opc/relationships';
 import { openZip } from '../../../opc/zip-limits';
 import { buildXml, parseXml, type XmlElement } from '../../../xml/index';
-import { bytesNamePath, isTransferLink, namesPath } from './private-traces';
+import {
+	bytesNamePath,
+	isTransferLink,
+	namesPath,
+} from '../../../drawingml/plain-picture/private-traces';
 
 /** Parts about the file: its properties, those of a document library, and the preview of it. */
 const ABOUT = /^(?:docProps|docMetadata|customXml)\//iu;
