@@ -15,7 +15,7 @@
  *
  * @module viewer/load-notices
  */
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
 	compatibilityWarningToasts,
@@ -24,6 +24,7 @@ import {
 	readOnlyLocked,
 	readOnlyRecommendation,
 	readOnlySessionActions,
+	roomNotices,
 	signatureLoadNotice,
 	signatureStatusView,
 } from 'ooxml-ui/pptx';
@@ -151,10 +152,11 @@ export class LoadNoticesService {
 
 	// ── Reset ────────────────────────────────────────────────────────────────
 
-	/** Reset both notices' dismissed/lifted state for a newly loaded deck. */
+	/** Reset both notices' dismissed/lifted state for a newly loaded deck; those of a room stay. */
 	resetForLoad(): void {
+		const kept = untracked(() => roomNotices(this.visibleToasts()));
 		this.actions.reset();
 		this.dismissedToastIds.set(new Set());
-		this.notices.set([]);
+		this.notices.set(kept);
 	}
 }

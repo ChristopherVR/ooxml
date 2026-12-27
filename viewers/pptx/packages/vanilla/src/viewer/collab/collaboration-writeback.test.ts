@@ -50,6 +50,7 @@ describe('vanilla createWriteBackScheduler getSaveOptions wiring', () => {
 		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
 			...saveOptions,
 			sharedSession: true,
+			replacesSharedFile: true,
 		});
 		vi.useRealTimers();
 	});
@@ -67,6 +68,7 @@ describe('vanilla createWriteBackScheduler getSaveOptions wiring', () => {
 
 		expect(save).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
 			sharedSession: true,
+			replacesSharedFile: true,
 		});
 		vi.useRealTimers();
 	});

@@ -242,13 +242,13 @@ export const translations = {
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'无法从存储位置读取协作者共享的图片或视频，因此不会显示。',
 	'pptx.compatibility.collaborationMediaWithheld':
-		'协作者共享的图片或视频太大，无法发送给会话中的所有人，因此不会显示。',
+		'协作者共享的图片或视频太大，无法发送给会话中的所有人，因此不会显示。您保存的副本中可能会缺少它。',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'此幻灯片上的一个文件太大，无法发送给会话中的所有人。您仍可看到它，其他人看不到。',
 	'pptx.compatibility.collaborationPartMissing':
 		'部分对象的原始数据尚未传送给您。现在保存的副本中，它们的外观不变，但图表和嵌入文件可能会丢失数据。请让拥有原始文件的人加入会话。',
 	'pptx.compatibility.saveSharedPartLeftOut':
-		'部分对象保存时缺少原始数据，因为这些数据未传送给您。请在拥有原始文件的人在场时再次保存。',
+		'部分对象保存时缺少原始数据，因为这些数据未传送给您。请在拥有原始文件的人在场时再次保存，或向其索取该文件。',
 	'pptx.compatibility.objectOnSlide': '幻灯片 {{number}}：{{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge': '幻灯片 {{number}}：{{name}}（对此会话来说太大）',
 	'pptx.compatibility.soundOnSlide': '幻灯片 {{number}}：声音',

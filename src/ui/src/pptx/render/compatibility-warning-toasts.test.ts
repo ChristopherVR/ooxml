@@ -4,6 +4,7 @@ import {
 	compatibilityWarningToasts,
 	createRemoteValueNotifier,
 	rememberSaveWarnings,
+	roomNotices,
 	takeSaveWarningToasts,
 } from './compatibility-warning-toasts';
 
@@ -131,6 +132,17 @@ describe('objects of a shared deck whose data did not arrive', () => {
 		});
 	});
 
+	it('names an object once, whatever it lacks', () => {
+		const code = 'COLLABORATION_MEDIA_WITHHELD';
+		const [toast] = compatibilityWarningToasts([
+			lost(code, { slide: 2, name: 'Film', tooLarge: true }),
+			lost(code, { slide: 2, name: 'Film', tooLarge: true }),
+		]);
+		expect(toast?.details).toHaveLength(1);
+		expect(roomNotices([toast!])).toStrictEqual([toast]);
+		expect(roomNotices(compatibilityWarningToasts([lost('SAVE_X')]))).toStrictEqual([]);
+	});
+
 	it('lists all of them again when one more is missing', () => {
 		const code = 'COLLABORATION_PART_MISSING';
 		const notice = createRemoteValueNotifier();
@@ -187,6 +199,15 @@ describe('createRemoteValueNotifier', () => {
 		expect(notice([{ id: 's1', warnings: [dropped(1)] }])?.messageKey).toBe(key);
 		expect(notice([{ id: 's1', warnings: [dropped(1)] }])).toBeUndefined();
 		expect(notice([{ id: 's1', warnings: [dropped(2)] }])?.messageKey).toBe(key);
+	});
+
+	it('keeps a second kind of notice for the next time it is asked', () => {
+		const notice = createRemoteValueNotifier();
+		const other = { ...rejected('b'), code: 'COLLABORATION_MEDIA_WITHHELD' };
+		const slides = [{ id: 's1', warnings: [rejected('a'), other] }];
+		expect(notice(slides)?.code).toBe('COLLABORATION_REMOTE_VALUE_REJECTED');
+		expect(notice(slides)?.code).toBe('COLLABORATION_MEDIA_WITHHELD');
+		expect(notice(slides)).toBeUndefined();
 	});
 
 	it('says that a file could not be read from its storage', () => {

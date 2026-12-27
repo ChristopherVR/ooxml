@@ -31,6 +31,7 @@ import {
 	resolveTableCellImageUrls,
 	resolveTableStyleImageUrls,
 	resolveTextFillBlipUrls,
+	roomNotices,
 	seedRecentColors,
 } from 'ooxml-ui/pptx';
 import type {
@@ -672,12 +673,13 @@ export function useLoadContent({
 				// load, matching every other setter here.
 				setReadOnlyRecommendation(readOnlyRecommendation(parsed));
 				setModifyVerifier(parsed.modifyVerifier ?? undefined);
-				setCompatToasts(
-					compatibilityWarningToasts([
+				setCompatToasts((shown) => [
+					...roomNotices(shown),
+					...compatibilityWarningToasts([
 						...(parsed.warnings ?? []),
 						...parsed.slides.flatMap((slide) => slide.warnings ?? []),
 					]),
-				);
+				]);
 
 				const guides = buildInitialGuides(parsed.presentationGuides, parsed.slides[0]?.guides);
 				if (early) {

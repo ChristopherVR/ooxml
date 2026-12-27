@@ -362,13 +362,13 @@ export const translations = {
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'No se pudo leer desde su ubicación de almacenamiento una imagen o un vídeo que compartió un colaborador, por lo que no se muestra.',
 	'pptx.compatibility.collaborationMediaWithheld':
-		'Una imagen o un vídeo que compartió un colaborador es demasiado grande para enviarlo a todos los participantes de la sesión, por lo que no se muestra.',
+		'Una imagen o un vídeo que compartió un colaborador es demasiado grande para enviarlo a todos los participantes de la sesión, por lo que no se muestra. Puede faltar en una copia que guarde.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'Un archivo de esta diapositiva es demasiado grande para enviarlo a todos los participantes de la sesión. Usted lo conserva; los demás no lo ven.',
 	'pptx.compatibility.collaborationPartMissing':
 		'Los datos originales de algunos objetos no le han llegado. En una copia que guarde ahora se verán igual, pero los gráficos y los archivos incrustados pueden perder sus datos. Pida a quien tenga el archivo original que se una a la sesión.',
 	'pptx.compatibility.saveSharedPartLeftOut':
-		'Algunos objetos se guardaron sin sus datos originales, que no le han llegado. Guarde de nuevo cuando esté presente quien tenga el archivo original.',
+		'Algunos objetos se guardaron sin sus datos originales, que no le han llegado. Guarde de nuevo cuando esté presente quien tenga el archivo original, o pídale el archivo.',
 	'pptx.compatibility.objectOnSlide': 'Diapositiva {{number}}: {{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'Diapositiva {{number}}: {{name}} (demasiado grande para esta sesión)',

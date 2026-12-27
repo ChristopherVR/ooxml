@@ -41,7 +41,7 @@ export async function serializeWriteBack(
 		throw new Error('Collaboration session changed during serialization');
 	}
 	const slides = buildSaveSlides(readCollaborationSlidesForSave(ydoc), templateElements);
-	return handler.save(slides, { ...saveOptions, sharedSession: true });
+	return handler.save(slides, { ...saveOptions, sharedSession: true, replacesSharedFile: true });
 }
 
 /**

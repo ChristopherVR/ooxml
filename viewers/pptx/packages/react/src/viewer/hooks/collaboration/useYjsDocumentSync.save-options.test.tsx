@@ -224,6 +224,7 @@ describe('useYjsDocumentSync write-back getSaveOptions wiring', () => {
 		expect(saveMock).toHaveBeenCalledWith(expect.anything(), {
 			...saveOptions,
 			sharedSession: true,
+			replacesSharedFile: true,
 		});
 	});
 });

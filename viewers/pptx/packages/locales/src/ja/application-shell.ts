@@ -264,13 +264,13 @@ export const translations = {
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'共同編集者が共有した画像またはビデオは、保存場所から読み取れなかったため表示されません。',
 	'pptx.compatibility.collaborationMediaWithheld':
-		'共同編集者が共有した画像またはビデオは、セッションの全員に送信するには大きすぎるため表示されません。',
+		'共同編集者が共有した画像またはビデオは、セッションの全員に送信するには大きすぎるため表示されません。保存したコピーに含まれないことがあります。',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'このスライドのファイルは、セッションの全員に送信するには大きすぎます。あなたの画面には残りますが、他の参加者には表示されません。',
 	'pptx.compatibility.collaborationPartMissing':
 		'一部のオブジェクトの元のデータがまだ届いていません。今コピーを保存すると、見た目は同じですが、グラフや埋め込みファイルのデータが失われることがあります。元のファイルを持っている人にセッションへの参加を依頼してください。',
 	'pptx.compatibility.saveSharedPartLeftOut':
-		'元のデータが届いていないため、一部のオブジェクトは元のデータなしで保存されました。元のファイルを持っている人が参加しているときに、もう一度保存してください。',
+		'元のデータが届いていないため、一部のオブジェクトは元のデータなしで保存されました。元のファイルを持っている人が参加しているときにもう一度保存するか、その人にファイルを依頼してください。',
 	'pptx.compatibility.objectOnSlide': 'スライド {{number}}: {{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'スライド {{number}}: {{name}} (このセッションには大きすぎます)',

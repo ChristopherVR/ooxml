@@ -1,6 +1,7 @@
 import type { CompatibilityWarningToast } from 'ooxml-ui/pptx';
-import { compatibilityWarningToasts } from 'ooxml-ui/pptx';
+import { compatibilityWarningToasts, roomNotices } from 'ooxml-ui/pptx';
 import type { PptxCompatibilityWarning } from 'pptx-viewer-core';
+import { untrack } from 'svelte';
 
 /** Cap the visible toast stack; the rest collapse into a "+N" count. */
 const VISIBLE_TOAST_LIMIT = 5;
@@ -70,11 +71,13 @@ export class CompatToastsState {
 		this.#allDismissed = true;
 	}
 
-	/** Clear the dismissal state (and any notice) for a newly loaded document. */
+	/** Clear the dismissal state (and any notice but those of the room) for a newly loaded document. */
 	reset(): void {
+		// Called in effects, which must not run again for a notice.
+		const kept = untrack(() => roomNotices(this.#activeToasts()));
 		this.#dismissedIds = new Set();
 		this.#allDismissed = false;
-		this.#notices = [];
+		this.#notices = kept;
 	}
 
 	/** Show a notice (a failed Save) in the stack; shown again if it was dismissed. */

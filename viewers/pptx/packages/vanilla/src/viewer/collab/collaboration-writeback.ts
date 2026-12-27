@@ -49,6 +49,7 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 				handler.save(readCollaborationSlidesForSave(ydoc), {
 					...deps.getSaveOptions?.(),
 					sharedSession: true,
+					replacesSharedFile: true,
 				}),
 			);
 		},

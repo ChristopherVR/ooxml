@@ -56,6 +56,17 @@ describe('useCompatibilityToasts', () => {
 		expect(visibleToasts.value).toHaveLength(1);
 	});
 
+	it('reset() keeps a notice of the shared session unless it was dismissed', () => {
+		const room = { ...SAVE_FAILED_TOAST, id: 'room', code: 'COLLABORATION_PART_MISSING' };
+		const { visibleToasts, dismiss, notify, reset } = useCompatibilityToasts({ warnings: ref([]) });
+		notify(room);
+		reset();
+		expect(visibleToasts.value).toStrictEqual([room]);
+		dismiss('room');
+		reset();
+		expect(visibleToasts.value).toStrictEqual([]);
+	});
+
 	it('notify() shows the save-failed notice first, again after a dismissal, until reset', () => {
 		const { visibleToasts, dismissAll, notify, reset } = useCompatibilityToasts({
 			warnings: ref([warning('A')]),

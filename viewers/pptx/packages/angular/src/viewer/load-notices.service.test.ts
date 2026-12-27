@@ -201,6 +201,18 @@ describe('loadNoticesService notify (failed Save)', () => {
 		expect(service.visibleToasts()).toStrictEqual([]);
 	});
 
+	it('keeps a notice of the shared session through a load unless it was dismissed', async () => {
+		const { SAVE_FAILED_TOAST } = await import('ooxml-ui/pptx');
+		const room = { ...SAVE_FAILED_TOAST, id: 'room', code: 'COLLABORATION_PART_MISSING' };
+		const service = createService(undefined);
+		service.notify(room);
+		service.resetForLoad();
+		expect(service.visibleToasts()).toStrictEqual([room]);
+		service.dismissToast('room');
+		service.resetForLoad();
+		expect(service.visibleToasts()).toStrictEqual([]);
+	});
+
 	describe('signature load notice', () => {
 		const invalid: SignatureSummary = {
 			state: 'invalid',

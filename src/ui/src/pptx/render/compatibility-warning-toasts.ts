@@ -145,8 +145,14 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	[REMOTE_PART_MISSING]: 'pptx.compatibility.collaborationPartMissing',
 };
 
+/** No warning of a file has such a code. */
+const isRoomCode = (code: string): boolean => code.startsWith('COLLABORATION_');
+
 /** Fallback key for a warning code with no entry in {@link CODE_MESSAGE_KEYS}. */
 const GENERIC_MESSAGE_KEY = 'pptx.compatibility.generic';
+
+const isSame = (a: ToastMessagePart, b: ToastMessagePart): boolean =>
+	JSON.stringify(a) === JSON.stringify(b);
 
 /** A line of the details: which object it is about. */
 function placeLine({ slide, name, isSound, tooLarge }: Place): ToastMessagePart {
@@ -175,7 +181,8 @@ export function compatibilityWarningToasts(
 		const line = warning.place && placeLine(warning.place);
 		const known = seen.get(warning.code);
 		if (known) {
-			if (line) known.details?.push(line);
+			// A picture and its original can both be missing: one object, one line.
+			if (line && !known.details?.some((other) => isSame(other, line))) known.details?.push(line);
 			continue;
 		}
 		const messageKey = CODE_MESSAGE_KEYS[warning.code];
@@ -190,6 +197,14 @@ export function compatibilityWarningToasts(
 	}
 	return [...seen.values()];
 }
+
+/**
+ * The notices of a room among `toasts`. A newly loaded deck does not take them away: somebody who
+ * joins often gets the room before their own file is open.
+ */
+export const roomNotices = (
+	toasts: readonly CompatibilityWarningToast[],
+): CompatibilityWarningToast[] => toasts.filter(({ code }) => isRoomCode(code));
 
 interface SavedWarnings {
 	readonly deck: { markCompatibilityWarningsRead?: (told: never) => void };
@@ -259,10 +274,10 @@ export function createRemoteValueNotifier(): (
 		const warnings = remoteValueWarnings(slides);
 		for (const warning of warnings) {
 			const key = `${warning.slideId ?? ''}|${warning.elementId ?? ''}|${warning.message ?? ''}`;
-			if (!reported.has(key)) {
-				reported.add(key);
-				fresh ??= warning;
-			}
+			if (reported.has(key)) continue;
+			fresh ??= warning;
+			// One of another kind waits for the next time, as there is one toast at once.
+			if (warning.code === fresh.code) reported.add(key);
 		}
 		// The toast takes the place of the one before, so it lists every object.
 		const code = fresh?.code;
@@ -274,17 +289,7 @@ export function createRemoteValueNotifier(): (
 export function remoteValueWarnings(
 	slides: readonly SlideWarningsSource[],
 ): (CompatibilityWarningSource & { readonly message?: string })[] {
-	return slides.flatMap((slide) =>
-		(slide.warnings ?? []).filter(
-			(warning) =>
-				warning.code === REMOTE_VALUE_REJECTED ||
-				warning.code === REMOTE_MEDIA_WITHHELD ||
-				warning.code === REMOTE_MEDIA_UNSENT ||
-				warning.code === REMOTE_EDIT_DROPPED ||
-				warning.code === REMOTE_PART_MISSING ||
-				warning.code === REMOTE_MEDIA_UNREADABLE,
-		),
-	);
+	return slides.flatMap((slide) => (slide.warnings ?? []).filter(({ code }) => isRoomCode(code)));
 }
 
 /**

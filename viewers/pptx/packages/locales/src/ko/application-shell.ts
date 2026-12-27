@@ -262,13 +262,13 @@ export const translations = {
 	'pptx.compatibility.collaborationMediaUnreadable':
 		'공동 작업자가 공유한 그림이나 비디오를 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaWithheld':
-		'공동 작업자가 공유한 그림이나 비디오가 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다.',
+		'공동 작업자가 공유한 그림이나 비디오가 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다. 저장한 복사본에 없을 수 있습니다.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'이 슬라이드의 파일이 세션의 모든 사람에게 보내기에는 너무 큽니다. 내 화면에는 유지되지만 다른 참가자에게는 표시되지 않습니다.',
 	'pptx.compatibility.collaborationPartMissing':
 		'일부 개체의 원본 데이터가 아직 도착하지 않았습니다. 지금 복사본을 저장하면 모양은 같지만 차트와 포함된 파일의 데이터가 손실될 수 있습니다. 원본 파일을 가진 사람에게 세션 참가를 요청하세요.',
 	'pptx.compatibility.saveSharedPartLeftOut':
-		'원본 데이터가 도착하지 않아 일부 개체가 원본 데이터 없이 저장되었습니다. 원본 파일을 가진 사람이 참가 중일 때 다시 저장하세요.',
+		'원본 데이터가 도착하지 않아 일부 개체가 원본 데이터 없이 저장되었습니다. 원본 파일을 가진 사람이 참가 중일 때 다시 저장하거나 그 사람에게 파일을 요청하세요.',
 	'pptx.compatibility.objectOnSlide': '슬라이드 {{number}}: {{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge': '슬라이드 {{number}}: {{name}} (이 세션에는 너무 큼)',
 	'pptx.compatibility.soundOnSlide': '슬라이드 {{number}}: 소리',

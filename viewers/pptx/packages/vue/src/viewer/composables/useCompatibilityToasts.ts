@@ -1,5 +1,5 @@
 import type { CompatibilityWarningToast } from 'ooxml-ui/pptx';
-import { compatibilityWarningToasts } from 'ooxml-ui/pptx';
+import { compatibilityWarningToasts, roomNotices } from 'ooxml-ui/pptx';
 import type { PptxCompatibilityWarning } from 'pptx-viewer-core';
 import { computed, ref, toValue } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue';
@@ -40,7 +40,7 @@ export interface UseCompatibilityToastsResult {
 	reset: () => void;
 	/**
 	 * Show a notice outside the load diagnostics (a failed Save); shown again if it was dismissed.
-	 * Cleared by {@link reset} with the rest.
+	 * Cleared by {@link reset} with the rest, unless it is about the shared session.
 	 */
 	notify: (toast: CompatibilityWarningToast) => void;
 }
@@ -79,9 +79,10 @@ export function useCompatibilityToasts(
 	}
 
 	function reset(): void {
+		const kept = roomNotices(activeToasts.value);
 		dismissedIds.value = new Set();
 		allDismissed.value = false;
-		notices.value = [];
+		notices.value = kept;
 	}
 
 	function notify(toast: CompatibilityWarningToast): void {

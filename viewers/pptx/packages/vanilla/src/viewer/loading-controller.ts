@@ -14,6 +14,7 @@ import {
 	resolveAuthoredCustomShowId,
 	resolveGoogleFontsCss2Base,
 	resolveInitialSlideIndex,
+	roomNotices,
 	signatureLoadNotice,
 	signatureStatusView,
 } from 'ooxml-ui/pptx';
@@ -226,6 +227,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		);
 		const compatToasts = [
 			...(signatureNotice ? [signatureNotice] : []),
+			...roomNotices(store.get().compatToasts),
 			...compatibilityWarningToasts([
 				...(loaded.warnings ?? []),
 				...(loaded.slides ?? []).flatMap((slide) => slide.warnings ?? []),

@@ -363,13 +363,13 @@ export const translations = {
 	'pptx.compatibility.collaborationMediaUnreadable':
 		"Une image ou une vidéo partagée par un collaborateur n'a pas pu être lue depuis son emplacement de stockage ; elle n'est donc pas affichée.",
 	'pptx.compatibility.collaborationMediaWithheld':
-		"Une image ou une vidéo partagée par un collaborateur est trop volumineuse pour être envoyée à tous les participants de la session ; elle n'est donc pas affichée.",
+		"Une image ou une vidéo partagée par un collaborateur est trop volumineuse pour être envoyée à tous les participants de la session ; elle n'est donc pas affichée. Elle peut manquer dans une copie que vous enregistrez.",
 	'pptx.compatibility.collaborationMediaUnsent':
 		'Un fichier de cette diapositive est trop volumineux pour être envoyé à tous les participants de la session. Vous le conservez ; les autres ne le voient pas.',
 	'pptx.compatibility.collaborationPartMissing':
 		"Les données d'origine de certains objets ne vous sont pas parvenues. Dans une copie enregistrée maintenant, ils gardent leur apparence, mais les graphiques et les fichiers incorporés peuvent perdre leurs données. Demandez à la personne qui a le fichier d'origine de rejoindre la session.",
 	'pptx.compatibility.saveSharedPartLeftOut':
-		"Certains objets ont été enregistrés sans leurs données d'origine, qui ne vous sont pas parvenues. Enregistrez à nouveau quand la personne qui a le fichier d'origine sera présente.",
+		"Certains objets ont été enregistrés sans leurs données d'origine, qui ne vous sont pas parvenues. Enregistrez à nouveau quand la personne qui a le fichier d'origine sera présente, ou demandez-lui le fichier.",
 	'pptx.compatibility.objectOnSlide': 'Diapositive {{number}} : {{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'Diapositive {{number}} : {{name}} (trop volumineux pour cette session)',

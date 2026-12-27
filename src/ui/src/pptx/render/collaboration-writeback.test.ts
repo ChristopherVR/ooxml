@@ -251,6 +251,7 @@ describe('createWriteBackScheduler getSaveOptions wiring', () => {
 		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
 			...saveOptions,
 			sharedSession: true,
+			replacesSharedFile: true,
 		});
 		vi.useRealTimers();
 	});
@@ -266,6 +267,7 @@ describe('createWriteBackScheduler getSaveOptions wiring', () => {
 
 		expect(saveMock).toHaveBeenCalledExactlyOnceWith([{ id: 's1', elements: [] }], {
 			sharedSession: true,
+			replacesSharedFile: true,
 		});
 		vi.useRealTimers();
 	});
