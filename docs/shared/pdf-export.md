@@ -283,6 +283,7 @@ letters joined, numbers readable and brackets the right way round, in slides, ta
 and outlines. Supply a font that has the letters: without one the drawing with such text is left out
 and the report says so. As in the Word and Excel PDFs, letter spacing is not added between joined
 letters or before vowel marks.
+Syriac and N'Ko are put in order, but their letters are not joined.
 
 Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive
 paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads
