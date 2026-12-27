@@ -159,15 +159,14 @@ export function attachRoomParts(ydoc: YDocLike, viewer: PartsViewer): () => void
 	const room = roomParts(ydoc);
 	let left = false;
 	let own: Session | undefined;
-	import('./collaboration-parts-work').then(
-		({ startPartsSession }) => {
+	import('./collaboration-parts-work')
+		.then(({ startPartsSession }) => {
 			if (left) return;
 			room.session?.dispose();
 			room.session = own = startPartsSession(room, viewer);
-		},
+		})
 		// Without it nothing is asked for or answered: a save says what it is without.
-		() => {},
-	);
+		.catch(() => {});
 	return () => {
 		left = true;
 		own?.dispose();
