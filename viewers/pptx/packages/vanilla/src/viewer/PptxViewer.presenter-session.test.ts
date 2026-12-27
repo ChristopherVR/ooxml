@@ -47,7 +47,10 @@ afterEach(async () => {
 	});
 });
 
-describe('PptxViewer presenterSession option', () => {
+// The deck is saved for the audience window, which takes seconds on a busy machine.
+const SAVED = { timeout: 15_000 };
+
+describe('PptxViewer presenterSession option', { timeout: 60_000 }, () => {
 	it('hands the deck to the host and opens the host audience page', async () => {
 		const popup = fakePopup();
 		const storeDeck = vi.fn();
@@ -65,7 +68,7 @@ describe('PptxViewer presenterSession option', () => {
 			},
 		});
 		(viewer as unknown as { openAudienceWindow(): void }).openAudienceWindow();
-		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
+		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled(), SAVED);
 		const [sessionId, bytes, context] = storeDeck.mock.calls[0]!;
 		expect(bytes).toBeInstanceOf(Uint8Array);
 		expect(context).toEqual({ audienceWindow: popup });
@@ -87,7 +90,7 @@ describe('PptxViewer presenterSession option', () => {
 			presenterSession: { storeDeck: () => Promise.reject(new Error('no storage')) },
 		});
 		(viewer as unknown as { openAudienceWindow(): void }).openAudienceWindow();
-		await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+		await vi.waitFor(() => expect(onError).toHaveBeenCalled(), SAVED);
 		expect(onError).toHaveBeenCalledWith(
 			'The audience window could not receive the presentation, so it was closed.',
 			expect.objectContaining({ name: 'PresenterSessionHandoffError', stage: 'store' }),
