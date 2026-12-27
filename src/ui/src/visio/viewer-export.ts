@@ -23,8 +23,10 @@ export async function rasterizePage(
 	output: VisioOutput,
 	dpi = EXPORT_DPI,
 ): Promise<HTMLCanvasElement> {
-	const exported = exportPageSvg(model, pageIndex, { output });
-	const size = rasterSize(exported.width, exported.height, dpi);
+	// A page that does not exist is refused by the export.
+	const { width = 1, height = 1 } = model.pages[pageIndex] ?? {};
+	const size = rasterSize(width, height, dpi);
+	const exported = exportPageSvg(model, pageIndex, { output, hairline: width / size.width });
 	const view = doc.defaultView;
 	if (!view) throw new Error('Exporting needs a browser window.');
 	const url = view.URL.createObjectURL(

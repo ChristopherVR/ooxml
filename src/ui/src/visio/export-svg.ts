@@ -26,6 +26,8 @@ export interface SvgExportOptions {
 	 * shows, `picture` leaves out what does not print, and `print` goes by the print flags alone.
 	 */
 	output?: VisioOutput;
+	/** Of a page about to be drawn as a picture: the width of a pixel in inches. No line is thinner. */
+	hairline?: number;
 }
 export interface SvgExportResult {
 	readonly svg: string;
@@ -68,7 +70,7 @@ export function exportPageSvg(
 	if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined')
 		throw new Error('SVG export requires a browser DOM and XMLSerializer.');
 	const firstId = lastUniqueId();
-	const rendered = renderPage(model, page, { static: true });
+	const rendered = renderPage(model, page, { static: true, hairline: options.hairline });
 	try {
 		const { svg } = rendered;
 		svg.setAttribute('width', `${width}in`);

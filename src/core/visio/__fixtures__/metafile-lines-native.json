@@ -1,0 +1,302 @@
+{
+	"application": "Microsoft Visio",
+	"version": "16.0",
+	"pens": [
+		0,
+		1,
+		2,
+		5,
+		10,
+		20
+	],
+	"bars": [
+		1,
+		5,
+		10
+	],
+	"pictures": [
+		{
+			"name": "natural",
+			"shapeId": "2",
+			"x": 2.2,
+			"y": 4.8,
+			"width": 4,
+			"height": 2
+		},
+		{
+			"name": "half",
+			"shapeId": "3",
+			"x": 5.5,
+			"y": 5.2,
+			"width": 2,
+			"height": 1
+		},
+		{
+			"name": "quarter",
+			"shapeId": "4",
+			"x": 7.3,
+			"y": 5.4,
+			"width": 1,
+			"height": 0.5
+		},
+		{
+			"name": "wide",
+			"shapeId": "5",
+			"x": 2.2,
+			"y": 3.2,
+			"width": 4,
+			"height": 0.5
+		},
+		{
+			"name": "tall",
+			"shapeId": "6",
+			"x": 5,
+			"y": 2.8,
+			"width": 0.5,
+			"height": 3
+		},
+		{
+			"name": "turned",
+			"shapeId": "7",
+			"x": 6.6,
+			"y": 3,
+			"width": 2,
+			"height": 1
+		},
+		{
+			"name": "enlarged",
+			"shapeId": "8",
+			"x": 2.2,
+			"y": 1.5,
+			"width": 4,
+			"height": 2
+		}
+	],
+	"lines": [
+		{
+			"shapeId": "9",
+			"points": 0,
+			"x": 6.0
+		},
+		{
+			"shapeId": "10",
+			"points": 0.1,
+			"x": 6.25
+		},
+		{
+			"shapeId": "11",
+			"points": 0.24,
+			"x": 6.5
+		},
+		{
+			"shapeId": "12",
+			"points": 0.5,
+			"x": 6.75
+		},
+		{
+			"shapeId": "13",
+			"points": 1,
+			"x": 7.0
+		},
+		{
+			"shapeId": "14",
+			"points": 1.25,
+			"x": 7.25
+		},
+		{
+			"shapeId": "15",
+			"points": 2,
+			"x": 7.5
+		}
+	],
+	"measured": [
+		{
+			"picture": "natural",
+			"dpi": 96,
+			"pixelsPerUnit": 0.384,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.88,
+				3.75,
+				7.62
+			],
+			"bars": [
+				0.38,
+				1.87,
+				3.87
+			]
+		},
+		{
+			"picture": "half",
+			"dpi": 96,
+			"pixelsPerUnit": 0.192,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.87,
+				3.75
+			],
+			"bars": [
+				0.13,
+				1.0,
+				1.87
+			]
+		},
+		{
+			"picture": "quarter",
+			"dpi": 96,
+			"pixelsPerUnit": 0.096,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.87
+			],
+			"bars": [
+				0.13,
+				0.63,
+				1.0
+			]
+		},
+		{
+			"picture": "wide",
+			"dpi": 96,
+			"pixelsPerUnit": 0.384,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				7.62
+			],
+			"bars": [
+				0.38,
+				1.87,
+				3.87
+			]
+		},
+		{
+			"picture": "enlarged",
+			"dpi": 96,
+			"pixelsPerUnit": 1.536,
+			"pens": [
+				1.0,
+				1.5
+			]
+		},
+		{
+			"picture": "ordinary lines",
+			"dpi": 96,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.75,
+				2.62
+			]
+		},
+		{
+			"picture": "natural",
+			"dpi": 192,
+			"pixelsPerUnit": 0.768,
+			"pens": [
+				1.0,
+				1.0,
+				1.5,
+				3.87,
+				7.63,
+				15.25
+			],
+			"bars": [
+				0.75,
+				3.75,
+				7.75
+			]
+		},
+		{
+			"picture": "half",
+			"dpi": 192,
+			"pixelsPerUnit": 0.384,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.88,
+				3.75,
+				7.63
+			],
+			"bars": [
+				0.38,
+				1.87,
+				3.75
+			]
+		},
+		{
+			"picture": "quarter",
+			"dpi": 192,
+			"pixelsPerUnit": 0.192,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				1.87,
+				3.75
+			],
+			"bars": [
+				0.25,
+				1.0,
+				1.87
+			]
+		},
+		{
+			"picture": "wide",
+			"dpi": 192,
+			"pixelsPerUnit": 0.768,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				7.63,
+				15.25
+			],
+			"bars": [
+				0.75,
+				3.75,
+				7.75
+			]
+		},
+		{
+			"picture": "enlarged",
+			"dpi": 192,
+			"pixelsPerUnit": 3.072,
+			"pens": [
+				1.0,
+				3.0
+			]
+		},
+		{
+			"picture": "ordinary lines",
+			"dpi": 192,
+			"pens": [
+				1.0,
+				1.0,
+				1.0,
+				1.0,
+				2.63,
+				3.38,
+				5.25
+			]
+		}
+	]
+}

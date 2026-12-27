@@ -398,13 +398,16 @@ else save(controller.exportVsdx().bytes);
 
 ## Statischer SVG-Export {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes, output })` und das `exportSvg()` jedes
+`exportPageSvg(model, pageIndex, { maxBytes, output, hairline })` und das `exportSvg()` jedes
 eingehängten bzw. nativen Handles liefern einen Snapshot der aktuellen Seite,
 ohne Dokument, Auswahl oder Viewport zu ändern. Der Export umfasst unterstützte
 Hintergründe, eingebettete Rasterressourcen und sichtbare Kompatibilitätshinweise
 in Beschreibung und Metadaten des SVG. Der SVG-Export hat keine entfernten
 Assets und keine automatischen Downloads. Die Demo lädt erst nach einem
 ausdrücklichen Klick auf die Schaltfläche herunter.
+
+Für eine Seite, die als Bild gezeichnet wird, gibt `hairline` die Breite eines Bildpixels in Zoll an: Keine Linie
+ist dann dünner, wie in den PNG-Dateien von Visio. Ohne diese Angabe behalten Linien ihre gespeicherte Breite.
 
 Die UTF-8-Obergrenze beträgt 16 MiB; Aufrufer können sie senken. Konservative
 Vorabprüfungen können Inhalte ablehnen, deren spätere Serialisierung kleiner

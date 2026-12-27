@@ -3,8 +3,15 @@ import {
 	type VisioForeignVectorClipPath,
 	type VisioForeignVectorNode,
 	type VisioForeignVectorCommand,
+	type VisioMatrix,
 } from 'ooxml-core/visio';
-import { ForeignVectorBudget } from 'ooxml-core/visio/ui';
+import {
+	composeVisioTransform,
+	ForeignVectorBudget,
+	visioForeignLine,
+	type VisioLineContext,
+} from 'ooxml-core/visio/ui';
+import { thinLine } from './render-outline';
 import { uniqueId } from './render-svg';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -17,6 +24,8 @@ export function renderForeignVector(
 	source: unknown,
 	owner: Document = document,
 	budget = new ForeignVectorBudget(),
+	/** The size it is drawn at, in inches, and what it is drawn for. */
+	placed?: { width: number; height: number; context: VisioLineContext },
 ): SVGSVGElement {
 	const scene: VisioForeignVector = budget.take(source).vector;
 	const element = <K extends keyof SVGElementTagNameMap>(tag: K) => owner.createElementNS(NS, tag);
@@ -51,12 +60,13 @@ export function renderForeignVector(
 		defs.append(path);
 	});
 	root.append(defs);
-	const draw = (item: VisioForeignVectorNode): SVGElement => {
+	const draw = (item: VisioForeignVectorNode, parent: VisioMatrix): SVGElement => {
+		const world = composeVisioTransform(parent, item.matrix);
 		if (item.kind === 'group') {
 			const group = element('g');
 			transform(group, item.matrix);
 			clip(group, item.clipIndex);
-			for (const child of item.items) group.append(draw(child));
+			for (const child of item.items) group.append(draw(child, world));
 			return group;
 		}
 		const path = element('path'),
@@ -77,8 +87,14 @@ export function renderForeignVector(
 			['stroke-opacity', paint.strokeOpacity],
 		] as const)
 			path.setAttribute(name, String(value));
+		if (placed && paint.stroke !== 'none') {
+			thinLine(path, visioForeignLine(item.commands, world, paint.strokeWidth, placed.context));
+		}
 		return path;
 	};
-	for (const item of scene.items) root.append(draw(item));
+	const size: VisioMatrix = placed
+		? [placed.width / scene.width, 0, 0, placed.height / scene.height, 0, 0]
+		: [1, 0, 0, 1, 0, 0];
+	for (const item of scene.items) root.append(draw(item, size));
 	return root;
 }

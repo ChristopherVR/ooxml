@@ -6284,6 +6284,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `e2e/visio/picture-adjust-native.spec.ts` (page, SVG and the pixels in the PDF), recorded from
       Visio 16 (`picture-adjust-native.md`).
 
+- [x] **P2** Thin lines of a metafile picture that is shown smaller than it was drawn stay at least a
+      pixel wide, as in Visio 16, on the page at every zoom and in PNG export, also in a picture that
+      is stretched unevenly or turned; they used to fade to grey. SVG, PDF and print keep the true
+      width, as Visio's PDF does. Evidence: `src/core/visio/ui/pen-scale.test.ts`,
+      `src/ui/src/visio/metafile-lines-native.test.ts`, `e2e/visio/metafile-lines-native.spec.ts`,
+      recorded from Visio 16 (`metafile-lines-native.md`).
+
 - [x] **P3** A metafile picture that clips its own contents is drawn as vectors in a Visio PDF. The
       PDF writer places a clip path by its `transform` and that of its shape, and cuts it by the clip
       paths they name in turn, for every product that writes PDFs from SVG. A clip path of several

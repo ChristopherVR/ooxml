@@ -431,12 +431,15 @@ else save(controller.exportVsdx().bytes);
 
 ## Static SVG export
 
-`exportPageSvg(model, pageIndex, { maxBytes, output })` and each mounted/native handle's
+`exportPageSvg(model, pageIndex, { maxBytes, output, hairline })` and each mounted/native handle's
 `exportSvg()` return a current-page snapshot without changing the document,
 selection or viewport. Export includes supported backgrounds, embedded raster
 resources and visible compatibility notes in SVG description/metadata. SVG export
 has no remote assets or automatic downloads. The demo downloads only after an
 explicit button press.
+
+For a page that will be drawn as a picture, `hairline` is the width of one of its pixels in inches: no line
+is then thinner, as in Visio's own PNG files. Without it lines keep their saved width.
 
 The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not

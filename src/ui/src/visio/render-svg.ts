@@ -72,6 +72,8 @@ export interface RenderOptions {
 	interactive?: boolean;
 	/** Static output embeds rasters and omits viewer selection semantics. Prefer exportPageSvg for bounded serialization. */
 	static?: boolean;
+	/** Of a page drawn as a picture: the width of a pixel in inches, the least a line is drawn at. */
+	hairline?: number | undefined;
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
 }
@@ -81,6 +83,7 @@ interface RenderContext extends CopyContext {
 	renderable: WeakMap<VisioShape, boolean>;
 	visible: WeakMap<VisioShape, boolean> | undefined;
 	interactive: boolean;
+	hairline: number | undefined;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
 }
@@ -169,6 +172,7 @@ function renderPageCore(
 		renderable: new WeakMap(),
 		visible,
 		interactive: !options.static && options.interactive !== false,
+		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),
 		drawn: new Map(),
@@ -399,7 +403,7 @@ function drawOwn(
 	if (raster) flat.append(raster);
 	const chart = renderEmbeddedChart(shape);
 	if (chart) flat.append(note(chart, { frame: () => pictureFrame(shape) }));
-	const vector = renderForeignVectorShape(shape, context.vectorBudget);
+	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
 	if (!shape.text.hidden && shape.text.plainText) {
 		drawing.text = renderText(shape.text, warnings, context.textBudget);

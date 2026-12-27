@@ -80,6 +80,7 @@ export * from './text-replace';
 export * from './change-case';
 export * from './format-painter';
 export * from './svg-stroke';
+export * from './pen-scale';
 export * from './page-size';
 export * from './page-setup';
 export { visioPictureTone, type VisioPictureTone } from './picture-tone';

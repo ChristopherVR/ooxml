@@ -2466,6 +2466,25 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
+- [ ] **P2** A metafile picture is fitted to its shape by the extent of its ink, where Visio fits the
+      frame its header declares: one whose frame is larger than its ink comes out too large and
+      shifted. `emf-converter` 5.1.0 has the option for it (`viewport: 'frame'`); the check of the
+      converted size in `src/core/visio/convert-metafile.ts` has to follow.
+
+- [ ] **P3** Lines of 1 to 1.5 pixels are drawn as wide as they are, where Visio 16 draws them one
+      pixel wide (`metafile-lines-native.md`), in shapes and in metafile pictures. Presentation mode
+      and stencil icons have no least width of a line yet. A metafile pen of width 0 grows with an
+      enlarged picture, because the converter writes it as wide as a pen of width 1; in Visio it
+      stays one pixel.
+
+- [ ] **P2** An EMF picture of more than 512 records is left out of a Visio drawing, with a warning, as
+      is one with text, bitmaps or EMF+ records (`src/core/visio/emf-admission.ts`). A detailed device
+      front passes 512 records easily.
+
+- [ ] **P3** The saved preview of an embedded object that is drawn as pixels (a WMF, or an EMF with
+      text or pictures) shows its thin lines pale when it is much smaller than its natural size: it is
+      drawn once, at three times that size, and scaled down.
+
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"
