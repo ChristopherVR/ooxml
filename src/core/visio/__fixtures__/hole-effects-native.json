@@ -1,0 +1,12 @@
+{
+	"shadow": [[0.5, 0.5, false], [0.3, 0.7, true]],
+	"group shadow": [[0.5, 0.5, false], [0.3, 0.7, true]],
+	"glow": [[0.5, 0.5, false], [0.27, 0.5, true]],
+	"group glow": [[0.5, 0.5, false], [0.27, 0.5, true]],
+	"bevel": [[0.5, 0.5, false]],
+	"pattern": [[0.5, 0.5, false], [0.1, 0.5, true]],
+	"contour": [[0.52, 0.5, false]],
+	"glow open corner": [[0.48, 0.52, true], [0.3, 0.7, false]],
+	"glow star": [[0.5, 0.5, false]],
+	"glow two squares": [[0.5, 0.5, false], [0.36, 0.2, true]]
+}

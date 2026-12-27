@@ -125,7 +125,7 @@ export class Silhouette {
 		const path = svgElement('path');
 		for (const { name, value } of node.attributes)
 			if (/^(fill|stroke)/.test(name)) path.setAttribute(name, value);
-		if (fills) path.setAttribute('fill', '#000');
+		if (fills) setAttributes(path, { fill: '#000', 'fill-rule': 'evenodd' });
 		// A member turned in 3-D is squeezed, and its glow is not.
 		const [a, b, c, e] = world;
 		const even = Math.abs(a * c + b * e) + Math.abs(a * a + b * b - c * c - e * e) < 1e-6;

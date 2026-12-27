@@ -1,4 +1,4 @@
-import { type SolidRender } from 'ooxml-core/visio/ui';
+import { closedOutline, visioFillOutline, type SolidRender } from 'ooxml-core/visio/ui';
 import { extrudePaths, extrusionPathData, shadeColor, type VisioShape } from 'ooxml-core/visio';
 import { svgElement } from './render-svg';
 
@@ -13,6 +13,7 @@ const polygon = (d: string, fill: string, stroke?: { color: string; width: numbe
 	const path = svgElement('path');
 	path.setAttribute('d', d);
 	path.setAttribute('fill', fill);
+	path.setAttribute('fill-rule', 'evenodd');
 	if (stroke) {
 		path.setAttribute('stroke', stroke.color);
 		path.setAttribute('stroke-width', String(stroke.width));
@@ -37,7 +38,7 @@ export function renderSolid(
 	if (!extrusion && !contour) return undefined;
 	const filled = shape.geometry
 		.filter((geometry) => geometry.fill)
-		.map((geometry) => geometry.path);
+		.map((geometry) => closedOutline(visioFillOutline(geometry.path)));
 	const away = solid.projection.eye.z < 0;
 	const { fill, fillOpacity } = shape.style;
 	const faces = extrusion

@@ -2337,8 +2337,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       pictures cover classic vector records only; WMF and EMF+ pictures cannot be inserted.
 
 - [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
-      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): an outline that crosses itself is filled whole where
-      Visio leaves the crossing open, in its glow and soft edges too; two arrowheads that overlap on
+      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): two arrowheads that overlap on
       a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
       stray move-to row before the line points the other way than in Visio; a line without extent
       leaves a dot. A section
@@ -2361,9 +2360,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       past 200 effects with pictures or text on a page the rest are simplified: the glow of a picture
       follows its box, that of text is uneven, and a blurred reflection stays sharp, with a notice.
 
-- [ ] **P2** A Visio shape made with Combine (one outline with a hole, from two geometry sections) is
-      filled in its hole here, in the view and in every export; Visio 16 leaves it open. The renderer fills each
-      section by itself.
+- [ ] **P3** Outlines of Visio shapes that still differ from Visio 16 (`fill-closed-parts-native.md`,
+      `hole-effects-native.md`): corner rounding is left out, with a notice, on a section of several
+      parts, where Visio rounds each; a section with an infinite line between other rows loses what
+      comes before it in Visio and not here; a periodic NURBS after other lines is closed here and
+      open in Visio; NURBS knots that decrease by more than rounding leave the section out, where
+      Visio draws a straight line; edges that lie on each other take a glow, which Visio leaves out;
+      the edges between the faces of a solid have no contour. A polyline of more than 4,096 points, and
+      those past 250,000 points of long polylines in a drawing, are left out with a notice. A page with
+      many very long polylines (about 18 of 4,000 points with all digits) is shown but refused by the SVG
+      and PDF export for its size.
+
+- [ ] **P3** Visio 16 gives a turned shape without a top bevel its extrusion
+      (`BevelDepthSize`) when `BevelTopType` is not in the file; here it stays flat.
 
 - [ ] **P3** The text of a Visio group that is flipped vertically is upside down here; Visio 16 keeps it
       upright. A bevel lacks the bright line Visio paints along the top edge. Both are recorded in

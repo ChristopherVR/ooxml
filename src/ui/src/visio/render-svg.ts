@@ -43,7 +43,7 @@ import {
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
-import { drawPattern, takePointer } from './render-pattern';
+import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
 import { renderShadow, type ShadowContext } from './render-shadow';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
@@ -361,23 +361,42 @@ function drawOwn(
 		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
 	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
 	// The area is painted first and every section keeps its own stroke, on top of all fills.
-	const filled = shape.geometry.flatMap((geometry, index) =>
-		geometry.fill ? [visioFillOutline(pathData(geometry, index))] : [],
-	);
+	const filled = shape.geometry.flatMap((geometry, index) => {
+		if (!geometry.fill) return [];
+		const path = jumps?.[index] ?? geometry.path;
+		return [{ path, outline: visioFillOutline(path) }];
+	});
+	const patternFill = shape.geometry.find((geometry) => geometry.pattern?.fill)?.pattern?.fill;
 	const compound =
-		fill !== 'none' &&
-		filled.length > 0 &&
-		(shape.geometry.length > 1 || filled[0] !== pathData(shape.geometry[0]!, 0)) &&
-		!shape.geometry.some((geometry) => geometry.pattern?.fill);
+		!!patternFill ||
+		(fill !== 'none' &&
+			filled.length > 0 &&
+			(shape.geometry.length > 1 || filled[0]!.outline !== filled[0]!.path));
 	if (compound) {
 		context.nodes++;
-		const area = outlinePath(filled.join(' '), shape.style, fill, 'none', context);
+		const outline = filled.map((section) => section.outline).join(' ');
+		const area = outlinePath(
+			(solid && projectPathData(outline, solid.projection)) || outline,
+			shape.style,
+			fill,
+			'none',
+			context,
+		);
 		area.setAttribute('fill-rule', 'evenodd');
-		if (context.interactive) area.dataset.geometry = '';
+		// Not an outline to mark a selection on: it also runs where the shape has no line.
+		if (context.interactive) area.dataset.geometry = 'area';
+		if (patternFill) {
+			const drawn = drawFillPattern(area, patternFill, outline, shape.style, context, world);
+			context.nodes += drawn.paths.length;
+			group.append(...drawn.paths);
+			paths.push(...drawn.paths);
+			outlines.push(drawn.outline);
+		} else {
+			outlines.push(area);
+			drawing.paths.push(area);
+		}
 		group.append(area);
 		paths.push(area);
-		outlines.push(area);
-		drawing.paths.push(area);
 	}
 	for (const [index, geometry] of shape.geometry.entries()) {
 		if (++context.nodes > 50_000) {
@@ -413,7 +432,7 @@ function drawOwn(
 					!!geometry.pattern,
 				),
 			);
-		const drawn = drawPattern(path, geometry, shape.style, context, world);
+		const drawn = drawPattern(path, geometry, context, world);
 		context.nodes += drawn.paths.length - 1;
 		group.append(...drawn.paths);
 		paths.push(...drawn.paths);

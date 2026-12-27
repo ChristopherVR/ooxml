@@ -6321,6 +6321,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/picture-filter.test.ts` and `src/ui/src/visio/viewer-filtered-pictures.test.ts`
       (the commands of the File tab).
 
+- [x] **P2** A Visio shape made with Combine (one outline with a hole, from two geometry sections)
+      keeps its hole, in the view and in every export, as in Visio 16. All filled sections of a shape are
+      one even-odd area under all of its lines, and so is an outline that crosses itself. The hole
+      stays open in the shadow, glow, soft edges, bevel, contour, extrusion (which has walls inside
+      it) and custom fill pattern, of the shape and of a group around it, and a click in it misses the
+      shape. Within a section the fill goes on across a MoveTo, and after an ellipse from where that
+      starts. Evidence, recorded from Visio 16: `src/ui/src/visio/geometry-holes-native.test.ts`,
+      `src/ui/src/visio/fill-gaps-native.test.ts`, `src/ui/src/visio/fill-under-lines-native.test.ts`,
+      `src/ui/src/visio/hole-effects-native.test.ts`; `src/core/visio/extrusion-walls.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

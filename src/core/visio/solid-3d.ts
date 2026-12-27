@@ -12,6 +12,7 @@
  * between the front outline and the back outline. Side faces take the default light's brightness for
  * their direction; highlights, other lights and materials are not reproduced on them.
  */
+import { wallsAround } from './extrusion-walls';
 import { parsePath } from '../geometry/absolute-svg-path';
 
 export interface Point2 {
@@ -152,14 +153,6 @@ export interface Extrusion {
 	/** Visible side faces, farthest first. */
 	sides: ExtrusionFace[];
 }
-const area = (points: readonly Point2[]) => {
-	let sum = 0;
-	for (let i = 0; i < points.length; i++) {
-		const [p, q] = [points[i]!, points[(i + 1) % points.length]!];
-		sum += p.x * q.y - q.x * p.y;
-	}
-	return sum / 2;
-};
 /**
  * Brightness of a side face against the extrusion colour under Visio's default light. The light
  * turns with the shape, so it depends only on the face's outward direction in the shape's own frame:
@@ -170,7 +163,8 @@ const sideShade = (x: number, y: number) =>
 /**
  * Side faces of the shape pushed `depth` local units away from the viewer. `inside` adds the faces
  * that show only their inner side, for a front one can look through: Visio lights them from outside
- * (1) behind a translucent front and from inside (-1) when there is no fill.
+ * (1) behind a translucent front and from inside (-1) when there is no fill. The paths are one area with
+ * the even-odd rule.
  */
 export function extrudePaths(
 	paths: readonly string[],
@@ -178,9 +172,9 @@ export function extrudePaths(
 	depth: number,
 	inside: -1 | 0 | 1 = 0,
 ): Extrusion | undefined {
-	const back: Point2[][] = [];
 	const sides: ExtrusionFace[] = [];
 	const { eye } = projection;
+	const outlines: Point2[][] = [];
 	for (const d of paths) {
 		const subpaths = flattenPath(d);
 		if (!subpaths) return undefined;
@@ -191,28 +185,23 @@ export function extrudePaths(
 			const first = points[0]!;
 			const last = points[points.length - 1]!;
 			if (Math.abs(first.x - last.x) < 1e-9 && Math.abs(first.y - last.y) < 1e-9) points.pop();
-			const turnSign = area(points) >= 0 ? 1 : -1;
-			back.push(points.map((p) => projection.point(p.x, p.y, -depth)));
-			for (let i = 0; i < points.length; i++) {
-				const [p, q] = [points[i]!, points[(i + 1) % points.length]!];
-				const length = Math.hypot(q.x - p.x, q.y - p.y);
-				if (length < 1e-9) continue;
-				const nx = (turnSign * (q.y - p.y)) / length;
-				const ny = (turnSign * (p.x - q.x)) / length;
-				const inner = nx * (eye.x - p.x) + ny * (eye.y - p.y) <= 1e-3;
-				if (inner && !inside) continue;
-				sides.push({
-					points: [
-						projection.point(p.x, p.y),
-						projection.point(q.x, q.y),
-						projection.point(q.x, q.y, -depth),
-						projection.point(p.x, p.y, -depth),
-					],
-					shade: inner ? sideShade(inside * nx, inside * ny) : sideShade(nx, ny),
-					depth: projection.depth((p.x + q.x) / 2, (p.y + q.y) / 2, -depth / 2),
-				});
-			}
+			outlines.push(points);
 		}
+	}
+	const back = outlines.map((points) => points.map((p) => projection.point(p.x, p.y, -depth)));
+	for (const { from: p, to: q, x, y } of wallsAround(outlines)) {
+		const inner = x * (eye.x - p.x) + y * (eye.y - p.y) <= 1e-3;
+		if (inner && !inside) continue;
+		sides.push({
+			points: [
+				projection.point(p.x, p.y),
+				projection.point(q.x, q.y),
+				projection.point(q.x, q.y, -depth),
+				projection.point(p.x, p.y, -depth),
+			],
+			shade: inner ? sideShade(inside * x, inside * y) : sideShade(x, y),
+			depth: projection.depth((p.x + q.x) / 2, (p.y + q.y) / 2, -depth / 2),
+		});
 	}
 	sides.sort((a, b) => a.depth - b.depth);
 	return { back, sides };

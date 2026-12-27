@@ -55,7 +55,7 @@ export function drawPatterns(
 		}
 	};
 	let boxes: SectionBoxes | undefined;
-	const drawFill = (geometry: VisioGeometry, source: PatternSource) => {
+	const drawFill = (source: PatternSource) => {
 		boxes ??= sectionBoxes(shape, budget);
 		const background: Ink = {
 			color: style.fillBackgroundColor ?? '#ffffff',
@@ -74,7 +74,7 @@ export function drawPatterns(
 			approximate,
 		};
 		const scale = source.flags & SCALED_FILL ? pageScale : 1;
-		return fillPatternPaints(source, boxes, geometry, scale, fill, budget);
+		return fillPatternPaints(source, boxes, scale, fill, budget);
 	};
 	const drawEnds = (geometry: VisioGeometry, path: string) => {
 		const end = (source: PatternSource | undefined, size = 2): CustomEnd | undefined =>
@@ -108,13 +108,15 @@ export function drawPatterns(
 		const scale = scaled ? pageScale : style.lineWidth / source.height;
 		return linePatternPaints(source, drawn, scale, scaled ? { ...inks, pen: 0 } : inks, budget);
 	};
+	/** The section that carries the fill of all of them, which Visio paints as one area. */
+	const first = shape.geometry.find((geometry) => geometry.fill);
 	for (const [index, geometry] of shape.geometry.entries()) {
 		const pattern: VisioGeometryPattern = {};
 		let path = paths?.[index] ?? geometry.path;
 		const over: NonNullable<VisioGeometryPattern['over']> = [];
 		const { LinePattern, FillPattern } = sources;
-		if (geometry.fill && FillPattern && style.fillPatternIndex !== 0)
-			attempt(['FillPattern'], () => void (pattern.fill = drawFill(geometry, FillPattern)));
+		if (geometry === first && FillPattern && style.fillPatternIndex !== 0)
+			attempt(['FillPattern'], () => void (pattern.fill = drawFill(FillPattern)));
 		if (geometry.stroke && style.linePattern !== 0) {
 			if ((sources.BeginArrow || sources.EndArrow) && visioDrawsArrowheads(geometry))
 				attempt(['BeginArrow', 'EndArrow'], () => {
