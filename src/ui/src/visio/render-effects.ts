@@ -6,10 +6,12 @@ import {
 	VISIO_IDENTITY_TRANSFORM,
 	visioPathBox,
 	type VisioBox,
+	admitEffect,
+	effectArea,
+	type EffectBudget,
+	shapeBox,
 } from 'ooxml-core/visio/ui';
 import type { ArrowGlyph } from './arrowheads';
-import { shapeBox } from './render-boxes';
-import { admitEffect, effectArea, type EffectBudget } from './render-budget';
 import { note } from './render-silhouette';
 import { matrix, svgElement, uniqueId } from './render-svg';
 

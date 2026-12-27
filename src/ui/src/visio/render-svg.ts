@@ -26,6 +26,7 @@ import {
 	drawingOrder,
 	solidRender,
 	type Scene,
+	spentSoFar,
 } from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
 import { applyArrowheads, type ArrowGlyph } from './arrowheads';
@@ -43,7 +44,6 @@ import { outlinePath } from './render-outline';
 import { drawPattern, takePointer } from './render-pattern';
 import { castsWhole, renderShadow, type ShadowContext } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
-import { spentSoFar } from './render-budget';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';

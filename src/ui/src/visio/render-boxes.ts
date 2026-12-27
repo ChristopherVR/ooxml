@@ -4,7 +4,9 @@ import {
 	joinVisioBoxes,
 	moveVisioBox,
 	padVisioBox,
+	shapeBox,
 	visioPathBox,
+	visioTextRoom,
 	type SolidRender,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
@@ -43,24 +45,6 @@ interface DrawnBoxes {
 	painted?: VisioBox | undefined;
 }
 
-/** Room for text that runs over its block: about as tall as its lines are. */
-function textBox({ text }: VisioShape, world: VisioMatrix): VisioBox | undefined {
-	if (text.hidden || !text.plainText) return undefined;
-	const size = Math.max(text.fontSize, ...text.runs.map((run) => run.fontSize));
-	const lines =
-		text.plainText.split('\n').length + (text.plainText.length * size) / Math.max(text.width, size);
-	return moveVisioBox(
-		padVisioBox([0, 0, text.width, text.height], size, Math.min(lines * size * 1.5, 50)),
-		composeVisioTransform(world, text.transform),
-	);
-}
-
-/** A shape's own box in its own inches, or where its projected outline reaches. */
-export const shapeBox = ({ width, height }: VisioShape, bounds?: Drawn['bounds']): VisioBox =>
-	bounds
-		? [bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height]
-		: [Math.min(0, width), Math.min(0, height), Math.max(0, width), Math.max(0, height)];
-
 /** The boxes of a shape that was drawn, with its members. Each shape is measured once. */
 export function drawnBoxes(shape: VisioShape, world: VisioMatrix, all: DrawnShapes): DrawnBoxes {
 	const drawn = all.get(shape);
@@ -80,7 +64,7 @@ export function drawnBoxes(shape: VisioShape, world: VisioMatrix, all: DrawnShap
 			}
 		outline &&= padVisioBox(outline, style.lineWidth / 2 + (drawn.reach ?? 0));
 		painted = joinVisioBoxes(outline, moveVisioBox(box, world));
-		const text = textBox(shape, world);
+		const text = visioTextRoom(shape, world);
 		if (text) painted = joinVisioBoxes(painted, text);
 	}
 	for (const child of shape.children) {

@@ -1,6 +1,7 @@
+import { visioBoxPath } from 'ooxml-core/visio/ui';
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
-import { boxPath, note } from './render-silhouette';
+import { note } from './render-silhouette';
 import { matrix, safeColor, svgElement } from './render-svg';
 import {
 	createTextLayoutBudget,
@@ -98,7 +99,7 @@ const linesPath = ({ lines, top }: ParagraphLayout, size: number): string =>
 	lines
 		.map((line) => {
 			const [start, end] = lineEnds(line);
-			return boxPath([start, top + line.y - 0.65 * size, end, top + line.y]);
+			return visioBoxPath([start, top + line.y - 0.65 * size, end, top + line.y]);
 		})
 		.join(' ');
 

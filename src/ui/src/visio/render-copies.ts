@@ -1,7 +1,7 @@
 /**
  * Effects of all that was drawn for a shape, measured in Visio 16
  * (`src/core/visio/__fixtures__/group-effects-native.md`): the glow of a group, around all its
- * members together, and every reflection. `render-budget.ts` limits what they may cost a page.
+ * members together, and every reflection. `effect-budget.ts` limits what they may cost a page.
  */
 import type { VisioMatrix, VisioShape } from 'ooxml-core/visio';
 import {
@@ -12,9 +12,13 @@ import {
 	planeMatrix,
 	type Scene,
 	type VisioBox,
+	admitEffect,
+	effectArea,
+	roomForCopies,
+	spentAgain,
+	type Spent,
 } from 'ooxml-core/visio/ui';
 import { drawnBoxes } from './render-boxes';
-import { admitEffect, effectArea, roomForCopies, spentAgain, type Spent } from './render-budget';
 import {
 	append,
 	bounds,

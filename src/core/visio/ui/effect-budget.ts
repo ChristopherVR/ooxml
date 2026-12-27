@@ -1,4 +1,4 @@
-import { padVisioBox, type VisioBox } from 'ooxml-core/visio/ui';
+import { padVisioBox, type VisioBox } from './path-box';
 
 /**
  * What the effects of a page may cost. A browser paints a filter or a mask pixel by pixel, so its

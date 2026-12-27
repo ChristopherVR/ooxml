@@ -11,20 +11,19 @@ import {
 	visioShadowCast,
 	turnMatrix,
 	type VisioBox,
-} from 'ooxml-core/visio/ui';
-import { drawnBoxes, shapeBox, type Drawn, type DrawnShapes } from './render-boxes';
-import { fillPaint, linePaint } from './render-fill';
-import { append, bounds, effectGroup, glowsWhole, scale, setAttributes } from './render-effects';
-import {
 	admitEffect,
 	effectArea,
 	SOFT_EDGES,
 	spentAgain,
 	spentSoFar,
 	type EffectBudget,
-} from './render-budget';
+	shapeBox,
+} from 'ooxml-core/visio/ui';
+import { drawnBoxes, type Drawn, type DrawnShapes } from './render-boxes';
+import { fillPaint, linePaint } from './render-fill';
+import { append, bounds, effectGroup, glowsWhole, scale, setAttributes } from './render-effects';
 import type { RenderResources } from './render-resources';
-import { note, repeat } from './render-silhouette';
+import { note } from './render-silhouette';
 import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
 
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */

@@ -5,6 +5,8 @@ import {
 	invertVisioTransform,
 	moveVisioPath,
 	padVisioBox,
+	readVisioTransform,
+	visioBoxPath,
 	visioPathBox,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
@@ -44,7 +46,7 @@ const RING = [12, 5].flatMap((count, inner) =>
 );
 /**
  * What the copies and wide lines around text and pictures may cost one silhouette, in the units of
- * `render-budget.ts`. Past this they glow around their frames. A browser widens letters one by one,
+ * `effect-budget.ts`. Past this they glow around their frames. A browser widens letters one by one,
  * a hundred times slower than an outline.
  */
 const MAX_DETAIL = 2000;
@@ -55,26 +57,6 @@ const MAX_RING_NODES = 60;
 /** Longer path data is not cut where a reflection ends, but clipped. */
 const MAX_CUT = 20_000;
 const NOT_DRAWN = 'title,desc,defs,[data-text-hit],[data-bevel],[data-geometry="mark"]';
-
-/** The transform of a node as the renderer writes it. */
-function transformOf(node: Element): VisioMatrix {
-	let result: VisioMatrix = [1, 0, 0, 1, 0, 0];
-	for (const [, name, values] of node.getAttribute('transform')?.matchAll(/(\w+)\(([^)]*)\)/g) ??
-		[]) {
-		const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = values!.split(' ').map(Number);
-		result = composeVisioTransform(
-			result,
-			name === 'matrix'
-				? [a, b, c, d, e, f]
-				: name === 'scale'
-					? [a, 0, 0, b, 0, 0]
-					: [1, 0, 0, 1, a, b],
-		);
-	}
-	return result;
-}
-export const boxPath = ([left, bottom, right, top]: VisioBox) =>
-	`M ${left} ${bottom} H ${right} V ${top} H ${left} Z`;
 
 /**
  * The silhouette of what was drawn, wider by some distance on every side, as black outlines. A
@@ -114,7 +96,7 @@ export class Silhouette {
 		if (this.#skipped.has(node) || node.matches(NOT_DRAWN) || ++this.nodes > this.room) return;
 		const { reach = 0, repeats, width = 0, band, frame, surrounds = [] } = notes.get(node) ?? {};
 		for (const inner of surrounds) this.#skipped.add(inner);
-		const world = composeVisioTransform(within, transformOf(node));
+		const world = composeVisioTransform(within, readVisioTransform(node.getAttribute('transform')));
 		const wider = spread + (reach + width / 2) * scale(world);
 		const end = this.#end;
 		const target = band ? this.#clipped(band, spread, world, into) : into;
@@ -135,7 +117,7 @@ export class Silhouette {
 	#clipped(band: VisioBox, spread: number, world: VisioMatrix, into: SVGGElement): SVGGElement {
 		const clip = append(this.context.defs, 'clipPath', { id: uniqueId('visio-glow-clip') });
 		append(clip, 'path', {
-			d: boxPath(padVisioBox(band, spread / scale(world))),
+			d: visioBoxPath(padVisioBox(band, spread / scale(world))),
 			transform: matrix(world),
 		});
 		const inverse = invertVisioTransform(world);
@@ -153,7 +135,7 @@ export class Silhouette {
 		const d =
 			fills ??
 			node.getAttribute('d') ??
-			boxPath([side('x'), side('y'), side('x') + side('width'), side('y') + side('height')]);
+			visioBoxPath([side('x'), side('y'), side('x') + side('width'), side('y') + side('height')]);
 		if (!d) return;
 		const path = svgElement('path');
 		for (const { name, value } of node.attributes)
