@@ -1,4 +1,4 @@
-import { stripXmlOrderSuffix } from '../core/geometry';
+import { stripXmlOrderSuffix } from '../core/geometry/custom-geometry-command-order';
 
 const IGNORED_KEYS = new Set(['m:rPr', 'm:ctrlPr', 'm:argPr']);
 
