@@ -68,4 +68,25 @@ describe('long polylines', () => {
 		// On its own the page would show both of its polylines.
 		expect(await parseVsdxPages(bytes, before, ['1'], options)).toBeUndefined();
 	});
+	it('are read again with the whole drawing after the edit that makes them too many', async () => {
+		const drawing = (count: number) => {
+			const shapes = Array.from({ length: count }, (_, i) => shape(`${i + 1}`, polyline(300)));
+			return fixture({
+				pages: [
+					{ id: '0', contents: `<Shapes>${shape('1', polyline(300))}</Shapes>` },
+					{ id: '1', contents: `<Shapes>${shapes.join('')}</Shapes>` },
+				],
+			});
+		};
+		const options = { maxGeometryCommands: 1300 };
+		const before = await parseVsdx(await drawing(0), options);
+		const fits = await drawing(1);
+		const merged = await parseVsdxPages(fits, before, ['1'], options);
+		expect(merged).toEqual(await parseVsdx(fits, options));
+		expect(codes(merged!)).toEqual([]);
+		// Its two fit on their own page, but not with the one on the other page.
+		const over = await drawing(2);
+		expect(codes(await parseVsdx(over, { ...options, pages: ['1'] }))).toEqual([]);
+		expect(await parseVsdxPages(over, before, ['1'], options)).toBeUndefined();
+	});
 });

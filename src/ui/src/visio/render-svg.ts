@@ -49,7 +49,7 @@ import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
-import { renderSolid } from './render-solid';
+import { renderSolid, type WallBudget } from './render-solid';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
@@ -105,19 +105,18 @@ interface RenderContext extends ShadowContext {
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
 	/** What the inner walls of extruded shapes may still cost. */
-	walls: { pairs: number };
+	walls: WallBudget;
+	solids: number;
 }
-const MAX_NODES = 50_000;
-/** Counts nodes about to be drawn for a page; false, with a notice, where it has no room for them. */
-export function admitNodes(context: Pick<RenderContext, 'nodes' | 'warnings'>, count = 1): boolean {
-	if (context.nodes + count > MAX_NODES) {
-		context.warnings.add(
-			'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-		);
-		return false;
-	}
-	context.nodes += count;
-	return true;
+/** The most nodes of a page, and as many again for its solids: their depth never costs a flat shape. */
+export const MAX_NODES = 50_000;
+/** Counts a node about to be drawn for a page; false, with a notice, where it has no room for it. */
+function admitNode(context: RenderContext): boolean {
+	if (++context.nodes <= MAX_NODES) return true;
+	context.warnings.add(
+		'Some drawing content was omitted because it exceeds the safe rendering node limit.',
+	);
+	return false;
 }
 const validatedDocuments = new WeakSet<VisioDocument>();
 
@@ -211,8 +210,9 @@ function renderPageCore(
 		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),
-		// About half a second.
-		walls: { pairs: 60_000_000 },
+		// Well under a second.
+		walls: { pairs: 250_000_000 },
+		solids: 0,
 		drawn: new Map(),
 		castCost: 0,
 		copied: 0,
@@ -253,7 +253,7 @@ function drawShape(
 	parentFlip: TextFlip = NO_FLIP,
 ): void {
 	if (!hasVisibleShapeContent(shape, context.visible, context.renderable)) return;
-	if (!admitNodes(context)) return;
+	if (!admitNode(context)) return;
 	// A group its layers hide draws nothing itself; it only places the members that still show.
 	const shown = context.visible?.get(shape) ?? !shape.hidden;
 	const label = shown && !shape.text.hidden ? shape.text.plainText : '';
@@ -415,7 +415,7 @@ function drawOwn(
 		paths.push(area);
 	}
 	for (const [index, geometry] of shape.geometry.entries()) {
-		if (!admitNodes(context)) return;
+		if (!admitNode(context)) return;
 		const stroked = geometry.stroke && shape.style.linePattern !== 0;
 		const path = outlinePath(
 			pathData(geometry, index),

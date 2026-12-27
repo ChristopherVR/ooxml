@@ -2369,10 +2369,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       Visio draws a straight line; edges that lie on each other take a glow, which Visio leaves out;
       the edges between the faces of a solid have no contour, and a contour on a shape that is not
       turned in 3-D is not drawn at all, though Visio draws it; a hole in a solid has no inner walls
-      past 1,000 edges or 4,000 pieces between crossings in a shape, or once a page has compared 60
-      million pairs of edges. A solid that takes a page past 50,000 nodes is drawn without its depth and
-      contour, with a notice. A polyline of more than 4,096 points, and those past 250,000
-      points of long polylines in a drawing, are left out with a notice. A page of long polylines whose
+      past 1,000 edges or 4,000 pieces between crossings in a shape, or once a page has compared 250
+      million pairs of edges, with a notice. A solid that takes the solids of a page past 50,000 paths
+      is drawn without its depth and contour, with a notice. In PDF, a custom pattern with soft edges is
+      a picture, in which thin outlines and small dots can come out fainter than on the page. A polyline
+      of more than 4,096 points, and those past 250,000 points of long polylines in a drawing, are left
+      out with a notice. A page of long polylines whose
       outline is written more than once (a shape of several filled sections, or with a shadow, a glow or
       depth) can be too large (16 MB) for the SVG and PDF export.
 
