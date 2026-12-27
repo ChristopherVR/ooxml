@@ -1,6 +1,6 @@
 {
 	"samples/generators/docx/kit/drawing.ts": {
-		"security(no-raw-markup-attribute)": 9
+		"security(no-raw-markup-attribute)": 17
 	},
 	"samples/generators/docx/kit/parts.ts": {
 		"security(no-raw-markup-attribute)": 4
@@ -50,6 +50,9 @@
 	"scripts/release/publish-released.mjs": {
 		"security(no-prototype-polluting-assignment)": 2
 	},
+	"scripts/release/release-edition.mjs": {
+		"security(no-raw-markup-attribute)": 2
+	},
 	"scripts/release/release-markdown.mjs": {
 		"regexp(no-super-linear-backtracking)": 12
 	},
@@ -57,7 +60,7 @@
 		"security(no-prototype-polluting-assignment)": 2
 	},
 	"scripts/release/release-showcase.mjs": {
-		"security(no-raw-markup-attribute)": 1
+		"security(no-raw-markup-attribute)": 4
 	},
 	"scripts/suite/build-pwa.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
@@ -90,7 +93,7 @@
 		"security(no-raw-markup-attribute)": 1
 	},
 	"src/core/chart/render/chart-svg-region-map.ts": {
-		"security(no-raw-markup-attribute)": 5
+		"security(no-raw-markup-attribute)": 7
 	},
 	"src/core/chart/render/chart-svg-util.ts": {
 		"security(no-raw-markup-attribute)": 3
@@ -114,10 +117,10 @@
 		"security(no-raw-markup-attribute)": 2
 	},
 	"src/core/docx/page-pattern.ts": {
-		"security(no-raw-markup-attribute)": 2
+		"security(no-raw-markup-attribute)": 6
 	},
 	"src/core/docx/pdf-import/package-extras.ts": {
-		"security(no-raw-markup-attribute)": 3
+		"security(no-raw-markup-attribute)": 4
 	},
 	"src/core/docx/ui/ink-clipboard.ts": {
 		"regexp(no-super-linear-backtracking)": 4
@@ -144,7 +147,7 @@
 		"regexp(no-super-linear-backtracking)": 1
 	},
 	"src/core/opc/__fixtures__/vba-packages.ts": {
-		"security(no-raw-markup-attribute)": 1
+		"security(no-raw-markup-attribute)": 2
 	},
 	"src/core/opc/package.ts": {
 		"security(no-raw-markup-attribute)": 3
@@ -152,8 +155,11 @@
 	"src/core/opc/signature/sign/office-objects.ts": {
 		"security(no-raw-markup-attribute)": 1
 	},
-	"src/core/pptx/converter/svg-rich-elements.ts": {
-		"security(no-raw-markup-attribute)": 5
+	"src/core/pptx/core/builders/sdk/layout-operations.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/core/pptx/core/builders/sdk/master-layout-crud-xml.ts": {
+		"security(no-raw-markup-attribute)": 1
 	},
 	"src/core/pptx/core/core/runtime/chart-element-format-deck.test-util.ts": {
 		"regexp(no-super-linear-backtracking)": 1
@@ -195,7 +201,7 @@
 		"security(no-raw-markup-attribute)": 1
 	},
 	"src/core/visio/test-fixtures.ts": {
-		"security(no-raw-markup-attribute)": 9
+		"security(no-raw-markup-attribute)": 10
 	},
 	"src/core/visio/theme-fixtures.ts": {
 		"security(no-raw-markup-attribute)": 2
@@ -205,6 +211,15 @@
 	},
 	"src/core/xlsx/formula/functions/complex.ts": {
 		"regexp(no-super-linear-backtracking)": 4
+	},
+	"src/core/xlsx/layout/form-control-view.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
+	"src/core/xlsx/layout/shape-effects.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/xlsx/layout/shape-solid.ts": {
+		"security(no-raw-markup-attribute)": 1
 	},
 	"src/core/xlsx/ods/write.ts": {
 		"security(no-raw-markup-attribute)": 1
@@ -231,7 +246,7 @@
 		"regexp(no-super-linear-backtracking)": 1
 	},
 	"src/core/xlsx/write/chart-ex.ts": {
-		"security(no-raw-markup-attribute)": 1
+		"security(no-raw-markup-attribute)": 2
 	},
 	"src/core/xlsx/write/local-object.ts": {
 		"security(no-raw-markup-attribute)": 3
@@ -266,6 +281,9 @@
 	"src/ui/src/pptx/export/canvas-color-fix.ts": {
 		"regexp(no-super-linear-backtracking)": 2
 	},
+	"src/ui/src/pptx/export/handout-chrome-html.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/ui/src/pptx/export/pdf-vector-box.ts": {
 		"regexp(no-super-linear-backtracking)": 3
 	},
@@ -275,7 +293,16 @@
 	"src/ui/src/pptx/export/pdf-vector-svg.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/ui/src/pptx/export/print-document.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
 	"src/ui/src/pptx/render/chart-format/chart-format-effects-svg.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/ui/src/pptx/render/foreign-object-svg-document.ts": {
+		"security(no-raw-markup-attribute)": 6
+	},
+	"src/ui/src/pptx/render/media-artwork.ts": {
 		"security(no-raw-markup-attribute)": 3
 	},
 	"src/ui/src/pptx/render/ribbon-galleries/gallery-preview-svg.ts": {
@@ -294,6 +321,9 @@
 	"src/ui/src/smartart/tiles.ts": {
 		"security(no-raw-markup-attribute)": 2
 	},
+	"src/ui/src/xlsx/print-pages.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"viewers/docx/scripts/check-pptx-bundle.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
@@ -308,6 +338,9 @@
 	},
 	"viewers/office-suite/src/ai/protocol.js": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/packages/react/src/viewer/utils/svg-print-serializer.ts": {
+		"security(no-raw-markup-attribute)": 6
 	},
 	"viewers/pptx/scripts/check-core-package.mjs": {
 		"regexp(no-super-linear-backtracking)": 1

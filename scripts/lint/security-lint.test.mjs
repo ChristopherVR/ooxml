@@ -350,6 +350,80 @@ describe('security lint rules', () => {
 		);
 	});
 
+	it('no-raw-markup-attribute reads the whole attribute and what a const takes apart', () => {
+		const rule = ['no-raw-markup-attribute'];
+		for (const flagged of [
+			'export const f = (s: S) => `<g transform="rotate(${s.rotation} 1 2)"/>`;',
+			'export const f = (s: S) => { const { x } = s; return `<g x="${x}"/>`; };',
+			'export const f = (s: S) => { const [x] = s; return `<g x="${x + 1}"/>`; };',
+		])
+			assert.deepEqual(findings(flagged), rule, flagged);
+		for (const allowed of [
+			'export const f = (s: S) => `<g transform="rotate(${finiteNumberText(s.rotation)} 1 2)"/>`;',
+			'export const f = (s: S) => `<g x="1">${s.text}</g>`;',
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+		// The converter draws decks nobody checked, so a helper of the module counts there as well.
+		const helper = 'const f = (s: S) => `<g width="${s.width}"/>`;';
+		assert.deepEqual(findings(helper), []);
+		assert.deepEqual(findings(helper, 'pptx/converter/case.ts'), rule);
+	});
+
+	it('no-incomplete-escape asks for the backslash an escape puts before other characters', () => {
+		for (const flagged of [
+			"export const f = (x: string) => x.replace(/[{}]/gu, '\\\\$&');",
+			'export const f = (x: string) => x.replace(/"/g, \'\\\\"\');',
+			"export const f = (x: string) => x.replaceAll('|', '\\\\|');",
+		])
+			assert.deepEqual(findings(flagged), ['no-incomplete-escape'], flagged);
+		for (const allowed of [
+			"export const f = (x: string) => x.replace(/[\\\\{}]/gu, '\\\\$&');",
+			"export const f = (x: string) => x.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"');",
+			"export const f = (x: string) => x.replaceAll('|', '/');",
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+	});
+
+	it('no-regex-markup-removal passes only a removal repeated until it changes nothing', () => {
+		const rule = ['no-regex-markup-removal'];
+		for (const flagged of [
+			"export const f = (l: string[]) => { for (const x of l) take(x.replace(/<[^>]*>/g, '')); };",
+			"export const f = (x: string) => { while (more()) take(x.replace(/<[^>]*>/g, '')); };",
+			"const TAG = /<[^<>]*>/g; export const f = (x: string) => x.replace(TAG, '');",
+		])
+			assert.deepEqual(findings(flagged), rule, flagged);
+		assert.deepEqual(
+			findings('export const f = (x: string) => x.replace(/(?<=^<[^>]*) xmlns="a"/, \'\');'),
+			[],
+		);
+	});
+
+	it('no-unanchored-trailing-match reads a choice inside a group', () => {
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace(/\\s*(?:\\.{3}|…)$/u, '');"),
+			['no-unanchored-trailing-match'],
+		);
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace(/(?:\\.{3}|…)$/u, '').trimEnd();"),
+			[],
+		);
+	});
+
+	it('no-command-line-regexp follows an argument through constants and fallbacks', () => {
+		for (const flagged of [
+			"export const only = new RegExp(process.argv[3] ?? '');",
+			"const [dir, only] = process.argv.slice(2); export const f = (n: string) => new RegExp(only ?? '').test(n + dir);",
+			'const name = process.argv[2]; export const re = RegExp(`^${name}$`);',
+		])
+			assert.deepEqual(findings(flagged), ['no-command-line-regexp'], flagged);
+		for (const allowed of [
+			"const only = process.argv[2] ?? ''; export const f = (n: string) => n.includes(only);",
+			'const only = process.argv[2]; export const f = (only: string) => new RegExp(only);',
+			"export const re = new RegExp('^a$');",
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+	});
+
 	it('flags markup removal whatever the case of the tag', () => {
 		assert.deepEqual(findings("export const f = (x: string) => x.replace(/<SCRIPT[^>]*>/g, '');"), [
 			'no-regex-markup-removal',

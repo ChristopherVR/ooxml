@@ -24,6 +24,7 @@
 		"security/no-dynamic-option-copy": "error",
 		"security/no-insecure-randomness": "error",
 		"security/no-predictable-temp-path": "error",
+		"security/no-command-line-regexp": "error",
 		"security/no-fs-check-then-use": "error",
 		"security/no-regex-markup-removal": "error",
 		"security/no-unanchored-trailing-match": "error",
@@ -46,6 +47,11 @@
 		"**/scripts/lint/security-plugin*.mjs"
 	],
 	"overrides": [
+		{
+			// These draw a deck that may come from JSON, whose fields nothing checked.
+			"files": ["**/pptx/converter/**/*.ts"],
+			"rules": { "security/no-raw-markup-attribute": ["error", { "everyFunction": true }] }
+		},
 		{
 			"files": ["**/pptx/editor/render/collaboration-media*.ts"],
 			"rules": { "security/no-remote-media-fetch": "error" }

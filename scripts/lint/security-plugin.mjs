@@ -225,6 +225,42 @@ function spacing(matched, replacement) {
 	return /^\s+$/.test(matched ?? '') && /^\s+$/.test(replacement ?? '');
 }
 
+/** The replacements of a chain of `replace` calls that `node` ends or stands in. */
+function replaceChain(node) {
+	let last = node;
+	while (
+		last.parent?.type === 'MemberExpression' &&
+		last.parent.object === last &&
+		/^replace(?:All)?$/.test(propertyName(last.parent) ?? '') &&
+		last.parent.parent?.type === 'CallExpression'
+	)
+		last = last.parent.parent;
+	const chain = [];
+	const isReplace = (at) =>
+		at?.type === 'CallExpression' && /^replace(?:All)?$/.test(methodName(at) ?? '');
+	for (let at = last; isReplace(at); at = at.callee.object) chain.push(at);
+	return chain;
+}
+
+/** What a `replace` call looks for, as text or as the source of a regular expression. */
+const searched = (call) =>
+	staticString(call.arguments[0]) ?? staticRegExp(call.arguments[0])?.pattern;
+
+/**
+ * Whether the call puts a backslash before a character (`'\\$&'`, `'\\"'`) while neither it nor
+ * another call of its chain does the same for the backslash itself.
+ */
+function leavesBackslash(call) {
+	const escape = /^\\(?:\$[&1]|(["'`{}[\]|*$%<>]))$/.exec(staticString(call.arguments[1]) ?? '');
+	const pattern = searched(call);
+	if (!escape || pattern === undefined) return false;
+	const text = staticString(call.arguments[0]);
+	if (text === undefined && !escapesOnly(pattern.replace(/^\(([^()]*)\)$/, '$1'))) return false;
+	if (text !== undefined && !(text.length === 1 && ESCAPED.has(text))) return false;
+	// A backslash as text, or written `\\\\` in a pattern.
+	return !replaceChain(call).some((other) => /^\\$|\\\\/.test(searched(other) ?? ''));
+}
+
 const noIncompleteEscape = {
 	meta: {
 		type: 'problem',
@@ -234,12 +270,16 @@ const noIncompleteEscape = {
 		messages: {
 			first:
 				"This replaces only the first '{{value}}'. Use replaceAll, or a regular expression with the g flag.",
+			backslash:
+				"This puts a backslash before some characters but leaves a backslash of the text alone, so '\\' and what follows it read as another escape (js/incomplete-sanitization). Escape the backslash too: add it to the character class, or replace it first.",
 		},
 		schema: [],
 	},
 	create(context) {
 		return {
 			CallExpression(node) {
+				if (/^replace(?:All)?$/.test(methodName(node) ?? '') && leavesBackslash(node))
+					context.report({ node, messageId: 'backslash' });
 				if (methodName(node) !== 'replace') return;
 				const pattern = node.arguments[0];
 				const replacement = staticString(node.arguments[1]);
@@ -820,13 +860,36 @@ const noPredictableTempPath = {
 	},
 };
 
-/** Whether `node` runs in a loop of its own function: the repeat-until-stable removal idiom. */
-function insideLoop(node) {
-	for (let at = node.parent; at; at = at.parent) {
-		if (/^(?:For|ForIn|ForOf|While|DoWhile)Statement$/.test(at.type)) return true;
-		if (/Function/.test(at.type)) return false;
+/**
+ * Whether the call is the repeat-until-stable removal idiom: `x = x.replace(...)` in a loop of its
+ * own function. A removal that only stands in a loop over a list still runs once for each text.
+ */
+function repeatsUntilStable(call) {
+	const target = call.parent;
+	const text = call.callee.object;
+	if (
+		target?.type !== 'AssignmentExpression' ||
+		target.left.type !== 'Identifier' ||
+		text.type !== 'Identifier' ||
+		text.name !== target.left.name
+	)
+		return false;
+	for (let at = target.parent; at; at = at.parent) {
+		if (/^(?:For|While|DoWhile)Statement$/.test(at.type)) return true;
+		if (/Function|^For(?:In|Of)Statement$/.test(at.type)) return false;
 	}
 	return false;
+}
+
+/** The regular expression `node` is, also when it is a constant of the module that holds one. */
+function knownRegExp(node) {
+	if (node?.type !== 'Identifier') return staticRegExp(node);
+	for (let scope = node.parent; scope; scope = scope.parent) {
+		if (scope.type !== 'BlockStatement' && scope.type !== 'Program') continue;
+		const init = constDeclarator(scope.body, node.name)?.init;
+		if (init) return staticRegExp(init);
+	}
+	return undefined;
 }
 
 const noRegexMarkupRemoval = {
@@ -845,11 +908,12 @@ const noRegexMarkupRemoval = {
 				const name = methodName(node);
 				if (name !== 'replace' && name !== 'replaceAll') return;
 				if (staticString(node.arguments[1]) !== '') return;
-				const regex = staticRegExp(node.arguments[0]);
-				if (!regex || insideLoop(node)) return;
-				const pattern = regex.pattern;
+				const regex = knownRegExp(node.arguments[0]);
+				if (!regex || repeatsUntilStable(node)) return;
+				// What a lookaround asks for stays in the text.
+				const pattern = regex.pattern.replace(/\(\?<?[=!][^()]*\)/g, '');
 				if (
-					/<(?:\/?\??script|!--|\/?\\?\[\^?>|\/?\\w|\/?\[a-z|\/?\.)/i.test(pattern) ||
+					/<(?:\/?\??script|!--|\/?\\?\[\^?[<>]|\/?\\w|\/?\[a-z|\/?\.)/i.test(pattern) ||
 					pattern.includes('-->')
 				) {
 					context.report({ node, messageId: 'markup' });
@@ -866,6 +930,17 @@ const LEADING_SPACE_RUN =
 
 // "Everything after the last slash": `[^/]*$`, `[^:]+$`.
 const TRAILING_SEGMENT = /^\[\^(?:\\.|[^\]\\])\][*+]\$$/;
+
+/** Whether `pattern` is a choice as a whole: a `|` outside every group and class. */
+function hasTopLevelChoice(pattern) {
+	let depth = 0;
+	for (const [token] of pattern.matchAll(/\\.|\[(?:\\.|[^\]\\])*\]|[(|)]/gsu)) {
+		if (token === '(') depth++;
+		else if (token === ')') depth--;
+		else if (token === '|' && depth === 0) return true;
+	}
+	return false;
+}
 
 const noUnanchoredTrailingMatch = {
 	meta: {
@@ -886,7 +961,8 @@ const noUnanchoredTrailingMatch = {
 		const check = (node, regex) => {
 			if (!regex || regex.flags.includes('y')) return;
 			const { pattern } = regex;
-			if (pattern.startsWith('^') || pattern.includes('|')) return;
+			// Of a choice only one side may end at `$`; one inside a group changes nothing.
+			if (pattern.startsWith('^') || hasTopLevelChoice(pattern)) return;
 			if (!pattern.endsWith('$') || pattern.endsWith('\\$')) return;
 			if (LEADING_SPACE_RUN.test(pattern)) context.report({ node, messageId: 'quadratic' });
 			else if (TRAILING_SEGMENT.test(pattern)) context.report({ node, messageId: 'segment' });
@@ -1144,6 +1220,69 @@ function fsCallName(call, bareNames, methodNames) {
 	return name !== undefined && methodNames.has(name) ? name : undefined;
 }
 
+/**
+ * Whether `node` is text of the command line: `process.argv[2]`, a `const` that holds or takes it
+ * apart, or either side of `??`, `||`, `?:` or `+` around one.
+ */
+function isCommandLineText(node, depth = 0) {
+	const value = unwrap(node);
+	if (!value || depth > 6) return false;
+	switch (value.type) {
+		case 'MemberExpression':
+			return (
+				(value.object.type === 'Identifier' &&
+					value.object.name === 'process' &&
+					propertyName(value) === 'argv') ||
+				isCommandLineText(value.object, depth)
+			);
+		case 'CallExpression':
+			return (
+				value.callee.type === 'MemberExpression' && isCommandLineText(value.callee.object, depth)
+			);
+		case 'LogicalExpression':
+		case 'BinaryExpression':
+			return isCommandLineText(value.left, depth) || isCommandLineText(value.right, depth);
+		case 'ConditionalExpression':
+			return (
+				isCommandLineText(value.consequent, depth) || isCommandLineText(value.alternate, depth)
+			);
+		case 'TemplateLiteral':
+			return value.expressions.some((expression) => isCommandLineText(expression, depth));
+		case 'Identifier':
+			break;
+		default:
+			return false;
+	}
+	for (let scope = value.parent; scope; scope = scope.parent) {
+		if (FUNCTION_TYPES.has(scope.type)) {
+			if (scope.params.some((param) => bindsName(param, value.name))) return false;
+		} else if (scope.type === 'BlockStatement' || scope.type === 'Program') {
+			const declarator =
+				constDeclarator(scope.body, value.name) ?? destructuredFrom(scope.body, value.name);
+			if (declarator) return isCommandLineText(declarator.init, depth + 1);
+		}
+	}
+	return false;
+}
+
+const noCommandLineRegExp = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Do not build a regular expression from the command line.' },
+		messages: {
+			argv: 'This builds a regular expression from a command-line argument (js/regex-injection): a name with a dot or a bracket in it matches the wrong thing, and a pattern can run for ever. Compare the text (includes, ===), or escape it first.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const check = (node) => {
+			if (node.callee.type !== 'Identifier' || node.callee.name !== 'RegExp') return;
+			if (isCommandLineText(node.arguments[0])) context.report({ node, messageId: 'argv' });
+		};
+		return { NewExpression: check, CallExpression: check };
+	},
+};
+
 const noFsCheckThenUse = {
 	meta: {
 		type: 'problem',
@@ -1361,32 +1500,46 @@ function constDeclarator(body, name) {
 	return undefined;
 }
 
+/** The `const { name } = value` or `const [name] = value` declarator of `name` among a block's own statements, if any. */
+function destructuredFrom(body, name) {
+	for (const statement of body) {
+		if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') continue;
+		for (const declarator of statement.declarations)
+			if (declarator.id.type !== 'Identifier' && bindsName(declarator.id, name)) return declarator;
+	}
+	return undefined;
+}
+
 /**
  * Whether `node`, written into markup, is a function's parameter passed through unchanged: the
  * parameter itself, a property of it, a `const` holding one, or either side of `??`, `||`, `?:`
  * or `+` around one. A call (an escape or a number conversion), arithmetic and literals end it.
  */
-function passesParameterThrough(node, depth = 0) {
+function passesParameterThrough(node, anyFunction = false, depth = 0) {
 	if (!node || depth > 6) return false;
 	switch (node.type) {
 		case 'TSAsExpression':
 		case 'TSNonNullExpression':
 		case 'TSSatisfiesExpression':
 		case 'ChainExpression':
-			return passesParameterThrough(node.expression, depth);
+			return passesParameterThrough(node.expression, anyFunction, depth);
 		case 'MemberExpression':
-			return passesParameterThrough(node.object, depth);
+			return passesParameterThrough(node.object, anyFunction, depth);
 		case 'LogicalExpression':
-			return passesParameterThrough(node.left, depth) || passesParameterThrough(node.right, depth);
+			return (
+				passesParameterThrough(node.left, anyFunction, depth) ||
+				passesParameterThrough(node.right, anyFunction, depth)
+			);
 		case 'ConditionalExpression':
 			return (
-				passesParameterThrough(node.consequent, depth) ||
-				passesParameterThrough(node.alternate, depth)
+				passesParameterThrough(node.consequent, anyFunction, depth) ||
+				passesParameterThrough(node.alternate, anyFunction, depth)
 			);
 		case 'BinaryExpression':
 			return (
 				node.operator === '+' &&
-				(passesParameterThrough(node.left, depth) || passesParameterThrough(node.right, depth))
+				(passesParameterThrough(node.left, anyFunction, depth) ||
+					passesParameterThrough(node.right, anyFunction, depth))
 			);
 		case 'Identifier':
 			break;
@@ -1397,10 +1550,12 @@ function passesParameterThrough(node, depth = 0) {
 		if (FUNCTION_TYPES.has(scope.type)) {
 			// A library input: a parameter of a function the module exports (code scanning's
 			// source). An inner function's parameter is the module's own value.
-			if (scope.params.some((param) => bindsName(param, node.name))) return isExported(scope);
+			if (scope.params.some((param) => bindsName(param, node.name)))
+				return anyFunction || isExported(scope);
 		} else if (scope.type === 'BlockStatement' || scope.type === 'Program') {
-			const declarator = constDeclarator(scope.body, node.name);
-			if (declarator) return passesParameterThrough(declarator.init, depth + 1);
+			const declarator =
+				constDeclarator(scope.body, node.name) ?? destructuredFrom(scope.body, node.name);
+			if (declarator) return passesParameterThrough(declarator.init, anyFunction, depth + 1);
 		}
 	}
 	return false;
@@ -1416,16 +1571,25 @@ const noRawMarkupAttribute = {
 		messages: {
 			raw: "A parameter reaches this markup attribute unchanged, so a caller (a JSON import, a collaborator's edit, a host) can close the attribute and add markup (js/html-constructed-from-input). Convert it where it is written: escapeXmlAttr for text, finiteNumberText (units/finite) for a number.",
 		},
-		schema: [],
+		schema: [
+			{
+				type: 'object',
+				properties: { everyFunction: { type: 'boolean' } },
+				additionalProperties: false,
+			},
+		],
 	},
 	create(context) {
+		// Where a module draws a model nobody checked (an imported JSON deck), a parameter of any
+		// function can hold text under a number's name, not only one of an exported function.
+		const everyFunction = context.options?.[0]?.everyFunction === true;
 		return {
 			TemplateLiteral(node) {
 				if (node.parent?.type === 'TaggedTemplateExpression' || !isMarkupTemplate(node)) return;
+				let text = '';
 				node.expressions.forEach((expression, index) => {
-					const before = node.quasis[index]?.value.cooked ?? '';
-					if (!/=["']$/u.test(before)) return;
-					if (passesParameterThrough(expression))
+					text += node.quasis[index]?.value.cooked ?? '';
+					if (openAttributeQuote(text) && passesParameterThrough(expression, everyFunction))
 						context.report({ node: expression, messageId: 'raw' });
 				});
 			},
@@ -1537,7 +1701,7 @@ const noUncheckedPartWrite = {
 				const named =
 					path.type === 'Identifier'
 						? new RegExp(
-								`\\b${path.name.replaceAll('$', '\\$')}\\s*(?:\\?\\?|\\|\\|)?=\\s*[\\w.?!]*\\.${PART_FIELD}\\b`,
+								`\\b${path.name.replace(/[\\$]/g, '\\$&')}\\s*(?:\\?\\?|\\|\\|)?=\\s*[\\w.?!]*\\.${PART_FIELD}\\b`,
 							).test(code)
 						: field.test(sourceCode.getText(path));
 				if (named) context.report({ node, messageId: 'unchecked' });
@@ -1760,6 +1924,7 @@ export default {
 		'no-wildcard-post-message': noWildcardPostMessage,
 		'no-exponential-regexp': noExponentialRegExp,
 		'no-misleading-regexp-anchor': noMisleadingRegExpAnchor,
+		'no-command-line-regexp': noCommandLineRegExp,
 		'no-fs-check-then-use': noFsCheckThenUse,
 		'no-remote-media-fetch': noRemoteMediaFetch,
 		'no-unchecked-resource-src': noUncheckedResourceSrc,
