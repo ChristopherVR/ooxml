@@ -1,5 +1,11 @@
 import { editableTextFieldIndices } from './text-field-editability';
-import { ellipticalGradient, placeGradient, visioGradientArea } from './gradient-area';
+import {
+	ellipticalGradient,
+	gradientFits,
+	placeGradient,
+	visioGradientArea,
+} from './gradient-area';
+import { visioPageGeometryScale } from './page-scale';
 import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
@@ -31,6 +37,7 @@ import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
 import { decodeVisioPlainText } from './plain-text';
 import type {
+	VisioFillGradient,
 	VisioGeometry,
 	VisioMatrix,
 	VisioStyle,
@@ -126,11 +133,21 @@ export function shapeStyle(
 		: legacyFillGradient(cells, area?.width ?? width, area?.height ?? height, (name) =>
 				color(cells, name, '', resources, report),
 			);
-	const fillGradient =
+	// One that is too large is left out, with the notice for a gradient that is not drawn.
+	const fitting = (gradient: VisioFillGradient | undefined) =>
+		gradient &&
+		gradientFits(
+			gradient,
+			visioPageGeometryScale(resources.pageCells ?? new Map(), () => {}),
+		)
+			? gradient
+			: undefined;
+	const fillGradient = fitting(
 		savedGradient ??
-		(legacyGradient && area
-			? ellipticalGradient(placeGradient(legacyGradient, area), area)
-			: legacyGradient);
+			(legacyGradient && area
+				? ellipticalGradient(placeGradient(legacyGradient, area), area)
+				: legacyGradient),
+	);
 	const onlyStop =
 		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
 	const unfilled =
@@ -142,14 +159,16 @@ export function shapeStyle(
 			: cachedFillPattern(cells, (name) => color(cells, name, '', resources, report));
 	const lineGradient =
 		number(cells, 'LinePattern', 1) !== 0
-			? savedShapeGradient(
-					sheet,
-					width,
-					height,
-					(stops) => color(stops, 'GradientStopColor', '', resources, report),
-					report,
-					geometry,
-					'Line',
+			? fitting(
+					savedShapeGradient(
+						sheet,
+						width,
+						height,
+						(stops) => color(stops, 'GradientStopColor', '', resources, report),
+						report,
+						geometry,
+						'Line',
+					),
 				)
 			: undefined;
 	if (fillGradient || lineGradient)

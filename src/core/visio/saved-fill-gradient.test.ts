@@ -282,3 +282,60 @@ describe('saved horizontal fill gradients', () => {
 		expect(style.fill).not.toBe('none');
 	});
 });
+
+describe('a gradient and the outline it spans', () => {
+	const stops = stop(0, 0) + stop(1, 1, '#0000ff');
+	const outline = (...points: readonly (readonly [number, number])[]) =>
+		section(
+			'Geometry',
+			points
+				.map(([x, y], index) =>
+					row(index + 1, index ? 'LineTo' : 'MoveTo', cell('X', x) + cell('Y', y)),
+				)
+				.join(''),
+		);
+	const read = async (contents: string, pageCells = '') => {
+		const { pages, diagnostics } = await parseVsdx(
+			await fixture({
+				pages: [{ id: '0', pageCells, contents: `<Shapes>${shape('1', contents)}</Shapes>` }],
+			}),
+		);
+		return { style: pages[0]!.shapes[0]!.style, codes: diagnostics.map(({ code }) => code) };
+	};
+	it('leaves out only a gradient that is too large on the page', async () => {
+		const wide =
+			settings + section('FillGradient', stops) + outline([0, 0], [30_000, 0], [30_000, 1]);
+		const dropped = await read(cell('Width', 1) + cell('Height', 1) + wide);
+		expect(dropped.style.fillGradient).toBeUndefined();
+		expect(dropped.style.fill).toBe('#123456');
+		expect(dropped.codes).toContain('unsupported-gradient');
+		// A plan drawn at 1 to 12 has the same outline at a twelfth of its size.
+		const plan = await read(wide, cell('PageScale', 1) + cell('DrawingScale', 12));
+		expect(plan.style.fillGradient).toMatchObject({ start: [0, expect.anything()] });
+		expect(plan.style.fillGradient).toMatchObject({ end: [2_500, expect.anything()] });
+	});
+	it.each([
+		['along a level line', [3, 0], 0, true],
+		['along an upright line', [0, 3], Math.PI / 2, true],
+		['slanted on a level line', [3, 0], Math.PI / 4, true],
+		['across a level line', [3, 0], Math.PI / 2, false],
+	] as const)(
+		'spans the outline alone beside a fill gradient: %s',
+		async (_, end, angle, inside) => {
+			const { style } = await read(
+				cell('Width', end[0]) +
+					cell('Height', end[1]) +
+					settings +
+					section('FillGradient', stops) +
+					cell('LineGradientEnabled', 1) +
+					cell('LineGradientDir', 0) +
+					cell('LineGradientAngle', angle) +
+					section('LineGradient', stops) +
+					outline([0, 0], end),
+			);
+			const gradient = style.lineGradient;
+			if (gradient?.type !== 'linear') throw new Error('Expected a linear gradient');
+			expect(!!gradient.inside).toBe(inside);
+		},
+	);
+});
