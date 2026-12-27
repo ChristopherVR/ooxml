@@ -170,7 +170,7 @@ export async function composeDrawing(
 	// stay referenced.
 	for (const [path, data] of [...files]) {
 		if (!path.endsWith('.rels') || typeof data === 'string') continue;
-		const source = path.replace(/(^|\/)_rels\/([^/]+)\.rels$/, '$1$2');
+		const source = path.replace(/(^|\/)_rels\/([^/]*)\.rels$/, '$1$2');
 		const base = dirName(source);
 		const text = decoder.decode(data);
 		const next = text.replace(/<(?:\w+:)?Relationship\b[^>]*>/g, (tag) => {

@@ -48,12 +48,15 @@ export async function placeList(options: ListOptions): Promise<Map<string, strin
 			taken.add(known);
 		}
 	}
+	// Someone who joins with a drawing open replaces it: its names are free. Avoiding them would give
+	// the masters other names than the ones the relationships of the shared pages have.
+	const settled = options.known.size > 0;
 	let counter = 0;
 	for (const item of items) {
 		if (paths.has(item.key)) continue;
 		let path: string;
 		do path = `${dir ? `${dir}/` : ''}${options.stem}${++counter}.xml`;
-		while (taken.has(path) || localZip?.file(path));
+		while (taken.has(path) || (settled && localZip?.file(path)));
 		paths.set(item.key, path);
 		taken.add(path);
 	}
