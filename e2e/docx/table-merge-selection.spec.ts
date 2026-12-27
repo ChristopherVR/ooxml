@@ -45,17 +45,19 @@ for (const gesture of ['drag', 'Shift+Arrow'] as const) {
 		await expect(cells.first().locator('p')).toHaveText(['First', 'Second']);
 		await expect(merge).toBeDisabled();
 		const insertLeft = editor.getByRole('button', { name: 'Insert column left' });
-		if (across) {
-			await expect(insertLeft).toBeDisabled();
-			await expect(insertLeft).toHaveAccessibleDescription(
-				'Select a cell where the table grid allows a column on the left.',
-			);
-		} else await expect(insertLeft).toBeEnabled();
+		await expect(insertLeft).toBeEnabled();
 		await expect(editor.locator('.ProseMirror')).toBeFocused();
 		await page.keyboard.type('New ');
 		await expect(cells.first().locator('p')).toHaveText(['New First', 'Second']);
 		await page.keyboard.press('Control+z');
 		await expect(cells.first().locator('p')).toHaveText(['First', 'Second']);
+		if (across) {
+			// A column beside a merged cell is one cell in every row, as in Word.
+			await insertLeft.click();
+			await expect(cells).toHaveCount(5);
+			await expect(cells.nth(1)).toHaveAttribute('colspan', '2');
+			await page.keyboard.press('Control+z');
+		}
 		const { xml } = await savedDocument(page, 'merged-new-table.docx');
 		await expect(cells).toHaveCount(3);
 		if (across) expect(xml).toContain('<w:gridSpan w:val="2"');

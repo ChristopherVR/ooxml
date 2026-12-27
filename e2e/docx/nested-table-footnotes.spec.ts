@@ -51,10 +51,11 @@ for (const name of ['nested-table-reference', 'nested-split-late', 'nested-secon
 		await expect(input).not.toContainText('Edit');
 		await page.keyboard.press('Control+y');
 		await expect(input).toContainText('Edit');
-		const beforeStructureEdit = await input.textContent();
+		// The cell takes paragraphs beside its nested table.
+		const edited = input.locator('td > p').filter({ hasText: 'Edit' });
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
-		await expect.poll(() => input.textContent()).toBe(beforeStructureEdit);
+		await expect(edited.locator('xpath=following-sibling::p')).toHaveText(['']);
 		await input.evaluate((node) => {
 			const data = new DataTransfer();
 			data.setData('text/plain', 'One\nTwo');
@@ -62,7 +63,7 @@ for (const name of ['nested-table-reference', 'nested-split-late', 'nested-secon
 				new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
 			);
 		});
-		await expect.poll(() => input.textContent()).toBe(beforeStructureEdit);
+		await expect(edited.locator('xpath=following-sibling::p')).toHaveText(['One', 'Two']);
 		await page.keyboard.press('Shift+Enter');
 		await page.keyboard.type('Line');
 		await expect(input).toContainText('Line');
@@ -80,7 +81,7 @@ for (const name of ['nested-table-reference', 'nested-split-late', 'nested-secon
 			mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 			buffer: Buffer.from(bytes),
 		});
-		await expect(input).toContainText('Edit');
+		await expect(edited.locator('xpath=following-sibling::p')).toHaveText(['One', /Two\s*Line/]);
 		await print();
 		await expect(editor.locator('.dve-print-block[data-nested="true"]').first()).toContainText(
 			'T1R0C0L00',
