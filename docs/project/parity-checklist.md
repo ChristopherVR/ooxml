@@ -2491,7 +2491,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more
       than 8 MiB of SVG, or when the pictures in it have more than 32 million pixels. A drawing gives its
       pictures nine seconds, the quick ones first, so of more than about four slow ones the others are
-      left out, and quick ones only behind some 80 of them (`docs/visio/dev/metafile-conversion.md`).
+      left out, and quick ones only behind some 80 of them. A computer four times slower than ours also leaves out
+      large photos after the third or fourth (`docs/visio/dev/metafile-conversion.md`).
 
 - [ ] **P3** Hatches in a metafile picture look finer and paler than in the picture Visio 16 exports of
       the same page.

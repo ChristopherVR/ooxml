@@ -7,8 +7,8 @@ import { attribute, children } from './sheet';
 /** The time one read of a drawing may spend on its metafiles, which its bitmaps use as well. */
 export const VISIO_METAFILE_TIME = Object.freeze({
 	/**
-	 * Enough for an ordinary drawing on a computer four times slower than ours. It does not count
-	 * towards the deadline of the read (10 s), so a drawing is never refused for its pictures, and
+	 * On a computer four times slower than ours that is some 70 drawings and clip arts with three or
+	 * four photos of two million pixels, which take 0.4 s each on ours. It does not count towards the deadline of the read (10 s), so a drawing is never refused for its pictures, and
 	 * leaves 6 of the 15 seconds of the parsing worker for the rest of the drawing.
 	 */
 	totalMs: 9000,

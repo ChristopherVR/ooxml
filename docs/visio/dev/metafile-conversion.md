@@ -34,8 +34,9 @@ not at all. Those that were late then get up to two seconds each, in the same or
 that takes less than a tenth of a second is drawn behind some 80 slow ones, not behind any number of them, and one that takes
 longer is lost behind about four.
 
-Nine seconds is what an ordinary drawing with many metafiles, or six large photos, takes on a computer four times slower than
-the one we measure on. It does not count towards the ten seconds a read has, and leaves six of the fifteen seconds of the
+On a computer four times slower than the one we measure on, nine seconds draw some 70 drawings and clip arts and three photos
+of 1,600 by 1,200 pixels, or four such photos alone; a fifth is left out. Such a photo takes 0.4 s where we measure, most of it
+for the converter's own PNG encoder. The time does not count towards the ten seconds a read has, and leaves six of the fifteen seconds of the
 parsing worker for the rest of the drawing, as much as before. A host that allows a read less time gives pictures nine tenths
 of it.
 
