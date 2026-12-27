@@ -33,6 +33,7 @@ import {
 	type ResourceRule,
 } from '../../../opc/safe-resource-url';
 import { mediaTokenId } from './collaboration-media-token';
+import { REMOTE_PART_MISSING } from './collaboration-parts';
 import { dropInvalidNested, type MediaCheck, takeFields } from './collaboration-remote-nested';
 import {
 	ELEMENT_OWN,
@@ -90,6 +91,7 @@ const VIEW_ONLY_CODES: ReadonlySet<string> = new Set([
 	REMOTE_MEDIA_UNSENT,
 	REMOTE_MEDIA_UNREADABLE,
 	REMOTE_EDIT_DROPPED,
+	REMOTE_PART_MISSING,
 ]);
 
 const REJECTIONS = {

@@ -18,6 +18,9 @@ import { isCarriedPath, isCarrier } from './format';
 /** Warning code of a save that had to leave out something a pasted element came with. */
 export const CARRIED_PART_LEFT_OUT = 'SAVE_CARRIED_PART_LEFT_OUT';
 
+/** The same for an object of a shared deck whose parts this person's file does not have. */
+export const SHARED_PART_LEFT_OUT = 'SAVE_SHARED_PART_LEFT_OUT';
+
 type PartTable = ReadonlyMap<string, Relationship>;
 
 export interface PlacedParts {

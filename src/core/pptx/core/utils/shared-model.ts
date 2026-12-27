@@ -1,5 +1,8 @@
 import { sharedWeakMap } from '../../../opc/shared-state';
+import type { ElementCopySource } from '../carried/copy-source';
+import type { SlideSounds } from '../carried/slide-sounds';
 import type { PptxElement, PptxSlide } from '../types';
+import type { WarningPlace } from '../types/metadata';
 
 // The editor codec and the package writer ship in separate bundles. Track identities without
 // adding fields to frozen editor state or to the wire format. Include the subtrees that survive
@@ -10,6 +13,29 @@ const shared = sharedWeakMap<object, true | ValueOrigins>('pptx.sharedModel.v2')
 export interface ValueOrigins {
 	/** Whether the person at this page made the value; false also when that cannot be told. */
 	isLocal: (fact: string) => boolean;
+	/**
+	 * Give `slides`, private copies about to be saved, the parts of other people's files that their
+	 * elements name and the file in `source` does not have. A save `forEveryone`, which replaces the
+	 * file of the session, is refused when some are not to be had.
+	 */
+	complete?: (
+		slides: readonly PptxSlide[],
+		source: ElementCopySource | undefined,
+		forEveryone: boolean,
+	) => Promise<SharedParts>;
+}
+
+/** The elements that got parts for a save. */
+export interface SharedParts {
+	readonly completed: ReadonlySet<PptxElement>;
+	/** Those that are saved with less than their author has. */
+	readonly incomplete: readonly {
+		readonly slideId: string;
+		readonly elementId: string;
+		readonly place: WarningPlace;
+	}[];
+	/** The sounds slides play themselves that this file does not have. */
+	readonly sounds: ReadonlyMap<PptxSlide, SlideSounds>;
 }
 
 /** `origins`: the session the model belongs to. Sharing it again without keeps the one it has. */

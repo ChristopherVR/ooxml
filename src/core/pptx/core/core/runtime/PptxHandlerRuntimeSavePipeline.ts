@@ -15,6 +15,7 @@ import {
 } from '../../../../opc/reproducible';
 import { XmlObject, PptxElement, PptxSlide } from '../../types';
 import type { PptxHeaderFooter, PptxSlideSize } from '../../types';
+import type { WarningPlace } from '../../types/metadata';
 import type { OoxmlConformanceClass } from '../../utils';
 import { persistModernCommentPackage } from '../../utils/modern-comment-package';
 import { xmlChild } from '../../utils/xml-access';
@@ -36,6 +37,7 @@ import { selectedSlidesError, unfinishedLoadError } from './slide-selection';
 import { applyHeaderFooterToMaster } from './header-footer-parts';
 import { slidesPerPageToPrintOutput } from './pptx-print-properties';
 import { maxElementId } from './max-element-id';
+import { elementName } from '../../utils/shape-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveStructuralIds';
 import { validateElementGeometry, validateSlideGeometry } from './save-geometry-validation';
 import { archiveWithEditedPictures } from './save-picture-media';
@@ -44,8 +46,23 @@ import type { SlidePartPlan } from './slide-part-registry';
 import { clipParts } from '../../utils/new-picture-parts';
 import { REMOTE_VALUE_REJECTED } from '../../utils/remote-value-code';
 import { chartDataFromBaseline, matchesChartDataBaseline } from './chart-data-baseline';
-import { anyNeedsPlacing, CARRIED_PART_LEFT_OUT, deckRecord } from '../../carried/copy-source';
+import {
+	anyNeedsPlacing,
+	CARRIED_PART_LEFT_OUT,
+	createCopySource,
+	deckRecord,
+	type ElementCopySource,
+	SHARED_PART_LEFT_OUT,
+} from '../../carried/copy-source';
+import type { SharedParts } from '../../utils/shared-model';
 import { SharedPresentationSave } from './shared-presentation-save';
+
+interface LeftOutPlace {
+	slideId: string;
+	elementId: string;
+	code: string;
+	place?: WarningPlace;
+}
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -100,9 +117,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const run = this.saveQueue.then(async () => {
 			let plan: SlidePartPlan | undefined;
 			try {
+				await shared?.complete(this.copySource(), options?.sharedSession === true);
 				await shared?.guard((xml) => this.parser.parse(xml) as XmlObject);
 				// Before the names of an earlier save are given back, which are found by these parts.
-				if (shared) await this.placeCarriedParts(shared.slides, true);
+				if (shared) await this.placeCarriedParts(shared.slides, true, shared.parts);
 				shared?.prepare(this.slideMap);
 				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
 				// Every slide gets its part as its id, on a view: the editor's slides keep their ids.
@@ -123,15 +141,39 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return run;
 	}
 
+	copySource(): ElementCopySource | undefined {
+		// Cleared by `dispose`.
+		if (!(this.zip as unknown)) return undefined;
+		return createCopySource({
+			zip: this.zip,
+			removed: this.slideParts.removedRelationships(),
+			pictures: this.imageDataCache,
+			charts: this.chartDataBaselines,
+			tableStyles: this.loadedTableStyles,
+		});
+	}
+
 	/** Pasted elements of which something could not be placed; {@link saveNow} tells about them. */
-	private unplaced: { slideId: string; elementId: string }[] = [];
+	private unplaced: LeftOutPlace[] = [];
+
+	private reportLeftOut(left: LeftOutPlace): void {
+		const from = left.code === CARRIED_PART_LEFT_OUT ? 'another file' : 'the shared presentation';
+		this.compatibilityService.reportWarning({
+			message: `Element '${left.elementId}' came from ${from}, and a part of it could not be saved.`,
+			scope: 'save',
+			...left,
+		});
+	}
 
 	/** Give the parts that elements bring from other files a place in this package. */
 	private async placeCarriedParts(
 		holders: readonly { id?: string; path?: string; elements?: PptxElement[] | undefined }[],
 		shared: boolean,
+		parts?: SharedParts,
 	): Promise<void> {
-		for (const holder of holders) {
+		for (const place of parts?.incomplete ?? [])
+			this.unplaced.push({ ...place, code: SHARED_PART_LEFT_OUT });
+		for (const [index, holder] of holders.entries()) {
 			const { elements } = holder;
 			if (!elements || !anyNeedsPlacing(elements, this.zip)) continue;
 			const { placeCarriedParts } = await import('../../carried/place');
@@ -148,8 +190,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (savedRevision && matchesChartDataBaseline(baseline, saved))
 						data.savedRevision = savedRevision;
 				},
-				onLeftOut: ({ id }) =>
-					this.unplaced.push({ slideId: holder.id ?? holder.path ?? '', elementId: id }),
+				onLeftOut: (element) => {
+					const isShared = parts?.completed.has(element);
+					if (parts?.incomplete.some(({ elementId }) => isShared && elementId === element.id))
+						return;
+					this.unplaced.push({
+						slideId: holder.id ?? holder.path ?? '',
+						elementId: element.id,
+						code: isShared ? SHARED_PART_LEFT_OUT : CARRIED_PART_LEFT_OUT,
+						...(isShared && { place: { slide: index + 1, name: elementName(element) } }),
+					});
+				},
 			});
 			if (placed !== elements) holder.elements = placed;
 		}
@@ -243,14 +294,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				elementId,
 			});
 		}
-		for (const place of this.unplaced.splice(0)) {
-			this.compatibilityService.reportWarning({
-				code: CARRIED_PART_LEFT_OUT,
-				message: `Element '${place.elementId}' came from another file, and a part of it could not be saved.`,
-				scope: 'save',
-				...place,
-			});
-		}
+		for (const place of this.unplaced.splice(0)) this.reportLeftOut(place);
 		const saveSession = new PptxSaveStateBuilder()
 			.withZip(this.zip)
 			.withCommentAuthorMap(this.commentAuthorMap)
@@ -312,6 +356,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			saveConstants.slideImageRelationshipType,
 			shared,
 		);
+		for (const [index, slide] of (shared?.parts?.sounds.size ? slides : []).entries()) {
+			const sounds = shared?.parts?.sounds.get(slide);
+			if (!sounds) continue;
+			const { placeSlideSounds } = await import('../../carried/slide-sounds');
+			if (await placeSlideSounds(this.zip, slide, sounds))
+				this.reportLeftOut({
+					slideId: slide.id,
+					elementId: slide.id,
+					code: SHARED_PART_LEFT_OUT,
+					place: { slide: index + 1, isSound: true },
+				});
+		}
 		// Reconciliation and binding can copy media, ink, chart and comment parts.
 		// Reserve their names before new elements allocate parts during this save.
 		saveSession.refreshPackageState(this.zip);

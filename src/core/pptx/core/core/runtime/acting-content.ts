@@ -82,7 +82,7 @@ const isElsewhere = (target: string): boolean =>
 	isExternalTarget(target) || /^(?:[\\/]{2}|[a-z]:[\\/])/iu.test(target);
 
 /** Whether anyone may bring this address among the parts of a pasted element. */
-const isPlainCarriedLink = ({ type, target }: CarriedLink): boolean =>
+export const isPlainCarriedLink = ({ type, target }: CarriedLink): boolean =>
 	type.endsWith('/hyperlink')
 		? isPlainLink(text(target))
 		: /\/(?:image|media|audio|video)$/u.test(type) && isWeb(text(target));

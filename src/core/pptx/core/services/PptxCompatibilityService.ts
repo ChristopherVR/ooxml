@@ -23,6 +23,7 @@ export interface CompatibilityWarningInput {
 	slideId?: string | undefined;
 	elementId?: string | undefined;
 	xmlPath?: string | undefined;
+	place?: PptxCompatibilityWarning['place'];
 }
 
 /** What names a warning that somebody was told. */
@@ -151,6 +152,7 @@ export class PptxCompatibilityService implements IPptxCompatibilityService {
 			slideId: warning.slideId,
 			elementId: warning.elementId,
 			xmlPath: warning.xmlPath,
+			...(warning.place && { place: warning.place }),
 		};
 
 		this.warnings.push(normalizedWarning);

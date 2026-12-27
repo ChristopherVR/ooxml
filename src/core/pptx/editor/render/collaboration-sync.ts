@@ -17,6 +17,7 @@
  *   (the objects of its notes page, in the same form as its elements)
  *   Each element Y.Map has scalar keys + `_`-prefixed JSON blobs + `textBody`
  *   pptx:edits  - what each edit did to a table, chart, group, notes or comments
+ *   pptx:parts  - what the ids of the elements lead to, for whoever lacks the file
  *   textBody is a Y.Text with one delta-op per TextSegment
  *
  * NOTE: packages/tools' pptx-codec.ts implements a similar schema but with
@@ -59,6 +60,7 @@ import {
 	type MediaValueIssue,
 	parseInbound,
 } from './collaboration-media-values';
+import { noteSlidesRead, noteSlidesWritten, warnMissingParts } from './collaboration-parts';
 import { isPlainValue } from './collaboration-plain-value';
 import {
 	droppedEditWarning,
@@ -89,6 +91,7 @@ export * from './collaboration-assets';
 export { YDOC_EDIT_STEPS_KEY, YDOC_EDITS_KEY } from './collaboration-edits';
 export * from './collaboration-media';
 export * from './collaboration-package';
+export { attachRoomParts, type PartsViewer, REMOTE_PART_MISSING } from './collaboration-parts';
 export * from './collaboration-remote-values';
 export * from './collaboration-text-codec';
 
@@ -902,8 +905,10 @@ function readRoom(
 		}
 		const slide = readSlideFromYMap(map, assets, media, edits);
 		values.received(slide);
+		warnMissingParts(ydoc, slide, slides.length);
 		slides.push(slide);
 	}
+	noteSlidesRead(ydoc, slides, values.parts);
 	return slides;
 }
 
@@ -927,13 +932,15 @@ export function continueRoomValues(ydoc: YDocLike, shown: readonly PptxSlide[]):
 export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): void {
 	const values = valuesOfRoom(ydoc);
 	const deck = valuesOfDeck(slides);
+	// Slides read from a file, none of which was in a room: another file was opened.
+	const isNew = !deck && slides.some(({ rawXml }) => typeof rawXml === 'object');
 	if (deck) {
 		values.continueWith(deck);
-	} else if (slides.some(({ rawXml }) => typeof rawXml === 'object')) {
-		// Slides read from a file, none of which was in a room: another file was opened.
+	} else if (isNew) {
 		values.startOver(ydoc);
 	}
 	values.publishing(slides);
+	noteSlidesWritten(ydoc, slides, values.parts, isNew);
 }
 
 /**

@@ -28,7 +28,6 @@ import { detach, detachConnectors, type LeftOutReason } from './detach';
 import { sharedOrder, jumpsFit, type DeckOrder } from './deck-order';
 import { heldParts, inlineShown, inlineUrl, type Allowance } from './display';
 import {
-	isMarkupField,
 	carriedPath,
 	MAX_CARRIED_LENGTH,
 	readCarriedHeader,
@@ -36,10 +35,11 @@ import {
 	type CarriedHeader,
 	type CarriedRelation,
 } from './format';
-import { PartGatherer, type PartReader } from './gather';
+import { PartGatherer } from './gather';
 import { plainType, relationshipKind } from './part-kinds';
-import { renameParts, rootedTarget } from './part-names';
+import { forgetPackage, renameParts, rootedTarget } from './part-names';
 import { plainElement } from './plain-element';
+import { SourceFile } from './source-file';
 import type { HostTableStyles, TableStyleDeck } from './table-styles';
 
 export interface AdoptedElements {
@@ -57,36 +57,6 @@ export interface AdoptingDeck {
 	/** URL of a picture part, as the loader gives it. */
 	pictureUrl(part: string): Promise<string | undefined>;
 	readonly tableStyles?: Pick<TableStyleDeck, 'loaded' | 'read'> | undefined;
-}
-
-/** Reads the snapshot of the file the elements come from; each part is unpacked once. */
-class SourceFile implements PartReader {
-	readonly #bytes = new Map<string, Promise<Uint8Array | undefined>>();
-
-	constructor(private readonly source: ElementCopySource) {}
-
-	bytes(part: string): Promise<Uint8Array | undefined> {
-		let bytes = this.#bytes.get(part);
-		if (!bytes) this.#bytes.set(part, (bytes = this.#read(part)));
-		return bytes;
-	}
-
-	async #read(part: string): Promise<Uint8Array | undefined> {
-		const entry = Object.hasOwn(this.source.files, part) ? this.source.files[part] : undefined;
-		return entry && !entry.dir ? entry.async('uint8array') : undefined;
-	}
-
-	has(part: string): boolean {
-		return Object.hasOwn(this.source.files, part);
-	}
-
-	async relationships(part: string): Promise<ReadonlyMap<string, Relationship>> {
-		const carrier = this.source.carriers.get(part);
-		if (carrier) return carrier;
-		const name = relationshipsPartFor(part);
-		const entry = this.has(part) ? this.source.files[name] : this.source.removed.get(part);
-		return parseRelationships(await entry?.async('string'));
-	}
 }
 
 /** Compares the file of a copy with the one it is pasted into: is it the same file, opened again? */
@@ -294,13 +264,6 @@ async function adoptOne(
 	allowance.left -= adopted.carriedParts.length;
 	adopted.relationshipSourcePath = carriedPath(key, 'source.xml');
 	return adopted;
-}
-
-/** Each kind of place a picture's fingerprint can be on; it names the other package. */
-function forgetPackage(value: unknown): void {
-	if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return;
-	delete (value as { packageFingerprint?: unknown }).packageFingerprint;
-	for (const [key, child] of Object.entries(value)) if (!isMarkupField(key)) forgetPackage(child);
 }
 
 /**

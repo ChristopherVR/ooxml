@@ -8,6 +8,7 @@ import { relativePartTarget } from '../../../opc/clone-part-graph';
 import { remapPartPaths } from '../core/builders/duplicate-slide-parts';
 import { olePartPath } from '../core/runtime/save-shape-xml-ole';
 import type { PptxElement } from '../types';
+import { isMarkupField } from './format';
 
 type Fields = Record<string, unknown>;
 
@@ -72,3 +73,10 @@ export const relativeTarget =
 	(from: string) =>
 	(part: string): string =>
 		relativePartTarget(from, part);
+
+/** Take the fingerprint of the package a picture is in off `value` and everything in it. */
+export function forgetPackage(value: unknown): void {
+	if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return;
+	delete (value as { packageFingerprint?: unknown }).packageFingerprint;
+	for (const [key, child] of Object.entries(value)) if (!isMarkupField(key)) forgetPackage(child);
+}

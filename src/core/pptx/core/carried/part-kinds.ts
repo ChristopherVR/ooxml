@@ -150,6 +150,9 @@ const LINKS: ReadonlySet<string> = new Set([
 
 export const relationshipKind = (type: string): string => type.slice(type.lastIndexOf('/') + 1);
 
+export const isEmbeddedFile = (type: string): boolean =>
+	/^(?:package|oleObject)$/u.test(relationshipKind(type));
+
 export const extensionOf = (part: string): string =>
 	/\.([a-z0-9]{1,8})$/iu.exec(part)?.[1]?.toLowerCase() ?? '';
 

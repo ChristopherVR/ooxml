@@ -137,6 +137,19 @@ export interface PptxCompatibilityWarning {
 	slideId?: string | undefined;
 	elementId?: string | undefined;
 	xmlPath?: string | undefined;
+	/** Where a reader finds what this is about, for a list of them. */
+	place?: WarningPlace | undefined;
+}
+
+export interface WarningPlace {
+	/** Counted from 1. */
+	slide: number;
+	/** The object's own name. */
+	name?: string | undefined;
+	/** A sound the slide itself plays. */
+	isSound?: true | undefined;
+	/** Too large for the shared session. */
+	tooLarge?: true | undefined;
 }
 
 // ==========================================================================

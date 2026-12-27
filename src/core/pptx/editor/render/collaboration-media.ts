@@ -64,6 +64,7 @@ import {
 	newMediaId,
 	rememberMediaUrl,
 } from './collaboration-media-token';
+import { partsSize } from './collaboration-parts';
 import type { YDeepObserver, YDocLike, YMapLike, YTransactionLike } from './collaboration-sync';
 
 export { MAX_MEDIA_REFERENCE_LENGTH, MAX_SHARED_MEDIA_BYTES } from './collaboration-media-entry';
@@ -164,6 +165,8 @@ export interface CollaborationMedia {
 	noteInlineDataUrl: (url: string) => void;
 	/** What the room still takes; `undefined` while no viewer shows it. */
 	space: () => Allowance | undefined;
+	/** Have every viewer of the room read its slides again: what is known of their files changed. */
+	readAgain: () => void;
 }
 
 /**
@@ -314,7 +317,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 
 	const budget = (): number => options.maxBytes ?? MAX_SHARED_MEDIA_BYTES;
 	const bytesUsed = (files = filesInUse(doc)): number => {
-		let total = files.text;
+		let total = files.text + partsSize(doc);
 		map().forEach((value, key) => {
 			total += files.ids.has(key) ? entrySize(value) : 0;
 		});
@@ -746,6 +749,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 			};
 		},
 		dataUrlIds,
+		readAgain,
 		textRoom: roomOfText,
 		sharesDataUrls: hostStoresFiles,
 		noteInlineDataUrl(url) {

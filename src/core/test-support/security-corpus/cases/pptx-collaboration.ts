@@ -1,10 +1,13 @@
 import JSZip from 'jszip';
 import * as Y from 'yjs';
 
+import { readCarried, writeCarried } from '../../../pptx/core/carried/format';
+import { completeElement } from '../../../pptx/core/carried/complete';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
 import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
 import type {
+	PptxElement,
 	PptxImageLikeElement,
 	PptxSlide,
 	PptxSmartArtData,
@@ -683,6 +686,70 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { presentation: true, master: true, typed: false, other: false, named: true },
+	},
+	{
+		name: 'the original parts of an object from a peer bring no macros and no address outside the web',
+		limits: { ms: 2_000, heapMb: 128 },
+		async run() {
+			const types = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+			const digest = 'a'.repeat(32);
+			const source = 'ppt/slides/slide1.xml';
+			const names = ['ppt/charts/chart1.xml', '../../outside/book.xlsx'];
+			const chart = `${types}/chart`;
+			const book = `${types}/package`;
+			const targets = ['https://example.com/', 'file:///C:/other.xlsx', '\\\\server\\share'];
+			const text = writeCarried(
+				{
+					v: 1,
+					relations: [{ id: 'rId1', type: chart, part: 'p0.xml' }],
+					links: targets.map((target, at) => ({
+						from: 'p0.xml',
+						id: `rId${at + 5}`,
+						type: `${types}/hyperlink`,
+						target,
+					})),
+				},
+				[
+					{
+						part: 'p0.xml',
+						type: chart,
+						data: btoa('<chartSpace/>'),
+						relations: [{ id: 'rId1', type: book, part: 'p1.xlsx' }],
+					},
+					{ part: 'p1.xlsx', type: book, data: btoa('PK xl/vbaProject.bin') },
+				],
+			);
+			const element = {
+				...box,
+				id: 'chart',
+				type: 'chart',
+				relationshipSourcePath: source,
+				rawXml: { 'a:graphic': { 'c:chart': { '@_r:id': 'rId2' } } },
+			} as unknown as PptxElement;
+			const state = await completeElement(element, {
+				manifest: () => ({
+					parts: new Map([['rId2', { type: chart, digest, names }]]),
+					links: new Map(),
+					slides: new Set(),
+				}),
+				own: () => Promise.resolve(undefined),
+				has: () => false,
+				ownText: () => Promise.resolve(undefined),
+				roomText: () => text,
+				resolve: () => undefined,
+			});
+			const read = readCarried(element.carriedParts);
+			return {
+				state,
+				parts: [...(read?.parts.keys() ?? [])],
+				links: read?.header.links.map(({ target }) => target),
+			};
+		},
+		expected: {
+			state: 'incomplete',
+			parts: ['ppt/charts/chart1.xml'],
+			links: ['https://example.com/'],
+		},
 	},
 	{
 		name: 'a number from a peer that no file could state never decides how much is drawn',

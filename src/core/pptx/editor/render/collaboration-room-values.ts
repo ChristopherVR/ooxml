@@ -12,7 +12,14 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { sharedWeakMap } from '../../../opc/shared-state';
 import { actingFacts } from '../../core/core/runtime/acting-content';
-import { originsOf, shareModel, type ValueOrigins } from '../../core/utils/shared-model';
+import type { ElementCopySource } from '../../core/carried/copy-source';
+import {
+	originsOf,
+	shareModel,
+	type SharedParts,
+	type ValueOrigins,
+} from '../../core/utils/shared-model';
+import { type DeckParts, noDeckParts } from './collaboration-parts';
 import { decodeDelta, type DeltaOp } from './collaboration-text-codec';
 
 interface Facts {
@@ -22,6 +29,7 @@ interface Facts {
 	readonly noted: WeakSet<object>;
 	/** The rooms the deck is or was in. A room that was left does not have to be kept for this. */
 	readonly rooms: Set<WeakRef<object>>;
+	readonly parts: DeckParts;
 }
 
 const noFacts = (): Facts => ({
@@ -29,6 +37,7 @@ const noFacts = (): Facts => ({
 	foreign: new Set(),
 	noted: new WeakSet(),
 	rooms: new Set(),
+	parts: noDeckParts(),
 });
 
 /**
@@ -59,7 +68,23 @@ export class RoomValues implements ValueOrigins {
 		for (const fact of mine.local) if (!known.foreign.has(fact)) known.local.add(fact);
 		for (const fact of mine.foreign) if (!known.local.has(fact)) known.foreign.add(fact);
 		for (const room of mine.rooms) known.rooms.add(room);
+		for (const [part, manifest] of mine.parts.manifests) known.parts.manifests.set(part, manifest);
+		for (const [digest, bundle] of mine.parts.bundles) known.parts.bundles.set(digest, bundle);
 		this.facts = known;
+	}
+
+	/** The parts of its elements that the deck knows. */
+	get parts(): DeckParts {
+		return this.facts.parts;
+	}
+
+	async complete(
+		slides: readonly PptxSlide[],
+		source: ElementCopySource | undefined,
+		forEveryone: boolean,
+	): Promise<SharedParts> {
+		const { completeSharedSlides } = await import('./collaboration-parts-save');
+		return completeSharedSlides(this, slides, source, forEveryone);
 	}
 
 	/** Another file was opened in the room. */

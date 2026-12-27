@@ -3,12 +3,7 @@ import type JSZip from 'jszip';
 import { PptxXmlBuilder } from '../../builders/fluent';
 import type { AdoptedElements } from '../../carried/adopt';
 import type { Allowance } from '../../carried/display';
-import {
-	continueDeck,
-	createCopySource,
-	deckRecord,
-	type ElementCopySource,
-} from '../../carried/copy-source';
+import { continueDeck, deckRecord, type ElementCopySource } from '../../carried/copy-source';
 import type { HostTableStyles } from '../../carried/table-styles';
 import {
 	PptxData,
@@ -580,18 +575,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	slidePart(slideId: string): string {
 		return this.slideParts.partOf(slideId);
-	}
-
-	copySource(): ElementCopySource | undefined {
-		// Cleared by `dispose`.
-		if (!(this.zip as unknown)) return undefined;
-		return createCopySource({
-			zip: this.zip,
-			removed: this.slideParts.removedRelationships(),
-			pictures: this.imageDataCache,
-			charts: this.chartDataBaselines,
-			tableStyles: this.loadedTableStyles,
-		});
 	}
 
 	ownsCopySource(source: ElementCopySource): boolean {

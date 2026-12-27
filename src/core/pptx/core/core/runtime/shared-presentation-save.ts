@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../../../../opc/relationships';
+import type { ElementCopySource } from '../../carried/copy-source';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
 import {
@@ -8,6 +9,7 @@ import {
 	isSharedSlide,
 	originsOf,
 	shareModel,
+	type SharedParts,
 	type ValueOrigins,
 } from '../../utils/shared-model';
 import { withSlidePartOf } from '../../utils/slide-part-mark';
@@ -88,6 +90,8 @@ export class SharedPresentationSave {
 	private readonly submitted: { id: string; fingerprint: string }[] = [];
 	/** What of other people's content this file does not get (`shared-content-guard`). */
 	leftOut: readonly LeftOutValue[] = [];
+	/** What {@link complete} did. */
+	parts: SharedParts | undefined;
 
 	private constructor(
 		private readonly zip: JSZip,
@@ -112,6 +116,11 @@ export class SharedPresentationSave {
 	/** The ids that the room has for the slides, once {@link prepare} gave them their parts. */
 	get submittedIds(): string[] {
 		return this.submitted.map(({ id }) => id);
+	}
+
+	/** Give the copies what this file lacks of the parts their elements name. */
+	async complete(source: ElementCopySource | undefined, forEveryone: boolean): Promise<void> {
+		this.parts = await this.origins?.complete?.(this.slides, source, forEveryone);
 	}
 
 	/** Take content that would act out of the copies; the room and the editor keep it. */
