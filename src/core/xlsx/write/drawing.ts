@@ -31,8 +31,8 @@ import {
 	previewPartRelationship,
 } from './local-object';
 import { XML_HEADER, escapeAttr } from './xml-out';
-import { nativeShapeXml, patchNativeShape } from './native-shape';
 import { groupMemberXml } from './group-member';
+import { nativeShapeXml, patchNativeShape } from './native-shape';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { applyDrawingExtent, applyDrawingFrameFormat } from './drawing-format';
 import { writeInkDrawing } from './ink';
@@ -195,6 +195,8 @@ export function writeDrawing(
 		theme: ThemePalette;
 		sheet: Worksheet;
 		writeEmbedded: (object: EmbeddedDocumentObject, id: number) => string | undefined;
+		/** What shapes need besides; there whenever the workbook has any. */
+		onDemand?: typeof import('./on-demand') | undefined;
 	},
 ): boolean {
 	const rels = new RelationshipSet();
@@ -309,6 +311,7 @@ export function writeDrawing(
 					);
 		}
 		if (object.kind === 'unsupported' && object.shape && !object.sourceXml) {
+			const more = context?.onDemand;
 			// A group's frame is its box before it is turned, so moving or resizing the anchor moves and
 			// scales the children, which stay in their own child space.
 			const box =
@@ -339,8 +342,8 @@ export function writeDrawing(
 					shape,
 					newId,
 					(member, id) =>
-						member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
-					pictureLink,
+						(member.member && groupMemberXml(writeOne(member.member), member, id)) ?? '',
+					(node, part) => more?.linkFill(node, part, pictureLink),
 				),
 				object.placement?.editAs ?? (object.shape.kind === 'group' ? undefined : 'oneCell'),
 				object.placement,

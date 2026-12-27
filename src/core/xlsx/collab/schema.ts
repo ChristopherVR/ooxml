@@ -8,18 +8,19 @@
 //   xlsx:pivots (PivotTables, see pivot-spec.ts), xlsx:pictures (floating pictures, picture-spec.ts),
 //   xlsx:views (named sheet views by id, view-spec.ts), xlsx:slicers (slicers and timelines, by the
 //   sheet that draws them, slicer-spec.ts), xlsx:shapes (shapes, text boxes, WordArt, connectors
-//   and groups, share/shape-share.ts)
+//   and groups, share/shape-share.ts), xlsx:controls (form controls, share/control-share.ts),
+//   xlsx:diagrams (SmartArt, share/diagram-share.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
-//                xlsx:shapes has two values per item: the shape, and under `${item key}@` its place
-//                `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes
+//                Those last three have two values per item: what it is, and under `${item key}@` its
+//                place `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes
 //   xlsx:stack   `${sheetKey}/${list}:${item key}` -> number, the order in which the drawings of a
-//                sheet lie on each other, whatever list they are in (stack.ts)
+//                sheet lie on each other, whatever list they are in (share/stack.ts)
 //   xlsx:book    workbook settings: document properties, structure protection (book.ts)
 //   `meta.parts = 1` stamps rooms whose writers share the lists; `meta.ink = 1` those that also
 //   share ink (written by a later build), so ink of an older room's peers is never dropped;
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
 //   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines;
-//   `meta.shapes = 1` shapes (see `STAMPS`).
+//   `meta.shapes = 1`, `meta.controls = 1` and `meta.diagrams = 1` those lists (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
 // settings.ts), `cells` (`A1` ->
@@ -27,7 +28,8 @@
 // `merges` (`A1:B2` -> true). Entries are plain JSON, so a cell is replaced atomically.
 // A `cache:A1` entry in `cells` can overlay a settled calculation on a matching base cell.
 import * as Y from 'yjs';
-import { drawingShareState } from '../engine-state';
+import { drawingShareState } from '../share/state';
+import { DRAWN_LISTS, KIT_LISTS } from '../share/drawn';
 
 export const SCHEMA_VERSION = 1;
 
@@ -61,7 +63,7 @@ export const LIST_PARTS = [
 	'pictures',
 	'views',
 	'slicers',
-	'shapes',
+	...KIT_LISTS,
 ] as const;
 export type ListPart = (typeof LIST_PARTS)[number];
 export type SheetPart = (typeof SHEET_PARTS)[number];
@@ -71,12 +73,26 @@ export type SheetPart = (typeof SHEET_PARTS)[number];
  * a stamp leaves what each peer has of it alone, and a peer that sees one appear publishes what it
  * has of its own (see `bind.ts`): the room says nothing about those items yet.
  */
-export const STAMPS = ['parts', 'ink', 'pivots', 'settings', 'views', 'slicers', 'shapes'] as const;
+export const STAMPS = [
+	'parts',
+	'ink',
+	'pivots',
+	'settings',
+	'views',
+	'slicers',
+	...KIT_LISTS,
+] as const;
 export type Stamp = (typeof STAMPS)[number];
 
-/** Whether this peer can share `stamp`: shapes need the workbook entry (`share/kit.ts`). */
+export const isKitList = (name: string): boolean => (KIT_LISTS as readonly string[]).includes(name);
+
+const DRAWN: ReadonlySet<string> = new Set(Object.values(DRAWN_LISTS));
+/** Whether a list is one of drawings. */
+export const isDrawnList = (list: string): boolean => DRAWN.has(list);
+
+/** Whether this peer can share `stamp`: some drawings need the workbook entry (`share/kit.ts`). */
 export const canShare = (stamp: Stamp): boolean =>
-	stamp !== 'shapes' || drawingShareState.kit !== undefined;
+	!isKitList(stamp) || drawingShareState.kit !== undefined;
 
 /** Whether the room's writers, and this one, share what `stamp` stands for. */
 export const shares = (shared: SharedWorkbook, stamp: Stamp): boolean =>
@@ -96,7 +112,7 @@ export interface SharedWorkbook {
 	names: Y.Map<unknown>;
 	sheets: Y.Map<unknown>;
 	parts: Record<ListPart, Y.Map<unknown>>;
-	/** The stacking order of a sheet's drawings of every kind (stack.ts). */
+	/** The stacking order of a sheet's drawings of every kind (share/stack.ts). */
 	stack: Y.Map<unknown>;
 	media: Y.Map<unknown>;
 	book: Y.Map<unknown>;

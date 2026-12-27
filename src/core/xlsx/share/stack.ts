@@ -4,39 +4,28 @@
 // says nothing of the order, and an older build that brings one picture before another changes the
 // list of pictures only: among the drawings of one kind that list decides.
 import type { DrawingObject, Worksheet } from '../model';
-import type { PartIds, PrefixStore } from './keyed';
-import { type ListPart, isRecord } from './schema';
-import { reorder } from './sheets';
-
-const LISTS: Partial<Record<DrawingObject['kind'], ListPart>> = {
-	chart: 'charts',
-	ink: 'ink',
-	image: 'pictures',
-	slicer: 'slicers',
-	timeline: 'slicers',
-	unsupported: 'shapes',
-};
-
-const DRAWN_LISTS: ReadonlySet<string> = new Set(Object.values(LISTS));
-/** Whether a list is one of drawings. */
-export const isDrawnList = (list: string): boolean => DRAWN_LISTS.has(list);
-
-/** Whether the room has this drawing. */
-export const isInRoom = (drawing: DrawingObject, ids: StackHost['ids']): boolean => {
-	const list = LISTS[drawing.kind];
-	return list !== undefined && ids(list).byItem.has(drawing);
-};
+import type { PartIds, PrefixStore } from '../collab/keyed';
+import { isRecord } from './checks';
+import { DRAWN_LISTS, type DrawnList } from './drawn';
 
 export interface StackHost {
 	/** The numbers of one sheet. */
 	stack: PrefixStore;
-	store: (part: ListPart) => PrefixStore;
-	ids: (part: ListPart) => PartIds;
+	store: (part: DrawnList) => PrefixStore;
+	ids: (part: DrawnList) => PartIds;
+	/** New numbers that put a sequence of them in order (`collab/sheets.ts`). */
+	reorder: (current: readonly (number | undefined)[]) => Map<number, number>;
 }
+
+/** Whether the room has this drawing. */
+export const isInRoom = (drawing: DrawingObject, ids: StackHost['ids']): boolean => {
+	const list = DRAWN_LISTS[drawing.kind];
+	return list !== undefined && ids(list).byItem.has(drawing);
+};
 
 interface Placed {
 	drawing: DrawingObject;
-	list: ListPart;
+	list: DrawnList;
 	id: string;
 	/** The place in its own list. */
 	i: number;
@@ -44,9 +33,9 @@ interface Placed {
 
 /** The drawings of `sheet` that the room has. */
 function placed(sheet: Worksheet, host: StackHost): Placed[] {
-	const known = new Map<ListPart, Map<string, unknown>>();
+	const known = new Map<DrawnList, Map<string, unknown>>();
 	return sheet.drawings.flatMap((drawing) => {
-		const list = LISTS[drawing.kind];
+		const list = DRAWN_LISTS[drawing.kind];
 		const key = list && host.ids(list).byItem.get(drawing);
 		if (list === undefined || key === undefined) return [];
 		let entries = known.get(list);
@@ -66,7 +55,7 @@ const numberOf = (raw: unknown): number | undefined =>
  * a deleted drawing stays: whoever deleted it may take that back after someone else's edit.
  */
 export function writeStack(sheet: Worksheet, host: StackHost): void {
-	const { stack } = host;
+	const { stack, reorder } = host;
 	const items = placed(sheet, host);
 	for (const [at, value] of reorder(items.map(({ id }) => numberOf(stack.get(id)))))
 		stack.setIfChanged(items[at]!.id, value);
@@ -81,7 +70,7 @@ export function applyStack(sheet: Worksheet, host: StackHost): boolean {
 	const sorted = items
 		.map((item) => ({ ...item, z: numberOf(stack.get(item.id)) ?? Infinity }))
 		.sort((a, b) => (a.z === b.z ? byId(a, b) : a.z - b.z));
-	const lists = new Map<ListPart, Placed[]>();
+	const lists = new Map<DrawnList, Placed[]>();
 	for (const item of items) {
 		const list = lists.get(item.list);
 		if (list) list.push(item);

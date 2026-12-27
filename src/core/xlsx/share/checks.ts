@@ -37,3 +37,15 @@ export const hasOnly = (
 
 export const sameJson = (a: unknown, b: unknown): boolean =>
 	a === b || JSON.stringify(a) === JSON.stringify(b);
+
+const REFERENCE =
+	/^=?(?:(?:'(?:[^'[\]]|''){1,64}'|[^\s'!"[\](),;]{1,64})!)?(?:#REF!|[$.\w\p{L}\p{N}\\?]{1,255}(?::[$.\w]{1,16})?)$/u;
+/** A cell, a range or a name of this workbook, as a formula names one. */
+export const isReference = (value: unknown): value is string =>
+	typeof value === 'string' && REFERENCE.test(value);
+
+/** One of `words`. */
+export const isOneOf =
+	(...words: readonly unknown[]) =>
+	(value: unknown): boolean =>
+		words.includes(value);

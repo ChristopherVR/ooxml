@@ -41,8 +41,11 @@ function textBody(text: string): string {
 /** Writes a picture or chart member of a group from the drawing object it stands for. */
 export type GroupMemberWriter = (member: ShapeNode, id: number) => string;
 
-/** The id of the drawing's relationship to a media part. */
-export type FillPictureLink = (part: NonNullable<ShapeNode['fillPicture']>) => string | undefined;
+/** Links the picture of a fill whose markup names none (`linkFill` of `on-demand.ts`). */
+export type FillPictureLink = (
+	node: XmlElement,
+	part: NonNullable<ShapeNode['fillPicture']>,
+) => void;
 
 /**
  * Native shape content. A new group assigns ids to children from the same drawing-wide counter;
@@ -70,7 +73,7 @@ export function nativeShapeXml(
 			if (shape.hidden) identity?.setAttribute('hidden', '1');
 			else identity?.removeAttribute('hidden');
 			patchTransform(part, shape, true);
-			if (shape.fillPicture) linkFill(part, shape.fillPicture, picture);
+			if (shape.fillPicture) picture?.(part, shape.fillPicture);
 		}
 		if (shape.kind !== 'group') return buildXml(node);
 		if (shape.name !== undefined) identityOf(node)?.setAttribute('name', shape.name);
@@ -123,18 +126,6 @@ const groupChildrenXml = (
 	picture: FillPictureLink | undefined,
 ): string =>
 	(shape.children ?? []).map((child) => nativeShapeXml(child, nextId, member, picture)).join('');
-
-function linkFill(
-	node: XmlElement,
-	part: NonNullable<ShapeNode['fillPicture']>,
-	picture: FillPictureLink | undefined,
-): void {
-	const properties = first(node, node.localName === 'grpSp' ? 'grpSpPr' : 'spPr', NS.xdr);
-	const blip = first(first(properties, 'blipFill', NS.a), 'blip', NS.a);
-	if (!blip || blip.hasAttributeNS(NS.r, 'embed')) return;
-	const id = picture?.(part);
-	if (id) blip.setAttributeNS(NS.r, 'r:embed', id);
-}
 
 export function patchTransform(node: XmlElement, shape: ShapeNode, replaceFrame: boolean): void {
 	const props = first(node, shape.kind === 'group' ? 'grpSpPr' : 'spPr', NS.xdr);

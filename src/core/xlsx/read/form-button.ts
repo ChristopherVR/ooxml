@@ -1,4 +1,6 @@
+import { TWIPS_PER_POINT } from '../../units/constants';
 import { NS, children, first, relAttr } from '../../xml/index';
+import { decodeXstring } from '../../xml/xstring';
 import type { FormControlObject } from '../model';
 import type { FormControlType } from '../model-shapes';
 import { isWorkbookTooLargeError, parseReadOnlyDataXml } from './limits';
@@ -64,6 +66,9 @@ interface LegacyControl {
 	id: number;
 	anchor: string;
 	caption: string;
+	/** The name in the shape's `id`, where it has one of its own. */
+	name?: string;
+	captionFont?: NonNullable<FormControlObject['captionFont']>;
 	assignment?: string | null;
 	/** The one saved text of an assignment that is no local procedure. */
 	savedMacro?: string;
@@ -80,6 +85,7 @@ interface LegacyControl {
 		| 'page'
 		| 'firstButton'
 		| 'horizontal'
+		| 'dropStyle'
 		| 'linkedCell'
 		| 'listRange'
 	>;
@@ -99,6 +105,8 @@ function readState(data: Element, controlType: FormControlType): LegacyControl['
 	}
 	if (on('FirstButton')) state.firstButton = true;
 	if (on('Horiz')) state.horizontal = true;
+	const style = value('DropStyle')?.toLowerCase();
+	if (style) state.dropStyle = style;
 	for (const [key, tag] of VML_CONTROL_NUMBERS) {
 		const raw = value(tag);
 		if (raw && /^-?\d{1,10}$/.test(raw)) state[key] = Number(raw);
@@ -163,6 +171,13 @@ export function legacyFormControls(vml: string, maxElements?: number) {
 				caption: first(shape, 'textbox', NS.v)?.textContent?.trim() ?? '',
 				noPrint: /^(false|0)$/i.test(first(data, 'PrintObject', NS.xv)?.textContent?.trim() ?? ''),
 			};
+			const ownId = shape.getAttribute('id');
+			if (ownId && ownId !== spid) control.name = decodeXstring(ownId);
+			const font = shape.getElementsByTagName('font')[0];
+			const family = font?.getAttribute('face');
+			const sizePt = Number(font?.getAttribute('size') ?? 0) / TWIPS_PER_POINT;
+			if (family || sizePt > 0)
+				control.captionFont = { ...(family && { family }), ...(sizePt > 0 && { sizePt }) };
 			const formulas = children(data, 'FmlaMacro', NS.xv);
 			for (const formula of formulas)
 				control.assignment = combineAssignment(control.assignment, formula.textContent ?? '');

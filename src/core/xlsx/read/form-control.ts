@@ -274,6 +274,8 @@ export function attachFormControls(
 			sourceXml: '',
 			vmlOnly: true,
 			caption: button.caption,
+			...(button.name && { name: button.name }),
+			...(button.captionFont && { captionFont: button.captionFont }),
 			...(assignedMacro !== undefined ? { assignedMacro } : {}),
 			...(savedMacro ? { savedMacro } : {}),
 			...(button.noPrint ? { printObject: false } : {}),

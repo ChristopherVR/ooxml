@@ -1,11 +1,45 @@
 // What a shared workbook needs to carry drawings beyond its lists of plain items: the readers and
 // writers of shapes belong to the workbook entry, so a collaboration binding, which loads apart,
 // takes them from the engine state the first edit session fills.
-import { drawingShareState } from '../engine-state';
+import type { PartSpec } from '../collab/keyed';
+import { drawingShareState } from './state';
 import { registerEngineKit } from '../engine-registry';
-import { isShapeDrawing, shapeSpec } from './shape-share';
+import type { DrawingObject, Worksheet } from '../model';
+import { controlSpec, isControl } from './control-share';
+import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
+import type { KitList } from './drawn';
+import type { ShapeCodecs } from './shape-node';
+import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
+import { applyStack, isInRoom, type StackHost, writeStack } from './stack';
 
-const DRAWING_SHARE_KIT = { isShapeDrawing, shapeSpec };
+/** One list of drawings: which are in it, and how a room carries them. */
+export interface DrawingList {
+	is: (drawing: DrawingObject) => boolean;
+	spec: (codecs: ShapeCodecs) => PartSpec<DrawingObject>;
+}
+
+const list = <T extends DrawingObject>(
+	is: (drawing: DrawingObject) => drawing is T,
+	spec: (codecs: ShapeCodecs) => PartSpec<T>,
+): DrawingList => ({ is, spec: spec as unknown as DrawingList['spec'] });
+
+const LISTS: Record<KitList, DrawingList> = {
+	shapes: list(isShapeDrawing, shapeSpec),
+	controls: list(isControl, controlSpec),
+	diagrams: list(isDiagram, diagramSpec),
+};
+
+const DRAWING_SHARE_KIT = {
+	lists: LISTS,
+	/** Ends what was read of the drawings of a sheet, once its rows and columns are known. */
+	settle: (sheet: Worksheet, host: StackHost): boolean => {
+		const turned = settleTurns(sheet);
+		return applyStack(sheet, host) || turned;
+	},
+	isInRoom,
+	pendingDiagrams,
+	writeStack,
+};
 
 export type DrawingShareKit = typeof DRAWING_SHARE_KIT;
 

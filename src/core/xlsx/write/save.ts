@@ -213,9 +213,9 @@ async function packageOf(
 	let memo = compressedParts.get(loaded);
 	if (!memo) compressedParts.set(loaded, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
 	workbook = identifyViewRegions(defaultViewWorkbook(workbook));
-	let copies: ReturnType<typeof import('./copied-drawings').projectCopiedDrawings> | undefined;
+	let copies: ReturnType<typeof import('./on-demand').projectCopiedDrawings> | undefined;
 	if (source && workbook.sheets.some((s) => !s.partName && s.preserved.has('source:copiedSheet'))) {
-		const { projectCopiedDrawings } = await import('./copied-drawings');
+		const { projectCopiedDrawings } = await import('./on-demand');
 		copies = projectCopiedDrawings(source, workbook);
 		source = copies.source;
 	}
@@ -279,6 +279,14 @@ async function packageOf(
 	const droppedLinks = edited?.removedLinkRelIds(workbook, source, sourceBook) ?? new Set<string>();
 	const connections = edited?.planConnections(workbook, source, sourceBook);
 	if (edited) ctx.tableQuery = edited.writeTableQuery;
+	if (
+		workbook.sheets.some(
+			({ drawings, preserved }) =>
+				preserved.has('source:copiedSheet') ||
+				drawings.some(({ kind }) => kind === 'formControl' || kind === 'unsupported'),
+		)
+	)
+		ctx.onDemand = await import('./on-demand');
 	if (source && sourceBook) {
 		for (const [id, rel] of source.rels(sourceBook)) {
 			if (REGENERATED.has(rel.type) || droppedLinks.has(id)) continue;

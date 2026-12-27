@@ -19,6 +19,7 @@ import type { DiagramEditOptions } from '../../diagram/edit/types';
 import type { DiagramLayoutType } from '../../diagram/types';
 import type { DrawingAnchor, SmartArtObject } from '../model';
 import { SMART_ART_NOTICES } from '../smart-art-notices';
+import { markEdited } from './smart-art-edited';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 
 export interface SmartArtEditResult {
@@ -51,15 +52,6 @@ function smartArtAt(ctx: EditContext, s: number, index: number): SmartArtObject 
 	if (drawing?.kind !== 'smartArt')
 		throw new RangeError(`No SmartArt graphic at index ${index} on sheet ${s}`);
 	return drawing;
-}
-
-/** Marks a diagram edited: its cached drawing is stale, so it is dropped (and on save). */
-function markEdited(object: SmartArtObject): void {
-	delete object.diagram;
-	delete object.cacheGenerated;
-	if (!object.inserted) object.edited = true;
-	object.notice = SMART_ART_NOTICES.edited;
-	object.issues = object.issues.filter((issue) => !issue.code.startsWith('DIAGRAM_DRAWING'));
 }
 
 export function formatSmartArt(

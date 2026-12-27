@@ -75,7 +75,8 @@ export function refreshFormControlParts(
 		else if (link && (control.controlType === 'dropdown' || control.controlType === 'list'))
 			wanted.sel = String(state.selected);
 		else if (link && (control.controlType === 'spin' || control.controlType === 'scroll'))
-			wanted.val = String(state.value);
+			// The linked cell can hold a fraction, the part a whole number only.
+			wanted.val = String(Math.trunc(state.value));
 		let next = patchedPart(source, wanted);
 		if (control.edited) {
 			const doc = parseXml(next);

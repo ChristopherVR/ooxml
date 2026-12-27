@@ -31,7 +31,7 @@ export interface PartSpec<T extends object> {
 	 * The item of an entry, or undefined when the entry is malformed. A field left out of an item
 	 * that is otherwise kept is named to `refuse`.
 	 */
-	decode: (raw: unknown, refuse?: (field: string) => void) => T | undefined;
+	decode: (raw: unknown, refuse?: RefuseValue) => T | undefined;
 	/** When set, the entry key is derived from the content (at most one entry per key). */
 	fixedKey?: (encoded: unknown) => string;
 	/** Matches a copy to its entry when neither identity nor content do. */
@@ -243,7 +243,7 @@ const ownKey = (encoded: unknown): string => {
 };
 
 /** Told about each value a peer wrote that reading left out: a field, or `entry` for a whole item. */
-export type RefuseValue = (field: string) => void;
+export type RefuseValue = (field: string) => unknown;
 
 /** Writes `items` into `map` where they differ; keys of vanished items are deleted. */
 export function writeKeyed<T extends object>(

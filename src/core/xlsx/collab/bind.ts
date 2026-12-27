@@ -3,7 +3,6 @@
 // session through `applyExternal` (outside its history). Undo is a Y.UndoManager tracking only
 // local edits, so it never reverts a collaborator's work: route Ctrl+Z through the binding.
 import * as Y from 'yjs';
-import { isInRoom } from './stack';
 import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
@@ -22,6 +21,7 @@ import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
+import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
 	SHARED_TOPS,
@@ -145,6 +145,8 @@ export function bindWorkbookSession(
 	let dirty = emptyDirty();
 	/** A picture was named whose bytes, sent by somebody else, are still on their way. */
 	let awaiting = false;
+	/** The room is read again once the definitions of the SmartArt in it have loaded. */
+	let readAgain = false;
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
 	const joined = Date.now();
@@ -290,6 +292,14 @@ export function bindWorkbookSession(
 		awaiting = leftOut.some(
 			({ part, field }) => part === 'pictures' || part === 'shapes' || field === 'picture',
 		);
+		const definitions = readAgain ? undefined : drawingShareState.kit?.pendingDiagrams();
+		void definitions?.then((loaded) => {
+			readAgain = false;
+			if (disposed) return;
+			if (loaded) apply(true);
+			else options.onLeftOut?.([{ part: 'diagrams', field: 'entry' }]);
+		});
+		readAgain ||= !!definitions;
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
 		if (host.canWrite()) {
@@ -508,7 +518,7 @@ export function bindWorkbookSession(
 					return (
 						!!drawing &&
 						((drawing.kind === 'unsupported' && drawing.shape?.kind === 'group') ||
-							isInRoom(drawing, (part) => keys.ids(key, part)))
+							!!drawingShareState.kit?.isInRoom(drawing, (part) => keys.ids(key, part)))
 					);
 				})
 			);

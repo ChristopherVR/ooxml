@@ -2,7 +2,6 @@ import { mapCharts } from '../drawing-charts';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import type { FormControlObject, Workbook, Worksheet } from '../model';
 import { movedControlsVml, removedControlIds } from './form-control-anchor';
-import { newButtonDrawing } from './form-buttons';
 import { linkedVmlControls } from './form-control';
 import {
 	mergeComments,
@@ -26,7 +25,7 @@ import { RelationshipSet, type PackageWriter } from './package-writer';
 import type { SharedStringTable } from './shared-strings';
 import { sameModel } from './snapshot';
 import type { StyleWriter } from './styles';
-import { stripNoteShapes, vmlAllocatorFor, vmlIdmapBlocks } from './vml-ids';
+import { stripNoteShapes, vmlAllocatorFor, vmlIdmapBlocks, vmlShapeIds } from './vml-ids';
 import { unresolvedTable } from './sort-state';
 import { sourceRelIds, sourceVmlPart } from './source-rel-ids';
 
@@ -63,6 +62,8 @@ export interface SaveContext {
 	 */
 	metadata?: MetadataPlan;
 	richValues?: import('./rich-values').RichValueWritePlan;
+	/** Set when the workbook has form controls, shapes or copied sheets. */
+	onDemand?: typeof import('./on-demand');
 }
 
 export function writeComments(
@@ -104,9 +105,18 @@ export function writeComments(
 	if (!base && kept?.kept) {
 		const xml = moved ? movedControlsVml(kept.xml, controls, removed) : kept.xml;
 		if (!removed.size || stripNoteShapes(xml).kept) base = xml;
-	} else if (!base && buttons.length) {
-		base = newButtonDrawing(sheet, buttons, vmlAllocatorFor(ctx, source), index + 1);
 	}
+	// Controls that no drawing of the source has: converted ones, and those of a shared workbook.
+	const drawn = new Set(base ? vmlShapeIds(base) : []);
+	const added = buttons.filter((button) => !drawn.has(button.shapeId));
+	if (added.length && ctx.onDemand)
+		base = ctx.onDemand.newButtonDrawing(
+			sheet,
+			added,
+			vmlAllocatorFor(ctx, source),
+			index + 1,
+			base,
+		);
 	const writeVml = (xml: string) => {
 		let vmlPart = sourceVml;
 		if (base && vmlPart) {
@@ -157,6 +167,7 @@ export function writeComments(
 			vmlPart &&
 			free &&
 			!moved &&
+			!added.length &&
 			sameModel(before, sheet.comments) &&
 			(sheet.threadedCommentsXml === undefined || sheet.threadedCommentsXml === envelope)
 		) {
@@ -313,6 +324,7 @@ export function writeSheetDrawing(
 	const wrote = writeDrawing(writer, target, drawings, sourceDrawing, {
 		theme: ctx.workbook.theme,
 		sheet,
+		onDemand: ctx.onDemand,
 		writeEmbedded: (object, id) => {
 			const entry = embeddedObjectXml(
 				writer,

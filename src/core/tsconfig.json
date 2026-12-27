@@ -31,6 +31,7 @@
 				"./pptx/editor/render/table-style-builtins.ts"
 			],
 			"ooxml-core/chart": ["./chart/index.ts"],
+			"ooxml-core/diagram/builtin": ["./diagram/builtin/index.ts"],
 			"ooxml-core/math": ["./math/index.ts"],
 			"ooxml-core/docx/layout": ["./docx/layout/index.ts"],
 			"ooxml-core/docx/mail-merge": ["./docx/mail-merge/index.ts"],

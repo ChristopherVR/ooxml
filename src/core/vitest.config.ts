@@ -76,6 +76,10 @@ const common = {
 				),
 			},
 			{
+				find: /^ooxml-core\/diagram\/builtin$/,
+				replacement: fileURLToPath(new URL('./diagram/builtin/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/math$/,
 				replacement: fileURLToPath(new URL('./math/index.ts', import.meta.url)),
 			},

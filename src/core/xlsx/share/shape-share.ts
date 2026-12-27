@@ -8,8 +8,10 @@ import type {
 	DrawingObject,
 	DrawingPlacement,
 	UnsupportedDrawingObject,
+	Worksheet,
 } from '../model';
 import type { ShapeNode } from '../model-shapes';
+import { reanchorTurned, swapsAnchorSides } from '../layout/turned-box';
 import { drawingContent } from '../read/drawing';
 import { readShapeNode } from '../read/shape';
 import { att, boolAttr } from '../read/xml-util';
@@ -32,10 +34,13 @@ export type ShapeDrawing = UnsupportedDrawingObject & { shape: ShapeNode };
 export const isShapeDrawing = (drawing: DrawingObject): drawing is ShapeDrawing =>
 	drawing.kind === 'unsupported' && drawing.shape !== undefined;
 
+/** A place, which says by itself that it is that of a shape turned onto its side. */
+type SharedAnchor = DrawingAnchor & { turned?: true };
+
 /** Where a shape is, and what it is: two people can change one each. */
 interface SharedShape {
 	kind: 'shape';
-	anchor: DrawingAnchor;
+	anchor: SharedAnchor;
 	node: SharedNode;
 	p?: DrawingPlacement;
 }
@@ -143,6 +148,22 @@ function encodeShape(drawing: ShapeDrawing, codecs: ShapeCodecs): Content | unde
 	return content;
 }
 
+/** The shapes whose place is of before someone else turned them, or the other way round. */
+const turns = new WeakMap<DrawingObject, number>();
+
+/** Turns the places on `sheet` that a move and a turn at the same moment left behind. */
+export function settleTurns(sheet: Worksheet): boolean {
+	let changed = false;
+	for (const drawing of sheet.drawings) {
+		const from = turns.get(drawing);
+		if (from === undefined || !isShapeDrawing(drawing)) continue;
+		turns.delete(drawing);
+		drawing.anchor = reanchorTurned(sheet, drawing.anchor, from, drawing.shape.rotation);
+		changed = true;
+	}
+	return changed;
+}
+
 const describe = ({ kind, textBox }: ShapeNode): string =>
 	kind === 'shape' && textBox ? 'text box' : kind;
 
@@ -150,7 +171,11 @@ const isSharedShape = (raw: unknown): raw is SharedShape =>
 	isRecord(raw) &&
 	hasOnly(raw, {
 		kind: (v) => v === 'shape',
-		anchor: isAnchor,
+		anchor: (v) => {
+			if (!isRecord(v)) return false;
+			const { turned, ...anchor } = v;
+			return isAnchor(anchor) && (turned === undefined || turned === true);
+		},
 		node: isSharedNode,
 		p: isPlacement,
 	}) &&
@@ -237,14 +262,25 @@ export function shapeSpec(codecs: ShapeCodecs): PartSpec<ShapeDrawing> {
 	return {
 		encode: (drawing) => {
 			const content = encodeShape(drawing, codecs);
-			return content && { ...content, anchor: JSON.parse(JSON.stringify(drawing.anchor)) };
+			return (
+				content && {
+					...content,
+					anchor: {
+						...JSON.parse(JSON.stringify(drawing.anchor)),
+						...(swapsAnchorSides(drawing.shape.rotation) && { turned: true }),
+					},
+				}
+			);
 		},
 		decode: (raw) => {
 			if (left <= 0 || !isSharedShape(raw)) return undefined;
 			const shape = decodeNode(raw.node, codecs);
 			if (!shape) return undefined;
 			left--;
-			const { anchor, ...content } = raw;
+			const {
+				anchor: { turned, ...anchor },
+				...content
+			} = raw;
 			const drawing: ShapeDrawing = {
 				kind: 'unsupported',
 				description: describe(shape),
@@ -253,6 +289,7 @@ export function shapeSpec(codecs: ShapeCodecs): PartSpec<ShapeDrawing> {
 				shape,
 			};
 			noteContent(drawing, content);
+			if (swapsAnchorSides(shape.rotation) !== !!turned) turns.set(drawing, turned ? 90 : 0);
 			return drawing;
 		},
 		natural: (raw) => {

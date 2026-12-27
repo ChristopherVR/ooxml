@@ -6,11 +6,8 @@ import type { XlsxChartKit } from './chart-kit';
 import type { XlsxGeometryKit } from './geometry-kit';
 import type { XlsxSmartArtKit } from './smart-art-kit';
 import type { XlsxShapePaintKit } from './layout/shape-paint-kit';
-import type { DrawingShareKit } from './share/kit';
 
 export const chartEngineState = engineState<XlsxChartKit>('xlsx.chartEngine.v1');
 export const smartArtEngineState = engineState<XlsxSmartArtKit>('xlsx.smartArtEngine.v1');
 export const geometryEngineState = engineState<XlsxGeometryKit>('xlsx.geometryEngine.v1');
 export const shapePaintEngineState = engineState<XlsxShapePaintKit>('xlsx.shapePaintEngine.v1');
-/** Filled by the first edit session, for a collaboration binding (`share/kit.ts`). */
-export const drawingShareState = engineState<DrawingShareKit>('xlsx.drawingShare.v1');

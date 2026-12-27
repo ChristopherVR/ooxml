@@ -1,6 +1,5 @@
 import { refreshFormControlParts } from './form-control';
 import { copiedControls } from './copied-controls';
-import { copyPrintParts } from './copied-print';
 import { copyQueries } from './copied-queries';
 import {
 	movedControlsFragments,
@@ -154,7 +153,8 @@ export function writeWorksheet(
 	});
 	blocks.set('hyperlinks', links.length ? `<hyperlinks>${links.join('')}</hyperlinks>` : '');
 	const page = pageXml(sheet);
-	if (!sheet.partName) copyPrintParts(ctx, sheet, partName, rels, index, page, blocks);
+	if (!sheet.partName)
+		ctx.onDemand?.copyPrintParts(ctx, sheet, partName, rels, index, page, blocks);
 	blocks.set('printOptions', printOptionsXml(sheet.printOptions));
 	blocks.set('pageMargins', page.margins);
 	// A copied sheet (or one whose source rels are gone) must not point at relationships it lacks.

@@ -204,6 +204,47 @@ const HOSTILE: [string, (node: Node) => unknown][] = [
 	['nothing', () => null],
 ];
 
+describe('a shape one person turns while another moves it', () => {
+	const box = (row: number): DrawingAnchor => ({
+		from: { row, col: 5, rowOffset: 0, colOffset: 0 },
+		to: { row: row + 4, col: 10, rowOffset: 0, colOffset: 0 },
+	});
+	const wide = (p: Peer | Workbook): boolean => {
+		const { from, to } = drawingsOf(p)[0]!.anchor;
+		return to!.col - from.col > 3;
+	};
+
+	it.each([
+		[1, 2],
+		[2, 1],
+	])('keeps its proportions (clients %i and %i)', async (first, second) => {
+		const bytes = await fileOf((edit) =>
+			edit.addShape(0, box(10), { kind: 'preset', preset: 'rect', name: 'R' }),
+		);
+		const a = peer(await loadXlsx(bytes), undefined, first);
+		const b = peer(await loadXlsx(bytes), a, second);
+		sync(a, b);
+		for (const [degrees, turned] of [
+			[90, true],
+			[-90, false],
+		] as const) {
+			a.edit.rotateDrawing(0, 0, degrees);
+			const { from, to } = drawingsOf(b)[0]!.anchor;
+			b.edit.setDrawingAnchor(0, 0, {
+				from: { ...from, row: from.row + 3 },
+				to: { ...to!, row: to!.row + 3 },
+			});
+			sync(a, b);
+			for (const p of [a, b, peer(createWorkbook(), a, 9)])
+				for (const book of [p.edit.workbook, await loadXlsx(await saveXlsx(p.edit.workbook))]) {
+					expect(shapeAt(book, 0).rotation ?? 0).toBe(turned ? 90 : 0);
+					expect(wide(book)).toBe(!turned);
+					expect(drawingsOf(book)[0]!.anchor.from).toEqual(drawingsOf(a)[0]!.anchor.from);
+				}
+		}
+	});
+});
+
 describe('shapes a peer made up', () => {
 	it.each(HOSTILE)('leaves out one with %s', async (_what, change) => {
 		const [a, b] = await pair();

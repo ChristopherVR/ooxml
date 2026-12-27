@@ -1,5 +1,5 @@
 // Shared document to model, in place: only what a transaction touched is re-read, the sheet
-// objects the views hold stay the same, and everything the shared schema does not carry (form
+// objects the views hold stay the same, and everything the shared schema does not carry (ActiveX
 // controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, isSpilledCell, putCell } from '../cells';
@@ -19,6 +19,7 @@ import {
 	type ListPart,
 	type SharedWorkbook,
 	childMap,
+	isDrawnList,
 	isRecord,
 	jsonEqual,
 	shares,
@@ -31,7 +32,7 @@ import { applySlicers } from './slicer-spec';
 import { holdTables, separateTables, tablesInFormulas } from './table-ids';
 import { applyViews } from './view-spec';
 import { partHost, slicerHost, stackHost } from './write';
-import { applyStack, isDrawnList } from './stack';
+import { drawingShareState } from '../share/state';
 import type { LeftOutValue } from '../../collab/refusal';
 
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
@@ -230,7 +231,8 @@ export function applyShared(
 		const drawn = lists.some((list) => list === 'stack' || isDrawnList(list));
 		const sheet = workbook.sheets[index]!;
 		if (!sheet.carriedSheet && (dirty.all || part?.full || added.has(key) || slicers || drawn))
-			if (applyStack(sheet, stackHost(shared, keys, key))) sheetsTouched.add(index);
+			if (drawingShareState.kit?.settle(sheet, stackHost(shared, keys, key)))
+				sheetsTouched.add(index);
 	}
 	if (reports || slicers) followSharedReports(workbook);
 	let namesChanged = false;

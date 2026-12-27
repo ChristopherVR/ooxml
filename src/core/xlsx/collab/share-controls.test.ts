@@ -1,0 +1,179 @@
+// Form controls in a shared workbook: the control travels as checked data, its state is the cell it
+// is linked to, and the markup and macro of a file stay with whoever opened it.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createEditSession } from '../edit/session';
+import { controlStateIn } from '../layout/form-control-link';
+import type { DrawingAnchor, FormControlObject, Workbook } from '../model';
+import { loadXlsx } from '../read/index';
+import { createWorkbook } from '../workbook';
+import { saveXlsx } from '../write/index';
+import { type Peer, peer, sync } from './test-support/peers';
+
+let bytes: Uint8Array;
+beforeAll(() => {
+	bytes = new Uint8Array(
+		readFileSync(path.join(import.meta.dirname, '..', '__fixtures__', 'excel-shapes.xlsx')),
+	);
+});
+
+const bookOf = (p: Peer | Workbook): Workbook => ('edit' in p ? p.edit.workbook : p);
+const controls = (p: Peer | Workbook, sheet = 0): FormControlObject[] =>
+	(bookOf(p).sheets[sheet]?.drawings ?? []).filter(
+		(d): d is FormControlObject => d.kind === 'formControl',
+	);
+const named = (p: Peer | Workbook, name: string): FormControlObject => {
+	const control = controls(p).find((d) => d.name === name);
+	if (!control) throw new Error(`No control ${name}`);
+	return control;
+};
+const indexOf = (p: Peer, name: string): number =>
+	bookOf(p).sheets[0]?.drawings.indexOf(named(p, name)) ?? -1;
+const checked = (p: Peer | Workbook, name: string) =>
+	controlStateIn(bookOf(p), 0, controls(p), named(p, name)).state.checked;
+const saved = async (p: Peer): Promise<Workbook> => loadXlsx(await saveXlsx(bookOf(p)));
+const place = (row: number, col: number): DrawingAnchor => ({
+	from: { row, col, rowOffset: 0, colOffset: 0 },
+	to: { row: row + 4, col: col + 2, rowOffset: 0, colOffset: 0 },
+});
+
+/** Whoever opened the file, someone with an empty workbook, and someone with the file too. */
+async function room(): Promise<[Peer, Peer, Peer]> {
+	const a = peer(await loadXlsx(bytes), undefined, 1);
+	const b = peer(createWorkbook(), a, 2);
+	const c = peer(await loadXlsx(bytes), a, 3);
+	sync(a, b, c);
+	return [a, b, c];
+}
+
+describe('sharing form controls', () => {
+	it('gives everyone the controls of a file, also in the file they save', async () => {
+		const [a, b] = await room();
+		const view = (p: Peer | Workbook) =>
+			controls(p).map((control) => [
+				control.controlType,
+				control.name,
+				control.caption ?? '',
+				control.linkedCell,
+				control.listRange,
+				control.max,
+				control.firstButton,
+			]);
+		expect(view(a)).toHaveLength(9);
+		expect(view(b)).toEqual(view(a));
+		expect(view(await saved(b))).toEqual(view(a));
+		expect(b.leftOut).toEqual([]);
+	});
+
+	it('shows a check box that someone presses to everyone, and writes a cell only', async () => {
+		const [a, b, c] = await room();
+		expect([a, b, c].map((p) => checked(p, 'Check Box 1'))).toEqual(Array(3).fill('checked'));
+		let writes = 0;
+		b.doc.getMap('xlsx:controls').observe(() => writes++);
+		b.edit.setCellValue(0, 0, 2, false);
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			expect(checked(p, 'Check Box 1')).toBe('unchecked');
+			expect(checked(await saved(p), 'Check Box 1')).toBe('unchecked');
+			expect(p.errors).toEqual([]);
+		}
+		expect(writes).toBe(0);
+	});
+
+	it('moves links and lists with inserted rows while someone moves a control', async () => {
+		const [a, b, c] = await room();
+		a.edit.insertRows(0, 0, 2);
+		b.edit.setDrawingAnchor(0, indexOf(b, 'Spinner 7'), place(30, 3));
+		sync(a, b, c);
+		for (const p of [a, b, c])
+			for (const book of [bookOf(p), await saved(p)]) {
+				expect(named(book, 'Check Box 1').linkedCell).toBe('$C$3');
+				expect(named(book, 'Drop Down 4').listRange).toBe('$A$4:$A$6');
+				expect(named(book, 'Spinner 7').anchor.from.col).toBe(3);
+			}
+		// The control part of the file is still the one that is saved.
+		expect(named(a, 'Check Box 1').sourceXml).not.toBe('');
+		expect(named(a, 'Check Box 1').vmlOnly).toBeUndefined();
+	});
+
+	it('brings a deleted control back with its markup when that is undone', async () => {
+		const [a, b, c] = await room();
+		b.edit.deleteDrawing(0, indexOf(b, 'Check Box 1'));
+		sync(a, b, c);
+		for (const p of [a, b, c]) expect(controls(p)).toHaveLength(8);
+		b.room.undo();
+		sync(a, b, c);
+		for (const p of [a, b, c]) expect(controls(await saved(p))).toHaveLength(9);
+		expect(named(a, 'Check Box 1').sourceXml).not.toBe('');
+	});
+
+	it('saves received controls beside a note, and those of a copied sheet', async () => {
+		const [a, b, c] = await room();
+		b.edit.setComment(0, { row: 1, col: 1 }, 'Hello', 'Ana');
+		b.edit.duplicateSheet(0);
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			const book = await saved(p);
+			expect([controls(book), controls(book, 1)].map((list) => list.length)).toEqual([9, 9]);
+			expect(book.sheets[0]?.comments).toHaveLength(1);
+			expect(p.errors).toEqual([]);
+		}
+	});
+
+	it('follows the name of another sheet in a link', async () => {
+		const workbook = await loadXlsx(bytes);
+		createEditSession(workbook).addSheet('Other');
+		named(workbook, 'Check Box 1').linkedCell = 'Other!$A$1';
+		const a = peer(workbook, undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		expect(named(b, 'Check Box 1').linkedCell).toBe('Other!$A$1');
+		a.edit.renameSheet(1, 'Second one');
+		sync(a, b);
+		expect(named(b, 'Check Box 1').linkedCell).toBe("'Second one'!$A$1");
+	});
+
+	it('keeps the macro of a button with whoever has the file', async () => {
+		const workbook = await loadXlsx(bytes);
+		named(workbook, 'Button 6').assignedMacro = 'Mine';
+		const a = peer(workbook, undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		expect(named(b, 'Button 6').assignedMacro).toBeUndefined();
+		expect(JSON.stringify([...a.doc.getMap('xlsx:controls').values()])).not.toContain('Mine');
+		b.edit.setDrawingAnchor(0, indexOf(b, 'Button 6'), place(2, 8));
+		sync(a, b);
+		expect(named(a, 'Button 6')).toMatchObject({ assignedMacro: 'Mine', anchor: place(2, 8) });
+	});
+});
+
+const HOSTILE: [string, object][] = [
+	['markup', { sourceXml: '<x/>' }],
+	['a macro', { assignedMacro: 'Auto_Open' }],
+	['a link to another file', { linkedCell: '[1]Sheet1!A1' }],
+	['a link to a program', { linkedCell: "cmd|'/c calc'!A1" }],
+	['a formula for a list', { listRange: 'A1+HYPERLINK("x")' }],
+	['a type nobody knows', { controlType: 'constructor' }],
+	['an ActiveX control', { activeX: true }],
+	['a number no file can hold', { value: 1e99 }],
+	['text XML cannot carry', { caption: '\u0001' }],
+	['a shape id', { shapeId: 3 }],
+];
+
+describe('controls a peer made up', () => {
+	it.each(HOSTILE)('leaves out one with %s', async (_what, change) => {
+		const [a, b] = await room();
+		const map = a.doc.getMap<object>('xlsx:controls');
+		const key = [...map.keys()].find((name) => !name.endsWith('@')) ?? '';
+		const evil = `${key.split('/')[0]}/evil`;
+		a.doc.transact(() => {
+			map.set(evil, { ...map.get(key), name: 'Evil', ...change });
+			map.set(`${evil}@`, map.get(`${key}@`) ?? {});
+		});
+		sync(a, b);
+		expect(controls(b)).toHaveLength(9);
+		expect(b.leftOut).toContain('controls.entry');
+		expect(b.errors).toEqual([]);
+		b.edit.deleteDrawing(0, indexOf(b, 'Spinner 7'));
+		expect(b.doc.getMap('xlsx:controls').has(evil)).toBe(true);
+	});
+});

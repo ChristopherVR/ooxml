@@ -413,6 +413,9 @@ const shared = {
 		'ooxml-core/docx/content-controls',
 		// And the OpenDocument Spreadsheet reader and writer (`xlsx/load/ods-loader.ts`).
 		'ooxml-core/xlsx/ods',
+		// And Office's SmartArt definitions, for a diagram someone else put into a shared workbook
+		// (`xlsx/share/diagram-share.ts`).
+		'ooxml-core/diagram/builtin',
 		// And the Excel Binary Workbook reader (`xlsx/load/xlsb-loader.ts`).
 		'ooxml-core/xlsx/xlsb',
 		// And an attached presentation (`email/append-office.ts`).

@@ -26,6 +26,8 @@ import {
 	type SharedWorkbook,
 	type Stamp,
 	childMap,
+	isDrawnList,
+	isKitList,
 	isRecord,
 	jsonEqual,
 	newSheetMap,
@@ -36,6 +38,8 @@ import {
 	stampOf,
 	canShare,
 } from './schema';
+import { drawingShareState } from '../share/state';
+import type { StackHost } from '../share/stack';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PlacedStore, PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
@@ -45,12 +49,11 @@ import { hasSettings, writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { hasBook, writeBook } from './book';
 import { noteNames } from './table-ids';
-import { isDrawnList, type StackHost, writeStack } from './stack';
 import { StyleBridge, sharedStyleKey } from './styles';
 
 /** The entries of a list of one sheet. */
 const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): PrefixStore =>
-	new (part === 'shapes' ? PlacedStore : PrefixStore)(shared.parts[part], sheetKey);
+	new (isKitList(part) ? PlacedStore : PrefixStore)(shared.parts[part], sheetKey);
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
 export const partHost = (
@@ -76,6 +79,7 @@ export const stackHost = (
 	stack: new PrefixStore(shared.stack, sheetKey),
 	store: (part) => listStore(shared, part, sheetKey),
 	ids: (part) => keys.ids(sheetKey, part),
+	reorder,
 });
 
 /** What reading and writing the slicers needs; `sheetKeys` follows the sheets of the workbook. */
@@ -211,9 +215,6 @@ function writeOwnItems(
 		writeStacks(shared, keys, workbook, known);
 }
 
-/** A cell-range edit (typing, paste, format) cannot change these. */
-const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictures', 'shapes']);
-
 /** Positions a range covers are probed one by one up to this size; larger ranges scan. */
 const PROBE_LIMIT = 4096;
 
@@ -294,7 +295,10 @@ export function writeWorkbook(
 				...partHost(shared, keys, key, pictures),
 				cells: { written, filled: (range) => filledCells(sheet, range) },
 			},
-			(part) => shares(shared, stampOf(part)) && !(ranges && DRAWN.has(part)),
+			(part) =>
+				shares(shared, stampOf(part)) &&
+				// A cell-range edit (typing, paste, format) cannot change these.
+				!(ranges && (part === 'pivots' || isDrawnList(part))),
 		);
 	});
 	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
@@ -322,10 +326,11 @@ function writeStacks(
 	sheetKeys: readonly (string | undefined)[],
 	only?: number,
 ): void {
+	const { kit } = drawingShareState;
 	workbook.sheets.forEach((sheet, index) => {
 		const key = sheetKeys[index];
 		if (key !== undefined && (only === undefined || only === index))
-			writeStack(sheet, stackHost(shared, keys, key));
+			kit?.writeStack(sheet, stackHost(shared, keys, key));
 	});
 }
 

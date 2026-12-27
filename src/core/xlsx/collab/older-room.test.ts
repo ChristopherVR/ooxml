@@ -272,6 +272,28 @@ describe('a room of an older build', () => {
 				workbook.sheets[1]!.drawings.map((d) => d.kind === 'unsupported' && d.shape?.text?.text),
 		],
 		[
+			'form controls',
+			'controls',
+			(edit) =>
+				edit.workbook.sheets[1]!.drawings.push({
+					kind: 'formControl',
+					controlType: 'checkbox',
+					name: 'Box 1',
+					caption: 'Mine',
+					linkedCell: '$A$1',
+					checked: 'checked',
+					shapeId: 1025,
+					sourceXml: '',
+					vmlOnly: true,
+					anchor: {
+						from: { row: 20, col: 1, rowOffset: 0, colOffset: 0 },
+						to: { row: 22, col: 3, rowOffset: 0, colOffset: 0 },
+					},
+				}),
+			(workbook) =>
+				workbook.sheets[1]!.drawings.map((d) => d.kind === 'formControl' && [d.name, d.caption]),
+		],
+		[
 			'frozen panes',
 			'settings',
 			(edit) => edit.setFreeze(1, { rows: 2, cols: 0 }),

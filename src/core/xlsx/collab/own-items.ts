@@ -2,21 +2,16 @@
 // keeps its own (`STAMPS`). Once a peer of a newer build brings some into the room, that silence
 // would read as "everybody deleted them". So what another peer has of its own at that moment is held
 // here: reading leaves it, and the peer publishes it at once, or as soon as it may write.
-import type { DrawingObject, Workbook, Worksheet } from '../model';
-import type { Stamp } from './schema';
-
-const DRAWN: Partial<Record<DrawingObject['kind'], Stamp>> = {
-	chart: 'parts',
-	ink: 'ink',
-	image: 'settings',
-	slicer: 'slicers',
-	timeline: 'slicers',
-	// Other drawings that nobody can share are of this kind too: holding those does no harm.
-	unsupported: 'shapes',
-};
+import type { Workbook, Worksheet } from '../model';
+import { DRAWN_LISTS } from '../share/drawn';
+import { type Stamp, stampOf } from './schema';
 
 function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {
-	for (const drawing of sheet.drawings) if (DRAWN[drawing.kind] === stamp) yield drawing;
+	// Drawings that nobody can share are of these kinds too: holding those does no harm.
+	for (const drawing of sheet.drawings) {
+		const list = DRAWN_LISTS[drawing.kind];
+		if (list && stampOf(list) === stamp) yield drawing;
+	}
 	if (stamp === 'pivots') yield* sheet.pivotTables ?? [];
 	// Views are replaced whenever a table they filter changes, so their ids stand for them.
 	if (stamp === 'views') for (const view of sheet.namedSheetViews ?? []) yield view.id;

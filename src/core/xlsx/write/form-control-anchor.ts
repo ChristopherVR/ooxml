@@ -226,6 +226,12 @@ export function movedControlsFragments(
 	);
 }
 
+const DROP_STYLES: Record<string, string> = {
+	combo: 'Combo',
+	comboedit: 'ComboEdit',
+	simple: 'Simple',
+};
+
 /** Typed VML properties shared by generated and edited controls. */
 export function controlValues(control: FormControlObject): Map<string, string> {
 	const values = new Map<string, string>();
@@ -238,6 +244,8 @@ export function controlValues(control: FormControlObject): Map<string, string> {
 		);
 	if (control.firstButton) values.set('FirstButton', '1');
 	if (control.horizontal) values.set('Horiz', '1');
+	if (control.dropStyle && DROP_STYLES[control.dropStyle])
+		values.set('DropStyle', DROP_STYLES[control.dropStyle]!);
 	for (const [key, name] of VML_CONTROL_NUMBERS) {
 		const value = control[key];
 		if (value !== undefined && Number.isFinite(value)) values.set(name, String(Math.trunc(value)));

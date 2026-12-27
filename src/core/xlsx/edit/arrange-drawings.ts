@@ -4,8 +4,8 @@ import { reanchorTurned } from '../layout/turned-box';
 import type { DrawingObject, UnsupportedDrawingObject, Worksheet } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { type EditContext, sheetAt } from './context';
-import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { holdsChart } from './group-tree';
+import { patchHidden } from './hidden';
 import { editDrawings, isWorksheetShape } from './native-shapes';
 
 export type DrawingAlignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -145,26 +145,7 @@ export function canHideDrawing(drawing: DrawingObject | undefined): boolean {
 	if (!drawing) return false;
 	if (drawing.kind === 'image' || drawing.kind === 'chart') return true;
 	if (isWorksheetShape(drawing)) return true;
-	return (drawing.kind === 'smartArt' || drawing.kind === 'unsupported') && !!drawing.sourceXml;
-}
-
-/** Sets or clears `hidden` on the first non-visual properties of a kept anchor's content. */
-function patchHidden(xml: string, hidden: boolean): string {
-	const doc = parseXml(xml);
-	const frame = elements(doc.documentElement).find(
-		(child) => !['from', 'to', 'ext', 'pos', 'clientData'].includes(child.localName),
-	);
-	// An mc:AlternateContent frame holds a Choice and a Fallback, each with its own properties.
-	const roots = frame?.localName === 'AlternateContent' ? elements(frame) : frame ? [frame] : [];
-	const all = roots
-		.map((root) => root.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0])
-		.filter((node): node is Element => !!node);
-	if (all.length === 0) return xml;
-	for (const properties of all) {
-		if (hidden) properties.setAttribute('hidden', '1');
-		else properties.removeAttribute('hidden');
-	}
-	return buildXml(doc);
+	return drawing.kind === 'smartArt' || (drawing.kind === 'unsupported' && !!drawing.sourceXml);
 }
 
 export function setDrawingHidden(

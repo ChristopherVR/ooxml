@@ -1,5 +1,5 @@
 // The list-shaped parts of a shared sheet (comments, conditional formats, validations, links,
-// tables, charts, ink, PivotTables, pictures, shapes) between the model and their shared maps. See
+// tables, charts, ink, PivotTables, pictures, shapes, controls, SmartArt) between the model and their shared maps. See
 // part-specs.ts and picture-spec.ts for the mapping.
 import { formatAddress } from '../address';
 import type {
@@ -33,8 +33,8 @@ import { pivotShareable } from '../pivot/share-limit';
 import { pivotSpec } from './pivot-spec';
 import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec';
 import type { ListPart } from './schema';
-import { drawingShareState } from '../engine-state';
-import type { ShapeDrawing } from '../share/shape-share';
+import { drawingShareState } from '../share/state';
+import { KIT_LISTS, type KitList } from '../share/drawn';
 import { writeViews } from './view-spec';
 
 /** What the sheet's keyed parts need from the binding: item identity and how to write. */
@@ -74,16 +74,14 @@ const picturesOf = (sheet: Worksheet, media: PictureMedia): ImageObject[] =>
 const chartsOf = (sheet: Worksheet): ChartObject[] =>
 	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
 
-/** Shapes as the workbook entry reads and writes them; a room without it has no such list here. */
-const shapesSpec = (media: PictureMedia): PartSpec<ShapeDrawing> | undefined =>
-	drawingShareState.kit?.shapeSpec({ ...media, image: pictureSpec(media), chart: chartSpec });
-
-/** The shapes a room can carry; any other shape stays with its peer. */
-const shapesOf = (sheet: Worksheet, spec: PartSpec<ShapeDrawing>): ShapeDrawing[] =>
-	sheet.drawings.filter(
-		(d): d is ShapeDrawing =>
-			!!drawingShareState.kit?.isShapeDrawing(d) && spec.encode(d) !== undefined,
-	);
+/** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
+function kitList(sheet: Worksheet, part: KitList, media: PictureMedia) {
+	const list = drawingShareState.kit?.lists[part];
+	if (!list) return undefined;
+	const spec = list.spec({ ...media, image: pictureSpec(media), chart: chartSpec });
+	const items = sheet.drawings.filter((d) => list.is(d) && spec.encode(d) !== undefined);
+	return { items, spec };
+}
 
 /** Writes the object lists of `sheet` that `wants` names. */
 export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants): void {
@@ -109,12 +107,12 @@ export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	put('ink', () => inksOf(sheet), inkSpec);
 	put('pivots', () => sheet.pivotTables ?? [], pivotSpec);
 	put('pictures', () => picturesOf(sheet, host.media), pictureSpec(host.media));
-	const shapes = wants('shapes') ? shapesSpec(host.media) : undefined;
-	if (shapes) {
-		const store = host.store('shapes');
-		const ids = host.ids('shapes');
-		const keep = unreadEntries(store, ids);
-		writeKeyed(store, shapesOf(sheet, shapes), ids, shapes, { ...host, keep });
+	for (const part of KIT_LISTS) {
+		const list = wants(part) ? kitList(sheet, part, host.media) : undefined;
+		if (!list) continue;
+		const store = host.store(part);
+		const ids = host.ids(part);
+		writeKeyed(store, list.items, ids, list.spec, { ...host, keep: unreadEntries(store, ids) });
 	}
 }
 
@@ -135,7 +133,10 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 					list,
 					host.ids(part),
 					spec,
-					(field) => host.refuse?.(part, field),
+					// SmartArt whose definitions are loading is not left out: the room is read again then.
+					(field) =>
+						(part === 'diagrams' && drawingShareState.kit?.pendingDiagrams()) ||
+						host.refuse?.(part, field),
 					host.unsent,
 				)
 			: undefined;
@@ -207,11 +208,11 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	swap('ink', inks, inkSpec, slots(inks));
 	const pictures = picturesOf(sheet, host.media);
 	swap('pictures', pictures, pictureSpec(host.media), slots(pictures));
-	const shapes = wants('shapes') ? shapesSpec(host.media) : undefined;
-	if (shapes) {
-		const owned = shapesOf(sheet, shapes);
-		swap('shapes', owned, shapes, slots(owned));
-		host.ids('shapes').read = true;
+	for (const part of KIT_LISTS) {
+		const list = wants(part) ? kitList(sheet, part, host.media) : undefined;
+		if (!list) continue;
+		swap(part, list.items, list.spec, slots(list.items));
+		host.ids(part).read = true;
 	}
 	// A PivotTable that cannot be shared stays on this peer; only the shared ones are reconciled.
 	const pivots = sheet.pivotTables ?? [];
