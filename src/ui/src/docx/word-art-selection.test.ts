@@ -5,13 +5,20 @@ import { describe, expect, it, vi } from 'vitest';
 import type { InlineImage, Paragraph } from 'ooxml-core/docx';
 import { undo } from 'prosemirror-history';
 import { NodeSelection } from 'prosemirror-state';
-import { openPackage, packageOf, setUpEditors } from './__fixtures__/picture-stories';
+import { openPackage, openStory, packageOf, setUpEditors } from './__fixtures__/picture-stories';
 import { selectedWordArt } from './word-art-selection';
 
 setUpEditors();
 
 const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+const HEADER_NS = [
+	['w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'],
+	['wp', 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'],
+	['a', 'http://schemas.openxmlformats.org/drawingml/2006/main'],
+]
+	.map(([prefix, uri]) => `xmlns:${prefix}="${uri}"`)
+	.join(' ');
 const EFFECTS = `<w14:textOutline ${W14} w14:w="12700" w14:cmpd="dbl"><w14:solidFill><w14:schemeClr w14:val="accent2"/></w14:solidFill><w14:prstDash w14:val="dash"/></w14:textOutline>`;
 const BOX = `<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:drawing><wp:inline><wp:extent cx="2540000" cy="762000"/><wp:docPr id="7" name="WordArt 7"/><a:graphic><a:graphicData uri="${WPS}"><wps:wsp xmlns:wps="${WPS}"><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:rPr><w:sz w:val="64"/>${EFFECTS}</w:rPr><w:t>Style 1</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr rot="0"><a:prstTxWarp prst="textWave1"><a:avLst/></a:prstTxWarp></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 
@@ -26,6 +33,14 @@ async function openWordArt(settings = '') {
 	const selected = () => selectedWordArt(view.state, core.model)!;
 	return { ...opened, at, selected };
 }
+const openDialog = (root: ShadowRoot) =>
+	vi.waitFor(() => {
+		const found = [...root.querySelectorAll('office-ui-dialog')].find(
+			(item) => item.querySelector('input,textarea') && item.hasAttribute('open'),
+		);
+		if (!found) throw new Error('The dialog is not open.');
+		return found;
+	});
 const imageOf = (blocks: readonly unknown[]): InlineImage =>
 	(blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
 
@@ -74,14 +89,44 @@ describe('WordArt made in Word', () => {
 		target.dispatchEvent(
 			new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, detail: 2 }),
 		);
-		const dialog = await vi.waitFor(() => {
-			const found = [...root.querySelectorAll('office-ui-dialog')].find(
-				(item) => item.querySelector('input,textarea') && item.hasAttribute('open'),
-			);
-			if (!found) throw new Error('The dialog is not open.');
-			return found;
-		});
+		const dialog = await openDialog(root);
 		expect(dialog.querySelector<HTMLInputElement>('input,textarea')!.value).toBe('Style 1');
 		dialog.remove();
+	});
+
+	it('opens its dialog in an open header, and changes the header alone', async () => {
+		const opened = await openPackage(
+			await packageOf({
+				body: '<w:p><w:r><w:t>Body</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rId9"/></w:sectPr>',
+				bodyRels:
+					'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>',
+				parts: { 'word/header1.xml': `<w:hdr ${HEADER_NS}>${BOX}</w:hdr>` },
+			}),
+		);
+		const { core, root } = opened;
+		const story = openStory(opened, 'header');
+		core.shell.printLayout!.element.append(story.dom);
+		const [at] = opened.picturePositions(story);
+		story.dispatch(story.state.tr.setSelection(NodeSelection.create(story.state.doc, at!)));
+		const press = (type: string) => {
+			const event = new MouseEvent(type, {
+				...{ bubbles: true, cancelable: true, composed: true, detail: 2 },
+			});
+			story.nodeDOM(at!)!.dispatchEvent(event);
+			return event;
+		};
+		expect(press('mousedown').defaultPrevented).toBe(true);
+		press('dblclick');
+		const dialog = await openDialog(root);
+		dialog.querySelector<HTMLInputElement>('input,textarea')!.value = 'Header art';
+		dialog
+			.querySelector('office-ui-dialog-footer')!
+			.dispatchEvent(
+				new CustomEvent('office-dialog-footer-request', { detail: { id: 'confirm' } }),
+			);
+		await vi.waitFor(() =>
+			expect(selectedWordArt(story.state, core.model)?.text).toBe('Header art'),
+		);
+		expect(core.view!.state.doc.textContent).toBe('Body');
 	});
 });

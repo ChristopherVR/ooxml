@@ -63,6 +63,8 @@ type DrawingSource = 'svg' | 'emf';
 const STRAIGHT_WARP_NOTE =
 	'Text box warps that follow a single path (the arch, circle and button kinds) and the ring warps are drawn as straight lines.';
 
+const REFLECTION_NOTE = 'Reflections of text were left out.';
+
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 /** Word writes the RGB channels of vector drawings to three decimal places. */
 const WORD_DRAWING_COLOR = {
@@ -422,6 +424,7 @@ export class DocxPdfDrawings {
 		const style = object.textBox?.wordArt;
 		const textWarp = rotation ? undefined : object.textBox?.textWarp;
 		const office = textWarp && this.#wordArt?.officeWordArtLook(object.textBox, this.document);
+		if (office?.style.reflection) this.report.note(REFLECTION_NOTE);
 		// Horizontal text on the page uses its device grid even when a group scales the box.
 		const pageSpace =
 			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style && !textWarp;

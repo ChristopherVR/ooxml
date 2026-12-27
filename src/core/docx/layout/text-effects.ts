@@ -29,6 +29,7 @@ export function layoutTextEffects(
 		| 'textGlow'
 		| 'textFill'
 		| 'textOutline'
+		| 'textReflection'
 	>,
 	theme?: ThemeCatalog,
 ): LayoutTextEffects | undefined {
@@ -52,5 +53,7 @@ export function layoutTextEffects(
 	} else if (textFill && !textFill.custom) effects.textFill = painted(textFill, theme);
 	if (textOutline && !textOutline.custom && !textOutline.none)
 		effects.textOutline = painted(textOutline, theme);
+	const { textReflection } = formatting;
+	if (textReflection && !isEffectOff(textReflection)) effects.reflection = true;
 	return Object.keys(effects).length ? effects : undefined;
 }

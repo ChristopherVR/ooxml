@@ -19,6 +19,7 @@ export function paintsRunEffects({ textEffects, color }: LayoutFragment): boolea
 	const own = fill?.color;
 	return !!(
 		(fill && (fill.gradient || fill.none)) ||
+		textEffects?.reflection ||
 		(own && (own.alpha || `#${own.srgb}`.toLowerCase() !== color?.toLowerCase())) ||
 		(line && !line.none && line.widthEmu > 0) ||
 		(textShadow && !isEffectOff(textShadow)) ||
@@ -30,12 +31,13 @@ const opacityOf = (color: TextEffectColor | undefined) => 1 - (color?.alpha ?? 0
 
 export function paintRunEffects(
 	page: PdfVectorPage,
-	{ textFill: fill, textOutline: line, textShadow: shadow, textGlow: glow }: LayoutTextEffects,
+	effects: LayoutTextEffects,
 	[x, top, width, height]: [number, number, number, number],
 	report: DocxPdfReportBuilder,
 	/** Writes the letters, on `page` or on the recorder, in the way that `spacing` says. */
 	write: (page: PdfVectorPage, spacing: PdfTextSpacing) => void,
 ): void {
+	const { textFill: fill, textOutline: line, textShadow: shadow, textGlow: glow } = effects;
 	const soft = (color: TextEffectColor | undefined, blurEmu: number, dx = 0, dy = 0) => {
 		const recorder = new TextRecorder();
 		write(recorder, {});
@@ -51,6 +53,7 @@ export function paintRunEffects(
 		const distance = shadow.dist / EMU_PER_PX;
 		soft(shadow.color, shadow.blurRad, Math.cos(angle) * distance, Math.sin(angle) * distance);
 	}
+	if (effects.reflection) report.note('Reflections of text were left out.');
 	const { gradient, color } = fill ?? {};
 	const paint = gradient && wordArtGradientPaint({ fill: gradient.end, gradient });
 	page.save();

@@ -41,7 +41,7 @@ export interface TextBoxStoryHost {
 	/** The `.dve-print-pages` element, and the paper of the continuous surface. */
 	pages: HTMLElement;
 	paper: HTMLElement;
-	parts: Pick<PartsController, 'openStory' | 'closeOpenStory'>;
+	parts: Pick<PartsController, 'openStory' | 'closeOpenStory' | 'activeView'>;
 	view(): EditorView | undefined;
 	refreshControls(): void;
 	printActive(): boolean;
@@ -123,7 +123,19 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 		const { target } = event;
 		if (!(target instanceof Element)) return;
 		const again = event.type === 'mousedown';
-		if (again && (event.detail < 2 || host.printActive())) return;
+		if (again && event.detail < 2) return;
+		const story = host.parts.activeView();
+		if (story?.dom.contains(target)) {
+			// WordArt in an open header, footer or note. Its other boxes are not opened in place.
+			const { selection } = story.state;
+			if (!story.editable || !(selection instanceof NodeSelection)) return;
+			if (!isBentText(selection.node) || !story.nodeDOM(selection.from)?.contains(target)) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (!again) host.editWordArt();
+			return;
+		}
+		if (again && host.printActive()) return;
 		if (target.closest(`.${TEXT_BOX_EDITOR_CLASS}`)) {
 			// Inside the open editor: a double-click there selects a word, and nothing opens.
 			if (!again) event.stopImmediatePropagation();
@@ -163,8 +175,9 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 		);
 	};
 	const options = { capture: true, signal: controller.signal };
-	for (const surface of [host.pages, host.paper]) surface.addEventListener('dblclick', open, options);
-	host.paper.addEventListener('mousedown', open, options);
+	for (const surface of [host.pages, host.paper])
+		for (const type of ['dblclick', 'mousedown'] as const)
+			surface.addEventListener(type, open, options);
 	return () => {
 		controller.abort();
 	};

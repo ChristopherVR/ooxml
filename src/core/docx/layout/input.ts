@@ -128,6 +128,8 @@ export interface LayoutTextEffects extends Pick<
 	shadow?: true;
 	emboss?: true;
 	imprint?: true;
+	/** It has a reflection, which no view draws: an export says so. */
+	reflection?: true;
 }
 
 /** A picture's package part and size in CSS pixels; the engine never loads its bytes. */

@@ -337,8 +337,8 @@ export function officeWordArtLook(
 	const look = content && !content.wordArt && officeWordArt(content, document);
 	if (!look) return undefined;
 	const style = resolveWordArtTheme(look.style, diagramColorTheme(document.theme));
-	const { gradient, outline, shadow, glow } = style;
-	return gradient || outline || shadow || glow || wordArtOpacity(style.fillColor) < 1
+	const { gradient, outline, shadow, glow, reflection } = style;
+	return gradient || outline || shadow || glow || reflection || wordArtOpacity(style.fillColor) < 1
 		? { style, outlinePx: look.outlineEmu / EMU_PER_PIXEL }
 		: undefined;
 }

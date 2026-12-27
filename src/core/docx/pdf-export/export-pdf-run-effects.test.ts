@@ -27,7 +27,7 @@ async function contentOf(run: TextRun, withFonts = true) {
 		...createDocument(),
 		blocks: [{ type: 'paragraph' as const, id: 'p', runs: [run] }],
 	};
-	const { bytes } = await exportDocxPdf(model, { measurer, ...(withFonts && { fonts }) });
+	const { bytes, report } = await exportDocxPdf(model, { measurer, ...(withFonts && { fonts }) });
 	const raw = Buffer.from(bytes).toString('latin1');
 	const streams: string[] = [];
 	for (const match of raw.matchAll(/<<([^]*?)>>\nstream\n/g)) {
@@ -37,7 +37,7 @@ async function contentOf(run: TextRun, withFonts = true) {
 		if (/\/Filter \/FlateDecode/.test(match[1]!))
 			streams.push(inflateSync(bytes.subarray(start, start + length)).toString('latin1'));
 	}
-	return { raw, content: streams.join('\n') };
+	return { raw, report, content: streams.join('\n') };
 }
 
 /** WordArt as Word saves it: a text box whose letters have the look, with a transform. */
@@ -80,6 +80,15 @@ describe('Word text effects in a PDF', () => {
 		);
 		expect(shadowed.content.indexOf(' Do')).toBeGreaterThan(-1);
 		expect(shadowed.content.indexOf(' Do')).toBeLessThan(shadowed.content.lastIndexOf('BT'));
+	});
+
+	it('says that a reflection was left out', async () => {
+		const reflection = { blurRad: 6350, dist: 0, endPos: 35000, sy: -100000 };
+		const { report } = await contentOf(letters({ textReflection: reflection }));
+		expect(report.notes).toContain('Reflections of text were left out.');
+		const warped = await contentOf(bent(letters({ textReflection: reflection }), 'textWave1'));
+		expect(warped.report.notes).toContain('Reflections of text were left out.');
+		expect((await contentOf(letters({}))).report.notes).toEqual([]);
 	});
 
 	it('writes letters of their own colour as before', async () => {
