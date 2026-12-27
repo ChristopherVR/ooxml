@@ -1,6 +1,6 @@
 // What pasted text names by an id or number of the document it was copied from: notes, comments,
 // styles and lists. Any of them can be another one's here, or nobody's, so each is asked about.
-import { Fragment, Slice, type Mark, type Node } from 'prosemirror-model';
+import { Fragment, Mark, Slice, type Node } from 'prosemirror-model';
 import type { StyleCatalogs } from '../edit-styles';
 import { inlineRunProperties, propertiesOf } from './inline-run-properties';
 
@@ -13,6 +13,8 @@ export interface PastedReferences {
 	list?(numId: number): number | undefined;
 	/** The id of a tracked change in the text: two with one id would be accepted together. */
 	revision?(id: string): string;
+	/** Text that is deleted as a tracked change is only struck. */
+	struck?: true;
 }
 
 /** The tracked changes that the properties of a run can hold. */
@@ -45,8 +47,12 @@ export function withReferences(slice: Slice, references: PastedReferences): Slic
 	};
 	const comments = (ids: unknown): string[] =>
 		Array.isArray(ids) ? ids.flatMap((id) => references.comment(String(id)) ?? []) : [];
-	const marksOf = (marks: readonly Mark[]) =>
-		marks.flatMap((mark) => {
+	const marksOf = (marks: readonly Mark[]) => {
+		const next = marks.flatMap((mark) => {
+			if (references.struck && mark.type.name === 'deletion') {
+				const { strike } = mark.type.schema.marks;
+				return strike && !strike.isInSet(marks) ? [strike.create()] : [];
+			}
 			if (mark.attrs.ids) {
 				const ids = comments(mark.attrs.ids);
 				return ids.length ? [mark.type.create({ ids })] : [];
@@ -59,6 +65,8 @@ export function withReferences(slice: Slice, references: PastedReferences): Slic
 			const id = style('character', String(mark.attrs.id));
 			return id ? [mark.type.create({ ...mark.attrs, id })] : [];
 		});
+		return references.struck ? Mark.setFrom(next) : next;
+	};
 	/** The attributes of `node`: the formatting of an inline object, or the look of a paragraph. */
 	const attrsOf = ({ type, attrs }: Node) => {
 		if (type.name === 'paragraph')
@@ -103,7 +111,8 @@ export function withReferences(slice: Slice, references: PastedReferences): Slic
 /**
  * `slice` as text that nobody here knows the source of: a note reference that `isKnown` does not
  * take is its number, a comment is none, and a style is one of `catalogs`. An id on the clipboard
- * can be anyone's. The tracked changes get ids of their own from `revision`.
+ * can be anyone's. The tracked changes get ids of their own from `revision`, and text that would be
+ * hidden as deleted, in the name of anyone, is struck.
  */
 export function withoutReferences(
 	slice: Slice,
@@ -120,5 +129,6 @@ export function withoutReferences(
 		comment: () => undefined,
 		style: (kind, id) => (Object.hasOwn(styles[kind], id) ? id : undefined),
 		...(revision && { revision }),
+		struck: true,
 	});
 }

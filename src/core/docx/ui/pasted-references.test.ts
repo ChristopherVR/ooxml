@@ -77,6 +77,21 @@ describe('withoutReferences', () => {
 	});
 });
 
+it('strikes the text that an unknown source says is deleted', () => {
+	const deletion = schema.mark('deletion', { id: '1', author: 'Mallory' });
+	const text = [
+		schema.text('a', [deletion]),
+		schema.text('b', [schema.mark('strike'), deletion]),
+		schema.text('c', [inserted('2')]),
+	];
+	expect(runsOf(withoutReferences(slice(null, ...text), {}, () => false))).toMatchObject([
+		{ text: 'ab', strike: true },
+		{ text: 'c' },
+	]);
+	const kept = withReferences(slice(null, ...text), { note: () => undefined, comment: () => '' });
+	expect(kept.content.firstChild!.child(0).marks[0]!.eq(deletion)).toBe(true);
+});
+
 describe('withReferences', () => {
 	const references = (extra: Partial<PastedReferences> = {}): PastedReferences => ({
 		note: () => undefined,

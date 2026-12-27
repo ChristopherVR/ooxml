@@ -18,6 +18,7 @@ import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+	fieldClipboardSlice,
 	isPasteOrDrop,
 	isSharedDocument,
 	NotePartsStep,
@@ -279,10 +280,12 @@ export function wordPastePlugin(
 				}
 				const references = pasteReferences(view);
 				const { catalogs } = pending?.styles ?? { catalogs: {} };
+				// Any page can write the markup of a field without markers.
+				const trusted = ours ? pasted : fieldClipboardSlice(pasted);
 				const named = references
-					? withReferences(pasted, references)
+					? withReferences(trusted, references)
 					: withoutReferences(
-							pasted,
+							trusted,
 							catalogs,
 							(node) => pending?.notes?.has(node) === true,
 							newRevisionIds(),
