@@ -239,7 +239,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 		for (const key of ['fill', 'line', 'over'] as const)
 			if (source[key])
 				result[key] = list(source[key], 'pattern outlines', 25_000, (paint) => ({
-					...fields(paint, ['path']),
+					...fields(paint, ['path', 'evenOdd']),
 					style: style(paint.style),
 				}));
 		return result;

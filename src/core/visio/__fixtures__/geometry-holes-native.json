@@ -1,0 +1,15 @@
+{
+	"hole": {
+		"edge": true,
+		"center": false
+	},
+	"island": {
+		"edge": true,
+		"between": false,
+		"center": true
+	},
+	"unfilled": {
+		"edge": true,
+		"center": true
+	}
+}
