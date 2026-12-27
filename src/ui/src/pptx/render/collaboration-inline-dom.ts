@@ -71,7 +71,9 @@ export function bookmarkCollaborationInlineSelection(
 	if (!first || !last) {
 		return undefined;
 	}
-	const from = target.bookmark(first.end, 0);
+	// A caret stays behind the letter that was typed last: what somebody else puts in at the same
+	// place comes after it, not between two letters of one word.
+	const from = target.bookmark(first.end, start === end ? -1 : 0);
 	const to = start === end ? from : target.bookmark(last.start, -1);
 	return (nextSeed, next) => {
 		const nextSegments = next.textSegments ?? [];

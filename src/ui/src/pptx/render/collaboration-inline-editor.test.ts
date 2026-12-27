@@ -223,6 +223,18 @@ describe('connected native inline editor', () => {
 		});
 	});
 
+	it('keeps the caret behind the letter before it when somebody else types right there', () => {
+		const { docs, editors } = peers();
+		const text = editors[1].root.querySelector('span')!.firstChild!;
+		window.getSelection()!.setBaseAndExtent(text, 2, text, 2);
+		const live = findElementYMap(docs[0], 's1', 'e1')!.get('textBody') as Y.Text;
+		docs[0].transact(() => live.insert(2, 'A', {}), 'peer');
+		expect(editors[1].root.textContent).toBe('HeAllo');
+		expect(editors[1].controller.readSelection()).toMatchObject({
+			bodyRange: { start: 2, end: 2 },
+		});
+	});
+
 	it('preserves a backward selection through a remote repaint', () => {
 		const { docs, editors } = peers();
 		const text = editors[1].root.querySelector('span')!.firstChild!;
