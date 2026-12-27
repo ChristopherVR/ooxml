@@ -10,7 +10,6 @@ import { syncRuler, watchRulerSurface, type PrintedPageLookup } from './ruler-sy
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
 import type { Plugin } from 'prosemirror-state';
-import { diagramColorTheme } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import type {
 	ClockFieldDefaults,
