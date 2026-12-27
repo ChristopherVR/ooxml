@@ -1,5 +1,5 @@
 import type { VisioMetafileTreeConverter } from './convert-metafile';
-import { inspectEmbeddedVisioMetafile } from './prepare-metafiles';
+import { loadModule } from './load-module';
 import { readVisioImage, type VisioImageOptions } from './media';
 import { readEmbeddedChartObject } from './prepare-embedded';
 import { readEmbeddedEquationPreview } from './prepare-equation-object';
@@ -23,7 +23,9 @@ export async function prepareImages(
 		if (shape.foreignData) {
 			const type = shape.foreignData.getAttribute('ForeignType');
 			if (type === 'EnhMetaFile' || type === 'MetaFile') {
-				const drawn = await inspectEmbeddedVisioMetafile(
+				// Most drawings have no metafile.
+				const metafiles = await loadModule(() => import('./prepare-metafiles'));
+				const drawn = await metafiles.inspectEmbeddedVisioMetafile(
 					pkg,
 					sourcePart,
 					shape.foreignData,

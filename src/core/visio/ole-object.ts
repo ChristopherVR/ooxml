@@ -2,7 +2,7 @@ import type { VisioMetafileTreeConverter } from './convert-metafile';
 import type { VisioForeignVector } from './foreign-vector';
 import { readVisioImagePart, type VisioImageOptions } from './media';
 import type { VisioImage, VisioOleObject, VisioOleObjectFormat } from './model';
-import { inspectVisioMetafilePart } from './prepare-metafiles';
+import { loadModule } from './load-module';
 import { VisioPackage } from './package';
 import { fail } from './package-common';
 import { attribute, children, yes, type Report } from './sheet';
@@ -160,9 +160,10 @@ export async function readEmbeddedOleObject(
 	if (emf || target.endsWith('.wmf')) {
 		const notes: Parameters<Report>[] = [];
 		const keep: Report = (...note) => void notes.push(note);
+		const metafiles = await loadModule(() => import('./prepare-metafiles'));
 		const drawn =
 			emf || converter
-				? await inspectVisioMetafilePart(pkg, preview.target, keep, converter)
+				? await metafiles.inspectVisioMetafilePart(pkg, preview.target, keep, converter)
 				: undefined;
 		const { vector, image: picture } = drawn ?? {};
 		if (!vector && !picture && converter?.toPng) {
