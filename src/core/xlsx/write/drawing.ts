@@ -213,13 +213,22 @@ export function writeDrawing(
 	}
 	const kept = objects.flatMap((o) => ('sourceXml' in o && o.sourceXml ? [o.sourceXml] : []));
 	for (const sibling of shell.siblings) kept.push(sibling.xml);
-	let nextId = 2;
+	// From 1025 on, the ids number the shapes of the legacy drawing: controls, and notes, which get
+	// theirs later. An embedded object with the id of a note is lost in Excel, so new ids stay below.
+	const taken = new Set<number>();
+	let lastId = 1;
 	for (const xml of kept) {
 		for (const match of xml.matchAll(/cNvPr([^>]*)/g)) {
-			const id = /\sid="(\d+)"/.exec(match[1] ?? '');
-			if (id) nextId = Math.max(nextId, Number(id[1]) + 1);
+			const id = Number(/\sid="(\d+)"/.exec(match[1] ?? '')?.[1] ?? 0);
+			taken.add(id);
+			if (id < 1025) lastId = Math.max(lastId, id);
 		}
 	}
+	const newId = () => {
+		do lastId++;
+		while (taken.has(lastId));
+		return lastId;
+	};
 	let body = '';
 	const writeOne = (object: DrawingObject): string => {
 		const cacheContext =
@@ -246,7 +255,7 @@ export function writeDrawing(
 				object,
 				rels,
 				(part) => relativeTarget(partName, part),
-				nextId++,
+				newId(),
 				cacheContext,
 			);
 			return anchorXml(object.anchor, frame);
@@ -269,7 +278,7 @@ export function writeDrawing(
 				previewPartRelationship(object),
 			);
 			if (!previewId) throw new Error(`Cannot save "${object.name}" without its preview image.`);
-			const id = nextId++;
+			const id = newId();
 			const picture = pictureXml(object, id, previewId);
 			if (object.kind === 'embeddedObject') {
 				if (context?.writeEmbedded(object, id)) return anchorXml(object.anchor, picture, 'oneCell');
@@ -313,11 +322,8 @@ export function writeDrawing(
 				: object.shape;
 			return anchorXml(
 				object.anchor,
-				nativeShapeXml(
-					shape,
-					() => nextId++,
-					(member, id) =>
-						member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
+				nativeShapeXml(shape, newId, (member, id) =>
+					member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
 				),
 				object.shape.kind === 'group' ? undefined : 'oneCell',
 			);
@@ -342,7 +348,7 @@ export function writeDrawing(
 				object.chartExSpace,
 				rels,
 				(part) => relativeTarget(partName, part),
-				nextId++,
+				newId(),
 			);
 			return anchorXml(object.anchor, frame);
 		}
@@ -403,7 +409,7 @@ export function writeDrawing(
 			const xml =
 				object.sourceXml && sourceDrawing
 					? reanchor(object.sourceXml, object.anchor)
-					: anchorXml(object.anchor, pictureXml(object, nextId++, relId), 'oneCell');
+					: anchorXml(object.anchor, pictureXml(object, newId(), relId), 'oneCell');
 			const imported = Boolean(object.sourceXml && sourceDrawing);
 			const picture = parseXml(
 				imported
@@ -472,7 +478,7 @@ export function writeDrawing(
 				rels,
 				(part) => relativeTarget(partName, part),
 				box,
-				() => nextId++,
+				newId,
 				Boolean(sourceDrawing),
 			);
 			return 'kept' in written
@@ -485,7 +491,7 @@ export function writeDrawing(
 		// relationship ids would dangle, so the chart gets a new frame instead.
 		if (object.sourceXml && sourceDrawing)
 			return patchChartFrame(reanchor(object.sourceXml, object.anchor), object, relId);
-		return anchorXml(object.anchor, frameXml(object, nextId++, relId));
+		return anchorXml(object.anchor, frameXml(object, newId(), relId));
 	};
 	let sibling = 0;
 	for (const [index, object] of objects.entries()) {

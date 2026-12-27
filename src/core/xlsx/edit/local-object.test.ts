@@ -172,6 +172,32 @@ describe('local worksheet objects', () => {
 		);
 	});
 
+	it('gives an object an id that no note has, also beside a form control', async () => {
+		const workbook = createWorkbook();
+		const session = createEditSession(workbook);
+		const anchor = pictureAnchorAt({ row: 0, col: 0 }, 96, 96);
+		workbook.sheets[0]?.drawings.push({
+			kind: 'formControl',
+			anchor,
+			shapeId: 1025,
+			controlType: 'button',
+			sourceXml:
+				'<xdr:twoCellAnchor xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="1025" name="Button"/></xdr:nvSpPr></xdr:sp></xdr:twoCellAnchor>',
+		});
+		const format = embeddableOfficePackageFormat('xlsx');
+		if (!format) throw new Error('Missing XLSX embedding format');
+		const bytes = await saveXlsx(createWorkbook());
+		session.insertLocalObject(0, { kind: 'object', name: 'One', bytes, format, preview, anchor });
+		for (const row of [1, 2]) session.setComment(0, { row, col: 1 }, 'Note', 'Ann');
+		const saved = (await loadXlsx(await saveXlsx(workbook))).source?.parts;
+		const text = (part: string) => new TextDecoder().decode(saved?.get(part));
+		const id = /<oleObject [^>]*shapeId="(\d+)"/.exec(text('xl/worksheets/sheet1.xml'))?.[1];
+		const notes = text('xl/drawings/vmlDrawing1.vml').match(/(?<=id="_x0000_s)\d+/g);
+		expect(id).toBeDefined();
+		expect(notes).toHaveLength(2);
+		expect(notes).not.toContain(id);
+	});
+
 	it('edits, keeps and removes an object as Excel saves it, with its frame and VML shape', async () => {
 		const workbook = createWorkbook();
 		const format = embeddableOfficePackageFormat('xlsx');
