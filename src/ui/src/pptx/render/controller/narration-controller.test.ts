@@ -17,6 +17,8 @@ let sound: FakeSound;
 let show: RunningShow | undefined;
 /** Another presentation takes the place of the open one. */
 let replace: (() => void) | undefined;
+/** The sessions that have not ended yet: a cancelled one still waits for the end of the show. */
+let open = 0;
 let slideId: string;
 let now = 0;
 const decode = vi.fn();
@@ -55,8 +57,10 @@ beforeEach(() => {
 	// No canvas in this environment: the sound has no icon then.
 	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
-afterEach(() => {
+afterEach(async () => {
 	controller?.dispose();
+	// It uses the page until then, which goes after the last test.
+	await vi.waitFor(() => expect(open).toBe(0), 10_000);
 	controller = show = replace = undefined;
 	vi.restoreAllMocks();
 	decode.mockReset();
@@ -86,9 +90,10 @@ function create(slides = [slide('a'), slide('b')]) {
 			runningShow: () => show,
 			onReplaced: (listener) => {
 				replace = listener;
-				// The controller of the test before may still be on its way out.
+				open++;
 				return () => {
-					if (replace === listener) replace = undefined;
+					open--;
+					replace = undefined;
 				};
 			},
 		},
