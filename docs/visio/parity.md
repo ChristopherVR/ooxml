@@ -918,8 +918,9 @@ test saves and reopens the settings.
   A supported blurred shadow is a soft-masked image. Since 2026-12-22 (`pdf-svg-effects.test.ts`) a
   gradient outline is a shading pattern along the stroke, seen through a mask when its stops differ in opacity, a glow is a
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
-  a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection of a
-  shape with a hatch fill is drawn sharp and reported.
+  a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection that
+  holds a hatch fill, a picture, a glow or text in a standard font is drawn sharp and reported. The glow of a
+  group is an image too, and leaves out the reflections of its members (`pdf-copies.ts`).
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
   selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles are
@@ -2291,10 +2292,14 @@ ReflectionDist and ReflectionBlur through the `format-shape` edit, with the same
 admission as shadows. The parser models them and the SVG renderer draws them
 with filters: glow as a widened, blurred copy in the glow colour beneath the
 shape, soft edges as the geometry masked by its eroded, blurred alpha, and
-reflection as the geometry mirrored about the shape's bottom edge and faded by a
-gradient mask (text is not reflected). Theme-selected effect cells are not
-drawn. Bevel and 3-D Rotation stay disabled: they need a 3-D renderer. The
-reflection is an approximation without a pixel comparison with Visio.
+reflection as all the shape draws, mirrored below its outlines and faded by a
+gradient mask. Bevel and 3-D Rotation stay disabled: they need a 3-D renderer.
+
+Since 2026-12-27 the glow of a group goes once around everything its members
+draw, and reflections include text, arrowheads and members and always fall
+towards the bottom of the page. Both were compared with Visio 16 PNG exports
+(`record-visio-group-effects.ps1`, `group-effects-native.md`). They repeat the
+drawing by reference, up to 20,000 nodes on a page.
 
 Since 2026-12-27 glow and soft edges are fitted to Visio 16 PNG exports at 300
 and 600 pixels per inch (`record-visio-glow.ps1`). Glow is the outline of the

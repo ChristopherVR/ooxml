@@ -22,6 +22,7 @@ export * from './shape-id';
 export * from './shape-duplicate';
 export * from './shape-group';
 export * from './fill-pattern-transform';
+export * from './path-box';
 export { visioShadowCast } from '../shadow';
 export { visioGradientInstances } from './gradient-details';
 export { visioPatternShapes } from '../pattern-shapes';

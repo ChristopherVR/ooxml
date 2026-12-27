@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
+import { withCopies } from './pdf-copies';
 import { buildVectorPdf, PdfVectorPage } from 'ooxml-core/pdf/write';
 import { convertSvgPage, drawSvgSubtree } from 'ooxml-core/pdf/write';
 import { PdfFontSet } from 'ooxml-core/pdf/write';
@@ -45,7 +46,8 @@ const parse = (svg: string) =>
 	new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 const convert = (model = scene(), index = 0) => {
 	const exported = exportPageSvg(model, index);
-	return convertSvgPage(parse(exported.svg), exported.width, exported.height, new Map());
+	const svg = withCopies(parse(exported.svg));
+	return convertSvgPage(svg, exported.width, exported.height, new Map());
 };
 /** Text drawn by `Tj` operators, in order. */
 const shown = (content: string) =>
@@ -175,11 +177,14 @@ describe('vector page conversion', () => {
 		const sharp = convert(model);
 		expect(sharp.fallback).toEqual([]);
 		expect(sharp.degraded).toEqual([]);
-		expect(sharp.page!.content).toMatch(/1 0 0 -1 0 -0\.1 cm\nq\n\/Gr0Mask gs\n\/Gr0 Do/);
+		expect(sharp.page!.content).toMatch(/\/Gr0Mask gs\n\/Gr0 Do/);
 		const text = latin1(buildVectorPdf([sharp.page!]));
 		expect(text).toContain('/SMask << /S /Luminosity');
 		expect(text).toContain('/C0 [0.4] /C1 [0]');
+		// Text without outlines to read stays sharp, which the export reports.
 		reflection.blur = 0.05;
+		expect(convert(model).degraded).toEqual(['Blur and soft-edge filters are not applied.']);
+		model.pages[0]!.shapes[0]!.text.plainText = '';
 		const blurred = convert(model);
 		expect(blurred.degraded).toEqual([]);
 		expect(blurred.page!.groups.get('Gr0')!.content).toMatch(/\/Im\d+ Do/);

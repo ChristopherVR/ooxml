@@ -8,6 +8,7 @@ import {
 } from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
 import { exportPageSvg } from './export-svg';
+import { withCopies } from './pdf-copies';
 import {
 	collectSvgImages,
 	convertSvgPage,
@@ -151,7 +152,7 @@ export async function exportDocumentPdfDetailed(
 		};
 		await prepareSvgText(parsed, fontSet, familyOf);
 		let converted = convertSvgPage(
-			parsed,
+			withCopies(parsed),
 			exported.width,
 			exported.height,
 			images,

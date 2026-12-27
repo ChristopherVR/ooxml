@@ -142,7 +142,8 @@ describe('glow outlines', () => {
 		shape.geometry = [{ path: 'M 0 0 C 0 3 2 3 2 0', fill: false, stroke: true }];
 		const { svg, dispose } = render();
 		const filter = svg.querySelector('filter')!;
-		expect(number(filter, 'y') + number(filter, 'height')).toBeGreaterThan(3);
+		// The curve turns at 2.25, below its control points.
+		expect(number(filter, 'y') + number(filter, 'height')).toBeGreaterThan(2.25 + glow.size);
 		dispose();
 	});
 });

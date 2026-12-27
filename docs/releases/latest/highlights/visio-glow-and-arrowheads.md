@@ -10,5 +10,4 @@ drawings exported from Visio 16. SVG exports show the same result, and so do PDF
 shapes; dashed lines and arrowheads are still simplified there.
 
 Arrowheads on very short lines and on closed outlines no longer come out about twice too large, and
-shapes that can be filled no longer show arrowheads that Visio leaves out. The glow of a group is not
-drawn yet.
+shapes that can be filled no longer show arrowheads that Visio leaves out.

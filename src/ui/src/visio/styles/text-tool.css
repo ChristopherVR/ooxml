@@ -39,7 +39,9 @@
 	pointer-events: none;
 }
 .paper [data-shape-id][data-selected='true'] > [data-text-hit],
-.paper [data-shape-id]:focus-visible > [data-text-hit] {
+.paper [data-shape-id]:focus-visible > [data-text-hit],
+.paper [role='button'][data-selected='true'] [data-text-hit],
+.paper [role='button']:focus-visible [data-text-hit] {
 	stroke: var(--_vv-accent);
 	stroke-width: 1px;
 }

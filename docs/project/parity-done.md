@@ -6229,6 +6229,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       reflection, bevel and every Quick Style choice. Evidence: `src/core/visio/theme-paint-native.test.ts`, recorded from Visio 16
       (`theme-paint-native.md`).
 
+- [x] **P2** The glow of a group is painted once around all it draws (members, their text, pictures,
+      arrowheads, shadows and own effects), and a reflection, of a group or of one shape, mirrors all of
+      that towards the bottom of the page however the shape is turned, for effects from the theme, a style or
+      a master too. Soft edges of a group change its own geometry only, as before. Evidence:
+      `src/ui/src/visio/render-copies.test.ts` and, against Visio 16's PNG exports,
+      `e2e/visio/group-effects.spec.ts` (`group-effects-native.md`).
+
 - [x] **P1** Visio 16 follows our six built-in themes in a drawing made here (fill and line colors
       read back through COM). Evidence: `src/core/visio/edit-page-theme.test.ts`.
 

@@ -1,3 +1,4 @@
+import { invertAffine } from '../../geometry/affine-point';
 import type { VisioMatrix, VisioPage, VisioShape } from '../model';
 import type { VisioTextFormatEdit } from '../edit-commands';
 import { visioStyleFormattingShape } from './formatting';
@@ -41,18 +42,6 @@ const apply = (m: VisioMatrix, x: number, y: number) => ({
 	x: m[0] * x + m[2] * y + m[4],
 	y: m[1] * x + m[3] * y + m[5],
 });
-function invert(m: VisioMatrix): VisioMatrix | undefined {
-	const det = m[0] * m[3] - m[1] * m[2];
-	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;
-	return [
-		m[3] / det,
-		-m[1] / det,
-		-m[2] / det,
-		m[0] / det,
-		(m[2] * m[5] - m[3] * m[4]) / det,
-		(m[1] * m[4] - m[0] * m[5]) / det,
-	];
-}
 
 /** A top-level 2D shape whose text block the Text Block tool may change. */
 export function visioTextBlockShape(page: VisioPage, shapeId: string): VisioShape | undefined {
@@ -88,7 +77,7 @@ export function visioTextBlockMatrix(frame: VisioTextBlockFrame): VisioMatrix {
 
 /** A page point (y up) in the shape's local coordinates. */
 export function visioShapeLocalPoint(shape: VisioShape, point: { x: number; y: number }) {
-	const inverse = invert(shape.transform);
+	const inverse = invertAffine(shape.transform);
 	return inverse ? apply(inverse, point.x, point.y) : undefined;
 }
 
@@ -107,7 +96,7 @@ export function visioTextBlockDrag(
 		return { ...frame, angle: (((((degrees + 180) % 360) + 360) % 360) - 180) * (Math.PI / 180) };
 	}
 	const location = VISIO_TEXT_BLOCK_HANDLES.find((item) => item.id === handle)!;
-	const inverse = invert(visioTextBlockMatrix(frame))!;
+	const inverse = invertAffine(visioTextBlockMatrix(frame))!;
 	const local = apply(inverse, point.x, point.y);
 	// The opposite edge stays fixed in the block's own (rotated) frame.
 	let left = 0,

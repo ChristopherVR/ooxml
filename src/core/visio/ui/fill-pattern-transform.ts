@@ -3,6 +3,7 @@ export {
 	composeAffine as composeVisioTransform,
 	IDENTITY_AFFINE as VISIO_IDENTITY_TRANSFORM,
 } from '../../geometry/affine';
+export { invertAffine as invertVisioTransform } from '../../geometry/affine-point';
 
 /** Native hatch axes stay parallel to the page, independently of shape/group rotation. */
 export function visioFillPatternTransform(

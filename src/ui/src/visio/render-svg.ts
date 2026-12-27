@@ -32,14 +32,16 @@ import {
 	assertViewableDocument,
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
+	visioPathBox,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawPattern } from './render-pattern';
-import { renderShadow, type ShadowContext } from './render-shadow';
+import { renderShadow } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
+import { drawnSoFar, renderGroupGlow, renderReflection, type CopyContext } from './render-copies';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
 import { renderSolid } from './render-solid';
 
@@ -66,14 +68,12 @@ export interface RenderOptions {
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
 }
-interface RenderContext extends ShadowContext {
-	nodes: number;
+interface RenderContext extends CopyContext {
 	textBudget: TextLayoutBudget;
 	vectorBudget: ForeignVectorBudget;
 	renderable: WeakMap<VisioShape, boolean>;
 	visible: WeakMap<VisioShape, boolean> | undefined;
 	interactive: boolean;
-	static: boolean;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
 }
@@ -165,7 +165,8 @@ function renderPageCore(
 		jumps: new Map(),
 		drawn: new Map(),
 		castCost: 0,
-		boxes: new Map(),
+		castGlows: 0,
+		copied: 0,
 	};
 	try {
 		for (const layer of pages) {
@@ -243,14 +244,19 @@ function drawShape(
 			drawShape(child, group, context, pageId, world, inner);
 	};
 	context.drawn.set(shape, { paths: [], shown });
+	const before = drawnSoFar(context);
 	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
 	if (mode === 0 || mode === 2) children();
 	if (mode !== 0) own();
 	if (mode !== 0 && mode !== 2) children();
+	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
+	const whole = shown && mode !== 0;
+	if (whole) renderGroupGlow(shape, group, world, context, before);
 	// A group that casts the shadow of all it draws lies on it as a whole.
 	const shadow =
 		title && shape.style.shadow?.group ? renderShadow(shape, world, context) : undefined;
 	if (shadow) title!.after(shadow);
+	if (whole) renderReflection(shape, group, world, context, before);
 }
 function drawOwn(
 	shape: VisioShape,
@@ -350,10 +356,18 @@ function drawOwn(
 		drawing.paths.push(...drawn.shadow);
 		for (const path of drawn.line) (drawing.line ??= new Set()).add(path);
 	}
+	const reaches = [...arrows.values()]
+		.flat()
+		.map(({ path }) => visioPathBox(path, VISIO_IDENTITY_TRANSFORM));
+	drawing.reach = Math.max(0, ...reaches.map((box) => (box ? box[2] - box[0] : 0)));
 	const effects = renderShapeEffects(shape, outlines, defs, world, arrows);
-	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
+	const glow = effects.glow?.(safeColor(shape.style.glow!.color, '#000000'));
+	if (glow) {
+		drawing.glow = effects.glow!;
+		group.insertBefore(glow, paths[0]!);
+	}
 	const shadow = shape.style.shadow?.group ? undefined : renderShadow(shape, world, context);
-	if (shadow) group.insertBefore(shadow, effects.below[0] ?? paths[0]!);
+	if (shadow) group.insertBefore(shadow, glow ?? paths[0]!);
 	const bevel = renderBevel(shape, outlines, defs, world, solid);
 	if (bevel) group.append(bevel);
 	let over: SVGGElement | undefined;
@@ -379,8 +393,10 @@ function drawOwn(
 	if (chart) flat.append(chart);
 	const vector = renderForeignVectorShape(shape, context.vectorBudget);
 	if (vector) flat.append(vector);
-	if (!shape.text.hidden && shape.text.plainText)
-		(upright ? outer : flat).append(renderText(shape.text, warnings, context.textBudget));
+	if (!shape.text.hidden && shape.text.plainText) {
+		drawing.text = renderText(shape.text, warnings, context.textBudget);
+		(upright ? outer : flat).append(drawing.text);
+	}
 	if (
 		shape.kind === 'foreign' &&
 		!shape.image &&

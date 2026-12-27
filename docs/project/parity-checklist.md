@@ -2261,10 +2261,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
       behaviour). A gradient that does not turn with its shape (`RotateGradientWithShape` 0) and a
-      theme line gradient with a direction are not drawn as gradients. The reflection of a group is
-      not drawn for its members. A line thinner than a pixel is drawn paler than Visio's export
-      draws it. The Format Shape pane reads the theme of a group member from the page, not from its
-      group. Visio paints its own
+      theme line gradient with a direction are not drawn as gradients. A line thinner than a pixel is
+      drawn paler than Visio's export draws it. The Format Shape pane reads the theme of a group
+      member from the page, not from its group. Visio paints its own
       themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a
       shape sets over such a theme is a guess (`approximate-theme-background`), and a drawing whose
       theme part was changed or left out looks different. A drawing made by an earlier version of
@@ -2310,8 +2309,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       pictures cover classic vector records only; WMF and EMF+ pictures cannot be inserted.
 
 - [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
-      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): the glow of a group, which Visio paints
-      around its members together, is not drawn; an outline that crosses itself is filled whole where
+      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): an outline that crosses itself is filled whole where
       Visio leaves the crossing open, in its glow and soft edges too; two arrowheads that overlap on
       a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
       stray move-to row before the line points the other way than in Visio; a line without extent
@@ -2319,6 +2317,17 @@ installed Visio 16 build is used to check that saved files open without repair.
       that holds a line and a closed outline gets one pair of arrowheads where Visio puts a pair on
       each; a line whose last row repeats its end point is not cut back under its arrowhead; and the
       glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
+
+- [ ] **P2** Glows and reflections of groups that still differ from Visio 16
+      (`group-effects-native.md` has the recorded behaviour). A member hidden by its layer comes back in
+      Visio when its group has a glow, a reflection or the shadow of all it draws, and a group with
+      `DisplayMode` 0 vanishes with its members when it has one; here the first stays hidden and the
+      second shows its members without the effect. The shadow of a group leaves out the reflections of its
+      members, and a shape with soft edges casts a hard shadow. In a PDF, a glow surrounds the whole box of
+      a picture and leaves out the reflections of members, the glow of text is uneven in a standard font and
+      thin in a group with more than 64 texts, and a blurred reflection stays sharp, with a notice, when it
+      holds a picture, a glow or text in a standard font. A page repeats at most 20,000 nodes for these effects,
+      four inside each other; past that the glow or reflection is left out, with a notice.
 
 - [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
       (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,
