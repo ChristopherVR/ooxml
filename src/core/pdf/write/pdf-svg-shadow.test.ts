@@ -63,6 +63,18 @@ describe('soft shadows in the SVG converter', () => {
 		expect(parts[0]!.segments).toEqual(parsePath('M0 0L9 9L0 9Z'));
 	});
 
+	it('places that outline by the transforms of the clip path and its shape', async () => {
+		const svg = (await parseSvgMarkup(
+			`<svg ${SVG}><clipPath id="c" transform="translate(10 20)"><path transform="scale(2)" d="M0 0L9 9L0 9Z"/></clipPath>` +
+				`<g id="fill" clip-path="url(#c)"><image width="4" height="2" href="data:,"/></g></svg>`,
+		))!;
+		const byId = (id: string | undefined) =>
+			descendantElements(svg).find((element) => element.getAttribute('id') === id);
+		const { parts } = drawnBy(byId('fill')!, byId);
+		expect(parts[0]!.segments).toEqual(parsePath('M0 0L9 9L0 9Z'));
+		expect(parts[0]!.matrix).toEqual([2, 0, 0, 2, 10, 20]);
+	});
+
 	it('reports a widened blur whose spread it cannot draw', async () => {
 		const { notes, page } = await draw(
 			`<svg ${SVG}><defs><filter id="f"><feMorphology operator="dilate" radius="3"/><feGaussianBlur stdDeviation="2"/></filter></defs>` +

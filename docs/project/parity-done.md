@@ -6284,6 +6284,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `e2e/visio/picture-adjust-native.spec.ts` (page, SVG and the pixels in the PDF), recorded from
       Visio 16 (`picture-adjust-native.md`).
 
+- [x] **P3** A metafile picture that clips its own contents is drawn as vectors in a Visio PDF. The
+      PDF writer places a clip path by its `transform` and that of its shape, and cuts it by the clip
+      paths they name in turn, for every product that writes PDFs from SVG. A clip path of several
+      shapes still makes the page, or that part of it, a picture. Evidence:
+      `src/core/pdf/write/pdf-svg-clip.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

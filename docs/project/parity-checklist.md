@@ -2466,10 +2466,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P3** A metafile picture that clips its own contents is drawn as an image in a Visio PDF, not
-      as vectors: the writer refuses a clip path with a `transform`, which the converted metafile
-      always writes, even for the identity (`#clip` in `src/core/pdf/write/pdf-svg.ts`).
-
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"

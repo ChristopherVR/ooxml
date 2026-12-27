@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { sanitizeVisioForeignVectorTree } from 'ooxml-core/visio';
 import { renderForeignVector } from './render-foreign-vector';
 const source = () => ({
@@ -71,5 +72,12 @@ describe('inert foreign vector renderer boundary', () => {
 			for (const attr of node.getAttributeNames())
 				expect(attr.toLowerCase().startsWith('on')).toBe(false);
 		expect(serialized).not.toContain('https://example');
+	});
+	it('goes into a PDF as vectors, cut by both of its clips', () => {
+		const svg = renderForeignVector(sanitizeVisioForeignVectorTree(source()));
+		const { page, fallback } = convertSvgPage(svg, 30 / 96, 20 / 96, new Map());
+		expect(fallback).toEqual([]);
+		expect(page!.images.size).toBe(0);
+		expect(page!.content.match(/^W n$|h W n$/gm)?.length).toBeGreaterThanOrEqual(2);
 	});
 });

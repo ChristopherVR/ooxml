@@ -236,17 +236,21 @@ function pictureIn(element: Element, resolve: CollectContext['resolve']): Elemen
 	return undefined;
 }
 
-/** The outline of a clip path's single shape, or `undefined` for anything else. */
+/** The outline of a clip path's single shape and its place, or `undefined` for anything else. */
 function clipOutline(
 	element: Element,
 	resolve: CollectContext['resolve'],
-): PathSegment[] | undefined {
-	const [shape, extra] = childElements(
-		resolve?.(urlId(element.getAttribute('clip-path'))) ?? element,
-	);
+	matrix: readonly number[],
+): { segments: PathSegment[]; matrix: readonly number[] } | undefined {
+	const target = resolve?.(urlId(element.getAttribute('clip-path')));
+	const [shape, extra] = childElements(target ?? element);
 	if (!shape || extra || !element.hasAttribute('clip-path')) return undefined;
 	const d = shape.localName === 'path' ? shape.getAttribute('d') : basicShapePath(shape);
-	return (d && parsePath(d)) || undefined;
+	const segments = d && parsePath(d);
+	if (!segments) return undefined;
+	const place = (from: readonly number[], node = shape) =>
+		parseTransform(node.getAttribute('transform')).reduce<readonly number[]>(compose, from);
+	return { segments, matrix: place(place(matrix, target)) };
 }
 
 /** The shapes and text an element draws, in its own space; `false` for see-through pictures. */
@@ -267,14 +271,14 @@ export function collect(
 	// The root's own opacity is in the caller's `opacity` already.
 	const own = depth ? alpha * number(element.getAttribute('opacity'), 1) : alpha;
 	const picture = pictureIn(element, resolve);
-	const outline = (segments: PathSegment[]) => {
-		into.parts.push({ segments, fill: 'nonzero', matrix });
+	const outline = (segments: PathSegment[], at = matrix) => {
+		into.parts.push({ segments, fill: 'nonzero', matrix: at });
 		return into.paints.push({ fill: 'other', stroke: undefined }) > 0;
 	};
 	if (name === 'g' && resolve && picture) {
 		// A picture fill covers the outline it is clipped to.
-		const segments = clipOutline(element, resolve);
-		if (segments) return outline(segments);
+		const clip = clipOutline(element, resolve, matrix);
+		if (clip) return outline(clip.segments, clip.matrix);
 	}
 	// What repeats a picture is as see-through as the picture.
 	if (picture && name !== 'g') {

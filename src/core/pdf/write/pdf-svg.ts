@@ -8,7 +8,7 @@
 import type { PdfFontSet } from './pdf-embedded-font';
 import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
-import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
+import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
@@ -29,6 +29,7 @@ import {
 	repeatedId,
 	type CollectContext,
 } from './pdf-svg-shadow';
+import { svgClipSteps, type SvgClipSource } from './pdf-svg-clip';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
 	hrefOf,
@@ -248,8 +249,16 @@ class Converter {
 		this.#nodes += paint?.regions.length ?? 0;
 		return paint;
 	}
-	walk(element: Element, alpha: number): void {
+	#visit(): void {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
+	}
+	readonly #clips: SvgClipSource = {
+		byId: (id) => this.#byId(id),
+		paths: () => this.allowPathClip,
+		visit: () => this.#visit(),
+	};
+	walk(element: Element, alpha: number): void {
+		this.#visit();
 		const name = element.localName;
 		if (SKIPPED.has(name) || element.getAttribute('display') === 'none') return;
 		const shadow = element.hasAttribute('data-shadow');
@@ -281,12 +290,12 @@ class Converter {
 		};
 		let opacity = alpha * number(element.getAttribute('opacity'), 1);
 		const transforms = parseTransform(element.getAttribute('transform'));
-		const clip = this.#clip(element);
-		const wrap = transforms.length > 0 || !!clip;
+		const clips = svgClipSteps(element, this.#clips);
+		const wrap = transforms.length > 0 || clips.length > 0;
 		if (wrap) {
 			this.page.save();
 			for (const matrix of transforms) this.page.concat(matrix);
-			clip?.();
+			for (const clip of clips) clip(this.page);
 		}
 		// A blurred shadow group is drawn as its soft silhouette; a drop shadow goes beneath.
 		let painted = soft ? paintSvgShadow(this.page, element, soft, opacity, context) : 'none';
@@ -416,39 +425,6 @@ class Converter {
 				?.getAttribute('radius') ?? null,
 		);
 		return Math.max(0, radius * 2);
-	}
-	#clip(element: Element): (() => void) | undefined {
-		const id = urlId(element.getAttribute('clip-path'));
-		if (!id) return undefined;
-		const target = this.#byId(id);
-		const shapes = target ? childElements(target) : [];
-		const shape = shapes[0];
-		if (
-			target?.localName !== 'clipPath' ||
-			target.getAttribute('clipPathUnits') === 'objectBoundingBox' ||
-			target.hasAttribute('transform') ||
-			shapes.length !== 1 ||
-			!shape ||
-			shape.hasAttribute('transform')
-		)
-			throw new PdfFallback('clip path');
-		if (shape.localName === 'rect')
-			return () => {
-				this.page.rect(
-					number(shape.getAttribute('x')),
-					number(shape.getAttribute('y')),
-					number(shape.getAttribute('width')),
-					number(shape.getAttribute('height')),
-				);
-				this.page.op('W n');
-			};
-		const path = shape.localName === 'path' ? parsePath(shape.getAttribute('d') ?? '') : undefined;
-		if (!path?.length || (!this.allowPathClip && !isRectanglePath(path)))
-			throw new PdfFallback('clip path');
-		return () => {
-			for (const operator of pathOperators(path)) this.page.op(operator);
-			this.page.op(shape.getAttribute('clip-rule') === 'evenodd' ? 'W* n' : 'W n');
-		};
 	}
 	#path(element: Element, d: string, alpha: number): void {
 		const segments = parsePath(d);
