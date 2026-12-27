@@ -141,7 +141,13 @@ describe('limits of custom patterns', () => {
 			.reduce(
 				(sum, { item, pattern }) =>
 					sum +
-					visioShapeSvgBytes(item, images, (font) => getSubstituteFontFamily(font).length, pattern),
+					visioShapeSvgBytes(
+						item,
+						images,
+						(font) => getSubstituteFontFamily(font).length,
+						undefined,
+						pattern,
+					),
 				0,
 			);
 		const notices = model.diagnostics.reduce(

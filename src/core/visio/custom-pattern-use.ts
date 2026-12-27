@@ -1,4 +1,4 @@
-import { visioRenderedGradientStopCount } from './native-gradient-stops';
+import { VisioGradientStopCounter, visioRenderedGradientStopCount } from './native-gradient-stops';
 import type { VisioFillGradient, VisioPage, VisioPatternUse } from './model';
 
 export const LIMITS = ['work', 'paints', 'stops', 'characters'] as const;
@@ -46,13 +46,16 @@ export function patternsFitScene(
 		geometry = shapes,
 		characters = usedBy(pages, 'characters'),
 		stops = usedBy(pages, 'stops');
+	const counter = new VisioGradientStopCounter();
 	const stack = pages.flatMap((page) => page.shapes);
 	while (stack.length) {
 		const shape = stack.pop()!;
 		shapes++;
 		geometry += shape.geometry.length;
 		for (const { path } of shape.geometry) characters += path.length;
-		stops += paintedStops(shape.style.fillGradient) + paintedStops(shape.style.lineGradient);
+		for (const gradient of [shape.style.fillGradient, shape.style.lineGradient])
+			if (gradient)
+				stops += counter.add(gradient, gradient.type === 'regions' ? gradient.regions.length : 1);
 		for (const child of shape.children) stack.push(child);
 	}
 	return (

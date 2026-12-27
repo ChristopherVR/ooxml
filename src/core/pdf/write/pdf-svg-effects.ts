@@ -355,7 +355,7 @@ export function readFadeMask(
 		side('width'),
 		side('height'),
 	];
-	const paint = area[2] > 0 && area[3] > 0 ? gradientPaint(gradient, area) : undefined;
+	const paint = area[2] > 0 && area[3] > 0 ? gradientPaint(gradient, area, resolve) : undefined;
 	if (!paint) return undefined;
 	// An alpha mask shows by the stops' opacity, a luminance one (the SVG default) by brightness too.
 	const alpha = /mask-type\s*:\s*alpha/.test(mask.getAttribute('style') ?? '');

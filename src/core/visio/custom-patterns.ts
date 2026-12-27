@@ -31,6 +31,7 @@ import type { VisioGeometry, VisioPage, VisioPatternUse, VisioShape } from './mo
 import type { ShapeContext } from './shapes';
 import type { Cells, Report } from './sheet';
 import { startsScene } from './scene-3d';
+import { VisioGradientStopCounter } from './native-gradient-stops';
 import { visioShapeSvgBytes } from './ui/svg-estimate';
 import { visioHidesMembers } from './visibility';
 
@@ -55,6 +56,7 @@ const MAX_NOTICES = 1000;
 function plainBytes(page: VisioPage, patterned = 0): number {
 	let bytes = Math.min(patterned, MAX_NOTICES) * NOTICE;
 	const images = new Map<Uint8Array, Set<string>>();
+	const stopCounter = new VisioGradientStopCounter();
 	const fonts = new Map<string, number>();
 	const fontLength = (family: string) => {
 		let length = fonts.get(family);
@@ -65,7 +67,7 @@ function plainBytes(page: VisioPage, patterned = 0): number {
 	while (stack.length) {
 		const shape = stack.pop()!;
 		if (shape.hidden && visioHidesMembers(shape)) continue;
-		bytes += visioShapeSvgBytes(shape, images, fontLength);
+		bytes += visioShapeSvgBytes(shape, images, fontLength, stopCounter);
 		for (const child of shape.children) stack.push(child);
 	}
 	return bytes;

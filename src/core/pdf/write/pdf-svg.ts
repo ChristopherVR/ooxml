@@ -11,7 +11,13 @@ import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
-import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
+import {
+	gradientPaint,
+	gradientStops,
+	isGradient,
+	pathBounds,
+	type GradientPaint,
+} from './pdf-svg-gradient';
 import type { SvgLetters, SvgRegions } from './pdf-svg-on-demand';
 import type { RegionPaint } from './pdf-svg-regions';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
@@ -213,7 +219,7 @@ class Converter {
 		const target = this.#byId(id);
 		if (isGradient(target)) {
 			if (gradient) {
-				const paint = gradientPaint(target, bounds);
+				const paint = gradientPaint(target, bounds, this.#byId);
 				if (paint) {
 					if (paint.variableOpacity && !paint.shading.opacityMask)
 						this.degraded.add('gradientOpacityAveraged');
@@ -221,7 +227,7 @@ class Converter {
 					return paint;
 				}
 			}
-			const stops = childElements(target).filter((child) => child.localName === 'stop');
+			const stops = gradientStops(target, this.#byId);
 			const stop = stops[Math.floor(stops.length / 2)];
 			this.degraded.add(gradient ? 'gradientFlatFill' : 'gradientOutlineFlat');
 			if (!stop) return null;
@@ -240,7 +246,7 @@ class Converter {
 		const target = this.#byId(urlId(value));
 		// A tile has no room for a pattern of its own, and a glow has one colour.
 		if (!this.allowPatterns || this.#glow !== undefined || !isGradient(target)) return undefined;
-		const paint = gradientPaint(target, bounds);
+		const paint = gradientPaint(target, bounds, this.#byId);
 		if (!paint) return undefined;
 		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 		// Differing stop opacities go into the mask the outline is seen through (see `#path`).

@@ -46,6 +46,8 @@ export {
 	visioRenderedGradientStops,
 	visioStrokeGradient,
 	visioRenderedGradientStopCount,
+	VisioGradientStopCounter,
+	visioSampledStopsKey,
 } from '../native-gradient-stops';
 
 export * from './rotation-preview';

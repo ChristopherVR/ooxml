@@ -87,6 +87,15 @@ describe('page drawing coordinates to paper inches', () => {
 			start: [0, 1],
 			end: [1, 1],
 			boundingBoxAngle: -30,
+			bounds: [2, 4, 6, 8],
+			stops: [],
+		};
+		child.style.lineGradient = {
+			type: 'radial',
+			coordinateSpace: 'local',
+			center: [2, 4],
+			radius: 6,
+			radiusY: 8,
 			stops: [],
 		};
 		const fontSize = child.text.fontSize;
@@ -98,7 +107,9 @@ describe('page drawing coordinates to paper inches', () => {
 			start: [0, 1],
 			end: [1, 1],
 			boundingBoxAngle: -30,
+			bounds: [1, 2, 3, 4],
 		});
+		expect(child.style.lineGradient).toMatchObject({ center: [1, 2], radius: 3, radiusY: 4 });
 		expect(parent.image).not.toBe(image);
 		expect(child.image).not.toBe(image);
 		expect(child.image).toMatchObject({ x: 1, y: 2, width: 3, height: 4 });

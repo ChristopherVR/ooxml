@@ -47,6 +47,25 @@ describe('native opaque gradient sampling', () => {
 		expect(scaled.start[0]).toBeCloseTo(0.15);
 		expect(scaled.start[1]).toBeCloseTo(1.35);
 	});
+	it('leaves out the width of a line that spans its outline alone', () => {
+		const straight: VisioLinearGradient = { ...paint(), start: [1, 0], end: [3, 0] };
+		expect(visioStrokeGradient(straight, 0.2)).toMatchObject({ start: [0.9, 0], end: [3.1, 0] });
+		expect(visioStrokeGradient({ ...straight, inside: true }, 0.2)).toMatchObject(straight);
+		const slanted = visioStrokeGradient(
+			{
+				...paint(),
+				start: [0, 1],
+				end: [1, 1],
+				boundingBoxAngle: -45,
+				bounds: [0, 0, 4, 2],
+				inside: true,
+			},
+			0.2,
+		);
+		if (slanted?.type !== 'linear') throw new Error('Expected linear stroke paint.');
+		expect(slanted.start[0]).toBeCloseTo(0.5);
+		expect(slanted.end[0]).toBeCloseTo(3.5);
+	});
 	it('retains source stops and uses the observed brighter quarter colors', () => {
 		const original = paint(),
 			stops = visioRenderedGradientStops(original);
@@ -87,9 +106,17 @@ describe('native opaque gradient sampling', () => {
 		shape.style.fillGradient = paint();
 		model.pages = [model.pages[0]!];
 		expect(visioRenderedGradientStopCount(shape.style.fillGradient)).toBe(256);
-		model.pages[0]!.shapes = Array.from({ length: 390 }, (_, id) => ({ ...shape, id: String(id) }));
+		// Shapes with the same two colors share one list; every other pair needs its own.
+		const colored = (id: number, pair: number) => {
+			const fillGradient = paint();
+			fillGradient.stops[0]!.color = `#${pair.toString(16).padStart(6, '0')}`;
+			return { ...shape, id: String(id), style: { ...shape.style, fillGradient } };
+		};
+		model.pages[0]!.shapes = Array.from({ length: 5000 }, (_, id) => colored(id, 0));
 		assertViewableDocument(model);
-		model.pages[0]!.shapes.push({ ...shape, id: 'over-budget' });
+		model.pages[0]!.shapes = Array.from({ length: 389 }, (_, id) => colored(id, id));
+		assertViewableDocument(model);
+		model.pages[0]!.shapes.push(colored(389, 389));
 		expect(() => assertViewableDocument(model)).toThrow('gradient stop limits');
 		model.pages[0]!.shapes = [shape];
 		shape.style.fillGradient.stops[0]!.opacity = 0.5;

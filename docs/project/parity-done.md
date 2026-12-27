@@ -5669,6 +5669,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       recorded from Visio 16 by `record-visio-fills-shadows.ps1`; `shadow.test.ts`;
       `render-shadow.test.ts`.
 
+- [x] **P2** The area and the turning of Visio gradients, and hatch shadows. A gradient spans the
+      outline of the sections Visio counts for it, not the size of the shape: other ones for saved,
+      classic and line gradients, and other ones again for a line beside a fill gradient. A linear or
+      radial gradient that does not turn with its shape stays upright on the page, also in turned,
+      mirrored and nested groups and after an edit turns them. Only the lines of a hatch cast a
+      shadow, in its color, on screen and in SVG and PDF. Equal gradients are written once, in a PDF
+      too. Evidence: `gradient-area-native.test.ts` with `gradient-area-native.json` and
+      `gradient-sections-native.json`, `shadow-hatch-native.test.ts`, `shared-gradients-native.test.ts`,
+      all recorded from Visio 16; `pdf-svg-gradient.test.ts`; the security corpus cases in
+      `shared-gradients.ts` (2026-12-28).
+
 - [x] **P1** Visio groups with stencil lines and bent connectors. Lines computed from their two ends
       are grouped, and turned or flipped groups that hold right-angle or curved connectors, labels
       or stencil lines are ungrouped as Visio 16 does it. Evidence:

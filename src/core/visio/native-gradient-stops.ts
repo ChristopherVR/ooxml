@@ -28,32 +28,63 @@ export function visioRenderedGradientStops(paint: VisioGradientPaint): VisioGrad
 	return sigmaGradientStops(paint.stops)!;
 }
 
+/**
+ * Counts the stops a drawing's gradients are written with. The renderer writes a sampled list once
+ * and lets every gradient with the same two colors refer to it; saved stops stay in each gradient.
+ */
+export class VisioGradientStopCounter {
+	#sampled = new Set<string>();
+	/** Stops to add for `instances` gradients painting with `paint`. A reference counts as one. */
+	add(paint: VisioGradientPaint, instances: number): number {
+		if (paint.interpolation !== 'sigma-gamma22') return paint.stops.length * instances;
+		return this.addSampled(paint) + instances;
+	}
+	/** Stops of the sampled list `paint` needs; 0 when it has none or an earlier paint wrote it. */
+	addSampled(paint: VisioGradientPaint): number {
+		if (paint.interpolation !== 'sigma-gamma22') return 0;
+		const key = visioSampledStopsKey(paint);
+		if (this.#sampled.has(key)) return 0;
+		this.#sampled.add(key);
+		return visioRenderedGradientStopCount(paint);
+	}
+}
+
+/** The same for all paints that sample the same two colors. */
+export function visioSampledStopsKey(paint: VisioGradientPaint): string {
+	return paint.stops.map((stop) => stop.color.toLowerCase()).join('|');
+}
+
 /** Native raster stroke paint projects through physical bounds including line width. */
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
 	lineWidth: number,
+	/** The shape's size, for a gradient that does not say what it spans. */
 	size?: readonly [number, number],
 ): VisioFillGradient | undefined {
 	let gradient = source;
-	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && size) {
-		const { boundingBoxAngle, ...physical } = gradient;
+	const margin = gradient?.type === 'linear' && gradient.inside ? 0 : lineWidth / 2;
+	const spanned =
+		gradient?.type === 'linear' ? (gradient.bounds ?? (size && [0, 0, ...size])) : undefined;
+	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && spanned) {
+		const { boundingBoxAngle, bounds: _, ...physical } = gradient;
+		const [x, y, width, height] = spanned;
+		const [left, bottom] = [x! - margin, y! - margin];
 		const endpoints = linearGradientEndpoints(
-			size[0] + lineWidth,
-			size[1] + lineWidth,
+			width! + 2 * margin,
+			height! + 2 * margin,
 			-boundingBoxAngle * 60_000,
 		);
 		return {
 			...physical,
-			start: [endpoints.start[0] - lineWidth / 2, endpoints.start[1] - lineWidth / 2],
-			end: [endpoints.end[0] - lineWidth / 2, endpoints.end[1] - lineWidth / 2],
+			start: [endpoints.start[0] + left, endpoints.start[1] + bottom],
+			end: [endpoints.end[0] + left, endpoints.end[1] + bottom],
 		};
 	}
 	if (gradient?.type === 'linear' && gradient.boundingBoxAngle === undefined) {
 		// Native stroke paint spans the stroke's outer bounds, including its physical half-width.
 		const dx = gradient.end[0] - gradient.start[0],
 			dy = gradient.end[1] - gradient.start[1],
-			length = Math.hypot(dx, dy),
-			margin = lineWidth / 2;
+			length = Math.hypot(dx, dy);
 		if (length > 0)
 			gradient = {
 				...gradient,

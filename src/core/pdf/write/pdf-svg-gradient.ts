@@ -7,7 +7,7 @@ import type { PdfSceneMatrix } from './pdf-scene-model';
 import type { PdfShading } from './pdf-vector';
 import type { PathSegment } from './pdf-path';
 import { childElements } from './pdf-svg-dom';
-import { number, parseColor, parseTransform } from './pdf-svg-style';
+import { hrefOf, number, parseColor, parseTransform } from './pdf-svg-style';
 
 export interface GradientPaint {
 	shading: PdfShading;
@@ -56,14 +56,52 @@ function length(value: string | null, fallback: number, bbox: boolean): number {
 	return value.trim().endsWith('%') && bbox ? parsed / 100 : parsed;
 }
 
+/** Finds an element of the drawing by its id. */
+export type ElementLookup = (id: string | undefined) => Element | undefined;
+
+/** Links followed from one gradient to the next. No Office drawing needs more than one. */
+const MAX_LINKS = 16;
+
+/** A gradient and those its `href` leads to, nearest first. A loop or a longer chain leads nowhere. */
+function linkedGradients(gradient: Element, resolve: ElementLookup): Element[] {
+	const chain = [gradient];
+	for (;;) {
+		const href = hrefOf(chain.at(-1)!);
+		const next = href?.startsWith('#') ? resolve(href.slice(1)) : undefined;
+		if (!isGradient(next)) return chain;
+		if (chain.includes(next) || chain.length > MAX_LINKS) return [gradient];
+		chain.push(next);
+	}
+}
+
+const ownStops = (gradient: Element) =>
+	childElements(gradient).filter((child) => child.localName === 'stop');
+
+/** The stops of a gradient: its own or, without any, those of the gradient its `href` names. */
+export function gradientStops(gradient: Element, resolve: ElementLookup): Element[] {
+	for (const source of linkedGradients(gradient, resolve)) {
+		const stops = ownStops(source);
+		if (stops.length) return stops;
+	}
+	return [];
+}
+
 /** The gradient as a shading for a path with `bounds`; `undefined` when it cannot be drawn. */
 export function gradientPaint(
 	gradient: Element,
 	bounds: [number, number, number, number] | undefined,
+	resolve: ElementLookup,
 ): GradientPaint | undefined {
-	const units = gradient.getAttribute('gradientUnits') !== 'userSpaceOnUse';
-	const stops = childElements(gradient)
-		.filter((child) => child.localName === 'stop')
+	const chain = linkedGradients(gradient, resolve);
+	// What a gradient leaves out it takes from the one it links to; its place only from its own kind.
+	const shared = (name: string) =>
+		chain.find((link) => link.hasAttribute(name))?.getAttribute(name) ?? null;
+	const place = (name: string) =>
+		chain
+			.find((link) => link.localName === gradient.localName && link.hasAttribute(name))
+			?.getAttribute(name) ?? null;
+	const units = shared('gradientUnits') !== 'userSpaceOnUse';
+	const stops = gradientStops(gradient, resolve)
 		.map((stop) => {
 			const raw = stop.getAttribute('offset') ?? '0';
 			const offset = raw.trim().endsWith('%') ? number(raw) / 100 : number(raw);
@@ -89,30 +127,30 @@ export function gradientPaint(
 		if (!bounds || !(bounds[2] > 0) || !(bounds[3] > 0)) return undefined;
 		matrices.push([bounds[2], 0, 0, bounds[3], bounds[0], bounds[1]]);
 	}
-	matrices.push(...parseTransform(gradient.getAttribute('gradientTransform')));
+	matrices.push(...parseTransform(shared('gradientTransform')));
 	const opacities = stops.map((stop) => stop.a);
 	const shading: PdfShading =
 		gradient.localName === 'linearGradient'
 			? {
 					kind: 'axial',
 					coords: [
-						length(gradient.getAttribute('x1'), 0, units),
-						length(gradient.getAttribute('y1'), 0, units),
-						length(gradient.getAttribute('x2'), units ? 1 : 0, units),
-						length(gradient.getAttribute('y2'), 0, units),
+						length(place('x1'), 0, units),
+						length(place('y1'), 0, units),
+						length(place('x2'), units ? 1 : 0, units),
+						length(place('y2'), 0, units),
 					],
 					stops,
 				}
 			: (() => {
-					const cx = length(gradient.getAttribute('cx'), units ? 0.5 : 0, units);
-					const cy = length(gradient.getAttribute('cy'), units ? 0.5 : 0, units);
-					const r = length(gradient.getAttribute('r'), units ? 0.5 : 0, units);
+					const cx = length(place('cx'), units ? 0.5 : 0, units);
+					const cy = length(place('cy'), units ? 0.5 : 0, units);
+					const r = length(place('r'), units ? 0.5 : 0, units);
 					return {
 						kind: 'radial' as const,
 						coords: [
-							length(gradient.getAttribute('fx'), cx, units),
-							length(gradient.getAttribute('fy'), cy, units),
-							length(gradient.getAttribute('fr'), 0, units),
+							length(place('fx'), cx, units),
+							length(place('fy'), cy, units),
+							length(place('fr'), 0, units),
 							cx,
 							cy,
 							r,
@@ -124,7 +162,7 @@ export function gradientPaint(
 	const variableOpacity = opacities.some((value) => value !== opacities[0]);
 	if (variableOpacity && bounds && bounds[2] > 0 && bounds[3] > 0)
 		shading.opacityMask = { bounds, matrices };
-	const spread = gradient.getAttribute('spreadMethod');
+	const spread = shared('spreadMethod');
 	return {
 		shading,
 		matrices,

@@ -1,6 +1,9 @@
 import type { VisioShape, VisioStyle } from '../model';
 import { visioHidesMembers } from '../visibility';
-import { visioRenderedGradientStopCount } from '../native-gradient-stops';
+import {
+	visioRenderedGradientStopCount,
+	type VisioGradientStopCounter,
+} from '../native-gradient-stops';
 import { inspectForeignVectorResource } from './foreign-vector-budget';
 import { visioGradientInstances } from './gradient-details';
 
@@ -37,11 +40,13 @@ const pathBytes = (path: string): number => path.length * (/[^\w .,+-]/.test(pat
 
 /**
  * The most bytes the outlines of a shape take, with the gradients and hatch they are painted with,
- * when their path data is written `copies` times.
+ * when their path data is written `copies` times. `stopCounter` counts the colors sampled for a
+ * gradient once for all outlines that share them.
  */
 export function visioOutlineSvgBytes(
 	style: VisioStyle,
 	outlines: readonly { path: string }[],
+	stopCounter?: VisioGradientStopCounter,
 	copies = PATTERN_COPIES,
 ): number {
 	let bytes = 0;
@@ -49,9 +54,13 @@ export function visioOutlineSvgBytes(
 		bytes += 4096 + pathBytes(path) * copies + style.lineColor.length * 24 + style.fill.length * 6;
 	for (const gradient of [style.fillGradient, style.lineGradient]) {
 		if (!gradient) continue;
-		let stops = (visioRenderedGradientStopCount(gradient) - gradient.stops.length) * (256 + 7 * 6);
+		const instances = visioGradientInstances(gradient);
+		const sampled = stopCounter
+			? stopCounter.addSampled(gradient)
+			: instances * (visioRenderedGradientStopCount(gradient) - gradient.stops.length);
+		let stops = 0;
 		for (const stop of gradient.stops) stops += 256 + stop.color.length * 6;
-		bytes += visioGradientInstances(gradient) * (1024 + stops);
+		bytes += instances * (1024 + stops) + sampled * (256 + 7 * 6);
 	}
 	if (style.fillPattern) bytes += 1536 + 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3);
 	return bytes;
@@ -67,6 +76,7 @@ export function visioShapeSvgBytes(
 	shape: VisioShape,
 	images: Map<Uint8Array, Set<string>>,
 	fontLength: (family: string) => number,
+	stopCounter?: VisioGradientStopCounter,
 	pattern = false,
 ): number {
 	// A group its layers hide still places the members that show.
@@ -75,7 +85,7 @@ export function visioShapeSvgBytes(
 	const copies = pattern ? PATTERN_COPIES : pathCopies(shape);
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
-	bytes += visioOutlineSvgBytes(style, shape.geometry, copies);
+	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter, copies);
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
 	bytes += pathBytes(shape.pictureClip ?? '') * copies;
 	if (shape.image) {

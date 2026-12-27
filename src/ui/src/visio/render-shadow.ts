@@ -6,6 +6,7 @@ import {
 	invertVisioTransform,
 	placedShadow,
 	shadowGradient,
+	shadowHatch,
 	moveVisioBox,
 	visioShadowCast,
 	turnMatrix,
@@ -77,7 +78,15 @@ function silhouettes(
 	const fillGradient = shadowGradient(style.fillGradient, color);
 	const lineGradient = shadowGradient(style.lineGradient, color);
 	const page = [defs, resources, world, pageHeight] as const;
-	const fill = fillGradient ? fillPaint({ fill: color, fillGradient }, ...page) : color;
+	// The lines of a hatch cast the shadow, not the gaps between them.
+	const hatch = shadowHatch(style, color);
+	const fill = hatch
+		? fillPaint({ fill: color, fillPattern: hatch.tile }, ...page)
+		: fillGradient
+			? fillPaint({ fill: color, fillGradient }, ...page)
+			: color;
+	// The tile of a hatch is see-through by itself.
+	const fillStrength = hatch ? 1 : cast.fill;
 	const line = lineGradient
 		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, [shape.width, shape.height])
 		: color;
@@ -96,6 +105,7 @@ function silhouettes(
 			const rule = source.getAttribute('fill-rule');
 			if (withFill && rule) path.setAttribute('fill-rule', rule);
 			path.setAttribute('fill', withFill ? (repeat ? color : fill) : 'none');
+			if (withFill && hatch && !repeat) path.setAttribute('data-even-fill', hatch.even);
 			path.setAttribute('stroke', withLine ? (repeat ? color : line) : 'none');
 			if (opacity < 1) path.setAttribute('opacity', String(opacity));
 			if (withLine)
@@ -112,9 +122,9 @@ function silhouettes(
 		};
 		if (repeat) {
 			if (filled || stroked) add(filled, stroked, cast.line);
-		} else if (filled && stroked && cast.fill === cast.line) add(true, true, cast.fill);
+		} else if (filled && stroked && fillStrength === cast.line) add(true, true, fillStrength);
 		else {
-			if (filled) add(true, false, cast.fill);
+			if (filled) add(true, false, fillStrength);
 			if (stroked) add(false, true, cast.line);
 		}
 	}

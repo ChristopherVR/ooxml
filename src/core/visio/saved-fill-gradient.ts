@@ -1,4 +1,7 @@
-import type { VisioFillGradient, VisioLinearGradient, VisioGeometry } from './model';
+import type { VisioFillGradient, VisioLinearGradient, VisioGeometry, VisioMatrix } from './model';
+import { IDENTITY_AFFINE } from '../geometry/affine';
+import { invertAffine } from '../geometry/affine-point';
+import { placeGradient, visioGradientArea } from './gradient-area';
 import { pathFillGradient } from './path-fill-gradient';
 import { radialFillGradient } from './radial-fill-gradient';
 import { regionFillGradient } from './region-fill-gradient';
@@ -8,21 +11,26 @@ import { canUseVisioSigmaInterpolation } from './native-gradient-stops';
 
 /**
  * Saved ShapeSheet gradients use radians and normalized [0,1] stop values.
- * Only complete local, shape-rotating caches with supported geometry are accepted. Theme and
+ * Only complete local caches with supported geometry are accepted. A direction and a turning with the
+ * shape that are saved nowhere have Visio's defaults, 0 and 1. Theme and
  * root-style substitution happen before this function; missing caches are not
  * inferred from formulas, legacy pattern numbers, or an unrelated theme.
+ * A gradient that does not turn with its shape keeps its direction on the page, whatever turns or
+ * mirrors the shape or the groups it is in (`toPage`), and spans the upright bounds of the outline
+ * there. Its geometry is given in the shape's own coordinates all the same.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/fill-gradient-section
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/e19c498a-5277-4add-9953-8b85cb2af250
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/64030657-ec1c-4bcd-adbb-701bb24004fa
  */
 export function savedShapeGradient(
 	sheet: Sheet,
-	width: number,
-	height: number,
+	shapeWidth: number,
+	shapeHeight: number,
 	resolveColor: (cells: Cells) => string,
 	report: Report,
 	geometry: readonly VisioGeometry[] = [],
 	paint: 'Fill' | 'Line' = 'Fill',
+	toPage: VisioMatrix = IDENTITY_AFFINE,
 ): VisioFillGradient | undefined {
 	const cells = sheet.cells;
 	if (number(cells, `${paint}GradientEnabled`, NaN) !== 1) return undefined;
@@ -45,12 +53,23 @@ export function savedShapeGradient(
 		return undefined;
 	};
 	const angle = number(cells, `${paint}GradientAngle`, NaN);
-	const direction = number(cells, `${paint}GradientDir`, NaN);
+	const saved = (name: string, fallback: number) =>
+		number(cells, name, paint === 'Fill' && !cells.has(name) ? fallback : NaN);
+	const direction = saved(`${paint}GradientDir`, 0);
+	const turns = saved('RotateGradientWithShape', 1);
 	const wrapped = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 	// Native raster paint uses physical projection. Stroke descriptors retain
 	// normalized angles until the renderer supplies the physical line-width margin.
 	const quarter = Math.round(wrapped / (Math.PI / 2));
 	const orthogonal = Math.abs(wrapped - quarter * (Math.PI / 2)) < 1e-12;
+	// A gradient along a line turns with it all the same, and direction 13 follows the outline.
+	const turn = paint === 'Fill' && turns === 0 && direction !== 13 ? turnOf(toPage) : undefined;
+	const back = turn && invertAffine(turn);
+	// Next to a fill gradient, a line gradient leaves out the sections without a line and its width.
+	const beside = paint === 'Line' && number(cells, 'FillGradientEnabled', 0) === 1;
+	const sections = paint === 'Fill' ? 'fill' : beside ? 'stroke' : 'all';
+	const area = visioGradientArea(geometry, sections, shapeWidth, shapeHeight, turn),
+		{ width, height } = area;
 	if (
 		!Number.isFinite(width) ||
 		!Number.isFinite(height) ||
@@ -62,7 +81,8 @@ export function savedShapeGradient(
 		direction < 0 ||
 		direction > 13 ||
 		(paint === 'Line' && direction !== 0) ||
-		number(cells, 'RotateGradientWithShape', NaN) !== 1 ||
+		![0, 1].includes(turns) ||
+		(turn && (direction >= 8 || !back)) ||
 		number(cells, 'UseGroupGradient', NaN) !== 0
 	)
 		return reject();
@@ -90,7 +110,7 @@ export function savedShapeGradient(
 		if (!color) return reject();
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
-	const gradient: VisioFillGradient | undefined =
+	const shaped: VisioFillGradient | undefined =
 		direction === 13
 			? pathFillGradient(geometry, width, height, stops)
 			: direction >= 8
@@ -109,12 +129,21 @@ export function savedShapeGradient(
 										start: [0, 1] as const,
 										end: [1, 1] as const,
 										boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
+										bounds: [area.x, area.y, width, height] as const,
 									}),
+							...(beside && width > 0 && height > 0 && { inside: true }),
 							stops,
 						};
-	if (!gradient) return reject();
+	if (!shaped) return reject();
+	const gradient = placeGradient(shaped, area, back);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;
+}
+
+/** Where a shape is turned to on the page, without its place; undefined when it is not. */
+function turnOf([a, b, c, d]: VisioMatrix): VisioMatrix | undefined {
+	const same = [a - 1, b, c, d - 1].every((value) => Math.abs(value) < 1e-9);
+	return same ? undefined : [a, b, c, d, 0, 0];
 }
 
 /**

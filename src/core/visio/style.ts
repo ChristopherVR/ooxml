@@ -1,4 +1,5 @@
 import { editableTextFieldIndices } from './text-field-editability';
+import { ellipticalGradient, placeGradient, visioGradientArea } from './gradient-area';
 import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
@@ -29,7 +30,14 @@ import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
 import { decodeVisioPlainText } from './plain-text';
-import type { VisioStyle, VisioText, VisioTextField, VisioTextRun, VisioGeometry } from './model';
+import type {
+	VisioGeometry,
+	VisioMatrix,
+	VisioStyle,
+	VisioText,
+	VisioTextField,
+	VisioTextRun,
+} from './model';
 import { transform } from './geometry';
 import { number, sectionRows, type Cells, type Report, type Sheet } from './sheet';
 
@@ -90,6 +98,8 @@ export function shapeStyle(
 	width = number(sheet.cells, 'Width', 1),
 	height = number(sheet.cells, 'Height', 1),
 	geometry: readonly VisioGeometry[] = [],
+	/** From the shape to the page, through all groups it is in. */
+	toPage?: VisioMatrix,
 ): VisioStyle {
 	const cells = sheet.cells,
 		pattern = number(cells, 'FillPattern', 1, report);
@@ -102,11 +112,25 @@ export function shapeStyle(
 		(stops) => color(stops, 'GradientStopColor', '', resources, report),
 		report,
 		geometry,
+		'Fill',
+		toPage,
 	);
+	// The classic gradients are the fill patterns 25 to 40. They span the sections without a fill too;
+	// only the rectangular ones, which are drawn in the bounds of the fill, do not.
+	const area =
+		!savedGradient && pattern >= 25 && pattern <= 40
+			? visioGradientArea(geometry, 'all', width, height)
+			: undefined;
 	const legacyGradient = savedGradient
 		? undefined
-		: legacyFillGradient(cells, width, height, (name) => color(cells, name, '', resources, report));
-	const fillGradient = savedGradient ?? legacyGradient;
+		: legacyFillGradient(cells, area?.width ?? width, area?.height ?? height, (name) =>
+				color(cells, name, '', resources, report),
+			);
+	const fillGradient =
+		savedGradient ??
+		(legacyGradient && area
+			? ellipticalGradient(placeGradient(legacyGradient, area), area)
+			: legacyGradient);
 	const onlyStop =
 		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
 	const unfilled =

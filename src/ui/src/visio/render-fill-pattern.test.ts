@@ -28,7 +28,11 @@ it('renders triangle regions through shared gradient stops and captures immutabl
 	const live = renderPage(document, document.pages[0]!);
 	expect(live.svg.querySelectorAll('pattern path')).toHaveLength(4);
 	expect(live.svg.querySelectorAll('linearGradient stop')).toHaveLength(8);
-	expect(live.svg.querySelector('pattern')!.getAttribute('patternTransform')).toBe('scale(1 -1)');
+	// The tile fills the box of the outline wherever that is: no turn about the origin of the page.
+	expect(live.svg.querySelector('pattern')!.hasAttribute('patternTransform')).toBe(false);
+	expect(live.svg.querySelectorAll('pattern path')[2]!.getAttribute('d')).toBe(
+		'M 0.5 0.5 L 0 1 L 1 1 z',
+	);
 	const snapshot = createPrintSnapshot(document, { pageIndices: [0] });
 	const paint = document.pages[0]!.shapes[0]!.style.fillGradient!;
 	if (paint.type !== 'regions') throw new Error('Expected region fill.');

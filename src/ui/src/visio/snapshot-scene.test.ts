@@ -17,6 +17,8 @@ function scene() {
 		start: [0, 0],
 		end: [1, 1],
 		boundingBoxAngle: -30,
+		bounds: [0, 0, 2, 1],
+		inside: true,
 		stops: [
 			{ offset: 0, color: '#000', opacity: 1 },
 			{ offset: 1, color: '#fff', opacity: 0.5 },

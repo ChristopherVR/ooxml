@@ -87,6 +87,10 @@ export interface VisioLinearGradient extends VisioGradientPaint {
 	end: readonly [number, number];
 	/** Rotation in local y-up degrees around the normalized bounding-box center. */
 	boundingBoxAngle?: number;
+	/** With boundingBoxAngle: what a line gradient spans without the line's width, in local inches. */
+	bounds?: readonly [x: number, y: number, width: number, height: number];
+	/** A line gradient that spans the outline alone, not the width of the line around it. */
+	inside?: boolean;
 }
 export interface VisioRadialGradient extends VisioGradientPaint {
 	type: 'radial';
@@ -95,6 +99,8 @@ export interface VisioRadialGradient extends VisioGradientPaint {
 	radius: number;
 	/** Absent uses normalized bounds; local uses y-up inches and a circular radius. */
 	coordinateSpace?: 'local';
+	/** The radius along y when it differs, for local coordinates. */
+	radiusY?: number;
 }
 export interface VisioGradientRegion {
 	/** Normalized local y-up triangle vertices; endpoint space comes from the owning paint. */

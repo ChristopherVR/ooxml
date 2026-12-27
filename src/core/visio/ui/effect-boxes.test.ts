@@ -9,6 +9,7 @@ import {
 	drawnBoxes,
 	placedShadow,
 	shadowGradient,
+	shadowHatch,
 	type MeasuredShape,
 } from './effect-boxes';
 
@@ -73,6 +74,20 @@ describe('what a shadow needs', () => {
 		expect(turned[1] * x + turned[3] * y).toBeCloseTo(-0.25, 9);
 		expect(blur).toBeCloseTo(0.2, 9);
 		expect(placedShadow([1, 0, 0, 0, 0, 0], shadow)).toBeUndefined();
+	});
+	it('keeps the hatch of a shadow, with the opacity it has on average', () => {
+		const style = (front: number, back: number) =>
+			({
+				fillPattern: {},
+				fillPatternIndex: 6,
+				fillForegroundOpacity: front,
+				fillBackgroundOpacity: back,
+			}) as unknown as Parameters<typeof shadowHatch>[0];
+		// One row in eight, or the seven others.
+		expect(shadowHatch(style(1, 0), '#c00000')!.even).toBe('#c0000020');
+		expect(shadowHatch(style(0, 1), '#c00000')!.even).toBe('#c00000df');
+		expect(shadowHatch(style(0.5, 0.5), '#c00000')).toBeUndefined();
+		expect(shadowHatch({ ...style(1, 0), fillPatternIndex: 254 }, '#c00000')).toBeUndefined();
 	});
 	it('keeps the strength of a gradient in one colour', () => {
 		const gradient = {
