@@ -3,7 +3,7 @@ import { keptAlternates } from './alternate-text';
 import { writeRuby } from './ruby';
 import { orderChildren, RPR_ORDER } from './element-order';
 import { checkedTextEffects } from './text-effect-data';
-import { writeTextEffects } from './text-effects';
+import { writeTextEffects } from './write-text-effects';
 import type { ParagraphStyleCatalog, TextRun } from './model';
 import { first, importElement, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { writeBorderSide } from './table-defaults';

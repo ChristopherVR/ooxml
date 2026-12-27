@@ -1,11 +1,16 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import type { Block, Note, TextRun } from './model';
+import type { Block, InlineImage, Note, TextRun } from './model';
 import { cellSourceBlocks } from './cell-blocks';
 import { mapBlockParagraphsDeep } from './document-paragraphs';
-import { setDrawingWrap } from './drawing-wrap';
 import { children, getW, parseXml, type XmlElement } from './xml';
 
 const skippedTypes = new Set(['separator', 'continuationSeparator']);
+
+/** `setDrawingWrap(image, 'inline')`, without the commands of `drawing-wrap.ts` in the loader. */
+function inLine({ anchored: _anchored, placement, ...image }: InlineImage): InlineImage {
+	const effectExtentPx = placement?.effectExtentPx;
+	return { ...image, ...(effectExtentPx && { inlineEffectExtentPx: effectExtentPx }) };
+}
 
 /**
  * Word lays a floating picture of a note out in line with the note's text, wherever its anchor would
@@ -19,7 +24,7 @@ function drawingsInLine(blocks: Block[]): Block[] {
 			? {
 					...paragraph,
 					runs: paragraph.runs.map((run) =>
-						floats(run) ? { ...run, image: setDrawingWrap(run.image!, 'inline') } : run,
+						floats(run) ? { ...run, image: inLine(run.image!) } : run,
 					),
 				}
 			: paragraph,

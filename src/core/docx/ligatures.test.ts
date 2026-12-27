@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, resolveRunFormatting, type Ligatures } from './index';
 import { LIGATURE_VALUES, WORD_2010_NS } from './ligatures';
-import { writeTextEffects } from './text-effects';
+import { writeTextEffects } from './write-text-effects';
 import { parseXml, WORD_NS } from './xml';
 import { runHasUnknownProperties } from './write-run-validation';
 import { parseRunProperties } from './run-properties';
