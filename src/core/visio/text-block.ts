@@ -1,5 +1,7 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
 import { laidOutPieces } from './run-measures';
+import type { VisioTabStop } from './shape-sections-types';
+import { VISIO_DEFAULT_TAB_SPACING, visioTabStop } from './tab-stops';
 import { withInitialCaps } from './text-case';
 import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
@@ -26,6 +28,10 @@ export interface VisioPlacedLine extends VisioTextLine {
 	top: number;
 	height: number;
 	baseline: number;
+	/** The tab stops of the paragraph with its left indent, which is one too. */
+	tabs: readonly VisioTabStop[];
+	/** The bullet, drawn like a run `gap` before the line's text. */
+	bullet?: VisioTextRun & { gap: number };
 }
 export interface VisioTextBlock {
 	lines: VisioPlacedLine[];
@@ -36,7 +42,53 @@ export interface VisioTextBlock {
 	/** Whether the text is higher than the box between its margins. */
 	overflows: boolean;
 }
-export type VisioTextBlockHooks = Pick<VisioLineBreaking, 'measure' | 'fits' | 'line' | 'fragment'>;
+export type VisioTextBlockHooks = Pick<
+	VisioLineBreaking,
+	'measure' | 'fits' | 'line' | 'fragment'
+> & {
+	/** The character and font a bullet is drawn with; by default those of Visio. */
+	bullet?(bullet: VisioBullet, textFamily: string): Pick<VisioTextRun, 'text' | 'fontFamily'>;
+};
+type VisioBullet = NonNullable<VisioParagraph['bullet']>;
+
+/** A bullet is drawn like the first character of its paragraph, without its position or case. */
+function bulletRun(
+	bullet: VisioBullet,
+	first: VisioTextRun,
+	drawn: Pick<VisioTextRun, 'text' | 'fontFamily'>,
+): VisioTextRun {
+	return {
+		text: drawn.text,
+		fontFamily: drawn.fontFamily,
+		fontSize: bullet.fontSize,
+		color: first.color,
+		...(first.opacity === undefined ? {} : { opacity: first.opacity }),
+		...(first.fontScale === undefined ? {} : { fontScale: first.fontScale }),
+		bold: !bullet.glyph && first.bold,
+		italic: !bullet.glyph && first.italic,
+		underline: false,
+	};
+}
+
+/**
+ * How far the text starts after its bullet. The bullet stands at IndLeft + IndFirst and the text at
+ * the next stop: TextPosAfterBullet when that is past the start of the bullet, and otherwise
+ * IndLeft or the next default tab stop, whichever comes first. The paragraph's own tab stops do not
+ * count, and where the bullet is wider than the gap the text follows it directly.
+ */
+function bulletGap(paragraph: VisioParagraph, width: number, spacing: number): number {
+	const { indentLeft, indentFirst } = paragraph;
+	const { offset } = paragraph.bullet!;
+	// A hanging bullet left of the margin has its stops measured from the bullet.
+	const start = indentFirst < 0 ? Math.max(0, indentLeft + indentFirst) : indentLeft + indentFirst;
+	const past = (position: number) => position > start + 1e-9;
+	let stop = offset;
+	if (!past(offset)) {
+		stop = visioTabStop([], start, spacing).position;
+		if (past(indentLeft)) stop = Math.min(stop, indentLeft);
+	}
+	return Math.max(stop - start, width);
+}
 
 /** The paragraphs of a text, or one of Visio's defaults over all of it. */
 const paragraphsOf = (text: VisioText): readonly VisioParagraph[] =>
@@ -123,10 +175,12 @@ function runSlicer(runs: readonly VisioTextRun[]) {
  * most that one of them has above the baseline and the most that one has below it stand in for that
  * size (`font-measures.ts`); a line with a font this is not known of is as high as in one font.
  * Space before the first paragraph and after the last one is not used, and an indent never moves
- * text out of the block.
+ * text out of the block. A bullet stands where its first line would start, and the text after it at
+ * the next stop.
  */
 export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): VisioTextBlock {
 	const runs = runSlicer(withInitialCaps(runsOf(text), text.fields));
+	const spacing = text.defaultTabStop ?? VISIO_DEFAULT_TAB_SPACING;
 	const lines: VisioPlacedLine[] = [];
 	let y = 0,
 		after = 0;
@@ -143,7 +197,25 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 			Math.min(text.width, text.width - endMargin - paragraph.indentRight),
 		);
 		const rest = Math.max(0, margin + paragraph.indentLeft);
-		const starts = [Math.max(0, rest + paragraph.indentFirst), rest].map((at) => Math.min(at, end));
+		const first = runs.at(paragraph.start);
+		const bullet =
+			paragraph.bullet &&
+			bulletRun(
+				paragraph.bullet,
+				first,
+				hooks.bullet?.(paragraph.bullet, first.fontFamily) ??
+					paragraph.bullet.glyph ??
+					paragraph.bullet,
+			);
+		const gap = bullet ? bulletGap(paragraph, hooks.measure(bullet.text, bullet), spacing) : 0;
+		const starts = [Math.max(0, rest + paragraph.indentFirst) + gap, rest].map((at) =>
+			Math.min(at, end),
+		);
+		// The left indent is a tab stop too: that is how a hanging indent works.
+		const tabs = [
+			...(paragraph.tabs ?? []),
+			{ position: rest - margin, align: 'left' as const },
+		].sort((a, b) => a.position - b.position);
 		const start = (index: number) => starts[Math.min(index, 1)]!;
 		// Hanging spaces would move a line off the edge it is anchored to.
 		const trims = rtl || paragraph.horizontalAlign !== 'left';
@@ -154,14 +226,21 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 			...hooks,
 			room: (index) => end - start(index),
 			start: (index) => start(index) - margin,
-			tabs: paragraph.tabs ?? [],
+			tabs,
+			tabSpacing: spacing,
 			rtl,
 			mark,
 		});
 		for (const [index, line] of broken.entries()) {
-			const height = kind === 'exact' ? value : value * line.extent;
+			// A larger bullet makes its line higher.
+			const larger = index === 0 && bullet ? bullet.fontSize : 0;
+			const size = Math.max(line.size, larger);
+			const height = kind === 'exact' ? value : value * Math.max(line.extent, larger);
 			lines.push({
 				...line,
+				size,
+				tabs,
+				...(index === 0 && bullet ? { bullet: { ...bullet, gap } } : {}),
 				runs: trims ? withoutHanging(line.runs) : line.runs,
 				trimmed: trims && line.hanging > 0,
 				paragraph,

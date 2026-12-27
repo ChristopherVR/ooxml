@@ -126,6 +126,7 @@ export class TextLayoutBudget {
 						run.bold,
 						run.italic,
 						run.letterSpacing,
+						run.fontScale,
 						run.position,
 						run.positionSize,
 						run.textCase,
@@ -169,7 +170,8 @@ export const measureBrowserText: MeasureText = (text, run) => {
 	}
 	const count = Array.from(text).length;
 	const spacing = (run.letterSpacing ?? 0) * count;
-	const size = runDisplaySize(run);
+	// Char.FontScale widens or narrows the letters and spaces, not the spacing added between them.
+	const size = runDisplaySize(run) * (run.fontScale ?? 1);
 	const reference = canvas;
 	if (!reference) return Math.max(0, count * size * 0.55 + spacing);
 	// Measured at a reference size: the browser rounds 8 pt (10.6667 px) down to 10.66 px.

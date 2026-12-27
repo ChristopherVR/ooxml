@@ -6,6 +6,8 @@ import { number, type Cells, type Report } from './sheet';
 const CASES = [undefined, 'all-caps', 'initial-caps'] as const;
 /** `Char.Style` bit of Small caps (Visio 16: TEXTWIDTH and its PDF export), which wins over `Case`. */
 const SMALL_CAPS_BIT = 8;
+/** Wider letters than this are damaged data. */
+export const MAX_FONT_SCALE = 100;
 const POSITIONS = [undefined, 'superscript', 'subscript'] as const;
 
 /** `Char.LangID` as a Windows language identifier: Visio 16 saves the tag (`ja-JP`), older files the number. */
@@ -22,8 +24,9 @@ function languageOf(cells: Cells, report: Report): number {
 export function characterExtras(
 	cells: Cells,
 	report: Report,
-): Pick<VisioTextRun, 'letterSpacing' | 'position' | 'textCase' | 'language'> {
+): Pick<VisioTextRun, 'letterSpacing' | 'fontScale' | 'position' | 'textCase' | 'language'> {
 	const spacing = number(cells, 'Letterspace', 0, report);
+	const scale = number(cells, 'FontScale', 1, report);
 	const textCase =
 		number(cells, 'Style', 0, report) & SMALL_CAPS_BIT
 			? 'small-caps'
@@ -32,6 +35,8 @@ export function characterExtras(
 	const language = languageOf(cells, report);
 	return {
 		...(spacing && Math.abs(spacing) <= 22 ? { letterSpacing: spacing } : {}),
+		// Visio's dialog offers 1% to 600%.
+		...(scale > 0 && scale <= MAX_FONT_SCALE && scale !== 1 ? { fontScale: scale } : {}),
 		...(textCase ? { textCase } : {}),
 		...(position ? { position } : {}),
 		...(Number.isSafeInteger(language) && language > 0 && language <= 0xffff ? { language } : {}),

@@ -2,7 +2,7 @@ import type { VisioTextRun } from 'ooxml-core/visio';
 
 /**
  * Superscript and subscript as shares of the font size. Visio 16 takes both from the font, which the
- * run knows for the fonts of Windows and Office; for any other these are the values of Arial.
+ * run knows (`font-measures.ts`); where it does not, these are the values of Arial.
  */
 const POSITION_SIZE = 0.65;
 const SUPERSCRIPT_OFFSET = 0.477;

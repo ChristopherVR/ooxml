@@ -164,7 +164,10 @@ export function createCanvasTextMeasurer(
 				sum += advance;
 			}
 			if ((!complete && !measurer.provisional) || !Number.isFinite(sum)) return undefined;
-			return sum * style.fontSize + (style.letterSpacing ?? 0) * Array.from(text).length;
+			return (
+				sum * style.fontSize * (style.fontScale ?? 1) +
+				(style.letterSpacing ?? 0) * Array.from(text).length
+			);
 		},
 	};
 	measurer.add(advances);

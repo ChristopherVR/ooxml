@@ -32,7 +32,7 @@ describe('Text dialog values', () => {
 			lineSpacing: 1.5,
 			textBackground: 'none',
 			language: 0,
-			marginLeft: 2.88,
+			marginLeft: 0,
 		});
 		expect(visioTextDialogPatch(initial, initial)).toEqual({});
 		const patch = visioTextDialogPatch(initial, {

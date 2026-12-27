@@ -94,6 +94,37 @@ describe('cached Visio paragraph and text styles', () => {
 		});
 		expect(text.paragraphs![1]!.bullet).toMatchObject({ text: '→', fontSize: 0.2, offset: 0.3 });
 	});
+	it('names the glyph Visio draws for built-in bullets, their relative size and the tab spacing', async () => {
+		const data =
+			cell('DefaultTabStop', 0.25) +
+			section('Character', row(0, '', cell('Font', 'Arial') + cell('Size', 0.2))) +
+			section(
+				'Paragraph',
+				row(0, '', cell('Bullet', 3) + cell('BulletFontSize', -0.5)) +
+					row(1, '', cell('Bullet', 1) + cell('BulletFont', 'Courier New')) +
+					row(2, '', cell('Bullet', 1) + cell('BulletStr', '+')),
+			);
+		const text = await parseText(data, '<pp IX="0"/>a\n<pp IX="1"/>b\n<pp IX="2"/>c', '');
+		const bullets = text.paragraphs!.map((paragraph) => paragraph.bullet!);
+		expect(bullets[0]).toMatchObject({
+			text: '■',
+			fontSize: 0.1,
+			glyph: { text: '§', fontFamily: 'Wingdings' },
+		});
+		expect(bullets[1]!.glyph).toEqual({ text: '·', fontFamily: 'Courier New' });
+		expect(bullets[2]).toMatchObject({ text: '+', fontFamily: 'Arial' });
+		expect(bullets[2]!.glyph).toBeUndefined();
+		expect(text.defaultTabStop).toBe(0.25);
+	});
+	it('reads the character scale and leaves out 100% and values that are none', async () => {
+		const rows = [0.7, 1, 0, -1].map((scale, index) => row(index, '', cell('FontScale', scale)));
+		const text = await parseText(
+			section('Character', rows.join('')),
+			'<cp IX="0"/>a<cp IX="1"/>b<cp IX="2"/>c<cp IX="3"/>d',
+			'',
+		);
+		expect(text.runs.map((run) => run.fontScale)).toEqual([0.7, undefined, undefined, undefined]);
+	});
 	it('inherits default DocumentSheet styles and implicit style zero', async () => {
 		const styles = `<StyleSheets><StyleSheet ID="0">${section('Character', row(0, '', cell('Font', 'Georgia') + cell('Size', 0.3)))}</StyleSheet><StyleSheet ID="2">${section('Character', row(0, '', cell('Font', 'Verdana')))}</StyleSheet></StyleSheets>`;
 		expect((await parseText('', 'Text', styles)).fontFamily).toBe('Georgia');

@@ -1,0 +1,9 @@
+{
+	"plain": { "scale": 1, "lines": ["Red apples and green", "pears"] },
+	"condensed": { "scale": 0.7, "lines": ["Red apples and green pears"] },
+	"expanded": { "scale": 1.4, "lines": ["Red apples and", "green pears"] },
+	"spacing": { "scale": 0.7, "lines": ["Red apples"] },
+	"bullet": { "scale": 0.6, "lines": ["Red apples and green pears"] },
+	"right": { "scale": 0.8, "lines": ["Red apples and green pears"] },
+	"justified": { "scale": 0.7, "lines": ["Red apples and green pears and", "plums"] }
+}

@@ -1,6 +1,6 @@
 import type { VisioTabStop } from './shape-sections-types';
 
-/** Visio's default tab spacing in inches, used past the last explicit stop (and with none). */
+/** Visio's default tab spacing (DefaultTabStop) in inches, used past the last explicit stop. */
 export const VISIO_DEFAULT_TAB_SPACING = 0.5;
 
 /** The text after one tab character (the first segment is the text before any tab). */
@@ -19,7 +19,8 @@ export function visioTabStop(
 ): VisioTabStop {
 	return (
 		tabs.find((stop) => stop.position > at + 1e-9) ?? {
-			position: (Math.floor(at / spacing + 1e-9) + 1) * spacing,
+			// A drawing may set the spacing to 0: its tabs take no room.
+			position: spacing > 0 ? (Math.floor(at / spacing + 1e-9) + 1) * spacing : at,
 			align: 'left',
 		}
 	);

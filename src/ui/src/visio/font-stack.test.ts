@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import native from '../../../core/visio/__fixtures__/missing-font-native.json';
 import { primaryFontFamily, visioFontStack } from './font-stack';
 
 describe('visioFontStack', () => {
@@ -10,8 +11,11 @@ describe('visioFontStack', () => {
 		expect(visioFontStack('Georgia')).toContain('"Gelasio"');
 	});
 
-	it('ends an unknown family with a generic one', () => {
-		expect(visioFontStack('Private Face')).toBe('"Private Face", sans-serif');
+	it('draws a family nobody has in Calibri, as Visio does', () => {
+		const calibri = visioFontStack('Calibri');
+		expect(native).toEqual({ missing: 'Calibri', 'missing in Arial drawing': 'Calibri' });
+		expect(visioFontStack('Private Face')).toBe(`"Private Face", ${calibri}`);
+		expect(primaryFontFamily(visioFontStack('Private Face'))).toBe('Private Face');
 	});
 
 	it('cannot be broken out of by a hostile family name', () => {
