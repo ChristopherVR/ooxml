@@ -96,6 +96,7 @@ export function renderBevel(
 			transform: `matrix(${plan.matrix.join(' ')} 0 0)`,
 			// Only the alpha is read. A viewer without these filters shows the plain fill, not black.
 			fill: shape.style.fill === 'none' ? '#808080' : shape.style.fill,
+			'fill-rule': source.getAttribute('fill-rule') ?? 'nonzero',
 			stroke: 'none',
 		});
 	return group;

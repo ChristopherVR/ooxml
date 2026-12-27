@@ -183,7 +183,9 @@ export function estimatePageSvgBytes(
 		const shape = stack.pop()!;
 		if (shape.hidden && visioHidesMembers(shape)) continue;
 		stack.push(...shape.children);
-		if (!shape.hidden) stack.push(...visioPatternShapes(shape));
+		if (!shape.hidden)
+			for (const pattern of visioPatternShapes(shape))
+				reserve(visioShapeSvgBytes(pattern, images, fontLength, true));
 		reserve(visioShapeSvgBytes(shape, images, fontLength));
 	}
 	return maxBytes - remaining;

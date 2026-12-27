@@ -1,6 +1,7 @@
 import { visioArrowPlacement, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
 import {
 	bluntLineEnds,
+	closedOutline,
 	joinVisioBoxes,
 	moveVisioBox,
 	padVisioBox,
@@ -153,8 +154,17 @@ export function glowOutlines(
 		const cap = path.getAttribute('stroke-linecap');
 		const dash = path.getAttribute('stroke-dasharray');
 		const blunt = !fill && !dash && (cap === 'butt' || cap === 'square');
-		const line = add(d, fill, width, undefined, blunt ? 'butt' : 'round');
-		if (dash && !fill) line.setAttribute('stroke-dasharray', dash);
+		const outline = fill ? closedOutline(d) : d;
+		// Visio's glow goes round the whole fill, also where an open outline has no line.
+		const apart = stroked && outline !== d;
+		if (fill) {
+			const area = add(outline, true, apart ? 0 : width);
+			area.setAttribute('fill-rule', path.getAttribute('fill-rule') ?? 'nonzero');
+		}
+		if (!fill || apart) {
+			const line = add(d, false, width, undefined, blunt ? 'butt' : 'round');
+			if (dash) line.setAttribute('stroke-dasharray', dash);
+		}
 		if (blunt) {
 			// Widen each blunt end itself.
 			const ends = bluntLineEnds(d, width, cap === 'square' ? width / 2 : 0);

@@ -1,6 +1,6 @@
-import { type SolidRender } from 'ooxml-core/visio/ui';
+import { closedOutline, visioFillOutline, type SolidRender } from 'ooxml-core/visio/ui';
 import { extrudePaths, extrusionPathData, shadeColor, type VisioShape } from 'ooxml-core/visio';
-import { svgElement } from './render-svg';
+import { admitNodes, svgElement } from './render-svg';
 
 const layer = (name: 'extrusion' | 'contour'): SVGGElement => {
 	const group = svgElement('g');
@@ -13,6 +13,7 @@ const polygon = (d: string, fill: string, stroke?: { color: string; width: numbe
 	const path = svgElement('path');
 	path.setAttribute('d', d);
 	path.setAttribute('fill', fill);
+	path.setAttribute('fill-rule', 'evenodd');
 	if (stroke) {
 		path.setAttribute('stroke', stroke.color);
 		path.setAttribute('stroke-width', String(stroke.width));
@@ -26,18 +27,19 @@ const polygon = (d: string, fill: string, stroke?: { color: string; width: numbe
  * widened by the contour size, drawn first so only its outer part shows), as one group to put
  * under the shape's own paths, or over them (`data-solid="over"`) when the shape faces away: Visio
  * closes the back with the darkened fill, and leaves it open in front, where the inner sides show
- * through a front that is clear or not filled.
+ * through a front that is clear or not filled. A page without room for all its paths gets none of it.
  */
 export function renderSolid(
 	shape: VisioShape,
 	solid: SolidRender,
 	projectedPaths: readonly string[],
+	context: { nodes: number; warnings: Set<string>; walls: { pairs: number } },
 ): SVGGElement | undefined {
 	const { extrusion, contour } = shape.style;
 	if (!extrusion && !contour) return undefined;
 	const filled = shape.geometry
 		.filter((geometry) => geometry.fill)
-		.map((geometry) => geometry.path);
+		.map((geometry) => closedOutline(visioFillOutline(geometry.path)));
 	const away = solid.projection.eye.z < 0;
 	const { fill, fillOpacity } = shape.style;
 	const faces = extrusion
@@ -46,8 +48,11 @@ export function renderSolid(
 				solid.projection,
 				extrusion.depth / solid.unit,
 				fill === 'none' ? -1 : fillOpacity < 1 ? 1 : 0,
+				context.walls,
 			)
 		: undefined;
+	const sides = faces ? faces.sides.length + 1 : 0;
+	if (!admitNodes(context, (contour ? projectedPaths.length + sides : 0) + sides)) return undefined;
 	const group = svgElement('g');
 	group.dataset.solid = away && faces ? 'over' : '';
 	group.setAttribute('pointer-events', 'none');

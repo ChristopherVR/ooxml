@@ -1,7 +1,7 @@
 import { resolvePdfTextFont, type PdfFontSet, type PdfImageResource } from 'ooxml-core/pdf/write';
 import { decodePdfImage } from '../export/pdf-image';
 import { drawingFontFamily } from './font-stack';
-import { setAttributes } from './render-effects';
+import { FILTER_UNITS, setAttributes } from './render-effects';
 
 const XLINK = 'http://www.w3.org/1999/xlink';
 /** The most effects of a page that are painted by the browser, and the longest side of one. */
@@ -11,7 +11,9 @@ const MAX_SIDE = 1024;
 const MAX_SOURCE = 100_000_000;
 /** Pixels to a deviation of the blur, as in the PDF writer. */
 const DETAIL = 3;
-const BLURRED = '[data-glow],[data-shadow][filter],[data-reflection]>[filter]';
+/** The least pixels to an inch where a pattern shows, which has more detail than its soft edges. */
+const PATTERN_DETAIL = 200;
+const BLURRED = '[data-glow],[data-shadow][filter],[data-reflection]>[filter],[data-soft-edges]';
 const FACES = [
 	['Times', '"Times New Roman","Liberation Serif",Times,serif'],
 	['Courier', '"Courier New","Liberation Mono",Courier,monospace'],
@@ -50,6 +52,8 @@ class Shown {
 function needsPicture(node: Element, parts: readonly Element[], letters = 'text,'): boolean {
 	const has = (selector: string) =>
 		parts.some((part) => (part !== node && part.matches(selector)) || part.querySelector(selector));
+	// The repeats of a pattern are clipped to its shape, and the writer softens outlines only.
+	if (node.matches('[data-soft-edges]')) return has('[clip-path]');
 	if (node.matches('[data-glow]')) return has(`${letters}[data-frame],[clip-path]`);
 	return has(
 		node.matches('[data-shadow]')
@@ -107,7 +111,10 @@ export async function bakeEffects(
 		const side = (name: string) => Number(filter.getAttribute(name));
 		const place = { x: side('x'), y: side('y'), width: side('width'), height: side('height') };
 		const blur = Number(filter.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'));
-		const pixel = Math.max(blur / DETAIL, Math.max(place.width, place.height) / MAX_SIDE);
+		const detail = node.matches('[data-soft-edges]')
+			? Math.min(blur / DETAIL, FILTER_UNITS / PATTERN_DETAIL)
+			: blur / DETAIL;
+		const pixel = Math.max(detail, Math.max(place.width, place.height) / MAX_SIDE);
 		if (!(pixel > 0 && place.width > 0 && place.height > 0)) continue;
 		const part = make('svg');
 		setAttributes(part, {

@@ -54,6 +54,31 @@ describe('Visio geometry normalization', () => {
 		);
 		expect(paths[0]!.path).toBe('M 4 1 A 2 1 0 0 1 0 1 A 2 1 0 0 1 4 1 Z');
 	});
+	it('takes the control points of an ellipse as conjugate radii when they are not at right angles', () => {
+		// A circle seen in perspective. Visio's SVG export has the radii 61.1647 and 47.8248 pt and starts at
+		// 106.26, 101.17 pt from the lower left corner of the shape.
+		const { paths, warnings } = geometry(
+			row(
+				1,
+				'Ellipse',
+				cell('X', 1.207744073166401) +
+					cell('Y', 0.5989671878319841) +
+					cell('A', 1.892618623095144) +
+					cell('B', 0.7107543811235173) +
+					cell('C', 1.216733052477852) +
+					cell('D', 1.424342263296432),
+			),
+		);
+		const [, x, y, rx, ry, angle] = /^M (\S+) (\S+) A (\S+) (\S+) (\S+) 0 1 /
+			.exec(paths[0]!.path)!
+			.map(Number);
+		expect(rx! * 72).toBeCloseTo(61.1647, 3);
+		expect(ry! * 72).toBeCloseTo(47.8248, 3);
+		expect(angle).toBeCloseTo(71.61, 1);
+		expect(x! * 72).toBeCloseTo(106.26, 1);
+		expect(y! * 72).toBeCloseTo(101.17, 1);
+		expect(warnings).toEqual([]);
+	});
 	it('converts three-point elliptical arcs and collinear arcs safely', () => {
 		const arc =
 			row(1, 'MoveTo', cell('X', -2) + cell('Y', 0)) +

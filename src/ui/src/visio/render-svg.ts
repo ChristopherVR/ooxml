@@ -36,13 +36,14 @@ import {
 	assertViewableDocument,
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
+	visioFillOutline,
 	visioPathBox,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
-import { drawPattern, takePointer } from './render-pattern';
+import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
 import { renderShadow, type ShadowContext } from './render-shadow';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
@@ -103,6 +104,20 @@ interface RenderContext extends ShadowContext {
 	hairline: number | undefined;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
+	/** What the inner walls of extruded shapes may still cost. */
+	walls: { pairs: number };
+}
+const MAX_NODES = 50_000;
+/** Counts nodes about to be drawn for a page; false, with a notice, where it has no room for them. */
+export function admitNodes(context: Pick<RenderContext, 'nodes' | 'warnings'>, count = 1): boolean {
+	if (context.nodes + count > MAX_NODES) {
+		context.warnings.add(
+			'Some drawing content was omitted because it exceeds the safe rendering node limit.',
+		);
+		return false;
+	}
+	context.nodes += count;
+	return true;
 }
 const validatedDocuments = new WeakSet<VisioDocument>();
 
@@ -196,6 +211,8 @@ function renderPageCore(
 		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),
+		// About half a second.
+		walls: { pairs: 60_000_000 },
 		drawn: new Map(),
 		castCost: 0,
 		copied: 0,
@@ -235,12 +252,7 @@ function drawShape(
 	scene?: Scene,
 ): void {
 	if (!hasVisibleShapeContent(shape, context.visible, context.renderable)) return;
-	if (++context.nodes > 50_000) {
-		context.warnings.add(
-			'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-		);
-		return;
-	}
+	if (!admitNodes(context)) return;
 	// A group its layers hide draws nothing itself; it only places the members that still show.
 	const shown = context.visible?.get(shape) ?? !shape.hidden;
 	const label = shown && !shape.text.hidden ? shape.text.plainText : '';
@@ -355,23 +367,60 @@ function drawOwn(
 	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
-	for (const [index, geometry] of shape.geometry.entries()) {
-		if (++context.nodes > 50_000) {
-			warnings.add(
-				'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-			);
-			return;
+	const pathData = (geometry: VisioShape['geometry'][number], index: number) =>
+		(solid && projectPathData(geometry.path, solid.projection)) ||
+		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
+	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
+	// The area is painted first and every section keeps its own stroke, on top of all fills.
+	const filled = shape.geometry.flatMap((geometry, index) => {
+		if (!geometry.fill) return [];
+		const path = jumps?.[index] ?? geometry.path;
+		return [{ path, outline: visioFillOutline(path) }];
+	});
+	const patternFill = shape.geometry.find((geometry) => geometry.pattern?.fill)?.pattern?.fill;
+	const compound =
+		!!patternFill ||
+		(fill !== 'none' &&
+			filled.length > 0 &&
+			(shape.geometry.length > 1 || filled[0]!.outline !== filled[0]!.path));
+	if (compound) {
+		context.nodes++;
+		const outline = filled.map((section) => section.outline).join(' ');
+		const area = outlinePath(
+			(solid && projectPathData(outline, solid.projection)) || outline,
+			shape.style,
+			fill,
+			'none',
+			context,
+		);
+		area.setAttribute('fill-rule', 'evenodd');
+		// Not an outline to mark a selection on: it also runs where the shape has no line.
+		if (context.interactive) area.dataset.geometry = 'area';
+		if (patternFill) {
+			const drawn = drawFillPattern(area, patternFill, outline, shape.style, context, world);
+			context.nodes += drawn.paths.length;
+			group.append(...drawn.paths);
+			paths.push(...drawn.paths);
+			outlines.push(drawn.outline);
+		} else {
+			outlines.push(area);
+			drawing.paths.push(area);
 		}
+		group.append(area);
+		paths.push(area);
+	}
+	for (const [index, geometry] of shape.geometry.entries()) {
+		if (!admitNodes(context)) return;
 		const stroked = geometry.stroke && shape.style.linePattern !== 0;
 		const path = outlinePath(
-			(solid && projectPathData(geometry.path, solid.projection)) ||
-				(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path),
+			pathData(geometry, index),
 			shape.style,
-			geometry.fill ? fill : 'none',
+			geometry.fill && !compound ? fill : 'none',
 			stroked ? stroke : 'none',
 			context,
 			!!geometry.pattern,
 		);
+		if (geometry.fill && !compound) path.setAttribute('fill-rule', 'evenodd');
 		if (context.interactive) {
 			path.dataset.geometry = '';
 			if (jumps) path.dataset.lineJumps = '';
@@ -389,7 +438,7 @@ function drawOwn(
 					!!geometry.pattern,
 				),
 			);
-		const drawn = drawPattern(path, geometry, shape.style, context, world);
+		const drawn = drawPattern(path, geometry, context, world);
 		context.nodes += drawn.paths.length - 1;
 		group.append(...drawn.paths);
 		paths.push(...drawn.paths);
@@ -421,6 +470,7 @@ function drawOwn(
 			paths
 				.filter((path) => path.getAttribute('fill') !== 'none')
 				.map((path) => path.getAttribute('d') ?? ''),
+			context,
 		);
 		if (sides?.dataset.solid) over = sides;
 		else if (sides) group.insertBefore(sides, paths[0] ?? null);

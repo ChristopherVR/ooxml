@@ -27,6 +27,7 @@ export * from './shape-box';
 export * from './effect-boxes';
 export * from './effect-budget';
 export { visioShadowCast } from '../shadow';
+export { closedOutline, visioFillOutline } from '../fill-outline';
 export { visioGradientInstances } from './gradient-details';
 export { visioPatternShapes } from '../pattern-shapes';
 export {

@@ -17,6 +17,7 @@ import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
 import { adjustedPicture } from './picture-cells';
 import { visioPictureClip } from './picture-clip';
+import type { PolylineBudget } from './polyline-budget';
 import { readConnectorJumps } from './connector-jumps';
 import { VisioPackageError } from './package';
 import { MODEL_HEAP } from './memory-budget';
@@ -107,6 +108,8 @@ export interface ShapeContext extends StyleContext {
 	chargeHeap: (bytes: number) => void;
 	consumeExpansion: () => void;
 	consumeGeometry: () => void;
+	/** Without it a long polyline counts as geometry, vertex by vertex. */
+	polylines?: PolylineBudget | undefined;
 	consumeCurveWork: (units: number) => void;
 	consumeText: (length: number) => void;
 	consumeParagraph: () => void;
@@ -300,6 +303,7 @@ export function normalizeShapes(
 							report,
 							context.consumeGeometry,
 							context.consumeCurveWork,
+							context.polylines,
 						)
 					: undefined;
 			const membership = shapeLayers(sheet, context.layers, report, context.layerBudget);
@@ -324,6 +328,7 @@ export function normalizeShapes(
 								height: height > 0 ? height : 1,
 							}
 						: undefined,
+				context.polylines,
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));

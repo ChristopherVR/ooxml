@@ -1,4 +1,5 @@
 import { splineGeometry } from './spline-geometry';
+import type { PolylineBudget } from './polyline-budget';
 import { geometryRow } from './complex-geometry';
 import { clipInfiniteLine, type InfiniteLineFrame } from './infinite-line';
 import {
@@ -42,6 +43,28 @@ export function shapeTransformDetails(
 			number(cells, 'FlipY', 0, report) !== 0,
 		),
 	};
+}
+
+/**
+ * A full ellipse from its centre and the offsets of its two control points. The points are the ends of
+ * two conjugate radii, not always of the axes: a skewed or projected circle has them at any angle.
+ */
+function ellipsePath(x: number, y: number, a: number, b: number, c: number, d: number): string {
+	let rx = Math.hypot(a, b),
+		ry = Math.hypot(c, d),
+		angle = Math.atan2(b, a);
+	if (Math.abs(a * c + b * d) > 1e-7 * Math.max(1, rx * ry)) {
+		// The axes are where the distance from the centre, |(a, b) cos t + (c, d) sin t|, is extreme.
+		const t = Math.atan2(2 * (a * c + b * d), a * a + b * b - c * c - d * d) / 2;
+		const major = [a * Math.cos(t) + c * Math.sin(t), b * Math.cos(t) + d * Math.sin(t)] as const;
+		const area = Math.abs(a * d - b * c);
+		[a, b] = major;
+		rx = Math.hypot(a, b);
+		ry = area / rx;
+		angle = Math.atan2(b, a);
+	}
+	const rotation = clean((angle * 180) / Math.PI);
+	return `M ${point(x + a, y + b)} A ${point(rx, ry)} ${rotation} 0 1 ${point(x - a, y - b)} A ${point(rx, ry)} ${rotation} 0 1 ${point(x + a, y + b)} Z`;
 }
 
 export function transform(
@@ -117,6 +140,7 @@ export function geometryPaths(
 	consume: () => void,
 	consumeWork: (units: number) => void = () => {},
 	frame?: InfiniteLineFrame,
+	polylines?: PolylineBudget,
 ): VisioGeometry[] {
 	const geometry: VisioGeometry[] = [];
 	const rounding = number(sheet.cells, 'Rounding', 0, report);
@@ -301,20 +325,7 @@ export function geometryPaths(
 						b = cell('B') - y;
 					const c = cell('C') - x,
 						d = cell('D') - y;
-					const rx = Math.hypot(a, b),
-						ry = Math.hypot(c, d);
-					if (Math.abs(a * c + b * d) > 1e-7 * Math.max(1, rx * ry)) {
-						supported = false;
-						report(
-							'unsupported-ellipse',
-							'Non-orthogonal ellipse control axes are unsupported; its geometry section was omitted.',
-						);
-						break;
-					}
-					const rotation = clean((Math.atan2(b, a) * 180) / Math.PI);
-					commands.push(
-						`M ${point(x + a, y + b)} A ${point(rx, ry)} ${rotation} 0 1 ${point(x - a, y - b)} A ${point(rx, ry)} ${rotation} 0 1 ${point(x + a, y + b)} Z`,
-					);
+					commands.push(ellipsePath(x, y, a, b, c, d));
 					break;
 				}
 				case 'PolylineTo':
@@ -337,6 +348,7 @@ export function geometryPaths(
 						report,
 						consume,
 						consumeWork,
+						polylines,
 					);
 					if (suffix) {
 						commands.push(suffix);

@@ -45,6 +45,7 @@ export function listVisioMasters(
 		consumeExpansion: () => {
 			if (++shapes > PREVIEW_SHAPES) throw new PreviewLimit();
 		},
+		polylines: undefined,
 		consumeGeometry: () => {
 			if (++geometry > PREVIEW_GEOMETRY) throw new PreviewLimit();
 		},

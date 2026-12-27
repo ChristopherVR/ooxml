@@ -60,8 +60,13 @@ function spliceDiagnostics(
 	partial: readonly VisioDiagnostic[],
 	wanted: ReadonlySet<string>,
 ): VisioDiagnostic[] | undefined {
+	// Long polylines share the limit of the drawing too, and one notice says how many are left out.
 	const truncated = (list: readonly VisioDiagnostic[]) =>
-		list.some((d) => d.code === 'diagnostics-truncated');
+		list.some(
+			(d) =>
+				d.code === 'diagnostics-truncated' ||
+				(d.code === 'geometry-limit' && d.pageId === undefined),
+		);
 	if (truncated(previous) || truncated(partial)) return undefined;
 	const fresh = partial.filter((d) => isPageDiagnostic(d) && wanted.has(d.pageId!));
 	if (previous.length + fresh.length > MAX_SPLICED_DIAGNOSTICS) return undefined;

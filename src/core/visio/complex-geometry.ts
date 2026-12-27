@@ -1,4 +1,5 @@
 import { normalizedNurbs } from './nurbs';
+import type { PolylineBudget } from './polyline-budget';
 import { number, type Report, type Row } from './sheet';
 
 // Literal data only, never a ShapeSheet expression evaluator. Syntax and units:
@@ -7,6 +8,9 @@ import { number, type Report, type Row } from './sheet';
 // https://learn.microsoft.com/en-us/office/vba/api/visio.page.drawnurbs
 const MAX_TEXT = 65_536;
 const MAX_POINTS = 256;
+/** A polyline costs one segment per vertex, and its text up to 48 characters with full digits. */
+const MAX_VERTICES = 4096;
+const MAX_POLYLINE_TEXT = 200_000;
 // Keep digit runs separated by a required decimal point to avoid quadratic backtracking.
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 type Point = { x: number; y: number };
@@ -15,15 +19,31 @@ const bounded = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1e9;
 const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
 const command = (p: Point) => `L ${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 
-function literalData(row: Row, report: Report): number[] | undefined {
+/** Whether the text of a polyline has more than 256 points, without reading the rest of it. */
+function isLong(text: string): boolean {
+	let at = -1;
+	for (let commas = 0; commas < 2 + MAX_POINTS * 2; commas++)
+		if ((at = text.indexOf(',', at + 1)) < 0) return false;
+	return true;
+}
+
+function literalData(row: Row, report: Report, budget?: PolylineBudget): number[] | undefined {
 	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
 	const cell = row.cells.get(polyline ? 'A' : 'E');
-	const text = cell?.formula ?? cell?.value;
-	if (!text || text.length > MAX_TEXT) {
+	// `Inh` marks a cell inherited from the master: its value then carries the function text.
+	const inherited = /^\s*inh\s*$/i.test(cell?.formula ?? '');
+	const text = inherited ? cell?.value : (cell?.formula ?? cell?.value);
+	const long = polyline && !!text && text.length <= MAX_POLYLINE_TEXT && isLong(text);
+	if (!text || text.length > (long ? MAX_POLYLINE_TEXT : MAX_TEXT)) {
 		report(
 			'invalid-geometry',
 			'Missing or oversized literal geometry data; its geometry section was omitted.',
 		);
+		return;
+	}
+	// A drawing with too many gets one notice for all of them (`parser.ts`).
+	if (long && budget && !budget.read(text.length)) {
+		budget.omit();
 		return;
 	}
 	const name = polyline ? 'POLYLINE' : 'NURBS';
@@ -39,11 +59,15 @@ function literalData(row: Row, report: Report): number[] | undefined {
 	}
 	// The text bound applies before regex/split allocation; limit arguments as well.
 	const tokens = match[1]!.split(',');
-	if (tokens.length > 4 + MAX_POINTS * 4) {
+	if (tokens.length > (polyline ? 2 + MAX_VERTICES * 2 : 4 + MAX_POINTS * 4)) {
 		report(
 			'geometry-limit',
 			'Literal geometry exceeds the bounded control-point count; its geometry section was omitted.',
 		);
+		return;
+	}
+	if (long && budget && !budget.admit((tokens.length - 2) / 2)) {
+		budget.omit();
 		return;
 	}
 	const values: number[] = [];
@@ -66,7 +90,10 @@ function literalData(row: Row, report: Report): number[] | undefined {
 	return values;
 }
 
-/** Handles literal PolyLineTo/NURBSTo rows. Every emitted segment consumes the caller's budget. */
+/**
+ * Handles literal PolyLineTo/NURBSTo rows. Every emitted segment consumes the caller's budget, except
+ * those of a long polyline, which `polylines` counts.
+ */
 export function geometryRow(
 	row: Row,
 	startX: number,
@@ -76,9 +103,10 @@ export function geometryRow(
 	report: Report,
 	consume: () => void,
 	consumeWork: (units: number) => void = () => {},
+	polylines?: PolylineBudget,
 ): string | undefined {
 	if (row.type !== 'PolylineTo' && row.type !== 'PolyLineTo' && row.type !== 'NURBSTo') return;
-	const values = literalData(row, report);
+	const values = literalData(row, report, polylines);
 	if (!values) return;
 	const invalid = (message: string) => {
 		report('invalid-geometry', `${message}; its geometry section was omitted.`);
@@ -100,7 +128,7 @@ export function geometryRow(
 	if (values.length < offset + stride || (values.length - offset) % stride)
 		return invalid('Malformed literal geometry argument count');
 	const count = (values.length - offset) / stride;
-	if (count + (polyline ? 0 : 2) > MAX_POINTS)
+	if (!polyline && count + 2 > MAX_POINTS)
 		return invalid('Literal geometry exceeds 256 control points');
 	const xType = values[offset - 2]!,
 		yType = values[offset - 1]!;
@@ -119,13 +147,10 @@ export function geometryRow(
 		// The row's cached X/Y is the final vertex; formula vertices precede it.
 		if (points[points.length - 1]!.x !== end.x || points[points.length - 1]!.y !== end.y)
 			points.push(end);
-		if (points.length > MAX_POINTS) return invalid('Literal geometry exceeds 256 vertices');
-		return points
-			.map((p) => {
-				consume();
-				return command(p);
-			})
-			.join(' ');
+		if (points.length > MAX_VERTICES)
+			return invalid(`Literal geometry exceeds ${MAX_VERTICES} vertices`);
+		if (!polylines || count <= MAX_POINTS) for (const _ of points) consume();
+		return points.map(command).join(' ');
 	}
 	const degree = values[1]!;
 	if (!Number.isInteger(degree) || degree < 1 || degree > 25 || points.length + 2 <= degree)

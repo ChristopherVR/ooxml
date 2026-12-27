@@ -142,11 +142,11 @@ describe('custom patterns', () => {
 				),
 				[{ name: 'dots', flags: 4, size: 0.4, shapes: shape('5', box(0.4) + ink + rectangle) }],
 			);
+			// The first section with a fill carries the repeats of all of them.
 			const [x, y] = drawn.geometry
-				.at(-1)!
+				.find(({ pattern }) => pattern)!
 				.pattern!.fill![0]!.path.match(/[\d.]+/g)!
 				.map(Number);
-			// The first repeat that reaches the second section.
 			return [((x! + 1e-6) % 0.4).toFixed(2), ((y! + 1e-6) % 0.4).toFixed(2)];
 		};
 		expect(await origin('')).toEqual(['0.15', '0.25']);

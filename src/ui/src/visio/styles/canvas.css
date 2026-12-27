@@ -7,7 +7,7 @@
 .paper [data-shape-id]:focus-visible {
 	outline: none;
 }
-.paper [data-shape-id]:focus-visible [data-geometry] {
+.paper [data-shape-id]:focus-visible [data-geometry]:not([data-geometry='area']) {
 	stroke: var(--_vv-focus) !important;
 	stroke-width: 0.04 !important;
 	stroke-dasharray: 0.08 0.05;
@@ -69,16 +69,20 @@
 /*
  * A selection with no frame or endpoint handles (several shapes, a group, a glued connector) is
  * marked on the shapes themselves; a framed shape keeps its own outline, as in Visio. Only its own
- * outlines are, wherever an effect has wrapped them, and not those of its members.
+ * outlines are, wherever an effect has wrapped them, and not those of its members. The filled area
+ * of several sections is not an outline: it also runs where the shape has no line.
  */
 .viewport:not([data-selection-frame])
 	.paper
 	[data-selected='true']
-	[data-geometry]:not([data-selected='true'] [data-shape-id] *) {
+	[data-geometry]:not([data-geometry='area'], [data-selected='true'] [data-shape-id] *) {
 	stroke: var(--_vv-accent) !important;
 	stroke-width: 0.025 !important;
 }
-.viewport:not([data-selection-frame]) .paper [role='group'][data-selected='true'] [data-geometry] {
+.viewport:not([data-selection-frame])
+	.paper
+	[role='group'][data-selected='true']
+	[data-geometry]:not([data-geometry='area']) {
 	stroke: var(--_vv-accent) !important;
 	stroke-dasharray: 0.06 0.04;
 }

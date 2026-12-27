@@ -1,4 +1,4 @@
-import type { VisioGeometry, VisioPatternPaint, VisioShape } from './model';
+import type { VisioPatternPaint, VisioShape } from './model';
 import { parsePath } from '../geometry/absolute-svg-path';
 import { PatternLimit, spend, type PatternBudget } from './custom-pattern-budget';
 import { boxOf, NO_BOX, type Box, type Placement } from './custom-pattern-outline';
@@ -10,30 +10,32 @@ const CENTRE = 4096;
 const STRETCH = 8192;
 export const SCALED_FILL = 16_384;
 
-/** The boxes around each section a shape shows and around all of them, in its own coordinates. */
+/** The boxes around all sections a shape shows and around those it fills, in its own coordinates. */
 export interface SectionBoxes {
 	all: Box;
-	of: ReadonlyMap<VisioGeometry, Box>;
+	filled: Box;
 }
+const around = (a: Box, b: Box): Box => [
+	Math.min(a[0], b[0]),
+	Math.min(a[1], b[1]),
+	Math.max(a[2], b[2]),
+	Math.max(a[3], b[3]),
+];
 export function sectionBoxes(shape: VisioShape, budget: PatternBudget): SectionBoxes {
-	const of = new Map<VisioGeometry, Box>();
-	let [left, bottom, right, top] = NO_BOX;
+	let [all, filled]: [Box, Box] = [NO_BOX, NO_BOX];
 	for (const geometry of shape.geometry) {
 		const segments = parsePath(geometry.path) ?? [];
 		// Much quicker than a sample of a line.
 		spend(budget, 'work', Math.ceil(segments.length / 8));
 		const box = boxOf(segments);
-		of.set(geometry, box);
-		left = Math.min(left, box[0]);
-		bottom = Math.min(bottom, box[1]);
-		right = Math.max(right, box[2]);
-		top = Math.max(top, box[3]);
+		all = around(all, box);
+		if (geometry.fill) filled = around(filled, box);
 	}
-	return { all: [left, bottom, right, top], of };
+	return { all, filled };
 }
 
 /**
- * The repeats of a fill pattern over one outline, which the painter clips to it. Measured in Visio 16:
+ * The repeats of a fill pattern over all a shape fills, which the painter clips to that area. Measured in Visio 16:
  * the repeats start at the lower left of the box around all sections the shape shows, filled or not, and
  * turn and flip with the shape; a centred pattern is drawn once in the middle of that box; a stretched
  * one once, just large enough to cover it without losing its proportions. Repeats are not cut at their
@@ -42,7 +44,6 @@ export function sectionBoxes(shape: VisioShape, budget: PatternBudget): SectionB
 export function fillPatternPaints(
 	source: PatternSource,
 	boxes: SectionBoxes,
-	geometry: VisioGeometry,
 	scale: number,
 	inks: PatternInks,
 	budget: PatternBudget,
@@ -50,8 +51,8 @@ export function fillPatternPaints(
 	const { width, height, flags } = source;
 	const [w, h] = [width * scale, height * scale];
 	const [left, bottom, right, top] = boxes.all;
-	const box = boxes.of.get(geometry);
-	if (!box || !(box[0] <= box[2])) return [];
+	const box = boxes.filled;
+	if (!(box[0] <= box[2])) return [];
 	if (flags & (CENTRE | STRETCH)) {
 		const size =
 			flags & STRETCH ? Math.max((right - left) / width, (top - bottom) / height) : scale;

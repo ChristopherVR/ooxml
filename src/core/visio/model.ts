@@ -47,6 +47,8 @@ export interface VisioGeometry {
 /** One painted outline of a custom pattern: path data as for the geometry, in a style of its own. */
 export interface VisioPatternPaint {
 	path: string;
+	/** The outlines of the path cut holes where they overlap. */
+	evenOdd?: boolean;
 	style: VisioStyle;
 }
 /** What the custom patterns of a shape draw for one geometry section. */

@@ -57,12 +57,10 @@ describe('custom patterns', () => {
 		dispose();
 	});
 	it('keeps a mark on top for the selection, on screen only and not for the pointer', () => {
-		for (const name of ['tiles oval', 'bent bends', 'annotated straight', 'end size 2']) {
-			const { group, paths, dispose } = draw(name, { interactive: true });
+		for (const name of ['bent bends', 'annotated straight', 'end size 2']) {
+			const { group, dispose } = draw(name, { interactive: true });
 			const base = group.querySelector('[data-geometry=""]')!;
-			const drawn = [...group.querySelectorAll('path')];
-			const mark = drawn.at(-1)!;
-			expect(drawn).toHaveLength(paths.length + 1);
+			const mark = [...group.querySelectorAll('path')].at(-1)!;
 			expect(mark.matches('[data-shape-id] > [data-geometry="mark"]')).toBe(true);
 			expect(mark.getAttribute('d')).toBe(base.getAttribute('d'));
 			// The canvas styles give it a stroke; without them it shows nothing.
@@ -71,6 +69,11 @@ describe('custom patterns', () => {
 			const { model } = only(name);
 			expect(exportPageSvg(model).svg).not.toContain('data-geometry');
 		}
+		// The line around a fill pattern lies on top by itself.
+		const tiles = draw('tiles oval', { interactive: true });
+		const last = tiles.group.querySelector('path:last-of-type')!;
+		expect(last.matches('[data-geometry=""]:not([clip-path])')).toBe(true);
+		tiles.dispose();
 		const plain = draw('line gone', { interactive: true });
 		expect(plain.group.querySelectorAll('[data-geometry]')).toHaveLength(1);
 		plain.dispose();

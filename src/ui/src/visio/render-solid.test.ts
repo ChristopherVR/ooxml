@@ -74,3 +74,37 @@ it('draws a depth only on a shape with a top bevel', async () => {
 	ui.dispose();
 	ui.controller.destroy();
 });
+
+it('leaves out a depth of more paths than a page has room for, and draws the rest', async () => {
+	const ui = await setup();
+	const document = ui.controller.state.document!;
+	const [page] = document.pages;
+	const [shape] = page!.shapes;
+	const boxes = (count: number) =>
+		Array.from({ length: count }, (_, i) => `M ${i} 0 L ${i} 1 L ${i + 0.5} 1 L ${i + 0.5} 0 Z`);
+	const solid = (id: string, count: number) => ({
+		...shape!,
+		id,
+		geometry: [{ path: boxes(count).join(' '), fill: true, stroke: true }],
+		style: {
+			...shape!.style,
+			bevel: { type: 1, width: 0.1, height: 0.1 },
+			extrusion: { depth: 0.5, color: '#336699' },
+			contour: { size: 0.05, color: '#663399' },
+			rotation3d: { x: 0.5, y: 0.4, z: 0, perspective: 0, keepTextFlat: false },
+		},
+	});
+	// Two sides of each box show, once for the depth and once for the contour.
+	page!.shapes = [solid('few', 100), solid('many', 15_000), solid('last', 100)];
+	const rendered = renderPage(document, page!);
+	const depth = (id: string) =>
+		rendered.svg.querySelectorAll(`[data-shape-id="${id}"] [data-solid] path`).length;
+	expect(depth('few')).toBeGreaterThan(400);
+	expect(depth('many')).toBe(0);
+	expect(rendered.svg.querySelector('[data-shape-id="many"] [data-geometry]')).not.toBeNull();
+	expect(depth('last')).toBe(depth('few'));
+	expect(rendered.warnings).toContainEqual(expect.stringContaining('safe rendering node limit'));
+	rendered.dispose();
+	ui.dispose();
+	ui.controller.destroy();
+});

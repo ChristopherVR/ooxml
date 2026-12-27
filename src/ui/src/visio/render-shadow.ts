@@ -93,6 +93,8 @@ function silhouettes(
 		const add = (withFill: boolean, withLine: boolean, opacity: number) => {
 			const path = svgElement('path');
 			path.setAttribute('d', d);
+			const rule = source.getAttribute('fill-rule');
+			if (withFill && rule) path.setAttribute('fill-rule', rule);
 			path.setAttribute('fill', withFill ? (repeat ? color : fill) : 'none');
 			path.setAttribute('stroke', withLine ? (repeat ? color : line) : 'none');
 			if (opacity < 1) path.setAttribute('opacity', String(opacity));

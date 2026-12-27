@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { flattenSvgPath } from '../geometry/svg-path-flatten';
 import type { VisioFillGradient, VisioShape, VisioStyle } from './model';
+import { visioFillOutline } from './fill-outline';
 import { parseVsdx } from './parser';
 import evidence from './__fixtures__/custom-patterns-native.json';
 
@@ -35,24 +36,32 @@ function layersOf(shape: VisioShape): Layer[] {
 				opacity: style.lineOpacity,
 			});
 	};
+	// The first filled section carries the pattern of all of them, which are one area.
+	const filled = shape.geometry.filter(({ fill }) => fill);
+	const area = filled.map(({ path }) => visioFillOutline(path)).join(' ');
+	const patterned = filled[0]?.pattern?.fill;
+	for (const paint of patterned ?? []) add(paint.path, paint.style, true, true, area);
 	for (const { path, fill, stroke, pattern } of shape.geometry) {
-		for (const paint of pattern?.fill ?? []) add(paint.path, paint.style, true, true, path);
-		add(pattern?.path ?? path, shape.style, fill && !pattern?.fill, stroke && !pattern?.line);
+		add(pattern?.path ?? path, shape.style, fill && !patterned, stroke && !pattern?.line);
 		for (const paint of [...(pattern?.line ?? []), ...(pattern?.over ?? [])])
 			add(paint.path, paint.style, true, true);
 	}
 	return layers;
 }
 
-function inside(outlines: Layer['outlines'], x: number, y: number): boolean {
-	let winding = 0;
+function inside(outlines: Layer['outlines'], x: number, y: number, evenOdd = false): boolean {
+	let winding = 0,
+		crossings = 0;
 	for (const outline of outlines)
 		for (const [i, a] of outline.entries()) {
 			const b = outline[(i + 1) % outline.length]!;
 			if (a.y <= y === b.y <= y) continue;
-			if (a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x) > x) winding += b.y > a.y ? 1 : -1;
+			if (a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x) > x) {
+				winding += b.y > a.y ? 1 : -1;
+				crossings++;
+			}
 		}
-	return winding !== 0;
+	return evenOdd ? crossings % 2 === 1 : winding !== 0;
 }
 const near = (outlines: Layer['outlines'], x: number, y: number, reach: number): boolean =>
 	outlines.some((outline) =>
@@ -67,7 +76,7 @@ const near = (outlines: Layer['outlines'], x: number, y: number, reach: number):
 const colorAt = (layers: readonly Layer[], x: number, y: number): Rgb =>
 	layers.reduce<Rgb>(
 		(below, { outlines, clip, pen, color, opacity }) =>
-			(clip && !inside(clip, x, y)) ||
+			(clip && !inside(clip, x, y, true)) ||
 			!(pen === undefined ? inside(outlines, x, y) : near(outlines, x, y, pen))
 				? below
 				: (below.map((v, i) => v + (color[i]! - v) * opacity) as Rgb),
