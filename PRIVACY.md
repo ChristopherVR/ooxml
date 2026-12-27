@@ -259,7 +259,8 @@ ribbon command (`slideShow.captions.subtitles`) leaves the box in Set Up Slide S
 
 Slide Show > Rehearse with Coach asks for the microphone only after the person chose Start rehearsing
 in its first dialog, and lets go of it when the show ends (before the question about ink on the
-slides), when the microphone is unplugged, or when the viewer goes away. **The sound is
+slides), when the microphone is unplugged, when another presentation is opened, or when the viewer goes
+away. **The sound is
 measured on the device, a tenth of a second at a time, and is then gone.** The viewer records nothing
 and sends nothing. During the rehearsal it keeps numbers (level, pitch, pauses, times) and the words it
 counts; the report shows numbers and single words, never what was said in full. The report is
