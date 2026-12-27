@@ -95,11 +95,13 @@ describe('Word Yjs collaboration', () => {
 		const [ada, bob] = [viewOf(a), viewOf(b)];
 		const room = wordYjsPluginKey.getState(ada.state)!;
 		ada.dispatch(ada.state.tr.insertText('last', 1));
-		ada.dispatch(ada.state.tr.insert(1, ada.state.schema.nodes.image!.create({ widthPx: 10 })));
+		ada.dispatch(ada.state.tr.insert(5, ada.state.schema.nodes.image!.create({ widthPx: 10 })));
+		ada.dispatch(ada.state.tr.setSelection(NodeSelection.create(ada.state.doc, 5)));
+		// A change of the selected picture, which the next step to undo remembers as its selection.
+		ada.dispatch(ada.state.tr.setNodeAttribute(5, 'widthPx', 20));
 		room.stopCapturing();
-		ada.dispatch(ada.state.tr.setSelection(NodeSelection.create(ada.state.doc, 1)));
-		ada.dispatch(ada.state.tr.insertText('own ', 6));
-		bob.dispatch(bob.state.tr.delete(1, 2));
+		ada.dispatch(ada.state.tr.insertText('own ', 1));
+		bob.dispatch(bob.state.tr.delete(9, 10));
 		expect(room.undo()).toBe(true);
 		bob.dispatch(bob.state.tr.insertText('typed ', 1));
 		expect(bob.state.doc.textContent).toBe('typed last');
