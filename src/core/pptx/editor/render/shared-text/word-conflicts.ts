@@ -19,6 +19,8 @@ export interface Conflicts {
 	readonly out: ReadonlySet<number>;
 	/** The people whose word that was, and the note it is about. */
 	readonly losers: ReadonlyMap<number, string>;
+	/** Whether a version that has to go is still being typed. */
+	readonly isOpen: boolean;
 }
 
 /** Clocks that are looked up together, and how many of those a range of letters may have. */
@@ -51,7 +53,7 @@ export function wordConflicts(
 	room: RoomWords,
 ): Conflicts {
 	if (notes.length === 0) {
-		return { out: new Set(), losers: new Map() };
+		return { out: new Set(), losers: new Map(), isOpen: false };
 	}
 	return new ConflictSearch(units, notes, room);
 }
@@ -59,6 +61,7 @@ export function wordConflicts(
 class ConflictSearch implements Conflicts {
 	readonly out = new Set<number>();
 	readonly losers = new Map<number, string>();
+	isOpen = false;
 	readonly #units: readonly Unit[];
 	readonly #members: ReadonlySet<number>;
 	readonly #gaps: GapIds;
@@ -198,6 +201,7 @@ class ConflictSearch implements Conflicts {
 			}
 			if (word.note.kind === 'changing') {
 				// What its author types next would go into the other one.
+				this.isOpen = true;
 				continue;
 			}
 			word.at.forEach((place) => this.out.add(place));

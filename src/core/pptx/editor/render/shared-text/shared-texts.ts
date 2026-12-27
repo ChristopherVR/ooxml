@@ -28,6 +28,7 @@ import {
 import { TypedAhead } from './typed-ahead';
 import { TypedVersion } from './typed-version';
 import { TypedWords } from './typed-words';
+import { UnfinishedWords } from './unfinished-words';
 import { undoneSpaces, undoneWords } from './undone-words';
 import { type WordChanges, wordChanges } from './word-changes';
 import { wordConflicts } from './word-conflicts';
@@ -89,6 +90,10 @@ class RoomTexts implements SharedTexts, TextPage {
 	readonly #typed = new TypedWords(this);
 	readonly #ahead = new TypedAhead(this, () => this.finish());
 	readonly #version = new TypedVersion(this, () => this.finish());
+	readonly #unfinished = new UnfinishedWords((textId, text) => {
+		this.#shown.delete(text);
+		this.#settle(textId, text);
+	});
 	/** What others are shown of a text whose words are not settled, until it changes. */
 	#shown = new WeakMap<YText, readonly DeltaOp[] | false>();
 	/** The texts this page writes in. */
@@ -117,6 +122,7 @@ class RoomTexts implements SharedTexts, TextPage {
 
 	dispose(): void {
 		this.#doc.off('beforeObserverCalls', this.#listen);
+		this.#unfinished.dispose();
 		this.finish();
 	}
 
@@ -288,11 +294,15 @@ class RoomTexts implements SharedTexts, TextPage {
 		const { ids } = this;
 		// The note about letters that are here may be what is missing.
 		const isWaiting = Boolean(this.#doc.store.pendingStructs);
-		const { out, losers } = wordConflicts(
+		const isClean = isWaiting || this.#shown.get(text) === false;
+		const { out, losers, isOpen } = wordConflicts(
 			units,
-			isWaiting || this.#shown.get(text) === false ? [] : notes,
+			isClean ? [] : this.#unfinished.read(textId, notes),
 			this.notes,
 		);
+		if (!isClean) {
+			this.#unfinished.watch(textId, isOpen ? text : undefined);
+		}
 		if (isWaiting) {
 			this.#waiting.add(textId);
 		}

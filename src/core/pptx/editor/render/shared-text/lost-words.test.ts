@@ -1,9 +1,12 @@
 /** What was written next to a word that lost, or that an undo took out, stays and stays apart. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { leaveAll, meet, type Person, room } from './test-support/shared-people';
 
-afterEach(leaveAll);
+afterEach(() => {
+	leaveAll();
+	vi.useRealTimers();
+});
 
 function result(...people: Person[]): string {
 	people.forEach((person) => person.finish());
@@ -34,6 +37,20 @@ describe('next to a word that lost', () => {
 		loser.type(6, '9');
 		expect(result(winner, loser)).toBe('Total 725 euro');
 		expect(loser.isTold).toBe(true);
+	});
+
+	it('takes it out for everybody else when its author left in the middle of it', () => {
+		vi.useFakeTimers();
+		const [ann, bob, gone] = room('Total 120 euro', 3) as [Person, Person, Person];
+		gone.type(6, '15', 3);
+		ann.type(6, '725', 3);
+		meet(ann, bob, gone);
+		ann.finish();
+		meet(ann, bob);
+		expect(ann.text).toMatch(/^Total (15725|72515) euro$/u);
+		vi.advanceTimersByTime(20_000);
+		meet(ann, bob);
+		expect([ann.text, bob.text]).toStrictEqual(['Total 725 euro', 'Total 725 euro']);
 	});
 });
 
