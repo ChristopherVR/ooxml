@@ -968,6 +968,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
+- [ ] **P1** Footnotes and endnotes pasted from another document that is open in this editor show
+      the text of the target document's notes: the clipboard carries the numbers of the notes, not
+      what they say.
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
       and sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN
@@ -1262,11 +1265,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       far right), a floating table with a thick border in mode 14 (1.6 pt), and the rest of a row
       cut by the page below repeated headers with a thick border (4.5 pt too high). A row that
       somebody adds while another person changes the spacing keeps the old one.
-- [ ] **P2** Right-to-left tables (`w:bidiVisual`) are not mirrored in the editing view, Print
-      Layout or PDF, and columns and rows cannot be resized with the mouse in the Word editor.
-- [ ] **P2** Word tables: Insert Column Left beside a merged cell gives rows of unequal column
-      counts, and a pasted table loses its borders, widths and spacing. The text of a merged cell
-      that a page cuts ends about 11 pt later than in Word.
+- [ ] **P2** Word tables: the text of a merged cell that a page cuts ends about 11 pt later than in
+      Word.
+- [ ] **P3** Word tables: Insert Column or Row adds one however many cells are selected (Word adds
+      as many); borders of only the selected cells cannot be dragged; columns and rows cannot be
+      resized with the mouse in headers, footers and notes, nor in a shared table with merged cells;
+      rejecting a tracked table that was pasted into the middle of a paragraph leaves the paragraph
+      divided; rejecting an inserted row that holds only continued merged cells leaves an empty row;
+      Delete at the end of a paragraph before a table does nothing (Word moves its text into the
+      first cell).
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard

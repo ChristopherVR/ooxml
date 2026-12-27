@@ -3084,6 +3084,24 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P2** Word tables: column borders, table edges and row heights are dragged with mouse, touch
+      or pen in the editing view and Print Layout, with Shift, Ctrl, a double-click to fit, Escape,
+      one undo step and Track Changes. 160 of 165 random tables match Word 16 within 2 twips a
+      column (`e2e/docx/table-resize.spec.ts`). Not in headers, footers or notes, not for only the
+      selected cells, and off in shared tables with merged cells.
+- [x] **P2** Word tables: inserting and deleting columns, inserting rows and splitting beside merged
+      cells keep every row whole. 257 of 260 random tables match Word 16; for the 47 with percentage
+      widths the column widths were not compared. One column or row is inserted however many cells
+      are selected (`table-column-edits.test.ts`).
+- [x] **P2** Tables pasted from Word, spreadsheets, web pages and this editor keep their borders,
+      widths, heights, margins, spacing, shading and alignment. Floating tables come in line,
+      pattern shading becomes plain, and at most 20 tables are nested in one another (deeper ones
+      keep their text). How close a pasted web table comes to Word's own paste has no recorded
+      comparison.
+- [x] **P1** Accept and Reject work in merged and nested tables, and Backspace, Delete, typing and
+      pasting over several cells keep the cells, as in Word 16, also in headers, footers and notes.
+      Before, such an edit could take cells out of a table and leave a document that could not be
+      saved.
 - [x] **P1** Word shared editing: what several people write at once in one footnote, endnote, header
       or footer is merged letter by letter, in a Yjs room and in a step session, and undo takes back
       one's own words only (`src/core/docx/shared-content/`; `story-text.test.ts`,
@@ -3371,6 +3389,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P2** Right-to-left tables (`w:bidiVisual`) are mirrored in the editing view, Print Layout,
+      PDF and print. The texts of 135 of 143 tables are within 0.6 pt of Word 16 (57 of the 60 held
+      out while it was built). The setting has no effect in a table style, as in Word
+      (`e2e/docx/table-right-to-left.spec.ts`).
 - [x] **P2** Word table cell spacing (`w:tblCellSpacing`, from tables, rows, row exceptions and
       styles) is laid out and drawn in the editing view, Print Layout, PDF and print, and Table
       Properties shows, sets and clears it with undo and in shared editing. Evidence: 83 tables
