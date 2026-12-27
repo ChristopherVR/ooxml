@@ -71,7 +71,8 @@ describe('custom filter wildcards', () => {
 			const texts = Array.from({ length: 6 }, () => pick('abAB.*?~', Math.floor(rand() * 7)));
 			const regex = reference(pattern);
 			if (!regex) continue;
-			const expected = texts.filter((text) => text !== '' && regex.test(text));
+			// `*` also shows an empty text, as in Excel ("any" in `excel-view-behaviour.json`, row 16).
+			const expected = texts.filter((text) => regex.test(text));
 			expect(visible(texts, condition(pattern)), `${pattern} ${JSON.stringify(texts)}`).toEqual(
 				expected,
 			);
