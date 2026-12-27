@@ -347,6 +347,33 @@ describe('presentationShowNavigator timed advance', () => {
 		}
 	});
 
+	it('leaves a slide at its time though its effect was clicked by hand', () => {
+		vi.useFakeTimers();
+		try {
+			const effect = {
+				targetId: 'box',
+				trigger: 'onClick',
+				presetClass: 'emph',
+				presetId: 6,
+				durationMs: 100,
+			};
+			const deck = slides(false, false).map((slide) => ({
+				...slide,
+				elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+				nativeAnimations: [effect],
+				transition: { type: 'none', advanceAfterMs: 1100 },
+			})) as unknown as PptxSlide[];
+			const { navigator } = makeNavigator(deck);
+			navigator.armAutoAdvance(500);
+			vi.advanceTimersByTime(1099);
+			expect(navigator.currentIndex()).toBe(0);
+			vi.advanceTimersByTime(1);
+			expect(navigator.currentIndex()).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('pauses with the time that was left and stays paused on the next slide', () => {
 		vi.useFakeTimers();
 		try {

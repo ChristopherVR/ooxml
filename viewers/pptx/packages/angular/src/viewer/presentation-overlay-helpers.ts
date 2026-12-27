@@ -70,11 +70,12 @@ export function resolveSlideAutoAdvanceMs(
 	useTimings: boolean,
 	endOfShow: boolean,
 	showWithAnimation?: boolean,
+	step = 0,
 ): number | undefined {
 	if (endOfShow) {
 		return undefined;
 	}
-	return resolveAutoAdvanceDelayMs(slide, { useTimings, showWithAnimation });
+	return resolveAutoAdvanceDelayMs(slide, { useTimings, showWithAnimation, step });
 }
 
 /**

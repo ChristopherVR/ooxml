@@ -231,7 +231,13 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			if (step.kind !== 'end-screen' && step.kind !== 'exit') {
 				// The tick revealed an animation build: the next one, or the next slide, waits again.
 				if (step.kind === 'stay' && trigger === 'timing') {
-					scheduleAutoAdvanceForSlide(current);
+					autoAdvanceTimer.goOn((played) =>
+						resolveAutoAdvanceDelayMs(slides[current], {
+							useTimings,
+							showWithAnimation,
+							step: played,
+						}),
+					);
 				}
 				return undefined;
 			}
@@ -256,6 +262,9 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			return undefined;
 		},
 		[
+			autoAdvanceTimer,
+			useTimings,
+			showWithAnimation,
 			clearPresentationTimers,
 			loopContinuously,
 			onAdvancePastLastSlide,

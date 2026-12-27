@@ -83,6 +83,49 @@ describe('usePresentationEffects timed advance', () => {
 		expect(advance).toHaveBeenCalledTimes(3);
 	});
 
+	it('leaves a slide at its time though its effect was clicked by hand', () => {
+		const slides = [
+			{
+				id: 's1',
+				elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+				nativeAnimations: [
+					{
+						targetId: 'box',
+						trigger: 'onClick',
+						presetClass: 'emph',
+						presetId: 6,
+						durationMs: 100,
+					},
+				],
+				transition: { type: 'none', advanceAfterMs: 1100 },
+			},
+			{ id: 's2', elements: [] },
+		] as unknown as PptxSlide[];
+		let index = $state(0);
+		const controller = new PresentationController({
+			getSlides: () => slides,
+			getCurrentIndex: () => index,
+			navigate: (next) => {
+				index = next;
+			},
+		});
+		destroy = $effect.root(() => {
+			usePresentationEffects({
+				controller,
+				getPresenting: () => true,
+				getCurrentIndex: () => index,
+				getActiveSlide: () => slides[index],
+				getStageRoot: () => null,
+			});
+		});
+		flushSync();
+		controller.advance();
+		vi.advanceTimersByTime(1099);
+		expect(index).toBe(0);
+		vi.advanceTimersByTime(1);
+		expect(index).toBe(1);
+	});
+
 	it('adds the transition to the authored time', () => {
 		const advance = vi.fn();
 		const slide = {

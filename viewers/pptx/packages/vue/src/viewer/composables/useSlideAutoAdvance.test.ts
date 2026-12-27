@@ -19,6 +19,47 @@ describe('useSlideAutoAdvance', () => {
 		vi.useRealTimers();
 	});
 
+	it('spreads the effects of a slide over its time', () => {
+		const effect = {
+			targetId: 'box',
+			trigger: 'onClick',
+			presetClass: 'emph',
+			presetId: 6,
+			durationMs: 100,
+		};
+		const slide = {
+			...timed,
+			elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+			nativeAnimations: [effect, effect],
+			transition: { type: 'none', advanceAfterMs: 1100 },
+		} as unknown as PptxSlide;
+		vi.setSystemTime(0);
+		const ticks: number[] = [];
+		const position = ref(0);
+		const app = createApp({
+			setup() {
+				useSlideAutoAdvance({
+					slide,
+					useTimings: true,
+					suspended: () => position.value === 1,
+					position,
+					advance: () => {
+						ticks.push(Date.now());
+						if (ticks.length === 3) {
+							position.value = 1;
+						}
+						return undefined;
+					},
+				});
+				return () => null;
+			},
+		});
+		app.mount(document.createElement('div'));
+		vi.advanceTimersByTime(60_000);
+		expect(ticks).toStrictEqual([300, 700, 1100]);
+		app.unmount();
+	});
+
 	it('goes on by itself once a slide that was still parsing has arrived', () => {
 		const position = ref(0);
 		let there = false;

@@ -220,9 +220,14 @@ export class PresentationAnimationController {
 	// Main click-group stepping (delegated to the engine)
 	// -----------------------------------------------------------------------
 
-	/** How many steps of the slide wait for a click. */
-	public get clickSteps(): number {
-		return this.engine.getTimeline().clickGroups.filter(({ autoAdvance }) => !autoAdvance).length;
+	/** How long the effects run that start with the slide, and then those of each click, ms. */
+	public get stepDurations(): number[] {
+		const spans = [0];
+		for (const { autoAdvance, totalDurationMs } of this.engine.getTimeline().clickGroups) {
+			if (autoAdvance) spans[spans.length - 1]! += totalDurationMs;
+			else spans.push(totalDurationMs);
+		}
+		return spans;
 	}
 
 	/** True when more click-groups remain to play. */

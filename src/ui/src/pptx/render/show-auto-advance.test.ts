@@ -1,6 +1,7 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveShowForward } from './presentation-show-step';
 import {
 	showAutoAdvanceLabelKey,
 	showAutoAdvanceState,
@@ -61,6 +62,37 @@ describe('the clock of a timed show', () => {
 		timer.schedule(undefined);
 		vi.advanceTimersByTime(5000);
 		expect(advance).toHaveBeenCalledOnce();
+	});
+
+	it('leaves a slide only when its time is over, though somebody clicked through its effects', () => {
+		const steps: string[] = [];
+		let builds = 1;
+		const timer = new ShowAutoAdvanceTimer(() => {
+			const { kind } = resolveShowForward({
+				currentIndex: 0,
+				currentSlide: slide(3000),
+				showOrder: [0, 1],
+				endOfShow: false,
+				loop: false,
+				endWithBlackSlide: true,
+				advanceBuild: () => builds-- > 0,
+			});
+			steps.push(`${kind} ${Date.now()}`);
+			if (kind === 'stay') timer.goOn(() => 1000);
+			return undefined;
+		});
+		vi.setSystemTime(0);
+		timer.schedule(1000);
+		vi.advanceTimersByTime(60_000);
+		expect(steps).toStrictEqual(['stay 1000', 'stay 2000', 'go 3000']);
+	});
+
+	it('does not ask again at once on a slide that has no time and nowhere to go', () => {
+		const advance = vi.fn(() => timer.goOn(() => 0));
+		const timer: ShowAutoAdvanceTimer = new ShowAutoAdvanceTimer(advance);
+		timer.schedule(0);
+		vi.advanceTimersByTime(500);
+		expect(advance).toHaveBeenCalledTimes(11);
 	});
 
 	it('resumes with the time that was left', () => {

@@ -75,33 +75,35 @@ describe('presentation setup', () => {
 		expect(resolveAutoAdvanceDelayMs(timed(2500), {})).toBe(2500);
 	});
 
-	it('shares the time of a narrated slide between the steps that would wait for a click', () => {
-		const told = (isNarration: boolean, triggers: readonly string[]): PptxSlide =>
+	// PowerPoint 16, watched through its object model: two clicks of 0.5 s on a slide of 6 s start
+	// at 1.6 s and 4.1 s and the slide leaves at 5.9 s; effects that need longer keep the slide.
+	it('spreads the effects that would wait for a click over the time of the slide', () => {
+		const built = (advanceAfterMs: number, durations: readonly number[], auto = false) =>
 			({
 				id: 's',
 				rId: 's',
 				slideNumber: 1,
-				elements: [
-					{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 },
-					{ id: 'voice', type: 'media', mediaType: 'audio', isNarration },
-				],
-				nativeAnimations: triggers.map((trigger, index) => ({
+				elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+				nativeAnimations: durations.map((durationMs, index) => ({
 					targetId: 'box',
-					trigger,
-					groupAutoStart: index === 0 && trigger !== 'onClick',
+					trigger: auto && index === 0 ? 'afterPrevious' : 'onClick',
+					groupAutoStart: auto && index === 0,
 					presetClass: 'entr',
 					presetId: 10,
-					durationMs: 500,
+					durationMs,
 				})),
-				transition: { type: 'none', advanceAfterMs: 6000 },
+				transition: { type: 'none', advanceAfterMs },
 			}) as unknown as PptxSlide;
-		const clicks = ['onClick', 'withPrevious', 'onClick'];
-		expect(resolveAutoAdvanceDelayMs(told(true, clicks))).toBe(2000);
-		expect(resolveAutoAdvanceDelayMs(told(true, clicks), { showWithAnimation: false })).toBe(6000);
-		expect(resolveAutoAdvanceDelayMs(told(true, []))).toBe(6000);
-		// The first effect starts by itself.
-		expect(resolveAutoAdvanceDelayMs(told(true, ['afterPrevious', 'onClick']))).toBe(3000);
-		expect(resolveAutoAdvanceDelayMs(told(false, clicks))).toBe(6000);
+		const ticks = (slide: PptxSlide, count: number) =>
+			Array.from({ length: count }, (_, step) => resolveAutoAdvanceDelayMs(slide, { step }));
+		expect(ticks(built(6000, [500, 1000]), 3)).toStrictEqual([1500, 2000, 2500]);
+		// The first effect starts by itself: one step fewer.
+		expect(ticks(built(6000, [500, 1000], true), 2)).toStrictEqual([2750, 3250]);
+		expect(ticks(built(1000, [2000, 2000]), 3)).toStrictEqual([0, 2000, 2000]);
+		expect(ticks(built(6000, []), 1)).toStrictEqual([6000]);
+		expect(resolveAutoAdvanceDelayMs(built(6000, [500, 1000]), { showWithAnimation: false })).toBe(
+			6000,
+		);
 	});
 
 	it('sorts entrance animations and computes stagger delay', () => {

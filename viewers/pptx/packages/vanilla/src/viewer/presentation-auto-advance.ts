@@ -54,13 +54,14 @@ export interface AutoAdvanceDeps {
  * current slide waits for input. Nothing is scheduled outside a running show,
  * on the end-of-show screen, or when the deck is set to advance manually.
  */
-export function resolveShowAutoAdvanceMs(state: AutoAdvanceState): number | undefined {
+export function resolveShowAutoAdvanceMs(state: AutoAdvanceState, step = 0): number | undefined {
 	if (!state.presenting || state.endOfShow) {
 		return undefined;
 	}
 	return resolveAutoAdvanceDelayMs(state.slides[state.currentSlide], {
 		useTimings: state.presentationProperties.advanceMode !== 'manual',
 		showWithAnimation: state.presentationProperties.showWithAnimation,
+		step,
 	});
 }
 
@@ -98,7 +99,7 @@ export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
 				// The tick revealed an animation build instead of changing slides.
 				// Keep the clock running, or a slide whose only way forward is its
 				// own timing would stall here for ever.
-				arm();
+				timer.goOn((step) => resolveShowAutoAdvanceMs(deps.getState(), step));
 			}
 			return arrival;
 		},

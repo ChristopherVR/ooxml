@@ -10,6 +10,7 @@ import {
 } from './presentation-show-order';
 import { isRecordingShow } from './recording-show';
 import type { ShowSlideArrival } from './show-auto-advance';
+import { isShownTooShort } from './show-tick';
 import type { ZoomExcursion } from './zoom-return-navigation';
 import {
 	buildZoomTransitionOverride,
@@ -97,6 +98,9 @@ export function resolveShowForward(input: ShowForwardInput): ShowForwardStep {
 		return { kind: 'exit' };
 	}
 	if (input.advanceBuild()) {
+		return { kind: 'stay' };
+	}
+	if (isShownTooShort(input.currentSlide)) {
 		return { kind: 'stay' };
 	}
 	if (input.fromClick && !isClickAdvanceAllowed(input.currentSlide)) {

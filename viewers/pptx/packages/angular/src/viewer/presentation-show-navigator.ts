@@ -140,12 +140,13 @@ export class PresentationShowNavigator {
 		const arrival = this.navigate('next');
 		if (!arrival && this.currentIndex() === before) {
 			// The tick revealed an animation build: the next one, or the next slide, waits again.
-			this.armAutoAdvance(
+			this.autoAdvanceTimer.goOn((step) =>
 				resolveSlideAutoAdvanceMs(
 					this.deps.currentSlide(),
 					this.deps.useTimings?.() ?? true,
 					this.endOfShow(),
 					this.deps.showWithAnimation(),
+					step,
 				),
 			);
 		}

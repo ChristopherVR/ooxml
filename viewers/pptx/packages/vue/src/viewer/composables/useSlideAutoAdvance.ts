@@ -80,17 +80,18 @@ export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdva
 			// The tick revealed an animation build instead of changing slides.
 			// Keep the clock running, or a slide whose only exit is its timing
 			// would stall here for ever.
-			arm();
+			timer.goOn(authoredDelayMs);
 		}
 		return arrival;
 	});
 
-	function authoredDelayMs(): number | undefined {
+	function authoredDelayMs(step = 0): number | undefined {
 		return toValue(input.suspended)
 			? undefined
 			: resolveAutoAdvanceDelayMs(toValue(input.slide), {
 					useTimings: toValue(input.useTimings),
 					showWithAnimation: toValue(input.showWithAnimation),
+					step,
 				});
 	}
 

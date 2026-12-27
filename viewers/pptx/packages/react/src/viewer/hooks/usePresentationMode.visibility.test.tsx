@@ -164,7 +164,7 @@ describe('usePresentationMode pause', () => {
 });
 
 describe('usePresentationMode timed advance', () => {
-	it('goes on after each animation build that its time revealed', () => {
+	it.each([0, 1, 2])('leaves a slide with effects at its time, %i of them clicked by hand', (n) => {
 		const onSetActiveSlideIndex = vi.fn();
 		const [first, second] = autoAdvancingDeck();
 		const built = {
@@ -175,7 +175,7 @@ describe('usePresentationMode timed advance', () => {
 				trigger: 'onClick',
 				presetClass: 'emph',
 				presetId: 6,
-				durationMs: 100,
+				durationMs: 50,
 			})),
 		} as unknown as PptxSlide;
 		act(() => {
@@ -183,7 +183,12 @@ describe('usePresentationMode timed advance', () => {
 				<Harness onSetActiveSlideIndex={onSetActiveSlideIndex} slides={[built, second!]} />,
 			);
 		});
-		for (const ms of [1000, 1000, 999]) {
+		for (let click = 0; click < n; click++) {
+			act(() => {
+				latest!.movePresentationSlide(1, 'explicit');
+			});
+		}
+		for (const ms of [300, 350, 349]) {
 			act(() => {
 				vi.advanceTimersByTime(ms);
 			});

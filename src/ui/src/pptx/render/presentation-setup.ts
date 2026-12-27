@@ -1,5 +1,4 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
-import { containsNarration } from 'ooxml-core/pptx/editor/render/slide-operations';
 
 import { PresentationAnimationController } from './presentation-animation-controller';
 import { isRecordingShow } from './recording-show';
@@ -39,8 +38,10 @@ export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
  * `useTimings: false`); an unset flag keeps them, matching PowerPoint's default
  * "Using timings, if present". A show that is being recorded has none.
  *
- * The time is per step: every binding waits for it again after each effect that would wait for a
- * click. A narration lasts as long as its slide, so there the steps share the time of the slide.
+ * The time is that of the whole slide, as in PowerPoint: the effects that would wait for a click are
+ * spread evenly over what the effects themselves leave of it, and a slide whose effects need longer
+ * stays until they are over. So a binding waits again after each of these effects, `step` counts
+ * them, and `isShownTooShort` holds a slide whose effects somebody clicked through.
  *
  * This pairs with {@link isClickAdvanceAllowed}: a slide authored with
  * `advClick="0" advTm="…"` is advanced ONLY by this timer, so a binding that
@@ -49,7 +50,7 @@ export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
  */
 export function resolveAutoAdvanceDelayMs(
 	slide: PptxSlide | undefined,
-	options?: { useTimings?: boolean; showWithAnimation?: boolean | undefined },
+	options?: { useTimings?: boolean; showWithAnimation?: boolean | undefined; step?: number },
 ): number | undefined {
 	if (options?.useTimings === false || isRecordingShow()) {
 		return undefined;
@@ -62,11 +63,11 @@ export function resolveAutoAdvanceDelayMs(
 	) {
 		return undefined;
 	}
-	const clicks =
-		options?.showWithAnimation !== false && containsNarration(slide!.elements)
-			? PresentationAnimationController.fromSlide(slide!).clickSteps
-			: 0;
-	return advanceAfterMs / (clicks + 1);
+	const hasEffects = slide?.nativeAnimations?.length || slide?.animations?.length;
+	if (!hasEffects || options?.showWithAnimation === false) return advanceAfterMs;
+	const spans = PresentationAnimationController.fromSlide(slide).stepDurations;
+	const rest = advanceAfterMs - spans.reduce((sum, span) => sum + span, 0);
+	return (spans[options?.step ?? 0] ?? 0) + Math.max(0, rest) / spans.length;
 }
 
 /**

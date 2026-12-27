@@ -28,6 +28,8 @@ export interface SlideAutoAdvanceInput {
 	useTimings: boolean;
 	/** False when the show runs without its animations. */
 	showWithAnimation?: boolean | undefined;
+	/** How many effects its timing has played on the slide so far. */
+	step?: number | undefined;
 	/** True while the black "End of slide show" screen is up. */
 	endOfShow: boolean;
 }
@@ -44,5 +46,6 @@ export function resolveSlideAutoAdvanceMs(input: SlideAutoAdvanceInput): number 
 	return resolveAutoAdvanceDelayMs(input.slide, {
 		useTimings: input.useTimings,
 		showWithAnimation: input.showWithAnimation,
+		step: input.step ?? 0,
 	});
 }

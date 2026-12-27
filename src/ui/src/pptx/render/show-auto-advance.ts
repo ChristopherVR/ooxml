@@ -13,6 +13,7 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { acceptsPresentationInput } from './audience-display';
 import { resolveAutoAdvanceDelayMs } from './presentation-setup';
+import { runShowTick } from './show-tick';
 
 /** Whether the timed advance is counting down or held by the presenter. */
 export type ShowAutoAdvanceState = 'running' | 'paused';
@@ -38,7 +39,11 @@ export function showAutoAdvanceState(
 	const { slide, useTimings, endOfShow, paused } = context;
 	if (
 		endOfShow ||
-		resolveAutoAdvanceDelayMs(slide, { useTimings: useTimings !== false }) === undefined
+		// Only whether there is a time: the effects of the slide need not be looked at.
+		resolveAutoAdvanceDelayMs(slide, {
+			useTimings: useTimings !== false,
+			showWithAnimation: false,
+		}) === undefined
 	) {
 		return undefined;
 	}
@@ -71,6 +76,9 @@ export type ShowAutoAdvanceTick = () => ShowSlideArrival | undefined | void;
 /** How often a timed show looks whether the slide it waits for is there. */
 const ARRIVAL_CHECK_MS = 250;
 
+/** The wait between two ticks on one slide that has no time for one. */
+const LEAST_WAIT_MS = 50;
+
 /** Injectable timers, so tests need no real time. */
 export interface ShowAutoAdvanceTimers {
 	setTimer?: ((handler: () => void, delayMs: number) => number) | undefined;
@@ -91,6 +99,9 @@ export class ShowAutoAdvanceTimer {
 	/** Milliseconds left while the clock is held. */
 	private remaining: number | undefined;
 	private held = false;
+	/** The ticks on this slide so far, and how long they waited together. */
+	private steps = 0;
+	private shownMs = 0;
 	private readonly setTimer: (handler: () => void, delayMs: number) => number;
 	private readonly clearTimer: (handle: number) => void;
 	private readonly now: () => number;
@@ -110,7 +121,20 @@ export class ShowAutoAdvanceTimer {
 	 * skips the slide the presenter just moved to. `undefined` waits for input.
 	 */
 	schedule(delayMs: number | undefined): void {
+		this.steps = this.shownMs = 0;
+		this.wait(delayMs);
+	}
+
+	/** Wait again on the same slide, after a tick that played an effect instead of leaving it. */
+	goOn(delayAfter: (step: number) => number | undefined): void {
+		const delayMs = delayAfter(this.steps);
+		// A show of one slide without a time has nowhere to go: it must not ask again at once.
+		this.wait(delayMs === 0 ? LEAST_WAIT_MS : delayMs);
+	}
+
+	private wait(delayMs: number | undefined, isResumed = false): void {
 		this.stop();
+		if (!isResumed) this.shownMs += delayMs ?? 0;
 		this.remaining = undefined;
 		if (delayMs === undefined || !acceptsPresentationInput()) {
 			return;
@@ -147,7 +171,7 @@ export class ShowAutoAdvanceTimer {
 			}
 			return;
 		}
-		this.schedule(this.remaining);
+		this.wait(this.remaining, true);
 	}
 
 	private start(delayMs: number, run: () => void): void {
@@ -159,7 +183,8 @@ export class ShowAutoAdvanceTimer {
 	}
 
 	private tick(): void {
-		const arrived = this.advance();
+		this.steps += 1;
+		const arrived = runShowTick(this.shownMs, this.advance);
 		// A step that changed the slide has scheduled the next tick already.
 		if (arrived && this.handle === undefined) {
 			this.awaitSlide(arrived);

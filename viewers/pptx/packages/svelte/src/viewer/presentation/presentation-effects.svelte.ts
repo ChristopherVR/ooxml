@@ -141,12 +141,13 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 	// the end screen cancel the timer rather than tick past it. The timer itself
 	// lives in `ShowAutoAdvanceTimer` so the visibility handler below can cancel
 	// and re-arm it from outside this effect.
-	const delayMs = () =>
+	const delayMs = (step = 0) =>
 		resolveSlideAutoAdvanceMs({
 			presenting: deps.getPresenting(),
 			slide: deps.getActiveSlide(),
 			useTimings: deps.getUseTimings?.() ?? true,
 			showWithAnimation: deps.getShowWithAnimation?.(),
+			step,
 			endOfShow: deps.controller.endOfShowVisible,
 		});
 	const autoAdvance = new ShowAutoAdvanceTimer(() => {
@@ -156,7 +157,7 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		const arrival = deps.controller.advance();
 		if (!arrival && deps.getCurrentIndex() === before) {
 			// It was a build: the next one, or the next slide, waits again.
-			autoAdvance.schedule(delayMs());
+			autoAdvance.goOn(delayMs);
 		}
 		return arrival;
 	});

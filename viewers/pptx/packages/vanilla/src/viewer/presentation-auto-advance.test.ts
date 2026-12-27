@@ -142,6 +142,30 @@ describe('attachAutoAdvance', () => {
 		detach();
 	});
 
+	it('spreads the effects of a slide over its time', () => {
+		const effect = {
+			targetId: 'box',
+			trigger: 'onClick',
+			presetClass: 'emph',
+			presetId: 6,
+			durationMs: 100,
+		};
+		const built = {
+			...slide('s1', 1100),
+			elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+			nativeAnimations: [effect, effect],
+		} as unknown as PptxSlide;
+		const h = harness(makeState({ slides: [built, slide('s2')] }));
+		h.deps.next.mockImplementationOnce(() => undefined).mockImplementationOnce(() => undefined);
+		const { detach } = attachAutoAdvance(h.deps);
+		h.runTimers();
+		h.runTimers();
+		h.runTimers();
+		expect(h.scheduled).toStrictEqual([TRANSITION_MS + 300, 400, 400]);
+		expect(h.state.currentSlide).toBe(1);
+		detach();
+	});
+
 	it('ignores unrelated store churn instead of restarting the timing', () => {
 		const h = harness();
 		const { detach } = attachAutoAdvance(h.deps);
