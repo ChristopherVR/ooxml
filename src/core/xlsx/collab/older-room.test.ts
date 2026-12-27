@@ -46,6 +46,7 @@ function olderRoom(
 	doc.transact(() => {
 		for (const stamp of stamps) shared.meta.delete(stamp);
 		for (const part of LIST_PARTS) if (stamps.includes(stampOf(part))) shared.parts[part].clear();
+		if (stamps.includes('look')) shared.look.clear();
 		if (!stamps.includes('settings')) return;
 		shared.book.clear();
 		for (const [, map] of shared.sheets) {
@@ -360,6 +361,45 @@ describe('a room of an older build', () => {
 			expect(p.edit.workbook.sheets[0]!.rows.get(8)?.get(0)).toBeUndefined();
 			expect(p.errors).toEqual([]);
 		}
+	});
+
+	it('shares the look of the workbook from the first change of it on', async () => {
+		const old = olderRoom(await file(), ['look']);
+		const a = peer(await file(), old, 1);
+		const b = peer(await file(), old, 2);
+		type(a);
+		sync(a, b);
+		expect(stamps(a)).not.toContain('look');
+		const colors = Array.from({ length: 12 }, () => '777777');
+		const before = [...b.edit.workbook.theme.colors];
+		a.edit.setTheme({ colors });
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(stamps(p)).toContain('look');
+			expect(p.edit.workbook.theme.colors).toEqual(colors);
+		}
+		a.room.undo();
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(p.edit.workbook.theme.colors).toEqual(before);
+			expect(p.errors).toEqual([]);
+		}
+	});
+
+	it('deletes for everyone a custom view that everybody opened with the file', async () => {
+		const mine = () => file((edit) => edit.addCustomView({ name: 'Plain' }));
+		const bytes = await saveXlsx(await mine());
+		const old = olderRoom(await loadXlsx(bytes), ['look']);
+		const a = peer(await loadXlsx(bytes), old, 1);
+		const b = peer(await loadXlsx(bytes), old, 2);
+		const names = (p: Peer) => (p.edit.workbook.customViews ?? []).map(({ name }) => name);
+		expect([names(a), names(b)]).toEqual([['Plain'], ['Plain']]);
+		a.edit.deleteCustomView(a.edit.workbook.customViews![0]!.guid);
+		sync(a, b);
+		expect([names(a), names(b)]).toEqual([[], []]);
+		a.room.undo();
+		sync(a, b);
+		expect([names(a), names(b)]).toEqual([['Plain'], ['Plain']]);
 	});
 
 	it('does not bring back what a colleague deleted when the first edit is undone', async () => {

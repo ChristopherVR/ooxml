@@ -2,6 +2,7 @@
 // are named `LH`, `CH`, `RH`, `LF`, `CF`, `RF` (with `FIRST` or `EVEN` for those pages) and point
 // at image parts through `o:relid`. Read for display only; the VML part is kept verbatim.
 import { relAttr, type XmlElement } from '../../xml/index';
+import { decodeXmlEntities } from '../../xml/lite-doc';
 import { xmlTags } from '../../xml/tags';
 import type { HeaderFooterImage } from '../model';
 import type { SourceIndex } from './package';
@@ -59,7 +60,7 @@ export function readHeaderFooterImages(
 			contentType: source.contentType(partName) ?? 'application/octet-stream',
 			widthPt: styleLength(css, 'width'),
 			heightPt: styleLength(css, 'height'),
-			...(title ? { title } : {}),
+			...(title ? { title: decodeXmlEntities(title) ?? title } : {}),
 		};
 	}
 	return Object.keys(images).length ? images : undefined;

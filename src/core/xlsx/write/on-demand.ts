@@ -1,10 +1,12 @@
 // What only some workbooks need to be saved, in one chunk that `save.ts` loads for those: sheets
-// that were copied, form controls without a drawing to keep, and shapes of a shared workbook.
+// that were copied, form controls without a drawing to keep, and what came from someone else in a
+// shared workbook: shapes, and pictures of headers and footers.
 import { NS, first, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
 
 export { projectCopiedDrawings } from './copied-drawings';
 export { copyPrintParts } from './copied-print';
+export { headerPicturesXml } from './header-pictures';
 export { newButtonDrawing } from './form-buttons';
 
 /** Names the picture of a shape's fill where its markup names none; `link` gives the id. */

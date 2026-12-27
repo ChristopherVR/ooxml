@@ -1,6 +1,6 @@
 // Shared document to model, in place: only what a transaction touched is re-read, the sheet
 // objects the views hold stay the same, and everything the shared schema does not carry (ActiveX
-// controls, zoom and scroll position, theme, calculation settings) is left as it was.
+// controls, zoom and scroll position) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, isSpilledCell, putCell } from '../cells';
 import { moveAddedSheetBinding } from '../vba-source-state';
@@ -31,12 +31,12 @@ import { applyBook } from './book';
 import { applySlicers } from './slicer-spec';
 import { holdTables, separateTables, tablesInFormulas } from './table-ids';
 import { applyViews } from './view-spec';
-import { partHost, slicerHost, stackHost } from './write';
+import { lookHost, partHost, slicerHost, stackHost } from './write';
 import { drawingShareState } from '../share/state';
 import type { LeftOutValue } from '../../collab/refusal';
 
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
-import { StyleBridge } from './styles';
+import { StyleBridge, isCellStyle } from './styles';
 
 type Touched = { sheet: number; row: number; col: number };
 
@@ -256,6 +256,12 @@ export function applyShared(
 			(field) => refuse?.({ part: 'book', field }),
 			unsent?.has(workbook),
 		);
+	if (
+		(dirty.all || dirty.look || dirty.list || added.size) &&
+		applyLooks(shared, keys, workbook, entries, dirty.adopt, refuse)
+	)
+		// Colours and fonts are in what the views have drawn, and formulas read the calculation mode.
+		structural = true;
 	if (!structural && !sheetsTouched.size && !namesChanged && !bookChanged) return undefined;
 	const change: ExternalChange = {
 		label,
@@ -267,6 +273,28 @@ export function applyShared(
 	if (sheetsTouched.size === 1 && only !== undefined) change.sheet = only;
 	if (!structural && ranges.length && ranges.length <= 1024) change.ranges = ranges;
 	return change;
+}
+
+/** Theme, calculation, named styles...; an older room only has them noted. */
+function applyLooks(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	entries: SheetEntry[],
+	adopt: boolean,
+	refuse?: (value: LeftOutValue) => void,
+): boolean {
+	const host = lookHost(
+		shared,
+		workbook.sheets.map((sheet) => keys.find(sheet, entries)),
+		new PictureBridge(workbook, shared.media, false),
+		refuse,
+	);
+	const { kit } = drawingShareState;
+	const named = kit?.applyNamedStyles(workbook, shared.styles, isCellStyle, adopt, host.refuse);
+	if (shares(shared, 'look')) return !!kit?.applyLook(workbook, host, adopt) || !!named;
+	if (adopt) kit?.noteLook(workbook, host);
+	return !!named;
 }
 
 /** Excel finds a slicer cache by a defined name; one renamed here is not in the room's names yet. */

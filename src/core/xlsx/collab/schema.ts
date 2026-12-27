@@ -15,12 +15,16 @@
 //                place `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes
 //   xlsx:stack   `${sheetKey}/${list}:${item key}` -> number, the order in which the drawings of a
 //                sheet lie on each other, whatever list they are in (share/stack.ts)
+//   xlsx:look    theme, calculation and outline settings, background and header pictures, custom
+//                views: one plain value each (share/look.ts); `n:` keys of xlsx:styles are the named
+//                cell styles (share/named-styles.ts)
 //   xlsx:book    workbook settings: document properties, structure protection (book.ts)
 //   `meta.parts = 1` stamps rooms whose writers share the lists; `meta.ink = 1` those that also
 //   share ink (written by a later build), so ink of an older room's peers is never dropped;
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
 //   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines;
-//   `meta.shapes = 1`, `meta.controls = 1` and `meta.diagrams = 1` those lists (see `STAMPS`).
+//   `meta.shapes = 1`, `meta.controls = 1` and `meta.diagrams = 1` those lists, `meta.look = 1` the look
+//   (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
 // settings.ts), `cells` (`A1` ->
@@ -42,6 +46,8 @@ export const STACK = 'xlsx:stack';
 export const MEDIA = 'xlsx:media';
 /** Workbook settings: document properties and structure protection (book.ts). */
 export const BOOK = 'xlsx:book';
+/** Theme, calculation and what else is of the look of the workbook (share/look.ts). */
+export const LOOK = 'xlsx:look';
 
 export const SHEET_PARTS = ['props', 'cells', 'rows', 'cols', 'merges'] as const;
 
@@ -81,6 +87,7 @@ export const STAMPS = [
 	'views',
 	'slicers',
 	...KIT_LISTS,
+	'look',
 ] as const;
 export type Stamp = (typeof STAMPS)[number];
 
@@ -92,7 +99,7 @@ export const isDrawnList = (list: string): boolean => DRAWN.has(list);
 
 /** Whether this peer can share `stamp`: some drawings need the workbook entry (`share/kit.ts`). */
 export const canShare = (stamp: Stamp): boolean =>
-	!isKitList(stamp) || drawingShareState.kit !== undefined;
+	(stamp !== 'look' && !isKitList(stamp)) || drawingShareState.kit !== undefined;
 
 /** Whether the room's writers, and this one, share what `stamp` stands for. */
 export const shares = (shared: SharedWorkbook, stamp: Stamp): boolean =>
@@ -116,6 +123,7 @@ export interface SharedWorkbook {
 	stack: Y.Map<unknown>;
 	media: Y.Map<unknown>;
 	book: Y.Map<unknown>;
+	look: Y.Map<unknown>;
 }
 
 /** The workbook's top-level maps in `doc`. */
@@ -131,6 +139,7 @@ export function sharedWorkbook(doc: Y.Doc): SharedWorkbook {
 		stack: doc.getMap<unknown>(STACK),
 		media: doc.getMap<unknown>(MEDIA),
 		book: doc.getMap<unknown>(BOOK),
+		look: doc.getMap<unknown>(LOOK),
 	};
 }
 
@@ -146,6 +155,7 @@ export const sharedTypes = (shared: SharedWorkbook): Y.Map<unknown>[] => [
 	...LIST_PARTS.map((part) => shared.parts[part]),
 	shared.stack,
 	shared.book,
+	shared.look,
 ];
 
 /** The name of each map of `sharedTypes`, in the same order. */
@@ -157,6 +167,7 @@ export const SHARED_TOPS = [
 	...LIST_PARTS,
 	'stack',
 	'book',
+	'look',
 ] as const;
 export type SharedTop = (typeof SHARED_TOPS)[number];
 

@@ -10,6 +10,8 @@ import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { KitList } from './drawn';
 import type { ShapeCodecs } from './shape-node';
 import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
+import { applyLook, noteLook, startLook, writeLook } from './look';
+import { applyNamedStyles, writeNamedStyles } from './named-styles';
 import { applyStack, isInRoom, type StackHost, writeStack } from './stack';
 
 /** One list of drawings: which are in it, and how a room carries them. */
@@ -36,8 +38,14 @@ const DRAWING_SHARE_KIT = {
 		const turned = settleTurns(sheet);
 		return applyStack(sheet, host) || turned;
 	},
+	applyLook,
+	applyNamedStyles,
 	isInRoom,
+	noteLook,
 	pendingDiagrams,
+	startLook,
+	writeLook,
+	writeNamedStyles,
 	writeStack,
 };
 

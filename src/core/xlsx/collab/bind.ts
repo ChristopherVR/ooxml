@@ -259,6 +259,7 @@ export function bindWorkbookSession(
 		for (const key of transaction ? changedKeys(transaction, pivots) : pivots.keys())
 			if (key !== null) before.set(key, transaction && shownPivot(key));
 		const pending = all ? emptyDirty(true) : dirty;
+		pending.adopt = !settled;
 		dirty = emptyDirty();
 		const leftOut: LeftOutValue[] = [];
 		const now = STAMPS.filter((stamp) => shares(shared, stamp));

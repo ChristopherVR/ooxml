@@ -300,3 +300,20 @@ export function applySettings(
 	}
 	return changed;
 }
+
+/** The settings of a sheet as one value, for what keeps a copy of them (a custom view). */
+export const SETTING_CODEC = {
+	encode: (sheet: Worksheet): Record<string, unknown> => {
+		const out = new Map<string, unknown>();
+		writeSettings(out as unknown as Y.Map<unknown>, sheet);
+		return Object.fromEntries(out);
+	},
+	/** False when one of them cannot be used. */
+	decode: (raw: Record<string, unknown>, sheet: Worksheet): boolean => {
+		let usable = true;
+		applySettings(new Map(Object.entries(raw)) as unknown as Y.Map<unknown>, sheet, () => {
+			usable = false;
+		});
+		return usable;
+	},
+};

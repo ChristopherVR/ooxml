@@ -788,8 +788,9 @@ Word's Share works the same way, with the Word-specific content described above.
   names, comments and replies, conditional formats, data validation, hyperlinks, tables,
   charts, PivotTables with their cached source data (up to 4 Mi characters each), slicers, ink,
   shapes, text boxes and groups with their text, the texts of SmartArt, form controls with the names
-  of their linked cells, and the bytes of pictures in cells, on the sheet, in groups and in shape
-  fills (up to 4 MB each); parts it does not map, and the macros and links of shapes and buttons, stay
+  of their linked cells, the theme, cell styles and calculation settings, custom views with their
+  names, and the bytes of pictures in cells, on the sheet, behind it, in headers and footers, in
+  groups and in shape fills (up to 4 MB each); parts it does not map, and the macros and links of shapes and buttons, stay
   on each participant's device. Visio
   shares the drawing's pages, shapes, connectors and masters, and the bytes of its media parts
   (pictures), so a participant without the file sees the same drawing. In Visio the room's owner

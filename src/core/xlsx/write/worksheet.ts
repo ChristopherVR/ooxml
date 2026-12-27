@@ -165,6 +165,11 @@ export function writeWorksheet(
 		),
 	);
 	blocks.set('headerFooter', page.headerFooter);
+	if (!blocks.has('legacyDrawingHF') && ctx.onDemand)
+		blocks.set(
+			'legacyDrawingHF',
+			ctx.onDemand.headerPicturesXml(ctx, sheet, partName, rels, index),
+		);
 	const picture = sheet.backgroundPicture;
 	const pictureBytes = picture && source?.bytes(picture.partName);
 	if (picture && !pictureBytes?.length)

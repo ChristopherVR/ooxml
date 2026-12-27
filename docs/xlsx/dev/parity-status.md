@@ -141,8 +141,7 @@ Excel options, interactions or visual details in that area are implemented.
    sparkline style galleries and
    individual source-range editing, Power Query execution, and the drawings the collaboration
    mapping does not share yet (ActiveX controls, embedded objects, 3D models and other frames; the
-   rest of the list, with calculation settings, the theme and cell styles, is in
-   `docs/shared/collab.md`).
+   rest of the list is in `docs/shared/collab.md`).
 7. Wider formula and clipboard differential coverage. VBA execution, Office.js add-in runtime,
    Power Query and unsupported file formats also prevent whole-product parity.
    Native Excel 16 workbook checks confirm that `COMPLEX` preserves tiny nonzero real and/or

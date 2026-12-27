@@ -62,7 +62,7 @@ export interface SaveContext {
 	 */
 	metadata?: MetadataPlan;
 	richValues?: import('./rich-values').RichValueWritePlan;
-	/** Set when the workbook has form controls, shapes or copied sheets. */
+	/** Set when the workbook has form controls, shapes, header pictures or copied sheets. */
 	onDemand?: typeof import('./on-demand');
 }
 

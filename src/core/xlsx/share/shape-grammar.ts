@@ -172,6 +172,11 @@ br||rPr
 fld|id!:U type:w|rPr pPr t
 rPr,defRPr,endParaRPr|kumimoji:b lang:L altLang:L sz:i b:b i:b u:w strike:noStrike,sngStrike,dblStrike kern:i cap:none,small,all spc:i normalizeH:b baseline:p noProof:b|ln $fill effectLst highlight uLnTx/uLn uFillTx/uFill latin ea cs sym
 uLnTx,uFillTx|
+fmtScheme|name:t|fillStyleLst! lnStyleLst! effectStyleLst! bgFillStyleLst!
+fillStyleLst,bgFillStyleLst||$blip*
+lnStyleLst||ln*
+effectStyleLst||effectStyle*
+effectStyle||effectLst! scene3d sp3d
 uFill||$fill!
 `;
 

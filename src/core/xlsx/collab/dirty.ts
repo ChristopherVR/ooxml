@@ -25,6 +25,10 @@ export interface Dirty {
 	names: boolean;
 	/** Workbook settings (document properties, structure protection) changed. */
 	book: boolean;
+	/** Theme, calculation, named styles... (share/look.ts) changed. */
+	look: boolean;
+	/** The room is read for the first time: what is here gives way to it. */
+	adopt: boolean;
 	sheets: Map<string, SheetDirty>;
 }
 
@@ -33,11 +37,13 @@ export const emptyDirty = (all = false): Dirty => ({
 	list: false,
 	names: false,
 	book: false,
+	look: false,
+	adopt: false,
 	sheets: new Map(),
 });
 
 export const isDirty = (dirty: Dirty): boolean =>
-	dirty.all || dirty.list || dirty.names || dirty.book || dirty.sheets.size > 0;
+	dirty.all || dirty.list || dirty.names || dirty.book || dirty.look || dirty.sheets.size > 0;
 
 /** Whether any of `lists` can have changed. */
 export const touches = ({ all, list, sheets }: Dirty, ...lists: ListPart[]): boolean =>
@@ -72,7 +78,11 @@ const changedKeys = (event: AnyEvent): string[] => [...event.changes.keys.keys()
 
 /** Records the events of one observed top-level map. */
 export function collectDirty(dirty: Dirty, top: SharedTop, events: AnyEvent[]): void {
-	if (top === 'styles') return; // Formats are content-addressed and read on demand.
+	if (top === 'styles') {
+		// Formats are content-addressed and read on demand; the named ones are not.
+		dirty.look ||= events.some((event) => changedKeys(event).some((key) => key.startsWith('n:')));
+		return;
+	}
 	if (top === 'meta') {
 		// A note on what a table is shown as (table-ids.ts), or something of the whole room.
 		if (events.every((event) => changedKeys(event).every((key) => key.includes(':'))))
@@ -84,8 +94,8 @@ export function collectDirty(dirty: Dirty, top: SharedTop, events: AnyEvent[]): 
 		dirty.names = true;
 		return;
 	}
-	if (top === 'book') {
-		dirty.book = true;
+	if (top === 'book' || top === 'look') {
+		dirty[top] = true;
 		return;
 	}
 	if (top !== 'sheets') {

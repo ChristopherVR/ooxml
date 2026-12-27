@@ -281,7 +281,8 @@ async function packageOf(
 	if (edited) ctx.tableQuery = edited.writeTableQuery;
 	if (
 		workbook.sheets.some(
-			({ drawings, preserved }) =>
+			({ drawings, headerFooterImages, preserved }) =>
+				headerFooterImages ||
 				preserved.has('source:copiedSheet') ||
 				drawings.some(({ kind }) => kind === 'formControl' || kind === 'unsupported'),
 		)

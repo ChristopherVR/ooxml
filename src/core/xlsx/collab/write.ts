@@ -39,13 +39,14 @@ import {
 	canShare,
 } from './schema';
 import { drawingShareState } from '../share/state';
+import type { LookHost } from '../share/look';
 import type { StackHost } from '../share/stack';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PlacedStore, PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { isRange } from './setting-checks';
-import { hasSettings, writeSettings } from './settings';
+import { SETTING_CODEC, hasSettings, writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { hasBook, writeBook } from './book';
 import { noteNames } from './table-ids';
@@ -80,6 +81,20 @@ export const stackHost = (
 	store: (part) => listStore(shared, part, sheetKey),
 	ids: (part) => keys.ids(sheetKey, part),
 	reorder,
+});
+
+/** What the theme, the calculation settings and the like need. */
+export const lookHost = (
+	shared: SharedWorkbook,
+	sheetKeys: readonly (string | undefined)[],
+	media: PictureMedia,
+	refuse?: (value: LeftOutValue) => void,
+): LookHost => ({
+	look: shared.look,
+	sheetKeys,
+	media,
+	settings: SETTING_CODEC,
+	...(refuse && { refuse: (field) => refuse({ part: 'look', field }) }),
 });
 
 /** What reading and writing the slicers needs; `sheetKeys` follows the sheets of the workbook. */
@@ -158,9 +173,10 @@ export function deleteSharedCells(
 }
 
 /** Says that the room shares everything: a whole workbook is about to be written into it. */
-export function shareAll({ meta }: SharedWorkbook): void {
+export function shareAll({ meta, look }: SharedWorkbook): void {
 	setIfChanged(meta, 'v', SCHEMA_VERSION);
 	for (const stamp of STAMPS) if (canShare(stamp)) setIfChanged(meta, stamp, 1);
+	if (canShare('look')) setIfChanged(look, 'whole', 1);
 }
 
 /**
@@ -180,8 +196,14 @@ export function beginSharing(
 	const { parts, media, stack } = sharedWorkbook(new Y.Doc());
 	const lists = new Set(stamps.filter((stamp) => stamp !== 'settings'));
 	writeOwnItems({ ...shared, parts, media, stack }, keys, workbook, lists);
+	const entries = sheetEntries(shared.sheets);
+	const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
+	const { kit } = drawingShareState;
+	const pictures = new PictureBridge(workbook, shared.media, true);
 	const own = stamps.filter(
 		(stamp) =>
+			// Only by a change: whose theme an older room has, nobody can say.
+			(stamp === 'look' && kit?.startLook(workbook, lookHost(shared, sheetKeys, pictures))) ||
 			LIST_PARTS.some((part) => stampOf(part) === stamp && parts[part].size > 0) ||
 			(stamp === 'settings' && (hasBook(workbook) || workbook.sheets.some(hasSettings))),
 	);
@@ -313,6 +335,10 @@ export function writeWorkbook(
 			keyList,
 			!full && scope.kind === 'sheet' ? scope.sheet : undefined,
 		);
+	const { kit } = drawingShareState;
+	kit?.writeNamedStyles(workbook, shared.styles);
+	if (!cellsOnly && shares(shared, 'look'))
+		kit?.writeLook(workbook, lookHost(shared, keyList, pictures), full);
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 	if (!cellsOnly) noteNames({ shared, keys });
