@@ -10,7 +10,8 @@
  *
  * The deck is `issue-132-gradient-fill.pptx`: its slides advance after 3 s and slides 1
  * and 2 use different layouts. Each of those layouts gets a badge, at opposite edges,
- * and slide 2 enters with a slow morph.
+ * and slide 2 enters with a slow morph. Slide 1 loses its effects: they take 12.7 s, and
+ * as in PowerPoint a timed slide stays until its effects are over.
  *
  * Run: bunx playwright test issue-1145-1146-show
  */
@@ -47,6 +48,7 @@ async function showDeck(path: string): Promise<void> {
 		xml.replace('</p:spTree>', `${badge(x)}</p:spTree>`);
 	await edit('ppt/slideLayouts/slideLayout1.xml', addBadge(0));
 	await edit('ppt/slideLayouts/slideLayout4.xml', addBadge(10_000_000));
+	await edit('ppt/slides/slide1.xml', (xml) => xml.replace(/<p:timing>.*<\/p:timing>/su, ''));
 	await edit('ppt/slides/slide2.xml', (xml) =>
 		xml.replace(
 			/<mc:AlternateContent(?:(?!<\/mc:AlternateContent>).)*<p:transition.*?<\/mc:AlternateContent>/su,

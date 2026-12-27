@@ -194,6 +194,8 @@ test.describe('slide-entry animation state (issue #132 deck)', () => {
 	test('fly-in presetSubtype 8 enters from the left', async ({ page }) => {
 		await loadDeck(page);
 		await startShow(page);
+		// S holds the timings: slide 8 would play its effects by itself, and the key below would leave it.
+		await page.keyboard.press('s');
 
 		// Slide 8's four ellipse text boxes fly in with presetSubtype 8 (left).
 		await goToSlide(page, 8);
