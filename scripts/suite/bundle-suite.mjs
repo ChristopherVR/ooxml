@@ -11,6 +11,7 @@ import { suiteWorkers } from './suite-workers.mjs';
 import {
 	chunkFileNames,
 	deferredImports,
+	oneTiffDecoder,
 	onlyUsedAiSdk,
 	withoutLoadedChunks,
 	withoutUnusedPdfParts,
@@ -32,6 +33,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 	const loaded = withoutLoadedChunks();
 	const boot = join(ROOT, 'viewers/office-suite/src/boot.js');
 	const application = createRequire(join(ROOT, 'viewers/office-suite/package.json'));
+	const core = createRequire(join(ROOT, 'src/core/package.json'));
 	const { build } = await import(pathToFileURL(application.resolve('vite')).href);
 	const result = await build({
 		configFile: false,
@@ -46,6 +48,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 			deferredImports(),
 			withoutUnusedPdfParts(),
 			onlyUsedAiSdk(),
+			oneTiffDecoder(core.resolve('utif').replaceAll('\\', '/')),
 		],
 		resolve: {
 			alias: [

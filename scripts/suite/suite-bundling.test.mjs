@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +17,7 @@ import {
 	AI_SDK_NAMES,
 	chunkFileNames,
 	deferredImports,
+	oneTiffDecoder,
 	withoutLoadedChunks,
 } from './suite-chunks.mjs';
 import { packageSources, sourceOf } from './suite-source.mjs';
@@ -146,6 +155,25 @@ test('the automation bundle is imported through a chunk of its own', () => {
 	const id = plugin.resolveId('suite-deferred:ooxml-core/automation');
 	assert.equal(plugin.load(id), "export const load = () => import('ooxml-core/automation');");
 	assert.equal(plugin.transform("import('ooxml-core/docx')", '/r/a.js'), undefined);
+});
+
+test('the metafile converter takes the TIFF decoder of the core', () => {
+	const modules = join(ROOT, 'src/core/node_modules');
+	const converter = realpathSync(join(modules, 'emf-converter'));
+	const chunks = join(converter, 'dist/browser-chunks');
+	const chunk = readdirSync(chunks).find((name) => /^tiff-decoder-.*\.mjs$/.test(name));
+	const code = readFileSync(join(chunks, chunk), 'utf8');
+	const context = { warn: (message) => assert.fail(message) };
+	const { transform } = oneTiffDecoder('/r/UTIF.js');
+	const { code: out } = transform.call(context, code, join(chunks, chunk));
+	assert.ok(out.length < 4000, `${out.length} characters are left`);
+	assert.match(out, /import [\w$]+ from "\/r\/UTIF\.js";/);
+	assert.match(out, /export\s*\{[\w$]+ as decodeTiff\}/);
+	assert.equal(transform.call(context, code, '/r/other.mjs'), undefined);
+	// Both have to be the same release.
+	const { version } = JSON.parse(readFileSync(join(modules, 'utif/package.json'), 'utf8'));
+	const { devDependencies } = JSON.parse(readFileSync(join(converter, 'package.json'), 'utf8'));
+	assert.equal(devDependencies.utif, version);
 });
 
 test('workers become entries of the page build and preload nothing', () => {

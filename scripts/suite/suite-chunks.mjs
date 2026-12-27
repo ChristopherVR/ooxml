@@ -152,3 +152,29 @@ export function onlyUsedAiSdk() {
 		},
 	};
 }
+
+const TIFF_CHUNK = /[\\/]emf-converter[\\/]dist[\\/]browser-chunks[\\/]tiff-decoder-\w+\.mjs$/;
+/** The copy of UTIF (and of pako, which it needs) in that chunk, up to where the chunk asks for it. */
+const TIFF_COPY =
+	/var \w+=(\w+)\(\w+=>\{var \w+=typeof Uint8Array<[\s\S]*?UTIF=[\s\S]*?var ([\w$]+)=\w+\(\w+\(\)\);(?=function )/;
+
+/**
+ * The Vite plugin that gives the metafile converter the TIFF decoder that the core has. The
+ * converter ships with a copy inlined, of the same release, which the site held as a second 29 KB.
+ */
+export function oneTiffDecoder(utif) {
+	return {
+		name: 'suite-one-tiff-decoder',
+		enforce: 'pre',
+		transform(code, id) {
+			if (!TIFF_CHUNK.test(id.replace(/\?.*$/, ''))) return undefined;
+			const result = code.replace(
+				TIFF_COPY,
+				(_copy, _wrap, name) => `import ${name} from ${JSON.stringify(utif)};`,
+			);
+			// Without the copy the plugin has nothing to do; one that it does not find is still there.
+			if (result === code) this.warn('emf-converter: its copy of UTIF was not found.');
+			return { code: result, map: null };
+		},
+	};
+}
