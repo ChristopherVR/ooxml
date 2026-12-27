@@ -199,8 +199,13 @@ export function resolveParagraphMark(
 		];
 		for (const [index, list] of lists.entries()) {
 			if (!list.includes(paragraph)) continue;
-			// A cell's last mark ends the cell: Word never merges it away, so the break stays.
-			if (index > 0 && list.at(-1) === paragraph) {
+			// A cell's last mark ends the cell: Word never merges it away, so the break stays. It does
+			// before a table too, which the paragraph's text cannot be part of.
+			const beforeTable = list[list.indexOf(paragraph) + 1]?.type === 'table';
+			if (
+				(index > 0 && list.at(-1) === paragraph) ||
+				(beforeTable && !isEmptyParagraph(paragraph))
+			) {
 				keepMark(paragraph);
 				return next;
 			}

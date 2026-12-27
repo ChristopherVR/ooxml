@@ -131,6 +131,26 @@ describe('tracked edits of tables with merged cells', () => {
 		expect(cells(element)[0]).toEqual(['A', 'B|2']);
 	});
 
+	it('takes a pasted table and the break before it away again', async () => {
+		const element = await open('');
+		const view = viewOf(element);
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+		const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+		view.someProp('handleKeyDown', (handle) => handle(view, enter));
+		view.pasteHTML(
+			'<table><tr><td>x</td><td>y</td></tr></table>',
+			new Event('paste') as ClipboardEvent,
+		);
+		expect(view.state.doc.children.map((node) => node.textContent)).toEqual([
+			'Be',
+			'xy',
+			'fore',
+			'After',
+		]);
+		rejectAllChanges(view);
+		expect(view.state.doc.children.map((node) => node.textContent)).toEqual(['Before', 'After']);
+	});
+
 	it('puts the height of each row back when rows came since', async () => {
 		const element = await open(MERGED);
 		const tools = await loadWordTableTools();

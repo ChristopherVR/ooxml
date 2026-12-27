@@ -304,6 +304,11 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 			if (range.kind === 'delete') restoreRunInsertions(tr, from, to);
 		}
 	}
+	resolveRowRanges(
+		tr,
+		ranges.filter((range) => range.rowPos !== undefined),
+		mode,
+	);
 	// Resolve text and formatting first, then boundaries from the end, so adjacent merges retain
 	// the final paragraph's attributes and the transaction maps every original position once.
 	for (const range of ranges
@@ -311,11 +316,6 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		.sort((a, b) => b.from - a.from))
 		if (range.paragraphPos !== undefined)
 			resolveParagraphMarkRange(tr, tr.mapping.map(range.paragraphPos), mode);
-	resolveRowRanges(
-		tr,
-		ranges.filter((range) => range.rowPos !== undefined),
-		mode,
-	);
 	resolveCellMarks(
 		view,
 		tr,

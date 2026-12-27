@@ -26,12 +26,13 @@ export function resolveParagraphMarkRange(
 	if (!node) return;
 	const revision = paragraphMarkRevision(node);
 	if (!revision) return;
+	const following = tr.doc.resolve(pos + node.nodeSize).nodeAfter;
 	const keepBreak =
-		(mode === 'accept') === (revision.kind === 'insert' || revision.kind === 'moveTo');
+		(mode === 'accept') === (revision.kind === 'insert' || revision.kind === 'moveTo') ||
+		// Text cannot be joined with a table: the break before one stays, and its mark goes.
+		(following?.type.name === 'table' && node.content.size > 0);
 	const current = paragraphFromAttrs(node.attrs, String(node.attrs.id), []);
 	const nextPos = pos + node.nodeSize;
-	const $next = tr.doc.resolve(nextPos);
-	const following = $next.nodeAfter;
 	if (
 		!keepBreak &&
 		parseLayout(tr.doc.attrs.sections)?.some((section) => section.endsAtBlockId === current.id)

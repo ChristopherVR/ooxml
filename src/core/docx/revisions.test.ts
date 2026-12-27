@@ -154,6 +154,18 @@ describe('tracked-change revisions', () => {
 		expect(() => acceptRevision(loaded.model, revision.id)).toThrow(/merging/);
 	});
 
+	it('keeps the break before a table when its paragraph has text, and drops its mark', async () => {
+		const loaded = await loadDocx(
+			await docx(
+				'<w:p><w:pPr><w:rPr><w:ins w:id="5" w:author="A"/></w:rPr></w:pPr><w:r><w:t>Text</w:t></w:r></w:p>' +
+					'<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>',
+			),
+		);
+		const rejected = rejectAllRevisions(loaded.model);
+		expect(rejected.blocks.map((block) => block.type)).toEqual(['paragraph', 'table', 'paragraph']);
+		expect(listRevisions(rejected)).toEqual([]);
+	});
+
 	it('removes a wholly deleted paragraph before a table instead of merging across it', async () => {
 		const loaded = await loadDocx(
 			await docx(
