@@ -79,3 +79,30 @@ describe('element context menu: Edit Points', () => {
 		context.destroy();
 	});
 });
+
+describe('element context menu: Edit Object', () => {
+	const offered = (element: object) => {
+		const slide = { id: 's1', slideNumber: 1, elements: [element] } as unknown as PptxSlide;
+		const context = mount(slide);
+		const found = menuButtons().some(
+			(node) => node.textContent?.trim() === t('pptx.contextMenu.editObject'),
+		);
+		context.destroy();
+		return found;
+	};
+
+	it('is offered for an embedded file, and not for a link to one', () => {
+		const object = {
+			id: 'el-1',
+			type: 'ole',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 50,
+			oleFileExtension: 'xlsx',
+			oleEmbeddedData: 'data:;base64,UEs=',
+		};
+		expect(offered(object)).toBeTruthy();
+		expect(offered({ ...object, isLinked: true })).toBeFalsy();
+	});
+});

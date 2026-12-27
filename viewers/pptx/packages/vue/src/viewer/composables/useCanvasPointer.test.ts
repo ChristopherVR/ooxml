@@ -9,17 +9,20 @@ function shape(id: string, overrides: Partial<PptxElement> = {}): PptxElement {
 	return { type: 'shape', id, x: 0, y: 0, width: 100, height: 100, ...overrides } as PptxElement;
 }
 
-function setup(elements: PptxElement[]) {
+function setup(elements: PptxElement[], canEdit = true) {
+	const openObject = vi.fn(() => true);
+	const enterInlineEdit = vi.fn();
 	const selectElement = vi.fn();
 	const startElementDrag = vi.fn();
 	const beginMarquee = vi.fn();
 	const clearSelection = vi.fn();
 	const pointer = useCanvasPointer({
-		canEdit: () => true,
+		canEdit: () => canEdit,
 		editTemplateMode: ref(false),
 		findActiveElement: (id) => elements.find((el) => el.id === id),
 		openEquationEditorForElement: () => false,
-		enterInlineEdit: vi.fn(),
+		openObject,
+		enterInlineEdit,
 		inlineEditingElementId: ref<string | null>(null),
 		commitInlineEdit: vi.fn(),
 		cancelInlineEdit: vi.fn(),
@@ -35,7 +38,15 @@ function setup(elements: PptxElement[]) {
 		startElementDrag,
 		beginMarquee,
 	});
-	return { pointer, selectElement, startElementDrag, beginMarquee, clearSelection };
+	return {
+		pointer,
+		selectElement,
+		startElementDrag,
+		beginMarquee,
+		clearSelection,
+		openObject,
+		enterInlineEdit,
+	};
 }
 
 /** Press the primary mouse button on a node carrying `data-element-id`. */
@@ -95,5 +106,33 @@ describe('useCanvasPointer: a:spLocks enforcement', () => {
 		pressOn('a', pointer.onCanvasPointerDown);
 
 		expect(selectElement).toHaveBeenCalledWith('a', false);
+	});
+});
+
+describe('useCanvasPointer: embedded files', () => {
+	const object = {
+		...shape('object'),
+		type: 'ole',
+		oleFileExtension: 'xlsx',
+		oleEmbeddedData: 'data:;base64,UEs=',
+	} as PptxElement;
+
+	function doubleClick(canEdit: boolean) {
+		const context = setup([object], canEdit);
+		const host = document.body.appendChild(document.createElement('div'));
+		host.dataset.elementId = object.id;
+		host.addEventListener('dblclick', context.pointer.onCanvasDoubleClick);
+		host.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		return context;
+	}
+
+	it('opens the file with a double click instead of editing text', () => {
+		const { openObject, enterInlineEdit } = doubleClick(true);
+		expect(openObject).toHaveBeenCalledExactlyOnceWith(object);
+		expect(enterInlineEdit).not.toHaveBeenCalled();
+	});
+
+	it('leaves the file closed where the deck cannot be edited', () => {
+		expect(doubleClick(false).openObject).not.toHaveBeenCalled();
 	});
 });

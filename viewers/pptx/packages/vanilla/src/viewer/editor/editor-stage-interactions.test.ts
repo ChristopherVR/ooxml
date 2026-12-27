@@ -53,7 +53,10 @@ function pointerDown(overrides: {
 	} as unknown as PointerEvent;
 }
 
-function setup(patcher?: ReturnType<typeof createCollaborationLivePatcher>) {
+function setup(
+	patcher?: ReturnType<typeof createCollaborationLivePatcher>,
+	openObject?: (id: string) => boolean,
+) {
 	const store = createStore({
 		...createInitialViewerState(),
 		editable: true,
@@ -94,6 +97,7 @@ function setup(patcher?: ReturnType<typeof createCollaborationLivePatcher>) {
 		getOverlay: () => overlay,
 		getStageRoot: () => stage,
 		getLivePatcher: () => patcher,
+		openObject,
 	});
 
 	const doubleTap = (target: EventTarget, at = 0): void => {
@@ -271,6 +275,17 @@ describe('stage interactions: touch inline editing', () => {
 		const { interactions, el1, doubleTap, editorSurface, cleanup } = setup();
 		doubleTap(el1);
 		expect(editorSurface()).toBeTruthy();
+		expect(interactions.inlineActive()).toBeTruthy();
+		cleanup();
+	});
+
+	it('opens an embedded file instead of the inline editor', () => {
+		const openObject = vi.fn((id: string) => id === 'el-1');
+		const { interactions, el1, el2, doubleTap, cleanup } = setup(undefined, openObject);
+		doubleTap(el1);
+		expect(openObject).toHaveBeenCalledExactlyOnceWith('el-1');
+		expect(interactions.inlineActive()).toBeFalsy();
+		doubleTap(el2, 5000);
 		expect(interactions.inlineActive()).toBeTruthy();
 		cleanup();
 	});

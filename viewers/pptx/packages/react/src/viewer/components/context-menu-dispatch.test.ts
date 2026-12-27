@@ -74,6 +74,30 @@ describe('contextMenuHandlers', () => {
 		expect(props.onAction).toHaveBeenCalledWith('format-shape');
 		handlers['edit-points']?.();
 		expect(props.onAction).toHaveBeenCalledWith('edit-points');
+		handlers['edit-object']?.();
+		expect(props.onAction).toHaveBeenCalledWith('edit-object');
+	});
+
+	it('offers Edit Object for an embedded file, and not for a link to one', () => {
+		const offered = (isLinked: boolean) =>
+			buildContextMenuEntries(
+				contextMenuContext({
+					...makeProps(),
+					selectedElement: {
+						id: 'object',
+						type: 'ole',
+						x: 0,
+						y: 0,
+						width: 10,
+						height: 10,
+						isLinked,
+						oleFileExtension: 'xlsx',
+						oleEmbeddedData: 'data:;base64,UEs=',
+					},
+				}),
+			).some((e) => e.id === 'edit-object');
+		expect(offered(false)).toBeTruthy();
+		expect(offered(true)).toBeFalsy();
 	});
 
 	it('offers Edit Points for an editable shape and greys it for a noEditPoints lock', () => {

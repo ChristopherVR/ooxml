@@ -234,6 +234,32 @@ describe('svelte canvas touch double-tap', () => {
 		expect(editor.selectedElementId).toBe('b');
 	});
 
+	it('a double-tap on an embedded file opens it instead of editing text', () => {
+		const editor = makeEditor([shape('a'), shape('object')]);
+		const openObject = vi.fn((id: string) => id === 'object');
+		editor.openObject = openObject;
+		const { controller, root } = makeController(editor);
+		const object = stageNode(root, 'object');
+		const text = stageNode(root, 'a');
+		cleanup = () => {
+			controller.destroy();
+			root.remove();
+		};
+		const doubleTap = (node: HTMLElement, at: number, x: number) => {
+			for (const timeStamp of [at, at + 100]) {
+				const tap = touchTap(node, x, 30);
+				Object.defineProperty(tap, 'timeStamp', { value: timeStamp });
+				controller.onStagePointerDown(tap);
+			}
+		};
+
+		doubleTap(object, 0, 30);
+		expect(openObject).toHaveBeenCalledExactlyOnceWith('object', root);
+		expect(controller.editingId).toBeNull();
+		doubleTap(text, 5000, 400);
+		expect(controller.editingId).toBe('a');
+	});
+
 	it('a double-tap on a table dispatches dblclick on the nearest cell', () => {
 		const editor = makeEditor([tableElement('t')]);
 		const { controller, root } = makeController(editor);

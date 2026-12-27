@@ -79,6 +79,20 @@ describe('useContextMenu Edit Points', () => {
 		expect(menu.contextItems.value.some((i) => i.id === 'edit-points')).toBeFalsy();
 	});
 
+	it('offers Edit Object for an embedded file', () => {
+		const object = {
+			...SHAPE,
+			type: 'ole',
+			oleFileExtension: 'xlsx',
+			oleEmbeddedData: 'data:;base64,UEs=',
+		} as PptxElement;
+		const offered = (element: PptxElement) =>
+			setup(element).contextItems.value.some((i) => i.id === 'edit-object');
+		expect(offered(object)).toBeTruthy();
+		expect(offered({ ...object, isLinked: true } as PptxElement)).toBeFalsy();
+		expect(offered(SHAPE)).toBeFalsy();
+	});
+
 	it('arming a drawing tool ends Edit Points and vice versa', () => {
 		const store = createOutlineAuthoringStore({ updateElement: vi.fn(), addElement: vi.fn() });
 		store.startEditPoints(SHAPE);

@@ -83,20 +83,21 @@ describe('ooxml-ui/vba entry contract', () => {
 		}
 	});
 
-	it.skipIf(!existsSync(join(DIST, 'vba.js')))(
-		'built: every name vba.js imports is exported',
-		() => {
-			const files = entryFiles(DIST, 'vba.js');
-			// The form's element is a chunk of its own.
-			expect(files.length).toBeGreaterThan(1);
-			const built = readFileSync(join(DIST, 'controls.js'), 'utf8');
-			let names = 0;
-			for (const file of files) {
-				const code = readFileSync(join(DIST, file), 'utf8');
-				names += importedNames(code, 'ooxml-ui/controls').size;
-				expect(missingImports(code, 'ooxml-ui/controls', built), file).toEqual([]);
-			}
-			expect(names).toBeGreaterThan(5);
-		},
-	);
+	for (const entry of ['vba.js', 'office-object.js'])
+		it.skipIf(!existsSync(join(DIST, entry)))(
+			`built: every name ${entry} imports is exported`,
+			() => {
+				const files = entryFiles(DIST, entry);
+				// Each has code that loads later in a chunk of its own.
+				expect(files.length).toBeGreaterThan(1);
+				const built = readFileSync(join(DIST, 'controls.js'), 'utf8');
+				let names = 0;
+				for (const file of files) {
+					const code = readFileSync(join(DIST, file), 'utf8');
+					names += importedNames(code, 'ooxml-ui/controls').size;
+					expect(missingImports(code, 'ooxml-ui/controls', built), file).toEqual([]);
+				}
+				expect(names).toBeGreaterThan(entry === 'vba.js' ? 5 : 0);
+			},
+		);
 });

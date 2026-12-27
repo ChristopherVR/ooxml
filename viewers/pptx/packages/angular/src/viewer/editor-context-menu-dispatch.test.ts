@@ -55,6 +55,7 @@ function recorder(): { calls: string[]; actions: ContextMenuActions } {
 			remove: note('remove'),
 			editText: note('editText'),
 			editPoints: note('editPoints'),
+			editObject: note('editObject'),
 			saveAsPicture: note('saveAsPicture'),
 			editAltText: note('editAltText'),
 			sizeAndPosition: note('sizeAndPosition'),
@@ -143,6 +144,7 @@ const ELEMENT_ROUTES: [ContextMenuCommandId, string][] = [
 	['delete', 'remove'],
 	['edit-text', 'editText'],
 	['edit-points', 'editPoints'],
+	['edit-object', 'editObject'],
 	['save-as-picture', 'saveAsPicture'],
 	['edit-alt-text', 'editAltText'],
 	['size-and-position', 'sizeAndPosition'],
@@ -203,6 +205,7 @@ describe('runContextMenuCommand', () => {
 			...buildContextMenuEntries({ elementType: 'shape', editPoints: 'available' }).map(
 				(entry) => entry.id,
 			),
+			'edit-object',
 			'table-merge-right',
 			'table-merge-down',
 		]);

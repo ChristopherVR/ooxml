@@ -161,6 +161,14 @@ describe('buildContextMenuEntries', () => {
 		]);
 	});
 
+	it('offers Edit Object only on one object whose file can be opened', () => {
+		expect(ids({ elementType: 'ole', openableObject: true })).toContain('edit-object');
+		expect(ids({ elementType: 'ole' })).not.toContain('edit-object');
+		expect(
+			ids({ elementType: 'ole', openableObject: true, hasMultiSelection: true }),
+		).not.toContain('edit-object');
+	});
+
 	it('offers Edit Text only on text-carrying element types', () => {
 		expect(ids({ elementType: 'shape' })).toContain('edit-text');
 		expect(ids({ elementType: 'text' })).toContain('edit-text');
