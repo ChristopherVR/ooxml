@@ -82,9 +82,9 @@ export async function openEmbeddedObject(
 	object: EmbeddedDocumentObject,
 ): Promise<void> {
 	const session = ctx.session();
+	if (!session) return;
 	const kind = KINDS.find((each) => object.partName.toLowerCase().endsWith(`.${each}`));
-	const bytes = session?.workbook.source?.parts.get(object.partName);
-	if (!session || !kind || !bytes) return;
+	const bytes = session.workbook.source?.parts.get(object.partName);
 	let shown = object;
 	const apply = ({ bytes: file, preview, scaleX, scaleY }: EditedObject) => {
 		const place = ctx.session() === session && !ctx.readOnly() && placeOf(session.workbook, shown);
@@ -108,8 +108,9 @@ export async function openEmbeddedObject(
 	await openOfficeObject(ctx.host, {
 		path: object.partName,
 		name: object.name || ctx.t('Embedded Object'),
-		kind,
-		bytes,
+		// A kind that no editor here reads is refused by the reader of the package.
+		kind: kind ?? 'xlsx',
+		bytes: bytes ?? new Uint8Array(),
 		asIcon: !object.showContent,
 		locale: ctx.locale(),
 		...(ctx.readOnly() || sheetLocked(ctx, 'objects') ? {} : { apply }),

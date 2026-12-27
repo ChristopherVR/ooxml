@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import type { OpenEmbeddedDocumentDetail } from 'ooxml-core/embedding';
+import { createEditSession, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
+import { afterEach, expect, it, vi } from 'vitest';
+import { localObjectCommands } from './local-object';
+import { insertOfficeObject, openEmbeddedObject } from './office-object';
+import { createTestContext } from './test-support';
+
+vi.mock('../../picture-svg', () => ({
+	rasterizeSvg: async (svg: Uint8Array) => ({ png: svg, width: 1, height: 1 }),
+}));
+
+afterEach(() => document.body.replaceChildren());
+
+/** A workbook in a page that opens embedded files in an editor of its own. */
+function editor() {
+	const ctx = createTestContext();
+	const opened: OpenEmbeddedDocumentDetail[] = [];
+	ctx.host.addEventListener('file-command', (event) => {
+		event.preventDefault();
+		opened.push((event as CustomEvent<OpenEmbeddedDocumentDetail>).detail);
+	});
+	const insert = async () => {
+		const done = insertOfficeObject(ctx);
+		ctx.root
+			.querySelector('office-ui-dialog-footer')!
+			.dispatchEvent(new CustomEvent('office-dialog-footer-request', { detail: { id: 'insert' } }));
+		await done;
+	};
+	const object = () => {
+		const drawing = ctx.workbook()?.sheets[0]?.drawings[0];
+		if (drawing?.kind !== 'embeddedObject') throw new Error('Missing embedded object');
+		return drawing;
+	};
+	const file = () => ctx.workbook()?.source?.parts.get(object().partName);
+	return { ctx, opened, insert, object, file };
+}
+
+async function withText(bytes: Uint8Array, text: string): Promise<Uint8Array> {
+	const workbook = await loadXlsx(bytes);
+	createEditSession(workbook).setCellInput(0, 0, 0, text);
+	return saveXlsx(workbook);
+}
+
+it('creates a worksheet, opens it, and stores each edit as one undo step', async () => {
+	const { ctx, opened, insert, object, file } = editor();
+	await insert();
+	expect(object()).toMatchObject({ progId: 'Excel.Sheet.12', showContent: true });
+	expect(ctx.selection.get().drawing).toBe(0);
+	expect(ctx.toasts).toEqual([]);
+	expect(opened).toHaveLength(1);
+	const empty = file();
+	expect(opened[0]!.bytes).toEqual(empty);
+
+	const first = await withText(opened[0]!.bytes, 'First');
+	await opened[0]!.update!(first);
+	expect(file()).toEqual(first);
+	const second = await withText(first, 'Second');
+	await opened[0]!.update!(second);
+	expect(file()).toEqual(second);
+
+	ctx.session()!.undo();
+	expect(file()).toEqual(first);
+	ctx.session()!.undo();
+	expect(file()).toEqual(empty);
+	ctx.session()!.redo();
+	expect(file()).toEqual(first);
+});
+
+it('refuses an edit once the object is deleted', async () => {
+	const { ctx, opened, insert } = editor();
+	await insert();
+	ctx.session()!.undo();
+	expect(ctx.workbook()?.sheets[0]?.drawings).toHaveLength(0);
+	await expect(opened[0]!.update!(await withText(opened[0]!.bytes, 'Late'))).rejects.toThrow(
+		'Save a copy to keep your edits.',
+	);
+});
+
+it('says that a new object is not shared', async () => {
+	const { ctx, insert } = editor();
+	ctx.isCollaborating = () => true;
+	await insert();
+	expect(ctx.toasts).toEqual([
+		{
+			message: 'This object is only on this device. Collaborators do not see it.',
+			kind: 'warning',
+		},
+	]);
+});
+
+it('refuses a new object on a protected sheet, and opens an old one as a copy', async () => {
+	const { ctx, opened, insert, object } = editor();
+	await insert();
+	const command = localObjectCommands().find(({ id }) => id === 'insert.object')!;
+	const reason = () => {
+		const { unavailable } = command;
+		return typeof unavailable === 'function' ? unavailable(ctx) : unavailable;
+	};
+	expect(reason()).toBeUndefined();
+	ctx.workbook()!.sheets[0]!.protection = { sheet: true };
+	expect(reason()).toBe('This sheet or workbook is protected.');
+	expect(command.enabled?.(ctx)).toBe(false);
+	await openEmbeddedObject(ctx, object());
+	expect(opened[1]!.bytes).toEqual(opened[0]!.bytes);
+	expect(opened[1]!.update).toBeUndefined();
+});
