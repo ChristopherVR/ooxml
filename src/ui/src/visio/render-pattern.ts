@@ -1,11 +1,10 @@
 import {
-	visioFillOutline,
 	type VisioGeometry,
 	type VisioMatrix,
 	type VisioPatternPaint,
 	type VisioStyle,
 } from 'ooxml-core/visio';
-import type { VisioLineContext } from 'ooxml-core/visio/ui';
+import { visioFillOutline, type VisioLineContext } from 'ooxml-core/visio/ui';
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
 import type { RenderResources } from './render-resources';

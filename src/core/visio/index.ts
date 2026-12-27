@@ -35,7 +35,6 @@ export {
 	type VisioRowMatch,
 } from './data-refresh';
 export { parseVsdx, getVisioPageLayers, type ParseVsdxOptions } from './parser';
-export { visioFillOutline } from './fill-outline';
 export { visioBackgroundFieldShapes, type VisioForegroundPage } from './background-fields';
 export type { VisioDocumentCache } from './document-level';
 export { readVisioStencil, type VisioStencilFile } from './stencil-file';

@@ -2,7 +2,6 @@ import {
 	getVisioPageLayers,
 	projectPathData,
 	resolveVisioPageVisibility,
-	visioFillOutline,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -37,6 +36,7 @@ import {
 	assertViewableDocument,
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
+	visioFillOutline,
 	visioPathBox,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
