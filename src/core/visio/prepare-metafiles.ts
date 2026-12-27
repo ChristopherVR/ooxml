@@ -2,7 +2,9 @@ import { convertVisioMetafile, type VisioMetafileTreeConverter } from './convert
 import type { VisioForeignVector } from './foreign-vector';
 import { NS } from '../xml/index';
 import { inspectVisioEmfAdmission } from './emf-admission';
-import { convertMetafileToImage, VISIO_METAFILE_IMAGE_LIMITS } from './metafile-image';
+import { convertMetafileToImage, type MetafileFailure } from './metafile-image';
+import { VISIO_METAFILE_IMAGE_LIMITS } from './metafile-markup';
+import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
 import { children, type Report } from './sheet';
@@ -22,8 +24,6 @@ export const VISIO_METAFILE_PICTURE_LIMITS = Object.freeze({
 	maxAssets: 1024,
 	maxTotalBytes: 64 * 1024 * 1024,
 	maxTotalOutput: 32 * 1024 * 1024,
-	/** Pictures past this time are left out, so that the drawing itself still opens in time. */
-	maxTotalMs: 5000,
 });
 /** A drawn metafile: shapes of the scene for the simplest ones, an SVG picture for the others. */
 export interface VisioDrawnMetafile {
@@ -40,7 +40,6 @@ interface State {
 	conversionBytes: number;
 	pictureBytes: number;
 	pictureOutput: number;
-	pictureMs: number;
 	tail: Promise<void>;
 }
 const states = new WeakMap<VisioPackage, State>();
@@ -90,7 +89,6 @@ export async function inspectVisioMetafilePart(
 			conversionBytes: 0,
 			pictureBytes: 0,
 			pictureOutput: 0,
-			pictureMs: 0,
 			results: new Map(),
 			tail: Promise.resolve(),
 		};
@@ -110,7 +108,7 @@ export async function inspectVisioMetafilePart(
 			return;
 		}
 		const current = state;
-		pending = current.tail.then(() => drawPart(pkg, rel.target, current, converter));
+		pending = current.tail.then(() => prepare(pkg, rel.target, current, converter));
 		// Reserve a unique slot before yielding; duplicate calls share the same promise.
 		current.results.set(rel.target, pending);
 		current.tail = pending.then(
@@ -123,37 +121,93 @@ export async function inspectVisioMetafilePart(
 	return prepared;
 }
 
-async function drawPart(
+type Failure = MetafileFailure | 'budget' | 'converter';
+/** What the notice says about a metafile that is not drawn. The file keeps it in every case. */
+const FAILURES: Readonly<Record<Failure, readonly [string, string]>> = {
+	size: ['emf-picture-size', 'it is larger than 16 MiB'],
+	work: ['emf-picture-work', 'one of its figures would take too long to draw here'],
+	time: ['emf-picture-time', 'drawing it took too long'],
+	unreadable: ['emf-picture-unreadable', 'it could not be read'],
+	output: ['emf-picture-output', 'drawn as SVG it would be too large'],
+	content: ['emf-picture-content', 'it became more than a still picture'],
+	converter: [
+		'emf-picture-converter',
+		'the part of the app that draws metafiles could not be loaded',
+	],
+	budget: [
+		'emf-picture-budget',
+		'the other metafiles of this drawing used the size or time set aside for them',
+	],
+};
+const failed = (failure: Failure): Prepared => {
+	const [code, reason] = FAILURES[failure];
+	return { notes: [{ code, message: `This metafile is not shown: ${reason}.` }] };
+};
+
+/** Draws a part, or takes it from the last read of a drawing that is being edited. */
+async function prepare(
 	pkg: VisioPackage,
 	part: string,
 	state: State,
 	converter?: VisioMetafileTreeConverter,
 ): Promise<Prepared> {
-	const inspected = await inspectPart(pkg, part, state, converter);
-	if (inspected.vector || !converter) return inspected;
+	if (!converter) return inspectPart(pkg, part, state);
+	let refused: Prepared | undefined;
+	const kept = await keptPicture(pkg, 'metafile', part, async () => {
+		const { prepared, tried } = await drawPart(pkg, part, state, converter);
+		// One left out for want of time gets another chance in the next read.
+		if (!tried) refused = prepared;
+		return tried ? prepared : undefined;
+	});
+	const size = kept?.image?.bytes.length ?? 0;
+	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalOutput - state.pictureOutput)
+		return failed('budget');
+	state.pictureOutput += size;
+	return kept ?? refused!;
+}
+
+async function drawPart(
+	pkg: VisioPackage,
+	part: string,
+	state: State,
+	converter: VisioMetafileTreeConverter,
+): Promise<{ prepared: Prepared; tried: boolean }> {
+	const prepared = await inspectPart(pkg, part, state, converter);
+	if (prepared.vector) return { prepared, tried: true };
 	const size = pkg.getPartByteLength(part);
-	const limits = VISIO_METAFILE_PICTURE_LIMITS;
-	if (
-		size > VISIO_METAFILE_IMAGE_LIMITS.maxInputBytes ||
-		size > limits.maxTotalBytes - state.pictureBytes ||
-		state.pictureMs >= limits.maxTotalMs
-	)
-		return inspected;
+	if (size > VISIO_METAFILE_IMAGE_LIMITS.maxInputBytes)
+		return { prepared: failed('size'), tried: true };
+	const clock = pictureMemory(pkg);
+	const timeoutMs = Math.min(VISIO_PICTURE_TIME.metafileMs, VISIO_PICTURE_TIME.totalMs - clock.ms);
+	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalBytes - state.pictureBytes || timeoutMs <= 0)
+		return { prepared: failed('budget'), tried: false };
+	try {
+		await converter.load?.();
+	} catch {
+		return { prepared: failed('converter'), tried: false };
+	}
 	state.pictureBytes += size;
 	const bytes = await pkg.readBytes(part);
 	const started = Date.now();
-	const image = await convertMetafileToImage(bytes, converter, limits.maxTotalMs - state.pictureMs);
-	state.pictureMs += Date.now() - started;
-	if (!image || image.bytes.length > limits.maxTotalOutput - state.pictureOutput) return inspected;
-	state.pictureOutput += image.bytes.length;
+	const result = await convertMetafileToImage(bytes, converter, timeoutMs);
+	clock.ms += Date.now() - started;
+	if ('failure' in result)
+		return {
+			prepared: failed(result.failure),
+			// Cut short by what the others left: that says nothing about this picture.
+			tried: result.failure !== 'time' || timeoutMs === VISIO_PICTURE_TIME.metafileMs,
+		};
 	return {
-		notes: [
-			{
-				code: 'emf-picture-rendering',
-				message: 'Metafile replayed as a picture; Microsoft Visio fidelity is not established.',
-			},
-		],
-		image,
+		prepared: {
+			notes: [
+				{
+					code: 'emf-picture-rendering',
+					message: 'Metafile replayed as a picture; Microsoft Visio fidelity is not established.',
+				},
+			],
+			image: result.image,
+		},
+		tried: true,
 	};
 }
 

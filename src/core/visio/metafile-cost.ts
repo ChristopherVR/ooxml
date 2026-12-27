@@ -23,7 +23,7 @@ const PLUS_SIGNATURE = 0x2b464d45;
 const PLUS_OBJECT = 0x4008;
 
 /** Whether a picture file inside a metafile has more pixels than a picture on the page may have. */
-function isHugePicture(bytes: Uint8Array): boolean {
+export function isHugePicture(bytes: Uint8Array): boolean {
 	try {
 		inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS, { allowPngMetadataErrors: true });
 	} catch (error) {

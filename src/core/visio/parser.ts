@@ -31,6 +31,7 @@ import {
 } from './shape-metadata';
 import { readDataRecordsets, type VisioDataRecordset } from './data-recordsets';
 import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './package';
+import { usePictureCache } from './picture-memory';
 import { editCellCount, editSizeRefusal, MODEL_HEAP, withOperationMemory } from './memory-budget';
 import { DEFAULTS } from './package-common';
 import { normalizeShapes, type ShapeContext } from './shapes';
@@ -201,6 +202,7 @@ export async function parseVsdxWithSheets(
 		}
 	}
 	const cache = options.documentCache;
+	if (cache && !sheetOf) usePictureCache(pkg, (cache.pictures ??= {}));
 	const cached = cacheMatches(cache?.entry, pkg, options) ? cache!.entry : undefined;
 	const stopRecording = cache && !cached ? pkg.record() : undefined;
 	let level: DocumentLevel;

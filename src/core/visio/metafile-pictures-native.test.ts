@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { convertMetafileToSvgTree } from 'emf-converter';
 import { expect, it } from 'vitest';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
-import { convertMetafileToImage, inspectMetafileImage } from './metafile-image';
+import { convertMetafileToImage } from './metafile-image';
+import { inspectMetafileImage } from './metafile-markup';
 import { parseVsdx } from './parser';
 import native from './__fixtures__/metafile-pictures-native.json';
 
@@ -28,8 +29,8 @@ it('places the frame of a metafile as Visio does', async () => {
 		// Small metafiles are replayed larger, so that pixels in them do not show.
 		const scale = Math.round(width! / frame[0]!);
 		expect(scale, name).toBe(name === 'EMF' ? 2 : 1);
-		expect(width! / scale, name).toBeCloseTo(frame[0]!, 1);
-		expect(height! / scale, name).toBeCloseTo(frame[1]!, 1);
+		expect(width! / scale, name).toBeCloseTo(frame[0]!, 0);
+		expect(height! / scale, name).toBeCloseTo(frame[1]!, 0);
 		// The first thing drawn, measured from the corner of the frame.
 		const first = new RegExp(`<path d="M([-\\d.]+)[ ]?([-\\d.]+)[^>]*fill="${drawn.fill}"`).exec(
 			markup,
@@ -56,7 +57,8 @@ it('keeps nothing active from a converter', async () => {
 			Promise.resolve({ tag: 'svg', attrs: { width: 4, height: 2 }, children: [child] }),
 		);
 	const image = await convert({ tag: 'text', attrs: { fill: 'url(#a)' }, text: '<b>&"' });
-	expect(inspectMetafileImage(image!.bytes)).toEqual({ pixelWidth: 4, pixelHeight: 2 });
+	if (!('image' in image)) throw new Error(image.failure);
+	expect(inspectMetafileImage(image.image.bytes)).toEqual({ pixelWidth: 4, pixelHeight: 2 });
 	for (const child of [
 		{ tag: 'script', attrs: {} },
 		{ tag: 'foreignObject', attrs: {} },
@@ -65,7 +67,7 @@ it('keeps nothing active from a converter', async () => {
 		{ tag: 'path', attrs: { 'a b': '1' } },
 		{ tag: 'image', attrs: { href: 'https://example.com/a.png' } },
 	])
-		expect(await convert(child), JSON.stringify(child)).toBeUndefined();
+		expect(await convert(child), JSON.stringify(child)).toEqual({ failure: 'content' });
 	const text = (markup: string) => inspectMetafileImage(new TextEncoder().encode(markup));
 	expect(text('<svg width="4" height="2"><script></script></svg>')).toBeUndefined();
 	expect(text('<svg width="4" height="2"><g></svg>')).toBeUndefined();

@@ -1,5 +1,5 @@
 import { assertVisioFillGradient } from './gradient-details';
-import { inspectMetafileImage } from '../metafile-image';
+import { inspectMetafileImage } from '../metafile-markup';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';

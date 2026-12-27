@@ -10,6 +10,7 @@ import { inspectSvgPicture } from '../drawingml/static-svg-picture';
 import { hasTiffSignature, inspectTiff } from '../drawingml/tiff-picture';
 import { inspectVisioEmfAdmission } from './emf-admission';
 import { emfInputView } from './emf-admission-input';
+import { emfFrameSize } from './metafile-played';
 
 import {
 	VISIO_EMF_CONVERSION_LIMITS,
@@ -81,7 +82,10 @@ export function inspectPicture(bytes: Uint8Array, limits: ImageLimits, allowEmf:
 						: 'invalid-image';
 			throw new RasterImageError(code, result.diagnostics[0]?.message ?? 'Invalid EMF picture.');
 		}
-		const { pixelWidth, pixelHeight } = header;
+		// The picture is its frame, with the margin around what is drawn.
+		const frame = emfFrameSize(data);
+		const pixelWidth = frame ? Math.max(1, Math.round(frame.width)) : header.pixelWidth;
+		const pixelHeight = frame ? Math.max(1, Math.round(frame.height)) : header.pixelHeight;
 		if (Math.max(pixelWidth, pixelHeight) > VISIO_EMF_CONVERSION_MAX_DIMENSION)
 			throw new RasterImageError('image-limit', 'EMF dimensions exceed 2048 pixels.');
 		return { mimeType: 'image/x-emf' as const, pixelWidth, pixelHeight };

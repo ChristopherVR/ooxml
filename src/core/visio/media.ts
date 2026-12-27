@@ -5,6 +5,7 @@ import { inspectPicture, inspectPictureInput, type VisioPictureInfo } from './pi
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
 import { svgRelationshipId } from './svg-original';
 import type { VisioImage } from './model';
+import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
 
 export type { VisioPictureInfo } from './picture-inspection';
 
@@ -24,7 +25,10 @@ export type { RasterImageErrorCode as VisioImageErrorCode } from '../drawingml/r
 type ImageLimits = Required<VisioImageOptions>;
 const IMAGE = `${NS.r}/image`;
 export const VISIO_RASTER_IMAGE_LIMITS = RASTER_IMAGE_LIMITS;
-/** Sixteen million pixels, the raster limit, take 64 MB in the uncompressed bitmaps Visio stores. */
+/**
+ * Sixteen million pixels, the raster limit, take 64 MB in the uncompressed bitmaps Visio stores. A
+ * package part may take 16 MiB unless the caller raises `maxEntryBytes`.
+ */
 export const VISIO_BITMAP_MAX_BYTES = 64 * 1024 * 1024;
 export class VisioImageError extends Error {
 	constructor(
@@ -144,7 +148,7 @@ export async function readVisioImagePart(
 	const key = `${target}\0${limits.maxImageBytes}/${limits.maxPixels}/${limits.maxDimension}`;
 	let pending = cache.assets.get(key);
 	if (!pending) {
-		pending = prepareImage(bytes, limits, cache, target);
+		pending = prepareImage(pkg, bytes, limits, cache, target, report);
 		cache.assets.set(key, pending);
 	}
 	try {
@@ -153,6 +157,20 @@ export async function readVisioImagePart(
 		if (error instanceof RasterImageError) return omit(error.code, error.message);
 		throw error;
 	}
+}
+
+/** A stored bitmap as a PNG, unless it cannot be read or the time for bitmaps is used up. */
+async function bitmapPicture(pkg: VisioPackage, bytes: Uint8Array) {
+	const clock = pictureMemory(pkg);
+	if (clock.bitmapMs >= VISIO_PICTURE_TIME.bitmapMs) return undefined;
+	// The converter loads with the first bitmap; a drawing without one never downloads it.
+	const { visioBitmapToPng } = await import('./bitmap-picture');
+	const started = Date.now();
+	const png = visioBitmapToPng(bytes);
+	const elapsed = Date.now() - started;
+	clock.bitmapMs += elapsed;
+	clock.ms += elapsed;
+	return png;
 }
 
 interface ImageCache {
@@ -164,15 +182,21 @@ interface ImageCache {
 const validationCache = new WeakMap<VisioPackage, ImageCache>();
 
 async function prepareImage(
+	pkg: VisioPackage,
 	bytes: Uint8Array,
 	limits: ImageLimits,
 	cache: ImageCache,
 	target: string,
+	report: Report,
 ): Promise<VisioImage> {
 	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
-		// The converter loads with the first bitmap; a drawing without one never downloads it.
-		const { visioBitmapToPng } = await import('./bitmap-picture');
-		const png = visioBitmapToPng(bytes);
+		const png = await keptPicture(pkg, 'bitmap', target, () => bitmapPicture(pkg, bytes));
+		if (!png && pictureMemory(pkg).bitmapMs >= VISIO_PICTURE_TIME.bitmapMs)
+			report(
+				'bitmap-not-converted',
+				'The bitmaps of this drawing take long to convert; this one is shown as it is stored, without transparency.',
+				{ part: target },
+			);
 		if (
 			png &&
 			png.bytes.length <= limits.maxImageBytes &&

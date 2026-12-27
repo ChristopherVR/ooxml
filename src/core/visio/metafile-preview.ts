@@ -2,18 +2,19 @@ import { isMetafilePicture, METAFILE_PICTURE_OPTIONS } from '../drawingml/metafi
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { isCheapMetafile } from './metafile-cost';
+import { playedMetafile } from './metafile-played';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
+import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
 
 /**
- * What drawing the saved previews of one document may cost. The time is shared, so that a drawing
- * full of slow previews still opens well within the parser worker's deadline.
+ * What drawing the saved previews of one document may cost, beside the time all its pictures share
+ * (`VISIO_PICTURE_TIME`).
  */
 export const VISIO_METAFILE_PREVIEW_LIMITS = Object.freeze({
 	maxAssets: 32,
 	maxAssetBytes: 4 * 1024 * 1024,
 	maxTotalBytes: 16 * 1024 * 1024,
-	maxTotalMs: 4000,
 	maxPixels: 32_000_000,
 });
 /** Drawn larger than its nominal size, so a preview stays readable when the page is zoomed. */
@@ -23,7 +24,6 @@ interface State {
 	results: Map<string, Promise<VisioImage | undefined>>;
 	tail: Promise<unknown>;
 	bytes: number;
-	ms: number;
 	pixels: number;
 }
 const states = new WeakMap<VisioPackage, State>();
@@ -36,11 +36,12 @@ async function draw(
 ): Promise<VisioImage | undefined> {
 	const limits = VISIO_METAFILE_PREVIEW_LIMITS;
 	const size = pkg.getPartByteLength(part);
-	const timeoutMs = Math.floor(limits.maxTotalMs - state.ms);
+	const timeoutMs = Math.floor(VISIO_PICTURE_TIME.totalMs - pictureMemory(pkg).ms);
 	if (size > limits.maxAssetBytes || state.bytes + size > limits.maxTotalBytes || timeoutMs <= 0)
 		return undefined;
-	const bytes = await pkg.readBytes(part);
-	state.bytes += bytes.byteLength;
+	const stored = await pkg.readBytes(part);
+	state.bytes += stored.byteLength;
+	const bytes = playedMetafile(stored);
 	if (!isMetafilePicture(bytes) || !isCheapMetafile(bytes)) return undefined;
 	const start = performance.now();
 	try {
@@ -61,7 +62,7 @@ async function draw(
 		// Damaged, over budget or out of time: the caller shows a file icon.
 		return undefined;
 	} finally {
-		state.ms += performance.now() - start;
+		pictureMemory(pkg).ms += performance.now() - start;
 	}
 }
 
@@ -78,14 +79,16 @@ export async function drawMetafilePreview(
 	if (!toPng) return undefined;
 	let state = states.get(pkg);
 	if (!state) {
-		state = { results: new Map(), tail: Promise.resolve(), bytes: 0, ms: 0, pixels: 0 };
+		state = { results: new Map(), tail: Promise.resolve(), bytes: 0, pixels: 0 };
 		states.set(pkg, state);
 	}
 	const current = state;
 	let result = current.results.get(part);
 	if (!result) {
 		if (current.results.size >= VISIO_METAFILE_PREVIEW_LIMITS.maxAssets) return undefined;
-		result = current.tail.then(() => draw(pkg, part, toPng, current));
+		result = current.tail.then(() =>
+			keptPicture(pkg, 'preview', part, () => draw(pkg, part, toPng, current)),
+		);
 		current.results.set(part, result);
 		current.tail = result.catch(() => undefined);
 	}

@@ -22,6 +22,7 @@ import type { Resources } from './style';
 import type { StyleRecord } from './style-inheritance';
 import { loadVisioThemes } from './theme';
 import type { ParseVsdxOptions } from './parser';
+import type { VisioPictureCache } from './picture-memory';
 
 export interface DocumentLevel {
 	documentRoot: Element;
@@ -69,6 +70,8 @@ interface CachedLevel {
  */
 export interface VisioDocumentCache {
 	entry?: CachedLevel;
+	/** The metafiles and bitmaps of the last read, as the pictures the page shows. */
+	pictures?: VisioPictureCache;
 }
 
 export function optionsKey(options: ParseVsdxOptions): string {
