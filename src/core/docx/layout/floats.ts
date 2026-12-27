@@ -358,14 +358,11 @@ export function placeInPageFrames(
 	return position;
 }
 
-export type FloatPlacement = ReturnType<typeof placeInFrames> & { bottomClamped?: true };
+/** Text runs beside the object: square, tight or through wrapping. */
+const wrapsBeside = ({ wrap }: Pick<LayoutFloat, 'wrap'>): boolean =>
+	wrap === 'square' || wrap === 'tight' || wrap === 'through';
 
-/**
- * Before compatibility mode 15, Word keeps a square-wrapped paragraph-relative object that passes
- * the paper edge by up to about 24 pt (32 px at 96 dpi) on its page, moving it up to the paper
- * edge and rewrapping the anchor's text (#354).
- */
-const LEGACY_SQUARE_PAPER_OVERFLOW_PX = 32;
+export type FloatPlacement = ReturnType<typeof placeInFrames> & { bottomClamped?: true };
 
 /** Word can reduce a top-and-bottom float's offset when the object still fits below its anchor. */
 export function placeBodyFloat(
@@ -380,15 +377,16 @@ export function placeBodyFloat(
 		keepWrappingFloatsAboveBottomMargin,
 	);
 	const pageBottom = frames.pageV.start + frames.pageV.size;
+	// Before compatibility mode 15 Word moves an object that text wraps beside up to the paper's
+	// bottom edge, however far it passes it, and its anchor stays on the page (Word 16.0.20625:
+	// 240 pictures and text boxes 5 to 120 pt past the edge, modes 12 and 14 and none; #354).
 	const legacySquarePaperClamp =
 		!keepWrappingFloatsAboveBottomMargin &&
-		float.wrap === 'square' &&
+		wrapsBeside(float) &&
 		(float.relativeFromV === undefined || float.relativeFromV === 'paragraph') &&
 		!float.behindText &&
 		float.textBox?.autofit !== 'shape' &&
-		position.heightPx <= frames.pageV.size &&
-		position.yPx + position.heightPx > pageBottom &&
-		position.yPx + position.heightPx <= pageBottom + LEGACY_SQUARE_PAPER_OVERFLOW_PX + 1e-6;
+		position.yPx + position.heightPx > pageBottom;
 	const bottomClamped =
 		legacySquarePaperClamp ||
 		(float.relativeFromV === 'page' &&
@@ -397,7 +395,7 @@ export function placeBodyFloat(
 			!float.behindText &&
 			position.heightPx <= frames.pageV.size &&
 			position.yPx + position.heightPx > pageBottom);
-	if (bottomClamped) position.yPx = pageBottom - position.heightPx;
+	if (bottomClamped) position.yPx = Math.max(frames.pageV.start, pageBottom - position.heightPx);
 	const limit = frames.bottomMargin.start - position.heightPx;
 	if (
 		keepWrappingFloatsAboveBottomMargin &&
@@ -449,8 +447,8 @@ export function hasCrowdedFloatAnchor(floats: readonly LayoutFloat[], textWidth:
 
 /**
  * Only a wrapping float positioned from its paragraph or line can force its anchor to the
- * next page. Legacy modes allow the bottom margin and keep a square-wrapped paragraph-relative
- * object up to 24 pt past the paper edge by clamping it upward and rewrapping the anchor (#354).
+ * next page. Legacy modes allow the bottom margin, and `placeBodyFloat` holds an object with text
+ * beside it on the paper instead of moving its anchor (#354).
  */
 export function floatExceedsBottomLimit(
 	page: LayoutPageBox,
@@ -467,7 +465,9 @@ export function floatExceedsBottomLimit(
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const anchor = anchorPointForFloat(float, lines, preWrapLines);
 	const frames = pageFrames(page, column, paragraph, anchor);
-	const { yPx, heightPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
+	const placement = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
+	if (placement.bottomClamped && wrapsBeside(float)) return false;
+	const { yPx, heightPx } = placement;
 	const autoFit = float.textBox?.autofit === 'shape';
 	const usesBottomMargin =
 		keepWrappingFloatsAboveBottomMargin && (!autoFit || crowdedAnchor || containsTable);
