@@ -1,12 +1,7 @@
-import {
-	getVisioPageLayers,
-	visioPatternShapes,
-	type VisioDocument,
-	type VisioShape,
-} from 'ooxml-core/visio';
+import { getVisioPageLayers, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
 import type { CompatibilityNote } from 'ooxml-core/visio/ui';
 import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
-import { assertViewableDocument } from 'ooxml-core/visio/ui';
+import { assertViewableDocument, visioPatternShapes } from 'ooxml-core/visio/ui';
 import { copySnapshotScene } from 'ooxml-core/visio/ui';
 import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
 import { FOREIGN_VECTOR_SCENE_LIMITS, inspectForeignVectorResource } from 'ooxml-core/visio/ui';

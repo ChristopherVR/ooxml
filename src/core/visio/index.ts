@@ -6,7 +6,6 @@ export type { VisioMasterFormat } from './master-format';
 export type { VisioDocumentMasterEdit } from './edit-document-master-commands';
 
 export type * from './model';
-export { visioPatternShapes } from './pattern-shapes';
 export { readVisioPageCells, visioResultEdit, type VisioSheetCell } from './sheet-lookup';
 export { visioSmallCapsRuns, type SmallCapsRun } from '../text/small-caps';
 export type { VisioShapeData, VisioHyperlink, VisioMetadataOptions } from './shape-metadata';
@@ -248,16 +247,6 @@ export {
 	type Point2,
 	type Projection,
 } from './solid-3d';
-export {
-	childScene,
-	drawingOrder,
-	isTurned,
-	solidRender,
-	turnMatrix,
-	type Scene,
-	type SolidRender,
-} from './scene-3d';
-export { bevelFilter, type VisioBevelFilter } from './bevel-lighting';
 export {
 	MAX_PATH_CHARS,
 	MAX_PATH_SEGMENTS,

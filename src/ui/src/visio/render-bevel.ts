@@ -1,13 +1,11 @@
+import { projectionMatrix, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
 import {
+	composeVisioTransform,
 	bevelFilter,
 	isTurned,
-	projectionMatrix,
 	turnMatrix,
 	type SolidRender,
-	type VisioMatrix,
-	type VisioShape,
-} from 'ooxml-core/visio';
-import { composeVisioTransform } from 'ooxml-core/visio/ui';
+} from 'ooxml-core/visio/ui';
 import { svgElement } from './render-svg';
 
 let bevelId = 0;

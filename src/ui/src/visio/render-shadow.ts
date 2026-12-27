@@ -1,12 +1,15 @@
 import {
-	turnMatrix,
-	type SolidRender,
 	type VisioFillGradient,
 	type VisioMatrix,
 	type VisioShadow,
 	type VisioShape,
 } from 'ooxml-core/visio';
-import { composeVisioTransform, visioShadowCast } from 'ooxml-core/visio/ui';
+import {
+	composeVisioTransform,
+	visioShadowCast,
+	turnMatrix,
+	type SolidRender,
+} from 'ooxml-core/visio/ui';
 import { fillPaint, linePaint } from './render-fill';
 import type { RenderResources } from './render-resources';
 import { matrix, safeColor, svgElement } from './render-svg';

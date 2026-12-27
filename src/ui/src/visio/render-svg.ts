@@ -1,11 +1,7 @@
 import {
-	childScene,
-	drawingOrder,
 	getVisioPageLayers,
 	projectPathData,
 	resolveVisioPageVisibility,
-	solidRender,
-	type Scene,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -22,7 +18,13 @@ import { fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
 import { renderEmbeddedChart } from './render-embedded-chart';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
-import { ForeignVectorBudget } from 'ooxml-core/visio/ui';
+import {
+	ForeignVectorBudget,
+	childScene,
+	drawingOrder,
+	solidRender,
+	type Scene,
+} from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
 import { applyArrowheads, type ArrowGlyph } from './arrowheads';
 import { backgroundsUnder } from './render-background-fields';

@@ -1,11 +1,15 @@
 import {
 	getVisioPageLayers,
-	visioPatternShapes,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
 } from 'ooxml-core/visio';
-import { compatibilityNotes, compatibilityText, type CompatibilityNote } from 'ooxml-core/visio/ui';
+import {
+	compatibilityNotes,
+	compatibilityText,
+	type CompatibilityNote,
+	visioPatternShapes,
+} from 'ooxml-core/visio/ui';
 import { visioFontStack } from './font-stack';
 import { renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';

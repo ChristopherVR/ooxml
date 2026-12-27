@@ -1,10 +1,5 @@
-import {
-	extrudePaths,
-	extrusionPathData,
-	shadeColor,
-	type SolidRender,
-	type VisioShape,
-} from 'ooxml-core/visio';
+import { type SolidRender } from 'ooxml-core/visio/ui';
+import { extrudePaths, extrusionPathData, shadeColor, type VisioShape } from 'ooxml-core/visio';
 import { svgElement } from './render-svg';
 
 const layer = (name: 'extrusion' | 'contour'): SVGGElement => {

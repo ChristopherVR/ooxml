@@ -2311,7 +2311,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       and a classic radial or rectangular gradient (fill patterns 31 to 40) inside one is
       approximate, both with a notice; the glow of a fill pattern with gaps surrounds the whole
       shape where Visio's follows the visible parts; repeats that carry a gradient of their own can show a
-      hairline between them; a shape with a 3-D rotation keeps the plain line and fill, with a notice;
+      hairline between them; a shape with a 3-D rotation, or in a group with one, keeps the plain line and fill, and so
+      does one whose repeats would make its page too large to export, both with a notice;
       stencil previews show the plain line and fill; a formula that chooses between several masters
       is reported and not evaluated; a stretched pattern on a closed line starts with a mitred corner
       where Visio's starts with a diagonal cut; at a sharp corner the repeats of a stretched or tiled
