@@ -235,7 +235,7 @@ function castShadow(
 		context.defs.append(filter);
 		group.setAttribute('filter', `url(#${filter.id})`);
 		note(group, { reach: blur * 0.75 });
-		context.area += effectArea(context, moveVisioBox(box, world), shadow.blur);
+		context.shade += effectArea(context, moveVisioBox(box, world), shadow.blur);
 	}
 	group.append(...parts);
 	return group;

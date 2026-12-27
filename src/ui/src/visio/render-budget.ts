@@ -27,11 +27,13 @@ export interface EffectBudget {
 	castCost: number;
 	/** Square inches that filters and masks paint, weighted by their blur. */
 	area: number;
+	/** The same of shadows, which are never left out. */
+	shade: number;
 }
 /** Everything painted so far, copies included. */
-export const spentSoFar = ({ nodes, copied, castCost, area }: EffectBudget) => ({
+export const spentSoFar = ({ nodes, copied, castCost, area, shade }: EffectBudget) => ({
 	nodes: nodes + copied + castCost,
-	area,
+	area: area + shade,
 });
 export type Spent = ReturnType<typeof spentSoFar>;
 
@@ -50,13 +52,19 @@ export function effectArea(
 /** How many more nodes a page has room to draw again. */
 export const roomForCopies = ({ copied }: EffectBudget): number => MAX_COPIED - copied;
 
-/** Counts an effect. False, with a note, once that is too much for the page. */
+/**
+ * Counts an effect. False, with a note, once that is too much for the page. Shadows take their share
+ * first, wherever they lie, but never more than half.
+ */
 export function admitEffect(
 	budget: EffectBudget,
 	{ nodes = 0, area = 0 }: Partial<Spent>,
 	omitted = EFFECTS_OMITTED,
 ): boolean {
-	if (nodes > roomForCopies(budget) || budget.area + area > MAX_AREA) {
+	if (
+		nodes > roomForCopies(budget) ||
+		budget.area + area > MAX_AREA - Math.min(budget.shade, MAX_AREA / 2)
+	) {
 		budget.warnings.add(omitted);
 		return false;
 	}
