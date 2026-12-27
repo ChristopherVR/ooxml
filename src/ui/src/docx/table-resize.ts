@@ -79,7 +79,9 @@ function clickText(
 	press: PointerEvent,
 	{ hit }: TableBorder,
 ): void {
-	const { clientX, clientY, shiftKey } = press;
+	const { shiftKey } = press;
+	// The browser places a click by whole pixels.
+	const [clientX, clientY] = [Math.floor(press.clientX), Math.floor(press.clientY)];
 	const root = canvas.getRootNode() as Document | ShadowRoot;
 	const target = root.elementFromPoint(clientX, clientY);
 	if (!target || !canvas.contains(target)) return;
