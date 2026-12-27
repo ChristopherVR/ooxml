@@ -1,5 +1,5 @@
 import { enCompare } from './en-compare';
-import { enEquations } from './equations';
+import { enEquations } from './en-equations';
 import { enArrange } from './en-arrange';
 import { enDocumentViews } from './en-document-views';
 import { enDesign } from './en-design';

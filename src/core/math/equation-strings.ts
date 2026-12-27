@@ -4,7 +4,10 @@
  * `equation-gallery-strings.ts`). Keys are the English text the editors
  * look up; each row is `[English, French, German, Spanish, Simplified Chinese]`.
  */
-type Row = readonly [string, string, string, string, string, string, string];
+import type { EQUATION_LABELS } from './equation-labels';
+
+type EquationKey = (typeof EQUATION_LABELS)[number];
+type Row = readonly [EquationKey, string, string, string, string, string, string];
 
 const ROWS = [
 	['Tools', 'Outils', 'Tools', 'Herramientas', '工具', 'ツール', '도구'],
@@ -268,8 +271,7 @@ const ROWS = [
 	['Matrix', 'Matrice', 'Matrix', 'Matriz', '矩阵', '行列', '행렬'],
 ] as const satisfies readonly Row[];
 
-type EquationKey = (typeof ROWS)[number][0];
-export type EquationUiStrings = Record<EquationKey, string>;
+export type EquationUiStrings = Record<(typeof ROWS)[number][0], string>;
 
 const column = (index: 0 | 1 | 2 | 3 | 4 | 5 | 6) =>
 	Object.fromEntries(ROWS.map((row) => [row[0], row[index]])) as EquationUiStrings;

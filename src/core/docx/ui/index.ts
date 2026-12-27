@@ -164,6 +164,7 @@ export { hasEditableText } from './story-exceptions';
 export { markGenerated } from './generated-formatting';
 export * from './restricted-controls';
 export { EQUATION_GALLERY, type GalleryEquation } from '../../math/equation-gallery';
+export { EQUATION_LABELS } from '../../math/equation-labels';
 export { EQUATION_UI_STRINGS } from '../../math/equation-strings';
 /** Load table editing tools and gallery presets when a table command needs them. */
 export const loadWordTableTools = () => import('./table-tools');

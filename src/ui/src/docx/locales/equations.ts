@@ -5,8 +5,8 @@
  * keeps its own wording.
  */
 import { EQUATION_UI_STRINGS } from 'ooxml-core/docx/ui';
+import type { enEquations } from './en-equations';
 
-export const enEquations = { ...EQUATION_UI_STRINGS.en, 'tab.equation': 'Equation' } as const;
 type EquationStrings = Record<keyof typeof enEquations, string>;
 
 export const frEquations: EquationStrings = {
