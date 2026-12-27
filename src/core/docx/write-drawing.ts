@@ -16,6 +16,8 @@ import { buildPictureWatermarkRun } from './picture-watermark';
 import { buildSignatureLineRun } from './signature-line';
 import { applyWebVideo } from './web-video';
 import { drawingKey } from './inline-source';
+import { deepEqual } from './deep-equal';
+import { isKeptDrawing, sourceDrawing } from './kept-drawing';
 import { applyWordArtWarp } from '../drawingml/word-art-write';
 import { buildTextBoxDrawing, patchTextBox, SHAPE_GRAPHIC_URI } from './write-text-box';
 import { blocksArePlainLines, writeTextBoxBlocks } from './write-text-box-blocks';
@@ -248,6 +250,19 @@ export function createImageRun(
 	return node;
 }
 
+/**
+ * The text of a drawing that nothing describes well enough to write: one that a paste or a shared
+ * document brought without its markup. A drawing without its parts makes a file that Word refuses.
+ */
+function writeDrawingText(doc: XmlDocument, node: XmlElement, image: InlineImage): XmlElement {
+	clearNonProperties(node);
+	const text = makeW(doc, 't');
+	text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+	text.textContent = image.altText ?? image.textBoxText?.join(' ') ?? '';
+	if (text.textContent) node.appendChild(text);
+	return node;
+}
+
 function writeImageRun(
 	doc: XmlDocument,
 	image: InlineImage,
@@ -303,6 +318,22 @@ function writeImageRun(
 		);
 	if (!base && image.sourceXml)
 		return writeSourceDrawing(doc, node, { ...image, sourceXml: image.sourceXml }, allocator);
+	if (!base && isKeptDrawing(image)) {
+		const source = sourceDrawing(allocator?.docPrIds, image);
+		if (source) {
+			writeSourceDrawing(
+				doc,
+				node,
+				{ ...source.image, sourceXml: source.xml, sourceRelationships: source.relationships },
+				allocator,
+			);
+			return deepEqual(source.image, image)
+				? node
+				: writeImageRun(doc, image, source.image, node, allocator, styles);
+		}
+		// What is known of a group is still a group.
+		if (!image.shape?.groupChildren) return writeDrawingText(doc, node, image);
+	}
 	if (base && oldDrawing && image.textBoxEditable && base.textBoxEditable) {
 		patchTextBox(doc, oldDrawing, image, base);
 		if (oldContainer?.localName === 'AlternateContent')
@@ -371,8 +402,8 @@ function writeImageRun(
 	// A source-backed VML shape has no media part or modern anchor to patch.
 	if (
 		(base?.vmlFloat || base?.shape?.legacyVml) &&
-		base.shape &&
-		image.shape &&
+		// Artwork that is not drawn has no shape either, and is moved in the same way.
+		(base.shape ? image.shape : !image.shape && !image.partName && !base.partName) &&
 		oldDrawing &&
 		named(oldDrawing, 'pict') &&
 		shapeArtwork(image) === shapeArtwork(base)

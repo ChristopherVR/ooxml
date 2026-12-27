@@ -1,4 +1,8 @@
-import type { RelationshipAllocator } from './relationship-allocator';
+import {
+	describeRelationship,
+	type RelationshipAllocator,
+	type RelationshipTarget,
+} from './relationship-allocator';
 import type { InlineImage } from './model';
 import { clearNonProperties } from './write-drawing-patch';
 import {
@@ -12,6 +16,13 @@ import {
 } from './xml';
 
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
+
+const asWritten = ({
+	type,
+	partName,
+	target = '',
+}: NonNullable<InlineImage['sourceRelationships']>[string]): RelationshipTarget =>
+	partName ? { type, target: partName.replace(/^word\//, '') } : { type, target, mode: 'External' };
 
 /**
  * Writes a drawing a comparison carried over as written in the other document
@@ -31,7 +42,10 @@ export function writeSourceDrawing(
 	const ids = new Map(
 		Object.entries(relationships).map(([id, relationship]) => [
 			id,
-			allocator!.addRelationship(relationship.type, relationship),
+			// A part that already says the same under this id is the one the drawing was read from.
+			allocator!.describe(id) === describeRelationship(asWritten(relationship))
+				? id
+				: allocator!.addRelationship(relationship.type, relationship),
 		]),
 	);
 	clearNonProperties(node);

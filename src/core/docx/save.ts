@@ -46,6 +46,7 @@ import {
 } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
 import { withoutLostNotes } from './lost-notes';
+import { readMovedDrawings } from './moved-drawings';
 import { writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
 import { releaseDeletedPictures } from './released-pictures';
@@ -225,6 +226,7 @@ export async function saveDocx(
 			'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
 		);
 	}
+	await readMovedDrawings(zip, mainPart, model, binding, docPrIds);
 	// Header/footer parts the model added exist (with their relationships) before the body is written.
 	model = withNewPartNames(model, binding?.base, sourceEntries);
 	const created = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);

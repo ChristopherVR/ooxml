@@ -58,8 +58,11 @@ interface Story {
 	blocks: readonly Block[];
 }
 
+/** What is read of the package that holds the drawings. */
+type SourceParts = Pick<OriginalParts, 'xml' | 'relationships' | 'relationship'>;
+
 /** The stories of the original that hold drawings: the body, headers, footers and notes. */
-async function originalStories(parts: OriginalParts, model: DocumentModel): Promise<Story[]> {
+async function originalStories(parts: SourceParts, model: DocumentModel): Promise<Story[]> {
 	const documents = new Map<string, XmlElement | undefined>();
 	const rootOf = async (part: string) => {
 		if (!documents.has(part)) {
@@ -113,7 +116,7 @@ async function originalStories(parts: OriginalParts, model: DocumentModel): Prom
  * one gives none.
  */
 export async function readDrawingSources(
-	parts: OriginalParts,
+	parts: SourceParts,
 	model: DocumentModel,
 ): Promise<Map<InlineImage, DrawingSource>> {
 	const sources = new Map<InlineImage, DrawingSource>();
