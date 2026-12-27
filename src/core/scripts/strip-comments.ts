@@ -2,10 +2,14 @@ import type { Options } from 'tsup';
 
 type EsbuildPlugin = NonNullable<Options['esbuildPlugins']>[number];
 
-/** A comment on lines of its own, unless it is a licence or an instruction to a tool. */
-const LINE = /^[ \t]*\/\/(?![!#]|.*@(?:license|preserve|vite)).*\n/gm;
-const BLOCK =
-	/^[ \t]*\/\*(?!!)(?:(?!\*\/|@license|@preserve|@vite|__PURE__|webpack)[\s\S])*\*\/[ \t]*\n/gm;
+/** Licences and notices of rights, and what tells a bundler how to treat the code after it. */
+const KEPT = String.raw`@preserve|licen[cs]e|copyright|SPDX-|@vite|webpack|turbopack|__PURE__|__NO_SIDE_EFFECTS__`;
+/** A comment on lines of its own, unless it is one of those. */
+const LINE = new RegExp(String.raw`^[ \t]*\/\/(?![!#]|.*(?:${KEPT})).*\n`, 'gim');
+const BLOCK = new RegExp(
+	String.raw`^[ \t]*\/\*(?!!)(?:(?!\*\/|${KEPT})[\s\S])*\*\/[ \t]*\n`,
+	'gim',
+);
 
 export const withoutComments = (code: string): string => code.replace(BLOCK, '').replace(LINE, '');
 

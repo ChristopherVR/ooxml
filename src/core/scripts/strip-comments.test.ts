@@ -9,7 +9,9 @@ describe('withoutComments', () => {
 
 	it('keeps licences and instructions to tools', () => {
 		const code =
-			'/*! licence */\n// @license MIT\n//# sourceMappingURL=a.map\n/* @__PURE__ */\nf();\n/* @vite-ignore */\n';
+			'/*! licence */\n// @license MIT\n//# sourceMappingURL=a.map\n/* @__PURE__ */\nf();\n/* @vite-ignore */\n' +
+			'/* turbopackIgnore: true */\n// @__NO_SIDE_EFFECTS__\nfunction g() {}\n' +
+			'/* Copyright (c) 2020 A. B. */\n/* SPDX-License-Identifier: MIT */\n';
 		expect(withoutComments(code)).toBe(code);
 	});
 
