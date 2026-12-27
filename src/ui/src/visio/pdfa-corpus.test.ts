@@ -51,8 +51,10 @@ it('exports every drawing of the corpus as a conformant PDF/A file', async () =>
 			name,
 			pdfA: { conformant: true, oversized: [] },
 		});
+		// The blurred reflection of text needs a canvas, which jsdom has none of.
+		const degraded = name === 'visio-shapes' ? [expect.stringContaining('are simplified')] : [];
 		expect(report.pages, name).toMatchObject([
-			{ mode: name === 'visio-picture-page' ? 'picture' : 'vector', degraded: [] },
+			{ mode: name === 'visio-picture-page' ? 'picture' : 'vector', degraded },
 		]);
 		const raw = latin1(bytes);
 		expect(raw).toContain('<pdfaid:conformance>U</pdfaid:conformance>');

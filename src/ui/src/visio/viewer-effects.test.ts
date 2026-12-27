@@ -40,7 +40,7 @@ it('applies glow, soft edge and reflection presets, checks them and draws them i
 	const glowFilter = rendered.svg.querySelector(glow.getAttribute('filter')!.slice(4, -1))!;
 	expect([...glowFilter.children].map((node) => node.localName)).toEqual(['feGaussianBlur']);
 	const reflection = rendered.svg.querySelector('[data-reflection]')!;
-	const mirrored = reflection.querySelector('g[transform]')!;
+	const mirrored = reflection.querySelector('g[transform^="matrix"]')!;
 	expect(mirrored.getAttribute('transform')).toMatch(/^matrix\(1 0 0 -1 /);
 	const copied = mirrored.querySelector('use')!.getAttribute('href')!;
 	expect(rendered.svg.querySelector(copied)!.contains(glow)).toBe(true);
