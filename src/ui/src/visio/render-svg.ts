@@ -43,7 +43,7 @@ import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawPattern, takePointer } from './render-pattern';
 import { castsWhole, renderShadow, type ShadowContext } from './render-shadow';
-import { renderShapeEffects } from './render-effects';
+import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
@@ -450,16 +450,16 @@ function drawOwn(
 	if (over) outer.append(over);
 }
 /** Soft edges mask the shape's outlines together, so where two overlap no edge shows. */
-function softenGeometry(paths: readonly SVGPathElement[], filter: string): void {
+function softenGeometry(paths: readonly SVGPathElement[], filter: SVGFilterElement): void {
 	const [first, ...rest] = paths;
 	if (!first) return;
 	if (!rest.length) {
-		first.setAttribute('filter', filter);
+		applyFilter(first, filter);
 		return;
 	}
 	const whole = svgElement('g');
 	whole.dataset.softEdges = '';
 	first.before(whole);
 	whole.append(...paths);
-	whole.setAttribute('filter', filter);
+	applyFilter(whole, filter);
 }

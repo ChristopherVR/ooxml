@@ -37,7 +37,8 @@ describe('glow and soft edges against the Visio 16 PNG export', () => {
 		const geometry = group.querySelector('[data-geometry]')!;
 		const glow = group.querySelector('[data-glow]');
 		const filter = svg.querySelector((glow ?? geometry).getAttribute('filter')!.slice(4, -1))!;
-		const deviation = number(filter.querySelector('feGaussianBlur'), 'stdDeviation');
+		const inUnits = glow ? 128 : 1;
+		const deviation = number(filter.querySelector('feGaussianBlur'), 'stdDeviation') / inUnits;
 		const stroked = geometry.getAttribute('stroke') !== 'none';
 		const half = stroked ? number(geometry, 'stroke-width') / 2 : 0;
 		const spread = glow
@@ -162,8 +163,8 @@ describe('soft edges', () => {
 		expect(paths).toHaveLength(2);
 		expect(paths[0]!.parentElement).toBe(paths[1]!.parentElement);
 		// The connector tool's highlight reaches the outlines through this wrapper.
-		expect(paths[0]!.parentElement!.matches('[data-shape-id] > [data-soft-edges]')).toBe(true);
-		expect(paths[0]!.parentElement!.getAttribute('filter')).toMatch(/^url\(#visio-soft-edges-/);
+		const soft = paths[0]!.closest('[data-shape-id] > [data-soft-edges]')!;
+		expect(soft.getAttribute('filter')).toMatch(/^url\(#visio-soft-edges-/);
 		expect(paths.some((path) => path.hasAttribute('filter'))).toBe(false);
 		expect(number(svg.querySelector('feFuncA'), 'slope')).toBe(2.5);
 		dispose();

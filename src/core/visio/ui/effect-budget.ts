@@ -19,6 +19,9 @@ const MAX_COPIED = 20_000;
 export const EFFECTS_OMITTED =
 	'Some glows and reflections were omitted because they exceed the safe drawing limit.';
 
+export const SOFTNESS_OMITTED =
+	'Some shadows of shapes with soft edges are drawn sharp because they exceed the safe drawing limit.';
+
 export interface EffectBudget {
 	/** Width and height of the page in inches. */
 	page: readonly [width: number, height: number];

@@ -14,6 +14,7 @@ import {
 	admitEffect,
 	effectArea,
 	SOFT_EDGES,
+	SOFTNESS_OMITTED,
 	spentAgain,
 	spentSoFar,
 	type EffectBudget,
@@ -21,7 +22,16 @@ import {
 } from 'ooxml-core/visio/ui';
 import { drawnBoxes, type Drawn, type DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
-import { append, bounds, effectGroup, glowsWhole, scale, setAttributes } from './render-effects';
+import {
+	append,
+	applyFilter,
+	bounds,
+	effectGroup,
+	FILTER_UNITS,
+	glowsWhole,
+	scale,
+	setAttributes,
+} from './render-effects';
 import type { RenderResources } from './render-resources';
 import { note } from './render-silhouette';
 import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
@@ -142,10 +152,10 @@ function silhouettes(
 		const box = moveVisioBox(ownBox(shape, context, true), world);
 		const area = effectArea(context, box, style.softEdges ?? 0, SOFT_EDGES);
 		// It stays sharp once the page has no room for more.
-		if (admitEffect(context, { area }, OMITTED)) {
+		if (admitEffect(context, { area }, SOFTNESS_OMITTED)) {
 			const soft = svgElement('g');
-			soft.setAttribute('filter', drawn.soft);
 			soft.append(...result);
+			applyFilter(soft, drawn.soft, true);
 			result = [soft];
 		}
 	}
@@ -254,6 +264,7 @@ function castShadow(
 	if (!parts.length) return undefined;
 	const group = effectGroup('shadow');
 	setAttributes(group, { transform: `translate(${at.x} ${at.y})`, opacity: shadow.opacity });
+	group.append(...parts);
 	const { blur } = at;
 	if (blur > 0) {
 		const filter = svgElement('filter');
@@ -264,11 +275,10 @@ function castShadow(
 		bounds(filter, box, blur * 3 + halo + Math.max(box[2] - box[0], box[3] - box[1]) * 0.05);
 		append(filter, 'feGaussianBlur', { stdDeviation: blur / 2 });
 		context.defs.append(filter);
-		group.setAttribute('filter', `url(#${filter.id})`);
-		note(group, { reach: blur * 0.75 });
+		applyFilter(group, filter);
+		note(group, { reach: blur * 0.75 * FILTER_UNITS });
 		context.shade += effectArea(context, moveVisioBox(box, world), shadow.blur);
 	}
-	group.append(...parts);
 	return group;
 }
 

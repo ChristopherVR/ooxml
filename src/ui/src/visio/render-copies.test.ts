@@ -33,7 +33,7 @@ function draw({ model }: { model: VisioDocument }) {
 	const find = (value: string | null) => svg.querySelector(value!.slice(4, -1))!;
 	/** What a glow shows, which its shadow shows again. */
 	const shown = (glow: Element) => {
-		const outline = [...glow.children].find((node) => node.id || node.localName === 'use')!;
+		const outline = glow.firstElementChild!.firstElementChild!;
 		return outline.localName === 'use' ? target(outline) : outline;
 	};
 	return { svg, warnings, all, target, find, shown };
@@ -90,8 +90,8 @@ describe('the glow of a group', () => {
 			expect(width(outline)).toBeGreaterThan(0.225 + 0.7 / 72);
 			expect(width(outline)).toBeLessThanOrEqual(0.225 + 1 / 72);
 			// So its path is on the page already, and only moved otherwise.
-			expect(outline.closest('[data-glow] [transform]')?.getAttribute('transform') ?? '').toMatch(
-				/^(matrix\(1 0 0 1 .*)?$/,
+			expect(outline.closest('[transform]')!.getAttribute('transform')).toMatch(
+				/^(matrix\(1 0 0 1 .*|scale\(128 128\))$/,
 			);
 		}
 	});
@@ -185,7 +185,7 @@ describe('a reflection', () => {
 		const { all, find } = draw({ model });
 		const [blurred] = all('[data-reflection] > [filter]');
 		const filter = find(blurred!.getAttribute('filter'));
-		expect(Number(filter.firstElementChild!.getAttribute('stdDeviation'))).toBeCloseTo(
+		expect(Number(filter.firstElementChild!.getAttribute('stdDeviation')) / 128).toBeCloseTo(
 			shape.style.reflection!.blur / 3,
 			6,
 		);
@@ -316,8 +316,9 @@ describe('the limits of repeated drawing', () => {
 	const painted = ({ all, find }: ReturnType<typeof draw>) =>
 		all('[data-glow]').reduce((sum, node) => {
 			const filter = find(node.getAttribute('filter'));
-			const side = (name: string) => Number(filter.getAttribute(name));
-			const blur = 6 * Number(filter.querySelector('feGaussianBlur')!.getAttribute('stdDeviation'));
+			const side = (name: string) => Number(filter.getAttribute(name)) / 128;
+			const deviation = filter.querySelector('feGaussianBlur')!.getAttribute('stdDeviation');
+			const blur = (6 * Number(deviation)) / 128;
 			const place = node.closest('[data-shape-id]')!.getAttribute('transform')!;
 			const [dx, dy] = place
 				.match(/[-\d.]+/g)!

@@ -27,7 +27,7 @@ export interface Drawn {
 	text?: SVGElement;
 	glow?: Halo;
 	/** The filter that softens its edges, for the shadow too. */
-	soft?: string;
+	soft?: SVGFilterElement;
 	/** Mirrors what it casts in the shadow of a group; what that costs in square inches. */
 	mirror?: { draw: (shown: Element) => SVGGElement; area: number };
 	boxes?: DrawnBoxes;

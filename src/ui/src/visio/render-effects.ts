@@ -67,6 +67,43 @@ export function append<K extends keyof SVGElementTagNameMap>(
 	parent.append(node);
 	return node;
 }
+/**
+ * WebKit rounds what a filter on a group takes in down to whole units, and one is an inch here: it
+ * leaves out members, or all of a small group. So such a filter counts in parts of an inch, a power
+ * of two for the numbers to stay exact.
+ */
+export const FILTER_UNITS = 128;
+const IN_UNITS = ['x', 'y', 'width', 'height', 'stdDeviation', 'radius'];
+const enlarged = new WeakMap<SVGFilterElement, SVGFilterElement>();
+/** The filter in the units of a group, once for all groups; `shared` with an outline as it is. */
+function enlarge(filter: SVGFilterElement, shared: boolean): SVGFilterElement {
+	const known = enlarged.get(filter);
+	if (known) return known;
+	const used = shared ? (filter.cloneNode(true) as SVGFilterElement) : filter;
+	enlarged.set(filter, used);
+	for (const part of [used, ...used.children])
+		for (const name of IN_UNITS) {
+			const value = part.getAttribute(name);
+			if (value) part.setAttribute(name, String(Number(value) * FILTER_UNITS));
+		}
+	if (shared) {
+		used.id = uniqueId('visio-soft-edges');
+		filter.after(used);
+	}
+	return used;
+}
+const both = (by: number) => `scale(${by} ${by})`;
+/** Paints a node, complete with what it holds and its transform, through a filter. */
+export function applyFilter(node: Element, filter: SVGFilterElement, shared = false): void {
+	const group = node.localName === 'g';
+	if (group) {
+		const content = [...node.childNodes];
+		append(node, 'g', { transform: both(FILTER_UNITS) }).append(...content);
+		const place = node.getAttribute('transform') ?? '';
+		node.setAttribute('transform', `${place} ${both(1 / FILTER_UNITS)}`.trim());
+	}
+	node.setAttribute('filter', `url(#${(group ? enlarge(filter, shared) : filter).id})`);
+}
 /** The local scale of the shape's world transform, to keep effect sizes in page inches. */
 export const scale = (world: VisioMatrix) =>
 	Math.sqrt(Math.abs(world[0] * world[3] - world[1] * world[2])) || 1;
@@ -181,7 +218,7 @@ export function renderShapeEffects(
 	world: VisioMatrix,
 	arrows: Arrows = new Map(),
 	budget?: EffectBudget,
-): { glow?: Halo; geometryFilter?: string } {
+): { glow?: Halo; geometryFilter?: SVGFilterElement } {
 	const { softEdges } = shape.style;
 	const glow = glowsWhole(shape) ? undefined : shape.style.glow;
 	if (!paths.length || !(glow || softEdges)) return {};
@@ -197,16 +234,19 @@ export function renderShapeEffects(
 		filter.id = uniqueId('visio-glow');
 		bounds(filter, box, spread + sigma * 3 + reach);
 		append(filter, 'feGaussianBlur', { stdDeviation: sigma });
+		const outlines = (color: string) =>
+			glowOutlines(paths, (path) => arrows.get(path) ?? [], color, spread);
 		const draw = (color: string) => {
 			const group = effectGroup('glow');
-			setAttributes(group, { opacity: glow.opacity, filter: `url(#${filter.id})` });
-			group.append(...glowOutlines(paths, (path) => arrows.get(path) ?? [], color, spread));
-			return note(group, { reach: FAINTEST * sigma, surrounds: paths });
+			group.setAttribute('opacity', String(glow.opacity));
+			group.append(...outlines(color));
+			applyFilter(group, filter);
+			return note(group, { reach: FAINTEST * sigma * FILTER_UNITS, surrounds: paths });
 		};
 		const area = budget
 			? effectArea(budget, moveVisioBox(padVisioBox(box, reach), world), glow.size)
 			: 0;
-		if (draw('#000000').hasChildNodes() && (!budget || admitEffect(budget, { area }))) {
+		if (outlines('#000000').length && (!budget || admitEffect(budget, { area }))) {
 			defs.append(filter);
 			result.glow = { draw, area };
 		}
@@ -236,5 +276,5 @@ export function renderShapeEffects(
 	});
 	append(filter, 'feComposite', { in: 'SourceGraphic', in2: 'edge', operator: 'in' });
 	defs.append(filter);
-	return { ...result, geometryFilter: `url(#${filter.id})` };
+	return { ...result, geometryFilter: filter };
 }

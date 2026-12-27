@@ -21,9 +21,11 @@ import {
 import { drawnBoxes } from './render-boxes';
 import {
 	append,
+	applyFilter,
 	bounds,
 	effectGroup,
 	FAINTEST,
+	FILTER_UNITS,
 	GLOW,
 	glowsWhole,
 	scale,
@@ -99,10 +101,11 @@ export function renderGroupGlow(
 		append(filter, 'feFlood', { 'flood-color': color });
 		append(filter, 'feComposite', { in2: 'halo', operator: 'in' });
 		const halo = effectGroup('glow');
-		setAttributes(halo, { opacity: glow.opacity, filter: `url(#${filter.id})` });
-		if (turned) halo.setAttribute('transform', matrix(plane!));
+		halo.setAttribute('opacity', String(glow.opacity));
 		halo.append(shown);
-		return note(halo, { reach: FAINTEST * GLOW.blur * size, surrounds: [...nodes] });
+		if (turned) halo.setAttribute('transform', matrix(plane!));
+		applyFilter(halo, filter);
+		return note(halo, { reach: FAINTEST * GLOW.blur * size * FILTER_UNITS, surrounds: [...nodes] });
 	};
 	drawn.glow = { draw, area };
 	// Under the group's own text too, wherever that lies.
@@ -168,13 +171,13 @@ export function renderReflection(
 		mirror.style.setProperty('--visio-hit', 'none');
 		note(mirror, { band });
 		const content = append(mirror, 'g', {});
-		if (filter) {
-			content.setAttribute('filter', `url(#${filter.id})`);
-			note(content, { reach: (2 * blur) / 3 });
-		}
 		append(content, 'g', { transform: matrix(upsideDown) }).append(
 			note(repeat(drawn.id, context.static), { repeats: drawn }),
 		);
+		if (filter) {
+			applyFilter(content, filter);
+			note(content, { reach: ((2 * blur) / 3) * FILTER_UNITS });
+		}
 		return mirror;
 	};
 	context.drawn.get(shape)!.mirror = { draw, area: cost };

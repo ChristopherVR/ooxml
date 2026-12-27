@@ -39,8 +39,10 @@ describe('the shadow of a shape with soft edges', () => {
 		const [shadow, extra] = all(softened);
 		expect(extra).toBeUndefined();
 		const shape = all('[data-geometry][filter]')[0]!;
-		expect(shadow!.getAttribute('filter')).toBe(shape.getAttribute('filter'));
-		expect(find(shadow!.getAttribute('filter')).querySelector('feMorphology')).not.toBeNull();
+		const steps = (node: Element) =>
+			[...find(node.getAttribute('filter')).children].map((step) => step.localName);
+		expect(steps(shadow!)).toEqual(steps(shape));
+		expect(steps(shadow!)).toContain('feMorphology');
 		expect(shadow!.querySelector('path')!.getAttribute('d')).toBe(shape.getAttribute('d'));
 	});
 	it('leaves the shadow of its glow as it is', () => {
@@ -67,7 +69,40 @@ describe('the shadow of a shape with soft edges', () => {
 		// Each takes some 150 ms.
 		expect(all(softened).length).toBeLessThan(20);
 		expect(all('[data-shadow] path')).toHaveLength(400);
-		expect(warnings.join()).toMatch(/shadows were omitted/);
+		expect(warnings).toEqual([expect.stringMatching(/drawn sharp/)]);
+	});
+});
+
+describe('the filter of a group', () => {
+	it.each([
+		'group glow, blurred reflection',
+		'soft edges, glow, shadow',
+		'soft edges, soft shadow',
+		'three glows',
+	])('counts in small parts of an inch, or WebKit leaves members out: %s', (name) => {
+		const { all, find } = draw(only(name));
+		const groups = all('g[filter]');
+		expect(groups.length).toBeGreaterThan(0);
+		for (const group of groups) {
+			// The same size again inside, so that nothing moves.
+			expect(group.getAttribute('transform')).toMatch(/(^| )scale\(0\.0078125 0\.0078125\)$/);
+			expect([...group.children].map((node) => node.getAttribute('transform'))).toEqual([
+				'scale(128 128)',
+			]);
+			const filter = find(group.getAttribute('filter'));
+			const [width, height] = ['width', 'height'].map((side) => Number(filter.getAttribute(side)));
+			// No case is an inch wide or high, nor four.
+			expect(Math.min(width!, height!)).toBeGreaterThan(20);
+			expect(Math.max(width!, height!)).toBeLessThan(4 * 128);
+		}
+	});
+	it('is another one than that of an outline alone', () => {
+		const { all, find } = draw(only('soft edges 5 pt, shadow'));
+		const radius = (node: Element) =>
+			Number(
+				find(node.getAttribute('filter')).querySelector('feMorphology')!.getAttribute('radius'),
+			);
+		expect(radius(all('g[filter]')[0]!) / radius(all('path[filter]')[0]!)).toBeCloseTo(128, 6);
 	});
 });
 
@@ -136,8 +171,8 @@ describe('glows around each other', () => {
 	it('start where the last of the one inside is seen', () => {
 		const { all, target } = draw(only('three glows'));
 		const widest = all('[data-glow]').map((glow) => {
-			const [shown] = glow.children;
-			const outline = shown!.localName === 'use' ? target(shown!) : shown!;
+			const shown = glow.firstElementChild!.firstElementChild!;
+			const outline = shown.localName === 'use' ? target(shown) : shown;
 			return Math.max(
 				...[...outline.querySelectorAll('path')].map((path) =>
 					Number(path.getAttribute('stroke-width')),
@@ -154,7 +189,7 @@ describe('glows around each other', () => {
 
 describe('the glow of a group turned in 3-D', () => {
 	const values = (node: Element) =>
-		node.getAttribute('transform')!.slice(7, -1).split(' ').map(Number);
+		/^matrix\(([^)]+)\)/.exec(node.getAttribute('transform')!)![1]!.split(' ').map(Number);
 	it.each([
 		['turned about x by 60, glow', [0.5, 0, 0, 1]],
 		['turned about y by 60, glow', [1, 0, 0, 0.5]],
@@ -175,9 +210,9 @@ describe('the glow of a group turned in 3-D', () => {
 		shape.style.rotation3d = { ...shape.style.rotation3d!, x: 1.569, y: 1 };
 		const { all, svg, find } = draw({ model });
 		const [glow] = all('[data-glow]');
-		expect(glow!.hasAttribute('transform')).toBe(false);
+		expect(glow!.getAttribute('transform')).toMatch(/^scale\(\S+ \S+\)$/);
 		const filter = find(glow!.getAttribute('filter'));
-		expect(Number(filter.getAttribute('width'))).toBeLessThan(10);
+		expect(Number(filter.getAttribute('width')) / 128).toBeLessThan(10);
 		expect(svg.outerHTML).not.toMatch(/NaN|Infinity/);
 	});
 	it('lies the same way in the shadow of the group', () => {
