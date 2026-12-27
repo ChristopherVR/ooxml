@@ -2,6 +2,7 @@
 import { keyOf } from './text-page';
 import {
 	isLetter,
+	isSpaced,
 	type Range,
 	rangesOf,
 	type Unit,
@@ -50,8 +51,8 @@ export function undoneSpaces(units: readonly Unit[], own: number): number[] {
 		if (
 			isGap &&
 			last &&
-			isLetter(last) &&
-			isLetter(unit) &&
+			isSpaced(last) &&
+			isSpaced(unit) &&
 			(last.client !== own || unit.client !== own) &&
 			!areNeighbours(last, unit)
 		) {

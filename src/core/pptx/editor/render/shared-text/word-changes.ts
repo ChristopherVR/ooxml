@@ -89,7 +89,9 @@ export function wordChanges(
 		if (extra.has(word)) {
 			continue;
 		}
-		if (kept.length === 0) {
+		// A sign in front of it can have been typed first.
+		const isSign = (unit: Unit): boolean => unit.client === own && !isLetter(unit);
+		if (was.length === 0 && kept.every((place) => isSign(units[place]!))) {
 			const around = goneAround(units, word, wordOf, replaced);
 			// Written in the place of several words, it is one of them changed, and the others are gone.
 			const texts = around.map(({ text }) => text);
@@ -102,7 +104,7 @@ export function wordChanges(
 				targets = deletedBefore(units, word, own, noted);
 			}
 			if (targets.length > 0) {
-				const range = rangesOf(typed.map((place) => units[place]!))[0]!;
+				const range = rangesOf(places.map((place) => units[place]!))[0]!;
 				notes.push({ kind: 'changed', range, targets });
 			}
 			continue;
@@ -240,7 +242,11 @@ function deletedBefore(
 		[word.at[0]!, -1],
 		[word.at.at(-1)!, 1],
 	] as const) {
-		for (let place = from + step; units[place] && !units[place]!.alive; place += step) {
+		for (let place = from + step; units[place]; place += step) {
+			const { alive, client, char } = units[place]!;
+			if (alive && (client !== own || isLetter(units[place]) || /\s/u.test(char))) {
+				break;
+			}
 			for (const { targets } of mine) {
 				const target = targets.find(
 					({ isGap, ...range }) => !isGap && isWithin(range, units[place]!),

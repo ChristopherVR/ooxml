@@ -6,12 +6,14 @@
 import { forget, indexAt, insertParts, keyOf, sliceOf, type TextPage } from './text-page';
 import {
 	isLetter,
+	isSpaced,
 	isWithin,
 	type Unit,
 	wordsAt,
 	type YText,
 	type YTransaction,
 } from './text-units';
+import { openVersions } from './missing-spaces';
 import { isOneWord, type WordNote } from './word-notes';
 import { wordConflicts } from './word-conflicts';
 import { isAheadOf, lettersAhead, wordStarts } from './words-ahead';
@@ -25,7 +27,7 @@ function isParted(units: readonly Unit[], from: number, step: number, own: numbe
 	for (; units[place] && !units[place]!.alive; place += step) {
 		isGone ||= units[place]!.isGone && !isLetter(units[place]);
 	}
-	return isLetter(units[place]) && (isGone || units[place]!.client !== own);
+	return isSpaced(units[place]) && (isGone || units[place]!.client !== own);
 }
 
 export class TypedWords {
@@ -178,14 +180,22 @@ export class TypedWords {
 				continue;
 			}
 			let start = end;
-			while (isOwn(alive[start - 1])) {
+			while (
+				isOwn(alive[start - 1]) ||
+				(alive[start - 1] && isOneWord(noted, alive[start - 1]!, alive[start]!))
+			) {
 				start--;
 			}
+			// Of two versions of one word, only one stays.
+			const isUndecided = openVersions(units, noted)(
+				units.indexOf(alive[index - 1]!),
+				units.indexOf(unit),
+			);
 			this.#page.repair((repair) => {
 				const parts = sliceOf(text, start, end + 1);
 				const note = noted.find((item) => item.length > 0 && isWithin(item, alive[start]!));
 				let to = index;
-				if (isLetter(alive[index - 1])) {
+				if (!isUndecided && isSpaced(alive[index - 1]) && isSpaced(last)) {
 					text.insert(to++, ' ', { ...parts.at(-1)!.attributes });
 				}
 				const clock = this.#page.clock();

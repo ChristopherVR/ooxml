@@ -1,6 +1,6 @@
 /** missing-spaces.ts: words of two people that came together, although nobody meant one word. */
 import type { GapIds } from './gap-ids';
-import { isLetter, isWithin, shareLetters, type Unit } from './text-units';
+import { isLetter, isSpaced, isWithin, shareLetters, type Unit } from './text-units';
 import { isOneWord, type WordNote } from './word-notes';
 import { versionsOf } from './word-versions';
 import { lettersAhead, lettersOpen, metUnaware } from './words-ahead';
@@ -16,7 +16,7 @@ export interface SpaceContext {
 }
 
 /** Tells of two letters whether they are of two versions of one word, of which one is not written yet. */
-function openVersions(
+export function openVersions(
 	units: readonly Unit[],
 	notes: readonly WordNote[],
 ): (a: number, b: number) => boolean {
@@ -53,7 +53,7 @@ export function missingSpaces(
 		const from = before;
 		const last = units[from];
 		before = place;
-		if (!isLetter(last) || !isLetter(unit)) {
+		if (!last || !isSpaced(last) || !isSpaced(unit)) {
 			return;
 		}
 		const isOwn = own.has(unit.client);

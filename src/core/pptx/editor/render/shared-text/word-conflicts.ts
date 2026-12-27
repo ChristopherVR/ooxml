@@ -9,7 +9,7 @@
 import type { GapIds } from './gap-ids';
 import { KnownWords } from './known-words';
 import { Places } from './letter-places';
-import { isLetter, isWithin, overlaps, type Range, type Unit } from './text-units';
+import { isLetter, isSpaced, isWithin, overlaps, type Range, type Unit } from './text-units';
 import type { WordNote } from './word-notes';
 import { compareVersions, type Version, versionsOf } from './word-versions';
 import { isAheadOf, lettersAhead } from './words-ahead';
@@ -248,7 +248,7 @@ class ConflictSearch implements Conflicts {
 				continue;
 			}
 			// Also a space that is gone: what came after it was another word.
-			if (!isLetter(unit) || (unit.client !== note.client && !this.#isStray(place, note))) {
+			if (!isSpaced(unit) || (unit.client !== note.client && !this.#isStray(place, note))) {
 				break;
 			}
 			if (unit.client !== note.client) {

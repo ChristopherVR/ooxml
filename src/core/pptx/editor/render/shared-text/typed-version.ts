@@ -6,7 +6,15 @@
  * into the number that stays. So both stand there until the one that has to go is written.
  */
 import type { TextPage } from './text-page';
-import { isLetter, isWithin, type Range, type Unit, unitsOf, type YText } from './text-units';
+import {
+	isLetter,
+	isWithin,
+	type Range,
+	type Unit,
+	unitsOf,
+	wordsAt,
+	type YText,
+} from './text-units';
 
 /** Nothing more comes. */
 const DELAY = 1500;
@@ -29,25 +37,26 @@ interface Open {
  * it or behind it, and now has a space between, is another word.
  */
 function lastOf(units: readonly Unit[], range: Range): number {
+	const alive = units.flatMap((unit, place) => (unit.alive ? [place] : []));
 	let [first, last] = [Infinity, range.clock];
-	let run: number[] = [];
-	const read = (): void => {
-		const start = Math.min(...run);
+	for (const { at } of wordsAt(units, alive)) {
+		const own = at
+			.map((place) => units[place]!)
+			.filter((unit) => !unit.isNew && isWithin(range, unit));
+		const clocks = own.map(({ clock }) => clock);
+		const start = Math.min(...clocks);
 		if (start < first) {
-			[first, last] = [start, Math.max(...run)];
-		}
-		run = [];
-	};
-	for (const unit of units) {
-		if (unit.alive && !isLetter(unit)) {
-			read();
-		} else if (unit.alive && !unit.isNew && isWithin(range, unit)) {
-			run.push(unit.clock);
+			[first, last] = [start, Math.max(...clocks)];
 		}
 	}
-	read();
 	return last;
 }
+
+/** What joins the parts of a word, and the signs and units of a number (`wordUnits`). */
+const JOINT =
+	/^['\u2019.,:/@&+\-\u00b1\u2010\u2011\u2013\u2212\u2044%\uff05\u2030\u2031\u00b0\p{Sc}]$/u;
+
+const isPart = (unit: Unit): boolean => isLetter(unit) || JOINT.test(unit.char);
 
 export class TypedVersion {
 	readonly #page: TextPage;
@@ -116,7 +125,7 @@ export class TypedVersion {
 					return true;
 				}
 				// Of another version of the word, that came between.
-				if (unit.alive && !isLetter(unit)) {
+				if (unit.alive && !isPart(unit)) {
 					return false;
 				}
 			}
@@ -124,7 +133,7 @@ export class TypedVersion {
 		};
 		const isMore = units.every((unit, place) =>
 			unit.isNew && unit.alive
-				? isLetter(unit) && isOf(unit) && (touches(place, -1) || touches(place, 1))
+				? isPart(unit) && isOf(unit) && (touches(place, -1) || touches(place, 1))
 				: !unit.isGone || isOf(unit),
 		);
 		if (isMore) {
