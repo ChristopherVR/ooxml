@@ -52,7 +52,7 @@ function appendRuns(
 }
 
 /** Letters that a browser can place in another order than they are stored in. */
-const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+const RTL = /[\u200f\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
 /**
  * Draws in `under` the lines that `levelUnderlines` finds for a row that starts at `x`, and returns
@@ -91,10 +91,8 @@ function joinUnderlines(
 
 /** Where a line of text begins and ends. */
 function lineEnds(line: ParagraphLayout['lines'][number]): [start: number, end: number] {
-	const filled = line.align === 'distributed' || (line.align === 'justify' && !line.last);
-	const width = filled ? line.availableWidth : line.width;
-	const x = line.x - { start: 0, middle: width / 2, end: width }[line.anchor];
-	return [x, x + width];
+	const x = line.x - { start: 0, middle: line.span / 2, end: line.span }[line.anchor];
+	return [x, x + line.span];
 }
 
 /** The boxes of the letters of each line, about as high as they are, as path data. */
@@ -123,6 +121,8 @@ interface ScaledRow {
 	/** The left edge and the baseline. */
 	x: number;
 	y: number;
+	/** The width of a right-to-left line, which counts the spaces that hang at its end. */
+	width?: number;
 	direction: 'ltr' | 'rtl';
 	wordSpacing?: number;
 	/** The width to spread the characters over (distributed text). */
@@ -138,7 +138,7 @@ function scaledRow(
 	node: SVGElement,
 	runs: readonly VisioTextRun[],
 	text: VisioText,
-	{ x, y, direction, wordSpacing = 0, fill, underlined }: ScaledRow,
+	{ x, y, width = 0, direction, wordSpacing = 0, fill, underlined }: ScaledRow,
 ): SVGElement[] {
 	const parts = visioScaleParts(runs, direction).map((part) => ({
 		...part,
@@ -148,9 +148,16 @@ function scaledRow(
 	const total = (key: 'width' | 'characters') => parts.reduce((sum, part) => sum + part[key], 0);
 	const spread =
 		fill === undefined ? 0 : (fill - total('width')) / Math.max(1, total('characters'));
+	const advances = parts.map(
+		(part) => part.width + spacesIn(part.runs) * wordSpacing + part.characters * spread,
+	);
+	// The spaces that hang come last in reading order: left of letters that run from the right.
+	const hanging = Math.max(0, width - advances.reduce((sum, advance) => sum + advance, 0));
+	const last = runs.reduce((sum, run) => sum + run.text.length, 0);
 	let left = x;
-	return parts.map((part) => {
-		const advance = part.width + spacesIn(part.runs) * wordSpacing + part.characters * spread;
+	return parts.map((part, index) => {
+		const advance = advances[index]!;
+		if (part.rtl && part.end === last) left += hanging;
 		const row = svgElement('tspan');
 		row.setAttribute('x', String(part.rtl ? advance / part.scale : 0));
 		row.setAttribute('y', '0');
@@ -168,7 +175,7 @@ function scaledRow(
 		const frame = () => visioBoxPath([0, -0.65 * text.fontSize, advance / part.scale, 0]);
 		const place = stretchedAt(left, y, part.scale);
 		place.append(note(stretched, { frame }));
-		left += advance;
+		left += advance + (!part.rtl && part.end === last ? hanging : 0);
 		return place;
 	});
 }
@@ -254,7 +261,7 @@ export function renderText(
 		const lineY = String(y + line.y);
 		// Only a left-aligned line keeps the spaces at its end, and Visio draws no line below those.
 		const edge = line.align === 'left' && line.direction === 'ltr' ? line.x + line.width : Infinity;
-		const left = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
+		const [left, right] = lineEnds(line);
 		const scaled = line.runs.some((run) => run.fontScale !== undefined);
 		const spaces = line.align === 'justify' && !line.last ? spacesIn(line.runs) : 0;
 		const wordSpacing = spaces ? Math.max(0, (line.availableWidth - line.width) / spaces) : 0;
@@ -293,6 +300,7 @@ export function renderText(
 				...scaledRow(node, line.runs, text, {
 					x: left,
 					y: y + line.y,
+					...(line.direction === 'rtl' ? { width: line.span } : {}),
 					direction: line.direction,
 					wordSpacing,
 					underlined,
@@ -319,8 +327,7 @@ export function renderText(
 				// screen reader joins the words on both sides of the break.
 				const space = svgElement('tspan');
 				space.textContent = ' ';
-				const right = { start: line.width, middle: line.width / 2, end: 0 }[line.anchor];
-				space.setAttribute('x', String(line.x + right));
+				space.setAttribute('x', String(right));
 				space.setAttribute('y', lineY);
 				space.setAttribute('text-anchor', 'start');
 				node.append(space);
@@ -333,7 +340,7 @@ export function renderText(
 			const { gap, fontScale } = line.bullet;
 			// A right-to-left paragraph has its bullet at the other side.
 			const rtl = line.direction === 'rtl';
-			const at = rtl ? left + line.width + gap : (tabbed?.[0]?.x ?? left) - gap;
+			const at = rtl ? right + gap : (tabbed?.[0]?.x ?? left) - gap;
 			let place: SVGElement = behind;
 			if (fontScale) {
 				place = stretchedAt(at, lineY, fontScale);

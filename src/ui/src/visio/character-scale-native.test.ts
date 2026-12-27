@@ -91,10 +91,59 @@ it('draws the parts of a right-to-left paragraph in the order of Visio', () => {
 		['yy a.', 'ltr'],
 	]);
 	expect(order(['\u05e9\u05dc'], ['\u05d5 ab', 1.6])).toEqual([
-		['ab', 'ltr'],
-		['\u05d5 ', 'rtl'],
+		[' ab', 'ltr'],
+		['\u05d5', 'rtl'],
 		['\u05e9\u05dc', 'rtl'],
 	]);
+});
+
+it('fills a justified right-to-left line, its last space beside the last word', () => {
+	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
+	const { fontScale: _, ...plain } = text.runs[0]!;
+	const run = { ...plain, fontFamily: 'Arial', fontSize: 0.2 };
+	const width = (value: string, fontScale: number) =>
+		measureBrowserText(value, { ...run, fontScale });
+	/** Where the parts of the first line begin and end, from the left edge of a box 2 in wide. */
+	const places = (last: string) => {
+		text.runs = [
+			{ ...run, text: '\u05d0\u05d1\u05d2', fontScale: 0.8 },
+			{ ...run, text: ` ${last} `, fontScale: 1.5 },
+			{ ...run, text: 'x'.repeat(12), fontScale: 1.5 },
+		];
+		text.plainText = text.runs.map((each) => each.text).join('');
+		text.margins = { left: 0, right: 0, top: 0, bottom: 0 };
+		text.width = 2;
+		const range = { ...text.paragraphs![0]!, start: 0, end: text.plainText.length };
+		const indents = { indentLeft: 0, indentRight: 0, indentFirst: 0 };
+		text.paragraphs = [{ ...range, ...indents, direction: 'rtl', horizontalAlign: 'justify' }];
+		return [...renderText(text, new Set()).querySelectorAll('text')]
+			.slice(0, last === 'abc' ? 3 : 4)
+			.filter((node) => placeOf(node))
+			.map((node) => ({ text: node.textContent, left: Number(placeOf(node)![1]) }));
+	};
+	const [latin, first] = places('abc');
+	expect([latin!.text, first!.text]).toEqual([' abc', '\u05d0\u05d1\u05d2']);
+	expect(latin!.left).toBeCloseTo(0);
+	expect(first!.left).toBeCloseTo(2 - width('abc', 0.8));
+	// After letters that run from the right, the space is at their left.
+	const [hebrew, , start] = places('\u05d3\u05d4\u05d5');
+	expect(hebrew!.text).toBe('\u05d3\u05d4\u05d5');
+	expect(hebrew!.left).toBeCloseTo(width(' ', 1.5));
+	expect(start!.left).toBeCloseTo(2 - width('abc', 0.8));
+});
+
+it('leaves the underline to letters beside a right-to-left mark', () => {
+	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
+	const { fontScale: _, ...plain } = text.runs[0]!;
+	text.runs = [
+		{ ...plain, underline: true, text: 'a\u200f' },
+		{ ...plain, underline: true, text: 'b', position: 'superscript' },
+	];
+	text.plainText = 'a\u200fb';
+	text.paragraphs = [{ ...text.paragraphs![0]!, start: 0, end: 3 }];
+	const group = renderText(text, new Set());
+	expect(group.querySelector('.underline')).toBeNull();
+	expect(group.querySelectorAll('[text-decoration]')).toHaveLength(2);
 });
 
 it('repeats scaled letters and bullets for a glow in the place they are drawn', async () => {

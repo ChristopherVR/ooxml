@@ -2432,7 +2432,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       through letters of several fonts is not in steps, and is about 2 pt too high for Arial at 30 pt;
       initial capitals start a word after a curly apostrophe, an underscore or a combining accent; and Visio orders a line of mixed directions from the
       direction of its paragraph, where the browser goes by its first letter unless the line mixes character
-      scales, so Hebrew words in a left-to-right paragraph run from the right here.
+      scales, so Hebrew words in a left-to-right paragraph run from the right here, and a full stop or a space
+      between the directions can be on the other side; the room in a justified or distributed line of mixed directions is
+      not shared out between its spaces and letters just as Visio does.
 - [ ] **P3** Somebody who joins a shared Visio drawing whose master part names have gaps can get
       masters under names its pages do not use.
 

@@ -10,9 +10,13 @@ ignored it, so condensed text was too wide and wrapped too early.
 - A bullet has the scale of the first letter of its paragraph.
 - A file can hold a scale from 0 to 6.5535. With 0 the letters have no width; a negative or larger scale counts as 1.
 - An underline below raised letters and those beside them is one straight line, whatever their scales.
-- A line that mixes directions is ordered from the direction of its paragraph, not from its first letter, and digits
-  go with the words that run from the left. Without right-to-left letters the order never changes. Compared in 7 texts at
-  60%, 100% and 160% in both directions; Visio leaves out some spaces between the directions, the renderer keeps them.
+- A line that mixes directions does not follow the Unicode algorithm. Only right-to-left letters, the right-to-left mark,
+  `؛` and `؟` run from the right; spaces, punctuation, brackets, `،` and all digits, Arabic ones included, run from the left.
+  The blocks follow the direction of the paragraph, and the space after a word is part of a block that runs from the left.
+  Compared in 23 texts at 60% and 160% in both directions. One difference is kept: Visio takes Hebrew vowel points for
+  characters that run from the left and draws them on dotted circles, the renderer leaves them on their letter.
+- A justified line without a space is not stretched, nor is the background behind it. In a right-to-left paragraph the
+  space at the end of a line keeps its width and its place in that order.
 
 ![Visio 16, the renderer before the fix and after it](character-scale-native.png)
 

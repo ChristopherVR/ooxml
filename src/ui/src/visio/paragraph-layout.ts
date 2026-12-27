@@ -21,6 +21,8 @@ export interface PositionedLine {
 	trimmed: boolean;
 	/** What the line is aligned by: without the spaces that hang at its end, but with them in rtl. */
 	width: number;
+	/** The width it is drawn in: all of the line where that is stretched, `width` where it is not. */
+	span: number;
 	/** The line's box, `y` being its baseline. */
 	top: number;
 	height: number;
@@ -102,7 +104,12 @@ export function layoutParagraphs(
 			// A character wider than the line starts at its first edge, however it is aligned.
 			const free = Math.max(0, end - start - width);
 			const at = start + (align === 'center' ? free / 2 : align === 'right' ? free : 0);
-			const left = rtl ? text.width - at - width : at;
+			// A justified line without a space stays as it is.
+			const filled =
+				align === 'distributed' ||
+				(align === 'justify' && !line.last && line.runs.some((run) => /\s/u.test(run.text)));
+			const span = filled ? Math.max(0.001, end - start) : width;
+			const left = rtl ? text.width - at - span : at;
 			// The spaces that hang are on the side the line's own letters run to.
 			const anchor: PositionedLine['anchor'] = !rtl
 				? align === 'center'
@@ -117,9 +124,10 @@ export function layoutParagraphs(
 				runs: line.runs,
 				trimmed: line.trimmed,
 				width,
+				span,
 				top: line.top,
 				height: line.height,
-				x: left + { start: 0, middle: width / 2, end: width }[anchor],
+				x: left + { start: 0, middle: span / 2, end: span }[anchor],
 				y: line.baseline,
 				anchor,
 				availableWidth: Math.max(0.001, end - start),

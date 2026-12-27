@@ -25,6 +25,9 @@ describe('visioFontStack', () => {
 		expect(visioFontStack('Palatino')).toBe(
 			'"Palatino", "Calibri", "Carlito", "Palatino Linotype", "Book Antiqua", serif',
 		);
+		expect(visioFontStack('Aptos Display')).toMatch(
+			/^"Aptos Display", "Calibri", "Carlito", "Calibri Light"/u,
+		);
 		// A weight in the name still finds the family itself first.
 		expect(visioFontStack('Bebas Neue Regular')).toMatch(
 			/^"Bebas Neue Regular", "Bebas Neue", "Calibri", "Carlito", "Oswald"/u,

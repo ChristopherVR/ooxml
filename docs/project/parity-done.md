@@ -5657,7 +5657,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       geometry in front of its members, and in a custom pattern a group draws only its members; text margins that
       nobody saved are 0; and a font that is not installed is drawn in Calibri. The glow of scaled letters is around them,
       the underline below raised letters is one line at any scale, and lines that mix scales and directions have
-      Visio's order. Limits: those of the text item in the checklist. Evidence, all recorded from Visio 16:
+      Visio's order (only right-to-left letters run from the right, spaces, punctuation and digits from the left) and
+      stay in their shape where they are justified. Limits: those of the text item in the checklist. Evidence, all recorded from Visio 16:
       `bullet-positions-native`, `character-scale-native`, `flipped-text-native`, `group-text-order-native`,
       `missing-font-native`, `missing-font-position-native`, `missing-margin-native` and
       `theme-shared-font-native` in `src/core/visio/__fixtures__/`, with the tests of the same names in

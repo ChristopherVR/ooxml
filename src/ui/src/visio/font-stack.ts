@@ -12,8 +12,8 @@ const stacks = new Map<string, string>();
 /** What Visio 16 draws a font with that is not installed, whatever the drawing's default font. */
 const MISSING_FONT = 'Calibri';
 /**
- * Families with substitutes of their own that neither Windows nor Office installs, so Visio draws
- * them in Calibri as well (measured in Visio 16). The substitutes stay for a reader who has neither
+ * Families with substitutes of their own that Visio draws in Calibri as well where they are missing,
+ * which is nearly everywhere: neither Windows nor Office installs them (measured in Visio 16). The substitutes stay for a reader who has neither
  * Calibri nor its clone.
  */
 const NOT_INSTALLED = new Set([
@@ -24,6 +24,7 @@ const NOT_INSTALLED = new Set([
 	'oswald',
 	'source sans pro extralight',
 	'franklin gothic',
+	'aptos display',
 ]);
 
 /**
