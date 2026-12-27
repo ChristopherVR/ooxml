@@ -87,6 +87,39 @@ export const vbaSharedControls = {
 	},
 };
 
+/** The editors load the Object dialog, and the editing of an embedded file, from its own entry. */
+export const officeObjectEntry = {
+	name: 'office-object-entry',
+	setup(build: { onResolve: Function }) {
+		build.onResolve({ filter: /^(?:\.\.\/)+office-object\/index$/ }, () => ({
+			path: 'ooxml-ui/office-object',
+			external: true,
+		}));
+	},
+};
+
+/**
+ * That entry (`ooxml-ui/office-object`) takes the dialogs from the controls entry, so a page has one
+ * dialog class and one queue of messages, and the drawing of a Visio page from the Visio entry. The
+ * build checks that both export the names it imports.
+ */
+export const officeObjectShared = {
+	name: 'office-object-shared',
+	setup(build: { onResolve: Function }) {
+		const shared: Record<string, string> = {
+			'src/dialog/dialog': 'ooxml-ui/controls',
+			'src/dialog/dialog-footer': 'ooxml-ui/controls',
+			'src/dialog/message-dialogs': 'ooxml-ui/controls',
+			'src/visio/export-svg': 'ooxml-ui/visio',
+		};
+		build.onResolve({ filter: /^\.\.?\// }, (args: { resolveDir: string; path: string }) => {
+			const target = relative(PACKAGE, resolve(args.resolveDir, args.path)).replaceAll('\\', '/');
+			const entry = shared[target];
+			return entry ? { path: entry, external: true } : undefined;
+		});
+	},
+};
+
 /**
  * The small `bindings/angular` and `bindings/element-state` entries take the kit from
  * `ooxml-ui/bindings` instead of sharing chunks with it: built with the other entries, they would
@@ -157,14 +190,14 @@ export default defineConfig([
 		tsconfig: 'tsconfig.build.json',
 		format: ['esm'],
 		dts: false,
-		esbuildPlugins: [rawCss, chartFormatStringsStatic, noticeBarFromControls],
+		esbuildPlugins: [rawCss, chartFormatStringsStatic, noticeBarFromControls, officeObjectEntry],
 		// Shared helpers (registry, styles, icons) would otherwise be duplicated per entry, which
 		// would break the idempotent registration across entries.
 		splitting: true,
 		clean: false,
 		treeshake: true,
 		platform: 'browser',
-		external,
+		external: [...external, 'ooxml-ui/office-object'],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},
@@ -215,6 +248,22 @@ export default defineConfig([
 		treeshake: true,
 		platform: 'browser',
 		external,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
+	},
+	{
+		entry: { 'office-object': 'src/office-object/index.ts' },
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		esbuildPlugins: [rawCss, officeObjectShared],
+		splitting: true,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external: [...external, 'ooxml-ui/controls', 'ooxml-ui/visio'],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
 		},

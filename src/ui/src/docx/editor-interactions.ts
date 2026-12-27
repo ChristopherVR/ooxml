@@ -9,6 +9,7 @@ import { emit } from './events';
 import { attachCanvasClick } from './canvas-click';
 import { focusView } from './focus-view';
 import { createContextMenu, type ContextMenu } from './context-menu';
+import { isOfficeObjectSelected } from './arrange-selection';
 import { attachCopyGate } from './copy-gate';
 import {
 	createShortcutRegistry,
@@ -61,6 +62,16 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		finding: (view) => core.inlineProofing.session?.menu(view),
 	});
 	shell.contextMenu = menu;
+	// The first press of the double click selected the object.
+	shell.canvas!.addEventListener(
+		'dblclick',
+		(event) => {
+			if (!isOfficeObjectSelected(core.targetView()?.state.selection)) return;
+			event.stopPropagation();
+			routeRibbonAction(core, { type: 'openObject' });
+		},
+		true,
+	);
 	attachCopyGate(core);
 
 	const regionElement = (region: Region): HTMLElement | undefined =>

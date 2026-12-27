@@ -212,8 +212,11 @@ const extensionOf = (name: string): string => name.split('.').pop()?.toLowerCase
 
 async function officeObject(doc: Document, file: File): Promise<LocalModelObject> {
 	if (file.size < 1 || file.size > MAX_LOCAL_OBJECT_BYTES) throw new Error('Invalid file size');
+	const extension = extensionOf(file.name);
+	// Only a drawing still inserts objects here, and it does not take another drawing.
+	if (extension === 'vsdx') throw new Error('Unsupported object type');
 	const bytes = await file.arrayBuffer();
-	const format = await readEmbeddableOfficePackage(bytes, extensionOf(file.name));
+	const format = await readEmbeddableOfficePackage(bytes, extension);
 	return {
 		kind: 'object',
 		name: file.name,

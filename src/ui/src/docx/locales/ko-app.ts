@@ -142,6 +142,7 @@ export const koApp: AppStrings = {
 	'Show hidden text': '숨겨진 텍스트 표시',
 	'Hidden text': '숨겨진 텍스트',
 	'Format picture': '그림 서식',
+	'Edit Object': '개체 편집',
 	Format: '서식',
 	'Alt text': '대체 텍스트',
 	Width: '너비',

@@ -138,6 +138,7 @@ export const frApp: AppStrings = {
 	'Show hidden text': 'Afficher le texte masqué',
 	'Hidden text': 'Texte masqué',
 	'Format picture': 'Format de l’image',
+	'Edit Object': 'Modifier l’objet',
 	Format: 'Format',
 	'Alt text': 'Texte de remplacement',
 	Width: 'Largeur',

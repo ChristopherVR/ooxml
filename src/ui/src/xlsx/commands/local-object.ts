@@ -10,12 +10,9 @@ import {
 import { loadDialog } from '../dialogs/on-demand';
 import { downloadBytes } from '../file-commands';
 
-const INSERTIONS = [
-	['model3d', '3D Models', 'insert.3d-models'],
-	['object', 'Object', 'insert.object'],
-] as const;
+const loadObjects = (ctx: EditorContext) => loadDialog(ctx, () => import('./office-object'));
 
-async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Promise<void> {
+async function insertModel(ctx: EditorContext): Promise<void> {
 	const current = target(ctx);
 	if (!current) return;
 	const loaded = await loadDialog(ctx, () => import('../../form/local-model-object'));
@@ -30,36 +27,28 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 	};
 	if (!loaded || !live()) return;
 	const t = (key: string) => ctx.t(key);
-	const error =
-		kind === 'model3d'
-			? t(
-					'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
-				)
-			: t('Choose a valid Word, Excel or PowerPoint file.');
+	const error = t(
+		'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
+	);
 	try {
-		const item = await loaded.pickLocalModelObject(ctx.root, kind, {
-			heading: t(kind === 'model3d' ? '3D Models' : 'Insert Object'),
+		const item = await loaded.pickLocalModelObject(ctx.root, 'model3d', {
+			heading: t('3D Models'),
 			browse: t('Browse...'),
 			close: t('Close'),
 			cancel: t('Cancel'),
 			insert: t('Insert'),
 			error,
-			...(kind === 'model3d'
-				? {
-						hint: t(
-							'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
-						),
-						partial: t(
-							'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
-						),
-					}
-				: {}),
+			hint: t(
+				'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+			),
+			partial: t(
+				'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+			),
 		});
 		if (!item || !live()) return;
 		const bytes = new Uint8Array(item.bytes);
 		const preview = loaded.localObjectIconBytes(item);
-		const size = kind === 'model3d' ? 160 : 96;
-		const anchor = pictureAnchorAt(current.active, size, size);
+		const anchor = pictureAnchorAt(current.active, 160, 160);
 		const drawing = current.session.insertLocalObject(current.sheet, {
 			...item,
 			bytes,
@@ -81,15 +70,30 @@ export function selectedEmbeddedObject(ctx: EditorContext) {
 
 export function localObjectCommands(): Command[] {
 	return [
-		...INSERTIONS.map(([kind, label, id]) =>
-			editing({
-				id,
-				label,
-				icon: kind === 'model3d' ? icon('picture') : 'open',
-				lock: 'objects',
-				run: (ctx) => insertLocal(ctx, kind),
-			}),
-		),
+		editing({
+			id: 'insert.3d-models',
+			label: '3D Models',
+			icon: icon('picture'),
+			lock: 'objects',
+			run: insertModel,
+		}),
+		editing({
+			id: 'insert.object',
+			label: 'Object',
+			icon: 'open',
+			lock: 'objects',
+			run: async (ctx) => (await loadObjects(ctx))?.insertOfficeObject(ctx),
+		}),
+		{
+			id: 'drawing.edit-object',
+			label: 'Edit Object',
+			icon: 'open',
+			enabled: (ctx) => !!selectedEmbeddedObject(ctx),
+			run: async (ctx) => {
+				const drawing = selectedEmbeddedObject(ctx);
+				if (drawing) await (await loadObjects(ctx))?.openEmbeddedObject(ctx, drawing);
+			},
+		},
 		{
 			id: 'drawing.download-embedded',
 			label: 'Download Embedded File',

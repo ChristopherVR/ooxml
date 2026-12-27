@@ -6,10 +6,9 @@ import type { InsertControllerHost } from './insert-controller';
 import { translate, type EditorLocale } from './localization';
 import { insertPicture, newPicturePartName } from './picture-commands';
 
-/** Insert at the selection that requested the picker, after its files have been validated. */
+/** Inserts a 3D model at the selection that requested the picker, once its files are validated. */
 export async function insertLocalDrawing(
 	view: EditorView,
-	kind: 'model3d' | 'object',
 	locale: EditorLocale,
 	host: InsertControllerHost,
 	pendingMedia: Map<string, PendingMediaPart>,
@@ -26,42 +25,30 @@ export async function insertLocalDrawing(
 	try {
 		const { pickLocalModelObject } = await import('../form/local-model-object');
 		if (!parent.isConnected || !current()) return;
-		const item = await pickLocalModelObject(parent, kind, {
-			heading: t(kind === 'model3d' ? '3D Models' : 'Object'),
+		const item = await pickLocalModelObject(parent, 'model3d', {
+			heading: t('3D Models'),
 			browse: t('Browse…'),
 			close: t('Close'),
 			cancel: t('Cancel'),
 			insert: t('Insert'),
-			...(kind === 'model3d'
-				? {
-						error: t(
-							'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
-						),
-						hint: t(
-							'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
-						),
-						partial: t(
-							'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
-						),
-					}
-				: { error: t('Could not insert the selected file.') }),
+			error: t(
+				'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.',
+			),
+			hint: t(
+				'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
+			),
+			partial: t(
+				'Some of this model, such as textures, materials or curves, could not be converted and is left out.',
+			),
 		});
-		if (!item || !current()) return;
+		if (item?.kind !== 'model3d' || !current()) return;
 		const previewType = 'image/png';
 		const previewName = (host.newMediaPartName ?? newPicturePartName)(previewType);
-		const stem = previewName.slice(0, -4);
-		const payload =
-			item.kind === 'model3d'
-				? {
-						kind: 'model3d' as const,
-						partName: `${stem}.glb`,
-						metersPerModelUnit: item.metersPerModelUnit,
-					}
-				: {
-						kind: 'officePackage' as const,
-						partName: `${stem.replace(/^word\/media\//, 'word/embeddings/')}.${item.format.extension}`,
-						progId: item.format.progId,
-					};
+		const payload = {
+			kind: 'model3d' as const,
+			partName: `${previewName.slice(0, -4)}.glb`,
+			metersPerModelUnit: item.metersPerModelUnit,
+		};
 		const previewBase64 = item.preview.split(',')[1];
 		if (!previewBase64) throw new Error('Missing preview bytes');
 		const previewBytes = Uint8Array.from(atob(previewBase64), (character) =>
@@ -73,10 +60,10 @@ export async function insertLocalDrawing(
 		};
 		stage(payload.partName, {
 			bytes: new Uint8Array(item.bytes),
-			contentType: item.kind === 'model3d' ? GLB_PART_CONTENT_TYPE : item.format.mime,
+			contentType: GLB_PART_CONTENT_TYPE,
 		});
 		stage(previewName, { bytes: previewBytes, contentType: previewType });
-		const size = Math.min(Math.max(16, host.contentWidth()), item.kind === 'model3d' ? 192 : 96);
+		const size = Math.min(Math.max(16, host.contentWidth()), 192);
 		insertPicture(view, {
 			partName: previewName,
 			relId: '',

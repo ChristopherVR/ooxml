@@ -74,6 +74,11 @@
 			"import": "./dist/smartart.js",
 			"default": "./dist/smartart.js"
 		},
+		"./office-object": {
+			"types": "./dist/office-object/index.d.ts",
+			"import": "./dist/office-object.js",
+			"default": "./dist/office-object.js"
+		},
 		"./vba": {
 			"types": "./dist/vba/index.d.ts",
 			"import": "./dist/vba.js",

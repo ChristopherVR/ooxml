@@ -1,0 +1,128 @@
+.office-insert-object {
+	display: grid;
+	min-inline-size: 0;
+	gap: var(--office-space-2);
+	font: var(--office-font-size) / var(--office-line-height) var(--office-font);
+	color: var(--office-foreground);
+}
+
+.office-insert-object .tabs {
+	display: flex;
+	gap: var(--office-space-1);
+	border-block-end: var(--office-border-width) solid var(--office-border);
+}
+
+.office-insert-object button {
+	box-sizing: border-box;
+	min-block-size: var(--office-control-height-lg);
+	padding: var(--office-space-1-5) var(--office-space-3-5);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius-md);
+	background: var(--office-surface);
+	color: var(--office-foreground);
+	font: inherit;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.office-insert-object [role='tab'] {
+	border-color: transparent;
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+	background: transparent;
+}
+
+.office-insert-object button:hover {
+	background: var(--office-selected);
+}
+
+.office-insert-object [role='tab'][aria-selected='true'] {
+	border-block-end: var(--office-focus-width) solid var(--office-accent);
+	color: var(--office-accent-ink);
+	font-weight: var(--office-font-weight-medium);
+}
+
+.office-insert-object :is(button, select, input):focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
+
+.office-insert-object .panel:not([hidden]) {
+	display: grid;
+	align-content: start;
+	justify-items: start;
+	gap: var(--office-space-2);
+	min-inline-size: 0;
+}
+
+.office-insert-object select {
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: var(--office-space-1);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius-md);
+	background: var(--office-background);
+	color: var(--office-foreground);
+	font: inherit;
+}
+
+.office-insert-object option {
+	padding: var(--office-space-1-5) var(--office-space-2);
+}
+
+.office-insert-object .icon-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--office-space-2);
+	justify-self: start;
+	cursor: pointer;
+}
+
+.office-insert-object .icon-choice input {
+	accent-color: var(--office-accent);
+	margin: 0;
+}
+
+.office-insert-object p {
+	margin: 0;
+	color: var(--office-muted-foreground);
+}
+
+.office-insert-object [role='status'] {
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
+}
+
+.office-insert-object .error {
+	color: var(--office-danger);
+	overflow-wrap: anywhere;
+}
+
+.office-insert-object .error:empty {
+	position: absolute;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+	.office-insert-object button,
+	.office-insert-object .icon-choice {
+		min-block-size: var(--office-target-size-touch);
+	}
+}
+
+@media (forced-colors: active) {
+	.office-insert-object button {
+		border-color: ButtonText;
+		background: ButtonFace;
+		color: ButtonText;
+	}
+
+	.office-insert-object [role='tab'][aria-selected='true'] {
+		border-color: Highlight;
+		color: Highlight;
+	}
+
+	.office-insert-object :is(button, select, input):focus-visible {
+		outline-color: Highlight;
+	}
+}

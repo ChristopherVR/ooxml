@@ -1,5 +1,5 @@
 import { defineConfig } from 'tsup';
-import { rawCss } from './tsup.config';
+import { officeObjectEntry, rawCss } from './tsup.config';
 
 export default defineConfig({
 	entry: {
@@ -52,7 +52,7 @@ export default defineConfig({
 	},
 	format: ['esm', 'cjs'],
 	outExtension: ({ format }) => ({ js: format === 'esm' ? '.mjs' : '.cjs' }),
-	esbuildPlugins: [rawCss],
+	esbuildPlugins: [rawCss, officeObjectEntry],
 	dts: false,
 	splitting: true,
 	sourcemap: false,
@@ -65,6 +65,7 @@ export default defineConfig({
 		/^ooxml-core(\/|$)/,
 		'ooxml-ui/controls',
 		'ooxml-ui/icons',
+		'ooxml-ui/office-object',
 		'three',
 		/^three\//u,
 		'dompurify',

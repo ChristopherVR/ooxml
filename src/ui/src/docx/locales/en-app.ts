@@ -133,6 +133,7 @@ export const enApp = {
 	'Show hidden text': 'Show hidden text',
 	'Hidden text': 'Hidden text',
 	'Format picture': 'Format picture',
+	'Edit Object': 'Edit Object',
 	Format: 'Format',
 	'Alt text': 'Alt text',
 	Width: 'Width',

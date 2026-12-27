@@ -48,7 +48,10 @@ export function embeddedObjectTab(): RibbonTab {
 			{
 				id: 'embedded-object',
 				label: 'Embedded Object',
-				controls: [{ kind: 'button', command: 'drawing.download-embedded', size: 'large' }],
+				controls: [
+					{ kind: 'button', command: 'drawing.edit-object', size: 'large' },
+					{ kind: 'button', command: 'drawing.download-embedded', size: 'large' },
+				],
 			},
 		],
 	};

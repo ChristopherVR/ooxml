@@ -143,6 +143,7 @@ export const jaApp: AppStrings = {
 	'Show hidden text': '隠し文字の表示',
 	'Hidden text': '隠し文字',
 	'Format picture': '図の書式設定',
+	'Edit Object': 'オブジェクトの編集',
 	Format: '書式',
 	'Alt text': '代替テキスト',
 	Width: '幅',

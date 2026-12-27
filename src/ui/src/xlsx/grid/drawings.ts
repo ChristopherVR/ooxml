@@ -283,6 +283,12 @@ export class DrawingLayer {
 								void view.ctx.commands.run('smartart.textPane');
 							return;
 						}
+						if (frame?.kind === 'embeddedObject') {
+							event.stopPropagation();
+							view.ctx.selection.set({ drawing: index });
+							void view.ctx.commands.run('drawing.edit-object');
+							return;
+						}
 						const series = (event.currentTarget as ObjectNode).xgSeriesHit;
 						const part = (event.currentTarget as ObjectNode).xgChartPart;
 						if (series === undefined && part === undefined) return;

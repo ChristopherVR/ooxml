@@ -288,12 +288,15 @@ export class InsertController {
 		} else if (action.type === 'insertIcon') {
 			if (view?.editable) this.pick((picks, host) => picks.insertIcon(view, host));
 		} else if (action.type === 'insertLocalDrawing') {
-			if (view?.editable)
+			if (action.kind === 'object') void this.withObjects('insertOfficeObject');
+			else if (view?.editable)
 				this.pick(async (_picks, { view: asked }) => {
 					const { insertLocalDrawing } = await import('./insert-local-drawing');
 					const host = { ...this.host, view: asked };
-					await insertLocalDrawing(view, action.kind, this.locale, host, this.pendingMedia);
+					await insertLocalDrawing(view, this.locale, host, this.pendingMedia);
 				});
+		} else if (action.type === 'openObject') {
+			void this.withObjects('openEmbeddedObject');
 		} else if (action.type === 'insertWordArt') {
 			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
@@ -548,6 +551,26 @@ export class InsertController {
 	/** Media bytes for rendering: pictures inserted in this session first, then the loaded package. */
 	media(partName: string, loaded?: ReadonlyMap<string, Uint8Array>): Uint8Array | undefined {
 		return this.pendingMedia.get(partName)?.bytes ?? loaded?.get(partName);
+	}
+
+	/** Inserts an object, or opens the selected one, with code that loads on first use. */
+	private async withObjects(command: 'insertOfficeObject' | 'openEmbeddedObject'): Promise<void> {
+		const view = this.host.view();
+		if (!view || (command === 'insertOfficeObject' && !view.editable)) return;
+		const { selection } = view.state;
+		const stage = (name: string, part: PendingMediaPart) => {
+			this.host.stageMedia?.(name, part);
+			this.pendingMedia.set(name, part);
+		};
+		try {
+			const objects = await import('./embedded-object');
+			if (view.isDestroyed || !view.state.selection.eq(selection)) return;
+			await (command === 'insertOfficeObject'
+				? objects.insertOfficeObject(view, this.locale, this.host, stage)
+				: objects.openEmbeddedObject(view, selection.from, this.locale, this.host, stage));
+		} catch (error) {
+			this.host.reportError(error instanceof Error ? error : new Error(String(error)));
+		}
 	}
 
 	private async startCropping(view: EditorView, pos: number): Promise<void> {

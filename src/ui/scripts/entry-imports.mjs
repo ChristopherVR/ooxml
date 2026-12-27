@@ -55,15 +55,23 @@ export function entryFiles(dist, entry) {
 	return [...files];
 }
 
-/** Throws when dist/vba.js or a chunk of it imports a name dist/controls.js does not export. */
+/** The entries built on other entries, and the entries they are built on. */
+const BUILT_ON = { 'vba.js': ['controls'], 'office-object.js': ['controls', 'visio'] };
+
+/** Throws when such an entry, or a chunk of it, imports a name the other entry does not export. */
 export function checkEntryImports(dist) {
-	const controls = readFileSync(join(dist, 'controls.js'), 'utf8');
-	for (const file of entryFiles(dist, 'vba.js')) {
+	for (const [entry, providers] of Object.entries(BUILT_ON))
+		for (const provider of providers) checkImports(dist, entry, provider);
+}
+
+function checkImports(dist, entry, provider) {
+	const exported = readFileSync(join(dist, `${provider}.js`), 'utf8');
+	for (const file of entryFiles(dist, entry)) {
 		const code = readFileSync(join(dist, file), 'utf8');
-		const missing = missingImports(code, 'ooxml-ui/controls', controls);
+		const missing = missingImports(code, `ooxml-ui/${provider}`, exported);
 		if (missing.length)
 			throw new Error(
-				`dist/${file} imports ${missing.join(', ')}, which ooxml-ui/controls does not export.`,
+				`dist/${file} imports ${missing.join(', ')}, which ooxml-ui/${provider} does not export.`,
 			);
 	}
 }

@@ -12,6 +12,11 @@ export function isArrangeDrawing(
 /** Placeholders of VML or OLE markup, whose source has no drawing to describe. */
 const LEGACY_PLACEHOLDER = /^(?:Legacy|Horizontal line)/;
 
+/** Whether the selection is an embedded Office file, which Edit Object opens. */
+export const isOfficeObjectSelected = (selection: Selection | undefined): boolean =>
+	selection instanceof NodeSelection &&
+	String(selection.node.attrs.payload ?? '').includes('"kind":"officePackage"');
+
 /** The selected object, when alternative text can be written for it. */
 export function describedDrawing(selection: Selection): ProseMirrorNode | undefined {
 	if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image')
@@ -23,7 +28,7 @@ export function describedDrawing(selection: Selection): ProseMirrorNode | undefi
 		attrs.pictureWatermark ||
 		attrs.signatureLine ||
 		attrs.legacyInk ||
-		String(attrs.payload ?? '').includes('"kind":"officePackage"') ||
+		isOfficeObjectSelected(selection) ||
 		LEGACY_PLACEHOLDER.test(String(attrs.unsupported ?? ''));
 	return locked ? undefined : selection.node;
 }

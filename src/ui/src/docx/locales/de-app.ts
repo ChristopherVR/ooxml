@@ -144,6 +144,7 @@ export const deApp: AppStrings = {
 	'Show hidden text': 'Ausgeblendeten Text anzeigen',
 	'Hidden text': 'Ausgeblendeter Text',
 	'Format picture': 'Bild formatieren',
+	'Edit Object': 'Objekt bearbeiten',
 	Format: 'Format',
 	'Alt text': 'Alternativtext',
 	Width: 'Breite',

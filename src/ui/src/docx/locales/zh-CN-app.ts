@@ -137,6 +137,7 @@ export const zhCNApp: AppStrings = {
 	'Show hidden text': '显示隐藏文字',
 	'Hidden text': '隐藏文字',
 	'Format picture': '设置图片格式',
+	'Edit Object': '编辑对象',
 	Format: '格式',
 	'Alt text': '替代文字',
 	Width: '宽度',

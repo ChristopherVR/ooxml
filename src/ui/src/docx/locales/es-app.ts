@@ -145,6 +145,7 @@ export const esApp: AppStrings = {
 	'Show hidden text': 'Mostrar texto oculto',
 	'Hidden text': 'Texto oculto',
 	'Format picture': 'Formato de imagen',
+	'Edit Object': 'Editar objeto',
 	Format: 'Formato',
 	'Alt text': 'Texto alternativo',
 	Width: 'Ancho',

@@ -2,7 +2,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, selectedChart } from 'ooxml-core/docx/ui';
 import type { DrawingWrap } from 'ooxml-core/docx';
-import { describedDrawing } from './arrange-selection';
+import { describedDrawing, isOfficeObjectSelected } from './arrange-selection';
 import { linkAtSelection } from './link-commands';
 import { selectedFields } from './field-commands';
 import { pictureWrapOf, selectedPicturePos, VML_EDIT_REASON } from './picture-format-commands';
@@ -58,6 +58,8 @@ export interface MenuState {
 	onChart?: boolean;
 	/** An object that takes alternative text is selected. */
 	onDrawing?: boolean;
+	/** An embedded Office file is selected: Edit Object appears. */
+	onObject?: boolean;
 	/** The Wrap Text choice of the selected picture; set only while a picture is selected. */
 	pictureWrap?: DrawingWrap;
 	vmlFloat?: true;
@@ -222,6 +224,14 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				action: { type: 'chart', key: 'format' },
 			}),
 		]);
+	// A read-only document still shows what is in the object, as a copy.
+	if (state.onObject)
+		groups.push([
+			{
+				...link('object-edit', 'Edit Object', { kind: 'ribbon', action: { type: 'openObject' } }),
+				disabled: false,
+			},
+		]);
 	if (state.pictureWrap)
 		groups.push(
 			WRAP_ITEMS.map(([wrap, label], index) => ({
@@ -319,6 +329,7 @@ export function menuStateFromView(
 		onField: selectedFields(view.state).length > 0,
 		onChart: Boolean(selectedChart(view.state)?.editable),
 		onDrawing: Boolean(describedDrawing(view.state.selection)),
+		onObject: isOfficeObjectSelected(view.state.selection),
 		...pictureWrapState(view),
 		repeatingItem: repeatingItemAt(view.state),
 		onPictureControl: Boolean(selectedPictureControl(view.state)),
