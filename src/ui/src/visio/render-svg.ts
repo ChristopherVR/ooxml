@@ -16,6 +16,7 @@ import {
 import { visioDrawsArrowheads, visioLineJumpPaths } from 'ooxml-core/visio';
 import { fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
+import { paintFilters } from './picture-filter';
 import { renderEmbeddedChart } from './render-embedded-chart';
 import { pictureFrame } from './render-picture-clip';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
@@ -65,6 +66,11 @@ export function matrix(value: VisioMatrix): string {
 export interface RenderResult {
 	svg: SVGSVGElement;
 	warnings: string[];
+	/**
+	 * Settles when the pictures with a blur, sharpening or noise reduction show it: the page is drawn
+	 * with the plain ones first. Absent when nothing is left to be worked out.
+	 */
+	ready?: Promise<void>;
 	dispose(): void;
 }
 export interface RenderOptions {
@@ -81,6 +87,10 @@ export interface RenderOptions {
 	hairline?: number | undefined;
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
+	/** False leaves the blur, sharpening and noise reduction of pictures out, as in a small icon. */
+	pictureFilters?: boolean;
+	/** Hears a warning that comes after the page is drawn. */
+	onWarning?: (message: string) => void;
 }
 interface RenderContext extends CopyContext {
 	textBudget: TextLayoutBudget;
@@ -171,7 +181,10 @@ function renderPageCore(
 		pageHeight: page.height,
 		defs,
 		warnings: new Set(),
-		resources: new RenderResources(options.static ? defs : undefined),
+		resources: new RenderResources(
+			options.static ? defs : undefined,
+			!options.static && options.pictureFilters !== false,
+		),
 		nodes: 0,
 		textBudget: createTextLayoutBudget(),
 		vectorBudget: new ForeignVectorBudget(),
@@ -201,7 +214,14 @@ function renderPageCore(
 		const first = svg.querySelector<SVGGElement>('[data-shape-id]');
 		first?.setAttribute('tabindex', '0');
 	}
-	return { svg, warnings: [...context.warnings], dispose: () => context.resources.dispose() };
+	const { resources, warnings } = context;
+	const ready = paintFilters(resources, warnings, options.onWarning);
+	return {
+		svg,
+		warnings: [...warnings],
+		...(ready && { ready }),
+		dispose: () => resources.dispose(),
+	};
 }
 function drawShape(
 	shape: VisioShape,

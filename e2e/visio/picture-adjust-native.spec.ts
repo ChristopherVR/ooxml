@@ -53,7 +53,7 @@ async function measure(page: Page, url: string) {
 	);
 }
 
-/** Blur, Sharpen and Denoise are not drawn, and the cropped picture shows other pixels. */
+/** Blur, Sharpen and Denoise have `picture-filters.spec.ts`, and the cropped picture shows other pixels. */
 const compared = native.cases.filter(({ name }) => !/blur|sharpen|denoise|cropped/.test(name));
 const off = (a: number[], b: number[]) => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)));
 

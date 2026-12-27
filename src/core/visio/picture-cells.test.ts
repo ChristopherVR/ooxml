@@ -30,7 +30,7 @@ const FRAME: VisioImage = {
 	pixelWidth: 1,
 	pixelHeight: 1,
 };
-/** Not drawn: `picture-adjust-native.md` has what Visio does. */
+/** Held to Visio by `picture-filters.test.ts`. */
 const FILTERED = /blur|sharpen|denoise/;
 
 /** The picture as the page paints it over white: tone per channel, then its two opacities. */
@@ -124,22 +124,14 @@ describe('the Image Properties cells of a picture', () => {
 		expect({ brightness, gamma }).toEqual({ brightness: 0.75, gamma: 2 });
 	});
 
-	it('leaves the pixels alone and says which pictures miss a filter', async () => {
-		const { drawing, image } = await images();
-		const missing = drawing.diagnostics.filter(
-			(note) => note.code === 'unsupported-picture-filter',
-		);
-		const names = drawing.pages[0]!.shapes.flatMap((shape) =>
-			missing.some((note) => note.shapeId === shape.id) ? [shape.name] : [],
-		);
-		const expected = native.cases.map((item) => item.name).filter((name) => FILTERED.test(name));
-		expect(names).toEqual(expected);
-		expect(missing).toHaveLength(13);
-		expect(image('blur 1').bytes).toEqual(image('neutral').bytes);
-	});
-
-	it('keeps the tone in a copied scene and refuses one out of range', async () => {
+	it('keeps the cells in a copied scene and refuses one out of range', async () => {
 		const { drawing } = await images();
+		const filtered = copySnapshotScene(drawing).pages[0]!.shapes.flatMap(({ name, image }) =>
+			image?.blur || image?.sharpen || image?.denoise ? [name] : [],
+		);
+		expect(filtered).toEqual(
+			native.cases.map((item) => item.name).filter((name) => FILTERED.test(name)),
+		);
 		const find = (pages: readonly VisioPage[]) =>
 			pages[0]!.shapes.find((shape) => shape.name === 'gamma 4')!.image!;
 		expect(find(copySnapshotScene(drawing).pages).gamma).toBe(4);
@@ -148,6 +140,8 @@ describe('the Image Properties cells of a picture', () => {
 			['gamma', 0],
 			['brightness', 2],
 			['contrast', Number.NaN],
+			['blur', 1.5],
+			['denoise', -1],
 		] as const) {
 			const broken = structuredClone(drawing);
 			find(broken.pages)[cell] = value;

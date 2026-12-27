@@ -17,10 +17,9 @@ export function adjustedPicture(image: VisioImage, sheet: Sheet, report: Report)
 	if (brightness !== 0.5) image.brightness = brightness;
 	if (contrast !== 0.5) image.contrast = contrast;
 	if (gamma !== 1) image.gamma = gamma;
-	if (['Blur', 'Sharpen', 'Denoise'].some((name) => fraction(name)))
-		report(
-			'unsupported-picture-filter',
-			'The blur, sharpening or noise reduction of a picture is not shown.',
-		);
+	for (const name of ['blur', 'sharpen', 'denoise'] as const) {
+		const amount = fraction(name[0]!.toUpperCase() + name.slice(1));
+		if (amount) image[name] = amount;
+	}
 	return image;
 }

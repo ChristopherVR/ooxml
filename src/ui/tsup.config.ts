@@ -222,8 +222,11 @@ export default defineConfig([
 		},
 	},
 	{
-		// Built apart: it shares nothing with the other entries, so none is split or grows for it.
-		entry: { 'rules-worker': 'src/visio/rules-worker.ts' },
+		// Built apart: they share nothing with the other entries, so none is split or grows for them.
+		entry: {
+			'rules-worker': 'src/visio/rules-worker.ts',
+			'picture-filter-worker': 'src/visio/picture-filter-worker.ts',
+		},
 		outDir: 'dist',
 		tsconfig: 'tsconfig.build.json',
 		format: ['esm'],

@@ -65,6 +65,7 @@ export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
 	try {
 		const { svg } = renderPage({ format: 'vsdx', pages: [page], diagnostics: [] }, page, {
 			interactive: false,
+			pictureFilters: false,
 		});
 		for (const node of svg.querySelectorAll('title, text, .underlines, foreignObject'))
 			node.remove();

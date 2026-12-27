@@ -323,6 +323,13 @@ export interface VisioImage {
 	brightness?: number;
 	contrast?: number;
 	gamma?: number;
+	/**
+	 * Format Picture > Blur, Sharpen and Denoise, 0 to 1; absent means 0. `bytes` is the picture
+	 * without them: the viewer works them out when it paints it (`loadVisioPictureFilters`).
+	 */
+	blur?: number;
+	sharpen?: number;
+	denoise?: number;
 	/** Optional placement in local y-up inches, defaulting to the shape bounds. */
 	x?: number;
 	y?: number;

@@ -30,6 +30,8 @@ l'[architecture](/fr/architecture) pour la répartition des modules.
 
 Un graphique incorporé n’est dessiné qu’après le chargement du moteur de graphiques ; jusque-là, seul son cadre légendé apparaît. En cas d’appel direct au moteur de rendu, attendez `prepareVisioCharts(document)`. La visionneuse s’en charge et ne charge pas le moteur si le dessin ne contient aucun graphique.
 
+Les images avec un flou, une netteté ou une réduction du bruit sont d’abord dessinées telles quelles, puis remplacées dès qu’un worker les a calculées. Le résultat de `renderPage` comporte alors une promesse `ready`. `exportPageSvg` et `exportSvg()` ne peuvent pas attendre : ils contiennent les images calculées d’une page qui les affiche déjà, sinon les images d’origine avec une remarque dans `diagnostics`. Pour exporter une page qui n’est pas affichée, dessinez-la, attendez `ready`, exportez-la, puis appelez `dispose()`.
+
 ## Propriétés et événements {#properties-and-events}
 
 Chaque binding accepte les mêmes propriétés et signale les mêmes événements (le contrat est `ViewerProperties` et `ViewerEvents` dans `ooxml-ui/visio` ; les [bindings](/fr/bindings) listent les formes natives).

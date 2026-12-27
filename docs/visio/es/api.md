@@ -31,6 +31,8 @@ invoque el renderizador debe esperar antes a `prepareVisioCharts(document)`. El 
 automáticamente, y un dibujo sin gráficos nunca carga el motor. Consulte la
 [arquitectura](/es/architecture) para ver la responsabilidad de cada módulo.
 
+Las imágenes con desenfoque, nitidez o reducción de ruido se dibujan primero sin ellos y se sustituyen cuando un worker las tiene listas. El resultado de `renderPage` incluye entonces una promesa `ready`. `exportPageSvg` y `exportSvg()` no pueden esperar: contienen las imágenes ya calculadas de una página que las muestra y, si no, las originales con un aviso en `diagnostics`. Para exportar una página que no se muestra, dibújela, espere a `ready`, expórtela y llame después a `dispose()`.
+
 ## Propiedades y eventos {#properties-and-events}
 
 Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos (el contrato son `ViewerProperties` y `ViewerEvents` en `ooxml-ui/visio`; [bindings](/es/bindings) lista las formas nativas).

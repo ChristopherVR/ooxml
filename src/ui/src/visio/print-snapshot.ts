@@ -190,6 +190,7 @@ export function createPrintSnapshot(
 		usage[key] += value;
 		within(usage[key], limit, key);
 	};
+	const estimates: number[] = [];
 	// Finish the whole job's dimension, composition and allocation preflight before any export.
 	for (const index of pageIndices) {
 		const page = model.pages[index]!;
@@ -231,16 +232,19 @@ export function createPrintSnapshot(
 				stack.push(...shape.children, ...visioPatternShapes(shape));
 			}
 		}
-		add(
-			'estimatedSvgBytes',
-			estimatePageSvgBytes(model, page, limits.maxPageBytes),
-			limits.maxTotalBytes,
-		);
+		estimates.push(estimatePageSvgBytes(model, page, limits.maxPageBytes));
+		add('estimatedSvgBytes', estimates.at(-1)!, limits.maxTotalBytes);
 	}
 	const pages: PrintSnapshotPage[] = [];
-	for (const pageIndex of pageIndices) {
+	let later = usage.estimatedSvgBytes;
+	for (const [index, pageIndex] of pageIndices.entries()) {
 		const pageId = model.pages[pageIndex]!.id;
-		const result = exportPageSvg(model, pageIndex, { maxBytes: limits.maxPageBytes });
+		// A filtered picture can be larger than the plain one; it leaves the later pages their room.
+		later -= estimates[index]!;
+		const result = exportPageSvg(model, pageIndex, {
+			maxBytes: limits.maxPageBytes,
+			paintedBytes: Math.min(limits.maxPageBytes, limits.maxTotalBytes - usage.svgBytes - later),
+		});
 		add('svgBytes', result.byteLength, limits.maxTotalBytes);
 		pages.push(
 			Object.freeze({

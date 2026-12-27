@@ -165,6 +165,10 @@ export class ViewerCanvas {
 				const result = renderValidatedPage(state.document, page, {
 					zoomed: true,
 					layerVisibilityOverrides: state.layerVisibilityOverrides,
+					onWarning: (message) => {
+						this.#warnings.push(message);
+						this.#showNotes();
+					},
 				});
 				this.#warnings = result.warnings;
 				this.#dispose = result.dispose;
@@ -184,17 +188,7 @@ export class ViewerCanvas {
 				this.#indexRenderedShapes(null, '');
 			}
 		}
-		if (changed || documentChanged) {
-			const notes = compatibilityNotes(state.document?.diagnostics ?? [], this.#warnings);
-			this.notes.replaceChildren(
-				...notes.map((note) => {
-					const item = doc.createElement('li');
-					item.textContent = compatibilityText(note);
-					return item;
-				}),
-			);
-			this.notesPanel.hidden = !notes.length;
-		}
+		if (changed || documentChanged) this.#showNotes();
 		const svg = this.#svg;
 		// Only a new page or zoom resizes: a custom property write restyles every shape.
 		if (svg && page && (changed || svg !== this.#sized?.svg || state.zoom !== this.#sized.zoom)) {
@@ -210,6 +204,17 @@ export class ViewerCanvas {
 		this.#mark(state, changed);
 		if (focused) this.#restoreFocus(moved ? moved(focused) : focused);
 		return changed;
+	}
+	#showNotes(): void {
+		const notes = compatibilityNotes(this.#document?.diagnostics ?? [], this.#warnings);
+		this.notes.replaceChildren(
+			...notes.map((note) => {
+				const item = this.viewport.ownerDocument.createElement('li');
+				item.textContent = compatibilityText(note);
+				return item;
+			}),
+		);
+		this.notesPanel.hidden = !notes.length;
 	}
 	#mark(state: ViewerState, changed: boolean): void {
 		const searchResult = state.search.results[state.search.activeIndex];

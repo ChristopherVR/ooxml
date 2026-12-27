@@ -85,6 +85,7 @@ export * from './thin-line';
 export * from './page-size';
 export * from './page-setup';
 export { visioPictureTone, type VisioPictureTone } from './picture-tone';
+export * from './picture-filter';
 export * from './ruler-grid';
 export * from './insert';
 export * from './icon-insert';

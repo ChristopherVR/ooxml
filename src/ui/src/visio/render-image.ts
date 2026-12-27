@@ -1,7 +1,8 @@
 import type { VisioImage, VisioShape } from 'ooxml-core/visio';
-import { visioPictureTone } from 'ooxml-core/visio/ui';
+import { hasVisioPictureFilter, visioPictureTone } from 'ooxml-core/visio/ui';
 import type { RenderResources } from './render-resources';
 import { clipPicture } from './render-picture-clip';
+import { picturePainter } from './picture-filter';
 import { svgElement, uniqueId } from './render-svg';
 
 /** The PDF export finds these filters by the start of their id. */
@@ -66,7 +67,10 @@ export function renderImage(
 	resources: RenderResources,
 ): SVGGElement | undefined {
 	if (!shape.image) return fileIcon(shape);
-	const image = shape.image;
+	let { image } = shape;
+	// Worked out already, as after an edit elsewhere on the page.
+	if (resources.hold && hasVisioPictureFilter(image))
+		image = picturePainter()?.readyPicture(image, resources.hold) ?? image;
 	const url = resources.imageUrl(image);
 	const node = resources.portable ? svgElement('use') : svgElement('image');
 	const width = image.width ?? shape.width,
@@ -80,6 +84,7 @@ export function renderImage(
 	node.setAttribute('transform', `translate(${x} ${y + height}) scale(1 -1)`);
 	node.setAttribute('preserveAspectRatio', 'none');
 	node.setAttribute('opacity', String(image.opacity ?? 1));
+	if (hasVisioPictureFilter(image)) resources.unpainted.push([image, node]);
 	const filter = toneFilter(image);
 	if (filter) node.setAttribute('filter', `url(#${filter.id})`);
 	return clipPicture(shape, node, 'visio-image-clip', ...(filter ? [filter] : []));

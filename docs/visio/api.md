@@ -33,6 +33,12 @@ labelled frame), so a caller awaits `prepareVisioCharts(document)` first. The
 viewer does that itself, and a drawing without a chart never loads the engine. See
 [architecture](architecture.md) for the module ownership.
 
+Pictures with a blur, sharpening or noise reduction are drawn plain first and replaced when a worker
+has them ready. The result of `renderPage` then has a `ready` promise. `exportPageSvg` and
+`exportSvg()` cannot wait: they hold the filtered pictures of a page that shows them, and otherwise
+the plain ones with a note in `diagnostics`. To export a page that is not shown, render it, await
+`ready`, export, and call `dispose()` after that.
+
 ## Properties and events
 
 Every binding accepts the same properties and reports the same events (the contract is

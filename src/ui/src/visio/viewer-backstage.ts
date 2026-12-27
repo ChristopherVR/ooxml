@@ -705,12 +705,21 @@ export class ViewerBackstage {
 		)!;
 		this.#previewed?.dispose();
 		this.#previewed = this.host.printPage();
-		preview.pages = this.#previewed ? [this.#previewed.svg] : [];
+		const page = this.#previewed;
+		const show = () => {
+			if (page === this.#previewed) preview.pages = page ? [page.svg] : [];
+		};
+		show();
+		// The preview shows a copy, so it is given the page again.
+		void page?.ready?.then(show);
 	}
 	#print(): void {
+		const page = this.host.root.ownerDocument.body && this.host.printPage();
+		if (page?.ready) void page.ready.then(() => this.#printPage(page));
+		else if (page) this.#printPage(page);
+	}
+	#printPage(page: RenderResult): void {
 		const doc = this.host.root.ownerDocument;
-		const page = doc.body && this.host.printPage();
-		if (!page) return;
 		const frame = doc.createElement('iframe');
 		frame.setAttribute('aria-hidden', 'true');
 		// The printout needs no script: the page's own window reads the frame's document and prints it.

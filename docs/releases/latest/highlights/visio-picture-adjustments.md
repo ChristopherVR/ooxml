@@ -12,5 +12,3 @@ the master of the shape. Auto Balance picks its values to match.
 ![A landscape as it is stored, made pale, with a lower gamma and with more contrast](../assets/visio-picture-adjustments.webp)
 
 _The same picture as stored, brighter, with a lower gamma and with more contrast._
-
-Blur, sharpening and noise reduction are still not shown, and a message says so when a picture has them.

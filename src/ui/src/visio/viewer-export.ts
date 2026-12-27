@@ -1,6 +1,7 @@
 import type { VisioDocument } from 'ooxml-core/visio';
 import type { VisioOutput } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
+import { loadPicturePainter } from './picture-filter';
 
 /** Raster resolution of PNG output and of PDF picture-page fallbacks; large pages are scaled down to the canvas cap. */
 export const EXPORT_DPI = 150;
@@ -26,12 +27,16 @@ export async function rasterizePage(
 	// A page that does not exist is refused by the export.
 	const { width = 1, height = 1 } = model.pages[pageIndex] ?? {};
 	const size = rasterSize(width, height, dpi);
-	const exported = exportPageSvg(model, pageIndex, { output, hairline: width / size.width });
+	const exported = exportPageSvg(model, pageIndex, { output, paintedBytes: 0, hairline: width / size.width });
 	const view = doc.defaultView;
 	if (!view) throw new Error('Exporting needs a browser window.');
-	const url = view.URL.createObjectURL(
-		new Blob([exported.svg], { type: 'image/svg+xml;charset=utf-8' }),
-	);
+	const svg = exported.svg.includes(' data-picture-filter=')
+		? await loadPicturePainter().then(
+				(painter) => painter.bakedSvg(exported.svg),
+				() => exported.svg,
+			)
+		: exported.svg;
+	const url = view.URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
 	try {
 		const image = new view.Image();
 		await new Promise<void>((resolve, reject) => {

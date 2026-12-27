@@ -6299,6 +6299,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the drawings of a mail), still make the page, or that part of it, a picture. Evidence:
       `src/core/pdf/write/pdf-svg-clip.test.ts` and the security corpus (`cases/email-drawings.ts`).
 
+- [x] **P2** The Blur, Sharpen and Denoise cells of a Visio picture, its own or from its master, change
+      its pixels as in Visio 16's PNG export: on the page, in print, PNG and PDF, and in SVG once the
+      page shows them. They are worked out in a worker when the picture is painted, so reading and
+      saving a drawing never touch them, and once for all uses of a picture with the same cells. The
+      plain picture shows until then. Limits, all told in a notice, are in the open list. Evidence:
+      `src/core/visio/picture-filters.test.ts` (27 settings recorded from Visio 16, mean difference
+      under 1.5 of 255 levels), `src/ui/src/visio/picture-filter.test.ts` and
+      `e2e/visio/picture-filters.spec.ts` (page, SVG and the pixels in the PDF, edits, undo, Compress
+      Pictures, freed URLs).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

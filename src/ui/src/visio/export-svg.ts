@@ -13,6 +13,7 @@ import {
 	visioPatternShapes,
 } from 'ooxml-core/visio/ui';
 import { visioFontStack } from './font-stack';
+import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import { visioHidesMembers, visioShapeSvgBytes } from 'ooxml-core/visio/ui';
@@ -31,6 +32,12 @@ export interface SvgExportOptions {
 	 * of the page. No solid line is thinner.
 	 */
 	hairline?: number;
+	/**
+	 * How large the file may get with blurred, sharpened or denoised pictures in place of the plain
+	 * ones; `maxBytes` unless told, and 0 leaves them plain.
+	 * @internal
+	 */
+	paintedBytes?: number;
 }
 export interface SvgExportResult {
 	readonly svg: string;
@@ -66,7 +73,7 @@ export function exportPageSvg(
 	if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= model.pages.length)
 		throw new Error('The SVG export page index is out of range.');
 	model = visioOutputDocument(model, [pageIndex], options.output ?? 'screen');
-	const page = model.pages[pageIndex]!;
+	let page = model.pages[pageIndex]!;
 	// Keep drawing dimensions consistent even if host DOM/serializer hooks mutate the source.
 	const { width, height } = page;
 	const { hairline } = options;
@@ -74,9 +81,13 @@ export function exportPageSvg(
 		// Not NaN either, nor a number given as text.
 		if (typeof hairline !== 'number' || !(hairline >= 1e-6 && hairline <= Math.max(width, height)))
 			throw new Error('SVG hairline must be a number of inches from 1e-6 to the size of the page.');
-	estimatePageSvgBytes(model, page, maxBytes);
+	const size = estimatePageSvgBytes(model, page, maxBytes);
 	if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined')
 		throw new Error('SVG export requires a browser DOM and XMLSerializer.');
+	model =
+		picturePainter()?.paintedScene(model, pageIndex, size, options.paintedBytes ?? maxBytes) ??
+		model;
+	page = model.pages[pageIndex]!;
 	const firstId = lastUniqueId();
 	const rendered = renderPage(model, page, { static: true, hairline });
 	try {

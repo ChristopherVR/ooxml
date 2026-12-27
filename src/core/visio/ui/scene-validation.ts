@@ -441,6 +441,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 			finite(image.brightness ?? 0, 'image brightness', 0, 1);
 			finite(image.contrast ?? 0, 'image contrast', 0, 1);
 			finite(image.gamma ?? 1, 'image gamma', 1 / 32, 1000);
+			for (const name of ['blur', 'sharpen', 'denoise'] as const)
+				finite(image[name] ?? 0, `image ${name}`, 0, 1);
 			if (image.pixelWidth * image.pixelHeight > VISIO_RASTER_IMAGE_LIMITS.maxPixels)
 				throw new Error('The scene exceeds safe image pixel limits.');
 			if (image.x !== undefined) finite(image.x, 'image position');

@@ -22,6 +22,8 @@ viewer.destroy(); // idempotent; later commands reject
 
 图表引擎加载之后才会绘制嵌入的图表；加载之前只显示带标签的边框。直接调用渲染器时，请先等待 `prepareVisioCharts(document)` 完成。查看器会自动处理这一点；绘图没有图表时，不会加载该引擎。
 
+带有模糊、锐化或降噪设置的图片会先按原图绘制，待 worker 计算完成后再替换。此时 `renderPage` 的结果带有 `ready` Promise。`exportPageSvg` 和 `exportSvg()` 无法等待：如果页面已显示处理后的图片，导出中就包含这些图片；否则包含原图，并在 `diagnostics` 中给出说明。要导出未显示的页面，请先渲染该页面，等待 `ready`，导出，然后调用 `dispose()`。
+
 ## 属性与事件 {#properties-and-events}
 
 每个绑定都接受相同的属性并报告相同的事件（约定为 `ooxml-ui/visio` 中的 `ViewerProperties` 和 `ViewerEvents`；[绑定](/zh/bindings)列出了各框架的原生形式）。

@@ -32,6 +32,8 @@ Modulzuständigkeiten stehen in der [Architektur](/de/architecture).
 
 Ein eingebettetes Diagramm wird erst gezeichnet, wenn die Diagramm-Engine geladen ist; vorher erscheint nur sein beschrifteter Rahmen. Direkte Aufrufer warten zuvor auf `prepareVisioCharts(document)`. Der Viewer übernimmt das selbst und lädt die Engine nicht, wenn die Zeichnung kein Diagramm enthält.
 
+Bilder mit Weichzeichnung, Schärfung oder Rauschminderung werden zuerst unverändert gezeichnet und ersetzt, sobald ein Worker sie berechnet hat. Das Ergebnis von `renderPage` hat dann ein Promise `ready`. `exportPageSvg` und `exportSvg()` können nicht warten: Sie enthalten die berechneten Bilder einer Seite, die sie bereits anzeigt, sonst die unveränderten mit einem Hinweis in `diagnostics`. Um eine nicht angezeigte Seite zu exportieren, zeichnen Sie sie, warten auf `ready`, exportieren sie und rufen danach `dispose()` auf.
+
 ## Eigenschaften und Ereignisse {#properties-and-events}
 
 Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse (der Vertrag sind `ViewerProperties` und `ViewerEvents` in `ooxml-ui/visio`; die [Bindings](/de/bindings) listen die nativen Formen auf).

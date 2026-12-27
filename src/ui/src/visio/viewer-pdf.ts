@@ -18,6 +18,8 @@ import {
 	type SvgPageConversion,
 } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
+import { VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui';
+import { loadPicturePainter } from './picture-filter';
 import { bakePictureTones } from './pdf-picture-tone';
 import { drawingFontFamily, primaryFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
@@ -123,6 +125,21 @@ export async function exportDocumentPdfDetailed(
 	model: VisioDocument,
 	options: PdfExportOptions = {},
 ): Promise<PdfExportResult> {
+	const held: (() => void)[] = [];
+	try {
+		return await exportPages(doc, model, options, held);
+	} finally {
+		for (const drop of held) drop();
+	}
+}
+
+/** `held` lets go of the filtered pictures. */
+async function exportPages(
+	doc: Document,
+	model: VisioDocument,
+	options: PdfExportOptions,
+	held: (() => void)[],
+): Promise<PdfExportResult> {
 	const indexes = pdfPageIndexes(model, options);
 	if (!indexes.length) throw new Error('The drawing has no foreground pages to export.');
 	// Charts are drawn by the chart painter, which a drawing without one never loads.
@@ -135,9 +152,19 @@ export async function exportDocumentPdfDetailed(
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {
 		const source = model.pages[index]!;
-		const exported = exportPageSvg(model, index, { output: 'print' });
+		const exported = exportPageSvg(model, index, { output: 'print', paintedBytes: 0 });
 		const parsed = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
 		const images = new Map<string, PdfImageResource>();
+		const unfiltered: string[] = [];
+		if (parsed.querySelector('[data-picture-filter]')) {
+			const painter = await loadPicturePainter().catch(() => undefined);
+			const hold = painter?.filterHold();
+			if (hold) held.push(() => painter!.dropFiltered(hold));
+			if (!hold || !(await painter!.bakePictureFilters(parsed, hold)))
+				unfiltered.push(VISIO_PICTURE_FILTER_NOTE);
+			// Those of the last page were kept till now, since this one often has them too.
+			if (held.length > 1) held.shift()!();
+		}
 		await bakePictureTones(doc, parsed, images);
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		for (const href of hrefs) {
@@ -173,7 +200,7 @@ export async function exportDocumentPdfDetailed(
 				name: source.name,
 				mode: 'vector',
 				fallback: [],
-				degraded: converted.degraded,
+				degraded: [...converted.degraded, ...unfiltered],
 			});
 			continue;
 		}
@@ -203,7 +230,7 @@ export async function exportDocumentPdfDetailed(
 			name: source.name,
 			mode: 'picture',
 			fallback: converted.fallback,
-			degraded: [],
+			degraded: unfiltered,
 		});
 	}
 	// What `archivedPage` cannot repair keeps the claim out of the file.

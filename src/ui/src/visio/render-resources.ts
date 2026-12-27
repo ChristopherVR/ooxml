@@ -1,5 +1,7 @@
 import { pictureUrl } from 'ooxml-core/opc';
 import type { VisioImage } from 'ooxml-core/visio';
+import { picturePainter } from './picture-filter';
+import type { FilterHold } from './picture-filter-store';
 import { svgElement, uniqueId } from './render-svg';
 
 const MAX_EMBEDDED_BYTES = 16 * 1024 * 1024;
@@ -8,9 +10,18 @@ export class RenderResources {
 	#images = new Map<Uint8Array, Map<string, string>>();
 	#markers = new Map<string, string>();
 	#gradients = new Map<string, string>();
-	#disposed = false;
+	disposed = false;
 	#embeddedBytes = 0;
-	constructor(private readonly definitions?: SVGDefsElement) {}
+	/** Pictures drawn without their blur, sharpening or noise reduction, and the nodes showing them. */
+	readonly unpainted: [VisioImage, SVGElement][] = [];
+	/** What a page on screen holds of the filtered pictures. */
+	readonly hold?: FilterHold;
+	constructor(
+		private readonly definitions?: SVGDefsElement,
+		live = false,
+	) {
+		if (live) this.hold = { works: new Set(), pixels: 0 };
+	}
 	get portable(): boolean {
 		return !!this.definitions;
 	}
@@ -29,7 +40,7 @@ export class RenderResources {
 		this.#gradients.set(key, paintUrl);
 	}
 	imageUrl(image: VisioImage): string {
-		if (this.#disposed) throw new Error('Render resources have been disposed.');
+		if (this.disposed) throw new Error('Render resources have been disposed.');
 		let types = this.#images.get(image.bytes);
 		if (!types) {
 			types = new Map();
@@ -68,8 +79,9 @@ export class RenderResources {
 		return url;
 	}
 	dispose(): void {
-		if (this.#disposed) return;
-		this.#disposed = true;
+		if (this.disposed) return;
+		this.disposed = true;
+		if (this.hold) picturePainter()?.dropFiltered(this.hold);
 		if (!this.portable)
 			for (const types of this.#images.values())
 				for (const url of types.values()) URL.revokeObjectURL(url);

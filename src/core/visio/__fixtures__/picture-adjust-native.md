@@ -54,18 +54,25 @@ too, and read no gamma: Brightness 0.75 painted 64 as 128 instead of 192.
 
 ## Filters
 
-**The viewer does not draw these**, it shows a notice. This is what Visio does, for whoever adds them.
-The kernels were fitted to about 300 other exports, mostly of noise pictures, and checked against a
-second set of recordings. No test holds them, and the values recorded here are too few to do so: a test has
-to record a noise picture.
+`picture-filters-native.*` come from `record-visio-picture-filters.ps1`: noise, edges and single pixels
+of 40 by 30, a see-through picture of the same size and four small ones, 27 settings of the cells in
+all. `picture-filters.test.ts` holds the kernels to them. Each picture was exported alone with 100
+export pixels for one of its own, and the middle one of them kept: an export of the whole page places
+a picture up to two pixels off. Even so the export smooths a little. At the middle of a pixel it takes
+0.8644 of it, 0.0938 of the next ones and -0.026 of the second next ones, in both directions, on
+colours multiplied by the opacity. The test does the same to our pixels. The weights were fitted to about
+300 earlier exports.
 
-They work on the stored pixels, whatever size the picture is drawn at, after a picture of more than
-about 5 million pixels was reduced to that. The pixels at the border repeat. A picture smaller
-than the kernel is not filtered: Blur 1 does nothing at 9 by 9 pixels and works at 10 by 10,
-Sharpen 1 does nothing at 6 by 6 and works at 8 by 8.
+The filters work on the stored pixels, whatever size the picture is drawn at, after a picture of more
+than about 5 million pixels was reduced to that. Beyond a border lies the mirror image, which does not
+repeat the pixels of the border: one to the left of the first pixel is the second. A picture smaller than
+the kernel in either direction is not filtered: Blur 1 does nothing at 9 by 9 pixels and works at 10
+by 10, Sharpen 1 does nothing at 6 by 6 and works at 7 by 7.
 
-- **Denoise**, any value above 0: the median of 3 by 3 pixels per channel, written back at once, row by
-  row from the bottom and from left to right. The outer pixels and the opacity stay.
+- **Denoise**, any value above 0: the median of 3 by 3 pixels per channel, written back at once, so a
+  pixel sees the ones done before it. First come the top and bottom rows from the left, then the left
+  and right columns from the bottom, which does the corners a second time, then the pixels inside, row by
+  row from the bottom and from left to right. The opacity stays.
 - **Blur**: the whole weights `round((26 - 25b) exp(-i^2 / (128 b^2)))`, `i = 0, 1, ...` while above 0,
   horizontally towards the left neighbours and then vertically towards the lower ones, starting half
   the length (rounded down) on the other side. At 1 it is the mean of 10 pixels. Under about 0.045 it
