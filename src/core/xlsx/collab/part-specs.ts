@@ -271,12 +271,12 @@ export const linkSpec: PartSpec<Hyperlink> = {
 	fixedKey: (e) => String((e as { r?: unknown }).r),
 };
 
-/** A copy without the part name, which belongs to the package of the peer that holds it. */
-function withoutPart<T extends { partName?: string | undefined }>(item: T): T {
+/** A copy without what belongs to the workbook of one peer. */
+const without = <T extends object>(item: T, fields: readonly (keyof T)[]): T => {
 	const out = clone(item);
-	delete out.partName;
+	for (const field of fields) delete out[field];
 	return out;
-}
+};
 
 const isAny = (v: unknown): boolean => isNum(v, -1e308, 1e308);
 const isColumn = shape({
@@ -293,7 +293,6 @@ const isColumn = shape({
 const TABLE = shape({
 	filterUid: isText,
 	styleName: isText,
-	copiedFrom: isText,
 	headerRow: isBool,
 	totalsRow: isBool,
 	showRowStripes: isBool,
@@ -316,24 +315,21 @@ const isTable = (raw: unknown): raw is Record<string, unknown> =>
 	) &&
 	TABLE(raw);
 
+/**
+ * Belongs to the workbook of one peer: its own part and the one it was copied from, and the
+ * connection of a table added by Get Data, whose number may name another one in a collaborator's copy.
+ */
+const LOCAL_TABLE = ['partName', 'hostQuery', 'copiedFrom'] as const;
+
 export const tableSpec: PartSpec<Table> = {
-	// The connection of a table added by Get Data is in the local workbook only, and its number may
-	// name another connection in a collaborator's copy.
 	encode: (item) => {
-		// So does the part that a copied table was made from.
-		const { hostQuery: _query, copiedFrom: _from, ...table } = asShared(item, item);
-		const shared = withoutPart(table);
-		return isTable(shared) ? shared : undefined;
+		const table = without(asShared(item, item), LOCAL_TABLE);
+		return isTable(table) ? table : undefined;
 	},
-	// Criteria of a shown view belong to the view of one user, and parts to one package.
+	// Criteria of a shown view belong to the view of one user.
 	decode: (raw, refuse) => {
 		if (!isTable(raw)) return undefined;
-		const {
-			partName: _part,
-			hostQuery: _query,
-			copiedFrom: _from,
-			...table
-		} = clone(raw) as unknown as Table;
+		const table = without(raw as unknown as Table, LOCAL_TABLE);
 		for (const column of table.columns) delete column.viewCriteria;
 		if (!optional(table.sortState, isSort)) {
 			delete table.sortState;
@@ -342,32 +338,20 @@ export const tableSpec: PartSpec<Table> = {
 		return table;
 	},
 	natural: (e) => String((e as { displayName?: unknown }).displayName),
-	adopt: (decoded, local) => {
-		keepLocal(decoded, local, ['partName', 'hostQuery', 'copiedFrom']);
-	},
+	adopt: keepLocal(LOCAL_TABLE),
 };
 
 /** Frame ids, links, macro assignments and the source of a duplicate are local
  * to the receiving workbook. Only exchange the editable chart model. */
-function sharedChart(chart: ChartObject): ChartObject {
-	const {
-		sourceXml: _source,
-		partName: _part,
-		copiedFrom: _from,
-		localMacro: _macro,
-		...shared
-	} = chart;
-	return clone(shared);
-}
+const LOCAL_CHART = ['partName', 'copiedFrom', 'localMacro', 'sourceXml'] as const;
+const sharedChart = (chart: ChartObject): ChartObject => without(chart, LOCAL_CHART);
 
 export const chartSpec: PartSpec<ChartObject> = {
 	encode: sharedChart,
 	decode: (raw) =>
 		isDrawing(raw, 'chart') ? sharedChart(raw as unknown as ChartObject) : undefined,
 	natural: nameOf,
-	adopt: (decoded, local) => {
-		keepLocal(decoded, local, ['partName', 'copiedFrom', 'localMacro', 'sourceXml']);
-	},
+	adopt: keepLocal(LOCAL_CHART),
 };
 
 /** A shared ink entry holds at most this many strokes and path characters per stroke. */
@@ -396,12 +380,9 @@ function isStroke(raw: unknown): boolean {
  * they stay local; ink read only in part (`truncated`) is not shared, since its strokes are not
  * the whole drawing.
  */
+const LOCAL_INK = ['partName', 'sourceXml'] as const;
 export const inkSpec: PartSpec<InkObject> = {
-	encode: (ink) => {
-		if (ink.truncated) return undefined;
-		const { partName: _part, sourceXml: _source, ...rest } = ink;
-		return clone(rest);
-	},
+	encode: (ink) => (ink.truncated ? undefined : without(ink, LOCAL_INK)),
 	decode: (raw) =>
 		isDrawing(raw, 'ink') &&
 		isSize(raw.width, 1_000_000) &&
@@ -415,7 +396,5 @@ export const inkSpec: PartSpec<InkObject> = {
 			? (clone(raw) as unknown as InkObject)
 			: undefined,
 	natural: nameOf,
-	adopt: (decoded, local) => {
-		keepLocal(decoded, local, ['partName', 'sourceXml']);
-	},
+	adopt: keepLocal(LOCAL_INK),
 };

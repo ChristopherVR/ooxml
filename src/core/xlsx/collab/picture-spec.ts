@@ -50,7 +50,7 @@ export function pictureSpec(media: PictureMedia): PartSpec<ImageObject> {
 		adopt: (decoded, local) => {
 			// The anchor XML as read keeps extensions; the writer applies the model over it.
 			if (local?.partName === decoded.partName)
-				keepLocal(decoded, local, ['sourceXml', 'localMacro', 'svgPartName']);
+				keepLocal<ImageObject>(['sourceXml', 'localMacro', 'svgPartName'])(decoded, local);
 		},
 	};
 }

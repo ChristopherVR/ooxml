@@ -63,13 +63,11 @@ export const isDrawing = (raw: unknown, kind: string): raw is Record<string, unk
 	isRecord(raw) && raw.kind === kind && isRecord(raw.anchor) && isRecord(raw.anchor.from);
 
 /** Puts what only the local package knows of an item onto the decoded one. */
-export function keepLocal<T extends object>(
-	decoded: T,
-	local: T | undefined,
-	keys: readonly (keyof T)[],
-): void {
-	for (const key of keys) if (local?.[key] !== undefined) decoded[key] = local[key];
-}
+export const keepLocal =
+	<T extends object>(keys: readonly (keyof T)[]) =>
+	(decoded: T, local: T | undefined): void => {
+		for (const key of keys) if (local?.[key] !== undefined) decoded[key] = local[key];
+	};
 
 /** The entries of one sheet inside a part map shared by every sheet (keys `${sheetKey}/${item}`). */
 export class PrefixStore {
@@ -371,7 +369,7 @@ export function readKeyed<T extends object>(
 	const entries = [...map.entries()]
 		.filter((pair): pair is [string, Entry] => isEntry(pair[1]))
 		.sort((a, b) => a[1].i - b[1].i || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-	const known = new Set(entries.map(([key]) => key));
+	const held = new Set(entries.map(([key]) => ids.byKey.get(key)));
 	const unclaimed = new Set<T>(local);
 	const encodedOf = new Map<T, unknown>();
 	const encode = (item: T): unknown => {
@@ -386,8 +384,7 @@ export function readKeyed<T extends object>(
 		loose = new Map();
 		for (const item of local) {
 			// One with an entry of its own is not another that looks the same.
-			const key = ids.byItem.get(item);
-			if (key !== undefined && ids.byKey.get(key) === item && known.has(key)) continue;
+			if (held.has(item)) continue;
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
 			push(exact, JSON.stringify(encoded), item);
