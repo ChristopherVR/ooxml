@@ -331,6 +331,8 @@ describe('openInlineEditor caret placement', () => {
 			onClose: () => {},
 		});
 
+		// The style of the shape's text is `relative`, which would move the editor off the shape.
+		expect(session.el.style.position).toBe('absolute');
 		const sel = window.getSelection();
 		expect(sel).not.toBeNull();
 		expect(sel!.rangeCount).toBe(1);

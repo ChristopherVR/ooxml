@@ -254,6 +254,8 @@ describe('inline text editor caret placement', () => {
 		});
 		flushSync();
 		const root = host.querySelector<HTMLElement>('[data-inline-editor]')!;
+		// The style of the shape's text is `relative`, which would move the editor off the shape.
+		expect(root.style.position).toBe('absolute');
 		// The plain editor seeds styled runs, so the text sits inside them.
 		const text = document.createTreeWalker(root, NodeFilter.SHOW_TEXT).nextNode()!;
 		const range = document.createRange();

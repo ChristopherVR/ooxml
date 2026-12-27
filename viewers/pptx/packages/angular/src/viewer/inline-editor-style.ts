@@ -17,6 +17,8 @@ import type { StyleMap } from './element-style';
 export function inlineEditorStyle(element: PptxElement, rich = false): StyleMap {
 	return {
 		...getTextBlockStyle(element),
+		// The block style places the text of a shape in its box; the editor has its own place.
+		position: 'absolute',
 		left: `${element.x}px`,
 		top: `${element.y}px`,
 		width: `${element.width}px`,

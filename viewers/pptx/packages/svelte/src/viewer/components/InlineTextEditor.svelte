@@ -123,6 +123,8 @@
 		styleToString({
 			...getTextBlockStyle(element),
 			...(listSeed || connected ? { textDecoration: 'none', textDecorationLine: 'none' } : {}),
+			// The block style places the text of a shape in its box; the editor has its own place.
+			position: 'absolute',
 			left: `${box.x * scale}px`,
 			top: `${box.y * scale}px`,
 			width: `${box.width}px`,
