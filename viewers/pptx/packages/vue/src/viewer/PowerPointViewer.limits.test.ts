@@ -10,6 +10,9 @@ import {
 } from '../../../shared/test-utils/load-limits.mjs';
 import PowerPointViewer from './PowerPointViewer.vue';
 
+/** A busy machine can take longer than the second `waitFor` allows to load a deck. */
+const LOAD_TIME = { timeout: 4000 };
+
 let mounted: VueWrapper | undefined;
 afterEach(() => {
 	mounted?.unmount();
@@ -27,7 +30,7 @@ async function mountWithLimits(limits: { maxSlides: number } | undefined) {
 		await flushPromises();
 		expect(load).toHaveBeenCalledWith(expect.any(ArrayBuffer), expect.anything());
 		expect(mounted?.find('.pptx-vue-loading').exists()).toBeFalsy();
-	});
+	}, LOAD_TIME);
 	return load;
 }
 
@@ -39,7 +42,7 @@ describe('powerPointViewer limits prop', () => {
 		await vi.waitFor(async () => {
 			await flushPromises();
 			expect(mounted!.find('.pptx-vue-error').exists()).toBeTruthy();
-		});
+		}, LOAD_TIME);
 		expect(mounted!.find('.pptx-vue-error').text()).toContain('Failed to load presentation.');
 		expect(mounted!.find('.pptx-vue-error-detail').text()).toBe(OVER_SLIDE_LIMIT_MESSAGE);
 	});

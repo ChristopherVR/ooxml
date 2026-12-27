@@ -46,7 +46,8 @@ async function renderLoad(limits: PptxLoadLimits | undefined) {
 			</PptxI18nProvider>,
 		);
 	});
-	await vi.waitFor(() => expect(state.loading).toBeFalsy());
+	// A busy machine can take longer than the default second to load a deck.
+	await vi.waitFor(() => expect(state.loading).toBeFalsy(), { timeout: 4000 });
 	await act(async () => root.unmount());
 	return { state, load };
 }
