@@ -106,6 +106,10 @@ file it came from. While several people edit one document, a style that it does 
 and its text is plain. A table whose table style the document does not have keeps the formatting of its own
 cells only.
 
+SmartArt, WordArt saved by Word 2003, a box with a shadow and a group with a picture are not pasted into
+another document, and a message says so. In their own document you can move them, by dragging or with
+Cut and Paste, and copy all of them but SmartArt.
+
 Between tabs, and after the page is loaded again, use Ctrl+C and Ctrl+V (Command on a Mac): the
 ribbon's Paste button pastes the text there, with a note reference as its number and without comments,
 bookmarks and lists. So does a text of more than about 32 million characters with its pictures.

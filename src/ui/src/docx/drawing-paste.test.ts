@@ -50,11 +50,32 @@ const bold = (text: string) => paragraph(`<w:r><w:rPr><w:b/></w:rPr><w:t>${text}
 const group = (members: string) =>
 	`<wpg:wgp xmlns:wpg="${WPG}"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext ${SIZE}/><a:chOff x="0" y="0"/><a:chExt ${SIZE}/></a:xfrm></wpg:grpSpPr>${members}</wpg:wgp>`;
 
+const DGM = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
+const DATA = `<dgm:dataModel xmlns:dgm="${DGM}" ${NS}><dgm:ptLst><dgm:pt modelId="1" type="doc"><dgm:prSet/><dgm:spPr/></dgm:pt><dgm:pt modelId="2"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:p><a:r><a:t>One</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst><dgm:cxn modelId="3" srcId="1" destId="2" srcOrd="0" destOrd="0"/></dgm:cxnLst></dgm:dataModel>`;
+
+const dgm = (root: string, content = '') =>
+	`<dgm:${root} xmlns:dgm="${DGM}" ${NS} uniqueId="urn:test/${root}">${content}</dgm:${root}>`;
+const DIAGRAM_PARTS: [id: string, type: string, name: string, xml: string][] = [
+	['a', 'diagramData', 'data1', DATA],
+	['b', 'diagramLayout', 'layout1', dgm('layoutDef', '<dgm:layoutNode name="root"/>')],
+	['c', 'diagramQuickStyle', 'quickStyle1', dgm('styleDef')],
+	['d', 'diagramColors', 'colors1', dgm('colorsDef')],
+];
+
 const holding = (object: string) =>
 	packageOf({
 		body: paragraph(textRun('before ') + object) + paragraph(textRun('End')),
-		bodyRels: imageRel('rId1', 'media/image1.png'),
-		parts: { 'word/media/image1.png': noisePng(40, 20) },
+		bodyRels:
+			imageRel('rId1', 'media/image1.png') +
+			DIAGRAM_PARTS.map(([id, type, name]) => relationship(id, type, `diagrams/${name}.xml`)).join(
+				'',
+			),
+		parts: {
+			'word/media/image1.png': noisePng(40, 20),
+			...Object.fromEntries(
+				DIAGRAM_PARTS.map(([, , name, xml]) => [`word/diagrams/${name}.xml`, xml]),
+			),
+		},
 	});
 
 const drawings = (view: EditorView) => {
@@ -240,8 +261,8 @@ describe('a drawing that is not pasted', () => {
 	const member =
 		'<pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill><pic:spPr/></pic:pic>';
 	const smartArt = drawing(
-		'http://schemas.openxmlformats.org/drawingml/2006/diagram',
-		'<dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="a" r:lo="b" r:qs="c" r:cs="d"/>',
+		DGM,
+		`<dgm:relIds xmlns:dgm="${DGM}" r:dm="a" r:lo="b" r:qs="c" r:cs="d"/>`,
 	);
 	const inFile: [string, string][] = [
 		['effects the writer does not know', drawing(WPS, wsp(gradient), true)],
@@ -280,6 +301,22 @@ describe('a drawing that is not pasted', () => {
 		expect(drawings(opened.view)).toHaveLength(1);
 		expect(opened.errors).toEqual([expect.stringContaining('complete copy')]);
 		await opened.save();
+	});
+
+	it('SmartArt that was cut goes back once, with the parts it has', async () => {
+		const opened = await openPackage(await holding(smartArt));
+		const cut = copy(opened.view, true);
+		expect(drawings(opened.view)).toHaveLength(0);
+		pasteAtEnd(opened.view, cut);
+		expect(drawings(opened.view)).toHaveLength(1);
+		expect(opened.errors).toEqual([]);
+		pasteAtEnd(opened.view, cut);
+		expect(drawings(opened.view)).toHaveLength(1);
+		expect(opened.errors).toEqual([expect.stringContaining('complete copy')]);
+		const { zip } = await opened.save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml.match(/<dgm:relIds/g)).toHaveLength(1);
+		expect(xml).not.toContain('r:dm=""');
 	});
 
 	it('is not made from a name another page wrote', async () => {

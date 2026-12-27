@@ -4,6 +4,7 @@
 import { withoutPictureImageLayer, type DocumentModel, type InlineImage } from 'ooxml-core/docx';
 import {
 	drawingCopy,
+	inlineNodeRun,
 	inlineRunFormattingAttrs,
 	isRepeatable,
 	runToInlineNodes,
@@ -53,6 +54,19 @@ export function adoptPicture(
 			};
 }
 
+/** Whether `drawing` is SmartArt that was cut here: its parts can go back, but not serve two drawings. */
+function isCutSmartArt({ image, source, home }: CopiedDrawing, target: DrawingTarget): boolean {
+	const { doc, plugins } = target.view.state;
+	const part = image.diagram?.parts.data?.partName;
+	if (!part || source !== target.source || home !== plugins) return false;
+	let held = false;
+	doc.descendants((node) => {
+		held ||= inlineNodeRun(node)?.image?.diagram?.parts.data?.partName === part;
+		return !held;
+	});
+	return !held;
+}
+
 /**
  * The pasted `drawing` in place of the placeholder `node`; `unknown` when it was not copied here, and
  * `unwritable` when saving could not write it whole.
@@ -65,7 +79,8 @@ export function pastedDrawing(
 	if (!drawing) return 'unknown';
 	const { view, model, references, source } = target;
 	// The file of this document has the markup of what only that describes.
-	const inFile = drawing.source === source && isRepeatable(drawing.image);
+	const inFile =
+		(drawing.source === source && isRepeatable(drawing.image)) || isCutSmartArt(drawing, target);
 	const copy = drawingCopy(drawing.image, `paste-${newToken()}-`, {
 		...entryCopyOptions(view, model, false, () => {}),
 		...(references && { style: references.style, list: references.list }),

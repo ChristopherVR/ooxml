@@ -12,11 +12,14 @@ export interface CopiedDrawing {
 	pictures: ReadonlyMap<string, string>;
 	/** What stands for the document it was copied from; undefined for another window's. */
 	source?: object;
+	/** What stands for the editor in it: the body, a header, a note. */
+	home?: EditorState['plugins'];
 }
 
 export interface CopiedParts {
 	/** What stands for the document it was copied from. */
 	source: object;
+	home?: EditorState['plugins'];
 	/** Undefined for content that is not of the open document (an imported part of it). */
 	model: DocumentModel | undefined;
 	doc: Node;
@@ -73,6 +76,7 @@ export function keepCopy(
 	const token = newToken();
 	const parts: CopiedParts = {
 		source,
+		home: state.plugins,
 		// What it holds is replaced, never changed, as the document is edited.
 		model: model && { ...model },
 		doc: state.doc,
