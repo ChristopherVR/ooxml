@@ -412,8 +412,10 @@ describe('a room of an older build', () => {
 	});
 
 	it('deletes for everyone a custom view that everybody opened with the file', async () => {
-		const mine = () => file((edit) => edit.addCustomView({ name: 'Plain' }));
-		const bytes = await saveXlsx(await mine());
+		// Excel has no custom views in a workbook with tables.
+		const workbook = createWorkbook({ sheets: ['Data'] });
+		createEditSession(workbook).addCustomView({ name: 'Plain' });
+		const bytes = await saveXlsx(workbook);
 		const old = olderRoom(await loadXlsx(bytes), ['look']);
 		const a = peer(await loadXlsx(bytes), old, 1);
 		const b = peer(await loadXlsx(bytes), old, 2);

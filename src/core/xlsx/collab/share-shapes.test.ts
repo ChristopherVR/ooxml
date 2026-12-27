@@ -231,9 +231,10 @@ describe('what stays with the peer whose file has it', () => {
 });
 
 type Node = { t: unknown[]; [key: string]: unknown };
+/** Not deeper than Yjs itself can write. */
 const nested = (node: Node): Node => {
 	let group: Node = { ...node };
-	for (let depth = 0; depth < 4000; depth++)
+	for (let depth = 0; depth < 500; depth++)
 		group = { f: [0, 0, 1, 1], t: ['grpSp', 0], g: [group] };
 	return group;
 };
