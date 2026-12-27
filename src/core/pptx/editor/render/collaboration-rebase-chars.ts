@@ -32,7 +32,7 @@ export const EMPTY_RUN = '\u200B';
 /** A list marker is one item, and its number follows from its place (`renumberAutoLists`). */
 const MARKER = '\uE000';
 /** The end of a paragraph; a line break inside one stays a line feed. */
-const PARAGRAPH_END = '\u2029';
+export const PARAGRAPH_END = '\u2029';
 
 export const isBreak = (run: TextSegment): boolean =>
 	run.isParagraphBreak === true || run.isLineBreak === true;

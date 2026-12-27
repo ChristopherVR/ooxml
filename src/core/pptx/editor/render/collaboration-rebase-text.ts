@@ -3,7 +3,7 @@
  * first (collaboration-paragraphs.ts), and the words of a matched one are merged.
  */
 
-import { diffText } from '../../../text/text-diff';
+import { diffText, type TextChange } from '../../../text/text-diff';
 import type { WordChange } from '../../../text/words';
 import { diffWordsFirst, wordParts } from '../../../text/words-first';
 import type { TextSegment } from '../../index';
@@ -15,6 +15,7 @@ import {
 	isBreak,
 	lastEnd,
 	lettersOf,
+	PARAGRAPH_END,
 	paragraphsOf,
 	textOf,
 	toSegments,
@@ -36,6 +37,34 @@ const lengthOf = (segments: readonly TextSegment[]): number =>
 
 /** Characters times edits the comparison may look at. */
 const MAX_COMPARISONS = 20_000_000;
+
+/**
+ * The stretches of a change in which the letters that are still there are looked for: the word, or
+ * each paragraph. None goes over a paragraph end, or letters of one word would be found in another
+ * paragraph, and what is put in at that end would come into the middle of it. Nothing with more
+ * paragraphs than before, or fewer.
+ */
+function partsOf(was: string, now: string): TextChange[] {
+	const words = wordParts(was, now);
+	if (words.length > 0) {
+		return words;
+	}
+	const [old, next] = [was.split(PARAGRAPH_END), now.split(PARAGRAPH_END)];
+	if (old.length !== next.length) {
+		return [];
+	}
+	let [from, to] = [0, 0];
+	return old.map((text, at) => {
+		const part = {
+			fromStart: from,
+			fromEnd: from + text.length,
+			toStart: to,
+			toEnd: to + next[at]!.length,
+		};
+		[from, to] = [part.fromEnd + 1, part.toEnd + 1];
+		return part;
+	});
+}
 
 function changesOf(
 	base: readonly Char[],
@@ -62,11 +91,11 @@ function changesOf(
 		// The letters that a changed word still has keep their place, and what others did to their format.
 		const old = textOf(base.slice(edit.start, edit.end));
 		const whole = { fromStart: 0, fromEnd: old.length, toStart: 0, toEnd: edit.text.length };
-		const parts = wordParts(old, edit.text);
+		const parts = isInsertion || edit.text === '' ? [] : partsOf(old, edit.text);
 		const inner =
-			isInsertion || edit.text === ''
+			parts.length === 0
 				? [whole]
-				: (parts.length > 0 ? parts : [whole]).flatMap((part) =>
+				: parts.flatMap((part) =>
 						diffText(
 							old.slice(part.fromStart, part.fromEnd),
 							edit.text.slice(part.toStart, part.toEnd),

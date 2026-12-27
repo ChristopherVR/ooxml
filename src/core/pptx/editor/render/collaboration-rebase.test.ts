@@ -527,6 +527,19 @@ describe('typing by two people in one paragraph', () => {
 		expect(merge(base, mine, theirs)).toStrictEqual({ text, isTold });
 	});
 
+	it('keeps new words whole where the other put in a paragraph', () => {
+		// "\nDelta4w" became " Lo29w Le25w\nLa27w": letters of the old word are no part of a new one.
+		const text = (gamma: string, delta: string) =>
+			`\nBeta2w Li20w 61012 ${gamma}\n${delta}\nMi11wEta7w`;
+		const base = text('Gamma3w', 'Delta4w 49122 Epsilon5w');
+		const mine = text('\nGamma3w Lo29w Le25w', 'La27w 49122 Li26w');
+		const theirs = text('Gamma3w', '\nDelta4w 49122 Epsilon5w');
+		expect(merge(base, mine, theirs)).toStrictEqual({
+			text: text('\nGamma3w Lo29w Le25w', '\nLa27w 49122 Li26w'),
+			isTold: false,
+		});
+	});
+
 	it('keeps the formatting of the letters a changed word still has', () => {
 		const deck = (...runs: unknown[]) => [slide('a', [shape('s', { textSegments: runs })])];
 		const merged = rebaseSlides(
