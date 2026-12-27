@@ -636,10 +636,13 @@ function convertDocToModel(
 function isInlineOnlyTransactions(transactions: readonly Transaction[] | undefined): boolean {
 	if (!transactions || transactions.length === 0) return false;
 	for (const tr of transactions) {
-		for (const step of tr.steps) {
+		for (const [index, step] of tr.steps.entries()) {
 			if (!(step instanceof ReplaceStep)) return false;
-			const { slice } = step;
+			const { slice, from, to } = step;
 			if (slice.openStart !== 0 || slice.openEnd !== 0) return false;
+			// Without the marks between them, two paragraphs are one.
+			if (from < to && !tr.docs[index]!.resolve(from).sameParent(tr.docs[index]!.resolve(to)))
+				return false;
 			for (let i = 0; i < slice.content.childCount; i++) {
 				if (!slice.content.child(i).isInline) return false;
 			}

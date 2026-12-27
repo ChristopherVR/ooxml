@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // The break of a section stays behind the text it was behind (measured with Word's COM automation:
-// Enter in "First part", which ends a section, makes two paragraphs before one break).
-import { joinBackward, splitBlock } from 'prosemirror-commands';
+// Enter in "First part", which ends a section, makes two paragraphs before one break, and what is
+// joined to it from before gets the break).
+import { joinBackward, joinForward, splitBlock } from 'prosemirror-commands';
 import { redo, undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -62,6 +63,20 @@ it.each<[string, (view: EditorView) => void, string[]]>([
 		['Lead', 'Firstone', 'two part§', 'Next', 'Tail'],
 	],
 	['Backspace at its start', backspace('First part'), ['LeadFirst part§', 'Next', 'Tail']],
+	[
+		'Delete at the end of the paragraph before',
+		(view) => {
+			caret(view, 'Lead', 4);
+			joinForward(view.state, view.dispatch);
+		},
+		['LeadFirst part§', 'Next', 'Tail'],
+	],
+	[
+		'a deletion from the paragraph before into it',
+		(view) =>
+			view.dispatch(view.state.tr.delete(placeOf(view, 'Lead') + 2, placeOf(view, 'First') + 5)),
+		['Le part§', 'Next', 'Tail'],
+	],
 	['Backspace after it', backspace('Next'), ['Lead', 'First partNext§', 'Tail']],
 ])('keeps the end of a section after %s, and an undo', async (_name, edit, after) => {
 	const { view, lines } = await open();
