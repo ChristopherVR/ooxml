@@ -516,7 +516,12 @@ export class InsertController {
 	/** Update Field for `fields` of `view`, or for every field of the body. */
 	async updateFields(view: EditorView, fields?: readonly EditorField[]): Promise<void> {
 		const { doc } = view.state;
-		const { updateBodyFields } = await import('./body-fields');
+		// Offline the fields keep their results; the next command tries again.
+		const loaded = await import('./body-fields').catch((error) => {
+			this.host.reportError(error);
+			return undefined;
+		});
+		if (!loaded) return;
 		// `fields` are places in the document as it was when the command started.
 		if (fields && view.state.doc !== doc) {
 			this.host.reportError(new Error(translate(this.locale, 'fieldUpdate.changed')));
@@ -534,7 +539,7 @@ export class InsertController {
 					},
 				}
 			: this.host;
-		return updateBodyFields(view, host, this.locale, fields);
+		return loaded.updateBodyFields(view, host, this.locale, fields);
 	}
 
 	handleClick(view: EditorView, pos: number, event: MouseEvent): boolean {
