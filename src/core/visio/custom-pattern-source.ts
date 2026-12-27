@@ -154,10 +154,9 @@ export function readPatternSource(
 	const visit = (shape: VisioShape, matrix: AffineMatrix) => {
 		if (shape.hidden) return;
 		if (shape.image || shape.foreignVector || shape.embeddedObject) source.pictures = true;
-		const own = () => addItems(source, shape, matrix, sheets.get(shape.id));
-		if (shape.groupDisplayMode !== 0 && shape.groupDisplayMode !== 2) own();
+		// Visio paints only the members of a group in a pattern, never the geometry of the group itself.
+		if (shape.kind !== 'group') addItems(source, shape, matrix, sheets.get(shape.id));
 		for (const member of shape.children) visit(member, composeAffine(matrix, member.transform));
-		if (shape.groupDisplayMode === 2) own();
 	};
 	for (const root of roots) visit(root, only ? IDENTITY_AFFINE : root.transform);
 	const usable = source.nodes <= MAX_SOURCE_WORK && source.pin.every(Number.isFinite);
