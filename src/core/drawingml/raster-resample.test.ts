@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { zlibSync } from 'fflate';
 import { crc32 } from '../digest/crc32';
 import { decodePng, pngChunks } from './raster-decode';
@@ -243,6 +243,17 @@ describe('what a compressed picture keeps', () => {
 				half,
 			),
 		).toEqual(skipped);
+	});
+
+	it('writes a JPEG where there is no Buffer, as in a browser', async () => {
+		const expected = await encodeJpeg(16, 8, noise(16, 8), 0.9);
+		vi.stubGlobal('Buffer', undefined);
+		try {
+			expect(await encodeJpeg(16, 8, noise(16, 8), 0.9)).toEqual(expected);
+			expect(globalThis.Buffer).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('does not store a picture again that has no pixels to lose', async () => {

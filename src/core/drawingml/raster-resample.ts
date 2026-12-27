@@ -213,8 +213,17 @@ export async function encodeJpeg(
 		rgba[j + 3] = 255;
 	}
 	const q = Math.max(10, Math.min(100, Math.round(quality * 100)));
-	const out = encoder.encode({ data: rgba, width, height }, q);
-	return new Uint8Array(out.data.buffer, out.data.byteOffset, out.data.byteLength);
+	// The encoder returns its bytes through `Buffer.from`, which a browser does not have. It runs to
+	// its end without a pause, so nothing else sees the stand-in.
+	const scope = globalThis as { Buffer?: unknown };
+	const missing = scope.Buffer === undefined;
+	if (missing) scope.Buffer = { from: (bytes: number[]) => Uint8Array.from(bytes) };
+	try {
+		const out = encoder.encode({ data: rgba, width, height }, q);
+		return new Uint8Array(out.data.buffer, out.data.byteOffset, out.data.byteLength);
+	} finally {
+		if (missing) delete scope.Buffer;
+	}
 }
 
 /**
