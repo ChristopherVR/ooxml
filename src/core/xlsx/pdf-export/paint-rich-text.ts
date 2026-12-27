@@ -9,7 +9,7 @@ import type { CellView, FontView } from '../layout/types';
 import { alignsRight } from '../layout/reading-order';
 import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
 import { pdfTextPiece } from '../../pdf/bidi-text';
-import { visualPieces } from '../../text/bidi-runs';
+import { visualPieces } from '../../text/bidi-pieces';
 import { cellLevels, cellTextWidth, isDirected } from './directed-lines';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';

@@ -1,7 +1,7 @@
 import { hasRtlCharacters } from '../../text/index';
 import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
-import type { PdfFontSet } from './pdf-embedded-font';
+import { PdfFontSet } from './pdf-embedded-font';
 import type { SvgTextLayer } from './pdf-svg-text-layer';
 import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
@@ -73,7 +73,12 @@ export async function prepareSvgText(
 		hasRtlCharacters(svg.textContent ?? '') ||
 		descendantElements(svg).some((node) => node.getAttribute('direction') === 'rtl')
 	)
-		(await import('./pdf-svg-directed')).directSvgText(svg, shapedSpans, fonts, familyOf);
+		(await import('./pdf-svg-directed')).directSvgText(
+			svg,
+			shapedSpans,
+			fonts ?? new PdfFontSet(),
+			familyOf,
+		);
 }
 
 /** The slope that stands in for an italic. */

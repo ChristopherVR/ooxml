@@ -1,6 +1,6 @@
 // Its own module: loaded by the exports that meet right-to-left text.
 import { bidiLevels } from '../../text/bidi-levels';
-import { visualPieces } from '../../text/bidi-runs';
+import { visualPieces } from '../../text/bidi-pieces';
 import { needsBidi } from '../../text/bidi-scan';
 import type { TextSegment } from '../core/types/text';
 

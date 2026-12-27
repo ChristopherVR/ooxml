@@ -1,8 +1,7 @@
 // A line of text whose parts run in different directions, measured and painted in display order.
-import type { TextPiece } from '../text/bidi-runs';
 import { visualBidiText, type BidiDirection } from '../text/bidi';
 import { bidiLevels, firstStrongDirection } from '../text/bidi-levels';
-import { textLevels, visualPieces } from '../text/bidi-runs';
+import { textLevels, visualPieces, type TextPiece } from '../text/bidi-pieces';
 import { needsBidi, withoutBidiControls } from '../text/bidi-scan';
 import { directedPdfText, needsDirectedText } from './directed-text';
 import type { PdfFontSet } from './write/pdf-embedded-font';

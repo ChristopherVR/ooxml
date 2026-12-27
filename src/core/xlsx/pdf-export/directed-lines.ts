@@ -2,7 +2,7 @@
 // the lines broken from it are painted in display order. Other text does not come here.
 import type { PdfFontSet } from '../../pdf/write';
 import { bidiPdfLines } from '../../pdf/bidi-text';
-import { textLevels } from '../../text/bidi-runs';
+import { textLevels } from '../../text/bidi-pieces';
 import { needsBidi } from '../../text/bidi-scan';
 import type { CellView } from '../layout/types';
 

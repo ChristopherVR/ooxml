@@ -9,11 +9,11 @@
  */
 import { arabicForms, hasArabicLetters, type ArabicForm } from '../../text/arabic-joining';
 import { bidiLevels, firstStrongDirection } from '../../text/bidi-levels';
-import { visualPieces } from '../../text/bidi-runs';
+import { visualPieces } from '../../text/bidi-pieces';
 import { needsBidi, withoutBidiControls } from '../../text/bidi-scan';
 import { directedRuns, needsDirectedText } from '../directed-text';
 import { resolvePdfTextFont } from './pdf-drawing-font';
-import { PdfFontSet } from './pdf-embedded-font';
+import type { PdfFontSet } from './pdf-embedded-font';
 import { encodeWinAnsi, pdfTextWidth } from './pdf-fonts';
 import { childElements, descendantElements } from './pdf-svg-dom';
 import { inherited, number } from './pdf-svg-style';
@@ -239,7 +239,7 @@ function directedPath(text: Element, path: Element, writer: Writer): Element | u
 export function directSvgText(
 	svg: Element,
 	shaped: Writer['shaped'],
-	fonts = new PdfFontSet(),
+	fonts: PdfFontSet,
 	familyOf: SvgFontFamilyMapper,
 ): void {
 	const writer: Writer = { shaped, fonts, familyOf };
