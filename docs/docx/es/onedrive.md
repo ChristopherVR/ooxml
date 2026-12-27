@@ -58,7 +58,8 @@ oculta también la página y las ubicaciones.
 La demo de Word pasa `createDemoOneDriveProvider` de `demos/onedrive` por defecto. Inicie sesión desde
 Archivo > Abrir > OneDrive: defina `VITE_ONEDRIVE_CLIENT_ID` (y, opcionalmente, `VITE_ONEDRIVE_AUTHORITY`) en
 `demos/docx/demo-vanilla/.env.local` para usar su propio registro de aplicación de Entra mediante MSAL, escriba
-un ID de cliente en el diálogo de la demo, o pegue un token de Graph Explorer en su campo "Access token".
+un ID de cliente en el diálogo de la demo, o abra "Quick personal test with an access token" y
+pegue un token de Graph Explorer en el campo "Access token".
 Registre el origen de la demo (con una barra final) como URI de redirección de aplicación de página única. La
 demo solo edita archivos de la unidad propia del usuario que ha iniciado sesión; los demás archivos se abren
 en solo lectura.

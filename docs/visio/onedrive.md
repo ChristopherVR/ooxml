@@ -45,7 +45,7 @@ A drawing chosen there loads through the normal `.vsdx` path and takes the file'
 - Export diagnostics are reported as for any other save. Legacy `.vsd` is not a cloud editing target.
 
 The demos pass a OneDrive place by default, signed in through the demo-only dialog (a client ID, or
-a Graph Explorer token pasted into **Access token**). That dialog is demo configuration, not
+a Graph Explorer token under **Quick personal test with an access token**). That dialog is demo configuration, not
 product UI; see `demos/onedrive`. To skip the dialog, set `VITE_ONEDRIVE_CLIENT_ID` (and optionally
 `VITE_ONEDRIVE_AUTHORITY`) in `demos/visio/.env.local`, run `bun run dev` in `viewers/visio`, and
 register the address it prints (with a trailing slash) as a single-page application redirect URI.

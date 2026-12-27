@@ -34,7 +34,7 @@ editor.fileProviders = [
 
 在某个位置中选择的文件会像其他文档一样加载，并采用该文件的名称；当提供方报告 `canEdit: false` 时，文件为只读（取宿主的 `readOnly` 与文件设置中限制更严格的一方）。“文件 > 保存”和“另存为”会写入该文件自身的存储，而不是宿主的 `storage`，直到加载另一个文档为止；标题栏只有在上传完成后才显示已保存。上传失败时，文件保持未保存状态，并触发 `document-error`。从某个位置打开文件不会触发 `file-command`（由宿主选择了提供方）；但“保存”和“另存为”仍会触发，宿主若取消这些事件，则由其自行处理。宿主若移除 `open` 能力，则会连同位置一起隐藏该页面。
 
-Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。要从“文件 > 打开 > OneDrive”登录：在 `demos/docx/demo-vanilla/.env.local` 中设置 `VITE_ONEDRIVE_CLIENT_ID`（以及可选的 `VITE_ONEDRIVE_AUTHORITY`），即可通过 MSAL 使用你自己的 Entra 应用注册；也可以在演示对话框中输入客户端 ID，或将 Graph Explorer 令牌粘贴到其“Access token”字段中。请将演示的源（带末尾斜杠）注册为单页应用的重定向 URI。演示只会编辑已登录用户自己云盘中的文件；其他文件以只读方式打开。
+Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。要从“文件 > 打开 > OneDrive”登录：在 `demos/docx/demo-vanilla/.env.local` 中设置 `VITE_ONEDRIVE_CLIENT_ID`（以及可选的 `VITE_ONEDRIVE_AUTHORITY`），即可通过 MSAL 使用你自己的 Entra 应用注册；也可以在演示对话框中输入客户端 ID，或展开“Quick personal test with an access token”，将 Graph Explorer 令牌粘贴到“Access token”字段中。请将演示的源（带末尾斜杠）注册为单页应用的重定向 URI。演示只会编辑已登录用户自己云盘中的文件；其他文件以只读方式打开。
 
 这适用于 `docx-react-viewer`、`docx-vue-viewer`、`docx-angular-viewer`、`docx-svelte-viewer`、`docx-solid-viewer` 和 `docx-vanilla-viewer`。它们各自转发相同的 `storage` 和 `readOnly` 属性/选项。`docx-core` 是模型门面，不实现 Microsoft 登录。
 

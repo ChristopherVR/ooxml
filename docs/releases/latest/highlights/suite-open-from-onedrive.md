@@ -10,7 +10,8 @@ progress and problems right at the field. Close it while a file downloads and th
 
 Where your files can be browsed, the list under **File > Open** in Word, Excel, PowerPoint and
 Visio, and the OneDrive view of the app, has larger rows, clear folders, a path you can follow back
-and its own empty, loading and signed-out screens. It fits a phone and follows light, dark and
+and its own empty, loading and signed-out screens. A list that cannot be loaded says why and offers
+to try again. It fits a phone and follows light, dark and
 high-contrast colors.
 
 ![The Open from OneDrive dialog in the Office app](../assets/suite-open-from-onedrive.webp)
