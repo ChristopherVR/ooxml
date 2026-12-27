@@ -67,6 +67,7 @@ const AREAS = {
 					replacement: `${coreSource}/docx/numbering-word-formats.ts`,
 				},
 				{ find: /^#live-runtime$/, replacement: `${coreSource}/embedding/live-runtime.ts` },
+				{ find: /^#moved-drawings$/, replacement: `${coreSource}/docx/moved-drawings.ts` },
 				{ find: /^#section-binding$/, replacement: `${coreSource}/docx/section-binding.ts` },
 				{
 					find: /^#inkml-runtime$/,

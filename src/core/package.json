@@ -67,6 +67,11 @@
 			"import": "./dist/embedding/live-runtime.mjs",
 			"require": "./dist/embedding/live-runtime.cjs"
 		},
+		"#moved-drawings": {
+			"types": "./dist/docx/moved-drawings.d.ts",
+			"import": "./dist/docx/moved-drawings.mjs",
+			"require": "./dist/docx/moved-drawings.cjs"
+		},
 		"#section-binding": {
 			"types": "./dist/docx/section-binding.d.ts",
 			"import": "./dist/docx/section-binding.mjs",

@@ -7,6 +7,7 @@ import type { DocPrIdAllocator } from './docpr-ids';
 import type { InlineImage } from './inline-model';
 import type { ShapeSpec } from './shape-model';
 
+/** How the opened file wrote a drawing. */
 interface SourceDrawing {
 	/** The drawing as it was read. */
 	image: InlineImage;
@@ -14,13 +15,13 @@ interface SourceDrawing {
 	relationships: NonNullable<InlineImage['sourceRelationships']>;
 }
 
-/** The drawings that a save moves, by the allocator that all its parts share. */
-const moved = new WeakMap<DocPrIdAllocator, (image: InlineImage) => SourceDrawing | undefined>();
+export type FindSourceDrawing = (image: InlineImage) => SourceDrawing | undefined;
 
-export const rememberMoved = (
-	docPrIds: DocPrIdAllocator,
-	find: (image: InlineImage) => SourceDrawing | undefined,
-): void => void moved.set(docPrIds, find);
+/** The drawings that a save moves, by the allocator that all its parts share. */
+const moved = new WeakMap<DocPrIdAllocator, FindSourceDrawing>();
+
+export const rememberMoved = (docPrIds: DocPrIdAllocator, find: FindSourceDrawing): void =>
+	void moved.set(docPrIds, find);
 
 /** How the opened file wrote `image`, with the drawing as it was read there. */
 export const sourceDrawing = (

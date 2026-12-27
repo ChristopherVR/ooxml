@@ -14,7 +14,8 @@ import {
 	listRevisions,
 } from '../revision-commands';
 import { readCommentContent, type CommentContent } from './comment-content';
-import { addOriginalParts, readDrawingSources } from './drawing-source';
+import { addOriginalParts } from './add-original-parts';
+import { readDrawingSources } from './drawing-source';
 import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';

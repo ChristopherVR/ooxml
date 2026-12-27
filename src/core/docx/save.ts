@@ -19,7 +19,7 @@ import JSZip from 'jszip';
 import { openZip } from '../opc/zip-limits';
 import { dropAddedFolders, entryNames } from '../opc/zip-folders';
 import { stripPackageSignatures } from '../opc/signature/package';
-import type { DocumentModel, PendingMediaPart, SaveOptions } from './model';
+import type { Block, DocumentModel, PendingMediaPart, SaveOptions } from './model';
 import { blockCopiesOf } from './block-copies';
 import { withMergeMedia } from './merge-media';
 import { deepEqual } from './deep-equal';
@@ -46,7 +46,9 @@ import {
 } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
 import { withoutLostNotes } from './lost-notes';
-import { readMovedDrawings } from './moved-drawings';
+import { isKeptDrawing, rememberMoved } from './kept-drawing';
+import { documentRevisionBlockLists } from './document-paragraphs';
+import { forEachParagraph } from './annotation-ids';
 import { writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
 import { releaseDeletedPictures } from './released-pictures';
@@ -129,6 +131,15 @@ function headerFooterResults(model: DocumentModel): DocumentModel | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+/** Whether a drawing is among `blocks` that only its markup describes. */
+function holdsKeptDrawing(blocks: Block[]): boolean {
+	let found = false;
+	forEachParagraph(blocks, ({ runs }) => {
+		found ||= runs.some(({ image }) => image && isKeptDrawing(image));
+	});
+	return found;
 }
 
 export async function saveDocx(
@@ -226,7 +237,20 @@ export async function saveDocx(
 			'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
 		);
 	}
-	await readMovedDrawings(zip, mainPart, model, binding, docPrIds);
+	if (binding && documentRevisionBlockLists(model).some(holdsKeptDrawing)) {
+		const find = await import('#moved-drawings').then(
+			({ readMovedDrawings }) =>
+				readMovedDrawings(zip, mainPart, model, binding, {
+					stories: documentRevisionBlockLists,
+					isKept: isKeptDrawing,
+				}),
+			// Offline: only a drawing that did move cannot be saved.
+			(cause) => () => {
+				throw cause;
+			},
+		);
+		if (find) rememberMoved(docPrIds, find);
+	}
 	// Header/footer parts the model added exist (with their relationships) before the body is written.
 	model = withNewPartNames(model, binding?.base, sourceEntries);
 	const created = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);

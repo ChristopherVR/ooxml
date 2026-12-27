@@ -40,6 +40,7 @@ test('entries resolve to the module their package build bundles', () => {
 	assert.equal(source('#inkml-runtime'), 'src/core/drawingml/inkml/runtime.ts');
 	assert.equal(source('#list-number-formats'), 'src/core/docx/numbering-word-formats.ts');
 	assert.equal(source('#live-runtime'), 'src/core/embedding/live-runtime.ts');
+	assert.equal(source('#moved-drawings'), 'src/core/docx/moved-drawings.ts');
 	assert.equal(source('#section-binding'), 'src/core/docx/section-binding.ts');
 	assert.equal(
 		source('#embedded-workbook-chart'),
