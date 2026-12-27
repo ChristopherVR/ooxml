@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Fragment, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { DocumentModel, Paragraph, Table } from 'ooxml-core/docx';
-import { createDocument } from 'ooxml-core/docx';
+import { createDocument, sectionsOf } from 'ooxml-core/docx';
 import {
 	anchorsCurrent,
 	commentIdsFromNode,
@@ -69,7 +69,7 @@ describe('collaboration document identities', () => {
 
 	it('leaves the id of a paragraph that ends a section to the part with its end', () => {
 		const base = createDocument();
-		const page = base.sections![0]!;
+		const page = sectionsOf(base)[0]!;
 		const doc = modelToDoc({
 			...base,
 			blocks: [text('a', 'one'), text('b', 'two'), text('c', 'three')],

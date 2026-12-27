@@ -16,8 +16,10 @@ import {
 import { openPackage, openStory, picturesIn, setUpEditors } from './__fixtures__/picture-stories';
 import { editorBindings } from './editor-commands';
 import { applyPasteOption, pastePayload } from './paste-options';
+import { stubTextLayout } from './text-layout.fixtures';
 
 setUpEditors();
+stubTextLayout();
 
 const open = async () => ({
 	from: await openPackage(await sourcePackage()),

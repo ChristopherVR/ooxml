@@ -182,9 +182,17 @@ async function savedNotes(editor: DocxEditorElement, kind: NoteKind): Promise<st
 	});
 }
 
-it('keep a note in a Yjs room whose text someone else moved before its author undoes it', async () => {
+it.each([
+	['at once', Number.MAX_SAFE_INTEGER, 'from Ada'],
+	// The text of the note is undone first, and an empty note is left.
+	['after its text', 0, ' '],
+])('keep a note that someone else moved when its author undoes it %s', async (_, timeout, text) => {
 	const { a, b, meet } = yjsPair();
 	meet();
+	const { undoManager } = wordYjsPluginKey.getState(viewOf(a).state) as unknown as {
+		undoManager: Y.UndoManager;
+	};
+	undoManager.captureTimeout = timeout;
 	const id = addNote(a, 'footnote', 10, 'from Ada');
 	await Promise.resolve();
 	const view = viewOf(b);
@@ -199,7 +207,7 @@ it('keep a note in a Yjs room whose text someone else moved before its author un
 	while (editorBindings['Mod-z']!(viewOf(a).state, viewOf(a).dispatch, viewOf(a)));
 	await Promise.resolve();
 	for (const editor of [a, b])
-		expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', 'from Ada']);
+		expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', text].sort());
 });
 
 for (const [name, pair] of [
@@ -568,8 +576,9 @@ describe('notes in a Yjs room', () => {
 			const attributes = sessions[1]!.doc.getMap('docx:attributes');
 			attributes.set('noteParts', JSON.stringify(parts));
 			await Promise.resolve();
+			// Whoever has the notes puts back those that the text still refers to.
 			for (const editor of [a, b, join()])
-				expect(editor.documentModel!.footnotes!.map((item) => item.blocks.length)).toEqual([1]);
+				expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', 'from Ada']);
 		},
 	);
 
