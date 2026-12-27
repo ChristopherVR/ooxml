@@ -8,7 +8,8 @@ import { canUseVisioSigmaInterpolation } from './native-gradient-stops';
 
 /**
  * Saved ShapeSheet gradients use radians and normalized [0,1] stop values.
- * Only complete local, shape-rotating caches with supported geometry are accepted. Theme and
+ * Only complete local caches with supported geometry are accepted. A direction and a turning with the
+ * shape that are saved nowhere have Visio's defaults, 0 and 1. Theme and
  * root-style substitution happen before this function; missing caches are not
  * inferred from formulas, legacy pattern numbers, or an unrelated theme.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/fill-gradient-section
@@ -45,12 +46,20 @@ export function savedShapeGradient(
 		return undefined;
 	};
 	const angle = number(cells, `${paint}GradientAngle`, NaN);
-	const direction = number(cells, `${paint}GradientDir`, NaN);
+	const saved = (name: string, fallback: number) =>
+		number(cells, name, paint === 'Fill' && !cells.has(name) ? fallback : NaN);
+	const direction = saved(`${paint}GradientDir`, 0);
+	const turns = saved('RotateGradientWithShape', 1);
 	const wrapped = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 	// Native raster paint uses physical projection. Stroke descriptors retain
 	// normalized angles until the renderer supplies the physical line-width margin.
 	const quarter = Math.round(wrapped / (Math.PI / 2));
 	const orthogonal = Math.abs(wrapped - quarter * (Math.PI / 2)) < 1e-12;
+	const turned =
+		number(cells, 'Angle', 0) !== 0 ||
+		number(cells, 'FlipX', 0) !== 0 ||
+		number(cells, 'FlipY', 0) !== 0;
+	const upright = turned && turns === 0;
 	if (
 		!Number.isFinite(width) ||
 		!Number.isFinite(height) ||
@@ -62,7 +71,8 @@ export function savedShapeGradient(
 		direction < 0 ||
 		direction > 13 ||
 		(paint === 'Line' && direction !== 0) ||
-		number(cells, 'RotateGradientWithShape', NaN) !== 1 ||
+		![0, 1].includes(turns) ||
+		(upright && direction >= 8 && direction !== 13) ||
 		number(cells, 'UseGroupGradient', NaN) !== 0
 	)
 		return reject();
@@ -113,8 +123,45 @@ export function savedShapeGradient(
 							stops,
 						};
 	if (!gradient) return reject();
+	if (upright && paint === 'Fill') placeUpright(gradient, cells, width, height, wrapped);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;
+}
+
+/**
+ * A gradient that does not turn with its shape keeps its direction on the page and spans the upright
+ * box around the turned shape. Its geometry is given in the shape's own coordinates all the same.
+ */
+function placeUpright(
+	gradient: VisioFillGradient,
+	cells: Cells,
+	width: number,
+	height: number,
+	angle: number,
+): void {
+	const turn = number(cells, 'Angle', 0);
+	const cos = Math.cos(turn),
+		sin = Math.sin(turn);
+	const box: [number, number] = [
+		Math.abs(width * cos) + Math.abs(height * sin),
+		Math.abs(width * sin) + Math.abs(height * cos),
+	];
+	const flipX = number(cells, 'FlipX', 0) ? -1 : 1,
+		flipY = number(cells, 'FlipY', 0) ? -1 : 1;
+	const local = ([px, py]: readonly [number, number]): [number, number] => {
+		const x = px - box[0] / 2,
+			y = py - box[1] / 2;
+		return [width / 2 + flipX * (x * cos + y * sin), height / 2 + flipY * (y * cos - x * sin)];
+	};
+	if (gradient.type === 'linear') {
+		const ends = linearGradientEndpoints(...box, (angle * 180 * 60_000) / Math.PI);
+		gradient.start = local(ends.start);
+		gradient.end = local(ends.end);
+	} else if (gradient.type === 'radial' && gradient.coordinateSpace === 'local') {
+		const [x, y] = [gradient.center[0] / width, gradient.center[1] / height];
+		gradient.center = local([x * box[0], y * box[1]]);
+		gradient.radius = Math.hypot(Math.max(x, 1 - x) * box[0], Math.max(y, 1 - y) * box[1]);
+	}
 }
 
 /**

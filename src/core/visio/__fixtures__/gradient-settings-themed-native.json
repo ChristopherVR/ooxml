@@ -1,0 +1,8 @@
+{
+	"theme fill 1": { "direction": 0, "angle": 1.5708, "turns": 0 },
+	"theme fill 2": { "direction": 0, "angle": 1.0472, "turns": 1 },
+	"theme fill 3": { "direction": 0, "angle": 1.0472, "turns": 0 },
+	"theme fill 4": { "direction": 3, "angle": 1.5708, "turns": 1 },
+	"theme fill 5": { "direction": 8, "angle": 1.5708, "turns": 1 },
+	"theme fill 6": { "direction": 13, "angle": 1.5708, "turns": 1 }
+}
