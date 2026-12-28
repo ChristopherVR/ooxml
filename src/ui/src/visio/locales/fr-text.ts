@@ -161,6 +161,12 @@ export const frText: Readonly<Record<string, string>> = {
 		'Le texte que vous saisirez ensuite prendra cette mise en forme.',
 	'This change took too long and was stopped. The drawing is unchanged.':
 		'Cette modification a pris trop de temps et a été arrêtée. Le dessin est inchangé.',
+	'With this change the drawing would be too large to edit here. It is unchanged.':
+		'Avec cette modification, le dessin serait trop volumineux pour être modifié ici. Il est inchangé.',
+	'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.':
+		'Avec cette modification, une page contiendrait plus que les {limit} formes qui peuvent être modifiées ici. Le dessin est inchangé.',
+	'The text you typed is kept: edit the text of its shape again to get it back.':
+		'Le texte saisi est conservé : modifiez à nouveau le texte de sa forme pour le retrouver.',
 	'The text was saved without the format chosen while typing.':
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 	'Select one shape.': 'Sélectionnez une forme.',

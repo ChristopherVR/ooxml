@@ -13,7 +13,9 @@ about 10,000 ordinary shapes.
 Much larger drawings can be edited too: a flowchart of 12,000 shapes with glued connectors, where
 about 4,800 was the most before, or a page of 20,000 plain text shapes, where it was about 8,300.
 Moving a shape, typing or changing a colour on such a page took two to four seconds on our test
-computer, and the browser tab up to 3 GB of memory. Larger drawings open to read only, and say why.
+computer, and the browser tab up to about 3.5 GB of memory. Larger drawings open to read only, and
+say why; a change that would make a drawing too large to edit is refused, and text typed for it is
+kept.
 In the largest that can be edited, changing the order of shapes or grouping them can still be
 refused for its size; the drawing then stays as it was.
 

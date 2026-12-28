@@ -159,6 +159,12 @@ export const deText: Readonly<Record<string, string>> = {
 		'Der als Nächstes eingegebene Text erhält dieses Format.',
 	'This change took too long and was stopped. The drawing is unchanged.':
 		'Diese Änderung hat zu lange gedauert und wurde abgebrochen. Die Zeichnung ist unverändert.',
+	'With this change the drawing would be too large to edit here. It is unchanged.':
+		'Mit dieser Änderung wäre die Zeichnung zu groß, um sie hier zu bearbeiten. Sie ist unverändert.',
+	'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.':
+		'Mit dieser Änderung hätte eine Seite mehr als die {limit} Shapes, die hier bearbeitet werden können. Die Zeichnung ist unverändert.',
+	'The text you typed is kept: edit the text of its shape again to get it back.':
+		'Der eingegebene Text bleibt erhalten: Bearbeiten Sie den Text des Shapes erneut, um ihn zurückzubekommen.',
 	'The text was saved without the format chosen while typing.':
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
 	'Select one shape.': 'Wählen Sie ein Shape aus.',

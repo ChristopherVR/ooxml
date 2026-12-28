@@ -2257,9 +2257,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       edit (`memory-budget.ts`), or 20,000 shapes on one page (`edit-shape-limit.ts`). A flowchart
       of 12,000 shapes with glued connectors and a page of 20,000 plain text shapes can be edited.
       An edit at that size takes two to five seconds, as the page is read, saved and drawn again in
-      full; one that takes over 15 seconds is stopped, and typed text goes back in its box once.
-      The browser frees the old page late: while editing, that flowchart took up to 2.5 GB of
-      memory and the plain page 3.1 GB, and each more tab as much again. Order, group, layer and
+      full; one that takes over 15 seconds is stopped, and one that would take the drawing past
+      these limits is refused; typed text is kept. The browser frees the old page late: while
+      editing, that flowchart took 2.0 to 2.5 GB of memory and the plain page 3.1 to 3.4 GB, and
+      each more tab as much again. Order, group, layer and
       data edits and renaming a page copy the pages and are refused on that flowchart. A page draws
       at most 60,000 groups and paths, 30,000 plain shapes (`render-svg.ts`), and lays out a limited
       amount of text (a page of 8,000 labelled shapes shows about 4,200 of its labels); the status

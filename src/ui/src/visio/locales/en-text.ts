@@ -152,6 +152,12 @@ export const enText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': 'The text you type next takes this format.',
 	'This change took too long and was stopped. The drawing is unchanged.':
 		'This change took too long and was stopped. The drawing is unchanged.',
+	'With this change the drawing would be too large to edit here. It is unchanged.':
+		'With this change the drawing would be too large to edit here. It is unchanged.',
+	'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.':
+		'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.',
+	'The text you typed is kept: edit the text of its shape again to get it back.':
+		'The text you typed is kept: edit the text of its shape again to get it back.',
 	'The text was saved without the format chosen while typing.':
 		'The text was saved without the format chosen while typing.',
 	'Select one shape.': 'Select one shape.',

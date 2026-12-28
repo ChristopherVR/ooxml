@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { editVsdx, parseVsdx, type VisioEdit } from 'ooxml-core/visio';
 import { ViewerController } from './controller';
 import { mountDiagramCanvas } from './building-blocks';
+import { TYPED_TEXT_KEPT } from './kept-text';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 
 afterEach(() => {
@@ -9,8 +10,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function surface(options: { gate?: Promise<void>; fail?: Error } = {}) {
-	const bytes = await createVsdxFixture('Movable');
+async function surface(options: { gate?: Promise<void>; fail?: Error | undefined } = {}) {
+	const second = { type: 'create-rectangle', pageId: '1', shapeId: '2' } as const;
+	const { bytes } = await editVsdx(await createVsdxFixture('Movable'), [
+		{ ...second, x: 5, y: 5, width: 1, height: 1 },
+	]);
 	const edits: VisioEdit[][] = [];
 	const controller = new ViewerController(
 		parseVsdx,
@@ -42,7 +46,8 @@ async function surface(options: { gate?: Promise<void>; fail?: Error } = {}) {
 		input.value = text;
 		return input;
 	};
-	return { controller, viewport, edits, stop, type };
+	const said = () => host.shadowRoot!.querySelector('[role="status"]')!.textContent;
+	return { controller, viewport, edits, stop, type, said };
 }
 
 it('reports no draft when nothing is being typed', async () => {
@@ -129,26 +134,76 @@ it('returns the rejected text when the editor refuses the draft', async () => {
 	ui.controller.destroy();
 });
 
-it('puts text back in its box when the edit was too much for the drawing', async () => {
+describe('text of an edit that was too much for the drawing', () => {
 	const fail = Object.assign(new Error('This change took too long.'), { code: 'LIMIT_RUNTIME' });
-	const ui = await surface({ fail });
-	const box = () => ui.viewport.querySelector<HTMLTextAreaElement>('textarea.inline-text');
-	ui.type('A long story');
-	// Clicking elsewhere saves, and the refusal comes when nothing is selected any more.
-	ui.controller.selectShapes([]);
-	await vi.waitFor(() => expect(box()?.value).toBe('A long story'));
-	expect(ui.edits).toHaveLength(1);
-	expect(ui.controller.state.selectedShape?.id).toBe('1');
-	expect(ui.controller.state.edit.canUndo).toBe(false);
-	// It is offered again once; text refused twice ends as any refused text does.
-	expect(await ui.controller.commitTextEdit()).toMatchObject({
-		status: 'refused',
-		text: 'A long story',
+	/** A surface whose edits wait for `refuse()`, with text typed in shape 1 and saved by Esc. */
+	async function waiting() {
+		let refuse!: () => void;
+		const options: Parameters<typeof surface>[0] = {
+			gate: new Promise<void>((resolve) => (refuse = resolve)),
+			fail,
+		};
+		const ui = await surface(options);
+		const box = () => ui.viewport.querySelector<HTMLTextAreaElement>('textarea.inline-text');
+		const save = () =>
+			box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		ui.type('A long story');
+		save();
+		expect(box()).toBeNull();
+		return { ...ui, options, refuse, box, save, end: () => (ui.stop(), ui.controller.destroy()) };
+	}
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+	it('goes back in its box, also when the canvas was clicked', async () => {
+		const ui = await waiting();
+		ui.controller.selectShapes([]);
+		ui.refuse();
+		await vi.waitFor(() => expect(ui.box()?.value).toBe('A long story'));
+		expect(ui.edits).toHaveLength(1);
+		expect(ui.controller.state.selectedShape?.id).toBe('1');
+		expect(ui.controller.state.edit.canUndo).toBe(false);
+		// Refused again, it is kept for the next time instead of opening over and over.
+		expect(await ui.controller.commitTextEdit()).toMatchObject({
+			status: 'refused',
+			text: 'A long story',
+		});
+		expect(ui.edits).toHaveLength(2);
+		expect(ui.box()).toBeNull();
+		expect(ui.said()).toBe(`This change took too long. ${TYPED_TEXT_KEPT}`);
+		ui.end();
 	});
-	expect(ui.edits).toHaveLength(2);
-	expect(box()).toBeNull();
-	ui.stop();
-	ui.controller.destroy();
+
+	it('takes no focus from a field used meanwhile, and comes back when it is asked for', async () => {
+		const ui = await waiting();
+		const find = document.createElement('input');
+		document.body.append(find);
+		find.focus();
+		ui.refuse();
+		await settle();
+		expect(ui.box()).toBeNull();
+		expect(document.activeElement).toBe(find);
+		expect(ui.said()).toBe(`This change took too long. ${TYPED_TEXT_KEPT}`);
+		ui.viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+		expect(ui.box()?.value).toBe('A long story');
+		// Stored at last, it is not offered again.
+		ui.options!.fail = undefined;
+		ui.save();
+		await vi.waitFor(() => expect(ui.controller.state.edit.canUndo).toBe(true));
+		await ui.controller.undo();
+		ui.viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
+		expect(ui.box()?.value).toBe('Movable');
+		ui.end();
+	});
+
+	it('leaves another shape selected', async () => {
+		const ui = await waiting();
+		ui.controller.selectShape({ id: '2', name: '' });
+		ui.refuse();
+		await settle();
+		expect(ui.box()).toBeNull();
+		expect(ui.controller.state.selectedShape?.id).toBe('2');
+		ui.end();
+	});
 });
 
 it('refuses with the draft when permission was withdrawn', async () => {

@@ -156,6 +156,12 @@ export const esText: Readonly<Record<string, string>> = {
 		'El texto que escriba a continuación tendrá este formato.',
 	'This change took too long and was stopped. The drawing is unchanged.':
 		'Este cambio tardó demasiado y se detuvo. El dibujo no ha cambiado.',
+	'With this change the drawing would be too large to edit here. It is unchanged.':
+		'Con este cambio el dibujo sería demasiado grande para editarlo aquí. No ha cambiado.',
+	'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.':
+		'Con este cambio una página tendría más de las {limit} formas que se pueden editar aquí. El dibujo no ha cambiado.',
+	'The text you typed is kept: edit the text of its shape again to get it back.':
+		'El texto que escribió se conserva: vuelva a editar el texto de su forma para recuperarlo.',
 	'The text was saved without the format chosen while typing.':
 		'El texto se guardó sin el formato elegido al escribir.',
 	'Select one shape.': 'Seleccione una forma.',

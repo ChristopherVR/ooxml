@@ -1826,8 +1826,8 @@ export class ViewerController {
 						}),
 					}
 				: patch;
-		// A drawing too large to edit opens read-only, and one that an edit grew past the limit
-		// turns read-only with it.
+		// A drawing too large to edit opens read-only, and one that others grew past the limit
+		// turns read-only with it; an edit made here that would do so is refused.
 		if (change.document !== undefined && !!editSizeLimit(change.document) !== this.#sizeReadOnly) {
 			this.#sizeReadOnly = !this.#sizeReadOnly;
 			change = { ...change, canEdit: this.#editPermitted() };

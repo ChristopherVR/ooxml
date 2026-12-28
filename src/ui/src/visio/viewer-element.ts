@@ -122,6 +122,8 @@ import {
 	TYPED_FORMAT_REFUSED,
 	type ViewerInlineText,
 } from './viewer-inline-text';
+import { TYPED_TEXT_KEPT } from './kept-text';
+import { isEditTooLarge } from './edit-shape-limit';
 import { createCanvasEditing } from './canvas-editing';
 import { ViewerChrome, viewerChromeTemplate } from './viewer-chrome';
 import { ViewerCanvas } from './viewer-canvas';
@@ -357,6 +359,8 @@ export class VisioViewerElement extends BaseElement {
 	#viewport: HTMLDivElement;
 	#zoomSlider: HTMLElement & { value: number; disabled: boolean };
 	#announcement: string | undefined;
+	/** The refused edit whose announcement says more than its error: that typed text is kept. */
+	#keptFor: unknown;
 	#commands: ViewerCommands;
 	#presentation: ViewerPresentation;
 	#lineEndpoints: ViewerLineEndpoints;
@@ -1662,9 +1666,14 @@ export class VisioViewerElement extends BaseElement {
 	}
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {
-		this.#announcement = TRANSLATED_MESSAGES.has(message)
-			? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
-			: message;
+		const say = (text: string) => translateRibbonText(normalizeVisioLocale(this.#locale()), text);
+		const kept = message.endsWith(TYPED_TEXT_KEPT);
+		this.#keptFor = kept ? this.controller.state.edit.error : undefined;
+		this.#announcement = kept
+			? `${say(message.slice(0, -TYPED_TEXT_KEPT.length).trimEnd())} ${say(TYPED_TEXT_KEPT)}`
+			: TRANSLATED_MESSAGES.has(message) || isEditTooLarge(message)
+				? say(message)
+				: message;
 		this.#status.textContent = this.#announcement;
 	}
 	/**
@@ -1981,7 +1990,7 @@ export class VisioViewerElement extends BaseElement {
 				? 'Updating diagram…'
 				: ((state.error &&
 						translateRibbonText(normalizeVisioLocale(this.#locale()), state.error.message)) ??
-					(state.edit.error
+					(state.edit.error && !(this.#announcement && this.#keptFor === state.edit.error)
 						? translateRibbonText(
 								normalizeVisioLocale(this.#locale()),
 								`Edit rejected: ${editErrorMessage(state.edit.error)}`,
