@@ -248,9 +248,7 @@ export function readRtfBody(bytes: Uint8Array, attached: readonly RtfPlacedFile[
 	if (!html) return { text };
 	const omitted: string[] = [];
 	if (writer.pictures.omitted)
-		omitted.push(
-			'Pictures in the RTF body that are not PNG, JPEG, EMF or WMF, or are too large, are not shown.',
-		);
+		omitted.push('Unsupported, damaged or oversized pictures in the RTF body are not shown.');
 	if (writer.drawings)
 		omitted.push(
 			'Drawings and embedded objects in the RTF body are not shown, or only by their picture.',

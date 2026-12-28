@@ -4,7 +4,7 @@ import { exportEmailHtml } from './html-export';
 import { parseMsg } from './msg';
 import { exportEmailPdf } from './pdf-export';
 import { rtfBody } from './rtf-body';
-import { htmlMessage } from './test-support/pdf-print';
+import { htmlMessage, printHtml } from './test-support/pdf-print';
 import { WMF } from './test-support/metafiles';
 import { bitmapEmf } from '../drawingml/test-support/bitmap-emf';
 import { buildMsg, compressRtfLiterals, type MsgProp } from './test-support/msg-builder';
@@ -44,7 +44,22 @@ describe('pictures in an RTF body', () => {
 		}
 	});
 
-	it('puts a note where a bitmap or a damaged picture is', () => {
+	it('prints a binary DIB at its requested size and keeps it in HTML', async () => {
+		const dib = atob(
+			'Qk0+AAAAAAAAADYAAAAoAAAAAgAAAAEAAAABABgAAAAAAAgAAADEDgAAxA4AAAAAAAAAAAAAAAD/AAD/AAA=',
+		).slice(14);
+		const { html, omitted } = read(
+			`{\\pict\\dibitmap0\\picwgoal1440\\pichgoal720\\bin${dib.length} ${dib}}\\par`,
+		);
+		expect(omitted).toBeUndefined();
+		expect((await exportEmailHtml(htmlMessage(html!))).html).toContain('data:image/bmp;base64,Qk');
+		const { page, result } = await printHtml(html!);
+		expect(result.report.omitted).toEqual([]);
+		expect(page.images).toHaveLength(1);
+		expect(page.images[0]).toMatchObject({ width: 72, height: 36 });
+	});
+
+	it('puts a note where a damaged picture is', () => {
 		for (const picture of [
 			'\\dibitmap0 0102',
 			'\\wmetafile8 0102',

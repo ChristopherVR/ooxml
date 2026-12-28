@@ -15,6 +15,8 @@ import { PptxHandler } from '../../PptxHandler';
 import type { PptxSlide } from '../../types';
 import { decodeGifFirstFrame } from '../../utils/gif-decode';
 import { decodePngDimensions, encodePng } from '../../utils/png-encoder';
+import { parsePictures } from '../pictures';
+import { OA } from '../record-types';
 import { bytesToPicture, sniffImageFormat } from './picture-encode';
 import { resolvePictureSources } from './picture-resolve';
 
@@ -68,11 +70,20 @@ describe('sniffImageFormat', () => {
 });
 
 describe('bytesToPicture', () => {
-	it('strips a BMP file header into a packed DIB', () => {
+	it('strips a BMP file header into a packed DIB and restores it on import', async () => {
 		const bmp = makeBmp();
 		const picture = bytesToPicture(bmp)!;
 		expect(picture.extension).toBe('dib');
 		expect(Array.from(picture.bytes)).toStrictEqual(Array.from(bmp.subarray(14)));
+		// OfficeArtBlipDIB: record header, one 16-byte UID, tag, packed bitmap.
+		const stream = new Uint8Array(25 + picture.bytes.length);
+		const header = new DataView(stream.buffer);
+		header.setUint16(0, 0x7a8 << 4, true);
+		header.setUint16(2, OA.BlipDib, true);
+		header.setUint32(4, stream.length - 8, true);
+		stream[24] = 0xff;
+		stream.set(picture.bytes, 25);
+		expect(await parsePictures(stream)).toEqual([{ extension: 'bmp', bytes: bmp }]);
 	});
 
 	it('re-encodes a GIF as a PNG of the same size', async () => {

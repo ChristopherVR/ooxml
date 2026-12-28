@@ -133,10 +133,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
       GIF, supported BMP and TIFF, EMF and WMF (web pictures are never fetched). TIFF pages after
       the first and BMP and TIFF inside SVG are skipped. An ordinary RTF `.msg` body keeps its paragraph and
-      character formatting, PNG, JPEG, EMF and WMF pictures and its tables with cell borders and
+      character formatting, PNG, JPEG, supported Windows bitmaps, EMF and WMF pictures and its tables with cell borders and
       merged cells (evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`,
-      `email/email-metafiles.test.ts`); nested tables' columns and bitmap (`\dibitmap`) pictures
-      stay open. Invitations and
+      `email/email-metafiles.test.ts`); nested tables' columns, RLE-compressed bitmaps and
+      Macintosh pictures stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
       `email/msg-calendar.test.ts`); a series' changed, added and

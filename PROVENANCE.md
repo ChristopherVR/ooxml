@@ -1,5 +1,12 @@
 # Provenance
 
+## Packed Windows bitmaps
+
+`src/core/drawingml/dib-to-bmp.ts` extracts the BMP wrapper from
+`src/core/pptx/core/ppt/pictures.ts` in `ChristopherVR/ooxml` at `3933a88e36`.
+It checks pixel offsets before writing them and counts the fourth mask for alpha bitfields.
+Word and e-mail now use it when reading RTF `\dibitmap` pictures.
+
 ## Compound DrawingML lines
 
 `src/core/drawingml/compound-line.ts` and its tests extract the stroke widths and offsets from

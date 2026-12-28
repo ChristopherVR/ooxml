@@ -11,7 +11,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** E-mail PDF export prints supported BMP pictures and the first image of a TIFF
       from `cid:` and `data:` in the body or as an appended attachment page. Damaged inline
       files stay listed. `email/pdf-bitmap.test.ts` reads back the PDF pixels and checks the
-      attachment list and separate pages. RTF `\dibitmap` remains open.
+      attachment list and separate pages.
+
+- [x] **P2** Word and e-mail import uncompressed Windows `\dibitmap` pictures from RTF.
+      `docx/load/rtf-bitmap.test.ts` checks palette colours and size after DOCX save and reload,
+      plus damaged data. `email/rtf-picture.test.ts` checks a binary picture in HTML and PDF.
 
 - [x] **P1** Spelling and grammar are marked while people type, with a host's proofing services
       (`customization.proofing` with `asYouType`), in Word and in PowerPoint's five viewers: a wavy

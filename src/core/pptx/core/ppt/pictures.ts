@@ -13,6 +13,7 @@
  * @module ppt/pictures
  */
 
+import { dibToBmp } from '../../../drawingml/dib-to-bmp';
 import { inflateZlib } from './deflate-utils';
 import type { PptPictureData } from './ppt-model';
 import { iterateRecords, readRecord } from './record-stream';
@@ -36,34 +37,6 @@ const BLIP_TYPES: ReadonlyMap<number, BlipInfo> = new Map([
 	[OA.BlipTiff, { extension: 'tiff', isMetafile: false, singleUidInstance: 0x6e4 }],
 	[OA.BlipJpegCmyk, { extension: 'jpg', isMetafile: false, singleUidInstance: 0x6e2 }],
 ]);
-
-/** Wrap a raw DIB (BITMAPINFOHEADER + data) into a BMP file. */
-function dibToBmp(dib: Uint8Array): Uint8Array {
-	if (dib.length < 40) {
-		return dib;
-	}
-	const view = new DataView(dib.buffer, dib.byteOffset, dib.byteLength);
-	const headerSize = view.getUint32(0, true);
-	const bitCount = view.getUint16(14, true);
-	const compression = view.getUint32(16, true);
-	const clrUsed = view.getUint32(32, true);
-	let paletteEntries = clrUsed;
-	if (paletteEntries === 0 && bitCount <= 8) {
-		paletteEntries = 1 << bitCount;
-	}
-	let offBits = 14 + headerSize + paletteEntries * 4;
-	if (compression === 3 && headerSize === 40) {
-		offBits += 12; // BI_BITFIELDS masks
-	}
-	const out = new Uint8Array(14 + dib.length);
-	const outView = new DataView(out.buffer);
-	out[0] = 0x42; // 'B'
-	out[1] = 0x4d; // 'M'
-	outView.setUint32(2, out.length, true);
-	outView.setUint32(10, offBits, true);
-	out.set(dib, 14);
-	return out;
-}
 
 /**
  * Re-add the 22-byte placeable ("Aldus") header a WMF BLIP stores without
@@ -134,7 +107,7 @@ async function decodeBlip(
 	}
 	const payload = data.subarray(cursor, end);
 	if (rec.recType === OA.BlipDib) {
-		return { extension: 'bmp', bytes: dibToBmp(payload) };
+		return { extension: 'bmp', bytes: dibToBmp(payload) ?? payload };
 	}
 	return { extension: info.extension, bytes: payload.slice() };
 }
