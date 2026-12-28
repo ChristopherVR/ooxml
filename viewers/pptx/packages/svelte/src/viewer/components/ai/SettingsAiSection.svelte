@@ -7,7 +7,11 @@
 	import Bug from '@lucide/svelte/icons/bug';
 	import Download from '@lucide/svelte/icons/download';
 	import { downloadBlob } from 'ooxml-ui/pptx';
-	import { collectStoredChats, createChatHistoryStore, exportAiChatLogs } from 'ooxml-ui/pptx/ai/host';
+	import {
+		collectStoredChats,
+		createChatHistoryStore,
+		exportAiChatLogs,
+	} from 'ooxml-ui/pptx/ai/host';
 	import type { AiLogFormat, PptxAiChatStore } from 'ooxml-ui/pptx/ai/host';
 	import { untrack } from 'svelte';
 
@@ -118,9 +122,14 @@
 		align-items: flex-start;
 		gap: 8px;
 		padding: 12px;
-		border: 1px solid color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
+		border: 1px solid
+			color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
 		border-radius: 8px;
-		background: color-mix(in srgb, var(--pptx-muted, var(--office-surface, #f3f4f6)) 30%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-muted, var(--office-surface, #f3f4f6)) 30%,
+			transparent
+		);
 	}
 
 	:global(.pptx-svelte-ai-settings-ic) {

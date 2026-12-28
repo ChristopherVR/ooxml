@@ -1,15 +1,4 @@
 <script lang="ts">
-	/**
-	 * ChartUserShapeSection: "Chart overlay shapes" section (`c:userShapes`
-	 * drawing overlay), mirroring React's `inspector/ChartUserShapeOptions.tsx`.
-	 *
-	 * Lists existing overlay shapes as an indented tree (a `grpSp`'s grouped
-	 * children included, W2-F), adds a default text box, deletes any row, and
-	 * edits a `sp`/`cxnSp` row's text/fill/line, a `pic` row's alt text, and
-	 * any non-group row's position/size. Pure view over `pptx-viewer-shared`'s
-	 * `chart-user-shape-edit`/`chart-user-shape-tree` helpers.
-	 */
-	import type { PptxChartData } from 'pptx-viewer-core';
 	import {
 		createDefaultChartUserShape,
 		createDefaultChartUserShapeGroupChild,
@@ -25,6 +14,17 @@
 		withChartUserShapeRowUpdated,
 	} from 'ooxml-ui/pptx';
 	import type { ChartUserShapeRowPatch } from 'ooxml-ui/pptx';
+	/**
+	 * ChartUserShapeSection: "Chart overlay shapes" section (`c:userShapes`
+	 * drawing overlay), mirroring React's `inspector/ChartUserShapeOptions.tsx`.
+	 *
+	 * Lists existing overlay shapes as an indented tree (a `grpSp`'s grouped
+	 * children included, W2-F), adds a default text box, deletes any row, and
+	 * edits a `sp`/`cxnSp` row's text/fill/line, a `pic` row's alt text, and
+	 * any non-group row's position/size. Pure view over `pptx-viewer-shared`'s
+	 * `chart-user-shape-edit`/`chart-user-shape-tree` helpers.
+	 */
+	import type { PptxChartData } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import ChartUserShapePositionFields from './ChartUserShapePositionFields.svelte';
@@ -47,7 +47,9 @@
 	}
 
 	function addTextBox(): void {
-		onpatch({ userShapes: withChartUserShapeAdded(data.userShapes, createDefaultChartUserShape()) });
+		onpatch({
+			userShapes: withChartUserShapeAdded(data.userShapes, createDefaultChartUserShape()),
+		});
 	}
 
 	function removeRow(path: number[]): void {
@@ -62,7 +64,10 @@
 		onpatch({ userShapes: withChartUserShapeRowTextUpdated(data.userShapes, path, text) });
 	}
 
-	function updateBox(path: number[], box: { from: { x: number; y: number }; to: { x: number; y: number } }): void {
+	function updateBox(
+		path: number[],
+		box: { from: { x: number; y: number }; to: { x: number; y: number } },
+	): void {
 		onpatch({ userShapes: withChartUserShapeRowChartBoxUpdated(data.userShapes, path, box) });
 	}
 

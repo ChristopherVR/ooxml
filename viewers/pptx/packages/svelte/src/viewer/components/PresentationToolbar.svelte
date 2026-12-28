@@ -166,11 +166,23 @@
 	onclick={stop}
 	onpointerdown={stop}
 >
-	<pptx-ui-present-toolbar state={view} onpresent-toolbar-request={request}
+	<pptx-ui-present-toolbar
+		state={view}
+		onpresent-toolbar-request={request}
 	></pptx-ui-present-toolbar>
 </div>
 
 <style>
-	.pptx-svelte-present-wrapper { position: absolute; bottom: var(--pptx-pt-bottom); left: 50%; z-index: var(--pptx-pt-z); transform: translateX(-50%); transition: opacity var(--pptx-pt-fade) ease; }
-	.pptx-svelte-present-wrapper.hidden { opacity: 0; pointer-events: none; }
+	.pptx-svelte-present-wrapper {
+		position: absolute;
+		bottom: var(--pptx-pt-bottom);
+		left: 50%;
+		z-index: var(--pptx-pt-z);
+		transform: translateX(-50%);
+		transition: opacity var(--pptx-pt-fade) ease;
+	}
+	.pptx-svelte-present-wrapper.hidden {
+		opacity: 0;
+		pointer-events: none;
+	}
 </style>

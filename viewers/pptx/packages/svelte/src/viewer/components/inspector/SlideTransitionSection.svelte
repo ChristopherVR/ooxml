@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		SLIDE_TRANSITION_OPTIONS,
+		TRANSITION_MORPH_OPTIONS,
+		TRANSITION_ORIENTATION_TYPES,
+		TRANSITION_SPEED_OPTIONS,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * SlideTransitionSection: the active slide's transition settings, mirroring
 	 * React's `inspector/SlideTransitionSection.tsx` (reached there through
@@ -21,12 +27,6 @@
 		TRANSITION_THRUBLK_TYPES,
 		TRANSITION_VALID_DIRECTIONS,
 	} from 'pptx-viewer-core';
-	import {
-		SLIDE_TRANSITION_OPTIONS,
-		TRANSITION_MORPH_OPTIONS,
-		TRANSITION_ORIENTATION_TYPES,
-		TRANSITION_SPEED_OPTIONS,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -58,10 +58,17 @@
 			return;
 		}
 		const next: PptxSlideTransition = { type: 'none', ...slide.transition, ...updates };
-		editor.commitSlides(editor.slides.map((s, i) => (i === index ? { ...s, transition: next } : s)));
+		editor.commitSlides(
+			editor.slides.map((s, i) => (i === index ? { ...s, transition: next } : s)),
+		);
 	}
 
-	function commitNumber(raw: string, min: number, max: number, apply: (value: number) => void): void {
+	function commitNumber(
+		raw: string,
+		min: number,
+		max: number,
+		apply: (value: number) => void,
+	): void {
 		const value = Number(raw);
 		if (Number.isFinite(value)) {
 			apply(Math.max(min, Math.min(max, Math.round(value))));
@@ -78,7 +85,8 @@
 				disabled={!canEdit}
 				value={transitionType}
 				onchange={(event) =>
-					patch({ type: event.currentTarget.value as NonNullable<PptxSlideTransition['type']> })}
+					patch({ type: event.currentTarget.value as NonNullable<PptxSlideTransition['type']> })
+				}
 			>
 				{#each SLIDE_TRANSITION_OPTIONS as option (option.value)}
 					<option value={option.value}>{t(option.i18nKey)}</option>
@@ -129,8 +137,9 @@
 							type="button"
 							disabled={!canEdit}
 							aria-pressed={(transition?.pattern ?? patternOptions[0]) === pattern}
-							class:pptx-svelte-transition-orient-active={(transition?.pattern ??
-								patternOptions[0]) === pattern}
+							class:pptx-svelte-transition-orient-active={
+								(transition?.pattern ?? patternOptions[0]) === pattern
+							}
 							onclick={() => patch({ pattern })}
 						>
 							{t(`pptx.transition.pattern.${pattern}`)}
@@ -161,7 +170,8 @@
 					disabled={!canEdit}
 					value={transition?.spokes ?? 4}
 					onchange={(event) =>
-						commitNumber(event.currentTarget.value, 1, 8, (spokes) => patch({ spokes }))}
+						commitNumber(event.currentTarget.value, 1, 8, (spokes) => patch({ spokes }))
+					}
 				/>
 			</label>
 		{/if}
@@ -175,7 +185,8 @@
 				disabled={!canEdit}
 				value={Math.round(transition?.durationMs || 320)}
 				onchange={(event) =>
-					commitNumber(event.currentTarget.value, 0, 10000, (durationMs) => patch({ durationMs }))}
+					commitNumber(event.currentTarget.value, 0, 10000, (durationMs) => patch({ durationMs }))
+				}
 			/>
 		</label>
 
@@ -186,7 +197,8 @@
 				disabled={!canEdit}
 				value={transition?.speed ?? 'fast'}
 				onchange={(event) =>
-					patch({ speed: event.currentTarget.value as NonNullable<PptxSlideTransition['speed']> })}
+					patch({ speed: event.currentTarget.value as NonNullable<PptxSlideTransition['speed']> })
+				}
 			>
 				{#each TRANSITION_SPEED_OPTIONS as option (option.value)}
 					<option value={option.value}>{t(option.i18nKey)}</option>
@@ -206,7 +218,8 @@
 							morphOption: event.currentTarget.value as NonNullable<
 								PptxSlideTransition['morphOption']
 							>,
-						})}
+						})
+					}
 				>
 					{#each TRANSITION_MORPH_OPTIONS as option (option.value)}
 						<option value={option.value}>{t(option.i18nKey)}</option>

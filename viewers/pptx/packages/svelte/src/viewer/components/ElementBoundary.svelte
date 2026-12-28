@@ -1,4 +1,12 @@
 <script lang="ts">
+	import {
+		elementRenderErrorContext,
+		elementRenderRetryKey,
+		reportElementRenderError,
+		shouldRetryElementRender,
+	} from 'ooxml-ui/pptx';
+	import type { ElementRenderRetryKey } from 'ooxml-ui/pptx';
+	import type { PptxElement } from 'pptx-viewer-core';
 	/**
 	 * ElementBoundary: omits one slide element whose render or effect throws, so its neighbours,
 	 * the slide and the viewer stay (a Svelte 5 `<svelte:boundary>` around the element). The host
@@ -7,14 +15,6 @@
 	 * object does not. Event handler errors are not caught, as in React's boundaries.
 	 */
 	import type { Snippet } from 'svelte';
-	import type { PptxElement } from 'pptx-viewer-core';
-	import {
-		elementRenderErrorContext,
-		elementRenderRetryKey,
-		reportElementRenderError,
-		shouldRetryElementRender,
-	} from 'ooxml-ui/pptx';
-	import type { ElementRenderRetryKey } from 'ooxml-ui/pptx';
 
 	import { getElementRenderErrorScope } from '../state/element-render-errors';
 
@@ -30,7 +30,11 @@
 		failed = elementRenderRetryKey(element);
 		reset = retry;
 		const { slideId, onElementRenderError } = scope();
-		reportElementRenderError(onElementRenderError, error, elementRenderErrorContext(element, slideId));
+		reportElementRenderError(
+			onElementRenderError,
+			error,
+			elementRenderErrorContext(element, slideId),
+		);
 	}
 
 	// A replacement object (or a changed id) tries the element again.

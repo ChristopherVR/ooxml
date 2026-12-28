@@ -15,16 +15,9 @@
 	 * without a selection, so the host only adds `<AnimationPanel {editor} />`.
 	 */
 	import Play from '@lucide/svelte/icons/play';
-	import type {
-		PptxAfterAnimationAction,
-		PptxAnimationDirection,
-		PptxAnimationPreset,
-		PptxAnimationSequence,
-		PptxElementAnimation,
-	} from 'pptx-viewer-core';
 	import {
 		ANIMATION_DIRECTION_LABEL_KEYS,
-	getAfterAnimationState,
+		getAfterAnimationState,
 		animationFor,
 		applyMotionPathPreset,
 		clearMotionPath,
@@ -44,6 +37,13 @@
 		setSequence,
 		showDirectionPicker,
 	} from 'ooxml-ui/pptx';
+	import type {
+		PptxAfterAnimationAction,
+		PptxAnimationDirection,
+		PptxAnimationPreset,
+		PptxAnimationSequence,
+		PptxElementAnimation,
+	} from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -80,11 +80,13 @@
 	const showDirection = $derived(el ? showDirectionPicker(anims, el.id) : false);
 	// Only the directions PowerPoint has a variant for (shared catalogue).
 	const directionValues = $derived(el ? directionValuesFor(anims, el.id) : []);
-	const directionOptions = $derived(directionValues.map((value) => ({
-		value,
-		labelKey: ANIMATION_DIRECTION_LABEL_KEYS[value],
-		glyph: PANEL_DIRECTION_OPTIONS.find((option) => option.value === value)?.glyph,
-	})));
+	const directionOptions = $derived(
+		directionValues.map((value) => ({
+			value,
+			labelKey: ANIMATION_DIRECTION_LABEL_KEYS[value],
+			glyph: PANEL_DIRECTION_OPTIONS.find((option) => option.value === value)?.glyph,
+		})),
+	);
 	const activeDirection = $derived(effectiveDirection(anim, directionValues));
 	const canEdit = $derived(editor.editable);
 	const soundState = $derived(el ? getEffectSoundState(anims, el.id) : { hasSound: false });
@@ -180,25 +182,49 @@
 
 		<label>
 			<span>{t('pptx.animation.entrance')}</span>
-			<pptx-ui-select aria-label={t('pptx.animation.entrance')} class="pptx-svelte-animp-entrance" disabled={!canEdit} value={anim?.entrance ?? 'none'} onchange={(e) => onEffect('entrance', e.currentTarget.value)}>
+			<pptx-ui-select
+				aria-label={t('pptx.animation.entrance')}
+				class="pptx-svelte-animp-entrance"
+				disabled={!canEdit}
+				value={anim?.entrance ?? 'none'}
+				onchange={(e) => onEffect('entrance', e.currentTarget.value)}
+			>
 				<option value="none">{t('pptx.animation.none')}</option>
-				{#each PANEL_ENTRANCE_PRESETS as preset (preset)}<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>{/each}
+				{#each PANEL_ENTRANCE_PRESETS as preset (preset)}
+					<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>
+				{/each}
 			</pptx-ui-select>
 		</label>
 
 		<label>
 			<span>{t('pptx.animation.emphasis')}</span>
-			<pptx-ui-select aria-label={t('pptx.animation.emphasis')} class="pptx-svelte-animp-emphasis" disabled={!canEdit} value={anim?.emphasis ?? 'none'} onchange={(e) => onEffect('emphasis', e.currentTarget.value)}>
+			<pptx-ui-select
+				aria-label={t('pptx.animation.emphasis')}
+				class="pptx-svelte-animp-emphasis"
+				disabled={!canEdit}
+				value={anim?.emphasis ?? 'none'}
+				onchange={(e) => onEffect('emphasis', e.currentTarget.value)}
+			>
 				<option value="none">{t('pptx.animation.none')}</option>
-				{#each PANEL_EMPHASIS_PRESETS as preset (preset)}<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>{/each}
+				{#each PANEL_EMPHASIS_PRESETS as preset (preset)}
+					<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>
+				{/each}
 			</pptx-ui-select>
 		</label>
 
 		<label>
 			<span>{t('pptx.animation.exit')}</span>
-			<pptx-ui-select aria-label={t('pptx.animation.exit')} class="pptx-svelte-animp-exit" disabled={!canEdit} value={anim?.exit ?? 'none'} onchange={(e) => onEffect('exit', e.currentTarget.value)}>
+			<pptx-ui-select
+				aria-label={t('pptx.animation.exit')}
+				class="pptx-svelte-animp-exit"
+				disabled={!canEdit}
+				value={anim?.exit ?? 'none'}
+				onchange={(e) => onEffect('exit', e.currentTarget.value)}
+			>
 				<option value="none">{t('pptx.animation.none')}</option>
-				{#each PANEL_EXIT_PRESETS as preset (preset)}<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>{/each}
+				{#each PANEL_EXIT_PRESETS as preset (preset)}
+					<option value={preset}>{t(`pptx.animation.preset.${preset}`)}</option>
+				{/each}
 			</pptx-ui-select>
 		</label>
 
@@ -218,8 +244,12 @@
 								class:is-active={activeDirection === option.value}
 								title={t(option.labelKey)}
 								aria-label={t(option.labelKey)}
-								onclick={() => el && commit(setDirection(anims, el.id, option.value as PptxAnimationDirection))}
-							>{option.glyph ?? t(option.labelKey)}</button>
+								onclick={() =>
+									el && commit(setDirection(anims, el.id, option.value as PptxAnimationDirection))
+								}
+							>
+								{option.glyph ?? t(option.labelKey)}
+							</button>
 						{/each}
 					</div>
 				</div>
@@ -227,34 +257,43 @@
 
 			<label>
 				<span>{t('pptx.animation.sequence')}</span>
-				<pptx-ui-select aria-label={t('pptx.animation.sequence')} class="pptx-svelte-animp-sequence" disabled={!canEdit} value={anim?.sequence ?? 'asOne'} onchange={(e) => el && commit(setSequence(anims, el.id, e.currentTarget.value as PptxAnimationSequence))}>
-					{#each PANEL_SEQUENCE_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}
+				<pptx-ui-select
+					aria-label={t('pptx.animation.sequence')}
+					class="pptx-svelte-animp-sequence"
+					disabled={!canEdit}
+					value={anim?.sequence ?? 'asOne'}
+					onchange={(e) =>
+						el && commit(setSequence(anims, el.id, e.currentTarget.value as PptxAnimationSequence))
+					}
+				>
+					{#each PANEL_SEQUENCE_OPTIONS as option (option.value)}
+						<option value={option.value}>{t(option.labelKey)}</option>
+					{/each}
 				</pptx-ui-select>
 			</label>
 
 			<EffectSoundRow
-			{soundState}
-			{canEdit}
-			onpick={onEffectSoundPick}
-			onpickstock={onEffectStockSoundPick}
-		/>
-
+				{soundState}
+				{canEdit}
+				onpick={onEffectSoundPick}
+				onpickstock={onEffectStockSoundPick}
+			/>
 
 			<AnimationTimingFields {editor} />
 		{/if}
 
 		{#if hasAnim || anim?.nativeAfterAnimation}
-<AfterAnimationRow
+			<AfterAnimationRow
 				action={getAfterAnimationState(anim).action}
 				color={getAfterAnimationState(anim).color}
-			showColor={getAfterAnimationState(anim).showColor}
+				showColor={getAfterAnimationState(anim).showColor}
 				{canEdit}
 				onaction={onAfterAnimationChange}
 				oncolor={onAfterAnimationColorChange}
 			/>
-{/if}
-<AnimationTimelineSection {editor} selectedElementId={el.id} />
-<pptx-ui-animation-effect-rows></pptx-ui-animation-effect-rows>
+		{/if}
+		<AnimationTimelineSection {editor} selectedElementId={el.id} />
+		<pptx-ui-animation-effect-rows></pptx-ui-animation-effect-rows>
 	</div>
 {:else}
 	<pptx-ui-animation-effect-rows all=""></pptx-ui-animation-effect-rows>
@@ -351,7 +390,11 @@
 
 	.pptx-svelte-animp-direction-row button.is-active {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 20%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 20%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 

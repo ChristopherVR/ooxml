@@ -76,8 +76,7 @@ Pour les grands modèles de document immuables, utilisez `shallowRef`/`markRaw` 
 Svelte utilise des props de rappel natives via `events`. Son composant exporte `load`, `fit` et `getHandle`, afin que le handle typé complet soit accessible sans exposer le DOM privé :
 
 ```svelte
-<VisioViewer bind:this={viewer} document={diagram}
-  events={{ 'document-error': reportError }} />
+<VisioViewer bind:this={viewer} document={diagram} events={{ 'document-error': reportError }} />
 ```
 
 Solid fournit un rappel de ref qui reçoit le handle au montage et `undefined` au démontage ou au remplacement de la ref :

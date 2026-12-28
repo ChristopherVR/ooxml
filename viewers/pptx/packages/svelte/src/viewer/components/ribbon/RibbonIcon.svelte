@@ -6,7 +6,13 @@
 </script>
 
 {#if artwork}
-	<svg {...artwork.attrs} {...(iconSlot ? { slot: iconSlot } : {})} width="16" height="16" aria-hidden="true">
+	<svg
+		{...artwork.attrs}
+		{...iconSlot ? { slot: iconSlot } : {}}
+		width="16"
+		height="16"
+		aria-hidden="true"
+	>
 		{#each artwork.children as node}
 			<svelte:element this={node.tag} {...node.attrs}>{node.text ?? ''}</svelte:element>
 		{/each}

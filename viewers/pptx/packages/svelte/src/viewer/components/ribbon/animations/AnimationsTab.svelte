@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CommitRibbonAnimations, RibbonAnimationsRequestEvent } from 'ooxml-ui/pptx';
 	/**
 	 * AnimationsTab: the ribbon's Animations tab, a thin adapter over the shared
 	 * `pptx-ui-ribbon-animations` view (Preview, the full preset and motion-path
@@ -12,7 +13,6 @@
 	 * inspector lifecycle and this binding's own play-order timeline stay native.
 	 */
 	import type { PptxAnimationPreset } from 'pptx-viewer-core';
-	import type { CommitRibbonAnimations, RibbonAnimationsRequestEvent } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
@@ -28,12 +28,17 @@
 			(animation) => animation.elementId === editor.selectedElementId,
 		),
 	);
-	const commit: CommitRibbonAnimations = (animations, timing) => editor.animationOps.commitAnimations(animations, timing);
+	const commit: CommitRibbonAnimations = (animations, timing) =>
+		editor.animationOps.commitAnimations(animations, timing);
 	const state = $derived({
 		editable: editor.editable,
 		hasSelection: Boolean(editor.selectedElementId),
 		paneOpen: chromeUi?.inspectorOpen,
-		editing: { slide: editor.slides[editor.currentSlideIndex], elementId: editor.selectedElementId ?? undefined, commit },
+		editing: {
+			slide: editor.slides[editor.currentSlideIndex],
+			elementId: editor.selectedElementId ?? undefined,
+			commit,
+		},
 		translate: t,
 	});
 

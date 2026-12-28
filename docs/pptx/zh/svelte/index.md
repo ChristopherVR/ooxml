@@ -61,6 +61,7 @@ import 'pptx-svelte-viewer/styles.css';
 ```svelte
 <script lang="ts">
 	import { PowerPointViewer } from 'pptx-svelte-viewer';
+
 	import 'pptx-svelte-viewer/styles.css';
 
 	let bytes = $state<Uint8Array | null>(null);

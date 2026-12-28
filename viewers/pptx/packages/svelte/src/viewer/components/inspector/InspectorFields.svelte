@@ -25,8 +25,8 @@
 	import type { PptxElement } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
-	import { getFormatSelection } from '../../state/live-paragraphs';
 	import { getLinkedContentGetter } from '../../state/linked-content';
+	import { getFormatSelection } from '../../state/live-paragraphs';
 	import { ownStyleValue } from '../../style';
 	import { liveColorEvents } from './live-color';
 
@@ -129,7 +129,11 @@
 										onclick={() => onField(section.id, field.id, option.value)}
 									>
 										{#if linkedContentUrl(field.previewImage, getLinkedContent())}
-											<img src={linkedContentUrl(field.previewImage, getLinkedContent())} alt="" style:filter={ownStyleValue(option.previewFilter)} />
+											<img
+												src={linkedContentUrl(field.previewImage, getLinkedContent())}
+												alt=""
+												style:filter={ownStyleValue(option.previewFilter)}
+											/>
 										{:else}
 											<span
 												class="swatch"

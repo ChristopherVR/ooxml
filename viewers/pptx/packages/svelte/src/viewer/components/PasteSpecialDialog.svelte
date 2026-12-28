@@ -8,24 +8,38 @@
 	 */
 	import type { PasteSpecialFormat } from 'ooxml-ui/pptx';
 	import { PASTE_SPECIAL_OPTIONS } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 	import DialogFooter from './DialogFooter.svelte';
 
-	const { oncancel, onconfirm }: { oncancel: () => void; onconfirm: (format: PasteSpecialFormat) => void } =
-		$props();
+	const {
+		oncancel,
+		onconfirm,
+	}: { oncancel: () => void; onconfirm: (format: PasteSpecialFormat) => void } = $props();
 	const t = useTranslator();
 	let selected = $state<PasteSpecialFormat>('keep-source-formatting');
 </script>
 
 <div class="backdrop">
 	<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-	<section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="paste-special-title" data-pptx-paste-special-dialog>
+	<section
+		role="dialog"
+		tabindex="-1"
+		aria-modal="true"
+		aria-labelledby="paste-special-title"
+		data-pptx-paste-special-dialog
+	>
 		<h2 id="paste-special-title">{t('pptx.pasteSpecial.dialogTitle')}</h2>
 		<ul>
 			{#each PASTE_SPECIAL_OPTIONS as option (option.id)}
 				<li>
 					<label>
-						<pptx-ui-radio name="paste-special-format" value={option.id} checked={selected === option.id} onchange={() => (selected = option.id)}></pptx-ui-radio>
+						<pptx-ui-radio
+							name="paste-special-format"
+							value={option.id}
+							checked={selected === option.id}
+							onchange={() => (selected = option.id)}
+						></pptx-ui-radio>
 						{t(option.labelKey)}
 					</label>
 				</li>
@@ -44,10 +58,44 @@
 </div>
 
 <style>
-	.backdrop { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: #0009; }
-	section { width: min(360px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: 12px; background: var(--pptx-card, var(--office-surface, #f3f4f6)); box-shadow: 0 24px 80px #0009; }
-	h2 { margin: 0 0 12px; font-size: 15px; }
-	ul { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-	label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
-	label:hover { background: var(--pptx-muted, var(--office-surface, #f3f4f6)); }
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 1250;
+		display: grid;
+		place-items: center;
+		background: #0009;
+	}
+	section {
+		width: min(360px, calc(100vw - 32px));
+		padding: 20px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 12px;
+		background: var(--pptx-card, var(--office-surface, #f3f4f6));
+		box-shadow: 0 24px 80px #0009;
+	}
+	h2 {
+		margin: 0 0 12px;
+		font-size: 15px;
+	}
+	ul {
+		margin: 0 0 16px;
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		font-size: 13px;
+		cursor: pointer;
+	}
+	label:hover {
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+	}
 </style>

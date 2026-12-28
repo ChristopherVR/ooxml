@@ -11,13 +11,14 @@
 	 */
 
 	import { homeSnapshotTranslator } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import type { FindReplaceState } from '../../../editor/editor-find-replace.svelte';
-	import FontFormattingGroup from './FontFormattingGroup.svelte';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import ClipboardGroup from './ClipboardGroup.svelte';
 	import DrawingGroup from './DrawingGroup.svelte';
 	import EditingGroup from './EditingGroup.svelte';
+	import FontFormattingGroup from './FontFormattingGroup.svelte';
 	import ParagraphGroup from './ParagraphGroup.svelte';
 	import SlidesGroup from './SlidesGroup.svelte';
 
@@ -43,7 +44,11 @@
 	<span class="pptx-svelte-hometab-sep" aria-hidden="true"></span>
 	<SlidesGroup {editor} onnavigate={onnavigateslide} />
 	<span class="pptx-svelte-hometab-sep" aria-hidden="true"></span>
-	<div class="pptx-svelte-hometab-group" data-pptx-chrome="home-group" data-ribbon-group="home.font">
+	<div
+		class="pptx-svelte-hometab-group"
+		data-pptx-chrome="home-group"
+		data-ribbon-group="home.font"
+	>
 		<FontFormattingGroup {editor} />
 		<span data-pptx-chrome="ribbon-group-label">{t('pptx.ribbon.font')}</span>
 	</div>
@@ -51,14 +56,18 @@
 		<div class="pptx-svelte-hometab-row" data-pptx-chrome="paragraph-controls">
 			<ParagraphGroup {editor} />
 		</div>
-		<span class="pptx-svelte-hometab-label" data-pptx-chrome="ribbon-group-label">{t('pptx.ribbon.paragraph')}</span>
+		<span class="pptx-svelte-hometab-label" data-pptx-chrome="ribbon-group-label">
+			{t('pptx.ribbon.paragraph')}
+		</span>
 	</div>
 	<span class="pptx-svelte-hometab-sep" aria-hidden="true"></span>
 	<div class="pptx-svelte-hometab-group" data-ribbon-group="home.drawing">
 		<div class="pptx-svelte-hometab-row" data-pptx-chrome="drawing-controls">
 			<DrawingGroup {editor} {position} {selectionPane} />
 		</div>
-		<span class="pptx-svelte-hometab-label" data-pptx-chrome="ribbon-group-label">{t('pptx.ribbon.groupDrawing')}</span>
+		<span class="pptx-svelte-hometab-label" data-pptx-chrome="ribbon-group-label">
+			{t('pptx.ribbon.groupDrawing')}
+		</span>
 	</div>
 	<span class="pptx-svelte-hometab-sep" aria-hidden="true"></span>
 	<EditingGroup {editor} {findReplace} />
@@ -78,7 +87,11 @@
 		align-self: stretch;
 		margin: 2px 0;
 		flex: none;
-		background: color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 40%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-border, var(--office-border, #d1d5db)) 40%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-hometab-group {

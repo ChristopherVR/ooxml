@@ -1,6 +1,4 @@
 <script lang="ts">
-	import type { TextSegment, TextStyle } from 'pptx-viewer-core';
-	import { getSubstituteFontFamily, hasTextProperties } from 'pptx-viewer-core';
 	import type { EnvelopeGlyphPlacement, EnvelopeSegmentInput } from 'ooxml-ui/pptx';
 	import {
 		buildGlyphEnvelopeBlock,
@@ -13,6 +11,8 @@
 		svgIdToken,
 		warpParagraphLayouts,
 	} from 'ooxml-ui/pptx';
+	import type { TextSegment, TextStyle } from 'pptx-viewer-core';
+	import { getSubstituteFontFamily, hasTextProperties } from 'pptx-viewer-core';
 
 	import { getFieldContextGetter } from '../state/field-context';
 	import { getGlyphOutline, glyphOutlineFontsTick } from '../state/glyph-outline-cache.svelte';
@@ -57,9 +57,12 @@
 	const pathPrefix = $derived(`warp-${svgIdToken(element.id)}`);
 	const alignment = $derived.by(() => {
 		switch (textElement?.textStyle?.align ?? 'center') {
-			case 'center': return { offset: '50%', anchor: 'middle' as const };
-			case 'right': return { offset: '100%', anchor: 'end' as const };
-			default: return { offset: '0%', anchor: 'start' as const };
+			case 'center':
+				return { offset: '50%', anchor: 'middle' as const };
+			case 'right':
+				return { offset: '100%', anchor: 'end' as const };
+			default:
+				return { offset: '0%', anchor: 'start' as const };
 		}
 	});
 
@@ -134,7 +137,11 @@
 		const perLine = buildGlyphEnvelopeBlock(
 			preset as string,
 			paragraphs.map((paragraph) =>
-				paragraph.segments.map((seg, i): EnvelopeSegmentInput => ({ text: seg.text, font: segmentFont(seg), segmentIndex: i })),
+				paragraph.segments.map((seg, i): EnvelopeSegmentInput => ({
+					text: seg.text,
+					font: segmentFont(seg),
+					segmentIndex: i,
+				})),
 			),
 			width,
 			height,
@@ -155,7 +162,14 @@
 </script>
 
 {#if useGlyphEnvelope}
-	<svg class="pptx-svelte-wordart" {width} {height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={`z-index:${zIndex}`}>
+	<svg
+		class="pptx-svelte-wordart"
+		{width}
+		{height}
+		viewBox={`0 0 ${width} ${height}`}
+		aria-hidden="true"
+		style={`z-index:${zIndex}`}
+	>
 		{#each glyphs as g, gi (gi)}
 			{#if g.outlinePath}
 				<!-- The glyph's real outline, already warped point-by-point (see
@@ -175,25 +189,64 @@
 				<g data-glyph-slices={g.slices.length}>
 					{#each g.slices as slice, si (si)}
 						<clipPath id={`${pathPrefix}-g${gi}-s${si}`} clipPathUnits="userSpaceOnUse">
-							<rect x={slice.clipX0} y={-100000} width={slice.clipX1 - slice.clipX0} height={200000} />
+							<rect
+								x={slice.clipX0}
+								y={-100000}
+								width={slice.clipX1 - slice.clipX0}
+								height={200000}
+							/>
 						</clipPath>
-						<text x={g.x} y={g.y} transform={slice.transform} clip-path={`url(#${pathPrefix}-g${gi}-s${si})`} style={g.styleStr}>{g.char}</text>
+						<text
+							x={g.x}
+							y={g.y}
+							transform={slice.transform}
+							clip-path={`url(#${pathPrefix}-g${gi}-s${si})`}
+							style={g.styleStr}
+						>
+							{g.char}
+						</text>
 					{/each}
 				</g>
 			{/if}
 		{/each}
 	</svg>
 {:else if usesPath && paragraphs.length > 0}
-	<svg class="pptx-svelte-wordart" {width} {height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={`z-index:${zIndex}`}>
-		<defs>{#each paragraphs as _, i (i)}<path id={`${pathPrefix}-${i}`} d={pathFor(i)} fill="none" />{/each}</defs>
+	<svg
+		class="pptx-svelte-wordart"
+		{width}
+		{height}
+		viewBox={`0 0 ${width} ${height}`}
+		aria-hidden="true"
+		style={`z-index:${zIndex}`}
+	>
+		<defs>
+			{#each paragraphs as _, i (i)}
+				<path id={`${pathPrefix}-${i}`} d={pathFor(i)} fill="none" />
+			{/each}
+		</defs>
 		{#each paragraphs as paragraph, pi (pi)}
-			<text><textPath href={`#${pathPrefix}-${pi}`} startOffset={alignment.offset} text-anchor={alignment.anchor}>
-				{#each paragraph.segments as segment, si (si)}<tspan style={styleToString(runStyle(segment, layouts[pi]?.fitScale ?? 1))}>{segment.text}</tspan>{/each}
-			</textPath></text>
+			<text>
+				<textPath
+					href={`#${pathPrefix}-${pi}`}
+					startOffset={alignment.offset}
+					text-anchor={alignment.anchor}
+				>
+					{#each paragraph.segments as segment, si (si)}
+						<tspan style={styleToString(runStyle(segment, layouts[pi]?.fitScale ?? 1))}>
+							{segment.text}
+						</tspan>
+					{/each}
+				</textPath>
+			</text>
 		{/each}
 	</svg>
 {/if}
 
 <style>
-	.pptx-svelte-wordart { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+	.pptx-svelte-wordart {
+		position: absolute;
+		inset: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
 </style>

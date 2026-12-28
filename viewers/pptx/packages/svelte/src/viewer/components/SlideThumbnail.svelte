@@ -26,8 +26,8 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { styleToString } from '../style/css';
-	import { provideSlidesPaneContexts } from './slides-pane-contexts';
 	import type { SlideThumbnailProps } from './slide-thumbnail-props';
+	import { provideSlidesPaneContexts } from './slides-pane-contexts';
 	import SlideStage from './SlideStage.svelte';
 
 	const props: SlideThumbnailProps = $props();

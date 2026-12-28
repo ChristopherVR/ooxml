@@ -5,14 +5,8 @@
 	 * on the tab row (`TabRowActions`) in its actions slot: the signature badge, Record, then
 	 * Comments and Share drawn by the shared `pptx-ui-ribbon-actions`, then Ribbon Display Options.
 	 */
-	import {
-		buildRibbonTabRow,
-		buildTabRowActionsState,
-		isActionHidden,
-	} from 'ooxml-ui/pptx';
-	import {
-		RIBBON_DISPLAY_OPTIONS_LABEL_KEY,
-	} from 'ooxml-ui/pptx';
+	import { buildRibbonTabRow, buildTabRowActionsState, isActionHidden } from 'ooxml-ui/pptx';
+	import { RIBBON_DISPLAY_OPTIONS_LABEL_KEY } from 'ooxml-ui/pptx';
 	import type {
 		RibbonAddInTab,
 		RibbonContextualTabId,
@@ -21,6 +15,7 @@
 		SignatureStatusView,
 		ToolbarActionId,
 	} from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../i18n/context';
 	import type { ChromeUiState } from '../../state/chrome-ui.svelte';
 	import { controllerState } from '../../state/controller-state';
@@ -130,7 +125,9 @@
 				type="button"
 				class="pptx-svelte-ribbon-display-btn"
 				class:pptx-svelte-ribbon-display-btn-open={displayState.current.menuOpen}
-				class:pptx-svelte-ribbon-display-btn-collapsed={displayState.current.effectiveMode === 'tabs'}
+				class:pptx-svelte-ribbon-display-btn-collapsed={
+					displayState.current.effectiveMode === 'tabs'
+				}
 				data-pptx-chrome="ribbon-display-options"
 				aria-haspopup="menu"
 				aria-expanded={displayState.current.menuOpen}
@@ -138,7 +135,17 @@
 				title={displayLabel}
 				onclick={() => ribbonDisplay.toggleMenu()}
 			>
-				<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<svg
+					viewBox="0 0 16 16"
+					width="12"
+					height="12"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
 					<path d="m4 6 4 4 4-4" />
 				</svg>
 			</button>

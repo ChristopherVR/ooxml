@@ -1,4 +1,12 @@
 <script lang="ts">
+	import { formatSelectionElements } from 'ooxml-ui/pptx';
+	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
+	import {
+		TABLE_TEXT_SECTIONS,
+		tableParagraphPatch,
+		tableParagraphSections,
+		tableParagraphTarget,
+	} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 	/**
 	 * ElementFormatSections: the selected element's Properties as Format pane
 	 * sections. Each section holds the existing panels `FORMAT_PANEL_SECTIONS`
@@ -7,15 +15,6 @@
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
 	import { hasTextProperties, isImageLikeElement } from 'pptx-viewer-core';
-	import { formatSelectionElements } from 'ooxml-ui/pptx';
-	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
-
-	import {
-		TABLE_TEXT_SECTIONS,
-		tableParagraphPatch,
-		tableParagraphSections,
-		tableParagraphTarget,
-	} from 'ooxml-ui/pptx/render/inspector/table-text-fields';
 
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import type { InspectorDeckActions } from '../../state/inspector-deck';
@@ -90,7 +89,8 @@
 						targetKey={el.id}
 						disabled={!editor.editable}
 						onpatch={(change) =>
-							editor.patchSelectedFormat(tableParagraphPatch(el, tableCells, change))}
+							editor.patchSelectedFormat(tableParagraphPatch(el, tableCells, change))
+						}
 					/>
 				{/if}
 			{/if}

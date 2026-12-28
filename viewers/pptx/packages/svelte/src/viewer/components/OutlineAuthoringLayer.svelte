@@ -16,8 +16,11 @@
 	import EditPointsOverlay from './EditPointsOverlay.svelte';
 	import FreeformToolOverlay from './FreeformToolOverlay.svelte';
 
-	const { editor, canvasSize, scale }: { editor: EditorState; canvasSize: CanvasSize; scale: number } =
-		$props();
+	const {
+		editor,
+		canvasSize,
+		scale,
+	}: { editor: EditorState; canvasSize: CanvasSize; scale: number } = $props();
 
 	const customization = useViewerCustomization();
 	const outline = $derived(editor.outlineOps);

@@ -13,19 +13,19 @@
 	 */
 	import { createGuide, describeEmbeddedFontRestrictions, toggleSheet } from 'ooxml-ui/pptx';
 	import type { AccountAuthConfig, ToolbarActionId } from 'ooxml-ui/pptx';
+	import type { RibbonDisplayController, SignatureStatusView } from 'ooxml-ui/pptx';
 
+	import { controllerState } from '../state/controller-state';
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { nextGuideId } from '../state/guide-id';
 	import { useViewerCustomization } from '../state/viewer-customization.svelte';
-	import type { RibbonDisplayController, SignatureStatusView } from 'ooxml-ui/pptx';
-	import { controllerState } from '../state/controller-state';
-	import Ribbon from './ribbon/Ribbon.svelte';
-	import ProtectedViewBanner from './ProtectedViewBanner.svelte';
-	import ReadOnlyBanner from './ReadOnlyBanner.svelte';
-	import TitleBar from './TitleBar.svelte';
 	import MobileChrome from './MobileChrome.svelte';
 	import MobileMenuSheet from './MobileMenuSheet.svelte';
+	import ProtectedViewBanner from './ProtectedViewBanner.svelte';
 	import QuickAccessToolbar from './QuickAccessToolbar.svelte';
+	import ReadOnlyBanner from './ReadOnlyBanner.svelte';
+	import Ribbon from './ribbon/Ribbon.svelte';
+	import TitleBar from './TitleBar.svelte';
 	import ViewerToolbar from './ViewerToolbar.svelte';
 
 	interface ViewerChromeProps {
@@ -61,7 +61,20 @@
 
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
-	const { loader, viewer, editor, parityUi, readOnlyRec, chromeUi, findReplace, collab, dialogs, autosaveCtl, exportUi, ai } = vm;
+	const {
+		loader,
+		viewer,
+		editor,
+		parityUi,
+		readOnlyRec,
+		chromeUi,
+		findReplace,
+		collab,
+		dialogs,
+		autosaveCtl,
+		exportUi,
+		ai,
+	} = vm;
 
 	// The root already merged the host's `hiddenActions`, the `customization`
 	// prop and Options > Customize Ribbon into this one `ToolbarActionId` gate
@@ -70,8 +83,17 @@
 	const effectiveHiddenActions = $derived(hiddenActions ?? []);
 	const custom = useViewerCustomization();
 	// A host-removed dialog loses every entry point: `undefined` hides the button.
-	const openSettings = $derived(custom.isDialogAvailable('options') ? () => { parityUi.syncAutosave(vm.autosaveEnabled); parityUi.settingsOpen = true; } : undefined);
-	const openPrint = $derived(custom.isDialogAvailable('print') ? () => (parityUi.printSettingsOpen = true) : undefined);
+	const openSettings = $derived(
+		custom.isDialogAvailable('options')
+			? () => {
+					parityUi.syncAutosave(vm.autosaveEnabled);
+					parityUi.settingsOpen = true;
+				}
+			: undefined,
+	);
+	const openPrint = $derived(
+		custom.isDialogAvailable('print') ? () => (parityUi.printSettingsOpen = true) : undefined,
+	);
 
 	const notesAvailable = $derived(showNotes && loader.slides.length > 0);
 	const autosaveStatus = $derived(
@@ -114,28 +136,30 @@
 		oncancelpassword={() => readOnlyRec.cancelPasswordPrompt()}
 	/>
 {/if}
-{#if custom.isPanelVisible('titleBar') && ribbonDisplayState.current.layout.titleBar}<TitleBar
-	{fileName}
-	hiddenActions={effectiveHiddenActions}
-	editable={vm.editingActive}
-	isDirty={editor.dirty}
-	autosaveEnabled={vm.autosaveEnabled}
-	autosaveToggleAvailable={vm.autosaveToggleAvailable}
-	live={vm.liveView}
-	{autosaveStatus}
-	autosaveDisabledReason={vm.autosaveDisabledReason}
-	canUndo={editor.canUndo}
-	canRedo={editor.canRedo}
-	undoLabel={editor.undoLabel}
-	redoLabel={editor.redoLabel}
-	findReplaceOpen={findReplace.open}
-	onautosavetoggle={() => vm.setAutosaveEnabled(!vm.autosaveEnabled)}
-	onsave={() => void vm.downloadPptx()}
-	onundo={() => editor.undo()}
-	onredo={() => editor.redo()}
-	onfindreplace={() => findReplace.toggle()}
-	onquickcommand={vm.runQuickAccessCommand}
-/>{/if}
+{#if custom.isPanelVisible('titleBar') && ribbonDisplayState.current.layout.titleBar}
+	<TitleBar
+		{fileName}
+		hiddenActions={effectiveHiddenActions}
+		editable={vm.editingActive}
+		isDirty={editor.dirty}
+		autosaveEnabled={vm.autosaveEnabled}
+		autosaveToggleAvailable={vm.autosaveToggleAvailable}
+		live={vm.liveView}
+		{autosaveStatus}
+		autosaveDisabledReason={vm.autosaveDisabledReason}
+		canUndo={editor.canUndo}
+		canRedo={editor.canRedo}
+		undoLabel={editor.undoLabel}
+		redoLabel={editor.redoLabel}
+		findReplaceOpen={findReplace.open}
+		onautosavetoggle={() => vm.setAutosaveEnabled(!vm.autosaveEnabled)}
+		onsave={() => void vm.downloadPptx()}
+		onundo={() => editor.undo()}
+		onredo={() => editor.redo()}
+		onfindreplace={() => findReplace.toggle()}
+		onquickcommand={vm.runQuickAccessCommand}
+	/>
+{/if}
 {#if vm.showRibbon}
 	<Ribbon
 		{fileName}
@@ -169,7 +193,11 @@
 		{autosaveStatus}
 		autosaveDirty={autosaveCtl.isDirty}
 		zoomPercent={vm.effectivePercent}
-		viewZoom={{ getPercent: () => vm.effectivePercent, setPercent: (percent) => vm.deck.setZoom(percent / 100), fit: () => viewer.zoomToFit() }}
+		viewZoom={{
+			getPercent: () => vm.effectivePercent,
+			setPercent: (percent) => vm.deck.setZoom(percent / 100),
+			fit: () => viewer.zoomToFit(),
+		}}
 		onzoomin={() => viewer.zoomIn(vm.effectivePercent)}
 		onzoomout={() => viewer.zoomOut(vm.effectivePercent)}
 		onzoomfit={() => viewer.zoomToFit()}
@@ -200,7 +228,8 @@
 				editor.slides.map((slide, index) =>
 					index === viewer.current ? { ...slide, hidden: !slide.hidden } : slide,
 				),
-			)}
+			)
+		}
 		onheaderfooter={() => (parityUi.headerFooterOpen = true)}
 		oncompare={() => void parityUi.compare.chooseFile()}
 		onshortcuts={() => (parityUi.shortcutsOpen = !parityUi.shortcutsOpen)}
@@ -253,7 +282,10 @@
 		onopenfile={vm.openFile}
 		oncreatepresentation={vm.createPresentation}
 		onopenrecent={vm.openRecentFile}
-		onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
+		onthemechange={(next) => {
+			loader.presentationTheme = next;
+			loader.colorScheme = next.colorScheme;
+		}}
 		{accountAuth}
 		onentermasterview={(tab) => editor.masterOps.enterTab(tab)}
 		hiddenActions={effectiveHiddenActions}
@@ -291,7 +323,11 @@
 			{autosaveStatus}
 			autosaveDirty={autosaveCtl.isDirty}
 			zoomPercent={vm.effectivePercent}
-		viewZoom={{ getPercent: () => vm.effectivePercent, setPercent: (percent) => vm.deck.setZoom(percent / 100), fit: () => viewer.zoomToFit() }}
+			viewZoom={{
+				getPercent: () => vm.effectivePercent,
+				setPercent: (percent) => vm.deck.setZoom(percent / 100),
+				fit: () => viewer.zoomToFit(),
+			}}
 			onzoomin={() => viewer.zoomIn(vm.effectivePercent)}
 			onzoomout={() => viewer.zoomOut(vm.effectivePercent)}
 			onzoomfit={() => viewer.zoomToFit()}
@@ -322,7 +358,8 @@
 					editor.slides.map((slide, index) =>
 						index === viewer.current ? { ...slide, hidden: !slide.hidden } : slide,
 					),
-				)}
+				)
+			}
 			onheaderfooter={() => (parityUi.headerFooterOpen = true)}
 			oncompare={() => void parityUi.compare.chooseFile()}
 			onshortcuts={() => (parityUi.shortcutsOpen = !parityUi.shortcutsOpen)}
@@ -349,7 +386,7 @@
 			onslidesorter={() => (parityUi.slideSorterOpen = true)}
 			onreadingview={() => (parityUi.readingViewOpen = true)}
 			onoutlineview={() => (parityUi.outlineViewOpen = true)}
-		onnotespage={() => (parityUi.notesPageOpen = true)}
+			onnotespage={() => (parityUi.notesPageOpen = true)}
 			onnormal={() => {
 				if (viewer.isFullscreen) {
 					vm.onFullscreenToggle();
@@ -357,7 +394,7 @@
 				parityUi.slideSorterOpen = false;
 				parityUi.readingViewOpen = false;
 				parityUi.outlineViewOpen = false;
-			parityUi.notesPageOpen = false;
+				parityUi.notesPageOpen = false;
 			}}
 			preferences={parityUi.preferences}
 			onpreferenceschange={(next) => {
@@ -375,7 +412,10 @@
 			oncreatepresentation={vm.createPresentation}
 			onopenfile={vm.openFile}
 			onopenrecent={vm.openRecentFile}
-			onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
+			onthemechange={(next) => {
+				loader.presentationTheme = next;
+				loader.colorScheme = next.colorScheme;
+			}}
 			{accountAuth}
 			onentermasterview={(tab) => editor.masterOps.enterTab(tab)}
 			hiddenActions={effectiveHiddenActions}
@@ -404,4 +444,6 @@
 		hiddenActions={effectiveHiddenActions}
 	/>
 {/if}
-{#if vm.showRibbon && custom.isPanelVisible('quickAccessToolbar')}<QuickAccessToolbar onexec={vm.runQuickAccessCommand} />{/if}
+{#if vm.showRibbon && custom.isPanelVisible('quickAccessToolbar')}
+	<QuickAccessToolbar onexec={vm.runQuickAccessCommand} />
+{/if}

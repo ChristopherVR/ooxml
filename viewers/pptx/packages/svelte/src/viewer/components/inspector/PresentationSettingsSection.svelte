@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		printPropertiesFrameSlides,
+		printPropertiesSlidesPerPage,
+		withFrameSlides,
+		withSlidesPerPage,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * PresentationSettingsSection: deck-wide slide-show / print settings shown in
 	 * the inspector's PRESENTATION card; the Svelte port of Vue's
@@ -6,12 +12,6 @@
 	 * The parent owns `properties` and commits each patch.
 	 */
 	import type { PptxPresentationProperties } from 'pptx-viewer-core';
-	import {
-		printPropertiesFrameSlides,
-		printPropertiesSlidesPerPage,
-		withFrameSlides,
-		withSlidesPerPage,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -37,8 +37,12 @@
 			value={properties.showType ?? 'presented'}
 			onchange={(event: Event) =>
 				onupdate({
-					showType: (event.currentTarget as HTMLElement & { value: string }).value as 'presented' | 'browsed' | 'kiosk',
-				})}
+					showType: (event.currentTarget as HTMLElement & { value: string }).value as
+						| 'presented'
+						| 'browsed'
+						| 'kiosk',
+				})
+			}
 		>
 			<option value="presented">{t('pptx.presentationSettings.showTypePresented')}</option>
 			<option value="browsed">{t('pptx.presentationSettings.showTypeBrowsed')}</option>
@@ -52,7 +56,11 @@
 			aria-label={t('pptx.presentationSettings.loopContinuously')}
 			disabled={!canEdit}
 			checked={Boolean(properties.loopContinuously)}
-			onchange={(event: Event) => onupdate({ loopContinuously: (event.currentTarget as HTMLElement & { checked: boolean }).checked })}
+			onchange={(event: Event) =>
+				onupdate({
+					loopContinuously: (event.currentTarget as HTMLElement & { checked: boolean }).checked,
+				})
+			}
 		></pptx-ui-checkbox>
 	</label>
 	<!-- svelte-ignore a11y_label_has_associated_control -- form-associated custom element -->
@@ -62,7 +70,11 @@
 			aria-label={t('pptx.presentationSettings.showNarration')}
 			disabled={!canEdit}
 			checked={properties.showWithNarration !== false}
-			onchange={(event: Event) => onupdate({ showWithNarration: (event.currentTarget as HTMLElement & { checked: boolean }).checked })}
+			onchange={(event: Event) =>
+				onupdate({
+					showWithNarration: (event.currentTarget as HTMLElement & { checked: boolean }).checked,
+				})
+			}
 		></pptx-ui-checkbox>
 	</label>
 	<!-- svelte-ignore a11y_label_has_associated_control -- form-associated custom element -->
@@ -72,7 +84,11 @@
 			aria-label={t('pptx.presentationSettings.showAnimation')}
 			disabled={!canEdit}
 			checked={properties.showWithAnimation !== false}
-			onchange={(event: Event) => onupdate({ showWithAnimation: (event.currentTarget as HTMLElement & { checked: boolean }).checked })}
+			onchange={(event: Event) =>
+				onupdate({
+					showWithAnimation: (event.currentTarget as HTMLElement & { checked: boolean }).checked,
+				})
+			}
 		></pptx-ui-checkbox>
 	</label>
 	<!-- svelte-ignore a11y_label_has_associated_control -- form-associated custom element -->
@@ -83,7 +99,13 @@
 			disabled={!canEdit}
 			checked={printPropertiesFrameSlides(properties.printProperties)}
 			onchange={(event: Event) =>
-				onupdate({ printProperties: withFrameSlides(properties.printProperties, (event.currentTarget as HTMLElement & { checked: boolean }).checked) })}
+				onupdate({
+					printProperties: withFrameSlides(
+						properties.printProperties,
+						(event.currentTarget as HTMLElement & { checked: boolean }).checked,
+					),
+				})
+			}
 		></pptx-ui-checkbox>
 	</label>
 	<label>
@@ -95,7 +117,13 @@
 			disabled={!canEdit}
 			value={printPropertiesSlidesPerPage(properties.printProperties)}
 			oninput={(event) =>
-				onupdate({ printProperties: withSlidesPerPage(properties.printProperties, Number(event.currentTarget.value)) })}
+				onupdate({
+					printProperties: withSlidesPerPage(
+						properties.printProperties,
+						Number(event.currentTarget.value),
+					),
+				})
+			}
 		/>
 	</label>
 </div>
@@ -119,7 +147,9 @@
 		width: 96px;
 	}
 	@media (max-width: 767px) {
-		pptx-ui-select { min-height: 44px; }
+		pptx-ui-select {
+			min-height: 44px;
+		}
 	}
 
 	input[type='number'] {
@@ -131,5 +161,4 @@
 		background: var(--pptx-background, var(--office-background, #ffffff));
 		color: inherit;
 	}
-
 </style>

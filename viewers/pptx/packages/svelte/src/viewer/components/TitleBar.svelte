@@ -110,7 +110,8 @@
 	onredo={() => onredo()}
 	onquick-command={(event: Event) => onquickcommand?.(detail<'quick-command'>(event).id)}
 	oncommand-search={(event: Event) =>
-		routeCommandSearch(detail<'command-search'>(event), oncommand, onfindreplace)}
+		routeCommandSearch(detail<'command-search'>(event), oncommand, onfindreplace)
+	}
 >
 	{#if collaborationSlot}
 		<div slot="collaboration" style="display:contents">{@render collaborationSlot()}</div>

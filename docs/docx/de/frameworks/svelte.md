@@ -142,6 +142,7 @@ Die Komponente exportiert `getState()`, einen Svelte-Store mit Snapshots `WordEd
 	let editor: ReturnType<typeof WordEditor> | undefined = $state();
 	const state = useWordEditorState(() => editor?.element);
 </script>
+
 <WordEditor bind:this={editor} onready={(handle) => handle.setZoom(120)} />
 <span>{state.current?.dirty ? 'Unsaved' : 'Saved'}</span>
 ```
@@ -157,6 +158,7 @@ Im Markup liefert `fromStore(editor.getState())` aus `svelte/store` denselben We
 	const blocks = createViewerBuildingBlocks({ documentModel, canEdit: true });
 	const { actions } = blocks;
 </script>
+
 <button disabled={!$actions.availability.undo} onclick={() => $actions.undo()}>Rückgängig</button>
 <DocumentCanvas {...blocks.canvasProps} />
 ```
@@ -186,7 +188,10 @@ Das Hauptmodul (`docx-svelte-viewer`) exportiert `setOfficeDefaults` und `getOff
 	setOfficeDefaults({ theme: 'dark', locale: 'de' });
 	let editor: ReturnType<typeof WordEditor>;
 	const sharing = useWordCollaboration(() => editor?.element);
-	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+	const assistant = useWordAssistant(
+		() => editor?.element,
+		() => ({ mode: 'review' }),
+	);
 </script>
 
 <WordEditor bind:this={editor} />

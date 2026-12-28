@@ -8,8 +8,8 @@
 	import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
-	import { ownStyleValue } from '../../style';
 	import { getMixedControls } from '../../state/mixed-controls';
+	import { ownStyleValue } from '../../style';
 
 	const {
 		pattern,
@@ -110,7 +110,8 @@
 
 	.pptx-svelte-pattern-swatch-on {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		outline: 2px solid color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 30%, transparent);
+		outline: 2px solid
+			color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 30%, transparent);
 	}
 
 	.pptx-svelte-pattern-swatch-fill {

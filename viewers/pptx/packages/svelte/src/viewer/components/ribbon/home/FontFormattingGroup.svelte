@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { hasTextProperties } from 'pptx-viewer-core';
 	import {
 		describeFontSizeStep,
 		fontHomeControls,
@@ -10,15 +9,9 @@
 		transformInlineListCase,
 	} from 'ooxml-ui/pptx';
 	import type { ChangeCaseMode, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
+	import { hasTextProperties } from 'pptx-viewer-core';
+
 	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import FontPickerGroup from './FontPickerGroup.svelte';
-	import { mixedHome } from './mixed-home';
-	import {
-		tableTextChangeCasePatch,
-		tableTextFormatOf,
-		tableTextFormatPatch,
-	} from '../../../editor/editor-table-text-format';
 	import {
 		adjustFontSizePatch,
 		changeCasePatch,
@@ -32,7 +25,15 @@
 		toggleTextFlagPatch,
 		toggleTextShadowPatch,
 	} from '../../../editor';
-	
+	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import {
+		tableTextChangeCasePatch,
+		tableTextFormatOf,
+		tableTextFormatPatch,
+	} from '../../../editor/editor-table-text-format';
+	import FontPickerGroup from './FontPickerGroup.svelte';
+	import { mixedHome } from './mixed-home';
+
 	/**
 	 * The whole Home Font strip is the shared `pptx-ui-ribbon-home-font` element:
 	 * character toggles, Text Shadow, size steps, Clear Formatting, Character
@@ -52,24 +53,24 @@
 	const state = $derived({
 		controls: mixedHome(
 			fontHomeControls({
-			enabled: active,
-			bold: Boolean(table?.bold ?? style?.bold),
-			italic: Boolean(table?.italic ?? style?.italic),
-			underline: Boolean(table?.underline ?? style?.underline),
-			strikethrough: Boolean(table?.strikethrough ?? style?.strikethrough),
-			shadow: table ? Boolean(table.textShadowColor) : hasTextShadow(element),
-			characterSpacing: table ? table.characterSpacing : style?.characterSpacing,
-			fontColor: {
-				value: table?.color ?? (element ? textColorOf(element) : '#000000'),
-				ref: table ? undefined : style?.colorRef,
-				themeColors: editor.themeColorMap,
-				recent: editor.mruColors,
-			},
-			highlight: {
-				value: (table?.highlightColor ?? (element ? highlightColorOf(element) : '')) || '#ffff00',
-				recent: editor.mruColors,
-			},
-		}),
+				enabled: active,
+				bold: Boolean(table?.bold ?? style?.bold),
+				italic: Boolean(table?.italic ?? style?.italic),
+				underline: Boolean(table?.underline ?? style?.underline),
+				strikethrough: Boolean(table?.strikethrough ?? style?.strikethrough),
+				shadow: table ? Boolean(table.textShadowColor) : hasTextShadow(element),
+				characterSpacing: table ? table.characterSpacing : style?.characterSpacing,
+				fontColor: {
+					value: table?.color ?? (element ? textColorOf(element) : '#000000'),
+					ref: table ? undefined : style?.colorRef,
+					themeColors: editor.themeColorMap,
+					recent: editor.mruColors,
+				},
+				highlight: {
+					value: (table?.highlightColor ?? (element ? highlightColorOf(element) : '')) || '#ffff00',
+					recent: editor.mruColors,
+				},
+			}),
 			editor,
 			t,
 		),
@@ -77,7 +78,11 @@
 	});
 
 	/** Table cells take the character formats through the shared range op. */
-	function requestTable(name: string, value: unknown, intent: RibbonHomeRequestEvent['detail']): boolean {
+	function requestTable(
+		name: string,
+		value: unknown,
+		intent: RibbonHomeRequestEvent['detail'],
+	): boolean {
 		if (!table) {
 			return false;
 		}
@@ -123,7 +128,9 @@
 		if (build(table) === undefined) {
 			return false;
 		}
-		editor.patchSelectedText((current) => tableTextFormatPatch(editor, current, (now) => build(now) ?? {}) ?? {});
+		editor.patchSelectedText(
+			(current) => tableTextFormatPatch(editor, current, (now) => build(now) ?? {}) ?? {},
+		);
 		if (name === 'fontColor' || name === 'highlightColor') {
 			editor.recordRecentColor(String(value));
 		}
@@ -164,7 +171,9 @@
 			case 'changeCase': {
 				const mode = value as Parameters<typeof changeCasePatch>[1];
 				editor.patchSelectedText((current, snapshot) => {
-					if (!snapshot) {return changeCasePatch(current, mode);}
+					if (!snapshot) {
+						return changeCasePatch(current, mode);
+					}
 					const { text, textSegments } = transformInlineListCase(snapshot, null, mode);
 					return { text, textSegments };
 				});

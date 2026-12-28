@@ -274,15 +274,16 @@ imperativos, inyecte el servicio y llame a `update(options)` en lugar de usar el
 
 ```svelte
 <script lang="ts">
-  import { writable } from 'svelte/store';
-  import { createDocument } from 'docx-core';
-  import { createViewerBuildingBlocks } from 'docx-svelte-viewer/runtime';
-  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
-  import Toolbar from 'docx-svelte-viewer/Toolbar';
-  const options = writable({ documentModel: createDocument(), canEdit: true });
-  const blocks = createViewerBuildingBlocks(options);
-  const { toolbarProps, error } = blocks;
+	import { writable } from 'svelte/store';
+	import { createDocument } from 'docx-core';
+	import { createViewerBuildingBlocks } from 'docx-svelte-viewer/runtime';
+	import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+	import Toolbar from 'docx-svelte-viewer/Toolbar';
+	const options = writable({ documentModel: createDocument(), canEdit: true });
+	const blocks = createViewerBuildingBlocks(options);
+	const { toolbarProps, error } = blocks;
 </script>
+
 {#if $toolbarProps}<Toolbar toolbarProps={$toolbarProps} />{/if}
 <DocumentCanvas {...blocks.canvasProps} />
 {#if $error}<p role="alert">{$error.message}</p>{/if}
@@ -297,13 +298,16 @@ Con runes, `useViewerBuildingBlocks(() => options)` desde `docx-svelte-viewer/ru
 
 ```svelte
 <script lang="ts">
-  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
-  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
-  let canEdit = $state(true);
-  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+	import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+	import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+	let canEdit = $state(true);
+	const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
 </script>
+
 <DocumentCanvas {...blocks.canvasProps} />
-<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Deshacer</button>
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>
+	Deshacer
+</button>
 ```
 
 ### Solid {#solid}

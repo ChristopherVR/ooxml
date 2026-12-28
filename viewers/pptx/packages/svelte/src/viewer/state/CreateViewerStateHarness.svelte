@@ -1,4 +1,13 @@
 <script lang="ts">
+	import type {
+		CollaborationConfig,
+		DocumentStorage,
+		ConnectionStatus,
+		PptxLoadLimits,
+		ViewerAutosaveStatus,
+		ViewportFitOptions,
+	} from 'ooxml-ui/pptx';
+	import type { PptxCoreProperties } from 'pptx-viewer-core';
 	/**
 	 * Test-only harness for `createViewerState`. Runtime rune/lifecycle code
 	 * (`onMount` / `onDestroy` / `setContext` / `$effect`) can only run inside
@@ -10,20 +19,10 @@
 	 * assert on it right after `mount()` returns.
 	 */
 	import { onDestroy } from 'svelte';
-	import type {
-		CollaborationConfig,
-		DocumentStorage,
-		ConnectionStatus,
-		PptxLoadLimits,
-		ViewerAutosaveStatus,
-		ViewportFitOptions,
-	} from 'ooxml-ui/pptx';
-	import type { PptxCoreProperties } from 'pptx-viewer-core';
 
 	import type { Translator } from '../../i18n/translator';
-
-	import { createViewerState } from './create-viewer-state.svelte';
 	import type { ViewerStateBag } from './create-viewer-state-types';
+	import { createViewerState } from './create-viewer-state.svelte';
 
 	const {
 		onready,
@@ -82,8 +81,10 @@
 	} = $props();
 
 	const state = createViewerState({
-		getSource: () => getSource ? getSource() : source,
-		get collaboration() { return getCollaboration?.(); },
+		getSource: () => (getSource ? getSource() : source),
+		get collaboration() {
+			return getCollaboration?.();
+		},
 		getAutosave: () => autosave,
 		getFilePath: () => filePath,
 		getStorage: () => storage,
@@ -100,7 +101,7 @@
 		getLineChart3D: () => false,
 		getAreaChart3D: () => false,
 		getPieChart3D: () => false,
-		getEditable: () => getEditable ? getEditable() : editable,
+		getEditable: () => (getEditable ? getEditable() : editable),
 		onautosavetoggle: (enabled) => onautosavetoggle?.(enabled),
 		get oncontentchange() {
 			return oncontentchange;

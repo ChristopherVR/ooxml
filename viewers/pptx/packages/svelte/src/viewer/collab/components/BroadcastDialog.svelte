@@ -1,4 +1,14 @@
 <script lang="ts">
+	import {
+		canUseClipboard,
+		DEFAULT_BROADCAST_SERVER_URL,
+		buildBroadcastConfig,
+		canStartBroadcast,
+		resolveTransportForServerUrl,
+		seedBroadcastFields,
+	} from 'ooxml-ui/pptx';
+
+	import { useTranslator } from '../../../i18n/context';
 	/**
 	 * BroadcastDialog: start/stop a one-way live broadcast (presenter drives
 	 * slide navigation, viewers follow along via a shareable link). Svelte port
@@ -10,19 +20,9 @@
 	 * local reimplementation).
 	 */
 	import DialogFooter from '../../components/DialogFooter.svelte';
-	import {
-		canUseClipboard,
-		DEFAULT_BROADCAST_SERVER_URL,
-		buildBroadcastConfig,
-		canStartBroadcast,
-		resolveTransportForServerUrl,
-		seedBroadcastFields,
-	} from 'ooxml-ui/pptx';
-
-	import { useTranslator } from '../../../i18n/context';
-	import ModalDialog from './ModalDialog.svelte';
 	import ViewerRegion from '../../components/ViewerRegion.svelte';
 	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
+	import ModalDialog from './ModalDialog.svelte';
 	import type { BroadcastDialogProps } from './props';
 
 	const { open, defaults, active, viewerUrl, onstart, onstop, onclose }: BroadcastDialogProps =
@@ -50,7 +50,9 @@
 
 	const canStart = $derived(canStartBroadcast({ roomId, serverUrl }));
 	const isPeerToPeer = $derived(resolveTransportForServerUrl(serverUrl) === 'webrtc');
-	const title = $derived(active ? t('pptx.broadcast.broadcastingTitle') : t('pptx.broadcast.startTitle'));
+	const title = $derived(
+		active ? t('pptx.broadcast.broadcastingTitle') : t('pptx.broadcast.startTitle'),
+	);
 	const canCopy = $derived(typeof navigator !== 'undefined' && canUseClipboard(navigator));
 
 	function handleStart(): void {
@@ -138,10 +140,22 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		<DialogFooter actions={[
-			{ id: 'close', label: t('pptx.common.close') },
-			...(active ? [] : [{ id: 'start', label: t('pptx.broadcast.startBroadcast'), variant: 'primary' as const, disabled: !canStart }]),
-		]} onaction={(id) => (id === 'start' ? handleStart() : onclose())} />
+		<DialogFooter
+			actions={[
+				{ id: 'close', label: t('pptx.common.close') },
+				...(active
+					? []
+					: [
+							{
+								id: 'start',
+								label: t('pptx.broadcast.startBroadcast'),
+								variant: 'primary' as const,
+								disabled: !canStart,
+							},
+						]),
+			]}
+			onaction={(id) => (id === 'start' ? handleStart() : onclose())}
+		/>
 	{/snippet}
 </ModalDialog>
 
@@ -213,7 +227,9 @@
 		background: rgba(239, 68, 68, 0.1);
 		color: #f87171;
 		padding: 8px 12px;
-		font: 500 12px/1 system-ui, sans-serif;
+		font:
+			500 12px/1 system-ui,
+			sans-serif;
 		cursor: pointer;
 	}
 
@@ -242,4 +258,4 @@
 		cursor: not-allowed;
 		opacity: 0.4;
 	}
-	</style>
+</style>

@@ -7,7 +7,10 @@
 	 */
 	import type { DialogFooterAction, DialogFooterRequestEvent } from 'ooxml-ui/pptx';
 
-	const { actions, onaction }: {
+	const {
+		actions,
+		onaction,
+	}: {
 		actions: readonly DialogFooterAction[];
 		onaction: (id: string) => void;
 	} = $props();

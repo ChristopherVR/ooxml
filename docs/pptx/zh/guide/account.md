@@ -81,7 +81,10 @@ const viewer = createPptxViewer(host, {
 
 ```svelte
 <!-- Svelte -->
-<PowerPointViewer source={content} accountAuth={{ enabled: true, onSignIn: startOAuthFlow, signedInUser: user }} />
+<PowerPointViewer
+	source={content}
+	accountAuth={{ enabled: true, onSignIn: startOAuthFlow, signedInUser: user }}
+/>
 ```
 
 五个框架组件使用相同的数据结构。

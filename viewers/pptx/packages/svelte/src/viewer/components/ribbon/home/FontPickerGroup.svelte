@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		fontPickerHomeControls,
+		fontSizeOf,
+		homeSnapshotTranslator,
+		resolveDefaultFontFamily,
+	} from 'ooxml-ui/pptx';
+	import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
 	/**
 	 * FontPickerGroup: the Home > Font family and size selects as the shared
 	 * `pptx-ui-ribbon-home-font-picker` element. The element renders the group
@@ -7,18 +14,14 @@
 	 * through `EditorState.patchSelectedText`.
 	 */
 	import { hasTextProperties } from 'pptx-viewer-core';
-	import {
-		fontPickerHomeControls,
-		fontSizeOf,
-		homeSnapshotTranslator,
-		resolveDefaultFontFamily,
-	} from 'ooxml-ui/pptx';
-	import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import { setFontFamilyPatch, setFontSizePatch } from '../../../editor';
-	import { tableTextFormatOf, tableTextFormatPatch } from '../../../editor/editor-table-text-format';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import {
+		tableTextFormatOf,
+		tableTextFormatPatch,
+	} from '../../../editor/editor-table-text-format';
 	import { liveFont } from '../../../state/live-paragraphs';
 	import { mixedHome } from './mixed-home';
 
@@ -35,7 +38,11 @@
 	// With nothing overriding it, the box shows the family the deck would render.
 	const readFont = liveFont();
 	const font = $derived(
-		readFont({ element: el, themeFonts, cells: el?.type === 'table' ? editor.tableCells.cellsFor(el.id) : undefined }),
+		readFont({
+			element: el,
+			themeFonts,
+			cells: el?.type === 'table' ? editor.tableCells.cellsFor(el.id) : undefined,
+		}),
 	);
 	const fontFamily = $derived(
 		font.fontFamily ??
@@ -47,15 +54,15 @@
 	const state = $derived({
 		controls: mixedHome(
 			fontPickerHomeControls(
-			{
-				enabled: editor.editable && active,
-				fontFamily,
-				fontSize: font.fontSize ?? (el ? fontSizeOf(el) : 24),
-				themeFonts,
-				embeddedFonts: editor.embeddedFontFamilies,
-				customFonts: editor.pickerFontFamilies,
-			},
-			t,
+				{
+					enabled: editor.editable && active,
+					fontFamily,
+					fontSize: font.fontSize ?? (el ? fontSizeOf(el) : 24),
+					themeFonts,
+					embeddedFonts: editor.embeddedFontFamilies,
+					customFonts: editor.pickerFontFamilies,
+				},
+				t,
 			),
 			editor,
 			t,
@@ -78,7 +85,9 @@
 						? { fontSize: size }
 						: undefined;
 			if (update) {
-				editor.patchSelectedText((current) => tableTextFormatPatch(editor, current, () => update) ?? {});
+				editor.patchSelectedText(
+					(current) => tableTextFormatPatch(editor, current, () => update) ?? {},
+				);
 			}
 			return;
 		}

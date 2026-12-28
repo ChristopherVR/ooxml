@@ -11,7 +11,10 @@
 		clampFlyoutPosition,
 		slideSorterContextMenuLabel,
 	} from 'ooxml-ui/pptx';
-	import type { SlideSorterContextMenuContext, SlideSorterContextMenuCommandId } from 'ooxml-ui/pptx';
+	import type {
+		SlideSorterContextMenuContext,
+		SlideSorterContextMenuCommandId,
+	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -68,7 +71,9 @@
 	bind:clientHeight={menuHeight}
 >
 	{#each entries as entry (entry.id)}
-		{#if entry.separatorBefore}<div class="pptx-svelte-context-separator" role="separator"></div>{/if}
+		{#if entry.separatorBefore}
+			<div class="pptx-svelte-context-separator" role="separator"></div>
+		{/if}
 		<button
 			type="button"
 			role="menuitem"
@@ -82,12 +87,53 @@
 </div>
 
 <style>
-	.pptx-svelte-context-backdrop { position: fixed; inset: 0; z-index: 119; }
-	.pptx-svelte-context-menu { position: fixed; z-index: 120; display: flex; min-width: 190px; flex-direction: column; padding: 6px 0; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-card, var(--office-surface, #f3f4f6)); box-shadow: 0 18px 40px rgb(0 0 0 / 35%); color: var(--pptx-card-foreground, var(--office-foreground, #1f2937)); font-family: system-ui, sans-serif; font-size: 12px; }
-	.pptx-svelte-context-menu button { padding: 6px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-	.pptx-svelte-context-menu button:hover, .pptx-svelte-context-menu button:focus-visible { background: var(--pptx-accent, var(--office-selected, #e5e7eb)); outline: none; }
-	.pptx-svelte-context-menu button:disabled { opacity: 0.45; cursor: default; }
-	.pptx-svelte-context-menu button:disabled:hover { background: transparent; }
-	.pptx-svelte-context-separator { height: 1px; margin: 5px 0; background: var(--pptx-border, var(--office-border, #d1d5db)); }
-	.pptx-svelte-context-menu .pptx-svelte-context-delete { color: #fca5a5; }
+	.pptx-svelte-context-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 119;
+	}
+	.pptx-svelte-context-menu {
+		position: fixed;
+		z-index: 120;
+		display: flex;
+		min-width: 190px;
+		flex-direction: column;
+		padding: 6px 0;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-card, var(--office-surface, #f3f4f6));
+		box-shadow: 0 18px 40px rgb(0 0 0 / 35%);
+		color: var(--pptx-card-foreground, var(--office-foreground, #1f2937));
+		font-family: system-ui, sans-serif;
+		font-size: 12px;
+	}
+	.pptx-svelte-context-menu button {
+		padding: 6px 12px;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.pptx-svelte-context-menu button:hover,
+	.pptx-svelte-context-menu button:focus-visible {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
+		outline: none;
+	}
+	.pptx-svelte-context-menu button:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.pptx-svelte-context-menu button:disabled:hover {
+		background: transparent;
+	}
+	.pptx-svelte-context-separator {
+		height: 1px;
+		margin: 5px 0;
+		background: var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	.pptx-svelte-context-menu .pptx-svelte-context-delete {
+		color: #fca5a5;
+	}
 </style>

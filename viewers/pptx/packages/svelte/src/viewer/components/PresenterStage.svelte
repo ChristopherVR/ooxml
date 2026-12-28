@@ -1,4 +1,15 @@
 <script lang="ts">
+	import {
+		createPresenterInkPointerHandlers,
+		PRESENTER_RAIL_LABEL_KEYS,
+		presenterConsoleSlideFit,
+	} from 'ooxml-ui/pptx';
+	import type {
+		CanvasSize,
+		PresentationSnapshot,
+		PresentationZoomState,
+		ViewportClientSize,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * The presenter console's large current-slide pane.
 	 *
@@ -15,17 +26,6 @@
 	 * the shared `createPresenterInkInput`, and the audience display mirrors it.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import {
-		createPresenterInkPointerHandlers,
-		PRESENTER_RAIL_LABEL_KEYS,
-		presenterConsoleSlideFit,
-	} from 'ooxml-ui/pptx';
-	import type {
-		CanvasSize,
-		PresentationSnapshot,
-		PresentationZoomState,
-		ViewportClientSize,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { viewportClientSize } from '../viewport-client-size';

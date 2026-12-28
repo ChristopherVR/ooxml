@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DISPLAY_UNITS_OPTIONS, EDITABLE_AXIS_ROWS } from 'ooxml-ui/pptx';
 	/**
 	 * ChartAxisFormatSection: per-axis number format and display units,
 	 * mirroring the corresponding rows of React's `inspector/ChartAxisOptions.tsx`.
@@ -17,7 +18,6 @@
 	 * "only scaled axes take display units" rule cannot drift from React.
 	 */
 	import type { PptxChartAxisFormatting, PptxChartData } from 'pptx-viewer-core';
-	import { DISPLAY_UNITS_OPTIONS, EDITABLE_AXIS_ROWS } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -84,7 +84,8 @@
 								axisPatch(index, {
 									displayUnits: (event.currentTarget.value ||
 										undefined) as PptxChartAxisFormatting['displayUnits'],
-								})}
+								})
+							}
 						>
 							{#each DISPLAY_UNITS_OPTIONS as option (option.value)}
 								<option value={option.value}>{t(option.labelKey)}</option>

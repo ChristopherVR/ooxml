@@ -24,4 +24,12 @@
 	const noop = (): void => undefined;
 </script>
 
-<FileTab {onclose} {oncreatepresentation} ondownload={noop} ondownloadppsx={noop} ondownloadpptm={noop} ondownloadppt={noop} hasMacros={false} />
+<FileTab
+	{onclose}
+	{oncreatepresentation}
+	ondownload={noop}
+	ondownloadppsx={noop}
+	ondownloadpptm={noop}
+	ondownloadppt={noop}
+	hasMacros={false}
+/>

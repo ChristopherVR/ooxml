@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_SETTINGS_SECTIONS, actionSettingsTargetOf } from 'ooxml-ui/pptx';
+	import type { ActionSettingsChange } from 'ooxml-ui/pptx';
 	/**
 	 * ActionSettingsPanel: PowerPoint's Insert > Action dialog as an inspector
 	 * card. Each trigger (`actionClick` / `actionHover`) is the shared
@@ -9,8 +11,6 @@
 	 */
 	import type { ElementActionType, PptxElement } from 'pptx-viewer-core';
 	import { elementActionToPptxAction } from 'pptx-viewer-core';
-	import { ACTION_SETTINGS_SECTIONS, actionSettingsTargetOf } from 'ooxml-ui/pptx';
-	import type { ActionSettingsChange } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -39,7 +39,9 @@
 			const action = elementActionToPptxAction(change.commit);
 			editor.applyElementPatch(
 				el.id,
-				(trigger === 'click' ? { actionClick: action } : { actionHover: action }) as Partial<PptxElement>,
+				(trigger === 'click'
+					? { actionClick: action }
+					: { actionHover: action }) as Partial<PptxElement>,
 			);
 		}
 	}

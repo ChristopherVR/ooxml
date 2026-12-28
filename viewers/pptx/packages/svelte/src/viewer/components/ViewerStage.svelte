@@ -20,23 +20,22 @@
 	} from 'ooxml-ui/pptx';
 	// oxlint-disable-next-line import/no-duplicates -- type-only imports stay top-level (consistent-type-specifier-style).
 	import type { InspectorSectionAnchor, PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
-
 	import type { PptxLayoutOption, PptxLayoutPreview } from 'pptx-viewer-core';
 
-	import { saveContextMenuElementAsPicture } from '../export/save-element-as-picture';
 	import { rasterizeCanvasElementDataUrl } from '../export/rasterize-picture';
+	import { saveContextMenuElementAsPicture } from '../export/save-element-as-picture';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import CanvasContextMenu from './CanvasContextMenu.svelte';
 	import ElementContextMenu from './ElementContextMenu.svelte';
-	import LayoutGalleryMenu from './ribbon/home/LayoutGalleryMenu.svelte';
 	import PasteOptionsToolbar from './PasteOptionsToolbar.svelte';
 	import PasteSpecialDialog from './PasteSpecialDialog.svelte';
+	import LayoutGalleryMenu from './ribbon/home/LayoutGalleryMenu.svelte';
 	import HyperlinkDialog from './ribbon/insert/HyperlinkDialog.svelte';
 	import RulerStrips from './RulerStrips.svelte';
 	import SlideCanvas from './SlideCanvas.svelte';
 	import SlideOverlays from './SlideOverlays.svelte';
 	import { createEditCommits } from './viewer-body-commits';
 	import type { ViewerStageProps } from './viewer-body-props';
-	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 
 	const {
 		t,
@@ -147,7 +146,11 @@
 		if (!parityUi) {
 			return;
 		}
-		parityUi.preferences = updateViewerPreference(parityUi.preferences, key, !parityUi.preferences[key]);
+		parityUi.preferences = updateViewerPreference(
+			parityUi.preferences,
+			key,
+			!parityUi.preferences[key],
+		);
 	}
 
 	/** Anchor point (click coords) of the canvas menu's Layout gallery, or null when closed. */
@@ -175,7 +178,9 @@
 
 	/** Replace the pasted elements that are mounted with pictures of them. */
 	async function replaceWithPictures(pasted: readonly PastedElement[]): Promise<void> {
-		editor.clipboardOps.replaceElements(await pastedPictures(pasted, rasterizeCanvasElementDataUrl));
+		editor.clipboardOps.replaceElements(
+			await pastedPictures(pasted, rasterizeCanvasElementDataUrl),
+		);
 	}
 
 	/** Paste Special dialog OK: paste with `format`, rasterizing to picture once mounted. */
@@ -318,7 +323,9 @@
 			{editor}
 			showGrid={parityUi?.preferences.showGrid ?? false}
 			showRulers={parityUi?.preferences.showRulers ?? false}
-			onopenlayoutgallery={() => openCanvasLayoutGallery(canvasContextMenu!.x, canvasContextMenu!.y)}
+			onopenlayoutgallery={() =>
+				openCanvasLayoutGallery(canvasContextMenu!.x, canvasContextMenu!.y)
+			}
 			onresetslide={() => void editor.slidesOps.resetSlide()}
 			onopenformatbackground={openCanvasFormatBackground}
 			ontogglegrid={() => toggleCanvasPreference('showGrid')}
@@ -332,7 +339,10 @@
 			class="pptx-svelte-context-backdrop"
 			aria-hidden="true"
 			onclick={() => (canvasLayoutGalleryAnchor = null)}
-			oncontextmenu={(event) => { event.preventDefault(); canvasLayoutGalleryAnchor = null; }}
+			oncontextmenu={(event) => {
+				event.preventDefault();
+				canvasLayoutGalleryAnchor = null;
+			}}
 		></div>
 		<div
 			class="pptx-svelte-layout-gallery-anchor"

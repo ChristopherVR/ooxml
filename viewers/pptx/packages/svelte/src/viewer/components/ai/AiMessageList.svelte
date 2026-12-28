@@ -51,10 +51,11 @@
 						class:is-user={isUser}
 						aria-label={isUser ? t('pptx.ai.you') : t('pptx.ai.assistant')}
 					>
-						{#if isUser}<User size={14} aria-hidden="true" />{:else}<Bot
-								size={14}
-								aria-hidden="true"
-							/>{/if}
+						{#if isUser}
+							<User size={14} aria-hidden="true" />
+						{:else}
+							<Bot size={14} aria-hidden="true" />
+						{/if}
 					</div>
 					<div class="pptx-svelte-ai-msg-body">
 						{#each parts as part, i (part.kind === 'tool' ? part.toolCallId || i : i)}
@@ -70,9 +71,7 @@
 		{/each}
 		{#if isStreaming}
 			<div class="pptx-svelte-ai-thinking">
-				<span class="pptx-svelte-ai-dots">
-					<span></span><span></span><span></span>
-				</span>
+				<span class="pptx-svelte-ai-dots"><span></span><span></span><span></span></span>
 				{t('pptx.ai.thinking')}
 			</div>
 		{/if}
@@ -128,7 +127,11 @@
 		height: 24px;
 		margin-top: 2px;
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 

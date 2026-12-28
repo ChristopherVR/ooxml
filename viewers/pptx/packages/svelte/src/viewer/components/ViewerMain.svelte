@@ -1,4 +1,14 @@
 <script lang="ts">
+	import {
+		computeGridSpacingPx,
+		createGuide,
+		findTextHighlightsByElement,
+		moveGuide,
+		removeGuide,
+		slideShowChrome,
+	} from 'ooxml-ui/pptx';
+	import type { PptxAiConfig } from 'ooxml-ui/pptx/ai';
+
 	/**
 	 * ViewerMain: whichever body is on screen, the master/layout workspace or the
 	 * normal three-column deck view, plus the mapping from the viewer's
@@ -12,16 +22,6 @@
 	 * to stay owned by the component that constructed it.
 	 */
 	import type { Translator } from '../../i18n/translator';
-	import {
-		computeGridSpacingPx,
-		createGuide,
-		findTextHighlightsByElement,
-		moveGuide,
-		removeGuide,
-		slideShowChrome,
-	} from 'ooxml-ui/pptx';
-	import type { PptxAiConfig } from 'ooxml-ui/pptx/ai';
-
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { nextGuideId } from '../state/guide-id';
 	import { stageShowsLoading } from '../state/stage-loading';
@@ -59,8 +59,17 @@
 
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
-	const { loader, viewer, editor, controller, chromeUi, parityUi, collab, presenterSession, optionsState } =
-		vm;
+	const {
+		loader,
+		viewer,
+		editor,
+		controller,
+		chromeUi,
+		parityUi,
+		collab,
+		presenterSession,
+		optionsState,
+	} = vm;
 
 	/**
 	 * Options > Advanced > "Show menu on right mouse click": right-click opens

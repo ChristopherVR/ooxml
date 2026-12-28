@@ -1,12 +1,4 @@
 <script lang="ts">
-	/**
-	 * DrawingGroup: the Home tab's Drawing controls, all in the shared
-	 * `pptx-ui-ribbon-home-drawing` element: the Shapes gallery and Arrange
-	 * z-order menu, the Shape Fill and Shape Outline colour popovers (theme,
-	 * standard and recent colours), and the Quick Styles (Shape Styles) and Shape
-	 * Effects galleries. Edits run through `EditorState` and the ribbon gallery host.
-	 */
-	import { hasShapeProperties } from 'pptx-viewer-core';
 	import {
 		canInteractWithElement,
 		drawingHomeControls,
@@ -18,15 +10,28 @@
 		withHomeGalleries,
 	} from 'ooxml-ui/pptx';
 	import type { DrawingArrangeActions, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
+	/**
+	 * DrawingGroup: the Home tab's Drawing controls, all in the shared
+	 * `pptx-ui-ribbon-home-drawing` element: the Shapes gallery and Arrange
+	 * z-order menu, the Shape Fill and Shape Outline colour popovers (theme,
+	 * standard and recent colours), and the Quick Styles (Shape Styles) and Shape
+	 * Effects galleries. Edits run through `EditorState` and the ribbon gallery host.
+	 */
+	import { hasShapeProperties } from 'pptx-viewer-core';
+
 	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import type { ZOrderDirection } from '../../../editor';
 	import { newPresetShapeElement, setSolidFillPatch, setStrokeColorPatch } from '../../../editor';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { refocusViewerRoot } from '../anchored-popup';
 	import { useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
 	import { homeGalleryId } from './home-adapter';
 
-	const { editor, position, selectionPane }: {
+	const {
+		editor,
+		position,
+		selectionPane,
+	}: {
 		editor: EditorState;
 		position?: (() => void) | undefined;
 		selectionPane?: (() => void) | undefined;
@@ -35,11 +40,18 @@
 		align: (edge) => editor.arrangeOps.alignSelected(edge),
 		distribute: (axis) => editor.arrangeOps.distributeSelected(axis),
 		flip: (axis) => editor.arrangeOps.flipSelected(axis),
-		rotation: () => ({ element: editor.selectedElement, patch: (id, patch) => editor.applyElementPatch(id, patch) }),
+		rotation: () => ({
+			element: editor.selectedElement,
+			patch: (id, patch) => editor.applyElementPatch(id, patch),
+		}),
 		group: () => editor.arrangeOps.groupSelected(),
 		ungroup: () => editor.arrangeOps.ungroupSelected(),
-		get position() { return position; },
-		get selectionPane() { return selectionPane; },
+		get position() {
+			return position;
+		},
+		get selectionPane() {
+			return selectionPane;
+		},
 	};
 	const t = useTranslator();
 	const host = useRibbonGalleryHost();
@@ -60,7 +72,9 @@
 				canEdit: editor.editable,
 				selectedCount: editor.selectedElements.length,
 				selectedElement: el,
-				canGroup: editor.selectedElements.length > 1 && editor.selectedElements.every((element) => canInteractWithElement(element, 'group')),
+				canGroup:
+					editor.selectedElements.length > 1 &&
+					editor.selectedElements.every((element) => canInteractWithElement(element, 'group')),
 			},
 			fill: {
 				value: el && hasShape ? hex(fillColorOf(el), '#ffffff') : '#ffffff',
@@ -104,7 +118,8 @@
 				editor.insertElement(newPresetShapeElement(String(value) as never));
 				break;
 			case 'home.drawing.arrange':
-				if (!runDrawingArrange(String(value), arrangeActions)) editor.reorderSelected(String(value) as ZOrderDirection);
+				if (!runDrawingArrange(String(value), arrangeActions))
+					editor.reorderSelected(String(value) as ZOrderDirection);
 				break;
 			case 'home.drawing.shapeFill':
 				if (el) {

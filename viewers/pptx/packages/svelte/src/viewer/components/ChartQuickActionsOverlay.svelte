@@ -23,7 +23,6 @@
 	import Filter from '@lucide/svelte/icons/filter';
 	import Paintbrush from '@lucide/svelte/icons/paintbrush';
 	import Plus from '@lucide/svelte/icons/plus';
-	import type { ChartPptxElement, PptxElement } from 'pptx-viewer-core';
 	import {
 		applyChartElementToggle,
 		applyChartStylePreset,
@@ -32,6 +31,7 @@
 		toggleChartFilter,
 	} from 'ooxml-ui/pptx';
 	import type { ChartQuickElementKey, ChartQuickFilterSeriesDescriptor } from 'ooxml-ui/pptx';
+	import type { ChartPptxElement, PptxElement } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -158,7 +158,8 @@
 								disabled={!canEdit}
 								checked={item.checked}
 								data-testid={`chart-quick-element-${item.key}`}
-								onchange={(event) => onElementToggle(item.key, event)}></pptx-ui-checkbox>
+								onchange={(event) => onElementToggle(item.key, event)}
+							></pptx-ui-checkbox>
 							<span>{t(item.labelKey)}</span>
 						</label>
 					{/each}
@@ -206,7 +207,8 @@
 								disabled={!canEdit}
 								checked={row.visible}
 								data-testid={`chart-quick-filter-${row.key}`}
-								onchange={() => onFilterToggle(row)}></pptx-ui-checkbox>
+								onchange={() => onFilterToggle(row)}
+							></pptx-ui-checkbox>
 							<span class="name">{row.name}</span>
 						</label>
 					{/each}

@@ -75,8 +75,7 @@ Verwenden Sie bei großen, unveränderlichen Dokumentmodellen Vue `shallowRef`/`
 Svelte verwendet native Callback-Props über `events`. Seine Komponente exportiert `load`, `fit` und `getHandle`, damit das vollständig typisierte Handle zugänglich ist, ohne das private DOM offenzulegen:
 
 ```svelte
-<VisioViewer bind:this={viewer} document={diagram}
-  events={{ 'document-error': reportError }} />
+<VisioViewer bind:this={viewer} document={diagram} events={{ 'document-error': reportError }} />
 ```
 
 Solid liefert beim Mounten einen Ref-Callback mit dem Handle; beim Aushängen oder beim Ersetzen der Ref ist der Wert `undefined`:

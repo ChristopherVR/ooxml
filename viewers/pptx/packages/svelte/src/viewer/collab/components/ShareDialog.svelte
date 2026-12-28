@@ -1,12 +1,4 @@
 <script lang="ts">
-	/**
-	 * ShareDialog: configure and start a real-time collaboration session (room
-	 * id, display name, server URL), or stop an active one. Svelte port of the
-	 * Vue `ShareDialog.vue`; form/config logic lives in `share-helpers.ts`. The
-	 * active view (status, share link, connected-users list) mirrors React's
-	 * `ShareDialogActiveView.tsx`, built on shared's `buildActiveSessionUsers`.
-	 */
-	import DialogFooter from '../../components/DialogFooter.svelte';
 	import {
 		buildActiveSessionUsers,
 		buildCollaborationShareUrl,
@@ -16,10 +8,18 @@
 	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
-	import { useViewerOptions } from '../../state/viewer-options-context';
-	import ModalDialog from './ModalDialog.svelte';
+	/**
+	 * ShareDialog: configure and start a real-time collaboration session (room
+	 * id, display name, server URL), or stop an active one. Svelte port of the
+	 * Vue `ShareDialog.vue`; form/config logic lives in `share-helpers.ts`. The
+	 * active view (status, share link, connected-users list) mirrors React's
+	 * `ShareDialogActiveView.tsx`, built on shared's `buildActiveSessionUsers`.
+	 */
+	import DialogFooter from '../../components/DialogFooter.svelte';
 	import ViewerRegion from '../../components/ViewerRegion.svelte';
 	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
+	import { useViewerOptions } from '../../state/viewer-options-context';
+	import ModalDialog from './ModalDialog.svelte';
 	import type { ShareDialogProps } from './props';
 	import {
 		buildJoinConfig,
@@ -161,7 +161,9 @@
 				<div class="pptx-svelte-share-field">
 					<label for="pptx-svelte-share-link">{t('pptx.share.shareLink')}</label>
 					<div class="pptx-svelte-share-link-row">
-						<div id="pptx-svelte-share-link" class="pptx-svelte-share-link-value">{activeShareUrl}</div>
+						<div id="pptx-svelte-share-link" class="pptx-svelte-share-link-value">
+							{activeShareUrl}
+						</div>
 						<button
 							type="button"
 							class="pptx-svelte-share-btn"
@@ -184,7 +186,9 @@
 					</span>
 					<span>
 						{t('pptx.share.server')}
-						<code>{activeIsPeerToPeer ? t('pptx.share.p2pServerValue') : activeCollaboration.serverUrl}</code>
+						<code>
+							{activeIsPeerToPeer ? t('pptx.share.p2pServerValue') : activeCollaboration.serverUrl}
+						</code>
 					</span>
 				</div>
 			{:else if isPeerToPeer}
@@ -207,7 +211,9 @@
 								</span>
 								<span class="pptx-svelte-share-user-name">{user.name}</span>
 								<span class="pptx-svelte-share-user-tag">
-									{user.isLocal ? t('pptx.share.you') : t('pptx.notes.slideN', { n: user.slideNumber ?? 1 })}
+									{user.isLocal
+										? t('pptx.share.you')
+										: t('pptx.notes.slideN', { n: user.slideNumber ?? 1 })}
 								</span>
 							</div>
 						{/each}
@@ -222,10 +228,20 @@
 	{:else}
 		<div class="pptx-svelte-share-form">
 			<div class="pptx-svelte-share-tabs" role="tablist">
-				<button type="button" role="tab" aria-selected={mode === 'create'} onclick={() => setMode('create')}>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={mode === 'create'}
+					onclick={() => setMode('create')}
+				>
 					{t('pptx.share.createSession')}
 				</button>
-				<button type="button" role="tab" aria-selected={mode === 'join'} onclick={() => setMode('join')}>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={mode === 'join'}
+					onclick={() => setMode('join')}
+				>
 					{t('pptx.share.joinSession')}
 				</button>
 			</div>
@@ -233,30 +249,32 @@
 				{t(isJoinMode ? 'pptx.share.joinDescription' : 'pptx.share.formDescription')}
 			</p>
 			{#if failureKey}
-				<p class="pptx-svelte-share-error" role="alert" data-testid="collaboration-failure">{t(failureKey)}</p>
+				<p class="pptx-svelte-share-error" role="alert" data-testid="collaboration-failure">
+					{t(failureKey)}
+				</p>
 			{/if}
 			{#if isJoinMode}
-			<div class="pptx-svelte-share-field">
-				<label for="pptx-svelte-share-invitation">{t('pptx.share.invitationLabel')}</label>
-				<input
-					id="pptx-svelte-share-invitation"
-					type="text"
-					value={invitation}
-					oninput={(event: Event) => setInvitation((event.target as HTMLInputElement).value)}
-					placeholder={t('pptx.share.invitationPlaceholder')}
-				/>
-				<p class="pptx-svelte-share-p2p-hint">{t('pptx.share.invitationHint')}</p>
-			</div>
+				<div class="pptx-svelte-share-field">
+					<label for="pptx-svelte-share-invitation">{t('pptx.share.invitationLabel')}</label>
+					<input
+						id="pptx-svelte-share-invitation"
+						type="text"
+						value={invitation}
+						oninput={(event: Event) => setInvitation((event.target as HTMLInputElement).value)}
+						placeholder={t('pptx.share.invitationPlaceholder')}
+					/>
+					<p class="pptx-svelte-share-p2p-hint">{t('pptx.share.invitationHint')}</p>
+				</div>
 			{:else}
-			<div class="pptx-svelte-share-field">
-				<label for="pptx-svelte-share-room">{t('pptx.share.roomId')}</label>
-				<input
-					id="pptx-svelte-share-room"
-					type="text"
-					bind:value={roomId}
-					placeholder={t('pptx.share.roomIdPlaceholder')}
-				/>
-			</div>
+				<div class="pptx-svelte-share-field">
+					<label for="pptx-svelte-share-room">{t('pptx.share.roomId')}</label>
+					<input
+						id="pptx-svelte-share-room"
+						type="text"
+						bind:value={roomId}
+						placeholder={t('pptx.share.roomIdPlaceholder')}
+					/>
+				</div>
 			{/if}
 			<div class="pptx-svelte-share-field">
 				<label for="pptx-svelte-share-name">{t('pptx.share.yourName')}</label>
@@ -282,10 +300,22 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		<DialogFooter actions={[
-			{ id: 'cancel', label: active ? t('pptx.share.close') : t('pptx.share.cancel') },
-			...(active ? [] : [{ id: 'start', label: t(isJoinMode ? 'pptx.share.joinSession' : 'pptx.share.startSharing'), variant: 'primary' as const, disabled: isJoinMode ? !canJoin : !canStart }]),
-		]} onaction={(id) => (id === 'start' ? handleStart() : onclose())} />
+		<DialogFooter
+			actions={[
+				{ id: 'cancel', label: active ? t('pptx.share.close') : t('pptx.share.cancel') },
+				...(active
+					? []
+					: [
+							{
+								id: 'start',
+								label: t(isJoinMode ? 'pptx.share.joinSession' : 'pptx.share.startSharing'),
+								variant: 'primary' as const,
+								disabled: isJoinMode ? !canJoin : !canStart,
+							},
+						]),
+			]}
+			onaction={(id) => (id === 'start' ? handleStart() : onclose())}
+		/>
 	{/snippet}
 </ModalDialog>
 
@@ -504,7 +534,9 @@
 		background: rgba(239, 68, 68, 0.1);
 		color: #f87171;
 		padding: 8px 12px;
-		font: 500 12px/1 system-ui, sans-serif;
+		font:
+			500 12px/1 system-ui,
+			sans-serif;
 		cursor: pointer;
 	}
 
@@ -526,8 +558,6 @@
 	.pptx-svelte-share-btn:hover {
 		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
 	}
-
-	
 
 	/*
 	 * Touch target below the dense-panel breakpoint (`getDensePanelTouchTargetPx`

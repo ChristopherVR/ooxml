@@ -5,6 +5,7 @@
 	 * i18n dictionary via the context translator; theming via `--pptx-*` vars.
 	 */
 	import { isActionHidden, zoomFitName } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 	import AutosaveIndicator from './AutosaveIndicator.svelte';
 	import ExportMenu from './ExportMenu.svelte';
@@ -49,7 +50,11 @@
 	carry the "Slide show" label, which is the accessible name of a control it
 	contains, leaving the region and the button indistinguishable by name.
 -->
-<div class="pptx-svelte-toolbar" role="toolbar" aria-label={t('pptx.toolbar.presentationToolbarAria')}>
+<div
+	class="pptx-svelte-toolbar"
+	role="toolbar"
+	aria-label={t('pptx.toolbar.presentationToolbarAria')}
+>
 	{#if editable}
 		<div class="pptx-svelte-toolbar-group pptx-svelte-toolbar-edit">
 			<button
@@ -59,7 +64,16 @@
 				disabled={!canUndo}
 				onclick={() => onundo?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 3 7l3 3M3 7h6.5a3.5 3.5 0 0 1 0 7H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M6 4 3 7l3 3M3 7h6.5a3.5 3.5 0 0 1 0 7H8"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 			<button
 				type="button"
@@ -68,7 +82,16 @@
 				disabled={!canRedo}
 				onclick={() => onredo?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4l3 3-3 3M13 7H6.5a3.5 3.5 0 0 0 0 7H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M10 4l3 3-3 3M13 7H6.5a3.5 3.5 0 0 0 0 7H8"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 			<button
 				type="button"
@@ -78,7 +101,15 @@
 				title={t('pptx.toolbar.save')}
 				onclick={() => onsave?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h8l2 2v9h-10zM5 2.5v4h5v-4M5 13.5v-4h6v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M3 2.5h8l2 2v9h-10zM5 2.5v4h5v-4M5 13.5v-4h6v4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.3"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 			<button
 				type="button"
@@ -86,7 +117,16 @@
 				title={t('pptx.ribbon.saveAsPptx')}
 				onclick={() => ondownload?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7m0 0 3-3m-3 3-3-3M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M8 2.5v7m0 0 3-3m-3 3-3-3M3 12.5h10"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 			{#if autosaveStatus}
 				<AutosaveIndicator status={autosaveStatus} isDirty={autosaveDirty} />
@@ -102,7 +142,16 @@
 				disabled={current <= 0}
 				onclick={onprev}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 5.5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M10.5 3 5.5 8l5 5"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.7"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 			<span class="pptx-svelte-toolbar-counter" aria-live="polite">
 				{total > 0
@@ -116,7 +165,16 @@
 				disabled={current >= total - 1}
 				onclick={onnext}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 10.5 8l-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M5.5 3 10.5 8l-5 5"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.7"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 		</div>
 	{/if}
@@ -129,7 +187,15 @@
 				title={t('pptx.statusBar.zoomOut')}
 				onclick={onzoomout}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M3.5 8h9"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.7"
+						stroke-linecap="round"
+					/>
+				</svg>
 			</button>
 			<button
 				type="button"
@@ -146,7 +212,15 @@
 				title={t('pptx.statusBar.zoomIn')}
 				onclick={onzoomin}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M8 3.5v9M3.5 8h9"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.7"
+						stroke-linecap="round"
+					/>
+				</svg>
 			</button>
 		{/if}
 		{#if !isActionHidden('fullscreen', hiddenActions)}
@@ -157,7 +231,16 @@
 				aria-pressed={isFullscreen}
 				onclick={onfullscreen}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6v-3.5h3.5M13.5 6v-3.5h-3.5M2.5 10v3.5h3.5M13.5 10v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M2.5 6v-3.5h3.5M13.5 6v-3.5h-3.5M2.5 10v3.5h3.5M13.5 10v3.5h-3.5"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 			</button>
 		{/if}
 		{#if showNotes && !isActionHidden('notes', hiddenActions)}
@@ -170,7 +253,16 @@
 				aria-pressed={notesExpanded}
 				onclick={() => onnotestoggle?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9zM5 5.5h6M5 8h6M5 10.5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M3.5 2.5h9v11h-9zM5 5.5h6M5 8h6M5 10.5h4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
 				<span class="pptx-svelte-toolbar-notes-label">{t('pptx.notes.title')}</span>
 			</button>
 		{/if}
@@ -184,7 +276,18 @@
 				aria-pressed={collabActive}
 				onclick={() => onshare?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /><circle cx="12" cy="3.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /><circle cx="12" cy="12.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M5.4 7.2 10.6 4.3M5.4 8.8 10.6 11.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<circle cx="4" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" />
+					<circle cx="12" cy="3.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" />
+					<circle cx="12" cy="12.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" />
+					<path
+						d="M5.4 7.2 10.6 4.3M5.4 8.8 10.6 11.7"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.3"
+						stroke-linecap="round"
+					/>
+				</svg>
 			</button>
 		{/if}
 		{#if onbroadcast && !isActionHidden('broadcast', hiddenActions)}
@@ -194,7 +297,16 @@
 				title={t('pptx.broadcast.title')}
 				onclick={() => onbroadcast?.()}
 			>
-				<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="1.4" fill="currentColor" /><path d="M5.5 5.5a3.5 3.5 0 0 0 0 5M10.5 5.5a3.5 3.5 0 0 1 0 5M3.3 3.3a6.5 6.5 0 0 0 0 9.4M12.7 3.3a6.5 6.5 0 0 1 0 9.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+				<svg viewBox="0 0 16 16" aria-hidden="true">
+					<circle cx="8" cy="8" r="1.4" fill="currentColor" />
+					<path
+						d="M5.5 5.5a3.5 3.5 0 0 0 0 5M10.5 5.5a3.5 3.5 0 0 1 0 5M3.3 3.3a6.5 6.5 0 0 0 0 9.4M12.7 3.3a6.5 6.5 0 0 1 0 9.4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.3"
+						stroke-linecap="round"
+					/>
+				</svg>
 			</button>
 		{/if}
 		{#if exportUi && !isActionHidden('export', hiddenActions)}

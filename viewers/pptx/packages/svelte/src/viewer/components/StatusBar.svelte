@@ -8,6 +8,7 @@
 	import { dispatchStatusBarIntent, saveProgressStatus, statusBarState } from 'ooxml-ui/pptx';
 	import type { DeckWebfontProgress, SaveProgressState } from 'ooxml-ui/pptx';
 	import type { Snippet } from 'svelte';
+
 	import { useTranslator } from '../../i18n/context';
 	import type { AutosaveStatus } from '../state/autosave.svelte';
 

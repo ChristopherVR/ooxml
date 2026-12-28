@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { buildQuickStylesGallery, formatEditPatch, quickStyleShapeStyle } from 'ooxml-ui/pptx';
+	import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
 	/**
 	 * QuickStylesGallery: the inspector's Quick Styles (PowerPoint's Shape
 	 * Styles presets), mirroring React's `inspector/QuickStylesGallery.tsx`.
@@ -11,12 +13,6 @@
 	 * PowerPoint, not a reset). A read-only viewer shows the tiles disabled.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import {
-		buildQuickStylesGallery,
-		formatEditPatch,
-		quickStyleShapeStyle,
-	} from 'ooxml-ui/pptx';
-	import type { RibbonGalleryPickEvent } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';

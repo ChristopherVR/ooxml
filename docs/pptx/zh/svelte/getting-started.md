@@ -172,9 +172,7 @@ viewer?.getMode(); // 'preview' | 'edit' | 'present' | 'master'
 	onchange={() => console.log('edited')}
 />
 
-<button disabled={!dirty} onclick={() => viewer?.downloadPptx('edited.pptx')}>
-	Download
-</button>
+<button disabled={!dirty} onclick={() => viewer?.downloadPptx('edited.pptx')}>Download</button>
 ```
 
 需要自行持久化时，`save()` 会返回序列化后的 `.pptx` 字节，参见[实例 API > 编辑](/zh/svelte/api#editing)。

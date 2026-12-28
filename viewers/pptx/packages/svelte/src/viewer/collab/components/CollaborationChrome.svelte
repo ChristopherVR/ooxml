@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
+	import type {
+		CollaborationDialogsState,
+		ShareDefaultsInput,
+	} from '../collaboration-dialogs.svelte';
 	/**
 	 * CollaborationChrome: composes the follow-mode bar, connection status pill,
 	 * and the Share/Broadcast dialogs into a single mount point. Extracted out
@@ -7,8 +12,6 @@
 	 * this component owns no state of its own beyond what it's handed.
 	 */
 	import type { CollaborationController } from '../collaboration.svelte';
-	import type { CollaborationDialogsState, ShareDefaultsInput } from '../collaboration-dialogs.svelte';
-	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
 	import BroadcastDialog from './BroadcastDialog.svelte';
 	import FollowModeBar from './FollowModeBar.svelte';
 	import ShareDialog from './ShareDialog.svelte';

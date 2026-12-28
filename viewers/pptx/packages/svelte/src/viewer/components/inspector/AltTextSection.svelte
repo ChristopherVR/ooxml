@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ELEMENT_ALT_TEXT_SECTIONS, getNonVisualDescriptionFields } from 'ooxml-ui/pptx';
 	/**
 	 * AltTextSection: the Alt Text fields (description and title) of the
 	 * selected element, the shared `ELEMENT_ALT_TEXT_SECTIONS` drawn by the
@@ -7,7 +8,6 @@
 	 * is mounted for pictures and every other kind by `ElementFormatSections`.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import { ELEMENT_ALT_TEXT_SECTIONS, getNonVisualDescriptionFields } from 'ooxml-ui/pptx';
 
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import InspectorFields from './InspectorFields.svelte';

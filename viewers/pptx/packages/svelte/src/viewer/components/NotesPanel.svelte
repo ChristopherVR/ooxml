@@ -30,15 +30,21 @@
 		notesFieldPlaceholderKey,
 		observeElementHeight,
 	} from 'ooxml-ui/pptx';
-
 	import { untrack } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
-	import type { NotesPanelProps } from './props';
 	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
 	import NotesFormattingToolbar from './NotesFormattingToolbar.svelte';
+	import type { NotesPanelProps } from './props';
 
-	const { slide, deckLoad, expanded = false, onupdate, ontoggle, notesStyle }: NotesPanelProps = $props();
+	const {
+		slide,
+		deckLoad,
+		expanded = false,
+		onupdate,
+		ontoggle,
+		notesStyle,
+	}: NotesPanelProps = $props();
 
 	const t = useTranslator();
 
@@ -48,7 +54,9 @@
 	const readonly = $derived(!onupdate);
 
 	const session = new NotesFieldSession((asked) => {
-		if (rich || asked) {report();}
+		if (rich || asked) {
+			report();
+		}
 	});
 	/** The surface that shows the notes; a new one starts empty. */
 	let filledEl: HTMLElement | undefined;
@@ -82,7 +90,9 @@
 		const deck = deckLoad;
 		untrack(() => {
 			const left = session.leave(next, deck);
-			if (left) {report(left);}
+			if (left) {
+				report(left);
+			}
 		});
 		const changed = session.sync(next);
 		if (field && (changed || field !== filledEl)) {
@@ -97,7 +107,9 @@
 	}
 
 	function report(edit = session.take()): void {
-		if (edit) {onupdate?.(edit.text, edit.segments, edit.slideId);}
+		if (edit) {
+			onupdate?.(edit.text, edit.segments, edit.slideId);
+		}
 	}
 
 	function commit(event: Event): void {
@@ -106,7 +118,9 @@
 	}
 
 	function commitRich(): void {
-		if (!editorEl) {return;}
+		if (!editorEl) {
+			return;
+		}
 		session.read(editorEl);
 		report();
 	}
@@ -118,21 +132,27 @@
 	}
 
 	function paragraph(command: 'bullet' | 'numbered' | 'indent' | 'outdent'): void {
-		if (!editorEl) {return;}
+		if (!editorEl) {
+			return;
+		}
 		session.command(editorEl, command, notesStyle);
 		report();
 		editorEl.focus();
 	}
 
 	function link(url: string, label: string): void {
-		if (!editorEl) {return;}
+		if (!editorEl) {
+			return;
+		}
 		editorEl.focus();
 		insertHyperlinkAtSelection(url, label);
 		commitRich();
 	}
 
 	function toggleMode(): void {
-		if (filledEl) {session.read(filledEl);}
+		if (filledEl) {
+			session.read(filledEl);
+		}
 		rich = !rich;
 	}
 
@@ -145,17 +165,25 @@
 	 * stays in `pptx-viewer-shared` and no binding re-derives the print HTML.
 	 */
 	function printNotes(): void {
-		if (!slide || typeof document === 'undefined') {return;}
+		if (!slide || typeof document === 'undefined') {
+			return;
+		}
 		const html = buildNotesPrintHtml([slide], (n) => t('pptx.notes.slideN', { n }), notesStyle);
 		// A hidden iframe, or a window on iOS (which prints the parent page for an iframe).
 		printHtmlDocument(html);
 	}
 </script>
 
-<section class="pptx-svelte-notes-panel" data-pptx-chrome="notes" data-collapsed={collapsed} bind:this={rootEl}>
+<section
+	class="pptx-svelte-notes-panel"
+	data-pptx-chrome="notes"
+	data-collapsed={collapsed}
+	bind:this={rootEl}
+>
 	<button
 		type="button"
-		class="pptx-svelte-notes-header" data-pptx-chrome="notes-header"
+		class="pptx-svelte-notes-header"
+		data-pptx-chrome="notes-header"
 		aria-expanded={!collapsed}
 		aria-controls="slide-notes-content"
 		onclick={() => ontoggle?.()}
@@ -168,12 +196,46 @@
 	     framework-neutral e2e DOM contract documented in `playwright.config.ts`. -->
 	<div id="slide-notes-content" class="pptx-svelte-notes-body" hidden={collapsed}>
 		{#if !readonly}
-			<NotesFormattingToolbar {rich} disabled={!hasSlide} oninline={inline} onparagraph={paragraph} onlink={link} onprint={printNotes} ontogglemode={toggleMode} />
+			<NotesFormattingToolbar
+				{rich}
+				disabled={!hasSlide}
+				oninline={inline}
+				onparagraph={paragraph}
+				onlink={link}
+				onprint={printNotes}
+				ontogglemode={toggleMode}
+			/>
 		{/if}
 		{#if rich && !readonly}
-			<div class="pptx-svelte-notes-rich" bind:this={editorEl} contenteditable={hasSlide} role="textbox" tabindex="0" aria-multiline="true" aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={commitRich} onblur={commitRich} onclick={(event) => handleEditorAnchorClick(event.target, event.ctrlKey || event.metaKey)} onkeydown={(event) => handleNotesFieldKey(event, commitRich)}></div>
+			<div
+				class="pptx-svelte-notes-rich"
+				bind:this={editorEl}
+				contenteditable={hasSlide}
+				role="textbox"
+				tabindex="0"
+				aria-multiline="true"
+				aria-label={t('pptx.presenter.speakerNotes')}
+				spellcheck="true"
+				oninput={commitRich}
+				onblur={commitRich}
+				onclick={(event) => handleEditorAnchorClick(event.target, event.ctrlKey || event.metaKey)}
+				onkeydown={(event) => handleNotesFieldKey(event, commitRich)}
+			></div>
 		{:else}
-			<textarea class="pptx-svelte-notes-textarea" name="slide-notes" bind:this={textareaEl} disabled={!hasSlide} {readonly} placeholder={t(notesFieldPlaceholderKey(hasSlide, !readonly))} aria-label={t('pptx.presenter.speakerNotes')} spellcheck="true" oninput={keep} onchange={commit} onblur={commit} onkeydown={(event) => handleNotesFieldKey(event)}></textarea>
+			<textarea
+				class="pptx-svelte-notes-textarea"
+				name="slide-notes"
+				bind:this={textareaEl}
+				disabled={!hasSlide}
+				{readonly}
+				placeholder={t(notesFieldPlaceholderKey(hasSlide, !readonly))}
+				aria-label={t('pptx.presenter.speakerNotes')}
+				spellcheck="true"
+				oninput={keep}
+				onchange={commit}
+				onblur={commit}
+				onkeydown={(event) => handleNotesFieldKey(event)}
+			></textarea>
 		{/if}
 	</div>
 </section>
@@ -240,11 +302,27 @@
 	}
 
 	.pptx-svelte-notes-rich {
-		box-sizing: border-box; min-height: 80px; max-height: 240px; overflow-y: auto;
-		padding: 8px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px));
-		background: var(--pptx-background, var(--office-background, #ffffff)); color: var(--pptx-foreground, var(--office-foreground, #1f2937));
-		font: 13px/1.5 system-ui, sans-serif; white-space: pre-wrap;
+		box-sizing: border-box;
+		min-height: 80px;
+		max-height: 240px;
+		overflow-y: auto;
+		padding: 8px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-background, var(--office-background, #ffffff));
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+		font:
+			13px/1.5 system-ui,
+			sans-serif;
+		white-space: pre-wrap;
 	}
-	.pptx-svelte-notes-rich:focus { outline: 2px solid var(--pptx-ring, var(--office-ring, #2563eb)); outline-offset: -1px; }
-	.pptx-svelte-notes-rich :global(a) { color: #4a9eff; text-decoration: underline; cursor: pointer; }
+	.pptx-svelte-notes-rich:focus {
+		outline: 2px solid var(--pptx-ring, var(--office-ring, #2563eb));
+		outline-offset: -1px;
+	}
+	.pptx-svelte-notes-rich :global(a) {
+		color: #4a9eff;
+		text-decoration: underline;
+		cursor: pointer;
+	}
 </style>

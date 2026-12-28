@@ -39,7 +39,9 @@ npm install xlsx-svelte-viewer svelte
 />
 
 <style>
-	:global(.sheet) { height: 80vh; }
+	:global(.sheet) {
+		height: 80vh;
+	}
 </style>
 ```
 
@@ -113,7 +115,10 @@ The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protecte
 
 	let editor = $state();
 	const sharing = useExcelCollaboration(() => editor?.element); // sharing.join({ roomId: 'budget-2026' })
-	const assistant = useExcelAssistant(() => editor?.element, () => ({ mode: 'review' }));
+	const assistant = useExcelAssistant(
+		() => editor?.element,
+		() => ({ mode: 'review' }),
+	);
 </script>
 
 <XlsxEditor bind:this={editor} src="/files/budget.xlsx" />

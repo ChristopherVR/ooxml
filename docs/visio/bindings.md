@@ -77,8 +77,7 @@ For large immutable document models, use Vue `shallowRef`/`markRaw` and Svelte `
 Svelte uses native callback props through `events`. Its component exports `load`, `fit`, and `getHandle` so the complete typed handle is accessible without exposing private DOM:
 
 ```svelte
-<VisioViewer bind:this={viewer} document={diagram}
-  events={{ 'document-error': reportError }} />
+<VisioViewer bind:this={viewer} document={diagram} events={{ 'document-error': reportError }} />
 ```
 
 Solid supplies a ref callback with the handle on mount and `undefined` on unmount or ref replacement:

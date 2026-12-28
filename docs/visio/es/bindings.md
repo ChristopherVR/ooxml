@@ -75,8 +75,7 @@ Para modelos de documento grandes e inmutables, use `shallowRef`/`markRaw` en Vu
 Svelte usa props de callback nativas a través de `events`. Su componente exporta `load`, `fit` y `getHandle`, de modo que el handle tipado completo sea accesible sin exponer el DOM privado:
 
 ```svelte
-<VisioViewer bind:this={viewer} document={diagram}
-  events={{ 'document-error': reportError }} />
+<VisioViewer bind:this={viewer} document={diagram} events={{ 'document-error': reportError }} />
 ```
 
 Solid proporciona un callback de ref con el handle al montarse y `undefined` al desmontarse o al reemplazar la ref:

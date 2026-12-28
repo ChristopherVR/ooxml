@@ -36,7 +36,9 @@
 		border: 0;
 		background: #000;
 		color: #9ca3af;
-		font: 14px system-ui, sans-serif;
+		font:
+			14px system-ui,
+			sans-serif;
 		cursor: pointer;
 	}
 

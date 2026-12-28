@@ -27,9 +27,14 @@
 {#if replies.length > 0}
 	<div class="pptx-svelte-comment-replies">
 		{#each replies as reply (reply.id)}
-			<div class="pptx-svelte-comment-reply" data-pptx-comment-unread={read.current.isNew(reply) || undefined}>
+			<div
+				class="pptx-svelte-comment-reply"
+				data-pptx-comment-unread={read.current.isNew(reply) || undefined}
+			>
 				<strong>{reply.author ?? t('pptx.comments.unknownAuthor')}</strong>
-				{#if read.current.isNew(reply)}<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>{/if}
+				{#if read.current.isNew(reply)}
+					<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>
+				{/if}
 				<p><CommentBody text={reply.text} mentions={reply.mentions} /></p>
 				{#if reply.replies && reply.replies.length > 0}
 					<CommentReplyThread replies={reply.replies} />

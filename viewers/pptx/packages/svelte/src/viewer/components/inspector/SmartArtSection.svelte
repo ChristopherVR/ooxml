@@ -1,10 +1,4 @@
 <script lang="ts">
-	import type {
-		SmartArtLayoutType,
-		SmartArtStyle,
-		SmartArtPptxElement,
-	} from 'pptx-viewer-core';
-	import { SWITCHABLE_LAYOUT_TYPES } from 'pptx-viewer-core';
 	import {
 		reflowSmartArtData,
 		schemaLabel,
@@ -13,6 +7,8 @@
 		smartArtInspectorColors,
 	} from 'ooxml-ui/pptx';
 	import type { SmartArtTextPaneChangeEvent, SmartArtTextPaneViewState } from 'ooxml-ui/pptx';
+	import type { SmartArtLayoutType, SmartArtStyle, SmartArtPptxElement } from 'pptx-viewer-core';
+	import { SWITCHABLE_LAYOUT_TYPES } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -99,7 +95,19 @@
 			{/each}
 		</pptx-ui-select>
 	</label>
-	<label class="pptx-svelte-smartart-field"><span>{t('pptx.smartart.style')}</span><pptx-ui-select aria-label={t('pptx.smartart.style')} value={data.style ?? 'moderate'} onchange={(event) => setDiagramStyle(event.currentTarget.value as SmartArtStyle)}>{#each diagramStyles as diagramStyle}<option value={diagramStyle}>{schemaLabel(SMARTART_STYLE_LABEL_KEYS, diagramStyle, t)}</option>{/each}</pptx-ui-select></label>
+	<label class="pptx-svelte-smartart-field">
+		<span>{t('pptx.smartart.style')}</span><pptx-ui-select
+			aria-label={t('pptx.smartart.style')}
+			value={data.style ?? 'moderate'}
+			onchange={(event) => setDiagramStyle(event.currentTarget.value as SmartArtStyle)}
+		>
+			{#each diagramStyles as diagramStyle}
+				<option value={diagramStyle}>
+					{schemaLabel(SMARTART_STYLE_LABEL_KEYS, diagramStyle, t)}
+				</option>
+			{/each}
+		</pptx-ui-select>
+	</label>
 
 	<pptx-ui-smartart-text-pane
 		data-testid="smartart-text-pane"
@@ -143,7 +151,11 @@
 
 	.pptx-svelte-smartart-layouts button.active {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 16%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 16%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 

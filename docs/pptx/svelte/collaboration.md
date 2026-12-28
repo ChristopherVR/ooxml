@@ -23,7 +23,9 @@ permissions, connection status, sanitized `remoteUsers` and `connectedCount`.
 	// viewerOptions contains the normal loader, permission and DOM getters.
 	const state = createViewerState({
 		...viewerOptions,
-		get collaboration() { return config; },
+		get collaboration() {
+			return config;
+		},
 	});
 	const shellState: CollaborationShellState = $derived(state.shellState);
 	onDestroy(() => state.destroy());

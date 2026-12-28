@@ -1,4 +1,22 @@
 <script lang="ts">
+	import {
+		clampPresenterZoom,
+		formatElapsed,
+		NOTES_FONT_SIZE_DEFAULT,
+		presenterConsoleStyleAttr,
+		presenterElapsed,
+		presenterPaneAdvancesOnClick,
+		PRESENTER_RAIL_LABEL_KEYS,
+		presenterTimerProgress,
+		stepPresenterZoom,
+	} from 'ooxml-ui/pptx';
+	import type {
+		AuthoredSlideRange,
+		CanvasSize,
+		PresentationSnapshot,
+		PresenterTimerState,
+		ShowOrderCustomShow,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * PresenterView: PowerPoint's presenter console.
 	 *
@@ -19,24 +37,6 @@
 	 * Pause and Reset are snapshot patches the session applies to it.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import {
-		clampPresenterZoom,
-		formatElapsed,
-		NOTES_FONT_SIZE_DEFAULT,
-		presenterConsoleStyleAttr,
-		presenterElapsed,
-		presenterPaneAdvancesOnClick,
-		PRESENTER_RAIL_LABEL_KEYS,
-		presenterTimerProgress,
-		stepPresenterZoom,
-	} from 'ooxml-ui/pptx';
-	import type {
-		AuthoredSlideRange,
-		CanvasSize,
-		PresentationSnapshot,
-		PresenterTimerState,
-		ShowOrderCustomShow,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { isPresenterPointerTool } from './presenter-console-strip';

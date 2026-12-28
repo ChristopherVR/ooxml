@@ -72,10 +72,7 @@
 						}
 						onclick={() => toggleFollow(peer.clientId)}
 					>
-						<span
-							class="pptx-svelte-follow-avatar"
-							style:background-color={peer.userColor}
-						>
+						<span class="pptx-svelte-follow-avatar" style:background-color={peer.userColor}>
 							{initials(peer.userName)}
 						</span>
 						<span class="pptx-svelte-follow-name">{peer.userName}</span>
@@ -96,7 +93,11 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: 8px;
 		padding: 6px 10px;
-		background: color-mix(in srgb, var(--pptx-card, var(--office-surface, #f3f4f6)) 95%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-card, var(--office-surface, #f3f4f6)) 95%,
+			transparent
+		);
 		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
 		font-family: system-ui, sans-serif;
 		font-size: 12px;
@@ -147,7 +148,11 @@
 		cursor: pointer;
 		border: 1px solid transparent;
 		border-radius: 9999px;
-		background: color-mix(in srgb, var(--pptx-muted, var(--office-surface, #f3f4f6)) 60%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-muted, var(--office-surface, #f3f4f6)) 60%,
+			transparent
+		);
 		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
 		padding: 2px 8px 2px 2px;
 		font: inherit;
@@ -159,7 +164,11 @@
 
 	.pptx-svelte-follow-peer-active {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 30%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 30%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-follow-avatar {

@@ -127,7 +127,11 @@
 					<div class="lists">
 						<div>
 							<strong>{t('pptx.customShows.slidesInPresentation')}</strong>
-							<ul role="listbox" aria-label={t('pptx.customShows.slidesInPresentation')} aria-multiselectable="true">
+							<ul
+								role="listbox"
+								aria-label={t('pptx.customShows.slidesInPresentation')}
+								aria-multiselectable="true"
+							>
 								{#each view.presentationSlides as row (row.rId)}
 									<li
 										role="option"
@@ -146,20 +150,29 @@
 							<button disabled={!view.canAdd} onclick={() => controller.addSelected(slides)}>
 								{t('pptx.customShows.add')}
 							</button>
-							<button disabled={!view.canRemoveSlides} onclick={() => controller.removeSelectedSlides()}>
+							<button
+								disabled={!view.canRemoveSlides}
+								onclick={() => controller.removeSelectedSlides()}
+							>
 								{t('pptx.customShows.remove')}
 							</button>
 						</div>
 						<div>
 							<strong>{t('pptx.customShows.slidesInShow')}</strong>
-							<ul role="listbox" aria-label={t('pptx.customShows.slidesInShow')} aria-multiselectable="true">
+							<ul
+								role="listbox"
+								aria-label={t('pptx.customShows.slidesInShow')}
+								aria-multiselectable="true"
+							>
 								{#each view.showSlides as row (row.position)}
 									<li
 										role="option"
 										aria-selected={row.selected}
 										tabindex="0"
 										onclick={() => controller.toggleRight(row.position ?? 0)}
-										onkeydown={(event) => event.key === ' ' && controller.toggleRight(row.position ?? 0)}
+										onkeydown={(event) =>
+											event.key === ' ' && controller.toggleRight(row.position ?? 0)
+										}
 									>
 										{row.number}. {row.title}
 									</li>

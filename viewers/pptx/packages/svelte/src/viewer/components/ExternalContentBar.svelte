@@ -21,5 +21,7 @@
 	}
 </script>
 
-<pptx-ui-external-content-bar state={view} onexternal-content-request={request}
+<pptx-ui-external-content-bar
+	state={view}
+	onexternal-content-request={request}
 ></pptx-ui-external-content-bar>

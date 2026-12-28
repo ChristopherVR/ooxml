@@ -386,7 +386,11 @@ for them.
 
 ```svelte
 <script lang="ts">
-	import { createSlidesPaneProps, createViewerState, SlideThumbnail } from 'pptx-svelte-viewer/viewer';
+	import {
+		createSlidesPaneProps,
+		createViewerState,
+		SlideThumbnail,
+	} from 'pptx-svelte-viewer/viewer';
 
 	const state = createViewerState(viewerOptions);
 	const paneProps = createSlidesPaneProps(state);

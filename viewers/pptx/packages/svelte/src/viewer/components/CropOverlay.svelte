@@ -1,4 +1,14 @@
 <script lang="ts">
+	import type { CropHandleId } from 'ooxml-ui/pptx';
+	import {
+		CROP_HANDLE_ARIA_KEY,
+		beginCropDrag,
+		buildCropOverlay,
+		dragCropHandle,
+		linkedContentView,
+		panCropImage,
+		toElementAxes,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * CropOverlay: the on-canvas crop-mode chrome for the picture in
 	 * `editor.cropOps` (Picture Format > Crop). Thin presentation over the
@@ -17,16 +27,6 @@
 	 * and ignores anything inside `[data-pptx-crop-overlay]`.
 	 */
 	import { withFiniteGeometry, type PptxElement } from 'pptx-viewer-core';
-	import type { CropHandleId } from 'ooxml-ui/pptx';
-	import {
-		CROP_HANDLE_ARIA_KEY,
-		beginCropDrag,
-		buildCropOverlay,
-		dragCropHandle,
-		linkedContentView,
-		panCropImage,
-		toElementAxes,
-	} from 'ooxml-ui/pptx';
 	import { onDestroy, untrack } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
@@ -50,7 +50,9 @@
 	// The picture under the crop frame, as this viewer may fetch it; the crop edits the model.
 	const getLinkedContent = getLinkedContentGetter();
 	const imageSrc = $derived(
-		element ? getImageSrc(linkedContentView(element, getLinkedContent()), mediaDataUrls) : undefined,
+		element
+			? getImageSrc(linkedContentView(element, getLinkedContent()), mediaDataUrls)
+			: undefined,
 	);
 
 	// Selecting something else or leaving the slide commits the crop.
@@ -76,9 +78,7 @@
 				(moveEvent.clientY - originY) / zoom,
 				start.rotation,
 			);
-			crop.preview(
-				handle ? dragCropHandle(start, handle, dx, dy) : panCropImage(start, dx, dy),
-			);
+			crop.preview(handle ? dragCropHandle(start, handle, dx, dy) : panCropImage(start, dx, dy));
 		};
 		const onUp = (): void => {
 			window.removeEventListener('pointermove', onMove);

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { mobileNextThumbSize, notesSegmentsToSpans } from 'ooxml-ui/pptx';
+	import type { CanvasSize, MobilePresenterLayout } from 'ooxml-ui/pptx';
 	/**
 	 * The lower regions of the phone presenter console: the next-slide thumbnail,
 	 * the speaker notes and Prev / Next. Split out of `MobilePresenterView.svelte`
@@ -7,8 +9,6 @@
 	 * landscape (shared `mobilePresenterLayout`).
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import { mobileNextThumbSize, notesSegmentsToSpans } from 'ooxml-ui/pptx';
-	import type { CanvasSize, MobilePresenterLayout } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { styleToString } from '../style';
@@ -63,9 +63,9 @@
 				{#if span.kind === 'break'}
 					<br />
 				{:else}
-					<span style={styleToString(span.style)}
-						>{#if span.mathMl}{@html span.mathMl}{:else}{span.text}{/if}</span
-					>
+					<span style={styleToString(span.style)}>
+						{#if span.mathMl}{@html span.mathMl}{:else}{span.text}{/if}
+					</span>
 				{/if}
 			{/each}
 		{:else if plainNotes}

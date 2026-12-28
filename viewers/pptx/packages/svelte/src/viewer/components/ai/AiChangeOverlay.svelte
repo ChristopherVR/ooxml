@@ -14,7 +14,11 @@
 	 * comes from the shared {@link AiChangeAnimator} via the panel controller, so no
 	 * element lookup is needed.
 	 */
-	import type { AiChangeBatch, AiElementChange, ResolvedAiChangeAnimationConfig } from 'ooxml-ui/pptx/ai/host';
+	import type {
+		AiChangeBatch,
+		AiElementChange,
+		ResolvedAiChangeAnimationConfig,
+	} from 'ooxml-ui/pptx/ai/host';
 	import { aiChangeAnimationCss, changeGhostStyle } from 'ooxml-ui/pptx/ai/host';
 
 	import { styleToString } from '../../style';
@@ -83,7 +87,12 @@
 </svelte:head>
 
 {#if batch && changes.length > 0}
-	<div class="pptx-svelte-ai-change-stage" style={stageStyle} aria-hidden="true" data-export-ignore="true">
+	<div
+		class="pptx-svelte-ai-change-stage"
+		style={stageStyle}
+		aria-hidden="true"
+		data-export-ignore="true"
+	>
 		{#each changes as change (`${change.elementId}-${batch.nonce}`)}
 			<div
 				data-testid={`ai-change-${change.elementId}`}

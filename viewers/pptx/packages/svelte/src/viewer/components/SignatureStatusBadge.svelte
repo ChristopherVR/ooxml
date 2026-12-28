@@ -5,6 +5,7 @@
 	 * nothing for an unsigned deck. Clicking it opens the Digital Signatures dialog.
 	 */
 	import type { SignatureStatusView } from 'ooxml-ui/pptx';
+
 	import SignatureStatusIcon from './SignatureStatusIcon.svelte';
 
 	const { view, onclick }: { view: SignatureStatusView; onclick?: () => void } = $props();

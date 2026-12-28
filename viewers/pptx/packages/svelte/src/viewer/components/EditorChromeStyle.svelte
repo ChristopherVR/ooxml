@@ -6,4 +6,6 @@
 	$effect(() => (style ? observeEditorChromeState(style) : undefined));
 </script>
 
-<svelte:element this={'style'} bind:this={style} data-pptx-editor-styles="">{EDITOR_CHROME_CSS}</svelte:element>
+<svelte:element this={'style'} bind:this={style} data-pptx-editor-styles="">
+	{EDITOR_CHROME_CSS}
+</svelte:element>

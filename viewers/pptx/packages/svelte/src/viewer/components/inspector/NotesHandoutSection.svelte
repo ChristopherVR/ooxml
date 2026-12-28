@@ -1,11 +1,11 @@
 <script lang="ts">
+	import type { CanvasSize } from 'ooxml-ui/pptx';
 	/**
 	 * NotesHandoutSection: read-only NOTES & HANDOUT card (Notes Size / Notes
 	 * Master / Handout Master rows), the Svelte port of Vue's
 	 * `NotesHandoutCard` (React `inspector/DocumentPropertiesCards.tsx`).
 	 */
 	import type { PptxHandoutMaster, PptxNotesMaster } from 'pptx-viewer-core';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 

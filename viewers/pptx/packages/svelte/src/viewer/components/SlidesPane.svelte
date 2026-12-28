@@ -22,7 +22,11 @@
 	provideSlidesPaneContexts(() => props);
 
 	function openLayoutForSlide(slideIndex: number, x: number, y: number): void {
-		openSlidesPaneLayoutGallery({ slideIndex, x, y }, props.onselectslide, props.onopenlayoutgallery);
+		openSlidesPaneLayoutGallery(
+			{ slideIndex, x, y },
+			props.onselectslide,
+			props.onopenlayoutgallery,
+		);
 	}
 </script>
 
@@ -46,5 +50,6 @@
 	onsectionrename={props.onrenamesection}
 	onsectiondelete={props.ondeletesection}
 	onsectionmove={(id, direction) =>
-		direction === 'up' ? props.onmovesectionup?.(id) : props.onmovesectiondown?.(id)}
+		direction === 'up' ? props.onmovesectionup?.(id) : props.onmovesectiondown?.(id)
+	}
 />

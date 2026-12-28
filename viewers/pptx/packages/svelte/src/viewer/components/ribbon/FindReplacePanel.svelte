@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { findReplacementAvailability } from 'ooxml-ui/pptx';
+
 	/**
 	 * FindReplacePanel: a docked Find & Replace panel under the ribbon
 	 * (React's `FindReplacePanel` is a floating popover; this binding docks it
@@ -8,11 +10,12 @@
 	 */
 	import { useTranslator } from '../../../i18n/context';
 	import type { FindReplaceState } from '../../editor/editor-find-replace.svelte';
-	import { findReplacementAvailability } from 'ooxml-ui/pptx';
 
 	const { findReplace, editable }: { findReplace: FindReplaceState; editable: boolean } = $props();
 	const t = useTranslator();
-	const availability = $derived(findReplacementAvailability(findReplace.results, findReplace.index));
+	const availability = $derived(
+		findReplacementAvailability(findReplace.results, findReplace.index),
+	);
 
 	function onQueryInput(value: string): void {
 		// Setting the query searches.
@@ -41,21 +44,52 @@
 			oninput={(e) => onQueryInput(e.currentTarget.value)}
 			onkeydown={onKeydown}
 		/>
-		<label><pptx-ui-checkbox aria-label={t('pptx.findReplace.includeNotes')} checked={findReplace.includeNotes} onchange={(e) => { findReplace.includeNotes = e.currentTarget.checked; }}></pptx-ui-checkbox>{t('pptx.findReplace.includeNotes')}</label>
-		<label><pptx-ui-checkbox aria-label={t('pptx.findReplace.includeChartTitles')} checked={findReplace.includeChartTitles} onchange={(e) => { findReplace.includeChartTitles = e.currentTarget.checked; }}></pptx-ui-checkbox>{t('pptx.findReplace.includeChartTitles')}</label>
-		<label><pptx-ui-checkbox aria-label={t('pptx.findReplace.includeChartData')} checked={findReplace.includeChartData} onchange={(e) => { findReplace.includeChartData = e.currentTarget.checked; }}></pptx-ui-checkbox>{t('pptx.findReplace.includeChartData')}</label>
+		<label>
+			<pptx-ui-checkbox
+				aria-label={t('pptx.findReplace.includeNotes')}
+				checked={findReplace.includeNotes}
+				onchange={(e) => {
+					findReplace.includeNotes = e.currentTarget.checked;
+				}}
+			></pptx-ui-checkbox
+			>{t('pptx.findReplace.includeNotes')}
+		</label>
+		<label>
+			<pptx-ui-checkbox
+				aria-label={t('pptx.findReplace.includeChartTitles')}
+				checked={findReplace.includeChartTitles}
+				onchange={(e) => {
+					findReplace.includeChartTitles = e.currentTarget.checked;
+				}}
+			></pptx-ui-checkbox
+			>{t('pptx.findReplace.includeChartTitles')}
+		</label>
+		<label>
+			<pptx-ui-checkbox
+				aria-label={t('pptx.findReplace.includeChartData')}
+				checked={findReplace.includeChartData}
+				onchange={(e) => {
+					findReplace.includeChartData = e.currentTarget.checked;
+				}}
+			></pptx-ui-checkbox
+			>{t('pptx.findReplace.includeChartData')}
+		</label>
 		<label class="pptx-svelte-findreplace-case">
 			<pptx-ui-checkbox
 				checked={findReplace.matchCase}
 				onchange={(e) => {
 					findReplace.matchCase = e.currentTarget.checked;
-				}}></pptx-ui-checkbox>
+				}}
+			></pptx-ui-checkbox>
 			{t('pptx.findReplace.matchCase')}
 		</label>
 		<span class="pptx-svelte-findreplace-count" aria-live="polite">
 			{#if findReplace.query}
 				{findReplace.hasResults
-					? t('pptx.findReplace.matchCount', { current: findReplace.index + 1, total: findReplace.matchCount })
+					? t('pptx.findReplace.matchCount', {
+							current: findReplace.index + 1,
+							total: findReplace.matchCount,
+						})
 					: t('pptx.findReplace.noMatches')}
 			{/if}
 		</span>
@@ -66,7 +100,16 @@
 			title={t('pptx.findReplace.previousMatch')}
 			onclick={() => findReplace.prev()}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path
+					d="M4 10l4-4 4 4"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
 		</button>
 		<button
 			type="button"
@@ -75,7 +118,16 @@
 			title={t('pptx.findReplace.nextMatch')}
 			onclick={() => findReplace.next()}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path
+					d="M4 6l4 4 4-4"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
 		</button>
 		<input
 			class="pptx-svelte-findreplace-input"
@@ -103,7 +155,15 @@
 		>
 			{t('pptx.findReplace.replaceAll')}
 		</button>
-		{#if availability.hasReadOnly}<p role="status">{t(findReplace.includeChartData ? 'pptx.findReplace.readOnlyChartText' : 'pptx.findReplace.readOnlyChartTitle')}</p>{/if}
+		{#if availability.hasReadOnly}
+			<p role="status">
+				{t(
+					findReplace.includeChartData
+						? 'pptx.findReplace.readOnlyChartText'
+						: 'pptx.findReplace.readOnlyChartTitle',
+				)}
+			</p>
+		{/if}
 		<button
 			type="button"
 			class="pptx-svelte-findreplace-close"
@@ -111,7 +171,14 @@
 			title={t('pptx.findReplace.closeEscape')}
 			onclick={() => findReplace.close()}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path
+					d="M4 4l8 8M12 4l-8 8"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+				/>
+			</svg>
 		</button>
 	</div>
 {/if}

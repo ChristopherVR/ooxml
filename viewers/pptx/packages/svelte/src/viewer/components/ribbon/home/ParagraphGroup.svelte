@@ -1,14 +1,4 @@
 <script lang="ts">
-	/**
-	 * ParagraphGroup: the whole Home > Paragraph group as the shared
-	 * `pptx-ui-ribbon-home-paragraph` element: Bullets and Numbering toggles with
-	 * their library galleries, indent, alignment, line spacing, text direction and
-	 * columns. List state comes from semantic paragraph bullets; the rest shows the
-	 * paragraphs being edited, or all of them. Every edit goes through
-	 * `EditorState.patchSelectedText`; gallery picks go through the ribbon gallery host.
-	 */
-	import type { TextStyle } from 'pptx-viewer-core';
-	import { hasTextProperties } from 'pptx-viewer-core';
 	import {
 		elementBulletKind,
 		homeGalleryControls,
@@ -19,14 +9,18 @@
 		withHomeGalleries,
 	} from 'ooxml-ui/pptx';
 	import type { RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
+	/**
+	 * ParagraphGroup: the whole Home > Paragraph group as the shared
+	 * `pptx-ui-ribbon-home-paragraph` element: Bullets and Numbering toggles with
+	 * their library galleries, indent, alignment, line spacing, text direction and
+	 * columns. List state comes from semantic paragraph bullets; the rest shows the
+	 * paragraphs being edited, or all of them. Every edit goes through
+	 * `EditorState.patchSelectedText`; gallery picks go through the ribbon gallery host.
+	 */
+	import type { TextStyle } from 'pptx-viewer-core';
+	import { hasTextProperties } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import { liveParagraphStyle } from '../../../state/live-paragraphs';
-	import { refocusViewerRoot } from '../anchored-popup';
-	import { useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
-	import { homeGalleryId } from './home-adapter';
-	import { mixedHome } from './mixed-home';
 	import {
 		adjustIndentPatch,
 		setAlignPatch,
@@ -35,6 +29,12 @@
 		setTextDirectionPatch,
 		toggleListTypePatch,
 	} from '../../../editor';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { liveParagraphStyle } from '../../../state/live-paragraphs';
+	import { refocusViewerRoot } from '../anchored-popup';
+	import { useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
+	import { homeGalleryId } from './home-adapter';
+	import { mixedHome } from './mixed-home';
 
 	const { editor }: { editor: EditorState } = $props();
 	const t = useTranslator();
@@ -52,10 +52,10 @@
 		controls: withHomeGalleries(
 			mixedHome(
 				paragraphHomeControls({
-				enabled: active,
-				list: listKind === 'bullet' || listKind === 'numbered' ? listKind : 'none',
-				...paragraphHomeFormat(style),
-			}),
+					enabled: active,
+					list: listKind === 'bullet' || listKind === 'numbered' ? listKind : 'none',
+					...paragraphHomeFormat(style),
+				}),
 				editor,
 				t,
 			),
@@ -85,9 +85,15 @@
 				}
 				const kind = id === 'home.paragraph.bullets' ? 'bullet' : 'numbered';
 				editor.patchSelectedText((current, snapshot) =>
-					toggleListTypePatch(current, kind, snapshot, {
-						listConversionScope: editor.listConversionScope,
-					}, event.detail.mixed),
+					toggleListTypePatch(
+						current,
+						kind,
+						snapshot,
+						{
+							listConversionScope: editor.listConversionScope,
+						},
+						event.detail.mixed,
+					),
 				);
 				return;
 			}
@@ -104,9 +110,7 @@
 				apply((current) => setLineSpacingPatch(current, Number(value)));
 				return;
 			case 'home.paragraph.textDirection':
-				apply((current) =>
-					setTextDirectionPatch(current, value as TextStyle['textDirection']),
-				);
+				apply((current) => setTextDirectionPatch(current, value as TextStyle['textDirection']));
 				return;
 			case 'home.paragraph.columns':
 				apply((current) => setColumnCountPatch(current, Number(value)));

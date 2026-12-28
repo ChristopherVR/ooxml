@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { compileLatexEquation, convertOmmlToLatex } from 'ooxml-ui/pptx';
+	import type { CanvasSize } from 'ooxml-ui/pptx';
+
+	import { useTranslator } from '../../../../i18n/context';
+	import { buildEquationInsertElement } from '../../../editor';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
 	/**
 	 * EquationEditorDialog: modal LaTeX equation editor mirroring React's
 	 * `EquationEditorDialog.tsx`: a live MathML preview, a LaTeX textarea, and
@@ -12,12 +18,6 @@
 	 * from the existing OMML and applies the replacement in place.
 	 */
 	import DialogFooter from '../../DialogFooter.svelte';
-	import { compileLatexEquation, convertOmmlToLatex } from 'ooxml-ui/pptx';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
-
-	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import { buildEquationInsertElement } from '../../../editor';
 	import EquationTemplateGallery from './EquationTemplateGallery.svelte';
 
 	const {
@@ -102,7 +102,9 @@
 		>
 			<header>
 				<h2>{t(isEditing ? 'pptx.equation.editTitle' : 'pptx.equation.insertTitle')}</h2>
-				<button type="button" class="close" aria-label={t('pptx.settings.close')} onclick={onclose}>×</button>
+				<button type="button" class="close" aria-label={t('pptx.settings.close')} onclick={onclose}>
+					×
+				</button>
 			</header>
 
 			<div class="preview" class:empty={!hasContent}>
@@ -129,7 +131,20 @@
 
 			<EquationTemplateGallery activeLatex={latex} onselect={(next) => (latex = next)} />
 
-			<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.equation.cancel') }, { id: 'insert', label: t(isEditing ? 'pptx.equation.update' : 'pptx.equation.insert'), variant: 'primary', disabled: !editor.editable || !hasContent }]} onaction={(id) => (id === 'insert' ? insert() : onclose())} /></footer>
+			<footer>
+				<DialogFooter
+					actions={[
+						{ id: 'cancel', label: t('pptx.equation.cancel') },
+						{
+							id: 'insert',
+							label: t(isEditing ? 'pptx.equation.update' : 'pptx.equation.insert'),
+							variant: 'primary',
+							disabled: !editor.editable || !hasContent,
+						},
+					]}
+					onaction={(id) => (id === 'insert' ? insert() : onclose())}
+				/>
+			</footer>
 		</section>
 	</div>
 {/if}
@@ -244,6 +259,4 @@
 		justify-content: flex-end;
 		gap: 7px;
 	}
-	
-
-	</style>
+</style>

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import {
 		DEFAULT_QUICK_ACCESS_COMMAND_IDS,
 		bindPptxOptionsDialog,
@@ -13,17 +12,19 @@
 		ToolbarActionId,
 	} from 'ooxml-ui/pptx';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
+	import { onMount } from 'svelte';
+
 	import { useTranslator } from '../../i18n/context';
 	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import type { ViewerOptionsState } from '../state/viewer-options.svelte';
 	import { useRegionBase } from '../state/viewer-regions';
 	import SettingsAiSection from './ai/SettingsAiSection.svelte';
-	import SettingsAppearanceTab from './SettingsAppearanceTab.svelte';
-	import SettingsCustomFontsSection from './SettingsCustomFontsSection.svelte';
-	import SettingsLanguageTab from './SettingsLanguageTab.svelte';
 	import OptionsAddInsPane from './settings/OptionsAddInsPane.svelte';
 	import OptionsQuickAccessPane from './settings/OptionsQuickAccessPane.svelte';
 	import OptionsRibbonPane from './settings/OptionsRibbonPane.svelte';
+	import SettingsAppearanceTab from './SettingsAppearanceTab.svelte';
+	import SettingsCustomFontsSection from './SettingsCustomFontsSection.svelte';
+	import SettingsLanguageTab from './SettingsLanguageTab.svelte';
 
 	/**
 	 * File > Options: the shared `office-ui-options-dialog`, driven by `bindPptxOptionsDialog`
@@ -134,7 +135,9 @@
 	{:else if category === 'save'}
 		<div slot="block-clearCache">
 			<p class="hint">{t('pptx.options.save.clearCacheDescription')}</p>
-			<button type="button" class="ghost" onclick={clearCache}>{t('pptx.options.save.clearCacheNow')}</button>
+			<button type="button" class="ghost" onclick={clearCache}>
+				{t('pptx.options.save.clearCacheNow')}
+			</button>
 		</div>
 	{:else if category === 'language'}
 		<div slot="block-language">
@@ -142,11 +145,19 @@
 		</div>
 	{:else if category === 'ribbon'}
 		<div slot="pane-ribbon">
-			<OptionsRibbonPane {options} {hiddenActions} onlayoutchange={(layout) => optionsState.setRibbonLayout(layout)} />
+			<OptionsRibbonPane
+				{options}
+				{hiddenActions}
+				onlayoutchange={(layout) => optionsState.setRibbonLayout(layout)}
+			/>
 		</div>
 	{:else if category === 'quickAccess'}
 		<div slot="pane-quickAccess">
-			<OptionsQuickAccessPane {options} oncommandschange={(ids) => optionsState.setQuickAccessCommands(ids)} onreset={() => optionsState.setQuickAccessCommands([...DEFAULT_QUICK_ACCESS_COMMAND_IDS])} />
+			<OptionsQuickAccessPane
+				{options}
+				oncommandschange={(ids) => optionsState.setQuickAccessCommands(ids)}
+				onreset={() => optionsState.setQuickAccessCommands([...DEFAULT_QUICK_ACCESS_COMMAND_IDS])}
+			/>
 		</div>
 	{:else if category === 'addIns'}
 		<div slot="pane-addIns">
@@ -160,6 +171,18 @@
 </pptx-ui-options-dialog>
 
 <style>
-	.hint { margin: 0 0 8px; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size: 11px; }
-	button.ghost { border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: 6px; padding: 6px 14px; background: transparent; color: var(--pptx-foreground, var(--office-foreground, #1f2937)); font-size: 12px; cursor: pointer; }
+	.hint {
+		margin: 0 0 8px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+	}
+	button.ghost {
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+		padding: 6px 14px;
+		background: transparent;
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+		font-size: 12px;
+		cursor: pointer;
+	}
 </style>

@@ -13,7 +13,12 @@
 	 * density and label thinning. Dragging off a strip drops a guide, resolved by
 	 * the shared `rulerDragToGuidePosition` rules.
 	 */
-	import { generateTicks, RULER_FONT_SIZE, RULER_THICKNESS, rulerDragToGuidePosition } from 'ooxml-ui/pptx';
+	import {
+		generateTicks,
+		RULER_FONT_SIZE,
+		RULER_THICKNESS,
+		rulerDragToGuidePosition,
+	} from 'ooxml-ui/pptx';
 
 	import type { RulerStripsProps } from './viewer-body-props';
 
@@ -104,7 +109,13 @@
 >
 	<rect width={scaledWidth} height={T} class="pptx-svelte-ruler-bg" />
 	{#if hHighlight}
-		<rect x={hHighlight.start} y={0} width={hHighlight.span} height={T} class="pptx-svelte-ruler-highlight" />
+		<rect
+			x={hHighlight.start}
+			y={0}
+			width={hHighlight.span}
+			height={T}
+			class="pptx-svelte-ruler-highlight"
+		/>
 	{/if}
 	{#each hTicks as tick, index (index)}
 		<line
@@ -116,10 +127,19 @@
 			stroke-width={tick.isMajor ? 1 : 0.5}
 		/>
 		{#if tick.label}
-			<text x={tick.position + 2} y={FS + 1} font-size={FS} class="pptx-svelte-ruler-label">{tick.label}</text>
+			<text x={tick.position + 2} y={FS + 1} font-size={FS} class="pptx-svelte-ruler-label">
+				{tick.label}
+			</text>
 		{/if}
 	{/each}
-	<line x1={0} y1={T - 0.5} x2={scaledWidth} y2={T - 0.5} class="pptx-svelte-ruler-edge" stroke-width="1" />
+	<line
+		x1={0}
+		y1={T - 0.5}
+		x2={scaledWidth}
+		y2={T - 0.5}
+		class="pptx-svelte-ruler-edge"
+		stroke-width="1"
+	/>
 </svg>
 
 <!-- Vertical ruler: spans the left of the stage; drag right for a v-guide. -->
@@ -136,7 +156,13 @@
 >
 	<rect width={T} height={scaledHeight} class="pptx-svelte-ruler-bg" />
 	{#if vHighlight}
-		<rect x={0} y={vHighlight.start} width={T} height={vHighlight.span} class="pptx-svelte-ruler-highlight" />
+		<rect
+			x={0}
+			y={vHighlight.start}
+			width={T}
+			height={vHighlight.span}
+			class="pptx-svelte-ruler-highlight"
+		/>
 	{/if}
 	{#each vTicks as tick, index (index)}
 		<line
@@ -148,10 +174,19 @@
 			stroke-width={tick.isMajor ? 1 : 0.5}
 		/>
 		{#if tick.label}
-			<text x={2} y={tick.position + FS + 2} font-size={FS} class="pptx-svelte-ruler-label">{tick.label}</text>
+			<text x={2} y={tick.position + FS + 2} font-size={FS} class="pptx-svelte-ruler-label">
+				{tick.label}
+			</text>
 		{/if}
 	{/each}
-	<line x1={T - 0.5} y1={0} x2={T - 0.5} y2={scaledHeight} class="pptx-svelte-ruler-edge" stroke-width="1" />
+	<line
+		x1={T - 0.5}
+		y1={0}
+		x2={T - 0.5}
+		y2={scaledHeight}
+		class="pptx-svelte-ruler-edge"
+		stroke-width="1"
+	/>
 </svg>
 
 <style>

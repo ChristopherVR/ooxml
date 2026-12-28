@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { AFTER_ANIMATION_VALUES } from 'ooxml-ui/pptx';
 	/**
 	 * AfterAnimationRow: the animation panel's "after animation" row (dim to
 	 * colour / hide after animation / hide on next click / don't dim), Svelte
 	 * port of React's `inspector/AfterAnimationRow.tsx`.
 	 */
 	import type { PptxAfterAnimationAction } from 'pptx-viewer-core';
-	import { AFTER_ANIMATION_VALUES } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 

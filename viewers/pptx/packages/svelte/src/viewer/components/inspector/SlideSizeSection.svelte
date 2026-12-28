@@ -180,9 +180,9 @@
 			</button>
 		{/each}
 	</div>
-{#if pendingSize}
-	<SlideSizeRescalePrompt onchoose={chooseRescale} />
-{/if}
+	{#if pendingSize}
+		<SlideSizeRescalePrompt onchoose={chooseRescale} />
+	{/if}
 {/if}
 <div class="pptx-svelte-slide-size">
 	{#each FIELDS as [label, key] (key)}

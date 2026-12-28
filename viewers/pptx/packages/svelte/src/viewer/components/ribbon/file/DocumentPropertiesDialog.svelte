@@ -1,13 +1,13 @@
 <script lang="ts">
-	import DialogFooter from '../../DialogFooter.svelte';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
-	import type { PptxAppProperties, PptxCoreProperties, PptxCustomProperty } from 'pptx-viewer-core';
 	import { computeDocumentStatistics } from 'ooxml-ui/pptx';
+	import type { PptxAppProperties, PptxCoreProperties, PptxCustomProperty } from 'pptx-viewer-core';
 	import { untrack } from 'svelte';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import DialogFooter from '../../DialogFooter.svelte';
 
 	const { editor, onclose }: { editor: EditorState; onclose: () => void } = $props();
 	const t = useTranslator();
@@ -47,16 +47,34 @@
 </script>
 
 <div class="pptx-svelte-props-backdrop">
-	<button class="pptx-svelte-props-scrim" type="button" aria-label={t('pptx.common.close')} onclick={onclose}></button>
-	<div class="pptx-svelte-props" role="dialog" aria-modal="true" aria-labelledby="pptx-svelte-props-title">
+	<button
+		class="pptx-svelte-props-scrim"
+		type="button"
+		aria-label={t('pptx.common.close')}
+		onclick={onclose}
+	></button>
+	<div
+		class="pptx-svelte-props"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="pptx-svelte-props-title"
+	>
 		<header>
 			<h2 id="pptx-svelte-props-title">{t('pptx.documentProperties.dialogTitle')}</h2>
-			<button type="button" aria-label={t('pptx.common.close')} onclick={onclose}><X size={16} aria-hidden="true" /></button>
+			<button type="button" aria-label={t('pptx.common.close')} onclick={onclose}>
+				<X size={16} aria-hidden="true" />
+			</button>
 		</header>
 		<nav aria-label={t('pptx.documentProperties.dialogTitle')}>
-			<button class:active={tab === 'summary'} onclick={() => selectTab('summary')}>{t('pptx.documentProperties.tabs.general')}</button>
-			<button class:active={tab === 'statistics'} onclick={() => selectTab('statistics')}>{t('pptx.documentProperties.tabs.statistics')}</button>
-			<button class:active={tab === 'custom'} onclick={() => selectTab('custom')}>{t('pptx.documentProperties.tabs.custom')}</button>
+			<button class:active={tab === 'summary'} onclick={() => selectTab('summary')}>
+				{t('pptx.documentProperties.tabs.general')}
+			</button>
+			<button class:active={tab === 'statistics'} onclick={() => selectTab('statistics')}>
+				{t('pptx.documentProperties.tabs.statistics')}
+			</button>
+			<button class:active={tab === 'custom'} onclick={() => selectTab('custom')}>
+				{t('pptx.documentProperties.tabs.custom')}
+			</button>
 		</nav>
 		<div class="pptx-svelte-props-body">
 			{#if tab === 'summary'}
@@ -64,49 +82,204 @@
 					{#each summaryFields as [key, label]}
 						<label><span>{t(label)}</span><input bind:value={core[key]} /></label>
 					{/each}
-					<label><span>{t('pptx.documentProperties.summary.manager')}</span><input bind:value={app.manager} /></label>
-					<label><span>{t('pptx.documentProperties.summary.company')}</span><input bind:value={app.company} /></label>
+					<label>
+						<span>{t('pptx.documentProperties.summary.manager')}</span><input
+							bind:value={app.manager}
+						/>
+					</label>
+					<label>
+						<span>{t('pptx.documentProperties.summary.company')}</span><input
+							bind:value={app.company}
+						/>
+					</label>
 				</div>
 			{:else if tab === 'statistics'}
 				<dl>
-					<dt>{t('pptx.documentProperties.statistics.slides')}</dt><dd>{stats.slideCount}</dd>
-					<dt>{t('pptx.documentProperties.statistics.hiddenSlides')}</dt><dd>{stats.hiddenSlideCount}</dd>
-					<dt>{t('pptx.documentProperties.statistics.notes')}</dt><dd>{stats.noteCount}</dd>
-					<dt>{t('pptx.documentProperties.statistics.elements')}</dt><dd>{stats.elementCount}</dd>
-					<dt>{t('pptx.documentProperties.statistics.words')}</dt><dd>{stats.wordCount}</dd>
-					<dt>{t('pptx.documentProperties.statistics.paragraphs')}</dt><dd>{stats.paragraphCount}</dd>
-					<dt>{t('pptx.documentProperties.created')}</dt><dd>{stats.created ?? '-'}</dd>
-					<dt>{t('pptx.documentProperties.modified')}</dt><dd>{stats.modified ?? '-'}</dd>
+					<dt>{t('pptx.documentProperties.statistics.slides')}</dt>
+					<dd>{stats.slideCount}</dd>
+					<dt>{t('pptx.documentProperties.statistics.hiddenSlides')}</dt>
+					<dd>{stats.hiddenSlideCount}</dd>
+					<dt>{t('pptx.documentProperties.statistics.notes')}</dt>
+					<dd>{stats.noteCount}</dd>
+					<dt>{t('pptx.documentProperties.statistics.elements')}</dt>
+					<dd>{stats.elementCount}</dd>
+					<dt>{t('pptx.documentProperties.statistics.words')}</dt>
+					<dd>{stats.wordCount}</dd>
+					<dt>{t('pptx.documentProperties.statistics.paragraphs')}</dt>
+					<dd>{stats.paragraphCount}</dd>
+					<dt>{t('pptx.documentProperties.created')}</dt>
+					<dd>{stats.created ?? '-'}</dd>
+					<dt>{t('pptx.documentProperties.modified')}</dt>
+					<dd>{stats.modified ?? '-'}</dd>
 				</dl>
 			{:else}
 				<div class="custom-list">
 					{#each custom as property, index}
 						<div class="custom-row">
-							<input aria-label={t('pptx.documentProperties.custom.name')} bind:value={property.name} />
-							<input aria-label={t('pptx.documentProperties.custom.value')} bind:value={property.value} />
-							<pptx-ui-select aria-label={t('pptx.documentProperties.custom.type')} value={property.type} onchange={(event) => (property.type = event.currentTarget.value as typeof property.type)}><option value="lpwstr">Text</option><option value="i4">Number</option><option value="filetime">Date</option><option value="bool">Yes/No</option></pptx-ui-select>
-							<button type="button" aria-label={t('pptx.documentProperties.custom.deleteProperty')} onclick={() => removeCustom(index)}><Trash2 size={15} aria-hidden="true" /></button>
+							<input
+								aria-label={t('pptx.documentProperties.custom.name')}
+								bind:value={property.name}
+							/>
+							<input
+								aria-label={t('pptx.documentProperties.custom.value')}
+								bind:value={property.value}
+							/>
+							<pptx-ui-select
+								aria-label={t('pptx.documentProperties.custom.type')}
+								value={property.type}
+								onchange={(event) =>
+									(property.type = event.currentTarget.value as typeof property.type)
+								}
+							>
+								<option value="lpwstr">Text</option>
+								<option value="i4">Number</option>
+								<option value="filetime">Date</option>
+								<option value="bool">Yes/No</option>
+							</pptx-ui-select>
+							<button
+								type="button"
+								aria-label={t('pptx.documentProperties.custom.deleteProperty')}
+								onclick={() => removeCustom(index)}
+							>
+								<Trash2 size={15} aria-hidden="true" />
+							</button>
 						</div>
 					{/each}
-					<button type="button" onclick={addCustom}>{t('pptx.documentProperties.custom.addProperty')}</button>
+					<button type="button" onclick={addCustom}>
+						{t('pptx.documentProperties.custom.addProperty')}
+					</button>
 				</div>
 			{/if}
 		</div>
-		<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.common.cancel') }, { id: 'save', label: t('pptx.common.save'), variant: 'primary', disabled: !editor.editable }]} onaction={(id) => (id === 'save' ? save() : onclose())} /></footer>
+		<footer>
+			<DialogFooter
+				actions={[
+					{ id: 'cancel', label: t('pptx.common.cancel') },
+					{
+						id: 'save',
+						label: t('pptx.common.save'),
+						variant: 'primary',
+						disabled: !editor.editable,
+					},
+				]}
+				onaction={(id) => (id === 'save' ? save() : onclose())}
+			/>
+		</footer>
 	</div>
 </div>
 
 <style>
-	.pptx-svelte-props-backdrop { position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:#0009; }
-	.pptx-svelte-props-scrim { position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent; }
-	.pptx-svelte-props { position:relative; width:min(680px,calc(100vw - 32px)); max-height:calc(100vh - 40px); overflow:auto; border:1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius:10px; background:var(--pptx-card, var(--office-surface, #f3f4f6)); color:var(--pptx-card-foreground, var(--office-foreground, #1f2937)); box-shadow:0 24px 80px #0008; }
-	header,footer { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db)); }
-	header h2 { margin:0; font-size:16px; } header button { font-size:20px; }
-	button,input,select { border:1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius:5px; background:var(--pptx-muted, var(--office-surface, #f3f4f6)); color:inherit; padding:6px 8px; }
-	nav { display:flex; gap:4px; padding:8px 16px 0; } nav button.active { background:var(--pptx-primary, var(--office-accent, #2563eb)); color:#fff; }
-	.pptx-svelte-props-body { min-height:310px; padding:16px; }
-	.grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; } label { display:grid; gap:4px; font-size:11px; color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); } label input { color:var(--pptx-foreground, var(--office-foreground, #1f2937)); }
-	dl { display:grid; grid-template-columns:1fr auto; gap:8px 24px; margin:0; } dt { color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); } dd { margin:0; }
-	.custom-list { display:grid; gap:8px; } .custom-row { display:grid; grid-template-columns:1fr 1fr 120px 34px; gap:6px; }
-	footer { justify-content:flex-end; gap:8px; border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-bottom:0; } 	@media (max-width:600px) { .grid { grid-template-columns:1fr; } .custom-row { grid-template-columns:1fr; } }
+	.pptx-svelte-props-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 80;
+		display: grid;
+		place-items: center;
+		background: #0009;
+	}
+	.pptx-svelte-props-scrim {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		background: transparent;
+	}
+	.pptx-svelte-props {
+		position: relative;
+		width: min(680px, calc(100vw - 32px));
+		max-height: calc(100vh - 40px);
+		overflow: auto;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 10px;
+		background: var(--pptx-card, var(--office-surface, #f3f4f6));
+		color: var(--pptx-card-foreground, var(--office-foreground, #1f2937));
+		box-shadow: 0 24px 80px #0008;
+	}
+	header,
+	footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	header h2 {
+		margin: 0;
+		font-size: 16px;
+	}
+	header button {
+		font-size: 20px;
+	}
+	button,
+	input,
+	select {
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		color: inherit;
+		padding: 6px 8px;
+	}
+	nav {
+		display: flex;
+		gap: 4px;
+		padding: 8px 16px 0;
+	}
+	nav button.active {
+		background: var(--pptx-primary, var(--office-accent, #2563eb));
+		color: #fff;
+	}
+	.pptx-svelte-props-body {
+		min-height: 310px;
+		padding: 16px;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+	}
+	label {
+		display: grid;
+		gap: 4px;
+		font-size: 11px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
+	label input {
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+	}
+	dl {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 8px 24px;
+		margin: 0;
+	}
+	dt {
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
+	dd {
+		margin: 0;
+	}
+	.custom-list {
+		display: grid;
+		gap: 8px;
+	}
+	.custom-row {
+		display: grid;
+		grid-template-columns: 1fr 1fr 120px 34px;
+		gap: 6px;
+	}
+	footer {
+		justify-content: flex-end;
+		gap: 8px;
+		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-bottom: 0;
+	}
+	@media (max-width: 600px) {
+		.grid {
+			grid-template-columns: 1fr;
+		}
+		.custom-row {
+			grid-template-columns: 1fr;
+		}
+	}
 </style>

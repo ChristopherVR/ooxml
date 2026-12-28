@@ -53,13 +53,18 @@
 	}
 </script>
 
-{#if run.equation}<span class="pptx-svelte-inline-equation" style={styleToString(run.style)}
-		>{#if mathml}<span class="pptx-svelte-equation">{@html mathml}</span>{:else}<span
-				class="pptx-svelte-equation-fallback">&hellip;</span
-			>{/if}{#if run.equation.number}<span class="pptx-svelte-equation-number"
-				>({run.equation.number})</span
-			>{/if}</span
-	>{:else if run.hyperlink && isRunHyperlinkClickable(run.hyperlink)}<a
+{#if run.equation}
+	<span class="pptx-svelte-inline-equation" style={styleToString(run.style)}>
+		{#if mathml}
+			<span class="pptx-svelte-equation">{@html mathml}</span>
+		{:else}
+			<span class="pptx-svelte-equation-fallback">&hellip;</span>
+		{/if}{#if run.equation.number}
+			<span class="pptx-svelte-equation-number">({run.equation.number})</span>
+		{/if}
+	</span>
+{:else if run.hyperlink && isRunHyperlinkClickable(run.hyperlink)}
+	<a
 		class="pptx-svelte-link"
 		data-pptx-hyperlink={run.hyperlink.url}
 		role="link"
@@ -69,11 +74,19 @@
 		rel={run.hyperlink.rel ?? 'noopener noreferrer'}
 		title={run.hyperlink.tooltip}
 		style={styleToString(run.style)}
-		onclick={onHyperlinkClick}><TextRunContent {run} /></a
-	>{:else if run.ruby}<ruby style={styleToString(run.style)}
-		><TextRunContent {run} /><rp>(</rp><rt style={styleToString(run.ruby.style)}>{run.ruby.text}</rt
-		><rp>)</rp></ruby
-	>{:else}<span style={styleToString(run.style)}><TextRunContent {run} /></span>{/if}
+		onclick={onHyperlinkClick}
+	>
+		<TextRunContent {run} />
+	</a>
+{:else if run.ruby}
+	<ruby style={styleToString(run.style)}>
+		<TextRunContent {run} /><rp>(</rp><rt style={styleToString(run.ruby.style)}>
+			{run.ruby.text}
+		</rt><rp>)</rp>
+	</ruby>
+{:else}
+	<span style={styleToString(run.style)}><TextRunContent {run} /></span>
+{/if}
 
 <style>
 	.pptx-svelte-equation {

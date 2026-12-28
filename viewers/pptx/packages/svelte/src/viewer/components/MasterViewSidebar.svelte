@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { MasterViewTab } from 'pptx-viewer-core';
 	import { masterViewBackgroundColor } from 'ooxml-ui/pptx';
 	import type { CanvasSize } from 'ooxml-ui/pptx';
+	import type { MasterViewTab } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
 	import type { EditorState } from '../editor/editor-state.svelte';
@@ -11,7 +11,11 @@
 	import NotesMasterPanel from './NotesMasterPanel.svelte';
 	import SlideStage from './SlideStage.svelte';
 
-	const { editor, canvasSize, mediaDataUrls }: {
+	const {
+		editor,
+		canvasSize,
+		mediaDataUrls,
+	}: {
 		editor: EditorState;
 		canvasSize: CanvasSize;
 		mediaDataUrls: Map<string, string>;
@@ -49,7 +53,14 @@
 <aside class="sidebar pptx-svelte-master-nav" aria-label={title}>
 	<header>
 		<strong>{title}</strong>
-		<button type="button" data-testid="master-collapse" onclick={() => editor.masterOps.exit()} aria-label={t('pptx.mode.closeMasterViewTooltip')}>×</button>
+		<button
+			type="button"
+			data-testid="master-collapse"
+			onclick={() => editor.masterOps.exit()}
+			aria-label={t('pptx.mode.closeMasterViewTooltip')}
+		>
+			×
+		</button>
 	</header>
 	<div class="tabs" role="tablist" aria-label={t('pptx.mode.masterView')}>
 		{#each tabs as item (item.key)}
@@ -60,7 +71,9 @@
 				aria-selected={tab === item.key}
 				data-testid={`master-tab-${item.key}`}
 				onclick={() => editor.masterOps.enterTab(item.key)}
-			>{item.label}</button>
+			>
+				{item.label}
+			</button>
 		{/each}
 	</div>
 	<div class="body" role="tabpanel">
@@ -92,8 +105,16 @@
 					aria-pressed={masterIndex === target?.masterIndex && target?.layoutIndex === null}
 					onclick={() => editor.masterOps.enter(masterIndex, null)}
 				>
-					<span class="thumb" style={`width:${THUMB_WIDTH}px;height:${canvasSize.height * thumbScale}px`}>
-						<SlideStage slide={masterToSlide(master)} {canvasSize} {mediaDataUrls} scale={thumbScale} />
+					<span
+						class="thumb"
+						style={`width:${THUMB_WIDTH}px;height:${canvasSize.height * thumbScale}px`}
+					>
+						<SlideStage
+							slide={masterToSlide(master)}
+							{canvasSize}
+							{mediaDataUrls}
+							scale={thumbScale}
+						/>
 					</span>
 					<span>{master.name || t('pptx.master.master')}</span>
 				</button>
@@ -101,19 +122,36 @@
 					<button
 						type="button"
 						class="master-item layout"
-						class:active={masterIndex === target?.masterIndex && layoutIndex === target?.layoutIndex}
-						aria-pressed={masterIndex === target?.masterIndex && layoutIndex === target?.layoutIndex}
+						class:active={
+							masterIndex === target?.masterIndex && layoutIndex === target?.layoutIndex
+						}
+						aria-pressed={
+							masterIndex === target?.masterIndex && layoutIndex === target?.layoutIndex
+						}
 						onclick={() => editor.masterOps.enter(masterIndex, layoutIndex)}
 					>
-						<span class="thumb" style={`width:${THUMB_WIDTH}px;height:${canvasSize.height * thumbScale}px`}>
-							<SlideStage slide={layoutToSlide(layout)} {canvasSize} {mediaDataUrls} scale={thumbScale} />
+						<span
+							class="thumb"
+							style={`width:${THUMB_WIDTH}px;height:${canvasSize.height * thumbScale}px`}
+						>
+							<SlideStage
+								slide={layoutToSlide(layout)}
+								{canvasSize}
+								{mediaDataUrls}
+								scale={thumbScale}
+							/>
 						</span>
 						<span>{layout.name || t('pptx.master.layout')}</span>
 					</button>
 				{/each}
-			{:else}<p>{t('pptx.master.noSlideMasters')}</p>{/each}
+			{:else}
+				<p>{t('pptx.master.noSlideMasters')}</p>
+			{/each}
 		{:else if tab === 'notes'}
-			<NotesMasterPanel notesMaster={editor.notesMaster} onchange={(color) => editor.masterOps.setBackgroundColor(color)} />
+			<NotesMasterPanel
+				notesMaster={editor.notesMaster}
+				onchange={(color) => editor.masterOps.setBackgroundColor(color)}
+			/>
 		{:else}
 			<HandoutMasterPanel
 				handoutMaster={editor.handoutMaster}
@@ -126,21 +164,127 @@
 </aside>
 
 <style>
-	.sidebar { display:flex; width:224px; min-height:0; flex-direction:column; border-right:1px solid var(--pptx-border, var(--office-border, #d1d5db)); background:var(--pptx-card, var(--office-surface, #f3f4f6)); }
-	header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; }
-	header strong { color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
-	header button { border:0; background:transparent; color:inherit; font-size:20px; cursor:pointer; }
-	.tabs { display:flex; padding:0 4px; border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db)); }
-	.tabs button { flex:1; padding:6px 3px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size:10px; cursor:pointer; }
-	.tabs button.active { border-bottom-color:#f59e0b; color:#f59e0b; }
-	.tabs button:focus-visible, header button:focus-visible, .master-item:focus-visible { outline:2px solid var(--pptx-ring, var(--office-ring, #2563eb)); outline-offset:-2px; }
-	.body { flex:1; min-height:0; overflow-y:auto; padding:6px; }
-	.bg-card { display:flex; flex-direction:column; gap:6px; margin:0 0 8px; padding:8px; border:1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius:6px; font:11px system-ui,sans-serif; color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); }
-	.bg-card .swatch { width:100%; height:30px; border:1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius:5px; background:transparent; cursor:pointer; }
-	.master-item { display:flex; width:100%; flex-direction:column; gap:5px; margin:0 0 8px; padding:5px; border:2px solid transparent; border-radius:6px; background:transparent; color:inherit; text-align:left; cursor:pointer; font:10px system-ui,sans-serif; }
-	.master-item.layout { width:calc(100% - 14px); margin-left:14px; }
-	.master-item:hover { background:var(--pptx-accent, var(--office-selected, #e5e7eb)); }
-	.master-item.active { border-color:var(--pptx-primary, var(--office-accent, #2563eb)); background:color-mix(in srgb,var(--pptx-primary, var(--office-accent, #2563eb)) 12%,transparent); }
-	.thumb { position:relative; display:block; overflow:hidden; max-width:100%; background:white; pointer-events:none; }
-	p { color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size:12px; }
+	.sidebar {
+		display: flex;
+		width: 224px;
+		min-height: 0;
+		flex-direction: column;
+		border-right: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		background: var(--pptx-card, var(--office-surface, #f3f4f6));
+	}
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 12px;
+	}
+	header strong {
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	header button {
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font-size: 20px;
+		cursor: pointer;
+	}
+	.tabs {
+		display: flex;
+		padding: 0 4px;
+		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	.tabs button {
+		flex: 1;
+		padding: 6px 3px;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 10px;
+		cursor: pointer;
+	}
+	.tabs button.active {
+		border-bottom-color: #f59e0b;
+		color: #f59e0b;
+	}
+	.tabs button:focus-visible,
+	header button:focus-visible,
+	.master-item:focus-visible {
+		outline: 2px solid var(--pptx-ring, var(--office-ring, #2563eb));
+		outline-offset: -2px;
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 6px;
+	}
+	.bg-card {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin: 0 0 8px;
+		padding: 8px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+		font:
+			11px system-ui,
+			sans-serif;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
+	.bg-card .swatch {
+		width: 100%;
+		height: 30px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		background: transparent;
+		cursor: pointer;
+	}
+	.master-item {
+		display: flex;
+		width: 100%;
+		flex-direction: column;
+		gap: 5px;
+		margin: 0 0 8px;
+		padding: 5px;
+		border: 2px solid transparent;
+		border-radius: 6px;
+		background: transparent;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+		font:
+			10px system-ui,
+			sans-serif;
+	}
+	.master-item.layout {
+		width: calc(100% - 14px);
+		margin-left: 14px;
+	}
+	.master-item:hover {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
+	}
+	.master-item.active {
+		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 12%,
+			transparent
+		);
+	}
+	.thumb {
+		position: relative;
+		display: block;
+		overflow: hidden;
+		max-width: 100%;
+		background: white;
+		pointer-events: none;
+	}
+	p {
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 12px;
+	}
 </style>

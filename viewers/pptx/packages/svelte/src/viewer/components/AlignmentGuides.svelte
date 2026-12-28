@@ -96,7 +96,9 @@
 			title={t('pptx.guides.dragHint')}
 			data-testid="pptx-alignment-guide"
 			data-guide-id={guide.id}
-			style={guide.axis === 'v' ? `left:${guide.position * scale}px` : `top:${guide.position * scale}px`}
+			style={
+				guide.axis === 'v' ? `left:${guide.position * scale}px` : `top:${guide.position * scale}px`
+			}
 			data-pptx-compact
 			onpointerdown={(event) => startDrag(event, guide)}
 			onpointermove={move}

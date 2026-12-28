@@ -1,15 +1,4 @@
 <script lang="ts">
-	/**
-	 * InsertTab: thin adapter for the shared `pptx-ui-ribbon-insert`. The shared
-	 * element owns the groups, icons, labels, shape/chart pickers, Freeform tools and
-	 * the Action / Field menus; this component supplies viewer state and routes typed
-	 * intents to the native handlers. Every insertion routes through
-	 * `EditorState.insertElement` (undoable, selects the new element). The file
-	 * pickers, the equation editor and the hyperlink dialog stay native to the Svelte
-	 * binding; Insert SmartArt and Insert Chart are the shared
-	 * `pptx-ui-insert-smartart-dialog` / `pptx-ui-insert-chart-dialog`.
-	 */
-	import type { PptxLayoutOption } from 'pptx-viewer-core';
 	import {
 		DEFAULT_INSERT_CHART_KIND,
 		FREEFORM_TOOL_IDS,
@@ -27,10 +16,20 @@
 		RibbonInsertRequestEvent,
 		ShapePresetType,
 	} from 'ooxml-ui/pptx';
+	/**
+	 * InsertTab: thin adapter for the shared `pptx-ui-ribbon-insert`. The shared
+	 * element owns the groups, icons, labels, shape/chart pickers, Freeform tools and
+	 * the Action / Field menus; this component supplies viewer state and routes typed
+	 * intents to the native handlers. Every insertion routes through
+	 * `EditorState.insertElement` (undoable, selects the new element). The file
+	 * pickers, the equation editor and the hyperlink dialog stay native to the Svelte
+	 * binding; Insert SmartArt and Insert Chart are the shared
+	 * `pptx-ui-insert-smartart-dialog` / `pptx-ui-insert-chart-dialog`.
+	 */
+	import type { PptxLayoutOption } from 'pptx-viewer-core';
 	import { tick } from 'svelte';
 
 	import { useTranslator } from '../../../../i18n/context';
-	import MobileSheet from '../../MobileSheet.svelte';
 	import {
 		buildActionButtonInsertElement,
 		buildChartInsertElement,
@@ -45,9 +44,10 @@
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import type { ChromeUiState } from '../../../state/chrome-ui.svelte';
 	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
+	import MobileSheet from '../../MobileSheet.svelte';
+	import SlideTemplatesLauncher from '../home/SlideTemplatesLauncher.svelte';
 	import EquationEditorDialog from './EquationEditorDialog.svelte';
 	import HyperlinkDialog from './HyperlinkDialog.svelte';
-	import SlideTemplatesLauncher from '../home/SlideTemplatesLauncher.svelte';
 
 	const {
 		editor,
@@ -113,7 +113,9 @@
 		shapeType,
 		chartKind,
 		activeFreeformTool: editor.outlineOps.freeformTool,
-		freeformTools: FREEFORM_TOOL_IDS.filter((tool) => isDrawingToolVisible(customization.resolved, tool)),
+		freeformTools: FREEFORM_TOOL_IDS.filter((tool) =>
+			isDrawingToolVisible(customization.resolved, tool),
+		),
 		headerFooterAvailable: Boolean(onheaderfooter),
 		// Like Home, New Slide works without layouts (it adds a blank slide).
 		newSlideAvailable: true,
@@ -227,14 +229,30 @@
 		switch (intent.kind) {
 			case 'command':
 				switch (intent.value) {
-					case 'textBox': editor.insertTextBox(); break;
-					case 'table': editor.insertElement(newTableElement()); break;
-					case 'image': imageInput?.click(); break;
-					case 'media': mediaInput?.click(); break;
-					case 'smartArt': smartArtOpen = true; break;
-					case 'equation': equationOpen = !equationOpen; break;
-					case 'link': hyperlinkOpen = true; break;
-					case 'headerFooter': onheaderfooter?.(); break;
+					case 'textBox':
+						editor.insertTextBox();
+						break;
+					case 'table':
+						editor.insertElement(newTableElement());
+						break;
+					case 'image':
+						imageInput?.click();
+						break;
+					case 'media':
+						mediaInput?.click();
+						break;
+					case 'smartArt':
+						smartArtOpen = true;
+						break;
+					case 'equation':
+						equationOpen = !equationOpen;
+						break;
+					case 'link':
+						hyperlinkOpen = true;
+						break;
+					case 'headerFooter':
+						onheaderfooter?.();
+						break;
 					case 'comment':
 						// Opening an already open pane would toggle it shut.
 						chromeUi?.toggleComments(true);
@@ -254,13 +272,27 @@
 				}
 				break;
 			}
-			case 'slideTemplates': templatesOpen = true; break;
-			case 'chartDialog': chartDialogOpen = true; break;
-			case 'shapeType': shapeType = intent.value as ShapePresetType; break;
-			case 'shape': editor.insertElement(newPresetShapeElement(intent.value as ShapePresetType)); break;
-			case 'chartType': chartKind = intent.value as InsertChartKind; break;
-			case 'chart': editor.insertElement(buildChartInsertElement(intent.value as InsertChartKind, canvasSize)); break;
-			case 'freeform': editor.outlineOps.armFreeformTool(intent.value as FreeformToolKind | null); break;
+			case 'slideTemplates':
+				templatesOpen = true;
+				break;
+			case 'chartDialog':
+				chartDialogOpen = true;
+				break;
+			case 'shapeType':
+				shapeType = intent.value as ShapePresetType;
+				break;
+			case 'shape':
+				editor.insertElement(newPresetShapeElement(intent.value as ShapePresetType));
+				break;
+			case 'chartType':
+				chartKind = intent.value as InsertChartKind;
+				break;
+			case 'chart':
+				editor.insertElement(buildChartInsertElement(intent.value as InsertChartKind, canvasSize));
+				break;
+			case 'freeform':
+				editor.outlineOps.armFreeformTool(intent.value as FreeformToolKind | null);
+				break;
 			case 'actionButton': {
 				const el = buildActionButtonInsertElement(intent.value, canvasSize);
 				if (el) {
@@ -268,7 +300,9 @@
 				}
 				break;
 			}
-			case 'field': insertField(intent.value); break;
+			case 'field':
+				insertField(intent.value);
+				break;
 		}
 		if (phone) {
 			onclose?.();
@@ -277,20 +311,66 @@
 </script>
 
 {#if !phone}
-	<pptx-ui-ribbon-insert bind:this={host} state={insertState} oninsert-request={request}></pptx-ui-ribbon-insert>
+	<pptx-ui-ribbon-insert
+		bind:this={host}
+		state={insertState}
+		oninsert-request={request}
+	></pptx-ui-ribbon-insert>
 {:else if open}
 	<MobileSheet title={t('pptx.mobileBar.insert')} onclose={() => onclose?.()}>
-		<pptx-ui-mobile-insert state={insertState} oninsert-request={request} onmobile-insert-complete={() => onclose?.()}></pptx-ui-mobile-insert>
+		<pptx-ui-mobile-insert
+			state={insertState}
+			oninsert-request={request}
+			onmobile-insert-complete={() => onclose?.()}
+		></pptx-ui-mobile-insert>
 	</MobileSheet>
 {/if}
-<input bind:this={imageInput} type="file" accept="image/*" class="pptx-svelte-inserttab-file" onchange={onImageFileChange} />
-<input bind:this={mediaInput} type="file" accept="video/*,audio/*" class="pptx-svelte-inserttab-file" onchange={onMediaFileChange} />
+<input
+	bind:this={imageInput}
+	type="file"
+	accept="image/*"
+	class="pptx-svelte-inserttab-file"
+	onchange={onImageFileChange}
+/>
+<input
+	bind:this={mediaInput}
+	type="file"
+	accept="video/*,audio/*"
+	class="pptx-svelte-inserttab-file"
+	onchange={onMediaFileChange}
+/>
 
-<SlideTemplatesLauncher {editor} onnavigate={(index) => onnavigateslide?.(index)} bind:open={templatesOpen} />
-{#if smartArtOpen}<pptx-ui-insert-smartart-dialog open={smartArtOpen} translateLabel={t} oninsert-smartart={insertSmartArt} ondialog-close={closeSmartArt}></pptx-ui-insert-smartart-dialog>{/if}
-{#if chartDialogOpen}<pptx-ui-insert-chart-dialog open={chartDialogOpen} kind={chartKind} translateLabel={t} oninsert-chart={insertChart} ondialog-close={closeChartDialog}></pptx-ui-insert-chart-dialog>{/if}
-<EquationEditorDialog {editor} {canvasSize} open={equationOpen && customization.isDialogAvailable('equation')} onclose={closeEquationDialog} />
-{#if hyperlinkOpen && customization.isDialogAvailable('hyperlink')}<HyperlinkDialog {editor} onclose={() => (hyperlinkOpen = false)} />{/if}
+<SlideTemplatesLauncher
+	{editor}
+	onnavigate={(index) => onnavigateslide?.(index)}
+	bind:open={templatesOpen}
+/>
+{#if smartArtOpen}
+	<pptx-ui-insert-smartart-dialog
+		open={smartArtOpen}
+		translateLabel={t}
+		oninsert-smartart={insertSmartArt}
+		ondialog-close={closeSmartArt}
+	></pptx-ui-insert-smartart-dialog>
+{/if}
+{#if chartDialogOpen}
+	<pptx-ui-insert-chart-dialog
+		open={chartDialogOpen}
+		kind={chartKind}
+		translateLabel={t}
+		oninsert-chart={insertChart}
+		ondialog-close={closeChartDialog}
+	></pptx-ui-insert-chart-dialog>
+{/if}
+<EquationEditorDialog
+	{editor}
+	{canvasSize}
+	open={equationOpen && customization.isDialogAvailable('equation')}
+	onclose={closeEquationDialog}
+/>
+{#if hyperlinkOpen && customization.isDialogAvailable('hyperlink')}
+	<HyperlinkDialog {editor} onclose={() => (hyperlinkOpen = false)} />
+{/if}
 
 <style>
 	.pptx-svelte-inserttab-file {

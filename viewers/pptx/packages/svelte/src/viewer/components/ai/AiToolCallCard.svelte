@@ -54,7 +54,9 @@
 	const failed = $derived(part.state === 'output-error');
 	const done = $derived(part.state === 'output-available');
 	const running = $derived(!failed && !done);
-	const activity = $derived(describeToolActivity(part.toolName, part.input, running ? 'present' : 'past'));
+	const activity = $derived(
+		describeToolActivity(part.toolName, part.input, running ? 'present' : 'past'),
+	);
 	const Icon = $derived(ICONS[activity.icon] ?? Wrench);
 	const rawSummary = $derived(summarizeToolArgs(part.input));
 	const statusLabel = $derived(
@@ -64,7 +66,11 @@
 
 <div class="pptx-svelte-ai-tool">
 	<div class="pptx-svelte-ai-tool-head">
-		<Icon size={14} class={failed ? 'pptx-svelte-ai-tool-ic is-error' : 'pptx-svelte-ai-tool-ic'} aria-hidden="true" />
+		<Icon
+			size={14}
+			class={failed ? 'pptx-svelte-ai-tool-ic is-error' : 'pptx-svelte-ai-tool-ic'}
+			aria-hidden="true"
+		/>
 		<span class="pptx-svelte-ai-tool-label" class:is-error={failed}>{activity.label}</span>
 		<span class="pptx-svelte-ai-tool-chip" class:is-error={failed} class:is-done={done}>
 			{#if running}<LoaderCircle size={11} class="pptx-svelte-ai-spin" aria-hidden="true" />{/if}
@@ -129,12 +135,20 @@
 	}
 
 	.pptx-svelte-ai-tool-chip.is-done {
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 
 	.pptx-svelte-ai-tool-chip.is-error {
-		background: color-mix(in srgb, var(--pptx-destructive, var(--office-danger, #b91c1c)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-destructive, var(--office-danger, #b91c1c)) 15%,
+			transparent
+		);
 		color: var(--pptx-destructive, var(--office-danger, #b91c1c));
 	}
 
@@ -154,7 +168,11 @@
 		cursor: pointer;
 		list-style: none;
 		font-size: 10px;
-		color: color-mix(in srgb, var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 70%, transparent);
+		color: color-mix(
+			in srgb,
+			var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 70%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-ai-tool-details summary:hover {
@@ -169,7 +187,11 @@
 		margin-top: 2px;
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: 10px;
-		color: color-mix(in srgb, var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 80%, transparent);
+		color: color-mix(
+			in srgb,
+			var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 80%,
+			transparent
+		);
 		word-break: break-word;
 	}
 

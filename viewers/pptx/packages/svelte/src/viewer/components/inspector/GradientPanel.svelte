@@ -63,7 +63,8 @@
 								type: 'stopPosition',
 								index: stop.index,
 								position: numberOf(e.currentTarget.value),
-							})}
+							})
+						}
 					/>
 					<input
 						type="number"
@@ -77,7 +78,8 @@
 								type: 'stopOpacity',
 								index: stop.index,
 								opacity: numberOf(e.currentTarget.value),
-							})}
+							})
+						}
 					/>
 					<button
 						type="button"
@@ -105,9 +107,14 @@
 								type: 'stopBrightness',
 								index: stop.index,
 								brightness: Number(e.currentTarget.value),
-							})}
+							})
+						}
 					/>
-					<span>{mixed.is(`stop:brightness:${stop.index}`) ? t('pptx.formatPane.mixed') : `${stop.brightness}%`}</span>
+					<span>
+						{mixed.is(`stop:brightness:${stop.index}`)
+							? t('pptx.formatPane.mixed')
+							: `${stop.brightness}%`}
+					</span>
 				</label>
 				<ThemeColorSwatchGrid
 					{themeColorMap}
@@ -119,7 +126,11 @@
 		{/each}
 	</div>
 
-	<button type="button" class="pptx-svelte-gradient-add" onclick={() => onaction({ type: 'addStop' })}>
+	<button
+		type="button"
+		class="pptx-svelte-gradient-add"
+		onclick={() => onaction({ type: 'addStop' })}
+	>
 		{t('pptx.gradient.addStop')}
 	</button>
 </div>

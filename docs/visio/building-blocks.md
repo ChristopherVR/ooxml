@@ -246,13 +246,14 @@ accepts the same flat toolbar descriptor, `Inspector` accepts `inspectorProps` a
 
 ```svelte
 <script lang="ts">
- import { writable } from 'svelte/store';
- import { createViewerBuildingBlocks, DiagramCanvas, Toolbar } from 'visio-svelte-viewer';
- const options = writable({ canEdit: true });
- const blocks = createViewerBuildingBlocks(options);
- const toolbarProps = blocks.toolbarProps;
- // options.set({ canEdit: false }) updates permissions through the store subscription.
+	import { writable } from 'svelte/store';
+	import { createViewerBuildingBlocks, DiagramCanvas, Toolbar } from 'visio-svelte-viewer';
+	const options = writable({ canEdit: true });
+	const blocks = createViewerBuildingBlocks(options);
+	const toolbarProps = blocks.toolbarProps;
+	// options.set({ canEdit: false }) updates permissions through the store subscription.
 </script>
+
 <DiagramCanvas {...blocks.canvasProps} />
 <Toolbar toolbarProps={$toolbarProps} />
 ```

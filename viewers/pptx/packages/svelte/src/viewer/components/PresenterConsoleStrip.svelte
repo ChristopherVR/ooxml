@@ -33,7 +33,11 @@
 	const t = useTranslator();
 	const customization = useViewerCustomization();
 	const view = $derived<PresenterConsoleViewState>({
-		...presenterConsoleViewState(snapshot, audienceOpen, isSubtitlesControlVisible(customization.resolved)),
+		...presenterConsoleViewState(
+			snapshot,
+			audienceOpen,
+			isSubtitlesControlVisible(customization.resolved),
+		),
 		translate: t,
 	});
 </script>

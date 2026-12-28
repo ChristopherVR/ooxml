@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getSlideTransitionAnimations } from 'ooxml-ui/pptx';
 	/**
 	 * TransitionPreview: click-to-play thumbnail of the configured transition,
 	 * matching React's `inspector/TransitionPreview.tsx`.
@@ -15,7 +16,6 @@
 	 * global rules) by {@link ensurePresentationKeyframes}.
 	 */
 	import type { PptxSlideTransition } from 'pptx-viewer-core';
-	import { getSlideTransitionAnimations } from 'ooxml-ui/pptx';
 	import { onMount } from 'svelte';
 
 	import { useTranslator } from '../../../i18n/context';
@@ -74,17 +74,23 @@
 			{#key playKey}
 				<span
 					class="pptx-svelte-transition-layer pptx-svelte-transition-incoming"
-					style={playing && animations.incoming !== 'none'
-						? styleToString({ animation: animations.incoming })
-						: undefined}>B</span
+					style={
+						playing && animations.incoming !== 'none'
+							? styleToString({ animation: animations.incoming })
+							: undefined
+					}
 				>
+					B
+				</span>
 				<span
 					class="pptx-svelte-transition-layer pptx-svelte-transition-outgoing"
 					style={styleToString({
 						zIndex: animations.outgoingOnTop ? 2 : 0,
 						animation: playing ? outgoingAnimation : undefined,
-					})}>A</span
+					})}
 				>
+					A
+				</span>
 			{/key}
 		</button>
 	</div>
@@ -127,7 +133,11 @@
 	/* Translucent BACKGROUND, not element opacity: the transition animations
 	   drive `opacity` themselves and would fight an inherited value. */
 	.pptx-svelte-transition-incoming {
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 20%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 20%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-transition-outgoing {

@@ -1,4 +1,12 @@
 <script lang="ts">
+	import {
+		MARKER_SUPPORTED_TYPES,
+		MARKER_SYMBOL_OPTIONS,
+		movedChartSeries,
+		pickChartSeries,
+		shownChartSeries,
+	} from 'ooxml-ui/pptx';
+	import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 	/**
 	 * ChartPointMarkerSection: per-data-point marker overrides, mirroring React's
 	 * `inspector/ChartDataPointMarkerOptions.tsx`.
@@ -13,14 +21,6 @@
 	 * dropping an emptied one) cannot drift between bindings.
 	 */
 	import type { ChartPptxElement, PptxChartMarkerSymbol } from 'pptx-viewer-core';
-	import {
-		MARKER_SUPPORTED_TYPES,
-		MARKER_SYMBOL_OPTIONS,
-		movedChartSeries,
-		pickChartSeries,
-		shownChartSeries,
-	} from 'ooxml-ui/pptx';
-	import type { ChartSeriesPick } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -86,7 +86,14 @@
 		{#if series.length > 1}
 			<label class="picker">
 				{t('pptx.chart.series')}
-				<pptx-ui-select aria-label={t('pptx.chart.series')} disabled={!canEdit} value={active} onchange={(event) => chosen = pickChartSeries(series, Number(event.currentTarget.value))}>
+				<pptx-ui-select
+					aria-label={t('pptx.chart.series')}
+					disabled={!canEdit}
+					value={active}
+					onchange={(event) =>
+						(chosen = pickChartSeries(series, Number(event.currentTarget.value)))
+					}
+				>
 					{#each series as item, index (index)}
 						<option value={index}>{item.name}</option>
 					{/each}
@@ -103,10 +110,8 @@
 						disabled={!canEdit}
 						checked={marker !== undefined}
 						onchange={(event) =>
-							setMarker(
-								index,
-								event.currentTarget.checked ? { symbol: 'circle' } : null,
-							)}
+							setMarker(index, event.currentTarget.checked ? { symbol: 'circle' } : null)
+						}
 					></pptx-ui-checkbox>
 					{t('pptx.chart.markerOverride')}
 				</label>
@@ -119,7 +124,8 @@
 						onchange={(event) =>
 							setMarker(index, {
 								symbol: event.currentTarget.value as PptxChartMarkerSymbol,
-							})}
+							})
+						}
 					>
 						{#each symbols as option (option.value)}
 							<option value={option.value}>{t(option.labelKey)}</option>

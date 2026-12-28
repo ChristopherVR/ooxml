@@ -25,7 +25,9 @@
 	const view = $derived(ink.liveStrokeView);
 
 	/** CSS `mix-blend-mode` for the live stroke's own paint element (not the `<svg>` container); see `InkStrokeView.blendMode`. */
-	const liveBlendStyle = $derived(view?.blendMode === 'multiply' ? 'mix-blend-mode:multiply' : undefined);
+	const liveBlendStyle = $derived(
+		view?.blendMode === 'multiply' ? 'mix-blend-mode:multiply' : undefined,
+	);
 </script>
 
 {#if view}

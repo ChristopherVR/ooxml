@@ -102,7 +102,9 @@
 <!-- The presenter's ink and laser, mirrored from the snapshot, in the slide box:
      the snapshot holds fractions of the slide, and the display may be letterboxed. -->
 {#if presenting && presenterSnapshot}<PresentationInkMirror snapshot={presenterSnapshot} />{/if}
-{#if presenting}<PresentationAnnotationOverlay {annotations} {current} {canvasSize} {blackout} />{/if}
+{#if presenting}
+	<PresentationAnnotationOverlay {annotations} {current} {canvasSize} {blackout} />
+{/if}
 {#if collabPresences.length > 0}
 	<RemoteSelectionOverlay
 		presences={collabPresences}

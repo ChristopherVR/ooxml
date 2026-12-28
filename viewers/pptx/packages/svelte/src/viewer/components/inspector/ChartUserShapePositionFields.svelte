@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { ChartUserShapeRow, ChartUserShapeRowPatch } from 'ooxml-ui/pptx';
+	import { getChartUserShapeRowChartBox } from 'ooxml-ui/pptx';
 	/**
 	 * ChartUserShapePositionFields: position/size editor for one chart overlay
 	 * row (W2-F), split out of `ChartUserShapeSection.svelte`.
@@ -13,8 +15,6 @@
 	 * `relSizeAnchor` row already edits.
 	 */
 	import type { PptxChartUserShape } from 'pptx-viewer-core';
-	import type { ChartUserShapeRow, ChartUserShapeRowPatch } from 'ooxml-ui/pptx';
-	import { getChartUserShapeRowChartBox } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -53,7 +53,12 @@
 		onpatch(row.path, { ext: { ...base, [axis]: Number(value) } });
 	}
 
-	function boxPoint(key: 'from' | 'to', current: { from: Point; to: Point }, axis: 'x' | 'y', value: string): void {
+	function boxPoint(
+		key: 'from' | 'to',
+		current: { from: Point; to: Point },
+		axis: 'x' | 'y',
+		value: string,
+	): void {
 		onboxpatch(row.path, { ...current, [key]: { ...current[key], [axis]: Number(value) } });
 	}
 

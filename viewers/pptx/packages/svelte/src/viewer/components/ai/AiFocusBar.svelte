@@ -14,15 +14,11 @@
 	import Pin from '@lucide/svelte/icons/pin';
 	import PinOff from '@lucide/svelte/icons/pin-off';
 	import X from '@lucide/svelte/icons/x';
-	import type { PptxSlide } from 'pptx-viewer-core';
 	import type { PptxAiFocusedTarget } from 'ooxml-ui/pptx/ai';
+	import { focusTargetChips, isTwoTableFocus, mergeTablesDirective } from 'ooxml-ui/pptx/ai';
+	import type { PptxSlide } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
-	import {
-		focusTargetChips,
-		isTwoTableFocus,
-		mergeTablesDirective,
-	} from 'ooxml-ui/pptx/ai';
 
 	const {
 		targets,
@@ -60,7 +56,11 @@
 	<div class="pptx-svelte-ai-focus-row">
 		<span class="pptx-svelte-ai-focus-scope">{t('pptx.ai.focusScope')}</span>
 		{#each chips as chip (chip.key)}
-			<span class="pptx-svelte-ai-focus-chip" class:is-active={hasPicks || isPinned} title={chip.title}>
+			<span
+				class="pptx-svelte-ai-focus-chip"
+				class:is-active={hasPicks || isPinned}
+				title={chip.title}
+			>
 				<span class="pptx-svelte-ai-focus-chip-label">{chip.label}</span>
 			</span>
 		{/each}
@@ -72,7 +72,15 @@
 				<button
 					type="button"
 					class="pptx-svelte-ai-focus-merge"
-					onclick={() => onsenddirective(mergeTablesDirective(twoTables.slideIndex, twoTables.elementIdA, twoTables.elementIdB))}
+					onclick={() =>
+						onsenddirective(
+							mergeTablesDirective(
+								twoTables.slideIndex,
+								twoTables.elementIdA,
+								twoTables.elementIdB,
+							),
+						)
+					}
 				>
 					<GitMerge size={12} aria-hidden="true" />
 					{t('pptx.ai.mergeSelectedTables')}
@@ -107,7 +115,11 @@
 					title={isPinned ? t('pptx.ai.clearFocus') : t('pptx.ai.pinFocus')}
 					aria-label={isPinned ? t('pptx.ai.clearFocus') : t('pptx.ai.pinFocus')}
 				>
-					{#if isPinned}<PinOff size={14} aria-hidden="true" />{:else}<Pin size={14} aria-hidden="true" />{/if}
+					{#if isPinned}
+						<PinOff size={14} aria-hidden="true" />
+					{:else}
+						<Pin size={14} aria-hidden="true" />
+					{/if}
 				</button>
 			{/if}
 		</div>
@@ -116,7 +128,9 @@
 		<div class="pptx-svelte-ai-focus-hint">
 			<Crosshair size={14} class="pptx-svelte-ai-focus-hint-ic" aria-hidden="true" />
 			<span>{t('pptx.ai.pickElementHint')}</span>
-			<button type="button" class="pptx-svelte-ai-focus-done" onclick={onstoppick}>{t('pptx.ai.pickDone')}</button>
+			<button type="button" class="pptx-svelte-ai-focus-done" onclick={onstoppick}>
+				{t('pptx.ai.pickDone')}
+			</button>
 		</div>
 	{/if}
 </div>
@@ -124,7 +138,11 @@
 <style>
 	.pptx-svelte-ai-focus {
 		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
-		background: color-mix(in srgb, var(--pptx-secondary, var(--office-surface, #f3f4f6)) 30%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-secondary, var(--office-surface, #f3f4f6)) 30%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-ai-focus-row {
@@ -155,7 +173,11 @@
 	}
 
 	.pptx-svelte-ai-focus-chip.is-active {
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 
@@ -168,7 +190,11 @@
 	.pptx-svelte-ai-focus-pinned {
 		padding: 1px 6px;
 		border-radius: 999px;
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 		font-size: 10px;
 		font-weight: 500;
@@ -188,7 +214,11 @@
 		padding: 2px 6px;
 		border: none;
 		border-radius: 3px;
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 90%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 90%,
+			transparent
+		);
 		color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff));
 		font: inherit;
 		font-size: 11px;
@@ -224,8 +254,13 @@
 		align-items: center;
 		gap: 8px;
 		padding: 4px 10px;
-		border-top: 1px solid color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 20%, transparent);
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 6%, transparent);
+		border-top: 1px solid
+			color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 20%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 6%,
+			transparent
+		);
 		font-size: 11px;
 		font-weight: 500;
 		color: var(--pptx-primary, var(--office-accent, #2563eb));

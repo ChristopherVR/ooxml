@@ -32,8 +32,12 @@
 
 <pptx-ui-notes-page
 	{state}
-	onnotes-page-change={(event: NotesPageChangeEvent) => onnotes(event.detail.notes, event.detail.segments, event.detail.slideIndex)}
-	onnotes-page-objects={(event: NotesPageObjectsEvent) => onobjects(event.detail.slideIndex, event.detail.notesShapes)}
+	onnotes-page-change={(event: NotesPageChangeEvent) =>
+		onnotes(event.detail.notes, event.detail.segments, event.detail.slideIndex)
+	}
+	onnotes-page-objects={(event: NotesPageObjectsEvent) =>
+		onobjects(event.detail.slideIndex, event.detail.notesShapes)
+	}
 	onnotes-page-select={(event: NotesPageSelectEvent) => onselectslide(event.detail.slideIndex)}
 	onnotes-page-close={onclose}
 ></pptx-ui-notes-page>

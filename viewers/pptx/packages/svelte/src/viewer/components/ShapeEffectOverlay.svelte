@@ -152,7 +152,7 @@
 {/if}
 {#if subpathFill}
 	<svg
-		data-pptx-silhouette-fill={subpathFill.silhouette ? "" : undefined}
+		data-pptx-silhouette-fill={subpathFill.silhouette ? '' : undefined}
 		class="pptx-svelte-subpath-fill"
 		aria-hidden="true"
 		viewBox={subpathFillViewBox}
@@ -165,12 +165,22 @@
 	</svg>
 {/if}
 {#if softEdge}
-	<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+	<svg
+		width="0"
+		height="0"
+		aria-hidden="true"
+		style="position:absolute;width:0;height:0;overflow:hidden"
+	>
 		<defs>{@html softEdge.filterMarkup}</defs>
 	</svg>
 {/if}
 {#if bevelLightingFilter}
-	<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+	<svg
+		width="0"
+		height="0"
+		aria-hidden="true"
+		style="position:absolute;width:0;height:0;overflow:hidden"
+	>
 		<defs>{@html bevelLightingFilter.filterMarkup}</defs>
 	</svg>
 {/if}
@@ -223,8 +233,21 @@
 						/>
 					</pattern>
 				{:else if strokeOutline.paint.kind === 'rectPath'}
-					<pattern id={strokeOutline.paint.id} patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">
-						<image href={strokeOutline.paint.href} x="0" y="0" width="1" height="1" preserveAspectRatio="none" />
+					<pattern
+						id={strokeOutline.paint.id}
+						patternUnits="objectBoundingBox"
+						patternContentUnits="objectBoundingBox"
+						width="1"
+						height="1"
+					>
+						<image
+							href={strokeOutline.paint.href}
+							x="0"
+							y="0"
+							width="1"
+							height="1"
+							preserveAspectRatio="none"
+						/>
 					</pattern>
 				{:else if strokeOutline.paint.kind === 'radial'}
 					<radialGradient
@@ -265,11 +288,13 @@
 				stroke-dasharray={strokeOutline.dashArray}
 				stroke-linecap={strokeOutline.lineCap}
 				stroke-linejoin={strokeOutline.lineJoin}
-				style={styleToString({
-					transform:
-						strand.cssTransform ||
-						(strand.offset !== 0 ? `translate(0, ${strand.offset}px)` : undefined),
-				}) || undefined}
+				style={
+					styleToString({
+						transform:
+							strand.cssTransform ||
+							(strand.offset !== 0 ? `translate(0, ${strand.offset}px)` : undefined),
+					}) || undefined
+				}
 			/>
 		{/each}
 	</svg>

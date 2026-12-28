@@ -14,7 +14,11 @@
 	 * customisation and a read-only deck allow is the shared
 	 * `hiddenOverflowMenuEntries` (#1134, #1135).
 	 */
-	import { filterMenuEntries, hiddenOverflowMenuEntries, listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
+	import {
+		filterMenuEntries,
+		hiddenOverflowMenuEntries,
+		listenForPopupMenuDismiss,
+	} from 'ooxml-ui/pptx';
 	import type { OverflowMenuEntryId, ToolbarActionId } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
@@ -75,7 +79,10 @@
 		if (!open) {
 			return;
 		}
-		return listenForPopupMenuDismiss(document, { onDismiss: () => (open = false), trigger: triggerEl });
+		return listenForPopupMenuDismiss(document, {
+			onDismiss: () => (open = false),
+			trigger: triggerEl,
+		});
 	});
 
 	function toggle(): void {
@@ -101,24 +108,66 @@
 	const customization = useViewerCustomization();
 	const rows = $derived.by((): OverflowRow[] => {
 		const all: OverflowRow[] = [
-			{ id: 'png', label: t('pptx.export.pngCurrentSlide'), run: () => exportUi.runPng(), busy: true },
-			{ id: 'pdf', label: t('pptx.export.pdfAllSlides'), run: () => void exportUi.runPdf(), busy: true },
-			{ id: 'gif', label: t('pptx.export.gifAnimated'), run: () => void exportUi.runGif(), busy: true },
-			{ id: 'video', label: t('pptx.export.webmVideo'), run: () => void exportUi.runVideo(), busy: true },
+			{
+				id: 'png',
+				label: t('pptx.export.pngCurrentSlide'),
+				run: () => exportUi.runPng(),
+				busy: true,
+			},
+			{
+				id: 'pdf',
+				label: t('pptx.export.pdfAllSlides'),
+				run: () => void exportUi.runPdf(),
+				busy: true,
+			},
+			{
+				id: 'gif',
+				label: t('pptx.export.gifAnimated'),
+				run: () => void exportUi.runGif(),
+				busy: true,
+			},
+			{
+				id: 'video',
+				label: t('pptx.export.webmVideo'),
+				run: () => void exportUi.runVideo(),
+				busy: true,
+			},
 			{ id: 'saveAsPpsx', label: t('pptx.file.saveAsPpsxTooltip'), run: onsaveppsx },
 			{ id: 'saveAsPptm', label: t('pptx.file.saveAsPptmTooltip'), run: onsavepptm },
 			{ id: 'saveAsPpt', label: t('pptx.file.saveAsPptTooltip'), run: onsaveppt },
-			{ id: 'print', label: t('pptx.print.title'), run: () => exportUi.runPrint(), separatorBefore: true },
-			{ id: 'copyImage', label: t('pptx.file.copyImageTooltip'), run: () => exportUi.runCopyImage(), busy: true },
-			{ id: 'documentProperties', label: t('pptx.ribbon.documentProperties'), run: oninfo, separatorBefore: true },
+			{
+				id: 'print',
+				label: t('pptx.print.title'),
+				run: () => exportUi.runPrint(),
+				separatorBefore: true,
+			},
+			{
+				id: 'copyImage',
+				label: t('pptx.file.copyImageTooltip'),
+				run: () => exportUi.runCopyImage(),
+				busy: true,
+			},
+			{
+				id: 'documentProperties',
+				label: t('pptx.ribbon.documentProperties'),
+				run: oninfo,
+				separatorBefore: true,
+			},
 			{ id: 'accessibilityCheck', label: t('pptx.ribbon.accessibilityCheck'), run: ona11y },
 			{ id: 'keyboardShortcuts', label: t('pptx.settings.keyboardShortcuts'), run: onshortcuts },
 			{ id: 'versionHistory', label: t('pptx.ribbon.versionHistory'), run: onversionhistory },
-			{ id: 'passwordProtection', label: t('pptx.security.protectPresentation'), run: onprotect, separatorBefore: true },
+			{
+				id: 'passwordProtection',
+				label: t('pptx.security.protectPresentation'),
+				run: onprotect,
+				separatorBefore: true,
+			},
 			{ id: 'fontEmbedding', label: t('pptx.ribbon.embedFonts'), run: onfonts },
 			{ id: 'digitalSignatures', label: t('pptx.viewer.digitalSignatures'), run: onsignatures },
 		];
-		const hidden = new Set<string>(hiddenOverflowMenuEntries(customization.resolved, { canEdit, hiddenActions, hasMacros }));
+		const hidden = new Set<string>(
+			hiddenOverflowMenuEntries(customization.resolved, { canEdit, hiddenActions, hasMacros }),
+		);
 		for (const row of all) {
 			if (!row.run) {
 				hidden.add(row.id);
@@ -131,35 +180,52 @@
 <svelte:window onresize={() => open && sync()} onscroll={() => open && sync()} />
 
 {#if rows.length > 0}
-<div class="pptx-svelte-overflow">
-	<button
-		bind:this={triggerEl}
-		type="button"
-		class="pptx-svelte-overflow-trigger"
-		class:pptx-svelte-overflow-open={open}
-		aria-haspopup="menu"
-		aria-expanded={open}
-		title={t('pptx.ribbon.moreActions')}
-		aria-label={t('pptx.ribbon.moreActions')}
-		onclick={toggle}
-	>
-		<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.3" fill="currentColor" /><circle cx="8" cy="8" r="1.3" fill="currentColor" /><circle cx="13" cy="8" r="1.3" fill="currentColor" /></svg>
-	</button>
-	{#if open}
+	<div class="pptx-svelte-overflow">
 		<button
+			bind:this={triggerEl}
 			type="button"
-			class="pptx-svelte-overflow-scrim"
-			aria-label={t('pptx.overflow.closeMenu')}
-			onclick={() => (open = false)}
-		></button>
-		<div class="pptx-svelte-overflow-menu" role="menu" style={pos ? `left:${pos.left}px;top:${pos.top}px` : 'visibility:hidden'}>
-			{#each rows as row (row.id)}
-				{#if row.separatorBefore}<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>{/if}
-				<button type="button" role="menuitem" disabled={row.busy && exportUi.exporting} onclick={() => row.run && choose(row.run)}>{row.label}</button>
-			{/each}
-		</div>
-	{/if}
-</div>
+			class="pptx-svelte-overflow-trigger"
+			class:pptx-svelte-overflow-open={open}
+			aria-haspopup="menu"
+			aria-expanded={open}
+			title={t('pptx.ribbon.moreActions')}
+			aria-label={t('pptx.ribbon.moreActions')}
+			onclick={toggle}
+		>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<circle cx="3" cy="8" r="1.3" fill="currentColor" />
+				<circle cx="8" cy="8" r="1.3" fill="currentColor" />
+				<circle cx="13" cy="8" r="1.3" fill="currentColor" />
+			</svg>
+		</button>
+		{#if open}
+			<button
+				type="button"
+				class="pptx-svelte-overflow-scrim"
+				aria-label={t('pptx.overflow.closeMenu')}
+				onclick={() => (open = false)}
+			></button>
+			<div
+				class="pptx-svelte-overflow-menu"
+				role="menu"
+				style={pos ? `left:${pos.left}px;top:${pos.top}px` : 'visibility:hidden'}
+			>
+				{#each rows as row (row.id)}
+					{#if row.separatorBefore}
+						<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>
+					{/if}
+					<button
+						type="button"
+						role="menuitem"
+						disabled={row.busy && exportUi.exporting}
+						onclick={() => row.run && choose(row.run)}
+					>
+						{row.label}
+					</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
 {/if}
 
 <style>
@@ -216,9 +282,14 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 2px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 		padding: 4px;
-		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.35), 0 4px 6px -4px rgba(0, 0, 0, 0.35);
+		box-shadow:
+			0 10px 15px -3px rgba(0, 0, 0, 0.35),
+			0 4px 6px -4px rgba(0, 0, 0, 0.35);
 	}
 
 	.pptx-svelte-overflow-menu button {
@@ -248,6 +319,10 @@
 	.pptx-svelte-overflow-sep {
 		height: 1px;
 		margin: 4px 2px;
-		background: color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-border, var(--office-border, #d1d5db)) 60%,
+			transparent
+		);
 	}
 </style>

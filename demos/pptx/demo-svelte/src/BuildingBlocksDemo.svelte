@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { BuildingBlocksCanvas, BuildingBlocksSlidesPane, BuildingBlocksToolbar, createViewerBuildingBlocks, ExternalContentBar } from 'pptx-svelte-viewer';
+	import {
+		BuildingBlocksCanvas,
+		BuildingBlocksSlidesPane,
+		BuildingBlocksToolbar,
+		createViewerBuildingBlocks,
+		ExternalContentBar,
+	} from 'pptx-svelte-viewer';
 	import type { ViewerBuildingBlocksOptions } from 'pptx-svelte-viewer';
 	import { onMount } from 'svelte';
 
@@ -12,7 +18,10 @@
 	 * canvas) with the shared host panel that finishes their workflows. The framework-neutral
 	 * `e2e/pptx/building-blocks.spec.ts` drives it.
 	 */
-	let options = $state.raw<ViewerBuildingBlocksOptions>({ canEdit: false, fileName: 'sample-deck.pptx' });
+	let options = $state.raw<ViewerBuildingBlocksOptions>({
+		canEdit: false,
+		fileName: 'sample-deck.pptx',
+	});
 	const fileThumbnailSlide = hostFileThumbnailSlide();
 	const blocks = createViewerBuildingBlocks(() => options);
 	let panelHost = $state<HTMLElement>();
@@ -51,7 +60,10 @@
 <section bind:this={panelHost}></section>
 <!-- PowerPoint's security bar for linked pictures and media; the canvas leaves it to the shell. -->
 {#if blocks.externalContent.barVisible}
-	<ExternalContentBar onenable={blocks.externalContent.enable} onclose={blocks.externalContent.close} />
+	<ExternalContentBar
+		onenable={blocks.externalContent.enable}
+		onclose={blocks.externalContent.close}
+	/>
 {/if}
 <BuildingBlocksToolbar {blocks} />
 <div class="body">
@@ -63,7 +75,17 @@
 </div>
 
 <style>
-	.body { display: flex; height: calc(100vh - 160px); }
-	.rail { width: 200px; overflow: auto; }
-	.canvas { flex: 1; position: relative; min-width: 0; }
+	.body {
+		display: flex;
+		height: calc(100vh - 160px);
+	}
+	.rail {
+		width: 200px;
+		overflow: auto;
+	}
+	.canvas {
+		flex: 1;
+		position: relative;
+		min-width: 0;
+	}
 </style>

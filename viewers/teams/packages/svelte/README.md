@@ -192,7 +192,11 @@ and the package makes no network request for them itself.
 ```svelte
 <script>
 	import Teams from 'openteams-svelte-viewer';
-	import { setOfficeDefaults, useTeamsAssistant, useTeamsCollaboration } from 'openteams-svelte-viewer/runtime';
+	import {
+		setOfficeDefaults,
+		useTeamsAssistant,
+		useTeamsCollaboration,
+	} from 'openteams-svelte-viewer/runtime';
 
 	setOfficeDefaults(() => ({ theme: 'dark', locale: 'de' }));
 	let handle = $state();

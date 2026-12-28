@@ -10,6 +10,7 @@
 	 * in sync.
 	 */
 	import type { ThemeCatalogEntry } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 
 	const {
@@ -69,13 +70,21 @@
 	}
 
 	.gallery button:hover {
-		border-color: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 50%, transparent);
+		border-color: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 50%,
+			transparent
+		);
 		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
 	}
 
 	.gallery button.active {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 10%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 10%,
+			transparent
+		);
 	}
 
 	.swatch {

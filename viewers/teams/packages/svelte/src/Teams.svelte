@@ -22,7 +22,11 @@
 	// `onready` or `onReady`. `bind:handle` gives the TeamsHandle, `bind:state` the workspace state
 	// on screen (a rune-friendly snapshot, `null` before mount and while no client runs); `bind:this`
 	// gives the exported functions below.
-	let { handle = $bindable(), state: shown = $bindable(null), ...props }: TeamsSvelteProps = $props();
+	let {
+		handle = $bindable(),
+		state: shown = $bindable(null),
+		...props
+	}: TeamsSvelteProps = $props();
 	let host: HTMLDivElement | undefined = $state();
 
 	const controller = createBindingController<
@@ -47,9 +51,7 @@
 	const options = () => untracked(svelteTeamsOptions(props, defaults()));
 
 	onMount(() => {
-		const stop = followStore(controller.state, (value) =>
-			untrack(() => (shown = value ?? null)),
-		);
+		const stop = followStore(controller.state, (value) => untrack(() => (shown = value ?? null)));
 		controller.mount(host!, options());
 		handle = controller.handle;
 		return () => {

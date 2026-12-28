@@ -40,7 +40,9 @@
 
 	let fileInput: HTMLInputElement | undefined = $state();
 
-	const selectedValue = $derived(soundState.catalogueId ?? (soundState.hasSound ? CURRENT_VALUE : NONE_VALUE));
+	const selectedValue = $derived(
+		soundState.catalogueId ?? (soundState.hasSound ? CURRENT_VALUE : NONE_VALUE),
+	);
 
 	function onSelectChange(event: Event & { currentTarget: HTMLSelectElement }): void {
 		const value = event.currentTarget.value;

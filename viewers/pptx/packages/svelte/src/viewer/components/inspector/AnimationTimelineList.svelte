@@ -17,24 +17,27 @@
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import MoveRight from '@lucide/svelte/icons/move-right';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
-	import type { PptxElementAnimation } from 'pptx-viewer-core';
 	import {
 		applyAnimationTimelineOrder,
 		buildAnimationTimelineRows,
 		reorderAnimationTimelineRows,
 	} from 'ooxml-ui/pptx';
+	import type { PptxElementAnimation } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import { commitSlideAnimations, timelineLabel } from './animation-panel-helpers';
 	import { startAnimationPreview, stopAnimationPreview } from './animation-preview-control';
 
-	const { editor, selectedElementId }: { editor: EditorState; selectedElementId: string } = $props();
+	const { editor, selectedElementId }: { editor: EditorState; selectedElementId: string } =
+		$props();
 	const t = useTranslator();
 
 	const slide = $derived(editor.slides[editor.currentSlideIndex]);
 	const animations = $derived(slide?.animations ?? []);
-	const rows = $derived(buildAnimationTimelineRows(animations, slide?.animationTimelineAnchors ?? []));
+	const rows = $derived(
+		buildAnimationTimelineRows(animations, slide?.animationTimelineAnchors ?? []),
+	);
 	const animationByElementId = $derived(new Map(animations.map((anim) => [anim.elementId, anim])));
 	const canEdit = $derived(editor.editable);
 
@@ -46,7 +49,9 @@
 	}
 
 	function nativeLabel(targetIds: readonly string[]): string {
-		return targetIds.map((id) => timelineLabel({ elementId: id } as PptxElementAnimation, slide?.elements ?? [])).join(', ');
+		return targetIds
+			.map((id) => timelineLabel({ elementId: id } as PptxElementAnimation, slide?.elements ?? []))
+			.join(', ');
 	}
 
 	function reorder(sourceIndex: number, targetIndex: number): void {
@@ -112,7 +117,9 @@
 						ondrop={(event) => onDrop(index, event)}
 					>
 						<span class="pptx-svelte-animtl-index">{index + 1}.</span>
-						<pptx-ui-animation-effect-rows group-order={row.order}>{t('pptx.animation.nativeEffect')}: {nativeLabel(row.targetIds)}</pptx-ui-animation-effect-rows>
+						<pptx-ui-animation-effect-rows group-order={row.order}>
+							{t('pptx.animation.nativeEffect')}: {nativeLabel(row.targetIds)}
+						</pptx-ui-animation-effect-rows>
 					</div>
 				{:else}
 					{@const anim = animationByElementId.get(row.elementId)}
@@ -131,12 +138,37 @@
 							onmouseenter={() => startAnimationPreview(anim)}
 							onmouseleave={stopAnimationPreview}
 						>
-							{#if canEdit}<span class="pptx-svelte-animtl-grip"><GripVertical size={12} aria-hidden="true" /></span>{/if}
+							{#if canEdit}
+								<span class="pptx-svelte-animtl-grip">
+									<GripVertical size={12} aria-hidden="true" />
+								</span>
+							{/if}
 							<span class="pptx-svelte-animtl-index">{index + 1}.</span>
 							<span class="pptx-svelte-animtl-label">{label(anim)}</span>
-							{#if anim.entrance}<span class="pptx-svelte-animtl-kind is-entrance" title={t('pptx.animation.entrance')}><MoveRight size={12} aria-hidden="true" /></span>{/if}
-							{#if anim.emphasis}<span class="pptx-svelte-animtl-kind is-emphasis" title={t('pptx.animation.emphasis')}><RotateCw size={12} aria-hidden="true" /></span>{/if}
-							{#if anim.exit}<span class="pptx-svelte-animtl-kind is-exit is-flipped" title={t('pptx.animation.exit')}><MoveRight size={12} aria-hidden="true" /></span>{/if}
+							{#if anim.entrance}
+								<span
+									class="pptx-svelte-animtl-kind is-entrance"
+									title={t('pptx.animation.entrance')}
+								>
+									<MoveRight size={12} aria-hidden="true" />
+								</span>
+							{/if}
+							{#if anim.emphasis}
+								<span
+									class="pptx-svelte-animtl-kind is-emphasis"
+									title={t('pptx.animation.emphasis')}
+								>
+									<RotateCw size={12} aria-hidden="true" />
+								</span>
+							{/if}
+							{#if anim.exit}
+								<span
+									class="pptx-svelte-animtl-kind is-exit is-flipped"
+									title={t('pptx.animation.exit')}
+								>
+									<MoveRight size={12} aria-hidden="true" />
+								</span>
+							{/if}
 							{#if canEdit}
 								<span class="pptx-svelte-animtl-move">
 									<button
@@ -148,7 +180,9 @@
 											event.stopPropagation();
 											reorder(index, index - 1);
 										}}
-									><ChevronUp size={12} aria-hidden="true" /></button>
+									>
+										<ChevronUp size={12} aria-hidden="true" />
+									</button>
 									<button
 										type="button"
 										disabled={index === rows.length - 1}
@@ -158,7 +192,9 @@
 											event.stopPropagation();
 											reorder(index, index + 1);
 										}}
-									><ChevronDown size={12} aria-hidden="true" /></button>
+									>
+										<ChevronDown size={12} aria-hidden="true" />
+									</button>
 								</span>
 							{/if}
 						</div>
@@ -210,7 +246,11 @@
 	}
 
 	.pptx-svelte-animtl-row.is-selected {
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 30%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 30%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 

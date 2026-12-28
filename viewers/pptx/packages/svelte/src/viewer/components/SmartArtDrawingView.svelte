@@ -1,10 +1,17 @@
 <script lang="ts">
+	import { refreshSmartArtPictureImage } from 'ooxml-ui/pptx';
+
 	import { SMARTART_SVG_STYLE } from '../render';
 	import { styleToString } from '../style';
 	import type { SmartArtDrawingViewProps } from './props';
-	import { refreshSmartArtPictureImage } from 'ooxml-ui/pptx';
 
-	const { view, canEditNodeText, onopeneditor, onshowstyle, onhidestyle }: SmartArtDrawingViewProps = $props();
+	const {
+		view,
+		canEditNodeText,
+		onopeneditor,
+		onshowstyle,
+		onhidestyle,
+	}: SmartArtDrawingViewProps = $props();
 </script>
 
 <svg
@@ -37,11 +44,7 @@
 							r={shape.gradient.r}
 						>
 							{#each shape.gradient.stops as stop, si (si)}
-								<stop
-									offset={stop.offset}
-									stop-color={stop.color}
-									stop-opacity={stop.opacity}
-								/>
+								<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity} />
 							{/each}
 						</radialGradient>
 					{:else}
@@ -53,11 +56,7 @@
 							y2={shape.gradient.y2}
 						>
 							{#each shape.gradient.stops as stop, si (si)}
-								<stop
-									offset={stop.offset}
-									stop-color={stop.color}
-									stop-opacity={stop.opacity}
-								/>
+								<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity} />
 							{/each}
 						</linearGradient>
 					{/if}

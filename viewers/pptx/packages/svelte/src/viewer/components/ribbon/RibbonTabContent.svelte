@@ -9,7 +9,6 @@
 	import { HOME_LAUNCHER_SECTIONS, RIBBON_CONTEXTUAL_TABS, homeLaunchers } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
-
 	import AnimationsTab from './animations/AnimationsTab.svelte';
 	import DesignTab from './design/DesignTab.svelte';
 	import DrawTab from './draw/DrawTab.svelte';
@@ -18,11 +17,11 @@
 	import HomeTab from './home/HomeTab.svelte';
 	import InsertTab from './insert/InsertTab.svelte';
 	import RecordTab from './record/RecordTab.svelte';
-	import RibbonAddInTab from './RibbonAddInTab.svelte';
 	import ReviewTab from './review/ReviewTab.svelte';
 	import { ribbonOverflow } from './ribbon-overflow';
 	import type { RibbonTabId } from './ribbon-tabs';
 	import type { RibbonProps } from './ribbon-types';
+	import RibbonAddInTab from './RibbonAddInTab.svelte';
 	import SlideShowTab from './slideshow/SlideShowTab.svelte';
 	import TransitionsTab from './transitions/TransitionsTab.svelte';
 	import ViewTab from './view/ViewTab.svelte';
@@ -62,13 +61,31 @@
 	}
 </script>
 
-<div class="pptx-svelte-ribbon-content" data-pptx-chrome="ribbon-content" use:ribbonOverflow={launchers}>
+<div
+	class="pptx-svelte-ribbon-content"
+	data-pptx-chrome="ribbon-content"
+	use:ribbonOverflow={launchers}
+>
 	{#if addIn}
 		<RibbonAddInTab tab={addIn} />
 	{:else if tab === 'home'}
-		<HomeTab editor={ribbon.editor} findReplace={ribbon.findReplace} onnavigateslide={ribbon.onnavigateslide} position={() => ribbon.chromeUi?.formatPane.requestFormatPane('sizePosition', { focus: true })} selectionPane={ribbon.onselectionpane} />
+		<HomeTab
+			editor={ribbon.editor}
+			findReplace={ribbon.findReplace}
+			onnavigateslide={ribbon.onnavigateslide}
+			position={() =>
+				ribbon.chromeUi?.formatPane.requestFormatPane('sizePosition', { focus: true })
+			}
+			selectionPane={ribbon.onselectionpane}
+		/>
 	{:else if tab === 'insert'}
-		<InsertTab editor={ribbon.editor} canvasSize={ribbon.canvasSize} onheaderfooter={ribbon.onheaderfooter} onnavigateslide={ribbon.onnavigateslide} chromeUi={ribbon.chromeUi} />
+		<InsertTab
+			editor={ribbon.editor}
+			canvasSize={ribbon.canvasSize}
+			onheaderfooter={ribbon.onheaderfooter}
+			onnavigateslide={ribbon.onnavigateslide}
+			chromeUi={ribbon.chromeUi}
+		/>
 	{:else if tab === 'draw'}
 		<DrawTab editor={ribbon.editor} />
 	{:else if tab === 'design'}
@@ -93,9 +110,25 @@
 			onbroadcast={ribbon.onbroadcast}
 		/>
 	{:else if tab === 'review'}
-		<ReviewTab chromeUi={ribbon.chromeUi} slides={ribbon.slides} onnavigate={ribbon.onnavigatetoissue} editor={ribbon.editor} oncompare={ribbon.oncompare} onlanguage={ribbon.onsettings} spellCheck={ribbon.preferences.spellCheck} onspellcheckchange={(enabled) => ribbon.onpreferenceschange({ ...ribbon.preferences, spellCheck: enabled })} />
+		<ReviewTab
+			chromeUi={ribbon.chromeUi}
+			slides={ribbon.slides}
+			onnavigate={ribbon.onnavigatetoissue}
+			editor={ribbon.editor}
+			oncompare={ribbon.oncompare}
+			onlanguage={ribbon.onsettings}
+			spellCheck={ribbon.preferences.spellCheck}
+			onspellcheckchange={(enabled) =>
+				ribbon.onpreferenceschange({ ...ribbon.preferences, spellCheck: enabled })
+			}
+		/>
 	{:else if tab === 'record'}
-		<RecordTab editor={ribbon.editor} canvasSize={ribbon.canvasSize} onfrombeginning={ribbon.onrecordfrombeginning} onfromcurrent={ribbon.onrecordfromcurrent} />
+		<RecordTab
+			editor={ribbon.editor}
+			canvasSize={ribbon.canvasSize}
+			onfrombeginning={ribbon.onrecordfrombeginning}
+			onfromcurrent={ribbon.onrecordfromcurrent}
+		/>
 	{:else if tab === 'view'}
 		<ViewTab
 			editor={ribbon.editor}
@@ -119,9 +152,19 @@
 			onreadingview={ribbon.onreadingview}
 		/>
 	{:else if tab === 'help'}
-		<HelpTab onaccessibility={() => onselecttab('review')} onshortcuts={ribbon.onshortcuts} onsettings={ribbon.onsettings} />
+		<HelpTab
+			onaccessibility={() => onselecttab('review')}
+			onshortcuts={ribbon.onshortcuts}
+			onsettings={ribbon.onsettings}
+		/>
 	{:else if isContextualTab(tab)}
-		<ContextualTab {tab} editor={ribbon.editor} hiddenActions={ribbon.hiddenActions} chromeUi={ribbon.chromeUi} onselectionpane={ribbon.onselectionpane} />
+		<ContextualTab
+			{tab}
+			editor={ribbon.editor}
+			hiddenActions={ribbon.hiddenActions}
+			chromeUi={ribbon.chromeUi}
+			onselectionpane={ribbon.onselectionpane}
+		/>
 	{/if}
 </div>
 

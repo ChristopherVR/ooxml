@@ -18,13 +18,13 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import X from '@lucide/svelte/icons/x';
-	import type { PptxSlide } from 'pptx-viewer-core';
 	import {
 		READING_VIEW_ATTR,
 		READING_VIEW_COUNTER_ATTR,
 		READING_VIEW_STAGE_ATTR,
 	} from 'ooxml-ui/pptx';
 	import type { CanvasSize } from 'ooxml-ui/pptx';
+	import type { PptxSlide } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
 	import { ReadingViewSession } from '../state/reading-view.svelte';

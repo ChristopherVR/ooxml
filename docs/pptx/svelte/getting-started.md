@@ -190,9 +190,7 @@ the full ribbon.
 	onchange={() => console.log('edited')}
 />
 
-<button disabled={!dirty} onclick={() => viewer?.downloadPptx('edited.pptx')}>
-	Download
-</button>
+<button disabled={!dirty} onclick={() => viewer?.downloadPptx('edited.pptx')}>Download</button>
 ```
 
 `save()` returns the serialized `.pptx` bytes if you want to persist them yourself; see

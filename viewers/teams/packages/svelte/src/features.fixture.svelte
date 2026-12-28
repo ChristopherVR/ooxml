@@ -26,7 +26,9 @@
 	export const getAssistant = () => ({ ...assistant, state: assistant.state });
 </script>
 
-<output>{presence.state.status} {presence.state.people.length} {assistant.state.pending.length}</output>
+<output>
+	{presence.state.status} {presence.state.people.length} {assistant.state.pending.length}
+</output>
 {#if page.show}
 	<Teams bind:handle {...page.props} />
 {/if}

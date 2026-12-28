@@ -9,8 +9,9 @@
 	 */
 	import { LOCALE_CATALOG } from 'ooxml-ui/pptx/i18n';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
-	import { getRegisteredLocales } from '../../i18n/translator';
+
 	import { useTranslator } from '../../i18n/context';
+	import { getRegisteredLocales } from '../../i18n/translator';
 
 	const {
 		locale,
@@ -23,7 +24,8 @@
 	} = $props();
 	const t = useTranslator();
 	const choices = $derived<readonly LocaleCatalogEntry[]>(
-		availableLocales ?? LOCALE_CATALOG.filter((entry) => getRegisteredLocales().includes(entry.code)),
+		availableLocales ??
+			LOCALE_CATALOG.filter((entry) => getRegisteredLocales().includes(entry.code)),
 	);
 </script>
 

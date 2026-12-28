@@ -22,23 +22,23 @@ Peer dependency: `svelte` `^5.0.0`. The package bundles the shared `<visio-viewe
 
 ```svelte
 <script lang="ts">
-  import { VisioViewer } from 'visio-svelte-viewer';
+	import { VisioViewer } from 'visio-svelte-viewer';
 
-  let viewer: ReturnType<typeof VisioViewer> | undefined = $state();
+	let viewer: ReturnType<typeof VisioViewer> | undefined = $state();
 
-  async function open(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) await viewer?.load(file);
-  }
+	async function open(event: Event) {
+		const file = (event.target as HTMLInputElement).files?.[0];
+		if (file) await viewer?.load(file);
+	}
 
-  function save() {
-    if (!viewer) return;
-    const { bytes } = viewer.exportVsdx();
-    const url = URL.createObjectURL(new Blob([bytes.slice()]));
-    Object.assign(document.createElement('a'), { href: url, download: 'drawing.vsdx' }).click();
-    URL.revokeObjectURL(url);
-    viewer.getHandle().controller.markClean();
-  }
+	function save() {
+		if (!viewer) return;
+		const { bytes } = viewer.exportVsdx();
+		const url = URL.createObjectURL(new Blob([bytes.slice()]));
+		Object.assign(document.createElement('a'), { href: url, download: 'drawing.vsdx' }).click();
+		URL.revokeObjectURL(url);
+		viewer.getHandle().controller.markClean();
+	}
 </script>
 
 <input type="file" accept=".vsdx" onchange={open} />
@@ -90,12 +90,12 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 
 ```svelte
 <VisioViewer
-  bind:this={viewer}
-  events={{
-    'document-change': ({ dirty }) => (isDirty = dirty),
-    'document-error': report,
-    'file-command': ({ command }) => command !== 'new',
-  }}
+	bind:this={viewer}
+	events={{
+		'document-change': ({ dirty }) => (isDirty = dirty),
+		'document-error': report,
+		'file-command': ({ command }) => command !== 'new',
+	}}
 />
 ```
 

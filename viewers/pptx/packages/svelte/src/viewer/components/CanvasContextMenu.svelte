@@ -46,7 +46,9 @@
 	const customization = useViewerCustomization();
 	// Filtered through the host's customisation; empty means no menu, so close.
 	const entries = $derived(
-		customizeCanvasContextMenuEntries(buildCanvasMenuEntries(dispatch), customization.resolved, { slideIndex: editor.currentSlideIndex }),
+		customizeCanvasContextMenuEntries(buildCanvasMenuEntries(dispatch), customization.resolved, {
+			slideIndex: editor.currentSlideIndex,
+		}),
 	);
 	$effect(() => {
 		if (entries.length === 0) {

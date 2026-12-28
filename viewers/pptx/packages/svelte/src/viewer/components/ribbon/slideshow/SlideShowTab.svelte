@@ -1,11 +1,16 @@
 <script lang="ts">
-    import { SLIDE_SHOW_COMMAND_GROUPS, SLIDE_SHOW_OPTIONS } from 'ooxml-ui/pptx';
-    import type { RibbonCommandRequestEvent, RibbonControlId, SlideShowOptionsChangeEvent } from 'ooxml-ui/pptx';
-    import { useTranslator } from '../../../../i18n/context';
-    import type { EditorState } from '../../../editor/editor-state.svelte';
-    import { useRehearseWithCoach } from '../../../state/coach';
-    import { useRecordNarration } from '../../../state/narration';
-    import SubtitleSettingsControl from './SubtitleSettingsControl.svelte';
+	import { SLIDE_SHOW_COMMAND_GROUPS, SLIDE_SHOW_OPTIONS } from 'ooxml-ui/pptx';
+	import type {
+		RibbonCommandRequestEvent,
+		RibbonControlId,
+		SlideShowOptionsChangeEvent,
+	} from 'ooxml-ui/pptx';
+
+	import { useTranslator } from '../../../../i18n/context';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { useRehearseWithCoach } from '../../../state/coach';
+	import { useRecordNarration } from '../../../state/narration';
+	import SubtitleSettingsControl from './SubtitleSettingsControl.svelte';
 
 	const {
 		editor,
@@ -40,59 +45,89 @@
 		activeSlideHidden?: boolean;
 		subtitlesEnabled?: boolean;
 	} = $props();
-    const t = useTranslator();
-    const rehearseWithCoach = useRehearseWithCoach();
-    const record = useRecordNarration();
-    const optionLabels = $derived(Object.fromEntries(SLIDE_SHOW_OPTIONS.map(option => [option.id, t(option.labelKey)])));
-    function commitOptions(event: Event): void {
-        if (!editor?.editable) {return;}
-        editor.presentationMetadata.updatePresentationProperties({ ...editor.presentationProperties, ...(event as SlideShowOptionsChangeEvent).detail });
-    }
-    function requestCommand(event: Event): void {
-        const actions: Partial<Record<RibbonControlId, (() => void) | undefined>> = {
-            'slideShow.startSlideShow.fromBeginning': onfrombeginning,
-            'slideShow.startSlideShow.fromCurrent': onfromcurrent,
-            'slideShow.present.presenterView': onpresenter,
-            'slideShow.startSlideShow.customShow': oncustomshows,
-            'slideShow.present.broadcast': onbroadcast,
-            'slideShow.setUp.rehearseWithCoach': rehearseWithCoach,
-            'slideShow.setUp.setUpSlideShow': onsetup,
-            'slideShow.setUp.hideSlide': onhideslide,
-            'slideShow.setUp.rehearseTimings': onrehearse,
-            'slideShow.setUp.record': () => record('current', onrehearse),
-        };
-        actions[(event as RibbonCommandRequestEvent).detail.id]?.();
-    }
+	const t = useTranslator();
+	const rehearseWithCoach = useRehearseWithCoach();
+	const record = useRecordNarration();
+	const optionLabels = $derived(
+		Object.fromEntries(SLIDE_SHOW_OPTIONS.map((option) => [option.id, t(option.labelKey)])),
+	);
+	function commitOptions(event: Event): void {
+		if (!editor?.editable) {
+			return;
+		}
+		editor.presentationMetadata.updatePresentationProperties({
+			...editor.presentationProperties,
+			...(event as SlideShowOptionsChangeEvent).detail,
+		});
+	}
+	function requestCommand(event: Event): void {
+		const actions: Partial<Record<RibbonControlId, (() => void) | undefined>> = {
+			'slideShow.startSlideShow.fromBeginning': onfrombeginning,
+			'slideShow.startSlideShow.fromCurrent': onfromcurrent,
+			'slideShow.present.presenterView': onpresenter,
+			'slideShow.startSlideShow.customShow': oncustomshows,
+			'slideShow.present.broadcast': onbroadcast,
+			'slideShow.setUp.rehearseWithCoach': rehearseWithCoach,
+			'slideShow.setUp.setUpSlideShow': onsetup,
+			'slideShow.setUp.hideSlide': onhideslide,
+			'slideShow.setUp.rehearseTimings': onrehearse,
+			'slideShow.setUp.record': () => record('current', onrehearse),
+		};
+		actions[(event as RibbonCommandRequestEvent).detail.id]?.();
+	}
 </script>
 
 <div class="pptx-svelte-slideshowtab">
-    {#each SLIDE_SHOW_COMMAND_GROUPS as group (group.id)}
-        <pptx-ui-ribbon-group label={t(group.labelKey)} data-ribbon-group={group.id}>
-            {#each group.commands as command (command.id)}
-                {#if command.id !== 'slideShow.present.broadcast' || onbroadcast}
-                    <pptx-ui-ribbon-command label={t(command.labelKey)} icon={command.icon}
-                        data-ribbon-control={command.id} title={t(command.tooltipKey ?? command.labelKey)}
-                        disabled={command.unsupported ? '' : undefined}
-                        active={command.id === 'slideShow.setUp.hideSlide' && activeSlideHidden ? '' : undefined}
-                        pressed={command.id === 'slideShow.setUp.hideSlide' ? String(activeSlideHidden) : undefined}
-                        oncommand-request={requestCommand}></pptx-ui-ribbon-command>
-                {/if}
-            {/each}
-        </pptx-ui-ribbon-group>
-    {/each}
-    <pptx-ui-ribbon-group label={t('pptx.slideShow.options')} data-ribbon-group="slideShow.options">
-        <pptx-ui-slide-show-options presentationProperties={editor?.presentationProperties} labels={optionLabels}
-            disabled={!editor?.editable} onshow-options-change={commitOptions}>
-            <div class="captions" data-ribbon-group="slideShow.captions">
-                <pptx-ui-ribbon-toggle data-ribbon-control="slideShow.captions.subtitles" label={t('pptx.slideShow.subtitles')}
-                    title={t('pptx.slideShow.subtitlesTooltip')} checked={subtitlesEnabled ? '' : undefined} ontoggle-request={() => onsubtitles()}></pptx-ui-ribbon-toggle>
-                <SubtitleSettingsControl />
-            </div>
-        </pptx-ui-slide-show-options>
-    </pptx-ui-ribbon-group>
+	{#each SLIDE_SHOW_COMMAND_GROUPS as group (group.id)}
+		<pptx-ui-ribbon-group label={t(group.labelKey)} data-ribbon-group={group.id}>
+			{#each group.commands as command (command.id)}
+				{#if command.id !== 'slideShow.present.broadcast' || onbroadcast}
+					<pptx-ui-ribbon-command
+						label={t(command.labelKey)}
+						icon={command.icon}
+						data-ribbon-control={command.id}
+						title={t(command.tooltipKey ?? command.labelKey)}
+						disabled={command.unsupported ? '' : undefined}
+						active={
+							command.id === 'slideShow.setUp.hideSlide' && activeSlideHidden ? '' : undefined
+						}
+						pressed={
+							command.id === 'slideShow.setUp.hideSlide' ? String(activeSlideHidden) : undefined
+						}
+						oncommand-request={requestCommand}
+					></pptx-ui-ribbon-command>
+				{/if}
+			{/each}
+		</pptx-ui-ribbon-group>
+	{/each}
+	<pptx-ui-ribbon-group label={t('pptx.slideShow.options')} data-ribbon-group="slideShow.options">
+		<pptx-ui-slide-show-options
+			presentationProperties={editor?.presentationProperties}
+			labels={optionLabels}
+			disabled={!editor?.editable}
+			onshow-options-change={commitOptions}
+		>
+			<div class="captions" data-ribbon-group="slideShow.captions">
+				<pptx-ui-ribbon-toggle
+					data-ribbon-control="slideShow.captions.subtitles"
+					label={t('pptx.slideShow.subtitles')}
+					title={t('pptx.slideShow.subtitlesTooltip')}
+					checked={subtitlesEnabled ? '' : undefined}
+					ontoggle-request={() => onsubtitles()}
+				></pptx-ui-ribbon-toggle>
+				<SubtitleSettingsControl />
+			</div>
+		</pptx-ui-slide-show-options>
+	</pptx-ui-ribbon-group>
 </div>
 
 <style>
-    .pptx-svelte-slideshowtab { display: flex; align-items: stretch; flex-wrap: nowrap; }
-    .captions { display: contents; }
+	.pptx-svelte-slideshowtab {
+		display: flex;
+		align-items: stretch;
+		flex-wrap: nowrap;
+	}
+	.captions {
+		display: contents;
+	}
 </style>

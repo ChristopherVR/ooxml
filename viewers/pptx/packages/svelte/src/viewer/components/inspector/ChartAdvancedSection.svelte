@@ -1,14 +1,4 @@
 <script lang="ts">
-	/**
-	 * ChartAdvancedSection: the per-series styling and per-point disclosures.
-	 *
-	 * Error bars deliberately do NOT live here any more: they moved to
-	 * `ChartErrorBarSection`, which drives the same edits from the shared
-	 * `chart-editor-options` catalogue (translated labels, and hidden on chart
-	 * types where PowerPoint would discard the setting) instead of the
-	 * hard-coded English option lists this file used to carry.
-	 */
-	import type { PptxChartData, PptxChartDataPoint, PptxChartMarkerSymbol, PptxChartSeries, PptxChartType } from 'pptx-viewer-core';
 	import {
 		CHART_MARKER_SYMBOL_LABEL_KEYS,
 		CHART_TYPE_LABEL_KEYS,
@@ -18,6 +8,22 @@
 		shownChartSeries,
 	} from 'ooxml-ui/pptx';
 	import type { ChartSeriesPick } from 'ooxml-ui/pptx';
+	/**
+	 * ChartAdvancedSection: the per-series styling and per-point disclosures.
+	 *
+	 * Error bars deliberately do NOT live here any more: they moved to
+	 * `ChartErrorBarSection`, which drives the same edits from the shared
+	 * `chart-editor-options` catalogue (translated labels, and hidden on chart
+	 * types where PowerPoint would discard the setting) instead of the
+	 * hard-coded English option lists this file used to carry.
+	 */
+	import type {
+		PptxChartData,
+		PptxChartDataPoint,
+		PptxChartMarkerSymbol,
+		PptxChartSeries,
+		PptxChartType,
+	} from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -26,8 +32,11 @@
 		editor,
 		data,
 		onpatch,
-	}: { editor: EditorState; data: PptxChartData; onpatch: (patch: Partial<PptxChartData>) => void } =
-		$props();
+	}: {
+		editor: EditorState;
+		data: PptxChartData;
+		onpatch: (patch: Partial<PptxChartData>) => void;
+	} = $props();
 	const t = useTranslator();
 	/**
 	 * The combo-chart per-series types and marker symbols this panel offers.
@@ -63,7 +72,9 @@
 		const at = movedChartSeries(shown, index, data.series);
 		if (at !== undefined) {
 			onpatch({
-				series: data.series.map((series, i) => (i === at ? { ...series, ...edit(series) } : series)),
+				series: data.series.map((series, i) =>
+					i === at ? { ...series, ...edit(series) } : series,
+				),
 			});
 		}
 	}
@@ -118,16 +129,177 @@
 	}
 </script>
 
-<details><summary>{t('pptx.chart.seriesOptions')}</summary>
-	{#each shown as series, index}<fieldset><legend>{series.name}</legend>
-		<label>{t('pptx.chart.seriesType')}<pptx-ui-select aria-label={t('pptx.chart.seriesType')} value={series.seriesChartType ?? ''} onchange={(event) => seriesPatch(index, { seriesChartType: (event.currentTarget.value || undefined) as PptxChartType | undefined })}><option value="">{t('pptx.chart.comboDefault')}</option>{#each seriesChartTypes as type}<option value={type}>{schemaLabel(CHART_TYPE_LABEL_KEYS, type, t)}</option>{/each}</pptx-ui-select></label>
-		<div class="grid"><label>{t('pptx.chart.marker')}<pptx-ui-select aria-label={t('pptx.chart.marker')} value={series.marker?.symbol ?? ''} onchange={(event) => seriesPatch(index, { marker: event.currentTarget.value ? { ...series.marker, symbol: event.currentTarget.value as NonNullable<PptxChartSeries['marker']>['symbol'] } : undefined })}><option value="">{t('pptx.chart.markerNone')}</option>{#each markerSymbols as marker}<option value={marker}>{schemaLabel(CHART_MARKER_SYMBOL_LABEL_KEYS, marker, t)}</option>{/each}</pptx-ui-select></label>{#if series.marker}<label>{t('pptx.chart.markerSize')}<input type="number" min="2" max="72" value={series.marker.size ?? 6} onchange={(event) => seriesPatch(index, { marker: { ...series.marker!, size: Number(event.currentTarget.value) } })} /></label><label>{t('pptx.chart.markerFill')}<input type="color" value={series.marker.spPr?.fillColor ?? series.color ?? '#4472c4'} onchange={(event) => markerFillPatch(index, event.currentTarget.value)} /></label>{/if}</div>
-	</fieldset>{/each}
+<details>
+	<summary>{t('pptx.chart.seriesOptions')}</summary>
+	{#each shown as series, index}
+		<fieldset>
+			<legend>{series.name}</legend>
+			<label>
+				{t('pptx.chart.seriesType')}<pptx-ui-select
+					aria-label={t('pptx.chart.seriesType')}
+					value={series.seriesChartType ?? ''}
+					onchange={(event) =>
+						seriesPatch(index, {
+							seriesChartType: (event.currentTarget.value || undefined) as
+								| PptxChartType
+								| undefined,
+						})
+					}
+				>
+					<option value="">{t('pptx.chart.comboDefault')}</option>{#each seriesChartTypes as type}
+						<option value={type}>{schemaLabel(CHART_TYPE_LABEL_KEYS, type, t)}</option>
+					{/each}
+				</pptx-ui-select>
+			</label>
+			<div class="grid">
+				<label>
+					{t('pptx.chart.marker')}<pptx-ui-select
+						aria-label={t('pptx.chart.marker')}
+						value={series.marker?.symbol ?? ''}
+						onchange={(event) =>
+							seriesPatch(index, {
+								marker: event.currentTarget.value
+									? {
+											...series.marker,
+											symbol: event.currentTarget.value as NonNullable<
+												PptxChartSeries['marker']
+											>['symbol'],
+										}
+									: undefined,
+							})
+						}
+					>
+						<option value="">{t('pptx.chart.markerNone')}</option>{#each markerSymbols as marker}
+							<option value={marker}>
+								{schemaLabel(CHART_MARKER_SYMBOL_LABEL_KEYS, marker, t)}
+							</option>
+						{/each}
+					</pptx-ui-select>
+				</label>{#if series.marker}
+					<label>
+						{t('pptx.chart.markerSize')}<input
+							type="number"
+							min="2"
+							max="72"
+							value={series.marker.size ?? 6}
+							onchange={(event) =>
+								seriesPatch(index, {
+									marker: { ...series.marker!, size: Number(event.currentTarget.value) },
+								})
+							}
+						/>
+					</label><label>
+						{t('pptx.chart.markerFill')}<input
+							type="color"
+							value={series.marker.spPr?.fillColor ?? series.color ?? '#4472c4'}
+							onchange={(event) => markerFillPatch(index, event.currentTarget.value)}
+						/>
+					</label>
+				{/if}
+			</div>
+		</fieldset>
+	{/each}
 </details>
 
-{#if data.categories.length && data.series.length}<details><summary>{t('pptx.chart.dataPoints')}</summary>
-	{#if data.series.length > 1}<label>{t('pptx.chart.series')}<pptx-ui-select aria-label={t('pptx.chart.series')} value={pointSeries} onchange={(event) => picked = pickChartSeries(shown, Number(event.currentTarget.value))}>{#each shown as series, index}<option value={index}>{series.name}</option>{/each}</pptx-ui-select></label>{/if}
-	{#each data.categories as category, index}{#if activeSeries}<div class="point"><span title={category}>{category}</span><input aria-label={t('pptx.chart.pointLabelOverride')} placeholder={t('pptx.chart.pointLabelOverride')} value={activeSeries.dataLabels?.find((label)=>label.idx===index)?.text ?? ''} onchange={(event) => labelPatch(pointSeries,index,event.currentTarget.value)} /><input type="color" aria-label={t('pptx.chart.pointFill')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.spPr?.fillColor ?? activeSeries.color ?? '#4472c4'} onchange={(event) => pointFillPatch(pointSeries, index, event.currentTarget.value)} />{#if ['pie','doughnut'].includes(data.chartType)}<input type="number" min="0" max="100" aria-label={t('pptx.chart.pointExplosion')} value={activeSeries.dataPoints?.find((point)=>point.idx===index)?.explosion ?? 0} onchange={(event) => pointPatch(pointSeries, index, () => ({ explosion: Number(event.currentTarget.value) }))} />{/if}</div>{/if}{/each}
-</details>{/if}
+{#if data.categories.length && data.series.length}
+	<details>
+		<summary>{t('pptx.chart.dataPoints')}</summary>
+		{#if data.series.length > 1}
+			<label>
+				{t('pptx.chart.series')}<pptx-ui-select
+					aria-label={t('pptx.chart.series')}
+					value={pointSeries}
+					onchange={(event) => (picked = pickChartSeries(shown, Number(event.currentTarget.value)))}
+				>
+					{#each shown as series, index}<option value={index}>{series.name}</option>{/each}
+				</pptx-ui-select>
+			</label>
+		{/if}
+		{#each data.categories as category, index}
+			{#if activeSeries}
+				<div class="point">
+					<span title={category}>{category}</span><input
+						aria-label={t('pptx.chart.pointLabelOverride')}
+						placeholder={t('pptx.chart.pointLabelOverride')}
+						value={activeSeries.dataLabels?.find((label) => label.idx === index)?.text ?? ''}
+						onchange={(event) => labelPatch(pointSeries, index, event.currentTarget.value)}
+					/><input
+						type="color"
+						aria-label={t('pptx.chart.pointFill')}
+						value={
+							activeSeries.dataPoints?.find((point) => point.idx === index)?.spPr?.fillColor ??
+							activeSeries.color ??
+							'#4472c4'
+						}
+						onchange={(event) => pointFillPatch(pointSeries, index, event.currentTarget.value)}
+					/>{#if ['pie', 'doughnut'].includes(data.chartType)}
+						<input
+							type="number"
+							min="0"
+							max="100"
+							aria-label={t('pptx.chart.pointExplosion')}
+							value={activeSeries.dataPoints?.find((point) => point.idx === index)?.explosion ?? 0}
+							onchange={(event) =>
+								pointPatch(pointSeries, index, () => ({
+									explosion: Number(event.currentTarget.value),
+								}))
+							}
+						/>
+					{/if}
+				</div>
+			{/if}
+		{/each}
+	</details>
+{/if}
 
-<style>details{margin-top:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));padding-top:7px}summary{cursor:pointer;font-weight:600}fieldset{display:grid;gap:6px;margin:6px 0;padding:6px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}label{display:grid;gap:3px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px}input,select{min-width:0;height:25px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:5px;background:var(--pptx-background, var(--office-background, #ffffff));color:inherit}.point{display:grid;grid-template-columns:1fr 70px 32px 48px;gap:4px;align-items:center;margin-top:5px}.point span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>
+<style>
+	details {
+		margin-top: 8px;
+		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		padding-top: 7px;
+	}
+	summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	fieldset {
+		display: grid;
+		gap: 6px;
+		margin: 6px 0;
+		padding: 6px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 5px;
+	}
+	label {
+		display: grid;
+		gap: 3px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 10px;
+	}
+	input,
+	select {
+		min-width: 0;
+		height: 25px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		background: var(--pptx-background, var(--office-background, #ffffff));
+		color: inherit;
+	}
+	.point {
+		display: grid;
+		grid-template-columns: 1fr 70px 32px 48px;
+		gap: 4px;
+		align-items: center;
+		margin-top: 5px;
+	}
+	.point span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+</style>

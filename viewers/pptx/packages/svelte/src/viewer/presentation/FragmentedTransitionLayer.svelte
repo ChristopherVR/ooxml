@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CanvasSize, FragmentedLayer, TransitionFragment } from 'ooxml-ui/pptx';
 	/**
 	 * Renders one `FragmentedLayer` (from `getFragmentedTransitionDescriptor` in
 	 * `pptx-viewer-shared`) as N clipped copies of `SlideStage` - the Svelte
@@ -14,7 +15,6 @@
 	 * per-frame JS. Mirrors the React binding's `FragmentedTransitionLayer.tsx`.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import type { CanvasSize, FragmentedLayer, TransitionFragment } from 'ooxml-ui/pptx';
 
 	import SlideStage from '../components/SlideStage.svelte';
 	import { styleToString } from '../style';

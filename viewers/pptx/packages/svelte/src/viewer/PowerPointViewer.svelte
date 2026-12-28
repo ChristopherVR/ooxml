@@ -1,17 +1,4 @@
 <script lang="ts">
-	import ViewerThemeEditor from './components/ViewerThemeEditor.svelte';
-	/**
-	 * PowerPointViewer: the Svelte 5 viewer root. It is deliberately thin
-	 * composition: every reactive controller (loader, editor, collaboration,
-	 * presentation, export, AI, options) is built by `createViewerState`, all
-	 * heavy logic lives in `pptx-viewer-core` / `pptx-viewer-shared` and this
-	 * package's `.ts` modules, and the chrome / overlay markup lives in
-	 * `components/`. What is left here is the prop contract, the DOM-bound
-	 * locals the composition needs getters for (`bind:this` targets and the
-	 * measured viewport), and the imperative instance API, which Svelte
-	 * requires the component itself to `export`.
-	 */
-	import { onDestroy } from 'svelte';
 	import { bindTableViewOptions, mountPowerPointVba, slideShowChrome } from 'ooxml-ui/pptx';
 	import {
 		attachViewerHyperlinks,
@@ -19,8 +6,8 @@
 		createDrawCanvasPort,
 		notifyDrawCanvas,
 		installTouchPress,
-	createCloudDocumentController,
-	createSaveProgressController,
+		createCloudDocumentController,
+		createSaveProgressController,
 		INSPECTOR_PANEL_DEFAULT_WIDTH,
 		resolveCollaborationConfig,
 		resolveViewerRootOptions,
@@ -34,41 +21,60 @@
 		signatureLoadNotice,
 		signatureStatusView,
 	} from 'ooxml-ui/pptx';
+	import { createRibbonDisplayController, RIBBON_AUTO_COLLAPSE_MEDIA } from 'ooxml-ui/pptx';
+	/**
+	 * PowerPointViewer: the Svelte 5 viewer root. It is deliberately thin
+	 * composition: every reactive controller (loader, editor, collaboration,
+	 * presentation, export, AI, options) is built by `createViewerState`, all
+	 * heavy logic lives in `pptx-viewer-core` / `pptx-viewer-shared` and this
+	 * package's `.ts` modules, and the chrome / overlay markup lives in
+	 * `components/`. What is left here is the prop contract, the DOM-bound
+	 * locals the composition needs getters for (`bind:this` targets and the
+	 * measured viewport), and the imperative instance API, which Svelte
+	 * requires the component itself to `export`.
+	 */
+	import { onDestroy } from 'svelte';
 
 	import { createTranslator } from '../i18n/translator';
 	import { aiAssistants } from './ai-assistant-registry';
-	import { provideNotesBarHeight } from './state/notes-bar-height.svelte';
-	import AiDock from './components/ai/AiDock.svelte';
 	import CollaborationChrome from './collab/components/CollaborationChrome.svelte';
+	import AiDock from './components/ai/AiDock.svelte';
 	import CompatibilityToasts from './components/CompatibilityToasts.svelte';
+	import EditorChromeStyle from './components/EditorChromeStyle.svelte';
 	import ExportProgressModal from './components/ExportProgressModal.svelte';
+	import ExternalContentBar from './components/ExternalContentBar.svelte';
 	import MobileActionSheets from './components/MobileActionSheets.svelte';
 	import PresentationOverlays from './components/PresentationOverlays.svelte';
+	import RibbonCustomizationStyle from './components/RibbonCustomizationStyle.svelte';
 	import SignatureStrippedDialog from './components/SignatureStrippedDialog.svelte';
 	import VersionHistoryPanel from './components/VersionHistoryPanel.svelte';
 	import ViewerChrome from './components/ViewerChrome.svelte';
-	import ExternalContentBar from './components/ExternalContentBar.svelte';
-	import ViewerMain from './components/ViewerMain.svelte';
 	import ViewerGlobalStyles from './components/ViewerGlobalStyles.svelte';
+	import ViewerMain from './components/ViewerMain.svelte';
 	import ViewerParityOverlays from './components/ViewerParityOverlays.svelte';
 	import ViewerStatusBar from './components/ViewerStatusBar.svelte';
+	import ViewerThemeEditor from './components/ViewerThemeEditor.svelte';
 	import { presentationSwipe } from './presentation-swipe';
-	import { createViewerState } from './state/create-viewer-state.svelte';
-	import { useHostFonts } from './state/host-fonts.svelte';
 	import { provideCoach } from './state/coach';
-	import { provideNarration } from './state/narration';
-	import { provideDesigner } from './state/designer.svelte';
-	import { ThemeLocaleState } from './state/theme-locale.svelte';
-	import { controllerState } from './state/controller-state';
-	import { createRibbonDisplayController, RIBBON_AUTO_COLLAPSE_MEDIA } from 'ooxml-ui/pptx';
-	import { resolveViewerDocument, toViewerStateOptions } from './state/viewer-state-options';
-	import { provideElementRenderErrorReporter } from './state/element-render-errors';
 	import { provideCommentRead } from './state/comment-read-state.svelte';
+	import { controllerState } from './state/controller-state';
+	import { createViewerState } from './state/create-viewer-state.svelte';
+	import { provideDesigner } from './state/designer.svelte';
+	import { provideElementRenderErrorReporter } from './state/element-render-errors';
+	import { useHostFonts } from './state/host-fonts.svelte';
+	import { provideNarration } from './state/narration';
+	import { provideNotesBarHeight } from './state/notes-bar-height.svelte';
 	import { provideRibbonAddIns } from './state/ribbon-add-ins';
+	import { ThemeLocaleState } from './state/theme-locale.svelte';
+	import {
+		effectiveHiddenActions,
+		followDeckLoading,
+		nextRibbonScopeToken,
+		useCustomizationConstraints,
+		useViewerCustomizationRoot,
+	} from './state/viewer-customization.svelte';
 	import { provideRegionBase } from './state/viewer-regions';
-	import { effectiveHiddenActions, followDeckLoading, nextRibbonScopeToken, useCustomizationConstraints, useViewerCustomizationRoot } from './state/viewer-customization.svelte';
-	import EditorChromeStyle from './components/EditorChromeStyle.svelte';
-	import RibbonCustomizationStyle from './components/RibbonCustomizationStyle.svelte';
+	import { resolveViewerDocument, toViewerStateOptions } from './state/viewer-state-options';
 	import { useWindowViewport } from './state/window-viewport.svelte';
 	import { styleToString } from './style';
 	import type { PowerPointViewerProps } from './types';
@@ -132,19 +138,29 @@
 		resolveViewerDocument(props, cloudFile.current.file, cloudFile.current.created),
 	);
 	const vm = createViewerState(
-		toViewerStateOptions(() => props, {
-			t,
-			getStageHolderEl: () => stageHolderEl,
-			getRootEl: () => rootEl,
-			getViewportWidth: () => viewportWidth,
-			getViewportHeight: () => viewportHeight,
-			getMasterScale: () => masterScale,
-			getCustomization: () => customization.resolved,
-			hostFonts,
-		}, cloudDocument, saveProgress),
+		toViewerStateOptions(
+			() => props,
+			{
+				t,
+				getStageHolderEl: () => stageHolderEl,
+				getRootEl: () => rootEl,
+				getViewportWidth: () => viewportWidth,
+				getViewportHeight: () => viewportHeight,
+				getMasterScale: () => masterScale,
+				getCustomization: () => customization.resolved,
+				hostFonts,
+			},
+			cloudDocument,
+			saveProgress,
+		),
 	);
 	onDestroy(() => vm.destroy());
-	provideCommentRead({ vm, customization: () => customization.resolved, root: () => rootEl, translate: t });
+	provideCommentRead({
+		vm,
+		customization: () => customization.resolved,
+		root: () => rootEl,
+		translate: t,
+	});
 	// What the show draws and accepts in this tab (shared with every binding): an
 	// audience display mirrors the presenter and acts on none of its own slide
 	// input, and its root carries the audience class and attribute (#1138).
@@ -186,8 +202,7 @@
 			}),
 			goToSlide: (index) => vm.viewer.goTo(index),
 			onHyperlinkClick: (link) => props.onhyperlinkclick?.(link),
-			confirmExternalHyperlink: (url) =>
-				vm.optionsState.confirmHyperlink(url, t, rootEl),
+			confirmExternalHyperlink: (url) => vm.optionsState.confirmHyperlink(url, t, rootEl),
 		});
 	});
 	// Touch long-press / double-tap (issue #290): iOS Safari fires no contextmenu
@@ -212,13 +227,17 @@
 		ribbonDisplayController.setMode(props.ribbonDisplay);
 	});
 	$effect(() => {
-		ribbonDisplayController.setAutoCollapse(Boolean(vm.optionsState.options.general.collapseRibbonAutomatically));
+		ribbonDisplayController.setAutoCollapse(
+			Boolean(vm.optionsState.options.general.collapseRibbonAutomatically),
+		);
 	});
 	$effect(() => {
 		ribbonDisplayController.setQuickAccessVisible(vm.optionsState.options.quickAccess.visible);
 	});
 	$effect(() => {
-		ribbonDisplayController.setQuickAccessAvailable(customization.isPanelVisible('quickAccessToolbar'));
+		ribbonDisplayController.setQuickAccessAvailable(
+			customization.isPanelVisible('quickAccessToolbar'),
+		);
 	});
 	$effect(() => {
 		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -302,8 +321,13 @@
 	// A handle from `pptx-svelte-viewer/ai` brings its config and panel loader; any other
 	// value is a plain config for the viewer's own lazy panel, as before.
 	const aiAssistant = $derived(aiEnabled ? aiAssistants.resolve(props.ai) : undefined);
-	const hostHiddenActions = $derived(effectiveHiddenActions(customization.resolved, props.hiddenActions));
-	const hiddenActions = $derived([...hostHiddenActions, ...vm.optionsState.hiddenRibbonTabs(hostHiddenActions)]);
+	const hostHiddenActions = $derived(
+		effectiveHiddenActions(customization.resolved, props.hiddenActions),
+	);
+	const hiddenActions = $derived([
+		...hostHiddenActions,
+		...vm.optionsState.hiddenRibbonTabs(hostHiddenActions),
+	]);
 
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
@@ -381,7 +405,9 @@
 	});
 	$effect(() => vbaSession?.document(loader.loading || loader.error ? null : loader.handler));
 	// The one signature presentation every chrome surface reads, in the current UI locale.
-	const signatureView = $derived(signatureStatusView(loader.signatures, themeLocale.effectiveLocale));
+	const signatureView = $derived(
+		signatureStatusView(loader.signatures, themeLocale.effectiveLocale),
+	);
 	compatToasts.setSignatureNotice(() => signatureLoadNotice(signatureView));
 
 	// Emit CSS custom properties ONLY for an explicitly chosen theme, matching
@@ -603,7 +629,7 @@
 	style={rootStyle}
 	data-pptx-theme-root
 	data-office-language={themeLocale.effectiveLocale}
- data-pptx-editor-chrome
+	data-pptx-editor-chrome
 	data-pptx-ribbon-scope={ribbonScope}
 	role="region"
 	aria-label={t('pptx.titleBar.defaultFileName')}
@@ -618,7 +644,13 @@
 	}}
 >
 	<EditorChromeStyle />
-	<ViewerThemeEditor {editor} onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }} />
+	<ViewerThemeEditor
+		{editor}
+		onthemechange={(next) => {
+			loader.presentationTheme = next;
+			loader.colorScheme = next.colorScheme;
+		}}
+	/>
 	<RibbonCustomizationStyle scope={ribbonScope} />
 	{#if showToolbar && vm.chromeVisible}
 		<ViewerChrome
@@ -658,9 +690,59 @@
 			ondismissall={() => compatToasts.dismissAll()}
 		/>
 	{/if}
-	{#if vm.versionHistoryOpen}<VersionHistoryPanel filePath={documentView.filePath} storage={documentView.storage} onclose={() => (vm.versionHistoryOpen = false)} onrestore={vm.restoreVersion} />{/if}
-	{#if vm.signatureWarningOpen}<SignatureStrippedDialog signatureCount={signatureView.count} onclose={vm.closeSignatureWarning} />{/if}
-	<ViewerParityOverlays {hostHiddenActions} notesPage={{ deckLoad: editor.seedNonce + vm.collab.roomJoins, notesSize: loader.notesCanvasSize, theme: loader.presentationTheme, tableStyleMap: loader.tableStyleMap, fieldSources: { headerFooter: editor.headerFooter, customProperties: editor.customProperties, firstSlideNumber: loader.firstSlideNumber } }} ui={parityUi} {editor} {exportUi} onnotes={vm.onNotesCommit} slides={vm.displaySlides} canvasSize={loader.canvasSize} mediaDataUrls={loader.mediaDataUrls} current={viewer.current} fullscreen={viewer.isFullscreen} locale={themeLocale.effectiveLocale} themeKey={themeLocale.themeKey} themeCatalog={themeLocale.catalog} onsetthemekey={(key) => themeLocale.setThemeKey(key)} availableLocales={props.availableLocales} onsetlocale={(code) => themeLocale.setLocale(code)} onselectslide={(index) => viewer.goTo(index)} onmoveslide={vm.deck.moveSlide} onrunshow={() => { vm.presentation.firstSlide(); vm.onFullscreenToggle(); }} optionsState={vm.optionsState} autosaveRecovery={vm.autosaveRecovery} {aiEnabled} collabActive={vm.collab.active} />
+	{#if vm.versionHistoryOpen}
+		<VersionHistoryPanel
+			filePath={documentView.filePath}
+			storage={documentView.storage}
+			onclose={() => (vm.versionHistoryOpen = false)}
+			onrestore={vm.restoreVersion}
+		/>
+	{/if}
+	{#if vm.signatureWarningOpen}
+		<SignatureStrippedDialog
+			signatureCount={signatureView.count}
+			onclose={vm.closeSignatureWarning}
+		/>
+	{/if}
+	<ViewerParityOverlays
+		{hostHiddenActions}
+		notesPage={{
+			deckLoad: editor.seedNonce + vm.collab.roomJoins,
+			notesSize: loader.notesCanvasSize,
+			theme: loader.presentationTheme,
+			tableStyleMap: loader.tableStyleMap,
+			fieldSources: {
+				headerFooter: editor.headerFooter,
+				customProperties: editor.customProperties,
+				firstSlideNumber: loader.firstSlideNumber,
+			},
+		}}
+		ui={parityUi}
+		{editor}
+		{exportUi}
+		onnotes={vm.onNotesCommit}
+		slides={vm.displaySlides}
+		canvasSize={loader.canvasSize}
+		mediaDataUrls={loader.mediaDataUrls}
+		current={viewer.current}
+		fullscreen={viewer.isFullscreen}
+		locale={themeLocale.effectiveLocale}
+		themeKey={themeLocale.themeKey}
+		themeCatalog={themeLocale.catalog}
+		onsetthemekey={(key) => themeLocale.setThemeKey(key)}
+		availableLocales={props.availableLocales}
+		onsetlocale={(code) => themeLocale.setLocale(code)}
+		onselectslide={(index) => viewer.goTo(index)}
+		onmoveslide={vm.deck.moveSlide}
+		onrunshow={() => {
+			vm.presentation.firstSlide();
+			vm.onFullscreenToggle();
+		}}
+		optionsState={vm.optionsState}
+		autosaveRecovery={vm.autosaveRecovery}
+		{aiEnabled}
+		collabActive={vm.collab.active}
+	/>
 	<ViewerMain
 		{vm}
 		{t}
@@ -687,7 +769,10 @@
 			{editor}
 			handler={loader.handler}
 			presentationTheme={loader.presentationTheme}
-			onthemechange={(next) => { loader.presentationTheme = next; loader.colorScheme = next.colorScheme; }}
+			onthemechange={(next) => {
+				loader.presentationTheme = next;
+				loader.colorScheme = next.colorScheme;
+			}}
 			slides={vm.displaySlides}
 			canvasSize={loader.canvasSize}
 			mediaDataUrls={loader.mediaDataUrls}
@@ -698,7 +783,12 @@
 		/>
 	{/if}
 	{#if showToolbar && vm.chromeVisible && customization.isPanelVisible('statusBar')}
-		<ViewerStatusBar {vm} {showNotes} {hiddenActions} collaboration={resolveCollaborationConfig(props.collaboration)} />
+		<ViewerStatusBar
+			{vm}
+			{showNotes}
+			{hiddenActions}
+			collaboration={resolveCollaborationConfig(props.collaboration)}
+		/>
 	{/if}
 	<CollaborationChrome
 		{collab}
@@ -719,7 +809,7 @@
 
 <style>
 	.pptx-svelte-viewer {
- font-family: var(--pptx-font, var(--office-font, system-ui, sans-serif));
+		font-family: var(--pptx-font, var(--office-font, system-ui, sans-serif));
 		position: relative;
 		display: flex;
 		flex-direction: column;
@@ -746,5 +836,4 @@
 		 * focusing a show control cannot shift the show off screen. */
 		overflow: clip;
 	}
-
 </style>

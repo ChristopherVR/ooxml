@@ -63,7 +63,8 @@
 		{#if filteredSeries.length > 0}
 			<div class="rows">
 				{#each filteredSeries as filtered, index (index)}
-					{@const name = filtered.name ?? chartData.filteredSeriesTitle ?? t('pptx.chart.seriesShort')}
+					{@const name =
+						filtered.name ?? chartData.filteredSeriesTitle ?? t('pptx.chart.seriesShort')}
 					<div class="row filtered">
 						<span class="name" title={name}>{name}</span>
 						<button
@@ -84,7 +85,9 @@
 				<div class="range-title" title={series.name}>
 					{t('pptx.chart.valueFromCells', { name: series.name })}
 				</div>
-				{#each series.dataLabelOptions?.dataLabelsRange?.cache ?? [] as text, pointIndex (pointIndex)}
+				{#each
+					series.dataLabelOptions?.dataLabelsRange?.cache ?? [] as text, pointIndex (pointIndex)
+				}
 					<label class="range-row">
 						<span class="range-label">{chartData.categories[pointIndex] ?? pointIndex}</span>
 						<input
@@ -93,7 +96,8 @@
 							value={text}
 							data-testid={`chart-dlbl-range-${seriesIndex}-${pointIndex}`}
 							onchange={(event) =>
-								onsetdatalabelsrangecache(seriesIndex, pointIndex, event.currentTarget.value)}
+								onsetdatalabelsrangecache(seriesIndex, pointIndex, event.currentTarget.value)
+							}
 						/>
 					</label>
 				{/each}

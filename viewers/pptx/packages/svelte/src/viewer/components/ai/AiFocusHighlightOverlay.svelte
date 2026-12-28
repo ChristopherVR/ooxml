@@ -54,7 +54,12 @@
 </script>
 
 {#if visible.length > 0}
-	<div class="pptx-svelte-ai-hl-stage" style={stageStyle} aria-hidden="true" data-export-ignore="true">
+	<div
+		class="pptx-svelte-ai-hl-stage"
+		style={stageStyle}
+		aria-hidden="true"
+		data-export-ignore="true"
+	>
 		{#each visible as { hl, el } (`${hl.variant}-${hl.elementId}`)}
 			<div
 				class="pptx-svelte-ai-hl-ring"

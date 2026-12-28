@@ -1,4 +1,14 @@
 <script lang="ts">
+	import {
+		appendTableElementColumn,
+		appendTableElementRow,
+		buildTableDataGrid,
+		removeLastTableElementColumn,
+		removeLastTableElementRow,
+		removeTableElementColumn,
+		removeTableElementRow,
+		setTableElementCellText,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * TableDataGrid: inspector-resident spreadsheet editor for table cell TEXT,
 	 * mirroring React's `inspector/TableDataGrid.tsx`.
@@ -18,16 +28,6 @@
 	 * land on the viewer's real undo/redo edit path and survive save/reload.
 	 */
 	import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
-	import {
-		appendTableElementColumn,
-		appendTableElementRow,
-		buildTableDataGrid,
-		removeLastTableElementColumn,
-		removeLastTableElementRow,
-		removeTableElementColumn,
-		removeTableElementRow,
-		setTableElementCellText,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -192,7 +192,8 @@
 												cell.colIndex,
 												event.currentTarget.value,
 											),
-										)}
+										)
+									}
 								/>
 							</div>
 						{/each}

@@ -136,7 +136,11 @@ already taken delivery of (for example when the host itself restored it through
 | `customization` | `ViewerCustomization` | -       | Hide, lock or remap any part of the chrome: ribbon tabs and buttons, File > Options pages, sections and settings (lock a value, set a default), File tab pages and cards, context-menu entries, editor shortcuts, panels, features (AI, collaboration) and dialogs. Unioned with `hiddenActions`. A new object replaces the whole customisation. |
 
 ```svelte
-<PowerPointViewer source={bytes} editable customization={{ ribbon: { hiddenTabs: ['draw'] }, disabledFeatures: ['ai'] }} />
+<PowerPointViewer
+	source={bytes}
+	editable
+	customization={{ ribbon: { hiddenTabs: ['draw'] }, disabledFeatures: ['ai'] }}
+/>
 ```
 
 The same helpers (`hideRibbonTab`, `lockSetting`, `remapShortcut`, ...) are

@@ -17,9 +17,8 @@
 		resolveAuthoredSlideRange,
 		slideShowChrome,
 	} from 'ooxml-ui/pptx';
-	import { untrack } from 'svelte';
-
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
+	import { untrack } from 'svelte';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { useMobileViewport } from '../state/mobile-viewport.svelte';
@@ -241,14 +240,24 @@
 	/>
 {/if}
 {#if presenterSession.snapshot.blackout !== 'none'}
-	<div class="presenter-blackout" data-pptx-blackout style:background-color={presenterSession.snapshot.blackout}></div>
+	<div
+		class="presenter-blackout"
+		data-pptx-blackout
+		style:background-color={presenterSession.snapshot.blackout}
+	></div>
 {/if}
 <PresentationSubtitleBar
 	enabled={captionsOn}
 	isPresenterView={vm.presenterMode}
-	oncaption={(caption) => { if (vm.presenterMode) presenterSession.updateSnapshot({ caption }); }}
+	oncaption={(caption) => {
+		if (vm.presenterMode) presenterSession.updateSnapshot({ caption });
+	}}
 />
-{#if showChrome.audience && presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
+{#if
+	showChrome.audience &&
+	presenterSession.snapshot.subtitlesVisible &&
+	presenterSession.snapshot.caption
+}
 	<div class="presenter-caption">{presenterSession.snapshot.caption}</div>
 {/if}
 {#if vm.presenterMode && viewport.isMobile}

@@ -12,8 +12,12 @@
 	import { useTranslator } from '../../../i18n/context';
 	import type { CollaborationStatusIndicatorProps } from './props';
 
-	const { status, connectedCount, failure = null, onretry }: CollaborationStatusIndicatorProps =
-		$props();
+	const {
+		status,
+		connectedCount,
+		failure = null,
+		onretry,
+	}: CollaborationStatusIndicatorProps = $props();
 
 	const t = useTranslator();
 

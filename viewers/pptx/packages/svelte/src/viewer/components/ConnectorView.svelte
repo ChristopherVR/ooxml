@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		buildConnectorGeometry,
+		connectorStrandScreenWidth,
+		connectorWrapperStyle,
+		getLineGlowFilterCss,
+		getLineShadowParams,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ConnectorView: renders straight, bent, and curved connectors as an inline
 	 * SVG spanning the element's bounding box, with stroke colour/width/dash,
@@ -7,19 +14,18 @@
 	 * agnostic `buildConnectorGeometry`; this component only emits SVG.
 	 */
 	import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
-	import {
-		buildConnectorGeometry,
-		connectorStrandScreenWidth,
-		connectorWrapperStyle,
-		getLineGlowFilterCss,
-		getLineShadowParams,
-	} from 'ooxml-ui/pptx';
 
 	import { styleToString } from '../style';
-	import type { ElementRendererProps } from './props';
 	import ConnectorLabel from './ConnectorLabel.svelte';
+	import type { ElementRendererProps } from './props';
 
-	const { element, zIndex, animationState, interactive = false, marked = false }: ElementRendererProps = $props();
+	const {
+		element,
+		zIndex,
+		animationState,
+		interactive = false,
+		marked = false,
+	}: ElementRendererProps = $props();
 
 	const geometry = $derived(buildConnectorGeometry(element, zIndex));
 	/**
@@ -28,9 +34,7 @@
 	 * `stroke` keyframes cascade into the line + arrowheads (mirrors Vue's
 	 * `ConnectorRenderer`). Otherwise the resolved geometry stroke wins.
 	 */
-	const strokeColor = $derived(
-		animationState?.animatesStroke ? 'inherit' : geometry.strokeColor,
-	);
+	const strokeColor = $derived(animationState?.animatesStroke ? 'inherit' : geometry.strokeColor);
 	const shapeStyle = $derived(hasShapeProperties(element) ? element.shapeStyle : undefined);
 	const lineShadow = $derived(getLineShadowParams(shapeStyle));
 	const lineGlow = $derived(getLineGlowFilterCss(shapeStyle));
@@ -43,7 +47,12 @@
 	const textElement = $derived(hasTextProperties(element) ? element : undefined);
 </script>
 
-<div class="pptx-svelte-element pptx-svelte-connector" style={wrapperStyle} data-element-id={element.id} data-pptx-element={interactive || marked ? 'true' : undefined}>
+<div
+	class="pptx-svelte-element pptx-svelte-connector"
+	style={wrapperStyle}
+	data-element-id={element.id}
+	data-pptx-element={interactive || marked ? 'true' : undefined}
+>
 	<svg
 		width={geometry.svgW}
 		height={geometry.svgH}
@@ -132,18 +141,26 @@
 					fill="none"
 					stroke={strokeColor}
 					stroke-width={Math.max(geometry.compoundWidths[idx] ?? geometry.strokeWidth, 1)}
-					style:stroke-width={connectorStrandScreenWidth(geometry.compoundWidths, geometry.strokeWidth, idx)}
+					style:stroke-width={connectorStrandScreenWidth(
+						geometry.compoundWidths,
+						geometry.strokeWidth,
+						idx,
+					)}
 					stroke-opacity={geometry.strokeOpacity}
 					stroke-dasharray={geometry.dashArray}
 					stroke-linecap={geometry.strokeLinecap}
 					stroke-linejoin="round"
 					filter={idx === 0 && lineShadow ? `url(#${shadowFilterId})` : undefined}
-					style={offset !== 0 ? styleToString({ transform: `translate(0, ${offset}px)` }) : undefined}
+					style={
+						offset !== 0 ? styleToString({ transform: `translate(0, ${offset}px)` }) : undefined
+					}
 					style:transform={geometry.snapTransform}
 					marker-start={idx === 0 ? (geometry.startMarkerRef ?? undefined) : undefined}
-					marker-end={idx === geometry.compoundOffsets.length - 1
-						? (geometry.endMarkerRef ?? undefined)
-						: undefined}
+					marker-end={
+						idx === geometry.compoundOffsets.length - 1
+							? (geometry.endMarkerRef ?? undefined)
+							: undefined
+					}
 				/>
 			{:else}
 				<line
@@ -154,16 +171,22 @@
 					y2={geometry.y2 + offset}
 					stroke={strokeColor}
 					stroke-width={Math.max(geometry.compoundWidths[idx] ?? geometry.strokeWidth, 1)}
-					style:stroke-width={connectorStrandScreenWidth(geometry.compoundWidths, geometry.strokeWidth, idx)}
+					style:stroke-width={connectorStrandScreenWidth(
+						geometry.compoundWidths,
+						geometry.strokeWidth,
+						idx,
+					)}
 					stroke-opacity={geometry.strokeOpacity}
 					stroke-dasharray={geometry.dashArray}
 					stroke-linecap={geometry.strokeLinecap}
 					style:transform={geometry.snapTransform}
 					filter={idx === 0 && lineShadow ? `url(#${shadowFilterId})` : undefined}
 					marker-start={idx === 0 ? (geometry.startMarkerRef ?? undefined) : undefined}
-					marker-end={idx === geometry.compoundOffsets.length - 1
-						? (geometry.endMarkerRef ?? undefined)
-						: undefined}
+					marker-end={
+						idx === geometry.compoundOffsets.length - 1
+							? (geometry.endMarkerRef ?? undefined)
+							: undefined
+					}
 				/>
 			{/if}
 		{/each}

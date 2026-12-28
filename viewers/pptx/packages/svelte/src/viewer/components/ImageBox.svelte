@@ -1,11 +1,4 @@
 <script lang="ts">
-	/**
-	 * ImageBox: the picture/image branch of `ElementRenderer` (port of Vue's
-	 * `ElementImageBox`). Renders an `<img>` under the shared fill/crop fit with
-	 * the shared computed CSS filter + any SVG `<filter>` defs for duotone /
-	 * artistic image effects.
-	 */
-	import { isImageLikeElement } from 'pptx-viewer-core';
 	import {
 		BLOCKED_PICTURE_STYLE,
 		BLOCKED_PICTURE_TEXT_KEY,
@@ -25,10 +18,22 @@
 		shouldRenderHitTarget,
 	} from 'ooxml-ui/pptx';
 	import type { NativeImageSize } from 'ooxml-ui/pptx';
+	/**
+	 * ImageBox: the picture/image branch of `ElementRenderer` (port of Vue's
+	 * `ElementImageBox`). Renders an `<img>` under the shared fill/crop fit with
+	 * the shared computed CSS filter + any SVG `<filter>` defs for duotone /
+	 * artistic image effects.
+	 */
+	import { isImageLikeElement } from 'pptx-viewer-core';
 
-	import { getContainerStyle, getElementHitTargetStyle, getImageSrc, styleToString } from '../style';
-	import type { ElementRendererProps } from './props';
 	import { useTranslator } from '../../i18n/context';
+	import {
+		getContainerStyle,
+		getElementHitTargetStyle,
+		getImageSrc,
+		styleToString,
+	} from '../style';
+	import type { ElementRendererProps } from './props';
 	import ShapeEffectOverlay from './ShapeEffectOverlay.svelte';
 
 	const t = useTranslator();
@@ -182,7 +187,12 @@
 	);
 </script>
 
-<div class="pptx-svelte-element pptx-svelte-image" style={containerStyle} data-element-id={element.id} data-pptx-element={interactive || marked ? 'true' : undefined}>
+<div
+	class="pptx-svelte-element pptx-svelte-image"
+	style={containerStyle}
+	data-element-id={element.id}
+	data-pptx-element={interactive || marked ? 'true' : undefined}
+>
 	<!-- Interaction-only hit target for a degenerate picture; see `hitTarget`. -->
 	{#if hitTarget}
 		<div aria-hidden="true" data-pptx-hit-target="true" style={styleToString(hitTarget)}></div>
@@ -203,7 +213,12 @@
 {#snippet pixels()}
 	<!-- SVG <filter> defs for duotone / advanced-alpha / artistic image effects. -->
 	{#each imageFx.svgFilters as f (f.id)}
-		<svg width="0" height="0" aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+		<svg
+			width="0"
+			height="0"
+			aria-hidden="true"
+			style="position: absolute; width: 0; height: 0; overflow: hidden"
+		>
 			<defs>
 				<filter id={f.id} color-interpolation-filters="sRGB">
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -- shared-generated primitive markup -->
@@ -234,6 +249,9 @@
 		{/if}
 	{/if}
 	{#if (interactive || presenting) && isImageLikeElement(element) && element.liveFeed}
-		<pptx-ui-cameo-preview camera-label={t('pptx.insert.cameo')} unavailable-label={t('pptx.cameo.unavailable')}></pptx-ui-cameo-preview>
+		<pptx-ui-cameo-preview
+			camera-label={t('pptx.insert.cameo')}
+			unavailable-label={t('pptx.cameo.unavailable')}
+		></pptx-ui-cameo-preview>
 	{/if}
 {/snippet}

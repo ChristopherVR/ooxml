@@ -264,7 +264,10 @@ Svelte, con `useWordAssistant` de `docx-svelte-viewer/runes`. Pase un getter par
 <script lang="ts">
 	import { useWordAssistant } from 'docx-svelte-viewer/runes';
 	let editor: ReturnType<typeof WordEditor>;
-	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+	const assistant = useWordAssistant(
+		() => editor?.element,
+		() => ({ mode: 'review' }),
+	);
 </script>
 
 {#each assistant.state.pending as edit (edit.id)}

@@ -50,7 +50,10 @@
 	// The host's customisation filters the shared list (hidden commands, repaired
 	// separators); an empty result means no menu at all, so close instead.
 	const entries = $derived(
-		customizeContextMenuEntries(buildEditorContextMenuEntries(dispatch), customization.resolved, { slideIndex: editor.currentSlideIndex, elementIds: [...editor.selection.ids] }),
+		customizeContextMenuEntries(buildEditorContextMenuEntries(dispatch), customization.resolved, {
+			slideIndex: editor.currentSlideIndex,
+			elementIds: [...editor.selection.ids],
+		}),
 	);
 	$effect(() => {
 		if (entries.length === 0) {

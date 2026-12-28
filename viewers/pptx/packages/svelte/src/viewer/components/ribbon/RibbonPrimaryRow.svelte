@@ -10,9 +10,10 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { READ_ONLY_BADGE_ATTR, resolveReadOnlyBadge } from 'ooxml-ui/pptx';
 	import type { ToolbarActionId } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../i18n/context';
-	import type { ChromeUiState } from '../../state/chrome-ui.svelte';
 	import type { ExportUiState } from '../../export/export-ui.svelte';
+	import type { ChromeUiState } from '../../state/chrome-ui.svelte';
 	import PresentSplitButton from './PresentSplitButton.svelte';
 	import RibbonOverflowMenu from './RibbonOverflowMenu.svelte';
 
@@ -79,7 +80,12 @@
 	const readOnlyBadge = $derived(resolveReadOnlyBadge({ editable: !readOnly }));
 </script>
 
-<div class="pptx-svelte-ribbon-primary" data-pptx-chrome="ribbon-primary" role="group" aria-label={t('pptx.toolbar.presentationToolbarAria')}>
+<div
+	class="pptx-svelte-ribbon-primary"
+	data-pptx-chrome="ribbon-primary"
+	role="group"
+	aria-label={t('pptx.toolbar.presentationToolbarAria')}
+>
 	{#if chromeUi}
 		<button
 			type="button"
@@ -89,7 +95,19 @@
 			aria-pressed={!chromeUi.sidebarCollapsed}
 			onclick={() => chromeUi.toggleSidebar()}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 2.5v11" stroke="currentColor" stroke-width="1.3" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<rect
+					x="1.5"
+					y="2.5"
+					width="13"
+					height="11"
+					rx="1.5"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.3"
+				/>
+				<path d="M6 2.5v11" stroke="currentColor" stroke-width="1.3" />
+			</svg>
 		</button>
 	{/if}
 	<span class="pptx-svelte-ribbon-primary-spacer"></span>
@@ -122,7 +140,19 @@
 			aria-pressed={chromeUi.inspectorOpen}
 			onclick={() => chromeUi.toggleInspector()}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<rect
+					x="1.5"
+					y="2.5"
+					width="13"
+					height="11"
+					rx="1.5"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.3"
+				/>
+				<path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3" />
+			</svg>
 		</button>
 	{/if}
 	{#if onai}
@@ -171,8 +201,10 @@
 		<span
 			{...{ [READ_ONLY_BADGE_ATTR]: '' }}
 			role={readOnlyBadge.role}
-			class="pptx-svelte-ribbon-primary-readonly">{t(readOnlyBadge.textKey)}</span
+			class="pptx-svelte-ribbon-primary-readonly"
 		>
+			{t(readOnlyBadge.textKey)}
+		</span>
 	{/if}
 </div>
 

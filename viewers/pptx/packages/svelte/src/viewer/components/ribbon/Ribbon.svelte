@@ -1,11 +1,4 @@
 <script lang="ts">
-	/**
-	 * Ribbon: the tabbed editing chrome shown in place of `ViewerToolbar` while
-	 * `editable` is on. Slide navigation, slide position, and zoom live in the
-	 * bottom status bar, matching React instead of adding a duplicate row above
-	 * the ribbon tabs.
-	 */
-	import { useTranslator } from '../../../i18n/context';
 	import {
 		collectUsedFonts,
 		createBackstagePresentation,
@@ -18,24 +11,35 @@
 		visibleRibbonAddIns,
 	} from 'ooxml-ui/pptx';
 	import type { RibbonContextualTabId } from 'ooxml-ui/pptx';
+
+	/**
+	 * Ribbon: the tabbed editing chrome shown in place of `ViewerToolbar` while
+	 * `editable` is on. Slide navigation, slide position, and zoom live in the
+	 * bottom status bar, matching React instead of adding a duplicate row above
+	 * the ribbon tabs.
+	 */
+	import { useTranslator } from '../../../i18n/context';
 	import { controllerState } from '../../state/controller-state';
 	import { useRibbonAddIns } from '../../state/ribbon-add-ins';
 	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
-	import FileTab from './file/FileTab.svelte';
-	import RibbonDisplayMenu from './RibbonDisplayMenu.svelte';
-	import RibbonDisplayReveal from './RibbonDisplayReveal.svelte';
-	import DocumentPropertiesDialog from './file/DocumentPropertiesDialog.svelte';
 	import DigitalSignaturesDialog from './file/DigitalSignaturesDialog.svelte';
+	import DocumentPropertiesDialog from './file/DocumentPropertiesDialog.svelte';
+	import FileTab from './file/FileTab.svelte';
 	import FontEmbeddingPanel from './file/FontEmbeddingPanel.svelte';
 	import PasswordProtectionDialog from './file/PasswordProtectionDialog.svelte';
 	import FindReplacePanel from './FindReplacePanel.svelte';
-	import { createRibbonGalleryHost, provideRibbonGalleryHost } from './galleries/ribbon-gallery-host';
-	import RibbonPrimaryRow from './RibbonPrimaryRow.svelte';
-	import RibbonTabBar from './RibbonTabBar.svelte';
-	import RibbonTabContent from './RibbonTabContent.svelte';
+	import {
+		createRibbonGalleryHost,
+		provideRibbonGalleryHost,
+	} from './galleries/ribbon-gallery-host';
 	import { DEFAULT_RIBBON_TAB, RIBBON_TABS } from './ribbon-tabs';
 	import type { RibbonTabId } from './ribbon-tabs';
 	import type { RibbonProps } from './ribbon-types';
+	import RibbonDisplayMenu from './RibbonDisplayMenu.svelte';
+	import RibbonDisplayReveal from './RibbonDisplayReveal.svelte';
+	import RibbonPrimaryRow from './RibbonPrimaryRow.svelte';
+	import RibbonTabBar from './RibbonTabBar.svelte';
+	import RibbonTabContent from './RibbonTabContent.svelte';
 
 	const props: RibbonProps = $props();
 	const t = useTranslator();
@@ -67,7 +71,9 @@
 			DEFAULT_RIBBON_TAB,
 		),
 	);
-	const shownAddIn = $derived(isBuiltInTab(shownTab) ? undefined : findRibbonAddIn(shownTab, addInTabs));
+	const shownAddIn = $derived(
+		isBuiltInTab(shownTab) ? undefined : findRibbonAddIn(shownTab, addInTabs),
+	);
 	$effect(() => {
 		if (shownTab !== activeTab) {
 			activeTab = shownTab;
@@ -136,7 +142,13 @@
 </script>
 
 {#snippet commandsContent()}
-	<RibbonTabContent ribbon={props} tab={shownTab} addIn={shownAddIn} onselecttab={selectTab} onslidesize={openSlideSize} />
+	<RibbonTabContent
+		ribbon={props}
+		tab={shownTab}
+		addIn={shownAddIn}
+		onselecttab={selectTab}
+		onslidesize={openSlideSize}
+	/>
 {/snippet}
 <RibbonDisplayReveal ribbonDisplay={props.ribbonDisplay} />
 <div
@@ -190,7 +202,9 @@
 			commentCount={slideCommentCount}
 			ribbonDisplay={props.ribbonDisplay}
 			signatureView={props.signatureView}
-			onsignatures={custom.isDialogAvailable('signatures') ? () => (signaturesOpen = true) : undefined}
+			onsignatures={
+				custom.isDialogAvailable('signatures') ? () => (signaturesOpen = true) : undefined
+			}
 		/>
 		<!-- Zero-height anchor right under the tab row: the menu and the overlaid commands hang from
 		     it, so the scrolling tab row never clips them. -->
@@ -203,7 +217,9 @@
 			{/if}
 		</div>
 	{/if}
-	{#if custom.isPanelVisible('findReplace')}<FindReplacePanel findReplace={props.findReplace} editable={props.editor.editable} />{/if}
+	{#if custom.isPanelVisible('findReplace')}
+		<FindReplacePanel findReplace={props.findReplace} editable={props.editor.editable} />
+	{/if}
 	<!-- The File backstage is a full-screen `position: fixed` overlay, not a row
 	     of ribbon groups, so it is deliberately a sibling of
 	     `.pptx-svelte-ribbon-content` rather than routed through its
@@ -212,7 +228,10 @@
 		<FileTab
 			fileName={props.fileName}
 			onclose={() => (activeTab = 'home')}
-			oncreatepresentation={props.oncreatepresentation ?? ((templateId) => props.editor.setSlides(createBackstagePresentation(templateId)))}
+			oncreatepresentation={
+				props.oncreatepresentation ??
+				((templateId) => props.editor.setSlides(createBackstagePresentation(templateId)))
+			}
 			onsavefile={props.onsavefile}
 			ondownload={props.ondownload}
 			ondownloadppsx={props.ondownloadppsx}
@@ -241,7 +260,16 @@
 </div>
 
 {#if fontsOpen}
-	<FontEmbeddingPanel usedFontFamilies={usedFontFamilies} embeddedFonts={props.embeddedFontNames} embeddedFontRestrictions={props.embeddedFontRestrictions} enabled={props.editor.embedFonts} canEmbed={fontEmbedding.interactive} unavailableKey={fontEmbedding.disabledReasonKey} ontoggle={(enabled) => (props.editor.embedFonts = enabled)} onclose={() => (fontsOpen = false)} />
+	<FontEmbeddingPanel
+		{usedFontFamilies}
+		embeddedFonts={props.embeddedFontNames}
+		embeddedFontRestrictions={props.embeddedFontRestrictions}
+		enabled={props.editor.embedFonts}
+		canEmbed={fontEmbedding.interactive}
+		unavailableKey={fontEmbedding.disabledReasonKey}
+		ontoggle={(enabled) => (props.editor.embedFonts = enabled)}
+		onclose={() => (fontsOpen = false)}
+	/>
 {/if}
 {#if signaturesOpen && custom.isDialogAvailable('signatures')}
 	<DigitalSignaturesDialog view={props.signatureView} onclose={() => (signaturesOpen = false)} />
@@ -249,15 +277,32 @@
 {#if protectionOpen && custom.isDialogAvailable('passwordProtection')}
 	<!-- The secret lives on `EditorState`, not this component: the save path
 	     reads it there and routes a protected deck through `saveEncrypted`. -->
-	<PasswordProtectionDialog protected={passwordProtected} onset={(password) => { props.editor.setSavePassword(password); passwordProtected = true; }} onremove={() => { props.editor.clearSavePassword(); passwordProtected = false; }} onclose={() => (protectionOpen = false)} />
+	<PasswordProtectionDialog
+		protected={passwordProtected}
+		onset={(password) => {
+			props.editor.setSavePassword(password);
+			passwordProtected = true;
+		}}
+		onremove={() => {
+			props.editor.clearSavePassword();
+			passwordProtected = false;
+		}}
+		onclose={() => (protectionOpen = false)}
+	/>
 {/if}
-{#if propertiesOpen}<DocumentPropertiesDialog editor={props.editor} onclose={() => setPropertiesOpen(false)} />{/if}
+{#if propertiesOpen}
+	<DocumentPropertiesDialog editor={props.editor} onclose={() => setPropertiesOpen(false)} />
+{/if}
 
 <style>
 	.pptx-svelte-ribbon {
 		display: flex;
 		flex-direction: column;
-		background: color-mix(in srgb, var(--pptx-secondary, var(--office-surface, #f3f4f6)) 50%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-secondary, var(--office-surface, #f3f4f6)) 50%,
+			transparent
+		);
 		color: var(--pptx-card-foreground, var(--office-foreground, #1f2937));
 		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		font-family: system-ui, sans-serif;
@@ -304,7 +349,10 @@
 		z-index: 35;
 		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		background:
-			linear-gradient(var(--pptx-card, var(--office-surface, #ffffff)), var(--pptx-card, var(--office-surface, #ffffff))),
+			linear-gradient(
+				var(--pptx-card, var(--office-surface, #ffffff)),
+				var(--pptx-card, var(--office-surface, #ffffff))
+			),
 			var(--pptx-background, var(--office-background, #ffffff));
 		box-shadow: 0 8px 20px rgb(0 0 0 / 0.2);
 	}
@@ -316,9 +364,14 @@
 	.pptx-svelte-ribbon :global(select.pptx-svelte-ribbon-select) {
 		height: 24px;
 		padding: 0 18px 0 8px;
-		border: 1px solid color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
+		border: 1px solid
+			color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
 		border-radius: 4px;
-		background-color: color-mix(in srgb, var(--pptx-background, var(--office-background, #ffffff)) 60%, transparent);
+		background-color: color-mix(
+			in srgb,
+			var(--pptx-background, var(--office-background, #ffffff)) 60%,
+			transparent
+		);
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 		background-repeat: no-repeat;
 		background-position: right 5px center;
@@ -333,7 +386,11 @@
 	}
 
 	.pptx-svelte-ribbon :global(select.pptx-svelte-ribbon-select:hover:not(:disabled)) {
-		background-color: color-mix(in srgb, var(--pptx-accent, var(--office-selected, #e5e7eb)) 40%, transparent);
+		background-color: color-mix(
+			in srgb,
+			var(--pptx-accent, var(--office-selected, #e5e7eb)) 40%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-ribbon :global(select.pptx-svelte-ribbon-select:disabled) {
@@ -343,7 +400,10 @@
 
 	.pptx-svelte-ribbon :global(select.pptx-svelte-ribbon-select option) {
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 	}
 
 	@media (max-width: 767px), (max-width: 1023px) and (max-height: 520px) {

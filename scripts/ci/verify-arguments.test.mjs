@@ -35,9 +35,9 @@ test('empty lists run nothing and oversized single arguments fail explicitly', (
 test('formatter batches allow skipped formats while still rejecting unformatted source', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'ooxml-verify-format-'));
 	try {
-		const skipped = join(dir, 'control.svelte');
+		const skipped = join(dir, 'control.txt');
 		const source = join(dir, 'control.ts');
-		writeFileSync(skipped, '<button>Example</button>');
+		writeFileSync(skipped, 'Not  a format oxfmt knows');
 		writeFileSync(source, 'const value= {a:1,b:2};');
 		const run = (files) =>
 			spawnSync(verificationShell(), ['-s'], {

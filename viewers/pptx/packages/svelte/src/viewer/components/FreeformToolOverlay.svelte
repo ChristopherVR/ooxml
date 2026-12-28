@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { FreeformToolKind } from 'ooxml-ui/pptx';
+	import { attachOverlayKeyboard, clientToSlidePoint, FreeformToolSession } from 'ooxml-ui/pptx';
 	/**
 	 * FreeformToolOverlay: the capture layer of the click-to-place Freeform:
 	 * Shape and Curve tools (Svelte port of React's
@@ -8,8 +10,6 @@
 	 * and forwards events. Re-created per tool by `OutlineAuthoringLayer`.
 	 */
 	import type { ShapePptxElement } from 'pptx-viewer-core';
-	import type { FreeformToolKind } from 'ooxml-ui/pptx';
-	import { attachOverlayKeyboard, clientToSlidePoint, FreeformToolSession } from 'ooxml-ui/pptx';
 	import { untrack } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
@@ -106,7 +106,13 @@
 >
 	<rect width={canvasSize.width} height={canvasSize.height} fill="transparent" />
 	{#if view.previewD}
-		<path d={view.previewD} fill="none" stroke="#2f528f" stroke-width={view.strokeWidth} pointer-events="none" />
+		<path
+			d={view.previewD}
+			fill="none"
+			stroke="#2f528f"
+			stroke-width={view.strokeWidth}
+			pointer-events="none"
+		/>
 	{/if}
 	{#if view.start}
 		<circle

@@ -11,10 +11,8 @@
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 
-	const {
-		editor,
-		strip,
-	}: { editor: EditorState; strip: 'align' | 'flip' | 'order' | 'edit' } = $props();
+	const { editor, strip }: { editor: EditorState; strip: 'align' | 'flip' | 'order' | 'edit' } =
+		$props();
 	const t = useTranslator();
 
 	const view = $derived({
@@ -67,11 +65,23 @@
 </script>
 
 {#if strip === 'align'}
-	<pptx-ui-ribbon-home-arrange-align state={view} onhome-request={request}></pptx-ui-ribbon-home-arrange-align>
+	<pptx-ui-ribbon-home-arrange-align
+		state={view}
+		onhome-request={request}
+	></pptx-ui-ribbon-home-arrange-align>
 {:else if strip === 'flip'}
-	<pptx-ui-ribbon-home-arrange-flip state={view} onhome-request={request}></pptx-ui-ribbon-home-arrange-flip>
+	<pptx-ui-ribbon-home-arrange-flip
+		state={view}
+		onhome-request={request}
+	></pptx-ui-ribbon-home-arrange-flip>
 {:else if strip === 'order'}
-	<pptx-ui-ribbon-home-arrange-order state={view} onhome-request={request}></pptx-ui-ribbon-home-arrange-order>
+	<pptx-ui-ribbon-home-arrange-order
+		state={view}
+		onhome-request={request}
+	></pptx-ui-ribbon-home-arrange-order>
 {:else}
-	<pptx-ui-ribbon-home-arrange-edit state={view} onhome-request={request}></pptx-ui-ribbon-home-arrange-edit>
+	<pptx-ui-ribbon-home-arrange-edit
+		state={view}
+		onhome-request={request}
+	></pptx-ui-ribbon-home-arrange-edit>
 {/if}

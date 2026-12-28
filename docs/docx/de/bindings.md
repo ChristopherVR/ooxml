@@ -39,10 +39,11 @@ Svelte 5:
 
 ```svelte
 <script>
-  import WordEditor from 'docx-svelte-viewer';
-  let model = $state(initialDocument);
+	import WordEditor from 'docx-svelte-viewer';
+	let model = $state(initialDocument);
 </script>
-<WordEditor documentModel={model} ondocumentchange={next => model = next} />
+
+<WordEditor documentModel={model} ondocumentchange={(next) => (model = next)} />
 ```
 
 SolidJS:

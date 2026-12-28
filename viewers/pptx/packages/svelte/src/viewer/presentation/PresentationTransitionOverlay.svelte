@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		applySlideTransitionSound,
+		getFragmentedTransitionDescriptor,
+		resolveSlideTransition,
+		resolveTransitionDurationMs,
+	} from 'ooxml-ui/pptx';
+	import type { CanvasSize, CssStyleMap } from 'ooxml-ui/pptx';
 	/**
 	 * PresentationTransitionOverlay: animates a slide change in presentation mode
 	 * (Svelte port of the Vue overlay of the same name). It stacks two
@@ -15,21 +22,14 @@
 	 * injected once at document level (see `keyframes.ts`).
 	 */
 	import type { PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
-	import {
-		applySlideTransitionSound,
-		getFragmentedTransitionDescriptor,
-		resolveSlideTransition,
-		resolveTransitionDurationMs,
-	} from 'ooxml-ui/pptx';
-	import type { CanvasSize, CssStyleMap } from 'ooxml-ui/pptx';
 	import { onDestroy, onMount, untrack } from 'svelte';
 
+	import SlideStage from '../components/SlideStage.svelte';
 	import { getLinkedContentGetter } from '../state/linked-content';
+	import { styleToString } from '../style';
 	import FragmentedTransitionLayer from './FragmentedTransitionLayer.svelte';
 	import MorphExtraLayers from './MorphExtraLayers.svelte';
 	import { useMorphTransitionOverlay } from './use-morph-transition-overlay.svelte';
-	import SlideStage from '../components/SlideStage.svelte';
-	import { styleToString } from '../style';
 
 	const {
 		outgoingSlide,
@@ -193,7 +193,13 @@
 			style={incomingStyle}
 		>
 			<!-- A morph's keyframe CSS selects the incoming elements by their ids. -->
-			<SlideStage slide={incomingSlide} {canvasSize} {mediaDataUrls} {scale} preserveElementIds={Boolean(morphPlan)} />
+			<SlideStage
+				slide={incomingSlide}
+				{canvasSize}
+				{mediaDataUrls}
+				{scale}
+				preserveElementIds={Boolean(morphPlan)}
+			/>
 		</div>
 	{/if}
 	<!-- The morph's own layers (ghosts and lifted arrivals in one stacking

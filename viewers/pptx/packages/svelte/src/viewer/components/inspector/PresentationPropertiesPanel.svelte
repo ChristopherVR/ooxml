@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CanvasSize } from 'ooxml-ui/pptx';
 	/**
 	 * PresentationPropertiesPanel: the Properties tab's no-selection body,
 	 * mirroring React's `inspector/PresentationPropertiesPanel.tsx` section
@@ -13,7 +14,6 @@
 	 * read-only slide-size summary + theme sections.
 	 */
 	import type { PptxHandler, PptxTheme, PptxThemeOption } from 'pptx-viewer-core';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -66,130 +66,184 @@
 		pickedThemePath ?? activeThemePath ?? effectiveThemeOptions[0]?.path ?? '',
 	);
 </script>
+
 <div data-pptx-chrome="deck-properties">
-
-
-{#if deck}
-	<div class="pptx-svelte-inspector-section pptx-editor-presentation-card" data-pptx-chrome="inspector-card" data-pptx-inspector-card="presentation">
-		<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideInspector.presentation')}</h4>
-		<PresentationSettingsSection
-			properties={editor.presentationProperties}
-			{canEdit}
-			onupdate={(patch) => deck.updatePresentationProperties(patch)}
-		/>
-	</div>
-	<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="theme">
-		<h4 data-pptx-chrome="inspector-heading">{t('pptx.documentProperties.themeHeading')}</h4>
-		<ThemeSelectorSection
-			options={effectiveThemeOptions}
-			selectedPath={selectedThemePath}
-			{canEdit}
-			onselect={(path) => (pickedThemePath = path)}
-			onapply={(path, applyToAllMasters) => deck.applyThemeByPath(path, applyToAllMasters)}
-		/>
-	</div>
-	{#if handler && onthemechange}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="themeOverride">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.themeOverride.heading')}</h4>
-			<ThemeSection {editor} {handler} theme={presentationTheme} {onthemechange} />
-		</div>
-	{/if}
-	{#if effectiveCanvasSize}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="slideSize">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideSize.title')}</h4>
-			<SlideSizeSection
-				canvasSize={effectiveCanvasSize}
-				slideSize={deck.slideSize}
+	{#if deck}
+		<div
+			class="pptx-svelte-inspector-section pptx-editor-presentation-card"
+			data-pptx-chrome="inspector-card"
+			data-pptx-inspector-card="presentation"
+		>
+			<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideInspector.presentation')}</h4>
+			<PresentationSettingsSection
+				properties={editor.presentationProperties}
 				{canEdit}
-				hasContent={deck.hasContent}
-				onupdate={(size) => deck.updateCanvasSize(size)}
-				onupdateslidesize={(size, rescaleMode) => deck.updateSlideSize(size, rescaleMode)}
-				firstSlideNumber={deck.firstSlideNumber}
-				onupdatefirstslidenumber={(first) => deck.updateFirstSlideNumber(first)}
+				onupdate={(patch) => deck.updatePresentationProperties(patch)}
 			/>
 		</div>
-	{/if}
-	<!-- React pairs slide size + transition in `SlideProperties`; same order. -->
-	{#if activeSlide}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="slideTransition">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideInspector.slideTransition')}</h4>
-			<SlideTransitionSection {editor} />
-		</div>
-	{/if}
-	{#if activeSlide}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="slideBackground">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.viewer.background')}</h4>
-			<SlideBackgroundSection {editor} />
-		</div>
-	{/if}
-	{#if editor.editTemplateMode && activeSlide}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="templateBackground">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideBackground.templateBackgroundsHeading')}</h4>
-			<TemplateBackgroundSection
-				{editor}
-				{activeSlide}
-				slideMasters={editor.slideMasters}
-				{deck}
+		<div
+			class="pptx-svelte-inspector-section"
+			data-pptx-chrome="inspector-card"
+			data-pptx-inspector-card="theme"
+		>
+			<h4 data-pptx-chrome="inspector-heading">{t('pptx.documentProperties.themeHeading')}</h4>
+			<ThemeSelectorSection
+				options={effectiveThemeOptions}
+				selectedPath={selectedThemePath}
 				{canEdit}
+				onselect={(path) => (pickedThemePath = path)}
+				onapply={(path, applyToAllMasters) => deck.applyThemeByPath(path, applyToAllMasters)}
 			/>
 		</div>
-	{/if}
-	<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="notesHandout">
-		<h4 data-pptx-chrome="inspector-heading">{t('pptx.documentProperties.notesHandoutHeading')}</h4>
-		<NotesHandoutSection
-			notesCanvasSize={deck.notesCanvasSize}
-			notesMaster={editor.notesMaster}
-			handoutMaster={editor.handoutMaster}
-		/>
-	</div>
-	<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="document">
-		<h4 data-pptx-chrome="inspector-heading">{t('pptx.documentProperties.documentHeading')}</h4>
-		<DocumentPropertiesSection
-			coreProperties={editor.coreProperties}
-			appProperties={editor.appProperties}
-			customProperties={editor.customProperties}
-			{canEdit}
-			onupdatecore={(patch) => deck.updateCoreProperties(patch)}
-			onupdateapp={(patch) => deck.updateAppProperties(patch)}
-			onupdatecustom={(next) => deck.updateCustomProperties(next)}
-		/>
-	</div>
-	<!-- React renders TAGS from the same PresentationPropertiesPanel. -->
-	<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="tags">
-		<TagsSection
-			tagCollections={editor.tagCollections}
-			{canEdit}
-			onupdate={(next) => editor.updateTagCollections(next)}
-		/>
-	</div>
-	{#if activeSlide}
-		<!-- The active slide's element count, under the slide card heading. -->
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="slide">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.canvas.slide')}</h4>
-			<p class="pptx-svelte-inspector-meta">{t('pptx.inspector.slideElementCount', { count: activeSlide.elements?.length ?? 0 })}</p>
+		{#if handler && onthemechange}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="themeOverride"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.themeOverride.heading')}</h4>
+				<ThemeSection {editor} {handler} theme={presentationTheme} {onthemechange} />
+			</div>
+		{/if}
+		{#if effectiveCanvasSize}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="slideSize"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideSize.title')}</h4>
+				<SlideSizeSection
+					canvasSize={effectiveCanvasSize}
+					slideSize={deck.slideSize}
+					{canEdit}
+					hasContent={deck.hasContent}
+					onupdate={(size) => deck.updateCanvasSize(size)}
+					onupdateslidesize={(size, rescaleMode) => deck.updateSlideSize(size, rescaleMode)}
+					firstSlideNumber={deck.firstSlideNumber}
+					onupdatefirstslidenumber={(first) => deck.updateFirstSlideNumber(first)}
+				/>
+			</div>
+		{/if}
+		<!-- React pairs slide size + transition in `SlideProperties`; same order. -->
+		{#if activeSlide}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="slideTransition"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideInspector.slideTransition')}</h4>
+				<SlideTransitionSection {editor} />
+			</div>
+		{/if}
+		{#if activeSlide}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="slideBackground"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.viewer.background')}</h4>
+				<SlideBackgroundSection {editor} />
+			</div>
+		{/if}
+		{#if editor.editTemplateMode && activeSlide}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="templateBackground"
+			>
+				<h4 data-pptx-chrome="inspector-heading">
+					{t('pptx.slideBackground.templateBackgroundsHeading')}
+				</h4>
+				<TemplateBackgroundSection
+					{editor}
+					{activeSlide}
+					slideMasters={editor.slideMasters}
+					{deck}
+					{canEdit}
+				/>
+			</div>
+		{/if}
+		<div
+			class="pptx-svelte-inspector-section"
+			data-pptx-chrome="inspector-card"
+			data-pptx-inspector-card="notesHandout"
+		>
+			<h4 data-pptx-chrome="inspector-heading">
+				{t('pptx.documentProperties.notesHandoutHeading')}
+			</h4>
+			<NotesHandoutSection
+				notesCanvasSize={deck.notesCanvasSize}
+				notesMaster={editor.notesMaster}
+				handoutMaster={editor.handoutMaster}
+			/>
 		</div>
-	{/if}
-{:else}
-	{#if canvasSize}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="slideSize">
-			<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideSize.title')}</h4>
-			<p class="pptx-svelte-inspector-meta">
-				{canvasSize.width} &times; {canvasSize.height} px &middot; {t(
-					'pptx.customShows.slideCount',
-					{ count: editor.slides.length },
-				)}
-			</p>
+		<div
+			class="pptx-svelte-inspector-section"
+			data-pptx-chrome="inspector-card"
+			data-pptx-inspector-card="document"
+		>
+			<h4 data-pptx-chrome="inspector-heading">{t('pptx.documentProperties.documentHeading')}</h4>
+			<DocumentPropertiesSection
+				coreProperties={editor.coreProperties}
+				appProperties={editor.appProperties}
+				customProperties={editor.customProperties}
+				{canEdit}
+				onupdatecore={(patch) => deck.updateCoreProperties(patch)}
+				onupdateapp={(patch) => deck.updateAppProperties(patch)}
+				onupdatecustom={(next) => deck.updateCustomProperties(next)}
+			/>
 		</div>
-	{/if}
-	{#if handler && onthemechange}
-		<div class="pptx-svelte-inspector-section" data-pptx-chrome="inspector-card" data-pptx-inspector-card="themeOverride">
-			<ThemeSection {editor} {handler} theme={presentationTheme} {onthemechange} />
+		<!-- React renders TAGS from the same PresentationPropertiesPanel. -->
+		<div
+			class="pptx-svelte-inspector-section"
+			data-pptx-chrome="inspector-card"
+			data-pptx-inspector-card="tags"
+		>
+			<TagsSection
+				tagCollections={editor.tagCollections}
+				{canEdit}
+				onupdate={(next) => editor.updateTagCollections(next)}
+			/>
 		</div>
+		{#if activeSlide}
+			<!-- The active slide's element count, under the slide card heading. -->
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="slide"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.canvas.slide')}</h4>
+				<p class="pptx-svelte-inspector-meta">
+					{t('pptx.inspector.slideElementCount', { count: activeSlide.elements?.length ?? 0 })}
+				</p>
+			</div>
+		{/if}
+	{:else}
+		{#if canvasSize}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="slideSize"
+			>
+				<h4 data-pptx-chrome="inspector-heading">{t('pptx.slideSize.title')}</h4>
+				<p class="pptx-svelte-inspector-meta">
+					{canvasSize.width} &times; {canvasSize.height} px &middot;
+					{t('pptx.customShows.slideCount', { count: editor.slides.length })}
+				</p>
+			</div>
+		{/if}
+		{#if handler && onthemechange}
+			<div
+				class="pptx-svelte-inspector-section"
+				data-pptx-chrome="inspector-card"
+				data-pptx-inspector-card="themeOverride"
+			>
+				<ThemeSection {editor} {handler} theme={presentationTheme} {onthemechange} />
+			</div>
+		{/if}
 	{/if}
-{/if}
-
-
 </div>
+
 <style>
 	.pptx-svelte-inspector-section {
 		margin-top: 12px;

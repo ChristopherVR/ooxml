@@ -65,7 +65,10 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: 6px;
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 		box-shadow: 0 8px 20px rgb(0 0 0 / 0.2);
 		font: inherit;
 		font-size: 12px;

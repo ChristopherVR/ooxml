@@ -1,13 +1,4 @@
 <script lang="ts">
-	/**
-	 * AccountPage: File > Account's real content (replacing the old generic
-	 * stub shared with Options). Four sections: a local-only display profile
-	 * (persisted via `pptx-viewer-shared`'s `saveViewerProfile`), a
-	 * storage/privacy panel backed by the IndexedDB autosave/recovery store,
-	 * app info, and a disabled-by-default sign-in hook point for hosts that
-	 * want to wire a real auth flow (`accountAuth`).
-	 */
-	import { onMount } from 'svelte';
 	import {
 		AVATAR_COLOR_SWATCHES,
 		clearAllLocalViewerData,
@@ -21,6 +12,16 @@
 	} from 'ooxml-ui/pptx';
 	import { confirmDeleteDialog } from 'ooxml-ui/pptx';
 	import type { AccountAuthConfig, LocalStorageUsageSummary, ViewerProfile } from 'ooxml-ui/pptx';
+	/**
+	 * AccountPage: File > Account's real content (replacing the old generic
+	 * stub shared with Options). Four sections: a local-only display profile
+	 * (persisted via `pptx-viewer-shared`'s `saveViewerProfile`), a
+	 * storage/privacy panel backed by the IndexedDB autosave/recovery store,
+	 * app info, and a disabled-by-default sign-in hook point for hosts that
+	 * want to wire a real auth flow (`accountAuth`).
+	 */
+	import { onMount } from 'svelte';
+
 	import { useTranslator } from '../../../../i18n/context';
 	import { useViewerCloudFiles } from '../../../state/viewer-cloud-files-context';
 	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
@@ -39,7 +40,9 @@
 	const appVersion =
 		typeof __PPTX_SVELTE_VIEWER_VERSION__ === 'string' ? __PPTX_SVELTE_VIEWER_VERSION__ : 'dev';
 
-	let profile = $state<ViewerProfile>(readStoredViewerPrefs().profile ?? { ...DEFAULT_VIEWER_PROFILE });
+	let profile = $state<ViewerProfile>(
+		readStoredViewerPrefs().profile ?? { ...DEFAULT_VIEWER_PROFILE },
+	);
 	let usage = $state<LocalStorageUsageSummary | undefined>(undefined);
 	let cleared = $state(false);
 
@@ -79,7 +82,9 @@
 	<section class="card">
 		<h2>{t('pptx.account.profile.title')}</h2>
 		<div class="profile-row">
-			<span class="avatar" style:background-color={profile.avatarColor}>{resolveProfileInitial(profile)}</span>
+			<span class="avatar" style:background-color={profile.avatarColor}>
+				{resolveProfileInitial(profile)}
+			</span>
 			<label class="name-field">
 				<span>{t('pptx.account.profile.nameLabel')}</span>
 				<input
@@ -146,7 +151,10 @@
 
 	{#if cloud().providers.length > 0}
 		<section class="card">
-			<pptx-ui-connected-services providers={cloud().providers} labels={connectedLabels}></pptx-ui-connected-services>
+			<pptx-ui-connected-services
+				providers={cloud().providers}
+				labels={connectedLabels}
+			></pptx-ui-connected-services>
 		</section>
 	{/if}
 </div>

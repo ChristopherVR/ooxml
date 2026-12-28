@@ -29,9 +29,11 @@
 			class="pptx-svelte-connector-text-block"
 			style={styleToString(connectorLabelBlockStyle(element.textStyle))}
 		>
-			{#each segments as seg, idx (idx)}<span
-					style={styleToString(connectorLabelSegmentStyle(seg, element.textStyle))}>{seg.text}</span
-				>{/each}
+			{#each segments as seg, idx (idx)}
+				<span style={styleToString(connectorLabelSegmentStyle(seg, element.textStyle))}>
+					{seg.text}
+				</span>
+			{/each}
 		</div>
 	</div>
 {/if}

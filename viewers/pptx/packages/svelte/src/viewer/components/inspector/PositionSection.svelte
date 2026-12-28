@@ -1,4 +1,8 @@
 <script lang="ts">
+	import Lock from '@lucide/svelte/icons/lock';
+	import LockOpen from '@lucide/svelte/icons/lock-open';
+	import type { ElementGeometryPatch, ZoomCoverPatchEvent } from 'ooxml-ui/pptx';
+	import { sizePositionSections, elementLockTogglePatch, isElementLocked } from 'ooxml-ui/pptx';
 	/**
 	 * PositionSection: the universal X / Y / W / H / rotation numeric grid,
 	 * shown for every selected element regardless of type. The fields are the
@@ -7,14 +11,6 @@
 	 * sections without blowing the file-size budget.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import type { ElementGeometryPatch, ZoomCoverPatchEvent } from 'ooxml-ui/pptx';
-	import {
-		sizePositionSections,
-		elementLockTogglePatch,
-		isElementLocked,
-	} from 'ooxml-ui/pptx';
-	import Lock from '@lucide/svelte/icons/lock';
-	import LockOpen from '@lucide/svelte/icons/lock-open';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -45,34 +41,41 @@
 	const isLocked = $derived(isElementLocked(el));
 
 	function toggleLock(): void {
-		editor.applyFormatPatch(el.id, { locks: elementLockTogglePatch(!isLocked) } as Partial<PptxElement>);
+		editor.applyFormatPatch(el.id, {
+			locks: elementLockTogglePatch(!isLocked),
+		} as Partial<PptxElement>);
 	}
 </script>
 
 {#if part !== 'geometry'}
-<div
-	class="pptx-svelte-inspector-lock-row"
-	data-pptx-inspector-section={part === undefined ? 'transform' : undefined}
->
-	<span>{t('pptx.inspector.element')}</span>
-	<button
-		type="button"
-		class="pptx-svelte-inspector-lock-btn"
-		onclick={toggleLock}
-		title={isLocked ? t('pptx.inspector.unlock') : t('pptx.inspector.lock')}
-		aria-pressed={isLocked}
+	<div
+		class="pptx-svelte-inspector-lock-row"
+		data-pptx-inspector-section={part === undefined ? 'transform' : undefined}
 	>
-		{#if isLocked}
-			<Lock size={14} color="var(--pptx-amber, #f59e0b)" aria-hidden="true" />
-		{:else}
-			<LockOpen size={14} aria-hidden="true" />
-		{/if}
-	</button>
-</div>
+		<span>{t('pptx.inspector.element')}</span>
+		<button
+			type="button"
+			class="pptx-svelte-inspector-lock-btn"
+			onclick={toggleLock}
+			title={isLocked ? t('pptx.inspector.unlock') : t('pptx.inspector.lock')}
+			aria-pressed={isLocked}
+		>
+			{#if isLocked}
+				<Lock size={14} color="var(--pptx-amber, #f59e0b)" aria-hidden="true" />
+			{:else}
+				<LockOpen size={14} aria-hidden="true" />
+			{/if}
+		</button>
+	</div>
 {/if}
 {#if part !== 'lock'}
 	<div data-pptx-inspector-section={part === 'geometry' ? 'transform' : undefined}>
-		<InspectorFields sections={sizePositionSections(el)} target={el} read={(other) => other} onpatch={commit} />
+		<InspectorFields
+			sections={sizePositionSections(el)}
+			target={el}
+			read={(other) => other}
+			onpatch={commit}
+		/>
 		{#if el.type === 'zoom'}
 			<pptx-ui-zoom-cover state={zoomCover} onzoom-cover-patch={applyCover}></pptx-ui-zoom-cover>
 		{/if}

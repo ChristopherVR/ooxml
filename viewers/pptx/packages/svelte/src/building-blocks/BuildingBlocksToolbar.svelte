@@ -8,16 +8,18 @@
 
 	import type { ViewerBuildingBlocks } from './types';
 
-	const { blocks, include, class: className = '' }: {
+	const {
+		blocks,
+		include,
+		class: className = '',
+	}: {
 		blocks: ViewerBuildingBlocks;
 		/** Show only these groups, in descriptor order. */
 		include?: readonly BuildingBlockToolbarGroupId[] | undefined;
 		class?: string;
 	} = $props();
 
-	const groups = $derived(
-		blocks.toolbar.filter((group) => !include || include.includes(group.id)),
-	);
+	const groups = $derived(blocks.toolbar.filter((group) => !include || include.includes(group.id)));
 </script>
 
 <div class={`pptx-svelte-bb-toolbar ${className}`} data-pptx-block="toolbar" role="toolbar">
@@ -30,7 +32,9 @@
 					disabled={control.disabled}
 					aria-pressed={control.pressed === undefined ? undefined : control.pressed}
 					onclick={() => blocks.runToolbarControl(control.id)}
-				>{blocks.t(control.labelKey)}</button>
+				>
+					{blocks.t(control.labelKey)}
+				</button>
 			{/each}
 		</span>
 	{/each}

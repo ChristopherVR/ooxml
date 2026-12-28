@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		ERROR_BAR_SUPPORTED_TYPES,
+		ERROR_BAR_TYPE_OPTIONS,
+		ERROR_BAR_VALTYPE_OPTIONS,
+		ERROR_BAR_VALUE_TYPES,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ChartErrorBarSection: per-series error bars, mirroring React's
 	 * `inspector/ChartErrorBarOptions.tsx` (and matching vanilla's
@@ -15,12 +21,6 @@
 	 * would discard.
 	 */
 	import type { PptxChartData, PptxChartErrBars } from 'pptx-viewer-core';
-	import {
-		ERROR_BAR_SUPPORTED_TYPES,
-		ERROR_BAR_TYPE_OPTIONS,
-		ERROR_BAR_VALTYPE_OPTIONS,
-		ERROR_BAR_VALUE_TYPES,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -86,7 +86,8 @@
 							onseterrorbars(seriesIndex, {
 								...bars,
 								barType: event.currentTarget.value as PptxChartErrBars['barType'],
-							})}
+							})
+						}
 					>
 						{#each ERROR_BAR_TYPE_OPTIONS as option (option.value)}
 							<option value={option.value}>{t(option.labelKey)}</option>

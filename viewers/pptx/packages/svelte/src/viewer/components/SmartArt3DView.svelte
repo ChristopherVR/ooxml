@@ -70,7 +70,12 @@
 		const strip = (): void => stripEditLayerMarkers(node);
 		strip();
 		const observer = new MutationObserver(strip);
-		observer.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: [...EDIT_LAYER_MARKER_ATTRS] });
+		observer.observe(node, {
+			subtree: true,
+			childList: true,
+			attributes: true,
+			attributeFilter: [...EDIT_LAYER_MARKER_ATTRS],
+		});
 		const unroute = routeEditLayerPointerToNodes(node);
 		return {
 			destroy: () => {
@@ -87,7 +92,7 @@
 		style={containerStyle}
 		data-element-id={element.id}
 		data-pptx-element={interactive || marked ? 'true' : undefined}
-		data-testid={`smartart-${element.type === 'smartArt' ? element.smartArtData?.layout ?? 'diagram' : 'diagram'}`}
+		data-testid={`smartart-${element.type === 'smartArt' ? (element.smartArtData?.layout ?? 'diagram') : 'diagram'}`}
 	>
 		<!-- Interaction-only hit target for a degenerate SmartArt; see `hitTarget`. -->
 		{#if hitTarget}
@@ -97,8 +102,20 @@
 			<SmartArtView element={localElement} {mediaDataUrls} zIndex={0} />
 		</ThreeView>
 		{#if editable && !presenting && onsmartartnodecommit}
-			<div class="pptx-svelte-smartart-3d-edit-layer" data-smartart-3d-edit-layer="true" aria-hidden="true" use:editLayerOnly>
-				<SmartArtView element={localElement} {mediaDataUrls} zIndex={0} {editable} {onsmartartnodecommit} {onsmartartnodefill} />
+			<div
+				class="pptx-svelte-smartart-3d-edit-layer"
+				data-smartart-3d-edit-layer="true"
+				aria-hidden="true"
+				use:editLayerOnly
+			>
+				<SmartArtView
+					element={localElement}
+					{mediaDataUrls}
+					zIndex={0}
+					{editable}
+					{onsmartartnodecommit}
+					{onsmartartnodefill}
+				/>
 			</div>
 		{/if}
 	</div>

@@ -34,12 +34,12 @@
 	import { isChoosingInlineSymbol } from 'ooxml-ui/pptx';
 	// oxlint-disable-next-line import/no-duplicates -- type-only imports stay top-level (consistent-type-specifier-style).
 	import type { CollaborationInlineEditor, InlineListController } from 'ooxml-ui/pptx';
-		import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 
 	import { readEditableText, resolveInlineSurface } from '../editor/inline-text';
+	import { getTextBlockStyle, styleToString } from '../style';
 	import { handleInlineFormatShortcut } from './inline-text-editor-shortcuts';
 	import type { InlineTextEditorProps } from './props';
-	import { getTextBlockStyle, styleToString } from '../style';
 
 	const {
 		element,
@@ -91,17 +91,25 @@
 				}
 				return;
 			}
-			if (listController) { listController.read(); return; }
+			if (listController) {
+				listController.read();
+				return;
+			}
 			if (!el || closed || listSeed) {
 				return;
 			}
-			const seed = createInlineListSeed($state.snapshot(element), { shownText: readEditableText(el) });
+			const seed = createInlineListSeed($state.snapshot(element), {
+				shownText: readEditableText(el),
+			});
 			const body = 'textSegments' in element ? inlineListBodyText(element.textSegments) : '';
 			if (!seed) {
 				syncLiveText(el, $state.snapshot(element));
 				return;
 			}
-			if (readEditableText(el) !== body) { close(null); return; }
+			if (readEditableText(el) !== body) {
+				close(null);
+				return;
+			}
 			const selection = readListActivationSelection(el, body);
 			el.replaceChildren();
 			listSeed = seed;
@@ -144,10 +152,17 @@
 			return;
 		}
 		const read = commitText === null ? undefined : listController?.read();
-		if (connected && read?.kind === 'unsupported' &&
-			(read.reason === 'composition-active' || read.reason === 'input-active')) {return;}
+		if (
+			connected &&
+			read?.kind === 'unsupported' &&
+			(read.reason === 'composition-active' || read.reason === 'input-active')
+		) {
+			return;
+		}
 		const snapshot = read?.kind === 'supported' ? read.snapshot : undefined;
-		if (connected && !snapshot) {commitText = null;}
+		if (connected && !snapshot) {
+			commitText = null;
+		}
 		if (commitText !== null && snapshot) {
 			commitText = snapshot.text;
 		}
@@ -156,7 +171,12 @@
 		if (el?.contains(document.activeElement)) {
 			restoreEditorKeyboardFocus(el);
 		}
-		if (commitText !== null && (snapshot ? buildInlineTextCommitPatch(element, commitText, snapshot) : liveTextNeedsCommit(el, $state.snapshot(element), commitText))) {
+		if (
+			commitText !== null &&
+			(snapshot
+				? buildInlineTextCommitPatch(element, commitText, snapshot)
+				: liveTextNeedsCommit(el, $state.snapshot(element), commitText))
+		) {
 			oncommit(commitText, snapshot);
 		}
 		listController?.dispose();
@@ -226,18 +246,29 @@
 	}
 
 	function mountList(): void {
-			if (el && listSeed && initializeInlineListDom(el, listSeed)) {
+		if (el && listSeed && initializeInlineListDom(el, listSeed)) {
 			const root = el;
 			const native = attachInlineListController(root, listSeed, {
 				isCurrent: () => !closed && el === root,
-				onRead: (read) => oninput?.(read.kind === 'supported' ? read.snapshot.text : read.text, read.kind === 'supported' ? read.snapshot : undefined),
+				onRead: (read) =>
+					oninput?.(
+						read.kind === 'supported' ? read.snapshot.text : read.text,
+						read.kind === 'supported' ? read.snapshot : undefined,
+					),
 			});
 			listController = {
 				...native,
 				read() {
 					const read = native.read();
 					const change = modelObserver.check($state.snapshot(element), read);
-					if (change.kind === 'retire') { close(null); return { kind: 'unsupported', reason: 'model-replaced', text: read.kind === 'supported' ? read.snapshot.text : read.text }; }
+					if (change.kind === 'retire') {
+						close(null);
+						return {
+							kind: 'unsupported',
+							reason: 'model-replaced',
+							text: read.kind === 'supported' ? read.snapshot.text : read.text,
+						};
+					}
 					if (change.kind === 'format') {
 						const formatted = native.format(change.snapshot);
 						if (formatted.kind !== 'supported') {
@@ -266,7 +297,10 @@
 					...collaboration,
 					onCancel: () => close(null),
 				});
-				if (!connected) { close(null); return; }
+				if (!connected) {
+					close(null);
+					return;
+				}
 				listController = connected;
 				onregister?.(connected, () => close(null));
 			} else if (listSeed) {
@@ -293,9 +327,15 @@
 	// mirroring the vanilla controller's commit-on-close.
 	onDestroy(() => {
 		if (!closed && el) {
-			if (connected) { onretire?.(); close(null); return; }
+			if (connected) {
+				onretire?.();
+				close(null);
+				return;
+			}
 			close(readEditableText(el));
-			if (!closed) {close(null);}
+			if (!closed) {
+				close(null);
+			}
 		}
 	});
 </script>
@@ -304,7 +344,7 @@
 	bind:this={el}
 	class="pptx-svelte-inline-editor"
 	data-inline-editor
-	style={style}
+	{style}
 	contenteditable="true"
 	spellcheck={spellCheck}
 	role="textbox"

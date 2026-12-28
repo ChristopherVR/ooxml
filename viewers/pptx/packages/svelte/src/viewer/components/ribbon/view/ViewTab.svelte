@@ -8,7 +8,12 @@
 	 * Guides toggles guide visibility only; Snap to shape is its own flag.
 	 * Zoom in/out, Slide Show and the notes toggle live in the status bar.
 	 */
-	import type { RibbonViewIntent, RibbonViewRequestEvent, RibbonViewZoom, ViewerPreferences } from 'ooxml-ui/pptx';
+	import type {
+		RibbonViewIntent,
+		RibbonViewRequestEvent,
+		RibbonViewZoom,
+		ViewerPreferences,
+	} from 'ooxml-ui/pptx';
 	import { updateViewerPreference } from 'ooxml-ui/pptx';
 	import type { MasterViewTab } from 'pptx-viewer-core';
 
@@ -38,7 +43,7 @@
 		onaddguide,
 	}: {
 		viewZoom?: RibbonViewZoom;
-	onzoomfit: () => void;
+		onzoomfit: () => void;
 		editTemplateMode?: boolean;
 		onsettemplateediting?: (enabled: boolean) => void;
 		onentermasterview?: (tab: MasterViewTab) => void;
@@ -81,24 +86,53 @@
 			onaddguide(intent.axis);
 		} else if (intent.kind === 'option') {
 			switch (intent.value) {
-				case 'showGuides': onshowguideschange(intent.enabled); break;
-				case 'snapToShape': onsnapToShapechange(intent.enabled); break;
-				case 'templateEditing': onsettemplateediting?.(intent.enabled); break;
-				default: onpreferenceschange(updateViewerPreference(preferences, intent.value, intent.enabled));
+				case 'showGuides':
+					onshowguideschange(intent.enabled);
+					break;
+				case 'snapToShape':
+					onsnapToShapechange(intent.enabled);
+					break;
+				case 'templateEditing':
+					onsettemplateediting?.(intent.enabled);
+					break;
+				default:
+					onpreferenceschange(updateViewerPreference(preferences, intent.value, intent.enabled));
 			}
 		} else {
 			switch (intent.value) {
-				case 'normal': onnormal?.(); break;
-				case 'slideSorter': onslidesorter(); break;
-				case 'outline': onoutlineview?.(); break;
-				case 'notesPage': onnotespage?.(); break;
-				case 'readingView': onreadingview?.(); break;
-				case 'slideMaster': onentermasterview?.('slides'); break;
-				case 'notesMaster': onentermasterview?.('notes'); break;
-				case 'handoutMaster': onentermasterview?.('handout'); break;
-				case 'selectionPane': onselectionpane(); break;
-				case 'eyedropper': void pickEyedropperFill(editor); break;
-				case 'zoomToFit': onzoomfit(); break;
+				case 'normal':
+					onnormal?.();
+					break;
+				case 'slideSorter':
+					onslidesorter();
+					break;
+				case 'outline':
+					onoutlineview?.();
+					break;
+				case 'notesPage':
+					onnotespage?.();
+					break;
+				case 'readingView':
+					onreadingview?.();
+					break;
+				case 'slideMaster':
+					onentermasterview?.('slides');
+					break;
+				case 'notesMaster':
+					onentermasterview?.('notes');
+					break;
+				case 'handoutMaster':
+					onentermasterview?.('handout');
+					break;
+				case 'selectionPane':
+					onselectionpane();
+					break;
+				case 'eyedropper':
+					void pickEyedropperFill(editor);
+					break;
+				case 'zoomToFit':
+					onzoomfit();
+					break;
 			}
 		}
 	}

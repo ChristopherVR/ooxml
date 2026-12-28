@@ -12,24 +12,43 @@
 	 * handles / rotate knob do, so a click on empty box interior still reaches
 	 * the element beneath and drives a move gesture.
 	 */
-	import { attachRotateHandlePlacement, getResizeHandleHitAreaStyle, getSelectionOutlineColor, RESIZE_HANDLE_GEOMETRY, RESIZE_HANDLES, ROTATE_STEM_PX } from 'ooxml-ui/pptx';
+	import {
+		attachRotateHandlePlacement,
+		getResizeHandleHitAreaStyle,
+		getSelectionOutlineColor,
+		RESIZE_HANDLE_GEOMETRY,
+		RESIZE_HANDLES,
+		ROTATE_STEM_PX,
+	} from 'ooxml-ui/pptx';
 	import type { ResizeHandleId } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { DEFAULT_SELECTION_INTERACTIVITY } from '../editor/editor-selection-interactivity';
-	import type { SelectionOverlayProps } from './props';
 	import { styleToString } from '../style';
+	import type { SelectionOverlayProps } from './props';
 	import { selectionControlArtwork } from './selection-control-artwork';
 
-	const { box, scale, snapLines, editing = false, selectionCount = 1, marquee = null, interactivity = DEFAULT_SELECTION_INTERACTIVITY, onhandlepointerdown, onrotatepointerdown, onadjustpointerdown }:
-		SelectionOverlayProps = $props();
+	const {
+		box,
+		scale,
+		snapLines,
+		editing = false,
+		selectionCount = 1,
+		marquee = null,
+		interactivity = DEFAULT_SELECTION_INTERACTIVITY,
+		onhandlepointerdown,
+		onrotatepointerdown,
+		onadjustpointerdown,
+	}: SelectionOverlayProps = $props();
 
 	const t = useTranslator();
 	const rotateArtwork = selectionControlArtwork();
 	const outlineColor = getSelectionOutlineColor('var(--pptx-ring, #6366f1)');
-	const placeRotate = (button: HTMLElement) => ({ destroy: attachRotateHandlePlacement(button, {
-		stem: button.parentElement?.querySelector('[data-pptx-rotate-stem]'),
-	}) });
+	const placeRotate = (button: HTMLElement) => ({
+		destroy: attachRotateHandlePlacement(button, {
+			stem: button.parentElement?.querySelector('[data-pptx-rotate-stem]'),
+		}),
+	});
 
 	// Lock verdicts arrive decided (see `editor-selection-interactivity`); this
 	// component only chooses what to paint. A `noResize` shape draws no resize
@@ -67,70 +86,108 @@
 	shape's body, so the editor has to recognise a double-tap that landed on
 	them (see `editor-controller`.`onStageDblClick`).
 -->
-<div
-	class="pptx-svelte-editor-overlay"
-	class:is-editing={editing}
-	data-pptx-selection-overlay
->
+<div class="pptx-svelte-editor-overlay" class:is-editing={editing} data-pptx-selection-overlay>
 	<!-- Rendered even while `editing` is true (PowerPoint keeps a text box's
 	     handles live and draggable mid-edit): `.pptx-svelte-sel-box` and this
 	     host are both `pointer-events: none`, so only the handle hit regions
 	     (pointer-events: auto) can intercept a click, leaving caret
 	     placement in the text underneath unaffected. -->
 	{#if box}
-		<div class="pptx-svelte-sel-box" style={boxStyle} style:border-color={outlineColor}
+		<div
+			class="pptx-svelte-sel-box"
+			style={boxStyle}
+			style:border-color={outlineColor}
 			style:--pptx-selection-width={`${box.width * scale}px`}
-			style:--pptx-selection-height={`${box.height * scale}px`}>
-			{#if showRotate}<div
-				data-pptx-rotate-stem
-				class="pptx-svelte-rotate-stem"
-				style={`height:${ROTATE_STEM_PX}px;top:${-ROTATE_STEM_PX}px;background:${outlineColor}`}
-			></div>
-			<button
-				use:placeRotate
-				data-pptx-handle-kind="rotate"
-				type="button"
-				class="pptx-svelte-rotate-knob"
-				style={styleToString({ ...rotateArtwork.frame, top: `${-ROTATE_STEM_PX}px` })}
-				aria-label={t('pptx.selectionOverlay.rotate')}
-				data-pptx-compact
-				onpointerdown={onrotatepointerdown}
-			><span data-pptx-handle-artwork aria-hidden="true" class="pptx-svelte-control-artwork" style={styleToString(rotateArtwork.artwork)}></span></button>{/if}
-			{#each adjust as descriptor (descriptor.key)}<button
-				type="button"
-				class="pptx-svelte-adjust-handle"
-				style={`left:${descriptor.left * scale}px;top:${descriptor.top * scale}px;cursor:${descriptor.cursor}`}
-				data-pptx-adjust-handle
-				data-pptx-adjust-key={descriptor.key}
-				data-pptx-handle-kind="adjust"
-				aria-label={t('pptx.selectionOverlay.adjust')}
-				data-pptx-compact
-				onpointerdown={(event) => onadjustpointerdown?.(event, descriptor)}
-			></button>{/each}
-			{#if showResize}{#each RESIZE_HANDLES as handle (handle)}
-				{@const controlArtwork = selectionControlArtwork(handle)}
+			style:--pptx-selection-height={`${box.height * scale}px`}
+		>
+			{#if showRotate}
+				<div
+					data-pptx-rotate-stem
+					class="pptx-svelte-rotate-stem"
+					style={`height:${ROTATE_STEM_PX}px;top:${-ROTATE_STEM_PX}px;background:${outlineColor}`}
+				></div>
+				<button
+					use:placeRotate
+					data-pptx-handle-kind="rotate"
+					type="button"
+					class="pptx-svelte-rotate-knob"
+					style={styleToString({ ...rotateArtwork.frame, top: `${-ROTATE_STEM_PX}px` })}
+					aria-label={t('pptx.selectionOverlay.rotate')}
+					data-pptx-compact
+					onpointerdown={onrotatepointerdown}
+				>
+					<span
+						data-pptx-handle-artwork
+						aria-hidden="true"
+						class="pptx-svelte-control-artwork"
+						style={styleToString(rotateArtwork.artwork)}
+					></span>
+				</button>
+			{/if}
+			{#each adjust as descriptor (descriptor.key)}
 				<button
 					type="button"
-					class="pptx-svelte-sel-handle"
-					style={styleToString({ ...controlArtwork.frame, left: `${RESIZE_HANDLE_GEOMETRY[handle].fx * 100}%`, top: `${RESIZE_HANDLE_GEOMETRY[handle].fy * 100}%`, cursor: RESIZE_HANDLE_GEOMETRY[handle].cursor })}
-					data-handle={handle}
-					data-pptx-handle-kind="resize"
-					aria-label={t('pptx.selectionOverlay.resize', { handle })}
+					class="pptx-svelte-adjust-handle"
+					style={`left:${descriptor.left * scale}px;top:${descriptor.top * scale}px;cursor:${descriptor.cursor}`}
+					data-pptx-adjust-handle
+					data-pptx-adjust-key={descriptor.key}
+					data-pptx-handle-kind="adjust"
+					aria-label={t('pptx.selectionOverlay.adjust')}
 					data-pptx-compact
-					onpointerdown={(event) => onhandlepointerdown(handle, event)}
-					><span data-pptx-handle-hit style={styleToString(getResizeHandleHitAreaStyle(handle))}></span><span data-pptx-handle-artwork aria-hidden="true" class="pptx-svelte-control-artwork" style={styleToString(controlArtwork.artwork)}></span></button>
-			{/each}{/if}
+					onpointerdown={(event) => onadjustpointerdown?.(event, descriptor)}
+				></button>
+			{/each}
+			{#if showResize}
+				{#each RESIZE_HANDLES as handle (handle)}
+					{@const controlArtwork = selectionControlArtwork(handle)}
+					<button
+						type="button"
+						class="pptx-svelte-sel-handle"
+						style={styleToString({
+							...controlArtwork.frame,
+							left: `${RESIZE_HANDLE_GEOMETRY[handle].fx * 100}%`,
+							top: `${RESIZE_HANDLE_GEOMETRY[handle].fy * 100}%`,
+							cursor: RESIZE_HANDLE_GEOMETRY[handle].cursor,
+						})}
+						data-handle={handle}
+						data-pptx-handle-kind="resize"
+						aria-label={t('pptx.selectionOverlay.resize', { handle })}
+						data-pptx-compact
+						onpointerdown={(event) => onhandlepointerdown(handle, event)}
+					>
+						<span
+							data-pptx-handle-hit
+							style={styleToString(getResizeHandleHitAreaStyle(handle))}
+						></span
+						><span
+							data-pptx-handle-artwork
+							aria-hidden="true"
+							class="pptx-svelte-control-artwork"
+							style={styleToString(controlArtwork.artwork)}
+						></span>
+					</button>
+				{/each}
+			{/if}
 		</div>
 	{/if}
 	{#if marquee}
-		<div class="pptx-svelte-marquee" style={`left:${Math.min(marquee.startX, marquee.currentX) * scale}px;top:${Math.min(marquee.startY, marquee.currentY) * scale}px;width:${Math.abs(marquee.currentX - marquee.startX) * scale}px;height:${Math.abs(marquee.currentY - marquee.startY) * scale}px`}></div>
+		<div
+			class="pptx-svelte-marquee"
+			style={`left:${Math.min(marquee.startX, marquee.currentX) * scale}px;top:${Math.min(marquee.startY, marquee.currentY) * scale}px;width:${Math.abs(marquee.currentX - marquee.startX) * scale}px;height:${Math.abs(marquee.currentY - marquee.startY) * scale}px`}
+		></div>
 	{/if}
 	<div class="pptx-svelte-snap-layer">
 		{#each snapLines as line, i (i)}
 			{#if line.axis === 'v'}
-				<div class="pptx-svelte-snap-line pptx-svelte-snap-v" style={`left:${line.position * scale}px`}></div>
+				<div
+					class="pptx-svelte-snap-line pptx-svelte-snap-v"
+					style={`left:${line.position * scale}px`}
+				></div>
 			{:else}
-				<div class="pptx-svelte-snap-line pptx-svelte-snap-h" style={`top:${line.position * scale}px`}></div>
+				<div
+					class="pptx-svelte-snap-line pptx-svelte-snap-h"
+					style={`top:${line.position * scale}px`}
+				></div>
 			{/if}
 		{/each}
 	</div>
@@ -248,7 +305,11 @@
 		position: absolute;
 		box-sizing: border-box;
 		border: 1px solid var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 14%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 14%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-snap-line {

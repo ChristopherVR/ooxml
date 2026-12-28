@@ -6,7 +6,6 @@
 	 * dialogs: gestures that need a dialog raise a building-block request instead.
 	 */
 	import { themeToCssVars } from 'ooxml-ui/pptx';
-	import type { ViewerTheme } from '../viewer/types';
 
 	import CollaborationCursors from '../viewer/collab/components/CollaborationCursors.svelte';
 	import RemoteSelectionOverlay from '../viewer/collab/components/RemoteSelectionOverlay.svelte';
@@ -16,10 +15,15 @@
 	import { createEditCommits } from '../viewer/components/viewer-body-commits';
 	import ViewerGlobalStyles from '../viewer/components/ViewerGlobalStyles.svelte';
 	import { styleToString } from '../viewer/style';
+	import type { ViewerTheme } from '../viewer/types';
 	import { viewportClientSize } from '../viewer/viewport-client-size';
 	import type { ViewerBuildingBlocks } from './types';
 
-	const { blocks, theme, class: className = '' }: {
+	const {
+		blocks,
+		theme,
+		class: className = '',
+	}: {
 		blocks: ViewerBuildingBlocks;
 		/** A viewer theme, as `PowerPointViewer`'s `theme`; unset inherits the host's tokens. */
 		theme?: ViewerTheme | undefined;
@@ -53,7 +57,11 @@
 >
 	<EditorChromeStyle />
 	<ViewerGlobalStyles />
-	<div class="pptx-svelte-blocks-viewport" data-pptx-viewport use:viewportClientSize={blocks.canvas.setViewportSize}>
+	<div
+		class="pptx-svelte-blocks-viewport"
+		data-pptx-viewport
+		use:viewportClientSize={blocks.canvas.setViewportSize}
+	>
 		{#if vs.loader.error}<p role="alert">{vs.loader.error}</p>{/if}
 		<SlideCanvas
 			slide={vs.packageDisplaySlides?.[vs.viewer.current] ?? vs.activeSlide}

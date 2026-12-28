@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { buildLayoutPreviewGeometry, cssPaint, isCurrentLayout } from 'ooxml-ui/pptx';
 	/**
 	 * LayoutGalleryMenu: the grid of layout thumbnails shared by the New Slide
 	 * and Layout menus. Svelte port of React's `toolbar/LayoutGalleryMenu.tsx`.
@@ -7,7 +8,6 @@
 	 * enough to tell "Title and Content" from "Two Content" in a themed deck.
 	 */
 	import type { PptxLayoutOption, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
-	import { buildLayoutPreviewGeometry, cssPaint, isCurrentLayout } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../../i18n/context';
 	import SlideStage from '../../SlideStage.svelte';
@@ -69,9 +69,11 @@
 				class="pptx-svelte-lgal-tile"
 				class:pptx-svelte-lgal-current={tile.current}
 				aria-current={tile.current ? 'true' : undefined}
-				title={tile.current
-					? `${tile.layout.name} (${t('pptx.layoutGallery.current')})`
-					: tile.layout.name}
+				title={
+					tile.current
+						? `${tile.layout.name} (${t('pptx.layoutGallery.current')})`
+						: tile.layout.name
+				}
 				onclick={() => onselect(tile.layout)}
 			>
 				<div
@@ -152,7 +154,11 @@
 
 	.pptx-svelte-lgal-current {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 12%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 12%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-lgal-thumb {
@@ -173,8 +179,16 @@
 	.pptx-svelte-lgal-frame {
 		position: absolute;
 		border-style: dashed;
-		border-color: color-mix(in srgb, var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 70%, transparent);
-		background: color-mix(in srgb, var(--pptx-background, var(--office-background, #ffffff)) 20%, transparent);
+		border-color: color-mix(
+			in srgb,
+			var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)) 70%,
+			transparent
+		);
+		background: color-mix(
+			in srgb,
+			var(--pptx-background, var(--office-background, #ffffff)) 20%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-lgal-name {

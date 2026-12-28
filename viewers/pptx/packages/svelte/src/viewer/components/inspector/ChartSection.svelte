@@ -1,26 +1,4 @@
 <script lang="ts">
-	/**
-	 * ChartSection: the chart inspector body, mirroring React's
-	 * `inspector/ChartDataPanel.tsx` composition.
-	 *
-	 * Order matches React: type + title + display toggles, then the
-	 * spreadsheet-style {@link ChartDataSheet}, then per-series styling, axes,
-	 * {@link ChartErrorBarSection}, and the advanced disclosures.
-	 *
-	 * The old comma-joined "series values" text input is kept alongside the grid
-	 * because it remains the fastest way to paste a whole row; the grid is what
-	 * makes a single cell editable without retyping the rest.
-	 */
-	import type {
-		ChartPptxElement,
-		PptxChartAxisFormatting,
-		PptxChartData,
-		PptxChartErrBars,
-		PptxChartMarkerSymbol,
-		PptxChartSeries,
-		PptxChartTrendline,
-	} from 'pptx-viewer-core';
-	import { setChartDataPointMarker } from 'pptx-viewer-core';
 	import type { ChartTypeSelectValue } from 'ooxml-ui/pptx';
 	import {
 		chartDataLabelsTogglePatch,
@@ -44,6 +22,28 @@
 		surfaceWireframePatch,
 		SURFACE_WIREFRAME_OPTIONS,
 	} from 'ooxml-ui/pptx';
+	/**
+	 * ChartSection: the chart inspector body, mirroring React's
+	 * `inspector/ChartDataPanel.tsx` composition.
+	 *
+	 * Order matches React: type + title + display toggles, then the
+	 * spreadsheet-style {@link ChartDataSheet}, then per-series styling, axes,
+	 * {@link ChartErrorBarSection}, and the advanced disclosures.
+	 *
+	 * The old comma-joined "series values" text input is kept alongside the grid
+	 * because it remains the fastest way to paste a whole row; the grid is what
+	 * makes a single cell editable without retyping the rest.
+	 */
+	import type {
+		ChartPptxElement,
+		PptxChartAxisFormatting,
+		PptxChartData,
+		PptxChartErrBars,
+		PptxChartMarkerSymbol,
+		PptxChartSeries,
+		PptxChartTrendline,
+	} from 'pptx-viewer-core';
+	import { setChartDataPointMarker } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -122,7 +122,9 @@
 	}
 	function axisPatch(index: number, next: Partial<PptxChartAxisFormatting>): void {
 		if (data) {
-			patch({ axes: (data.axes ?? []).map((axis, i) => (i === index ? { ...axis, ...next } : axis)) });
+			patch({
+				axes: (data.axes ?? []).map((axis, i) => (i === index ? { ...axis, ...next } : axis)),
+			});
 		}
 	}
 	/** Set or clear one series' error bars (core stores them as a 1-item array). */
@@ -203,38 +205,250 @@
 	}
 </script>
 
-{#if data}<div class="section">
-	<label>{t('pptx.chart.title')}<input aria-label={t('pptx.chart.title')} value={data.title ?? ''} oninput={(event) => patch({ ...collapseChartTitleRunsForEdit(data, event.currentTarget.value), style: { ...data.style, hasTitle: Boolean(event.currentTarget.value) } })} /></label>
-	<label>{t('pptx.chart.type')}<pptx-ui-select aria-label={t('pptx.chart.type')} value={displayedType} onchange={(event) => onTypeChange(event.currentTarget.value as ChartTypeSelectValue)}>{#each chartTypes as type}<option value={type}>{schemaLabel(CHART_TYPE_LABEL_KEYS, type, t)}</option>{/each}</pptx-ui-select></label>
-	{#if GROUPING_SUPPORTED_TYPES.has(data.chartType)}<label>{t('pptx.chart.grouping')}<pptx-ui-select aria-label={t('pptx.chart.grouping')} value={data.grouping ?? 'clustered'} onchange={(event) => patch({ grouping: event.currentTarget.value as PptxChartData['grouping'] })}>{#each GROUPING_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}</pptx-ui-select></label>{/if}
-	<div class="checks"><label><pptx-ui-checkbox checked={data.style?.hasLegend ?? false} onchange={(event) => patch({ style: { ...data.style, hasLegend: event.currentTarget.checked } })} ></pptx-ui-checkbox>{t('pptx.chart.showLegend')}</label><label><pptx-ui-checkbox checked={data.style?.hasDataLabels ?? false} onchange={(event) => patch({ style: { ...data.style, ...chartDataLabelsTogglePatch(data.style, event.currentTarget.checked) } })} ></pptx-ui-checkbox>{t('pptx.chart.showDataLabels')}</label><label><pptx-ui-checkbox checked={data.style?.hasGridlines ?? false} onchange={(event) => patch({ style: { ...data.style, hasGridlines: event.currentTarget.checked } })} ></pptx-ui-checkbox>{t('pptx.chart.showGridlines')}</label>
-		{#if data.chartType === 'bar3D'}
-			<label>{t('pptx.chart.bar3DShapeLabel')}<pptx-ui-select aria-label={t('pptx.chart.bar3DShapeLabel')} data-testid="pptx-chart-bar3d-shape" value={data.barShape ?? 'box'} onchange={(event) => onBar3DShapeChange(event.currentTarget.value)}>{#each BAR3D_SHAPE_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}</pptx-ui-select></label>
+{#if data}
+	<div class="section">
+		<label>
+			{t('pptx.chart.title')}<input
+				aria-label={t('pptx.chart.title')}
+				value={data.title ?? ''}
+				oninput={(event) =>
+					patch({
+						...collapseChartTitleRunsForEdit(data, event.currentTarget.value),
+						style: { ...data.style, hasTitle: Boolean(event.currentTarget.value) },
+					})
+				}
+			/>
+		</label>
+		<label>
+			{t('pptx.chart.type')}<pptx-ui-select
+				aria-label={t('pptx.chart.type')}
+				value={displayedType}
+				onchange={(event) => onTypeChange(event.currentTarget.value as ChartTypeSelectValue)}
+			>
+				{#each chartTypes as type}
+					<option value={type}>{schemaLabel(CHART_TYPE_LABEL_KEYS, type, t)}</option>
+				{/each}
+			</pptx-ui-select>
+		</label>
+		{#if GROUPING_SUPPORTED_TYPES.has(data.chartType)}
+			<label>
+				{t('pptx.chart.grouping')}<pptx-ui-select
+					aria-label={t('pptx.chart.grouping')}
+					value={data.grouping ?? 'clustered'}
+					onchange={(event) =>
+						patch({ grouping: event.currentTarget.value as PptxChartData['grouping'] })
+					}
+				>
+					{#each GROUPING_OPTIONS as option (option.value)}
+						<option value={option.value}>{t(option.labelKey)}</option>
+					{/each}
+				</pptx-ui-select>
+			</label>
 		{/if}
-		{#if data.chartType === 'radar'}
-			<label>{t('pptx.chart.radarStyleLabel')}<pptx-ui-select aria-label={t('pptx.chart.radarStyleLabel')} data-testid="pptx-chart-radar-style" value={data.radarStyle ?? 'standard'} onchange={(event) => onRadarStyleChange(event.currentTarget.value)}>{#each RADAR_STYLE_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}</pptx-ui-select></label>
+		<div class="checks">
+			<label>
+				<pptx-ui-checkbox
+					checked={data.style?.hasLegend ?? false}
+					onchange={(event) =>
+						patch({ style: { ...data.style, hasLegend: event.currentTarget.checked } })
+					}
+				></pptx-ui-checkbox
+				>{t('pptx.chart.showLegend')}
+			</label><label>
+				<pptx-ui-checkbox
+					checked={data.style?.hasDataLabels ?? false}
+					onchange={(event) =>
+						patch({
+							style: {
+								...data.style,
+								...chartDataLabelsTogglePatch(data.style, event.currentTarget.checked),
+							},
+						})
+					}
+				></pptx-ui-checkbox
+				>{t('pptx.chart.showDataLabels')}
+			</label><label>
+				<pptx-ui-checkbox
+					checked={data.style?.hasGridlines ?? false}
+					onchange={(event) =>
+						patch({ style: { ...data.style, hasGridlines: event.currentTarget.checked } })
+					}
+				></pptx-ui-checkbox
+				>{t('pptx.chart.showGridlines')}
+			</label>
+			{#if data.chartType === 'bar3D'}
+				<label>
+					{t('pptx.chart.bar3DShapeLabel')}<pptx-ui-select
+						aria-label={t('pptx.chart.bar3DShapeLabel')}
+						data-testid="pptx-chart-bar3d-shape"
+						value={data.barShape ?? 'box'}
+						onchange={(event) => onBar3DShapeChange(event.currentTarget.value)}
+					>
+						{#each BAR3D_SHAPE_OPTIONS as option (option.value)}
+							<option value={option.value}>{t(option.labelKey)}</option>
+						{/each}
+					</pptx-ui-select>
+				</label>
+			{/if}
+			{#if data.chartType === 'radar'}
+				<label>
+					{t('pptx.chart.radarStyleLabel')}<pptx-ui-select
+						aria-label={t('pptx.chart.radarStyleLabel')}
+						data-testid="pptx-chart-radar-style"
+						value={data.radarStyle ?? 'standard'}
+						onchange={(event) => onRadarStyleChange(event.currentTarget.value)}
+					>
+						{#each RADAR_STYLE_OPTIONS as option (option.value)}
+							<option value={option.value}>{t(option.labelKey)}</option>
+						{/each}
+					</pptx-ui-select>
+				</label>
+			{/if}
+			{#if data.chartType === 'surface'}
+				<label>
+					{t('pptx.chart.surfaceWireframeLabel')}<pptx-ui-select
+						aria-label={t('pptx.chart.surfaceWireframeLabel')}
+						data-testid="pptx-chart-surface-wireframe"
+						value={data.wireframe ? 'true' : 'false'}
+						onchange={(event) => onSurfaceWireframeChange(event.currentTarget.value)}
+					>
+						{#each SURFACE_WIREFRAME_OPTIONS as option (option.value)}
+							<option value={option.value}>{t(option.labelKey)}</option>
+						{/each}
+					</pptx-ui-select>
+				</label>
+			{/if}
+		</div>
+		<ChartDataSheet {data} {canEdit} onreplace={replace} />
+		<h5>{t('pptx.chart.series')}</h5>
+		{#each shown as series, index}
+			<fieldset>
+				<input
+					aria-label={t('pptx.chart.seriesName')}
+					value={series.name}
+					oninput={(event) => seriesPatch(index, { name: event.currentTarget.value })}
+				/><input
+					aria-label={t('pptx.chart.seriesValues')}
+					value={series.values.join(', ')}
+					onchange={(event) =>
+						seriesPatch(index, {
+							values: event.currentTarget.value.split(',').map(Number).filter(Number.isFinite),
+						})
+					}
+				/><input
+					type="color"
+					aria-label={t('pptx.chart.seriesColor', { name: series.name })}
+					value={series.color ?? '#4472c4'}
+					onchange={(event) => seriesColorPatch(index, event.currentTarget.value)}
+				/>{#if seriesColorClearState(series, canEdit).visible}
+					<button
+						type="button"
+						class="clear-series-color"
+						title={t('pptx.chart.clearSeriesColor')}
+						aria-label={t('pptx.chart.clearSeriesColor')}
+						onclick={() => seriesPatch(index, { color: undefined })}
+					>
+						×
+					</button>
+				{/if}
+			</fieldset>
+		{/each}
+		<ChartFilteredSeriesOptions
+			chartData={data}
+			{canEdit}
+			onhideseries={hideSeries}
+			onrestoreseries={restoreSeries}
+			onsetdatalabelsrangecache={setLabelsRangeCache}
+		/>
+		<ChartTrendlineSection {data} {canEdit} onsettrendline={setTrendline} />
+		{#if chart}
+			<ChartPointMarkerSection
+				{editor}
+				element={chart}
+				{canEdit}
+				onsetpointmarker={setPointMarker}
+			/>
 		{/if}
-		{#if data.chartType === 'surface'}
-			<label>{t('pptx.chart.surfaceWireframeLabel')}<pptx-ui-select aria-label={t('pptx.chart.surfaceWireframeLabel')} data-testid="pptx-chart-surface-wireframe" value={data.wireframe ? 'true' : 'false'} onchange={(event) => onSurfaceWireframeChange(event.currentTarget.value)}>{#each SURFACE_WIREFRAME_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}</pptx-ui-select></label>
-		{/if}
+		<h5>{t('pptx.chart.axes')}</h5>
+		{#each data.axes ?? [] as axis, index}
+			<fieldset>
+				<input
+					aria-label={t('pptx.chart.axisTitlePlaceholder')}
+					placeholder={t('pptx.chart.axisTitlePlaceholder')}
+					value={axis.titleText ?? ''}
+					oninput={(event) => axisPatch(index, { titleText: event.currentTarget.value })}
+				/><input
+					type="number"
+					aria-label={t('pptx.chart.min')}
+					placeholder={t('pptx.chart.min')}
+					value={axis.min ?? ''}
+					onchange={(event) =>
+						axisPatch(index, {
+							min: event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value),
+						})
+					}
+				/><input
+					type="number"
+					aria-label={t('pptx.chart.max')}
+					placeholder={t('pptx.chart.max')}
+					value={axis.max ?? ''}
+					onchange={(event) =>
+						axisPatch(index, {
+							max: event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value),
+						})
+					}
+				/>
+			</fieldset>
+		{/each}
+		<ChartErrorBarSection {data} {canEdit} onseterrorbars={setErrorBars} />
+		<ChartAxisFormatSection {data} {canEdit} onpatch={patch} />
+		<ChartLabelsAxesSection {editor} {data} onpatch={patch} />
+		<ChartAdvancedSection {editor} {data} onpatch={patch} />
+		<ChartUserShapeSection {data} {canEdit} onpatch={patch} />
 	</div>
-	<ChartDataSheet {data} {canEdit} onreplace={replace} />
-	<h5>{t('pptx.chart.series')}</h5>{#each shown as series, index}<fieldset><input aria-label={t('pptx.chart.seriesName')} value={series.name} oninput={(event) => seriesPatch(index, { name: event.currentTarget.value })} /><input aria-label={t('pptx.chart.seriesValues')} value={series.values.join(', ')} onchange={(event) => seriesPatch(index, { values: event.currentTarget.value.split(',').map(Number).filter(Number.isFinite) })} /><input type="color" aria-label={t('pptx.chart.seriesColor', { name: series.name })} value={series.color ?? '#4472c4'} onchange={(event) => seriesColorPatch(index, event.currentTarget.value)} />{#if seriesColorClearState(series, canEdit).visible}<button type="button" class="clear-series-color" title={t('pptx.chart.clearSeriesColor')} aria-label={t('pptx.chart.clearSeriesColor')} onclick={() => seriesPatch(index, { color: undefined })}>×</button>{/if}</fieldset>{/each}
-	<ChartFilteredSeriesOptions
-		chartData={data}
-		{canEdit}
-		onhideseries={hideSeries}
-		onrestoreseries={restoreSeries}
-		onsetdatalabelsrangecache={setLabelsRangeCache}
-	/>
-	<ChartTrendlineSection {data} {canEdit} onsettrendline={setTrendline} />
-	{#if chart}<ChartPointMarkerSection {editor} element={chart} {canEdit} onsetpointmarker={setPointMarker} />{/if}
-	<h5>{t('pptx.chart.axes')}</h5>{#each data.axes ?? [] as axis, index}<fieldset><input aria-label={t('pptx.chart.axisTitlePlaceholder')} placeholder={t('pptx.chart.axisTitlePlaceholder')} value={axis.titleText ?? ''} oninput={(event) => axisPatch(index, { titleText: event.currentTarget.value })} /><input type="number" aria-label={t('pptx.chart.min')} placeholder={t('pptx.chart.min')} value={axis.min ?? ''} onchange={(event) => axisPatch(index, { min: event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value) })} /><input type="number" aria-label={t('pptx.chart.max')} placeholder={t('pptx.chart.max')} value={axis.max ?? ''} onchange={(event) => axisPatch(index, { max: event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value) })} /></fieldset>{/each}
-	<ChartErrorBarSection {data} {canEdit} onseterrorbars={setErrorBars} />
-	<ChartAxisFormatSection {data} {canEdit} onpatch={patch} />
-	<ChartLabelsAxesSection {editor} {data} onpatch={patch} />
-	<ChartAdvancedSection {editor} {data} onpatch={patch} />
-	<ChartUserShapeSection {data} {canEdit} onpatch={patch} />
-</div>{/if}
+{/if}
 
-<style>.section{display:grid;gap:8px}label{display:grid;gap:3px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px}input,select{min-width:0;height:26px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:5px;background:var(--pptx-background, var(--office-background, #ffffff));color:inherit}.checks{display:grid;grid-template-columns:1fr 1fr;gap:5px}.checks label{display:flex;align-items:center}h5{margin:6px 0 0;font-size:10px;text-transform:uppercase}fieldset{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0;padding:7px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px}</style>
+<style>
+	.section {
+		display: grid;
+		gap: 8px;
+	}
+	label {
+		display: grid;
+		gap: 3px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 10px;
+	}
+	input,
+	select {
+		min-width: 0;
+		height: 26px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		background: var(--pptx-background, var(--office-background, #ffffff));
+		color: inherit;
+	}
+	.checks {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 5px;
+	}
+	.checks label {
+		display: flex;
+		align-items: center;
+	}
+	h5 {
+		margin: 6px 0 0;
+		font-size: 10px;
+		text-transform: uppercase;
+	}
+	fieldset {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 5px;
+		margin: 0;
+		padding: 7px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+	}
+</style>

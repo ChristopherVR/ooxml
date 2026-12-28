@@ -6,10 +6,10 @@
 	 * composition bag.
 	 */
 	import { isActionHidden } from 'ooxml-ui/pptx';
-	import { controllerState } from '../state/controller-state';
 	import type { CollaborationConfig, ToolbarActionId } from 'ooxml-ui/pptx';
 
 	import CollaborationStatusIndicator from '../collab/components/CollaborationStatusIndicator.svelte';
+	import { controllerState } from '../state/controller-state';
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import StatusBar from './StatusBar.svelte';
@@ -44,42 +44,52 @@
 	/>
 {/snippet}
 {#if regionRenderer}
-	<div class="pptx-svelte-status-region" data-pptx-chrome="status-bar"><ViewerRegion region="statusBar" renderer={regionRenderer} /></div>
+	<div class="pptx-svelte-status-region" data-pptx-chrome="status-bar">
+		<ViewerRegion region="statusBar" renderer={regionRenderer} />
+	</div>
 {:else}
-<StatusBar
-	current={viewer.current}
-	total={viewer.slideCount}
-	zoomPercent={vm.effectivePercent}
-	isDirty={editor.dirty}
-	autosaveStatus={vm.autosaveActive ? autosaveCtl.status : undefined}
-	lastSavedAt={autosaveCtl.lastSavedAt}
-	saveProgress={saveProgress.current}
-	fontProgress={loader.fontProgress}
-	showNotes={showNotes && loader.slides.length > 0 && !isActionHidden('notes', hiddenActions)}
-	hideZoom={isActionHidden('zoom', hiddenActions)}
-	hideFullscreen={isActionHidden('fullscreen', hiddenActions)}
-	notesExpanded={vm.notesExpanded}
-	isFullscreen={viewer.isFullscreen}
-	slideSorterActive={parityUi.slideSorterOpen}
-	onzoomin={() => viewer.zoomIn(vm.effectivePercent)}
-	onzoomout={() => viewer.zoomOut(vm.effectivePercent)}
-	onzoomfit={() => viewer.zoomToFit()}
-	onfullscreen={vm.onFullscreenToggle}
-	onnotestoggle={vm.onNotesToggle}
-	onnormal={() => {
-		if (viewer.isFullscreen) {
-			vm.onFullscreenToggle();
+	<StatusBar
+		current={viewer.current}
+		total={viewer.slideCount}
+		zoomPercent={vm.effectivePercent}
+		isDirty={editor.dirty}
+		autosaveStatus={vm.autosaveActive ? autosaveCtl.status : undefined}
+		lastSavedAt={autosaveCtl.lastSavedAt}
+		saveProgress={saveProgress.current}
+		fontProgress={loader.fontProgress}
+		showNotes={showNotes && loader.slides.length > 0 && !isActionHidden('notes', hiddenActions)}
+		hideZoom={isActionHidden('zoom', hiddenActions)}
+		hideFullscreen={isActionHidden('fullscreen', hiddenActions)}
+		notesExpanded={vm.notesExpanded}
+		isFullscreen={viewer.isFullscreen}
+		slideSorterActive={parityUi.slideSorterOpen}
+		onzoomin={() => viewer.zoomIn(vm.effectivePercent)}
+		onzoomout={() => viewer.zoomOut(vm.effectivePercent)}
+		onzoomfit={() => viewer.zoomToFit()}
+		onfullscreen={vm.onFullscreenToggle}
+		onnotestoggle={vm.onNotesToggle}
+		onnormal={() => {
+			if (viewer.isFullscreen) {
+				vm.onFullscreenToggle();
+			}
+			parityUi.slideSorterOpen = false;
+			parityUi.readingViewOpen = false;
+			parityUi.outlineViewOpen = false;
+			parityUi.notesPageOpen = false;
+		}}
+		onslidesorter={() => (parityUi.slideSorterOpen = true)}
+		collaborationSlot={
+			(collab.active || collab.failure) && customization.isDialogAvailable('share')
+				? collabStatus
+				: undefined
 		}
-		parityUi.slideSorterOpen = false;
-		parityUi.readingViewOpen = false;
-		parityUi.outlineViewOpen = false;
-		parityUi.notesPageOpen = false;
-	}}
-	onslidesorter={() => (parityUi.slideSorterOpen = true)}
-	collaborationSlot={(collab.active || collab.failure) && customization.isDialogAvailable('share') ? collabStatus : undefined}
-/>
+	/>
 {/if}
 
 <style>
-	.pptx-svelte-status-region { display: flex; flex: none; min-height: 24px; }
+	.pptx-svelte-status-region {
+		display: flex;
+		flex: none;
+		min-height: 24px;
+	}
 </style>

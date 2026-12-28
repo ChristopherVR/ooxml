@@ -1,16 +1,4 @@
 <script lang="ts">
-	/**
-	 * ShapeFillSection: the Format pane's Fill section. The fill kind,
-	 * transparency, gradient presets, type, direction and angle and picture
-	 * tiling and stretch offsets are the shared
-	 * fill descriptors drawn by {@link InspectorFields}; the solid colour, the
-	 * gradient stops ({@link GradientPanel}), the pattern swatches
-	 * ({@link PatternFillPanel}) and the picture source are what
-	 * `resolveShapeFillView` asks for, and their events are the shared
-	 * `shapeFillPatch` actions. The solid colour picker previews every shade of
-	 * a drag and commits it as one undo step (`live-color.ts`).
-	 */
-	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 	import {
 		fillColorOf,
@@ -24,13 +12,25 @@
 		shapeFillStyleOf,
 		shapeStyleTarget,
 	} from 'ooxml-ui/pptx';
+	/**
+	 * ShapeFillSection: the Format pane's Fill section. The fill kind,
+	 * transparency, gradient presets, type, direction and angle and picture
+	 * tiling and stretch offsets are the shared
+	 * fill descriptors drawn by {@link InspectorFields}; the solid colour, the
+	 * gradient stops ({@link GradientPanel}), the pattern swatches
+	 * ({@link PatternFillPanel}) and the picture source are what
+	 * `resolveShapeFillView` asks for, and their events are the shared
+	 * `shapeFillPatch` actions. The solid colour picker previews every shade of
+	 * a drag and commits it as one undo step (`live-color.ts`).
+	 */
+	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
-	import GradientPanel from './GradientPanel.svelte';
-	import InspectorFields from './InspectorFields.svelte';
 	import { getLinkedContentGetter } from '../../state/linked-content';
 	import { getMixedControls } from '../../state/mixed-controls';
+	import GradientPanel from './GradientPanel.svelte';
+	import InspectorFields from './InspectorFields.svelte';
 	import { liveColorEvents, liveElementColor } from './live-color';
 	import PatternFillPanel from './PatternFillPanel.svelte';
 	import RecentColorsRow from './RecentColorsRow.svelte';
@@ -99,7 +99,12 @@
 {#if view.color}
 	<label class="pptx-svelte-inspector-color">
 		<span>{t('pptx.inspector.fill')}</span>
-		<input type="color" {...mixed.look('fillColor')} value={view.color.value} use:liveColorEvents={fillInput} />
+		<input
+			type="color"
+			{...mixed.look('fillColor')}
+			value={view.color.value}
+			use:liveColorEvents={fillInput}
+		/>
 		<ThemeColorSwatchGrid
 			themeColorMap={editor.themeColorMap}
 			selectedRef={mixed.is('fillColor') ? undefined : view.color.colorRef}

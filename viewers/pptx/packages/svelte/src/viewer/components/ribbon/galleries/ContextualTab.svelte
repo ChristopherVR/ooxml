@@ -11,14 +11,14 @@
 
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import ChartSelectionStrip from './ChartSelectionStrip.svelte';
+	import type { ChromeUiState } from '../../../state/chrome-ui.svelte';
+	import { useViewerOptions } from '../../../state/viewer-options-context';
 	import ArrangeExtras from '../home/ArrangeExtras.svelte';
 	import ArrangeHomeStrip from '../home/ArrangeHomeStrip.svelte';
-	import type { ChromeUiState } from '../../../state/chrome-ui.svelte';
+	import ChartSelectionStrip from './ChartSelectionStrip.svelte';
+	import { translatedOr } from './gallery-labels';
 	import PictureSizeStrip from './PictureSizeStrip.svelte';
 	import RibbonGallery from './RibbonGallery.svelte';
-	import { useViewerOptions } from '../../../state/viewer-options-context';
-	import { translatedOr } from './gallery-labels';
 
 	const {
 		tab,
@@ -47,14 +47,18 @@
 		patch: (id, patch) => editor.applyElementPatch(id, patch),
 		loadImage: (path) => editor.getHandler()?.getImageData(path) ?? Promise.resolve(undefined),
 		updateSlides: (update) => editor.commitSlides(update(editor.slides)),
-		altText: chromeUi && ((section) => chromeUi.formatPane.requestFormatPane(section, { focus: true })),
+		altText:
+			chromeUi && ((section) => chromeUi.formatPane.requestFormatPane(section, { focus: true })),
 		selectionPane: onselectionpane,
 	});
 </script>
 
 <div class="pptx-svelte-ctxtab" data-ribbon-contextual-panel={tab}>
 	{#each groups as group (group.group)}
-		<pptx-ui-ribbon-group label={translatedOr(t, group.labelKey, group.label)} data-ribbon-group={group.group}>
+		<pptx-ui-ribbon-group
+			label={translatedOr(t, group.labelKey, group.label)}
+			data-ribbon-group={group.group}
+		>
 			{#each group.galleries as placement (placement.control)}
 				<RibbonGallery {placement} />
 			{/each}
@@ -73,7 +77,10 @@
 				<pptx-ui-contextual-ribbon group={group.group} state={picture}></pptx-ui-contextual-ribbon>
 			{/if}
 			{#if group.pictureStrip}
-				<pptx-ui-picture-ribbon family={group.pictureStrip} state={picture}></pptx-ui-picture-ribbon>
+				<pptx-ui-picture-ribbon
+					family={group.pictureStrip}
+					state={picture}
+				></pptx-ui-picture-ribbon>
 			{/if}
 		</pptx-ui-ribbon-group>
 	{/each}

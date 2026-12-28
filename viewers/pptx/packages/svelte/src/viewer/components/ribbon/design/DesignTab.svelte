@@ -20,6 +20,7 @@
 		FIXED_TAB_GALLERIES,
 		designCommandState,
 	} from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { useDesignerCommand } from '../../../state/designer.svelte';
@@ -63,39 +64,98 @@
 </script>
 
 <div class="pptx-svelte-designtab" role="group" aria-label={t('pptx.ribbon.tab.design')}>
- {#each DESIGN_RIBBON_GROUPS as group (group.id)}
-  <pptx-ui-ribbon-group data-ribbon-group={group.id} label={t(group.labelKey)}>
-   {#each FIXED_TAB_GALLERIES.filter((placement) => placement.control.startsWith(`${group.id}.`)) as placement (placement.control)}
-    <RibbonGallery {placement} oncommand={() => (backgroundOpen = true)} />
-   {/each}
-   {#each DESIGN_RIBBON_COMMANDS.filter((item) => item.id.startsWith(`${group.id}.`)) as command (command.id)}
-    {@const view = designCommandState(command.id, { editable: editor.editable, galleryOpen, editorOpen, designerOpen: designer.isOpen, backgroundOpen, hasSlideSize: Boolean(onslidesize) })}
-    {#if !view.hidden}
-     {#if command.id === 'design.themes.browseThemes'}
-      <div class="pptx-svelte-designtab-menu" bind:this={galleryAnchor} onfocusout={onFocusOut}>
-       <pptx-ui-ribbon-command data-ribbon-control={command.id} label={t(command.labelKey)} title={t(command.titleKey)} icon={command.icon}
-        disabled={view.disabled || undefined} active={view.active || undefined} expanded={String(galleryOpen)} oncommand-request={() => (galleryOpen = !galleryOpen)}></pptx-ui-ribbon-command>
-       {#if galleryOpen}
-        <div class="pptx-svelte-designtab-pop" role="menu" aria-label={t('pptx.themes.gallery.ariaLabel')} use:anchoredPopup={{ anchor: galleryAnchor }}>
-         <DeckThemeMenu theme={editor.theme} disabled={!editor.editable} onpick={(preset) => { galleryOpen = false; void host.applyThemePreset(preset); }} />
-        </div>
-       {/if}
-      </div>
-     {:else}
-      <pptx-ui-ribbon-command data-ribbon-control={command.id} label={t(command.labelKey)} title={t(command.titleKey)} icon={command.icon}
-       disabled={view.disabled || undefined} active={view.active || undefined} expanded={view.expanded === undefined ? undefined : String(view.expanded)}
-       oncommand-request={() => { if (command.id === 'design.themes.editTheme') { toggleThemeEditor(); }
-        else if (command.id === 'design.customize.slideSize') { onslidesize?.(); }
-        else if (command.id === 'design.customize.formatBackground') { backgroundOpen = !backgroundOpen; }
-        else if (command.id === 'design.designer.designIdeas') { designer.toggle(); } }}></pptx-ui-ribbon-command>
-     {/if}
-    {/if}
-   {/each}
-  </pptx-ui-ribbon-group>
- {/each}
- {#if backgroundOpen}
-  <div class="pptx-svelte-designtab-panel"><FormatBackgroundPanel {editor} open={backgroundOpen} onclose={() => (backgroundOpen = false)} /></div>
- {/if}
+	{#each DESIGN_RIBBON_GROUPS as group (group.id)}
+		<pptx-ui-ribbon-group data-ribbon-group={group.id} label={t(group.labelKey)}>
+			{#each
+				FIXED_TAB_GALLERIES.filter((placement) =>
+					placement.control.startsWith(`${group.id}.`),
+				) as placement (placement.control)
+			}
+				<RibbonGallery {placement} oncommand={() => (backgroundOpen = true)} />
+			{/each}
+			{#each
+				DESIGN_RIBBON_COMMANDS.filter((item) =>
+					item.id.startsWith(`${group.id}.`),
+				) as command (command.id)
+			}
+				{@const view = designCommandState(command.id, {
+					editable: editor.editable,
+					galleryOpen,
+					editorOpen,
+					designerOpen: designer.isOpen,
+					backgroundOpen,
+					hasSlideSize: Boolean(onslidesize),
+				})}
+				{#if !view.hidden}
+					{#if command.id === 'design.themes.browseThemes'}
+						<div
+							class="pptx-svelte-designtab-menu"
+							bind:this={galleryAnchor}
+							onfocusout={onFocusOut}
+						>
+							<pptx-ui-ribbon-command
+								data-ribbon-control={command.id}
+								label={t(command.labelKey)}
+								title={t(command.titleKey)}
+								icon={command.icon}
+								disabled={view.disabled || undefined}
+								active={view.active || undefined}
+								expanded={String(galleryOpen)}
+								oncommand-request={() => (galleryOpen = !galleryOpen)}
+							></pptx-ui-ribbon-command>
+							{#if galleryOpen}
+								<div
+									class="pptx-svelte-designtab-pop"
+									role="menu"
+									aria-label={t('pptx.themes.gallery.ariaLabel')}
+									use:anchoredPopup={{ anchor: galleryAnchor }}
+								>
+									<DeckThemeMenu
+										theme={editor.theme}
+										disabled={!editor.editable}
+										onpick={(preset) => {
+											galleryOpen = false;
+											void host.applyThemePreset(preset);
+										}}
+									/>
+								</div>
+							{/if}
+						</div>
+					{:else}
+						<pptx-ui-ribbon-command
+							data-ribbon-control={command.id}
+							label={t(command.labelKey)}
+							title={t(command.titleKey)}
+							icon={command.icon}
+							disabled={view.disabled || undefined}
+							active={view.active || undefined}
+							expanded={view.expanded === undefined ? undefined : String(view.expanded)}
+							oncommand-request={() => {
+								if (command.id === 'design.themes.editTheme') {
+									toggleThemeEditor();
+								} else if (command.id === 'design.customize.slideSize') {
+									onslidesize?.();
+								} else if (command.id === 'design.customize.formatBackground') {
+									backgroundOpen = !backgroundOpen;
+								} else if (command.id === 'design.designer.designIdeas') {
+									designer.toggle();
+								}
+							}}
+						></pptx-ui-ribbon-command>
+					{/if}
+				{/if}
+			{/each}
+		</pptx-ui-ribbon-group>
+	{/each}
+	{#if backgroundOpen}
+		<div class="pptx-svelte-designtab-panel">
+			<FormatBackgroundPanel
+				{editor}
+				open={backgroundOpen}
+				onclose={() => (backgroundOpen = false)}
+			/>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -125,8 +185,13 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 2px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
-		box-shadow: 0 10px 15px -3px rgb(0 0 0 / 35%), 0 4px 6px -4px rgb(0 0 0 / 35%);
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
+		box-shadow:
+			0 10px 15px -3px rgb(0 0 0 / 35%),
+			0 4px 6px -4px rgb(0 0 0 / 35%);
 	}
 
 	/* The preset entries are `DeckThemeMenu`'s own buttons, so reach them globally. */

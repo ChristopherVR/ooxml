@@ -1,4 +1,16 @@
 <script lang="ts">
+	import {
+		canDrillDown,
+		measureSvgViewportRect,
+		findSmartArtNodeText,
+		resolvePalette,
+		shouldRenderHitTarget,
+		smartArtConnectorPaint,
+		smartArtNodeLabel,
+		smartArtNodeSwatches,
+	} from 'ooxml-ui/pptx';
+	import type { RenderedNode } from 'ooxml-ui/pptx';
+
 	/**
 	 * SmartArtView: viewer renderer for `smartArt` elements (Svelte port of
 	 * the vanilla / Vue SmartArt renderer):
@@ -20,17 +32,6 @@
 		smartArtAriaLabel,
 		smartArtChromeStyle,
 	} from '../render';
-	import {
-		canDrillDown,
-		measureSvgViewportRect,
-		findSmartArtNodeText,
-		resolvePalette,
-		shouldRenderHitTarget,
-		smartArtConnectorPaint,
-		smartArtNodeLabel,
-		smartArtNodeSwatches,
-	} from 'ooxml-ui/pptx';
-	import type { RenderedNode } from 'ooxml-ui/pptx';
 	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
 	import type { ElementRendererProps } from './props';
 	import SmartArtDrawingView from './SmartArtDrawingView.svelte';
@@ -65,12 +66,20 @@
 	const palette = $derived(smartArt?.smartArtData ? resolvePalette(smartArt.smartArtData) : []);
 	// eslint-disable-next-line prefer-const
 	let chromeEl = $state<HTMLDivElement>();
-	let editing = $state<{ nodeId: string; left: number; top: number; width: number; height: number } | null>(null);
+	let editing = $state<{
+		nodeId: string;
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+	} | null>(null);
 	let draft = $state('');
 	let hovered = $state<{ nodeId: string; left: number; top: number } | null>(null);
 
 	function nodeRect(target: SVGGElement) {
-		if (!chromeEl) {return null;}
+		if (!chromeEl) {
+			return null;
+		}
 		const text = target.querySelector('text');
 		const textRect = text ? measureSvgViewportRect(text) : null;
 		return textRect && textRect.width > 0 ? textRect : measureSvgViewportRect(target);
@@ -79,9 +88,13 @@
 	function openEditor(event: MouseEvent, nodeId: string | undefined): void {
 		// G8: `a:graphicFrameLocks/@noDrilldown` forbids entering this
 		// SmartArt's individual nodes for editing.
-		if (!nodeId || !smartArt?.smartArtData || !onsmartartnodecommit || !canDrillDown(smartArt)) {return;}
+		if (!nodeId || !smartArt?.smartArtData || !onsmartartnodecommit || !canDrillDown(smartArt)) {
+			return;
+		}
 		const rect = nodeRect(event.currentTarget as SVGGElement);
-		if (!rect) {return;}
+		if (!rect) {
+			return;
+		}
 		event.stopPropagation();
 		hovered = null;
 		draft = findSmartArtNodeText(smartArt.smartArtData, nodeId) ?? '';
@@ -106,20 +119,28 @@
 
 	function showStyle(event: MouseEvent, nodeId: string | undefined): void {
 		cancelHide();
-		if (!nodeId || !onsmartartnodefill || editing) {return;}
+		if (!nodeId || !onsmartartnodefill || editing) {
+			return;
+		}
 		const rect = nodeRect(event.currentTarget as SVGGElement);
-		if (rect) {hovered = { nodeId, left: Math.max(0, rect.left), top: Math.max(0, rect.top - 26) };}
+		if (rect) {
+			hovered = { nodeId, left: Math.max(0, rect.left), top: Math.max(0, rect.top - 26) };
+		}
 	}
 
 	function commitEdit(): void {
-		if (!editing || !smartArt) {return;}
+		if (!editing || !smartArt) {
+			return;
+		}
 		onsmartartnodecommit?.(smartArt.id, editing.nodeId, draft);
 		editing = null;
 	}
 
 	function focusInput(node: HTMLTextAreaElement): void {
 		queueMicrotask(() => {
-			if (!node.isConnected) {return;}
+			if (!node.isConnected) {
+				return;
+			}
 			node.focus();
 			node.select();
 		});
@@ -182,7 +203,13 @@
 			aria-label={ariaLabel}
 		>
 			{#if view.kind === 'drawing'}
-				<SmartArtDrawingView {view} canEditNodeText={Boolean(onsmartartnodecommit)} onopeneditor={openEditor} onshowstyle={showStyle} onhidestyle={scheduleHide} />
+				<SmartArtDrawingView
+					{view}
+					canEditNodeText={Boolean(onsmartartnodecommit)}
+					onopeneditor={openEditor}
+					onshowstyle={showStyle}
+					onhidestyle={scheduleHide}
+				/>
 			{:else if view.kind === 'layout'}
 				<svg
 					class="pptx-svelte-smartart-svg"
@@ -194,7 +221,14 @@
 					<!-- Connectors render first so they appear behind nodes. -->
 					{#each view.layout.connectors as conn (conn.key)}
 						{@const paint = smartArtConnectorPaint(conn)}
-						<path d={paint.d} fill="none" stroke={paint.stroke} stroke-width={paint.strokeWidth} opacity={paint.opacity} stroke-dasharray={paint.dash} />
+						<path
+							d={paint.d}
+							fill="none"
+							stroke={paint.stroke}
+							stroke-width={paint.strokeWidth}
+							opacity={paint.opacity}
+							stroke-dasharray={paint.dash}
+						/>
 					{/each}
 					{#each view.layout.nodes as node (node.key)}
 						<g
@@ -213,11 +247,35 @@
 						>
 							{#if node.ariaLabel}<title>{node.ariaLabel}</title>{/if}
 							{#if node.kind === 'circle'}
-								<circle cx={node.cx} cy={node.cy} r={node.r} fill={node.fill} stroke={node.stroke} stroke-width={node.strokeWidth} opacity={node.opacity} />
+								<circle
+									cx={node.cx}
+									cy={node.cy}
+									r={node.r}
+									fill={node.fill}
+									stroke={node.stroke}
+									stroke-width={node.strokeWidth}
+									opacity={node.opacity}
+								/>
 							{:else if node.kind === 'polygon'}
-								<polygon points={node.points} fill={node.fill} stroke={node.stroke} stroke-width={node.strokeWidth} opacity={node.opacity} />
+								<polygon
+									points={node.points}
+									fill={node.fill}
+									stroke={node.stroke}
+									stroke-width={node.strokeWidth}
+									opacity={node.opacity}
+								/>
 							{:else}
-								<rect x={node.x} y={node.y} width={node.width} height={node.height} rx={node.rx} fill={node.fill} stroke={node.stroke} stroke-width={node.strokeWidth} opacity={node.opacity} />
+								<rect
+									x={node.x}
+									y={node.y}
+									width={node.width}
+									height={node.height}
+									rx={node.rx}
+									fill={node.fill}
+									stroke={node.stroke}
+									stroke-width={node.strokeWidth}
+									opacity={node.opacity}
+								/>
 							{/if}
 							{@render nodeLabel(node)}
 						</g>
@@ -227,9 +285,25 @@
 				<div class="pptx-svelte-smartart-placeholder">{t('pptx.smartArt.placeholder')}</div>
 			{/if}
 			{#if hovered && !editing}
-				<div class="pptx-svelte-smartart-swatches" role="group" aria-label={t('pptx.smartArt.fillColor')} style={`left:${hovered.left}px;top:${hovered.top}px`} onmouseenter={cancelHide} onmouseleave={() => (hovered = null)}>
+				<div
+					class="pptx-svelte-smartart-swatches"
+					role="group"
+					aria-label={t('pptx.smartArt.fillColor')}
+					style={`left:${hovered.left}px;top:${hovered.top}px`}
+					onmouseenter={cancelHide}
+					onmouseleave={() => (hovered = null)}
+				>
 					{#each smartArtNodeSwatches(palette) as color (color)}
-						<button type="button" aria-label={`${t('pptx.smartArt.fillColor')} ${color}`} style:background-color={color} data-pptx-compact onclick={() => { if (smartArt) onsmartartnodefill?.(smartArt.id, hovered!.nodeId, color); hovered = null; }}></button>
+						<button
+							type="button"
+							aria-label={`${t('pptx.smartArt.fillColor')} ${color}`}
+							style:background-color={color}
+							data-pptx-compact
+							onclick={() => {
+								if (smartArt) onsmartartnodefill?.(smartArt.id, hovered!.nodeId, color);
+								hovered = null;
+							}}
+						></button>
 					{/each}
 				</div>
 			{/if}

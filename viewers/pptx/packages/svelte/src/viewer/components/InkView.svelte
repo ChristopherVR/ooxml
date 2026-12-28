@@ -45,7 +45,12 @@
 </script>
 
 {#if ink}
-	<div class="pptx-svelte-element pptx-svelte-ink" style={containerStyle} data-element-id={element.id} data-pptx-element={interactive || marked ? 'true' : undefined}>
+	<div
+		class="pptx-svelte-element pptx-svelte-ink"
+		style={containerStyle}
+		data-element-id={element.id}
+		data-pptx-element={interactive || marked ? 'true' : undefined}
+	>
 		<!-- Interaction-only hit target for a degenerate ink element; see `hitTarget`. -->
 		{#if hitTarget}
 			<div aria-hidden="true" data-pptx-hit-target="true" style={styleToString(hitTarget)}></div>
@@ -85,11 +90,13 @@
 							vector-effect="non-scaling-stroke"
 							stroke-dasharray={stroke.replay?.strokeDasharray}
 							stroke-dashoffset={stroke.replay?.strokeDashoffset}
-							style={styleToString({
-								animation: stroke.replay?.animation,
-								'--ink-path-length': stroke.replay?.pathLength,
-								mixBlendMode: stroke.blendMode === 'multiply' ? 'multiply' : undefined,
-							}) || undefined}
+							style={
+								styleToString({
+									animation: stroke.replay?.animation,
+									'--ink-path-length': stroke.replay?.pathLength,
+									mixBlendMode: stroke.blendMode === 'multiply' ? 'multiply' : undefined,
+								}) || undefined
+							}
 						/>
 					{/if}
 				{/each}

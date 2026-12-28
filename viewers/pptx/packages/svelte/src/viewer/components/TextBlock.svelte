@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { buildTextBuildSpec, textBuildSpanStyle } from 'ooxml-ui/pptx';
+	import type { CssStyleMap, RenderParagraph } from 'ooxml-ui/pptx';
+
 	/**
 	 * TextBlock: renders an element's rich text as paragraphs of styled runs
 	 * with bullet markers + hanging indents. The paragraph model is built by
@@ -7,8 +10,6 @@
 	 */
 	import { styleToString } from '../style';
 	import type { TextBlockProps } from './props';
-	import { buildTextBuildSpec, textBuildSpanStyle } from 'ooxml-ui/pptx';
-	import type { CssStyleMap, RenderParagraph } from 'ooxml-ui/pptx';
 	import TextRun from './TextRun.svelte';
 
 	const { paragraphs, textStyle, elementId, subElementAnimStates }: TextBlockProps = $props();
@@ -91,31 +92,51 @@
 <div class="pptx-svelte-text" style={textStyle}>
 	{#each paragraphs as para, pi (pi)}
 		<p class="pptx-svelte-para" style={paraStyle(para)}>
-			{#if para.bulletPicture?.src}<img
+			{#if para.bulletPicture?.src}
+				<img
 					class="pptx-svelte-bullet-image"
 					src={para.bulletPicture.src}
 					alt={para.bulletPicture.accessibleLabel}
 					draggable="false"
 					style={bulletPictureStyle(para.bulletPicture.sizePx)}
-				/>{:else if para.bulletMarker !== undefined}<span
+				/>
+			{:else if para.bulletMarker !== undefined}
+				<span
 					class="pptx-svelte-bullet"
 					style={styleToString(para.bulletStyle)}
-					aria-label={para.bulletPicture?.accessibleLabel}>{para.bulletMarker}</span
-				>{/if}{#if specs[pi]}{#if specs[pi]!.granularity === 'paragraph'}<span
+					aria-label={para.bulletPicture?.accessibleLabel}
+				>
+					{para.bulletMarker}
+				</span>
+			{/if}{#if specs[pi]}
+				{#if specs[pi]!.granularity === 'paragraph'}
+					<span
 						data-anim-id={specs[pi]!.animId}
 						style={styleToString(textBuildSpanStyle(specs[pi]!))}
-					>{#each para.runs as run, ri (ri)}{#if run.text === '\n'}<br />{:else}<TextRun
-								{run}
-							/>{/if}{/each}</span
-					>{:else}{#each specs[pi]!.spans ?? [] as span, si (si)}<span
+					>
+						{#each para.runs as run, ri (ri)}
+							{#if run.text === '\n'}<br />{:else}<TextRun {run} />{/if}
+						{/each}
+					</span>
+				{:else}
+					{#each specs[pi]!.spans ?? [] as span, si (si)}
+						<span
 							data-anim-id={span.animId}
 							style={styleToString({ ...(span.style ?? {}), ...textBuildSpanStyle(span) })}
-						>{span.text}</span
-					>{/each}{/if}{:else}{#each para.runs as run, ri (ri)}{#if run.text === '\n'}<br
-					/>{:else}<TextRun {run} />{/if}{/each}{/if}{#if para.isEmpty}<!-- An authored blank line has no runs, so
+						>
+							{span.text}
+						</span>
+					{/each}
+				{/if}
+			{:else}
+				{#each para.runs as run, ri (ri)}
+					{#if run.text === '\n'}<br />{:else}<TextRun {run} />{/if}
+				{/each}
+			{/if}{#if para.isEmpty}
+				<!-- An authored blank line has no runs, so
 			     without this the <p> collapses to zero height and the gap a deck puts
-			     between a heading and its bullet list disappears (issue #131). --><br
-				/>{/if}
+			     between a heading and its bullet list disappears (issue #131). --><br />
+			{/if}
 		</p>
 	{/each}
 </div>

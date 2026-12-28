@@ -13,8 +13,8 @@
 	import type { SlideTemplateId } from 'ooxml-ui/pptx';
 
 	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
 	import { getRenderContextSource } from '../../../state/render-context';
+	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
 	import SlideTemplateGalleryDialog from './SlideTemplateGalleryDialog.svelte';
 
 	let {

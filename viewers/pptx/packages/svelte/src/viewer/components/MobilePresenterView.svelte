@@ -1,25 +1,4 @@
 <script lang="ts">
-	/**
-	 * MobilePresenterView: the single-column phone layout of presenter view.
-	 *
-	 * Shown instead of the split-screen `PresenterView` on a phone (the overlays
-	 * branch on `useMobileViewport`, the rule React, Vue and Angular switch on).
-	 * Svelte used to show the desktop console there, whose rail keeps a 260px
-	 * minimum, so on a 412px phone the current slide was about 150px wide.
-	 *
-	 * Top to bottom: header (elapsed timer, counter, exit), the desktop strip's
-	 * ink tools, the current slide fitted to the screen, the next-slide thumbnail,
-	 * scrollable speaker notes and Prev / Next; offset by the safe-area insets.
-	 * In landscape the slide sits on the left and the rest on the right. The
-	 * layout, fit, labels and tool rules are the shared `presenter-mobile`
-	 * helpers, so this file only maps them onto the template.
-	 *
-	 * The armed tool draws on the slide into the session snapshot through the
-	 * shared `createPresenterInkPointerHandlers`, and the snapshot's ink and laser
-	 * are mirrored on this slide, so the audience display shows what the
-	 * presenter draws on the phone.
-	 */
-	import type { PptxSlide } from 'pptx-viewer-core';
 	import {
 		createPresenterInkPointerHandlers,
 		formatMobileElapsed,
@@ -43,6 +22,27 @@
 		ShowOrderCustomShow,
 		ViewportClientSize,
 	} from 'ooxml-ui/pptx';
+	/**
+	 * MobilePresenterView: the single-column phone layout of presenter view.
+	 *
+	 * Shown instead of the split-screen `PresenterView` on a phone (the overlays
+	 * branch on `useMobileViewport`, the rule React, Vue and Angular switch on).
+	 * Svelte used to show the desktop console there, whose rail keeps a 260px
+	 * minimum, so on a 412px phone the current slide was about 150px wide.
+	 *
+	 * Top to bottom: header (elapsed timer, counter, exit), the desktop strip's
+	 * ink tools, the current slide fitted to the screen, the next-slide thumbnail,
+	 * scrollable speaker notes and Prev / Next; offset by the safe-area insets.
+	 * In landscape the slide sits on the left and the rest on the right. The
+	 * layout, fit, labels and tool rules are the shared `presenter-mobile`
+	 * helpers, so this file only maps them onto the template.
+	 *
+	 * The armed tool draws on the slide into the session snapshot through the
+	 * shared `createPresenterInkPointerHandlers`, and the snapshot's ink and laser
+	 * are mirrored on this slide, so the audience display shows what the
+	 * presenter draws on the phone.
+	 */
+	import type { PptxSlide } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
 	import { styleToString } from '../style';

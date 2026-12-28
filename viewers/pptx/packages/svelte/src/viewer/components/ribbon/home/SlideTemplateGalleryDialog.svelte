@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { SLIDE_TEMPLATES } from 'ooxml-ui/pptx';
+	import type { SlideTemplateId } from 'ooxml-ui/pptx';
+	import { onMount } from 'svelte';
+
+	import { useTranslator } from '../../../../i18n/context';
 	/**
 	 * SlideTemplateGalleryDialog: the Home > Slide Templates modal, mirroring
 	 * React's `SlideTemplateGalleryDialog` and this binding's SmartArtDialog
@@ -7,11 +12,6 @@
 	 * button inserts, Escape / backdrop / Cancel dismiss.
 	 */
 	import DialogFooter from '../../DialogFooter.svelte';
-	import { SLIDE_TEMPLATES } from 'ooxml-ui/pptx';
-	import type { SlideTemplateId } from 'ooxml-ui/pptx';
-	import { onMount } from 'svelte';
-
-	import { useTranslator } from '../../../../i18n/context';
 	import SlideTemplatePreview from './SlideTemplatePreview.svelte';
 
 	const {
@@ -104,7 +104,20 @@
 			</div>
 		</div>
 
-		<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.slideTemplates.cancel') }, { id: 'insert', label: t('pptx.slideTemplates.insert'), variant: 'primary', disabled: !selected }]} onaction={(id) => (id === 'insert' ? insert() : oncancel())} /></footer>
+		<footer>
+			<DialogFooter
+				actions={[
+					{ id: 'cancel', label: t('pptx.slideTemplates.cancel') },
+					{
+						id: 'insert',
+						label: t('pptx.slideTemplates.insert'),
+						variant: 'primary',
+						disabled: !selected,
+					},
+				]}
+				onaction={(id) => (id === 'insert' ? insert() : oncancel())}
+			/>
+		</footer>
 	</div>
 </div>
 
@@ -187,7 +200,6 @@
 	}
 
 	.pptx-svelte-slide-templates-close:hover,
-
 	.pptx-svelte-slide-templates-close svg {
 		width: 16px;
 		height: 16px;
@@ -225,12 +237,20 @@
 	}
 
 	.pptx-svelte-slide-templates-tile:hover {
-		background: color-mix(in srgb, var(--pptx-muted, var(--office-surface, #f3f4f6)) 50%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-muted, var(--office-surface, #f3f4f6)) 50%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-slide-templates-tile.is-selected {
 		border-color: var(--pptx-primary, var(--office-accent, #2563eb));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 20%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 20%,
+			transparent
+		);
 	}
 
 	footer {
@@ -238,10 +258,6 @@
 		gap: 8px;
 		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 	}
-
-	
-
-	
 
 	@media (max-width: 640px) {
 		.pptx-svelte-slide-templates-host {

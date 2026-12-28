@@ -19,7 +19,9 @@ description: 通过 Yjs CRDT 为 Svelte PowerPointViewer 提供多人实时协�
 	// viewerOptions contains the normal loader, permission and DOM getters.
 	const state = createViewerState({
 		...viewerOptions,
-		get collaboration() { return config; },
+		get collaboration() {
+			return config;
+		},
 	});
 	const shellState: CollaborationShellState = $derived(state.shellState);
 	onDestroy(() => state.destroy());

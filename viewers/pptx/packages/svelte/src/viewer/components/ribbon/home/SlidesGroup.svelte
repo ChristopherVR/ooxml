@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		homeSnapshotTranslator,
+		scopeLayoutOptionsToSlide,
+		slidesHomeControls,
+	} from 'ooxml-ui/pptx';
+	import type { PptxUiRibbonHomeElement, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
 	/**
 	 * Home slide controls. Buttons, caption, gating and both layout galleries
 	 * (New Slide's caret and Layout) are the shared `pptx-ui-ribbon-home-slides`
@@ -8,12 +14,7 @@
 	 * active-slide navigation.
 	 */
 	import type { PptxLayoutOption, PptxLayoutPreview } from 'pptx-viewer-core';
-	import {
-		homeSnapshotTranslator,
-		scopeLayoutOptionsToSlide,
-		slidesHomeControls,
-	} from 'ooxml-ui/pptx';
-	import type { PptxUiRibbonHomeElement, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';

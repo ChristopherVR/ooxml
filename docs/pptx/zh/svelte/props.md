@@ -118,7 +118,11 @@ description: PowerPointViewer Svelte 5 组件完整的属性和事件回调约�
 | `customization` | `ViewerCustomization` | -      | 隐藏、锁定或重映射界面的任何部分：功能区选项卡和按钮，文件 > 选项的页面、分区和设置项（锁定取值、设置默认值），文件选项卡的页面和卡片，右键菜单项，编辑器快捷键，面板，功能（AI、协作）和对话框。与 `hiddenActions` 取并集。传入新对象会替换整个自定义配置。 |
 
 ```svelte
-<PowerPointViewer source={bytes} editable customization={{ ribbon: { hiddenTabs: ['draw'] }, disabledFeatures: ['ai'] }} />
+<PowerPointViewer
+	source={bytes}
+	editable
+	customization={{ ribbon: { hiddenTabs: ['draw'] }, disabledFeatures: ['ai'] }}
+/>
 ```
 
 同样的辅助方法（`hideRibbonTab`、`lockSetting`、`remapShortcut` 等）可通过 `bind:this` 在运行时调用以修改配置，参见 [API 页面](/zh/svelte/api#ui-customization)。所有 ID、规则和用法示例请参见[界面自定义指南](/zh/guide/customization)。

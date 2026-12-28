@@ -1,11 +1,28 @@
 <script lang="ts">
-	import type { MediaBookmark } from 'pptx-viewer-core';
 	import { mediaTimelineGeometry, mediaTrimEndSeconds, mediaTrimRangeForDrag } from 'ooxml-ui/pptx';
+	import type { MediaBookmark } from 'pptx-viewer-core';
+
 	import { useTranslator } from '../../../i18n/context';
 
 	const t = useTranslator();
 
-	const { duration, startMs, endMs, currentTime, bookmarks, onchange, onseek }: { duration: number; startMs: number; endMs?: number; currentTime: number; bookmarks: MediaBookmark[]; onchange: (startMs: number, endMs: number) => void; onseek: (seconds: number) => void } = $props();
+	const {
+		duration,
+		startMs,
+		endMs,
+		currentTime,
+		bookmarks,
+		onchange,
+		onseek,
+	}: {
+		duration: number;
+		startMs: number;
+		endMs?: number;
+		currentTime: number;
+		bookmarks: MediaBookmark[];
+		onchange: (startMs: number, endMs: number) => void;
+		onseek: (seconds: number) => void;
+	} = $props();
 	// eslint-disable-next-line prefer-const
 	let bar = $state<HTMLDivElement>();
 	// eslint-disable-next-line prefer-const
@@ -28,7 +45,13 @@
 		if (!dragging) {
 			return;
 		}
-		const range = mediaTrimRangeForDrag(dragging, timeAt(event.clientX), duration, startMs, trimEndMs);
+		const range = mediaTrimRangeForDrag(
+			dragging,
+			timeAt(event.clientX),
+			duration,
+			startMs,
+			trimEndMs,
+		);
 		onchange(range.trimStartMs, range.trimEndMs);
 	}
 	function keySeek(event: KeyboardEvent): void {
@@ -36,18 +59,114 @@
 			return;
 		}
 		event.preventDefault();
-		onseek(Math.max(0, Math.min(duration, currentTime + (event.key === 'ArrowRight' ? 0.5 : -0.5))));
+		onseek(
+			Math.max(0, Math.min(duration, currentTime + (event.key === 'ArrowRight' ? 0.5 : -0.5))),
+		);
 	}
 </script>
 
 <svelte:window onpointermove={move} onpointerup={() => (dragging = null)} />
-<div class="times"><span>{(startMs / 1000).toFixed(1)}s</span><span>{effectiveEndSeconds.toFixed(1)}s</span></div>
-<div class="timeline" bind:this={bar} role="slider" aria-label={t('pptx.media.trim')} aria-valuemin="0" aria-valuemax={duration} aria-valuenow={currentTime} tabindex="0" onclick={(event) => onseek(timeAt(event.clientX))} onkeydown={keySeek}>
-	<div class="range" style={`left:${geometry.startPercent}%;right:${100 - geometry.endPercent}%`}></div>
+<div class="times">
+	<span>{(startMs / 1000).toFixed(1)}s</span><span>{effectiveEndSeconds.toFixed(1)}s</span>
+</div>
+<div
+	class="timeline"
+	bind:this={bar}
+	role="slider"
+	aria-label={t('pptx.media.trim')}
+	aria-valuemin="0"
+	aria-valuemax={duration}
+	aria-valuenow={currentTime}
+	tabindex="0"
+	onclick={(event) => onseek(timeAt(event.clientX))}
+	onkeydown={keySeek}
+>
+	<div
+		class="range"
+		style={`left:${geometry.startPercent}%;right:${100 - geometry.endPercent}%`}
+	></div>
 	<div class="playhead" style={`left:${geometry.playheadPercent}%`}></div>
-	<button type="button" class="handle start" aria-label={t('pptx.media.trimStart')} style={`left:${geometry.startPercent}%`} data-pptx-compact onpointerdown={(event) => { event.stopPropagation(); dragging = 'start'; }}></button>
-	<button type="button" class="handle end" aria-label={t('pptx.media.trimEnd')} style={`left:${geometry.endPercent}%`} data-pptx-compact onpointerdown={(event) => { event.stopPropagation(); dragging = 'end'; }}></button>
-	{#each bookmarks as bookmark}<button type="button" class="bookmark" title={bookmark.label} aria-label={bookmark.label} style={`left:${bookmark.time / safeDuration * 100}%`} data-pptx-compact onclick={(event) => { event.stopPropagation(); onseek(bookmark.time); }}></button>{/each}
+	<button
+		type="button"
+		class="handle start"
+		aria-label={t('pptx.media.trimStart')}
+		style={`left:${geometry.startPercent}%`}
+		data-pptx-compact
+		onpointerdown={(event) => {
+			event.stopPropagation();
+			dragging = 'start';
+		}}
+	></button>
+	<button
+		type="button"
+		class="handle end"
+		aria-label={t('pptx.media.trimEnd')}
+		style={`left:${geometry.endPercent}%`}
+		data-pptx-compact
+		onpointerdown={(event) => {
+			event.stopPropagation();
+			dragging = 'end';
+		}}
+	></button>
+	{#each bookmarks as bookmark}
+		<button
+			type="button"
+			class="bookmark"
+			title={bookmark.label}
+			aria-label={bookmark.label}
+			style={`left:${(bookmark.time / safeDuration) * 100}%`}
+			data-pptx-compact
+			onclick={(event) => {
+				event.stopPropagation();
+				onseek(bookmark.time);
+			}}
+		></button>
+	{/each}
 </div>
 
-<style>.times{display:flex;justify-content:space-between;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:9px}.timeline{position:relative;height:22px;border-radius:5px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));cursor:pointer}.range{position:absolute;inset-block:0;background:color-mix(in srgb,var(--pptx-primary, var(--office-accent, #2563eb)) 30%,transparent)}.playhead{position:absolute;inset-block:0;width:2px;background:white}.handle,.bookmark{position:absolute;top:0;bottom:0;width:7px;transform:translateX(-50%);border:0;background:var(--pptx-primary, var(--office-accent, #2563eb));cursor:ew-resize}.bookmark{width:3px;background:#facc15;cursor:pointer}</style>
+<style>
+	.times {
+		display: flex;
+		justify-content: space-between;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 9px;
+	}
+	.timeline {
+		position: relative;
+		height: 22px;
+		border-radius: 5px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		cursor: pointer;
+	}
+	.range {
+		position: absolute;
+		inset-block: 0;
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 30%,
+			transparent
+		);
+	}
+	.playhead {
+		position: absolute;
+		inset-block: 0;
+		width: 2px;
+		background: white;
+	}
+	.handle,
+	.bookmark {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 7px;
+		transform: translateX(-50%);
+		border: 0;
+		background: var(--pptx-primary, var(--office-accent, #2563eb));
+		cursor: ew-resize;
+	}
+	.bookmark {
+		width: 3px;
+		background: #facc15;
+		cursor: pointer;
+	}
+</style>

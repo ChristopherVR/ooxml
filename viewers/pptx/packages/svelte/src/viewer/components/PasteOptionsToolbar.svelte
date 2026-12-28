@@ -8,11 +8,20 @@
 	 * measures the pasted element and the element renders, positions and
 	 * dismisses the strip.
 	 */
-	import type { PasteOptionsRequestEvent, PasteOptionsViewState, PasteSpecialFormat } from 'ooxml-ui/pptx';
+	import type {
+		PasteOptionsRequestEvent,
+		PasteOptionsViewState,
+		PasteSpecialFormat,
+	} from 'ooxml-ui/pptx';
 	import { findCanvasElementNode } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 
-	const { elementId, onchoose, ondismiss }: {
+	const {
+		elementId,
+		onchoose,
+		ondismiss,
+	}: {
 		elementId: string | null;
 		onchoose: (format: PasteSpecialFormat) => void;
 		ondismiss: () => void;
@@ -29,7 +38,9 @@
 		}
 		// One frame for the pasted element to mount before measuring it.
 		const frame = requestAnimationFrame(() => {
-			const box = findCanvasElementNode(document, id, { canvasOnly: true })?.getBoundingClientRect();
+			const box = findCanvasElementNode(document, id, {
+				canvasOnly: true,
+			})?.getBoundingClientRect();
 			rect = box ? { left: box.right, top: box.bottom } : null;
 		});
 		return () => cancelAnimationFrame(frame);

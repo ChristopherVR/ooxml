@@ -55,7 +55,10 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { registerCrossSlideAudio, resolveMediaView } from '../render';
-	import { getPlayNarrationsGetter, getShowMediaControlsGetter } from '../state/show-media-controls';
+	import {
+		getPlayNarrationsGetter,
+		getShowMediaControlsGetter,
+	} from '../state/show-media-controls';
 	import {
 		getContainerStyle,
 		getElementHitTargetStyle,
@@ -77,7 +80,9 @@
 	const t = useTranslator();
 
 	/** Interaction-only hit target for a degenerate media box (issue #285); see `ElementRenderer`. */
-	const hitTarget = $derived(shouldRenderHitTarget(editable, presenting) ? getElementHitTargetStyle(element) : undefined);
+	const hitTarget = $derived(
+		shouldRenderHitTarget(editable, presenting) ? getElementHitTargetStyle(element) : undefined,
+	);
 
 	const media = $derived(element.type === 'media' ? element : undefined);
 	const view = $derived(media ? resolveMediaView(media, mediaDataUrls) : undefined);
@@ -282,7 +287,9 @@
 		     text node (neither block is then at the children-list edge), which
 		     broke the empty-textContent assertion for a media element with no
 		     playable source and no fallback chrome. -->
-		{#if hitTarget}<div aria-hidden="true" data-pptx-hit-target="true" style={styleToString(hitTarget)}></div>{/if}{#if view.onlineVideoEmbedUrl && media.mediaType === 'video'}
+		{#if hitTarget}
+			<div aria-hidden="true" data-pptx-hit-target="true" style={styleToString(hitTarget)}></div>
+		{/if}{#if view.onlineVideoEmbedUrl && media.mediaType === 'video'}
 			<!-- A linked YouTube/Vimeo URL is a web page, not a media stream:
 			     `<video src>` cannot decode it and shows nothing. Render the
 			     provider's own iframe embed instead. -->
@@ -356,11 +363,13 @@
 					<span>{t(fallbackLabelKey)}</span>
 				{/if}
 			</div>
-		<!-- Stop/close affordance for the fullScrn full-slide overlay (issue
+			<!-- Stop/close affordance for the fullScrn full-slide overlay (issue
 		     wave item 10). Inline pointer-events: the root's own may be forced
 		     to none while non-interactive, and a descendant can always
 		     re-enable itself regardless of the ancestor's computed value. -->
-		{/if}{#if frameStyle}<div aria-hidden="true" style={styleToString(frameStyle)}></div>{/if}{#if showFullscreenStop}
+		{/if}{#if frameStyle}<div aria-hidden="true" style={styleToString(frameStyle)}></div>{/if}{#if
+			showFullscreenStop
+		}
 			<button
 				type="button"
 				class="pptx-svelte-media-fullscreen-stop"

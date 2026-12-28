@@ -10,7 +10,10 @@
 		$props();
 </script>
 
-<div class={`pptx-svelte-viewer pptx-svelte-bb-slides-pane ${className}`} data-pptx-block="slides-pane">
+<div
+	class={`pptx-svelte-viewer pptx-svelte-bb-slides-pane ${className}`}
+	data-pptx-block="slides-pane"
+>
 	<SlidesPane {...blocks.slidesPaneProps} />
 </div>
 

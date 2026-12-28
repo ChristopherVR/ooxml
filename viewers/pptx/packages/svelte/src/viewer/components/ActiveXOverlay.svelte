@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { CanvasSize } from 'ooxml-ui/pptx';
+	import { getActiveXControlOverlayView } from 'ooxml-ui/pptx';
 	/**
 	 * ActiveXOverlay: draws a static placeholder for each `p:controls > p:control`
 	 * ActiveX control on the slide (Svelte port of Vanilla's
@@ -9,8 +11,6 @@
 	 * Svelte had no ActiveX overlay at all before this.
 	 */
 	import type { PptxActiveXControl } from 'pptx-viewer-core';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
-	import { getActiveXControlOverlayView } from 'ooxml-ui/pptx';
 
 	import { styleToString } from '../style';
 
@@ -48,7 +48,9 @@
 				class="pptx-svelte-activex-overlay-placeholder"
 				title={`ActiveX control: ${view.label} (interactive controls are not supported in the viewer)`}
 				style={boxStyle(view)}
-			>{view.label}</div>
+			>
+				{view.label}
+			</div>
 		{/if}
 	{/each}
 </div>

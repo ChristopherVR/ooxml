@@ -1,4 +1,23 @@
 <script lang="ts">
+	import {
+		getBackgroundAnimationLayers,
+		getBackgroundAnimationState,
+		build3DExtrusionData,
+		buildParagraphs,
+		highlightFindMatches,
+		buildTextStyleOverrideCss,
+		getGroupChildParentFill,
+		getOverflowSegments,
+		hasTextWarp,
+		inlineElementPointerEvents,
+		isElementHidden,
+		isEquationOnlyText,
+		isTemplateElement,
+		placeholderPromptDescriptor,
+		shouldRenderHitTarget,
+		probeElementRenderFault,
+		linkedContentView,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ElementRenderer: a thin dispatcher over the `PptxElement` discriminated
 	 * union (Svelte port of Vue's `ElementRenderer`). Real renderers: group
@@ -7,45 +26,70 @@
 	 * `unknown` still falls through to the typed placeholder.
 	 */
 	import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
-	import { getBackgroundAnimationLayers, getBackgroundAnimationState, build3DExtrusionData, buildParagraphs, highlightFindMatches, buildTextStyleOverrideCss, getGroupChildParentFill, getOverflowSegments, hasTextWarp, inlineElementPointerEvents, isElementHidden, isEquationOnlyText, isTemplateElement, placeholderPromptDescriptor, shouldRenderHitTarget, probeElementRenderFault, linkedContentView } from 'ooxml-ui/pptx';
 
-	import { getContainerStyle, getElementHitTargetStyle, getShapeBoxStyle, getShapeFillStrokeStyle, getTextBlockStyle, mergeStyles, styleToString } from '../style';
 	import { getFieldContextGetter } from '../state/field-context';
-	import { getLinkedContentGetter } from '../state/linked-content';
 	import { getElementFindHighlightsGetter } from '../state/find-highlights';
-	import { getSlideElementsGetter } from '../state/slide-elements';
+	import { getLinkedContentGetter } from '../state/linked-content';
 	import {
 		getPresentationElementStatesGetter,
 		usePresentationElementState,
 	} from '../state/presentation-element-states-context';
+	import { useRendering3DFlags } from '../state/rendering-3d-flags-context';
+	import { getSlideElementsGetter } from '../state/slide-elements';
+	import {
+		getContainerStyle,
+		getElementHitTargetStyle,
+		getShapeBoxStyle,
+		getShapeFillStrokeStyle,
+		getTextBlockStyle,
+		mergeStyles,
+		styleToString,
+	} from '../style';
+	import ChartView from './ChartView.svelte';
+	import ConnectorView from './ConnectorView.svelte';
+	import ContentPartView from './ContentPartView.svelte';
+	import DuotoneFilterDefs from './DuotoneFilterDefs.svelte';
+	import ElementBoundary from './ElementBoundary.svelte';
 	// Self-import: groups recurse into this same component (Svelte 5 pattern).
 	// eslint-disable-next-line import/no-self-import
 	import ElementRenderer from './ElementRenderer.svelte';
-	import ElementBoundary from './ElementBoundary.svelte';
-	import ChartView from './ChartView.svelte';
-	import ConnectorView from './ConnectorView.svelte';
-	import DuotoneFilterDefs from './DuotoneFilterDefs.svelte';
-	import ShapeEffectOverlay from './ShapeEffectOverlay.svelte';
 	import EquationView from './EquationView.svelte';
-	import { useRendering3DFlags } from '../state/rendering-3d-flags-context';
 	import Extrusion3D from './Extrusion3D.svelte';
-	import ContentPartView from './ContentPartView.svelte';
 	import ImageBox from './ImageBox.svelte';
 	import InkView from './InkView.svelte';
 	import MediaBox from './MediaBox.svelte';
 	import Model3dView from './Model3dView.svelte';
 	import OleView from './OleView.svelte';
 	import PlaceholderElement from './PlaceholderElement.svelte';
+	import type { ElementRendererProps } from './props';
+	import ShapeEffectOverlay from './ShapeEffectOverlay.svelte';
 	import SmartArt3DView from './SmartArt3DView.svelte';
 	import SmartArtView from './SmartArtView.svelte';
 	import TableView from './TableView.svelte';
 	import TextBlock from './TextBlock.svelte';
-	import ZoomView from './ZoomView.svelte';
 	import WordArtText from './WordArtText.svelte';
-	import type { ElementRendererProps } from './props';
+	import ZoomView from './ZoomView.svelte';
 
-	const { element: modelElement, mediaDataUrls, zIndex, edgeBleed, presenting = false, interactive = false, marked = false, editTemplateMode = false, editingElementId = null, editable = false, selectedElementIds, parentGroupFill, ontablecellcommit, onsmartartnodecommit, onsmartartnodefill, onchartpointcommit, ontableresizecolumns, ontableresizerow }: ElementRendererProps =
-		$props();
+	const {
+		element: modelElement,
+		mediaDataUrls,
+		zIndex,
+		edgeBleed,
+		presenting = false,
+		interactive = false,
+		marked = false,
+		editTemplateMode = false,
+		editingElementId = null,
+		editable = false,
+		selectedElementIds,
+		parentGroupFill,
+		ontablecellcommit,
+		onsmartartnodecommit,
+		onsmartartnodefill,
+		onchartpointcommit,
+		ontableresizecolumns,
+		ontableresizerow,
+	}: ElementRendererProps = $props();
 	// The element as this viewer may fetch its linked web content; the commit handlers edit by id.
 	const getLinkedContent = getLinkedContentGetter();
 	const element = $derived(linkedContentView(modelElement, getLinkedContent()));
@@ -65,7 +109,9 @@
 	 * the contract entirely (charts and tables painted correctly while being
 	 * invisible to anything that enumerates or hit-tests elements by the marker).
 	 */
-	const elementInteractive = $derived(interactive && (!isTemplateElement(element) || editTemplateMode));
+	const elementInteractive = $derived(
+		interactive && (!isTemplateElement(element) || editTemplateMode),
+	);
 	/**
 	 * The inline pointer-events value for this element's own box, or `undefined`
 	 * for "write nothing and let the stylesheet decide".
@@ -79,7 +125,9 @@
 	 * piece of scenery clickable, so a shape drawn over an Action Setting could
 	 * swallow the click meant for it.
 	 */
-	const rootPointerEvents = $derived(inlineElementPointerEvents({ interactive: elementInteractive, presenting }));
+	const rootPointerEvents = $derived(
+		inlineElementPointerEvents({ interactive: elementInteractive, presenting }),
+	);
 	/**
 	 * The same decision as a style map, so a box can MERGE it instead of spreading
 	 * a key over its base map. `getShapeBoxStyle` already writes `none` for an
@@ -88,7 +136,9 @@
 	 * that opts the outline back in), and `{ ...base, pointerEvents: undefined }`
 	 * would drop that declaration rather than leave it alone.
 	 */
-	const rootPointerEventsStyle = $derived(rootPointerEvents ? { pointerEvents: rootPointerEvents } : undefined);
+	const rootPointerEventsStyle = $derived(
+		rootPointerEvents ? { pointerEvents: rootPointerEvents } : undefined,
+	);
 	/**
 	 * Whether THIS element's root carries `data-pptx-element="true"`. Wider than
 	 * `elementInteractive`: an interaction-locked template (master/layout)
@@ -119,7 +169,9 @@
 	 * SmartArt node caption all animate this way too, and shared's selector
 	 * already scopes itself to this element's `data-element-id`.
 	 */
-	const textStyleOverrideCss = $derived(buildTextStyleOverrideCss(element.id, animationState?.textStyle));
+	const textStyleOverrideCss = $derived(
+		buildTextStyleOverrideCss(element.id, animationState?.textStyle),
+	);
 	// Captured at init: `getContext` only resolves during component
 	// initialisation, so reading it inside the `$derived` below returned nothing
 	// and the text-build split never ran.
@@ -128,7 +180,20 @@
 	const allAnimStates = $derived(getAllAnimStates?.());
 	const backgroundState = $derived(getBackgroundAnimationState(element, allAnimStates));
 	const visualState = $derived(backgroundState ?? animationState);
-	const backgroundLayers = $derived(getBackgroundAnimationLayers(element, getShapeBoxStyle(element, zIndex, parentGroupFill, visualState?.animatesFill, visualState?.animatesStroke, edgeBleed), backgroundState));
+	const backgroundLayers = $derived(
+		getBackgroundAnimationLayers(
+			element,
+			getShapeBoxStyle(
+				element,
+				zIndex,
+				parentGroupFill,
+				visualState?.animatesFill,
+				visualState?.animatesStroke,
+				edgeBleed,
+			),
+			backgroundState,
+		),
+	);
 
 	/**
 	 * The host's resolved 3D flags (provided by PowerPointViewer). Charts
@@ -166,7 +231,10 @@
 	// Captured at init, like the getters above: the Find bar's marks in this text (editing canvas only).
 	const getFindHighlights = getElementFindHighlightsGetter(() => element.id);
 	const paragraphs = $derived(
-		highlightFindMatches(buildParagraphs(element, fieldContext, linkedSegments), getFindHighlights()),
+		highlightFindMatches(
+			buildParagraphs(element, fieldContext, linkedSegments),
+			getFindHighlights(),
+		),
 	);
 	const hasText = $derived(
 		paragraphs.some((p) => p.runs.length > 0 || p.bulletMarker !== undefined),
@@ -233,12 +301,12 @@
 	<div
 		class="pptx-svelte-element pptx-svelte-group"
 		style={styleToString(
-				mergeStyles(
-					getContainerStyle(element, zIndex),
-					getShapeFillStrokeStyle(element),
-					rootPointerEventsStyle,
-				),
-			)}
+			mergeStyles(
+				getContainerStyle(element, zIndex),
+				getShapeFillStrokeStyle(element),
+				rootPointerEventsStyle,
+			),
+		)}
 		data-element-id={element.id}
 		data-pptx-element={elementMarked ? 'true' : undefined}
 	>
@@ -259,36 +327,170 @@
 			     reads its `parentGroupFill` prop (a connector) would otherwise never trigger it. -->
 			{@const parentFill = childParentGroupFill}
 			<ElementBoundary element={child}>
-				<ElementRenderer element={child} {mediaDataUrls} zIndex={i} {presenting} {interactive} {marked} {editTemplateMode} {editingElementId} {editable} {selectedElementIds} parentGroupFill={parentFill} {ontablecellcommit} {onsmartartnodecommit} {onsmartartnodefill} {onchartpointcommit} {ontableresizecolumns} {ontableresizerow} />
+				<ElementRenderer
+					element={child}
+					{mediaDataUrls}
+					zIndex={i}
+					{presenting}
+					{interactive}
+					{marked}
+					{editTemplateMode}
+					{editingElementId}
+					{editable}
+					{selectedElementIds}
+					parentGroupFill={parentFill}
+					{ontablecellcommit}
+					{onsmartartnodecommit}
+					{onsmartartnodefill}
+					{onchartpointcommit}
+					{ontableresizecolumns}
+					{ontableresizerow}
+				/>
 			</ElementBoundary>
 		{/each}
 	</div>
 {:else if isImageLike}
-	<ImageBox {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} />
+	<ImageBox
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+	/>
 {:else if element.type === 'connector'}
-	<ConnectorView {element} {mediaDataUrls} {zIndex} {animationState} interactive={elementInteractive} marked={elementMarked} />
+	<ConnectorView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{animationState}
+		interactive={elementInteractive}
+		marked={elementMarked}
+	/>
 {:else if element.type === 'table'}
-	<TableView {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {ontablecellcommit} {ontableresizecolumns} {ontableresizerow} {editable} {presenting} />
+	<TableView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{ontablecellcommit}
+		{ontableresizecolumns}
+		{ontableresizerow}
+		{editable}
+		{presenting}
+	/>
 {:else if element.type === 'chart'}
-	<ChartView {element} {mediaDataUrls} {zIndex} {animationState} interactive={elementInteractive} marked={elementMarked} selected={isSelected} {onchartpointcommit} {editable} {presenting} />
+	<ChartView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{animationState}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		selected={isSelected}
+		{onchartpointcommit}
+		{editable}
+		{presenting}
+	/>
 {:else if element.type === 'smartArt' && smartArt3D}
-	<SmartArt3DView {element} {mediaDataUrls} {zIndex} {animationState} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} {onsmartartnodecommit} {onsmartartnodefill} />
+	<SmartArt3DView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{animationState}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+		{onsmartartnodecommit}
+		{onsmartartnodefill}
+	/>
 {:else if element.type === 'smartArt'}
-	<SmartArtView {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {animationState} {onsmartartnodecommit} {onsmartartnodefill} {editable} {presenting} />
+	<SmartArtView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{animationState}
+		{onsmartartnodecommit}
+		{onsmartartnodefill}
+		{editable}
+		{presenting}
+	/>
 {:else if element.type === 'media'}
-	<MediaBox {element} {mediaDataUrls} {zIndex} {presenting} interactive={elementInteractive} marked={elementMarked} {editable} {selectedElementIds} />
+	<MediaBox
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{presenting}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{selectedElementIds}
+	/>
 {:else if element.type === 'ink'}
-	<InkView {element} {mediaDataUrls} {zIndex} {presenting} interactive={elementInteractive} marked={elementMarked} {editable} />
+	<InkView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{presenting}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+	/>
 {:else if element.type === 'ole'}
-	<OleView {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} />
+	<OleView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+	/>
 {:else if element.type === 'contentPart'}
-	<ContentPartView {element} {mediaDataUrls} {zIndex} {presenting} interactive={elementInteractive} marked={elementMarked} {editable} />
+	<ContentPartView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{presenting}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+	/>
 {:else if element.type === 'zoom'}
-	<ZoomView {element} {mediaDataUrls} {zIndex} {presenting} interactive={elementInteractive} marked={elementMarked} {editable} />
+	<ZoomView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		{presenting}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+	/>
 {:else if element.type === 'model3d'}
-	<Model3dView {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} />
+	<Model3dView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+	/>
 {:else if hasEquation}
-	<EquationView {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} />
+	<EquationView
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+	/>
 {:else if isShapeLike}
 	<!-- Text / shape: shared fill/stroke/effects/geometry + rich text block. -->
 	<div
@@ -309,10 +511,16 @@
 		     content is not reactive to a mustache expression (see `ContentPartView`'s
 		     `INK_REPLAY_KEYFRAMES` precedent), so this uses the `svelte:element`
 		     escape hatch instead. -->
-		{#if textStyleOverrideCss}<svelte:element this={'style'}>{textStyleOverrideCss}</svelte:element>{/if}
-		<div style={styleToString(backgroundLayers.paint ?? { display: 'contents' })} data-anim-id={backgroundLayers.targetId} data-pptx-animation-layer={backgroundState ? 'background' : undefined}>
-		<ShapeEffectOverlay {element} {mediaDataUrls} {zIndex} />
-		{#if extrusion.hasExtrusion}<Extrusion3D data={extrusion} />{/if}
+		{#if textStyleOverrideCss}
+			<svelte:element this={'style'}>{textStyleOverrideCss}</svelte:element>
+		{/if}
+		<div
+			style={styleToString(backgroundLayers.paint ?? { display: 'contents' })}
+			data-anim-id={backgroundLayers.targetId}
+			data-pptx-animation-layer={backgroundState ? 'background' : undefined}
+		>
+			<ShapeEffectOverlay {element} {mediaDataUrls} {zIndex} />
+			{#if extrusion.hasExtrusion}<Extrusion3D data={extrusion} />{/if}
 		</div>
 		<!-- While this element is open in the inline text editor, its live text is
 		     drawn by that overlay instead; rendering it here too duplicates it
@@ -331,12 +539,22 @@
 				<div
 					class="pptx-svelte-placeholder-prompt"
 					style={styleToString(mergeStyles(getTextBlockStyle(element), promptDescriptor.style))}
-				>{promptDescriptor.text}</div>
+				>
+					{promptDescriptor.text}
+				</div>
 			{/if}
 		{/if}
 	</div>
 {:else}
-	<PlaceholderElement {element} {mediaDataUrls} {zIndex} interactive={elementInteractive} marked={elementMarked} {editable} {presenting} />
+	<PlaceholderElement
+		{element}
+		{mediaDataUrls}
+		{zIndex}
+		interactive={elementInteractive}
+		marked={elementMarked}
+		{editable}
+		{presenting}
+	/>
 {/if}
 
 <!--
@@ -352,6 +570,13 @@
 	nested copy above (inside the `isShapeLike` branch) since that predates
 	this change and its test asserts the nested position.
 -->
-{#if !isHidden && textStyleOverrideCss && (element.type === 'table' || element.type === 'chart' || element.type === 'smartArt' || element.type === 'connector')}
+{#if
+	!isHidden &&
+	textStyleOverrideCss &&
+	(element.type === 'table' ||
+		element.type === 'chart' ||
+		element.type === 'smartArt' ||
+		element.type === 'connector')
+}
 	<svelte:element this={'style'}>{textStyleOverrideCss}</svelte:element>
 {/if}

@@ -74,8 +74,7 @@ Angular 的输出包括 `documentLoad`、`documentChange`、`documentError`、`d
 Svelte 通过 `events` 使用原生回调属性。其组件导出 `load`、`fit` 和 `getHandle`，因此无需暴露私有 DOM 即可访问完整的类型化句柄：
 
 ```svelte
-<VisioViewer bind:this={viewer} document={diagram}
-  events={{ 'document-error': reportError }} />
+<VisioViewer bind:this={viewer} document={diagram} events={{ 'document-error': reportError }} />
 ```
 
 Solid 在挂载时通过 ref 回调提供句柄，在卸载或替换 ref 时则为 `undefined`：

@@ -94,7 +94,11 @@
 	}
 
 	.pptx-svelte-layers-selected {
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 30%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 30%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 	}
 

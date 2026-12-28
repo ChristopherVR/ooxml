@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		leavePresenterList,
+		PRESENTER_LAYOUT_METRICS,
+		PRESENTER_NAVIGATOR_LABEL_KEYS,
+	} from 'ooxml-ui/pptx';
+	import type { CanvasSize } from 'ooxml-ui/pptx';
 	/**
 	 * The presenter console's "all slides" navigator overlay.
 	 *
@@ -14,12 +20,6 @@
 	 * hatch), so the navigator has to offer them too.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import {
-		leavePresenterList,
-		PRESENTER_LAYOUT_METRICS,
-		PRESENTER_NAVIGATOR_LABEL_KEYS,
-	} from 'ooxml-ui/pptx';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import SlideStage from './SlideStage.svelte';
@@ -81,7 +81,9 @@
 					onselect(index);
 				}}
 			>
-				<div style={`width:${canvasSize.width * tileScale}px;height:${canvasSize.height * tileScale}px`}>
+				<div
+					style={`width:${canvasSize.width * tileScale}px;height:${canvasSize.height * tileScale}px`}
+				>
 					<SlideStage slide={item} {canvasSize} {mediaDataUrls} scale={tileScale} />
 				</div>
 				<small>{index + 1}</small>

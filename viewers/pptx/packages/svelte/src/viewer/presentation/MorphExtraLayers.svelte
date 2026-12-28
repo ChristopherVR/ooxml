@@ -18,11 +18,11 @@
 	 */
 	import type { CanvasSize } from 'ooxml-ui/pptx';
 
+	import SlideStage from '../components/SlideStage.svelte';
 	import type {
 		MorphCrossfadeGroupView,
 		MorphOverlayLayerView,
 	} from './use-morph-transition-overlay.svelte';
-	import SlideStage from '../components/SlideStage.svelte';
 
 	const {
 		overlayLayers,
@@ -47,7 +47,14 @@
 		data-pptx-morph-lifted={layer.side === 'incoming' ? 'true' : undefined}
 		style={layer.style}
 	>
-		<SlideStage slide={layer.slide} {canvasSize} {mediaDataUrls} {scale} transparentBackground preserveElementIds />
+		<SlideStage
+			slide={layer.slide}
+			{canvasSize}
+			{mediaDataUrls}
+			{scale}
+			transparentBackground
+			preserveElementIds
+		/>
 	</div>
 {/each}
 {#each crossfadeGroups as group (group.key)}
@@ -58,7 +65,14 @@
 			data-pptx-morph-outgoing="true"
 			style={group.outgoingStyle}
 		>
-			<SlideStage slide={group.outgoing} {canvasSize} {mediaDataUrls} {scale} transparentBackground preserveElementIds />
+			<SlideStage
+				slide={group.outgoing}
+				{canvasSize}
+				{mediaDataUrls}
+				{scale}
+				transparentBackground
+				preserveElementIds
+			/>
 		</div>
 		<div
 			class="pptx-svelte-transition-layer"
@@ -66,7 +80,14 @@
 			data-pptx-morph-lifted="true"
 			style={group.incomingStyle}
 		>
-			<SlideStage slide={group.incoming} {canvasSize} {mediaDataUrls} {scale} transparentBackground preserveElementIds />
+			<SlideStage
+				slide={group.incoming}
+				{canvasSize}
+				{mediaDataUrls}
+				{scale}
+				transparentBackground
+				preserveElementIds
+			/>
 		</div>
 	</div>
 {/each}

@@ -1,4 +1,14 @@
 <script lang="ts">
+	import {
+		formatEditPatch,
+		CHARACTER_SPACING_SECTIONS,
+		PARAGRAPH_SPACING_SECTIONS,
+		TEXT_BOX_SECTIONS,
+		textColorAtHeldSelection,
+		paragraphStyleAtLiveSelection,
+		textStyleTarget,
+	} from 'ooxml-ui/pptx';
+	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 	/**
 	 * TextSection: the shared Text Box options (`TEXT_BOX_SECTIONS`: vertical
 	 * anchor, direction, autofit mode, wrap-in-shape, columns, drawn by
@@ -11,16 +21,6 @@
 	 * one undo step (`live-color.ts`).
 	 */
 	import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
-	import {
-		formatEditPatch,
-		CHARACTER_SPACING_SECTIONS,
-		PARAGRAPH_SPACING_SECTIONS,
-		TEXT_BOX_SECTIONS,
-		textColorAtHeldSelection,
-		paragraphStyleAtLiveSelection,
-		textStyleTarget,
-	} from 'ooxml-ui/pptx';
-	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -79,37 +79,42 @@
 </script>
 
 {#if showParagraph}
-	<InspectorFields sections={TEXT_BOX_SECTIONS} target={textStyle} read={textStyleTarget} onpatch={patchText} />
+	<InspectorFields
+		sections={TEXT_BOX_SECTIONS}
+		target={textStyle}
+		read={textStyleTarget}
+		onpatch={patchText}
+	/>
 {/if}
 
 {#if showFont}
-<label class="pptx-svelte-field pptx-svelte-text-color-field">
-	<span class="pptx-svelte-field-label">{t('pptx.textPanel.color')}</span>
-	<input
-		type="color"
-		{...mixed.look('textColor')}
-		class="pptx-svelte-text-color"
-		value={/^#/.test(textColor) ? textColor : '#000000'}
-		use:liveColorEvents={textColorInput}
+	<label class="pptx-svelte-field pptx-svelte-text-color-field">
+		<span class="pptx-svelte-field-label">{t('pptx.textPanel.color')}</span>
+		<input
+			type="color"
+			{...mixed.look('textColor')}
+			class="pptx-svelte-text-color"
+			value={/^#/.test(textColor) ? textColor : '#000000'}
+			use:liveColorEvents={textColorInput}
+		/>
+	</label>
+	<ThemeColorSwatchGrid
+		themeColorMap={editor.themeColorMap}
+		selectedRef={mixed.is('textColor') ? undefined : textColorRef}
+		selectedHex={mixed.is('textColor') ? undefined : textColor}
+		onpick={commitTextColorTheme}
 	/>
-</label>
-<ThemeColorSwatchGrid
-	themeColorMap={editor.themeColorMap}
-	selectedRef={mixed.is('textColor') ? undefined : textColorRef}
-	selectedHex={mixed.is('textColor') ? undefined : textColor}
-	onpick={commitTextColorTheme}
-/>
-<RecentColorsRow colors={editor.mruColors} onselect={commitTextColor} />
+	<RecentColorsRow colors={editor.mruColors} onselect={commitTextColor} />
 
-<InspectorFields
-	sections={CHARACTER_SPACING_SECTIONS}
-	target={characters}
-	read={textStyleTarget}
-	disabled={!editor.editable}
-	onpatch={patchText}
-/>
+	<InspectorFields
+		sections={CHARACTER_SPACING_SECTIONS}
+		target={characters}
+		read={textStyleTarget}
+		disabled={!editor.editable}
+		onpatch={patchText}
+	/>
 
-<TextEffectsSection {editor} {el} />
+	<TextEffectsSection {editor} {el} />
 {/if}
 
 {#if showParagraph}
@@ -146,7 +151,15 @@
 		color: inherit;
 		font: inherit;
 	}
-	.pptx-svelte-field input { height: 26px; box-sizing: border-box; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-background, var(--office-background, #ffffff)); color: inherit; font: inherit; }
+	.pptx-svelte-field input {
+		height: 26px;
+		box-sizing: border-box;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-background, var(--office-background, #ffffff));
+		color: inherit;
+		font: inherit;
+	}
 
 	.pptx-svelte-text-color-field {
 		align-items: flex-start;

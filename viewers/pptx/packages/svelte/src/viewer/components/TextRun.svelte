@@ -25,11 +25,16 @@
 	const { run }: { run: ParagraphRun } = $props();
 </script>
 
-{#if run.reflection}<span style="position: relative; display: inline-block"
-		><TextRunBase {run} /><span
+{#if run.reflection}
+	<span style="position: relative; display: inline-block">
+		<TextRunBase {run} /><span
 			class="pptx-svelte-text-reflection"
 			aria-hidden="true"
 			style={styleToString(run.reflection as unknown as CssStyleMap)}
-			><span style={styleToString(run.style)}><TextRunContent {run} /></span></span
-		></span
-	>{:else}<TextRunBase {run} />{/if}
+		>
+			<span style={styleToString(run.style)}><TextRunContent {run} /></span>
+		</span>
+	</span>
+{:else}
+	<TextRunBase {run} />
+{/if}

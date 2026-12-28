@@ -81,11 +81,23 @@
 		{/if}
 		{#if view.previewSrc}
 			<div class="pptx-svelte-ole-preview">
-				<img class="pptx-svelte-ole-img" src={view.previewSrc} alt={view.ariaLabel} draggable="false" />
+				<img
+					class="pptx-svelte-ole-img"
+					src={view.previewSrc}
+					alt={view.ariaLabel}
+					draggable="false"
+				/>
 				<!-- Decorative badge overlay: never intercepts action-bar clicks. -->
 				<svg class="pptx-svelte-ole-badge" width="24" height="24" viewBox="0 0 24 24">
 					<rect x="2" y="2" width="20" height="20" rx="3" fill={view.typeColor} />
-					<text x="12" y="16" text-anchor="middle" fill="white" font-size={view.badgeFontSize} font-weight="bold">
+					<text
+						x="12"
+						y="16"
+						text-anchor="middle"
+						fill="white"
+						font-size={view.badgeFontSize}
+						font-weight="bold"
+					>
 						{view.badgeLabel}
 					</text>
 				</svg>
@@ -123,7 +135,9 @@
 					download={view.downloadName}
 					aria-label={t('pptx.ole.downloadName', { name: view.downloadName })}
 					title={t('pptx.ole.downloadName', { name: view.downloadName })}
-				>{t('pptx.ole.download')}</a>
+				>
+					{t('pptx.ole.download')}
+				</a>
 				{#if view.canOpen}
 					<button
 						type="button"
@@ -131,7 +145,9 @@
 						aria-label={t('pptx.ole.openName', { name: view.downloadName })}
 						title={t('pptx.ole.openName', { name: view.downloadName })}
 						onclick={() => openUrlInNewTab(embeddedData)}
-					>{t('pptx.ole.open')}</button>
+					>
+						{t('pptx.ole.open')}
+					</button>
 				{/if}
 			</div>
 		{/if}

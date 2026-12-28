@@ -372,20 +372,21 @@ Les sources des composants et leurs déclarations sont publiées sous forme de s
 
 ```svelte
 <script lang="ts">
-  import { createViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
-  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
-  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
-  import FormulaBar from 'xlsx-svelte-viewer/FormulaBar.svelte';
-  import SheetTabs from 'xlsx-svelte-viewer/SheetTabs.svelte';
-  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
-  const blocks = createViewerBuildingBlocks();
-  $effect(() => blocks.update({workbook, canEdit}));
+	import { createViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+	import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+	import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+	import FormulaBar from 'xlsx-svelte-viewer/FormulaBar.svelte';
+	import SheetTabs from 'xlsx-svelte-viewer/SheetTabs.svelte';
+	let { workbook, canEdit = false }: { workbook: Workbook; canEdit?: boolean } = $props();
+	const blocks = createViewerBuildingBlocks();
+	$effect(() => blocks.update({ workbook, canEdit }));
 </script>
+
 {#if $blocks.toolbarProps}
-  <Toolbar toolbarProps={$blocks.toolbarProps} />
-  <FormulaBar toolbarProps={$blocks.toolbarProps} />
-  <button onclick={() => $blocks.toolbarProps?.onBold()}>Custom bold</button>
-  <SheetTabs toolbarProps={$blocks.toolbarProps} />
+	<Toolbar toolbarProps={$blocks.toolbarProps} />
+	<FormulaBar toolbarProps={$blocks.toolbarProps} />
+	<button onclick={() => $blocks.toolbarProps?.onBold()}>Custom bold</button>
+	<SheetTabs toolbarProps={$blocks.toolbarProps} />
 {/if}
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```
@@ -396,16 +397,19 @@ des magasins, et il conserve `update`, `handle`, `canvasProps` et `destroy`.
 
 ```svelte
 <script lang="ts">
-  import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
-  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
-  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
-  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
-  const blocks = useViewerBuildingBlocks();
-  $effect(() => blocks.update({workbook, canEdit}));
+	import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+	import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+	import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+	let { workbook, canEdit = false }: { workbook: Workbook; canEdit?: boolean } = $props();
+	const blocks = useViewerBuildingBlocks();
+	$effect(() => blocks.update({ workbook, canEdit }));
 </script>
+
 {#if blocks.toolbarProps}
-  <Toolbar toolbarProps={blocks.toolbarProps} />
-  <p>{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}</p>
+	<Toolbar toolbarProps={blocks.toolbarProps} />
+	<p>
+		{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}
+	</p>
 {/if}
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```

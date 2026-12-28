@@ -35,5 +35,6 @@
 	placement="belowRibbon"
 	{state}
 	onquick-command={(event: Event) =>
-		onexec((event as CustomEvent<TitleBarEventDetails['quick-command']>).detail.id)}
+		onexec((event as CustomEvent<TitleBarEventDetails['quick-command']>).detail.id)
+	}
 ></pptx-ui-title-bar>

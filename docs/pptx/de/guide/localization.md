@@ -270,6 +270,7 @@ registerTranslations('fr', translationsFr);
 <!-- App.svelte -->
 <script lang="ts">
 	import { PowerPointViewer } from 'pptx-svelte-viewer';
+
 	import './i18n';
 
 	let locale = $state('fr');

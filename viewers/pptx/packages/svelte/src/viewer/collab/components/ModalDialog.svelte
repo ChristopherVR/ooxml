@@ -31,11 +31,7 @@
 </script>
 
 {#if open}
-	<div
-		class="pptx-svelte-modal-backdrop"
-		role="presentation"
-		onclick={onBackdropClick}
-	>
+	<div class="pptx-svelte-modal-backdrop" role="presentation" onclick={onBackdropClick}>
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 		<div
 			use:modalFocus
@@ -93,7 +89,10 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 6px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 		box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 		overscroll-behavior: contain;
 		font-family: system-ui, sans-serif;
@@ -168,7 +167,8 @@
 			width: 100%;
 			max-width: none;
 			max-height: 88dvh;
-			border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 6px) calc(var(--pptx-radius, var(--office-radius, 4px)) + 6px) 0 0;
+			border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 6px)
+				calc(var(--pptx-radius, var(--office-radius, 4px)) + 6px) 0 0;
 			border-right: 0;
 			border-bottom: 0;
 			border-left: 0;

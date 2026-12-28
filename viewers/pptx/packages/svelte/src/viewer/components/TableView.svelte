@@ -19,10 +19,10 @@
 	import type { TableCellCaret, TableCellEditEnd } from 'ooxml-ui/pptx';
 
 	import { buildTableRows, columnWidthStyles, tableRootStyle } from '../render';
-	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
 	import { getLinkedContentGetter } from '../state/linked-content';
 	import { useTableStyleContext } from '../state/render-context';
 	import { useTableCellSelection } from '../state/table-cell-selection-context';
+	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
 	import type { ElementRendererProps } from './props';
 	import { tableCellEditor } from './table-cell-editor-action';
 	import { TableResizeController } from './table-resize.svelte';
@@ -141,7 +141,14 @@
 	     are a pointer-only affordance; column/row width is also reachable via
 	     the table inspector's width/height controls, as in the other four
 	     bindings. -->
-	<div bind:this={containerEl} class="pptx-svelte-element pptx-svelte-table" style={containerStyle} data-element-id={element.id} data-pptx-element={interactive || marked ? 'true' : undefined} onpointerdown={resizable ? resize.onpointerdown : undefined}>
+	<div
+		bind:this={containerEl}
+		class="pptx-svelte-element pptx-svelte-table"
+		style={containerStyle}
+		data-element-id={element.id}
+		data-pptx-element={interactive || marked ? 'true' : undefined}
+		onpointerdown={resizable ? resize.onpointerdown : undefined}
+	>
 		<!-- Interaction-only hit target for a degenerate table; see `hitTarget`. -->
 		{#if hitTarget}
 			<div aria-hidden="true" data-pptx-hit-target="true" style={styleToString(hitTarget)}></div>
@@ -164,13 +171,26 @@
 							     context menu reads them back off the DOM to target its row /
 							     column / merge commands, and merge-absorbed cells are not
 							     rendered, so a cell's DOM position is not its model position. -->
-						<!-- The branch delimiters sit TIGHT against the tags on purpose:
+							<!-- The branch delimiters sit TIGHT against the tags on purpose:
 						     Svelte keeps a text node for the indentation between `<td>`
 						     and its content, so a pretty-printed cell contributed a stray
 						     space to the table's text content, and this binding alone
 						     reported "Feature Starter Team" where the other four report
 						     "FeatureStarterTeam". -->
-						<td class="pptx-svelte-table-cell" class:is-cell-selected={isCellSelected(element.id, cell.rowIndex, cell.cellIndex)} data-cell-row={cell.rowIndex} data-cell-col={cell.cellIndex} data-cell-selected={isCellSelected(element.id, cell.rowIndex, cell.cellIndex) ? 'true' : undefined} colspan={cell.colSpan} rowspan={cell.rowSpan} style={cell.style} ondblclick={(event) => begin(cell, event)}>{#if cell.diagonals}
+							<td
+								class="pptx-svelte-table-cell"
+								class:is-cell-selected={isCellSelected(element.id, cell.rowIndex, cell.cellIndex)}
+								data-cell-row={cell.rowIndex}
+								data-cell-col={cell.cellIndex}
+								data-cell-selected={
+									isCellSelected(element.id, cell.rowIndex, cell.cellIndex) ? 'true' : undefined
+								}
+								colspan={cell.colSpan}
+								rowspan={cell.rowSpan}
+								style={cell.style}
+								ondblclick={(event) => begin(cell, event)}
+							>
+								{#if cell.diagonals}
 									<!-- Diagonal cell borders as an absolutely positioned SVG overlay. -->
 									<svg
 										class="pptx-svelte-table-diag"
@@ -201,22 +221,70 @@
 											/>
 										{/if}
 									</svg>
-								{/if}{#if isEditingCell(cell) && editing}{#key `${editing.row}:${editing.col}`}
-									<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-									<div class="pptx-svelte-table-cell-editor" use:tableCellEditor={{ cell: tableData?.rows[cell.rowIndex]?.cells[cell.cellIndex], element: element.type === 'table' ? element : undefined, row: cell.rowIndex, col: cell.cellIndex, caret: editing.caret, rtl: tableData?.rtl === true, onend: (result) => end(cell.rowIndex, cell.cellIndex, result) }} onpointerdown={(event) => event.stopPropagation()} onclick={(event) => event.stopPropagation()} ondblclick={(event) => event.stopPropagation()}></div>{/key}
-								{:else if cell.paragraphBlocks}{#each cell.paragraphBlocks as paragraph (paragraph.key)}<div
-											class="pptx-svelte-table-para"
-											style={paragraph.style}
-										>{#each paragraph.runs as run (run.key)}{#if run.isLineBreak}<br />{:else}<span
-													class="pptx-svelte-table-run"
-													style={run.style}>{#if run.caps}{#each run.caps as part, ci (ci)}<span style={part.style}>{part.text}</span>{/each}{:else}{run.text}{/if}</span>{/if}{/each}</div>{/each}{:else if cell.runs}{#each cell.runs as run (run.key)}{#if run.isParagraphBreak}<div
-											class="pptx-svelte-table-para-break"
-											style="display: block; height: 0"
-										></div>{:else if run.isLineBreak}<br />{:else}<span
-											class="pptx-svelte-table-run"
-											style={run.style}>{#if run.caps}{#each run.caps as part, ci (ci)}<span style={part.style}>{part.text}</span>{/each}{:else}{run.text}{/if}</span>{/if}{/each}{:else}<span
-										class="pptx-svelte-table-text"
-										style="position: relative">{cell.text}</span>{/if}</td>
+								{/if}{#if isEditingCell(cell) && editing}
+									{#key `${editing.row}:${editing.col}`}
+										<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+										<div
+											class="pptx-svelte-table-cell-editor"
+											use:tableCellEditor={{
+												cell: tableData?.rows[cell.rowIndex]?.cells[cell.cellIndex],
+												element: element.type === 'table' ? element : undefined,
+												row: cell.rowIndex,
+												col: cell.cellIndex,
+												caret: editing.caret,
+												rtl: tableData?.rtl === true,
+												onend: (result) => end(cell.rowIndex, cell.cellIndex, result),
+											}}
+											onpointerdown={(event) => event.stopPropagation()}
+											onclick={(event) => event.stopPropagation()}
+											ondblclick={(event) => event.stopPropagation()}
+										></div>
+									{/key}
+								{:else if cell.paragraphBlocks}
+									{#each cell.paragraphBlocks as paragraph (paragraph.key)}
+										<div class="pptx-svelte-table-para" style={paragraph.style}>
+											{#each paragraph.runs as run (run.key)}
+												{#if run.isLineBreak}
+													<br />
+												{:else}
+													<span class="pptx-svelte-table-run" style={run.style}>
+														{#if run.caps}
+															{#each run.caps as part, ci (ci)}
+																<span style={part.style}>{part.text}</span>
+															{/each}
+														{:else}
+															{run.text}
+														{/if}
+													</span>
+												{/if}
+											{/each}
+										</div>
+									{/each}
+								{:else if cell.runs}
+									{#each cell.runs as run (run.key)}
+										{#if run.isParagraphBreak}
+											<div
+												class="pptx-svelte-table-para-break"
+												style="display: block; height: 0"
+											></div>
+										{:else if run.isLineBreak}
+											<br />
+										{:else}
+											<span class="pptx-svelte-table-run" style={run.style}>
+												{#if run.caps}
+													{#each run.caps as part, ci (ci)}
+														<span style={part.style}>{part.text}</span>
+													{/each}
+												{:else}
+													{run.text}
+												{/if}
+											</span>
+										{/if}
+									{/each}
+								{:else}
+									<span class="pptx-svelte-table-text" style="position: relative">{cell.text}</span>
+								{/if}
+							</td>
 						{/each}
 					</tr>
 				{/each}
@@ -226,20 +294,33 @@
 			{#each resize.colBoundaries as leftPct, i (i)}
 				<div
 					class="pptx-svelte-table-resize-col"
-					style="left: calc({leftPct}% - 3px); transform: {resize.dragType === 'col' && resize.dragIndex === i ? `translateX(${resize.dragOffset}px)` : ''}"
+					style="left: calc({leftPct}% - 3px); transform: {resize.dragType === 'col' &&
+					resize.dragIndex === i
+						? `translateX(${resize.dragOffset}px)`
+						: ''}"
 				>
 					{#each resize.colSegments(i) as segment (segment.top)}
-						<div class="pptx-svelte-table-resize-segment pptx-svelte-table-resize-col-segment" style="top: {segment.top}px; height: {resize.tableHeight ? `${segment.height}px` : '100%'}"></div>
+						<div
+							class="pptx-svelte-table-resize-segment pptx-svelte-table-resize-col-segment"
+							style="top: {segment.top}px; height: {resize.tableHeight
+								? `${segment.height}px`
+								: '100%'}"
+						></div>
 					{/each}
 				</div>
 			{/each}
 			{#each resize.rowBounds as topPx, i (i)}
 				<div
 					class="pptx-svelte-table-resize-row"
-					style="top: {topPx - 3}px; transform: {resize.dragType === 'row' && resize.dragIndex === i ? `translateY(${resize.dragOffset}px)` : ''}"
+					style="top: {topPx - 3}px; transform: {resize.dragType === 'row' && resize.dragIndex === i
+						? `translateY(${resize.dragOffset}px)`
+						: ''}"
 				>
 					{#each resize.rowSegments(i) as segment (segment.leftPct)}
-						<div class="pptx-svelte-table-resize-segment pptx-svelte-table-resize-row-segment" style="left: {segment.leftPct}%; width: {segment.widthPct}%"></div>
+						<div
+							class="pptx-svelte-table-resize-segment pptx-svelte-table-resize-row-segment"
+							style="left: {segment.leftPct}%; width: {segment.widthPct}%"
+						></div>
 					{/each}
 				</div>
 			{/each}
@@ -294,6 +375,10 @@
 	   the text by a pixel as the range changes. */
 	.pptx-svelte-table-cell.is-cell-selected {
 		box-shadow: inset 0 0 0 2px var(--pptx-ring, var(--office-ring, #2563eb));
-		background-color: color-mix(in srgb, var(--pptx-ring, var(--office-ring, #2563eb)) 16%, transparent);
+		background-color: color-mix(
+			in srgb,
+			var(--pptx-ring, var(--office-ring, #2563eb)) 16%,
+			transparent
+		);
 	}
 </style>

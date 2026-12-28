@@ -1,12 +1,20 @@
 <script lang="ts">
 	import { describeCollaborationShellState, ExternalContentBar } from 'pptx-svelte-viewer';
-	import { CollaborationCursors, createSlidesPaneProps, createViewerState, EditorLayer, RemoteSelectionOverlay, SlideCanvas, SlidesPane } from 'pptx-svelte-viewer/viewer';
+	import {
+		CollaborationCursors,
+		createSlidesPaneProps,
+		createViewerState,
+		EditorLayer,
+		RemoteSelectionOverlay,
+		SlideCanvas,
+		SlidesPane,
+	} from 'pptx-svelte-viewer/viewer';
 	import type { CollaborationShellState, ViewerStateBag } from 'pptx-svelte-viewer/viewer';
 	import { onDestroy } from 'svelte';
 
-	import { t } from './demo-i18n.svelte';
 	import type { HostOwnedDemo } from '../../shared/host-owned-collaboration';
 	import { hostThumbnailStripRequested } from '../../shared/host-thumbnail-strip';
+	import { t } from './demo-i18n.svelte';
 	import HostSlideStrip from './HostSlideStrip.svelte';
 
 	const { host }: { host: HostOwnedDemo } = $props();
@@ -15,7 +23,9 @@
 	let scale = $state(1);
 	const viewerState: ViewerStateBag = createViewerState({
 		getSource: () => host.source,
-		get collaboration() { return host.config; },
+		get collaboration() {
+			return host.config;
+		},
 		getEditable: () => host.editable,
 		getAutosave: () => false,
 		getFilePath: () => undefined,
@@ -42,7 +52,9 @@
 	const slidesPaneProps = createSlidesPaneProps(viewerState);
 	const hostStrip = hostThumbnailStripRequested();
 	onDestroy(() => viewerState.destroy());
-	export function getContent(): Promise<Uint8Array> { return viewerState.editingApi.save(); }
+	export function getContent(): Promise<Uint8Array> {
+		return viewerState.editingApi.save();
+	}
 	export function setScale(next: number): void {
 		scale = next;
 		viewerState.viewer.zoomPercent = next * 100;
@@ -51,45 +63,91 @@
 
 <!-- The editing canvas is keyboard-focusable for native selection and arrow-key commands. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div bind:this={root} data-host-custom-shell="svelte" class="shell" role="application" aria-label="Presentation editor" tabindex="0" onkeydown={viewerState.onKeydown}>
+<div
+	bind:this={root}
+	data-host-custom-shell="svelte"
+	class="shell"
+	role="application"
+	aria-label="Presentation editor"
+	tabindex="0"
+	onkeydown={viewerState.onKeydown}
+>
 	<nav aria-label="Custom slide navigation">
 		{#each viewerState.displaySlides as slide, index (slide.id)}
 			<button onclick={() => viewerState.viewer.goTo(index)}>Slide {index + 1}</button>
 		{/each}
-		<output aria-label={t('pptx.collaboration.shellStatusLabel')}>{describeCollaborationShellState(shellState, t)}</output>
+		<output aria-label={t('pptx.collaboration.shellStatusLabel')}>
+			{describeCollaborationShellState(shellState, t)}
+		</output>
 	</nav>
 	<!-- PowerPoint's security bar for linked pictures and media; the canvas leaves it to the shell. -->
 	{#if viewerState.externalContent.barVisible}
-		<ExternalContentBar onenable={viewerState.externalContent.enable} onclose={viewerState.externalContent.close} />
+		<ExternalContentBar
+			onenable={viewerState.externalContent.enable}
+			onclose={viewerState.externalContent.close}
+		/>
 	{/if}
 	<div class="body">
-	{#if hostStrip}<HostSlideStrip pane={slidesPaneProps} />{:else}<SlidesPane {...slidesPaneProps} />{/if}
-	<div data-pptx-viewport class="viewport">
-		{#if viewerState.loader.error}<p role="alert">{viewerState.loader.error}</p>{/if}
-		<SlideCanvas
-			slide={viewerState.activeSlide}
-			canvasSize={viewerState.loader.canvasSize}
-			mediaDataUrls={viewerState.loader.mediaDataUrls}
-			{scale}
-			editingActive={viewerState.editingActive}
-			editingElementId={viewerState.controller.editingId}
-			selectedElementIds={viewerState.editor.selection.ids}
-			onstageholder={(element) => { stage = element ?? undefined; }}
-			onstagepointerdown={viewerState.controller.onStagePointerDown}
-			onstagepointermove={viewerState.controller.onStagePointerMove}
-			onstagedblclick={viewerState.controller.onStageDblClick}
-		>
-			{#if viewerState.editingActive}<EditorLayer controller={viewerState.controller} {scale} />{/if}
-			<RemoteSelectionOverlay presences={viewerState.collab.remotePresences} elements={viewerState.activeSlide?.elements ?? []} activeSlideIndex={viewerState.viewer.current} zoom={scale} />
-			<CollaborationCursors cursors={viewerState.collab.cursors} zoom={scale} />
-		</SlideCanvas>
-	</div>
+		{#if hostStrip}
+			<HostSlideStrip pane={slidesPaneProps} />
+		{:else}
+			<SlidesPane {...slidesPaneProps} />
+		{/if}
+		<div data-pptx-viewport class="viewport">
+			{#if viewerState.loader.error}<p role="alert">{viewerState.loader.error}</p>{/if}
+			<SlideCanvas
+				slide={viewerState.activeSlide}
+				canvasSize={viewerState.loader.canvasSize}
+				mediaDataUrls={viewerState.loader.mediaDataUrls}
+				{scale}
+				editingActive={viewerState.editingActive}
+				editingElementId={viewerState.controller.editingId}
+				selectedElementIds={viewerState.editor.selection.ids}
+				onstageholder={(element) => {
+					stage = element ?? undefined;
+				}}
+				onstagepointerdown={viewerState.controller.onStagePointerDown}
+				onstagepointermove={viewerState.controller.onStagePointerMove}
+				onstagedblclick={viewerState.controller.onStageDblClick}
+			>
+				{#if viewerState.editingActive}
+					<EditorLayer controller={viewerState.controller} {scale} />
+				{/if}
+				<RemoteSelectionOverlay
+					presences={viewerState.collab.remotePresences}
+					elements={viewerState.activeSlide?.elements ?? []}
+					activeSlideIndex={viewerState.viewer.current}
+					zoom={scale}
+				/>
+				<CollaborationCursors cursors={viewerState.collab.cursors} zoom={scale} />
+			</SlideCanvas>
+		</div>
 	</div>
 </div>
 
 <style>
-	.shell { height: 100%; display: flex; flex-direction: column; background: #e2e8f0; color: #0f172a; }
-	nav { display: flex; gap: 8px; padding: 8px; }
-	.body { flex: 1; min-height: 0; display: flex; }
-	.viewport { overflow: auto; flex: 1; min-width: 0; display: flex; padding: 24px; }
+	.shell {
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		background: #e2e8f0;
+		color: #0f172a;
+	}
+	nav {
+		display: flex;
+		gap: 8px;
+		padding: 8px;
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+	}
+	.viewport {
+		overflow: auto;
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		padding: 24px;
+	}
 </style>

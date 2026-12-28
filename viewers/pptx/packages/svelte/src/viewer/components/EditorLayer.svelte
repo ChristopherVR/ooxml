@@ -9,8 +9,8 @@
 	 */
 	import ConnectorEndpointOverlay from './ConnectorEndpointOverlay.svelte';
 	import InlineTextEditor from './InlineTextEditor.svelte';
-	import SelectionOverlay from './SelectionOverlay.svelte';
 	import type { EditorLayerProps } from './props';
+	import SelectionOverlay from './SelectionOverlay.svelte';
 
 	const { controller, scale, spellCheck = false }: EditorLayerProps = $props();
 
@@ -66,24 +66,28 @@
 
 {#if editingElement && editingBox && controller.editingId}
 	{#key controller.editingId}
-	<InlineTextEditor
-		element={editingElement}
-		box={editingBox}
-		{scale}
-		{spellCheck}
-		collaboration={controller.inlineCollaboration}
-		oninput={(text) => controller.previewInline(controller.editingId ?? '', text)}
-		oncommit={(text, snapshot) => controller.commitInline(controller.editingId ?? '', text, snapshot)}
-		onregister={(reader, cancel) => controller.registerInlineReader(editingElement.id, reader, cancel)}
-		onretire={() => controller.retainAcceptedInlineText(true)}
-		onclose={() => controller.closeInline()}
-		onformat={(build) => controller.patchSelected(build)}
-		oncopyformat={() => controller.copyFormat()}
-		onpasteformat={() => controller.pasteFormat()}
-		onhyperlink={() => controller.openHyperlink()}
-		onfind={() => controller.toggleFind()}
-		onfindreplace={() => controller.toggleFindReplace()}
-	/>
+		<InlineTextEditor
+			element={editingElement}
+			box={editingBox}
+			{scale}
+			{spellCheck}
+			collaboration={controller.inlineCollaboration}
+			oninput={(text) => controller.previewInline(controller.editingId ?? '', text)}
+			oncommit={(text, snapshot) =>
+				controller.commitInline(controller.editingId ?? '', text, snapshot)
+			}
+			onregister={(reader, cancel) =>
+				controller.registerInlineReader(editingElement.id, reader, cancel)
+			}
+			onretire={() => controller.retainAcceptedInlineText(true)}
+			onclose={() => controller.closeInline()}
+			onformat={(build) => controller.patchSelected(build)}
+			oncopyformat={() => controller.copyFormat()}
+			onpasteformat={() => controller.pasteFormat()}
+			onhyperlink={() => controller.openHyperlink()}
+			onfind={() => controller.toggleFind()}
+			onfindreplace={() => controller.toggleFindReplace()}
+		/>
 	{/key}
 {/if}
 

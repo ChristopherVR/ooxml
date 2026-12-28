@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { TRENDLINE_SUPPORTED_TYPES, TRENDLINE_TYPE_OPTIONS } from 'ooxml-ui/pptx';
 	/**
 	 * ChartTrendlineSection: per-series trendlines, mirroring React's
 	 * `inspector/ChartTrendlineOptions.tsx`.
@@ -17,7 +18,6 @@
 	 * label next to the line, so they repaint immediately.
 	 */
 	import type { PptxChartData, PptxChartTrendline } from 'pptx-viewer-core';
-	import { TRENDLINE_SUPPORTED_TYPES, TRENDLINE_TYPE_OPTIONS } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -40,7 +40,11 @@
 	 * Spread the existing trendline so switching regression type keeps whatever
 	 * else the deck set (polynomial order, moving-average period, forecasts).
 	 */
-	function chooseType(index: number, existing: PptxChartTrendline | undefined, value: string): void {
+	function chooseType(
+		index: number,
+		existing: PptxChartTrendline | undefined,
+		value: string,
+	): void {
 		if (!value) {
 			onsettrendline(index, null);
 			return;
@@ -77,7 +81,8 @@
 							disabled={!canEdit}
 							checked={trendline.displayEq ?? false}
 							onchange={(event) =>
-								onsettrendline(index, { ...trendline, displayEq: event.currentTarget.checked })}
+								onsettrendline(index, { ...trendline, displayEq: event.currentTarget.checked })
+							}
 						></pptx-ui-checkbox>
 						{t('pptx.chart.trendlineEquation')}
 					</label>
@@ -86,7 +91,8 @@
 							disabled={!canEdit}
 							checked={trendline.displayRSq ?? false}
 							onchange={(event) =>
-								onsettrendline(index, { ...trendline, displayRSq: event.currentTarget.checked })}
+								onsettrendline(index, { ...trendline, displayRSq: event.currentTarget.checked })
+							}
 						></pptx-ui-checkbox>
 						{t('pptx.chart.trendlineRSquared')}
 					</label>

@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		isEditableMotionPath,
+		motionPathEndPixel,
+		motionPathToSvgD,
+		setMotionPathEnd,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * MotionPathOverlay: draws the selected element's motion path over the stage
 	 * and lets the user drag its end point (Svelte port of React's
@@ -14,12 +20,6 @@
 	 * where overlays are children of the already-scaled stage).
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import {
-		isEditableMotionPath,
-		motionPathEndPixel,
-		motionPathToSvgD,
-		setMotionPathEnd,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -104,7 +104,14 @@
 		aria-label={t('pptx.animation.motionPath.overlay')}
 		data-pptx-motion-path-overlay="true"
 	>
-		<path {d} fill="none" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" />
+		<path
+			{d}
+			fill="none"
+			stroke="#0ea5e9"
+			stroke-width="2"
+			stroke-dasharray="6 4"
+			vector-effect="non-scaling-stroke"
+		/>
 		<circle cx={frame.originX} cy={frame.originY} r="5" fill="#0ea5e9" opacity="0.55" />
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<!-- Deliberately role-less, matching React byte for byte: the handle is a

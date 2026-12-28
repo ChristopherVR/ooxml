@@ -10,9 +10,18 @@
 		NotesToolbarRequestEvent,
 		NotesToolbarViewState,
 	} from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 
-	const { rich, disabled = false, oninline, onparagraph, onlink, onprint, ontogglemode }: {
+	const {
+		rich,
+		disabled = false,
+		oninline,
+		onparagraph,
+		onlink,
+		onprint,
+		ontogglemode,
+	}: {
 		rich: boolean;
 		disabled?: boolean;
 		oninline: (command: NotesInlineCommand) => void;
@@ -31,12 +40,22 @@
 	});
 	function request(event: NotesToolbarRequestEvent): void {
 		const intent = event.detail;
-		if (intent.kind === 'inline') {oninline(intent.command);}
-		else if (intent.kind === 'paragraph') {onparagraph(intent.command);}
-		else if (intent.kind === 'link') {onlink(intent.url, intent.text);}
-		else if (intent.kind === 'print') {onprint();}
-		else {ontogglemode();}
+		if (intent.kind === 'inline') {
+			oninline(intent.command);
+		} else if (intent.kind === 'paragraph') {
+			onparagraph(intent.command);
+		} else if (intent.kind === 'link') {
+			onlink(intent.url, intent.text);
+		} else if (intent.kind === 'print') {
+			onprint();
+		} else {
+			ontogglemode();
+		}
 	}
 </script>
 
-<pptx-ui-notes-toolbar class="pptx-svelte-notes-toolbar" {state} onnotes-request={request}></pptx-ui-notes-toolbar>
+<pptx-ui-notes-toolbar
+	class="pptx-svelte-notes-toolbar"
+	{state}
+	onnotes-request={request}
+></pptx-ui-notes-toolbar>

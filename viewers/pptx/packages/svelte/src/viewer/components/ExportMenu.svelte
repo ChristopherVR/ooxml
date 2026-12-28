@@ -46,27 +46,50 @@
 		{#if exportUi.exporting}
 			…
 		{:else}
-			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7m0 0 3-3m-3 3-3-3M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path
+					d="M8 2.5v7m0 0 3-3m-3 3-3-3M3 12.5h10"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
 			<span class="pptx-svelte-export-label">{t('pptx.export.export')}</span>
 		{/if}
 	</button>
 	{#if open}
 		<div class="pptx-svelte-export-menu" role="menu">
-			{#if !hiddenFormats.has('png')}<button type="button" role="menuitem" onclick={() => choose(() => exportUi.runPng())}>
-				{t('pptx.export.pngCurrentSlide')}
-			</button>{/if}
-			{#if !hiddenFormats.has('pdf')}<button type="button" role="menuitem" onclick={() => choose(() => void exportUi.runPdf())}>
-				{t('pptx.export.pdfAllSlides')}
-			</button>{/if}
-			{#if !hiddenFormats.has('gif')}<button type="button" role="menuitem" onclick={() => choose(() => void exportUi.runGif())}>
-				{t('pptx.export.gifAnimated')}
-			</button>{/if}
-			{#if !hiddenFormats.has('video')}<button type="button" role="menuitem" onclick={() => choose(() => void exportUi.runVideo())}>
-				{t('pptx.export.webmVideo')}
-			</button>{/if}
-			{#if customization.isDialogAvailable('print')}<button type="button" role="menuitem" onclick={() => choose(() => exportUi.runPrint())}>
-				{t('pptx.print.title')}
-			</button>{/if}
+			{#if !hiddenFormats.has('png')}
+				<button type="button" role="menuitem" onclick={() => choose(() => exportUi.runPng())}>
+					{t('pptx.export.pngCurrentSlide')}
+				</button>
+			{/if}
+			{#if !hiddenFormats.has('pdf')}
+				<button type="button" role="menuitem" onclick={() => choose(() => void exportUi.runPdf())}>
+					{t('pptx.export.pdfAllSlides')}
+				</button>
+			{/if}
+			{#if !hiddenFormats.has('gif')}
+				<button type="button" role="menuitem" onclick={() => choose(() => void exportUi.runGif())}>
+					{t('pptx.export.gifAnimated')}
+				</button>
+			{/if}
+			{#if !hiddenFormats.has('video')}
+				<button
+					type="button"
+					role="menuitem"
+					onclick={() => choose(() => void exportUi.runVideo())}
+				>
+					{t('pptx.export.webmVideo')}
+				</button>
+			{/if}
+			{#if customization.isDialogAvailable('print')}
+				<button type="button" role="menuitem" onclick={() => choose(() => exportUi.runPrint())}>
+					{t('pptx.print.title')}
+				</button>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -124,9 +147,14 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 2px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 		padding: 4px;
-		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.35), 0 4px 6px -4px rgba(0, 0, 0, 0.35);
+		box-shadow:
+			0 10px 15px -3px rgba(0, 0, 0, 0.35),
+			0 4px 6px -4px rgba(0, 0, 0, 0.35);
 	}
 
 	.pptx-svelte-export-menu button {

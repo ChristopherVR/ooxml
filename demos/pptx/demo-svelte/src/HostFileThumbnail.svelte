@@ -10,7 +10,8 @@
 	} from '../../shared/host-file-thumbnail';
 	import { cssText } from '../../shared/host-thumbnail-strip';
 
-	const { content, slideIndex }: { content: ArrayBuffer | Uint8Array; slideIndex: number } = $props();
+	const { content, slideIndex }: { content: ArrayBuffer | Uint8Array; slideIndex: number } =
+		$props();
 	let thumbnail = $state.raw<LoadedSlideThumbnail>();
 
 	$effect(() => {

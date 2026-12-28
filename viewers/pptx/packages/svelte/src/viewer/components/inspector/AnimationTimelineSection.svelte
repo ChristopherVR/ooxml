@@ -20,7 +20,8 @@
 	import { startAnimationPreview, stopAnimationPreview } from './animation-preview-control';
 	import AnimationTimelineList from './AnimationTimelineList.svelte';
 
-	const { editor, selectedElementId }: { editor: EditorState; selectedElementId: string } = $props();
+	const { editor, selectedElementId }: { editor: EditorState; selectedElementId: string } =
+		$props();
 	const t = useTranslator();
 
 	const slide = $derived(editor.slides[editor.currentSlideIndex]);

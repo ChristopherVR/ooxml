@@ -22,11 +22,7 @@
 		<strong>{t('pptx.security.protectedViewTitle')}</strong>:
 		{t('pptx.options.trust.protectedViewInfo')}
 	</p>
-	<button
-		type="button"
-		class="pptx-svelte-protected-view-banner-enable"
-		onclick={onenableediting}
-	>
+	<button type="button" class="pptx-svelte-protected-view-banner-enable" onclick={onenableediting}>
 		{t('pptx.security.enableEditing')}
 	</button>
 </div>

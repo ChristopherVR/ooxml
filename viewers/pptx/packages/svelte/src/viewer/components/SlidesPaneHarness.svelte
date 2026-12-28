@@ -8,8 +8,8 @@
 	import { onDestroy } from 'svelte';
 
 	import { createTranslator } from '../../i18n/translator';
-	import { createViewerState } from '../state/create-viewer-state.svelte';
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
+	import { createViewerState } from '../state/create-viewer-state.svelte';
 	import SlideCanvas from './SlideCanvas.svelte';
 	import { createSlidesPaneProps } from './slides-pane-props';
 	import SlidesPane from './SlidesPane.svelte';

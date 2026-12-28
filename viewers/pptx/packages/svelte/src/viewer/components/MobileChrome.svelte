@@ -11,6 +11,7 @@
 		MobileToolbarViewState,
 		ToolbarActionId,
 	} from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../i18n/context';
 
 	const {
@@ -78,8 +79,12 @@
 ></pptx-ui-mobile-toolbar>
 
 <style>
-	.pptx-svelte-mobile-toolbar { display: none; }
+	.pptx-svelte-mobile-toolbar {
+		display: none;
+	}
 	@media (max-width: 767px), (max-width: 1023px) and (max-height: 520px) {
-		.pptx-svelte-mobile-toolbar { display: block; }
+		.pptx-svelte-mobile-toolbar {
+			display: block;
+		}
 	}
 </style>

@@ -35,5 +35,11 @@
 	<ReviewTab {editor} slides={editor.slides} onnavigate={() => {}} />
 	<ReviewCommentsPanel {editor} />
 	<CommentMarkersOverlay {comments} {canvasSize} />
-	<ThumbnailRail slides={editor.slides} {canvasSize} mediaDataUrls={new Map()} current={0} onselect={() => {}} />
+	<ThumbnailRail
+		slides={editor.slides}
+		{canvasSize}
+		mediaDataUrls={new Map()}
+		current={0}
+		onselect={() => {}}
+	/>
 </div>

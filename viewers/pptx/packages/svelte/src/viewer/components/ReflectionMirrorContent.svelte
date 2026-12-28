@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		buildParagraphs,
+		getContainerStyle,
+		getGroupChildParentFill,
+		getImageFitStyle,
+		getImageSrc as sharedGetImageSrc,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ReflectionMirrorContent: the mirrored CONTENT painted inside a
 	 * `pptx-svelte-reflection` wrapper (see `ShapeEffectOverlay.svelte`),
@@ -23,21 +30,14 @@
 	 */
 	import type { GroupPptxElement, PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { isImageLikeElement } from 'pptx-viewer-core';
-	import {
-		buildParagraphs,
-		getContainerStyle,
-		getGroupChildParentFill,
-		getImageFitStyle,
-		getImageSrc as sharedGetImageSrc,
-	} from 'ooxml-ui/pptx';
 
 	import { getShapeFillStrokeStyle, getTextBlockStyle, styleToString } from '../style';
-	import ShapeEffectOverlay from './ShapeEffectOverlay.svelte';
-	import TextBlock from './TextBlock.svelte';
 	// Self-import: a mirrored group recurses into this same component (Svelte 5
 	// pattern, same as `ElementRenderer.svelte`'s group branch).
 	// eslint-disable-next-line import/no-self-import
 	import ReflectionMirrorContent from './ReflectionMirrorContent.svelte';
+	import ShapeEffectOverlay from './ShapeEffectOverlay.svelte';
+	import TextBlock from './TextBlock.svelte';
 
 	const {
 		element,

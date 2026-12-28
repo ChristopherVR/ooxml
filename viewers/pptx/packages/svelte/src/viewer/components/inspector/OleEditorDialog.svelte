@@ -1,4 +1,15 @@
 <script lang="ts">
+	import {
+		activateModalFocus,
+		buildOleEditDialogDescriptor,
+		createOleContentController,
+	} from 'ooxml-ui/pptx';
+	import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
+	import { onDestroy } from 'svelte';
+
+	import { useTranslator } from '../../../i18n/context';
+	import type { EditorState } from '../../editor/editor-state.svelte';
+	import { controllerState } from '../../state/controller-state';
 	/**
 	 * OleEditorDialog: "Edit content" modal for an embedded OLE object,
 	 * mirroring React's `OleEditorDialog.tsx`. Which content tab it shows
@@ -18,17 +29,6 @@
 	 * undo/history/collaboration sync works exactly like a typed-field edit.
 	 */
 	import DialogFooter from '../DialogFooter.svelte';
-	import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
-	import {
-		activateModalFocus,
-		buildOleEditDialogDescriptor,
-		createOleContentController,
-	} from 'ooxml-ui/pptx';
-	import { onDestroy } from 'svelte';
-
-	import { useTranslator } from '../../../i18n/context';
-	import type { EditorState } from '../../editor/editor-state.svelte';
-	import { controllerState } from '../../state/controller-state';
 	import OleEditorDialogDeckTab from './OleEditorDialogDeckTab.svelte';
 	import OleEditorDialogDocumentTab from './OleEditorDialogDocumentTab.svelte';
 	import OleEditorDialogSheetTab from './OleEditorDialogSheetTab.svelte';
@@ -93,12 +93,25 @@
 
 {#if open}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div class="backdrop" onclick={onBackdropClick} onkeydown={(event) => event.stopPropagation()} role="presentation">
+	<div
+		class="backdrop"
+		onclick={onBackdropClick}
+		onkeydown={(event) => event.stopPropagation()}
+		role="presentation"
+	>
 		<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-		<section use:modalFocus role="dialog" tabindex="-1" aria-modal="true" aria-label={t(descriptor.titleKey)}>
+		<section
+			use:modalFocus
+			role="dialog"
+			tabindex="-1"
+			aria-modal="true"
+			aria-label={t(descriptor.titleKey)}
+		>
 			<header>
 				<h2>{t(descriptor.titleKey)}</h2>
-				<button type="button" class="close" aria-label={t('pptx.settings.close')} onclick={onclose}>&times;</button>
+				<button type="button" class="close" aria-label={t('pptx.settings.close')} onclick={onclose}>
+					&times;
+				</button>
 			</header>
 
 			<div class="content">
@@ -112,7 +125,10 @@
 					{#if shown?.kind === 'sheet'}
 						<OleEditorDialogSheetTab grid={shown.grid} onedit={controller.editCell} />
 					{:else if shown?.kind === 'document'}
-						<OleEditorDialogDocumentTab paragraphs={shown.paragraphs} onedit={controller.editParagraph} />
+						<OleEditorDialogDocumentTab
+							paragraphs={shown.paragraphs}
+							onedit={controller.editParagraph}
+						/>
 					{:else if shown?.kind === 'deck'}
 						<OleEditorDialogDeckTab slides={shown.slides} onedit={controller.editSlideText} />
 					{:else if !descriptor.contentTab}
@@ -122,8 +138,20 @@
 			</div>
 
 			<footer>
-				<input bind:this={fileInputEl} type="file" class="hidden-file-input" onchange={onFileChange} />
-				<DialogFooter actions={[{ id: 'replace', label: t('pptx.ole.editDialog.replaceFile'), align: 'start' }, { id: 'save', label: t('pptx.ole.editDialog.save'), variant: 'primary' }]} onaction={(id) => (id === 'replace' ? fileInputEl?.click() : onclose())} /></footer>
+				<input
+					bind:this={fileInputEl}
+					type="file"
+					class="hidden-file-input"
+					onchange={onFileChange}
+				/>
+				<DialogFooter
+					actions={[
+						{ id: 'replace', label: t('pptx.ole.editDialog.replaceFile'), align: 'start' },
+						{ id: 'save', label: t('pptx.ole.editDialog.save'), variant: 'primary' },
+					]}
+					onaction={(id) => (id === 'replace' ? fileInputEl?.click() : onclose())}
+				/>
+			</footer>
 		</section>
 	</div>
 {/if}
@@ -207,4 +235,4 @@
 		justify-content: space-between;
 		gap: 8px;
 	}
-	</style>
+</style>

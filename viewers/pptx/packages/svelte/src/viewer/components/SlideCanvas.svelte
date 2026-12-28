@@ -56,7 +56,10 @@
 	provideFindHighlights(() => findHighlights);
 
 	/** Reports the stage-holder node to the host on mount/teardown. */
-	function attachStageHolder(node: HTMLDivElement, callback: ((el: HTMLDivElement | null) => void) | undefined) {
+	function attachStageHolder(
+		node: HTMLDivElement,
+		callback: ((el: HTMLDivElement | null) => void) | undefined,
+	) {
 		callback?.(node);
 		return {
 			destroy(): void {

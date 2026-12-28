@@ -69,6 +69,7 @@ could never be `require()`d successfully anyway.
 ```svelte
 <script lang="ts">
 	import { PowerPointViewer } from 'pptx-svelte-viewer';
+
 	import 'pptx-svelte-viewer/styles.css';
 
 	let bytes = $state<Uint8Array | null>(null);

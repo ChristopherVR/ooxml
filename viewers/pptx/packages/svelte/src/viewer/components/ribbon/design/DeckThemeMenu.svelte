@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { activeGalleryThemePreset, GALLERY_THEME_PRESETS } from 'ooxml-ui/pptx';
 	/**
 	 * DeckThemeMenu: the Design > Browse Themes list. One entry per shared
 	 * `GALLERY_THEME_PRESETS` preset (the set and order React's and Vue's
@@ -7,7 +8,6 @@
 	 * Picking one re-themes the PRESENTATION, never the viewer chrome.
 	 */
 	import type { PptxTheme, PptxThemePreset } from 'pptx-viewer-core';
-	import { activeGalleryThemePreset, GALLERY_THEME_PRESETS } from 'ooxml-ui/pptx';
 
 	const {
 		theme,

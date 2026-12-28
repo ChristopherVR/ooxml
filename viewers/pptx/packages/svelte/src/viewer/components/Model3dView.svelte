@@ -167,7 +167,9 @@
 				onpointerdown={stop}
 				onmousedown={stop}
 				onclick={handleViewClick}
-			>{label}</button>
+			>
+				{label}
+			</button>
 		{/if}
 	</div>
 {/if}

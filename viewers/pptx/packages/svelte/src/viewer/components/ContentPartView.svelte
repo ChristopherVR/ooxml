@@ -18,7 +18,11 @@
 	 *   other bindings' fallback.
 	 * - Presentation mode progressively replays constant-width paths.
 	 */
-	import { getContentPartReplayStyles, INK_REPLAY_KEYFRAMES, shouldRenderHitTarget } from 'ooxml-ui/pptx';
+	import {
+		getContentPartReplayStyles,
+		INK_REPLAY_KEYFRAMES,
+		shouldRenderHitTarget,
+	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { buildContentPartStrokes, contentPartViewBox } from '../render';
@@ -107,18 +111,22 @@
 							vector-effect="non-scaling-stroke"
 							stroke-dasharray={replayStyles[index]?.strokeDasharray}
 							stroke-dashoffset={replayStyles[index]?.strokeDashoffset}
-							style={styleToString({
-								animation: replayStyles[index]?.animation,
-								'--ink-path-length': replayStyles[index]?.pathLength,
-								mixBlendMode: stroke.blendMode === 'multiply' ? 'multiply' : undefined,
-							}) || undefined}
+							style={
+								styleToString({
+									animation: replayStyles[index]?.animation,
+									'--ink-path-length': replayStyles[index]?.pathLength,
+									mixBlendMode: stroke.blendMode === 'multiply' ? 'multiply' : undefined,
+								}) || undefined
+							}
 						/>
 					{/if}
 				{/each}
 			</svg>
 		{:else}
 			<div class="pptx-svelte-contentpart-fallback">
-				<span class="pptx-svelte-contentpart-fallback-label">{t('pptx.ink.contentPartFallback')}</span>
+				<span class="pptx-svelte-contentpart-fallback-label">
+					{t('pptx.ink.contentPartFallback')}
+				</span>
 			</div>
 		{/if}
 	</div>

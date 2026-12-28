@@ -13,6 +13,7 @@
 		moveQuickAccessCommand,
 		removeQuickAccessCommand,
 	} from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../i18n/context';
 
 	const {
@@ -56,12 +57,25 @@
 	}
 </script>
 
-{#snippet commandList(title: string, ids: readonly string[], selectedId: string | null, onselect: (id: string) => void)}
+{#snippet commandList(
+	title: string,
+	ids: readonly string[],
+	selectedId: string | null,
+	onselect: (id: string) => void,
+)}
 	<div class="list">
 		<p>{title}</p>
 		<div role="listbox" aria-label={title}>
 			{#each ids as id (id)}
-				<button type="button" role="option" aria-selected={selectedId === id} class:selected={selectedId === id} onclick={() => onselect(id)}>{label(id)}</button>
+				<button
+					type="button"
+					role="option"
+					aria-selected={selectedId === id}
+					class:selected={selectedId === id}
+					onclick={() => onselect(id)}
+				>
+					{label(id)}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -69,33 +83,139 @@
 
 <div class="qat-pane">
 	<div class="columns">
-		{@render commandList(t('pptx.options.quickAccess.chooseCommands'), available, selectedAvailable, (id) => (selectedAvailable = id))}
+		{@render commandList(
+			t('pptx.options.quickAccess.chooseCommands'),
+			available,
+			selectedAvailable,
+			(id) => (selectedAvailable = id),
+		)}
 		<div class="middle">
-			<button type="button" disabled={!selectedAvailable} onclick={add}>{t('pptx.options.quickAccess.add')} &gt;&gt;</button>
-			<button type="button" disabled={!selectedCurrent} onclick={remove}>&lt;&lt; {t('pptx.options.quickAccess.remove')}</button>
+			<button type="button" disabled={!selectedAvailable} onclick={add}>
+				{t('pptx.options.quickAccess.add')} &gt;&gt;
+			</button>
+			<button type="button" disabled={!selectedCurrent} onclick={remove}>
+				&lt;&lt; {t('pptx.options.quickAccess.remove')}
+			</button>
 		</div>
-		{@render commandList(t('pptx.options.quickAccess.currentCommands'), current, selectedCurrent, (id) => (selectedCurrent = id))}
+		{@render commandList(
+			t('pptx.options.quickAccess.currentCommands'),
+			current,
+			selectedCurrent,
+			(id) => (selectedCurrent = id),
+		)}
 		<div class="middle">
-			<button type="button" aria-label={t('pptx.options.quickAccess.moveUp')} disabled={!selectedCurrent} onclick={() => move('up')}><ChevronUp size={16} aria-hidden="true" /></button>
-			<button type="button" aria-label={t('pptx.options.quickAccess.moveDown')} disabled={!selectedCurrent} onclick={() => move('down')}><ChevronDown size={16} aria-hidden="true" /></button>
+			<button
+				type="button"
+				aria-label={t('pptx.options.quickAccess.moveUp')}
+				disabled={!selectedCurrent}
+				onclick={() => move('up')}
+			>
+				<ChevronUp size={16} aria-hidden="true" />
+			</button>
+			<button
+				type="button"
+				aria-label={t('pptx.options.quickAccess.moveDown')}
+				disabled={!selectedCurrent}
+				onclick={() => move('down')}
+			>
+				<ChevronDown size={16} aria-hidden="true" />
+			</button>
 		</div>
 	</div>
-	<button type="button" class="reset" onclick={onreset}>{t('pptx.options.quickAccess.reset')}</button>
+	<button type="button" class="reset" onclick={onreset}>
+		{t('pptx.options.quickAccess.reset')}
+	</button>
 </div>
 
 <style>
-	.qat-pane { display: flex; flex-direction: column; gap: 10px; }
-	.columns { display: flex; align-items: stretch; gap: 10px; }
-	.list { display: flex; flex: 1; min-width: 0; flex-direction: column; }
-	.list p { margin: 0 0 4px; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size: 11px; font-weight: 600; }
-	.list [role='listbox'] { display: flex; height: 176px; flex-direction: column; gap: 2px; overflow-y: auto; border: 1px solid color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent); border-radius: 6px; padding: 4px; }
-	.list [role='option'] { border: 0; border-radius: 4px; padding: 5px 8px; background: transparent; color: var(--pptx-foreground, var(--office-foreground, #1f2937)); font-size: 12px; text-align: left; cursor: pointer; }
-	.list [role='option']:hover { background: var(--pptx-accent, var(--office-selected, #e5e7eb)); }
-	.list [role='option'].selected { background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent); color: var(--pptx-primary, var(--office-accent, #2563eb)); }
-	.middle { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-	.middle button, .reset { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: 5px; padding: 6px 10px; background: transparent; color: var(--pptx-foreground, var(--office-foreground, #1f2937)); font-size: 11px; white-space: nowrap; cursor: pointer; }
-	.middle button:hover:not(:disabled), .reset:hover { background: var(--pptx-accent, var(--office-selected, #e5e7eb)); }
-	.middle button:disabled { opacity: 0.5; cursor: not-allowed; }
-	.reset { align-self: flex-start; }
-	@media (max-width: 600px) { .columns { flex-wrap: wrap; } }
+	.qat-pane {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.columns {
+		display: flex;
+		align-items: stretch;
+		gap: 10px;
+	}
+	.list {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		flex-direction: column;
+	}
+	.list p {
+		margin: 0 0 4px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.list [role='listbox'] {
+		display: flex;
+		height: 176px;
+		flex-direction: column;
+		gap: 2px;
+		overflow-y: auto;
+		border: 1px solid
+			color-mix(in srgb, var(--pptx-border, var(--office-border, #d1d5db)) 60%, transparent);
+		border-radius: 6px;
+		padding: 4px;
+	}
+	.list [role='option'] {
+		border: 0;
+		border-radius: 4px;
+		padding: 5px 8px;
+		background: transparent;
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+		font-size: 12px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.list [role='option']:hover {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
+	}
+	.list [role='option'].selected {
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
+		color: var(--pptx-primary, var(--office-accent, #2563eb));
+	}
+	.middle {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 6px;
+	}
+	.middle button,
+	.reset {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		padding: 6px 10px;
+		background: transparent;
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+		font-size: 11px;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.middle button:hover:not(:disabled),
+	.reset:hover {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
+	}
+	.middle button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.reset {
+		align-self: flex-start;
+	}
+	@media (max-width: 600px) {
+		.columns {
+			flex-wrap: wrap;
+		}
+	}
 </style>

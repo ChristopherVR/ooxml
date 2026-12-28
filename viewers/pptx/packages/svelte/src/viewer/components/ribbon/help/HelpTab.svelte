@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { buildHelpRibbon } from 'ooxml-ui/pptx';
 	import type { RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../../i18n/context';
 	import type { HelpTabProps } from './help-tab-props';
 

@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { invitationFromPage, showSessionInAddressBar } from '../../shared/collaboration-link';
-	import type { PageInvitation } from '../../shared/collaboration-link';
-	import { demoFileProviders } from '../../shared/demo-file-providers';
 	/**
 	 * Demo shell for `pptx-svelte-viewer`, mirroring demos/demo-vue/src/App.vue:
 	 * the viewer fills the screen and a landing dropzone handles file open /
@@ -33,18 +30,26 @@
 	} from 'pptx-svelte-viewer';
 	import { PptxHandler } from 'pptx-viewer-core';
 
-	import { buildViewerAi } from './ai-config';
-	import { resolveAutoName, resolveAutoRoomId, randomUserColor } from './collab';
-	import { language, t } from './demo-i18n.svelte';
 	import { installDevViewerHandle } from '../../dev-viewer-handle';
+	import { invitationFromPage, showSessionInAddressBar } from '../../shared/collaboration-link';
+	import type { PageInvitation } from '../../shared/collaboration-link';
 	import { currentDemoCustomization } from '../../shared/demo-customization';
+	import { demoFileProviders } from '../../shared/demo-file-providers';
 	import { loadDemoAudienceDeck } from '../../shared/demo-presenter-session';
 	import { currentDemoRootOptions } from '../../shared/demo-root-options';
 	import { currentDemo3DFlags } from '../../shared/rendering-3d-flags';
+	import { buildViewerAi } from './ai-config';
+	import { resolveAutoName, resolveAutoRoomId, randomUserColor } from './collab';
+	import { language, t } from './demo-i18n.svelte';
 	import { readStoredTheme, themes } from './themes';
 
 	let viewerRef: PowerPointViewerApi | undefined = $state();
-	$effect(() => installDevViewerHandle(() => viewerRef, import.meta.env.DEV || import.meta.env.VITE_PPTX_E2E_HANDLE === '1'));
+	$effect(() =>
+		installDevViewerHandle(
+			() => viewerRef,
+			import.meta.env.DEV || import.meta.env.VITE_PPTX_E2E_HANDLE === '1',
+		),
+	);
 	let bytes = $state<Uint8Array | null>(null);
 	let fileName = $state('');
 	// Built from the persisted demo AI settings when a deck opens; undefined
@@ -334,7 +339,9 @@
 			autosave
 			autosaveIntervalMs={2000}
 			fileName={fileName || undefined}
-			filePath={fileName || (collaborationConfig ? `room-${collaborationConfig.roomId}.pptx` : undefined)}
+			filePath={
+				fileName || (collaborationConfig ? `room-${collaborationConfig.roomId}.pptx` : undefined)
+			}
 			collaboration={collaborationConfig ?? undefined}
 			{shareDefaults}
 			ai={aiConfig}
@@ -366,7 +373,11 @@
 				>
 					{t('demo.dropzone.browse')}
 				</button>
-				<button type="button" onclick={(e) => (e.stopPropagation(), newPresentation())} disabled={creating}>
+				<button
+					type="button"
+					onclick={(e) => (e.stopPropagation(), newPresentation())}
+					disabled={creating}
+				>
 					{creating ? t('demo.dropzone.creating') : t('demo.dropzone.newPresentation')}
 				</button>
 			</div>

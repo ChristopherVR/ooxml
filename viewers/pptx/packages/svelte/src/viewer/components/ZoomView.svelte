@@ -1,4 +1,12 @@
 <script lang="ts">
+	import {
+		buildSummaryZoomView,
+		resolveZoomNavigationTarget,
+		shouldRenderHitTarget,
+		zoomPreviewSource,
+	} from 'ooxml-ui/pptx';
+	import type { SummaryZoomTileView } from 'ooxml-ui/pptx';
+
 	/**
 	 * ZoomView: renders `zoom` (Slide Zoom / Section Zoom) elements, Svelte
 	 * port of Vue's `ZoomRenderer.vue` / vanilla's `renderZoomElement`
@@ -14,13 +22,6 @@
 	 * thumbnails use the target slide's background, number, and section label.
 	 */
 	import { useTranslator } from '../../i18n/context';
-	import {
-		buildSummaryZoomView,
-		resolveZoomNavigationTarget,
-		shouldRenderHitTarget,
-		zoomPreviewSource,
-	} from 'ooxml-ui/pptx';
-	import type { SummaryZoomTileView } from 'ooxml-ui/pptx';
 	import { resolveZoomView } from '../render';
 	import { resolveZoomTargetInfo, useZoomNavigation } from '../state/zoom-navigation-context';
 	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
@@ -160,32 +161,37 @@
 							if (event.key === 'Enter' || event.key === ' ') activateSummary(event, tile);
 						}}
 					>
-						{#if tile.imageSrc}<img src={tile.imageSrc} alt={tile.ariaLabel} draggable="false" />{:else}<div>{tile.label}</div><div>{tile.slideLabel}</div>{/if}
+						{#if tile.imageSrc}
+							<img src={tile.imageSrc} alt={tile.ariaLabel} draggable="false" />
+						{:else}
+							<div>{tile.label}</div>
+							<div>{tile.slideLabel}</div>
+						{/if}
 					</div>
 				{/each}
 				<div class="pptx-svelte-zoom-badge">{t('pptx.zoom.summaryZoom')}</div>
 			</div>
 		{:else}
-		<div class="pptx-svelte-zoom-tile">
-			{#if preview}
-				<img
-					class="pptx-svelte-zoom-img"
-					src={preview}
-					alt={t('pptx.zoom.slidePreviewAlt', { number: view.target + 1 })}
-					draggable="false"
-				/>
-			{:else}
-				<div class="pptx-svelte-zoom-thumbnail" style={thumbnailStyle}>
-					<div class="pptx-svelte-zoom-slide-label">
-						{t('pptx.notes.slideN', { n: slideNumber })}
+			<div class="pptx-svelte-zoom-tile">
+				{#if preview}
+					<img
+						class="pptx-svelte-zoom-img"
+						src={preview}
+						alt={t('pptx.zoom.slidePreviewAlt', { number: view.target + 1 })}
+						draggable="false"
+					/>
+				{:else}
+					<div class="pptx-svelte-zoom-thumbnail" style={thumbnailStyle}>
+						<div class="pptx-svelte-zoom-slide-label">
+							{t('pptx.notes.slideN', { n: slideNumber })}
+						</div>
+						{#if sectionLabel}
+							<div class="pptx-svelte-zoom-section-label">{sectionLabel}</div>
+						{/if}
 					</div>
-					{#if sectionLabel}
-						<div class="pptx-svelte-zoom-section-label">{sectionLabel}</div>
-					{/if}
-				</div>
-			{/if}
-			<div class="pptx-svelte-zoom-badge">{badgeLabel}</div>
-		</div>
+				{/if}
+				<div class="pptx-svelte-zoom-badge">{badgeLabel}</div>
+			</div>
 		{/if}
 	</div>
 {/if}

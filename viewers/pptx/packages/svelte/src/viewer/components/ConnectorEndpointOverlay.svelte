@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		collectConnectorSiteCandidates,
+		findConnectorSiteNear,
+		getConnectorEndpointHandles,
+	} from 'ooxml-ui/pptx';
+	import type { ConnectorEndpointKind } from 'ooxml-ui/pptx';
 	/**
 	 * ConnectorEndpointOverlay: the two handles PowerPoint puts on a selected
 	 * connector, which attach an end to a shape's connection point or detach it.
@@ -15,12 +21,6 @@
 	 * lifecycle.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import {
-		collectConnectorSiteCandidates,
-		findConnectorSiteNear,
-		getConnectorEndpointHandles,
-	} from 'ooxml-ui/pptx';
-	import type { ConnectorEndpointKind } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -54,8 +54,9 @@
 	{#each candidates as site (`${site.elementId}-${site.siteIndex}`)}
 		<div
 			class="pptx-svelte-connection-site"
-			class:is-snapped={snapped?.elementId === site.elementId &&
-				snapped?.siteIndex === site.siteIndex}
+			class:is-snapped={
+				snapped?.elementId === site.elementId && snapped?.siteIndex === site.siteIndex
+			}
 			data-pptx-connection-site
 			style={`left:${site.x * scale}px;top:${site.y * scale}px`}
 		></div>

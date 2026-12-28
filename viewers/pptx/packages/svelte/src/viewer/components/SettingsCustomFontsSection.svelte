@@ -61,13 +61,7 @@
 	<button type="button" class="ghost" disabled={!enabled} onclick={() => fileInput?.click()}>
 		{t('pptx.options.general.addFontFile')}
 	</button>
-	<input
-		bind:this={fileInput}
-		type="file"
-		accept={CUSTOM_FONT_ACCEPT}
-		hidden
-		{onchange}
-	/>
+	<input bind:this={fileInput} type="file" accept={CUSTOM_FONT_ACCEPT} hidden {onchange} />
 
 	{#if !enabled}
 		<p class="hint">{t('pptx.options.general.customFontsDisabled')}</p>

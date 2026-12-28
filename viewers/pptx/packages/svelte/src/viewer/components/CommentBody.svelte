@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { commentTextSegments } from 'ooxml-ui/pptx';
 	/**
 	 * CommentBody: a comment's text with its `@`-mentions highlighted.
 	 *
@@ -7,7 +8,6 @@
 	 * component only maps the resulting descriptor onto spans.
 	 */
 	import type { PptxComment } from 'pptx-viewer-core';
-	import { commentTextSegments } from 'ooxml-ui/pptx';
 
 	const { text, mentions }: { text: string; mentions?: PptxComment['mentions'] } = $props();
 
@@ -24,7 +24,11 @@
 <style>
 	.pptx-comment-mention {
 		border-radius: 3px;
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 15%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 15%,
+			transparent
+		);
 		color: var(--pptx-primary, var(--office-accent, #2563eb));
 		font-weight: 600;
 		padding: 0 2px;

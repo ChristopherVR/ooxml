@@ -1,4 +1,20 @@
 <script lang="ts">
+	import {
+		clampNotesFontSize,
+		formatElapsed,
+		formatTime,
+		nextPresentedSlide,
+		notesSegmentsToSpans,
+		NOTES_FONT_SIZE_MAX,
+		NOTES_FONT_SIZE_MIN,
+		NOTES_FONT_SIZE_STEP,
+		PRESENTER_LAYOUT_METRICS,
+		PRESENTER_RAIL_CONTROLS,
+		PRESENTER_RAIL_LABEL_KEYS,
+		presenterNextDisabled,
+		presenterPrevDisabled,
+	} from 'ooxml-ui/pptx';
+	import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-ui/pptx';
 	/**
 	 * The presenter console's right-hand rail: clock, elapsed timer, slide
 	 * navigation, the next-slide preview and the speaker notes.
@@ -27,22 +43,6 @@
 	 * `[data-pptx-presenter-strip]` rather than sweep the document.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import {
-		clampNotesFontSize,
-		formatElapsed,
-		formatTime,
-		nextPresentedSlide,
-		notesSegmentsToSpans,
-		NOTES_FONT_SIZE_MAX,
-		NOTES_FONT_SIZE_MIN,
-		NOTES_FONT_SIZE_STEP,
-		PRESENTER_LAYOUT_METRICS,
-		PRESENTER_RAIL_CONTROLS,
-		PRESENTER_RAIL_LABEL_KEYS,
-		presenterNextDisabled,
-		presenterPrevDisabled,
-	} from 'ooxml-ui/pptx';
-	import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { styleToString } from '../style';
@@ -94,9 +94,7 @@
 	}
 
 	const slide = $derived(slides[current]);
-	const nextSlide = $derived(
-		nextPresentedSlide(slides, current, activeCustomShow, authoredRange),
-	);
+	const nextSlide = $derived(nextPresentedSlide(slides, current, activeCustomShow, authoredRange));
 	const nextScale = $derived(
 		canvasSize.width > 0 ? PRESENTER_LAYOUT_METRICS.nextPreviewWidth / canvasSize.width : 1,
 	);
@@ -194,9 +192,9 @@
 					{#if span.kind === 'break'}
 						<br />
 					{:else}
-						<span style={styleToString(span.style)}
-							>{#if span.mathMl}{@html span.mathMl}{:else}{span.text}{/if}</span
-						>
+						<span style={styleToString(span.style)}>
+							{#if span.mathMl}{@html span.mathMl}{:else}{span.text}{/if}
+						</span>
 					{/if}
 				{/each}
 			{:else if plainNotes}

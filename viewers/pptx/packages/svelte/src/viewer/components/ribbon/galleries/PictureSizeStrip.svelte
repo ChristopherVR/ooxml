@@ -36,4 +36,7 @@
 	}
 </script>
 
-<pptx-ui-ribbon-home-picture-size {state} onhome-request={request}></pptx-ui-ribbon-home-picture-size>
+<pptx-ui-ribbon-home-picture-size
+	{state}
+	onhome-request={request}
+></pptx-ui-ribbon-home-picture-size>

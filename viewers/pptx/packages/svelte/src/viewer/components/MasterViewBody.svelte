@@ -86,7 +86,15 @@
 				ondblclick={controller.onStageDblClick}
 				oncontextmenu={controller.onStageContextMenu}
 			>
-				<SlideStage slide={activeSlide} canvasSize={activeCanvasSize} {mediaDataUrls} {scale} interactive editTemplateMode editable />
+				<SlideStage
+					slide={activeSlide}
+					canvasSize={activeCanvasSize}
+					{mediaDataUrls}
+					{scale}
+					interactive
+					editTemplateMode
+					editable
+				/>
 				<EditorLayer {controller} {scale} />
 				<InkDrawingOverlay ink={editor.inkOps} canvasSize={activeCanvasSize} />
 			</div>
@@ -96,7 +104,24 @@
 </div>
 
 <style>
-	.workspace { display:flex; flex:1; min-height:0; background:var(--pptx-background, var(--office-background, #ffffff)); }
-	.canvas { display:flex; flex:1; min-width:0; min-height:0; overflow:hidden; }
-	.stage { position:relative; margin:auto; overflow:hidden; background:#fff; box-shadow:0 5px 30px #0008; }
+	.workspace {
+		display: flex;
+		flex: 1;
+		min-height: 0;
+		background: var(--pptx-background, var(--office-background, #ffffff));
+	}
+	.canvas {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.stage {
+		position: relative;
+		margin: auto;
+		overflow: hidden;
+		background: #fff;
+		box-shadow: 0 5px 30px #0008;
+	}
 </style>

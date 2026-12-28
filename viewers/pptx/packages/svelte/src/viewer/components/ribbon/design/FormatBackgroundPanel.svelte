@@ -82,7 +82,8 @@
 			<pptx-ui-checkbox
 				disabled={!editor.editable}
 				checked={hideBackgroundGraphics}
-				onchange={(e) => editor.backgroundOps.setHideBackgroundGraphics(e.currentTarget.checked)}></pptx-ui-checkbox>
+				onchange={(e) => editor.backgroundOps.setHideBackgroundGraphics(e.currentTarget.checked)}
+			></pptx-ui-checkbox>
 			<span>{t('pptx.slideBackground.hideBackgroundGraphics')}</span>
 		</label>
 		<button type="button" class="pptx-svelte-formatbg-close" onclick={onclose}>
@@ -102,7 +103,10 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 2px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
 	}
 
 	.pptx-svelte-formatbg-color {

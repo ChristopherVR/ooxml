@@ -1,4 +1,10 @@
 <script lang="ts">
+	import type { OfficeColorPickEvent, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
+	import {
+		buildThemeColorSwatchGrid,
+		themeColorGridCommit,
+		themeColorGridView,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * PowerPoint's "Theme Colors" grid on the shared `pptx-ui-color-grid`: ten columns (Background 1,
 	 * Text 1, Background 2, Text 2, Accent 1..6), each a base swatch over five luminance variants,
@@ -9,8 +15,6 @@
 	 * alongside their existing hex and recent-colour controls.
 	 */
 	import type { PptxThemeColorRef } from 'pptx-viewer-core';
-	import type { OfficeColorPickEvent, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-	import { buildThemeColorSwatchGrid, themeColorGridCommit, themeColorGridView } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 

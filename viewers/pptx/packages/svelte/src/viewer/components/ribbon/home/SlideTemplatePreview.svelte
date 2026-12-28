@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { buildSlideTemplateContent } from 'ooxml-ui/pptx';
+	import type { SlideTemplateId } from 'ooxml-ui/pptx';
 	/**
 	 * SlideTemplatePreview: live-rendered miniature of a slide template.
 	 *
@@ -9,8 +11,6 @@
 	 * down so the preview is pixel-faithful to what Insert lands in the deck.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import { buildSlideTemplateContent } from 'ooxml-ui/pptx';
-	import type { SlideTemplateId } from 'ooxml-ui/pptx';
 
 	import SlideStage from '../../SlideStage.svelte';
 

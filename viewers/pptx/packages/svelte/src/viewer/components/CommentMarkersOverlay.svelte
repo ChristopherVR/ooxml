@@ -1,4 +1,12 @@
 <script lang="ts">
+	import type { CanvasSize } from 'ooxml-ui/pptx';
+	import {
+		activateCommentMarker,
+		buildCommentMarkers,
+		COMMENT_MARKER_SIZE,
+		UNREAD_COMMENT_LABEL_KEY,
+		UNREAD_LABEL_CLASS,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * CommentMarkersOverlay: numbered comment marker dots drawn over the slide
 	 * stage (Svelte port of React's `canvas/CommentMarkersOverlay.tsx` / Vue's
@@ -10,14 +18,6 @@
 	 * slide coordinates (the stage's CSS scale applies exactly once).
 	 */
 	import type { PptxComment } from 'pptx-viewer-core';
-	import type { CanvasSize } from 'ooxml-ui/pptx';
-	import {
-		activateCommentMarker,
-		buildCommentMarkers,
-		COMMENT_MARKER_SIZE,
-		UNREAD_COMMENT_LABEL_KEY,
-		UNREAD_LABEL_CLASS,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import { useCommentRead } from '../state/comment-read-state.svelte';
@@ -60,7 +60,13 @@
 			data-pptx-comment-unread={marker.unread.marker}
 			aria-describedby={marker.unread.labelId}
 			onclick={(event) => activateCommentMarker(event, () => onmarkerclick?.(marker.commentId))}
-		>{marker.label}{#if marker.unread.unread}<span id={marker.unread.labelId} class={UNREAD_LABEL_CLASS}>{t(UNREAD_COMMENT_LABEL_KEY)}</span>{/if}</button>
+		>
+			{marker.label}{#if marker.unread.unread}
+				<span id={marker.unread.labelId} class={UNREAD_LABEL_CLASS}>
+					{t(UNREAD_COMMENT_LABEL_KEY)}
+				</span>
+			{/if}
+		</button>
 	{/each}
 </div>
 

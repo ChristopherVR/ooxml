@@ -1,14 +1,15 @@
 <script lang="ts">
+	import Printer from '@lucide/svelte/icons/printer';
+	import X from '@lucide/svelte/icons/x';
 	import { DEFAULT_PRINT_SETTINGS, openDialogDraft, submitDialogDraft } from 'ooxml-ui/pptx';
 	import type { PrintSettings } from 'ooxml-ui/pptx';
 	import { untrack } from 'svelte';
-	import DialogFooter from './DialogFooter.svelte';
-	import ViewerRegion from './ViewerRegion.svelte';
-	import { useViewerCustomization } from '../state/viewer-customization.svelte';
-	import Printer from '@lucide/svelte/icons/printer';
-	import X from '@lucide/svelte/icons/x';
+
 	import { useTranslator } from '../../i18n/context';
 	import type { PrintOptions } from '../export/export-print';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
+	import DialogFooter from './DialogFooter.svelte';
+	import ViewerRegion from './ViewerRegion.svelte';
 
 	const {
 		slideCount,
@@ -92,25 +93,213 @@
 <div class="backdrop">
 	<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
 	<section role="dialog" tabindex="-1" aria-modal="true" aria-label={t('pptx.print.title')}>
-		<header><h2><Printer size={16} aria-hidden="true" /> {t('pptx.print.title')}</h2><button aria-label={t('pptx.common.close')} onclick={onclose}><X size={16} aria-hidden="true" /></button></header>
+		<header>
+			<h2><Printer size={16} aria-hidden="true" /> {t('pptx.print.title')}</h2>
+			<button aria-label={t('pptx.common.close')} onclick={onclose}>
+				<X size={16} aria-hidden="true" />
+			</button>
+		</header>
 		{#if regionRenderer}
 			<ViewerRegion region="dialog.print" renderer={regionRenderer} close={onclose} />
 		{:else}
-		<div class="body">
-			<label>{t('pptx.print.printWhat')}<pptx-ui-select aria-label={t('pptx.print.printWhat')} value={printWhat} onchange={(event) => (printWhat = event.currentTarget.value as typeof printWhat)}><option value="slides">{t('pptx.print.fullPageSlides')}</option><option value="handouts">{t('pptx.print.handouts')}</option><option value="notes">{t('pptx.print.notesPages')}</option><option value="outline">{t('pptx.print.outline')}</option></pptx-ui-select></label>
-			{#if printWhat === 'handouts'}<label>{t('pptx.print.slidesPerPage')}<pptx-ui-select aria-label={t('pptx.print.slidesPerPage')} value={slidesPerPage} onchange={(event) => (slidesPerPage = Number(event.currentTarget.value) as typeof slidesPerPage)}>{#each [1, 2, 3, 4, 6, 9] as value}<option value={value}>{value}</option>{/each}</pptx-ui-select></label>{/if}
-			<label>{t('pptx.print.range')}<pptx-ui-select aria-label={t('pptx.print.range')} value={slideRange} onchange={(event) => (slideRange = event.currentTarget.value as typeof slideRange)}><option value="all">{t('pptx.print.allSlides')}</option><option value="current">{t('pptx.print.currentSlide')}</option><option value="custom">{t('pptx.print.customRange')}</option></pptx-ui-select></label>
-			{#if slideRange === 'custom'}<div class="range"><input type="number" min="1" max={slideCount} bind:value={customRangeFrom} /><span>{t('pptx.slideShow.to')}</span><input type="number" min="1" max={slideCount} bind:value={customRangeTo} /></div>{/if}
-			<label>{t('pptx.print.orientation')}<pptx-ui-select aria-label={t('pptx.print.orientation')} value={orientation} onchange={(event) => (orientation = event.currentTarget.value as typeof orientation)}><option value="landscape">{t('pptx.print.landscape')}</option><option value="portrait">{t('pptx.print.portrait')}</option></pptx-ui-select></label>
-			<label>{t('pptx.print.colorMode')}<pptx-ui-select aria-label={t('pptx.print.colorMode')} value={colorMode} onchange={(event) => (colorMode = event.currentTarget.value as typeof colorMode)}><option value="color">{t('pptx.print.color')}</option><option value="grayscale">{t('pptx.print.grayscale')}</option><option value="blackAndWhite">{t('pptx.print.pureBlackWhite')}</option></pptx-ui-select></label>
-			<label class="check"><pptx-ui-checkbox checked={frameSlides} onchange={(event) => (frameSlides = event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.print.frameSlides')}</label>
-			{#if refusal}<p role="alert">{refusal}</p>{/if}
-		</div>
-		<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.common.cancel') }, { id: 'print', label: t('pptx.print.printButton'), variant: 'primary', icon: 'print' }]} onaction={(id) => (id === 'print' ? print() : onclose())} /></footer>
+			<div class="body">
+				<label>
+					{t('pptx.print.printWhat')}<pptx-ui-select
+						aria-label={t('pptx.print.printWhat')}
+						value={printWhat}
+						onchange={(event) => (printWhat = event.currentTarget.value as typeof printWhat)}
+					>
+						<option value="slides">{t('pptx.print.fullPageSlides')}</option>
+						<option value="handouts">{t('pptx.print.handouts')}</option>
+						<option value="notes">{t('pptx.print.notesPages')}</option>
+						<option value="outline">{t('pptx.print.outline')}</option>
+					</pptx-ui-select>
+				</label>
+				{#if printWhat === 'handouts'}
+					<label>
+						{t('pptx.print.slidesPerPage')}<pptx-ui-select
+							aria-label={t('pptx.print.slidesPerPage')}
+							value={slidesPerPage}
+							onchange={(event) =>
+								(slidesPerPage = Number(event.currentTarget.value) as typeof slidesPerPage)
+							}
+						>
+							{#each [1, 2, 3, 4, 6, 9] as value}<option {value}>{value}</option>{/each}
+						</pptx-ui-select>
+					</label>
+				{/if}
+				<label>
+					{t('pptx.print.range')}<pptx-ui-select
+						aria-label={t('pptx.print.range')}
+						value={slideRange}
+						onchange={(event) => (slideRange = event.currentTarget.value as typeof slideRange)}
+					>
+						<option value="all">{t('pptx.print.allSlides')}</option>
+						<option value="current">{t('pptx.print.currentSlide')}</option>
+						<option value="custom">{t('pptx.print.customRange')}</option>
+					</pptx-ui-select>
+				</label>
+				{#if slideRange === 'custom'}
+					<div class="range">
+						<input type="number" min="1" max={slideCount} bind:value={customRangeFrom} /><span>
+							{t('pptx.slideShow.to')}
+						</span><input type="number" min="1" max={slideCount} bind:value={customRangeTo} />
+					</div>
+				{/if}
+				<label>
+					{t('pptx.print.orientation')}<pptx-ui-select
+						aria-label={t('pptx.print.orientation')}
+						value={orientation}
+						onchange={(event) => (orientation = event.currentTarget.value as typeof orientation)}
+					>
+						<option value="landscape">{t('pptx.print.landscape')}</option>
+						<option value="portrait">{t('pptx.print.portrait')}</option>
+					</pptx-ui-select>
+				</label>
+				<label>
+					{t('pptx.print.colorMode')}<pptx-ui-select
+						aria-label={t('pptx.print.colorMode')}
+						value={colorMode}
+						onchange={(event) => (colorMode = event.currentTarget.value as typeof colorMode)}
+					>
+						<option value="color">{t('pptx.print.color')}</option>
+						<option value="grayscale">{t('pptx.print.grayscale')}</option>
+						<option value="blackAndWhite">{t('pptx.print.pureBlackWhite')}</option>
+					</pptx-ui-select>
+				</label>
+				<label class="check">
+					<pptx-ui-checkbox
+						checked={frameSlides}
+						onchange={(event) => (frameSlides = event.currentTarget.checked)}
+					></pptx-ui-checkbox
+					>{t('pptx.print.frameSlides')}
+				</label>
+				{#if refusal}<p role="alert">{refusal}</p>{/if}
+			</div>
+			<footer>
+				<DialogFooter
+					actions={[
+						{ id: 'cancel', label: t('pptx.common.cancel') },
+						{ id: 'print', label: t('pptx.print.printButton'), variant: 'primary', icon: 'print' },
+					]}
+					onaction={(id) => (id === 'print' ? print() : onclose())}
+				/>
+			</footer>
 		{/if}
 	</section>
 </div>
 
-<style>p{margin:0;color:var(--pptx-destructive, #dc2626);font-size:12px}
-	.backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:#0009}section{width:min(620px,calc(100vw - 32px));max-height:90vh;overflow:auto;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:12px;background:var(--pptx-card, var(--office-surface, #f3f4f6));box-shadow:0 24px 80px #0009}header,footer{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db))}h2{display:flex;align-items:center;gap:7px;margin:0;font-size:14px}.body{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:20px}.body label{display:grid;gap:6px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:11px}.body select,.body input{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:8px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}.body .check{display:flex;align-items:center;gap:8px}.range{display:flex;align-items:end;gap:8px}.range input{width:70px}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:7px 11px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}header button{border:0;background:transparent}footer{justify-content:flex-end;gap:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-bottom:0}@media(max-width:767px){section{position:fixed;inset:auto 0 0;width:100%;max-height:88dvh;border-radius:16px 16px 0 0}.body{grid-template-columns:1fr}select{min-height:44px}button{min-height:44px!important}header button{min-width:44px!important}}
+<style>
+	p {
+		margin: 0;
+		color: var(--pptx-destructive, #dc2626);
+		font-size: 12px;
+	}
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 1200;
+		display: grid;
+		place-items: center;
+		background: #0009;
+	}
+	section {
+		width: min(620px, calc(100vw - 32px));
+		max-height: 90vh;
+		overflow: auto;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 12px;
+		background: var(--pptx-card, var(--office-surface, #f3f4f6));
+		box-shadow: 0 24px 80px #0009;
+	}
+	header,
+	footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 14px 18px;
+		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		margin: 0;
+		font-size: 14px;
+	}
+	.body {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px;
+		padding: 20px;
+	}
+	.body label {
+		display: grid;
+		gap: 6px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+	}
+	.body select,
+	.body input {
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+		padding: 8px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		color: inherit;
+	}
+	.body .check {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.range {
+		display: flex;
+		align-items: end;
+		gap: 8px;
+	}
+	.range input {
+		width: 70px;
+	}
+	button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 6px;
+		padding: 7px 11px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		color: inherit;
+	}
+	header button {
+		border: 0;
+		background: transparent;
+	}
+	footer {
+		justify-content: flex-end;
+		gap: 8px;
+		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-bottom: 0;
+	}
+	@media (max-width: 767px) {
+		section {
+			position: fixed;
+			inset: auto 0 0;
+			width: 100%;
+			max-height: 88dvh;
+			border-radius: 16px 16px 0 0;
+		}
+		.body {
+			grid-template-columns: 1fr;
+		}
+		select {
+			min-height: 44px;
+		}
+		button {
+			min-height: 44px !important;
+		}
+		header button {
+			min-width: 44px !important;
+		}
+	}
 </style>

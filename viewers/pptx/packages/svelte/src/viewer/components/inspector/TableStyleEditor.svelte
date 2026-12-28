@@ -1,4 +1,12 @@
 <script lang="ts">
+	import type { TableStyleEditorFieldEdit, TableStyleEditorPartId } from 'ooxml-ui/pptx';
+	import {
+		applyTableStyleFieldEdit,
+		confirmDeleteDialog,
+		describeTableStyleEditor,
+		promptNameDialog,
+		TABLE_STYLE_EDITOR_PARTS,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * "Edit style..." panel for a table style's own DEFINITION
 	 * (`a:tblStyleLst` section fill/text/borders/cell3D), distinct from
@@ -13,14 +21,6 @@
 		deleteTableStyleFromMap,
 		normalizeTableStyleGuid,
 	} from 'pptx-viewer-core';
-	import type { TableStyleEditorFieldEdit, TableStyleEditorPartId } from 'ooxml-ui/pptx';
-	import {
-		applyTableStyleFieldEdit,
-		confirmDeleteDialog,
-		describeTableStyleEditor,
-		promptNameDialog,
-		TABLE_STYLE_EDITOR_PARTS,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import TableStyleEditorFields from './TableStyleEditorFields.svelte';
@@ -112,7 +112,14 @@
 	{#if entry}
 		<div class="parts">
 			{#each TABLE_STYLE_EDITOR_PARTS as part (part.id)}
-				<button type="button" class:active={selectedPart === part.id} disabled={!canEdit} onclick={() => (selectedPart = part.id)}>{t(part.labelKey)}</button>
+				<button
+					type="button"
+					class:active={selectedPart === part.id}
+					disabled={!canEdit}
+					onclick={() => (selectedPart = part.id)}
+				>
+					{t(part.labelKey)}
+				</button>
 			{/each}
 		</div>
 	{/if}
@@ -122,21 +129,67 @@
 	{/if}
 
 	<div class="actions">
-		<button type="button" disabled={!canEdit} onclick={createFromCurrent}>{entry ? t('pptx.tableStyleEditor.newFromCurrent') : t('pptx.tableStyleEditor.newStyle')}</button>
+		<button type="button" disabled={!canEdit} onclick={createFromCurrent}>
+			{entry ? t('pptx.tableStyleEditor.newFromCurrent') : t('pptx.tableStyleEditor.newStyle')}
+		</button>
 		{#if entry}
-			<button type="button" disabled={!canEdit} onclick={handleDelete}>{t('pptx.tableStyleEditor.deleteStyle')}</button>
+			<button type="button" disabled={!canEdit} onclick={handleDelete}>
+				{t('pptx.tableStyleEditor.deleteStyle')}
+			</button>
 		{/if}
 	</div>
 </div>
 
 <style>
-	.editor { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: 5px; padding: 8px; }
-	.hdr { display: flex; align-items: center; justify-content: space-between; }
-	.hdg { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); }
-	.empty { font-size: 11px; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); }
-	.parts { display: flex; flex-wrap: wrap; gap: 4px; }
-	.actions { display: flex; gap: 6px; padding-top: 4px; border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); }
-	button { font-size: 11px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: 4px; padding: 3px 6px; background: var(--pptx-muted, var(--office-surface, #f3f4f6)); color: inherit; cursor: pointer; }
-	button.active { background: var(--pptx-primary, var(--office-accent, #2563eb)); color: #fff; }
-	button:disabled { opacity: 0.4; cursor: not-allowed; }
+	.editor {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 5px;
+		padding: 8px;
+	}
+	.hdr {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.hdg {
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
+	.empty {
+		font-size: 11px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
+	.parts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.actions {
+		display: flex;
+		gap: 6px;
+		padding-top: 4px;
+		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	button {
+		font-size: 11px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: 4px;
+		padding: 3px 6px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		color: inherit;
+		cursor: pointer;
+	}
+	button.active {
+		background: var(--pptx-primary, var(--office-accent, #2563eb));
+		color: #fff;
+	}
+	button:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
 </style>

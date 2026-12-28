@@ -160,6 +160,7 @@ bootstrapApplication(AppComponent, {
 	let { theme, locale, children } = $props();
 	setOfficeDefaults(() => ({ theme, locale }));
 </script>
+
 {@render children()}
 ```
 
@@ -242,8 +243,12 @@ readonly assistant = injectVisioAssistant(this.viewer, () => ({ mode: 'review' }
 <!-- Svelte, with the runes helpers -->
 <script lang="ts">
 	import { useVisioAssistant } from 'visio-svelte-viewer/runes';
-	const assistant = useVisioAssistant(() => viewer, () => ({ mode: 'review' }));
+	const assistant = useVisioAssistant(
+		() => viewer,
+		() => ({ mode: 'review' }),
+	);
 </script>
+
 <!-- assistant.state.pending lists the edits -->
 ```
 

@@ -19,15 +19,18 @@
 	import { untrack } from 'svelte';
 
 	import { useTranslator } from '../../../../i18n/context';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import {
+		useCommentRead,
+		useCommentReadController,
+	} from '../../../state/comment-read-state.svelte';
+	import { controllerState } from '../../../state/controller-state';
 	import { useViewerOptions } from '../../../state/viewer-options-context';
 	import CommentBody from '../../CommentBody.svelte';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
-	import { useCommentRead, useCommentReadController } from '../../../state/comment-read-state.svelte';
-	import { controllerState } from '../../../state/controller-state';
 	import { CommentComposeState } from './comment-compose.svelte';
-	import { commentsPanelFor } from './comments-panel';
 	import CommentMentionSuggestions from './CommentMentionSuggestions.svelte';
 	import CommentReplyThread from './CommentReplyThread.svelte';
+	import { commentsPanelFor } from './comments-panel';
 
 	const {
 		editor,
@@ -193,7 +196,14 @@
 				onselect={(author) => compose.accept(author)}
 			/>
 		</div>
-		<button type="button" data-pptx-comment-post disabled={!editor.editable || !compose.text.trim()} onclick={addComment}>{t('pptx.comments.addComment')}</button>
+		<button
+			type="button"
+			data-pptx-comment-post
+			disabled={!editor.editable || !compose.text.trim()}
+			onclick={addComment}
+		>
+			{t('pptx.comments.addComment')}
+		</button>
 	</div>
 
 	{#if comments.length === 0}
@@ -201,13 +211,22 @@
 	{:else}
 		<div class="pptx-svelte-comments-list" aria-label={t('pptx.comments.slideComments')}>
 			{#each comments as comment (comment.id)}
-				<article class:resolved={comment.resolved} class="pptx-svelte-comment-card" data-comment-id={comment.id} data-pptx-comment-unread={read.current.isNew(comment) || undefined}>
+				<article
+					class:resolved={comment.resolved}
+					class="pptx-svelte-comment-card"
+					data-comment-id={comment.id}
+					data-pptx-comment-unread={read.current.isNew(comment) || undefined}
+				>
 					<div class="pptx-svelte-comment-meta">
 						<div class="pptx-svelte-comment-who">
 							<strong>{comment.author ?? t('pptx.comments.unknownAuthor')}</strong>
-							{#if read.current.isNew(comment)}<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>{/if}
+							{#if read.current.isNew(comment)}
+								<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>
+							{/if}
 						</div>
-						{#if comment.resolved}<span class="pptx-svelte-comment-state">{t('pptx.comments.resolved')}</span>{/if}
+						{#if comment.resolved}
+							<span class="pptx-svelte-comment-state">{t('pptx.comments.resolved')}</span>
+						{/if}
 					</div>
 					{#if editingId === comment.id}
 						<div class="pptx-svelte-comment-reply-compose">
@@ -219,8 +238,21 @@
 								oninput={(event) => controller.setEditDraft(comment.id, event.currentTarget.value)}
 							></textarea>
 							<div class="pptx-svelte-comment-reply-buttons">
-								<button type="button" class="pptx-svelte-comment-reply-cancel" onclick={() => controller.cancelEdit(slideId)}>{t('pptx.comments.cancel')}</button>
-								<button type="button" class="pptx-svelte-comment-reply-submit" disabled={!(panel.current.editDraftById[comment.id] ?? '').trim()} onclick={() => controller.saveEdit(editor.currentSlideIndex, comment.id)}>{t('pptx.comments.save')}</button>
+								<button
+									type="button"
+									class="pptx-svelte-comment-reply-cancel"
+									onclick={() => controller.cancelEdit(slideId)}
+								>
+									{t('pptx.comments.cancel')}
+								</button>
+								<button
+									type="button"
+									class="pptx-svelte-comment-reply-submit"
+									disabled={!(panel.current.editDraftById[comment.id] ?? '').trim()}
+									onclick={() => controller.saveEdit(editor.currentSlideIndex, comment.id)}
+								>
+									{t('pptx.comments.save')}
+								</button>
 							</div>
 						</div>
 					{:else}
@@ -228,10 +260,24 @@
 					{/if}
 					<CommentReplyThread replies={comment.replies ?? []} />
 					<div class="pptx-svelte-comment-actions">
-						<button type="button" onclick={() => toggleResolved(comment.id)}>{comment.resolved ? t('pptx.comments.reopen') : t('pptx.comments.resolve')}</button>
-						<button type="button" onclick={() => startReply(comment.id)}>{t('pptx.comments.reply')}</button>
-						{#if editor.editable && editingId !== comment.id}<button type="button" class="pptx-svelte-comment-edit-button" onclick={() => controller.startEdit(slideId, comment.id)}>{t('pptx.comments.edit')}</button>{/if}
-						<button type="button" onclick={() => removeComment(comment.id)}>{t('pptx.comments.remove')}</button>
+						<button type="button" onclick={() => toggleResolved(comment.id)}>
+							{comment.resolved ? t('pptx.comments.reopen') : t('pptx.comments.resolve')}
+						</button>
+						<button type="button" onclick={() => startReply(comment.id)}>
+							{t('pptx.comments.reply')}
+						</button>
+						{#if editor.editable && editingId !== comment.id}
+							<button
+								type="button"
+								class="pptx-svelte-comment-edit-button"
+								onclick={() => controller.startEdit(slideId, comment.id)}
+							>
+								{t('pptx.comments.edit')}
+							</button>
+						{/if}
+						<button type="button" onclick={() => removeComment(comment.id)}>
+							{t('pptx.comments.remove')}
+						</button>
 					</div>
 					{#if replyingTo === comment.id}
 						<div class="pptx-svelte-comment-reply-compose">
@@ -239,12 +285,14 @@
 								<textarea
 									value={reply.text}
 									rows="2"
-									placeholder={t('pptx.comments.replyPlaceholder', { author: comment.author ?? t('pptx.comments.unknownAuthor') })}
+									placeholder={t('pptx.comments.replyPlaceholder', {
+										author: comment.author ?? t('pptx.comments.unknownAuthor'),
+									})}
 									aria-label={t('pptx.comments.reply')}
 									oninput={onComposeChange(reply)}
-								onkeyup={onComposeChange(reply)}
-								onclick={onComposeChange(reply)}
-								onkeydown={onComposeKeydown(reply)}
+									onkeyup={onComposeChange(reply)}
+									onclick={onComposeChange(reply)}
+									onkeydown={onComposeKeydown(reply)}
 								></textarea>
 								<CommentMentionSuggestions
 									authors={reply.suggestions(mentionAuthors)}
@@ -253,8 +301,21 @@
 								/>
 							</div>
 							<div class="pptx-svelte-comment-reply-buttons">
-								<button type="button" class="pptx-svelte-comment-reply-cancel" onclick={cancelReply}>{t('pptx.comments.cancel')}</button>
-								<button type="button" class="pptx-svelte-comment-reply-submit" disabled={!reply.text.trim()} onclick={() => submitReply(comment.id)}>{t('pptx.comments.reply')}</button>
+								<button
+									type="button"
+									class="pptx-svelte-comment-reply-cancel"
+									onclick={cancelReply}
+								>
+									{t('pptx.comments.cancel')}
+								</button>
+								<button
+									type="button"
+									class="pptx-svelte-comment-reply-submit"
+									disabled={!reply.text.trim()}
+									onclick={() => submitReply(comment.id)}
+								>
+									{t('pptx.comments.reply')}
+								</button>
 							</div>
 						</div>
 					{/if}
@@ -265,32 +326,172 @@
 </section>
 
 <style>
-	.pptx-svelte-comments { display: grid; gap: 8px; width: min(340px, 100%); padding-left: 12px; border-left: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); }
-	.pptx-svelte-comments-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-	.pptx-svelte-comments-eyebrow { display: block; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-	.pptx-svelte-comments h3 { margin: 1px 0 0; font-size: 13px; }
-	.pptx-svelte-comments-count { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: var(--pptx-muted, var(--office-surface, #f3f4f6)); font-size: 11px; font-weight: 700; }
-	.pptx-svelte-comments-target, .pptx-svelte-comments-empty { margin: 0; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); font-size: 11px; }
-	.pptx-svelte-comments-compose { display: grid; gap: 5px; }
-	.pptx-svelte-comment-composer { position: relative; }
-	.pptx-svelte-comments textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 6px 7px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-muted, var(--office-surface, #f3f4f6)); color: inherit; font: inherit; font-size: 12px; }
-	.pptx-svelte-comments-compose button { justify-self: end; padding: 4px 8px; border: 0; border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-primary, var(--office-accent, #2563eb)); color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff)); cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; }
-	.pptx-svelte-comments-compose button:disabled { cursor: default; opacity: .45; }
-	.pptx-svelte-comments-list { display: grid; gap: 5px; max-height: 230px; overflow-y: auto; }
-	.pptx-svelte-comment-card { display: grid; gap: 5px; padding: 7px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-muted, var(--office-surface, #f3f4f6)); }
-	.pptx-svelte-comment-card.resolved { opacity: .67; }
-	.pptx-svelte-comment-meta, .pptx-svelte-comment-actions { display: flex; align-items: center; gap: 6px; }
-	.pptx-svelte-comment-meta { justify-content: space-between; font-size: 11px; }
-	.pptx-svelte-comment-who { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-	.pptx-svelte-comment-state { color: #9be9a8; font-size: 10px; font-weight: 600; }
-	.pptx-svelte-comment-card p { margin: 0; font-size: 11.5px; line-height: 1.35; white-space: pre-wrap; }
-	.pptx-svelte-comment-actions button { padding: 0; border: 0; background: transparent; color: var(--pptx-primary, var(--office-accent, #2563eb)); cursor: pointer; font: inherit; font-size: 10.5px; }
-	.pptx-svelte-comment-actions button:last-child { color: #fb7185; }
-	.pptx-svelte-comment-reply-compose { display: grid; gap: 5px; }
-	.pptx-svelte-comment-reply-buttons { display: flex; justify-content: flex-end; gap: 6px; }
-	.pptx-svelte-comment-reply-cancel { padding: 3px 7px; border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 10.5px; }
-	.pptx-svelte-comment-reply-submit { padding: 3px 8px; border: 0; border-radius: var(--pptx-radius, var(--office-radius, 4px)); background: var(--pptx-primary, var(--office-accent, #2563eb)); color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff)); cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 600; }
-	.pptx-svelte-comment-reply-submit:disabled { cursor: default; opacity: .45; }
+	.pptx-svelte-comments {
+		display: grid;
+		gap: 8px;
+		width: min(340px, 100%);
+		padding-left: 12px;
+		border-left: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+	}
+	.pptx-svelte-comments-heading {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 10px;
+	}
+	.pptx-svelte-comments-eyebrow {
+		display: block;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 10px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	.pptx-svelte-comments h3 {
+		margin: 1px 0 0;
+		font-size: 13px;
+	}
+	.pptx-svelte-comments-count {
+		display: grid;
+		place-items: center;
+		min-width: 20px;
+		height: 20px;
+		border-radius: 10px;
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		font-size: 11px;
+		font-weight: 700;
+	}
+	.pptx-svelte-comments-target,
+	.pptx-svelte-comments-empty {
+		margin: 0;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+	}
+	.pptx-svelte-comments-compose {
+		display: grid;
+		gap: 5px;
+	}
+	.pptx-svelte-comment-composer {
+		position: relative;
+	}
+	.pptx-svelte-comments textarea {
+		box-sizing: border-box;
+		width: 100%;
+		resize: vertical;
+		padding: 6px 7px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+		color: inherit;
+		font: inherit;
+		font-size: 12px;
+	}
+	.pptx-svelte-comments-compose button {
+		justify-self: end;
+		padding: 4px 8px;
+		border: 0;
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-primary, var(--office-accent, #2563eb));
+		color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff));
+		cursor: pointer;
+		font: inherit;
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.pptx-svelte-comments-compose button:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+	.pptx-svelte-comments-list {
+		display: grid;
+		gap: 5px;
+		max-height: 230px;
+		overflow-y: auto;
+	}
+	.pptx-svelte-comment-card {
+		display: grid;
+		gap: 5px;
+		padding: 7px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-muted, var(--office-surface, #f3f4f6));
+	}
+	.pptx-svelte-comment-card.resolved {
+		opacity: 0.67;
+	}
+	.pptx-svelte-comment-meta,
+	.pptx-svelte-comment-actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.pptx-svelte-comment-meta {
+		justify-content: space-between;
+		font-size: 11px;
+	}
+	.pptx-svelte-comment-who {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		min-width: 0;
+	}
+	.pptx-svelte-comment-state {
+		color: #9be9a8;
+		font-size: 10px;
+		font-weight: 600;
+	}
+	.pptx-svelte-comment-card p {
+		margin: 0;
+		font-size: 11.5px;
+		line-height: 1.35;
+		white-space: pre-wrap;
+	}
+	.pptx-svelte-comment-actions button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--pptx-primary, var(--office-accent, #2563eb));
+		cursor: pointer;
+		font: inherit;
+		font-size: 10.5px;
+	}
+	.pptx-svelte-comment-actions button:last-child {
+		color: #fb7185;
+	}
+	.pptx-svelte-comment-reply-compose {
+		display: grid;
+		gap: 5px;
+	}
+	.pptx-svelte-comment-reply-buttons {
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+	}
+	.pptx-svelte-comment-reply-cancel {
+		padding: 3px 7px;
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		font: inherit;
+		font-size: 10.5px;
+	}
+	.pptx-svelte-comment-reply-submit {
+		padding: 3px 8px;
+		border: 0;
+		border-radius: var(--pptx-radius, var(--office-radius, 4px));
+		background: var(--pptx-primary, var(--office-accent, #2563eb));
+		color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff));
+		cursor: pointer;
+		font: inherit;
+		font-size: 10.5px;
+		font-weight: 600;
+	}
+	.pptx-svelte-comment-reply-submit:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
 
 	/*
 	 * Touch target: matches MIN_TOUCH_TARGET_PX (44) from pptx-viewer-shared's

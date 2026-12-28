@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		addTagToCollections,
+		deleteTagFromCollections,
+		flattenTagCollections,
+		updateTagInCollections,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * TagsSection: the presentation's `ppt/tags/*.xml` name/value metadata,
 	 * mirroring React's `inspector/TagsSection.tsx` (a collapsed disclosure with
@@ -13,12 +19,6 @@
 	 * `tag-collections` module, which React uses too.
 	 */
 	import type { PptxTagCollection } from 'pptx-viewer-core';
-	import {
-		addTagToCollections,
-		deleteTagFromCollections,
-		flattenTagCollections,
-		updateTagInCollections,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 
@@ -61,7 +61,8 @@
 								'name',
 								event.currentTarget.value,
 							),
-						)}
+						)
+					}
 				/>
 				<input
 					type="text"
@@ -78,7 +79,8 @@
 								'value',
 								event.currentTarget.value,
 							),
-						)}
+						)
+					}
 				/>
 				{#if canEdit}
 					<button
@@ -86,7 +88,9 @@
 						class="pptx-svelte-tags-delete"
 						title={t('pptx.tags.deleteTag')}
 						aria-label={t('pptx.tags.deleteTag')}
-						onclick={() => onupdate(deleteTagFromCollections(tagCollections, row.colIdx, row.tagIdx))}
+						onclick={() =>
+							onupdate(deleteTagFromCollections(tagCollections, row.colIdx, row.tagIdx))
+						}
 					>
 						&times;
 					</button>

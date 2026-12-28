@@ -25,7 +25,9 @@
 	<div class="slides">
 		{#each slides as slide (slide.index)}
 			<div class="slide-group">
-				<span class="label">{t('pptx.ole.editDialog.deckSlideLabel', { number: slide.index + 1 })}</span>
+				<span class="label">
+					{t('pptx.ole.editDialog.deckSlideLabel', { number: slide.index + 1 })}
+				</span>
 				{#if slide.elements.length === 0}
 					<p class="hint">{t('pptx.ole.editDialog.deckEmpty')}</p>
 				{:else}
@@ -33,8 +35,7 @@
 						<input
 							type="text"
 							value={element.text}
-							onblur={(event) =>
-								onedit(slide.index, element.elementId, event.currentTarget.value)}
+							onblur={(event) => onedit(slide.index, element.elementId, event.currentTarget.value)}
 						/>
 					{/each}
 				{/if}

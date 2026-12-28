@@ -1,4 +1,13 @@
 <script lang="ts">
+	import type { ConnectorArrowControl } from 'ooxml-ui/pptx';
+	import {
+		canInteractWithElement,
+		CONNECTOR_ARROW_CONTROLS,
+		connectorArrowPatch,
+		connectorArrowValue,
+		formatEditPatch,
+		schemaLabel,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ConnectorArrowsSection: a connector's arrowheads, at parity with React's
 	 * `inspector/ConnectorArrowsSection.tsx` and Vue's `ConnectorArrowsPanel`.
@@ -15,15 +24,6 @@
 	 * is what records the undo step and repaints the line.
 	 */
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
-	import type { ConnectorArrowControl } from 'ooxml-ui/pptx';
-	import {
-		canInteractWithElement,
-		CONNECTOR_ARROW_CONTROLS,
-		connectorArrowPatch,
-		connectorArrowValue,
-		formatEditPatch,
-		schemaLabel,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -51,17 +51,18 @@
 
 <div class="grid">
 	{#each CONNECTOR_ARROW_CONTROLS as control (control.styleKey)}
-		<label
-			>{t(control.labelKey)}<pptx-ui-select
+		<label>
+			{t(control.labelKey)}<pptx-ui-select
 				aria-label={t(control.labelKey)}
 				value={connectorArrowValue(control, style)}
 				disabled={!changeable}
 				onchange={(event) => onChange(control, event.currentTarget.value)}
-				>{#each control.values as value (value)}<option {value}
-						>{schemaLabel(control.optionLabelKeys, value, t)}</option
-					>{/each}</pptx-ui-select
-			></label
-		>
+			>
+				{#each control.values as value (value)}
+					<option {value}>{schemaLabel(control.optionLabelKeys, value, t)}</option>
+				{/each}
+			</pptx-ui-select>
+		</label>
 	{/each}
 </div>
 

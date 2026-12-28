@@ -18,7 +18,6 @@
 	 * inputs is exactly what an outline is.
 	 */
 	import X from '@lucide/svelte/icons/x';
-	import type { PptxSlide } from 'pptx-viewer-core';
 	import {
 		OUTLINE_LEVEL_ATTR,
 		OUTLINE_ROW_ATTR,
@@ -29,6 +28,7 @@
 		listenForOutlineViewDismiss,
 	} from 'ooxml-ui/pptx';
 	import type { CanvasSize, OutlineRow } from 'ooxml-ui/pptx';
+	import type { PptxSlide } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
 
@@ -100,7 +100,12 @@
 	});
 </script>
 
-<div {...rootAttrs} class="pptx-svelte-outline" role="region" aria-label={t('pptx.view.outlineView')}>
+<div
+	{...rootAttrs}
+	class="pptx-svelte-outline"
+	role="region"
+	aria-label={t('pptx.view.outlineView')}
+>
 	<div class="pptx-svelte-outline-header">
 		<span class="pptx-svelte-outline-title">{t('pptx.view.outlineView')}</span>
 		<span class="pptx-svelte-outline-hint">{canEdit ? t('pptx.outline.hint') : ''}</span>
@@ -121,7 +126,9 @@
 					its title row, so the outline reads as a list of slides rather than as
 					one undifferentiated wall of lines.
 				-->
-				<span class="pptx-svelte-outline-number">{row.kind === 'title' ? row.slideIndex + 1 : ''}</span>
+				<span class="pptx-svelte-outline-number">
+					{row.kind === 'title' ? row.slideIndex + 1 : ''}
+				</span>
 				<input
 					{...rowAttrs(row)}
 					type="text"
@@ -129,8 +136,7 @@
 					readonly={!canEdit}
 					aria-label={rowLabel(row)}
 					class:pptx-svelte-outline-input-title={row.kind === 'title'}
-					oninput={(event) =>
-						session.setText(row.key, event.currentTarget.value)}
+					oninput={(event) => session.setText(row.key, event.currentTarget.value)}
 					onkeydown={(event) => session.handleKey(event, row.key)}
 				/>
 			</div>

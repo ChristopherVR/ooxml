@@ -19,6 +19,8 @@
 	import { collectUsedFonts, createBackstagePresentation, filterVisibleTabs } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
+	import MobileSheet from './MobileSheet.svelte';
 	import AnimationsTab from './ribbon/animations/AnimationsTab.svelte';
 	import DesignTab from './ribbon/design/DesignTab.svelte';
 	import DrawTab from './ribbon/draw/DrawTab.svelte';
@@ -27,6 +29,10 @@
 	import FileTab from './ribbon/file/FileTab.svelte';
 	import FontEmbeddingPanel from './ribbon/file/FontEmbeddingPanel.svelte';
 	import PasswordProtectionDialog from './ribbon/file/PasswordProtectionDialog.svelte';
+	import {
+		createRibbonGalleryHost,
+		provideRibbonGalleryHost,
+	} from './ribbon/galleries/ribbon-gallery-host';
 	import HelpTab from './ribbon/help/HelpTab.svelte';
 	import HomeTab from './ribbon/home/HomeTab.svelte';
 	import InsertTab from './ribbon/insert/InsertTab.svelte';
@@ -38,9 +44,6 @@
 	import SlideShowTab from './ribbon/slideshow/SlideShowTab.svelte';
 	import TransitionsTab from './ribbon/transitions/TransitionsTab.svelte';
 	import ViewTab from './ribbon/view/ViewTab.svelte';
-	import MobileSheet from './MobileSheet.svelte';
-	import { createRibbonGalleryHost, provideRibbonGalleryHost } from './ribbon/galleries/ribbon-gallery-host';
-	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 
 	interface Props extends RibbonProps {
 		onclose: () => void;
@@ -50,7 +53,9 @@
 	const t = useTranslator();
 	const customization = useViewerCustomization();
 	// svelte-ignore state_referenced_locally
-	provideRibbonGalleryHost(createRibbonGalleryHost(props.editor, (next) => props.onthemechange?.(next)));
+	provideRibbonGalleryHost(
+		createRibbonGalleryHost(props.editor, (next) => props.onthemechange?.(next)),
+	);
 
 	const visibleTabs = $derived(filterVisibleTabs(RIBBON_TABS, props.hiddenActions));
 
@@ -106,9 +111,19 @@
 
 		<div class="pptx-svelte-mobile-menu-body">
 			{#if active === 'home'}
-				<HomeTab editor={props.editor} findReplace={props.findReplace} onnavigateslide={props.onnavigateslide} />
+				<HomeTab
+					editor={props.editor}
+					findReplace={props.findReplace}
+					onnavigateslide={props.onnavigateslide}
+				/>
 			{:else if active === 'insert'}
-				<InsertTab editor={props.editor} canvasSize={props.canvasSize} onheaderfooter={props.onheaderfooter} onnavigateslide={props.onnavigateslide} chromeUi={props.chromeUi} />
+				<InsertTab
+					editor={props.editor}
+					canvasSize={props.canvasSize}
+					onheaderfooter={props.onheaderfooter}
+					onnavigateslide={props.onnavigateslide}
+					chromeUi={props.chromeUi}
+				/>
 			{:else if active === 'draw'}
 				<DrawTab editor={props.editor} />
 			{:else if active === 'design'}
@@ -140,10 +155,17 @@
 					oncompare={props.oncompare}
 					onlanguage={props.onsettings}
 					spellCheck={props.preferences.spellCheck}
-					onspellcheckchange={(enabled) => props.onpreferenceschange({ ...props.preferences, spellCheck: enabled })}
+					onspellcheckchange={(enabled) =>
+						props.onpreferenceschange({ ...props.preferences, spellCheck: enabled })
+					}
 				/>
 			{:else if active === 'record'}
-				<RecordTab editor={props.editor} canvasSize={props.canvasSize} onfrombeginning={props.onrecordfrombeginning} onfromcurrent={props.onrecordfromcurrent} />
+				<RecordTab
+					editor={props.editor}
+					canvasSize={props.canvasSize}
+					onfrombeginning={props.onrecordfrombeginning}
+					onfromcurrent={props.onrecordfromcurrent}
+				/>
 			{:else if active === 'view'}
 				<ViewTab
 					editor={props.editor}
@@ -155,7 +177,7 @@
 					onsnapToShapechange={props.onsnapToShapechange}
 					onaddguide={props.onaddguide}
 					onzoomfit={props.onzoomfit}
-			viewZoom={props.viewZoom}
+					viewZoom={props.viewZoom}
 					onnormal={props.onnormal}
 					editTemplateMode={props.editor.editTemplateMode}
 					onsettemplateediting={(enabled) => props.editor.setTemplateEditing(enabled)}
@@ -167,12 +189,19 @@
 					onreadingview={props.onreadingview}
 				/>
 			{:else if active === 'help'}
-				<HelpTab onaccessibility={() => (active = 'review')} onshortcuts={props.onshortcuts} onsettings={props.onsettings} />
+				<HelpTab
+					onaccessibility={() => (active = 'review')}
+					onshortcuts={props.onshortcuts}
+					onsettings={props.onsettings}
+				/>
 			{:else if active === 'file'}
 				<FileTab
 					fileName={props.fileName}
 					onclose={() => (active = 'home')}
-					oncreatepresentation={props.oncreatepresentation ?? ((templateId) => props.editor.setSlides(createBackstagePresentation(templateId)))}
+					oncreatepresentation={
+						props.oncreatepresentation ??
+						((templateId) => props.editor.setSlides(createBackstagePresentation(templateId)))
+					}
 					onsavefile={props.onsavefile}
 					ondownload={props.ondownload}
 					ondownloadppsx={props.ondownloadppsx}
@@ -201,7 +230,7 @@
 
 {#if fontsOpen}
 	<FontEmbeddingPanel
-		usedFontFamilies={usedFontFamilies}
+		{usedFontFamilies}
 		embeddedFonts={props.embeddedFontNames}
 		embeddedFontRestrictions={props.embeddedFontRestrictions}
 		enabled={props.editor.embedFonts}
@@ -212,10 +241,7 @@
 	/>
 {/if}
 {#if signaturesOpen && customization.isDialogAvailable('signatures')}
-	<DigitalSignaturesDialog
-		view={props.signatureView}
-		onclose={() => (signaturesOpen = false)}
-	/>
+	<DigitalSignaturesDialog view={props.signatureView} onclose={() => (signaturesOpen = false)} />
 {/if}
 {#if protectionOpen && customization.isDialogAvailable('passwordProtection')}
 	<PasswordProtectionDialog
@@ -271,7 +297,11 @@
 
 	.pptx-svelte-mobile-menu-chip:hover {
 		color: var(--pptx-card-foreground, var(--office-foreground, #1f2937));
-		background: color-mix(in srgb, var(--pptx-accent, var(--office-selected, #e5e7eb)) 40%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-accent, var(--office-selected, #e5e7eb)) 40%,
+			transparent
+		);
 	}
 
 	.pptx-svelte-mobile-menu-chip.is-active {

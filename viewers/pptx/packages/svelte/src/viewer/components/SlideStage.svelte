@@ -1,12 +1,4 @@
 <script lang="ts">
-	/**
-	 * SlideStage: the fixed-size slide surface (resolved background +
-	 * absolutely-positioned elements) rendered at a given `scale` (Svelte port
-	 * of Vue's `SlideStage`). Reused at full size by the main canvas and at
-	 * tiny scale by the thumbnail rail; it owns no chrome, the host decides
-	 * layout.
-	 */
-	import type { PptxElement } from 'pptx-viewer-core';
 	import {
 		actionAffordanceLabels,
 		applyElementActionAffordances,
@@ -20,12 +12,20 @@
 		stripElementIdMarkers,
 	} from 'ooxml-ui/pptx';
 	import type { Rendering3DFlags } from 'ooxml-ui/pptx';
+	/**
+	 * SlideStage: the fixed-size slide surface (resolved background +
+	 * absolutely-positioned elements) rendered at a given `scale` (Svelte port
+	 * of Vue's `SlideStage`). Reused at full size by the main canvas and at
+	 * tiny scale by the thumbnail rail; it owns no chrome, the host decides
+	 * layout.
+	 */
+	import type { PptxElement } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
-	import { getFieldContextGetter, provideFieldContext } from '../state/field-context';
-	import { useRendering3DFlags } from '../state/rendering-3d-flags-context';
 	import { provideElementRenderSlide } from '../state/element-render-errors';
+	import { getFieldContextGetter, provideFieldContext } from '../state/field-context';
 	import { getLinkedContentGetter } from '../state/linked-content';
+	import { useRendering3DFlags } from '../state/rendering-3d-flags-context';
 	import { provideSlideElements } from '../state/slide-elements';
 	import { styleToString } from '../style';
 	import ActiveXOverlay from './ActiveXOverlay.svelte';
@@ -66,7 +66,11 @@
 	// Boxes that grow under an abutting opaque box to close the anti-aliasing
 	// seam (issue #141); the selection keeps its exact box while it is edited.
 	const edgeBleeds = $derived(
-		resolveStageEdgeBleeds(undefined, slide, selectedElementIds?.length ? new Set(selectedElementIds) : undefined),
+		resolveStageEdgeBleeds(
+			undefined,
+			slide,
+			selectedElementIds?.length ? new Set(selectedElementIds) : undefined,
+		),
 	);
 
 	// Re-point the deck-wide field context at THIS stage's slide before the
@@ -195,7 +199,24 @@
 >
 	{#each slide?.elements ?? [] as element, index (element.id)}
 		<ElementBoundary {element}>
-			<ElementRenderer {element} {mediaDataUrls} zIndex={index} edgeBleed={edgeBleeds.get(element.id)} {presenting} {interactive} {editTemplateMode} {editingElementId} {editable} {selectedElementIds} {ontablecellcommit} {onsmartartnodecommit} {onsmartartnodefill} {onchartpointcommit} {ontableresizecolumns} {ontableresizerow} />
+			<ElementRenderer
+				{element}
+				{mediaDataUrls}
+				zIndex={index}
+				edgeBleed={edgeBleeds.get(element.id)}
+				{presenting}
+				{interactive}
+				{editTemplateMode}
+				{editingElementId}
+				{editable}
+				{selectedElementIds}
+				{ontablecellcommit}
+				{onsmartartnodecommit}
+				{onsmartartnodefill}
+				{onchartpointcommit}
+				{ontableresizecolumns}
+				{ontableresizerow}
+			/>
 		</ElementBoundary>
 	{/each}
 	{#if slide?.activeXControls && slide.activeXControls.length > 0}

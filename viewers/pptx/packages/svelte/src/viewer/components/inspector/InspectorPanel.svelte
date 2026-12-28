@@ -20,26 +20,42 @@
 	 * mounts fall back to local state.
 	 */
 	import { Layers, Settings2 } from '@lucide/svelte';
-	import type { PptxElement, PptxHandler, PptxTheme } from 'pptx-viewer-core';
 	import { createFormatPaneController, getDensePanelTouchTargetPx } from 'ooxml-ui/pptx';
 	import type { CanvasSize } from 'ooxml-ui/pptx';
+	import { attachCommentsTaskPane } from 'ooxml-ui/pptx';
+	import type { PptxElement, PptxHandler, PptxTheme } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
-	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
-	import ViewerRegion from '../ViewerRegion.svelte';
 	import type { EditorState } from '../../editor/editor-state.svelte';
 	import type { ChromeUiState, InspectorTabId } from '../../state/chrome-ui.svelte';
 	import { useInspectorDeck } from '../../state/inspector-deck';
+	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
 	import { useWindowViewport } from '../../state/window-viewport.svelte';
-	import { attachCommentsTaskPane } from 'ooxml-ui/pptx';
 	import ReviewCommentsPanel from '../ribbon/review/ReviewCommentsPanel.svelte';
+	import ViewerRegion from '../ViewerRegion.svelte';
 	import AnimationPanel from './AnimationPanel.svelte';
 	import ElementFormatSections from './ElementFormatSections.svelte';
 	import ElementsListSection from './ElementsListSection.svelte';
 	import FormatSections from './FormatSections.svelte';
 	import PresentationPropertiesPanel from './PresentationPropertiesPanel.svelte';
 
-	const { editor, handler, presentationTheme, onthemechange, mediaDataUrls = new Map(), ui, canvasSize }: { editor: EditorState; handler?: PptxHandler | null; presentationTheme?: PptxTheme; onthemechange?: (theme: PptxTheme) => void; mediaDataUrls?: Map<string, string>; ui?: ChromeUiState; canvasSize?: CanvasSize } = $props();
+	const {
+		editor,
+		handler,
+		presentationTheme,
+		onthemechange,
+		mediaDataUrls = new Map(),
+		ui,
+		canvasSize,
+	}: {
+		editor: EditorState;
+		handler?: PptxHandler | null;
+		presentationTheme?: PptxTheme;
+		onthemechange?: (theme: PptxTheme) => void;
+		mediaDataUrls?: Map<string, string>;
+		ui?: ChromeUiState;
+		canvasSize?: CanvasSize;
+	} = $props();
 	const t = useTranslator();
 	// Host-supplied inspector content (`regions.inspector`): replaces the pane, keeps the column.
 	const customization = useViewerCustomization();
@@ -77,45 +93,56 @@
 	const pane = $derived(ui?.formatPane ?? localPane);
 	const NO_SELECTION: readonly PptxElement[] = [];
 	function commentsTaskPane(node: HTMLElement) {
-		return { destroy: attachCommentsTaskPane(node, {
-			label: t('pptx.toolbar.comments'),
-			closeLabel: t('pptx.common.close'),
-			close: () => ui?.toggleComments(),
-		}) };
+		return {
+			destroy: attachCommentsTaskPane(node, {
+				label: t('pptx.toolbar.comments'),
+				closeLabel: t('pptx.common.close'),
+				close: () => ui?.toggleComments(),
+			}),
+		};
 	}
 </script>
 
 <aside
 	class="pptx-svelte-inspector"
-	data-pptx-inspector data-pptx-chrome="inspector"
+	data-pptx-inspector
+	data-pptx-chrome="inspector"
 	aria-label={t('pptx.inspector.properties')}
 >
 	{#if regionRenderer}
-		<ViewerRegion region="inspector" renderer={regionRenderer} close={() => (ui ? (ui.inspectorOpen = false) : undefined)} />
+		<ViewerRegion
+			region="inspector"
+			renderer={regionRenderer}
+			close={() => (ui ? (ui.inspectorOpen = false) : undefined)}
+		/>
 	{:else if activeTab === 'comments'}
 		<div class="pptx-svelte-inspector-body" role="complementary" use:commentsTaskPane>
 			<ReviewCommentsPanel {editor} />
 		</div>
 	{:else}
-	<div class="pptx-svelte-inspector-header" data-pptx-chrome="inspector-header">
-		<div class="pptx-svelte-inspector-tabs" data-pptx-chrome="inspector-tabs" role="tablist">
-			{#each tabs as tab (tab.id)}
-				<button
-					type="button"
-					role="tab"
-					style={tabTouchStyle}
-					aria-selected={activeTab === tab.id}
-					class:pptx-svelte-inspector-tab-active={activeTab === tab.id}
-					onclick={() => setTab(tab.id)}
-				>
-					{#if tab.id === 'elements'}<Layers size={14} aria-hidden="true" />{:else if tab.id === 'properties'}<Settings2 size={14} aria-hidden="true" />{/if}
-					{tab.label}
-				</button>
-			{/each}
+		<div class="pptx-svelte-inspector-header" data-pptx-chrome="inspector-header">
+			<div class="pptx-svelte-inspector-tabs" data-pptx-chrome="inspector-tabs" role="tablist">
+				{#each tabs as tab (tab.id)}
+					<button
+						type="button"
+						role="tab"
+						style={tabTouchStyle}
+						aria-selected={activeTab === tab.id}
+						class:pptx-svelte-inspector-tab-active={activeTab === tab.id}
+						onclick={() => setTab(tab.id)}
+					>
+						{#if tab.id === 'elements'}
+							<Layers size={14} aria-hidden="true" />
+						{:else if tab.id === 'properties'}
+							<Settings2 size={14} aria-hidden="true" />
+						{/if}
+						{tab.label}
+					</button>
+				{/each}
+			</div>
 		</div>
-	</div>
 
-	<div class="pptx-svelte-inspector-body" data-pptx-chrome="inspector-body">
+		<div class="pptx-svelte-inspector-body" data-pptx-chrome="inspector-body">
 			{#if activeTab === 'elements'}
 				<ElementsListSection {editor} />
 			{:else if el}
@@ -123,7 +150,14 @@
 			{:else}
 				<FormatSections elements={NO_SELECTION} {pane}>
 					{#snippet section()}
-						<PresentationPropertiesPanel {editor} {deck} {canvasSize} {handler} {presentationTheme} {onthemechange} />
+						<PresentationPropertiesPanel
+							{editor}
+							{deck}
+							{canvasSize}
+							{handler}
+							{presentationTheme}
+							{onthemechange}
+						/>
 						{#if !activeSlide}
 							<!-- React parity: only when there is genuinely no active slide. -->
 							<p class="pptx-svelte-inspector-empty">{t('pptx.inspector.noSlideSelected')}</p>
@@ -131,10 +165,10 @@
 					{/snippet}
 				</FormatSections>
 			{/if}
-	</div>
+		</div>
 
-	<!-- Bottom dock: per-element animations, any tab (React InspectorPane parity). -->
-	<AnimationPanel {editor} />
+		<!-- Bottom dock: per-element animations, any tab (React InspectorPane parity). -->
+		<AnimationPanel {editor} />
 	{/if}
 </aside>
 

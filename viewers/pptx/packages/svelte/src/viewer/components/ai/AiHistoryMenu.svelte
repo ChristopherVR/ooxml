@@ -139,7 +139,10 @@
 </div>
 
 <style>
-	.pptx-svelte-ai-history { position: relative; flex: none; }
+	.pptx-svelte-ai-history {
+		position: relative;
+		flex: none;
+	}
 	.pptx-svelte-ai-history-bar {
 		display: flex;
 		align-items: center;
@@ -160,14 +163,24 @@
 		font-size: 12px;
 		cursor: pointer;
 	}
-	.pptx-svelte-ai-history-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
-	.pptx-svelte-ai-history-icon-btn { padding: 4px; }
+	.pptx-svelte-ai-history-actions {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.pptx-svelte-ai-history-icon-btn {
+		padding: 4px;
+	}
 	.pptx-svelte-ai-chats-btn:hover,
 	.pptx-svelte-ai-history-icon-btn:hover:not(:disabled) {
 		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
 		color: var(--pptx-accent-foreground, var(--office-foreground, #1f2937));
 	}
-	.pptx-svelte-ai-history-icon-btn:disabled { opacity: 0.4; cursor: default; }
+	.pptx-svelte-ai-history-icon-btn:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
 	.pptx-svelte-ai-history-menu {
 		position: absolute;
 		right: 8px;
@@ -214,8 +227,19 @@
 		font-size: 12px;
 		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
 	}
-	.pptx-svelte-ai-history-list { margin: 0; padding: 4px 0; list-style: none; max-height: 256px; overflow-y: auto; }
-	.pptx-svelte-ai-history-row { display: flex; align-items: center; gap: 4px; padding: 0 4px; }
+	.pptx-svelte-ai-history-list {
+		margin: 0;
+		padding: 4px 0;
+		list-style: none;
+		max-height: 256px;
+		overflow-y: auto;
+	}
+	.pptx-svelte-ai-history-row {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 0 4px;
+	}
 	.pptx-svelte-ai-history-resume {
 		display: flex;
 		flex: 1;
@@ -230,11 +254,22 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	.pptx-svelte-ai-history-resume:hover { background: var(--pptx-accent, var(--office-selected, #e5e7eb)); }
-	.pptx-svelte-ai-history-resume.is-active {
-		background: color-mix(in srgb, var(--pptx-accent, var(--office-selected, #e5e7eb)) 60%, transparent);
+	.pptx-svelte-ai-history-resume:hover {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
 	}
-	.pptx-svelte-ai-history-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+	.pptx-svelte-ai-history-resume.is-active {
+		background: color-mix(
+			in srgb,
+			var(--pptx-accent, var(--office-selected, #e5e7eb)) 60%,
+			transparent
+		);
+	}
+	.pptx-svelte-ai-history-text {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		flex-direction: column;
+	}
 	.pptx-svelte-ai-history-name {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -243,7 +278,10 @@
 		font-weight: 500;
 		color: var(--pptx-card-foreground, var(--office-foreground, #1f2937));
 	}
-	.pptx-svelte-ai-history-meta { font-size: 10px; color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); }
+	.pptx-svelte-ai-history-meta {
+		font-size: 10px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+	}
 	.pptx-svelte-ai-history-delete {
 		display: inline-flex;
 		flex: none;
@@ -255,7 +293,11 @@
 		cursor: pointer;
 	}
 	.pptx-svelte-ai-history-delete:hover {
-		background: color-mix(in srgb, var(--pptx-destructive, var(--office-danger, #b91c1c)) 10%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-destructive, var(--office-danger, #b91c1c)) 10%,
+			transparent
+		);
 		color: var(--pptx-destructive, var(--office-danger, #b91c1c));
 	}
 	.pptx-svelte-ai-history-hint {

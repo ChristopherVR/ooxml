@@ -31,6 +31,6 @@
 	}
 </script>
 
-<svelte:element this={'style'} data-pptx-ribbon-customization="" use:controlRegions
-	>{ribbonCustomizationCss(custom.resolved, scope)}</svelte:element
->
+<svelte:element this={'style'} data-pptx-ribbon-customization="" use:controlRegions>
+	{ribbonCustomizationCss(custom.resolved, scope)}
+</svelte:element>

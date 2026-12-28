@@ -1,4 +1,10 @@
 <script lang="ts">
+	import {
+		EDITOR_SLIDE_RAIL_WIDTH,
+		MAX_ZOOM_SCALE,
+		MIN_ZOOM_SCALE,
+		observeElementHeight,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ViewerBody: the viewer's three-column layout, thumbnail rail | slide
 	 * viewport + notes panel | inspector. Split out of `PowerPointViewer.svelte`
@@ -12,20 +18,19 @@
 	 * present, nothing more.
 	 */
 	import type { PptxLayoutOption, PptxLayoutPreview } from 'pptx-viewer-core';
-	import { EDITOR_SLIDE_RAIL_WIDTH, MAX_ZOOM_SCALE, MIN_ZOOM_SCALE, observeElementHeight } from 'ooxml-ui/pptx';
 
 	import { canvasPinchZoom } from '../canvas-pinch-zoom';
-	import { viewportNavigation } from '../viewport-navigation';
+	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import { viewportClientSize } from '../viewport-client-size';
+	import { viewportNavigation } from '../viewport-navigation';
 	import InspectorPanel from './inspector/InspectorPanel.svelte';
 	import NotesPanel from './NotesPanel.svelte';
 	import LayoutGalleryMenu from './ribbon/home/LayoutGalleryMenu.svelte';
-	import ThumbnailRail from './ThumbnailRail.svelte';
-	import ViewerRegion from './ViewerRegion.svelte';
-	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
-	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import SelectionPane from './SelectionPane.svelte';
+	import ThumbnailRail from './ThumbnailRail.svelte';
 	import type { ViewerBodyProps } from './viewer-body-props';
+	import ViewerRegion from './ViewerRegion.svelte';
 	import ViewerStage from './ViewerStage.svelte';
 
 	const {
@@ -114,9 +119,7 @@
 		onselect(index);
 		railLayoutGalleryAnchor = { x, y };
 		void editor.slidesOps.availableLayouts().then((options) => (railLayoutOptions = options));
-		void editor.slidesOps
-			.layoutPreviews()
-			.then((previews) => (railLayoutPreviews = previews));
+		void editor.slidesOps.layoutPreviews().then((previews) => (railLayoutPreviews = previews));
 	}
 	// Host-removed regions (`hiddenPanels`): slides pane, notes, inspector.
 	const customization = useViewerCustomization();
@@ -149,153 +152,191 @@
 </script>
 
 <div class="pptx-svelte-body-stack">
-<div class="pptx-svelte-body" data-pptx-chrome="body">
-	{#if showThumbnails && !chromeUi?.sidebarCollapsed && chromeVisible && displaySlides.length > 0 && customization.isPanelVisible('slidesPane')}
-		{@const slidesRenderer = customization.regionRenderer('slidesPane')}
-		{#if slidesRenderer}
-			<nav data-pptx-chrome="slides" class="pptx-svelte-slides-region" style={`width:${EDITOR_SLIDE_RAIL_WIDTH}px`} aria-label={t('pptx.sections.slides')}>
-				<ViewerRegion region="slidesPane" renderer={slidesRenderer} />
-			</nav>
-		{:else}
-		<ThumbnailRail
-			slides={displaySlides}
-			sections={editor.sections}
-			{canvasSize}
-			{mediaDataUrls}
-			{current}
-			{deckLoad}
-			{onselect}
-			editable={editingActive}
-			onmove={onmoveSlide}
-			onaddslide={() => {
-				const index = editor.slidesOps.insertSlideAfterCurrent();
-				if (index !== null) onselect(index);
-			}}
-			onaddslideafter={(index) => {
-				const newIndex = editor.slidesOps.insertSlideAfter(index);
-				if (newIndex !== null) onselect(newIndex);
-			}}
-			onduplicateslides={(indexes) => editor.slidesOps.duplicateSlides(indexes)}
-			ondeleteslides={(indexes) => editor.slidesOps.deleteSlides(indexes)}
-			ontogglehideslides={(indexes) => editor.slidesOps.toggleSlidesHidden(indexes)}
-			onopenlayoutforslide={openLayoutForSlide}
-			onaddsectionat={(index) => editor.sectionOps.add(t('pptx.sections.defaultName'), index)}
-			onsectiontoggle={(id) => editor.sectionOps.toggle(id)}
-			onsectionrename={(id, name) => editor.sectionOps.rename(id, name)}
-			onsectiondelete={(id) => editor.sectionOps.delete(id)}
-			onsectionmove={(id, direction) =>
-				direction === 'up' ? editor.sectionOps.moveUp(id) : editor.sectionOps.moveDown(id)}
-		/>
+	<div class="pptx-svelte-body" data-pptx-chrome="body">
+		{#if
+			showThumbnails &&
+			!chromeUi?.sidebarCollapsed &&
+			chromeVisible &&
+			displaySlides.length > 0 &&
+			customization.isPanelVisible('slidesPane')
+		}
+			{@const slidesRenderer = customization.regionRenderer('slidesPane')}
+			{#if slidesRenderer}
+				<nav
+					data-pptx-chrome="slides"
+					class="pptx-svelte-slides-region"
+					style={`width:${EDITOR_SLIDE_RAIL_WIDTH}px`}
+					aria-label={t('pptx.sections.slides')}
+				>
+					<ViewerRegion region="slidesPane" renderer={slidesRenderer} />
+				</nav>
+			{:else}
+				<ThumbnailRail
+					slides={displaySlides}
+					sections={editor.sections}
+					{canvasSize}
+					{mediaDataUrls}
+					{current}
+					{deckLoad}
+					{onselect}
+					editable={editingActive}
+					onmove={onmoveSlide}
+					onaddslide={() => {
+						const index = editor.slidesOps.insertSlideAfterCurrent();
+						if (index !== null) onselect(index);
+					}}
+					onaddslideafter={(index) => {
+						const newIndex = editor.slidesOps.insertSlideAfter(index);
+						if (newIndex !== null) onselect(newIndex);
+					}}
+					onduplicateslides={(indexes) => editor.slidesOps.duplicateSlides(indexes)}
+					ondeleteslides={(indexes) => editor.slidesOps.deleteSlides(indexes)}
+					ontogglehideslides={(indexes) => editor.slidesOps.toggleSlidesHidden(indexes)}
+					onopenlayoutforslide={openLayoutForSlide}
+					onaddsectionat={(index) => editor.sectionOps.add(t('pptx.sections.defaultName'), index)}
+					onsectiontoggle={(id) => editor.sectionOps.toggle(id)}
+					onsectionrename={(id, name) => editor.sectionOps.rename(id, name)}
+					onsectiondelete={(id) => editor.sectionOps.delete(id)}
+					onsectionmove={(id, direction) =>
+						direction === 'up' ? editor.sectionOps.moveUp(id) : editor.sectionOps.moveDown(id)
+					}
+				/>
+			{/if}
 		{/if}
-	{/if}
-	{#if railLayoutGalleryAnchor}
-		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div
-			class="pptx-svelte-context-backdrop"
-			aria-hidden="true"
-			onclick={() => (railLayoutGalleryAnchor = null)}
-			oncontextmenu={(event) => { event.preventDefault(); railLayoutGalleryAnchor = null; }}
-		></div>
-		<div
-			class="pptx-svelte-layout-gallery-anchor"
-			style={`left:${railLayoutGalleryAnchor.x}px;top:${railLayoutGalleryAnchor.y}px`}
-		>
-			<LayoutGalleryMenu
-				layouts={railLayoutOptions}
-				previews={railLayoutPreviews}
-				currentLayoutPath={editor.slides[current]?.layoutPath}
-				onselect={(layout) => {
-					void editor.slidesOps.applyLayout(layout.path);
+		{#if railLayoutGalleryAnchor}
+			<!-- svelte-ignore a11y_click_events_have_key_events -->
+			<div
+				class="pptx-svelte-context-backdrop"
+				aria-hidden="true"
+				onclick={() => (railLayoutGalleryAnchor = null)}
+				oncontextmenu={(event) => {
+					event.preventDefault();
 					railLayoutGalleryAnchor = null;
 				}}
-			/>
+			></div>
+			<div
+				class="pptx-svelte-layout-gallery-anchor"
+				style={`left:${railLayoutGalleryAnchor.x}px;top:${railLayoutGalleryAnchor.y}px`}
+			>
+				<LayoutGalleryMenu
+					layouts={railLayoutOptions}
+					previews={railLayoutPreviews}
+					currentLayoutPath={editor.slides[current]?.layoutPath}
+					onselect={(layout) => {
+						void editor.slidesOps.applyLayout(layout.path);
+						railLayoutGalleryAnchor = null;
+					}}
+				/>
+			</div>
+		{/if}
+		<div class="pptx-svelte-main">
+			<div
+				class="pptx-svelte-viewport"
+				use:viewportClientSize={setViewportSize}
+				data-pptx-viewport
+				use:canvasPinchZoom={{
+					getScale: getzoomscale,
+					minScale: MIN_ZOOM_SCALE,
+					maxScale: MAX_ZOOM_SCALE,
+					onPinchZoom: onpinchzoom,
+				}}
+				use:viewportNavigation={{
+					getScale: getzoomscale,
+					setScale: onpinchzoom,
+					dragPans: dragpans,
+					active: !presenting,
+					slideId: activeSlide?.id,
+				}}
+			>
+				<ViewerStage
+					{t}
+					{editor}
+					{controller}
+					{canvasSize}
+					{mediaDataUrls}
+					{current}
+					{loading}
+					{fontProgress}
+					{isEncrypted}
+					{error}
+					{activeSlide}
+					{scale}
+					{presenting}
+					{gridSpacingPx}
+					{presentationTransition}
+					{onTransitionDone}
+					{onAdvance}
+					{onPresentationContextMenu}
+					{editingActive}
+					{blackout}
+					{presenterSnapshot}
+					{onstageholder}
+					{collabCursors}
+					{collabPresences}
+					{contextMenu}
+					{onContextMenuClose}
+					{canvasContextMenu}
+					{onCanvasContextMenuClose}
+					{parityUi}
+					{annotations}
+					{guides}
+					{onchangeguide}
+					{ondeleteguide}
+					{onaddguide}
+					{showRulers}
+					{rulerUnit}
+					{spellCheck}
+					{chromeUi}
+					{aiPickMode}
+					{aiActive}
+					{aiHighlights}
+					{aiChangeBatch}
+					{findHighlights}
+					{onaipickelement}
+					{onaskai}
+					{onfixai}
+				/>
+			</div>
 		</div>
-	{/if}
-	<div class="pptx-svelte-main">
-		<div
-			class="pptx-svelte-viewport"
-			use:viewportClientSize={setViewportSize}
-			data-pptx-viewport
-			use:canvasPinchZoom={{
-				getScale: getzoomscale,
-				minScale: MIN_ZOOM_SCALE,
-				maxScale: MAX_ZOOM_SCALE,
-				onPinchZoom: onpinchzoom,
-			}}
-			use:viewportNavigation={{
-				getScale: getzoomscale,
-				setScale: onpinchzoom,
-				dragPans: dragpans,
-				active: !presenting,
-				slideId: activeSlide?.id,
-			}}
-		>
-			<ViewerStage
-				{t}
+		{#if
+			editingActive &&
+			chromeVisible &&
+			displaySlides.length > 0 &&
+			chromeUi?.inspectorOpen !== false &&
+			customization.isPanelVisible('inspector')
+		}
+			<InspectorPanel
 				{editor}
-				{controller}
-				{canvasSize}
+				{handler}
+				{presentationTheme}
+				{onthemechange}
 				{mediaDataUrls}
-				{current}
-				{loading}
-				{fontProgress}
-				{isEncrypted}
-				{error}
-				{activeSlide}
-				{scale}
-				{presenting}
-				{gridSpacingPx}
-				{presentationTransition}
-				{onTransitionDone}
-				{onAdvance}
-				{onPresentationContextMenu}
-				{editingActive}
-				{blackout}
-				{presenterSnapshot}
-				{onstageholder}
-				{collabCursors}
-				{collabPresences}
-				{contextMenu}
-				{onContextMenuClose}
-				{canvasContextMenu}
-				{onCanvasContextMenuClose}
-				{parityUi}
-				{annotations}
-				{guides}
-				{onchangeguide}
-				{ondeleteguide}
-				{onaddguide}
-				{showRulers}
-				{rulerUnit}
-				{spellCheck}
-				{chromeUi}
-				{aiPickMode}
-				{aiActive}
-				{aiHighlights}
-				{aiChangeBatch}
-				{findHighlights}
-				{onaipickelement}
-				{onaskai}
-				{onfixai}
+				ui={chromeUi}
+				{canvasSize}
 			/>
-		</div>
-
+		{/if}
+		{#if
+			chromeVisible && parityUi?.selectionPaneOpen && customization.isPanelVisible('selectionPane')
+		}
+			{@const selectionUi = parityUi}
+			<SelectionPane {editor} onclose={() => (selectionUi.selectionPaneOpen = false)} />
+		{/if}
 	</div>
-	{#if editingActive && chromeVisible && displaySlides.length > 0 && chromeUi?.inspectorOpen !== false && customization.isPanelVisible('inspector')}
-		<InspectorPanel {editor} {handler} {presentationTheme} {onthemechange} {mediaDataUrls} ui={chromeUi} {canvasSize} />
-	{/if}
-	{#if chromeVisible && parityUi?.selectionPaneOpen && customization.isPanelVisible('selectionPane')}
-		{@const selectionUi = parityUi}
-		<SelectionPane {editor} onclose={() => (selectionUi.selectionPaneOpen = false)} />
-	{/if}
-</div>
-		{#if showNotes && chromeVisible && displaySlides.length > 0 && customization.isPanelVisible('notes')}
-			{@const notesRenderer = customization.regionRenderer('notes')}
-			{#if notesRenderer}
-				<section class="pptx-svelte-notes-region" data-pptx-chrome="notes" data-collapsed={!notesExpanded} hidden={!notesExpanded} use:reportNotesHeight={notesExpanded}>
-					<ViewerRegion region="notes" renderer={notesRenderer} />
-				</section>
-			{:else}
+	{#if
+		showNotes && chromeVisible && displaySlides.length > 0 && customization.isPanelVisible('notes')
+	}
+		{@const notesRenderer = customization.regionRenderer('notes')}
+		{#if notesRenderer}
+			<section
+				class="pptx-svelte-notes-region"
+				data-pptx-chrome="notes"
+				data-collapsed={!notesExpanded}
+				hidden={!notesExpanded}
+				use:reportNotesHeight={notesExpanded}
+			>
+				<ViewerRegion region="notes" renderer={notesRenderer} />
+			</section>
+		{:else}
 			<NotesPanel
 				slide={activeSlide}
 				{deckLoad}
@@ -304,21 +345,40 @@
 				ontoggle={onNotesToggle}
 				notesStyle={editor.notesMaster?.notesStyle}
 			/>
-			{/if}
 		{/if}
+	{/if}
 </div>
 
 <style>
-	.pptx-svelte-body-stack { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+	.pptx-svelte-body-stack {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
 	.pptx-svelte-body {
 		display: flex;
 		flex: 1;
 		min-height: 0;
 	}
 
-	.pptx-svelte-slides-region { display: flex; flex: none; flex-direction: column; min-height: 0; overflow: hidden; }
-	.pptx-svelte-notes-region { display: flex; flex: none; flex-direction: column; min-height: 0; overflow: hidden; }
-	.pptx-svelte-notes-region[hidden] { display: none; }
+	.pptx-svelte-slides-region {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.pptx-svelte-notes-region {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.pptx-svelte-notes-region[hidden] {
+		display: none;
+	}
 
 	.pptx-svelte-main {
 		display: flex;

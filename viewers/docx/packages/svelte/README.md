@@ -43,7 +43,11 @@ npm install docx-svelte-viewer
 <input type="file" accept=".docx,.doc,.pdf" onchange={open} />
 <button onclick={save}>Save</button>
 <div class="editor">
-	<WordEditor bind:this={editor} documentModel={model} ondocumentchange={(next) => (model = next)} />
+	<WordEditor
+		bind:this={editor}
+		documentModel={model}
+		ondocumentchange={(next) => (model = next)}
+	/>
 </div>
 
 <style>
@@ -128,6 +132,7 @@ The component exports `getState()`, a store of the editor's state (`dirty`, `mod
 	let editor: ReturnType<typeof WordEditor> | undefined = $state();
 	const state = useWordEditorState(() => editor?.element);
 </script>
+
 <WordEditor bind:this={editor} />
 <span>{state.current?.dirty ? 'Unsaved' : 'Saved'}</span>
 ```
@@ -155,7 +160,10 @@ The main entry exports `setOfficeDefaults` (call it while a component initialise
 	setOfficeDefaults({ theme: 'dark', locale: 'de' });
 	let editor: ReturnType<typeof WordEditor>;
 	const sharing = useWordCollaboration(() => editor?.element);
-	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+	const assistant = useWordAssistant(
+		() => editor?.element,
+		() => ({ mode: 'review' }),
+	);
 </script>
 
 <WordEditor bind:this={editor} />

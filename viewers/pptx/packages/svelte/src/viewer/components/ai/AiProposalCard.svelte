@@ -69,9 +69,14 @@
 
 <style>
 	.pptx-svelte-ai-proposal {
-		border: 1px solid color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 40%, transparent);
+		border: 1px solid
+			color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 40%, transparent);
 		border-radius: var(--pptx-radius, var(--office-radius, 4px));
-		background: color-mix(in srgb, var(--pptx-primary, var(--office-accent, #2563eb)) 6%, transparent);
+		background: color-mix(
+			in srgb,
+			var(--pptx-primary, var(--office-accent, #2563eb)) 6%,
+			transparent
+		);
 		padding: 10px;
 	}
 

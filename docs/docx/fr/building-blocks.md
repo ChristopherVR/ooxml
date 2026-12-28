@@ -211,15 +211,16 @@ Le service expose les signaux en lecture seule `toolbarProps`, `loading`, `error
 
 ```svelte
 <script lang="ts">
-  import { writable } from 'svelte/store';
-  import { createDocument } from 'docx-core';
-  import { createViewerBuildingBlocks } from 'docx-svelte-viewer/runtime';
-  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
-  import Toolbar from 'docx-svelte-viewer/Toolbar';
-  const options = writable({ documentModel: createDocument(), canEdit: true });
-  const blocks = createViewerBuildingBlocks(options);
-  const { toolbarProps, error } = blocks;
+	import { writable } from 'svelte/store';
+	import { createDocument } from 'docx-core';
+	import { createViewerBuildingBlocks } from 'docx-svelte-viewer/runtime';
+	import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+	import Toolbar from 'docx-svelte-viewer/Toolbar';
+	const options = writable({ documentModel: createDocument(), canEdit: true });
+	const blocks = createViewerBuildingBlocks(options);
+	const { toolbarProps, error } = blocks;
 </script>
+
 {#if $toolbarProps}<Toolbar toolbarProps={$toolbarProps} />{/if}
 <DocumentCanvas {...blocks.canvasProps} />
 {#if $error}<p role="alert">{$error.message}</p>{/if}
@@ -231,13 +232,16 @@ Avec les runes, `useViewerBuildingBlocks(() => options)` depuis `docx-svelte-vie
 
 ```svelte
 <script lang="ts">
-  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
-  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
-  let canEdit = $state(true);
-  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+	import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+	import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+	let canEdit = $state(true);
+	const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
 </script>
+
 <DocumentCanvas {...blocks.canvasProps} />
-<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Undo</button>
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>
+	Undo
+</button>
 ```
 
 ### Solid {#solid}

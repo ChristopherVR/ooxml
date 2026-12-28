@@ -53,5 +53,7 @@
 	}
 </script>
 
-<pptx-ui-ribbon-home-chart-selection {state} onhome-request={request}
+<pptx-ui-ribbon-home-chart-selection
+	{state}
+	onhome-request={request}
 ></pptx-ui-ribbon-home-chart-selection>

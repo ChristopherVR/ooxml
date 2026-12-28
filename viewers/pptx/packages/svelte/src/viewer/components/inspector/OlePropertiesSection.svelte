@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { OLE_OBJECT_NAME_SECTIONS, resolveOleSummaryRows } from 'ooxml-ui/pptx';
 	/**
 	 * OlePropertiesSection: OLE object summary (type / file name / link status)
 	 * plus the Object Name editor, at parity with React's `ElementMiscPanels.tsx`
@@ -12,7 +13,6 @@
 	 * round-tripping edit.
 	 */
 	import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
-	import { OLE_OBJECT_NAME_SECTIONS, resolveOleSummaryRows } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -30,7 +30,11 @@
 
 <div class="pptx-svelte-ole-info">
 	{#if canEdit && !ole.isLinked}
-		<button type="button" class="pptx-svelte-ole-edit-content" onclick={() => (isEditorOpen = true)}>
+		<button
+			type="button"
+			class="pptx-svelte-ole-edit-content"
+			onclick={() => (isEditorOpen = true)}
+		>
 			{t('pptx.ole.editContent')}
 		</button>
 	{/if}
@@ -44,7 +48,9 @@
 		<div class="pptx-svelte-ole-row">
 			<span>{t(row.labelKey)}</span>
 			{#if row.id === 'linkStatus'}
-				<span class="pptx-svelte-ole-badge" class:is-linked={ole.isLinked}>{t(row.valueKey ?? '')}</span>
+				<span class="pptx-svelte-ole-badge" class:is-linked={ole.isLinked}>
+					{t(row.valueKey ?? '')}
+				</span>
 			{:else}
 				<span class="pptx-svelte-ole-value" title={row.value}>{row.value}</span>
 			{/if}

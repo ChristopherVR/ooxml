@@ -1,4 +1,15 @@
 <script lang="ts">
+	import type { Chart3DSelectionBridge } from 'ooxml-ui/pptx';
+	import {
+		applyChart3DDrag,
+		applyChart3DSelect,
+		canDrillDown,
+		formatAxisValue,
+		getFrameEffectStyle,
+		resolveChartThreeViewSpec,
+		resolveRevealedChartData,
+		shouldRenderHitTarget,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * ChartView: renders `chart` elements as an inline SVG projected from the
 	 * shared `buildChartViewModel` engine (Svelte port of the vanilla / Vue
@@ -12,27 +23,16 @@
 	 * `pptx-viewer-shared`; this SFC only emits SVG.
 	 */
 	import type { ChartPptxElement } from 'pptx-viewer-core';
-	import type { Chart3DSelectionBridge } from 'ooxml-ui/pptx';
-	import {
-		applyChart3DDrag,
-		applyChart3DSelect,
-		canDrillDown,
-		formatAxisValue,
-		getFrameEffectStyle,
-		resolveChartThreeViewSpec,
-		resolveRevealedChartData,
-		shouldRenderHitTarget,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useChartFormat } from '../editor/chart-format-state.svelte';
 	import { buildChartView, buildLegendItems } from '../render';
 	import { useRendering3DFlags } from '../state/rendering-3d-flags-context';
 	import { getContainerStyle, getElementHitTargetStyle, styleToString } from '../style';
 	import { BarFacePictureSampleVersion } from './bar-face-picture-sample.svelte';
-	import ChartSvgView from './ChartSvgView.svelte';
 	import { ChartDragController } from './chart-drag.svelte';
 	import { chartFormatDoubleClick, chartFormatPointerDown } from './chart-format-pointer';
-	import { useChartFormat } from '../editor/chart-format-state.svelte';
+	import ChartSvgView from './ChartSvgView.svelte';
 	import type { ElementRendererProps } from './props';
 	import ThreeView from './ThreeView.svelte';
 
@@ -129,7 +129,9 @@
 		void barFacePictureSampleVersion.value;
 		return revealedElement.type === 'chart' ? buildChartView(revealedElement, t) : undefined;
 	});
-	const legendItems = $derived(view?.kind === 'chart' ? buildLegendItems(view.vm, (key) => t(key)) : []);
+	const legendItems = $derived(
+		view?.kind === 'chart' ? buildLegendItems(view.vm, (key) => t(key)) : [],
+	);
 	// The chart area's outer shadow and glow sit on the frame, outside the chart (shared).
 	const containerStyle = $derived(
 		styleToString({ ...getContainerStyle(element, zIndex), ...getFrameEffectStyle(element) }),

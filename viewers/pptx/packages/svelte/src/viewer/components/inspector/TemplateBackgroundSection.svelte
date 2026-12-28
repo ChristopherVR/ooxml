@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { normalizeHexColor, resolveTemplateBackgroundRows } from 'ooxml-ui/pptx';
 	/**
 	 * TemplateBackgroundSection: the SLIDE BACKGROUND card's template rows
 	 * (React/Vue/Angular's shortcut to edit the active slide's LAYOUT and
@@ -8,7 +9,6 @@
 	 * no path to this at all before.
 	 */
 	import type { PptxSlide, PptxSlideMaster } from 'pptx-viewer-core';
-	import { normalizeHexColor, resolveTemplateBackgroundRows } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -56,7 +56,9 @@
 					type="color"
 					disabled={!canEdit}
 					value={colorValue(rows.layout.path)}
-					onchange={(event) => setBackground(rows.layout!.path, (event.currentTarget as HTMLInputElement).value)}
+					onchange={(event) =>
+						setBackground(rows.layout!.path, (event.currentTarget as HTMLInputElement).value)
+					}
 				/>
 				<span class="value">{rows.layout.label}</span>
 			</label>
@@ -68,7 +70,9 @@
 					type="color"
 					disabled={!canEdit}
 					value={colorValue(rows.master.path)}
-					onchange={(event) => setBackground(rows.master!.path, (event.currentTarget as HTMLInputElement).value)}
+					onchange={(event) =>
+						setBackground(rows.master!.path, (event.currentTarget as HTMLInputElement).value)
+					}
 				/>
 				<span class="value">{rows.master.label}</span>
 			</label>

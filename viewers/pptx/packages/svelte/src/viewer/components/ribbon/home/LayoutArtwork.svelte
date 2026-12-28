@@ -1,11 +1,11 @@
 <script lang="ts">
+	import type { LayoutPreviewGeometry } from 'ooxml-ui/pptx';
 	/**
 	 * LayoutArtwork: one layout's real artwork, drawn at slide size inside the
 	 * shared layout gallery's scaled tile surface (the shared element owns the
 	 * tile, scale and placeholder frames; this binding owns element rendering).
 	 */
 	import type { PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
-	import type { LayoutPreviewGeometry } from 'ooxml-ui/pptx';
 
 	import SlideStage from '../../SlideStage.svelte';
 

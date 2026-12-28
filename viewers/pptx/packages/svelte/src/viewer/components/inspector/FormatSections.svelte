@@ -1,4 +1,17 @@
 <script lang="ts">
+	import {
+		formatSectionOpen,
+		resolveFormatCategory,
+		resolveFormatSections,
+		revealFormatSection,
+	} from 'ooxml-ui/pptx';
+	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
+	import {
+		formatMixedFieldPatch,
+		formatMixedProps,
+	} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
+	import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
+	import type { PptxElement } from 'pptx-viewer-core';
 	/**
 	 * FormatSections: the Properties tab as a selection-aware Format pane. The
 	 * shared section list for the selection (`resolveFormatSections`), each a
@@ -8,24 +21,10 @@
 	 * binding's existing panels, supplied by the `section` snippet.
 	 */
 	import type { Snippet } from 'svelte';
-	import type { PptxElement } from 'pptx-viewer-core';
-	import {
-		formatSectionOpen,
-		resolveFormatCategory,
-		resolveFormatSections,
-		revealFormatSection,
-	} from 'ooxml-ui/pptx';
-	import type { FormatPaneController, FormatSectionView } from 'ooxml-ui/pptx';
-
-	import {
-		formatMixedFieldPatch,
-		formatMixedProps,
-	} from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
-	import type { FormatMixedHost } from 'ooxml-ui/pptx/render/inspector/format-mixed-fields';
 
 	import { useTranslator } from '../../../i18n/context';
-	import { provideFormatSelection } from '../../state/live-paragraphs';
 	import { controllerState } from '../../state/controller-state';
+	import { provideFormatSelection } from '../../state/live-paragraphs';
 	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
 
 	const {
@@ -71,7 +70,11 @@
 			Object.assign(host, next.mixed);
 		};
 		const listener = (event: Event): void =>
-			pane.setOpen(category, current.view.id, (event as CustomEvent<{ open: boolean }>).detail.open);
+			pane.setOpen(
+				category,
+				current.view.id,
+				(event as CustomEvent<{ open: boolean }>).detail.open,
+			);
 		const applyMixed = (event: Event): void => {
 			const { id } = (event as CustomEvent<{ id: string }>).detail;
 			const patch = formatMixedFieldPatch(elements, current.view.id, id);

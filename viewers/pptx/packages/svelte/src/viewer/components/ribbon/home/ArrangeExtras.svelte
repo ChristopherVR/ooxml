@@ -18,9 +18,10 @@
 		strokeWidthOf,
 	} from 'ooxml-ui/pptx';
 	import type { RibbonHomeRequestEvent, ToolbarActionId } from 'ooxml-ui/pptx';
+
 	import { useTranslator } from '../../../../i18n/context';
-	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { setStrokeWidthPatch } from '../../../editor';
+	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { refocusViewerRoot } from '../anchored-popup';
 	import { runCropRequest } from './home-crop';
 
@@ -81,8 +82,16 @@
 	}
 </script>
 
-<div class="pptx-svelte-arrangex" data-pptx-chrome="control-fragment" role="group" aria-label={t('pptx.ribbon.arrange')}>
-	<pptx-ui-ribbon-home-arrange-shape state={shape} onhome-request={requestShape}></pptx-ui-ribbon-home-arrange-shape>
+<div
+	class="pptx-svelte-arrangex"
+	data-pptx-chrome="control-fragment"
+	role="group"
+	aria-label={t('pptx.ribbon.arrange')}
+>
+	<pptx-ui-ribbon-home-arrange-shape
+		state={shape}
+		onhome-request={requestShape}
+	></pptx-ui-ribbon-home-arrange-shape>
 </div>
 
 <style>

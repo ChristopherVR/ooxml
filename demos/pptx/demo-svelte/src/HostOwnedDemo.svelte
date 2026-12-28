@@ -16,18 +16,30 @@
 	onMount(() => {
 		let disposed = false;
 		let current: HostOwnedDemo | undefined;
-		void createHostOwnedDemo(import.meta.env.VITE_COLLAB_SERVER_URL?.trim()).then((session) => {
-			if (disposed) { session.dispose(); return; }
-			current = session;
-			host = session;
-			session.attachControls(
-				(value) => { mounted = value; },
-				async () => (headless ? customShell?.getContent() : viewer?.getContent()),
-				headless ? { setScale: (scale) => customShell?.setScale(scale) } : undefined,
-			);
-			return undefined;
-		}).catch((reason: unknown) => { error = String(reason); });
-		return () => { disposed = true; current?.dispose(); };
+		void createHostOwnedDemo(import.meta.env.VITE_COLLAB_SERVER_URL?.trim())
+			.then((session) => {
+				if (disposed) {
+					session.dispose();
+					return;
+				}
+				current = session;
+				host = session;
+				session.attachControls(
+					(value) => {
+						mounted = value;
+					},
+					async () => (headless ? customShell?.getContent() : viewer?.getContent()),
+					headless ? { setScale: (scale) => customShell?.setScale(scale) } : undefined,
+				);
+				return undefined;
+			})
+			.catch((reason: unknown) => {
+				error = String(reason);
+			});
+		return () => {
+			disposed = true;
+			current?.dispose();
+		};
 	});
 </script>
 
@@ -37,7 +49,13 @@
 		{#if headless}
 			<HostOwnedHeadlessEditor bind:this={customShell} {host} />
 		{:else}
-			<PowerPointViewer bind:this={viewer} source={host.source} fileName={host.fileName} collaboration={host.config} editable={host.editable} />
+			<PowerPointViewer
+				bind:this={viewer}
+				source={host.source}
+				fileName={host.fileName}
+				collaboration={host.config}
+				editable={host.editable}
+			/>
 		{/if}
 	{/if}
 </main>

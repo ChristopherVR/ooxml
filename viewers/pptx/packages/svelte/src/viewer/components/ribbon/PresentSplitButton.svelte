@@ -36,7 +36,10 @@
 		if (!open) {
 			return;
 		}
-		return listenForPopupMenuDismiss(document, { onDismiss: () => (open = false), trigger: chevron });
+		return listenForPopupMenuDismiss(document, {
+			onDismiss: () => (open = false),
+			trigger: chevron,
+		});
 	});
 
 	function choose(action?: () => void): void {
@@ -73,23 +76,61 @@
 			title={t('pptx.present.optionsTooltip')}
 			onclick={() => (open = !open)}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path
+					d="M4 6l4 4 4-4"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
 		</button>
 	</div>
 	{#if open}
 		<div class="pptx-svelte-present-menu" role="menu">
-			<button type="button" role="menuitem" onclick={() => choose(onpresent)}>{t('pptx.toolbar.present')}</button>
-			{#if onpresenter}<button type="button" role="menuitem" onclick={() => choose(onpresenter)}>{t('pptx.slideShow.presenterView')}</button>{/if}
-			{#if onrehearse}<button type="button" role="menuitem" onclick={() => choose(onrehearse)}>{t('pptx.slideShow.rehearseTimings')}</button>{/if}
+			<button type="button" role="menuitem" onclick={() => choose(onpresent)}>
+				{t('pptx.toolbar.present')}
+			</button>
+			{#if onpresenter}
+				<button type="button" role="menuitem" onclick={() => choose(onpresenter)}>
+					{t('pptx.slideShow.presenterView')}
+				</button>
+			{/if}
+			{#if onrehearse}
+				<button type="button" role="menuitem" onclick={() => choose(onrehearse)}>
+					{t('pptx.slideShow.rehearseTimings')}
+				</button>
+			{/if}
 			{#if onsetup || onbroadcast || onsubtitles}
 				<div class="pptx-svelte-present-divider" role="separator"></div>
 			{/if}
-			{#if onsetup}<button type="button" role="menuitem" onclick={() => choose(onsetup)}>{t('pptx.slideShow.setUp')}</button>{/if}
-			{#if onbroadcast}<button type="button" role="menuitem" onclick={() => choose(onbroadcast)}>{t('pptx.present.presentOnline')}</button>{/if}
+			{#if onsetup}
+				<button type="button" role="menuitem" onclick={() => choose(onsetup)}>
+					{t('pptx.slideShow.setUp')}
+				</button>
+			{/if}
+			{#if onbroadcast}
+				<button type="button" role="menuitem" onclick={() => choose(onbroadcast)}>
+					{t('pptx.present.presentOnline')}
+				</button>
+			{/if}
 			{#if onsubtitles}
 				<button type="button" role="menuitem" onclick={() => choose(onsubtitles)}>
 					<span class="pptx-svelte-present-grow">{t('pptx.slideShow.showSubtitles')}</span>
-					{#if subtitlesEnabled}<svg viewBox="0 0 16 16" aria-hidden="true" class="pptx-svelte-present-check"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+					{#if subtitlesEnabled}
+						<svg viewBox="0 0 16 16" aria-hidden="true" class="pptx-svelte-present-check">
+							<path
+								d="M3 8.5 6.5 12 13 4.5"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg>
+					{/if}
 				</button>
 			{/if}
 		</div>
@@ -161,8 +202,13 @@
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
 		border-radius: calc(var(--pptx-radius, var(--office-radius, 4px)) + 2px);
 		background: var(--pptx-popover, var(--office-popover, var(--office-background, #ffffff)));
-		color: var(--pptx-popover-foreground, var(--office-popover-foreground, var(--office-foreground, #1f2937)));
-		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.35), 0 4px 6px -4px rgba(0, 0, 0, 0.35);
+		color: var(
+			--pptx-popover-foreground,
+			var(--office-popover-foreground, var(--office-foreground, #1f2937))
+		);
+		box-shadow:
+			0 10px 15px -3px rgba(0, 0, 0, 0.35),
+			0 4px 6px -4px rgba(0, 0, 0, 0.35);
 	}
 
 	.pptx-svelte-present-menu button {

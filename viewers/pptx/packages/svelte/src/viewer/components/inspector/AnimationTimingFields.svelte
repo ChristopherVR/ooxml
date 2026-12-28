@@ -1,18 +1,4 @@
 <script lang="ts">
-	/**
-	 * AnimationTimingFields: the TIMING block of the docked AnimationPanel
-	 * (trigger + trigger-shape picker, duration, delay, timing curve, repeat
-	 * count, repeat mode), split out of `AnimationPanel.svelte` to keep both
-	 * files inside the repo's 300-LOC budget. Mirrors the corresponding rows
-	 * of React's `AnimationPanel.tsx`; only mounted while the selection has an
-	 * active animation entry.
-	 */
-	import type {
-		PptxAnimationRepeatMode,
-		PptxAnimationTimingCurve,
-		PptxAnimationTrigger,
-		PptxElementAnimation,
-	} from 'pptx-viewer-core';
 	import {
 		animationFor,
 		effectiveTimingCurve,
@@ -28,6 +14,20 @@
 		setTriggerBookmark,
 		setTriggerShapeId,
 	} from 'ooxml-ui/pptx';
+	/**
+	 * AnimationTimingFields: the TIMING block of the docked AnimationPanel
+	 * (trigger + trigger-shape picker, duration, delay, timing curve, repeat
+	 * count, repeat mode), split out of `AnimationPanel.svelte` to keep both
+	 * files inside the repo's 300-LOC budget. Mirrors the corresponding rows
+	 * of React's `AnimationPanel.tsx`; only mounted while the selection has an
+	 * active animation entry.
+	 */
+	import type {
+		PptxAnimationRepeatMode,
+		PptxAnimationTimingCurve,
+		PptxAnimationTrigger,
+		PptxElementAnimation,
+	} from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -63,17 +63,37 @@
 
 <label>
 	<span>{t('pptx.animation.trigger')}</span>
-	<pptx-ui-select aria-label={t('pptx.animation.trigger')} class="pptx-svelte-animp-trigger" disabled={!canEdit} value={anim?.trigger ?? 'onClick'} onchange={(e) => el && commit(setTrigger(anims, el.id, e.currentTarget.value as PptxAnimationTrigger))}>
-		{#each PANEL_TRIGGER_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}
+	<pptx-ui-select
+		aria-label={t('pptx.animation.trigger')}
+		class="pptx-svelte-animp-trigger"
+		disabled={!canEdit}
+		value={anim?.trigger ?? 'onClick'}
+		onchange={(e) =>
+			el && commit(setTrigger(anims, el.id, e.currentTarget.value as PptxAnimationTrigger))
+		}
+	>
+		{#each PANEL_TRIGGER_OPTIONS as option (option.value)}
+			<option value={option.value}>{t(option.labelKey)}</option>
+		{/each}
 	</pptx-ui-select>
 </label>
 
 {#if anim?.trigger === 'onShapeClick'}
 	<label>
 		<span>{t('pptx.animation.trigger.shapeLabel')}</span>
-		<pptx-ui-select aria-label={t('pptx.animation.trigger.shapeLabel')} class="pptx-svelte-animp-trigger-shape" disabled={!canEdit} value={anim?.triggerShapeId ?? ''} onchange={(e) => el && commit(setTriggerShapeId(anims, el.id, e.currentTarget.value || undefined))}>
+		<pptx-ui-select
+			aria-label={t('pptx.animation.trigger.shapeLabel')}
+			class="pptx-svelte-animp-trigger-shape"
+			disabled={!canEdit}
+			value={anim?.triggerShapeId ?? ''}
+			onchange={(e) =>
+				el && commit(setTriggerShapeId(anims, el.id, e.currentTarget.value || undefined))
+			}
+		>
 			<option value="">{t('pptx.animation.trigger.selectShape')}</option>
-			{#each triggerShapes as shape (shape.id)}<option value={shape.id}>{getElementLabel(shape)}</option>{/each}
+			{#each triggerShapes as shape (shape.id)}
+				<option value={shape.id}>{getElementLabel(shape)}</option>
+			{/each}
 		</pptx-ui-select>
 	</label>
 {/if}
@@ -81,35 +101,98 @@
 {#if anim?.trigger === 'onMediaBookmark'}
 	<label>
 		<span>{t('pptx.animation.trigger.bookmarkLabel')}</span>
-		<pptx-ui-select aria-label={t('pptx.animation.trigger.bookmarkLabel')} class="pptx-svelte-animp-trigger-bookmark" data-pptx-animation-bookmark-picker disabled={!canEdit || bookmarkOptions.length === 0} value={selectedBookmarkOptionValue(anim)} onchange={(e) => el && commit(setTriggerBookmark(anims, el.id, e.currentTarget.value))}>
-			<option value="">{t(bookmarkOptions.length === 0 ? 'pptx.animation.trigger.noBookmarks' : 'pptx.animation.trigger.selectBookmark')}</option>
-			{#each bookmarkOptions as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+		<pptx-ui-select
+			aria-label={t('pptx.animation.trigger.bookmarkLabel')}
+			class="pptx-svelte-animp-trigger-bookmark"
+			data-pptx-animation-bookmark-picker
+			disabled={!canEdit || bookmarkOptions.length === 0}
+			value={selectedBookmarkOptionValue(anim)}
+			onchange={(e) => el && commit(setTriggerBookmark(anims, el.id, e.currentTarget.value))}
+		>
+			<option value="">
+				{t(
+					bookmarkOptions.length === 0
+						? 'pptx.animation.trigger.noBookmarks'
+						: 'pptx.animation.trigger.selectBookmark',
+				)}
+			</option>
+			{#each bookmarkOptions as option (option.value)}
+				<option value={option.value}>{option.label}</option>
+			{/each}
 		</pptx-ui-select>
 	</label>
 {/if}
 
 <label>
 	<span>{t('pptx.animation.duration')}</span>
-	<input class="pptx-svelte-animp-duration" type="number" min="100" max="10000" step="50" disabled={!canEdit} value={anim?.durationMs ?? 450} onchange={(e) => el && commit(setDuration(anims, el.id, Number(e.currentTarget.value) || 450))} />
+	<input
+		class="pptx-svelte-animp-duration"
+		type="number"
+		min="100"
+		max="10000"
+		step="50"
+		disabled={!canEdit}
+		value={anim?.durationMs ?? 450}
+		onchange={(e) => el && commit(setDuration(anims, el.id, Number(e.currentTarget.value) || 450))}
+	/>
 </label>
 <label>
 	<span>{t('pptx.animation.delay')}</span>
-	<input class="pptx-svelte-animp-delay" type="number" min="0" max="10000" step="50" disabled={!canEdit} value={anim?.delayMs ?? 0} onchange={(e) => el && commit(setDelay(anims, el.id, Number(e.currentTarget.value) || 0))} />
+	<input
+		class="pptx-svelte-animp-delay"
+		type="number"
+		min="0"
+		max="10000"
+		step="50"
+		disabled={!canEdit}
+		value={anim?.delayMs ?? 0}
+		onchange={(e) => el && commit(setDelay(anims, el.id, Number(e.currentTarget.value) || 0))}
+	/>
 </label>
 <label>
 	<span>{t('pptx.animation.timingCurve')}</span>
-	<pptx-ui-select aria-label={t('pptx.animation.timingCurve')} class="pptx-svelte-animp-curve" disabled={!canEdit} value={effectiveTimingCurve(anim?.timingCurve)} onchange={(e) => el && commit(setTimingCurve(anims, el.id, e.currentTarget.value as PptxAnimationTimingCurve))}>
-		{#each PANEL_TIMING_CURVE_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}
+	<pptx-ui-select
+		aria-label={t('pptx.animation.timingCurve')}
+		class="pptx-svelte-animp-curve"
+		disabled={!canEdit}
+		value={effectiveTimingCurve(anim?.timingCurve)}
+		onchange={(e) =>
+			el && commit(setTimingCurve(anims, el.id, e.currentTarget.value as PptxAnimationTimingCurve))
+		}
+	>
+		{#each PANEL_TIMING_CURVE_OPTIONS as option (option.value)}
+			<option value={option.value}>{t(option.labelKey)}</option>
+		{/each}
 	</pptx-ui-select>
 </label>
 <label>
 	<span>{t('pptx.animation.repeatCount')}</span>
-	<input class="pptx-svelte-animp-repeat-count" type="number" min="1" max="100" step="1" disabled={!canEdit} value={anim?.repeatCount ?? 1} onchange={(e) => el && commit(setRepeatCount(anims, el.id, Number(e.currentTarget.value) || 1))} />
+	<input
+		class="pptx-svelte-animp-repeat-count"
+		type="number"
+		min="1"
+		max="100"
+		step="1"
+		disabled={!canEdit}
+		value={anim?.repeatCount ?? 1}
+		onchange={(e) => el && commit(setRepeatCount(anims, el.id, Number(e.currentTarget.value) || 1))}
+	/>
 </label>
 <label>
 	<span>{t('pptx.animation.repeatUntil')}</span>
-	<pptx-ui-select aria-label={t('pptx.animation.repeatUntil')} class="pptx-svelte-animp-repeat-mode" disabled={!canEdit} value={anim?.repeatMode ?? 'none'} onchange={(e) => el && commit(setRepeatMode(anims, el.id, e.currentTarget.value as PptxAnimationRepeatMode | 'none'))}>
-		{#each PANEL_REPEAT_MODE_OPTIONS as option (option.value)}<option value={option.value}>{t(option.labelKey)}</option>{/each}
+	<pptx-ui-select
+		aria-label={t('pptx.animation.repeatUntil')}
+		class="pptx-svelte-animp-repeat-mode"
+		disabled={!canEdit}
+		value={anim?.repeatMode ?? 'none'}
+		onchange={(e) =>
+			el &&
+			commit(setRepeatMode(anims, el.id, e.currentTarget.value as PptxAnimationRepeatMode | 'none'))
+		}
+	>
+		{#each PANEL_REPEAT_MODE_OPTIONS as option (option.value)}
+			<option value={option.value}>{t(option.labelKey)}</option>
+		{/each}
 	</pptx-ui-select>
 </label>
 

@@ -1,4 +1,11 @@
 <script lang="ts">
+	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
+	import {
+		formatEditPatch,
+		SHAPE_LINE_SECTIONS,
+		strokeColorOf,
+		shapeStyleTarget,
+	} from 'ooxml-ui/pptx';
 	/**
 	 * FillStrokeSection: the shape's Fill ({@link ShapeFillSection}: the shared
 	 * fill descriptors and actions) and its Line (the line colour with its
@@ -9,13 +16,6 @@
 	 */
 	import type { PptxElement, ShapeStyle } from 'pptx-viewer-core';
 	import { hasShapeProperties } from 'pptx-viewer-core';
-	import type { ThemeColorPickerCommit } from 'ooxml-ui/pptx';
-	import {
-		formatEditPatch,
-		SHAPE_LINE_SECTIONS,
-		strokeColorOf,
-		shapeStyleTarget,
-	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -57,7 +57,9 @@
 	}
 
 	function commitStrokeTheme(commit: ThemeColorPickerCommit): void {
-		editor.patchSelectedFormat(formatEditPatch(el, { stroke: { color: commit.hex, ref: commit.ref } }));
+		editor.patchSelectedFormat(
+			formatEditPatch(el, { stroke: { color: commit.hex, ref: commit.ref } }),
+		);
 		editor.recordRecentColor(commit.hex);
 	}
 

@@ -81,7 +81,10 @@ const viewer = createPptxViewer(host, {
 
 ```svelte
 <!-- Svelte -->
-<PowerPointViewer source={content} accountAuth={{ enabled: true, onSignIn: startOAuthFlow, signedInUser: user }} />
+<PowerPointViewer
+	source={content}
+	accountAuth={{ enabled: true, onSignIn: startOAuthFlow, signedInUser: user }}
+/>
 ```
 
 La forma es idéntica en los cinco enlaces.

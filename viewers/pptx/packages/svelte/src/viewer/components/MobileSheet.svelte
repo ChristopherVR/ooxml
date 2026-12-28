@@ -2,7 +2,11 @@
 	import type { SheetPointerEventLike } from 'ooxml-ui/pptx';
 	import { activateModalFocus, createSheetDismissGesture } from 'ooxml-ui/pptx';
 
-	const { title, onclose, children }: {
+	const {
+		title,
+		onclose,
+		children,
+	}: {
 		title: string;
 		onclose: () => void;
 		children: import('svelte').Snippet;
@@ -53,8 +57,19 @@
 </script>
 
 <div class="pptx-svelte-mobile-sheet-host" role="dialog" aria-modal="true" aria-label={title}>
-	<button type="button" class="pptx-svelte-mobile-sheet-backdrop" aria-label="Close" onclick={onclose}></button>
-	<section use:modalFocus class="pptx-svelte-mobile-sheet" tabindex="-1" style:transform={dragY > 0 ? `translateY(${dragY}px)` : undefined} style:transition={dragging ? 'none' : undefined}>
+	<button
+		type="button"
+		class="pptx-svelte-mobile-sheet-backdrop"
+		aria-label="Close"
+		onclick={onclose}
+	></button>
+	<section
+		use:modalFocus
+		class="pptx-svelte-mobile-sheet"
+		tabindex="-1"
+		style:transform={dragY > 0 ? `translateY(${dragY}px)` : undefined}
+		style:transition={dragging ? 'none' : undefined}
+	>
 		<header use:dragHeader>
 			<span class="pptx-svelte-mobile-sheet-handle" aria-hidden="true"></span>
 			<strong>{title}</strong>
@@ -65,11 +80,60 @@
 </div>
 
 <style>
-	.pptx-svelte-mobile-sheet-host { position: absolute; z-index: 69; inset: 0 0 56px; display: flex; align-items: end; }
-	.pptx-svelte-mobile-sheet-backdrop { position: absolute; inset: 0; width: 100%; border: 0; background: rgb(0 0 0 / 40%); }
-	.pptx-svelte-mobile-sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-height: min(70dvh, 620px); border: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--pptx-background, var(--office-background, #ffffff)); box-shadow: 0 -12px 36px rgb(0 0 0 / 35%); color: var(--pptx-foreground, var(--office-foreground, #1f2937)); transition: transform 150ms ease-out; }
-	.pptx-svelte-mobile-sheet header { position:relative; display: grid; justify-items: center; gap: 5px; padding: 8px 16px 10px; border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db)); cursor: grab; touch-action: none; }
-	.pptx-svelte-mobile-sheet header button { position:absolute; top:8px; right:12px; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:0; border-radius:4px; background:transparent; color:inherit; font-size:20px; cursor:pointer; }
+	.pptx-svelte-mobile-sheet-host {
+		position: absolute;
+		z-index: 69;
+		inset: 0 0 56px;
+		display: flex;
+		align-items: end;
+	}
+	.pptx-svelte-mobile-sheet-backdrop {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		border: 0;
+		background: rgb(0 0 0 / 40%);
+	}
+	.pptx-svelte-mobile-sheet {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-height: min(70dvh, 620px);
+		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		border-bottom: 0;
+		border-radius: 16px 16px 0 0;
+		background: var(--pptx-background, var(--office-background, #ffffff));
+		box-shadow: 0 -12px 36px rgb(0 0 0 / 35%);
+		color: var(--pptx-foreground, var(--office-foreground, #1f2937));
+		transition: transform 150ms ease-out;
+	}
+	.pptx-svelte-mobile-sheet header {
+		position: relative;
+		display: grid;
+		justify-items: center;
+		gap: 5px;
+		padding: 8px 16px 10px;
+		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		cursor: grab;
+		touch-action: none;
+	}
+	.pptx-svelte-mobile-sheet header button {
+		position: absolute;
+		top: 8px;
+		right: 12px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: inherit;
+		font-size: 20px;
+		cursor: pointer;
+	}
 	/* Touch target: matches MIN_TOUCH_TARGET_PX (44) from pptx-viewer-shared's
 	   render/responsive module. This is the shared mobile bottom-sheet shell
 	   (Comments, Slides, Insert, ...), so fixing it once here reaches every
@@ -77,9 +141,24 @@
 	   document-level `:global(...)` baseline reset out-specificities this
 	   plain descendant selector. */
 	@media (max-width: 767px) {
-		.pptx-svelte-mobile-sheet header button { width: 44px !important; height: 44px !important; }
+		.pptx-svelte-mobile-sheet header button {
+			width: 44px !important;
+			height: 44px !important;
+		}
 	}
-	.pptx-svelte-mobile-sheet header button:hover { background:var(--pptx-accent, var(--office-selected, #e5e7eb)); }
-	.pptx-svelte-mobile-sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280)); opacity: .45; }
-	.pptx-svelte-mobile-sheet-body { overflow: auto; padding: 12px; overscroll-behavior: contain; }
+	.pptx-svelte-mobile-sheet header button:hover {
+		background: var(--pptx-accent, var(--office-selected, #e5e7eb));
+	}
+	.pptx-svelte-mobile-sheet-handle {
+		width: 40px;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		opacity: 0.45;
+	}
+	.pptx-svelte-mobile-sheet-body {
+		overflow: auto;
+		padding: 12px;
+		overscroll-behavior: contain;
+	}
 </style>

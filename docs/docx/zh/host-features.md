@@ -264,7 +264,10 @@ Svelte，使用 `docx-svelte-viewer/runes` 中的 `useWordAssistant`。传入元
 <script lang="ts">
 	import { useWordAssistant } from 'docx-svelte-viewer/runes';
 	let editor: ReturnType<typeof WordEditor>;
-	const assistant = useWordAssistant(() => editor?.element, () => ({ mode: 'review' }));
+	const assistant = useWordAssistant(
+		() => editor?.element,
+		() => ({ mode: 'review' }),
+	);
 </script>
 
 {#each assistant.state.pending as edit (edit.id)}
