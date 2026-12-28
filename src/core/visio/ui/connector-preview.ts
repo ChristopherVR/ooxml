@@ -154,7 +154,11 @@ export function visioConnectorMovePreviews(
 			const row = rows.find((candidate) => candidate.fromCell === cell);
 			const target = row && isWholeShapeGlueCell(row.toCell) ? byId.get(row.toShapeId) : undefined;
 			return target
-				? walkShape(box(target), !target.connectionPoints?.length)
+				? walkShape(
+						box(target),
+						!target.connectionPoints?.length,
+						target.kind === 'group' && !target.masterId && !target.geometry.length,
+					)
 				: { point: found[0]!.point };
 		};
 		// A stencil connector (Visio's Dynamic connector) is right-angle unless its cells say otherwise.

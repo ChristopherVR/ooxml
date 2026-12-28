@@ -20,6 +20,8 @@ export interface VisioWalkEnd {
 		corners: readonly VisioRoutePoint[];
 		/** The shape has no connection points, so a glued end floats along its side. */
 		floating?: boolean;
+		/** A group without geometry of its own: a straight connector runs to its middle. */
+		bare?: boolean;
 	};
 }
 
@@ -111,6 +113,7 @@ export function visioWalkPath(
 /** Where the segment from a shape's centre towards `target` leaves the shape's outline. */
 function exit(shape: NonNullable<VisioWalkEnd['shape']>, target: VisioRoutePoint): VisioRoutePoint {
 	const o = shape.center;
+	if (shape.bare) return o;
 	const dx = target.x - o.x,
 		dy = target.y - o.y;
 	let best = Infinity;

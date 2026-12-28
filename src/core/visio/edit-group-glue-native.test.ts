@@ -107,7 +107,7 @@ describe('a connector glued to the whole group', () => {
 			const page = (await parseVsdx(glued)).pages[0]!;
 			expect(visioMovementShape(page, '4')?.kind).toBe('group');
 			expect(visioResizeShape(page, '4')?.kind).toBe('group');
-			expect(visioUngroupCommand(page, ['4'])).toBeUndefined();
+			expect(visioUngroupCommand(page, ['4'])).toBeDefined();
 			const [preview] = visioConnectorMovePreviews(page, new Set(['4']), { x: 0, y: 3 });
 			expect(preview!.points[0]!.x).toBeCloseTo(5);
 			expect(preview!.points[0]!.y).toBeCloseTo(page.height - 6.5);
@@ -170,7 +170,7 @@ describe('a connector glued to the whole group', () => {
 		const page = (await parseVsdx(glued.bytes)).pages[0]!;
 		expect(visioMovementShape(page, '4')?.kind).toBe('group');
 		expect(visioResizeShape(page, '4')?.kind).toBe('group');
-		expect(visioUngroupCommand(page, ['4'])).toBeUndefined();
+		expect(visioUngroupCommand(page, ['4'])).toBeDefined();
 		const [preview] = visioConnectorMovePreviews(page, new Set(['4']), { x: 0, y: 3 });
 		expect(preview!.points[0]!.x).toBeCloseTo(5);
 		expect(preview!.points[0]!.y).toBeCloseTo(page.height - 6.75);
@@ -218,7 +218,7 @@ describe('a connector glued to the whole group', () => {
 			editVsdx(await zip.generateAsync({ type: 'uint8array' }), [resize]),
 		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY' });
 	});
-	it('refuses missing group points and ungrouping a glued group', async () => {
+	it('refuses missing group points, and ungrouping lets go of the glue to the group', async () => {
 		await expect(
 			editVsdx(source, [
 				{
@@ -231,9 +231,12 @@ describe('a connector glued to the whole group', () => {
 				},
 			]),
 		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });
-		await expect(
-			editVsdx(await retarget(), [{ type: 'ungroup-shape', ...group }]),
-		).rejects.toMatchObject({ code: 'UNSUPPORTED_GEOMETRY_EDIT' });
+		const glued = await retarget();
+		const loose = await editVsdx(glued, [{ type: 'ungroup-shape', ...group }]);
+		expectEnds(await ends(loose.bytes), await ends(glued));
+		expect((await parseVsdx(loose.bytes)).pages[0]!.connectors).toEqual([
+			expect.objectContaining({ fromCell: 'EndX', toShapeId: '3' }),
+		]);
 	});
 });
 

@@ -40,7 +40,7 @@ it('plans Group for two or more admissible top-level shapes in page order', asyn
 	expect(visioResizeShape(after, '4')).toBeDefined();
 });
 
-it('moves and ungroups a group that holds stencil shapes, unless a connector is glued to the group', async () => {
+it('moves and ungroups a group that holds stencil shapes, also with a connector glued to it', async () => {
 	const group = `<Shape ID="1" Type="Group"><Cell N="PinX" V="2"/><Cell N="PinY" V="2"/><Cell N="Width" V="2"/><Cell N="Height" V="2"/><Shapes><Shape ID="2" Type="Shape" Master="7"><Cell N="Width" V="1"/><Cell N="Height" V="1"/></Shape></Shapes></Shape>`;
 	const page = (
 		await parseVsdx(await fixture({ pages: [{ id: '0', contents: `<Shapes>${group}</Shapes>` }] }))
@@ -57,7 +57,7 @@ it('moves and ungroups a group that holds stencil shapes, unless a connector is 
 	expect(visioMovableGroup(page, '1')).toBeDefined();
 	expect(visioUngroupCommand(page, ['1'])).toBeDefined();
 	page.connectors = [{ fromShapeId: '9', toShapeId: '1', fromCell: 'BeginX', toCell: 'PinX' }];
-	expect(visioUngroupCommand(page, ['1'])).toBeUndefined();
+	expect(visioUngroupCommand(page, ['1'])).toBeDefined();
 });
 
 it('groups unglued stencil shapes and leaves a stencil group an instance', async () => {

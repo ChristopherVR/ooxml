@@ -4,13 +4,16 @@ import { fail } from './package-common';
 import { cells, numeric, setCell, editableCell, protectedShape } from './edit-geometry-admission';
 import { assertResolvedLayerMember, assertShapeLocks } from './edit-style-admission';
 import { applyShapeCreationStyles } from './edit-shape-create';
-import {
-	assertFollowedGlueTree,
-	assertUngluedTree,
-	groupConnector,
-	proveLocalShapeTree,
-} from './edit-group-rotation';
+import { assertFollowedGlueTree, groupConnector, proveLocalShapeTree } from './edit-group-rotation';
 import { shiftGroupConnector } from './edit-group-connector';
+import {
+	proveConnector,
+	unglueConnector,
+	connectRows,
+	glueShape,
+	triggerName,
+} from './edit-connector';
+import type { End } from './edit-connector-layout';
 import { rerouteConnector, routeOf } from './edit-connector-reroute';
 import { isNativeGlueCell } from './edit-connector-glue';
 import { ungroupedRoute } from './edit-group-route';
@@ -212,6 +215,8 @@ export function groupVisioShapes(
 		['FlipX', 0],
 		['FlipY', 0],
 		['ResizeMode', 0],
+		// As Visio marks its groups. Without it, Visio lets go of dynamic glue inside when the group moves.
+		['ObjType', 8],
 	] as const)
 		setCell(group, name, value, formula);
 	const inner = doc.createElementNS(root.namespaceURI, 'Shapes');
@@ -232,6 +237,31 @@ export function groupVisioShapes(
 		inner.appendChild(plan.member);
 	}
 	return true;
+}
+
+/**
+ * Lets go of the connectors glued to the group itself, which ungrouping removes: each such end
+ * stays where it is as a free end, as in Visio (`__fixtures__/group-glue-native.json`). Glue to the
+ * members is kept.
+ */
+function releaseGroupGlue(root: Element, groupId: string, check: () => void): void {
+	const glued = new Set<string>();
+	for (const row of connectRows(root)) {
+		if (attribute(row, 'FromSheet') === groupId)
+			fail('UNSUPPORTED_GROUP_EDIT', 'The group itself is glued to another shape.');
+		if (attribute(row, 'ToSheet') === groupId) glued.add(attribute(row, 'FromSheet') ?? '');
+	}
+	for (const id of glued) {
+		check();
+		const shape = glueShape(root, id);
+		const line = (shape && groupConnector(shape)) || proveConnector(root, id, shape);
+		const ends = (['begin', 'end'] as const satisfies readonly End[]).filter(
+			(end) => line.ends[end]?.target === groupId,
+		);
+		unglueConnector(root, line, ends);
+		// The trigger names the group, and Visio leaves its value.
+		for (const end of ends) cells(line.shape).get(triggerName(end))?.removeAttribute('F');
+	}
 }
 
 /** Native Ungroup: direct members return to page coordinates through the group's pin,
@@ -265,8 +295,7 @@ export function ungroupVisioShape(
 		children(group, 'Text').some((text) => (text.textContent ?? '').trim())
 	)
 		fail('UNSUPPORTED_GROUP_EDIT', 'Groups with their own geometry or text cannot be ungrouped.');
-	const glue = 'A connector is glued to the group itself, which ungrouping removes.';
-	assertUngluedTree(root, new Set([edit.shapeId]), glue);
+	releaseGroupGlue(root, edit.shapeId, check);
 	assertFollowedGlueTree(
 		root,
 		subtree,

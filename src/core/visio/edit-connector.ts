@@ -36,7 +36,7 @@ import {
 	type End,
 } from './edit-connector-layout';
 
-const triggerName = (end: End) => (end === 'begin' ? 'BegTrigger' : 'EndTrigger');
+export const triggerName = (end: End) => (end === 'begin' ? 'BegTrigger' : 'EndTrigger');
 const UNSUPPORTED = 'Glued connections outside owned straight dynamic glue are unsupported.';
 /** Visio's own Dynamic connector is a master instance; its inherited cell form is not written yet. */
 export const STENCIL_CONNECTOR =

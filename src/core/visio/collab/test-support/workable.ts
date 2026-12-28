@@ -1,7 +1,7 @@
 // What a person can still do with a drawing: every shape on a page can be moved, every single shape
 // deleted, and every group turned and ungrouped, one command at a time on the same package. What the
 // editor refuses on any drawing is left out: deleting a group, and ungrouping one that is turned
-// and holds connectors, or that a connector is glued to (docs/visio/parity.md).
+// and holds connectors (docs/visio/parity.md).
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import { settleDrawnLine } from '../../edit-line-settle';
@@ -12,8 +12,7 @@ import { repairDrawing } from '../repair';
 import { repairConnectors } from '../repair-lines';
 import { sharedDrawing } from '../schema';
 
-const ON_ANY_DRAWING =
-	/^(?:A rotated or flipped group that holds|A connector is glued to the group itself)/;
+const ON_ANY_DRAWING = /^A rotated or flipped group that holds/;
 
 /** The commands the drawing refuses, with the reason. `only` limits it to some shapes. */
 export async function refusals(

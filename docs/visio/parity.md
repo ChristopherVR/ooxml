@@ -1579,8 +1579,9 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Grouping a line of a stencil whose master does not compute the line from its two ends, or a
-  connector glued to a shape inside another group. (Update 2026-12-27: the other lines of a
+- Grouping a line of a stencil whose master does not compute the line from its two ends. (Update
+  2026-12-28: a connector glued to a shape inside another group is grouped and keeps its glue, and
+  ungrouping a group lets go of the connectors glued to the group itself, as in Visio.) (Update 2026-12-27: the other lines of a
   stencil are grouped. Their ends become points of the group and the rest is recalculated by the
   master's own formulas; the drawn path is compared before and after, and a line that would move is
   refused. A group Visio saved with such a line, whose free end it ties to the group's size, is edited
@@ -1943,7 +1944,7 @@ whose position does not change keeps its formula here, as with `Selection.Move` 
 Update 2026-12-28: `BOUND` and `SETATREF` also take the value on lines, groups and stencil shapes, on
 a flip, on a line end, and in format cells and page settings. `SETATREF` passes it through a chain of
 cells, to several cells, to the page and to a value cell of another shape. A handle resize lets a
-limited pin stop at its limit. Checked against 59 more operations recorded in Visio 16
+limited pin stop at its limit. Checked against 63 more operations recorded in Visio 16
 (`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Still
 refused: a guarded target, the position or format of another shape as the target, either function on
 a local pin or on the format of a stencil shape, and a line move that a limit would shorten.
@@ -2861,7 +2862,7 @@ edits. A top-level group can be moved (pointer drag or the Size & Position pane)
 one sheet; the first click on a member selects its outermost group and a second
 click subselects one level deeper, as in Visio. Both edits are single undoable
 transactions and the new group, or the former members, become the selection.
-Lines of a stencil and other 1D sheets, foreign objects, a connector glued to the group itself, layered
+Lines of a stencil and other 1D sheets, foreign objects, layered
 members, LockGroup or other active protection, formulas that read a member's pin
 (or, on ungroup, its rotation and flips), dynamic or page-referencing member
 formulas, references to the removed group and groups with their own geometry or

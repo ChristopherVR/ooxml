@@ -2596,17 +2596,16 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its
-      two ends; a connector glued to a shape inside another group; a selected connector with a free
-      end or an end glued outside the selection; a locked layer on any member; stencil members whose
-      pose cells carry formulas other than the group's own size; resizing a group whose stencil
-      member has a part with a fixed size. Ungrouping is refused for a group a connector is glued to
-      and, in a turned or flipped group, for a connector with line jumps, bends at an angle to the
-      page or a curve not drawn here. In desktop Visio the members of a group made here keep their
+      two ends; a locked layer on any member; stencil members whose pose cells carry formulas other
+      than the group's own size; resizing a group whose stencil member has a part with a fixed size.
+      Ungrouping is refused, in a turned or flipped group, for a connector with line jumps, bends at
+      an angle to the page or a curve not drawn here. In desktop Visio the members of a group made here keep their
       size and place when the group is resized. Curves and end glue saved by earlier versions stay
       wrong in desktop Visio until the connector is laid out again here. Not modelled: Visio also
       slides a dynamic end along a turned shape's side to line up with the other end (seen at 1.2
-      rad), and a selection resize of stencil instances is proved by the caller after the fact, not
-      measured against Visio.
+      rad), and along the side of a shape without connection points to line up with a free end
+      across from it (seen once in `group-glue-native.json`), and a selection resize of stencil
+      instances is proved by the caller after the fact, not measured against Visio.
 
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
       explicit connection points, moving existing lines when a new one is routed onto them,

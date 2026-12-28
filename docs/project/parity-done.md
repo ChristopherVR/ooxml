@@ -6376,11 +6376,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
       with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
 
+- [x] **P1** Group takes a connector in a Visio drawing whatever its ends are glued to: nothing, a shape
+      outside the selection or a shape inside another group. The glue is kept and the ends stay in place.
+      Ungroup works on a group that connectors are glued to: only that glue goes, and those ends stay as
+      free ends. A straight connector glued to a group runs to the middle of the group, not to its box.
+      Evidence: 40 recorded cases (`scripts/office/visio/record-visio-group-glue.ps1`), compared in
+      `src/core/visio/edit-group-glue-kept.test.ts` with the ends and Connect rows of Visio 16 after the
+      command and after the shapes at both ends have moved (but for one end that slides, in the checklist).
+      Visio 16 opens the drawings grouped here with the same glue, and moving the shapes there gives the
+      recorded ends in all 115 readings. Before, dynamic glue inside a group made here was dead in Visio:
+      the group lacked the `ObjType` 8 that Visio gives its groups.
+
 - [x] **P1** A move, resize, turn, flip, line end, format or page setting of a Visio drawing goes into a
       `BOUND` or `SETATREF` formula as Visio writes it: into the first argument of `BOUND`, held to its
       limits, and into the cell `SETATREF` names, through a chain, to several cells, to the page or to
       a value cell of another shape. Lines, groups and stencil shapes take part, and a stencil shape
-      that shares its master's pin can be moved. What stays refused is in the checklist. Evidence: 59
+      that shares its master's pin can be moved. What stays refused is in the checklist. Evidence: 63
       operations recorded in Visio 16
       (`scripts/office/visio/record-visio-redirected-values.ps1`) and the recorded format cells and
       page sizes, compared cell by cell in `src/core/visio/edit-redirected-values.test.ts` and
