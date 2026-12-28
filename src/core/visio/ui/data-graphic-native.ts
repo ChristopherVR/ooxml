@@ -1,6 +1,6 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
-import type { VisioDataGraphicItemSpec } from '../edit-data-graphic';
+import type { VisioDataGraphicItemSpec } from '../edit-data-graphic-commands';
 import { visioDataGraphicPositionOf, type VisioDataGraphicPosition } from '../data-graphic-place';
 import type { VisioDataGraphicConfig } from './data-graphic-config';
 import { visioDataGraphicMarker, visioDataGraphicParts } from './data-graphic-rules';

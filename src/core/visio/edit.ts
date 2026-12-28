@@ -93,8 +93,7 @@ import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
 import { loadCffMasters } from './cff-masters';
 import { relateCffMasters, stampCffMasters, unstampCffMasters } from './edit-swimlane-stamp';
 import { ensureCffMasters } from './cff-author';
-import { editVsdxDataGraphics, isVisioDataGraphicEdit } from './edit-data-graphic';
-import { changesDataGraphicValues, refreshDataGraphics } from './edit-data-graphic-refresh';
+import { changesDataGraphicValues, isVisioDataGraphicEdit } from './edit-data-graphic-commands';
 import { bytesMayHaveDataGraphic, stripDataGraphics } from './edit-data-graphic-guard';
 import { setVisioContainerMembers } from './edit-container-members';
 import { reconcileVisioContainers } from './edit-container-fit';
@@ -104,7 +103,6 @@ import { isVisioSheetCellEdit } from './edit-sheet-cell';
 import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
-import { editVsdxLayers } from './edit-layers';
 import { editVsdxLayerProperties } from './edit-layer-properties';
 import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
 import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
@@ -410,8 +408,8 @@ async function editVisioPrepared(
 	if (guarded) {
 		const done = await editVisioPrepared(guarded.bytes, edits, options, clock);
 		const restored = guarded.restore.length
-			? await step(() =>
-					editVsdxDataGraphics(
+			? await step(async () =>
+					(await loadOnDemand()).editVsdxDataGraphics(
 						done.bytes,
 						guarded.restore,
 						limits,
@@ -466,8 +464,8 @@ async function editVisioPrepared(
 	// Data graphic callouts follow the Shape Data they show.
 	if (clock.noDataGraphics || !edits.some((edit) => changesDataGraphicValues(edit.type)))
 		return grown;
-	return step(() =>
-		refreshDataGraphics(
+	return step(async () =>
+		(await loadOnDemand()).refreshDataGraphics(
 			grown,
 			edits.some((edit) => isVisioDataEdit(edit))
 				? 'all'
@@ -585,8 +583,8 @@ async function runTransaction(
 	}
 	if (allCommands.some(isVisioDataGraphicEdit)) {
 		// The graphic is written first, as a transaction of its own; the other edits follow it.
-		const graphic = await operationStep(options.limits, () =>
-			editVsdxDataGraphics(
+		const graphic = await operationStep(options.limits, async () =>
+			(await loadOnDemand()).editVsdxDataGraphics(
 				original,
 				allCommands.filter(isVisioDataGraphicEdit),
 				limits,
@@ -707,7 +705,16 @@ async function runTransaction(
 	if (layers.length) {
 		if (layers.length !== allCommands.length)
 			fail('EDIT_MIXED_LAYER_TRANSACTION', 'Layer assignment requires its own transaction.');
-		return editVsdxLayers(pkg, parts, pages, layers, limits, maxOutput, deadline, check);
+		return (await loadOnDemand()).editVsdxLayers(
+			pkg,
+			parts,
+			pages,
+			layers,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
 	}
 	if (commands.length !== allCommands.length) {
 		const pageCommands = allCommands.filter(isVisioPageEdit);

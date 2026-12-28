@@ -1,10 +1,10 @@
 import { NATIVE_CALLOUTS, type NativeDataGraphicKind } from './data-graphic-masters';
 import { visioDataGraphicPositionOf } from './data-graphic-place';
-import {
-	editVsdxDataGraphics,
-	type VisioDataGraphicItemSpec,
-	type VisioSetDataGraphicEdit,
-} from './edit-data-graphic';
+import { editVsdxDataGraphics } from './edit-data-graphic';
+import type {
+	VisioDataGraphicItemSpec,
+	VisioSetDataGraphicEdit,
+} from './edit-data-graphic-commands';
 import type { EditVsdxResult } from './edit';
 import { cells } from './edit-geometry-cells';
 import { openEditablePackage } from './edit-package';
@@ -60,16 +60,6 @@ export function readDataGraphicItems(owner: Element): VisioDataGraphicItemSpec[]
 		}
 	return items.length ? items : undefined;
 }
-
-/** Edit types that can change what a callout shows. */
-export const changesDataGraphicValues = (type: string): boolean =>
-	type === 'set-shape-data' ||
-	type === 'resize-shape' ||
-	type === 'import-data-recordset' ||
-	type === 'link-data-rows' ||
-	type === 'unlink-data-rows' ||
-	type === 'refresh-data-recordset' ||
-	type === 'delete-data-recordset';
 
 /**
  * Callouts read their value from the shape by formula, which Visio recalculates; the cached

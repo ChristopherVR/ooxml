@@ -1,8 +1,8 @@
-import { editVsdxDataGraphics, type VisioSetDataGraphicEdit } from './edit-data-graphic';
-import { readDataGraphicItems } from './edit-data-graphic-refresh';
+import type { VisioSetDataGraphicEdit } from './edit-data-graphic-commands';
 import type { VisioEdit } from './edit-commands';
 import { openEditablePackage } from './edit-package';
 import { shapesOf } from './edit-master-add';
+import { loadOnDemand } from './load-on-demand';
 import type { VisioPackage } from './package';
 import type { VisioPackageLimits } from './package-common';
 import { visioXml } from './parts';
@@ -80,6 +80,7 @@ export async function stripDataGraphics(
 		}
 		if (!mayHave) return undefined;
 	}
+	const { editVsdxDataGraphics, readDataGraphicItems } = await loadOnDemand();
 	const check = () => undefined;
 	const { pkg, pages } = await openEditablePackage(input, limits, check);
 	const strip: VisioSetDataGraphicEdit[] = [];

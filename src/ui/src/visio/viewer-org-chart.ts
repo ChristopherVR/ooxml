@@ -2,11 +2,8 @@ import {
 	loadModule,
 	visioOrgAddPosition,
 	visioOrgChangeType,
-	visioOrgColumns,
 	visioOrgDeletePosition,
 	visioOrgHierarchy,
-	visioOrgImportEdits,
-	visioOrgPeople,
 	visioOrgPosition,
 	visioOrgReLayout,
 	visioSelectionIsOnPage,
@@ -16,9 +13,6 @@ import type { VisioOrgChartAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import type { OrgColumnsDialog } from './org-chart-columns-dialog';
 import { DataFilePicker, readTable, readWorkbook } from './viewer-data-import';
-
-/** How the core refuses another page size, or to work out what follows from it. */
-const PAGE_REFUSAL = /PAGE_SIZE|^EDIT_(PROTECTED_CELL|UNSUPPORTED_DEPENDENCY)$/;
 
 type Command = VisioOrgChartAction['command'];
 
@@ -87,44 +81,17 @@ export class ViewerOrgChart {
 				range: '',
 				header: true,
 			});
-			const { name, title, reportsTo } = visioOrgColumns(table);
-			let people = [name, title, reportsTo].includes(-1) ? undefined : visioOrgPeople(table);
-			let pageId: string | undefined;
-			if (!people) {
-				const { OrgColumnsDialog: Columns } = await loadModule(
-					() => import('./org-chart-columns-dialog'),
-				);
-				if (this.controller.destroyed) return;
-				pageId = this.#page()?.id;
-				this.#columns?.close();
-				this.#columns = new Columns(this.root, this.controller, table);
-				people = await this.#columns.people;
-				if (!people) return;
-			}
-			if (typeof people === 'string') throw new Error(people);
-			const state = this.controller.state;
-			const page = this.#page();
-			// The columns were chosen for the page that was open then.
-			if (pageId !== undefined && page?.id !== pageId) return;
-			if (!page || this.reason(state, 'import') !== undefined) return;
-			const plan = visioOrgImportEdits(page, people);
-			if (typeof plan === 'string') throw new Error(plan);
-			try {
-				await this.controller.applyEdits(plan.edits);
-			} catch (error) {
-				// A page whose formulas keep it from growing takes the chart as it is.
-				const refused =
-					plan.grows && PAGE_REFUSAL.test(String((error as { code?: unknown } | null)?.code));
-				const kept = refused && page.connectors.length && visioOrgImportEdits(page, people, false);
-				if (!kept || typeof kept === 'string') throw error;
-				await this.controller.applyEdits(kept.edits);
-			}
-			this.controller.selectShapes([{ id: plan.firstId, name: '', pageId: page.id }]);
+			const { importOrgChart } = await loadModule(() => import('./org-chart-import'));
+			if (this.controller.destroyed) return;
+			this.#columns?.close();
+			await importOrgChart(
+				table,
+				this.root,
+				this.controller,
+				() => this.reason(this.controller.state, 'import') === undefined,
+				(dialog) => (this.#columns = dialog),
+			);
 		}, 'Imported the org chart.');
-	}
-	#page() {
-		const { document, pageIndex } = this.controller.state;
-		return document?.pages[pageIndex];
 	}
 	dispose(): void {
 		this.#columns?.close();

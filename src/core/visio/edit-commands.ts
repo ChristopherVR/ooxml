@@ -146,8 +146,11 @@ import {
 	isVisioDataGraphicEdit,
 	snapshotDataGraphicEdit,
 	type VisioSetDataGraphicEdit,
-} from './edit-data-graphic';
-export type { VisioDataGraphicItemSpec, VisioSetDataGraphicEdit } from './edit-data-graphic';
+} from './edit-data-graphic-commands';
+export type {
+	VisioDataGraphicItemSpec,
+	VisioSetDataGraphicEdit,
+} from './edit-data-graphic-commands';
 import { isVisioGuideEdit, snapshotGuideEdit, type VisioGuideEdit } from './edit-guide-commands';
 import {
 	isVisioContainerEdit,
