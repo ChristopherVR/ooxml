@@ -167,6 +167,35 @@ describe('picture crop', () => {
 		expect(reset.image).toMatchObject({ x: 0, y: 0, width: 2, height: 1 });
 	});
 
+	it.each([
+		['level', 0, 0],
+		['flipped left to right', 1, 0],
+		['flipped top to bottom', 0, 1],
+		['flipped both ways', 1, 1],
+	])('leaves a picture where it is, %s', async (_, flipX, flipY) => {
+		/** The corners of the picture on the page: the first lower left, then the opposite one. */
+		const corners = async (bytes: Uint8Array) => {
+			const { transform, image } = await shapeOf(bytes);
+			const [a, b, c, d, e, f] = transform;
+			return [
+				[image!.x, image!.y],
+				[image!.x + image!.width, image!.y + image!.height],
+			].flatMap(([x, y]) => [a * x! + c * y! + e, b * x! + d * y! + f]);
+		};
+		// Cropped unevenly, and turned over a local pin away from the middle.
+		const source = await patched(
+			await patched(await picture(), /<Cell N="(LocPin|Flip|Img(Offset|Width|Height))[^>]*>/g, ''),
+			'<Cell N="PinX"',
+			`<Cell N="LocPinX" V="0.4"/><Cell N="LocPinY" V="0.3"/><Cell N="FlipX" V="${flipX}"/><Cell N="FlipY" V="${flipY}"/>` +
+				'<Cell N="ImgWidth" V="2.5"/><Cell N="ImgHeight" V="1.7"/><Cell N="ImgOffsetX" V="-0.4"/><Cell N="ImgOffsetY" V="-0.2"/><Cell N="PinX"',
+		);
+		const before = await corners(source);
+		for (const mode of ['square', 'reset'] as const) {
+			const after = await corners((await editVsdx(source, [crop(mode)])).bytes);
+			after.forEach((value, index) => expect(value, mode).toBeCloseTo(before[index]!, 9));
+		}
+	});
+
 	it('refuses a shape that is not a picture', async () => {
 		const bytes = (
 			await editVsdx(await createVsdx(), [

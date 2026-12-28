@@ -168,25 +168,28 @@ export function applyPictureEdit(
 	const imageHeight = numeric(cells(shape).get('ImgHeight'), height);
 	const offsetX = numeric(cells(shape).get('ImgOffsetX'), 0);
 	const offsetY = numeric(cells(shape).get('ImgOffsetY'), 0);
-	const left = numeric(cells(shape).get('PinX')) - numeric(cells(shape).get('LocPinX'), width / 2);
-	const bottom =
-		numeric(cells(shape).get('PinY')) - numeric(cells(shape).get('LocPinY'), height / 2);
+	/** Where a point of the frame lies on the page: a flip turns the frame over its local pin. */
+	const placed = (axis: 'X' | 'Y', at: number, size: number) => {
+		const away = at - numeric(cells(shape).get(`LocPin${axis}`), size / 2);
+		const flipped = numeric(cells(shape).get(`Flip${axis}`), 0) !== 0;
+		return numeric(cells(shape).get(`Pin${axis}`)) + (flipped ? -away : away);
+	};
 	// The picture keeps its scale: the frame moves and shrinks while the picture stays put.
 	const frame =
 		edit.crop === 'reset'
 			? {
 					width: imageWidth,
 					height: imageHeight,
-					left: left + offsetX,
-					bottom: bottom + offsetY,
+					middleX: offsetX + imageWidth / 2,
+					middleY: offsetY + imageHeight / 2,
 					offsetX: 0,
 					offsetY: 0,
 				}
 			: {
 					width: width - 2 * Math.max(0, (width - height) / 2),
 					height: height - 2 * Math.max(0, (height - width) / 2),
-					left: left + Math.max(0, (width - height) / 2),
-					bottom: bottom + Math.max(0, (height - width) / 2),
+					middleX: width / 2,
+					middleY: height / 2,
 					offsetX: offsetX - Math.max(0, (width - height) / 2),
 					offsetY: offsetY - Math.max(0, (height - width) / 2),
 				};
@@ -200,8 +203,8 @@ export function applyPictureEdit(
 		Height: [frame.height],
 		LocPinX: [frame.width / 2, 'Width*0.5'],
 		LocPinY: [frame.height / 2, 'Height*0.5'],
-		PinX: [frame.left + frame.width / 2],
-		PinY: [frame.bottom + frame.height / 2],
+		PinX: [placed('X', frame.middleX, width)],
+		PinY: [placed('Y', frame.middleY, height)],
 		ImgWidth: [imageWidth, `Width*${factor(imageWidth / frame.width)}`],
 		ImgHeight: [imageHeight, `Height*${factor(imageHeight / frame.height)}`],
 		ImgOffsetX: [frame.offsetX, `ImgWidth*${factor(frame.offsetX / imageWidth)}`],
