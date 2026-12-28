@@ -144,6 +144,8 @@ async function resizeToText(
 		const copy = copies
 			? (root.ownerDocument!.cloneNode(true) as Document).documentElement
 			: writeLikeCopy(root);
+		// The masters of stencil shapes are known by element: those of the copy are its own.
+		if (copies) await registerStencilShapes(new Map([[target.pageId, copy]]), template, check);
 		try {
 			const found = textTarget(copy, target.shapeId, check);
 			const master =
