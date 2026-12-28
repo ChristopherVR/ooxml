@@ -201,7 +201,7 @@ export async function groupInstances(
 	const result = new Map<Element, GroupInstance>();
 	for (const command of commands) {
 		check();
-		if (!('pageId' in command)) continue;
+		if (!('pageId' in command) || !command.pageId) continue;
 		const root = roots.get(command.pageId);
 		if (!root) continue;
 		if (

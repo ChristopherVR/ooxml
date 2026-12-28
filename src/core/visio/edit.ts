@@ -480,7 +480,7 @@ async function editVisioPrepared(
 			grown,
 			edits.some((edit) => isVisioDataEdit(edit))
 				? 'all'
-				: new Set(edits.flatMap((edit) => ('pageId' in edit ? [edit.pageId] : []))),
+				: new Set(edits.flatMap((edit) => ('pageId' in edit && edit.pageId ? [edit.pageId] : []))),
 			limits,
 			positive(options.maxOutputBytes ?? limits.maxInputBytes),
 			Date.now() + limits.maxRuntimeMs,

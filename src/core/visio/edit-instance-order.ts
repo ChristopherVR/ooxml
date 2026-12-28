@@ -26,7 +26,8 @@ export async function orderTargetsAreStructural(
 				: command.type === 'group-shapes'
 					? command.memberIds
 					: [];
-		const root = ids.length && 'pageId' in command ? roots.get(command.pageId) : undefined;
+		const root =
+			ids.length && 'pageId' in command && command.pageId ? roots.get(command.pageId) : undefined;
 		for (const id of ids) {
 			const shape = root && pageShapes(root).find((item) => attribute(item, 'ID') === id);
 			if (!shape || (await shapeIsStructural(shape, template))) return true;

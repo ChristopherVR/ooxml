@@ -284,7 +284,7 @@ function saveSection(
 	for (const [row, position] of kept) if (position) row.setAttribute('IX', String(position));
 	if (old && Math.max(next.length, local.size) - kept.size <= FEW) {
 		for (const row of children(old, 'Row')) if (!kept.has(row)) old.removeChild(row);
-		let place = children(old, 'Row')[0] ?? null;
+		let place: Element | null = children(old, 'Row')[0] ?? null;
 		for (const row of next)
 			if (row === place) place = nextRow(row);
 			else old.insertBefore(row, place);
