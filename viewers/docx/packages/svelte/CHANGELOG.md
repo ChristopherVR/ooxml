@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.14.0) - 2026-12-28
+
+### Features
+
+- **docx:** Mark a host's spelling and grammar findings while typing ([f49f063](https://github.com/ChristopherVR/ooxml/commit/f49f063a1a43d762e70069879acd6df9a2203890))
+
 ## [2.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.13.0) - 2026-12-25
 
 ### Features
