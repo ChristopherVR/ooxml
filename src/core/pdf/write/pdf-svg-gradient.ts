@@ -1,3 +1,5 @@
+import { composeAffine, IDENTITY_AFFINE } from '../../geometry/affine';
+import { invertAffine, transformAffinePoint } from '../../geometry/affine-point';
 import type { PdfSceneMatrix } from './pdf-scene-model';
 /**
  * SVG `linearGradient` and `radialGradient` elements as PDF shadings. A shading is painted with
@@ -17,7 +19,7 @@ export interface GradientPaint {
 	opacity: number;
 	/** Whether the stop opacities differ. */
 	variableOpacity: boolean;
-	/** `repeat` and `reflect` spreads are painted as `pad`. */
+	/** A `repeat` or `reflect` spread that is painted as `pad`. */
 	spreadApproximated: boolean;
 }
 
@@ -86,11 +88,91 @@ export function gradientStops(gradient: Element, resolve: ElementLookup): Elemen
 	return [];
 }
 
-/** The gradient as a shading for a path with `bounds`; `undefined` when it cannot be drawn. */
+type Stops = PdfShading['stops'];
+type Bounds = [number, number, number, number];
+
+/** Most stops one repeating gradient is written out into. */
+const MAX_SPREAD_STOPS = 8192;
+
+/** The stops that the repeating gradients of one drawing may still be written out into. */
+export class SpreadBudget {
+	stops = 200_000;
+}
+
+/** Outside its stops a gradient has the colour of the nearest one, which a PDF function has to be told. */
+function wholeRange(stops: Stops): Stops {
+	const [first, last] = [stops[0]!, stops.at(-1)!];
+	return [
+		...(first.offset > 0 ? [{ ...first, offset: 0 }] : []),
+		...stops,
+		...(last.offset < 1 ? [{ ...last, offset: 1 }] : []),
+	];
+}
+
+/**
+ * A linear gradient that repeats, written out over `bounds`, since a PDF shading only extends its
+ * end colours. `undefined` when that would take too many stops.
+ */
+function unrolled(
+	{ coords, stops }: PdfShading,
+	matrices: readonly PdfSceneMatrix[],
+	[left, top, width, height]: Bounds,
+	mirrored: boolean,
+	budget: SpreadBudget,
+): Pick<PdfShading, 'coords' | 'stops'> | undefined {
+	const inverse = invertAffine(matrices.reduce(composeAffine, IDENTITY_AFFINE));
+	const [x1, y1, x2, y2] = coords as Bounds;
+	const [dx, dy] = [x2 - x1, y2 - y1];
+	const square = dx * dx + dy * dy;
+	if (!inverse || !(square > 0)) return undefined;
+	const periods = [left, left + width].flatMap((x) =>
+		[top, top + height].map((y) => {
+			const at = transformAffinePoint(inverse, x, y);
+			return ((at.x - x1) * dx + (at.y - y1) * dy) / square;
+		}),
+	);
+	// One more on each side: an outline reaches past the bounds of its path.
+	const first = Math.floor(Math.min(...periods)) - 1;
+	const count = Math.ceil(Math.max(...periods)) + 1 - first;
+	const total = count * stops.length;
+	if (!(total <= MAX_SPREAD_STOPS && total <= budget.stops)) return undefined;
+	budget.stops -= total;
+	const back = mirrored
+		? stops.map((stop) => ({ ...stop, offset: 1 - stop.offset })).reverse()
+		: stops;
+	const out: Stops[number][] = [];
+	for (let period = 0; period < count; period++)
+		for (const stop of (first + period) % 2 ? back : stops) {
+			const offset = (period + stop.offset) / count;
+			const before = out.at(-1);
+			const { r, g, b, a } = stop;
+			// Where two periods meet in one colour, one stop is enough.
+			if (
+				before?.offset === offset &&
+				before.r === r &&
+				before.g === g &&
+				before.b === b &&
+				before.a === a
+			)
+				continue;
+			out.push({ ...stop, offset });
+		}
+	const end = first + count;
+	return {
+		coords: [x1 + dx * first, y1 + dy * first, x1 + dx * end, y1 + dy * end],
+		stops: out,
+	};
+}
+
+/**
+ * The gradient as a shading for a path with `bounds`; `undefined` when it cannot be drawn. With a
+ * `budget` a linear gradient that repeats is written out.
+ */
 export function gradientPaint(
 	gradient: Element,
 	bounds: [number, number, number, number] | undefined,
 	resolve: ElementLookup,
+	budget?: SpreadBudget,
 ): GradientPaint | undefined {
 	const chain = linkedGradients(gradient, resolve);
 	// What a gradient leaves out it takes from the one it links to; its place only from its own kind.
@@ -129,7 +211,7 @@ export function gradientPaint(
 	}
 	matrices.push(...parseTransform(shared('gradientTransform')));
 	const opacities = stops.map((stop) => stop.a);
-	const shading: PdfShading =
+	let shading: PdfShading =
 		gradient.localName === 'linearGradient'
 			? {
 					kind: 'axial',
@@ -159,10 +241,17 @@ export function gradientPaint(
 					};
 				})();
 	if (shading.kind === 'radial' && !(shading.coords[5]! > 0)) return undefined;
+	shading.stops = wholeRange(shading.stops);
+	const spread = shared('spreadMethod');
+	const spreads = spread === 'repeat' || spread === 'reflect';
+	const written =
+		spreads && budget && bounds && shading.kind === 'axial'
+			? unrolled(shading, matrices, bounds, spread === 'reflect', budget)
+			: undefined;
+	if (written) shading = { ...shading, ...written };
 	const variableOpacity = opacities.some((value) => value !== opacities[0]);
 	if (variableOpacity && bounds && bounds[2] > 0 && bounds[3] > 0)
 		shading.opacityMask = { bounds, matrices };
-	const spread = shared('spreadMethod');
 	return {
 		shading,
 		matrices,
@@ -170,6 +259,6 @@ export function gradientPaint(
 			? 1
 			: opacities.reduce((sum, value) => sum + value, 0) / opacities.length,
 		variableOpacity,
-		spreadApproximated: spread === 'repeat' || spread === 'reflect',
+		spreadApproximated: spreads && !written,
 	};
 }

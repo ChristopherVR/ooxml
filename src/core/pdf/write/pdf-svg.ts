@@ -16,6 +16,7 @@ import {
 	gradientStops,
 	isGradient,
 	pathBounds,
+	SpreadBudget,
 	type GradientPaint,
 } from './pdf-svg-gradient';
 import type { SvgLetters, SvgRegions } from './pdf-svg-on-demand';
@@ -126,6 +127,7 @@ class Converter {
 		readonly regions?: SvgRegions,
 		/** Shared with the tiles of this drawing's patterns. */
 		readonly clips = new SvgClips(page.clipWork),
+		readonly spread = new SpreadBudget(),
 	) {}
 	slot: SvgSlotPainter | undefined;
 	letters: SvgLetters | undefined;
@@ -144,9 +146,9 @@ class Converter {
 		}
 		return this.#ids.get(id);
 	};
-	/** What draws into a pattern tile, which shares the budget of the clip paths. */
+	/** What draws into a pattern tile, which shares the budgets of the drawing. */
 	#tile(root: Element, tile: PdfVectorPage, images: ReadonlyMap<string, PdfImageResource>) {
-		const { clips } = this;
+		const { clips, spread } = this;
 		return new Converter(
 			root,
 			tile,
@@ -158,6 +160,7 @@ class Converter {
 			undefined,
 			undefined,
 			clips,
+			spread,
 		);
 	}
 	/** Office preset geometry, a single image covering the entire repeating tile, or a tiled picture. */
@@ -219,7 +222,7 @@ class Converter {
 		const target = this.#byId(id);
 		if (isGradient(target)) {
 			if (gradient) {
-				const paint = gradientPaint(target, bounds, this.#byId);
+				const paint = gradientPaint(target, bounds, this.#byId, this.spread);
 				if (paint) {
 					if (paint.variableOpacity && !paint.shading.opacityMask)
 						this.degraded.add('gradientOpacityAveraged');
@@ -246,7 +249,7 @@ class Converter {
 		const target = this.#byId(urlId(value));
 		// A tile has no room for a pattern of its own, and a glow has one colour.
 		if (!this.allowPatterns || this.#glow !== undefined || !isGradient(target)) return undefined;
-		const paint = gradientPaint(target, bounds, this.#byId);
+		const paint = gradientPaint(target, bounds, this.#byId, this.spread);
 		if (!paint) return undefined;
 		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 		// Differing stop opacities go into the mask the outline is seen through (see `#path`).

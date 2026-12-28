@@ -30,12 +30,57 @@ it('takes from a linked gradient what a gradient leaves out', async () => {
 	expect(own.stops).toHaveLength(3);
 });
 
-it('repeats or reflects as the linked gradient says, with the note for it', async () => {
-	const { degraded } = await convert(
-		`<linearGradient id="a" href="#b"/><linearGradient id="b" spreadMethod="reflect">${STOPS}</linearGradient>`,
-		['a'],
+const spreading = (spread: string, x2: string, rest = '', stops = STOPS) =>
+	`<linearGradient id="a" href="#b"/><linearGradient id="b" gradientUnits="userSpaceOnUse" x2="${x2}" spreadMethod="${spread}" ${rest}>${stops}</linearGradient>`;
+
+/** The red of a shading of the 8 by 4 path at a place of it, from its stops as a PDF reader has them. */
+function redAt({ coords, stops }: Awaited<ReturnType<typeof shading>>, x: number): number {
+	const at = (x - coords![0]!) / (coords![2]! - coords![0]!);
+	const next = stops!.findIndex((stop) => stop.offset > at);
+	const [from, to] = [stops![next - 1]!, stops![next]!];
+	return from.r + ((to.r - from.r) * (at - from.offset)) / (to.offset - from.offset);
+}
+
+it.each([
+	['repeat', 0.75],
+	['reflect', 0.25],
+])('writes out a linear gradient that is to %s over the shape', async (spread, second) => {
+	const defs = spreading(spread, '1', 'gradientTransform="translate(-1 0) scale(2 1)"');
+	expect((await convert(defs, ['a'])).degraded).toEqual([]);
+	const paint = await shading(defs);
+	// Periods of 2, the first from -1 to 1; every other one is mirrored when the gradient reflects.
+	const red = (x: number) => redAt(paint, (x + 1) / 2);
+	expect(red(0.5)).toBeCloseTo(0.25);
+	expect(red(1.5)).toBeCloseTo(second);
+	expect(red(3.5)).toBeCloseTo(0.75);
+	expect(red(7.5)).toBeCloseTo(0.75);
+	expect(paint.stops![0]!.offset).toBe(0);
+	expect(paint.stops!.at(-1)!.offset).toBe(1);
+});
+
+it('gives a gradient the colour of its nearest stop outside its stops', async () => {
+	const stops = '<stop offset=".25" stop-color="#f00"/><stop offset=".75" stop-color="#00f"/>';
+	const paint = await shading(
+		`<linearGradient id="a" gradientUnits="userSpaceOnUse" x2="8">${stops}</linearGradient>`,
 	);
-	expect(degraded).toEqual(['Repeating and reflecting gradients are drawn as one gradient.']);
+	expect([1, 4, 7].map((x) => redAt(paint, x))).toEqual([1, 0.5, 0]);
+});
+
+const NOTE = 'Repeating and reflecting gradients are drawn as one gradient.';
+it('paints a gradient once, with the note for it, that repeats too often or in circles', async () => {
+	expect((await convert(spreading('repeat', '0.001'), ['a'])).degraded).toEqual([NOTE]);
+	const circles = `<radialGradient id="a" spreadMethod="reflect">${STOPS}</radialGradient>`;
+	expect((await convert(circles, ['a'])).degraded).toEqual([NOTE]);
+});
+
+it('limits what the repeating gradients of a drawing are written out into', async () => {
+	const { page, degraded } = await convert(spreading('repeat', '0.002'), Array(100).fill('a'));
+	expect(degraded).toEqual([NOTE]);
+	const stops = [...page!.shadings.values()].map((paint) => paint.stops.length);
+	expect(stops).toHaveLength(100);
+	expect(stops[0]).toBeGreaterThan(4000);
+	expect(stops.at(-1)).toBe(2);
+	expect(stops.reduce((sum, count) => sum + count, 0)).toBeLessThan(201_000);
 });
 
 it.each([
