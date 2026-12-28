@@ -111,10 +111,10 @@ describe('defensive scene limits', () => {
 	it('rejects oversized root and child queues before traversing their entries', () => {
 		const model = structuredClone(demoDocument),
 			shape = model.pages[0]!.shapes[0]!;
-		model.pages[0]!.shapes = new Array(25_001).fill(shape);
+		model.pages[0]!.shapes = new Array(50_001).fill(shape);
 		expect(() => assertViewableDocument(model)).toThrow('shape count');
 		model.pages[0]!.shapes = [shape];
-		shape.children = new Array(25_000).fill(shape);
+		shape.children = new Array(50_000).fill(shape);
 		expect(() => assertViewableDocument(model)).toThrow('shape count');
 	});
 	it('checks aggregate layer count before walking excessive metadata', () => {

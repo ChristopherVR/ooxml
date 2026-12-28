@@ -337,9 +337,9 @@ describe('inert Visio hyperlinks', () => {
 });
 
 describe('shape metadata resource limits and parser integration', () => {
-	it('rejects strings exceeding 8192 UTF-16 code units and accepts the boundary', () => {
-		expect(() => read(prop(named('Text', cell('Value', 'x'.repeat(8192)))))).not.toThrow();
-		expect(() => read(prop(named('Text', cell('Value', 'x'.repeat(8193)))))).toThrow(
+	it('rejects strings exceeding a million UTF-16 code units and accepts the boundary', () => {
+		expect(() => read(prop(named('Text', cell('Value', 'x'.repeat(1_000_000)))))).not.toThrow();
+		expect(() => read(prop(named('Text', cell('Value', 'x'.repeat(1_000_001)))))).toThrow(
 			expect.objectContaining({ code: 'METADATA_LIMIT' }),
 		);
 	});

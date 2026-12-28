@@ -8,6 +8,7 @@ import type {
 	VisioStyle,
 	VisioText,
 } from '../index';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
@@ -341,7 +342,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			if (!Array.isArray(source) || source.length) throw invalid();
 			return [];
 		}
-		return list(source, 'shapes', 25_000, (shape) => {
+		return list(source, 'shapes', VISIO_MAX_SHAPES, (shape) => {
 			if (seen.has(shape)) throw invalid();
 			seen.add(shape);
 			return {

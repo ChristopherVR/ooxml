@@ -529,3 +529,13 @@ describe('XML heap budget', () => {
 		});
 	});
 });
+
+it('opens the large parts Visio saves', async () => {
+	// A page of 28,000 shapes holds 47 MB of XML, an icon stored as a bitmap 23 MB.
+	const xml = `<Root>${'<Cell N="PinX" V="1.25"/>'.repeat(900_000)}</Root>`;
+	const pkg = await VisioPackage.open(archive([{ name: 'page.xml', xml, deflate: true }]), {
+		maxXmlHeapPerInputByte: 1_000_000,
+	});
+	expect(pkg.getPartByteLength('page.xml')).toBeGreaterThan(20 * 1024 * 1024);
+	expect((await pkg.readBytes('page.xml')).length).toBe(xml.length);
+});

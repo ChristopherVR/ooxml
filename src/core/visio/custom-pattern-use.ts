@@ -1,5 +1,6 @@
 import { VisioGradientStopCounter, visioRenderedGradientStopCount } from './native-gradient-stops';
 import type { VisioFillGradient, VisioPage, VisioPatternUse } from './model';
+import { VISIO_MAX_SHAPES } from './scene-limits';
 
 export const LIMITS = ['work', 'paints', 'stops', 'characters'] as const;
 type PatternTotals = Pick<VisioPatternUse, (typeof LIMITS)[number]>;
@@ -12,7 +13,12 @@ export const PATTERN_BUDGET: PatternTotals = {
 	characters: 8_000_000,
 };
 /** What a drawing may hold in all; the scene is refused beyond it (`assertViewableDocument`). */
-const SCENE = { shapes: 25_000, geometry: 100_000, characters: 16_000_000, stops: 100_000 };
+const SCENE = {
+	shapes: VISIO_MAX_SHAPES,
+	geometry: 100_000,
+	characters: 16_000_000,
+	stops: 100_000,
+};
 
 /** The most one shape may take: more would be slow to draw. `work` also counts samples of its lines. */
 export const SHAPE_BUDGET: PatternTotals & { nodes: number } = {

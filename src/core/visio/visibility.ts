@@ -1,9 +1,10 @@
 import type { VisioLayer, VisioPage, VisioShape } from './model';
 import { VisioPackageError } from './package-common';
+import { VISIO_MAX_SHAPES } from './scene-limits';
 
 /** Fixed work/allocation budgets, including for caller-constructed scenes. */
 export const VISIO_VISIBILITY_LIMITS = Object.freeze({
-	maxShapes: 25_000,
+	maxShapes: VISIO_MAX_SHAPES,
 	maxDepth: 64,
 	maxLayers: 25_000,
 	maxMemberships: 100_000,

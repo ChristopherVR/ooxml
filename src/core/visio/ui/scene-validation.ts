@@ -5,6 +5,7 @@ import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
 import { VisioGradientStopCounter } from '../native-gradient-stops';
 import { visioPatternShapes } from '../pattern-shapes';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 import { assertShapeDetails } from './scene-details';
 import { assertSceneDataRecordsets } from './scene-data';
 import { ForeignVectorBudget } from './foreign-vector-budget';
@@ -12,7 +13,9 @@ import { assertRunExtras, assertTextFields } from './scene-validation-text';
 
 export const MAX_INPUT_BYTES = 32 * 1024 * 1024;
 const MAX_DIMENSION = 10_000;
-const MAX_SHAPES = 25_000;
+/** Characters of names, IDs and font names a scene may hold, and the further ones for each shape. */
+const MAX_METADATA_CHARACTERS = 1_000_000;
+const METADATA_CHARACTERS_PER_SHAPE = 150;
 function finite(value: number, label: string, min = -MAX_DIMENSION, max = MAX_DIMENSION): void {
 	if (!Number.isFinite(value) || value < min || value > max)
 		throw new Error(`The scene has an invalid ${label}.`);
@@ -74,7 +77,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 		if (typeof value !== 'string' || value.length > limit)
 			throw new Error('The scene exceeds safe metadata string limits.');
 		metadataBytes += value.length;
-		if (metadataBytes > 1_000_000) throw new Error('The scene exceeds aggregate metadata limits.');
+		if (metadataBytes > MAX_METADATA_CHARACTERS + METADATA_CHARACTERS_PER_SHAPE * seen.size)
+			throw new Error('The scene exceeds aggregate metadata limits.');
 	};
 	if (model.fontFamilies !== undefined) {
 		if (!Array.isArray(model.fontFamilies) || model.fontFamilies.length > 10000)
@@ -135,19 +139,19 @@ export function assertViewableDocument(model: VisioDocument): void {
 		for (const mode of [page.drawingSizeType, page.drawingResizeType])
 			if (mode !== undefined && (!Number.isSafeInteger(mode) || mode < 0 || mode > 255))
 				throw new Error('The scene has an invalid drawing page-size mode.');
-		if (!Array.isArray(page.shapes) || stack.length + page.shapes.length > MAX_SHAPES)
+		if (!Array.isArray(page.shapes) || stack.length + page.shapes.length > VISIO_MAX_SHAPES)
 			throw new Error('The scene exceeds safe shape count limits or has an invalid shape list.');
 		const ids = new Set<string>();
 		for (const shape of page.shapes) stack.push({ shape, depth: 0, ids });
 	}
 	while (stack.length) {
 		const { shape, depth, ids } = stack.pop()!;
-		if (depth > 64 || seen.has(shape) || seen.size >= MAX_SHAPES)
+		if (depth > 64 || seen.has(shape) || seen.size >= VISIO_MAX_SHAPES)
 			throw new Error('The scene exceeds safe shape depth/count limits or contains a cycle.');
 		seen.add(shape);
 		if (
 			!Array.isArray(shape.children) ||
-			seen.size + stack.length + shape.children.length > MAX_SHAPES
+			seen.size + stack.length + shape.children.length > VISIO_MAX_SHAPES
 		)
 			throw new Error('The scene exceeds safe shape count limits or has an invalid child list.');
 		label(shape.id, 1024);
@@ -429,7 +433,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 				!(image.bytes instanceof Uint8Array)
 			)
 				throw new Error('Unsupported embedded image.');
-			imageBytes += image.bytes.byteLength;
+			// Shapes that show the same picture share its bytes.
+			if (!imageResources.has(image.bytes)) imageBytes += image.bytes.byteLength;
 			if (image.bytes.byteLength > 8 * 1024 * 1024 || imageBytes > 64 * 1024 * 1024)
 				throw new Error('The scene exceeds safe image limits.');
 			finite(image.pixelWidth, 'image width', 1, 16_384);

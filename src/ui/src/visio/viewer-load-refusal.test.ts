@@ -12,7 +12,7 @@ async function oversizedPage(count: number): Promise<Uint8Array> {
 	const zip = await JSZip.loadAsync(await createVsdxFixture('Movable'));
 	// Mostly attributes, as real shapes are: the page passes the node limit inside the heap budget.
 	const shape = (id: number) =>
-		`<Shape ID="${id}" Type="Shape">${'<C a="" b="" c="" d=""/>'.repeat(16)}</Shape>`;
+		`<Shape ID="${id}" Type="Shape">${'<C a="" b="" c="" d=""/>'.repeat(48)}</Shape>`;
 	const shapes = Array.from({ length: count }, (_, i) => shape(i + 1)).join('');
 	const xml = await zip.file('visio/pages/page1.xml')!.async('string');
 	zip.file(
@@ -28,7 +28,7 @@ it('refuses a page with too many shapes in the viewer language, with its shape c
 	const viewer = mountViewer(host, { document: demoDocument });
 	viewer.element.setAttribute('locale', 'de');
 	const refusal =
-		'Die Seite enthält 19000 Formen, mehr als dieser Viewer öffnen kann (er liest höchstens 1500000 XML-Knoten pro Teil).';
+		'Die Seite enthält 19000 Formen, mehr als dieser Viewer öffnen kann (er liest höchstens 4500000 XML-Knoten pro Teil).';
 	await expect(viewer.element.load(await oversizedPage(19_000))).rejects.toThrow(refusal);
 	expect(viewer.element.shadowRoot!.querySelector('[data-status]')!.textContent).toBe(refusal);
 	viewer.destroy();
