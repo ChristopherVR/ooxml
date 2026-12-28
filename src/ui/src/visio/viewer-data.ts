@@ -15,12 +15,14 @@ import {
 	visioRemoveDataGraphicEdits,
 	visioShapeDataRow,
 	visioSetDataGraphicItemEdits,
+	editErrorMessage,
+	loadModule,
 	type VisioDataGraphicItem,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioDataCommand } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
-import { DataGraphicForm } from './data-graphic-form';
+import type { DataGraphicForm } from './data-graphic-form';
 import { ViewerDataSources } from './viewer-data-sources';
 import { ViewerDataLinks } from './viewer-data-links';
 import { ViewerShapeData } from './viewer-shape-data';
@@ -39,7 +41,10 @@ const POSITION_PREFIX = 'graphic-position-';
  */
 export class ViewerData {
 	readonly sources: ViewerDataSources;
-	readonly graphics: DataGraphicForm;
+	/** The Data Graphics dialog; it and its wording load when it is first opened. */
+	#graphics: DataGraphicForm | undefined;
+	/** Counts closings: a form still loading then does not open. */
+	#closed = 0;
 	readonly links: ViewerDataLinks;
 	readonly shapeData: ViewerShapeData;
 	readonly fields: ViewerGraphicFields;
@@ -53,7 +58,6 @@ export class ViewerData {
 		private readonly announce: (message: string) => void,
 		private readonly run: Run,
 	) {
-		this.graphics = new DataGraphicForm(root, (button) => this.#applyGraphic(button));
 		this.links = new ViewerDataLinks(root, controller, announce, run);
 		this.sources = new ViewerDataSources(root, controller, announce, run, this.links);
 		this.links.onRefresh = () => void this.sources.refresh();
@@ -71,7 +75,28 @@ export class ViewerData {
 		if (!page) return;
 		this.#item = { replacing: item };
 		this.advanced.dialog.dialog.close();
-		this.graphics.open(page, item);
+		void this.#showGraphics(page, item);
+	}
+	async #showGraphics(page: VisioPage, item?: Partial<VisioDataGraphicItem>): Promise<void> {
+		const closed = this.#closed;
+		if (!this.#graphics) {
+			let Form: typeof DataGraphicForm;
+			try {
+				({ DataGraphicForm: Form } = await loadModule(() => import('./data-graphic-form')));
+			} catch (error) {
+				this.announce(editErrorMessage(error));
+				return;
+			}
+			// The drawing can have changed or gone while the form was loading.
+			if (
+				closed !== this.#closed ||
+				this.#page() !== page ||
+				!this.#editable(this.controller.state)
+			)
+				return;
+			this.#graphics ??= new Form(this.root, (button) => this.#applyGraphic(button));
+		}
+		this.#graphics.open(page, item);
 	}
 	#editable(state: ViewerState): boolean {
 		return canEditDiagram(state) && !state.loading && !state.edit.busy;
@@ -131,7 +156,7 @@ export class ViewerData {
 			return this.announce(
 				'Link or define Shape Data first; data graphics display Shape Data fields.',
 			);
-		this.graphics.open(page, { kind: KINDS[command] ?? 'text' });
+		void this.#showGraphics(page, { kind: KINDS[command] ?? 'text' });
 	}
 	/** Data Graphics Position, Configure and Auto Space act on graphics this viewer generated. */
 	#arrange(page: VisioPage, command: VisioDataCommand): void {
@@ -141,7 +166,7 @@ export class ViewerData {
 			return this.announce('Select a shape with a text callout, data bar or icon set first.');
 		if (command === 'graphic-configure') {
 			const config = visioDataGraphicConfigs(page, owners[0]!)[0]!;
-			this.graphics.open(page, config);
+			void this.#showGraphics(page, config);
 			return;
 		}
 		const edits =
@@ -160,30 +185,32 @@ export class ViewerData {
 		);
 	}
 	#applyGraphic(button: string): void {
+		const form = this.#graphics;
+		if (!form) return;
 		if (button === 'Cancel') {
-			this.graphics.dialog.close();
+			form.dialog.close();
 			if (this.#item) this.advanced.dialog.dialog.show();
 			return;
 		}
 		const page = this.#page();
 		if (!page) return;
-		const item = this.graphics.read();
+		const item = form.read();
 		if (!item) return;
-		if (this.#item) return this.#applyItem(page, item);
+		if (this.#item) return this.#applyItem(form, page, item);
 		const edits = visioDataGraphicEdits(page, this.#targets(page), item);
-		if (!edits.length) return this.graphics.refuse('No shapes have a usable value for this field.');
-		this.graphics.dialog.close();
+		if (!edits.length) return form.refuse('No shapes have a usable value for this field.');
+		form.dialog.close();
 		this.run(
 			() => this.controller.applyEdits(edits),
 			`Applied ${kindLabel(item.kind)} data graphics.`,
 		);
 	}
 	/** The item form of Advanced Data Graphics: add the item, or change the one being edited. */
-	#applyItem(page: VisioPage, item: VisioDataGraphicItem): void {
+	#applyItem(form: DataGraphicForm, page: VisioPage, item: VisioDataGraphicItem): void {
 		const replacing = this.#item?.replacing;
 		const edits = visioSetDataGraphicItemEdits(page, this.#targets(page), item, replacing);
-		if (!edits.length) return this.graphics.refuse('No shapes have a usable value for this field.');
-		this.graphics.dialog.close();
+		if (!edits.length) return form.refuse('No shapes have a usable value for this field.');
+		form.dialog.close();
 		this.run(
 			async () => {
 				await this.controller.applyEdits(edits);
@@ -226,14 +253,15 @@ export class ViewerData {
 		);
 		return () => {
 			events.abort();
+			this.#closed++;
 			disposeLinks();
 			for (const dialog of [
 				this.sources.importer,
-				this.graphics,
+				this.#graphics,
 				this.advanced.dialog,
 				this.shapeData.form,
 			])
-				dialog.dialog.close();
+				dialog?.dialog.close();
 		};
 	}
 	#renderVisualizer(state: ViewerState, editing: boolean): void {
@@ -316,7 +344,7 @@ export class ViewerData {
 		this.shapeData.render(state);
 		this.fields.render(state);
 		this.#renderVisualizer(state, editing);
-		for (const dialog of [this.sources.importer, this.graphics, this.advanced.dialog])
-			if (dialog.dialog.open && (!canEditDiagram(state) || state.loading)) dialog.dialog.close();
+		for (const dialog of [this.sources.importer, this.#graphics, this.advanced.dialog])
+			if (dialog?.dialog.open && (!canEditDiagram(state) || state.loading)) dialog.dialog.close();
 	}
 }

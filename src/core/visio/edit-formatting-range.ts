@@ -6,8 +6,12 @@ import { textRangeBoundary } from './edit-text-range-commands';
 import { fail } from './package-common';
 import { decodeVisioPlainText } from './plain-text';
 import { afterSections, attribute, children } from './sheet';
-import { OTHER_SHEET } from './edit-text-rows';
-import { completeTextRow, TEXT_ROW_MARKER, type TextRowSection as Section } from './text-row-cells';
+import {
+	completeTextRow,
+	OTHER_SHEET,
+	TEXT_ROW_MARKER,
+	type TextRowSection as Section,
+} from './text-row-cells';
 
 const refuse = (message: string): never => fail('UNSUPPORTED_TEXT_RANGE', message);
 const removeAll = (node: Element) => {

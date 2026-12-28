@@ -48,7 +48,6 @@ import {
 } from './edit-group-resize-instances';
 import { attribute } from './sheet';
 import { replaceScopedTextRanges } from './edit-text-ranges';
-import { insertVisioTextField } from './edit-text-field';
 import {
 	snapshotVisioEdits,
 	isVisioPageEdit,
@@ -111,7 +110,6 @@ import { isVisioDataEdit } from './edit-data-commands';
 import { editVsdxLayers } from './edit-layers';
 import { editVsdxLayerProperties } from './edit-layer-properties';
 import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
-import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
 import { referencedShapeIds } from './edit-shape-references';
@@ -633,15 +631,18 @@ async function runTransaction(
 	);
 	const metadataXmlNodes = pkg.xmlNodeCount;
 	const pagePaths = new Set(pages.values());
-	const builtIn = await changeStencilShapeToBuiltIn(
-		original,
-		pkg,
-		pages,
-		allCommands,
-		{ limits, maxOutput, deadline, check },
-		(bytes, edits) => editVsdx(bytes, edits, options),
-	);
-	if (builtIn) return builtIn;
+	if (allCommands.some((command) => command.type === 'change-shape' && 'shape' in command)) {
+		const { changeStencilShapeToBuiltIn } = await loadOnDemand();
+		const builtIn = await changeStencilShapeToBuiltIn(
+			original,
+			pkg,
+			pages,
+			allCommands,
+			{ limits, maxOutput, deadline, check },
+			(bytes, edits) => editVsdx(bytes, edits, options),
+		);
+		if (builtIn) return builtIn;
+	}
 	if (allCommands.some(isVisioValidationEdit)) {
 		const validation = allCommands.filter(isVisioValidationEdit);
 		if (validation.length !== allCommands.length)
@@ -1087,6 +1088,7 @@ async function runTransaction(
 				await noteTextSize(command, root);
 			}
 		} else if (command.type === 'insert-text-field' || command.type === 'update-text-field') {
+			const { insertVisioTextField } = await loadOnDemand();
 			if (await insertVisioTextField(pkg, pagePaths, roots, document!, command, check)) {
 				saveRows?.();
 				dirty.set(path, root);

@@ -59,6 +59,9 @@ const ROW_ZERO: Readonly<Record<string, string>> = {
 	HorzAlign: '1',
 };
 
+/** A formula that names another shape. */
+export const OTHER_SHEET = /\bSheet\.\d+!/i;
+
 /** The cells of row `index` as Visio saves a row after the first: all of them, none inherited. */
 export function completeTextRow(
 	owner: Element,

@@ -13,6 +13,9 @@ export {
 	settleSettingWrites,
 	visioSettingWrites,
 } from './edit-setting-formula';
+export { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
+export { insertVisioTextField } from './edit-text-field';
+export { splitFormattingRange } from './edit-formatting-range';
 export { saveTextRows, textRowsTarget } from './edit-text-rows';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './edit-page-cell';

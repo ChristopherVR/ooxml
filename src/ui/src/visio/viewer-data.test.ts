@@ -37,7 +37,12 @@ async function setup() {
 		});
 	};
 	const shape = () => view.controller.state.document!.pages[0]!.shapes[0]!;
-	return { ...view, q, field, dialogButton, data, pane, choose, shape };
+	/** The Data Graphics dialog loads when it is first opened. */
+	const form = () =>
+		vi.waitFor(() =>
+			expect(q<HTMLElement & { open: boolean }>('.data-graphics-dialog').open).toBe(true),
+		);
+	return { ...view, q, field, dialogButton, data, pane, choose, shape, form };
 }
 
 it('imports external data without opening the window when the option is off', async () => {
@@ -231,6 +236,7 @@ it('applies, replaces and removes data graphics and inserts a Color by Value leg
 			.disabled,
 	).toBe(true);
 	view.data({ type: 'data', command: 'graphic-text' });
+	await view.form();
 	view.dialogButton('data-graphics-dialog', 'Apply');
 	// A shape without a master gets a native data graphic: it becomes a group of callouts.
 	await vi.waitFor(() =>
@@ -242,6 +248,7 @@ it('applies, replaces and removes data graphics and inserts a Color by Value leg
 		'Status: Up',
 	);
 	view.data({ type: 'data', command: 'graphic-color' });
+	await view.form();
 	view.dialogButton('data-graphics-dialog', 'Apply');
 	await vi.waitFor(() => expect(view.shape().style.fill).toBe('#5b9bd5'));
 	await view.done();
@@ -313,6 +320,7 @@ it('positions, configures and auto spaces data graphics', async () => {
 	]);
 	view.selection();
 	view.data({ type: 'data', command: 'graphic-text' });
+	await view.form();
 	view.dialogButton('data-graphics-dialog', 'Apply');
 	await vi.waitFor(() =>
 		expect(view.controller.state.document!.pages[0]!.shapes[0]!.children).toHaveLength(1),
@@ -327,6 +335,7 @@ it('positions, configures and auto spaces data graphics', async () => {
 	await view.done();
 	// Configure opens the dialog with the graphic's own field, kind and position.
 	view.data({ type: 'data', command: 'graphic-configure' });
+	await view.form();
 	expect(view.q<HTMLSelectElement>('.data-graphics-dialog [name="kind"]').value).toBe('text');
 	expect(view.q<HTMLSelectElement>('.data-graphics-dialog [name="position"]').value).toBe('top');
 	view.field('data-graphics-dialog', 'position', 'bottom');
@@ -379,6 +388,7 @@ it('offers the styles of each kind and keeps the one of an item', async () => {
 	]);
 	view.selection();
 	view.data({ type: 'data', command: 'graphic-text' });
+	await view.form();
 	const design = view.q<HTMLSelectElement>('.data-graphics-dialog [name="design"]');
 	const names = () => [...design.options].map((option) => option.textContent);
 	expect(names()).toEqual(['Framed', 'Plain', 'Underlined']);
@@ -393,6 +403,7 @@ it('offers the styles of each kind and keeps the one of an item', async () => {
 	await view.done();
 	expect(view.edits.at(-1)![0]).toMatchObject({ items: [{ kind: 'icon', design: 'signal' }] });
 	view.data({ type: 'data', command: 'graphic-configure' });
+	await view.form();
 	expect(design.value).toBe('signal');
 	view.dialogButton('data-graphics-dialog', 'Cancel');
 	view.dispose();
@@ -418,6 +429,7 @@ it('words the Data Graphics dialog in every language', async () => {
 	]);
 	view.selection();
 	view.data({ type: 'data', command: 'graphic-bar' });
+	await view.form();
 	const dialog = view.q('.data-graphics-dialog');
 	const english = new Set(german.filter((text) => DATA_GRAPHIC_STRINGS.de[text] !== text));
 	const shown = [

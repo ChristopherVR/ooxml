@@ -5,7 +5,7 @@ import { shapesOf } from './edit-master-add';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
-import { splitFormattingRange, type FormattedTextRange } from './edit-formatting-range';
+import type { FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
 import { assertNoStaleParts, holdsPartsTogether, StalePartError } from './edit-formatting-siblings';
@@ -168,11 +168,12 @@ async function formatTarget(
 	let rows: Map<string, FormattingRowContext> | undefined;
 	let part: FormattedTextRange | undefined;
 	if (edit.type === 'format-text') {
-		part = splitFormattingRange(shape, document, edit, [
-			...(formatsCharacters(edit) ? (['Character'] as const) : []),
-			...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
-			...(edit.tabStops ? (['Tabs'] as const) : []),
-		]);
+		if (edit.range)
+			part = (await loadOnDemand()).splitFormattingRange(shape, document, edit, [
+				...(formatsCharacters(edit) ? (['Character'] as const) : []),
+				...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
+				...(edit.tabStops ? (['Tabs'] as const) : []),
+			]);
 		const plan = textFormattingWrites(shape, document, edit, check, part?.rows);
 		writes = plan.writes;
 		rows = plan.rows;

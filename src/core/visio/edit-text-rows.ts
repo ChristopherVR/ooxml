@@ -5,7 +5,13 @@ import type { MasterTemplate } from './edit-text-instance';
 import { textTarget } from './edit-text-target';
 import { fail, VisioPackageError } from './package-common';
 import { afterSections, attribute, children } from './sheet';
-import { completeTextRow, ROW_CELLS, TEXT_ROW_MARKER, type TextRowSection } from './text-row-cells';
+import {
+	completeTextRow,
+	OTHER_SHEET,
+	ROW_CELLS,
+	TEXT_ROW_MARKER,
+	type TextRowSection,
+} from './text-row-cells';
 import { orderTextRows, type TextRowMarker } from './text-row-order';
 
 interface Run {
@@ -80,8 +86,6 @@ const same = (a: Element | undefined, b: Element): boolean =>
 	!!a && ['V', 'U', 'F', 'E'].every((name) => attribute(a, name) === attribute(b, name));
 /** Each run becomes a row of some 20 cells, whatever a small file says in its markers. */
 const MAX_RUNS = 10_000;
-/** A formula that names another shape. */
-export const OTHER_SHEET = /\bSheet\.\d+!/i;
 const NUMBERED = /\b(?:char|para|tabs|character|paragraph)\.\w+\s*\[/i;
 
 /** A shape whose text an edit changes, and the master shape it inherits from. */
