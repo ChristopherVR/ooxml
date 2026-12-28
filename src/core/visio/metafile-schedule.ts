@@ -15,6 +15,11 @@ export const VISIO_METAFILE_TIME = Object.freeze({
 	 * the 15 seconds of the parsing worker for the rest of the drawing.
 	 */
 	totalMs: 9000,
+	/**
+	 * What a read may have taken before without less time for its pictures. A large drawing on a slow
+	 * computer takes long before and after them, and all has to fit in the time of the worker.
+	 */
+	aheadMs: 1000,
 	/** Of the runtime a host allows, when that is less. */
 	part: 0.9,
 	/** The first try. Ordinary metafiles take 5 to 40 ms, and what they leave goes to the next. */
@@ -140,7 +145,9 @@ export async function drawInTurns(
 ): Promise<MetafileJob[]> {
 	const clock = pictureMemory(pkg);
 	const { firstMs, firstMostMs, fullMs, againMs } = VISIO_METAFILE_TIME;
-	const total = Math.min(VISIO_METAFILE_TIME.totalMs, pkg.maxRuntimeMs * VISIO_METAFILE_TIME.part);
+	const total =
+		Math.min(VISIO_METAFILE_TIME.totalMs, pkg.maxRuntimeMs * VISIO_METAFILE_TIME.part) -
+		Math.max(0, pkg.ownMs - VISIO_METAFILE_TIME.aheadMs);
 	const share = (most: number) => Math.max(0, Math.floor(Math.min(most, total - clock.ms)));
 	const keyOf = ({ part }: MetafileJob) => `late ${kind}\0${part}\0${pkg.printOf(part)}`;
 	const attempt = async (job: MetafileJob, ms: number) => {

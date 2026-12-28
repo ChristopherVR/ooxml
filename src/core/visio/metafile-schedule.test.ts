@@ -176,6 +176,14 @@ describe('the time of the metafiles of a drawing', () => {
 		// More than the drawing itself has left: this time does not count towards its deadline.
 		expect(ms).toBeGreaterThan(6000);
 	});
+	it.each([
+		[900, 0],
+		[4000, 3000],
+	])('is shorter when the drawing itself took %i ms before', async (own, less) => {
+		vi.spyOn(VisioPackage.prototype, 'ownMs', 'get').mockReturnValue(own);
+		const { ms } = await read(many(30, { ms: SLOW }));
+		expect(ms).toBe(VISIO_METAFILE_TIME.totalMs - less);
+	});
 	it('is not spent twice on photos, which the first try is too short for', async () => {
 		const photos = many(6, { ms: 180, photo: true });
 		expect(await read(photos)).toMatchObject({ calls: 6, ms: 6 * 180 });

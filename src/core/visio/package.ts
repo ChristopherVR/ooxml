@@ -132,6 +132,10 @@ export class VisioPackage {
 		this.memory.used -= this.xmlHeap * this.copies;
 		this.xmlHeap = 0;
 	}
+	/** The time since this package was opened that counts towards its deadline. */
+	get ownMs(): number {
+		return Date.now() - this.deadline + this.limits.maxRuntimeMs - this.pausedMs;
+	}
 	/** The memory budget this reader was opened with (`maxXmlHeapBytes`). */
 	get maxXmlHeapBytes(): number {
 		return this.limits.maxXmlHeapBytes;
