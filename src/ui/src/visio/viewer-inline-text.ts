@@ -1,3 +1,4 @@
+import { markEditedText } from './edited-text';
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
@@ -318,7 +319,7 @@ export class ViewerInlineText {
 			document: state.document,
 			group,
 		};
-		group?.setAttribute('data-editing-text', '');
+		markEditedText(group, true);
 		// Selection handles step aside while typing, as in Visio.
 		this.viewport.dataset.textEditing = '';
 		this.#style(shape, state.zoom || 1);
@@ -487,14 +488,14 @@ export class ViewerInlineText {
 			session.group = this.viewport.querySelector<SVGGElement>(
 				`svg.paper [data-shape-id="${CSS.escape(shape.id)}"]`,
 			);
-			session.group?.setAttribute('data-editing-text', '');
+			markEditedText(session.group, true);
 			this.#style(shape, state.zoom || 1);
 		} else if (!session.group?.isConnected) {
 			// The same drawing redrawn (webfonts arrived): hide the shape's own text again.
 			session.group = this.viewport.querySelector<SVGGElement>(
 				`svg.paper [data-shape-id="${CSS.escape(shape.id)}"]`,
 			);
-			session.group?.setAttribute('data-editing-text', '');
+			markEditedText(session.group, true);
 		}
 		// Edits that were refused left the typed formats waiting.
 		if (!state.edit.busy) delete session.storing;
@@ -516,7 +517,7 @@ export class ViewerInlineText {
 		const session = this.#session;
 		const selected = this.input.selectionStart !== this.input.selectionEnd;
 		this.#session = undefined;
-		session?.group?.removeAttribute('data-editing-text');
+		markEditedText(session?.group, false);
 		delete this.viewport.dataset.textEditing;
 		this.input.hidden = true;
 		this.input.remove();
