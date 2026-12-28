@@ -6381,6 +6381,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       lines are measured from the right, and justified and distributed lines share out their room as in
       Visio, after their last tab and between two directions. Within 0.6 pt of Visio's own PDF on 31
       recorded texts, in Chromium and in the PDF export: `src/ui/src/visio/mixed-direction-native.test.ts`.
+- [x] **P2** Initial capitals in Visio shapes start a word where Visio 16 does: after spaces, breaks, hyphens,
+      `!`, `?`, `|` and `}`, no longer after quotation marks, brackets, slashes, full stops, underscores or
+      combining accents. Recorded with 104 characters: `src/core/visio/text-case.test.ts`.
 
 ## Review history
 

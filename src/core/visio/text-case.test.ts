@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { parseVsdx } from './parser';
 import type { VisioTextField, VisioTextRun } from './model';
 import { visioDisplayText, withInitialCaps } from './text-case';
 
@@ -41,4 +43,12 @@ it('takes the text after a field for the start of a word, but not a field', () =
 it('keeps a letter that has no capital of one letter, and so the length of the text', () => {
 	expect(drawn([caps('\u00dfc a\u00df \u0149b')])).toEqual(['\u00dfc A\u00df \u0149b']);
 	expect(visioDisplayText("it's \u00df", { textCase: 'initial-caps' })).toBe("It's \u00df");
+});
+
+it('starts a word after the characters Visio 16 does', async () => {
+	const fixture = new URL('./__fixtures__/initial-capitals-native', import.meta.url);
+	const native = JSON.parse(readFileSync(new URL(`${fixture.href}.json`), 'utf8')) as string[];
+	const { pages } = await parseVsdx(readFileSync(new URL(`${fixture.href}.vsdx`)));
+	const texts = pages.map(({ shapes }) => shapes[0]!.text);
+	expect(texts.map((text) => drawn(text.runs, text.fields).join(''))).toEqual(native);
 });

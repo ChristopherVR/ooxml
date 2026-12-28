@@ -7,14 +7,20 @@ export interface VisioCasedPiece {
 	scale: number;
 }
 
-const INSIDE_WORD = /[\p{L}\p{N}']$/u;
+/**
+ * What Visio starts a word after (`initial-capitals-native.md`): spaces, breaks, and a few marks. Not
+ * after a full stop, a slash, a bracket or a quotation mark.
+ */
+const WORD_STARTS =
+	/[\t-\r \u00a0\u00ad\u2000-\u200b\u2028\u2029\u202f\u205f\u3000!\-?|}！－？｜｝]/;
 
 /** Capitals where a word starts in a text after `before`, or where `starts` says so; as long as it. */
 const initialCaps = (text: string, before = '', starts = (_at: number) => false): string =>
 	text.replace(/\p{Ll}/gu, (letter, at: number) => {
 		const capital = letter.toUpperCase();
-		const previous = at ? text.slice(Math.max(0, at - 2), at) : before;
-		return (starts(at) || !INSIDE_WORD.test(previous)) && capital.length === letter.length
+		const previous = at ? text[at - 1]! : before;
+		return (starts(at) || !previous || WORD_STARTS.test(previous)) &&
+			capital.length === letter.length
 			? capital
 			: letter;
 	});
@@ -35,7 +41,7 @@ export function withInitialCaps(
 		const from = start,
 			previous = before;
 		start += run.text.length;
-		before = run.text.slice(-2) || before;
+		before = run.text.at(-1) ?? before;
 		if (run.textCase !== 'initial-caps') return run;
 		const { textCase: _, ...plain } = run;
 		return { ...plain, text: initialCaps(run.text, previous, (at) => ends.has(from + at)) };

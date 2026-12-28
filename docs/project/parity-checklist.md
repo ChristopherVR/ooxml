@@ -2463,8 +2463,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
       SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
       a font that is installed but not listed have the size and offsets of Calibri; the lines under, over
-      and through letters are those of Calibri in a font that is not listed;
-      initial capitals start a word after a curly apostrophe, an underscore or a combining accent. Where a space
+      and through letters are those of Calibri in a font that is not listed. Where a space
       at the end of a right-to-left line fits only in part, Visio narrows the others by up to 0.6 pt to keep it.
 - [ ] **P3** Somebody who joins a shared Visio drawing whose master part names have gaps can get
       masters under names its pages do not use.

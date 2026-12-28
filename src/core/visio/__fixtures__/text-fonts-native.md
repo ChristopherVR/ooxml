@@ -27,10 +27,9 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   0.14 down instead, whatever their table says. Asian letters in a raised Latin run have those of the
   Asian font, so one run can have letters of two sizes. Letter spacing does not change that: it is
   added after each letter and the paragraph mark, in `TEXTWIDTH` as well.
-- Initial capitals go by the whole text, not by the run: a letter starts a word unless a letter, a digit
-  or an apostrophe is before it, whatever the format of that one, and not because a line begins with
-  it. The text after a field does start a word; that of the field itself need not. A letter without a
-  capital of one letter (U+00DF) stays as it is.
+- Initial capitals go by the whole text, not by the run: the character before a letter counts whatever its
+  format, and a letter does not start a word because a line begins with it. The text after a field does start
+  a word; that of the field itself need not. `initial-capitals-native.md` has the characters that count.
 - An underline below raised letters and the letters beside them is one straight line (`underline` in the
   JSON file, the middle of the line). The rules of all lines are in `text-decorations-native.md`.
 
@@ -61,5 +60,4 @@ Also recorded, and not followed:
   (1.9% more), whatever `Char.AsianFont` is. PMingLiU-ExtB as the Asian font lacks the usual ideographs,
   and Yu Gothic takes its place beside Calibri (1.9% more).
 - A zero-width space in Courier New between Arial counts as Cambria Math, 0.9% less than here.
-- Initial capitals: Visio does not start a word after U+2019, an underscore or a combining accent either.
 - Ideographs outside the Basic Multilingual Plane come from MingLiU-ExtB, 5% less than here.
