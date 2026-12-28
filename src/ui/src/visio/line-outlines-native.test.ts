@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { parseVsdx, type VisioStyle } from 'ooxml-core/visio';
 import { cssNumbers } from '../../../core/test-support/css-calc';
-import { exportPageSvg } from './export-svg';
+import { estimatePageSvgBytes, exportPageSvg } from './export-svg';
 import { withCopies } from './pdf-copies';
 import { renderPage, type RenderOptions } from './render-svg';
 
@@ -96,6 +96,40 @@ describe('the corners of a line', () => {
 		expect(limits.length).toBeGreaterThan(1);
 		const page = convertSvgPage(root, width, height, new Map());
 		expect(page.page!.content).toMatch(/2\.01 M\s/);
+	});
+});
+
+describe('the size of compound lines in an export', () => {
+	const many = (count: number, name: string, change: Partial<VisioStyle>, path?: string) => {
+		const document = one('corners', name, change);
+		const [page] = document.pages;
+		const [shape] = page!.shapes;
+		const geometry = path ? [{ path, fill: false, stroke: true }] : shape!.geometry;
+		const shapes = Array.from({ length: count }, (_, index) => ({
+			...shape!,
+			id: String(index + 1),
+			geometry,
+			text: { ...shape!.text, plainText: 'Step 1' },
+		}));
+		return { ...document, pages: [{ ...page!, shapes }] };
+	};
+	it('leaves room for a thousand double boxes with text', () => {
+		const document = many(1000, 'box cap 0', { lineCompound: 1, fill: '#ffffff' });
+		const { byteLength } = exportPageSvg(document, 0);
+		expect(estimatePageSvgBytes(document, document.pages[0]!, 2 ** 24)).toBeGreaterThan(byteLength);
+	});
+	it('leaves room for long triple lines with a shadow, and is never less than they take', () => {
+		const shadow = { color: '#ff0000', opacity: 1, offsetX: 0.1, offsetY: -0.1, blur: 0 };
+		const arcs = Array.from({ length: 1500 }, (_, i) => `A 0.1 0.1 0 0 1 ${(i + 1) / 10} 0`);
+		const path = `M 0 0 ${arcs.join(' ')}`;
+		expect(() =>
+			exportPageSvg(many(6, 'box cap 0', { lineCompound: 4, shadow }, path), 0),
+		).not.toThrow();
+		const short = `M 0 0 ${arcs.slice(0, 500).join(' ')}`;
+		const document = many(2, 'box cap 0', { lineCompound: 4, shadow }, short);
+		const { svg, byteLength } = exportPageSvg(document, 0);
+		expect(svg.length).toBeGreaterThan(500_000);
+		expect(estimatePageSvgBytes(document, document.pages[0]!, 2 ** 24)).toBeGreaterThan(byteLength);
 	});
 });
 

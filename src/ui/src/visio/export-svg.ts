@@ -18,6 +18,7 @@ import { lastUniqueId, renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import {
 	VisioGradientStopCounter,
+	visioCompoundBudget,
 	visioHidesMembers,
 	visioShapeSvgBytes,
 } from 'ooxml-core/visio/ui';
@@ -182,6 +183,7 @@ export function estimatePageSvgBytes(
 	const images = new Map<Uint8Array, Set<string>>();
 	const fontLength = (family: string) => visioFontStack(family).length;
 	const stopCounter = new VisioGradientStopCounter();
+	const strands = visioCompoundBudget();
 	const stack: VisioShape[] = [];
 	for (const layer of getVisioPageLayers(model, page.id)) stack.push(...layer.shapes);
 	while (stack.length) {
@@ -190,8 +192,8 @@ export function estimatePageSvgBytes(
 		stack.push(...shape.children);
 		if (!shape.hidden)
 			for (const pattern of visioPatternShapes(shape))
-				reserve(visioShapeSvgBytes(pattern, images, fontLength, stopCounter, true));
-		reserve(visioShapeSvgBytes(shape, images, fontLength, stopCounter));
+				reserve(visioShapeSvgBytes(pattern, images, fontLength, stopCounter, true, strands));
+		reserve(visioShapeSvgBytes(shape, images, fontLength, stopCounter, false, strands));
 	}
 	return maxBytes - remaining;
 }
