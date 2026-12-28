@@ -1,3 +1,4 @@
+import { formulaCacheFull, MAX_FORMULA } from './formula-cache';
 import { DEFAULTS, fail, type VisioPackageLimits } from './package-common';
 
 /**
@@ -128,16 +129,61 @@ export function operationMemory(
 }
 
 /**
+ * Measured heap (Node) of what an edit keeps for its formulas: a parsed formula and each number,
+ * name and operator in it, of which it has at most some 1,100; the entry of a cell that has a
+ * formula; and each cell the formula names.
+ */
+const FORMULA = 480;
+const FORMULA_TOKEN = 65;
+const FORMULA_TOKENS = 1100;
+const FORMULA_CELL = 240;
+const FORMULA_READ = 130;
+const count = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
+/** Formulas an edit may keep parsed however little the drawing leaves of its budget. */
+const FEW_FORMULAS = 32 * 1024 * 1024;
+/**
+ * The heap the formulas of an edit's dependency index take. Equal formulas share their parsed form
+ * as long as the parser's cache keeps it, but each cell has its own list of what it reads.
+ */
+export class FormulaHeap {
+	used = 0;
+	readonly #limit: number;
+	readonly #reads = new Map<string, number>();
+	#characters = 0;
+	/** Refuses what does not fit in what is left of `memory`; without one it only counts. */
+	constructor(private readonly memory?: VisioMemoryBudget) {
+		this.#limit = memory ? Math.max(FEW_FORMULAS, memory.limit - memory.used) : Infinity;
+	}
+	add(formula: string): void {
+		if (formula.length > MAX_FORMULA) return;
+		let reads = this.#reads.get(formula);
+		if (reads === undefined) {
+			if (formulaCacheFull(this.#reads.size, this.#characters)) {
+				this.#reads.clear();
+				this.#characters = 0;
+			}
+			reads = FORMULA_CELL + FORMULA_READ * count(formula, /[a-z_][\w.!]*/gi);
+			this.#reads.set(formula, reads);
+			this.#characters += formula.length;
+			const tokens = count(formula, /[\w.!]+|[-+*/^&<=>"]/g);
+			this.used += FORMULA + FORMULA_TOKEN * Math.min(FORMULA_TOKENS, tokens);
+		}
+		this.used += reads;
+		if (this.used > this.#limit) this.memory!.refuse();
+	}
+}
+/**
  * Why a drawing a read found too large cannot be edited here, or undefined: an edit would not fit
- * the memory `limit` allows given the XML a read of it took (`xmlHeap`), or its pages hold more
- * ShapeSheet cells (`cells`, from {@link editCellCount}) than an edit can follow in that memory and
- * in the `runtimeMs` it may take.
+ * the memory `limit` allows given the XML a read of it took (`xmlHeap`) and its `formulas`, or its
+ * pages hold more ShapeSheet cells (`cells`, from {@link editCellCount}) than an edit can follow in
+ * that memory and in the `runtimeMs` it may take.
  */
 export function editSizeRefusal(
 	xmlHeap: number,
 	cells: number,
 	limit: number,
 	runtimeMs: number = DEFAULTS.maxRuntimeMs,
+	formulas = 0,
 ): string | undefined {
 	const maxCells = Math.max(
 		EDIT_MIN_CELLS,
@@ -145,23 +191,27 @@ export function editSizeRefusal(
 	);
 	if (cells > maxCells)
 		return `This drawing is too large to edit here: its pages hold about ${cells} ShapeSheet cells, more than the ${maxCells} an edit can follow.`;
-	if (xmlHeap * EDIT_HEAP_READS > limit)
+	if (Math.max(xmlHeap * EDIT_HEAP_READS, xmlHeap + formulas) > limit)
 		return `This drawing is too large to edit here: an edit would need more than ${Math.round(limit / 1048576)} MB of memory.`;
 	return undefined;
 }
 /**
  * The cells an edit's dependency index holds for a page part, at most: every ShapeSheet cell, and
- * the eight sizing cells it derives for each shape (`LocPinX`, `TxtWidth` and the like).
+ * the eight sizing cells it derives for each shape (`LocPinX`, `TxtWidth` and the like). Adds the
+ * formulas of the cells to `formulas`.
  */
-export function editCellCount(root: Element): number {
+export function editCellCount(root: Element, formulas?: FormulaHeap): number {
 	let cells = 0;
 	const pending: Node[] = [root];
 	for (let node = pending.pop(); node; node = pending.pop())
 		for (const item of node.childNodes) {
 			if (item.nodeType !== 1) continue;
 			const name = (item as Element).localName;
-			if (name === 'Cell') cells++;
-			else {
+			if (name === 'Cell') {
+				cells++;
+				const formula = formulas && (item as Element).getAttribute('F');
+				if (formula) formulas.add(formula);
+			} else {
 				if (name === 'Shape') cells += 8;
 				pending.push(item);
 			}

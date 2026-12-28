@@ -3,7 +3,7 @@ import { isLocalForeignFrameShape } from './edit-foreign-frame';
 import { children, attribute } from './sheet';
 import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
-import { editMaxCells } from './memory-budget';
+import { editMaxCells, FormulaHeap } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
 import { parseVisioFormula, analyzeVisioFormula, type VisioFormulaAst } from './formula';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
@@ -71,6 +71,7 @@ export function indexCells(
 	const stored = options.follow === true || options.storedSheets === true;
 	const maxCells = bound(options.maxCells, context?.maxCells ?? editMaxCells());
 	const cells = new VisioCellIndex(maxCells);
+	const formulas = new FormulaHeap(context?.memory);
 	if (context) cellContexts.set(cells, context);
 	for (const [pageId, root] of roots) {
 		if (root.hasAttribute('F'))
@@ -177,6 +178,7 @@ export function indexCells(
 				indexedNodes.add(node);
 				const source = attribute(node, 'F');
 				if (!executableCellFormula(source)) return undefined;
+				formulas.add(source!);
 				const item = plainCell(entry, place);
 				// A named value of a stored sheet is recalculated and saved with its part; the page
 				// size and the other cells of those sheets are only read (see edit-page-size.ts).

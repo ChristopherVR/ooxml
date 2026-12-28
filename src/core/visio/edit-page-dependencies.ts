@@ -195,6 +195,7 @@ export async function preparePageCellChange(
 		pagesPath: pagesPart,
 		documentPath,
 		maxCells: editMaxCells(pkg.maxXmlHeapBytes),
+		memory: pkg.memory,
 	});
 	const names = [...changed, ...fixed];
 	const page = children(pages, 'Page').find((node) => attribute(node, 'ID') === pageId);

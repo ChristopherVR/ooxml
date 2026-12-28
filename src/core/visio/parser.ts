@@ -33,7 +33,13 @@ import {
 import { readDataRecordsets, type VisioDataRecordset } from './data-recordsets';
 import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './package';
 import { pictureMemory, usePictureCache } from './picture-memory';
-import { editCellCount, editSizeRefusal, MODEL_HEAP, withOperationMemory } from './memory-budget';
+import {
+	editCellCount,
+	editSizeRefusal,
+	FormulaHeap,
+	MODEL_HEAP,
+	withOperationMemory,
+} from './memory-budget';
 import { DEFAULTS } from './package-common';
 import {
 	VISIO_MAX_GEOMETRY_COMMANDS,
@@ -357,6 +363,7 @@ export async function parseVsdxWithSheets(
 	const fieldProperties = await readVisioFieldProperties(pkg);
 	const now = visioWallClock(new Date());
 	let editCells = 0;
+	const editFormulas = new FormulaHeap();
 	const patterned: import('./custom-patterns').PatternedPage[] = [];
 	for (const page of pageNodes) {
 		const id = metadata(attribute(page, 'ID') ?? '', 256, 'Page ID');
@@ -366,7 +373,7 @@ export async function parseVsdxWithSheets(
 		if (only && !only.has(id)) continue;
 		const part = await indexedPart(pkg, pagesPart!, page, 'page');
 		const root = await visioXml(pkg, part, 'PageContents');
-		editCells += editCellCount(root);
+		editCells += editCellCount(root, editFormulas);
 		const localReport: Report = (code, message, extra) =>
 			report(code, message, { part, pageId: id, ...extra });
 		context.report = localReport;
@@ -529,6 +536,7 @@ export async function parseVsdxWithSheets(
 					options.editXmlHeapBytes ?? Infinity,
 				),
 				options.limits?.maxRuntimeMs,
+				editFormulas.used,
 			);
 	try {
 		if (!only) comments.push(...(await readVisioComments(pkg, documentPart, report)));

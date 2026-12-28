@@ -1,3 +1,4 @@
+import { formulaCacheFull, MAX_FORMULA } from './formula-cache';
 import { visioIsoDateSerial } from './date-cache';
 import { readPageQualifier } from './formula-page-qualifier';
 /** Conservative numeric ShapeSheet interpreter. Values use Visio internal units. */
@@ -137,7 +138,7 @@ export function visioFormulaCachedValue(value: string, unit?: string): VisioForm
 	if (!definition) return formulaFailure('unit', `Unsupported unit ${unit}`);
 	return { value: numeric, unit: definition[0] };
 }
-const MAX_PARSE_CACHE = 4096;
+let parseCacheCharacters = 0;
 const parseCache = new Map<string, VisioFormulaAst>();
 const GUID_RE = /\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}/y;
 const NUMBER_RE = /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/iy;
@@ -153,7 +154,7 @@ export function parseVisioFormula(
 	source: string,
 	limits: VisioFormulaLimits = {},
 ): VisioFormulaAst {
-	if (source.length > formulaLimit(limits.maxLength, 8192))
+	if (source.length > formulaLimit(limits.maxLength, MAX_FORMULA))
 		return formulaFailure('limit', 'Formula length limit');
 	const canCache = limits.maxNodes === undefined && limits.maxDepth === undefined;
 	const cacheKey = limits.qualified ? `\0${source}` : source;
@@ -423,7 +424,11 @@ export function parseVisioFormula(
 	whitespace();
 	if (offset !== len) return formulaFailure('syntax', `Trailing formula content at ${offset}`);
 	if (canCache) {
-		if (parseCache.size >= MAX_PARSE_CACHE) parseCache.clear();
+		if (formulaCacheFull(parseCache.size, parseCacheCharacters)) {
+			parseCache.clear();
+			parseCacheCharacters = 0;
+		}
+		parseCacheCharacters += len;
 		parseCache.set(cacheKey, ast);
 	}
 	return ast;

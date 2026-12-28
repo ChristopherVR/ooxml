@@ -1,10 +1,11 @@
+import { MAX_FORMULA } from './formula-cache';
 import type { VisioPackage } from './package';
 import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 import { readPageQualifier } from './formula-page-qualifier';
 import type { VisioFormulaReference } from './formula';
 import { fail, VisioPackageError } from './package-common';
-import { editMaxCells } from './memory-budget';
+import { editMaxCells, type VisioMemoryBudget } from './memory-budget';
 
 /**
  * What a formula needs to read another page or the document: the page names `Pages[name]!` resolves
@@ -27,6 +28,8 @@ export interface VisioRecalculationContext {
 	longScan: LongFormulaScan;
 	/** The cells one dependency index may hold, from the edit's memory budget (`editMaxCells`). */
 	maxCells?: number;
+	/** The memory budget of the edit; the formulas of an index have to fit in what is left of it. */
+	memory?: VisioMemoryBudget;
 }
 
 export interface SheetPart {
@@ -63,6 +66,7 @@ export function createVisioRecalculationContext(
 		maxLongScanBytes?: number;
 		/** The cells one dependency index may hold. */
 		maxCells?: number;
+		memory?: VisioMemoryBudget;
 	} = {},
 ): VisioRecalculationContext {
 	const pageNamesU = new Map<string, string | null>();
@@ -96,6 +100,7 @@ export function createVisioRecalculationContext(
 		dirtySheets: new Set(),
 		longScan: { remaining: options.maxLongScanBytes ?? 64 * 1024 * 1024, memo: new Map() },
 		...(options.maxCells === undefined ? {} : { maxCells: options.maxCells }),
+		...(options.memory ? { memory: options.memory } : {}),
 	};
 }
 
@@ -151,7 +156,7 @@ export interface CrossPageReads {
 }
 
 /** A longer formula cannot be parsed, so it names nothing a recalculation could follow. */
-export const MAX_FORMULA = 8192;
+export { MAX_FORMULA };
 
 /** Whether a formula may name another page or the document; one too long to read may. */
 export const namesOtherSheet = (formula: string | null): boolean =>
@@ -247,6 +252,7 @@ export async function registerVisioRecalculationContext(
 				documentPath: documentPart,
 				...(maxLongScanBytes === undefined ? {} : { maxLongScanBytes }),
 				maxCells: editMaxCells(pkg.maxXmlHeapBytes),
+				memory: pkg.memory,
 			},
 		),
 	);

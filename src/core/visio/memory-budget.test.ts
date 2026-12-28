@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { editVsdx, parseVsdx } from './index';
-import { editMaxCells, editSizeRefusal } from './memory-budget';
+import { editMaxCells, editSizeRefusal, FormulaHeap } from './memory-budget';
 
 const MiB = 1024 * 1024;
 
@@ -117,6 +117,30 @@ describe('memory budget of a read or an edit', () => {
 		// A host that gives an edit more time and memory may follow more.
 		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB)).toMatch(/400000/);
 		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB, 60_000)).toBeUndefined();
+	});
+
+	it('counts the parsed form of each different formula, and what every cell reads', () => {
+		const heap = (...formulas: string[]) => {
+			const counted = new FormulaHeap();
+			for (const formula of formulas) counted.add(formula);
+			return counted.used;
+		};
+		const long = (first: number) => `${first}${'+1'.repeat(240)}`;
+		// Measured: 80,000 such formulas take about 28 KB each.
+		expect(heap(long(1))).toBeGreaterThan(28_000);
+		expect(heap(long(1), long(2))).toBe(2 * heap(long(1)));
+		// An equal formula shares the parsed form, not the cells it reads.
+		expect(heap(long(1), long(1)) - heap(long(1))).toBeLessThan(500);
+		expect(heap('Width*0.5', 'Width*0.5')).toBeGreaterThan(heap('Width*0.5') + 300);
+		// A formula too long to parse is never kept.
+		expect(heap('1'.repeat(8193))).toBe(0);
+	});
+
+	it('says a drawing is too large for its formulas', () => {
+		expect(editSizeRefusal(100 * MiB, 1, 480 * MiB, undefined, 380 * MiB)).toBeUndefined();
+		expect(editSizeRefusal(100 * MiB, 1, 480 * MiB, undefined, 381 * MiB)).toBe(
+			'This drawing is too large to edit here: an edit would need more than 480 MB of memory.',
+		);
 	});
 
 	it('edits a page of more than 100,000 cells in the memory of a web worker', async () => {
