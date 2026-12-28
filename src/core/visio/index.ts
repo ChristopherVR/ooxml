@@ -22,7 +22,7 @@ export {
 	visioShapeDataRowName,
 	canonicalShapeDataValue,
 } from './edit-shape-data-commands';
-export { visioLinkedRowNames } from './edit-data';
+export { visioLinkedRowNames } from './edit-data-parts';
 export {
 	visioDataConnectionFor,
 	type VisioDataConnection,
