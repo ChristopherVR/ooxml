@@ -18,6 +18,7 @@ import { setVisioSnapGlue } from './edit-snap-glue';
 import { loadOnDemand } from './load-on-demand';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
+import { writeLikeCopy } from '../xml/xml';
 import type { VisioPageEdit } from './edit-commands';
 import type { EditVsdxResult } from './edit';
 
@@ -41,7 +42,7 @@ export async function editVsdxPages(
 	const slash = pagesPart.lastIndexOf('/');
 	const directory = pagesPart.slice(0, slash + 1);
 	const relsPart = relationshipsPartFor(pagesPart);
-	const editable = (root: Element) => (pkg.editsInPlace ? root : copy(root));
+	const editable = (root: Element) => (pkg.editsInPlace ? writeLikeCopy(root) : copy(root));
 	const pages = editable(await visioXml(pkg, pagesPart, 'Pages'));
 	const priorCount = children(pages, 'Page').length;
 	const pagePaths = new Map<string, string>();

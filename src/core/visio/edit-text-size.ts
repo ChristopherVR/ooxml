@@ -1,3 +1,4 @@
+import { writeLikeCopy } from '../xml/xml';
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
 import { rerouteConnector } from './edit-connector-reroute';
@@ -140,7 +141,9 @@ async function resizeToText(
 		const path = pages.get(target.pageId);
 		if (!path) continue;
 		const root = await readRoot(target.pageId, path);
-		const copy = copies ? (root.ownerDocument!.cloneNode(true) as Document).documentElement : root;
+		const copy = copies
+			? (root.ownerDocument!.cloneNode(true) as Document).documentElement
+			: writeLikeCopy(root);
 		try {
 			const found = textTarget(copy, target.shapeId, check);
 			const master =

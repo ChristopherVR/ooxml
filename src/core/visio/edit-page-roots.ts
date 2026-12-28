@@ -1,3 +1,4 @@
+import { writeLikeCopy } from '../xml/xml';
 import type { VisioPackage } from './package';
 import { indexedPart, related, visioXml } from './parts';
 import { children } from './sheet';
@@ -35,9 +36,11 @@ export async function editableVisioPageRoots(
 			path === pagesPart ? pages : (dirty.get(path) ?? (await visioXml(pkg, path, expected)));
 		roots.set(
 			path,
-			path === pagesPart || inPlace
-				? source
-				: (source.ownerDocument!.cloneNode(true) as Document).documentElement,
+			path === pagesPart
+				? pages
+				: inPlace
+					? writeLikeCopy(source)
+					: (source.ownerDocument!.cloneNode(true) as Document).documentElement,
 		);
 	}
 	return roots;

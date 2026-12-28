@@ -145,3 +145,29 @@ it('moves a shape on a page of many instances of a large master', async () => {
 	const result = await editVsdx(bytes, [move], { limits: { maxRuntimeMs: 30_000 } });
 	expect(result.changedParts).toEqual([PAGE]);
 }, 60_000);
+
+it('saves a part it changes in place as it saved the copy of one', async () => {
+	// Visio ends the XML declaration with CRLF, which a copied part loses and a parsed one keeps.
+	const declared = '<?xml version="1.0" encoding="utf-8" ?>\r\n';
+	const parts = [PAGE, 'visio/pages/pages.xml'];
+	const zip = await JSZip.loadAsync(
+		await fixture({
+			pages: [
+				{
+					id: '0',
+					pageCells:
+						['PageScale', 'DrawingScale'].map((name) => cell(name, 1)).join('') +
+						cell('DrawingSizeType', 3),
+					contents: `<Shapes>${shape('1', box(2, 2).replace(cell('PinX', 2), cell('PinX', 4.25, 'ThePage!PageWidth*0.5')))}</Shapes>`,
+				},
+			],
+		}),
+	);
+	for (const part of parts) zip.file(part, declared + (await zip.file(part)!.async('string')));
+	const size = { type: 'set-page-size', pageId: '0', width: 20, height: 20 } as const;
+	const result = await editVsdx(await zip.generateAsync({ type: 'uint8array' }), [size]);
+	expect([...result.changedParts].sort()).toEqual(parts);
+	const saved = await JSZip.loadAsync(result.bytes);
+	for (const part of parts)
+		expect(await saved.file(part)!.async('string')).toMatch(/^<\?xml[^>]*\?>\n</);
+});

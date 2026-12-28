@@ -241,6 +241,15 @@ export const buildXml = (node: XmlNode): string => {
 	return crlfDeclarations.has(node) ? xml.replace(/^(<\?xml[^>]*\?>)\n/, '$1\r\n') : xml;
 };
 
+/**
+ * Has the document of `root` written as a clone of it would be: with a plain line break after its
+ * XML declaration. An edit that stopped cloning a part then still saves the same bytes.
+ */
+export const writeLikeCopy = (root: XmlElement): XmlElement => {
+	crlfDeclarations.delete(root.ownerDocument as unknown as XmlNode);
+	return root;
+};
+
 export const isElement = (node: Node): node is XmlElement => node.nodeType === 1;
 export function elements(parent: ParentNode): XmlElement[] {
 	const result: XmlElement[] = [];
