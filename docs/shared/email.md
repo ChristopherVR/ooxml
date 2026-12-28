@@ -179,8 +179,8 @@ the PDF/A level.
 ### Attached files
 
 With `appendAttachments: true` the pages of the listed attachments follow the message's, in one
-PDF with an outline entry for each file: PDF files, PNG, JPEG and GIF pictures (one to a page,
-turned as their Exif orientation says), attached messages (`.eml`, `.msg`), and what the Word, Excel
+PDF with an outline entry for each file: PDF files, PNG, JPEG, GIF, BMP and TIFF pictures (one to a page,
+first frame or image only, with Exif rotation for PNG and JPEG), attached messages (`.eml`, `.msg`), and what the Word, Excel
 and PowerPoint exports of this package open, by file extension or MIME type. Those exports load
 only when a file needs them.
 
@@ -267,8 +267,9 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   `<foreignObject>`, animation and right-to-left
   text. An `<svg>` used as an `<img>` or background picture is not printed.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG, the first frame
-  of a GIF, and EMF and WMF. A metafile is drawn as pixels, up to twice the size it is printed at,
-  and up to 64 of them (24 million pixels) in a message; one within an `<svg>` is not drawn. The
+  of a GIF, BMP, the first image of a TIFF, EMF and WMF. A metafile is drawn as pixels, up to twice the size it is printed at.
+  BMP, TIFF and metafiles share a limit of 64 pictures and 24 million pixels per message
+  and are skipped within an `<svg>`. The
   HTML export shows the description of a metafile. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
 - Of an ordinary RTF body (not encapsulated HTML), a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and

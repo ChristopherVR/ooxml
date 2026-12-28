@@ -131,7 +131,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
       as blocks), text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
-      GIF, EMF and WMF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
+      GIF, supported BMP and TIFF, EMF and WMF (web pictures are never fetched). TIFF pages after
+      the first and BMP and TIFF inside SVG are skipped. An ordinary RTF `.msg` body keeps its paragraph and
       character formatting, PNG, JPEG, EMF and WMF pictures and its tables with cell borders and
       merged cells (evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`,
       `email/email-metafiles.test.ts`); nested tables' columns and bitmap (`\dibitmap`) pictures
@@ -652,8 +653,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match Word's vertical offsets for superscript and subscript glyphs. Native controls
       still differ in their baselines at some authored sizes.
 
-- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon
-      BMP and TIFF encodings (such as floating-point or multi-strip non-baseline OJPEG).
+- [ ] **P2** Word PDF export uses the host decoder for remaining uncommon
+      BMP and TIFF encodings (such as multi-strip non-baseline OJPEG).
       WMF and EMF fidelity depends on the converter's replay support. EMF
       `EMR_SETLAYOUT`, OpenGL and printer-driver escapes remain outside its GDI replay
       coverage (#523, #524).

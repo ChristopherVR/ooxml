@@ -107,7 +107,7 @@ async function print(
 		if (options.pdfA) throw new LeftOut('a PDF file is not added to a PDF/A file');
 		return { bytes };
 	}
-	const picture = picturePage(writer, bytes, options);
+	const picture = await picturePage(writer, bytes, options);
 	if (picture) return { bytes: picture };
 	const known = extensionOf(name);
 	const office = officeExport(known);
@@ -117,7 +117,10 @@ async function print(
 			: (TYPES.find(([type]) => type.test(mimeType))?.[1] ?? '');
 	if (extension === 'eml' || extension === 'msg') return printMessage(parseEmail(bytes));
 	// A picture that `picturePage` could not read.
-	if (/^image\/(?:png|jpeg|gif)$/.test(mimeType) || /^(?:png|jpe?g|gif)$/.test(known))
+	if (
+		/^image\/(?:png|jpeg|gif|bmp|tiff?)$/.test(mimeType) ||
+		/^(?:png|jpe?g|gif|bmp|tiff?)$/.test(known)
+	)
 		throw new Error('The picture is damaged.');
 	const run = office ?? officeExport(extension);
 	if (!run) throw new LeftOut('this kind of file is not printed');

@@ -149,6 +149,21 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('decodes Adam7 grayscale PNG and 32-bit float grayscale TIFF without a host', async () => {
+		const pictures = new DocxPdfPictures(undefined, undefined, new DocxPdfReportBuilder());
+		const png =
+			'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAAEg2mJuAAAAD0lEQVR4nGNgZGBiYGYBAAAfAAuTYsRUAAAAAElFTkSuQmCC';
+		const tiff =
+			'SUkqAAgAAAAKAAABBAABAAAAAgAAAAEBBAABAAAAAQAAAAIBAwABAAAAIAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAhgAAABYBBAABAAAAAQAAABcBBAABAAAACAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAAAAAAAAAAAAAACAPw==';
+		const bytes = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+		expect((await pictures.decode(bytes(png), 'image/png'))?.data).toEqual(
+			Uint8Array.of(1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4),
+		);
+		expect((await pictures.decode(bytes(tiff), 'image/tiff'))?.data).toEqual(
+			Uint8Array.of(0, 0, 0, 255, 255, 255),
+		);
+	});
+
 	it.each([
 		{ text: 'Paragraph rule', kind: 'populated' },
 		{ text: '', kind: 'blank' },

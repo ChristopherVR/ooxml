@@ -1,11 +1,11 @@
-// The EMF and WMF pictures of a mail body, replayed into pixels before the body is laid out: the
+// BMP, TIFF, EMF and WMF pictures are prepared before the body is laid out: the
 // layout reads its pictures at once, and the replay does not. The bytes come from anyone who can
 // send mail, so one replay is bounded by `convertMetafilePicture` and all of them together here.
 
 import { convertMetafilePicture, isMetafilePicture } from '../drawingml/metafile-picture';
 import { pdfRgbaPicture } from '../pdf/write/index';
 import type { EmailBlock } from './html-blocks';
-import type { PictureResolver } from './pictures';
+import { isBmpOrTiff, legacyResource, type PictureResolver } from './pictures';
 import { shownPictures } from './shown-pictures';
 
 export const EMAIL_METAFILE_LIMITS = {
@@ -17,7 +17,7 @@ export const EMAIL_METAFILE_LIMITS = {
 	side: 2048,
 };
 
-export async function prepareEmailMetafiles(
+export async function prepareEmailPictures(
 	blocks: readonly EmailBlock[],
 	pictures: PictureResolver,
 	fonts: readonly Uint8Array[],
@@ -29,8 +29,8 @@ export async function prepareEmailMetafiles(
 		if (others.has(src)) continue;
 		let picture = found.get(src);
 		if (!picture) {
-			const bytes = found.size < limits.pictures ? pictures.metafileBytes(src) : undefined;
-			if (!bytes || !isMetafilePicture(bytes)) {
+			const bytes = found.size < limits.pictures ? pictures.deferredBytes(src) : undefined;
+			if (!bytes || !(isBmpOrTiff(bytes) || isMetafilePicture(bytes))) {
 				others.add(src);
 				continue;
 			}
@@ -46,6 +46,13 @@ export async function prepareEmailMetafiles(
 	let index = 0;
 	for (const [src, { bytes, width, height }] of found) {
 		if (pixels <= 0 || Date.now() - start > limits.milliseconds) return;
+		if (isBmpOrTiff(bytes)) {
+			const image = await legacyResource(bytes);
+			if (!image || image.width * image.height > pixels) continue;
+			pixels -= image.width * image.height;
+			pictures.seed(src, image);
+			continue;
+		}
 		const replay = await convertMetafilePicture(bytes, {
 			width,
 			height,

@@ -1,8 +1,10 @@
 // The pictures of a mail body: `cid:` attachments and `data:` URLs, PNG, JPEG, the first frame of a
-// GIF, and EMF and WMF as pixels that `email-metafiles` made beforehand. Nothing is fetched: a picture on the web is reported and its description printed.
+// GIF, and BMP, TIFF, EMF and WMF prepared before layout. Nothing is fetched.
 
 import { decodeBase64 } from '../digest/base64';
 import { decodeGifFirstFrame } from '../drawingml/gif-decode';
+import { decodeLegacyRaster, rasterOfRgba } from '../drawingml/legacy-raster';
+import type { DecodedRaster } from '../drawingml/raster-decode';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import type { PdfImageResource } from '../pdf/write/index';
 import type { Slice } from './layout-ops';
@@ -13,11 +15,26 @@ import type { PdfWriter } from './pdf-flow';
 const MAX_DATA_URL = 12 * 1024 * 1024;
 /** A drawing has no pixels of its own. */
 const LARGE = { width: Infinity, height: Infinity };
-const MISSING =
-	'A picture that is missing, damaged or not PNG, JPEG, GIF, EMF or WMF is shown by its description.';
+const MISSING = 'A missing, damaged or unsupported picture is shown by its description.';
+
+export function isBmpOrTiff(bytes: Uint8Array): boolean {
+	return (
+		(bytes[0] === 0x42 && bytes[1] === 0x4d) ||
+		(bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d))
+	);
+}
+
+export async function legacyResource(bytes: Uint8Array): Promise<PdfImageResource | undefined> {
+	const raster = await decodeLegacyRaster(bytes);
+	return raster && asResource(raster);
+}
+
+function asResource({ width, height, rgb, alpha }: DecodedRaster): PdfImageResource {
+	return { width, height, data: rgb, ...(alpha && { alpha: { data: alpha } }) };
+}
 
 /** A GIF's first frame as an image resource with its transparency, or `undefined`. */
-export function gifResource(bytes: Uint8Array): PdfImageResource | undefined {
+function gifResource(bytes: Uint8Array): PdfImageResource | undefined {
 	if (bytes.length > RASTER_IMAGE_LIMITS.maxImageBytes || bytes[0] !== 0x47 || bytes[1] !== 0x49)
 		return undefined;
 	try {
@@ -28,23 +45,7 @@ export function gifResource(bytes: Uint8Array): PdfImageResource | undefined {
 	}
 	const gif = decodeGifFirstFrame(bytes);
 	if (!gif || gif.rgba.length !== gif.width * gif.height * 4) return undefined;
-	const pixels = gif.width * gif.height;
-	const rgb = new Uint8Array(pixels * 3);
-	const alpha = new Uint8Array(pixels);
-	let transparent = false;
-	for (let pixel = 0; pixel < pixels; pixel++) {
-		rgb[pixel * 3] = gif.rgba[pixel * 4]!;
-		rgb[pixel * 3 + 1] = gif.rgba[pixel * 4 + 1]!;
-		rgb[pixel * 3 + 2] = gif.rgba[pixel * 4 + 2]!;
-		alpha[pixel] = gif.rgba[pixel * 4 + 3]!;
-		if (alpha[pixel] !== 255) transparent = true;
-	}
-	return {
-		width: gif.width,
-		height: gif.height,
-		data: rgb,
-		...(transparent && { alpha: { data: alpha } }),
-	};
+	return asResource(rasterOfRgba(gif.width, gif.height, gif.rgba));
 }
 
 export class PictureResolver {
@@ -79,10 +80,10 @@ export class PictureResolver {
 		if (this.#cache.size < 1000) this.#cache.set(src, resource);
 		return resource;
 	}
-	/** The bytes behind a picture that may be a metafile, or `undefined` for any other address. */
-	metafileBytes(src: string): Uint8Array | undefined {
+	/** Local pictures that may need asynchronous decoding before layout. */
+	deferredBytes(src: string): Uint8Array | undefined {
 		if (/^cid:/i.test(src)) return this.#attached.byId(src)?.bytes;
-		const data = /^data:image\/(?:x-)?[ew]mf;base64,/i.exec(src);
+		const data = /^data:image\/(?:x-)?(?:[ew]mf|bmp|tiff?);base64,/i.exec(src);
 		if (!data || src.length > MAX_DATA_URL) return undefined;
 		return decodeBase64(src.slice(data[0].length).replace(/\s+/g, '')) ?? undefined;
 	}

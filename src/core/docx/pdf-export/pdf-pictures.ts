@@ -1,7 +1,7 @@
 /**
  * Pictures for the Word PDF export: the standard export resamples dense lossless bitmaps,
  * recompresses supported JPEGs and compresses opaque PNG photos with JPEG when smaller.
- * Eligible lossless PNGs keep their compressed scanlines; other non-interlaced
+ * Eligible lossless PNGs keep their compressed scanlines; other supported
  * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */

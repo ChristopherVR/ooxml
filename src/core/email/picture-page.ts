@@ -5,7 +5,7 @@ import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/r
 import { rasterMetadata } from '../drawingml/raster-metadata';
 import type { EmailPdfOptions } from './pdf-export';
 import { pageSize, type PdfWriter } from './pdf-flow';
-import { gifResource } from './pictures';
+import { isBmpOrTiff, legacyResource } from './pictures';
 
 /** Where a unit square goes for each Exif orientation, as a matrix on the upright unit square. */
 const TURNS: Readonly<Record<number, readonly [number, number, number, number, number, number]>> = {
@@ -33,16 +33,18 @@ function orientationOf(bytes: Uint8Array): number {
 	}
 }
 
-/** The page as a PDF, or `undefined` when the bytes are not a PNG, JPEG or GIF picture. */
-export function picturePage(
+/** The page as a PDF, or `undefined` for unsupported pictures. */
+export async function picturePage(
 	writer: PdfWriter,
 	bytes: Uint8Array,
 	options: EmailPdfOptions,
-): Uint8Array | undefined {
-	const raster = bytes[0] === 0x89 || bytes[0] === 0xff || bytes[0] === 0x47;
+): Promise<Uint8Array | undefined> {
+	// A JPEG is copied as it is, so a photo may be larger than one that is decoded.
 	const resource =
-		raster && // A JPEG is copied into the page as it is, so a photo may be larger than one that is decoded.
-		(writer.pdfPictureResource(bytes, { allowLarge: bytes[0] === 0xff }) ?? gifResource(bytes));
+		isBmpOrTiff(bytes) || bytes[0] === 0x47
+			? await legacyResource(bytes)
+			: (bytes[0] === 0x89 || bytes[0] === 0xff) &&
+				writer.pdfPictureResource(bytes, { allowLarge: bytes[0] === 0xff });
 	if (!resource) return undefined;
 	const { width, height, margin } = pageSize(options);
 	const turn = TURNS[orientationOf(bytes)];

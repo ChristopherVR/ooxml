@@ -8,6 +8,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P2** E-mail PDF export prints supported BMP pictures and the first image of a TIFF
+      from `cid:` and `data:` in the body or as an appended attachment page. Damaged inline
+      files stay listed. `email/pdf-bitmap.test.ts` reads back the PDF pixels and checks the
+      attachment list and separate pages. RTF `\dibitmap` remains open.
+
 - [x] **P1** Spelling and grammar are marked while people type, with a host's proofing services
       (`customization.proofing` with `asYouType`), in Word and in PowerPoint's five viewers: a wavy
       line for spelling and a double line for grammar, a menu of suggestions by right-click or
@@ -1902,6 +1907,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/windows.spec.ts`.
 
 ## Word
+
+- [x] **P2** Word PDF export decodes Adam7 PNGs and supported 32-bit floating-point TIFFs
+      without a host decoder. `docx/pdf-export/export-pdf-graphics.test.ts` checks grayscale
+      pixel values for both; `drawingml/raster-decode.test.ts` checks Adam7 palette and alpha.
 
 - [x] **P2** Word PDFs write the selectable space between a generated heading number and its text in
       the label's own run as Word does (`docx/pdf-export/export-pdf-label-tab.test.ts`). Limit:
