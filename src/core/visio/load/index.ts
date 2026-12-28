@@ -4,6 +4,7 @@ import type { VisioDocument } from '../model';
 import type { LegacyVsdEdit } from './vsd-copy';
 import type { ParseLegacyVsdOptions } from '../legacy';
 export type { LegacyVsdEdit };
+export { defaultXmlHeapBytes } from '../heap-limit';
 
 /** Export a separate VSD copy, preserving opaque streams including macros. */
 export async function saveLegacyVsdCopy(

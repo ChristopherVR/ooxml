@@ -37,7 +37,29 @@ export type CancellableParser = ((
 /** What a parse worker receives: the package, or the package and the pages to read. */
 export type ParseWorkerRequest =
 	| ArrayBuffer
-	| { bytes: ArrayBuffer; pages?: string[]; limits?: Partial<VisioPackageLimits> };
+	| {
+			bytes: ArrayBuffer;
+			pages?: string[];
+			limits?: Partial<VisioPackageLimits>;
+			/** The heap the read may count on, where the browser tells its pages (`workerHeapLimit`). */
+			heapLimit?: number;
+	  };
+/** The 4 GiB in which Chromium keeps the heap of a page and those of its workers together. */
+const SHARED_HEAP = 4096 * 1024 * 1024;
+/**
+ * The heap a worker of this page has: a worker gets the page's limit, which Chromium tells only the
+ * page, and what the page left of the space they share. Undefined where nothing is told.
+ */
+export function workerHeapLimit(
+	memory = (globalThis.performance as Performance & { memory?: Partial<Record<string, number>> })
+		?.memory,
+): number | undefined {
+	const limit = Math.min(
+		memory?.jsHeapSizeLimit ?? NaN,
+		SHARED_HEAP - (memory?.usedJSHeapSize ?? 0),
+	);
+	return limit > 0 ? limit : undefined;
+}
 export interface WorkerLike {
 	onmessage: ((event: MessageEvent) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
@@ -122,12 +144,14 @@ export function createWorkerParser(factory?: WorkerFactory, timeoutMs = 15_000):
 			try {
 				const copy =
 					bytes instanceof Uint8Array ? Uint8Array.from(bytes) : new Uint8Array(bytes.slice(0));
+				const heapLimit = workerHeapLimit();
 				const request =
-					pages || limits
+					pages || limits || heapLimit
 						? {
 								bytes: copy.buffer,
 								...(pages && { pages: [...pages] }),
 								...(limits && { limits }),
+								...(heapLimit && { heapLimit }),
 							}
 						: copy.buffer;
 				worker.postMessage(request, [copy.buffer]);

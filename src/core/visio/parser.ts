@@ -94,6 +94,11 @@ export interface ParseVsdxOptions {
 	 * read without it gives.
 	 */
 	documentCache?: VisioDocumentCache;
+	/**
+	 * The memory budget edits of this drawing have where it is below the one of this read
+	 * (`limits.maxXmlHeapBytes`): `edit-size-limit` goes by the lower of the two.
+	 */
+	editXmlHeapBytes?: number;
 }
 
 function option(value: number | undefined, fallback: number): number {
@@ -501,7 +506,10 @@ export async function parseVsdxWithSheets(
 		: editSizeRefusal(
 				pkg.xmlHeap,
 				editCells,
-				options.limits?.maxXmlHeapBytes ?? DEFAULTS.maxXmlHeapBytes,
+				Math.min(
+					options.limits?.maxXmlHeapBytes ?? DEFAULTS.maxXmlHeapBytes,
+					options.editXmlHeapBytes ?? Infinity,
+				),
 			);
 	try {
 		if (!only) comments.push(...(await readVisioComments(pkg, documentPart, report)));
