@@ -84,6 +84,13 @@ export function allCommands(): Command[] {
 }
 
 /**
+ * The page's tab registry keeps these and their callbacks, so they are made outside every editor:
+ * a bundler that inlines `commandTabs` into `installCommands` would otherwise close them over the
+ * editor, which then lives on after its removal.
+ */
+const BUILT_IN_TABS = /* @__PURE__ */ commandTabs();
+
+/**
  * Registers the commands, dialogs and ribbon tabs on `ctx`. Returns a disposer for the listeners
  * it adds (the format painter).
  */
@@ -91,7 +98,7 @@ export function installCommands(ctx: EditorContext): () => void {
 	registerSheetIcons();
 	ctx.commands.registerAll(allCommands());
 	registerDialogs(ctx);
-	registerRibbonTabs(commandTabs());
+	registerRibbonTabs(BUILT_IN_TABS);
 	return installFormatPainter(ctx);
 }
 
