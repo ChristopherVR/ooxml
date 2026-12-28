@@ -44,7 +44,7 @@
 		"test:browser:building-blocks": "playwright test --config native-blocks.playwright.config.ts"
 	},
 	"dependencies": {
-		"emf-converter": "5.1.1",
+		"emf-converter": "5.1.2",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
 	},

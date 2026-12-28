@@ -42,7 +42,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"emf-converter": "^5.1.1",
+		"emf-converter": "^5.1.2",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
 		"visio-core": "^2.3.0"
