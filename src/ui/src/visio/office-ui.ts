@@ -30,6 +30,7 @@ const VISIO_ICONS: Readonly<Record<string, string>> = {
 	visioSizePosition: 'M7 7h10v10H7ZM7 2.5h10M7 1.5v2M17 1.5v2M2.5 7v10M1.5 7h2M1.5 17h2',
 	visioEllipse: 'M2.5 10a7.5 5.5 0 1 0 15 0 7.5 5.5 0 1 0-15 0',
 	visioFreeform: 'M2.5 15c1.5-6 4-9 6-6.5s1.5 6 4 5.5 3-6 5-9.5',
+	visioOperations: 'M2.5 2.5h10v5h5v10h-10v-5h-5ZM7.5 12.5v-5h5M12.5 7.5v5h-5',
 	visioArc: 'M3 16.5A13.5 13.5 0 0 1 16.5 3',
 };
 

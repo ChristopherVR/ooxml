@@ -6574,6 +6574,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       result, without a warning, or refused the edit. A master with two named handles no longer stops
       every edit of its page. Evidence: `src/core/visio/formula-cell-names.test.ts`.
 
+- [x] **P2** Developer > Operations has Union, Combine, Fragment, Intersect, Subtract, Join, Trim and
+      Offset, with circles, ellipses, arcs, Beziers, rounded corners, turned and flipped shapes and
+      groups. Evidence: `src/core/visio/edit-operation.test.ts`,
+      `src/core/visio/__fixtures__/operations-native.md`,
+      `scripts/office/visio/record-visio-operations.ps1`: on 25 pages 197 of the 200 results have the
+      outlines that Visio 16 makes, counting those that Visio empties and we refuse; two are offsets of
+      ellipses within 0.001 inch, one is hidden geometry that we do not offset. Visio resizes our
+      results to the same outlines as its own.
+
+- [x] **P2** Developer > Behavior shows and changes eleven settings of a shape or group. Evidence:
+      `src/core/visio/edit-shape-design.test.ts`, `scripts/office/visio/record-visio-behavior.ps1`:
+      Visio 16 reads every value set here on a stencil shape, a group and a shape in a group, and what
+      we show where nothing is set is what Visio holds.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

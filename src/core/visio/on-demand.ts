@@ -22,7 +22,12 @@ export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './ed
 export { applySheetRowEdit } from './edit-sheet-row';
 export { deleteVisioPage } from './edit-page-delete';
 export { setVisioPageDecoration } from './edit-page-decoration';
-export { applyShapeName, applyShapeProtection, applyShapeSpecial } from './edit-shape-design-write';
+export {
+	applyShapeBehavior,
+	applyShapeName,
+	applyShapeProtection,
+	applyShapeSpecial,
+} from './edit-shape-design-write';
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
 export { editInRuns } from './edit-delete-runs';

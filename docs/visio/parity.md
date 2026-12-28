@@ -91,12 +91,30 @@ reason. The editing commands here follow the locks on size, position, rotation, 
 deletion. **From selection** takes effect once **Developer > Protect Document** covers shapes
 (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
 
+**Developer > Behavior** shows the settings of
+[Visio's Behavior dialog](https://support.microsoft.com/en-us/visio/behavior-dialog-box) that have a
+cell of their own: handles, alignment box, printing, resizing in a group, and for a group its
+selection, data display, text, snapping and dropping. Only changed settings are written, and a guarded
+one is refused. This viewer follows printing, resizing in a group and the display of group data; the
+others are saved for Visio. The double-click and placement pages are not offered.
+
 **Protect Document** stores the four settings Visio keeps with the drawing. With **Shapes**, a shape
 protected from selection cannot be selected with the pointer, the keyboard, Select All or the host's
 `selectShape`. With **Backgrounds**, commands that change or delete a background page are refused;
 with **Master shapes**, so is Edit Master. **Styles** is stored for Visio, as there are no commands
 here that change a style. The setting has no password and encrypts nothing: anyone can turn it off,
 and `editVsdx` and the automation tools do not follow it (`edit-document-protection.test.ts`).
+
+## Operations
+
+**Developer > Operations** makes new shapes from the outlines of the selected ones: Union, Combine,
+Fragment, Intersect, Subtract, Join, Trim and Offset. As in Visio, the result has the look of the
+shape selected first, each member of a group counts as a shape of its own, and
+outlines set to have no fill do not take part in Union, Intersect and Subtract. Results were compared with Visio 16 on 25 pages
+(`edit-operation.test.ts`, `__fixtures__/operations-native.md`). Different on purpose: where Visio
+would leave nothing, the shapes stay and the reason is shown; an offset that has no room is refused;
+geometry that is not shown is not offset. Pictures are refused, and so are outlines too complex or too close to
+each other to be sure of the result. A curve that meets another line at a corner cannot be offset.
 
 ## Edit Master in grouped shapes
 

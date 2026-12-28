@@ -522,10 +522,12 @@ export {
 	VISIO_SHAPE_NAME_LIMIT,
 	type VisioShapeDesignEdit,
 	type VisioShapeNameEdit,
+	type VisioShapeBehaviorEdit,
 	type VisioShapeProtectionEdit,
 	type VisioShapeSpecialEdit,
 } from './edit-shape-design';
 export type { VisioShapeLock } from './shape-locks';
+export { VISIO_BEHAVIOR_CELLS, VISIO_GROUP_BEHAVIORS, type VisioBehavior } from './shape-behavior';
 export type {
 	VisioShapeSheet,
 	VisioShapeSheetCell,

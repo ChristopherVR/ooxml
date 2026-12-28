@@ -1,6 +1,7 @@
 import type { VisioShapeSpecial } from './model';
 import { metadataText, target } from './edit-metadata-commands';
 import { fail } from './package-common';
+import { VISIO_BEHAVIOR_CELLS, VISIO_BEHAVIORS, type VisioBehavior } from './shape-behavior';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS, type VisioShapeLock } from './shape-locks';
 
 /** The longest name Visio's Shape Name dialog takes. */
@@ -29,7 +30,18 @@ export interface VisioShapeSpecialEdit extends VisioShapeSpecial {
 	pageId: string;
 	shapeId: string;
 }
+/**
+ * Developer > Behavior: how the shape is shown and reacts while it is worked with, as the number of
+ * each cell (`VISIO_BEHAVIOR_CELLS`); those left out stay as they are.
+ */
+export interface VisioShapeBehaviorEdit {
+	type: 'set-shape-behavior';
+	pageId: string;
+	shapeId: string;
+	behavior: Partial<Record<VisioBehavior, number>>;
+}
 export type VisioShapeDesignEdit =
+	| VisioShapeBehaviorEdit
 	| VisioShapeNameEdit
 	| VisioShapeProtectionEdit
 	| VisioShapeSpecialEdit;
@@ -37,6 +49,7 @@ export type VisioShapeDesignEdit =
 export const isVisioShapeDesignEdit = (edit: { type: string }): edit is VisioShapeDesignEdit =>
 	edit.type === 'set-shape-name' ||
 	edit.type === 'set-shape-protection' ||
+	edit.type === 'set-shape-behavior' ||
 	edit.type === 'set-shape-special';
 
 /**
@@ -63,6 +76,23 @@ export function snapshotShapeDesignEdit(edit: VisioShapeDesignEdit): VisioShapeD
 		if (Object.keys(result).length === 3)
 			fail('INVALID_EDIT', 'The shape information changes nothing.');
 		return result;
+	}
+	if (edit.type === 'set-shape-behavior') {
+		if (!edit.behavior || typeof edit.behavior !== 'object')
+			fail('INVALID_EDIT', 'Shape behavior needs the settings to change.');
+		const behavior: VisioShapeBehaviorEdit['behavior'] = {};
+		for (const [name, value] of Object.entries(edit.behavior)) {
+			const setting = VISIO_BEHAVIORS.find((item) => item === name);
+			if (
+				!setting ||
+				!Number.isInteger(value) ||
+				value < 0 ||
+				value > VISIO_BEHAVIOR_CELLS[setting][2]
+			)
+				fail('INVALID_EDIT', 'Unknown shape behavior setting.');
+			behavior[setting!] = value;
+		}
+		return { type: 'set-shape-behavior', ...ids, behavior };
 	}
 	const locks: VisioShapeProtectionEdit['locks'] = {};
 	if (!edit.locks || typeof edit.locks !== 'object')

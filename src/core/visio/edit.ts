@@ -1144,20 +1144,17 @@ async function runTransaction(
 			dirty.set(path, root);
 		} else if (isVisioShapeDesignEdit(command)) {
 			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
-			const { applyShapeName, applyShapeProtection, applyShapeSpecial } = await loadOnDemand();
+			const { applyShapeBehavior, applyShapeName, applyShapeProtection, applyShapeSpecial } =
+				await loadOnDemand();
 			if (command.type === 'set-shape-name') {
 				if (applyShapeName(roots, command, check)) dirty.set(path, root);
 			} else if (command.type === 'set-shape-special') {
 				if (await applyShapeSpecial(roots, command, masterTemplate(pkg), check))
 					dirty.set(path, root);
 			} else
-				for (const pageId of await applyShapeProtection(
-					roots,
-					document!,
-					command,
-					masterTemplate(pkg),
-					check,
-				))
+				for (const pageId of command.type === 'set-shape-behavior'
+					? await applyShapeBehavior(roots, document!, command, masterTemplate(pkg), check)
+					: await applyShapeProtection(roots, document!, command, masterTemplate(pkg), check))
 					dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (command.type === 'reorder-shape') {
 			const views = await instanceOrderViews(

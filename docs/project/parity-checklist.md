@@ -2630,10 +2630,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       Rows of the geometry, text and layer sections are not added, a connection point is deleted with
       its tool, and a handle or scratch row only when it is the last. Tracing looks inside the sheet
       shown. Style sheets and masters are shown and not changed, with the cells they store only. The
-      Developer tab has no Code, Controls, Behavior or Operations commands. Protect Document (Developer) stops selection of the shapes locked against it and changes
-      to background pages and masters in the viewer; there are no commands that change styles for it
-      to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
+      Developer tab has no Code, Controls or Add-Ins groups. Protect Document (Developer)
+      stops selection of the shapes locked against it and changes to background pages and masters in
+      the viewer; there are no commands that change styles for it to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).
+
+- [ ] **P2** Operations (Developer) refuse a shape with a picture, and outlines that are too complex or
+      too close to each other to be sure of the result; Offset also refuses a curve that meets another
+      line at a corner and a distance that leaves no room for an edge. Offset beside an ellipse is
+      within 0.001 inch of Visio's line, and a single arc that Trim cuts off is no 1-D shape. Update
+      Alignment Box, Reverse Ends and Fit Curve are not offered. Of the Behavior dialog the viewer
+      itself follows printing, resizing in a group and the display of group data; handles, the
+      alignment box, group selection, snapping and dropping into groups are only saved for Visio. Its
+      double-click and placement pages and the 1-D or 2-D choice are not offered.
 
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and
       Ctrl+U format the selected characters, and alignment, indents and bullets the paragraphs they
