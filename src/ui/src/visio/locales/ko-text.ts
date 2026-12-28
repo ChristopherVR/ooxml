@@ -140,6 +140,8 @@ export const koText: Readonly<Record<string, string>> = {
 		'이 {size}KB 드로잉을 편집하려면 {limit}MB를 초과하는 메모리가 필요하며, 이는 같은 크기의 드로잉에 필요한 것보다 훨씬 많습니다.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 페이지에 약 {cells}개의 ShapeSheet 셀이 있어 편집에서 추적할 수 있는 {limit}개를 초과합니다.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 한 페이지에 셰이프가 {shapes}개 있어 편집할 수 있는 {limit}개를 초과합니다.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 편집에는 {limit}MB를 초과하는 메모리가 필요합니다.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':

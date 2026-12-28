@@ -181,6 +181,7 @@ describe('edit refusals', () => {
 				'Edit rejected: This drawing would need more than 600 MB of memory to edit, more than this viewer allows.',
 				'Edit rejected: This 48 KB drawing would need more than 756 MB of memory to edit, far more than drawings of its size need.',
 				'This drawing is too large to edit here: its pages hold about 260000 ShapeSheet cells, more than the 100000 an edit can follow. It opens read-only.',
+				'This drawing is too large to edit here: a page has 21000 shapes, more than the 20000 that can be edited. It opens read-only.',
 				'This drawing is too large to edit here: an edit would need more than 480 MB of memory. It opens read-only.',
 			]) {
 				const translated = translateRibbonText(locale, message);

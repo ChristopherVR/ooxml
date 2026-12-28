@@ -1,3 +1,4 @@
+import { fixture, shape } from '../../../core/visio/test-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createVsdx, parseVsdx, type VisioDocument } from 'ooxml-core/visio';
 import { ViewerController } from './controller';
@@ -118,5 +119,21 @@ describe('unified legacy parser dispatch', () => {
 		const noOp = worker.postMessage.mock.lastCall?.[0];
 		expect(noOp).toMatchObject({ ok: true, keepAlive: true, changedParts: [] });
 		expect(noOp.document).toBe(edited.document);
+
+		// A large drawing leaves its memory to the next edit: the worker is not kept for it.
+		const large = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${Array.from({ length: 5001 }, (_, at) => shape(String(at + 1), '')).join('')}</Shapes>`,
+				},
+			],
+		});
+		await worker.onmessage!(
+			new MessageEvent<EditWorkerRequest>('message', {
+				data: { kind: 'edit', bytes: Uint8Array.from(large).buffer, edits: [] },
+			}),
+		);
+		expect(worker.postMessage.mock.lastCall?.[0]).toMatchObject({ ok: true, keepAlive: false });
 	});
 });

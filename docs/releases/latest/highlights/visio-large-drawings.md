@@ -10,11 +10,12 @@ rectangles was on screen in about seven seconds on our test computer, one of 28,
 Browsers that do not tell a page how much memory it has, such as Firefox and Safari, still stop at
 about 10,000 ordinary shapes.
 
-Much larger drawings can be edited too: a flowchart of 12,000 shapes with glued connectors, or a page
-of 28,000 plain text shapes, where about 6,000 was the most before. Moving a shape, typing or
-changing a colour on such a page took three to five seconds on our test computer. Larger drawings
-open to read only, and say why. In the largest that can be edited, changing the order of shapes or
-grouping them can still be refused for its size; the drawing then stays as it was.
+Much larger drawings can be edited too: a flowchart of 12,000 shapes with glued connectors, where
+about 4,800 was the most before, or a page of 20,000 plain text shapes, where it was about 8,300.
+Moving a shape, typing or changing a colour on such a page took two to four seconds on our test
+computer, and the browser tab up to 3 GB of memory. Larger drawings open to read only, and say why.
+In the largest that can be edited, changing the order of shapes or grouping them can still be
+refused for its size; the drawing then stays as it was.
 
 WebKit, the engine of Safari, no longer spends most of its time on each redraw of a large page: a
 flowchart of 12,000 simple shapes that took 14 seconds to open in it now takes under four.

@@ -129,6 +129,8 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'编辑此 {size} KB 的绘图需要超过 {limit} MB 内存，远超同等大小的绘图所需。',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'此绘图太大，无法在此编辑：其页面包含约 {cells} 个 ShapeSheet 单元格，超过编辑可跟踪的 {limit} 个。',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'此绘图太大，无法在此编辑：某一页有 {shapes} 个形状，超过可编辑的 {limit} 个。',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'此绘图太大，无法在此编辑：编辑需要超过 {limit} MB 内存。',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':

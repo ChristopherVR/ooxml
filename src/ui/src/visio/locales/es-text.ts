@@ -138,6 +138,8 @@ export const esText: Readonly<Record<string, string>> = {
 		'Este dibujo de {size} KB necesitaría más de {limit} MB de memoria para editarse, mucho más de lo que necesitan los dibujos de su tamaño.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'Este dibujo es demasiado grande para editarlo aquí: sus páginas contienen unas {cells} celdas de ShapeSheet, más de las {limit} que puede seguir una edición.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'Este dibujo es demasiado grande para editarlo aquí: una página tiene {shapes} formas, más de las {limit} que se pueden editar.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'Este dibujo es demasiado grande para editarlo aquí: una edición necesitaría más de {limit} MB de memoria.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':

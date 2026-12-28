@@ -145,6 +145,8 @@ export const jaText: Readonly<Record<string, string>> = {
 		'この {size} KB の図面を編集するには {limit} MB を超えるメモリが必要で、同じサイズの図面に必要な量を大幅に超えています。',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'この図面は大きすぎてここでは編集できません。ページには約 {cells} 個の ShapeSheet セルがあり、編集で追跡できる {limit} 個を超えています。',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'この図面は大きすぎてここでは編集できません。1 つのページに {shapes} 個の図形があり、編集できる {limit} 個を超えています。',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'この図面は大きすぎてここでは編集できません。編集には {limit} MB を超えるメモリが必要です。',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':

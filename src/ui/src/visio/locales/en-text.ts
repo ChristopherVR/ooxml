@@ -135,6 +135,8 @@ export const enText: Readonly<Record<string, string>> = {
 		'This {size} KB drawing would need more than {limit} MB of memory to edit, far more than drawings of its size need.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
