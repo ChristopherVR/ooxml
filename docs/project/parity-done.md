@@ -6550,6 +6550,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       255, 6 on average), `pattern-parts-native.test.ts` in `ooxml-ui` and `e2e/visio/solids-native.spec.ts` with
       `pattern-parts-native.vsdx`, recorded by `record-visio-pattern-parts.ps1`; limits in `custom-pattern-limits.test.ts`.
 
+- [x] **P2** Rounded corners of any Visio outline: triangles, diamonds, stars, outlines with holes or several parts, arcs,
+      ellipses, polylines and NURBS (before: only rectangles and connectors at right angles, the rest stayed sharp with a
+      notice), with the radii Visio 16 gives corners that have too little room. Rows before an infinite line are not
+      painted, a periodic NURBS after a line goes on from it, NURBS whose knots or weights do not fit are a straight
+      line, and edges that lie on each other have no glow without a line. Evidence: `outlines-native.test.ts` (97 shapes:
+      every arc of Visio's own SVG export within 0.002 in, and the fill of its PNG on 9 by 9 places each),
+      `outlines-glow-native.test.ts` in `ooxml-ui`, with `outlines-native.vsdx`, recorded by
+      `record-visio-outlines.ps1`; hostile outlines in `rounded-corners.test.ts` and `single-edges.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

@@ -73,6 +73,22 @@ describe('Visio InfiniteLine geometry', () => {
 		expect(paths).toEqual([{ path: 'M 0 2 L 10 2', fill: false, stroke: false }]);
 	});
 
+	it('forgets the rows before it, and goes on from its far end, as Visio 16 does', () => {
+		const at = (index: number, type: string, x: number, y: number) =>
+			row(index, type, cell('X', x) + cell('Y', y));
+		const line = infiniteLine(4, 2, 5, 2).replace('IX="1"', 'IX="3"');
+		const before = at(1, 'MoveTo', 0, 0) + at(2, 'LineTo', 3, 3);
+		expect(infiniteLines(before + line).paths).toEqual(infiniteLines(line).paths);
+		// Only the last of two is left.
+		expect(infiniteLines(infiniteLine(1, 1, 2, 5) + line).paths).toEqual(infiniteLines(line).paths);
+		const after = at(4, 'LineTo', 1, 5) + at(5, 'LineTo', 1, 0);
+		expect(infiniteLines(before + line + after).paths).toEqual([
+			{ path: 'M 4 2 L 0 2 L 1 5 L 1 0', fill: true, stroke: false },
+			{ path: 'M 10 2 L 0 2 L 1 5 L 1 0', fill: false, stroke: true },
+		]);
+		expect(infiniteLines(cell('NoFill', 1) + line + after).paths).toHaveLength(1);
+	});
+
 	it('reports the line as unsupported when no page frame is available', () => {
 		const { paths, warnings } = infiniteLines(infiniteLine(0, 0, 1, 1), null);
 		expect(paths).toEqual([]);

@@ -113,10 +113,11 @@ describe('periodic Visio NURBS evaluation', () => {
 			{ x: 1, y: 2, weight: 1 },
 		];
 		const { start, vertices } = assertMatchesOracle(controls, [0, 1, 2, 3], 1, 60);
-		expect(start).toEqual([0, 0]);
+		// Visio 16 starts at the last control point (`outlines-native.vsdx`).
+		expect(start).toEqual([1, 2]);
 		expect(vertices).toContainEqual([2, 0]);
-		expect(vertices).toContainEqual([1, 2]);
-		expect(vertices.at(-1)).toEqual([0, 0]);
+		expect(vertices).toContainEqual([0, 0]);
+		expect(vertices.at(-1)).toEqual([1, 2]);
 	});
 
 	it('evaluates a degree-2 periodic triangle tangent to edge midpoints with C1 seam continuity', () => {
@@ -126,8 +127,9 @@ describe('periodic Visio NURBS evaluation', () => {
 			{ x: 1, y: 2, weight: 1 },
 		];
 		const { start, vertices } = assertMatchesOracle(controls, [0, 1, 2, 3], 2, 120);
-		expect(start[0]).toBeCloseTo(1, 12);
-		expect(start[1]).toBeCloseTo(0, 12);
+		// Between the last two control points.
+		expect(start[0]).toBeCloseTo(1.5, 12);
+		expect(start[1]).toBeCloseTo(1, 12);
 		// Tangent entering the seam matches tangent leaving the seam.
 		const first = vertices[0]!;
 		const beforeEnd = vertices.at(-2)!;
@@ -165,9 +167,9 @@ describe('periodic Visio NURBS evaluation', () => {
 			{ x: 0, y: 2, weight: 1 },
 		];
 		const { start, vertices } = assertMatchesOracle(controls, [0, 1, 2, 3, 4], 3, 200);
-		// At u = 3: (1/6)P0 + (4/6)P1 + (1/6)P2 = (5/3, 1/3).
+		// At the first knot: (1/6)P1 + (4/6)P2 + (1/6)P3 = (5/3, 5/3).
 		expect(start[0]).toBeCloseTo(5 / 3, 12);
-		expect(start[1]).toBeCloseTo(1 / 3, 12);
+		expect(start[1]).toBeCloseTo(5 / 3, 12);
 		// Seam tangent continuity.
 		const first = vertices[0]!;
 		const beforeEnd = vertices.at(-2)!;
@@ -266,7 +268,7 @@ describe('periodic Visio NURBS evaluation', () => {
 		}
 	});
 
-	it('still rejects invalid periodic knot vectors (repeated end, excessive internal multiplicity)', () => {
+	it('rejects a repeated last knot, and draws a line for knots that rise too little or fall', () => {
 		const controls: NurbsControl[] = [
 			{ x: 0, y: 0, weight: 1 },
 			{ x: 1, y: 1, weight: 1 },
@@ -276,9 +278,9 @@ describe('periodic Visio NURBS evaluation', () => {
 		// Repeated last knot
 		expect(sample(controls, [0, 0.25, 0.5, 1, 1], 2).path).toBeUndefined();
 		// Internal knot multiplicity 3 > degree 2
-		expect(sample(controls, [0, 0.5, 0.5, 0.5, 1], 2).path).toBeUndefined();
+		expect(sample(controls, [0, 0.5, 0.5, 0.5, 1], 2).path).toBe('L 1 -1');
 		// Descending knot
-		expect(sample(controls, [0, 0.6, 0.4, 0.8, 1], 2).path).toBeUndefined();
+		expect(sample(controls, [0, 0.6, 0.4, 0.8, 1], 2).path).toBe('L 1 -1');
 	});
 
 	it('does not regress clamped NURBS open path format and exact endpoints', () => {

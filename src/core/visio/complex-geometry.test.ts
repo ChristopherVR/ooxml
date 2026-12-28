@@ -161,18 +161,25 @@ describe('bounded literal Visio complex geometry', () => {
 		['NURBS(1,26,1,1,1,1,0,1)', {}],
 		['NURBS(1,2.5,1,1,1,1,0,1)', {}],
 		['NURBS(1,3,1,1,1,1,0,1)', {}],
-		['NURBS(0,2,1,1,1,1,0,1)', {}],
-		['NURBS(1,2,1,1,1,1,.5,1)', {}],
-		['NURBS(1,2,1,1,1,1,0,0)', {}],
-		['NURBS(1,2,1,1,1,1,0,-1)', {}],
-		[quadratic, { B: 0 }],
 		[quadratic, { D: 'NaN' }],
 		[quadratic, { A: 1 }],
-		[quadratic, { A: -1 }],
 	] as const)('rejects invalid NURBS parameters: %s %j', (formula, values) => {
 		const result = run('NURBSTo', formula, { values });
 		expect(result.path).toBeUndefined();
 		expect(result.consumed).toBe(0);
+	});
+	it.each([
+		['NURBS(0,2,1,1,1,1,0,1)', {}],
+		['NURBS(1,2,1,1,1,1,.5,1)', {}],
+		['NURBS(1,2,1,1,1,1,0,0)', {}],
+		['NURBS(1,2,1,1,1,1,0,-1)', {}],
+		['NURBS(1,3,1,1)', {}],
+		[quadratic, { B: 0 }],
+		[quadratic, { A: -1 }],
+	] as const)('draws a line to the end as Visio 16 does: %s %j', (formula, values) => {
+		const result = run('NURBSTo', formula, { values });
+		expect(result.path).toBe('L 2 0');
+		expect(result.consumed).toBe(1);
 	});
 	it('evaluates periodic NURBS into a closed loop with approximation diagnostic', () => {
 		const result = run('NURBSTo', 'NURBS(1,2,1,1,1,1,.25,1)', { values: { A: 0.75 } });

@@ -104,6 +104,8 @@ export function geometryRow(
 	consume: () => void,
 	consumeWork: (units: number) => void = () => {},
 	polylines?: PolylineBudget,
+	/** Whether a line or curve ends where this row starts, and not a MoveTo. */
+	joined = false,
 ): string | undefined {
 	if (row.type !== 'PolylineTo' && row.type !== 'PolyLineTo' && row.type !== 'NURBSTo') return;
 	const values = literalData(row, report, polylines);
@@ -125,6 +127,11 @@ export function geometryRow(
 	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
 	const offset = polyline ? 2 : 4,
 		stride = polyline ? 2 : 4;
+	if (!polyline && values.length === offset) {
+		// Two control points: Visio 16 draws a straight line whatever the degree.
+		consume();
+		return command(end);
+	}
 	if (values.length < offset + stride || (values.length - offset) % stride)
 		return invalid('Malformed literal geometry argument count');
 	const count = (values.length - offset) / stride;
@@ -163,5 +170,14 @@ export function geometryRow(
 	}
 	controls.push({ ...end, weight: read('B') });
 	knots.push(read('A'), values[0]!);
-	return normalizedNurbs(controls, knots, degree, report, consume, 'NURBSTo', consumeWork);
+	return normalizedNurbs(
+		controls,
+		knots,
+		degree,
+		report,
+		consume,
+		'NURBSTo',
+		consumeWork,
+		joined ? controls[0] : undefined,
+	);
 }

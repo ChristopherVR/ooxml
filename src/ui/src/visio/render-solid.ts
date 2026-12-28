@@ -75,7 +75,7 @@ export function drawSolid(
 	context: { solids: SolidBudget; warnings: Set<string>; defs: SVGDefsElement },
 ): DrawnSolid | undefined {
 	const { solids: budget, warnings, defs } = context;
-	if ((shape.style.bevel || solid?.projection.perspective) && !visioSolidsReady()) {
+	if ((shape.style.bevel || shape.style.glow || solid) && !visioSolidsReady()) {
 		(outer as SVGGElement).dataset.solidPending = '';
 		void loadSolidPainter().catch(() => undefined);
 	}

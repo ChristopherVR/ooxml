@@ -1,5 +1,9 @@
 # Bounded open connector rounding
 
+> Since 2026-12-29 every outline is rounded, not only the ones admitted below: the rules measured for other
+> angles, curves, several parts and closed outlines are in `src/core/visio/__fixtures__/outlines-native.md`, and the code is
+> `src/core/visio/rounded-corners.ts`. The order of the corners described here is part of those rules.
+
 ## Primary semantics
 
 Microsoft's [Rounding cell reference](https://learn.microsoft.com/en-us/office/client-developer/visio/rounding-cell-line-format-section)

@@ -3,8 +3,17 @@ import { parseXml } from '../xml/index';
 import { geometryPaths } from './geometry';
 import { readSheet } from './sheet';
 import { parseVsdx } from './index';
-import { roundedOrthogonalPath, type RectanglePoint as Point } from './rounded-geometry';
+import { roundCorners } from './rounded-corners';
 import { cell, fixture, row, section, shape, xml } from './test-fixtures';
+type Point = readonly [number, number];
+/** An outline of straight lines through the points, rounded. */
+const roundedLines = (points: readonly Point[], radius: number) =>
+	roundCorners(
+		points.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`),
+		radius,
+		(x, y) => `${x} ${y}`,
+		new Set(),
+	);
 const rows = (points: readonly Point[], relative = false) =>
 	points
 		.map((p, i) =>
@@ -85,27 +94,22 @@ describe('bounded open orthogonal rounding', () => {
 			[0, 0],
 			[2, 0],
 			[1, 0],
-			[1, 1],
-		],
-		[
 			[0, 0],
-			[2, 1e-10],
-			[2, 1],
 		],
 		[
 			[0, 0],
 			[2, 0],
 			[4, 0],
 		],
-	] as Point[][])(
-		'leaves duplicates, reversals, diagonals and straight paths diagnosed: %j',
+	] as unknown as Point[][])(
+		'leaves repeated points, reversals and straight paths: %j',
 		(...points) => {
 			const content = source(points as Point[]);
 			expect(parse(content).paths).toEqual(parse(content, 0).paths);
-			expect(parse(content).warnings).toContain('unsupported-corner-rounding');
+			expect(parse(content).warnings).toEqual([]);
 		},
 	);
-	it('preserves curved and multi-subpath sections independently', () => {
+	it('rounds the corners at an arc, and those before a part that only starts', () => {
 		const curve = section(
 			'Geometry',
 			rows(chain.slice(0, 2)) + row(3, 'ArcTo', cell('X', 2) + cell('Y', 1) + cell('A', 0.2)),
@@ -117,9 +121,8 @@ describe('bounded open orthogonal rounding', () => {
 			2,
 		);
 		const result = parse(source(chain) + curve + multi);
-		expect(result.paths[0]!.path).toContain(' A ');
-		expect(result.paths.slice(1)).toEqual(parse(curve + multi, 0).paths);
-		expect(result.warnings).toHaveLength(2);
+		expect(result.paths.map(({ path }) => path.match(/A 0.25 0.25/g)?.length)).toEqual([2, 1, 2]);
+		expect(result.warnings).toEqual([]);
 	});
 	it('does not round defaulted, nonfinite, subprecision or overflowing coordinates', () => {
 		const missing = source(chain).replace('<Cell N="X" V="0"/>', '');
@@ -144,7 +147,7 @@ describe('bounded open orthogonal rounding', () => {
 				[2e20, 1e20],
 			],
 		] as Point[][])
-			expect(roundedOrthogonalPath(points, 0.25, (x, y) => `${x} ${y}`)).toBeUndefined();
+			expect(roundedLines(points, 0.25)).toBeUndefined();
 		expect(parse(source(chain), 1e-12).warnings).toContain('unsupported-corner-rounding');
 	});
 	it('preserves analytic tangent/radius/sweep invariants under reflection, reversal and translation', () => {
@@ -161,7 +164,7 @@ describe('bounded open orthogonal rounding', () => {
 			];
 			points = points.map(([x, y]) => [x * sx + seed, y * sy - seed]);
 			if (seed % 5) points.reverse();
-			const result = roundedOrthogonalPath(points, radius, (x, y) => `${x} ${y}`)!;
+			const result = roundedLines(points, radius)!;
 			const commands = result.path.match(/[MLA] [^MLA]+/g)!;
 			expect(commands[0]!.trim()).toBe(`M ${points[0]!.join(' ')}`);
 			expect(commands.at(-1)!.trim()).toBe(`L ${points.at(-1)!.join(' ')}`);

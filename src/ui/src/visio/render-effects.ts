@@ -2,6 +2,7 @@ import { visioArrowPlacement, type VisioMatrix, type VisioShape } from 'ooxml-co
 import {
 	bluntLineEnds,
 	closedOutline,
+	visioSingleEdges,
 	joinVisioBoxes,
 	moveVisioBox,
 	padVisioBox,
@@ -158,8 +159,16 @@ export function glowOutlines(
 		// Visio's glow goes round the whole fill, also where an open or dashed outline has no line.
 		const apart = stroked && (outline !== d || !!dash);
 		if (fill) {
+			const rule = path.getAttribute('fill-rule') ?? 'nonzero';
+			// A line shows on edges that have the same fill on both sides, and so does its glow.
+			const edges =
+				rule === 'evenodd' && (apart || !stroked) ? visioSingleEdges(outline) : undefined;
 			const area = add(outline, true, apart ? 0 : width);
-			area.setAttribute('fill-rule', path.getAttribute('fill-rule') ?? 'nonzero');
+			area.setAttribute('fill-rule', rule);
+			if (edges !== undefined) {
+				area.setAttribute('stroke', 'none');
+				if (edges) add(edges, false, 0);
+			}
 		}
 		if (!fill || apart) {
 			const line = add(d, false, width, undefined, blunt ? 'butt' : 'round');

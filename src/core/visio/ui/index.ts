@@ -52,6 +52,8 @@ export {
 	loadVisioSolids,
 	visioConvergence,
 	visioSolidBudget,
+	visioPatternIn3d,
+	visioSingleEdges,
 	visioSolidParts,
 	visioSolidsReady,
 	type SolidBudget,

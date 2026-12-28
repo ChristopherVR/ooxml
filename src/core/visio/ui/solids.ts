@@ -2,13 +2,17 @@ import type { VisioDocument, VisioPage, VisioShape } from '../model';
 import { loadOnDemand } from '../load-on-demand';
 import type { SolidRender } from '../scene-3d';
 import type { ConvergingCell, SolidBudget, SolidParts } from '../relief';
+import type { LaidPaint } from '../pattern-in-3d';
 import type { VisioBox } from './path-box';
 
 export type { SolidBudget, SolidLayer, SolidParts, SolidPath } from '../relief';
 
-type Draw = typeof import('../relief');
-let draw: Pick<Draw, 'convergingCells' | 'solidParts'> | undefined;
-/** Loads what works out bevels, lights and depths, which few drawings have. */
+type Draw = Pick<
+	typeof import('../on-demand'),
+	'convergingCells' | 'layPattern' | 'singleEdges' | 'solidParts'
+>;
+let draw: Draw | undefined;
+/** Loads what works out bevels, lights, depths and glows, which few drawings have. */
 export const loadVisioSolids = async (): Promise<void> => {
 	draw ??= await loadOnDemand();
 };
@@ -18,10 +22,20 @@ const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;
 const countSolids = (shapes: readonly VisioShape[]): number =>
 	shapes.reduce((sum, shape) => sum + Number(isSolid(shape)) + countSolids(shape.children), 0);
 const needsSolids = (shape: VisioShape): boolean =>
-	isSolid(shape) || !!shape.style.rotation3d?.perspective || shape.children.some(needsSolids);
+	isSolid(shape) ||
+	!!shape.style.rotation3d ||
+	!!shape.style.glow ||
+	shape.children.some(needsSolids);
 /** Whether any page has a shape that needs `loadVisioSolids`. */
 export const hasVisioSolids = (document: VisioDocument): boolean =>
 	document.pages.some((page) => page.shapes.some(needsSolids));
+
+/** Where the paints of a pattern lie in 3-D (`layPattern`). */
+export const visioPatternIn3d = (
+	...args: Parameters<Draw['layPattern']>
+): LaidPaint[] | undefined => draw?.layPattern(...args);
+/** The edges of a fill that glow (`singleEdges`): undefined for all of them, or before they load. */
+export const visioSingleEdges = (path: string): string | undefined => draw?.singleEdges(path);
 
 /** The points worked out for the bevels of a page, four to a pixel: some seconds the first time. */
 const MAX_PLACES = 16_000_000;

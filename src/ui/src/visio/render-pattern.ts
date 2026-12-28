@@ -1,20 +1,11 @@
 import {
 	projectPathData,
-	type Projection,
 	type VisioGeometry,
 	type VisioMatrix,
 	type VisioPatternPaint,
 	type VisioStyle,
 } from 'ooxml-core/visio';
-import {
-	invertVisioTransform,
-	planeMatrix,
-	readVisioTransform,
-	VISIO_IDENTITY_TRANSFORM,
-	visioPathBox,
-	type SolidRender,
-	type VisioLineContext,
-} from 'ooxml-core/visio/ui';
+import { visioPatternIn3d, type SolidRender, type VisioLineContext } from 'ooxml-core/visio/ui';
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
 import type { RenderResources } from './render-resources';
@@ -63,35 +54,20 @@ const drawPaints = (
 		return node;
 	});
 
-/** The most characters of clips that the repeats of one fill may have of their own. */
-const MAX_CLIPS = 500_000;
-/**
- * Lays the paints of a pattern on a shape in 3-D. A perspective moves each point of a plain outline; a
- * gradient, a hatch or a picture, of which each repeat has its own, takes the matrix that is right at
- * its middle.
- */
+/** Lays the paints of a pattern on a shape in 3-D, and tells what to clip each of them to. */
 function layOn(
 	nodes: readonly SVGPathElement[],
 	paints: readonly VisioPatternPaint[],
 	solid: SolidRender | undefined,
-): void {
-	if (!solid) return;
-	const { projection } = solid;
-	for (const [index, node] of nodes.entries()) {
-		const { style, path } = paints[index]!;
-		const flat = projection.perspective && !style.fillGradient && !style.fillPattern;
-		const moved = flat && projectPathData(node.getAttribute('d')!, projection);
-		if (moved) {
-			node.setAttribute('d', moved);
-			continue;
-		}
-		const box = projection.perspective ? visioPathBox(path, VISIO_IDENTITY_TRANSFORM) : undefined;
-		const [left, bottom, right, top] = box ?? [0, 0, 0, 0];
-		node.setAttribute(
-			'transform',
-			matrix(planeMatrix({ width: left + right, height: bottom + top }, solid)),
-		);
-	}
+	clipped?: string,
+): string[] {
+	const drawn = nodes.map((node) => node.getAttribute('d')!);
+	const laid = (solid && visioPatternIn3d(paints, drawn, solid, clipped)) || [];
+	return laid.map(({ path, matrix: place, clip }, index) => {
+		if (path) nodes[index]!.setAttribute('d', path);
+		if (place) nodes[index]!.setAttribute('transform', matrix(place));
+		return clip;
+	});
 }
 
 /**
@@ -124,25 +100,9 @@ export function drawFillPattern(
 	};
 	const shown = (solid && projectPathData(clipped, solid.projection)) || clipped;
 	const paths = drawPaints(paints, context, world);
-	layOn(paths, paints, solid);
-	const each = solid?.projection.perspective && shown.length * paths.length < MAX_CLIPS;
-	/** The matrix of a node moves its clip as well, and with a perspective only roughly to its place. */
-	const under = (node: SVGPathElement): string => {
-		if (!node.hasAttribute('transform')) return shown;
-		const back = each && invertVisioTransform(readVisioTransform(node.getAttribute('transform')));
-		if (!back) return clipped;
-		const { projection } = solid!;
-		const point: Projection['point'] = (...at) => {
-			const { x, y } = projection.point(...at);
-			return {
-				x: back[0] * x + back[2] * y + back[4],
-				y: back[1] * x + back[3] * y + back[5],
-			};
-		};
-		return projectPathData(clipped, { ...projection, point }) ?? clipped;
-	};
+	const areas = layOn(paths, paints, solid, clipped);
 	for (const [index, node] of paths.entries()) {
-		const area = under(node);
+		const area = areas[index] ?? shown;
 		node.setAttribute('clip-path', `url(#${clipTo(area)})`);
 		note(node, { fills: index ? '' : area });
 	}

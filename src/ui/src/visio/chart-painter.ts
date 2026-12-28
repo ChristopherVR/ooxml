@@ -1,5 +1,5 @@
-// Visio draws an embedded chart with the shared chart engine, and works out bevels, lights and depths
-// point by point. A drawing with neither never downloads either. Drawing is synchronous, so what it
+// Visio draws an embedded chart with the shared chart engine, and works out bevels, lights, depths
+// and glows point by point. A drawing with neither never downloads either. Drawing is synchronous, so what it
 // needs is loaded ahead of it: the controller waits for `prepareVisioCharts` between parsing a drawing
 // and showing it, and Insert > Chart loads the painter with its dialogs. What is drawn before that (a
 // collaborator, a paste, a preset or `setDocument` brought it in) shows a labelled frame or the flat
@@ -31,7 +31,7 @@ function once(load: () => Promise<void>): () => Promise<void> {
 export const loadVisioChartPainter = once(async () => {
 	painter = (await import('ooxml-core/chart')).renderChartSvg;
 });
-/** Loads what draws bevels, lights and depths. */
+/** Loads what draws bevels, lights, depths and glows. */
 export const loadSolidPainter = once(loadVisioSolids);
 
 /** The chart painter once it has loaded, else undefined (and the load is started). */

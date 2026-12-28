@@ -2381,12 +2381,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       past 200 effects with pictures or text on a page the rest are simplified: the glow of a picture
       follows its box, that of text is uneven, and a blurred reflection stays sharp, with a notice.
 
-- [ ] **P3** Outlines of Visio shapes that still differ from Visio 16 (`fill-closed-parts-native.md`,
-      `hole-effects-native.md`): corner rounding is left out, with a notice, on a section of several
-      parts, where Visio rounds each; a section with an infinite line between other rows loses what
-      comes before it in Visio and not here; a periodic NURBS after other lines is closed here and
-      open in Visio; NURBS knots that decrease by more than rounding leave the section out, where
-      Visio draws a straight line; edges that lie on each other take a glow, which Visio leaves out;
+- [ ] **P3** Outlines of Visio shapes that still differ from Visio 16 (`outlines-native.md`,
+      `hole-effects-native.md`): with a `Rounding` near the size of a NURBS, Visio can choose another arc
+      at its end; the start of a periodic NURBS that is not cubic or has weights is sampled in other steps
+      after a line; a NURBS with as many control points as its degree is left out, with a notice, where Visio
+      draws a closed curve; an arc right after an infinite line is a straight line here;
       a hole in a solid has no inner walls
       past 1,000 edges or 4,000 pieces between crossings in a shape, or once a page has compared 250
       million pairs of edges, with a notice. A solid that takes the solids of a page past 50,000 paths

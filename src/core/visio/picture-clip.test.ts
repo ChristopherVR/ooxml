@@ -94,11 +94,11 @@ describe('ClippingPath of a picture', () => {
 		expect(clip(named + section('Geometry', unusable))).toEqual(refused);
 	});
 
-	it('says when it clips with sharp corners, and ignores an unusable Rounding', () => {
+	it('rounds its corners, and ignores an unusable Rounding', () => {
 		const named = cell('ClippingPath', 'Geometry1.Path');
 		expect(clip(named + cell('Rounding', 0.2) + triangle())).toEqual({
-			path: TRIANGLE,
-			codes: ['unsupported-corner-rounding'],
+			path: expect.stringMatching(/^M 0 0 L \S+ 0 A 0.2 0.2 0 0 1 \S+ \S+ L 1 1$/),
+			codes: [],
 		});
 		expect(clip(named + cell('Rounding', 'Themed') + triangle())).toEqual({
 			path: TRIANGLE,
