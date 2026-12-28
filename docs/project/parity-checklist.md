@@ -2642,8 +2642,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and
       Ctrl+U format the selected characters, and alignment, indents and bullets the paragraphs they
       are in (`edit-formatting-range.test.ts`); with no selected characters a character command
-      formats the text typed next (`viewer-inline-text.test.ts`). The editor itself is still a plain
-      text area, so different formatting inside one text shows once the edit ends. A stencil part
+      formats the text typed next (`viewer-inline-text.test.ts`). The editor shows the formats
+      (`e2e/visio/formatted-text-editing.spec.ts`, Chromium): not the character scale, and a text of
+      more than 10,000 formats is edited plain. Pasting takes the text without its formats. Not checked
+      in Firefox, with a screen reader or with a real input method; in WebKit the arrow keys in
+      vertical text are not. A stencil part
       whose formatting comes from another part is refused (typed text is then saved without its format,
       and says so), and so is an edit that would move a row whose number a formula reads.
 

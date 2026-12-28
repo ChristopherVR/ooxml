@@ -2514,7 +2514,8 @@ in (`viewer-text-dialog-range.test.ts`). With no text selected, Bold, Italic,
 Underline, Strikethrough, font, size and colour on the ribbon (and Ctrl+B, Ctrl+I
 and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
 point, moving it drops them, and they are saved with the text as one undo step
-(`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
+(`viewer-inline-text.test.ts`). The text is edited in its own formats since 2026-12-29
+(`e2e/visio/formatted-text-editing.spec.ts`); the character scale shows once the edit ends. The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough, overline and the bullet font are drawn but not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by

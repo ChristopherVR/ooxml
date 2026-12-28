@@ -6538,6 +6538,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scripts/office/visio/record-visio-partial-formats.ps1`: Visio 16 reads the same formats in all 17
       texts edited here and in Visio, and exports the same pixels.
 
+- [x] **P2** The text of a Visio shape shows its fonts, sizes, colours, styles, alignment, bullets and
+      tabs while it is edited, in place of a plain text area, and a format chosen on the ribbon shows at
+      once. Selecting, undo, copy, cut and paste, composed text and vertical text work, and a text of
+      400 paragraphs takes a letter in about 11 ms (median of 30, was 76 ms before the last change of
+      this work). What is shown is what is saved, by the same rules (`visioDraftShape`). Evidence:
+      `e2e/visio/formatted-text-editing.spec.ts` (Chromium), `src/ui/src/visio/formatted-text.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared
