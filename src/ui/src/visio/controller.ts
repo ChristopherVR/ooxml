@@ -1210,6 +1210,7 @@ export class ViewerController {
 	 * open document; anything else, or a merge that cannot match a whole read, reads the whole
 	 * package.
 	 */
+	/** The drawing with a change of others, checked: its pages alone where they fit the one shown. */
 	async #parseRemote(
 		bytes: Uint8Array,
 		change: RemoteSourceChange | undefined,
@@ -1221,13 +1222,20 @@ export class ViewerController {
 			try {
 				const partial = await pages(Uint8Array.from(bytes), change.pages);
 				const merged = mergeVisioPages(previous, partial, change.pages);
-				if (merged) return merged;
+				if (merged) {
+					// Each page read alone has the limits of a whole drawing, so together they may pass
+					// them. A whole read leaves something out then.
+					assertViewableDocument(merged);
+					return merged;
+				}
 			} catch (cause) {
 				// A cancelled read stays cancelled; any other failure is retried on the whole package.
 				if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
 			}
 		}
-		return parser(Uint8Array.from(bytes));
+		const document = await parser(Uint8Array.from(bytes));
+		assertViewableDocument(document);
+		return document;
 	}
 	#renames: PlaceInVersion | undefined;
 	/** While a version with the changes of others is shown: where a page or shape is in it. */
@@ -1262,7 +1270,6 @@ export class ViewerController {
 			throw new Error('Open a .vsdx file before showing a version of it.');
 		const place = await version.read(async (pages, parser) => {
 			const document = await this.#parseRemote(version.bytes, pages && { pages }, parser);
-			assertViewableDocument(document);
 			markValidatedDocument(document);
 			if (document.format !== 'vsdx') throw new Error('A version cannot change the source format.');
 			void prepareVisioCharts(document)?.catch(() => undefined);
@@ -1588,7 +1595,7 @@ export class ViewerController {
 			}
 			assertCurrent();
 			const restored = recorded;
-			assertViewableDocument(document);
+			if (kind !== 'remote') assertViewableDocument(document);
 			markValidatedDocument(document);
 			if (document.format !== 'vsdx')
 				throw new Error('A VSDX edit or history operation cannot change the source format.');

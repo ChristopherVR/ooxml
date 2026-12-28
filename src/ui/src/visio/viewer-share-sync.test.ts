@@ -222,6 +222,17 @@ describe('the controller falls back to a whole read', () => {
 		expect(controller.state.error).toBeNull();
 	});
 
+	it('reads everything when the drawing with the pages passes a limit', async () => {
+		const { controller, full, partial, edited } = await loaded();
+		const pages = await parseVsdx(edited, { pages: ['5'] });
+		// As when the pictures of this page and those of the others are too much together.
+		pages.pages[0]!.shapes[0]!.name = 'n'.repeat(5000);
+		partial.mockResolvedValueOnce(pages);
+		await controller.applyRemoteSource(edited, { pages: ['5'] });
+		expect(full).toHaveBeenCalledTimes(1);
+		expect(controller.state.document).toEqual(await parseVsdx(edited));
+	});
+
 	it('keeps a cancelled read cancelled', async () => {
 		const { controller, full, partial, edited } = await loaded();
 		partial.mockRejectedValueOnce(new DOMException('cancelled', 'AbortError'));
