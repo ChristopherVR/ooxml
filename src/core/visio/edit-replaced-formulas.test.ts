@@ -222,16 +222,21 @@ describe('a plain edit of a cell that holds a formula', () => {
 			expect((await read(bytes, '1', name)).formula).toBe(formula);
 		},
 	);
-	it('keeps a handle resize whose size meets its limit at the anchor', async () => {
+	// A corner puts the pin where the full size would, a side where the size it gets does
+	// (recorded in `edit-limits-native.json`).
+	it.each([
+		['side', { ...resize, height: 1, anchor: { x: 0, y: 0.5 } }, 3.5],
+		['corner', { ...resize, anchor: { x: 0, y: 0 } }, 4],
+	])('places the pin of a %s resize whose size meets its limit', async (_, edit, pinX) => {
 		const bytes = await page(
 			shape('1', sheet({ Width: 'BOUND(2 IN,0,FALSE,0 IN,3 IN)', LocPinX: 'Width*0.5' })),
 		);
-		const saved = await editVsdx(bytes, [{ ...resize, anchor: { x: 0, y: 0 } } as VisioEdit]);
+		const saved = await editVsdx(bytes, [edit as VisioEdit]);
 		expect(await read(saved.bytes, '1', 'Width')).toEqual({
 			value: 3,
 			formula: 'BOUND(4IN,0,FALSE,0 IN,3 IN)',
 		});
-		expect((await read(saved.bytes, '1', 'PinX')).value).toBe(3.5);
+		expect((await read(saved.bytes, '1', 'PinX')).value).toBe(pinX);
 		expect((await read(saved.bytes, '1', 'LocPinX')).value).toBe(1.5);
 	});
 	it('lets limits hold the pin away from the anchor of a handle resize, as Visio does', async () => {
