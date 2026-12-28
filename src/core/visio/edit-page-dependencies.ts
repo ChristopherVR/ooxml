@@ -3,7 +3,7 @@ import { editableVisioPageRoots } from './edit-page-roots';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { analyzeVisioFormula, parseVisioFormula, type VisioFormulaReference } from './formula';
 import { unquotedVisioFormula } from './formula-source';
-import { spellsOutItsCells } from './edit-formatting-lookups';
+import { redirectsToItsCells } from './edit-formatting-lookups';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
 import { visioGlueTriggerTarget, visioPointGlueTarget } from './edit-connector-glue';
@@ -129,10 +129,7 @@ function readPageCells(
 				dynamic =
 					analysis.dynamic &&
 					// `SETATREF(cell)` reads the cell it names, which is among the references.
-					!(
-						analysis.dynamicCalls.every((call) => /^SETATREF(EXPR|EVAL)?$/.test(call)) &&
-						spellsOutItsCells(parseVisioFormula(formula, { qualified: true }))
-					) &&
+					!redirectsToItsCells(parseVisioFormula(formula, { qualified: true })) &&
 					!(
 						/^visio\/masters\//i.test(path) &&
 						analysis.dynamicCalls.every((call) => NAMES_WHAT_IT_READS.has(call)) &&

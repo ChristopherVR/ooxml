@@ -29,6 +29,15 @@ export const namesCell = (source: string, cells: ReadonlySet<string>): boolean =
 	formulaNames(source).some((token) => cells.has(canonicalCell(token)));
 
 /**
+ * Whether the only dynamic calls of a formula are redirects to cells it spells out. `SETATREF(cell)`
+ * reads the cell it names, on the sheet it names, so the references of such a formula say it all: the
+ * same formula on a copy of the shape is about the copy.
+ */
+export const redirectsToItsCells = (formula: VisioFormulaAst): boolean =>
+	analyzeVisioFormula(formula).dynamicCalls.every((call) => /^SETATREF(EXPR|EVAL)?$/.test(call)) &&
+	spellsOutItsCells(formula);
+
+/**
  * Whether every cell a dynamic formula reads or writes is spelled out in it, even when the sheet
  * is not: diagram lookups, `DEPENDSON(cell)`, `SETATREF(cell)` and
  * `SETF(GetRef(cell), value)`. Formatting moves no

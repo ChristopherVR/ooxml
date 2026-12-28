@@ -6414,7 +6414,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `edit-replaced-format-formulas.test.ts`; Visio 16 opened the drawings edited here and read back
       the recorded formulas and values, apart from the spelling of a unit (0.0416 in for 3 pt) and a
       constant local pin after a handle resize, where Visio writes `Width*0.3333` and this editor
-      keeps the pin centered.
+      keeps the pin centered. Copies of such a shape, on the same page or another, do not stand in the
+      way of formatting one of them, and two values that go to one cell leave the later one in all
+      (`scripts/office/visio/record-visio-shared-targets.ps1`, `edit-shared-targets.test.ts`).
 
 - [x] **P3** Picture Format > Format Picture sets Brightness, Contrast, Gamma, Transparency, Blur, Sharpen
       and Denoise of a Visio picture, as one edit and one undo step, with Reset. A value takes the place of
