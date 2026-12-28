@@ -344,7 +344,11 @@ function drawOwn(
 	const turned = rotation3dWrapper(shape, solid);
 	if (turned) {
 		outer.append(turned);
-		Object.assign(context.drawn.get(shape)!, { turned, bounds: solid?.bounds });
+		Object.assign(context.drawn.get(shape)!, {
+			turned,
+			bounds: solid?.bounds,
+			plane: (solid ? flatContent(shape, solid) : turned).getAttribute('transform'),
+		});
 	}
 	const group = turned ?? outer;
 	// With projected outlines, text and pictures sit in a parallel-projected container.

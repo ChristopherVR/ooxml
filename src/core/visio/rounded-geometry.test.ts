@@ -118,57 +118,21 @@ describe('bounded cached rectangle rounding', () => {
 			if (radius === 1e-12) expect(result.warnings).toContain('unsupported-corner-rounding');
 		},
 	);
-	it.each(
-		(
-			[
-				[
-					[0, 0],
-					[4, 0],
-					[3, 2],
-					[0, 2],
-					[0, 0],
-				],
-				[
-					[0, 0],
-					[4, 1e-10],
-					[4, 2],
-					[0, 2],
-					[0, 0],
-				],
-				[
-					[0, 0],
-					[4, 0],
-					[4, 0],
-					[0, 2],
-					[0, 0],
-				],
-				[
-					[0, 0],
-					[2, 0],
-					[4, 0],
-					[4, 2],
-					[0, 0],
-				],
-			] as Point[][]
-		).map((points) => ({ points })),
-	)('leaves diagonal, zero-length and nonrectangular paths unchanged', ({ points }) => {
-		const source = section('Geometry', rows(points));
+	it('leaves a corner on a repeated vertex sharp and rounds the others', () => {
+		const [a, b, c, d] = ccw as [Point, Point, Point, Point];
+		const { paths, warnings } = parse(section('Geometry', rows([a, b, b, c, d, a])), 0.3);
+		expect(paths[0]!.path).toContain('L 4 0 L 4 0 L 4 1.7 A 0.3 0.3');
+		expect(paths[0]!.path.match(/A 0.3 0.3 /g)).toHaveLength(3);
+		expect(warnings).toEqual([]);
+	});
+	it('does not round curves', () => {
+		const source = section(
+			'Geometry',
+			rows([ccw[0]!, ccw[1]!]) + row(3, 'ArcTo', cell('X', 4) + cell('Y', 2) + cell('A', 0.5)),
+		);
 		const result = parse(source, 0.3);
 		expect(result.paths).toEqual(parse(source, 0).paths);
 		expect(result.warnings).toContain('unsupported-corner-rounding');
-	});
-	it('does not replace curved or multiple-subpath geometry with a rounded rectangle', () => {
-		for (const source of [
-			section(
-				'Geometry',
-				rows([ccw[0]!, ccw[1]!]) + row(3, 'ArcTo', cell('X', 4) + cell('Y', 2) + cell('A', 0.5)),
-			),
-			section('Geometry', rows([...ccw, ccw[0]!]) + row(6, 'MoveTo', cell('X', 5) + cell('Y', 5))),
-		]) {
-			const result = parse(source, 0.3);
-			expect(result.paths).toEqual(parse(source, 0).paths);
-			expect(result.warnings).toContain('unsupported-corner-rounding');
-		}
 	});
 	it('preserves fill/stroke switches and skips hidden/deleted sections', () => {
 		const result = parse(
@@ -186,11 +150,7 @@ describe('bounded cached rectangle rounding', () => {
 			rect() +
 			section(
 				'Geometry',
-				rows([
-					[0, 0],
-					[4, 1],
-					[4, 2],
-				]),
+				rows([ccw[0]!, ccw[1]!]) + row(3, 'ArcTo', cell('X', 4) + cell('Y', 2) + cell('A', 0.5)),
 				1,
 			);
 		const result = parse(source, 0.3);

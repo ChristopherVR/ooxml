@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roundedOrthogonalPath, type RectanglePoint as Point } from './rounded-geometry';
+import { roundedLinePath, type RectanglePoint as Point } from './rounded-geometry';
 import { geometryPaths } from './geometry';
 import { readSheet } from './sheet';
 import { parseXml } from '../xml/index';
@@ -112,7 +112,7 @@ describe('native-observed ordered connector clamping', () => {
 			[-1, -1],
 		]) {
 			const transformed = points.map(([x, y]) => [x * sx! + 3, y * sy! - 7] as const);
-			const rounded = roundedOrthogonalPath(transformed, 0.25, serialize)!;
+			const rounded = roundedLinePath(transformed, 0.25, serialize)!;
 			const arcs = [
 				...rounded.path.matchAll(/A ([\d.]+) ([\d.]+) 0 0 ([01]) ([\d.-]+) ([\d.-]+)/g),
 			];
@@ -175,7 +175,7 @@ describe('native-observed ordered connector clamping', () => {
 	});
 	it('declines a clamped arc below serialization precision', () => {
 		expect(
-			roundedOrthogonalPath(
+			roundedLinePath(
 				[
 					[0, 0],
 					[1e-10, 0],
