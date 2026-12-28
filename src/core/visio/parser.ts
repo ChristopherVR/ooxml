@@ -528,6 +528,7 @@ export async function parseVsdxWithSheets(
 					options.limits?.maxXmlHeapBytes ?? DEFAULTS.maxXmlHeapBytes,
 					options.editXmlHeapBytes ?? Infinity,
 				),
+				options.limits?.maxRuntimeMs,
 			);
 	try {
 		if (!only) comments.push(...(await readVisioComments(pkg, documentPart, report)));

@@ -198,7 +198,7 @@ const sharedUtf8Decoder = new TextDecoder();
 
 /**
  * Internal variant of {@link prepareVisioPackageForEdit} that also returns the already-opened
- * `VisioPackage` (charged with `copies = 2`) when the package needs no preparation, so `editVsdx`
+ * `VisioPackage` (charged for `copies` of its parts) when the package needs no preparation, so `editVsdx`
  * can reuse it instead of opening the ZIP a second time.
  */
 export async function prepareVisioPackageForEditWithPackage(

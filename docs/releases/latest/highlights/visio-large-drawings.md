@@ -1,5 +1,5 @@
 ---
-title: Large drawings open
+title: Large drawings open and can be edited
 product: visio
 date: 2026-12-28
 ---
@@ -8,8 +8,17 @@ In Chrome, Edge and other Chromium browsers on a computer, a page of 28,000 shap
 one of 10,000 ordinary shapes could already be refused for its size. A page of 10,000 labelled
 rectangles was on screen in about seven seconds on our test computer, one of 28,000 in under twenty.
 Browsers that do not tell a page how much memory it has, such as Firefox and Safari, still stop at
-about 10,000 shapes.
+about 10,000 ordinary shapes.
 
-Most drawings this large open to read, not to edit. A page shows up to about 30,000 plain shapes,
-and only as many labels as the layout limit allows: some are already missing from a page of 8,000
-labelled shapes. The status bar now says so for as long as that page is on screen.
+Much larger drawings can be edited too: a flowchart of 12,000 shapes with glued connectors, or a page
+of 28,000 plain text shapes, where about 6,000 was the most before. Moving a shape, typing or
+changing a colour on such a page took three to five seconds on our test computer. Larger drawings
+open to read only, and say why. In the largest that can be edited, changing the order of shapes or
+grouping them can still be refused for its size; the drawing then stays as it was.
+
+WebKit, the engine of Safari, no longer spends most of its time on each redraw of a large page: a
+flowchart of 12,000 simple shapes that took 14 seconds to open in it now takes under four.
+
+A page shows up to about 30,000 plain shapes, and only as many labels as the layout limit allows:
+some are already missing from a page of 8,000 labelled shapes. The status bar now says so for as
+long as that page is on screen.

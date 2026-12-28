@@ -4,6 +4,7 @@ import { COMPRESSED_MEDIA, tryIndexZipArchive } from '../opc/zip-save';
 import { inspectZipHeaders } from '../opc/zip-headers';
 import JSZip from 'jszip';
 import { elements } from '../xml/index';
+import type { VisioEdit } from './edit-commands';
 import { VisioPackage } from './package';
 import { fail, decodePath, type VisioPackageLimits } from './package-common';
 import {
@@ -58,20 +59,46 @@ export function verifyPageRewrite(
 	return true;
 }
 
+/**
+ * Edits that change the parsed pages themselves. Where such an edit does copy them, it says so
+ * (`VisioPackage.chargeCopies`).
+ */
+const IN_PLACE: ReadonlySet<VisioEdit['type']> = new Set([
+	'move-shape',
+	'resize-shape',
+	'rotate-shape',
+	'flip-shape',
+	'delete-shape',
+	'move-line-endpoint',
+	'replace-plain-text',
+	'replace-text-ranges',
+	'format-shape',
+	'format-text',
+	'duplicate-shapes',
+	'create-rectangle',
+	'create-ellipse',
+	'create-line',
+	'create-text-box',
+]);
+/** How many copies of the parts these edits read are charged to their memory budget. */
+export const editCopies = (edits: readonly VisioEdit[]): 1 | 2 =>
+	edits.every(({ type }) => IN_PLACE.has(type)) ? 1 : 2;
+
 export async function openEditablePackage(
 	bytes: Uint8Array,
 	limits: VisioPackageLimits,
 	check: () => void,
 	stencil = false,
 	preopened?: VisioPackage,
+	/** An edit copies the parts it changes, so each part it reads is charged twice unless told. */
+	copies: 1 | 2 = 2,
 ): Promise<{
 	pkg: VisioPackage;
 	parts: Map<string, Uint8Array>;
 	pages: Map<string, string>;
 	mainType: string;
 }> {
-	// An edit copies the parts it changes, so each part it reads is charged twice.
-	const pkg = preopened ?? (await VisioPackage.open(bytes, limits, 2));
+	const pkg = preopened ?? (await VisioPackage.open(bytes, limits, copies));
 	const types = await pkg.readXml('[Content_Types].xml', 'Types');
 	if (types.namespaceURI !== 'http://schemas.openxmlformats.org/package/2006/content-types')
 		fail('INVALID_CONTENT_TYPES', 'Invalid content type namespace.');

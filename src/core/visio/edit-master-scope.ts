@@ -1,6 +1,7 @@
 import { geometryChangedCells, type VisioGeometryEdit } from './edit-commands';
 import type { VisioPackage } from './package';
 import { attribute, children } from './sheet';
+import { editMasterWork } from './memory-budget';
 import { related, indexedPart, visioXml } from './parts';
 import { fail } from './package-common';
 import { isPlannedMemberCell } from './edit-group-rotation';
@@ -34,6 +35,8 @@ interface Binding {
 	cells: Map<string, Source>;
 	inheritedCells: ReadonlyMap<string, Source>;
 	context: Map<string, Binding>;
+	/** No text field shows on the sheet, so its text follows no cell. */
+	textFieldFree?: boolean;
 }
 function problem(message: string): never {
 	return fail('EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY', message);
@@ -50,6 +53,16 @@ const TRANSFORM_CELLS = [
 	'FlipX',
 	'FlipY',
 ];
+function showsNoField({ instance, template, cells }: Binding): boolean {
+	const text = children(instance, 'Text')[0] ?? children(template, 'Text')[0];
+	return (
+		![...cells.keys()].some((key) => /^fields?\./i.test(key)) &&
+		(!text ||
+			!Array.from(text.getElementsByTagName('*')).some(
+				(node) => node.localName.toLowerCase() === 'fld',
+			))
+	);
+}
 const themeCell = /^(ColorSchemeIndex|EffectSchemeIndex|FontSchemeIndex|ThemeIndex|QuickStyle.*)$/i;
 /** Prove that effective cells of active master instances cannot depend on the edited local shapes.
  * Definitions remain untouched. Unsupported formulas and unresolved scopes remain refused.
@@ -90,7 +103,8 @@ export async function assertVisioMasterIndependence(
 	}
 	const loaded = new Map<string, Element>();
 	const bindings: Binding[] = [];
-	let buildWork = 100_000;
+	const budget = editMasterWork(roots.values());
+	let buildWork = budget;
 	const charge = () => {
 		check();
 		if (--buildWork < 0) problem('Master effective-cell construction budget exceeded.');
@@ -208,7 +222,7 @@ export async function assertVisioMasterIndependence(
 		if (alone)
 			for (const local of locals) isolated.add(JSON.stringify([pageId, attribute(local, 'ID')]));
 	}
-	const movePins = prepareMasterMovePins(roots, commands, bindings, check);
+	const movePins = prepareMasterMovePins(roots, commands, bindings, check, budget);
 	const changed = commands.flatMap((command) =>
 		geometryChangedCells(command).map((cell) => ({
 			pageId: command.pageId,
@@ -298,7 +312,7 @@ export async function assertVisioMasterIndependence(
 		}
 		return false;
 	};
-	let steps = 100_000;
+	let steps = budget;
 	const inspect = (binding: Binding, name: string): void => {
 		check();
 		if (--steps < 0) problem('Master dependency proof exceeded its cell budget.');
@@ -346,13 +360,7 @@ export async function assertVisioMasterIndependence(
 		} else {
 			const formula = executableCellFormula(attribute(source.node, 'F'));
 			if (formula && !inertDoubleClickFormula(attribute(source.node, 'N') ?? '', formula)) {
-				const text = children(binding.instance, 'Text')[0] ?? children(binding.template, 'Text')[0];
-				const textFieldFree =
-					![...binding.cells.keys()].some((key) => /^fields?\./i.test(key)) &&
-					(!text ||
-						!Array.from(text.getElementsByTagName('*')).some(
-							(node) => node.localName.toLowerCase() === 'fld',
-						));
+				const textFieldFree = (binding.textFieldFree ??= showsNoField(binding));
 				// A formula this proof cannot follow (menus, container lookups, add-on calls: every
 				// Visio stencil shape has some) still cannot read another page shape without naming
 				// its sheet, and within its own shape it must not name an edited cell.

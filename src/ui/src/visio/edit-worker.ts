@@ -20,6 +20,12 @@ async function useHostFonts(scope: DedicatedWorkerGlobalScope, fonts: WorkerFont
 	return fonts ? installBrowserTextMeasurer(fonts.advances) : undefined;
 }
 
+/**
+ * The shapes of a drawing this worker keeps for an edit that changes nothing. The model of a larger
+ * one would take memory the next edit needs, and the page has it already.
+ */
+const KEPT_SHAPES = 2000;
+
 export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	let last: { bytes: Uint8Array; document: VisioDocument } | undefined;
 	const documentCache: VisioDocumentCache = {};
@@ -55,7 +61,9 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			// none of their state lives past this result. The converted metafiles and bitmaps stay in
 			// the cache of the document, so the next edit does not convert them again.
 			const keepAlive = !data.fonts;
-			last = keepAlive ? { bytes: result.bytes.slice(), document } : undefined;
+			const shapes = document.pages.reduce((sum, page) => sum + page.shapes.length, 0);
+			last =
+				keepAlive && shapes <= KEPT_SHAPES ? { bytes: result.bytes.slice(), document } : undefined;
 			worker.postMessage({ ok: true, ...result, document, keepAlive }, [result.bytes.buffer]);
 		} catch (cause) {
 			worker.postMessage({

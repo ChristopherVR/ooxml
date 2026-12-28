@@ -2251,16 +2251,19 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 ### File format and model
 
-- [ ] **P2** Large drawings open to read, with limits Visio does not have (measured in Chromium on
-      2026-12-28 with generated pages). A drawing whose pages hold more than 100,000 ShapeSheet cells,
-      such as a page of 10,000 rectangles, opens read-only, because edits keep a budget of 480 MiB
-      (`edit-worker.ts`). A page draws at most 60,000 groups and paths, 30,000 plain shapes
-      (`render-svg.ts`), and lays out a limited amount of text (a page of 8,000
-      labelled shapes shows about 4,200 of its labels); the status bar says what is left out. SVG export and print refuse a
-      page whose SVG could pass 16 MB, already one of 2,000 formatted and labelled rectangles
-      (`export-svg.ts`). A page of 28,000 labelled shapes takes up to 20 seconds to open and about four to zoom,
-      on the main thread. Firefox and Safari report no heap limit, so they stop at about 10,000
-      shapes.
+- [ ] **P2** Large drawings open and can be edited, with limits Visio does not have (measured in
+      Chromium on 2026-12-28 with generated pages). A drawing with more than 320 MiB of XML or
+      400,000 ShapeSheet cells opens read-only (`memory-budget.ts`): about 12,000 shapes of a
+      flowchart with glued connectors, 6,800 rectangles as Visio saves them or 30,000 plain text
+      shapes. An edit at that size takes about five seconds, as the page is read, saved and drawn
+      again in full. Order, group, page, layer and data edits copy the pages and stop at about two
+      thirds of that size, and a text edit of a shape sized by its text at about half. A page draws
+      at most 60,000 groups and paths, 30,000 plain shapes (`render-svg.ts`), and lays out a limited
+      amount of text (a page of 8,000 labelled shapes shows about 4,200 of its labels); the status
+      bar says what is left out. SVG export and print refuse a page whose SVG could pass 16 MB,
+      already one of 2,000 formatted and labelled rectangles (`export-svg.ts`). A page of 28,000
+      labelled shapes takes up to 20 seconds to open and about four to zoom, on the main thread.
+      Firefox and Safari report no heap limit, so they stop at about 10,000 shapes.
 
 - [ ] **P1** Formulas that still stop an edit. A move or resize of an ordinary page shape replaces
       the formula of its pin or size as Visio does, stencil drawings with many instances no longer

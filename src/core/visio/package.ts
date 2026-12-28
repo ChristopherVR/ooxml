@@ -65,8 +65,8 @@ export class VisioPackage {
 		private readonly limits: VisioPackageLimits,
 		private readonly deadline: number,
 		inputBytes: number,
-		/** Copies of each part the reader may hold: an edit copies what it changes. */
-		private readonly copies: 1 | 2,
+		/** Copies of each part the reader is charged for: some edits copy the pages they change. */
+		private copies: 1 | 2,
 		private readonly parsePartXml: typeof parseXml | typeof parseReadOnlyXml,
 	) {
 		this.memory = operationMemory(limits, inputBytes);
@@ -131,6 +131,12 @@ export class VisioPackage {
 	releaseXml(): void {
 		this.memory.used -= this.xmlHeap * this.copies;
 		this.xmlHeap = 0;
+	}
+	/** Charges for a copy of every part, before an edit makes one it did not open the package for. */
+	chargeCopies(): void {
+		if (this.copies === 2) return;
+		this.memory.charge(this.xmlHeap);
+		this.copies = 2;
 	}
 	/** The time since this package was opened that counts towards its deadline. */
 	get ownMs(): number {

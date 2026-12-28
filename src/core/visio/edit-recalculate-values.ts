@@ -9,6 +9,7 @@ import {
 	type VisioFormulaValue,
 } from './formula';
 import { VisioFormulaError } from './formula';
+import type { VisioCellIndex } from './edit-cell-index';
 import { referenceKey } from './edit-recalculate-context';
 import { inheritedInput } from './edit-recalculate-inherited';
 import {
@@ -27,7 +28,7 @@ const isUnsupportedFormula = (error: unknown): boolean =>
 const savedCellErrors = new Set(['#DIM!', '#DIV/0!', '#VALUE!', '#REF!', '#NUM!', '#N/A']);
 
 /** Prove the indexed cell belongs to an ordinary local top-level shape. */
-function ordinaryLocalShape(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
+function ordinaryLocalShape(cells: VisioCellIndex, item: IndexedCell) {
 	if (!item.shapeId || item.unsafe) return undefined;
 	const node = cells.get(key({ ...item, cell: 'Width' }))?.node?.parentNode;
 	if (!node || node.nodeType !== 1) return undefined;
@@ -51,7 +52,7 @@ function ordinaryLocalShape(cells: ReadonlyMap<string, IndexedCell>, item: Index
 }
 
 // MS-VSDX Is1D checks the presence of 1D transform cells, not their values.
-function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
+function localOneDimensional(cells: VisioCellIndex, item: IndexedCell) {
 	const shape = ordinaryLocalShape(cells, item);
 	if (!shape) return undefined;
 	return ['BeginX', 'BeginY', 'EndX', 'EndY'].some(
@@ -61,14 +62,14 @@ function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: Inde
 
 /** Read-only bounded evaluation reused by cache recalculation and transform-source admission. */
 export function createVisioCellEvaluator(
-	cells: ReadonlyMap<string, IndexedCell>,
+	cells: VisioCellIndex,
 	options: VisioRecalculationOptions = {},
 	verifyCaches = false,
 ): (id: string) => VisioFormulaValue {
 	const active = new Set<string>(),
 		values = new Map<string, VisioFormulaValue>();
 	const context = options.context ?? indexContext(cells);
-	let steps = bound(options.maxSteps, 100_000);
+	let steps = bound(options.maxSteps, 1_000_000);
 	const maxDepth = bound(options.maxDepth, 64);
 	const evaluate = (id: string): VisioFormulaValue => {
 		options.check?.();

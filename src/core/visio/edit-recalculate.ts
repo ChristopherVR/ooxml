@@ -10,6 +10,7 @@ import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } 
 import { plainShapeText } from './edit-recalculate-text';
 import { VisioPackageError } from './package-common';
 import { namesOtherSheet, visioRecalculationContext } from './edit-recalculate-context';
+import type { VisioCellIndex } from './edit-cell-index';
 import { reachableRoots } from './edit-recalculate-reach';
 import {
 	indexCells,
@@ -17,7 +18,6 @@ import {
 	parseKey,
 	bound,
 	sameMeasure,
-	type IndexedCell,
 	type VisioCellKey,
 	type VisioRecalculationOptions,
 } from './edit-recalculate-index';
@@ -46,23 +46,17 @@ export function indexReachedCells(
 
 /** `seeds` and every cell whose formula names one of them, directly or through other cells. */
 export function dependentCells(
-	cells: ReadonlyMap<string, IndexedCell>,
+	cells: VisioCellIndex,
 	seeds: Iterable<string>,
 	options: VisioRecalculationOptions,
 ): Set<string> {
-	const reverse = new Map<string, string[]>();
-	for (const [id, item] of cells)
-		for (const dependency of item.dependencies) {
-			const next = reverse.get(dependency) ?? [];
-			next.push(id);
-			reverse.set(dependency, next);
-		}
+	const readers = cells.readers();
 	const affected = new Set(seeds);
-	const maxAffected = bound(options.maxAffectedCells, 10_000);
+	const maxAffected = bound(options.maxAffectedCells, 100_000);
 	// A set visits what is added to it while it is walked.
 	for (const id of affected) {
 		options.check?.();
-		for (const reader of reverse.get(id) ?? []) affected.add(reader);
+		for (const reader of readers(id)) affected.add(reader);
 		if (affected.size > maxAffected)
 			fail('LIMIT_FORMULA_AFFECTED', 'Affected ShapeSheet cell limit exceeded.');
 	}
@@ -79,7 +73,7 @@ export function recalculateVisioCells(
 	const seeds = changed.map(key);
 	// A formula that may read cells it does not name is reached by every edit on its page.
 	const editedPages = new Set(changed.map((cell) => cell.pageId));
-	for (const [id, item] of cells)
+	for (const [id, item] of cells.reading())
 		if (
 			(item.opaque &&
 				// A page that reads the edited set is treated like an edited page; a page that is only
@@ -203,7 +197,7 @@ export function assertVisioShapesUnreferenced(
 ): Element[] {
 	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const frozen: Element[] = [];
-	for (const cell of cells.values()) {
+	for (const cell of cells.reading().values()) {
 		options.check?.();
 		if (cell.opaque && removed.has(cell.pageId) && !removed.get(cell.pageId)!.has(cell.shapeId))
 			fail(

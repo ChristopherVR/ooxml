@@ -1,16 +1,12 @@
 import { textSizeFormula } from './edit-text-size-formula';
 import { isLocalForeignFrameShape } from './edit-foreign-frame';
-import { VISIO_NS, VISIO_LEGACY_NS, children, attribute } from './sheet';
+import { children, attribute } from './sheet';
 import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
 import { editMaxCells } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
 import { parseVisioFormula, analyzeVisioFormula, type VisioFormulaAst } from './formula';
-import {
-	executableCellFormula,
-	inertDoubleClickFormula,
-	shapeDataFormulaSection,
-} from './cell-formula';
+import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { isClassifiedVisioFunction } from './formula-analyze';
 import { literalShapeCategories } from './edit-recalculate-category';
 import { isNativeGlueCell } from './edit-connector-glue';
@@ -26,10 +22,8 @@ import {
 
 import {
 	bound,
-	cellUnit,
 	cellContexts,
 	isBooleanLiteral,
-	key,
 	type IndexedCell,
 	type VisioRecalculationOptions,
 } from './edit-recalculate-types';
@@ -45,7 +39,8 @@ export {
 	type VisioRecalculationOptions,
 } from './edit-recalculate-types';
 
-import { DEFAULT_SHAPE_CELLS, followStoredFormula } from './edit-recalculate-stored';
+import { VisioCellIndex, plainCell, type IndexedSheet, type NamedCell } from './edit-cell-index';
+import { followStoredFormula } from './edit-recalculate-stored';
 import { registerInheritedInputs } from './edit-recalculate-inherited';
 
 /**
@@ -64,11 +59,6 @@ function redirectedValue(node: VisioFormulaAst): VisioFormulaAst {
 	return { ...node, args: node.args.map(redirectedValue) };
 }
 
-const isVisioEl = (node: ChildNode): node is Element =>
-	node.nodeType === 1 &&
-	((node as Element).namespaceURI === VISIO_NS ||
-		(node as Element).namespaceURI === VISIO_LEGACY_NS);
-
 /** All local sheets participate, including sections, named rows, and static Sheet.ID references. */
 export function indexCells(
 	roots: ReadonlyMap<string, Element>,
@@ -76,22 +66,12 @@ export function indexCells(
 		/** A formatting preflight only needs formula refusals from its target page. */
 		formulaPageId?: string;
 	},
-) {
-	const cells = new Map<string, IndexedCell>();
+): VisioCellIndex {
 	const context = options.context ?? visioRecalculationContext(roots);
-	if (context) cellContexts.set(cells, context);
 	const stored = options.follow === true || options.storedSheets === true;
 	const maxCells = bound(options.maxCells, context?.maxCells ?? editMaxCells());
-	const add = (item: IndexedCell) => {
-		const id = key(item);
-		if (cells.has(id)) fail('EDIT_AMBIGUOUS_CELL', 'Duplicate local ShapeSheet cell.');
-		cells.set(id, item);
-		if (cells.size > maxCells)
-			fail(
-				'LIMIT_FORMULA_CELLS',
-				`This drawing is too large to edit: an edit follows at most ${maxCells} ShapeSheet cells.`,
-			);
-	};
+	const cells = new VisioCellIndex(maxCells);
+	if (context) cellContexts.set(cells, context);
 	for (const [pageId, root] of roots) {
 		if (root.hasAttribute('F'))
 			fail('EDIT_UNKNOWN_DEPENDENCY', 'Page root formula has unknown dependency scope.');
@@ -108,13 +88,7 @@ export function indexCells(
 				const from = attribute(connection, 'FromSheet');
 				if (from) connectors.add(from);
 			}
-		const sheets: {
-			node: Element;
-			shapeId: string;
-			unsafe: boolean;
-			inputOnly?: boolean;
-			stored?: 'pages' | 'document';
-		}[] = [];
+		const sheets: Omit<IndexedSheet, 'pageId'>[] = [];
 		const ids = new Set<string>();
 		const visit = (parent: Element, inherited: boolean, nested: boolean) => {
 			for (const container of children(parent, 'Shapes'))
@@ -189,25 +163,21 @@ export function indexCells(
 				!!sheet.shapeId &&
 				sheet.node.parentNode?.parentNode === root;
 			let categories: readonly string[] | null | undefined;
-			const addNode = (
-				node: Element,
-				cell: string,
-				relative = false,
-				deleted = false,
-				glue = false,
-			) => {
+			const glue = connectors.has(sheet.shapeId);
+			const entry: IndexedSheet = {
+				...sheet,
+				pageId,
+				localGroup: !!localGroup,
+				follow: options.follow === true,
+			};
+			// Only a cell with a formula can depend on another one; the index makes the rest on demand.
+			const read = (place: NamedCell): IndexedCell | undefined => {
+				const { node, cell } = place;
+				if (!node.hasAttribute('F')) return undefined;
 				indexedNodes.add(node);
-				const item: IndexedCell = {
-					pageId,
-					shapeId: sheet.shapeId,
-					cell,
-					node,
-					unsafe: sheet.unsafe || deleted,
-					...(localGroup && !deleted ? { localGroup: true as const } : {}),
-					dependencies: [],
-					unit: cellUnit(cell, relative),
-				};
 				const source = attribute(node, 'F');
+				if (!executableCellFormula(source)) return undefined;
+				const item = plainCell(entry, place);
 				// A named value of a stored sheet is recalculated and saved with its part; the page
 				// size and the other cells of those sheets are only read (see edit-page-size.ts).
 				const recalculated =
@@ -224,7 +194,7 @@ export function indexCells(
 					executableCellFormula(source) &&
 					!independentTextFieldFormula(node, source!) &&
 					!inertDoubleClickFormula(cell, source!) &&
-					!(glue && isNativeGlueCell(cell, source!)) &&
+					!(glue && node.parentNode === sheet.node && isNativeGlueCell(cell, source!)) &&
 					// A trigger only counts events of the sheet it names; an unglued connector keeps one
 					// (Visio's freshly dropped connector names its own sheet).
 					!(/^(BegTrigger|EndTrigger)$/.test(cell) && isNativeGlueCell(cell, source!))
@@ -332,81 +302,12 @@ export function indexCells(
 						followStoredFormula(item, source!, context, options.follow);
 					}
 				}
-				if (source === 'Inh') item.unsafe = true;
-				else if (options.follow && sheet.unsafe && !deleted && !item.refusal)
-					item.fixedInput = true;
-				add(item);
+				if (item.refusal) delete item.fixedInput;
+				return item;
 			};
-			const glue = connectors.has(sheet.shapeId);
-			for (let cur = sheet.node.firstChild; cur; cur = cur.nextSibling) {
-				if (!isVisioEl(cur)) continue;
-				if (cur.localName === 'Cell') {
-					addNode(cur, attribute(cur, 'N') ?? '', false, false, glue);
-				} else if (cur.localName === 'Section') {
-					// VSDX stores Shape Data as Property; ShapeSheet formulas address it as Prop.
-					const name = shapeDataFormulaSection(attribute(cur, 'N') ?? '');
-					const prefix =
-						name === 'Geometry' ? `Geometry${Number(attribute(cur, 'IX') ?? '0') + 1}` : name;
-					const delAttr = attribute(cur, 'Del');
-					const deleted = delAttr === '1' || delAttr === 'true';
-					const indexedRow =
-						name === 'Geometry' ||
-						name === 'Controls' ||
-						name === 'Scratch' ||
-						name === 'Connection';
-					const namedValueSection = name === 'User' || name === 'Prop';
-					for (let sCur = cur.firstChild; sCur; sCur = sCur.nextSibling) {
-						if (!isVisioEl(sCur)) continue;
-						if (sCur.localName === 'Cell') {
-							addNode(sCur, `${prefix}.${attribute(sCur, 'N') ?? ''}`, false, deleted);
-						} else if (sCur.localName === 'Row') {
-							const rowName = attribute(sCur, 'N');
-							const ix = attribute(sCur, 'IX') ?? '0';
-							const rowDelAttr = attribute(sCur, 'Del');
-							const rowDeleted = deleted || rowDelAttr === '1' || rowDelAttr === 'true';
-							const rowRelative = (attribute(sCur, 'T') ?? '').startsWith('Rel');
-							const rowLabel = rowName ?? ix;
-							for (let rCur = sCur.firstChild; rCur; rCur = rCur.nextSibling) {
-								if (!isVisioEl(rCur) || rCur.localName !== 'Cell') continue;
-								const n = attribute(rCur, 'N') ?? '';
-								// Visio's own masters name their connection points and save them without IX.
-								const byName = rowName !== undefined && !sCur.hasAttribute('IX');
-								const rowCell =
-									indexedRow && !byName
-										? `${prefix}.${n}${ix}`
-										: n === 'Value' && namedValueSection
-											? `${prefix}.${rowLabel}`
-											: `${prefix}.${rowLabel}.${n}`;
-								addNode(rCur, rowCell, rowRelative, rowDeleted);
-							}
-						}
-					}
-				}
-			}
-			if (sheet.shapeId) {
-				const shapePrefix = `${pageId}\0${sheet.shapeId}\0`;
-				if (options.follow && sheet.unsafe)
-					registerInheritedInputs(cells, shapePrefix, sheet.node, maxCells);
-				for (const def of DEFAULT_SHAPE_CELLS) {
-					const id = `${shapePrefix}${def.cellLower}`;
-					if (!cells.has(id)) {
-						cells.set(id, {
-							pageId,
-							shapeId: sheet.shapeId,
-							cell: def.cell,
-							unsafe: sheet.unsafe,
-							unit: 'length',
-							dependencies: [`${shapePrefix}${def.dimLower}`],
-							formula: def.formula,
-						});
-						if (cells.size > maxCells)
-							fail(
-								'LIMIT_FORMULA_CELLS',
-								`This drawing is too large to edit: an edit follows at most ${maxCells} ShapeSheet cells.`,
-							);
-					}
-				}
-			}
+			cells.addSheet(entry, read);
+			if (sheet.shapeId && options.follow && sheet.unsafe)
+				registerInheritedInputs(cells, `${pageId}\0${sheet.shapeId}\0`, sheet.node, maxCells);
 		}
 		// Formula-bearing markup outside admitted sheet cells has no proven dependency scope.
 		const unknownFormula = () =>

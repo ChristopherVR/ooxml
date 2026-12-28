@@ -223,6 +223,18 @@ describe('independent active master locality review', () => {
 			/construction budget/,
 		);
 	});
+	it('leaves more construction to a page with more cells of its own', async () => {
+		// 1,100 instances that read the moved shape's sheet, with 60 cells of the master and 60 of
+		// their own each: past the 100,000 a small page gets.
+		const rows = (prefix: string) =>
+			`<Section N="User">${Array.from({ length: 60 }, (_, i) => `<Row N="${prefix}${i}"><Cell N="Value" V="1"/></Row>`).join('')}</Section>`;
+		const local = rows('own') + cell('LocPinX', 1, 'Sheet.1!Height*0.5');
+		const instances = Array.from({ length: 1_100 }, (_, i) =>
+			shape(String(i + 2), local, 'Master="7" MasterShape="10"'),
+		).join('');
+		const saved = await editVsdx(await source(master(rows('item')), instances), [move]);
+		expect(saved.changedParts).toEqual(['visio/pages/page1.xml']);
+	}, 60_000);
 	it('spends no construction on instances that read no other sheet', async () => {
 		const own = cell('LocPinX', 1, 'Width*0.5');
 		const saved = await editVsdx(await source(master(manyCells), manyInstances(own)), [move]);

@@ -75,7 +75,7 @@ function assertOutlineUnreferenced(
 		for (const node of section.getElementsByTagNameNS(section.namespaceURI!, 'Cell'))
 			owned.add(node);
 	const prefix = `${pageId}\0${shapeId}\0`;
-	for (const cell of indexCells(roots, { check }).values()) {
+	for (const cell of indexCells(roots, { check }).reading().values()) {
 		check();
 		if (cell.node && owned.has(cell.node)) continue;
 		for (const dependency of cell.dependencies) {

@@ -104,7 +104,7 @@ export async function recalculatePageFormulas(
 	if (!needed) return;
 	const options = { check, pageContext: after };
 	const changed: VisioCellKey[] = [];
-	for (const cell of indexCells(roots, options).values()) {
+	for (const [, cell] of indexCells(roots, options)) {
 		if (!cell.node) continue;
 		const functions = pageFunctions(attribute(cell.node, 'F') ?? '');
 		const old = before.get(cell.pageId),

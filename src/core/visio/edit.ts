@@ -8,7 +8,12 @@ import {
 	registerVisioRecalculationContext,
 	visioRecalculationContext,
 } from './edit-recalculate-context';
-import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
+import {
+	editCopies,
+	openEditablePackage,
+	verifyPageRewrite,
+	writeEditedPackage,
+} from './edit-package';
 import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
 import { VisioPackage } from './package';
@@ -70,7 +75,6 @@ import { isVisioMetadataEdit } from './edit-metadata-commands';
 import { applyMetadataEdit } from './edit-metadata';
 import { applyShapeAltText } from './edit-alt-text-scope';
 import { editVsdxPicture } from './edit-picture';
-import { editVsdxObject } from './edit-chart-object';
 import { isVisioObjectEdit } from './edit-chart-object-commands';
 import { isVisioGroupEdit } from './edit-group-commands';
 import { groupVisioShapes, ungroupVisioShape } from './edit-group';
@@ -78,7 +82,6 @@ import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
 import { isVisioValidationEdit } from './edit-validation-commands';
 import { isVisioCommentEdit, type VisioCommentEdit } from './edit-comment-commands';
 import { editVsdxComments } from './edit-comments';
-import { editVsdxSubprocess } from './edit-subprocess';
 import { isVisioDiagramPartEdit } from './edit-diagram-parts-commands';
 import { applyContainerEdit, isVisioContainerEdit } from './edit-container-options';
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
@@ -263,6 +266,7 @@ async function editVsdxWith(
 	const prepared = await prepareVisioPackageForEditWithPackage(
 		new Uint8Array(input instanceof Uint8Array ? input : new Uint8Array(input)),
 		options.limits,
+		editCopies(snapshot),
 	);
 	const notes = [
 		...(prepared.signatureRemoved
@@ -521,7 +525,7 @@ async function runTransaction(
 	if (subprocess) {
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_SUBPROCESS_TRANSACTION', 'A subprocess requires its own transaction.');
-		return editVsdxSubprocess(original, subprocess, options);
+		return (await loadOnDemand()).editVsdxSubprocess(original, subprocess, options);
 	}
 	const masterEdit = allCommands.find(isVisioDocumentMasterEdit);
 	if (masterEdit) {
@@ -601,6 +605,7 @@ async function runTransaction(
 		check,
 		false,
 		preopened,
+		editCopies(allCommands),
 	);
 	const metadataXmlNodes = pkg.xmlNodeCount;
 	const pagePaths = new Set(pages.values());
@@ -638,7 +643,16 @@ async function runTransaction(
 	if (chartObject) {
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_CHART_TRANSACTION', 'Object insertion requires its own transaction.');
-		return editVsdxObject(pkg, parts, pages, chartObject, limits, maxOutput, deadline, check);
+		return (await loadOnDemand()).editVsdxObject(
+			pkg,
+			parts,
+			pages,
+			chartObject,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
 	}
 	const theme = allCommands.find((command) => command.type === 'set-page-theme');
 	if (theme) {
@@ -813,6 +827,7 @@ async function runTransaction(
 			hasAuthoredCff ||
 			(!cffMasters.empty && commands.some(isVisioSwimlaneEdit)) ||
 			commands.some((command) => command.type === 'reorder-shape' || isVisioGroupEdit(command));
+		if (mustClone) pkg.chargeCopies();
 		for (const [pageId, path] of pages) {
 			const sourceRoot = await visioXml(pkg, path, 'PageContents');
 			const root = mustClone
@@ -1322,6 +1337,9 @@ async function runTransaction(
 				bytes,
 				{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
 				check,
+				false,
+				undefined,
+				1,
 			);
 			for (const path of dirty.keys())
 				if (!path.endsWith('.rels') && path !== '[Content_Types].xml')

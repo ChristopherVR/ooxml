@@ -15,27 +15,38 @@ export const MODEL_HEAP = {
 /** Heap a read may take however small its file (see `maxXmlHeapPerInputByte`). */
 const SMALL_FILE_BUDGET = 64 * 1024 * 1024;
 /**
- * An edit is charged up to four times what a read of the same drawing is: two copies of each
- * part it reads, and two of each part it reads again to check what it saved.
+ * What an edit needs of its memory budget, times the XML of a read of the same drawing. Moving,
+ * sizing, formatting and typing work on the parsed parts themselves; an edit that copies pages or
+ * reads its result again takes more and is refused where that does not fit.
  */
-export const EDIT_HEAP_READS = 4;
+export const EDIT_HEAP_READS = 1.5;
 /** The fewest ShapeSheet cells an edit may index, whatever its memory budget. */
 export const EDIT_MIN_CELLS = 100_000;
+/** What the budget has to hold for each cell an edit follows: its XML, and its index entry. */
+const BYTES_PER_CELL = 1200;
 /**
- * Heap the dependency index keeps for each cell it holds: 265 to 341 bytes measured on generated
- * pages of 1,000 and 4,000 shapes (Bun), rounded up.
+ * The cells an edit is sure to follow in each millisecond it may take: 60 measured for pages of
+ * stencil shapes and glued connectors on a computer busy with other work.
  */
-const INDEX_BYTES_PER_CELL = 400;
+const CELLS_PER_MS = 40;
 /**
- * The ShapeSheet cells an edit indexes at most (`maxCells` of its dependency index): as many as
- * fit in a sixteenth of the edit's memory budget `limit`, and never fewer than
- * {@link EDIT_MIN_CELLS}. Every indexed cell is an XML element the budget already charges about
- * 1,600 bytes for, four times over in an edit, so the index adds at most a sixteenth to what the
- * budget admits, and a drawing that fits the budget is not refused for its cell count alone. The
- * time an edit takes stays bounded by its deadline.
+ * The ShapeSheet cells an edit indexes at most (`maxCells` of its dependency index). The index
+ * keeps an entry of about 400 bytes for each cell with a formula, and for the others only those of
+ * the shapes an edit reaches (`edit-cell-index.ts`), so the XML of the cells is what costs memory.
  */
 export function editMaxCells(limit: number = DEFAULTS.maxXmlHeapBytes): number {
-	return Math.max(EDIT_MIN_CELLS, Math.floor(limit / 16 / INDEX_BYTES_PER_CELL));
+	return Math.max(EDIT_MIN_CELLS, Math.floor(limit / BYTES_PER_CELL));
+}
+/**
+ * The effective cells of master instances one proof may build for these pages, and as many it may
+ * look at. A glued stencil shape takes about four for each cell of its own and one for each of its
+ * master, so more is left for a page only as it holds more: a small one that multiplies a large
+ * master stays with the fewest.
+ */
+export function editMasterWork(pages: Iterable<Element>): number {
+	let cells = 0;
+	for (const page of pages) cells += editCellCount(page);
+	return Math.min(2_500_000, Math.max(100_000, 10 * cells));
 }
 /**
  * The budget of the read or edit these limits belong to. It rides on the limits object, so every
@@ -119,10 +130,19 @@ export function operationMemory(
 /**
  * Why a drawing a read found too large cannot be edited here, or undefined: an edit would not fit
  * the memory `limit` allows given the XML a read of it took (`xmlHeap`), or its pages hold more
- * ShapeSheet cells (`cells`, from {@link editCellCount}) than an edit can follow.
+ * ShapeSheet cells (`cells`, from {@link editCellCount}) than an edit can follow in that memory and
+ * in the `runtimeMs` it may take.
  */
-export function editSizeRefusal(xmlHeap: number, cells: number, limit: number): string | undefined {
-	const maxCells = editMaxCells(limit);
+export function editSizeRefusal(
+	xmlHeap: number,
+	cells: number,
+	limit: number,
+	runtimeMs: number = DEFAULTS.maxRuntimeMs,
+): string | undefined {
+	const maxCells = Math.max(
+		EDIT_MIN_CELLS,
+		Math.min(editMaxCells(limit), runtimeMs * CELLS_PER_MS),
+	);
 	if (cells > maxCells)
 		return `This drawing is too large to edit here: its pages hold about ${cells} ShapeSheet cells, more than the ${maxCells} an edit can follow.`;
 	if (xmlHeap * EDIT_HEAP_READS > limit)
