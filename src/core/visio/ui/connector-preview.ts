@@ -16,6 +16,7 @@ import {
 } from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
 import { walkShape } from '../edit-stencil-connector-layout';
+import { shapeOutlines } from './connector-outlines';
 import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
 import {
 	spaceVisioRoute,
@@ -44,6 +45,9 @@ function drawnRoutes(page: VisioPage): Map<string, VisioSpacedRoute> {
 	}
 	return routes;
 }
+
+/** Characters of path data that one preview looks through for the ends of straight connectors. */
+const MAX_OUTLINE_WORK = 2_000_000;
 
 /** A connector redrawn for a move preview, in page coordinates with y down (SVG page inches). */
 export interface VisioConnectorPreview {
@@ -94,6 +98,13 @@ export function visioConnectorMovePreviews(
 			height: shape.height,
 			transform: [a, b, c, d, e + delta.x, f + delta.y],
 		};
+	};
+	let outlineWork = 0;
+	/** What a shape draws, or its box once the paths of this call are too long to follow the pointer. */
+	const outlines = (shape: VisioShape) => {
+		const drawn = shapeOutlines(shape, box(shape).transform);
+		for (const { path } of drawn) outlineWork += path.length;
+		return outlineWork > MAX_OUTLINE_WORK ? undefined : drawn;
 	};
 	// Compute candidate obstacles lazily at most once per call.
 	let obstacleEntries: { id: string; box: ReturnType<typeof routeBox> }[] | undefined;
@@ -154,11 +165,7 @@ export function visioConnectorMovePreviews(
 			const row = rows.find((candidate) => candidate.fromCell === cell);
 			const target = row && isWholeShapeGlueCell(row.toCell) ? byId.get(row.toShapeId) : undefined;
 			return target
-				? walkShape(
-						box(target),
-						!target.connectionPoints?.length,
-						target.kind === 'group' && !target.masterId && !target.geometry.length,
-					)
+				? walkShape(box(target), !target.connectionPoints?.length, () => outlines(target))
 				: { point: found[0]!.point };
 		};
 		// A stencil connector (Visio's Dynamic connector) is right-angle unless its cells say otherwise.

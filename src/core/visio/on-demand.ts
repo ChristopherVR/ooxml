@@ -4,6 +4,7 @@
 export { editVsdxDocumentMaster } from './edit-document-master';
 export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
+export { outlineReaders } from './edit-connector-outline-read';
 export { visioFormulaWriter } from './edit-formula-writer';
 export { applySettingWrites, visioSettingWrites } from './edit-setting-formula';
 export { applySheetCellEdit } from './edit-sheet-cell-write';

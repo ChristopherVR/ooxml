@@ -25,6 +25,7 @@ import { measuresOwnText, refreshTextSizes, type TextSizeTarget } from './edit-t
 import { takeDeferredTextSizes } from './edit-text-size-formula';
 import { refreshLineJumpCaches } from './edit-line-jump-cache';
 import { registerConnectorSpacing } from './edit-connector-spacing';
+import { registerOutlines } from './edit-connector-outline';
 import { isVisioDocumentMasterEdit } from './edit-document-master-commands';
 import {
 	applyInstanceGeometryEdit,
@@ -863,6 +864,7 @@ async function runTransaction(
 		await registerConnectorSpacing(pkg, roots, check);
 		// Stencil shapes that are grouped, or sit in a group that is ungrouped, moved or rotated.
 		groupMembers = await groupInstances(pkg, roots, commands, masterTemplate(pkg), check);
+		await registerOutlines(pkg, roots, commands, masterTemplate(pkg), check);
 		await prepareGroupResizeInstances(roots, geometryCommands, masterTemplate(pkg), check);
 		await assertGroupMemberLayersUnlocked(pkg, roots, commands, masterTemplate(pkg), check);
 		// Said plainly first: the master proofs below would refuse the same edit in formula terms.

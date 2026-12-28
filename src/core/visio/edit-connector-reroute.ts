@@ -38,6 +38,7 @@ import { groupConnector } from './edit-group-rotation';
 import { settleDrawnLine } from './edit-line-settle';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { connectorObstacles } from './edit-connector-obstacles';
+import { drawnOutlines } from './edit-connector-outline';
 import { spaceConnectorRoute } from './edit-connector-spacing';
 import {
 	effectiveCells,
@@ -52,16 +53,6 @@ import {
 	stencilConnectorPath,
 	walkShape,
 } from './edit-stencil-connector-layout';
-
-/**
- * A group made on the page, whose own sheet draws nothing: Visio runs a straight connector to its
- * middle, not to its box (`__fixtures__/group-glue-native.json`).
- */
-const isBareGroup = (shape: Element | undefined): boolean =>
-	attribute(shape, 'Type') === 'Group' &&
-	!shape!.hasAttribute('Master') &&
-	!shape!.hasAttribute('MasterShape') &&
-	!children(shape, 'Section').some((section) => attribute(section, 'N') === 'Geometry');
 
 /** The cells in effect on a connector: a stencil connector's ends may be its master's. */
 const connectorCells = (shape: Element) =>
@@ -184,13 +175,11 @@ export function rerouteConnector(
 	}
 	const walk = (end: End) => {
 		const target = glue.ends[end];
-		return target && target.point === undefined
-			? walkShape(
-					glueBox(root, target),
-					!hasConnectionPoints(root, target.target),
-					isBareGroup(glueShape(root, target.target)),
-				)
-			: { point: sites(end)[0]!.point };
+		if (!target || target.point !== undefined) return { point: sites(end)[0]!.point };
+		const box = glueBox(root, target);
+		return walkShape(box, !hasConnectionPoints(root, target.target), () =>
+			drawnOutlines(root, glueShape(root, target.target), box.transform),
+		);
 	};
 	const route = options.route ?? current;
 	if (

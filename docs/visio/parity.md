@@ -1505,6 +1505,10 @@ the way Visio saves it, recorded from Visio 16 with
   across between facing sides (with one jog close to the first shape when they
   are not level), sideways and then up or down when the shapes overlap or
   nearly meet in height, otherwise up or down and then in from the side.
+- A straight Dynamic connector ends on the outline of what it is glued to (update 2026-12-29): the first
+  one that the line through the middle of the shape or group meets, or the middle when it meets none.
+  Recorded for 31 kinds of shape and group in Visio 16 (`edit-straight-glue-native.test.ts`). The
+  rounded corners of anything but a rectangle count as square, since they are not drawn round here.
 - Drawn shapes in a drawing that has an end glued to a stencil shape's
   connection point, or a connector with a free end, can be edited again; the
   checks that guard saved values no longer stop at those two formulas.

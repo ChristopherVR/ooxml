@@ -7,6 +7,7 @@ import {
 import { VISIO_ROUTE_CLEARANCE, routeCrossings } from './connector-route-avoid';
 import { alignedVisioCurve } from './connector-curve-aligned';
 import { cornerCurve, flattenCornerCurve } from './connector-curve-spans';
+import { visioOutlineEnd, type VisioOutline } from './connector-outline';
 
 /** One end of a connector for walking glue: a glued shape (its sides) or a fixed point. */
 export interface VisioWalkEnd {
@@ -20,8 +21,8 @@ export interface VisioWalkEnd {
 		corners: readonly VisioRoutePoint[];
 		/** The shape has no connection points, so a glued end floats along its side. */
 		floating?: boolean;
-		/** A group without geometry of its own: a straight connector runs to its middle. */
-		bare?: boolean;
+		/** What the shape draws, which a straight connector ends on. Its box when it is not known. */
+		outlines?: () => readonly VisioOutline[] | undefined;
 	};
 }
 
@@ -110,30 +111,25 @@ export function visioWalkPath(
 	return simple.length >= 2 ? simple : undefined;
 }
 
-/** Where the segment from a shape's centre towards `target` leaves the shape's outline. */
-function exit(shape: NonNullable<VisioWalkEnd['shape']>, target: VisioRoutePoint): VisioRoutePoint {
-	const o = shape.center;
-	if (shape.bare) return o;
-	const dx = target.x - o.x,
-		dy = target.y - o.y;
-	let best = Infinity;
-	for (const [index, p] of shape.corners.entries()) {
-		const q = shape.corners[(index + 1) % shape.corners.length]!;
-		const ex = q.x - p.x,
-			ey = q.y - p.y;
-		const det = dx * ey - dy * ex;
-		if (Math.abs(det) <= EPSILON) continue;
-		const t = ((p.x - o.x) * ey - (p.y - o.y) * ex) / det;
-		const u = ((p.x - o.x) * dy - (p.y - o.y) * dx) / det;
-		if (t > EPSILON && u >= -EPSILON && u <= 1 + EPSILON && t < best) best = t;
-	}
-	return Number.isFinite(best) ? { x: o.x + dx * best, y: o.y + dy * best } : o;
+/** Where a straight connector from `from` ends on the shape. */
+function straightEnd(
+	shape: NonNullable<VisioWalkEnd['shape']>,
+	from: VisioRoutePoint,
+): VisioRoutePoint {
+	const outlines = shape.outlines?.() ?? [
+		{
+			path: `M ${shape.corners.map(({ x, y }) => `${x} ${y}`).join(' L ')} Z`,
+			transform: [1, 0, 0, 1, 0, 0] as const,
+		},
+	];
+	return visioOutlineEnd(outlines, from, shape.center, shape.bounds);
 }
 
 /**
  * The vertices of Visio's Dynamic connector between two ends for a route style, or undefined
  * when the simple path is blocked or the shapes overlap (the caller's router then takes over).
- * Straight (centre to centre) runs between the outlines along the line that joins the middles;
+ * Straight (centre to centre) runs along the line that joins the middles, and ends on what the
+ * shapes draw: the begin is placed first, and the end is looked for from there;
  * curved uses native two-span corner geometry between axis-aligned shapes, with
  * a general single-cubic fallback for other endpoints.
  */
@@ -144,8 +140,8 @@ export function visioWalkRoute(
 	obstacles: readonly VisioRouteBox[] = [],
 ): VisioRoutePoint[] | undefined {
 	if (route === 'straight') {
-		const p = begin.shape ? exit(begin.shape, center(end)) : begin.point!;
-		const q = end.shape ? exit(end.shape, center(begin)) : end.point!;
+		const p = begin.shape ? straightEnd(begin.shape, center(end)) : begin.point!;
+		const q = end.shape ? straightEnd(end.shape, p) : end.point!;
 		return Math.hypot(q.x - p.x, q.y - p.y) > EPSILON ? [p, q] : undefined;
 	}
 	if (route === 'curved') {

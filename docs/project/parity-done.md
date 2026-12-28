@@ -6388,13 +6388,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Group takes a connector in a Visio drawing whatever its ends are glued to: nothing, a shape
       outside the selection or a shape inside another group. The glue is kept and the ends stay in place.
       Ungroup works on a group that connectors are glued to: only that glue goes, and those ends stay as
-      free ends. A straight connector glued to a group runs to the middle of the group, not to its box.
-      Evidence: 40 recorded cases (`scripts/office/visio/record-visio-group-glue.ps1`), compared in
+      free ends. Evidence: 40 recorded cases (`scripts/office/visio/record-visio-group-glue.ps1`), compared in
       `src/core/visio/edit-group-glue-kept.test.ts` with the ends and Connect rows of Visio 16 after the
       command and after the shapes at both ends have moved (but for one end that slides, in the checklist).
       Visio 16 opens the drawings grouped here with the same glue, and moving the shapes there gives the
       recorded ends in all 115 readings. Before, dynamic glue inside a group made here was dead in Visio:
       the group lacked the `ObjType` 8 that Visio gives its groups.
+
+- [x] **P1** A straight Dynamic connector of a Visio drawing that is glued to a whole shape or group ends on
+      what the shape draws, not on its box: at the first outline the line through the middle meets, the
+      members of a group included and also beyond the middle, and at the middle when it meets none. What
+      has neither a line nor a fill, lies on a hidden layer or is a connector does not count. The line
+      shown during a drag ends in the same place. Evidence: 31 kinds of target with the other end in 9
+      places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
+      saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
 
 - [x] **P1** A move, resize, turn, flip, line end, format or page setting of a Visio drawing goes into a
       `BOUND` or `SETATREF` formula as Visio writes it: into the first argument of `BOUND`, held to its
