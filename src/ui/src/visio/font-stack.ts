@@ -5,6 +5,7 @@ import {
 	hasDirectSubstitution,
 	stripFontStyleSuffix,
 } from 'ooxml-core/text';
+import { isHostFontFamily } from '../fonts/font-set-events';
 
 /** Distinct families remembered; a drawing uses a handful, so this only bounds hostile input. */
 const MAX_CACHED = 512;
@@ -25,7 +26,21 @@ const NOT_INSTALLED = new Set([
 	'source sans pro extralight',
 	'franklin gothic',
 	'aptos display',
+	'aptos serif',
+	'aptos mono',
 ]);
+/**
+ * Old names Visio finds no font for, so that it draws them in Calibri too, but which a browser on
+ * Windows takes for Arial, Times New Roman, Courier New and others before it reads the rest of the list.
+ * They come after Calibri and its clone, unless the host supplies the font.
+ */
+const ALIASED = new Set(['helvetica', 'times', 'courier', 'ms sans serif', 'ms serif']);
+const isAliased = (family: string): boolean =>
+	ALIASED.has(family.trim().toLowerCase()) && !isHostFontFamily(family.trim());
+const calibriStack = (): string[] => [
+	MISSING_FONT,
+	...getSubstituteFonts(MISSING_FONT).slice(0, 1),
+];
 
 /**
  * The CSS `font-family` list text is painted and measured with: the drawing's family first, then
@@ -37,6 +52,10 @@ const NOT_INSTALLED = new Set([
  * same list, or wrapping and the drawn glyphs disagree.
  */
 export function visioFontStack(family: string): string {
+	if (isAliased(family)) {
+		const [first, ...others] = calibriStack();
+		return buildFontFamilyString(first!, [...others, family.trim(), ...getSubstituteFonts(family)]);
+	}
 	const cached = stacks.get(family);
 	if (cached !== undefined) return cached;
 	const stack = fontStack(family);
@@ -50,12 +69,9 @@ function fontStack(family: string): string {
 	const base = stripFontStyleSuffix(family);
 	const known = (listed ? family : (base ?? family)).trim().toLowerCase();
 	if (NOT_INSTALLED.has(known)) {
-		const [clone] = getSubstituteFonts(MISSING_FONT);
-		const own = base ? [base] : [];
-		const calibri = [MISSING_FONT, ...(clone ? [clone] : [])];
 		return buildFontFamilyString(family.trim(), [
-			...own,
-			...calibri,
+			...(base ? [base] : []),
+			...calibriStack(),
 			...getSubstituteFonts(family),
 		]);
 	}
@@ -71,9 +87,33 @@ function fontStack(family: string): string {
  * list (a converted metafile's) is read as written.
  */
 export function drawingFontFamily(value: string): string {
-	const primary = primaryFontFamily(value);
-	return visioFontStack(primary) === value ? primary : value;
+	const own = namedFontFamily(value);
+	return visioFontStack(own) === value ? own : value;
 }
+
+/** The family a painted list was made for (`visioFontStack`), which is not always its first one. */
+export function namedFontFamily(value: string): string {
+	const third = /^"Calibri", "[^"]+", "([^"]+)"/u.exec(value)?.[1];
+	return third && isAliased(third) ? third : primaryFontFamily(value);
+}
+
+/**
+ * The family text goes by in a PDF with these `fonts`: the drawing's own where one of them is named so,
+ * else Calibri (or its clone) for a font that Visio draws in Calibri where it is missing.
+ */
+export function pdfFontFamily(value: string, fonts: { has(family: string): boolean }): string {
+	const family = drawingFontFamily(value);
+	if (family === value || fonts.has(family) || !missingFontFamily(family)) return family;
+	return calibriStack().find((name) => fonts.has(name)) ?? MISSING_FONT;
+}
+
+/** Calibri for a font that is drawn in it where it is missing, as in Visio. */
+export function missingFontFamily(family: string): string | undefined {
+	return visioFontStack(family).includes(`"${MISSING_FONT}"`) ? MISSING_FONT : undefined;
+}
+
+/** Whether a font of that name is drawn in Calibri even where the browser says it has one. */
+export { isAliased as isWindowsFontAlias };
 
 /** The first family of a CSS `font-family` list, unquoted (the drawing's own family). */
 export function primaryFontFamily(value: string): string {

@@ -1,6 +1,6 @@
 import { resolvePdfTextFont, type PdfFontSet, type PdfImageResource } from 'ooxml-core/pdf/write';
 import { decodePdfImage } from '../export/pdf-image';
-import { drawingFontFamily } from './font-stack';
+import { pdfFontFamily } from './font-stack';
 import { FILTER_UNITS, setAttributes } from './render-effects';
 
 const XLINK = 'http://www.w3.org/1999/xlink';
@@ -65,7 +65,7 @@ function needsPicture(node: Element, parts: readonly Element[], letters = 'text,
 /** The text of a copy in the faces of the standard fonts, or false when a supplied font has it. */
 function standardText(node: Element, fonts: PdfFontSet): boolean {
 	for (const text of node.querySelectorAll('[font-family]')) {
-		const family = drawingFontFamily(text.getAttribute('font-family')!);
+		const family = pdfFontFamily(text.getAttribute('font-family')!, fonts);
 		const font = resolvePdfTextFont(text.textContent ?? '', family, false, false, fonts);
 		if (font?.kind === 'embedded') return false;
 		const face = FACES.find(([name]) => font?.baseFont.startsWith(name));

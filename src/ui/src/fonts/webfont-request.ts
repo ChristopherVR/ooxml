@@ -13,6 +13,7 @@ import {
 	collectRunFamilies,
 	collectWebfontFaces,
 	matchGoogleWebfontFragments,
+	resolveGoogleFontsFace,
 	type WebfontRun,
 	type WebfontServeOptions,
 } from 'ooxml-core/text';
@@ -108,6 +109,28 @@ export interface PrepareWebfontsOptions {
 	timeoutMs?: number;
 	progressDelayMs?: number;
 	isLocallyInstalled?: (family: string) => boolean;
+	/** The family a product draws one in that is neither installed nor in the catalogue by its name. */
+	missingAs?: (family: string) => string | undefined;
+}
+
+/** The runs in the families they are drawn in (`missingAs`), and those of them that are missing. */
+function drawnRuns(
+	{ runs, missingAs }: PrepareWebfontsOptions,
+	missing: (families: Iterable<string>) => string[],
+): { runs: readonly WebfontRun[]; candidates: string[] } {
+	const candidates = missing(collectRunFamilies(runs));
+	if (!missingAs) return { runs, candidates };
+	const others = new Map<string, string>();
+	for (const family of candidates) {
+		const other = resolveGoogleFontsFace(family) ? undefined : missingAs(family);
+		if (other) others.set(family, other);
+	}
+	if (!others.size) return { runs, candidates };
+	const drawn = runs.map((run) => {
+		const family = others.get(run.family?.trim() ?? '');
+		return family ? { ...run, family } : run;
+	});
+	return { runs: drawn, candidates: missing(collectRunFamilies(drawn)) };
 }
 
 /**
@@ -120,7 +143,6 @@ export async function prepareWebfonts(options: PrepareWebfontsOptions): Promise<
 	const {
 		document: doc,
 		linkId,
-		runs,
 		embedded,
 		base,
 		onProgress,
@@ -130,11 +152,9 @@ export async function prepareWebfonts(options: PrepareWebfontsOptions): Promise<
 	} = options;
 	settlePrefetchedWebfonts(doc, linkId, base);
 	if (base === null) return { href: null, families: [], unavailable: [], timedOut: false };
-	const candidates = selectWebfontCandidates(
-		collectRunFamilies(runs),
-		embedded,
-		isLocallyInstalled,
-	);
+	const missing = (families: Iterable<string>) =>
+		selectWebfontCandidates(families, embedded, isLocallyInstalled);
+	const { runs, candidates } = drawnRuns(options, missing);
 	const { faces, unavailable } = collectWebfontFaces(runs, candidates);
 	const href = webfontHref(candidates, base);
 	const families = [...faces.keys()];

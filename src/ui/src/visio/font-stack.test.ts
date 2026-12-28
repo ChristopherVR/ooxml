@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import native from '../../../core/visio/__fixtures__/missing-font-native.json';
-import { drawingFontFamily, primaryFontFamily, visioFontStack } from './font-stack';
+import { nameHostFonts } from '../fonts/font-set-events';
+import {
+	drawingFontFamily,
+	namedFontFamily,
+	pdfFontFamily,
+	primaryFontFamily,
+	visioFontStack,
+} from './font-stack';
 
 describe('visioFontStack', () => {
 	it('lists the metric-compatible clone after the drawing family', () => {
@@ -25,6 +32,8 @@ describe('visioFontStack', () => {
 		expect(visioFontStack('Palatino')).toBe(
 			'"Palatino", "Calibri", "Carlito", "Palatino Linotype", "Book Antiqua", serif',
 		);
+		for (const family of ['Aptos Serif', 'Aptos Mono'])
+			expect(visioFontStack(family)).toMatch(/^"Aptos \w+", "Calibri", "Carlito"/u);
 		expect(visioFontStack('Aptos Display')).toMatch(
 			/^"Aptos Display", "Calibri", "Carlito", "Calibri Light"/u,
 		);
@@ -33,6 +42,38 @@ describe('visioFontStack', () => {
 			/^"Bebas Neue Regular", "Bebas Neue", "Calibri", "Carlito", "Oswald"/u,
 		);
 		expect(drawingFontFamily(visioFontStack('Palatino'))).toBe('Palatino');
+	});
+
+	it('asks for Calibri before a name that a browser on Windows takes for another font', () => {
+		expect(visioFontStack('Helvetica')).toBe(
+			'"Calibri", "Carlito", "Helvetica", "Liberation Sans", "Arimo", "Arial", sans-serif',
+		);
+		for (const family of ['Times', 'courier', 'MS Sans Serif', 'MS Serif']) {
+			const stack = visioFontStack(family);
+			expect(stack).toMatch(new RegExp(`^"Calibri", "Carlito", "${family}"`, 'u'));
+			expect(drawingFontFamily(stack)).toBe(family);
+			expect(namedFontFamily(stack)).toBe(family);
+		}
+		// One that the host supplies is there.
+		const owner = {};
+		nameHostFonts(owner, [{ family: 'Helvetica' }]);
+		expect(visioFontStack('Helvetica')).toMatch(/^"Helvetica", /u);
+		nameHostFonts(owner, null);
+		expect(visioFontStack('Helvetica')).toMatch(/^"Calibri", /u);
+	});
+
+	it('writes a missing font in a PDF as Calibri, unless a font is supplied for it', () => {
+		const pdf = (family: string, ...supplied: string[]) =>
+			pdfFontFamily(visioFontStack(family), { has: (name) => supplied.includes(name) });
+		for (const family of ['Times', 'Courier', 'Palatino', 'Private Mono']) {
+			expect(pdf(family)).toBe('Calibri');
+			expect(pdf(family, 'Carlito')).toBe('Carlito');
+			expect(pdf(family, 'Carlito', family)).toBe(family);
+		}
+		expect(pdf('Times New Roman')).toBe('Times New Roman');
+		expect(pdfFontFamily('Segoe UI, sans-serif', { has: () => false })).toBe(
+			'Segoe UI, sans-serif',
+		);
 	});
 
 	it('keeps the substitutes of a family that comes with Windows or Office', () => {

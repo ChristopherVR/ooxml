@@ -6389,6 +6389,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Japanese and Korean ones upright with the forms of their font, with margins, alignment, tabs, lines at
       the letters, rotation and flips. Within 0.4 pt of Visio's own PDF on 35 recorded texts, and compared on 110 more in 16 fonts:
       `src/ui/src/visio/vertical-text-native.test.ts`, `src/core/visio/__fixtures__/vertical-text-native.md`.
+- [x] **P2** Helvetica, Times, Courier, MS Sans Serif and MS Serif in Visio drawings are drawn in Calibri, as Visio 16
+      draws them where they are not installed; a browser on Windows took them for Arial, Times New Roman and so
+      on, up to 30% wider. Aptos Serif and Aptos Mono fall back to Calibri too. The PDF export writes such fonts in
+      the Calibri or Carlito supplied to it, and Carlito is requested for them when font downloads are on. 38 font names
+      were recorded, and Chromium gives each text the width Visio gives it: `src/ui/src/visio/font-stack.test.ts`,
+      `src/ui/src/visio/viewer-google-fonts.test.ts`.
 
 ## Review history
 

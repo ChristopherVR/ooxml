@@ -2446,12 +2446,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where
       a font is drawn in another than Visio's (a missing one on a system with neither Calibri nor Carlito),
       and text can run past its saved text-box height, which the viewer reports.
-      Open: Helvetica, Times, Courier and MS Sans Serif, which Visio draws in Calibri where they are not
-      installed, are drawn in Arial, Times New Roman and so on by a browser on Windows, which takes these
-      names for its own fonts before it looks at the list, and Aptos Serif, Aptos Mono and missing Chinese,
-      Japanese and Korean fonts draw Latin letters in their substitutes; in a PDF without fonts from the host, a
-      missing font is drawn in Helvetica, Times or Courier by its name, with its lines broken for Calibri; Carlito
-      is not among the fonts requested for a missing font when font downloads are on; in vertical text
+      Open: missing Chinese, Japanese and Korean fonts with substitutes of their own (SimHei, MS Mincho) draw Latin
+      letters in those; a PDF without fonts from the host writes Calibri, and what is drawn in it, in the standard
+      Helvetica, with its lines broken for Calibri; a real Helvetica, Times or Courier that a reader has installed is not
+      used unless the host supplies it, since a browser does not tell it from the font Windows gives for the name; in vertical text
       (`TextDirection`), symbols that a Latin font lacks come from a font the browser picks and can lie otherwise than in Visio;
       in the PDF export a justified line keeps its no-break spaces narrow; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
