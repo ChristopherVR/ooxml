@@ -16,6 +16,7 @@ import {
 } from './edit-package';
 import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
+import { plainTimeout } from './edit-timeout';
 import { VisioPackage } from './package';
 import { convertVsdxToTemplate } from './save-template';
 import { serializeEditedXml } from './edit-text';
@@ -236,7 +237,9 @@ export async function editVsdx(
 		limits: withOperationMemory(given.limits, input.byteLength, 'edit'),
 	};
 	// An edit nested in another (a later transaction of it) gives its memory back once it settles.
-	return operationStep(options.limits, () => editVsdxWith(input, edits, options));
+	return operationStep(options.limits, () => editVsdxWith(input, edits, options)).catch(
+		plainTimeout,
+	);
 }
 
 /** What one edit call notes while it runs, for the steps after its transaction. */

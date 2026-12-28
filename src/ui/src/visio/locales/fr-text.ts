@@ -157,6 +157,8 @@ export const frText: Readonly<Record<string, string>> = {
 		"Une partie de l'application n'a pas pu être chargée. Vérifiez la connexion et réessayez, ou enregistrez votre travail et rechargez la page.",
 	'The text you type next takes this format.':
 		'Le texte que vous saisirez ensuite prendra cette mise en forme.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'Cette modification a pris trop de temps et a été arrêtée. Le dessin est inchangé.',
 	'The text was saved without the format chosen while typing.':
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 	'Select one shape.': 'Sélectionnez une forme.',

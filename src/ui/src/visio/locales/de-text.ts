@@ -155,6 +155,8 @@ export const deText: Readonly<Record<string, string>> = {
 		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut, oder speichern Sie Ihre Arbeit, und laden Sie die Seite neu.',
 	'The text you type next takes this format.':
 		'Der als Nächstes eingegebene Text erhält dieses Format.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'Diese Änderung hat zu lange gedauert und wurde abgebrochen. Die Zeichnung ist unverändert.',
 	'The text was saved without the format chosen while typing.':
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
 	'Select one shape.': 'Wählen Sie ein Shape aus.',

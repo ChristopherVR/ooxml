@@ -129,6 +129,28 @@ it('returns the rejected text when the editor refuses the draft', async () => {
 	ui.controller.destroy();
 });
 
+it('puts text back in its box when the edit was too much for the drawing', async () => {
+	const fail = Object.assign(new Error('This change took too long.'), { code: 'LIMIT_RUNTIME' });
+	const ui = await surface({ fail });
+	const box = () => ui.viewport.querySelector<HTMLTextAreaElement>('textarea.inline-text');
+	ui.type('A long story');
+	// Clicking elsewhere saves, and the refusal comes when nothing is selected any more.
+	ui.controller.selectShapes([]);
+	await vi.waitFor(() => expect(box()?.value).toBe('A long story'));
+	expect(ui.edits).toHaveLength(1);
+	expect(ui.controller.state.selectedShape?.id).toBe('1');
+	expect(ui.controller.state.edit.canUndo).toBe(false);
+	// It is offered again once; text refused twice ends as any refused text does.
+	expect(await ui.controller.commitTextEdit()).toMatchObject({
+		status: 'refused',
+		text: 'A long story',
+	});
+	expect(ui.edits).toHaveLength(2);
+	expect(box()).toBeNull();
+	ui.stop();
+	ui.controller.destroy();
+});
+
 it('refuses with the draft when permission was withdrawn', async () => {
 	const ui = await surface();
 	ui.type('Late');

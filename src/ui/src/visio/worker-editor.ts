@@ -2,7 +2,7 @@ import { snapshotEdits } from 'ooxml-core/visio/ui';
 export { snapshotEdits } from 'ooxml-core/visio/ui';
 import type { VisioDocument, VisioEdit } from 'ooxml-core/visio';
 import type { EditDiagnostic } from 'ooxml-core/visio/ui';
-import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
+import { EDIT_TOOK_TOO_LONG, MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
 import type { HostFontsOption } from '../fonts/host-font-keys';
 import type { FaceAdvances, WorkerFonts } from './worker-fonts';
 export interface EditWorkerRequest {
@@ -113,7 +113,7 @@ export function createWorkerEditor(
 				else resolve(result!);
 			};
 			const timer = setTimeout(
-				() => finish(new Error('The diagram exceeded the isolated editing time limit.')),
+				() => finish(Object.assign(new Error(EDIT_TOOK_TOO_LONG), { code: 'LIMIT_RUNTIME' })),
 				timeoutMs,
 			);
 			cancel = () => finish(new DOMException('The diagram edit was cancelled.', 'AbortError'));
@@ -167,9 +167,11 @@ export function createWorkerEditor(
 						finish(undefined, value as EditTransactionResult, value.keepAlive === true);
 					else {
 						const error = new Error(
-							typeof value?.message === 'string' && value.message.length <= 4096
-								? value.message
-								: 'The Visio edit worker returned an invalid response.',
+							value?.code === 'LIMIT_RUNTIME'
+								? EDIT_TOOK_TOO_LONG
+								: typeof value?.message === 'string' && value.message.length <= 4096
+									? value.message
+									: 'The Visio edit worker returned an invalid response.',
 						);
 						if (typeof value?.code === 'string' && value.code.length <= 256)
 							Object.assign(error, { code: value.code });

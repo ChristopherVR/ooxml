@@ -133,6 +133,7 @@ import type { ViewerControlHandles } from './viewer-control-handles';
 import type { ViewerRotationHandle } from './viewer-rotation-handle';
 import type { ViewerResizeHandles } from './viewer-resize-handles';
 import {
+	EDIT_TOOK_TOO_LONG,
 	FORMATTING_COMPUTED,
 	MODULE_LOAD_MESSAGE,
 	PROTECTED_BACKGROUNDS,
@@ -160,6 +161,7 @@ const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
 	TYPED_FORMAT_MESSAGE,
 	TYPED_FORMAT_REFUSED,
 	FORMATTING_COMPUTED,
+	EDIT_TOOK_TOO_LONG,
 	PROTECTED_SHAPE_MESSAGE,
 	PROTECTED_BACKGROUNDS,
 	PROTECTED_MASTERS,

@@ -7,6 +7,7 @@ import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
 	isEditCancellation,
+	isEditLimit,
 	visioDraftShape,
 	visioFormatRange,
 	visioFormattedSpansShape,
@@ -39,6 +40,7 @@ const keepsRuns = (shape: VisioShape) => shape.text.runs.length > 1;
 interface Session {
 	pageId: string;
 	shapeId: string;
+	selected: NonNullable<ViewerState['selectedShape']>;
 	initial: string;
 	/** The loaded source; a different file ends the session without saving. */
 	generation: number;
@@ -46,6 +48,8 @@ interface Session {
 	group: SVGGElement | null;
 	/** Set while the edits that store the typed formats run, to the text they were made for. */
 	storing?: string;
+	/** Opened again with text the drawing's size refused; a second refusal ends it. */
+	reopened?: boolean;
 }
 
 /**
@@ -314,6 +318,7 @@ export class ViewerInlineText {
 		this.#session = {
 			pageId: page.id,
 			shapeId: shape.id,
+			selected,
 			initial,
 			generation: this.controller.sourceGeneration,
 			document: state.document,
@@ -426,9 +431,29 @@ export class ViewerInlineText {
 				return this.#outcome('cancelled', { reason, text: draft }, session);
 			}
 			const message = editErrorMessage(error);
-			if (request === this.#request) this.announce(message);
+			if (request === this.#request) {
+				if (isEditLimit(error)) this.#reopen(session, draft, formats);
+				this.announce(message);
+			}
 			return this.#outcome('refused', { reason: 'rejected', message, text: draft }, session);
 		}
+	}
+	/** Put text back in the box when the edit was too much for this drawing, so it is not lost. */
+	#reopen(session: Session, draft: string, spans: readonly VisioFormattedSpan[]): void {
+		const { state, sourceGeneration } = this.controller;
+		const page = state.document?.pages[state.pageIndex];
+		if (
+			session.reopened ||
+			this.#session ||
+			page?.id !== session.pageId ||
+			sourceGeneration !== session.generation
+		)
+			return;
+		if (state.selectedShapes.length !== 1 || state.selectedShape?.id !== session.shapeId)
+			this.controller.selectShape(session.selected);
+		if (!this.start(draft)) return;
+		this.#session!.reopened = true;
+		this.#format.replace(spans);
 	}
 	/** Store the text with its formats, or alone where the shape refuses formats of its own. */
 	async #store(edits: VisioEdit[], session: Session): Promise<void> {
@@ -438,6 +463,7 @@ export class ViewerInlineText {
 			const text = edits.filter((edit) => edit.type !== 'format-text');
 			if (
 				isEditCancellation(error) ||
+				isEditLimit(error) ||
 				!text.length ||
 				text.length === edits.length ||
 				this.controller.sourceGeneration !== session.generation

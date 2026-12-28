@@ -146,6 +146,15 @@ it('moves a shape on a page of many instances of a large master', async () => {
 	expect(result.changedParts).toEqual([PAGE]);
 }, 60_000);
 
+it('says in plain words that an edit took too long', async () => {
+	const bytes = await page(shape('1', box(2, 2) + rectangle, 'Type="Shape"'));
+	const move = { type: 'move-shape', pageId: '0', shapeId: '1', x: 3, y: 2 } as const;
+	await expect(editVsdx(bytes, [move], { limits: { maxRuntimeMs: 1 } })).rejects.toMatchObject({
+		code: 'LIMIT_RUNTIME',
+		message: 'This change took too long and was stopped. The drawing is unchanged.',
+	});
+});
+
 it('saves a part it changes in place as it saved the copy of one', async () => {
 	// Visio ends the XML declaration with CRLF, which a copied part loses and a parsed one keeps.
 	const declared = '<?xml version="1.0" encoding="utf-8" ?>\r\n';

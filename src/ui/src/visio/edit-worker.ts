@@ -25,6 +25,11 @@ async function useHostFonts(scope: DedicatedWorkerGlobalScope, fonts: WorkerFont
  * one would take memory the next edit needs, and the page has it already.
  */
 const KEPT_SHAPES = 2000;
+/**
+ * The time an edit has here: what the page allows this worker (20 seconds, `worker-editor.ts`),
+ * less the time to read the result back and send it.
+ */
+const EDIT_MS = 15_000;
 
 export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	let last: { bytes: Uint8Array; document: VisioDocument } | undefined;
@@ -49,7 +54,11 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			// Keep font measurements bounded to one request even when the worker is reused.
 			installBrowserTextMeasurer();
 			const measurer = await useHostFonts(worker, data.fonts);
-			const result = await runMeasured(() => editVsdx(source, data.edits), measurer, ask);
+			const result = await runMeasured(
+				() => editVsdx(source, data.edits, { limits: { maxRuntimeMs: EDIT_MS } }),
+				measurer,
+				ask,
+			);
 			const document =
 				previous && sameBytes(previous.bytes, result.bytes)
 					? previous.document
