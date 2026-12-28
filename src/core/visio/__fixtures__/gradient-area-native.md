@@ -16,8 +16,9 @@ colours were shifted, and a shape whose width and height are 0 lost its gradient
 
 The rules on sections and groups were recorded with [another drawing](gradient-sections-native.md). They hold for linear, radial,
 rectangular and path gradients and for those of a theme. A rectangular gradient that has to stay upright in a turned shape is
-still filled with its foreground colour. The classic gradients follow Visio's SVG export between their ends; its PNG export
-blends them differently.
+drawn since [then](gradient-kinds-native.md). The classic gradients are blended as on Visio's page
+([measured later](half-transparent-native.md)), and the width of the line counts whole with flat ends
+([ends](line-gradient-ends-native.md)).
 
 ![Visio 16, the renderer before the fix and after it](gradient-area-native.png)
 

@@ -84,6 +84,11 @@ function replaceThemed(
 	}
 	return result;
 }
+/** The root style has fewer stops than a shape: a color set in a later one is opaque in Visio. */
+const opaqueStop = (cells: Cells) =>
+	(cells.get('GradientStopColor')?.value ?? 'Themed') === 'Themed'
+		? undefined
+		: { deleted: false, cells: new Map([['GradientStopColorTrans', { value: '0' }]]) };
 /** Never mutate inherited sheets or fill absent caches from a root-style guess. */
 export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?: Report): Sheet {
 	const root = resources.rootSheet;
@@ -107,7 +112,7 @@ export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?:
 			if (!source || source.deleted) continue;
 			let rows = section.rows;
 			for (const [index, row] of section.rows) {
-				const saved = source.rows.get(index);
+				const saved = source.rows.get(index) ?? opaqueStop(row.cells);
 				if (row.deleted || !saved || saved.deleted) continue;
 				const names = ['GradientStopColorTrans', 'GradientStopPosition'];
 				if (colorRoot) names.push('GradientStopColor');

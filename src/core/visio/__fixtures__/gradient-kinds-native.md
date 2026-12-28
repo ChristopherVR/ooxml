@@ -4,7 +4,8 @@ What Visio 16.0 painted for generated shapes, sampled in its PNG export at point
 
 ![Visio 16 above, the renderer below](gradient-kinds-native.png)
 
-- `LineGradientDir` 1 to 12 are those of a fill, over the outline and half the width of the line on every side. 13 follows
+- `LineGradientDir` 1 to 12 are those of a fill, over the outline and half the width of the line on every side
+  (all of it with flat ends, `line-gradient-ends-native.md`). 13 follows
   no outline: it is the round one, 3. All turn with the shape.
 - Beside a fill gradient that is on, the area leaves out the width of the line. A round gradient then paints nothing past
   its end, which cuts the corners of the line, and a rectangular one starts again from its other side.

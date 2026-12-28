@@ -3,6 +3,7 @@ import type {
 	VisioGradientPaint,
 	VisioRadialGradient,
 	VisioRegionGradient,
+	VisioStyle,
 } from './model';
 import { hexToRgbChannels } from '../color/color-primitives';
 import { sigmaGradientStops } from '../color/sigma-gradient-stops';
@@ -59,14 +60,18 @@ export function visioSampledStopsKey(paint: VisioGradientPaint): string {
 	return paint.stops.map((stop) => stop.color.toLowerCase()).join('|');
 }
 
-/** Native raster stroke paint projects through physical bounds including line width. */
+/**
+ * Native raster stroke paint projects through physical bounds including line width: half of it on each
+ * side with round line ends, and all of it with flat and extended ones (`line-gradient-ends-native.md`).
+ */
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
 	lineWidth: number,
 	/** The shape's size, for a gradient that does not say what it spans. */
 	size?: readonly [number, number],
+	lineCap: VisioStyle['lineCap'] = 'round',
 ): VisioFillGradient | undefined {
-	const margin = source?.inside ? 0 : lineWidth / 2;
+	const margin = source?.inside ? 0 : lineCap === 'round' ? lineWidth / 2 : lineWidth;
 	if (source && source.type !== 'linear') return strokeArea(source, margin);
 	let gradient = source;
 	const spanned = gradient?.bounds ?? (size && [0, 0, ...size]);
@@ -86,7 +91,6 @@ export function visioStrokeGradient(
 		};
 	}
 	if (gradient && gradient.boundingBoxAngle === undefined) {
-		// Native stroke paint spans the stroke's outer bounds, including its physical half-width.
 		const dx = gradient.end[0] - gradient.start[0],
 			dy = gradient.end[1] - gradient.start[1],
 			length = Math.hypot(dx, dy);

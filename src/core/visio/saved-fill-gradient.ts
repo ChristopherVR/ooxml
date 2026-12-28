@@ -143,15 +143,19 @@ export function savedShapeGradient(
 												boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
 												bounds,
 											}),
-									// Without the width, a gradient across a straight line would have no length.
-									...(beside &&
-										Math.abs(Math.cos(wrapped)) * width + Math.abs(Math.sin(wrapped)) * height >
-											1e-9 && {
-											inside: true,
-										}),
+									...(beside && { inside: true }),
 									stops,
 								};
 	if (!shaped) return reject();
+	if (
+		beside &&
+		direction === 0 &&
+		Math.abs(Math.cos(wrapped)) * width + Math.abs(Math.sin(wrapped)) * height <= 1e-9
+	) {
+		// Without the width, a gradient across a straight line has no length: Visio paints its first stop.
+		delete shaped.inside;
+		shaped.stops = stops.map((stop) => ({ ...stops[0]!, offset: stop.offset }));
+	}
 	const gradient = placeGradient(shaped, area, back);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;

@@ -6395,6 +6395,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       recording. Evidence: `src/core/visio/gradient-area-native.test.ts` and `e2e/visio/half-transparent-native.spec.ts`
       (45 cases within 10 of 255) with `half-transparent-native.vsdx`, recorded by `record-visio-half-transparent.ps1`.
 
+- [x] **P2** The area of a Visio line gradient: the whole width of the line around the outline with flat and extended ends, half of
+      it with round ones; one color across a straight line beside a fill gradient; and stops saved without a transparency.
+      Evidence: `src/core/visio/line-gradient-ends-native.test.ts` with `line-gradient-ends-native.vsdx`, recorded from Visio 16
+      by `record-visio-line-gradient-ends.ps1` (36 cases within 16 of 255).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

@@ -110,7 +110,7 @@ export function linePaint(
 	pageHeight: number,
 	size: readonly [number, number],
 ): string {
-	const gradient = visioStrokeGradient(style.lineGradient, style.lineWidth, size);
+	const gradient = visioStrokeGradient(style.lineGradient, style.lineWidth, size, style.lineCap);
 	if (!gradient) return safeColor(style.lineColor);
 	return fillPaint(
 		{ fill: style.lineColor, fillGradient: gradient },
