@@ -118,9 +118,9 @@ const types = Object.entries(schemas).map(([type, fields]) => {
 
 const constructor = hostClass<UnoStructs>({
 	name: 'CreateUnoStruct',
-	defaultMember: '',
+	defaultMember: 'Item',
 	members: {
-		'': {
+		Item: {
 			params: ['UnoTypeName'],
 			required: 1,
 			get: (records, [name]) => {
