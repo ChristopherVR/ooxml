@@ -39,6 +39,7 @@ import {
 } from './smartart-fabrication-styles';
 import { fabricatePictureLayoutParts } from './smartart-fabrication-pictures';
 import { SmartArtPartLinks } from './smartart-part-links';
+import { smartArtDefinitionIdentity, smartArtDefinitionPartXml } from './smartart-save-definitions';
 import { resolveSmartArtSaveLayout } from './smartart-save-geometry';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 
@@ -146,6 +147,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			(style, resolve) => this.createRunPropertiesFromTextStyle(style, resolve),
 			ctx.slideTargetAt,
 		);
+		// A definition picked from the built-in catalogue is written whole, as PowerPoint writes it.
+		const colorsXml = data.builtinColorsXml;
+		const styleXml = data.builtinQuickStyleXml;
+		const colors = colorsXml ? smartArtDefinitionIdentity(colorsXml) : undefined;
+		const quickStyle = styleXml ? smartArtDefinitionIdentity(styleXml) : undefined;
 		// Every shape gets a presentation point of its own: the arrows of a process or cycle and the
 		// connector lines of a hierarchy present the transitions between the nodes.
 		const bound = bindSmartArtDrawingShapes(
@@ -155,9 +161,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					layoutUniqueId:
 						builtinLayout?.uniqueId ?? fabricatedLayoutUniqueId(family, layoutIdentity),
 					layoutCategory: builtinLayout?.category ?? fabricatedLayoutCategory(family),
-					quickStyleUniqueId: FABRICATED_QUICKSTYLE_UNIQUE_ID,
-					colorsUniqueId: fabricatedColorsUniqueId(data.colorScheme),
-					colorsCategory: fabricatedColorsCategory(data.colorScheme),
+					quickStyleUniqueId: quickStyle?.uniqueId ?? FABRICATED_QUICKSTYLE_UNIQUE_ID,
+					colorsUniqueId: colors?.uniqueId ?? fabricatedColorsUniqueId(data.colorScheme),
+					colorsCategory: colors?.category ?? fabricatedColorsCategory(data.colorScheme),
 				},
 				{
 					guidByNodeId,
@@ -186,8 +192,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const payloads: Record<(typeof DIAGRAM_PART_KINDS)[number]['prefix'], string> = {
 			data: bound.dataXml,
 			layout: builtinLayout?.xml ?? buildFabricatedLayoutDefXml(family, layoutIdentity),
-			quickStyle: buildFabricatedQuickStyleXml(data.style, builtinLabels),
-			colors: buildFabricatedColorsXml(data.colorScheme, builtinLabels),
+			quickStyle: quickStyle
+				? smartArtDefinitionPartXml(styleXml!)
+				: buildFabricatedQuickStyleXml(data.style, builtinLabels),
+			colors: colors
+				? smartArtDefinitionPartXml(colorsXml!)
+				: buildFabricatedColorsXml(data.colorScheme, builtinLabels),
 		};
 		const EMU = PptxHandlerRuntime.EMU_PER_PX;
 		const pictureParts = builtinLayout

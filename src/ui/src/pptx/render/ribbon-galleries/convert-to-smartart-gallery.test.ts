@@ -59,6 +59,41 @@ describe('Convert to SmartArt', () => {
 		).toBeNull();
 	});
 
+	it('draws in the deck first accent with a plain fill, as PowerPoint does', () => {
+		const result = applyRibbonGalleryItem('convertToSmartArt', BLOCKS, {
+			element: box(),
+			themeColorMap: { accent1: '#aa3300', lt1: '#ffffff' },
+		});
+		if (result?.kind !== 'replaceElement') throw new Error('expected a replacement');
+		const [diagram] = result.elements;
+		if (diagram?.type !== 'smartArt') throw new Error('expected SmartArt');
+		const data = diagram.smartArtData!;
+		expect(data.builtinColorsXml).toContain('colors/accent1_2');
+		expect(data.builtinQuickStyleXml).toContain('quickstyle/simple1');
+		const fills = data.drawingShapes!.filter((shape) => shape.text).map((shape) => shape.fillColor);
+		expect(fills.length).toBeGreaterThan(0);
+		expect(new Set(fills.map((fill) => fill?.toLowerCase()))).toEqual(new Set(['#aa3300']));
+	});
+
+	it.each([
+		['urn:microsoft.com/office/officeart/2005/8/layout/vList2', 200, 40],
+		['urn:microsoft.com/office/officeart/2005/8/layout/hProcess10', 600, 73],
+		['urn:microsoft.com/office/officeart/2005/8/layout/hList7', 600, 73],
+	])('keeps %s inside a %d x %d text box', (layout, width, height) => {
+		const result = applyRibbonGalleryItem('convertToSmartArt', layout, {
+			element: box({ width, height }),
+		});
+		if (result?.kind !== 'replaceElement') throw new Error('expected a replacement');
+		const [diagram] = result.elements;
+		if (diagram?.type !== 'smartArt') throw new Error('expected SmartArt');
+		for (const shape of diagram.smartArtData!.drawingShapes!) {
+			expect(shape.x).toBeGreaterThanOrEqual(-3);
+			expect(shape.y).toBeGreaterThanOrEqual(-3);
+			expect(shape.x + shape.width).toBeLessThanOrEqual(width + 3);
+			expect(shape.y + shape.height).toBeLessThanOrEqual(height + 3);
+		}
+	});
+
 	it('keeps the links of the words in the diagram and its drawing', () => {
 		const element = box({
 			textSegments: [

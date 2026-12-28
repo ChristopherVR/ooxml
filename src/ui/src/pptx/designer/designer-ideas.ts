@@ -21,7 +21,6 @@ import { renderLocalSvg } from '../../form/local-svg';
 import { loadOnDemand } from '../on-demand-loader';
 import { generateElementId } from '../render/element-clipboard';
 import { getImageSrc } from '../render/element-style';
-import { SMARTART_COLORS_GALLERY } from '../render/ribbon-galleries/smartart-colors-gallery';
 import { smartArtElementPatch } from '../render/ribbon-galleries/smartart-gallery-patch';
 import { requireSmartArtBuiltinLayouts } from '../render/smartart-builtin-layouts';
 
@@ -108,7 +107,7 @@ const fontOf = (element: PptxElement | undefined): string | undefined =>
 			element.textStyle?.fontFamily)
 		: undefined;
 
-/** A new diagram in the theme's first accent, as PowerPoint makes one, and in the list's font. */
+/** A new diagram (already in the theme's first accent, as PowerPoint makes one) in the list's font. */
 function inDeckStyle(
 	element: PptxElement,
 	font: string | undefined,
@@ -121,8 +120,7 @@ function inDeckStyle(
 	};
 	if (font)
 		take(smartArtElementPatch(diagram, { themeMinorFont: font, drawingShapes: [] }, themeColorMap));
-	const colored = SMARTART_COLORS_GALLERY.apply('accent1_2', { element: diagram, themeColorMap });
-	if (colored?.kind === 'element') take(colored);
+
 	const data = diagram.smartArtData;
 	if (!data?.drawingShapes) return diagram;
 	const drawingShapes = data.drawingShapes.map((shape) => {

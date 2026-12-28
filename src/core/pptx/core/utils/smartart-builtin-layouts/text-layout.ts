@@ -59,7 +59,7 @@ export function textSmartArtData(
 	if (nodes.length === 0 || nodes.length > MAX_TEXT_SMARTART_NODES) return undefined;
 	if (!findBuiltinSmartArtLayout(layoutId)) return undefined;
 	const data = applyBuiltinSmartArtLayout(
-		{ colorScheme: 'colorful1', style: 'flat', nodes },
+		{ colorScheme: 'monochromatic1', style: 'flat', nodes },
 		layoutId,
 	);
 	const sourceText = nodes.map(({ id, text }) => ({ id, text }));

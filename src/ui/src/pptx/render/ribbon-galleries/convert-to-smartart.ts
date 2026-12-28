@@ -4,14 +4,16 @@
  *
  * @module render/ribbon-galleries/convert-to-smartart
  */
-import { hasTextProperties } from 'ooxml-core/pptx';
+import { fitSmartArtShapesToFrame, hasTextProperties } from 'ooxml-core/pptx';
 import type { PptxElement, SmartArtPptxElement, TextStyle, XmlObject } from 'ooxml-core/pptx';
 
 import { generateElementId } from '../element-clipboard';
 import { groupElementParagraphs, readElementParagraphs } from '../outline-view';
 import { smartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import type { RibbonGalleryApplyResult } from './gallery-types';
+import { SMARTART_COLORS_GALLERY } from './smartart-colors-gallery';
 import { applySmartArtDataPatch } from './smartart-gallery-patch';
+import { SMARTART_STYLES_GALLERY } from './smartart-styles-gallery';
 
 /**
  * What the diagram takes over from the text box. It keeps the ids, so animations and
@@ -80,15 +82,43 @@ export function convertTextToSmartArt(
 	if (!data) return null;
 	const { width, height } = element;
 	const patch = theme?.lt1 ? { themeLightColor: theme.lt1 } : {};
+	const diagram = inDefaultStyle(
+		{
+			...identityOf(element),
+			type: 'smartArt',
+			smartArtData: { ...data, ...patch },
+		},
+		theme,
+	);
+	// Draws the shapes when no pick did.
+	const smartArtData = applySmartArtDataPatch(diagram.smartArtData!, {}, { width, height }, id);
+	const drawingShapes = fitSmartArtShapesToFrame(smartArtData.drawingShapes ?? [], width, height);
 	return {
 		kind: 'replaceElement',
 		elementId: element.id,
-		elements: [
-			{
-				...identityOf(element),
-				type: 'smartArt',
-				smartArtData: applySmartArtDataPatch(data, patch, { width, height }, id),
-			},
-		],
+		elements: [{ ...diagram, smartArtData: { ...smartArtData, drawingShapes } }],
 	};
+}
+
+/**
+ * PowerPoint's Convert to SmartArt gives the diagram "Colored Fill - Accent 1" and "Simple Fill"
+ * (`colors/accent1_2`, `quickstyle/simple1`, measured in PowerPoint 16.0), in the deck's colours.
+ */
+function inDefaultStyle(
+	diagram: SmartArtPptxElement,
+	theme: Readonly<Record<string, string>> | undefined,
+): SmartArtPptxElement {
+	let styled = diagram;
+	const picks = [
+		// The colours first: the pick draws the shapes, in the definition's colours.
+		[SMARTART_COLORS_GALLERY, 'accent1_2'],
+		[SMARTART_STYLES_GALLERY, 'simple1'],
+	] as const;
+	for (const [gallery, id] of picks) {
+		const result = gallery.apply(id, { element: styled, themeColorMap: theme });
+		if (result?.kind === 'element') {
+			styled = { ...styled, ...(result.patch as Partial<SmartArtPptxElement>) };
+		}
+	}
+	return styled;
 }

@@ -1997,7 +1997,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       slides, for slides with drawn shapes or while someone else is on the slide; it does not open
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
       a replaced idea can stay in the file after an autosave.
-- [ ] **P3** Convert to SmartArt (Home) uses the default palette and can overflow its box.
+- [ ] **P3** SmartArt: an edit or a new layout pick lays a diagram out again without the fit that
+      Convert to SmartArt makes, so in a small or narrow frame some built-in layouts (Picture Accent
+      Process, Vertical Bullet List, Meet The Team Card Vertical and others) draw a shape past it,
+      which PowerPoint does not (compared at 200 x 40 to 960 x 540pt, 2026-12-29).
 - [ ] **P3** Keep Slides Updated: in a shared session an audience window that is open keeps the
       slides it was opened with, and the Update Slides button is only visible while the slide show
       toolbar is.

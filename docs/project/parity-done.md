@@ -105,6 +105,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/pptx/core/services/animation-timing-build-surgical.test.ts`,
       `src/core/pptx/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts`.
 
+- [x] **P3** Convert to SmartArt draws the new diagram as PowerPoint does by default, "Colored
+      Fill - Accent 1" with "Simple Fill" (`colors/accent1_2`, `quickstyle/simple1`, measured with
+      PowerPoint 16.0 `ConvertTextToSmartArt`) in the deck's colours, saves those definitions, and
+      keeps the drawing inside the text box's frame, as PowerPoint does, by scaling a drawing that
+      would reach out. PowerPoint 16.0 COM reads the saved colour and style ids back. Evidence:
+      `src/ui/src/pptx/render/ribbon-galleries/convert-to-smartart-gallery.test.ts`,
+      `src/core/pptx/__tests__/integration/smartart-text-links-save.test.ts`.
+
 - [x] **P3** Convert to SmartArt keeps the links of the words: web addresses, screen tips and slide
       jumps, with a relationship of its own in the diagram's data and drawing parts, read back on
       reopening. PowerPoint 16.0 COM opens the saved file and keeps both links in its own data

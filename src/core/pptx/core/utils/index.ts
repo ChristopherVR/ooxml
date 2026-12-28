@@ -605,6 +605,7 @@ export {
 } from './animation-preset-catalog';
 
 export { regenerateSmartArtDrawingShapes, relayoutSmartArt } from './smartart-relayout';
+export { fitSmartArtShapesToFrame } from './smartart-fit-frame';
 export { resetSmartArtFormatting } from './smartart-reset-formatting';
 export { reflowSmartArtPictures } from './smartart-picture-reflow';
 export { isSmartArtConnectorLine } from './smartart-connector-lines';

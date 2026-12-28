@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
+import { loadBuiltinSmartArtStyleDefinitionXml } from '../../../diagram/builtin/style-definitions';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxSlide } from '../../core/types';
 import type { SmartArtPptxElement } from '../../core/types/elements';
@@ -78,6 +79,8 @@ describe('links of text converted to SmartArt on save', () => {
 		slides[0]!.elements.push(element);
 		slides[0]!.isDirty = true;
 
+		data.builtinColorsXml = loadBuiltinSmartArtStyleDefinitionXml('colors', 'accent1_2');
+		data.builtinQuickStyleXml = loadBuiltinSmartArtStyleDefinitionXml('style', 'simple1');
 		const bytes = await handler.save(slides);
 		const zip = await JSZip.loadAsync(bytes);
 		const relsPaths = Object.keys(zip.files).filter((path) =>
@@ -98,6 +101,22 @@ describe('links of text converted to SmartArt on save', () => {
 			expect(part).toContain('tooltip="Tip"');
 			expect(part).toContain('action="ppaction://hlinksldjump"');
 		}
+
+		const parts = await Promise.all(
+			Object.keys(zip.files)
+				.filter((path) => /ppt\/diagrams\/(?:data|colors|quickStyle)\d+\.xml$/u.test(path))
+				.map((path) => zip.file(path)!.async('string')),
+		);
+		expect(
+			parts.some((xml) =>
+				xml.includes('csTypeId="urn:microsoft.com/office/officeart/2005/8/colors/accent1_2"'),
+			),
+		).toBe(true);
+		expect(
+			parts.some((xml) =>
+				xml.includes('uniqueId="urn:microsoft.com/office/officeart/2005/8/quickstyle/simple1"'),
+			),
+		).toBe(true);
 
 		const reopened = await new PptxHandler().load(bytes);
 		const links = linksOf(reopened.slides);
