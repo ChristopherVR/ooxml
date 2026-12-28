@@ -52,19 +52,17 @@ const KIND: Record<CustomPatternCell, number> = {
 const MAX_SHAPES = 500;
 export const MAX_SOURCE_WORK = 20_000;
 
-/** The master a cell names: `USE("name")`, also inside another function such as GUARD. */
+/** A formula that names one master, and nothing else: with arithmetic Visio 16 shows a plain line. */
+const NAMED =
+	/^\s*(?:(?:GUARD|THEMEGUARD|SETATREFEXPR)?\(\s*)*USE\(\s*"((?:[^"]|"")*)"\s*\)[\s)]*$/i;
+
+/** The master a cell names: `USE("name")`, also in a function that keeps its value, such as GUARD. */
 export function customPatternName(cells: Cells, cell: CustomPatternCell): string | undefined {
 	const source = cells.get(cell);
 	const formula = source?.formula === 'Inh' ? source.inheritedFormula : source?.formula;
 	if (!formula || formula.length > 4096) return undefined;
 	// A quote inside the name is written twice.
-	const names = new Set(
-		[...formula.matchAll(/\bUSE\(\s*"((?:[^"]|"")*)"\s*\)/gi)].map((match) =>
-			match[1]!.replaceAll('""', '"'),
-		),
-	);
-	// A choice between several masters would need the formula evaluated.
-	return names.size === 1 ? [...names][0] : undefined;
+	return NAMED.exec(formula)?.[1]!.replaceAll('""', '"');
 }
 
 /** The master with this name that is marked as a pattern of the cell's kind, or with this ID. */
@@ -81,7 +79,8 @@ export function findPatternMaster(
 		return record && { record, flags: Number(attribute(record.node, 'PatternFlags')) || 0 };
 	}
 	const wanted = name.toLowerCase();
-	for (const key of ['NameU', 'Name'])
+	// Where one master's local name is the universal name of another, Visio takes the local name.
+	for (const key of ['Name', 'NameU'])
 		for (const record of records) {
 			if (attribute(record.node, key)?.toLowerCase() !== wanted) continue;
 			const flags = Number(attribute(record.node, 'PatternFlags') ?? 0);

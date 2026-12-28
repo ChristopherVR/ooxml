@@ -55,9 +55,12 @@ export interface VisioTextContext {
 	textOf?(reference: VisioFormulaReference): string | undefined;
 	/** Count one evaluation step. */
 	tick(): void;
-	/** Reserve UTF-16 output from repeat operations before allocating it. */
+	/** Reserve UTF-16 output that repeats a text, before allocating it. */
 	reserveRepeatedText(units: number): void;
 }
+
+/** What SUBSTITUTE may add to a text before it counts as repeating one. */
+const FREE_GROWTH = 4096;
 
 const unsupported = (message: string): never => formulaFailure('unsupported', message);
 
@@ -240,7 +243,12 @@ export function evaluateFormulaText(
 		if (find === '') return source;
 		if (ignoreCase && (/\P{ASCII}/u.test(find) || /\P{ASCII}/u.test(source)))
 			return unsupported('SUBSTITUTE with locale-dependent case conversion');
-		if (instance === undefined && !ignoreCase) return source.split(find).join(replacement);
+		const joined = (parts: string[]) => {
+			const growth = (parts.length - 1) * (replacement.length - find.length);
+			if (growth > FREE_GROWTH) context.reserveRepeatedText(source.length + growth);
+			return parts.join(replacement);
+		};
+		if (instance === undefined && !ignoreCase) return joined(source.split(find));
 		const haystack = ignoreCase ? source.toLowerCase() : source,
 			needle = ignoreCase ? find.toLowerCase() : find;
 		if (instance !== undefined) {
@@ -255,11 +263,11 @@ export function evaluateFormulaText(
 		const parts: string[] = [];
 		let start = 0;
 		for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, start)) {
-			parts.push(source.slice(start, at), replacement);
+			parts.push(source.slice(start, at));
 			start = at + find.length;
 		}
 		parts.push(source.slice(start));
-		return parts.join('');
+		return joined(parts);
 	}
 	if (name === 'REPLACE') {
 		arity(4);

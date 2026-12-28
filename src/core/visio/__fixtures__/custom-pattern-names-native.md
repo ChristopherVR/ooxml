@@ -15,6 +15,11 @@ Visio 16 finds the master of all but five:
 - In a master, `Sheet.5` is a shape of the master. In an instance it means the shape in its place, with the
   cells the instance sets.
 
+- `custom-pattern-formulas-native.json` holds the line colour of the first shape with other formulas, set through
+  automation. The pattern survives `GUARD`, `THEMEGUARD`, `SETATREFEXPR`, `IFERROR` and brackets. With arithmetic, or in a
+  function such as `MAX`, the line is solid. `TheDoc!User.Pick` is `"blue"` there, `TheDoc!User.Use` is `USE("blue")`.
+- Where the local name of one master is the universal name of another, the local name counts.
+
 The renderer read `USE("name")` only and drew a solid line or a flat fill for the others.
 
 ![Visio 16, the renderer before the fix and after it](custom-pattern-names-native.png)

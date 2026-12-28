@@ -5,6 +5,7 @@ import {
 	type CustomPatternCell,
 } from './custom-pattern-cells';
 import { customPatternName } from './custom-pattern-source';
+import { cellUnit } from './edit-recalculate-types';
 import {
 	evaluateVisioFormula,
 	formulaFailure,
@@ -22,6 +23,9 @@ import { visitSheetCells } from './sheet-lookup';
 /** What the search may read on one page: sheets, and cells followed for one pattern. */
 const MAX_SHEETS = 5000;
 const MAX_STEPS = 32;
+/** The longest name, and the text of cells it may be made of, in characters. */
+const MAX_NAME = 1024;
+const MAX_TEXT = 4096;
 
 /** The sheet a formula is in. */
 interface Place {
@@ -119,6 +123,7 @@ export function namePatterns(
 	patterned: ReadonlyMap<VisioGeometry[], Cells>,
 	raw: readonly RawShape[],
 	pageSheet: Sheet,
+	documentSheet: () => Sheet,
 	context: ShapeContext,
 ): void {
 	const unnamed: { id: string; cells: Cells; names: CustomPatternCell[] }[] = [];
@@ -134,18 +139,27 @@ export function namePatterns(
 	}
 	if (!unnamed.length) return;
 	const page: Place = { sheet: pageSheet, own: pageSheet };
+	let document: Place | undefined;
 	const placeOf = sheetReader(raw, context);
 	const find = (reference: VisioFormulaReference, from: Found): Found | undefined => {
 		const { shapeId, sheet, cell } = reference;
-		if (reference.page !== undefined || sheet === 'doc') return undefined;
+		if (reference.page !== undefined) return undefined;
 		let place: Place | undefined = from.place;
 		if (sheet === 'page') place = page;
-		else if (shapeId !== undefined) {
+		else if (sheet === 'doc') {
+			if (!document) {
+				const own = documentSheet();
+				document = { sheet: own, own };
+			}
+			place = document;
+		} else if (shapeId !== undefined) {
 			const id = from.inMaster ? from.place.instance!.get(shapeId) : shapeId;
 			place = id === undefined ? undefined : placeOf(id);
 		}
 		return place && cellsOf(place).get(cell.toLowerCase());
 	};
+	/** What the pattern that is followed may still read of the text in cells. */
+	let text = 0;
 	/** The formula with the saved values of the cells it reads in their place. */
 	const filled = (node: VisioFormulaAst, from: Found): VisioFormulaAst => {
 		if (node.kind === 'unary') return { ...node, operand: filled(node.operand, from) };
@@ -159,12 +173,20 @@ export function namePatterns(
 		const cell = find(node.reference, from)?.cell;
 		if (cell?.value === undefined || cell.error !== undefined)
 			return formulaFailure('value', 'The cell has no saved value');
-		if (cell.unit === 'STR') return { kind: 'string', value: cell.value };
-		return { kind: 'number', ...visioFormulaCachedValue(cell.value, cell.unit) };
+		if (cell.unit === 'STR') {
+			text -= cell.value.length;
+			return text < 0
+				? formulaFailure('limit', 'Too much text for a name')
+				: { kind: 'string', value: cell.value };
+		}
+		const value = visioFormulaCachedValue(cell.value, cell.unit);
+		// Visio saves a length in inches without its unit.
+		if (!cell.unit) value.unit = cellUnit(node.reference.cell, false);
+		return { kind: 'number', ...value };
 	};
 	const number = (node: VisioFormulaAst) =>
 		evaluateVisioFormula(node, () => formulaFailure('value', 'Not a saved value'));
-	const text = (node: VisioFormulaAst): string =>
+	const textOf = (node: VisioFormulaAst): string =>
 		evaluateFormulaText(node, {
 			number,
 			tick: context.checkTime,
@@ -182,8 +204,10 @@ export function namePatterns(
 		if (node.kind !== 'call') return undefined;
 		const [first, ...rest] = node.args;
 		if (!first) return undefined;
-		if (node.name === 'USE') return text(filled(first, from));
-		if (node.name === 'GUARD' || node.name === 'THEMEGUARD') return nameIn(first, from, steps);
+		if (node.name === 'USE') return textOf(filled(first, from));
+		// With an error in the first argument of IFERROR nothing is found.
+		if (['GUARD', 'THEMEGUARD', 'SETATREFEXPR', 'IFERROR'].includes(node.name))
+			return nameIn(first, from, steps);
 		// It has the value of the cell that a new value would be written to.
 		if (node.name === 'SETATREF')
 			return first.kind === 'reference' ? nameIn(first, from, steps) : undefined;
@@ -195,9 +219,10 @@ export function namePatterns(
 		for (const cell of names)
 			try {
 				context.checkTime();
+				text = MAX_TEXT;
 				const place = placeOf(id);
 				const name = place && follow(cellsOf(place).get(cell.toLowerCase()), 0);
-				if (name)
+				if (name && name.length <= MAX_NAME)
 					cells.set(cell, { value: '254', formula: `USE("${name.replaceAll('"', '""')}")` });
 			} catch (error) {
 				// The rest of the page is too large to search; or this formula is not one it can follow.

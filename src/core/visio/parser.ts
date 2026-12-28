@@ -454,7 +454,14 @@ export async function parseVsdxWithSheets(
 		// While the shapes are here as they are written: a pattern can be that of another shape.
 		if (context.patterned.size && !sheetOf) {
 			const load = await loadOnDemand().catch(() => undefined);
-			load?.namePatterns(shapes, context.patterned, rawShapes, sheet, context);
+			load?.namePatterns(
+				shapes,
+				context.patterned,
+				rawShapes,
+				sheet,
+				() => readSheet(child(documentRoot, 'DocumentSheet')),
+				context,
+			);
 		}
 		const connectors = connections(root, localReport);
 		const pageModes: Pick<VisioPage, 'drawingSizeType' | 'drawingResizeType'> = {};
