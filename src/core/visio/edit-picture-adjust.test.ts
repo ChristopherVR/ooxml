@@ -177,7 +177,7 @@ describe('picture crop', () => {
 		const corners = async (bytes: Uint8Array) => {
 			const { transform, image } = await shapeOf(bytes);
 			const [a, b, c, d, e, f] = transform;
-			const { x, y, width, height } = image!;
+			const { x = 0, y = 0, width = 0, height = 0 } = image!;
 			const place = (u: number, v: number) => [a * u + c * v + e, b * u + d * v + f];
 			return [...place(x, y), ...place(x + width, y + height)];
 		};
