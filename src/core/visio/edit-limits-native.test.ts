@@ -76,7 +76,9 @@ describe('a resize that a limit holds, as in Visio', () => {
 		[...pages.values()].map((items) => [`${items[0]!.limit} ${items[0]!.placing}`, items] as const),
 	)('%s', async (_, items) => {
 		expect(items).toHaveLength(items[0]!.placing === 'group' ? 4 : 8);
-		const { bytes } = await editVsdx(native(), items.map(edit));
+		// Where the edges end is checked here, not the time that a busy machine takes for it.
+		const limits = { maxRuntimeMs: 30_000 };
+		const { bytes } = await editVsdx(native(), items.map(edit), { limits });
 		const root = await pageRoot(bytes, items[0]!.pageId);
 		for (const item of items) {
 			const local = cells(shapeNode(root, item.shapeId));
