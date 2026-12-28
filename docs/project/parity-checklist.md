@@ -2538,7 +2538,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"
-      and "Separator (vertical)" masters that are not copied here), as are phases, title bar and
+      and "Separator (vertical)" masters of its own stencil, which such a drawing does not hold and which are
+      not copied here), as are phases, title bar and
       phase headings of a vertical chart Visio built (no Visio-made vertical chart to confirm the
       list layout). Hiding the phase headings or title bar was confirmed against Visio's formula
       cascade only, not its ribbon command, and measured-text caches (`visHeadingHeight` of a
@@ -2546,13 +2547,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       a chart the editor built is unverified: its Direction command opens a dialog that hangs an
       automated Visio.
 
-- [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn back
-      into a Position Belt, and a shape glued under a Position Belt does not promote it (neither
-      could be observed through COM, where Visio's org chart add-in does not run; the Belt masters
-      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, no Compare/Update
+- [ ] **P2** Org chart remainders: whether dropping a shape on a Position Belt with the pointer promotes
+      it was not seen (gluing a line does not, as here), Layout uses distances of its own and puts every
+      assistant to the right (Visio 16 starts them 0.3125 in from the line and puts a second one on the left),
+      no import from a directory, no Compare/Update
       and, of the Organization Chart Wizard's options, only the choice of columns (asked for when the
-      headings are not known), an assistant's line still glues to the
-      whole shape (it enters the assistant's side), the masters' theme-driven colours and line
+      headings are not known), the masters' theme-driven colours and line
       patterns are reported as warnings, and formatting leaves what the Belt masters compute by
       formula: a command that asks only for the font colour, style or size of a position changes
       nothing and says so (`org-chart-belt.test.ts`), one that also changes something else passes

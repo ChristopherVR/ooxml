@@ -588,8 +588,11 @@ les paramètres.
   (`Connections.Bottom.X`). Les masters Belt nomment leurs lignes Connection (Top, Left, Right,
   Bottom, Float) et ne leur donnent aucun IX ; le moteur numérote désormais ces lignes par position
   (`edit-stencil-connector.ts`), ce dont la liaison à ces lignes a besoin. Une position déplacée garde sa
-  ligne sur les mêmes points (le suivi et réacheminement existant, couvert par un test). La ligne d'un
-  assistant se colle toujours à la forme entière, puisqu'elle entre par le côté de l'assistant.
+  ligne sur les mêmes points (le suivi et réacheminement existant, couvert par un test).
+- **Vu dans Visio (2026-12-29).** Dans un organigramme créé par l'assistant de Visio, son complément étant
+  actif, un Manager Belt qui perd son dernier subordonné en reste un, et un Position Belt qui en gagne un par
+  une ligne collée aussi, comme ici. La ligne d'un assistant finit à son point Left, ou à Right quand il est
+  à gauche de son responsable.
 - **Redimensionnement.** Une instance de master Belt peut être redimensionnée. Le recalcul d'instance conserve la valeur
   enregistrée d'une cellule qui mesure le texte propre de la forme (`TEXTHEIGHT(TheText,TxtWidth)`) et la
   passe de taille du texte qui suit la modification la mesure, comme pour les autres formes dimensionnées par leur texte ; une cellule de données

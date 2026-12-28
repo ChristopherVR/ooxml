@@ -1020,8 +1020,8 @@ checks undo and redo. The Layout and Routing browser test saves and reopens the 
 - **Change Position Type (2026-12-23, tests not run).** The Org Chart tab turns the selected position
   into one of the four Belt types in its place, in the same way, as Microsoft documents
   [the command](https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio).
-  A change to or from an assistant glues its line again: to the whole shape for an assistant, to the
-  Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
+  A change to or from an assistant glues its line again: to the manager's Bottom point and
+  the assistant's side that faces it, to the Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
   again as well. A position whose master is made of other parts, or that is protected against
   replacement, is refused with that reason and nothing changes.
 - **Not verified.** Whether Visio also turns a Manager Belt back into a Position Belt when its
@@ -1030,6 +1030,9 @@ checks undo and redo. The Layout and Routing browser test saves and reopens the 
   an Executive Belt dropped from ORGCH_M.VSTX and glued to a Position Belt through
   `Shape.CellsSRC(7, row, 0)` keeps both names and records the glue as FromCell BeginX ToCell
   `Connections.Bottom.X` and FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
+- **Seen in Visio (2026-12-29).** With the add-in running in a chart its wizard built, a Manager Belt
+  that loses its last subordinate stays one, and a Position Belt that gains one by a glued line
+  stays one, as here.
 - **Glue.** Reporting lines now glue to the Bottom (Connection row 3) of the manager and the
   Top (row 0) of the subordinate, written as `PAR(PNT(Sheet.N!Connections.X4,...))` with
   ToCell `Connections.X4` / `Connections.X1`, where Visio names the rows
@@ -1037,7 +1040,8 @@ checks undo and redo. The Layout and Routing browser test saves and reopens the 
   Bottom, Float) and give them no IX; the engine now numbers such rows by position
   (`edit-stencil-connector.ts`), which glue to those rows needs. A moved position keeps its
   line on the same points (the existing follow-and-reroute, covered by a test). An assistant's
-  line still glues to the whole shape, since it enters the assistant's side.
+  line enters its Left point, or its Right one when it stands to the left of its manager, as in a chart
+  Visio's Organization Chart Wizard built (2026-12-29).
 - **Resize.** A Belt master instance can be resized. Instance recalculation keeps the saved
   value of a cell that measures the shape's own text (`TEXTHEIGHT(TheText,TxtWidth)`) and the
   text size pass that follows the edit measures it, as for other text-sized shapes; a data cell

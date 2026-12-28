@@ -587,8 +587,11 @@ ajustes.
   (`Connections.Bottom.X`). Los maestros Belt nombran sus filas Connection (Top, Left, Right,
   Bottom, Float) y no les dan IX; el motor ahora numera esas filas por posición
   (`edit-stencil-connector.ts`), que es lo que necesita el pegado a esas filas. Una posición movida conserva su
-  línea en los mismos puntos (el seguimiento y redirección existentes, cubiertos por una prueba). La
-  línea de un asistente sigue pegándose a toda la forma, ya que entra por el lado del asistente.
+  línea en los mismos puntos (el seguimiento y redirección existentes, cubiertos por una prueba).
+- **Visto en Visio (2026-12-29).** En un organigrama creado por el asistente de Visio, con su complemento en
+  marcha, un Manager Belt que pierde a su último subordinado sigue siéndolo, y un Position Belt que gana uno
+  por una línea pegada también, como aquí. La línea de un asistente termina en su punto Left, o en Right
+  cuando está a la izquierda de su jefe.
 - **Cambio de tamaño.** Una instancia de maestro Belt puede redimensionarse. El recálculo de instancia conserva el
   valor guardado de una celda que mide el propio texto de la forma (`TEXTHEIGHT(TheText,TxtWidth)`) y
   la pasada de tamaño de texto que sigue a la edición la mide, como para otras formas dimensionadas por texto; una celda de datos

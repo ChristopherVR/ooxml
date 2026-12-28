@@ -649,8 +649,11 @@ prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing speic
   Belt-Master benennen ihre Verbindungszeilen (Top, Left, Right, Bottom, Float) und geben ihnen kein IX;
   die Engine nummeriert solche Zeilen jetzt nach Position (`edit-stencil-connector.ts`), was die
   Klebung an diese Zeilen braucht. Eine verschobene Position behält ihre Linie an denselben Punkten (das
-  vorhandene Folgen und Neurouten, durch einen Test abgedeckt). Die Linie eines Assistenten klebt
-  weiterhin am ganzen Shape, da sie an der Seite des Assistenten eintritt.
+  vorhandene Folgen und Neurouten, durch einen Test abgedeckt).
+- **In Visio gesehen (2026-12-29).** In einem Diagramm, das der Organigramm-Assistent von Visio gebaut hat und
+  dessen Add-in lief, bleibt ein Manager Belt ohne Untergebene einer, und ein Position Belt, der durch eine
+  geklebte Linie einen Untergebenen bekommt, bleibt einer, wie hier. Die Linie eines Assistenten endet an
+  seinem Punkt Left, oder an Right, wenn er links von seinem Vorgesetzten steht.
 - **Größenänderung.** Die Größe einer Belt-Master-Instanz lässt sich ändern. Die Neuberechnung der
   Instanz behält den gespeicherten Wert einer Zelle, die den eigenen Text des Shapes misst
   (`TEXTHEIGHT(TheText,TxtWidth)`), und der Textgrößendurchlauf nach der Bearbeitung misst ihn wie bei

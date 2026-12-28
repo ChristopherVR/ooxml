@@ -6565,6 +6565,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       moved to the end, 11 category rules and 3 locks, all equal within 0.00001 in
       (`src/core/visio/edit-list-layout.test.ts`). COM calls, not a drag, were recorded.
 
+- [x] **P2** The line of an org chart assistant is glued to the manager's Bottom point and to the side of the assistant
+      that faces the line: Left for one to the right of its manager, Right for one to the left. Adding, importing,
+      deleting and changing positions do so, and Layout glues it again when it moves an assistant to the other
+      side. Before, both ends were glued to the whole shapes. A Manager Belt that loses its last subordinate
+      stays one, and a Position Belt that gains some by glued lines stays one, here and in Visio. Evidence: charts
+      of 7 and 12 people built on 2026-12-29 by Visio 16's Organization Chart Wizard through its documented
+      command line (`/S-INIT`, `/S-ARGSTR`, `/S-RUN`), edited through COM while its add-in ran
+      (`User.HasSubordinates` followed) and laid out by it. The wizard built nothing in later runs, so there is
+      no recording script (`src/core/visio/ui/org-chart-belt.test.ts`).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared
