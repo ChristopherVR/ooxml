@@ -6,6 +6,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vue-viewer@2.7.1) - 2026-12-28
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
+
+### Dependencies
+
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
+
 ## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vue-viewer@2.7.0) - 2026-12-28
 
 ### Features

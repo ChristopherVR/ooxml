@@ -9,10 +9,14 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-28
 
-_Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer@5.26.0, pptx-svelte-viewer@5.26.0, pptx-vanilla-viewer@4.26.0_
+_Releases: pptx-viewer-mcp@3.2.1, pptx-react-viewer@5.27.0, pptx-react-viewer@5.26.0, pptx-vue-viewer@5.27.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer@5.27.0, pptx-angular-viewer@5.26.0, pptx-svelte-viewer@5.27.0, pptx-svelte-viewer@5.26.0, pptx-vanilla-viewer@4.27.0, pptx-vanilla-viewer@4.26.0_
 
 ### Features
 
+- **visio:** Draw compound lines, dashes and ends as Visio does ([d29674a](https://github.com/ChristopherVR/ooxml/commit/d29674ad8f19d04498dd51f5e7a00bc7e09c269b))
+- **visio:** Draw text lines and mixed directions as Visio 16 ([af8464f](https://github.com/ChristopherVR/ooxml/commit/af8464f20c4b77020b7c4b76bfa2e4af11aba01c))
+- **visio:** Draw vertical text as Visio 16 ([7f3aedf](https://github.com/ChristopherVR/ooxml/commit/7f3aedf28f15f2a4447a3eec446d378d2b952386))
+- **visio:** Measure 56 more Windows and Office fonts as Visio 16 ([951051e](https://github.com/ChristopherVR/ooxml/commit/951051efc9a2766a2652565d06cb6541beb331da))
 - **pdf:** Decode CFF glyph outlines and embed OpenType fonts across exports ([7709651](https://github.com/ChristopherVR/ooxml/commit/7709651a7ff3ea615e684ace6ba9e0d54319865f))
 - **pptx:** Parse and honour override and xfrmType in animation playback ([15737bd](https://github.com/ChristopherVR/ooxml/commit/15737bd7f3ad0c4e7f05c9cf8ee3cad5955964c5))
 - **pptx:** Add animation behaviour attribute controls to Animations pane ([d0b910d](https://github.com/ChristopherVR/ooxml/commit/d0b910d2011647a86c1240dc1aa9bbf4e033d3c0))
@@ -86,6 +90,8 @@ _Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer
 
 ### Bug Fixes
 
+- **visio:** Save the same bytes from a part edited in place ([b1851d3](https://github.com/ChristopherVR/ooxml/commit/b1851d3f4d880e9ddf108a67762b11eb02dec602))
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
 - **pptx:** Prune orphaned video caption tracks on save ([0946e66](https://github.com/ChristopherVR/ooxml/commit/0946e66c95bf6a34d0087a8ef275510d789031f7))
 - **docx:** Render m:nor equation runs in paragraph or own font in editing view ([587fbd5](https://github.com/ChristopherVR/ooxml/commit/587fbd575bd55aa68dd22df515e256c49f00d83f))
 - **pptx:** Save explicit solid background colour over linked picture ([8a01a7c](https://github.com/ChristopherVR/ooxml/commit/8a01a7c9aad6d7e0513613258c27924d3552a8bc))
@@ -224,6 +230,7 @@ _Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer
 
 ### Performance
 
+- **xml:** Keep a helper of visio's edits out of the xml entry ([ef4fcd9](https://github.com/ChristopherVR/ooxml/commit/ef4fcd94d4c493c64569b94530d339638ac12314))
 - **pptx:** Keep the validator and OLE editors out of the engine barrel ([a70df5f](https://github.com/ChristopherVR/ooxml/commit/a70df5f4b3ce1279ae90de7ed6199396f103bb04))
 - **pptx:** Let hosts leave unused core code out ([ab44ba9](https://github.com/ChristopherVR/ooxml/commit/ab44ba95790280482038cef980e34fc93f881503))
 - **pptx:** Load the ole editors on demand in every binding ([d6906e2](https://github.com/ChristopherVR/ooxml/commit/d6906e25d95e92a5597705876958c667bfcfc4ac))
@@ -248,6 +255,7 @@ _Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer
 ### Documentation
 
 - **pptx:** Say when a write-back to a shared file is refused ([026cee8](https://github.com/ChristopherVR/ooxml/commit/026cee8bb0f50cf157d5a3cd165d33f12ab7aa40))
+- **pptx:** Name three 0.188 as the Angular viewer's peer ([25958c6](https://github.com/ChristopherVR/ooxml/commit/25958c6af6a395d4797b910b3aa715dea701fdd2))
 
 ### Testing
 
@@ -267,7 +275,10 @@ _Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer
 - **pptx:** Follow the window clipboard format and mixed gradient stops ([ea81b31](https://github.com/ChristopherVR/ooxml/commit/ea81b31ce1ac9b4ffef5ff4593e6e025bb4aa5da))
 - **pptx:** Follow Designer in the tests around it ([ddf0b71](https://github.com/ChristopherVR/ooxml/commit/ddf0b710c20c58734351dc3e5832ef43d2761c4d))
 - **ui:** Give the proofing tests what their test browser lacks ([0031ccd](https://github.com/ChristopherVR/ooxml/commit/0031ccd1b6d3a6f48953fcdaa5f5d5111612c1b4))
+- **ui:** Read Svelte sources however they are wrapped ([5bd012f](https://github.com/ChristopherVR/ooxml/commit/5bd012f7cec19b97e1dc65d730b29d64edb913b8))
 - **pptx:** Give the first load of the object editor more time ([4a87e5e](https://github.com/ChristopherVR/ooxml/commit/4a87e5ec4e5ff6b51b1101796a2a7a7d3b2dc079))
+- **pptx:** Give three Vanilla tests more time on slow runners ([0778c3c](https://github.com/ChristopherVR/ooxml/commit/0778c3ce1029ba3ad6a1f04a7d286277f13bebd9))
+- **pptx:** Give three Vanilla tests more time on slow runners ([ee9f970](https://github.com/ChristopherVR/ooxml/commit/ee9f97070d8fa581385db6166da805679529f050))
 - **pptx:** Name the phone command for a slide show as it reads ([71552a0](https://github.com/ChristopherVR/ooxml/commit/71552a092d09aafacfd62713b83f3b639850d3b1))
 - **pptx:** Give the deck for the audience window time to be saved ([59b6944](https://github.com/ChristopherVR/ooxml/commit/59b694444262a700be90eb28c9151c272a9ed536))
 - **pptx:** Give three Vanilla tests more time on slow runners ([0258573](https://github.com/ChristopherVR/ooxml/commit/0258573edba85b6e85c338fc5d27f8b01cb663be))
@@ -278,7 +289,26 @@ _Releases: pptx-react-viewer@5.26.0, pptx-vue-viewer@5.26.0, pptx-angular-viewer
 
 ### Styling
 
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
 - **pptx:** Format the vanilla comment actions ([61502c7](https://github.com/ChristopherVR/ooxml/commit/61502c7c3684e6ada188c130f450708ed6d5245d))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 12 updates ([ede6931](https://github.com/ChristopherVR/ooxml/commit/ede693104000dc0c499566b7c4b0d9ff1cf4229d))
+- **deps-dev:** Merge the development group of 12 updates ([b549565](https://github.com/ChristopherVR/ooxml/commit/b549565be12357552c92f4683cf4dda104124b3a))
+- **pptx:** Keep text in number fields out of exported slide svg ([5880eca](https://github.com/ChristopherVR/ooxml/commit/5880eca339ac516c7514e3b680d5057f996ae3f3))
+- **ui:** Escape media artwork colours and trim labels in linear time ([e6f52ae](https://github.com/ChristopherVR/ooxml/commit/e6f52aeed267f958c4bcf8465e2884c8e35c67ca))
+- **visio:** Clamp themed colours after every transform ([9a5cb57](https://github.com/ChristopherVR/ooxml/commit/9a5cb57da1da46f7aabdb33864a48abd60afe16f))
+- **xlsx:** Match acceptance names as text and escape test patterns ([7e20b0f](https://github.com/ChristopherVR/ooxml/commit/7e20b0fe9f10caea6a94f0943491b0c0b615e3fa))
+- **pptx:** Give three Vanilla tests more time on slow runners ([238bf93](https://github.com/ChristopherVR/ooxml/commit/238bf93c48e10bc78e4317ffcb3dbe0209340ac2))
+- **deps:** Update ole2 to 0.19.0 ([781d638](https://github.com/ChristopherVR/ooxml/commit/781d63889e8ea373fb19c6a5ee9c922eba022dbc))
 
 ## 2026-12-25
 

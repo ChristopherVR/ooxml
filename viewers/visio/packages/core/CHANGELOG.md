@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-core@2.3.1) - 2026-12-28
+
+### Documentation
+
+- **visio:** State what large drawings do and where they stop ([c283820](https://github.com/ChristopherVR/ooxml/commit/c283820d5fa6f6025231444cc9bea0ebb74754cb))
+
 ## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-core@2.3.0) - 2026-12-28
 
 ### Features

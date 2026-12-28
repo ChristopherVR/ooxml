@@ -9,11 +9,19 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-28
 
-_Releases: docx-react-viewer@2.14.0, docx-vue-viewer@2.14.0, docx-angular-viewer@2.14.0, docx-svelte-viewer@2.14.0, docx-solid-viewer@2.14.0, docx-vanilla-viewer@2.14.0_
+_Releases: docx-react-viewer@2.14.1, docx-react-viewer@2.14.0, docx-vue-viewer@2.14.1, docx-vue-viewer@2.14.0, docx-angular-viewer@2.14.1, docx-angular-viewer@2.14.0, docx-svelte-viewer@2.14.1, docx-svelte-viewer@2.14.0, docx-solid-viewer@2.14.1, docx-solid-viewer@2.14.0, docx-vanilla-viewer@2.14.1, docx-vanilla-viewer@2.14.0_
 
 ### Features
 
 - **docx:** Mark a host's spelling and grammar findings while typing ([f49f063](https://github.com/ChristopherVR/ooxml/commit/f49f063a1a43d762e70069879acd6df9a2203890))
+
+### Testing
+
+- **ui:** Read Svelte sources however they are wrapped ([5bd012f](https://github.com/ChristopherVR/ooxml/commit/5bd012f7cec19b97e1dc65d730b29d64edb913b8))
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
 
 ## 2026-12-25
 

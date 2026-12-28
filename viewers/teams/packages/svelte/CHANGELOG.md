@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-svelte-viewer@3.1.1) - 2026-12-28
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
 ## [3.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-svelte-viewer@3.1.0) - 2026-12-23
 
 ### Features

@@ -6,6 +6,124 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.7.0) - 2026-12-28
+
+### Features
+
+- **visio:** Edit drawings of up to about 12,000 shapes ([f8f64b1](https://github.com/ChristopherVR/ooxml/commit/f8f64b1300dce2dca5b913cf96f523e2dff73e58))
+- **visio:** Draw every kind of shadow as Visio does ([d060765](https://github.com/ChristopherVR/ooxml/commit/d0607657db9a0247acba504a8c694109da63c466))
+- **visio:** Draw line gradients of every direction as Visio does ([39693e9](https://github.com/ChristopherVR/ooxml/commit/39693e98425000a779a46a706e481617d8161355))
+- **visio:** Draw compound lines, dashes and ends as Visio does ([d29674a](https://github.com/ChristopherVR/ooxml/commit/d29674ad8f19d04498dd51f5e7a00bc7e09c269b))
+- **visio:** Draw text lines and mixed directions as Visio 16 ([af8464f](https://github.com/ChristopherVR/ooxml/commit/af8464f20c4b77020b7c4b76bfa2e4af11aba01c))
+- **visio:** Draw vertical text as Visio 16 ([7f3aedf](https://github.com/ChristopherVR/ooxml/commit/7f3aedf28f15f2a4447a3eec446d378d2b952386))
+- **visio:** Measure 56 more Windows and Office fonts as Visio 16 ([951051e](https://github.com/ChristopherVR/ooxml/commit/951051efc9a2766a2652565d06cb6541beb331da))
+- **visio:** Change the color of a layer in layer properties ([90a009d](https://github.com/ChristopherVR/ooxml/commit/90a009df01f1bcbd2ff2c19b2211b0b77776f5cb))
+- **visio:** Add a format picture dialog and crop metafiles ([96ff510](https://github.com/ChristopherVR/ooxml/commit/96ff5109c3f13c2f489b5755b89185dd7660b9ed))
+- **visio:** Write moves, sizes and flips into formulas as Visio does ([b602486](https://github.com/ChristopherVR/ooxml/commit/b6024864b68ba87be0cb0745c6b0ce3abebdc92c))
+- **visio:** Write formats and page settings into bound formulas ([1488d83](https://github.com/ChristopherVR/ooxml/commit/1488d835b3238888c7823e8d4a223811a55f3710))
+- **visio:** Group and ungroup shapes whatever connectors hold ([031b4a3](https://github.com/ChristopherVR/ooxml/commit/031b4a3341fd296e725bff8bf53380cb4bd4d89a))
+- **visio:** Delete stencil and connected shapes among other edits ([11296ea](https://github.com/ChristopherVR/ooxml/commit/11296ea86862315f565d9b193718fd30752790a6))
+
+### Bug Fixes
+
+- **visio:** Show stored bitmaps as Visio does ([c2720d1](https://github.com/ChristopherVR/ooxml/commit/c2720d17b4995a266a53a39c80440a7a5b6f05e5))
+- **visio:** Draw metafiles with text, bitmaps and EMF+ ([5d375aa](https://github.com/ChristopherVR/ooxml/commit/5d375aa0c34b84cb3c1ab0d5793a38e6814f659a))
+- **visio:** Leave metafile pictures opaque and unadjusted ([a69beee](https://github.com/ChristopherVR/ooxml/commit/a69beee349c5dff628187920c55a695d236db08a))
+- **visio:** Keep a slow metafile from blocking its drawing ([33b2698](https://github.com/ChristopherVR/ooxml/commit/33b26983dfb29fbc663a52a8f7d5ea46bc869404))
+- **visio:** Do not count metafiles as decoded pixels ([598527c](https://github.com/ChristopherVR/ooxml/commit/598527c8c76fd0681708c155b316e88e0387739f))
+- **visio:** Read bitmap opacity for every header version ([eff9124](https://github.com/ChristopherVR/ooxml/commit/eff91245f40a75c56b2487a4780976d9ccf0d21c))
+- **visio:** Insert a metafile at the size it was made for ([20296ac](https://github.com/ChristopherVR/ooxml/commit/20296acaee709fb1b5427510649b22908a1d4c94))
+- **visio:** Draw metafiles by their real cost and count their pixels ([98087fe](https://github.com/ChristopherVR/ooxml/commit/98087fec06b28c0c4c87f8e5e4bc4b6be50e6b0d))
+- **visio:** Try every metafile briefly before the slow ones ([a19468d](https://github.com/ChristopherVR/ooxml/commit/a19468da386fc2379d7c035504cc874dee070979))
+- **visio:** Show the new picture of a master and pay for photos once ([926393f](https://github.com/ChristopherVR/ooxml/commit/926393f3c4b8701ae85e98ba10d00123e4394627))
+- **visio:** Look for a chart in an embedded workbook once ([57493a1](https://github.com/ChristopherVR/ooxml/commit/57493a1b4453c9e12c2ca0185e04bc45769d92ba))
+- **pdf:** Repeat the gradients that repeat in a drawing ([86d7fe4](https://github.com/ChristopherVR/ooxml/commit/86d7fe49b247410842a82f66dc58ec46ad475684))
+- **visio:** Open the large drawings Visio saves ([8fa9626](https://github.com/ChristopherVR/ooxml/commit/8fa96260222921b5253f5cf286f1d247a2ffbc68))
+- **visio:** Open drawings with long texts in shape data ([57aa661](https://github.com/ChristopherVR/ooxml/commit/57aa66172241b74548403bcb2841701c811b7450))
+- **visio:** Count an svg picture in every place it is painted ([edd83eb](https://github.com/ChristopherVR/ooxml/commit/edd83eb192c6055e11966041509f409387747efd))
+- **visio:** Let the other limits follow the number of shapes ([0fd691f](https://github.com/ChristopherVR/ooxml/commit/0fd691fa1786ca12eb1273df19ef412306fb965f))
+- **visio:** Keep a text too long to write when its row is edited ([574f1c8](https://github.com/ChristopherVR/ooxml/commit/574f1c86af3a045f72c4a49654c59fbeabd82ba5))
+- **visio:** Give the parsing worker the heap limit of its page ([4d54725](https://github.com/ChristopherVR/ooxml/commit/4d547254ad66479e7746061403934acc52dff4b7))
+- **visio:** Read up to a million geometry rows of a drawing ([e8e34e4](https://github.com/ChristopherVR/ooxml/commit/e8e34e49a4b9857b2ee42e08813053c37874f725))
+- **visio:** Keep the masters of a drawing between reads of its pages ([02342c9](https://github.com/ChristopherVR/ooxml/commit/02342c9d2470a8f8ec9682a9b4847c3e68de4854))
+- **pdf:** Repeat the gradient of a wide outline to its edge ([0592a80](https://github.com/ChristopherVR/ooxml/commit/0592a8029fdd10813ab8e153e08be3390d806c53))
+- **visio:** Leave a slow computer time for the drawing itself ([aceb757](https://github.com/ChristopherVR/ooxml/commit/aceb757289f9a4241863c1dedc686b594dd68e0e))
+- **core:** Name the default member of CreateUnoStruct ([f909d8b](https://github.com/ChristopherVR/ooxml/commit/f909d8b0d05d8812bec1b6f4e1acdf58c64e33f2))
+- **visio:** Charge the formulas of an edit to its memory ([26e1754](https://github.com/ChristopherVR/ooxml/commit/26e1754fb29a29fc470fac4ded215c44d486ff38))
+- **visio:** Finish edits of a large page with one copy of it ([b5bec54](https://github.com/ChristopherVR/ooxml/commit/b5bec548d4315500ce6e1b5b3157ff7335ea3f65))
+- **visio:** Move and resize among many instances of a large master ([af7dab7](https://github.com/ChristopherVR/ooxml/commit/af7dab7dbb3e875e938fe6560050b2b239b8a18a))
+- **visio:** Save the same bytes from a part edited in place ([b1851d3](https://github.com/ChristopherVR/ooxml/commit/b1851d3f4d880e9ddf108a67762b11eb02dec602))
+- **visio:** Give edits on slow computers more time and keep typed text ([d4828cc](https://github.com/ChristopherVR/ooxml/commit/d4828ccf6e4ab05cc2f14b470bb9c4fbf45d5ae6))
+- **visio:** Never follow fewer cells for a larger edit budget ([85056c0](https://github.com/ChristopherVR/ooxml/commit/85056c0d7c83aea3956eecf35ac8e222a8e33d65))
+- **visio:** Keep the memory of editing a large page to about 3 GB ([794b839](https://github.com/ChristopherVR/ooxml/commit/794b83983acf70e181c18feef2ee1f975a82df83))
+- **visio:** Draw a metafile inside a metafile ([2332199](https://github.com/ChristopherVR/ooxml/commit/2332199688663af73d3d884528d1825dcdeaa00e))
+- **visio:** Resize several text-sized shapes with a glued connector ([8fbd3f3](https://github.com/ChristopherVR/ooxml/commit/8fbd3f385d0477fcc97fd89cade0eb9a4772b370))
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
+- **visio:** Put the own style of an instance before its master ([e8aa9fc](https://github.com/ChristopherVR/ooxml/commit/e8aa9fc861266eb7123584e436b888685935969d))
+- **visio:** Edit instances by their own style, as they are drawn ([6d2865c](https://github.com/ChristopherVR/ooxml/commit/6d2865c91aabca07a793f7eaa2f84eb22f4d3fe4))
+- **visio:** Paint the classic gradients as Visio's page has them ([fda3c52](https://github.com/ChristopherVR/ooxml/commit/fda3c52b91b41524eb6b195502828fe6fbd53583))
+- **visio:** Span line gradients over the area Visio gives them ([fd2ba1d](https://github.com/ChristopherVR/ooxml/commit/fd2ba1df3b52fe7241c6ab53ff24a3c29785ce58))
+- **visio:** Lay out lines with many repeated rows in linear time ([cab6cad](https://github.com/ChristopherVR/ooxml/commit/cab6cad026065b1759fb04b2c0e3ef9ac522c273))
+- **visio:** Give a shadow preset the size of the shape ([f209ebc](https://github.com/ChristopherVR/ooxml/commit/f209ebc045c9afba5abcc4a4e837e2d18001703d))
+- **visio:** Mirror line gradients past the outline beside a fill ([6a57a5a](https://github.com/ChristopherVR/ooxml/commit/6a57a5a4c2828772c329415fabaddcf2ff09de99))
+- **visio:** Paint arrowheads with the gradient of their line ([3f9d19e](https://github.com/ChristopherVR/ooxml/commit/3f9d19ee65a4a096d9af5d4d8791a84ea0f134d5))
+- **visio:** Count compound lines by what they take in an export ([c9589e4](https://github.com/ChristopherVR/ooxml/commit/c9589e4d386675d7ad34645889a18b806220a1d3))
+- **visio:** Start initial capitals where Visio 16 starts a word ([75940a2](https://github.com/ChristopherVR/ooxml/commit/75940a20e47253e7cad6cb993472759c23dd22df))
+- **visio:** Draw old and missing font names in Calibri as Visio 16 ([334148b](https://github.com/ChristopherVR/ooxml/commit/334148bfe7036af218273bf60658ed02cb507f12))
+- **visio:** Draw one straight overline beside mixed vertical letters ([3d6e41e](https://github.com/ChristopherVR/ooxml/commit/3d6e41e46aa9c5af80f5a1377a3ebde50e347373))
+- **visio:** End straight connectors on what a shape or group draws ([ba9ac5c](https://github.com/ChristopherVR/ooxml/commit/ba9ac5ca03d2a3313a364048dded56008b9bae96))
+- **visio:** Bound the work of a value passed on by SETATREF ([904e87b](https://github.com/ChristopherVR/ooxml/commit/904e87b0e19d20d28b4e4beafdedb92d241d01e4))
+- **visio:** Format a shape with SETATREF beside its own copies ([6c4e808](https://github.com/ChristopherVR/ooxml/commit/6c4e80879f4618a6d3994bd30504575597dd6517))
+- **visio:** Leave one value where two settings go to the same cell ([aeb5702](https://github.com/ChristopherVR/ooxml/commit/aeb5702b7bea3c9c63eba487eebbd96b3c1ac5ca))
+- **visio:** Place the pin of a corner resize as Visio does at a limit ([5118454](https://github.com/ChristopherVR/ooxml/commit/51184547363ee99925ec263dfcf9536adb446dba))
+- **visio:** Delete a group while a stencil connector is glued into it ([d551588](https://github.com/ChristopherVR/ooxml/commit/d55158856cc7023e202c4a48fd79c054c35a06d8))
+- **visio:** Crop a flipped picture without moving it ([7f571cd](https://github.com/ChristopherVR/ooxml/commit/7f571cdc286f98788d6395595796c683a9f2a4fa))
+- **visio:** End connectors on outlines by the own style of a shape ([340ed83](https://github.com/ChristopherVR/ooxml/commit/340ed83fadce5d70247d98e8694cb194cafbbdf7))
+
+### Performance
+
+- **visio:** Load the metafile drawing code on demand ([0bab60b](https://github.com/ChristopherVR/ooxml/commit/0bab60b506221904752190f847e812eddff8ce85))
+- **visio:** Fetch the metafile reader only for drawings that have one ([5e0cafe](https://github.com/ChristopherVR/ooxml/commit/5e0cafedece29dc1e1755958504a65096d3a6bd2))
+- **visio:** Keep ribbon updates off the shapes of a large page ([9290e77](https://github.com/ChristopherVR/ooxml/commit/9290e77fbf569210ddc017c129ddf16b7b0c7ded))
+- **xml:** Keep a helper of visio's edits out of the xml entry ([ef4fcd9](https://github.com/ChristopherVR/ooxml/commit/ef4fcd94d4c493c64569b94530d339638ac12314))
+- **visio:** Load the edits of external data and page removal on demand ([1312c55](https://github.com/ChristopherVR/ooxml/commit/1312c5559994f141377e06a6c6864f2857a2a333))
+- **visio:** Share the soft shadows of shapes that repeat in a PDF ([d4a4f7b](https://github.com/ChristopherVR/ooxml/commit/d4a4f7b6edeccde5ebaa7b258602f5450d38345d))
+- **visio:** Load the outlines for straight connectors on demand ([524469e](https://github.com/ChristopherVR/ooxml/commit/524469ed6025bc27e8e8d8627d6aac6d307f0152))
+- **visio:** Load layer, data graphic and org chart import code later ([b6b349d](https://github.com/ChristopherVR/ooxml/commit/b6b349d7cc69522f79544a48309e0f357eb9f6a0))
+
+### Refactor
+
+- **visio:** Read metafile pictures without a tag regexp ([df4a772](https://github.com/ChristopherVR/ooxml/commit/df4a7728f6ff4cade24be761c49e113b468c3f37))
+
+### Documentation
+
+- **visio:** Describe metafile pictures and their limits ([9b88aab](https://github.com/ChristopherVR/ooxml/commit/9b88aab3b49ca9ba50efc3d14b3efaa5bed89ca7))
+- **visio:** State what nine seconds of pictures draw when measured ([eb2fc18](https://github.com/ChristopherVR/ooxml/commit/eb2fc180bc0066e07d164158846e257e89e7335e))
+- **visio:** State what large drawings do and where they stop ([c283820](https://github.com/ChristopherVR/ooxml/commit/c283820d5fa6f6025231444cc9bea0ebb74754cb))
+- **visio:** Say what vertical text and letter lines leave out ([2a26fc7](https://github.com/ChristopherVR/ooxml/commit/2a26fc7cd6754eef022c1d91f8488550918434ad))
+
+### Testing
+
+- **visio:** Write the PNG header of a metafile test as text ([7799baf](https://github.com/ChristopherVR/ooxml/commit/7799bafbe19bdee8fa72eeaa4bb17b67da65ef02))
+- **visio:** Keep the outline of the gradient reach case past the limit ([e8b504a](https://github.com/ChristopherVR/ooxml/commit/e8b504a3d9642102bf1a14eadce9baded9188011))
+- **visio:** Check Arabic digits in a row and marks in vertical text ([88dbd87](https://github.com/ChristopherVR/ooxml/commit/88dbd87ab217d4f4a90b85985927404a3f006454))
+- **visio:** Name the picture corners in the crop test ([b0d1804](https://github.com/ChristopherVR/ooxml/commit/b0d18049fe419c3e26ba68fc236439c3c11dd53a))
+- **visio:** Give the picture corners of the crop test a type ([2829680](https://github.com/ChristopherVR/ooxml/commit/28296802270ed338221a8ec872cfcc0360f0fcde))
+- **visio:** Expect the recorded pin of a corner resize at a limit ([9cbba4c](https://github.com/ChristopherVR/ooxml/commit/9cbba4c74850baafa7f204bdc10217fffd2f8810))
+- **visio:** Give the group resizes of a recording more time ([d20a9f5](https://github.com/ChristopherVR/ooxml/commit/d20a9f52e60e574f061879cead557bd38ffd515c))
+
+### Dependencies
+
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 12 updates ([ede6931](https://github.com/ChristopherVR/ooxml/commit/ede693104000dc0c499566b7c4b0d9ff1cf4229d))
+- **deps-dev:** Merge the development group of 12 updates ([b549565](https://github.com/ChristopherVR/ooxml/commit/b549565be12357552c92f4683cf4dda104124b3a))
+
 ## [3.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.6.0) - 2026-12-28
 
 ### Features

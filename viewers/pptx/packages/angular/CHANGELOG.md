@@ -6,6 +6,40 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.27.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.27.0) - 2026-12-28
+
+### Features
+
+- **visio:** Draw compound lines, dashes and ends as Visio does ([d29674a](https://github.com/ChristopherVR/ooxml/commit/d29674ad8f19d04498dd51f5e7a00bc7e09c269b))
+- **visio:** Draw text lines and mixed directions as Visio 16 ([af8464f](https://github.com/ChristopherVR/ooxml/commit/af8464f20c4b77020b7c4b76bfa2e4af11aba01c))
+- **visio:** Draw vertical text as Visio 16 ([7f3aedf](https://github.com/ChristopherVR/ooxml/commit/7f3aedf28f15f2a4447a3eec446d378d2b952386))
+- **visio:** Measure 56 more Windows and Office fonts as Visio 16 ([951051e](https://github.com/ChristopherVR/ooxml/commit/951051efc9a2766a2652565d06cb6541beb331da))
+
+### Bug Fixes
+
+- **visio:** Save the same bytes from a part edited in place ([b1851d3](https://github.com/ChristopherVR/ooxml/commit/b1851d3f4d880e9ddf108a67762b11eb02dec602))
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
+
+### Performance
+
+- **xml:** Keep a helper of visio's edits out of the xml entry ([ef4fcd9](https://github.com/ChristopherVR/ooxml/commit/ef4fcd94d4c493c64569b94530d339638ac12314))
+
+### Documentation
+
+- **pptx:** Name three 0.188 as the Angular viewer's peer ([25958c6](https://github.com/ChristopherVR/ooxml/commit/25958c6af6a395d4797b910b3aa715dea701fdd2))
+
+### Dependencies
+
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 12 updates ([ede6931](https://github.com/ChristopherVR/ooxml/commit/ede693104000dc0c499566b7c4b0d9ff1cf4229d))
+- **deps-dev:** Merge the development group of 12 updates ([b549565](https://github.com/ChristopherVR/ooxml/commit/b549565be12357552c92f4683cf4dda104124b3a))
+
 ## [5.26.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.26.0) - 2026-12-28
 
 ### Features

@@ -6,6 +6,18 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.2.1) - 2026-12-28
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 12 updates ([ede6931](https://github.com/ChristopherVR/ooxml/commit/ede693104000dc0c499566b7c4b0d9ff1cf4229d))
+- **deps-dev:** Merge the development group of 12 updates ([b549565](https://github.com/ChristopherVR/ooxml/commit/b549565be12357552c92f4683cf4dda104124b3a))
+
 ## [3.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.2.0) - 2026-12-23
 
 ### Features

@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.1](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-vue-viewer@2.7.1) - 2026-12-28
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
+
 ## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-vue-viewer@2.7.0) - 2026-12-28
 
 ### Features

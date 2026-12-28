@@ -9,12 +9,20 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-28
 
-_Releases: @christophervr/xlsx-react-viewer@2.7.0, xlsx-vue-viewer@2.7.0, xlsx-angular-viewer@2.7.0, xlsx-svelte-viewer@2.7.0, xlsx-solid-viewer@2.7.0, xlsx-vanilla-viewer@2.7.0_
+_Releases: @christophervr/xlsx-react-viewer@2.7.1, @christophervr/xlsx-react-viewer@2.7.0, xlsx-vue-viewer@2.7.1, xlsx-vue-viewer@2.7.0, xlsx-angular-viewer@2.7.1, xlsx-angular-viewer@2.7.0, xlsx-svelte-viewer@2.7.1, xlsx-svelte-viewer@2.7.0, xlsx-solid-viewer@2.7.1, xlsx-solid-viewer@2.7.0, xlsx-vanilla-viewer@2.7.1, xlsx-vanilla-viewer@2.7.0_
 
 ### Features
 
 - **xlsx:** Share shapes, text boxes and groups in a workbook ([3e94903](https://github.com/ChristopherVR/ooxml/commit/3e949034c532fdc495b41023f833a3eab94a941d))
 - **xlsx:** Share smartart and form controls in a live session ([693f957](https://github.com/ChristopherVR/ooxml/commit/693f957303f6eeb4927d57ece86bc4ea272d1600))
+
+### Testing
+
+- **ui:** Read Svelte sources however they are wrapped ([5bd012f](https://github.com/ChristopherVR/ooxml/commit/5bd012f7cec19b97e1dc65d730b29d64edb913b8))
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
 
 ## 2026-12-25
 

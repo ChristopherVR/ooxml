@@ -9,11 +9,32 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-28
 
-_Releases: visio-core@2.3.0, visio-react-viewer@2.7.0, visio-vue-viewer@2.7.0, visio-angular-viewer@2.7.0, visio-svelte-viewer@2.7.0, visio-solid-viewer@2.7.0, visio-vanilla-viewer@2.7.0_
+_Releases: visio-core@2.3.1, visio-core@2.3.0, visio-react-viewer@2.7.1, visio-react-viewer@2.7.0, visio-vue-viewer@2.7.1, visio-vue-viewer@2.7.0, visio-angular-viewer@2.7.1, visio-angular-viewer@2.7.0, visio-svelte-viewer@2.7.1, visio-svelte-viewer@2.7.0, visio-solid-viewer@2.7.1, visio-solid-viewer@2.7.0, visio-vanilla-viewer@2.7.1, visio-vanilla-viewer@2.7.0_
 
 ### Features
 
 - **visio:** Graduate Visio from Beta to Stable ([6ba0828](https://github.com/ChristopherVR/ooxml/commit/6ba082849b6ea31ac9019df88741de2ec2394f6c))
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
+
+### Documentation
+
+- **visio:** State what large drawings do and where they stop ([c283820](https://github.com/ChristopherVR/ooxml/commit/c283820d5fa6f6025231444cc9bea0ebb74754cb))
+
+### Testing
+
+- **ui:** Read Svelte sources however they are wrapped ([5bd012f](https://github.com/ChristopherVR/ooxml/commit/5bd012f7cec19b97e1dc65d730b29d64edb913b8))
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
+
+### Dependencies
+
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
 
 ## 2026-12-25
 

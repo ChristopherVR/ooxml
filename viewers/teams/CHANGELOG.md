@@ -7,6 +7,19 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-28
+
+_Releases: openteams-svelte-viewer@3.1.1, openteams-server@2.1.5_
+
+### Styling
+
+- Format Svelte components with oxfmt 0.84 ([71fe811](https://github.com/ChristopherVR/ooxml/commit/71fe811861ecafdbf624e5a217b396c479554e3c))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
 ## 2026-12-23
 
 _Releases: openteams-react-viewer@3.1.0, openteams-vue-viewer@3.1.0, openteams-angular-viewer@3.1.0, openteams-svelte-viewer@3.1.0, openteams-solid-viewer@3.1.0, openteams-vanilla-viewer@2.3.0_
