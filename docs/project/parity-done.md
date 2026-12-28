@@ -6386,7 +6386,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       width of the line, or cut off at the outline beside a fill gradient; rectangular fill gradients that
       stay upright in a turned shape; and gradients short of stops in a drawing without a theme: white
       without stops of its own, no line with one, neither fill nor line with none. The same in SVG and as
-      vectors in PDF. Evidence: `src/core/visio/gradient-kinds-native.test.ts` (the colors of 23 gradients
+      vectors in PDF. Beside a fill gradient the colors go on as their mirror image outside the outline.
+      Evidence: `src/core/visio/gradient-kinds-native.test.ts` (the colors of 27 gradients
       within 16 of 255) with `gradient-kinds-native.vsdx`, recorded from Visio 16 by
       `record-visio-gradient-kinds.ps1`; `src/ui/src/visio/gradient-kinds-native.test.ts` (SVG and PDF).
 
@@ -6415,7 +6416,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** The area of a Visio line gradient: the whole width of the line around the outline with flat and extended ends, half of
       it with round ones; one color across a straight line beside a fill gradient; and stops saved without a transparency.
       Evidence: `src/core/visio/line-gradient-ends-native.test.ts` with `line-gradient-ends-native.vsdx`, recorded from Visio 16
-      by `record-visio-line-gradient-ends.ps1` (36 cases within 16 of 255).
+      by `record-visio-line-gradient-ends.ps1` (40 cases within 16 of 255).
+
+- [x] **P2** The arrowheads of a Visio line with a gradient are painted with it, over an area that reaches as far as they do; the
+      same in SVG, in PDF and in shadows. Evidence: `src/core/visio/line-gradient-arrows-native.test.ts` (56 cases within
+      5 of 255) with `line-gradient-arrows-native.vsdx`, recorded from Visio 16 by
+      `record-visio-line-gradient-arrows.ps1`; `src/ui/src/visio/line-gradient-arrows-native.test.ts`.
 
 ## Review history
 

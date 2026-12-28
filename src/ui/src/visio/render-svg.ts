@@ -14,7 +14,7 @@ import {
 	type LayerVisibilityOverride,
 } from './viewer-layers';
 import { visioDrawsArrowheads, visioLineJumpPaths } from 'ooxml-core/visio';
-import { fillPaint, linePaint } from './render-fill';
+import { arrowPaint, fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
 import { paintFilters } from './picture-filter';
 import { renderEmbeddedChart } from './render-embedded-chart';
@@ -377,12 +377,17 @@ function drawOwn(
 	const fill = shape.geometry.some((geometry) => geometry.fill)
 		? fillPaint(shape.style, defs, resources, world, context.pageHeight)
 		: 'none';
+	const linePage = [
+		lineStyle,
+		defs,
+		resources,
+		world,
+		context.pageHeight,
+		[shape.width, shape.height],
+	] as const;
 	const stroke =
 		shape.geometry.some((geometry) => geometry.stroke) && shape.style.linePattern !== 0
-			? linePaint(lineStyle, defs, resources, world, context.pageHeight, [
-					shape.width,
-					shape.height,
-				])
+			? linePaint(...linePage)
 			: 'none';
 	const paths: SVGPathElement[] = [],
 		outlines: SVGPathElement[] = [];
@@ -460,6 +465,7 @@ function drawOwn(
 					geometry.ends,
 					!!geometry.pattern,
 					apart,
+					arrowPaint(stroke, ...linePage),
 				),
 			);
 		const strands =

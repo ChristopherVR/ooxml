@@ -50,6 +50,7 @@ export {
 	VisioGradientStopCounter,
 	visioSampledStopsKey,
 } from '../native-gradient-stops';
+export { visioArrowReach } from '../filled-arrow';
 
 export * from './rotation-preview';
 

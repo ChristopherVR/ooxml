@@ -17,12 +17,13 @@ import {
 	type EffectBudget,
 	shapeBox,
 } from 'ooxml-core/visio/ui';
+import { placedGlyph } from './arrowheads';
 import type { Drawn, DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
 import { applyFilter, glowsWhole, scale, setAttributes, wideStroke } from './render-effects';
 import type { RenderResources } from './render-resources';
 import { note, noted, repeat } from './render-silhouette';
-import { matrix, svgElement, uniqueId } from './render-svg';
+import { svgElement, uniqueId } from './render-svg';
 
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */
 const MAX_CAST_COST = 20_000;
@@ -179,11 +180,10 @@ export function silhouettes(
 			if (!at) continue;
 			const head = svgElement('path');
 			setAttributes(head, {
-				d: arrow.path,
-				transform: matrix(at),
-				fill: arrow.filled ? color : 'none',
+				d: placedGlyph(arrow, at),
+				fill: arrow.filled ? line : 'none',
 			});
-			if (!arrow.filled) setAttributes(head, wideStroke(color, style.lineWidth, 0));
+			if (!arrow.filled) setAttributes(head, wideStroke(line, style.lineWidth, 0));
 			if (cast.line < 1) head.setAttribute('opacity', String(cast.line));
 			result.push(head);
 			const box = visioPathBox(arrow.path, composeVisioTransform(place, at));

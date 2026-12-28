@@ -117,11 +117,13 @@ describe('the arrowheads of unusual sections', () => {
 		expect(lines).toHaveLength(2);
 		expect(value(lines[0]!, 'marker-start')).toBeNull();
 		expect(value(lines[0]!, 'marker-end')).toMatch(/^url/);
-		const [a, b, , , x, y] = value(lines[1]!, 'transform')!
-			.match(/-?[\d.e-]+/g)!
+		// From one corner of its base to the tip, and to the other corner.
+		const [left, up, x, y, right, down] = value(lines[1]!, 'd')!
+			.match(/-?[\d.]+(?:e-?\d+)?/g)!
 			.map(Number);
 		expect([x, y]).toEqual([expect.closeTo(0.2), expect.closeTo(0.8)]);
-		expect(Math.atan2(b!, a!)).toBeCloseTo(Math.atan2(0.8, 0.2));
+		const [back, below] = [(left! + right!) / 2, (up! + down!) / 2];
+		expect(Math.atan2(y! - below, x! - back)).toBeCloseTo(Math.atan2(0.8, 0.2));
 	});
 	it.each(['no extent', 'no extent, extended', 'no extent, arrowheads', 'only a move-to'])(
 		'%s: paints nothing',

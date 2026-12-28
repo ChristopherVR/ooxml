@@ -2306,8 +2306,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`gradient-kinds-native.md`), not yet from a theme that has one. Beside a fill gradient that
       stays upright (`RotateGradientWithShape` 0), Visio repeats the colors of a line gradient from the
       corner of the page (`line-gradient-ends-native.md`), and here it turns with the shape. Beside any
-      fill gradient, a line gradient blends back in the outer half of the line in Visio, up to 35 of 255 levels,
-      and keeps its last color here. The Format Shape pane reads the theme of a group
+      fill gradient, a line with arrowheads spans its colors over the part that is left between them in Visio, and
+      over the whole outline here (`line-gradient-arrows-native.md`). The Format Shape pane reads the theme of a group
       member from the page, not from its group. Visio paints its own
       themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a
       shape sets over such a theme is a guess (`approximate-theme-background`), and a drawing whose
@@ -2357,7 +2357,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       thick and thin, triple) folds sharper than 60 degrees, its strands cross in Visio and stop at each other
       here; an arrowhead on an arc about as short as itself is up to six degrees off; the compound type of a
       line in a theme is not read; and the dashes of a closed outline with a line gradient are joined at its first corner,
-      where Visio leaves a notch.
+      where Visio leaves a notch. Arrowheads follow Visio's SVG export; its PNG export has a disc in place of the ring
+      of 35 to 38, other sizes for 8, 23 and 42, and cuts a line of several segments back at its end
+      (`line-gradient-arrows-native.md`). The arrowheads of a closed outline without a fill have the plain color of
+      a line with a gradient, which was not measured.
 
 - [ ] **P2** Glows and reflections of groups that still differ from Visio 16
       (`group-effects-native.md` has the recorded behaviour). On the page and in its PNG export, not in

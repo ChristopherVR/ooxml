@@ -6,6 +6,7 @@ import {
 	visioArrowPlacement,
 	type VisioFilledArrow,
 	type VisioGeometryEnd,
+	type VisioMatrix,
 	type VisioStyle,
 } from 'ooxml-core/visio';
 import { safeColor, svgElement, uniqueId } from './render-svg';
@@ -53,6 +54,8 @@ export function applyArrowheads(
 	patterned = false,
 	/** Takes the glyphs that a stray move-to carries: a marker gets no direction from one. */
 	apart: SVGPathElement[] = [],
+	/** The gradient of the arrowheads, in the coordinates of the shape. A marker has others. */
+	gradient?: string,
 ): ArrowGlyph[] {
 	const sizes = { start: style.startArrowSize ?? 2, end: style.endArrowSize ?? 2 };
 	const builtIn = {
@@ -80,10 +83,10 @@ export function applyArrowheads(
 		const arrow: ArrowGlyph = { side, path: glyph.path, filled: glyph.filled, setback };
 		drawn.push(arrow);
 		const d = path.getAttribute('d') ?? '';
-		const place = visioArrowApart(d, side) && visioArrowPlacement(d, side, setback);
+		const place = (gradient || visioArrowApart(d, side)) && visioArrowPlacement(d, side, setback);
 		if (place) {
-			const alone = glyphPath(arrow, style);
-			alone.setAttribute('transform', `matrix(${place.join(' ')})`);
+			const alone = glyphPath(arrow, style, gradient);
+			alone.setAttribute('d', placedGlyph(arrow, place));
 			alone.setAttribute('pointer-events', 'none');
 			apart.push(alone);
 			continue;
@@ -124,8 +127,17 @@ function arrowMarker(
 	return marker.id;
 }
 
-function glyphPath(arrow: ArrowGlyph, style: VisioStyle): SVGPathElement {
-	const color = safeColor(style.lineColor);
+/** The path data of a glyph where it is drawn. */
+export const placedGlyph = ({ path }: ArrowGlyph, [a, b, c, d, e, f]: VisioMatrix): string =>
+	path.replace(/(-?[\d.]+(?:e-?\d+)?) (-?[\d.]+(?:e-?\d+)?)/g, (_, x, y) =>
+		[a * x + c * y + e, b * x + d * y + f].map((value) => +value.toFixed(9)).join(' '),
+	);
+
+function glyphPath(
+	arrow: ArrowGlyph,
+	style: VisioStyle,
+	color = safeColor(style.lineColor),
+): SVGPathElement {
 	const glyph = svgElement('path');
 	glyph.setAttribute('d', arrow.path);
 	if (arrow.filled) {

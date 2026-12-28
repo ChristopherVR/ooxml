@@ -3297,7 +3297,8 @@ arrowheads, nonlinear directions, editing controls and native save/reopen
 acceptance remain open. Since 2026-12-28 lines have the round and rectangular gradients too
 (`LineGradientDir` 1 to 13), over the outline and half the width of the line around it, and a
 rectangular fill gradient stays upright in a turned shape; `gradient-kinds-native.md` records both and
-what Visio 16 paints for a gradient with one stop or none.
+what Visio 16 paints for a gradient with one stop or none. Arrowheads have the gradient of their
+line (`line-gradient-arrows-native.md`).
 
 Saved opaque two-stop fills now use the measured sigma/gamma profile, and saved
 radial fills use physical circular radii. The native PNG interior benchmark

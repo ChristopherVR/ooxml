@@ -1,4 +1,5 @@
-import { visioOpenArrowExtent } from './open-arrow';
+import type { VisioStyle } from './model';
+import { visioOpenArrowExtent, visioOpenArrowPath } from './open-arrow';
 
 /** Native measured glyph with an endpoint setback, in local y-up inches. */
 export interface VisioFilledArrow {
@@ -151,6 +152,37 @@ export function visioFilledArrow(
 		beginSetback: setback - Math.max(0.005, setback * 0.01),
 		filled: !!filled,
 	};
+}
+
+/** Where Visio takes the box of a glyph to end, for those that end elsewhere, in glyph units. */
+const BOXES: Readonly<Record<number, readonly [number, number]>> = {
+	7: [2, 1],
+	23: [3, 1],
+	42: [1.5, 0.75],
+};
+
+/**
+ * How far the arrowheads of a line reach from its ends: to the farthest corner of the box around a
+ * glyph. Visio widens the area of a line gradient by that on every side, whichever end has the
+ * arrowhead, and even where it draws none (`line-gradient-arrows-native.md`).
+ */
+export function visioArrowReach(style: VisioStyle): number {
+	const reach = (code = 0, size = 2) => {
+		const box = BOXES[code]?.map((side) => side * visioOpenArrowExtent(size, style.lineWidth));
+		if (box) return Math.hypot(...box);
+		const path =
+			visioFilledArrow(code, size, style.lineWidth)?.path ??
+			visioOpenArrowPath(code, size, style.lineWidth);
+		const far = [0, 0];
+		path?.match(/-?[\d.]+(?:e-?\d+)?/g)?.forEach((value, index) => {
+			far[index % 2] = Math.max(far[index % 2]!, Math.abs(Number(value)));
+		});
+		return Math.hypot(...far);
+	};
+	return Math.max(
+		reach(style.startArrow, style.startArrowSize),
+		reach(style.endArrow, style.endArrowSize),
+	);
 }
 
 /** Trim a single straight open line for native filled markers. Reject other paths
