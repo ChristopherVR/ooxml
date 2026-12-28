@@ -369,7 +369,9 @@ Pour une page qui sera dessinée comme image, `hairline` est la largeur d'un de 
 n'est alors plus fine, comme dans les PNG de Visio. Sans cette option, les lignes gardent leur largeur enregistrée.
 C'est un nombre compris entre 1e-6 et le plus grand côté de la page ; toute autre valeur lève une erreur. `renderPage`
 accepte `zoomed: true` d'un hôte qui maintient sur le SVG la propriété CSS `--vv-hairline` à la largeur d'un pixel
-d'écran en pouces ; les lignes fines gardent alors un pixel de large à tous les zooms.
+d'écran en pouces ; les lignes fines gardent alors un pixel de large à tous les zooms : une ligne de moins d'un pixel et
+demi en fait un. `--vv-pixel`, facultatif, est ce pixel en longueur CSS, pour un écran qui a plus d'un pixel par pixel CSS ;
+sans lui, c'est un pixel CSS.
 
 Le plafond UTF-8 est de 16 Mio ; les appelants peuvent l'abaisser. Des contrôles préalables prudents
 peuvent rejeter un contenu dont la sérialisation finale serait plus petite. Les polices ne sont pas

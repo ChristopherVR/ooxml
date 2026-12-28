@@ -13,7 +13,7 @@ import { clampUnitInterval } from '../color/color-primitives';
 import { themeEffects } from './theme-effects';
 import { themeFontFamily } from './theme-font';
 import { reportThemeEffects } from './theme-line';
-import { lineCap } from './line-style';
+import { lineCap, lineCompound } from './line-style';
 import { linePattern } from './line-pattern';
 import { sourcePaint } from './source-paint';
 import { shapeShadow } from './shadow';
@@ -251,6 +251,7 @@ export function shapeStyle(
 		...(lineGradient ? { lineGradient } : {}),
 		lineWidth: Math.max(0, number(cells, 'LineWeight', 0.01, report)),
 		...(cap === undefined ? {} : { lineCap: cap }),
+		...lineCompound(cells),
 		...linePattern(cells, report, cap),
 		...((nothing || lineStop === 'none') && { linePattern: 0 }),
 		// The stops of a gradient carry their own transparency: Visio ignores FillForegndTrans.

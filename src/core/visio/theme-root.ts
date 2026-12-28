@@ -16,6 +16,7 @@ import { rootThemeSelected, type ThemeResources } from './theme-resolve';
 const LINE_PROPERTIES = [
 	'LineWeight',
 	'LineCap',
+	'CompoundType',
 	'LinePattern',
 	'LineColorTrans',
 	'LineGradientDir',

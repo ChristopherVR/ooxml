@@ -230,6 +230,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 			!['round', 'butt', 'square'].includes(shape.style.lineCap)
 		)
 			throw new Error('The scene has an invalid normalized line cap.');
+		if (shape.style.lineCompound !== undefined && ![1, 2, 3, 4].includes(shape.style.lineCompound))
+			throw new Error('The scene has an invalid compound line type.');
 		finite(shape.style.fillOpacity, 'fill opacity', 0, 1);
 		const shadow = shape.style.shadow;
 		if (shadow !== undefined) {

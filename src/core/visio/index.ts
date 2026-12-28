@@ -424,7 +424,12 @@ export {
 	type VisioFilledArrow,
 	type VisioArrowLineLayout,
 } from './filled-arrow';
-export { layoutVisioArrowPath, visioArrowPlacement, visioDrawsArrowheads } from './arrow-path';
+export {
+	layoutVisioArrowPath,
+	visioArrowApart,
+	visioArrowPlacement,
+	visioDrawsArrowheads,
+} from './arrow-path';
 export {
 	readVisioValidation,
 	visioValidationFromXml,

@@ -172,6 +172,8 @@ export interface VisioStyle {
 	lineWidth: number;
 	/** Normalized SVG-compatible cap; absent means the effective cap is unresolved. */
 	lineCap?: 'round' | 'butt' | 'square';
+	/** CompoundType: 1 double, 2 thick and thin, 3 thin and thick, 4 triple; absent for a plain line. */
+	lineCompound?: number;
 	/** Effective ShapeSheet line pattern; 0 is no line, 1 is solid (also invalid-cache fallback). */
 	linePattern: number;
 	/** Alternating dash/gap lengths in stroke-width multiples, not inches.

@@ -121,6 +121,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			'lineColor',
 			'lineWidth',
 			'lineCap',
+			'lineCompound',
 			'linePattern',
 			'lineDashDotLength',
 			'lineColorOpacity',

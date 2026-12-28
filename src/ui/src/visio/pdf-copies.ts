@@ -9,9 +9,11 @@ const amount = (element: Element, name: string) => Number(element.getAttribute(n
 /** The writer blurs whole lines with flat ends. */
 function plainLine(path: Element): void {
 	const dash = path.getAttribute('stroke-dasharray')?.split(' ').map(Number);
+	const phase = amount(path, 'stroke-dashoffset');
 	path.removeAttribute('stroke-dasharray');
+	path.removeAttribute('stroke-dashoffset');
 	const open = path.getAttribute('fill') === 'none';
-	path.setAttribute('d', dottedEnds(path.getAttribute('d') ?? '', open ? dash : undefined));
+	path.setAttribute('d', dottedEnds(path.getAttribute('d') ?? '', open ? dash : undefined, phase));
 }
 
 /**

@@ -6390,6 +6390,23 @@ An item here works within the scope it describes. It is not a claim of Office pa
       within 16 of 255) with `gradient-kinds-native.vsdx`, recorded from Visio 16 by
       `record-visio-gradient-kinds.ps1`; `src/ui/src/visio/gradient-kinds-native.test.ts` (SVG and PDF).
 
+- [x] **P2** Compound lines of Visio shapes (`CompoundType` 1 to 4: double, thick and thin, thin and thick, triple),
+      with clear gaps, round ends that are not split, dashes and arrowheads; the start of the dashes of a closed outline;
+      and mitred corners with flat and extended line ends. The same on the page, in SVG and as vectors in PDF. Evidence:
+      `src/core/visio/ui/line-outlines-native.test.ts`, `src/ui/src/visio/line-outlines-native.test.ts` and
+      `e2e/visio/line-outlines-native.spec.ts` with `line-outlines-native.vsdx`, recorded from Visio 16 by
+      `record-visio-line-outlines.ps1` (76 cases, 48 by 48 samples each: none differs in more than 3).
+
+- [x] **P2** Arrowheads of unusual Visio outlines: two that overlap on a short arc, stray move-to rows before and after a line,
+      rows that repeat the end point, and lines without extent, which paint nothing. A section with a line and
+      a closed outline has one pair of arrowheads in Visio too; the checklist said two. The glow of a filled shape with a
+      dashed outline follows the dashes. Evidence: the page `arrows` of the same recording; `src/core/visio/arrow-path.test.ts`.
+
+- [x] **P3** Thin lines of Visio drawings: a solid line under one and a half pixels is one pixel wide, a pixel of the screen and
+      not of CSS, also in presentation mode and in the pictures of masters; very fine dashed lines are drawn as dark as in Visio.
+      Evidence: `src/core/visio/ui/thin-lines-native.test.ts` with `thin-lines-native.vsdx`, recorded from Visio 16 by
+      `record-visio-thin-lines.ps1`; `src/ui/src/visio/viewer-presentation.test.ts`, `shapes-document.test.ts`.
+
 - [x] **P3** The classic gradients of Visio (fill patterns 25 to 40) have the colors of Visio's page and PDF, no longer those of its
       SVG export, and the reflections of see-through shapes and of text, which were right already, are held to a
       recording. Evidence: `src/core/visio/gradient-area-native.test.ts` and `e2e/visio/half-transparent-native.spec.ts`

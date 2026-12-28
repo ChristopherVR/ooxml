@@ -1,0 +1,615 @@
+{
+	"application": "Microsoft Visio",
+	"version": "16.0",
+	"build": 20625,
+	"cases": [
+		{
+			"page": "compound",
+			"name": "line type 1",
+			"column": 0,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAH////4AAHAAAA8AAHAAAA8AAHAAAA8AAH////4AAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5////3//7////7//3////7//3////7//3AAAA7//7///////9////n/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 2",
+			"column": 1,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAH////4AAH////8AAP////8AAHAAAA4AAHAAAA4AAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5////n//////////3////7//3////7//3////7//7AAAA///9////v/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 3",
+			"column": 2,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAHAAAA4AAHAAAA4AAP////8AAH////4AAH////4AAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5////n///AAAA///3AAAA7//3////7//3////7//7////3//9////v/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 4",
+			"column": 3,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAHAAAA4AAP////4AAP////8AAH////4AAHAAAA4AAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7////n//////////3////7//3////7//3AAAA7///////3//5////v/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 5",
+			"column": 4,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAH////4AAP////4AAP////4AAP////4AAH////4AAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7////n//3////3//3////7//3////7//3////7///////3//5////v/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 2, flat",
+			"column": 5,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAA////AAAA////AAAA////AAAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAAA//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 2, extended",
+			"column": 6,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////4AAP////4AAP////4AAP////4AAAAAAAAAAAAAAAAAAP////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7///////7///////7///////7//////////wAAAAD///////7/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "arc type 2",
+			"column": 7,
+			"row": 0,
+			"ink": "AAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAA//AAAAAH//wAAAAP//4AAAAf//+AAAB/gD/AAAB+Hw/gAAD8/+PwAAH5wDnwAAHzABz4AAPmAAb4AAPMAAJ4AAP4AAP4AAHwAAHwAADgAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wH/////+f+f////7//v////n//7////f//9///+/P5+///9+xiff//77ccvv//71v5X3//3q/+r3///1//V////b//r7//3r//3///33//33//9P//5P/////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 1",
+			"column": 0,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAD////4AAGAAAAYAAGAAAAYAAGf//+YAAGf//+YAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGf//+YAAGf//+YAAGAAAAYAAGAAAAYAAD////4AAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////9////v//7////3//6////////gAAB////////////4AAH///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////6////f//7////3//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 2",
+			"column": 1,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAGAAAAYAAE////oAAF////oAAF////oAAF////oAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF////oAAF////oAAF////oAAE////IAACAAAAQAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////9////v//4////n//8////P//8////P//8////P//84AAHP//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//4AAAAP//6AAAAX//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 3",
+			"column": 2,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAH////4AAH////4AAHgAAB4AAHv//94AAHv//94AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHv//94AAHgAAB4AAH////4AAH////4AAD////wAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////9////v//7////3///////////AAAA////AAAA////IAAE////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////f//+////AAAA///7////3//7////3//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 4",
+			"column": 3,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAGAAAAQAAF////oAAF////oAAFgAABoAAFv//9oAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFoAAFv//9oAAFgAABoAAF////oAAF////oAACAAAAQAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////9////v//5////n///////H///gAAB////wAAD////4AAH///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+////H//4////H//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 2, flat",
+			"column": 4,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////4AAEAAAAIAAF////IAAF////IAAF////IAAF////IAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF4AAHIAAF////IAAF////IAAF////IAAF////IAAEAAAAIAAH////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////3///////n//+////H//+////H//+////H//+4AAHH//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+////H//+AAAAH//8AAAAH///////3/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "box type 1, rounded",
+			"column": 5,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//4AAAAf//+AAAA4AAHAAABgAADgAADH//xwAADP//8wAAGcAAMwAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYAAOYAAGMAAMwAADP//4wAADj//xgAABwAADgAAA8AAPAAAAf//8AAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////z//z////f//9///+z//3f//9uAA9f///b//2v//6+AAb///6r//tX//////1X///3///X///3///X///3///X///3///X///3///X///3///X///3///X///3///X///3//9X///7//1X//6t//vX//63//6///9Z//nv//9v//5f//+5//m////v//9////5//H//////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "oval type 3",
+			"column": 6,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf8AAAAAD//gAAAAH//4AAAAf8P8AAAA/Bh+AAAB8f+fAAAB5gDPgAADzAA3gAADkAAbwAAHsAAJwAAHoAANwAAHIAAF4AAHYAAF4AAHIAAF4AAHoAANwAAHsAALwAAD2AATwAADzABngAAB5wHPgAAA+P8fAAAAfgB+AAAAP//8AAAAH//wAAAAB//AAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////H5/////9//P////3//3////vwH9////eYE+///+9MNPf//94v5Xf///y/+Lv//7l//n///7z//53///P//z3///H//33///H///3///H//33///b//x3//7z//p///7p//Tv//90f+rv//96nyHf//+8n5e////fP99////v8P7////7//3////8/+f/////jj///////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "triangle type 1",
+			"column": 7,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAGwAAAAAAEYAAAAAANIAAAAAAZsAAAAAATmAAAAAAy2AAAAAAmTAAAAABsZAAAAADINgAAAACYEwAAAAGwGQAAAAMwDYAAAAJgDMAAAAZABsAAAATAAmAAAA2AAyAAABkAAbAAABMAAJgAADf//8gAACAAAAwAACAAAAwAAD////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////+f///////v//////7f//////13//////6r//////pX//////Vl//////Kq/////+tU//////Xtf////9r6/////631v////9X7X////0v6v////qf9L////lf/V////W/+p////r//a///+1//1///9cAALf//+v//+v//6////P//6AAAAP//9////v/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "open type 3",
+			"column": 0,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///wAAAP///4AAAP///4AAAOAAA4AAAH//84AAAD//84AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAAAAAE4AAD///84AADAAAA4AAH////4AAH////4AAD////wAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////7///v///3///3///////////2AAA////2AAA////4AAE///////8///////8///////8///////8///////8///////8///////8///////8///////8///////8///////8///////8///////8///9///8///7///+///7AAAA///7///////7////3//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "mirrored type 2",
+			"column": 1,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////wAAGAAAAYAAE////oAAF////oAAF////oAAF////oAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF4AAHoAAF////oAAF////oAAF////oAAEAAAAIAADAAAAwAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////9////v//5////n//8////P//8////P//8////P//84AAHP//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//8////P//4AAAAP//6AAAAX//8////P/////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "dashed line type 1",
+			"column": 2,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//+AD/AB///AD/gBgADADBgB///AD/gA//8AB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+//+/9/f/gAC/7B////7/79/+//+///f/AAB/8A/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "dashed box type 1",
+			"column": 3,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//gAAAAMAAQAAAAP/+QAAAAH/+QAADwAACQAADwAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAACQAADwAACQAABgAACQAAAAAACQAAAAAACQAAAAAACf/gAAAACABgAAAAD//gAAAAB//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////4AA/////3//v////r//P////oAAf//+fwACf//9v//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f//+f///v//+f//9v//+f//////+f//////+f//////+f/f////+AAv////8AAv////8/+f///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "dashed box type 2, flat",
+			"column": 4,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////wAAAAAAAQAAA////QAAF////QAAF////QAAFwAAHQAAFwAAHQAAFwAADQAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAFwAAAAAAF///gAAAF///gAAAF///gAAAEAAAAAAAH///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAAAH///AAAAH//4////H//4////H//4////H//43//7H//43//7H//43//4H//43//////43//////43//////43//////43//////43//////43//////43//////43//////43//////43//////4wAAf///4///////4///////4AAAf///4AAAf///4AAAf//////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "dashed oval type 1",
+			"column": 5,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf+AAAAABwHgAAAAGDw4AAAAM/+MAAAATgDmAAAAmAAzAAABsAAJAAAB4AAEgAAAwAAHgAAAAAADgAAAAAABAAAAAAADgAAAAAACwAAAAAAGgAAAAAAEgAAAAAANgAAAAAAZAAAAAAAzAAAAAAHGAAAAAP8cAAAAAMBwAAAAAP/AAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////P4/////9jxP////ywGX////rcMl////VP9L///+q//U///+V//rf///r//2///+3//4///////7f//////9f///////v//////6P//////5v//////8///////yf//////lf/////+q//////zV/////35r/////68n/////4Gf/////xj///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "dots type 1",
+			"column": 6,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAADgADgAAADgADwAAABAADgAADgAABAAADwAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAHAAAAOAAHgAAAOAAHgAAAGAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9f/+////7v/9v///7v//v//+cf//v//9v//8f///v//////9v//////+f///////////////////////////////////////////////////////////////////////////////////////////////1//6f///u///f///u///f///x//4//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "arrow type 1",
+			"column": 7,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAeAAA/////gAB/////4ABgAAAf8AB/////wAAAAAAfAAAAAAAcAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////v///////z///////8//+/////P//gAAAfz///////5/+/////n//AAAAef//////5///////n//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "compound",
+			"name": "line type 1, thin",
+			"column": 0,
+			"row": 3,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAAA//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////f///////"
+		},
+		{
+			"page": "dashes",
+			"name": "box cap 0",
+			"column": 0,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//4AAAAB//8AAAAB//8AAAABgAAAAAABwAAAAAABwAABgAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAAB8AA/wAAB+AB/wAAB+AB/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+AAD////9//////////7////+f//////9v//////9v//+P//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9h/+Bv//9+///v//9+///v//+B/+Af/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "box cap 1",
+			"column": 1,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//+AAAAA//+AAAAB//+AAAABwAAAAAABwAAAAAABwAAAAAABwAAAAAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAAB8AD/gAAB8AH/gAAB8AH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAA////8//+////9//+////9v//////9v//////9v//////9v//8P//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9j/4Bv//9//7/v//9//7/v//8D/4AP/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "box cap 2",
+			"column": 2,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//+AAAAA//+AAAAB//+AAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAABgAAB8AH/gAAB8AH/gAAB8AH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAA////8//+////9//+////9v//////9v//////9v//////9v//8P//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9j/4Bv//9//7/v//9//7/v//8D/4AP/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "triangle cap 0",
+			"column": 3,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAHAAAAAAAOAAAAAAAeAAAAAAAcAAAAAAA4AAAAAAB4AAAAAABwBgAAAADwBwAAAADgBwAAAAHAA4AAAAPAA8AAAAOAAcAAAAcAAeAAAA8AAOAAAA4AAHAAAB4AH/gAABwAf/gAABwAf/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////6///////2///////+///////t///////f///////7//////+3//////93+f////9v9v////7//3/////f+/////2//b////v//d////9//t////b//+///+7//3///+3/wHf//9//v/v//9v/v/v//+f/wAf/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "triangle cap 1",
+			"column": 4,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAAADgAAAAAAHgAAAAAAPAAAAAAAOAAAAAAAeAAAAAAAcAAAAAAA4AAAAAAB4AAAAAABwAAAAAADwAwAAAAHgBwAAAAHAB4AAAAPAA8AAAAOAAcAAAAcAAeAAAA8AAOAAAA4AAHAAAB4A//gAABwA//gAABAA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8f//////7f///////f//////2///////u///////t///////f///////7//////+3//////93///////v/P////7f/3////3f+3////2//b////v//d////9//t////b//+///+7//3////3/AHf//9P//////+P///f///f/AA//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "triangle cap 2",
+			"column": 5,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAAADgAAAAAAHAAAAAAAPAAAAAAAOAAAAAAAeAAAAAAAcAAAAAAA4AAAAAAB4AAAAAABwAAAAAADgAwAAAAHgBwAAAAHAB4AAAAPAA4AAAAOAAcAAAAcAAeAAAA8AAOAAAA4AAHAAABwA//gAABwA//gAABAA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8f//////7f///////f//////2///////u///////t///////f//////+7//////+3//////9////////v/P////7f/3////3f+3////2//7////v//f////d//t////b//+///+///3////3+AHf//9P+//f//+v+//f//+/+AA//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "oval cap 0",
+			"column": 6,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAA//AAAAAB//wAAAAA4P4AAAAAAB8AAAAAAAeAAAAAAAPAAAAAAAHAAAAAAADgAAAAAADgAAAAAADgAAAAAAAAAAAgAAAAAABwAAAAAABwAAAAAAB4AAAAAAA8AAAAAAAeAAAAAAAPgBAAAAAH//gAAAAD//AAAAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wH/////+f+/////+//v////+wD7//////89///////O///////2////////f//////7f//////////////9f//////////+f//////9v//////////////+3//////+7///////c///////vP8/////34Hf////9//f/////P8//////4P///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "oval cap 1",
+			"column": 7,
+			"row": 0,
+			"ink": "AAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAA//AAAAAAf/wAAAAAYP4AAAAAAB8AAAAAAAeAAAAAAAPAAAAAAAHAAAAAAADgAAAAAADgAAAAAADgAADgAADgAADgAAAAAABwAAAAAABwAAAAAAB4AAAAAAA8AAAAAAAeAAAAAAAfgAAAAAAH/+AAAAAD/+AAAAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////wH//////f+//////f/v/////wHz//////89///////f///////2///////3f//////7f//////////////////9///////9v//8f//9v//////9///////+3//////+7///////d///////vP9/////34P/////9/+//////f8//////4P///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "box without fill",
+			"column": 0,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//4AAAAB//8AAAAB//8AAAABgAAAAAABwAAAAAABwAABgAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAAB8AA/wAAB+AB/wAAB+AB/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+//z////9//////////7////+P//////9v//////9v//+P//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9h/+Bv//9+///v///+///v//+B//Af/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "rounded box",
+			"column": 1,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//4AAAAf//+AAAAf//+AAAAYAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAABgAABwAABgAABwAADgAAB4AADgAAA8///AAAA////AAAAP//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAD////v//9////f///////Z//1///////////////////////////////////////////////////////////////////////////////////////+f//+P//9v//9v//9v//9v//9v///3//7///+5AAHf///e//+////u//9/////AAH//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "open",
+			"column": 2,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//gAAAAB//gAAAAB//gAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///wAAAB///8AAAB///4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+f/f///////v////+//v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////+f//////////////////////////////////////////////////////////+AAAH///9///7///9///7///+AAAH//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "not closed, filled",
+			"column": 3,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//gAAAAB//gAAAAB//gAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///wAAAB///4AAAB///4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+f/f///////v////+//v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////+f//////////////////////////////////////////////////////////+AAAH///9///7///9///7///+AAAH//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "clockwise box",
+			"column": 4,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//4AAAAD//8AAAAD//4AAAADgAAAAAADgAAAAAADgAABgAADgAADgAADgAADgAABgAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAAAADgAAAf//7gAAB////gAAA///9gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+//z////9//7////9//7////9v//////9v//////9v//9f//9v//9v//9v//9v//8f//9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v//////9v///AAABv//+///9v//+///9////AAACf/////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "last row an arc",
+			"column": 5,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//gAAAAH//gAAAAD//gAAAYAADgAAA4AADgAAAcAADgAAAcAADgAAAcAADgAAAOAADgAAAOAABgAAAOAAAAAAAOAAAAAAAOAAAAAAAOAAAAAAAOAAAAAAAcAAAAAAAcAAAAAAA8AAAAAAA4AAAAAAB///8AAAB///+AAAA///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5/+f////7///////7//////X//9////b//9////b//9///////9////t//9////t//9////9//9///////+////////////////////t///////t///////t///////////////b//////+7//////+wAAB///+///9///////9////gAAD//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "two parts",
+			"column": 6,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//+AAAAP///AAAAP///AAAAAAAAACAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAwHAAwAABwHAAwAOBwHAAwAeBwHAAwB8BwHAAwD//wHAAwH//wHAAwH//wHAAwAAAAHAAwAAAAHAAwAAAAHAAwAAAAHAA///4AHAA///8AHAA///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////wAAA////v///f///v///f///wAAA/4//////////////////////////////////////////////////////////////P//////+3//+//5+3//+3/2+3//+3/e+3//+3+9+3//+37//3//+3///3//+37//3//+3//////+3//////+3//////+3//////+wAAD///+///9/6/+///9/9//AAAD///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "dots",
+			"column": 7,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAHAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAHAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAcAAAAAAAIAAAAAAAAAAAAAAAAIAAAAAAAcADAAAAAcADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9///////+///////2///////5////////////////9///////+///////+///////4/////////////////////////////////////r///////////////r////////////////z/8/////v/7f////v/7f////3/8//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "dash dot",
+			"column": 0,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAHAAAAAAAOAAAAAAAOAAAAAAAcAAAAAAA4DAAAAAA4DAAAAABwDgAAAABgBwAAAADgBwAAAAHAA4AAAAHAAcAAAAOAAcAAAAcAAOAAAAcAAGAAAAYAAHAAAAAAADgAAAAMAPgAAAAMAPgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8///////7///////+///////2///////t///////7///////b8/////+3/f////+/9/////9v9v/////f+3////7f/f////2//b////9//t////t//9////7//2///////7/////3/zf////r/vv////r/v//////////////////////////////////////////////////////////////////////////////////f///////"
+		},
+		{
+			"page": "dashes",
+			"name": "mirrored box",
+			"column": 1,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//gAAAAP//gAAAAH//gAAAAAABgAAAAAABgAABgAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAABwAABgAAB/AAPgAAB/gAfgAAB/gAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////z//f////3//v////3//v//////+f//////9v//+v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9v//9gf/hv//9////v//9////v///A//w//////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "dashes",
+			"name": "turned box",
+			"column": 2,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAYAAAAAeAcAAAAB8AcAAAAH4AOAAAAPgAPAAAA/AAHAAAD8AAHgAAPwAADgAAfAAABwAAOAAABwAAGAAAA4AAHAAAA8AAHgAAAcAADgAAA+AADwAAB8AABwAAH4AAA4AAHgAAA4AAGAAAAcAAAAAAAeAAAAAAAOAAAAAAAPAAAAAAAHGAAAAAAD+AAAAAAD+AAAAAAB4AAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////n/////x/b/////d/b////89/t////7z/v////vv/2///+e//3f//55//7f//33///v//vf//9///t///+3//2///+////////b//7f///d//7v///d//9v//99///3//73//+3///P///7//4////f///////t///////u///////2////////R//////7P//////99//////97//////+v////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "box cap 0",
+			"column": 0,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////wAAH////4AAH////4AAH////8AAH////8AAH////8AAH////8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH8AAP8AAH////8AAH////8AAH////8AAH////8AAH////8AAH////4AAD////4AAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////8////v//7////3//3////7//3////7//3////7//3////7//3////7//34AAH7//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//34AAH7//3////7//3////7//3////7//3////7///////7//7////3//8AAAAP/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "box cap 1",
+			"column": 1,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAH////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////3////7//3////7//3////7//3////7//3////7//3////7//3////7//34AAH7//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//34AAH7//3////7//3////7//3////7//3////7//3////7//3////7//wAAAAD/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "box cap 2",
+			"column": 2,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////3////7//3////7//3////7//3////7//3////7//3////7//3////7//34AAH7//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//37//34AAH7//3////7//3////7//3////7//3////7//3////7//3////7//wAAAAD/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "open cap 0",
+			"column": 3,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///gAAAP///4AAAf///4AAAf///4AAAf///8AAAP///8AAAP///8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAAAAAP8AAB////8AAH////8AAH////8AAP////8AAP////4AAH////4AAH////wAAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////7///P///////3///v///7///////7///v///7///v///7///3///7///8AAH7//////37//////37//////37//////37//////37//////37//////37//////37//////37//////37//////37//8AAAH7//7////7//3////7//3////7//3////7//3////7//7////3//8AAAAP/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "open cap 1",
+			"column": 4,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///4AAAB///4AAAB///4AAAB///4AAAB///4AAAB///4AAAB///4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAA////4AAA////4AAA////4AAA////4AAA////4AAA////4AAA////4AAA////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////9///7///9///7///9///7///9///7///9///7///9///7///9///7///8AAP7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///AAAP7///////7///////7///////7///////7///////7///////7///AAAAD/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "open cap 2",
+			"column": 5,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///4AAAf///4AAAf///4AAAf///4AAAf///4AAAf///4AAAf///4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAP////4AAP////4AAP////4AAP////4AAP////4AAP////4AAP////4AAP////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////7///////7///////7///////7///////7///////7///////7///gAAP7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7//wAAAP7///////7///////7///////7///////7///////7///////7//wAAAAD/////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "90 degrees, flat",
+			"column": 6,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP4AAAAAAP////AAAP////AAAP////AAAP////AAAP////AAAP////AAAP////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////7///////4AAA///////+///////+///////+///////+///////+///////+///3///+//////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "62 degrees, flat",
+			"column": 7,
+			"row": 0,
+			"ink": "AAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAfAAAAAAA/wAAAAAA/wAAAAAB/gAAAAAD/gAAAAAD/AAAAAAH/AAAAAAH+AAAAAAP+AAAAAAP8AAAAAAf4AAAAAAf4AAAAAA/wAAAAAA/wAAAAAB/gAAAAAB/gAAAAAD/AAAAAAD/AAAAAAH////AAAH////AAAP////AAAf////AAAf////AAA/////AAA/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////+///////////////////////////////////////////////////////////n///////p///////ef///////v/////+/v///////v/////9/f/////////////7+//////////////39//////v///////v7//////f///////f3/////+/v/////+/v/////9/f///////f/////7/AAA///////+///3///+///////+///v///+///////+///f///+///////+//////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "58 degrees, flat",
+			"column": 0,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAHAAAAAAAPwAAAAAAP8AAAAAAf4AAAAAA/4AAAAAA/wAAAAAB/gAAAAAD/gAAAAAD/AAAAAAH/AAAAAAH+AAAAAAP8AAAAAAf8AAAAAAf4AAAAAA/4AAAAAB/wAAAAAB/gAAAAAD////AAAD////AAAH////AAAD////AAAD////AAAB////AAAB////AAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////5///////3f//////3n//////v7//////f7//////f3/////+/3///////v/////9/f/////7/f/////7+//////3///////v9//////v7//////f7///////3/////+/v/////9/v/////9/gAA///7///////7///////7///////9///////////////+////////AAAA//////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "40 degrees, flat",
+			"column": 1,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAOAAAAAAAfAAAAAAA/gAAAAAB/wAAAAAH/4AAAAAP/gAAAAAf/AAAAAA/+AAAAAB/8AAAAAD/4AAAAAP/wAAAAAf/AAAAAA/+AAAAAB////AAAD////AAAD////AAAB////AAAB////AAAB////AAAA////AAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////5///////2///////vf/////+/v/////9/v/////7/3/////3/v/////v/f////+/+/////9/7/////7/3/////3/v/////v/f////+f+/////9/8AA///////////9///////9///////////////+///////+////////AAAA//////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "62 degrees, extended",
+			"column": 2,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAHAAAAAAAPwAAAAAAP8AAAAAAf8AAAAAAf4AAAAAA/4AAAAAA/wAAAAAB/gAAAAAB/gAAAAAD/AAAAAAD/AAAAAAH+AAAAAAH+AAAAAAP8AAAAAAP8AAAAAAf4AAAAAAf4AAAAAA/wAAAAAB/wAAAAAB/gAAAAAD/gAAAAAD////4AAH////8AAH////8AAP////8AAP////8AAf////8AAf////8AA/////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////5////////f//////33//////////////v7//////////////f3/////+///////+/v/////9///////9/f/////7+//////7+//////39///////9//////v7///////7//////f3///////3/////+/v/////////////9/f/////7/AAAD//7////7//3////7//3////7//v////7//v////7//f////7//AAAAAD/////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "62 degrees, round",
+			"column": 3,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAHwAAAAAAPwAAAAAAf4AAAAAAf4AAAAAA/wAAAAAA/wAAAAAB/gAAAAAB/gAAAAAD/AAAAAAD/AAAAAAH+AAAAAAH+AAAAAAP8AAAAAAP8AAAAAAf4AAAAAA/4AAAAAA/wAAAAAB/wAAAAAB/gAAAAAD/AAAAAAD////AAAH////wAAH////4AAP////4AAP////4AAH////4AAH////4AAB////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////4f//////3v///////3//////v3//////f3//////f3/////+///////+/v/////9/f/////9/f/////7+///////+//////39///////9//////v7///////7//////f3/////////////+/v/////9///////9/f/////7/AAAf//7////3//3////7//3////7//3////7//3////7//7////3//8AAAAP/////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "corners",
+			"name": "two boxes, flat",
+			"column": 4,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/+H/8AAD/+H/8AAD/+H/8AAD/+H/8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AADwOHg8AAD/+H/8AAD/+H/8AAA/+B/8AAA/+B/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+3//////+3//////+3/////wO3Af////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////u3ff////+3//////+3//////+9//////+9///////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "arc with room",
+			"column": 0,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAADAAAAcAAPAAAAcAAPAAAAcAAOAAAATAAyAAAAB4DgAAAAAP+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////f//+////X//5////d//m////d//u////9//u////qf+V////+zxP/////n5///////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "overlapping arc",
+			"column": 1,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcwAAAAAAPwAAAAAAPwAAAAAAPwAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////vn//////qX//////v///////////////8v//////3P///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "overlapping arc, end only",
+			"column": 2,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAQwAAAAAAbwAAAAAAPwAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////fn//////ef//////h///////nv//////4v///////P///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "stray before",
+			"column": 3,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAGAAAAAAAOAAAAAAAPAAAAAAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAA///+AAAA///+AAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9///////7///////2///////u///////i///////+//////////////////////////////////////////////////////////////////////////////////////////v///////z///+AAAc///+AAAc///////z///////v//////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "two strays before",
+			"column": 4,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAA4AAAAAAA8AAAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAA///+AAAA///+AAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////n///////n///////b//////+7/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////v///////z///+AAAc///+AAAc///////z///////v//////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "stray before, in line",
+			"column": 5,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAQAAAHAAAcAAAfP///AAAHAAAcAAABAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8///H///z///Z///vv//+///z///b///8///P//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "stray after",
+			"column": 6,
+			"row": 0,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAQAAAAAAA4AAAAAAA8AAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAf///AAAAf///AAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////P///////X///////b///////9///////z////////////////////////////////////////////////////////////////////////////////////////////9///////3///////eAAAf///OAAAf///z///////9/////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "end twice",
+			"column": 7,
+			"row": 0,
+			"ink": "AAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAQAAAAeAAcAAAA///+AAAAOAAYAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5//H////t//Z////f//+////l//b////5//P//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "start twice",
+			"column": 0,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQAAAAOAAcAAAA////AAAAOAAcAAAACAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5//3////mAAd////f//+////3//5////9//n//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "both twice, bent",
+			"column": 1,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAABgAAAAAADwAAAAAADwAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAAAABgAAAGAABgAAAf///gAAAf///AAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+f//////+///////9v//////9///////73//////+f//////+f//////+f//////+f//////+f//////+f//////+f//////+f//////+f//////+f//////+f///9//+f///z//+f///OAAAf///OAAAf///z///////9/////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "line and outline",
+			"column": 2,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAACAAQAAAACAAQAAAACAAQAAAACAAQAAAACAAQAAAACAAQAAAACAAQAAAAHgAQAAAAHAAQAAAADAAQAAAACAAQAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAf///AAAAf///AAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9//v////+AAf////+//f////+//f////+//f////+//f////+//f////yf/f////3//f////7f/f////7//f////8//f////9///////8AAP////////////////////////////9///////z///////OAAAf///OAAAf///z///////9/////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "outline and line",
+			"column": 3,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACAAwAAAACEAwAAAACcAwAAAAD//wAAAAA8AAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAA///+AAAA///+AAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9//v////+AAP////+//P////+//P////+//P////+//P////+//P////+//P////+//P////+//P////+z/P////+P/P////+//v////8cAP/////n/////////////////////////v///////z///+AAAc///+AAAc///////z///////v//////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "three lines",
+			"column": 4,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAB///+AAAAAAAcAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAf///AAAAf///AAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////v///////7///+///+///+AAAd///////3////////////////////////////////////////////////////AAAA///+////f///////////////////////////////////////////////////9///////3///////eAAAf///OAAAf///z///////9/////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "line and point",
+			"column": 5,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAA8AAAAAAA8AAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAf///AAAAf///AAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////f///////3///////9///////b///////X///////P/////////////////////////////////////////////////////////////////////9///////3///////eAAAf///OAAAf///z///////9/////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "no extent",
+			"column": 6,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "no extent, extended",
+			"column": 7,
+			"row": 1,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "no extent, arrowheads",
+			"column": 0,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "a thousandth of an inch",
+			"column": 1,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAH4AAAAAAH8AAAAAAP8AAAAAAH4AAAAAAH4AAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+f//////73///////7//////37//////37//////37//////73//////9v///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		},
+		{
+			"page": "arrows",
+			"name": "only a move-to",
+			"column": 2,
+			"row": 2,
+			"ink": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"sure": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+		}
+	]
+}

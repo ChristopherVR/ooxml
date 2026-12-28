@@ -1632,7 +1632,7 @@ recorded through UI Automation, and the pickers now do the same:
 Still different from Visio:
 
 - Gradient fill is listed in the pane but disabled: gradients are drawn, but
-  there is no edit for stops, angle or type. Compound lines, join type, bevel
+  there is no edit for stops, angle or type. Compound lines are drawn but, like join type, bevel
   and 3-D rotation are not offered either.
 - Arrow types are numbered (Arrow 1 to Arrow 45) with no preview, and fill
   patterns are numbered with no swatch.

@@ -448,7 +448,8 @@ For a page that will be drawn as a picture, `hairline` is the width of one of it
 line is then thinner, as in Visio's own PNG files. Without it lines keep their saved width.
 It is a number from 1e-6 to the longer side of the page; anything else throws. `renderPage` takes `zoomed: true`
 from a host that keeps the CSS property `--vv-hairline` on the SVG at the width of a screen pixel in inches, and
-then keeps thin lines a pixel wide at every zoom.
+then keeps thin lines a pixel wide at every zoom: a line under one and a half pixels becomes one. The optional
+`--vv-pixel` is that pixel as a CSS length, for a screen with more than one pixel to a CSS pixel; without it one CSS pixel is used.
 
 The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not

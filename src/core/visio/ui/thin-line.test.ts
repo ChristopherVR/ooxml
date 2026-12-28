@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VisioForeignVectorCommand } from '../foreign-vector';
 import type { VisioStyle } from '../model';
+import { cssNumbers } from '../../test-support/css-calc';
 import { visioForeignPen, visioOutlinePen } from './thin-line';
 
 const path = (text: string): VisioForeignVectorCommand[] =>
@@ -18,6 +19,8 @@ const canvas = { static: false, zoomed: true };
 const page = { static: false };
 const file = { static: true };
 const picture = { static: true, hairline: 0.01 };
+const widthOf = (css: string, variables: Record<string, number>) =>
+	cssNumbers(/stroke-width: ([^;]+)/.exec(css)![1]!, variables)[0]!;
 const style = (lineWidth: number, lineDash?: number[]) =>
 	({
 		lineWidth,
@@ -27,19 +30,22 @@ const style = (lineWidth: number, lineDash?: number[]) =>
 
 describe('the pen of an ordinary line', () => {
 	it('follows the zoom on the screen and leaves the saved width in the attribute', () => {
-		expect(visioOutlinePen(style(0.005), canvas)).toEqual({
-			attributes: { 'stroke-width': '0.005' },
-			style: 'stroke-width: max(0.005, var(--vv-hairline, 0))',
-		});
+		const pen = visioOutlinePen(style(0.005), canvas);
+		expect(pen.attributes).toEqual({ 'stroke-width': '0.005' });
+		// A line of less than one and a half pixels is one pixel wide.
+		const shown = (hairline: number) => widthOf(pen.style, { '--vv-hairline': hairline });
+		expect([0.01, 0.0034, 0.0033, 0.001].map(shown)).toEqual([0.01, 0.0034, 0.005, 0.005]);
+		expect(widthOf(pen.style, {})).toBe(0.005);
 	});
 	it('is that of the file in an export and at least a pixel wide in a picture', () => {
 		const width = (points: number, context: typeof file) =>
 			visioOutlinePen(style(points), context).attributes['stroke-width'];
-		expect([width(0.005, file), width(0.005, picture), width(0.02, picture)]).toEqual([
-			'0.005',
-			'0.01',
-			'0.02',
-		]);
+		expect([
+			width(0.005, file),
+			width(0.005, picture),
+			width(0.0149, picture),
+			width(0.02, picture),
+		]).toEqual(['0.005', '0.01', '0.01', '0.02']);
 	});
 	it('counts the dashes of a line without a width from the width it is drawn at', () => {
 		expect(visioOutlinePen(style(0, [7, 5]), picture).attributes).toEqual({
@@ -51,7 +57,7 @@ describe('the pen of an ordinary line', () => {
 			.map(Number);
 		expect([dash! * 96, gap! * 96]).toEqual([expect.closeTo(7), expect.closeTo(5)]);
 		expect(visioOutlinePen(style(0, [7, 5]), canvas).style).toBe(
-			'stroke-width: max(0, var(--vv-hairline, 0.0019)); stroke-dasharray: ' +
+			'stroke-width: var(--vv-hairline, 0.0019); stroke-dasharray: ' +
 				'calc(7px * var(--vv-hairline, 0.0019)) calc(5px * var(--vv-hairline, 0.0019))',
 		);
 		const dots = { ...style(0, [0, 5]), lineDashDotLength: 0.0001 };
@@ -66,12 +72,31 @@ describe('the pen of an ordinary line', () => {
 	});
 });
 
+describe('the pen of a line too thin for its dashes', () => {
+	it('is a pixel wide with flat ends, and keeps the saved width in a file', () => {
+		const fine = style(0.001, [2, 1]);
+		expect(visioOutlinePen(fine, picture).attributes).toMatchObject({
+			'stroke-width': '0.01',
+			'stroke-linecap': 'butt',
+		});
+		expect(visioOutlinePen(fine, file).attributes).toEqual({
+			'stroke-width': '0.001',
+			'stroke-dasharray': '0.002 0.001',
+		});
+		expect(widthOf(visioOutlinePen(fine, canvas).style, { '--vv-hairline': 0.01 })).toBe(0.01);
+	});
+});
+
 describe('the pen of a line in a metafile picture', () => {
 	it('is widened in its own units in an even picture', () => {
 		expect(visioForeignPen(upright, even, 1, canvas)).toEqual({
 			attributes: { 'stroke-width': '1' },
-			style: 'stroke-width: max(1, var(--vv-hairline, 0) / 0.002)',
+			style: expect.any(String),
 		});
+		const { style: css } = visioForeignPen(upright, even, 1, canvas);
+		// A unit is 0.002 inches: half a pixel of 0.004, more than one and a half of 0.001.
+		expect(widthOf(css, { '--vv-hairline': 0.004 })).toBeCloseTo(2);
+		expect(widthOf(css, { '--vv-hairline': 0.001 })).toBe(1);
 		expect(visioForeignPen(upright, even, 1, file)).toEqual({
 			attributes: { 'stroke-width': '1' },
 			style: '',
@@ -98,8 +123,9 @@ describe('the pen of a line in a metafile picture', () => {
 	it('keeps its own width where nobody says how large a pixel is', () => {
 		expect(visioForeignPen(upright, uneven, 20, page)).toEqual({
 			attributes: { 'stroke-width': '20' },
-			style: 'stroke-width: max(20, var(--vv-hairline, 0) / 0.004)',
+			style: expect.any(String),
 		});
+		expect(widthOf(visioForeignPen(upright, uneven, 20, page).style, {})).toBe(20);
 	});
 	it('is left alone in a picture without a height', () => {
 		expect(visioForeignPen(upright, [1, 0, 0, 0, 0, 0], 3, canvas)).toEqual({

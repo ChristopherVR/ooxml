@@ -3,6 +3,7 @@ import type { ViewerState } from './controller';
 import { compatibilityNotes, compatibilityText } from 'ooxml-core/visio/ui';
 import type { TextSearchResult } from 'ooxml-core/visio/ui';
 import { renderValidatedPage } from './render-svg';
+import { setScreenPixel } from './screen-pixel';
 import { selectedShape, shapeDetails } from './shape-inspector';
 import { selectionKey } from 'ooxml-core/visio/ui';
 import type { PlaceInVersion } from './received-version';
@@ -197,9 +198,9 @@ export class ViewerCanvas {
 			svg.style.height = `${page.height * 96 * state.zoom}px`;
 			// Viewer-only grid spacing: quarter-inch minor and one-inch major lines.
 			svg.style.setProperty('--vv-inch', `${96 * state.zoom}px`);
-			// One screen pixel in drawing inches: Visio never draws a line thinner than that, so
-			// hairlines and 0.75 pt lines stay visible when zoomed out.
-			svg.style.setProperty('--vv-hairline', String(1 / (96 * state.zoom)));
+			// Visio never draws a line thinner than a screen pixel, so hairlines and 0.75 pt lines
+			// stay visible when zoomed out.
+			setScreenPixel(svg, 96 * state.zoom);
 		}
 		this.#mark(state, changed);
 		if (focused) this.#restoreFocus(moved ? moved(focused) : focused);

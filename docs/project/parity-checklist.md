@@ -2353,14 +2353,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       the kept SVG when it saves. Only an EMF of classic vector records can be inserted; a WMF, an EMF+
       or an EMF with text or bitmaps cannot, though a saved one is drawn.
 
-- [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
-      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): two arrowheads that overlap on
-      a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
-      stray move-to row before the line points the other way than in Visio; a line without extent
-      leaves a dot. A section
-      that holds a line and a closed outline gets one pair of arrowheads where Visio puts a pair on
-      each; a line whose last row repeats its end point is not cut back under its arrowhead; and the
-      glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
+- [ ] **P3** Lines that still differ from Visio 16 (`line-outlines-native.md`): where a compound line (double,
+      thick and thin, triple) folds sharper than 60 degrees, its strands cross in Visio and stop at each other
+      here; an arrowhead on an arc about as short as itself is up to six degrees off; the compound type of a
+      line in a theme is not read; and the dashes of a closed outline with a line gradient are joined at its first corner,
+      where Visio leaves a notch.
 
 - [ ] **P2** Glows and reflections of groups that still differ from Visio 16
       (`group-effects-native.md` has the recorded behaviour). On the page and in its PNG export, not in
@@ -2512,13 +2509,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P3** Lines of 1 to 1.5 pixels are drawn as wide as they are, where Visio 16 draws them one
-      pixel wide (`metafile-lines-native.md`), in shapes and in metafile pictures. Presentation mode
-      and stencil icons have no least width of a line yet. A metafile pen of width 0 grows with an
-      enlarged picture, because the converter writes it as wide as a pen of width 1; in Visio it
-      stays one pixel. The least width on screen is one CSS pixel, so on a high-density screen thin
-      lines are two or more of its pixels wide. A dashed line of a tenth of a point or so is drawn
-      thin and pale, where Visio draws it nearly solid.
+- [ ] **P3** A pen of width 0 in a metafile picture grows when the picture is enlarged, because the converter
+      writes it as wide as a pen of width 1; in Visio it stays one pixel (`metafile-lines-native.md`). A thick
+      pen of a picture stretched unevenly keeps two widths, where Visio draws one pixel while the narrower is
+      under one and a half.
 
 - [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more

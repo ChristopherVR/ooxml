@@ -80,8 +80,8 @@ export interface FlatSubpath {
 	points: Point2[];
 	closed: boolean;
 }
-/** Path data flattened to polylines (curves and arcs in 12 steps each); undefined if malformed. */
-export function flattenPath(d: string): FlatSubpath[] | undefined {
+/** Path data flattened to polylines, each curve or arc in some `steps`; undefined if malformed. */
+export function flattenPath(d: string, steps = CURVE_STEPS): FlatSubpath[] | undefined {
 	const segments = parsePath(d);
 	if (!segments) return undefined;
 	const result: FlatSubpath[] = [];
@@ -100,8 +100,8 @@ export function flattenPath(d: string): FlatSubpath[] | undefined {
 			result.push(current);
 		} else {
 			const from = current.points[current.points.length - 1]!;
-			for (let step = 1; step <= CURVE_STEPS; step++) {
-				const t = step / CURVE_STEPS;
+			for (let step = 1; step <= steps; step++) {
+				const t = step / steps;
 				const u = 1 - t;
 				const [a, b, c, e] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
 				current.points.push({

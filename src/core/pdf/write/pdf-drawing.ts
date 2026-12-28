@@ -61,9 +61,9 @@ export function paintPdfPath(
 		page.alpha(fill ? fillAlpha : 1, stroke ? strokeAlpha : 1);
 	if (fill) page.fillColor(channel(fill.r), channel(fill.g), channel(fill.b));
 	if (stroke) {
-		const { color, width, cap, join, dash } = stroke;
+		const { color, width, cap, join, dash, phase } = stroke;
 		page.strokeColor(channel(color.r), channel(color.g), channel(color.b));
-		page.lineStyle(width, cap, join, dash);
+		page.lineStyle(width, cap, join, dash, phase);
 	}
 	writePath();
 	page.op(fill && stroke ? `B${evenOdd}` : fill ? `f${evenOdd}` : 'S');

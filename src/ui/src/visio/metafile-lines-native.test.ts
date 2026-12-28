@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseVsdx } from 'ooxml-core/visio';
+import { cssNumbers } from '../../../core/test-support/css-calc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import native from '../../../core/visio/__fixtures__/metafile-lines-native.json';
 import { ViewerController } from './controller';
@@ -32,12 +33,9 @@ function penLines(svg: Element, picture: string): SVGPathElement[] {
 function drawn(path: SVGPathElement, pixels: number, scale: number): number {
 	const own = path.style.strokeWidth;
 	const style = own === 'inherit' ? path.closest('svg')!.style.strokeWidth : own;
-	const [, width, over] =
-		/^max\(([\d.e-]+), var\(--vv-hairline, 0\) \/ ([\d.e-]+)\)$/.exec(style) ?? [];
-	if (width) return Math.max(Number(width), 1 / pixels / Number(over)) * scale * pixels;
-	const [, inches] = /^max\(1px, ([\d.e-]+)px \/ var\(--vv-hairline, 1\)\)$/.exec(style) ?? [];
-	expect(path.getAttribute('vector-effect')).toBe('non-scaling-stroke');
-	return Math.max(1, Number(inches) * pixels);
+	const unscaled = path.getAttribute('vector-effect') === 'non-scaling-stroke';
+	const [width] = cssNumbers(style, { '--vv-hairline': 1 / pixels, '--vv-pixel': 1 });
+	return unscaled ? width! : width! * scale * pixels;
 }
 const render = (options?: RenderOptions) => {
 	const { svg, dispose } = renderPage(drawing, drawing.pages[0]!, options);
@@ -76,7 +74,7 @@ describe('the lines of a metafile picture', () => {
 			expect(path.getAttribute('vector-effect')).toBeNull();
 			expect(path.style.strokeWidth).not.toContain('1px');
 		}
-		expect(svg.outerHTML).not.toContain('max(1px');
+		expect(svg.outerHTML).not.toContain('--vv-pixel');
 	});
 
 	it('are measured in screen pixels on the canvas and while a shape is turned', () => {
@@ -134,11 +132,8 @@ describe('the lines of a metafile picture', () => {
 			({ shapeId }) =>
 				Number(drawnShape(svg, shapeId).querySelector('path')!.getAttribute('stroke-width')) * 192,
 		);
-		// Visio rounds a width under 1.5 pixels down to one.
 		widths.forEach((width, index) =>
-			expect(Math.abs((width < 1.5 ? 1 : width) - recorded('ordinary lines')[index]!)).toBeLessThan(
-				0.15,
-			),
+			expect(Math.abs(width - recorded('ordinary lines')[index]!)).toBeLessThan(0.15),
 		);
 	});
 

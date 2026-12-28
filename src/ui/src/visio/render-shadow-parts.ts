@@ -19,13 +19,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import type { Drawn, DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
-import {
-	applyFilter,
-	glowsWhole,
-	scale,
-	setAttributes,
-	wideStroke,
-} from './render-effects';
+import { applyFilter, glowsWhole, scale, setAttributes, wideStroke } from './render-effects';
 import type { RenderResources } from './render-resources';
 import { note, noted, repeat } from './render-silhouette';
 import { matrix, svgElement, uniqueId } from './render-svg';
@@ -162,8 +156,10 @@ export function silhouettes(
 				for (const name of [
 					'stroke-width',
 					'stroke-linejoin',
+					'stroke-miterlimit',
 					'stroke-linecap',
 					'stroke-dasharray',
+					'stroke-dashoffset',
 				]) {
 					const value = source.getAttribute(name);
 					if (value !== null) path.setAttribute(name, value);

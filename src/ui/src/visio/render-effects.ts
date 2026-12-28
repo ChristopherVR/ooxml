@@ -155,8 +155,8 @@ export function glowOutlines(
 		const dash = path.getAttribute('stroke-dasharray');
 		const blunt = !fill && !dash && (cap === 'butt' || cap === 'square');
 		const outline = fill ? closedOutline(d) : d;
-		// Visio's glow goes round the whole fill, also where an open outline has no line.
-		const apart = stroked && outline !== d;
+		// Visio's glow goes round the whole fill, also where an open or dashed outline has no line.
+		const apart = stroked && (outline !== d || !!dash);
 		if (fill) {
 			const area = add(outline, true, apart ? 0 : width);
 			area.setAttribute('fill-rule', path.getAttribute('fill-rule') ?? 'nonzero');
@@ -164,6 +164,8 @@ export function glowOutlines(
 		if (!fill || apart) {
 			const line = add(d, false, width, undefined, blunt ? 'butt' : 'round');
 			if (dash) line.setAttribute('stroke-dasharray', dash);
+			const phase = path.getAttribute('stroke-dashoffset');
+			if (phase) line.setAttribute('stroke-dashoffset', phase);
 		}
 		if (blunt) {
 			// Widen each blunt end itself.

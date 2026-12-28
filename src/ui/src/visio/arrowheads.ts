@@ -2,6 +2,8 @@ import {
 	visioOpenArrowPath,
 	visioFilledArrow,
 	layoutVisioArrowPath,
+	visioArrowApart,
+	visioArrowPlacement,
 	type VisioFilledArrow,
 	type VisioGeometryEnd,
 	type VisioStyle,
@@ -49,6 +51,8 @@ export function applyArrowheads(
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
 	/** The core has drawn the custom patterns of this path, its line ends (254) included. */
 	patterned = false,
+	/** Takes the glyphs that a stray move-to carries: a marker gets no direction from one. */
+	apart: SVGPathElement[] = [],
 ): ArrowGlyph[] {
 	const sizes = { start: style.startArrowSize ?? 2, end: style.endArrowSize ?? 2 };
 	const builtIn = {
@@ -74,8 +78,17 @@ export function applyArrowheads(
 		}
 		const setback = builtIn[side] ? (layout?.[`${side}Setback`] ?? 0) : 0;
 		const arrow: ArrowGlyph = { side, path: glyph.path, filled: glyph.filled, setback };
-		path.setAttribute(`marker-${side}`, `url(#${arrowMarker(arrow, style, defs, resources)})`);
 		drawn.push(arrow);
+		const d = path.getAttribute('d') ?? '';
+		const place = visioArrowApart(d, side) && visioArrowPlacement(d, side, setback);
+		if (place) {
+			const alone = glyphPath(arrow, style);
+			alone.setAttribute('transform', `matrix(${place.join(' ')})`);
+			alone.setAttribute('pointer-events', 'none');
+			apart.push(alone);
+			continue;
+		}
+		path.setAttribute(`marker-${side}`, `url(#${arrowMarker(arrow, style, defs, resources)})`);
 	}
 	return drawn;
 }
@@ -105,6 +118,14 @@ function arrowMarker(
 		['overflow', 'visible'],
 	] as const)
 		marker.setAttribute(name, value);
+	marker.append(glyphPath(arrow, style));
+	defs.append(marker);
+	resources?.rememberMarker(key, marker.id);
+	return marker.id;
+}
+
+function glyphPath(arrow: ArrowGlyph, style: VisioStyle): SVGPathElement {
+	const color = safeColor(style.lineColor);
 	const glyph = svgElement('path');
 	glyph.setAttribute('d', arrow.path);
 	if (arrow.filled) {
@@ -118,9 +139,6 @@ function arrowMarker(
 		glyph.setAttribute('stroke-linecap', 'round');
 		glyph.setAttribute('stroke-linejoin', 'round');
 	}
-	glyph.setAttribute('opacity', opacity);
-	marker.append(glyph);
-	defs.append(marker);
-	resources?.rememberMarker(key, marker.id);
-	return marker.id;
+	glyph.setAttribute('opacity', String(style.lineOpacity));
+	return glyph;
 }

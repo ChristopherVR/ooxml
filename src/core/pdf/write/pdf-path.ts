@@ -67,7 +67,7 @@ export function pathEnds(segments: readonly PathSegment[]): { start?: PathEnd; e
 	}
 	const head = points[0],
 		tail = points[points.length - 1];
-	if (!head || !tail || head.length < 2 || tail.length < 2) return {};
+	if (!head || !tail) return {};
 	const direction = (
 		from: { x: number; y: number },
 		list: { x: number; y: number }[],
@@ -85,7 +85,10 @@ export function pathEnds(segments: readonly PathSegment[]): { start?: PathEnd; e
 	const a = head[0]!,
 		b = tail[tail.length - 1]!;
 	return {
-		start: { x: a.x, y: a.y, angle: direction(a, head, 1) },
-		end: { x: b.x, y: b.y, angle: direction(b, tail, -1) + Math.PI },
+		// A lone move-to has no direction.
+		...(head.length > 1 ? { start: { x: a.x, y: a.y, angle: direction(a, head, 1) } } : {}),
+		...(tail.length > 1
+			? { end: { x: b.x, y: b.y, angle: direction(b, tail, -1) + Math.PI } }
+			: {}),
 	};
 }

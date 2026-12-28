@@ -25,3 +25,9 @@ export function lineCap(cells: Cells, report: Report): VisioStyle['lineCap'] {
 		report('invalid-line-cap', 'The cached line cap is outside the supported enumeration.');
 	return undefined;
 }
+
+/** CompoundType: Visio 16 draws any value but 1 to 4 as a plain line. */
+export function lineCompound(cells: Cells): Pick<VisioStyle, 'lineCompound'> {
+	const type = number(cells, 'CompoundType', 0, () => {});
+	return [1, 2, 3, 4].includes(type) ? { lineCompound: type } : {};
+}

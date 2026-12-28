@@ -88,6 +88,9 @@ export function visioShapeSvgBytes(
 	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter, copies);
 	// Its filter, and the references to its text and picture.
 	if (style.shadow) bytes += 2048;
+	// Two sides of up to three strands; a page has a limit of its own for them (`compound-line.ts`).
+	if (style.lineCompound)
+		for (const { path } of shape.geometry) bytes += 4096 + path.length * 40 * copies;
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
 	bytes += pathBytes(shape.pictureClip ?? '') * copies;
 	if (shape.image) {

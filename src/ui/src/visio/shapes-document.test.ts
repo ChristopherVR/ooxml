@@ -4,7 +4,7 @@ import type { VisioDocument, VisioEdit, VisioMaster } from 'ooxml-core/visio';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { ViewerController } from './controller';
 import { createShapesWindow, setShapesDocument } from './shapes-window';
-import { DOCUMENT_MASTER_LIMIT, shapesDocument } from './shapes-document';
+import { DOCUMENT_MASTER_LIMIT, masterPreview, shapesDocument } from './shapes-document';
 import { wireStencil } from './viewer-stencil';
 import type { CancellableEditor } from './worker-editor';
 
@@ -265,4 +265,18 @@ describe('the Document Stencil in the Shapes window', () => {
 		expect(result.omitted).toBe(5);
 		expect(shapesDocument(null).key).toBe('');
 	});
+});
+
+it('draws the lines of a master one pixel wide in its small picture', () => {
+	const [listed] = shapesDocument(drawing())!.masters;
+	const svg = masterPreview(master('2', 'Process'))!;
+	expect(listed).toBeDefined();
+	// The picture is 28 pixels wide, so an inch of it is a few of them.
+	const side = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+	const [, inch] = svg.style
+		.getPropertyValue('--vv-hairline')
+		.match(/[\d.]+/g)!
+		.map(Number);
+	expect(inch).toBeCloseTo(28 / side);
+	expect(svg.innerHTML).toContain('var(--vv-hairline');
 });

@@ -453,8 +453,15 @@ export class PdfVectorPage {
 				: `${this.#rgb(r, g, b)} RG`,
 		);
 	}
-	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
-		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);
+	lineStyle(
+		width: number,
+		cap: number,
+		join: number,
+		dash: readonly number[] = [],
+		/** How far into the dashes the line starts, which PDF takes from 0 up. */
+		phase = 0,
+	): void {
+		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] ${num(phase)} d`);
 	}
 	/** Constant fill and stroke opacity, with an optional blend mode name (`Lighten`). */
 	alpha(fill: number, stroke = fill, blend?: string): void {

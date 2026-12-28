@@ -33,6 +33,9 @@ describe('parsePath', () => {
 		const ends = pathEnds(parsePath('M 0 0 L 1 0 L 1 1')!);
 		expect(ends.start!.angle).toBeCloseTo(0);
 		expect(ends.end!.angle).toBeCloseTo(Math.PI / 2);
+		// A lone move-to has no direction, and the other end keeps its own.
+		const stray = pathEnds(parsePath('M 0 0 L 1 0 M 2 2')!);
+		expect([stray.start!.x, stray.end]).toEqual([0, undefined]);
 	});
 });
 

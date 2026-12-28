@@ -28,6 +28,8 @@ import {
 	solidRender,
 	type Scene,
 	spentSoFar,
+	visioCompoundBudget,
+	type VisioCompoundBudget,
 } from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
 import { applyArrowheads, type ArrowGlyph } from './arrowheads';
@@ -42,7 +44,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { NO_FLIP, renderText, TEXT_OMITTED, type TextFlip } from './render-text';
-import { outlinePath } from './render-outline';
+import { outlinePath, strandsPath, thinLine } from './render-outline';
 import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
 import { castsText, renderShadow } from './render-shadow';
 import type { ShadowContext } from './render-shadow-parts';
@@ -84,6 +86,7 @@ export interface RenderOptions {
 	/**
 	 * The caller keeps the CSS property `--vv-hairline` on the drawing at the width of a screen pixel in
 	 * inches. Thin lines are then a pixel wide at every zoom; without it they keep their saved width.
+	 * `--vv-pixel` can be that pixel as a CSS length, on a screen with more than one to a CSS pixel.
 	 */
 	zoomed?: boolean;
 	/** Of a page drawn as a picture: the width of a pixel in inches, the least a line is drawn at. */
@@ -107,6 +110,8 @@ interface RenderContext extends ShadowContext {
 	jumps: Map<VisioShape, string[]>;
 	/** What the inner walls of extruded shapes may still cost. */
 	walls: WallBudget;
+	/** What the strands of compound lines may still take. */
+	strands: VisioCompoundBudget;
 	solids: number;
 }
 /**
@@ -220,6 +225,7 @@ function renderPageCore(
 		jumps: new Map(),
 		// Well under a second.
 		walls: { pairs: 250_000_000 },
+		strands: visioCompoundBudget(),
 		solids: 0,
 		drawn: new Map(),
 		castCost: 0,
@@ -441,6 +447,7 @@ function drawOwn(
 			path.dataset.geometry = '';
 			if (jumps) path.dataset.lineJumps = '';
 		}
+		const apart: SVGPathElement[] = [];
 		if (stroked && (lineStyle.startArrow || lineStyle.endArrow) && visioDrawsArrowheads(geometry))
 			arrows.set(
 				path,
@@ -452,9 +459,16 @@ function drawOwn(
 					resources,
 					geometry.ends,
 					!!geometry.pattern,
+					apart,
 				),
 			);
-		const drawn = drawPattern(path, geometry, context, world);
+		const strands =
+			stroked && !geometry.pattern?.line
+				? strandsPath(path, lineStyle, stroke, context)
+				: undefined;
+		const drawn = drawPattern(path, geometry, context, world, strands);
+		if (strands && context.zoomed) drawn.paths.push(thinLine(path, lineStyle, stroke));
+		drawn.paths.push(...apart);
 		context.nodes += drawn.paths.length - 1;
 		group.append(...drawn.paths);
 		paths.push(...drawn.paths);
