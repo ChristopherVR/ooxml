@@ -22,7 +22,7 @@ The second line is the required peers: Angular 19, 20, 21 or 22, `rxjs` `^7.8.0`
 | For                                  | Add                                    |
 | ------------------------------------ | -------------------------------------- |
 | Real-time collaboration              | `yjs` with `y-websocket` or `y-webrtc` |
-| 3D models, 3D SmartArt and 3D charts | `three` 0.187                          |
+| 3D models, 3D SmartArt and 3D charts | `three` 0.188                          |
 | The AI assistant panel               | `ai` (6 or 7)                          |
 
 Without them those features stay off and everything else works.
