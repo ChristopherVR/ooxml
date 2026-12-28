@@ -1052,7 +1052,7 @@ async function runTransaction(
 				metadataChanged = true;
 			}
 		} else if (command.type === 'set-shape-data') {
-			if (applyShapeDataEdit(roots, command, check)) {
+			if (await applyShapeDataEdit(roots, command, masterTemplate(pkg), check)) {
 				dirty.set(path, root);
 				shapeDataChanged = true;
 			}

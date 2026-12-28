@@ -110,8 +110,7 @@ export class ViewerShapeData {
 		const name = this.form.value('row');
 		const shape = this.#shape(this.controller.state);
 		const row = this.#rows()!.find((item) => item.name === name);
-		const set = (field: string, value: string) =>
-			((this.form.fields.get(field) as HTMLInputElement).value = value);
+		const set = (field: string, value: string) => this.form.fill(field, value);
 		this.form.error.textContent = '';
 		set('label', row ? row.label || row.name : '');
 		set(

@@ -1,5 +1,6 @@
 import { fail } from './package-common';
-import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
+import { isOnlyKept, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
+import { VISIO_MAX_SHAPE_TEXT } from './scene-limits';
 
 /** Shape Data types the editor writes (Visio Type cell 0, 1, 2, 3, 4 and 5). */
 export const VISIO_SHAPE_DATA_TYPES = [
@@ -43,6 +44,25 @@ export function shapeDataText(value: unknown, label: string): string {
 		fail('INVALID_EDIT_TEXT', `${label} contains invalid characters.`);
 	return value;
 }
+/**
+ * A text of a row that is sent back with the others: also one the editor does not write (longer, or of
+ * several lines), so that it does not keep the rest of the row from changing. The write refuses it
+ * unless the row holds it already (`assertShapeDataKept`).
+ */
+function rowText(value: unknown, label: string): string {
+	if (typeof value !== 'string' || !isOnlyKept(value, true) || value.length > VISIO_MAX_SHAPE_TEXT)
+		return shapeDataText(value, label);
+	if (invalidText.test(value)) fail('INVALID_EDIT_TEXT', `${label} contains invalid characters.`);
+	return value;
+}
+/** The texts of a Shape Data edit by the cell they are written to, with the name errors give them. */
+export const shapeDataTexts = (data: VisioShapeDataFields) =>
+	[
+		['Label', data.label, 'The label'],
+		['Prompt', data.prompt, 'The prompt'],
+		['Format', data.format, 'The format'],
+		['Value', data.value, 'The value'],
+	] as const;
 /** Visio row names: a letter or underscore, then letters, digits and underscores. */
 export function shapeDataRowName(value: unknown): string {
 	if (typeof value !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(value))
@@ -129,11 +149,11 @@ export function snapshotShapeDataEdit(edit: VisioShapeDataEdit): VisioShapeDataE
 	return {
 		...base,
 		data: {
-			label: shapeDataText(data.label, 'The label'),
-			prompt: shapeDataText(data.prompt, 'The prompt'),
+			label: rowText(data.label, 'The label'),
+			prompt: rowText(data.prompt, 'The prompt'),
 			type: data.type,
-			format: shapeDataText(data.format, 'The format'),
-			value: canonicalShapeDataValue(data.type, shapeDataText(data.value, 'The value')),
+			format: rowText(data.format, 'The format'),
+			value: canonicalShapeDataValue(data.type, rowText(data.value, 'The value')),
 			...(data.invisible === undefined ? {} : { invisible: data.invisible }),
 		},
 	};

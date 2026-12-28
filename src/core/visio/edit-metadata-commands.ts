@@ -1,5 +1,6 @@
 import { fail } from './package-common';
 import { VISIO_RASTER_IMAGE_LIMITS } from './media';
+import { VISIO_MAX_SHAPE_TEXT } from './scene-limits';
 
 /** Longest ScreenTip, alternative text or hyperlink field accepted by the editor. */
 export const VISIO_METADATA_TEXT_LIMIT = 4096;
@@ -71,7 +72,25 @@ export function metadataText(value: unknown, singleLine: boolean): string {
 		fail('INVALID_EDIT_TEXT', 'Shape metadata text contains invalid characters.');
 	return value;
 }
-const field = metadataText;
+/** Whether the editor does not write `text`, but may leave it where the drawing has it already. */
+export const isOnlyKept = (text: string, singleLine = false): boolean =>
+	text.length > VISIO_METADATA_TEXT_LIMIT || (singleLine && /[\r\n\t]/.test(text));
+/**
+ * A field of an edit that sends all fields of a row: also a text longer than the editor writes, so
+ * that it does not keep the other fields from changing. The write checks it with `assertKept`.
+ */
+function field(value: unknown, singleLine: boolean): string {
+	if (typeof value !== 'string' || !isOnlyKept(value) || value.length > VISIO_MAX_SHAPE_TEXT)
+		return metadataText(value, singleLine);
+	if (invalidText.test(value))
+		fail('INVALID_EDIT_TEXT', 'Shape metadata text contains invalid characters.');
+	return value;
+}
+/** Refuses a `field` that the editor does not write, unless it is the text the drawing holds. */
+export function assertKept(text: string, current: string | null | undefined): void {
+	if (isOnlyKept(text) && text !== current)
+		fail('INVALID_EDIT', 'Shape metadata text must be strings within the length limit.');
+}
 export function target(edit: { pageId: unknown; shapeId: unknown }): {
 	pageId: string;
 	shapeId: string;
@@ -99,7 +118,7 @@ export function snapshotMetadataEdit(edit: VisioMetadataEdit): VisioMetadataEdit
 			description: field(edit.description, false),
 		};
 	if (edit.type === 'set-shape-screentip')
-		return { ...base, type: edit.type, text: field(edit.text, true) };
+		return { ...base, type: edit.type, text: metadataText(edit.text, true) };
 	if (
 		edit.row !== undefined &&
 		(typeof edit.row !== 'string' || !/^[A-Za-z_]\w{0,63}$/.test(edit.row))
