@@ -20,7 +20,8 @@ describe('custom patterns', () => {
 		['names no master', use('Gone'), 'its master is missing'],
 		['names a master of another kind', use('fill'), 'its master is missing'],
 		['has no name', 'USE()', 'its formula does not name one master'],
-		['chooses between names', `IF(1,${use('dots')},${use('fill')})`, 'does not name one master'],
+		['reads a cell that is not there', 'USE(User.gone)', 'its formula does not name one master'],
+		['refers to itself', 'SETATREF(LinePattern)', 'its formula does not name one master'],
 		['is absent', '', 'its formula does not name one master'],
 	])('shows a solid line and says why where the formula %s', async (_, formula, reason) => {
 		const { shape: drawn, notices } = await draw(line(1, cell('LinePattern', 254, formula)), [

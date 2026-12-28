@@ -90,7 +90,7 @@ describe.each(LAYERS)('a fill pattern of the drawing on a layer of %s', (layer, 
 	it.each<[string, readonly PatternMaster[], string, string, number]>([
 		['its master is missing', [], use('parts'), '', 1],
 		['its master is too large to repeat', [many], use('many'), '', 1],
-		['its formula does not name one master', [parts()], `IF(1,${use('parts')},${use('b')})`, '', 1],
+		['its formula does not name one master', [parts()], 'USE(User.gone)', '', 1],
 		['it repeats too often', [parts(0.0002)], use('parts'), '', 100],
 		['3-D rotation', [parts()], use('parts'), cell('RotationXAngle', 0.5), 1],
 	])('is all of that color where %s', async (reason, masters, formula, cells, size) => {

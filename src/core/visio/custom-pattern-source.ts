@@ -67,12 +67,19 @@ export function customPatternName(cells: Cells, cell: CustomPatternCell): string
 	return names.size === 1 ? [...names][0] : undefined;
 }
 
-/** The master with this name that is marked as a pattern of the cell's kind. */
+/** The master with this name that is marked as a pattern of the cell's kind, or with this ID. */
 export function findPatternMaster(
 	records: readonly MasterRecord[],
 	name: string,
 	cell: CustomPatternCell,
 ): { record: MasterRecord; flags: number } | undefined {
+	// `Master.n` is the master with that ID, whatever its name and kind; a master without a name has no
+	// other (`custom-pattern-names-native.md`).
+	const id = /^master\.(\d+)$/i.exec(name)?.[1];
+	if (id !== undefined) {
+		const record = records.find((master) => Number(attribute(master.node, 'ID')) === Number(id));
+		return record && { record, flags: Number(attribute(record.node, 'PatternFlags')) || 0 };
+	}
 	const wanted = name.toLowerCase();
 	for (const key of ['NameU', 'Name'])
 		for (const record of records) {
