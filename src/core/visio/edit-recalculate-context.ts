@@ -1,3 +1,4 @@
+import { canonicalCellName } from './formula-cell-names';
 import { MAX_FORMULA } from './formula-cache';
 import type { VisioPackage } from './package';
 import { related, visioXml } from './parts';
@@ -124,7 +125,7 @@ export class UnresolvedReference extends VisioPackageError {
 }
 
 const key = (cell: { pageId: string; shapeId: string; cell: string }) =>
-	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;
+	`${cell.pageId}\0${cell.shapeId}\0${canonicalCellName(cell.cell)}`;
 
 /** The cell key a reference reads, from the cell that holds it. */
 export function referenceKey(

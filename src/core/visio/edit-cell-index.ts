@@ -1,7 +1,7 @@
 import { attribute, VISIO_LEGACY_NS, VISIO_NS } from './sheet';
 import { fail } from './package-common';
-import { shapeDataFormulaSection } from './cell-formula';
 import { DEFAULT_SHAPE_CELLS } from './edit-recalculate-stored';
+import { canonicalCellName, sectionCellName } from './formula-cell-names';
 import { cellUnit, type IndexedCell } from './edit-recalculate-types';
 
 /** One sheet of a page as the index knows it: its element, and what holds for each of its cells. */
@@ -40,36 +40,29 @@ export function forEachSheetCell(sheet: Element, visit: (cell: NamedCell) => voi
 		if (cur.localName === 'Cell') {
 			visit({ node: cur, cell: attribute(cur, 'N') ?? '', relative: false, deleted: false });
 		} else if (cur.localName === 'Section') {
-			// VSDX stores Shape Data as Property; ShapeSheet formulas address it as Prop.
-			const name = shapeDataFormulaSection(attribute(cur, 'N') ?? '');
-			const prefix =
-				name === 'Geometry' ? `Geometry${Number(attribute(cur, 'IX') ?? '0') + 1}` : name;
+			const section = attribute(cur, 'N') ?? '';
+			const sectionIx = attribute(cur, 'IX');
 			const deleted = isDeleted(cur);
-			const indexedRow =
-				name === 'Geometry' || name === 'Controls' || name === 'Scratch' || name === 'Connection';
-			const namedValueSection = name === 'User' || name === 'Prop';
 			for (let sCur = cur.firstChild; sCur; sCur = sCur.nextSibling) {
 				if (!isVisioEl(sCur)) continue;
 				if (sCur.localName === 'Cell') {
-					const cell = `${prefix}.${attribute(sCur, 'N') ?? ''}`;
-					visit({ node: sCur, cell, relative: false, deleted });
+					const prefix =
+						section === 'Geometry' ? `Geometry${Number(sectionIx ?? '0') + 1}` : section;
+					visit({
+						node: sCur,
+						cell: `${prefix}.${attribute(sCur, 'N') ?? ''}`,
+						relative: false,
+						deleted,
+					});
 				} else if (sCur.localName === 'Row') {
 					const rowName = attribute(sCur, 'N');
-					const ix = attribute(sCur, 'IX') ?? '0';
+					const ix = attribute(sCur, 'IX');
 					const rowDeleted = deleted || isDeleted(sCur);
 					const relative = (attribute(sCur, 'T') ?? '').startsWith('Rel');
-					const rowLabel = rowName ?? ix;
-					// Visio's own masters name their connection points and save them without IX.
-					const byName = rowName !== undefined && !sCur.hasAttribute('IX');
 					for (let rCur = sCur.firstChild; rCur; rCur = rCur.nextSibling) {
 						if (!isVisioEl(rCur) || rCur.localName !== 'Cell') continue;
 						const n = attribute(rCur, 'N') ?? '';
-						const cell =
-							indexedRow && !byName
-								? `${prefix}.${n}${ix}`
-								: n === 'Value' && namedValueSection
-									? `${prefix}.${rowLabel}`
-									: `${prefix}.${rowLabel}.${n}`;
+						const cell = sectionCellName(section, sectionIx, ix, rowName, n);
 						visit({ node: rCur, cell, relative, deleted: rowDeleted });
 					}
 				}
@@ -143,7 +136,7 @@ export class VisioCellIndex implements Iterable<[string, IndexedCell]> {
 		if (!entries.length) this.#sheets.set(prefix, entries);
 		entries.push({ ...sheet, order: this.#order++ });
 		forEachSheetCell(sheet.node, (cell) => {
-			const name = cell.cell.toLowerCase();
+			const name = canonicalCellName(cell.cell);
 			const item = read(cell);
 			if (names.has(name)) fail('EDIT_AMBIGUOUS_CELL', 'Duplicate local ShapeSheet cell.');
 			names.add(name);
@@ -157,7 +150,7 @@ export class VisioCellIndex implements Iterable<[string, IndexedCell]> {
 		if (entry.cells) return entry.cells;
 		const cells = new Map<string, IndexedCell>();
 		forEachSheetCell(entry.node, (cell) => {
-			const name = cell.cell.toLowerCase();
+			const name = canonicalCellName(cell.cell);
 			cells.set(name, this.#reading.get(prefix + name) ?? plainCell(entry, cell));
 		});
 		const { pageId, shapeId, unsafe } = entry;

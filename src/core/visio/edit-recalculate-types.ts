@@ -1,3 +1,4 @@
+import { canonicalCellName } from './formula-cell-names';
 import { fail } from './package-common';
 import type { parseVisioFormula, VisioFormulaValue } from './formula';
 import type { VisioRecalculationContext } from './edit-recalculate-context';
@@ -53,6 +54,8 @@ export interface VisioRecalculationOptions {
 	 * does not reach is read as an input. Set by `recalculateVisioCells`; other callers keep refusing.
 	 */
 	follow?: boolean;
+	/** Without `follow`: named values of a page or of the drawing are recalculated all the same. */
+	storedValues?: boolean;
 	/** Receives one entry per cell that kept its cache because of a cycle. */
 	diagnostics?: { code: string; message: string }[];
 	/**
@@ -67,6 +70,8 @@ export interface VisioRecalculationOptions {
 	unproven?: Set<string>;
 	/** The plain text of a shape for `TheText` readers; recalculation fills it from the pages. */
 	textOf?: (pageId: string, shapeId: string) => string | undefined;
+	/** How a cell that holds text, a colour or TRUE reads as text; recalculation fills it in. */
+	cellText?: (id: string) => string | undefined;
 	/** `follow` only: the cells the edit reaches; any other cell of an unsafe shape is an input. */
 	affected?: ReadonlySet<string>;
 }
@@ -99,7 +104,7 @@ export const cellContexts = new WeakMap<object, VisioRecalculationContext>();
 /** The context a cell index was built with. */
 export const indexContext = (cells: object) => cellContexts.get(cells);
 export const key = (cell: VisioCellKey) =>
-	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;
+	`${cell.pageId}\0${cell.shapeId}\0${canonicalCellName(cell.cell)}`;
 export function parseKey(id: string): [string, string, string] {
 	const first = id.indexOf('\0');
 	const second = id.indexOf('\0', first + 1);
@@ -128,7 +133,14 @@ export function cellUnit(name: string, relative: boolean): VisioFormulaValue['un
 		)
 	)
 		return 'length';
-	return !relative && /\.[XY]\d+$|^Connection\.[^.]+\.[XY]$/i.test(name) ? 'length' : 'scalar';
+	// A named handle is its X; `XDyn` and `YDyn` are the point its line starts from.
+	return !relative &&
+		/\.[XY]\d+$|^Connections\.[^.]+\.[XY]$|^Controls\.(?:[^.]+(?:\.[XY](?:Dyn)?)?|[XY]Dyn\d+)$/i.test(
+			name,
+		) &&
+		!/^Controls\.(?:[XY]Con|CanGlue|Prompt)\d*$/i.test(name)
+		? 'length'
+		: 'scalar';
 }
 /** TRUE and FALSE parse as names; they are the ShapeSheet constants 1 and 0, not cells. */
 export const isBooleanLiteral = (ref: { shapeId?: string; cell: string }): boolean =>

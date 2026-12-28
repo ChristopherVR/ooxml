@@ -60,9 +60,13 @@ export function masterCells(
 					(prefix === 'Controls' && /^Row_\d+$/.test(rowName ?? '')
 						? String(Number(rowName!.slice(4)) - 1)
 						: undefined);
-				// Visio saves the named connection points of a master without IX: their order counts.
-				// An instance may hold only some of them, so there the name alone says which one it is.
-				const byName = prefix === 'Connection' && rowName !== undefined && index === undefined;
+				// Visio saves the named connection points and controls of a master without IX: their
+				// order counts. An instance may hold only some of them, so there the name alone says
+				// which one it is.
+				const byName =
+					['Connection', 'Controls'].includes(prefix) &&
+					rowName !== undefined &&
+					index === undefined;
 				if (byName && instance) {
 					add(`${prefix}.${rowName}.${n}`, node);
 					continue;
