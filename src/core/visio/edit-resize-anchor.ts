@@ -145,6 +145,11 @@ export function resizeVisioShapeAtAnchor(
 		)
 	)
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Anchored geometry exceeds coordinate limits.');
+	// Visio lets a pin whose limits the new place passes stop at them, so the anchor moves.
+	const pins = {
+		x: writer ? writer.settled('PinX', geometry.pinX) : geometry.pinX,
+		y: writer ? writer.settled('PinY', geometry.pinY) : geometry.pinY,
+	};
 	const writes: Write[] = [];
 	const unlocked = (name: string) => {
 		if (numeric(local.get(name), 0) !== 0)
@@ -163,11 +168,13 @@ export function resizeVisioShapeAtAnchor(
 			if (locked) fail('EDIT_PROTECTED_CELL', `Lock${name} prevents this operation.`);
 			replace(name, value, given);
 		}
-	const changedDimensions = writes.map((write) => id(write.planned?.cell ?? write.name));
+	const changedDimensions = writes.flatMap(
+		(write) => write.planned?.cells.map(key) ?? id(write.name),
+	);
 	const follows = dependentCells(graph, changedDimensions, options);
-	for (const [name, value, old] of [
-		['PinX', geometry.pinX, pinX],
-		['PinY', geometry.pinY, pinY],
+	for (const [name, value, held, old] of [
+		['PinX', geometry.pinX, pins.x, pinX],
+		['PinY', geometry.pinY, pins.y, pinY],
 	] as const)
 		// A pin that follows the size is held by its value. One that may read more than it names stays,
 		// and the recalculation refuses when it cannot prove that it still holds.
@@ -180,7 +187,7 @@ export function resizeVisioShapeAtAnchor(
 				!guardedCell(local.get(name)))
 		) {
 			if (!close(value, old)) unlocked(name === 'PinX' ? 'LockMoveX' : 'LockMoveY');
-			replace(name, close(value, old) ? old : value);
+			replace(name, close(held, old) ? old : held, value);
 		}
 	for (const [name, dimension, old, oldDimension, next] of [
 		['LocPinX', 'Width', locX, width, geometry.locPinX],
@@ -196,10 +203,12 @@ export function resizeVisioShapeAtAnchor(
 	}
 	const members = group && planGroupResize(group, roots, edit, source, check);
 	writes.push(...(members?.writes ?? []));
-	const changed = writes.map((write) => ({
-		...own(write.planned?.cell ?? write.name),
-		shapeId: attribute(write.shape ?? shape, 'ID')!,
-	}));
+	const changed = writes.flatMap(
+		(write) =>
+			write.planned?.cells ?? [
+				{ ...own(write.name), shapeId: attribute(write.shape ?? shape, 'ID')! },
+			],
+	);
 	// What follows from the edit must agree with its formula first: a stale drawing is not resized.
 	for (const cellId of dependentCells(graph, changed.map(key), options)) {
 		const item = graph.get(cellId);
@@ -228,8 +237,8 @@ export function resizeVisioShapeAtAnchor(
 				...Object.entries({
 					Width: edit.width,
 					Height: edit.height,
-					PinX: geometry.pinX,
-					PinY: geometry.pinY,
+					PinX: pins.x,
+					PinY: pins.y,
 					LocPinX: geometry.locPinX,
 					LocPinY: geometry.locPinY,
 					Angle: angle,

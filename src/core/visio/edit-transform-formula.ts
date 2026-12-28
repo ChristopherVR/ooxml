@@ -1,36 +1,31 @@
 import { attribute } from './sheet';
 import { executableCellFormula } from './cell-formula';
-import { analyzeVisioFormula } from './formula';
-import { editableCell } from './edit-geometry-admission';
-import { indexCells, key, type VisioRecalculationOptions } from './edit-recalculate-index';
+import { replaceableCell } from './edit-geometry-admission';
+import { indexReachedCells } from './edit-recalculate';
+import { key, sameMeasure } from './edit-recalculate-index';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
+import { fail } from './package-common';
 import type { VisioGeometryEdit } from './edit-commands';
 
-/** Native rotations and flips replace unguarded formulas after their source dependency/cache proof. */
+/**
+ * A flip turns what is saved around, so the formula it replaces has to give the value saved with
+ * it. Visio replaces every formula but a guard (`edit-redirected-values.test.ts`).
+ */
 export function editableTransformCell(
 	roots: ReadonlyMap<string, Element>,
 	edit: VisioGeometryEdit,
 	node: Element | undefined,
 	check: () => void,
-	options: VisioRecalculationOptions = {},
 ): void {
-	const formula = executableCellFormula(attribute(node, 'F'));
-	const analysis = formula ? analyzeVisioFormula(formula) : undefined;
-	// `editableCell` refuses BOUND whatever it reads.
-	if (!analysis?.references.length || analysis.bounded) return editableCell(node);
+	replaceableCell(node);
+	if (!executableCellFormula(attribute(node, 'F'))) return;
+	const own = { pageId: edit.pageId, shapeId: edit.shapeId, cell: attribute(node, 'N')! };
+	const { cells } = indexReachedCells(roots, [own], { check });
 	const evaluate = createVisioCellEvaluator(
-		indexCells(roots, { ...options, check }),
-		{ ...options, check },
+		cells,
+		{ check, follow: true, affected: new Set() },
 		true,
 	);
-	editableCell(node, (reference) =>
-		evaluate(
-			key({
-				pageId: edit.pageId,
-				shapeId: reference.shapeId ?? edit.shapeId,
-				cell: reference.cell,
-			}),
-		),
-	);
-	evaluate(key({ pageId: edit.pageId, shapeId: edit.shapeId, cell: attribute(node, 'N')! }));
+	if (!sameMeasure(evaluate(key(own)).value, Number(attribute(node, 'V'))))
+		fail('UNSUPPORTED_GEOMETRY_EDIT', 'A turn or flip formula disagrees with its saved value.');
 }

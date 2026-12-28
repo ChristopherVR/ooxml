@@ -105,6 +105,23 @@ function hasMasterShape(root: Element): boolean {
 	}
 	return false;
 }
+/** The cells SETATREF formulas of `target` name, which take a new value first; each may name another. */
+function redirectedCells(target: Element, command: VisioGeometryEdit) {
+	const { pageId } = command;
+	const found = new Map<string, { pageId: string; shapeId: string; cell: string }>();
+	const read = (formula: string) => {
+		for (const [, sheet, cell] of formula.matchAll(
+			/\bSETATREF\s*\(\s*(?:Sheet\.(\d+)!|(?=[\w.]+\s*[,)]))([\w.]+)/gi,
+		)) {
+			const shapeId = sheet ?? command.shapeId;
+			found.set(`${shapeId} ${cell!.toLowerCase()}`, { pageId, shapeId, cell: cell! });
+		}
+	};
+	// A chain stays on the shape or leaves it once: `edit-formula-writer.ts` refuses the rest.
+	for (const cell of Array.from(target.getElementsByTagName('*')))
+		if (cell.localName === 'Cell') read(attribute(cell, 'F') ?? '');
+	return found.values();
+}
 /** Separate master and page ShapeSheet ID namespaces; refuse unsupported affected metadata and inheritance. */
 export async function assertGeometryPackageScope(
 	pkg: VisioPackage,
@@ -117,19 +134,12 @@ export async function assertGeometryPackageScope(
 		const target = children(children(roots.get(command.pageId), 'Shapes')[0], 'Shape').find(
 			(shape) => attribute(shape, 'ID') === command.shapeId,
 		);
-		// A SETATREF formula sends the new value to the cell it names first.
-		const redirected = takesNewValue(target)
-			? children(target, 'Cell').flatMap((cell) =>
-					[...(attribute(cell, 'F') ?? '').matchAll(/\bSETATREF\s*\(\s*([\w.]+)/gi)].map(
-						(match) => match[1]!,
-					),
-				)
-			: [];
-		return [...geometryChangedCells(command), ...redirected].map((cell) => ({
+		const own = geometryChangedCells(command).map((cell) => ({
 			pageId: command.pageId,
 			shapeId: command.shapeId,
 			cell,
 		}));
+		return takesNewValue(target) ? [...own, ...redirectedCells(target, command)] : own;
 	});
 	// A group resize also changes its members, even on the first resize before parent-scaling
 	// formulas exist. Package/style dependencies must see those implicit writes too. This set

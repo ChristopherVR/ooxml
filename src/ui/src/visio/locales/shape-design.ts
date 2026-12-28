@@ -93,8 +93,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 			'Ein anderes Shape auf dem Zeichenblatt hat diesen Namen.',
 		'A link or a formula names this shape; change that first.':
 			'Ein Hyperlink oder eine Formel nennt dieses Shape; ändern Sie zuerst das.',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell} ist durch die eigene Formel geschützt (GUARD oder BOUND).',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell} ist durch die eigene Formel geschützt (GUARD, BOUND oder SETATREF).',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell} wird durch eine Formel berechnet und kann hier nicht gesetzt werden.',
 		Width: 'Breite',
@@ -164,8 +164,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Another shape on the page has this name.': 'Otra forma de la página tiene este nombre.',
 		'A link or a formula names this shape; change that first.':
 			'Un hipervínculo o una fórmula nombra esta forma; cámbielo primero.',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell} está protegida por su propia fórmula (GUARD o BOUND).',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell} está protegida por su propia fórmula (GUARD, BOUND o SETATREF).',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell} se calcula con una fórmula y no se puede cambiar aquí.',
 		Width: 'Ancho',
@@ -235,8 +235,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Another shape on the page has this name.': 'Une autre forme de la page porte ce nom.',
 		'A link or a formula names this shape; change that first.':
 			'Un lien ou une formule nomme cette forme ; modifiez-le d’abord.',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell} est protégée par sa propre formule (GUARD ou BOUND).',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell} est protégée par sa propre formule (GUARD, BOUND ou SETATREF).',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell} est calculée par une formule et ne peut pas être modifiée ici.',
 		Width: 'Largeur',
@@ -304,8 +304,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Another shape on the page has this name.': '页面上的另一个形状已使用此名称。',
 		'A link or a formula names this shape; change that first.':
 			'有链接或公式引用了此形状的名称；请先更改它。',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell} 受其自身公式（GUARD 或 BOUND）保护。',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell} 受其自身公式（GUARD、BOUND 或 SETATREF）保护。',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell} 由公式计算，无法在此处设置。',
 		Width: '宽度',
@@ -374,8 +374,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Another shape on the page has this name.': 'ページ上の別の図形がこの名前を使用しています。',
 		'A link or a formula names this shape; change that first.':
 			'リンクまたは数式がこの図形の名前を参照しています。先にそちらを変更してください。',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell} は自身の数式 (GUARD または BOUND) で保護されています。',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell} は自身の数式 (GUARD、BOUND または SETATREF) で保護されています。',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell} は数式で計算されるため、ここでは設定できません。',
 		Width: '幅',
@@ -445,8 +445,8 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 			'페이지의 다른 셰이프가 이 이름을 사용하고 있습니다.',
 		'A link or a formula names this shape; change that first.':
 			'링크나 수식이 이 셰이프의 이름을 사용합니다. 먼저 변경하세요.',
-		'{cell} is protected by its own formula (GUARD or BOUND).':
-			'{cell}은(는) 자체 수식(GUARD 또는 BOUND)으로 보호되어 있습니다.',
+		'{cell} is protected by its own formula (GUARD, BOUND or SETATREF).':
+			'{cell}은(는) 자체 수식(GUARD, BOUND 또는 SETATREF)으로 보호되어 있습니다.',
 		'{cell} is worked out by a formula and cannot be set here.':
 			'{cell}은(는) 수식으로 계산되므로 여기에서 설정할 수 없습니다.',
 		Width: '너비',

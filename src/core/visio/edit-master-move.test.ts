@@ -112,8 +112,8 @@ describe('proven local master rotation-pin moves', () => {
 		const bytes = await source({ document: '<StyleSheets><StyleSheet ID="0"/></StyleSheets>' });
 		await expect(editVsdx(bytes, [command()])).resolves.toBeDefined();
 	});
-	it.each(['GUARD(2)', 'SETATREF(User.Pin)', 'Inh'])(
-		'refuses protected or inherited local PinX %s',
+	it.each(['GUARD(2)', 'SETATREF(User.Pin)'])(
+		'refuses a protected local PinX, or one that names a missing cell: %s',
 		async (formula) => {
 			await rejected(
 				await source({

@@ -132,7 +132,7 @@ it('recalculates references to translated endpoints through the existing depende
 
 it.each([
 	{ BeginX: [1, 'GUARD(1)'] },
-	{ EndY: [1.5, 'Sheet.2!PinY'] },
+	{ EndY: [1.5, 'GUARD(Sheet.2!PinY)'] },
 	{ LockMoveX: [1] },
 	{ LockMoveY: [1] },
 	{ LockBegin: [1] },
@@ -152,6 +152,17 @@ it.each([
 		expect(bytes).toEqual(original);
 	},
 );
+
+it('puts plain ends in the place of formulas, on the axis that stays too', async () => {
+	const bytes = await source(
+		line(3, 1.5, { BeginX: [1, '0.5 in*2'], EndY: [1.5, 'Sheet.2!PinY'] }),
+	);
+	const saved = await savedCells((await editVsdx(bytes, [{ ...move, x: 2 }])).bytes);
+	expect(attribute(saved.get('BeginX'), 'V')).toBe('1');
+	for (const name of ['BeginX', 'EndY'])
+		expect(attribute(saved.get(name), 'F'), name).toBeUndefined();
+	expect(Number(attribute(saved.get('PinX'), 'V'))).toBe(2);
+});
 
 it('keeps an exact no-op unchanged even when endpoint constants are guarded', async () => {
 	const bytes = await source(line(3, 1.5, { BeginX: [1, 'GUARD(1)'] }));

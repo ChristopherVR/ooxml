@@ -72,7 +72,6 @@ it('keeps a zero-angle no-op byte preserving and snapshots independent angular c
 for (const [name, extra, document] of [
 	['local rotation lock', cell('LockRotate', 1), ''],
 	['guarded angle', cell('Angle', 0, 'GUARD(0rad)'), ''],
-	['inconsistent dependent angle', cell('Angle', 0, 'Width/1in'), ''],
 	['invalid angle unit', '<Cell N="Angle" V="0" U="IN"/>', ''],
 	[
 		'inherited rotation lock',
@@ -87,6 +86,13 @@ for (const [name, extra, document] of [
 		});
 		await expect(editVsdx(bytes, [rotate()])).rejects.toThrow();
 	});
+it('replaces a formula whose saved value is out of date, as the new angle does not read it', async () => {
+	const source = await fixture({
+		pages: [{ id: '0', contents: `<Shapes>${target(cell('Angle', 0, 'Width/1in'))}</Shapes>` }],
+	});
+	const { bytes } = await editVsdx(source, [rotate(Math.PI / 6)]);
+	expect((await parseVsdx(bytes)).pages[0]!.shapes[0]!.transform[1]).toBeCloseTo(0.5, 12);
+});
 it('replaces a proven formula on an explicit same-value angle assignment', async () => {
 	const source = await fixture({
 		pages: [

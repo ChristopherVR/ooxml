@@ -99,7 +99,14 @@ export function localGroupResize(
 		)) {
 			for (const cell of [node, ...Array.from(node.getElementsByTagName('*'))]) {
 				const formula = executableCellFormula(attribute(cell, 'F'));
-				if (formula && analyzeVisioFormula(formula).unsupportedFunctions.length)
+				// The size or pin of the group itself may redirect its value (`edit-formula-writer.ts`).
+				const redirects = shape === group && node === cell;
+				if (
+					formula &&
+					analyzeVisioFormula(formula).unsupportedFunctions.some(
+						(name) => !redirects || !name.startsWith('SETATREF'),
+					)
+				)
 					fail(
 						'EDIT_UNSUPPORTED_FORMULA',
 						'Group resize cannot refresh unsupported or text-measured formulas.',

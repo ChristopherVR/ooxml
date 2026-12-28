@@ -15,6 +15,7 @@ import {
 	storedSheetsOf,
 	assertNoCrossPageReaders,
 } from './edit-instance-checks';
+import { instanceFormulaWrites, type InstanceFormulaWrite } from './edit-instance-formula';
 import { internalConnectors, scaleInternalEnds } from './edit-instance-connectors';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
@@ -75,6 +76,24 @@ export function isCompositeInstanceEdit(
 			shape.hasAttribute('Master') &&
 			(isGroupInstance(shape) || attribute(shape, 'Type') === 'Foreign'),
 	);
+}
+
+/**
+ * Whether a pin of the stencil shape is its master's, or takes the new place into its formula: the
+ * move then reads the master, where a plain one only writes two local values.
+ */
+export function movesByFormula(
+	roots: ReadonlyMap<string, Element>,
+	edit: VisioGeometryEdit,
+): boolean {
+	const root = roots.get(edit.pageId);
+	const shape = (root ? children(children(root, 'Shapes')[0], 'Shape') : []).find(
+		(shape) => attribute(shape, 'ID') === edit.shapeId,
+	);
+	return ['PinX', 'PinY'].some((name) => {
+		const pin = children(shape, 'Cell').find((cell) => attribute(cell, 'N') === name);
+		return !pin || /^Inh$|\b(BOUND|SETATREF)\s*\(/i.test(attribute(pin, 'F') ?? '');
+	});
 }
 
 /** Whether a connector is glued to the shape: its move then has connectors to follow or leave. */
@@ -219,8 +238,33 @@ export async function applyInstanceGeometryEdit(
 		fail('UNSUPPORTED_INSTANCE_EDIT', 'The stencil shape has no positive size.');
 	const overrides = new Map<InstanceCell, number>();
 	const local = new Map<string, number>();
+	const formulas = new Map<string, string>();
+	/** Cells that keep their formula, or that a formula of the shape passes its new value on to. */
+	const taken: InstanceFormulaWrite[] = [];
+	/** The writes into a formula that takes the value; the first one is the cell itself. */
+	const takes = (name: string, value: number, what: string) =>
+		instanceFormulaWrites(
+			sheet,
+			cell(name),
+			value,
+			name === 'Angle' ? 'angle' : name.startsWith('Flip') ? 'scalar' : 'length',
+			what,
+		);
+	const settled = (name: string, value: number, what: string) =>
+		takes(name, value, what)?.[0]!.value ?? value;
 	const set = (name: string, value: number, what: string) => {
 		const item = cell(name);
+		const writes = takes(name, value, what);
+		if (writes) {
+			if (name.startsWith('Flip') && writes[0]!.value !== value)
+				fail('EDIT_PROTECTED_CELL', 'The formula of the stencil shape does not let it flip.');
+			for (const write of writes) overrides.set(write.cell, write.value);
+			if (writes.length === 1) {
+				local.set(name, writes[0]!.value);
+				formulas.set(name, writes[0]!.formula!);
+			} else taken.push(...writes);
+			return;
+		}
 		if (item) assertOverridable(item, what);
 		local.set(name, value);
 		if (item) overrides.set(item, value);
@@ -233,13 +277,19 @@ export async function applyInstanceGeometryEdit(
 		const wider = !close(width, edit.width),
 			taller = !close(height, edit.height);
 		if (!wider && !taller) return [];
+		const asked = edit;
+		edit = {
+			...edit,
+			width: wider ? settled('Width', edit.width, 'The width') : edit.width,
+			height: taller ? settled('Height', edit.height, 'The height') : edit.height,
+		};
 		if (wider) unlocked('LockWidth', 'changing its width');
 		if (taller) unlocked('LockHeight', 'changing its height');
 		if (number('LockAspect', 0) !== 0 && !close(edit.width / width, edit.height / height))
 			fail('EDIT_PROTECTED_CELL', 'The stencil shape keeps its aspect ratio.');
 		assertPartsFollow(scope);
-		if (wider) set('Width', edit.width, 'The width');
-		if (taller) set('Height', edit.height, 'The height');
+		if (wider) set('Width', asked.width, 'The width');
+		if (taller) set('Height', asked.height, 'The height');
 		// A dimension that stays but follows the other one (or the text) keeps the size asked for.
 		pins = ['Width', 'Height'].flatMap((name) => (cell(name) ? [cell(name)!] : []));
 		if (edit.anchor) {
@@ -345,12 +395,16 @@ export async function applyInstanceGeometryEdit(
 		for (const name of names) set.add(name.toLowerCase());
 		changed.set(id, set);
 	};
-	touch(sheet, [...local.keys()]);
+	touch(sheet, [...local.keys(), ...taken.flatMap((write) => write.cell.names)]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
 	for (const item of ends.keys()) touch(scope.owner(item), item.names);
 	assertNoPageDependents(root, target.instance, changed, check, storedSheetsOf(roots, edit.pageId));
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
-	writeInstanceResult(sheet, cell, local, writes, check);
+	writeInstanceResult(sheet, cell, local, writes, check, formulas);
+	for (const { cell: item, value, formula } of taken) {
+		const node = writeInstanceCell(sheet, item, format(value));
+		if (formula !== undefined) node.setAttribute('F', formula);
+	}
 	for (const [item, value] of ends)
 		writeInstanceCell(scope.owner(item), item, format(value), { formula: 'Inh' });
 	if (edit.type === 'pose-shape') return [edit.pageId];

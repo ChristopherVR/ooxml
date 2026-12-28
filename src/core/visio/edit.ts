@@ -29,6 +29,7 @@ import { isVisioDocumentMasterEdit } from './edit-document-master-commands';
 import {
 	applyInstanceGeometryEdit,
 	isGlueTarget,
+	movesByFormula,
 	isCompositeInstanceEdit,
 	isInstanceGeometryEdit,
 } from './edit-instance-geometry';
@@ -923,6 +924,7 @@ async function runTransaction(
 				);
 				if (
 					command.type !== 'move-shape' ||
+					movesByFormula(roots, command) ||
 					isGlueTarget(roots, command) ||
 					isCompositeInstanceEdit(roots, command)
 				)
@@ -1238,8 +1240,10 @@ async function runTransaction(
 				command.type === 'flip-shape';
 			const obstacle = mayBlock ? topShape(root, command.shapeId) : undefined;
 			const previous = obstacle && obstacleBox(obstacle);
-			const writer = takesNewValue(obstacle)
-				? (await loadOnDemand()).visioFormulaWriter(roots, obstacle, command, check)
+			const target =
+				command.type === 'move-line-endpoint' ? topShape(root, command.shapeId) : obstacle;
+			const writer = takesNewValue(target)
+				? (await loadOnDemand()).visioFormulaWriter(roots, target, command, check)
 				: undefined;
 			const changedPages =
 				instanceCommands.has(command) && isInstanceGeometryEdit(roots, command)
