@@ -87,7 +87,7 @@
         "@angular/platform-browser": "^22.3.4",
         "@ngx-translate/core": "^18.2.0",
         "ai": "^7.1.20",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "html2canvas-pro": "^2.6.9",
         "jspdf": "^4.2.1",
@@ -113,7 +113,7 @@
       "dependencies": {
         "@ai-sdk/openai-compatible": "^3.0.112",
         "ai": "^7.1.20",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jszip": "^3.10.2",
         "ooxml-ui": "workspace:*",
@@ -138,7 +138,7 @@
     "demos/pptx/demo-react": {
       "name": "pptx-react-demo",
       "dependencies": {
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "framer-motion": "^15.0.3",
         "html2canvas-pro": "^2.6.9",
@@ -176,7 +176,7 @@
         "@ai-sdk/svelte": "^5.0.210",
         "@lucide/svelte": "^1.96.0",
         "ai": "^7.1.20",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jszip": "^3.10.2",
         "ooxml-demo-onedrive": "workspace:*",
@@ -217,7 +217,7 @@
       "dependencies": {
         "@ai-sdk/openai-compatible": "^3.0.112",
         "ai": "^7.1.20",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jszip": "^3.10.2",
         "ooxml-demo-onedrive": "workspace:*",
@@ -245,7 +245,7 @@
         "@ai-sdk/openai-compatible": "^3.0.112",
         "@ai-sdk/vue": "^4.0.210",
         "ai": "^7.1.20",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jspdf": "^4.2.1",
         "jszip": "^3.10.2",
@@ -274,7 +274,7 @@
       },
       "devDependencies": {
         "@types/node": "^26.6.12",
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "vite": "^8.4.6",
       },
     },
@@ -535,7 +535,7 @@
       },
       "dependencies": {
         "@xmldom/xmldom": "^0.9.12",
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "fast-xml-parser": "^5.12.2",
         "fflate": "^0.8.4",
         "jpeg-js": "0.4.4",
@@ -588,7 +588,7 @@
       "version": "3.6.0",
       "dependencies": {
         "dompurify": "^3.5.2",
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "lit": "^3.3.3",
         "ooxml-core": "*",
         "opentype.js": "^2.0.2",
@@ -1002,7 +1002,7 @@
       "devDependencies": {
         "@types/node": "^26.6.12",
         "@types/node-forge": "^1.3.14",
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jszip": "^3.10.2",
         "node-forge": "^1.4.5",
@@ -1440,7 +1440,7 @@
       "name": "@christophervr/visio-viewer",
       "version": "0.0.0",
       "dependencies": {
-        "emf-converter": "5.1.2",
+        "emf-converter": "5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
       },
@@ -1472,7 +1472,7 @@
       "name": "visio-angular-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -1525,7 +1525,7 @@
       "name": "visio-react-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -1543,7 +1543,7 @@
       "name": "visio-solid-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -1556,7 +1556,7 @@
       "name": "visio-svelte-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -1569,7 +1569,7 @@
       "name": "visio-vanilla-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -1579,7 +1579,7 @@
       "name": "visio-vue-viewer",
       "version": "2.7.0",
       "dependencies": {
-        "emf-converter": "^5.1.2",
+        "emf-converter": "^5.1.3",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.3.0",
@@ -2939,7 +2939,7 @@
 
     "electron-to-chromium": ["electron-to-chromium@1.5.487", "", {}, "sha512-qWotOhQYeYEj+DK4+Y+cfPj44qiC6ETIiWtJLfmDJydED2BJJ7loPA4SfBbbrMI6X/X3tryJgxnY9nxsO545Zw=="],
 
-    "emf-converter": ["emf-converter@5.1.2", "", { "peerDependencies": { "@napi-rs/canvas": "^1.0.9" }, "optionalPeers": ["@napi-rs/canvas"], "bin": { "emf-converter": "dist/cli.mjs" } }, "sha512-tzdlaMLL1Sp6ptu3tBZI6dp8mf4X2phPmT2xQ1dX9fJg8ImcXiV6yr7LUDY0Nyk/Ivs+4oAOS1hMVb2IS6iYUg=="],
+    "emf-converter": ["emf-converter@5.1.3", "", { "peerDependencies": { "@napi-rs/canvas": "^1.0.9" }, "optionalPeers": ["@napi-rs/canvas"], "bin": { "emf-converter": "dist/cli.mjs" } }, "sha512-STTvZTOWTpitD2e4oXlpWf6mqL1x7ufWjpx/iVQ6ZfKDieHDPgk5K3oK7JlXRnO/PwehaCTskfm5oJ6GMU0Xrw=="],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 

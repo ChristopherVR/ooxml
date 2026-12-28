@@ -13,7 +13,7 @@
 		"@ai-sdk/svelte": "^5.0.210",
 		"@lucide/svelte": "^1.96.0",
 		"ai": "^7.1.20",
-		"emf-converter": "5.1.2",
+		"emf-converter": "5.1.3",
 		"fast-xml-parser": "^5.12.2",
 		"jszip": "^3.10.2",
 		"ooxml-demo-onedrive": "workspace:*",
