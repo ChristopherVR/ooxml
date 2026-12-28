@@ -10,10 +10,11 @@ are those of the font, from its published `post` and `OS/2` tables:
   two whole lines, one thickness above and below that place.
 - `Char.DblUnderline` and `Char.DoubleStrikethrough` replace the single lines where both are set.
 - Neighbouring letters have one straight underline, at the average place and thickness of their fonts and
-  sizes, weighed by width. Raised letters are on it without counting; lowered ones have their own. Where all
-  are raised, it is the lowest of theirs.
+  sizes, weighed by width. Raised letters are on it without counting; lowered ones have their own, one for
+  neighbours that are lowered as much. Where all are raised, it is the lowest of theirs.
 - Letters with an overline but no underline share one in the same way: there lowered letters do not count and
-  raised ones have their own. A run with an underline has an overline of its own, by its own font.
+  raised ones have their own, neighbours raised as much sharing one (`vertical-lines-native.json` has both,
+  the pages named `horizontal`). A run with an underline has an overline of its own, by its own font.
 - A strikethrough changes with every font and size. So do the letters Windows takes from another font:
   Chinese ones in Calibri count as those of MS Gothic.
 - Raised and lowered letters go by the size they are drawn in, small capitals by the full one. Each run has

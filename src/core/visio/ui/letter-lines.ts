@@ -67,8 +67,13 @@ function lettersOf(
 
 /** How far apart letters are that a line does not join: more than a rounding error. */
 const GAP = 1e-4;
+/** How far apart two places are that count as one. */
+const SAME = 1e-9;
 
-/** Neighbouring letters whose line has the same `kind`, those for which it is empty left out. */
+/**
+ * Neighbouring letters whose line has the same `kind`, those for which it is empty left out. Letters in
+ * the position `alone` are only grouped with others that are raised or lowered as much.
+ */
 function groupsOf(
 	letters: readonly Letters[],
 	kind: (run: VisioTextRun) => string,
@@ -82,7 +87,8 @@ function groupsOf(
 			!last ||
 			kind(last.run) !== own ||
 			each.x - last.right > GAP ||
-			(last.run !== each.run && [last, each].some(({ run }) => run.position === alone));
+			([last, each].some(({ run }) => run.position === alone) &&
+				Math.abs(runBaselineShift(last.run) - runBaselineShift(each.run)) > SAME);
 		last = each;
 		if (!own) continue;
 		if (apart) groups.push([each]);
@@ -91,16 +97,24 @@ function groupsOf(
 	return groups;
 }
 
+/** The letters of a group that lie farthest to the page's left in vertical text, or to its right. */
+function outermost(group: readonly Letters[], side: 'left' | 'right'): Letters[] {
+	const shifts = group.map(({ shift }) => shift);
+	const reduce = side === 'left' ? Math.max : Math.min;
+	const outer = shifts.reduce((a, b) => reduce(a, b));
+	return group.filter(({ shift }) => Math.abs(shift - outer) <= SAME);
+}
+
 /**
  * Where the one line of a group is, below the baseline, and how thick. Visio averages those of its
  * letters by their widths, `passed` letters left out; where there are no others, it is the lowest.
  */
 function averageLine(
 	group: readonly Letters[],
-	passed: VisioTextRun['position'],
 	at: (letters: Letters) => number,
+	passed?: VisioTextRun['position'],
 ): { at: number; thickness: number } {
-	const counted = group.filter(({ run }) => run.position !== passed);
+	const counted = passed ? group.filter(({ run }) => run.position !== passed) : group;
 	if (!counted.length) {
 		const lowest = group.reduce((low, each) => (at(each) > at(low) ? each : low));
 		return { at: at(lowest), thickness: lowest.thickness };
@@ -116,14 +130,15 @@ function averageLine(
  * The underlines, overlines and strikethroughs of a line of text as Visio 16 draws them
  * (`text-decorations-native.md`), each letter's place and thickness being those of its font. One underline
  * goes below normal and raised letters, at the average of the normal ones; lowered letters have their
- * own. One overline goes above normal and lowered letters without an underline, and raised ones have their own;
- * with an underline every run has its own. A
- * strikethrough changes with the font and size. A double underline is two lines half as thick, a double
+ * own, one for neighbours that are lowered as much. One overline goes above normal and lowered letters
+ * without an underline, and raised ones have their own in the same way; with an underline every run has its
+ * own. A strikethrough changes with the font and size. A double underline is two lines half as thick, a double
  * strikethrough two whole ones; either replaces the single one. No line goes past `edge`, where the
  * spaces at the end of a line begin.
  *
- * In `vertical` text (`vertical-text-native.md`) `y` is from the middle of the line, one underline is that of
- * the letters lowest on the page's left, raised ones too, and every run has an overline of its own.
+ * In `vertical` text (`vertical-text-native.md`) `y` is from the middle of the line and nothing else changes but
+ * whose letters the one line is averaged of: an underline of those whose baseline is farthest to the
+ * page's left, raised ones too, and an overline of those farthest to its right, lowered ones too.
  */
 export function visioLetterLines(
 	parts: readonly Omit<VisioLinePart, 'scale' | 'last'>[],
@@ -149,9 +164,9 @@ export function visioLetterLines(
 		const last = open.get(key);
 		if (
 			last &&
-			Math.abs(last.y - y) < 1e-9 &&
+			Math.abs(last.y - y) < SAME &&
 			Math.abs(last.x + last.width - of.x) <= GAP &&
-			Math.abs(last.height - height) < 1e-9 &&
+			Math.abs(last.height - height) < SAME &&
 			last.run.color === of.run.color &&
 			last.run.opacity === of.run.opacity
 		)
@@ -165,24 +180,26 @@ export function visioLetterLines(
 	const underlineOf = (run: VisioTextRun) =>
 		run.doubleUnderline ? 'double' : run.underline ? 'single' : '';
 	for (const group of groupsOf(letters, underlineOf, 'subscript')) {
-		const lowest = group.reduce((low, each) => (each.shift > low.shift + 1e-9 ? each : low));
+		const place = (each: Letters) => each.shift + each.under;
 		const { at, thickness } = vertical
-			? { at: lowest.shift + lowest.under, thickness: lowest.thickness }
-			: averageLine(group, 'superscript', (each) => each.shift + each.under);
+			? averageLine(outermost(group, 'left'), place)
+			: averageLine(group, place, 'superscript');
 		for (const each of group)
 			if (each.run.doubleUnderline)
 				for (const by of [-0.75, 1.25])
 					add('underline', each, at + by * thickness, thickness / 2, by);
 			else add('underline', each, at, thickness);
 	}
-	const own = (run: VisioTextRun) => vertical || !!underlineOf(run);
-	const overlineOf = (run: VisioTextRun) => (run.overline && !own(run) ? 'single' : '');
+	const overlineOf = (run: VisioTextRun) => (run.overline && !underlineOf(run) ? 'single' : '');
 	for (const group of groupsOf(letters, overlineOf, 'superscript')) {
-		const { at, thickness } = averageLine(group, 'subscript', (each) => each.shift - each.over);
+		const place = (each: Letters) => each.shift - each.over;
+		const { at, thickness } = vertical
+			? averageLine(outermost(group, 'right'), place)
+			: averageLine(group, place, 'subscript');
 		for (const each of group) add('overline', each, at, thickness);
 	}
 	for (const each of letters) {
-		if (each.run.overline && own(each.run))
+		if (each.run.overline && underlineOf(each.run))
 			add('overline', each, each.shift - each.over, each.thickness);
 		const at = each.shift - each.strike;
 		const thickness = each.strikeThickness;

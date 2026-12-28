@@ -19,9 +19,13 @@ One text per page with `TextDirection` 1, each for one rule of `visioVerticalLet
   descent of `usWin` as shares of the font size, and those of `sTypo` made to add up to one size, the baseline is
   half the difference of the first two beside the middle, less a correction for how far `usWin` exceeds
   the size. An upright character is centred on the line, and is as far apart from the next as the font says (`vmtx`).
-- Underlines, overlines and strikethroughs run beside and through the letters along the line. One
-  underline goes through turned and upright letters, at the place of the lowest one; a strikethrough
-  goes through the middle of upright letters. Raised and lowered letters move to the right and the left.
+- Underlines, overlines and strikethroughs run beside and through the letters along the line. Neighbouring
+  letters have one straight underline, that of the letters whose baseline is farthest to the left, raised
+  ones included. Those without an underline have one straight overline, that of the letters whose baseline is
+  farthest to the right, lowered and small ones included, however far into larger letters it goes. Where
+  several fonts share that baseline (Arial and its bold face), it is their average, weighed by width. Letters
+  with an underline have overlines of their own, by their own fonts, and so have raised ones, but neighbours raised as much as each
+  other share one. A strikethrough goes through the middle of upright letters. Raised and lowered letters move to the right and the left.
 
 ![Visio 16 and the renderer](vertical-text-native.png)
 
@@ -30,6 +34,10 @@ points from the top left corner of the shape, the start of each letter on its ba
 (x, y, length), read from the PDF Visio 16.0 exports (`scripts/office/visio/record-visio-text-lines.ps1`).
 Stretched and turned letters are outlines there: `outlines` holds where they start and end down the
 page, and `words` the middle of `ab` and `cd`. Another 110 texts in 16 fonts were compared the same way.
+The lines beside letters of several fonts and sizes are in `vertical-lines-native.vsdx`, also generated, whose
+`vertical-lines-native.json` has the rectangle of each line: in vertical text its middle from the left, its start from the
+top, its length and its thickness, in points. Another 138 vertical and 36 horizontal
+texts of this kind, half of them the others in reverse order, were recorded and agree within 0.1 pt.
 Only output and the published tables of the fonts were read; no Visio binary was inspected.
 
 Not followed:
