@@ -160,8 +160,14 @@ export function createWorkerParser(factory?: WorkerFactory, timeoutMs = 15_000):
 			}
 		});
 	};
-	const parse: CancellableParser = (bytes, options) => run(bytes, undefined, options?.limits);
-	parse.pages = (bytes, pageIds) => run(bytes, pageIds);
+	/** The memory budget the host set for the drawing, which reading its pages again keeps to. */
+	let hostHeap: Partial<VisioPackageLimits> | undefined;
+	const parse: CancellableParser = (bytes, options) => {
+		const maxXmlHeapBytes = options?.limits?.maxXmlHeapBytes;
+		hostHeap = maxXmlHeapBytes === undefined ? undefined : { maxXmlHeapBytes };
+		return run(bytes, undefined, options?.limits);
+	};
+	parse.pages = (bytes, pageIds) => run(bytes, pageIds, hostHeap);
 	parse.cancel = () => cancel?.();
 	parse.dispose = () => {
 		cancel?.();

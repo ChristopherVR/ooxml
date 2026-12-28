@@ -125,8 +125,9 @@ office-ui-status-bar.status .zoom-controls {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* Still there for screen readers, which announce only what changes in an element they know. */
 .status-omitted:empty {
-	display: none;
+	flex: none;
 }
 :host([status-bar='colorful']) .status-omitted {
 	color: inherit;

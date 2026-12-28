@@ -41,6 +41,21 @@ describe('memory of the parsing worker', () => {
 		}
 	});
 
+	it('keeps to the budget of the host when pages are read again', () => {
+		const worker = fake();
+		const parser = createWorkerParser(() => worker);
+		const read = [
+			parser(new Uint8Array([1]), { limits: { maxXmlHeapBytes: 64 * MiB, maxEntries: 10 } }),
+			parser.pages!(new Uint8Array([1]), ['1']),
+		];
+		expect(vi.mocked(worker.postMessage).mock.calls[1]![0]).toMatchObject({
+			pages: ['1'],
+			limits: { maxXmlHeapBytes: 64 * MiB },
+		});
+		parser.cancel?.();
+		return Promise.allSettled(read);
+	});
+
 	it('sets the budget of a read as on a host, and leaves edits their own', () => {
 		const { limits, editXmlHeapBytes } = readLimits({
 			heapLimit: 4000 * MiB,
@@ -51,7 +66,12 @@ describe('memory of the parsing worker', () => {
 		// A phone that tells less than a worker is taken to have gets less.
 		expect(readLimits({ heapLimit: 512 * MiB }).limits).toEqual({ maxXmlHeapBytes: 160 * MiB });
 		const host = { maxXmlHeapBytes: 64 * MiB };
-		expect(readLimits({ heapLimit: 4000 * MiB, limits: host })).toEqual({ limits: host });
+		// The host's own budget is for reads: an edit past the worker's would fail after it was offered.
+		for (const heapLimit of [4000 * MiB, undefined])
+			expect(readLimits({ ...(heapLimit && { heapLimit }), limits: host })).toEqual({
+				limits: host,
+				editXmlHeapBytes,
+			});
 		expect(readLimits({})).toEqual({});
 	});
 });

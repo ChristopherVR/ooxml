@@ -7,7 +7,7 @@ import { visioWorkerScope } from './worker-scope';
 
 /**
  * The limits of a read: the host's, and for memory the budget that suits the page's heap. An edit
- * keeps to this worker's own budget, so a drawing past it opens read-only.
+ * keeps to a worker's own budget whatever a read may take, so a drawing past it opens read-only.
  */
 export function readLimits({
 	limits,
@@ -16,11 +16,10 @@ export function readLimits({
 	ParseVsdxOptions,
 	'limits' | 'editXmlHeapBytes'
 > {
-	if (!heapLimit || limits?.maxXmlHeapBytes !== undefined) return limits ? { limits } : {};
-	return {
-		limits: { ...limits, maxXmlHeapBytes: defaultXmlHeapBytes(heapLimit) },
-		editXmlHeapBytes: defaultXmlHeapBytes(),
-	};
+	const maxXmlHeapBytes =
+		limits?.maxXmlHeapBytes ?? (heapLimit ? defaultXmlHeapBytes(heapLimit) : undefined);
+	if (maxXmlHeapBytes === undefined) return limits ? { limits } : {};
+	return { limits: { ...limits, maxXmlHeapBytes }, editXmlHeapBytes: defaultXmlHeapBytes() };
 }
 
 const worker = visioWorkerScope;
