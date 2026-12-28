@@ -37,6 +37,7 @@ const CLEARED_CELL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'gradientFillPathType',
 	'gradientFillFocalPoint',
 	'gradientFillFillToRect',
+	'gradientFillTileRect',
 	'gradientFillCss',
 	'patternFillPreset',
 	'patternFillForeground',

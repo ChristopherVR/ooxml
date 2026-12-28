@@ -19,6 +19,9 @@ export interface TableCellFillBorderContext {
 	extractGradientFillToRect?: (
 		gradFill: XmlObject,
 	) => { l: number; t: number; r: number; b: number } | undefined;
+	extractGradientTileRect?: (
+		gradFill: XmlObject,
+	) => { l: number; t: number; r: number; b: number } | undefined;
 	/**
 	 * Resolve a cell image fill's blip relationship id (`r:embed` / `r:link`)
 	 * to a displayable path (archive-relative, or an external `http(s):` /
@@ -97,6 +100,10 @@ export function applyCellFillStyle(
 		}
 		if (context.extractGradientFillToRect) {
 			style.gradientFillFillToRect = context.extractGradientFillToRect(gradFill);
+		}
+		const tileRect = context.extractGradientTileRect?.(gradFill);
+		if (tileRect) {
+			style.gradientFillTileRect = tileRect;
 		}
 		if (context.extractGradientFillCss) {
 			style.gradientFillCss = context.extractGradientFillCss(gradFill);

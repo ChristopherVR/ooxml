@@ -1,14 +1,21 @@
 /**
- * Table Design > Shading > Gradient: light and dark variations of the cell's colour in every
- * direction of the Format pane's Direction gallery. The first stop is the colour itself, so a
- * second pick starts from the same colour. A theme colour keeps its scheme reference in every
- * stop. How light and dark the other stops are is our own choice, not a measured copy of
- * PowerPoint's gallery.
+ * Table Design > Shading > Gradient: PowerPoint's Light and Dark Variations of the cell's colour in
+ * every direction of the Format pane's Direction gallery.
+ *
+ * The stops are the ones PowerPoint 16 build 20625 writes for its own gallery, measured by picking
+ * its tiles and reading the saved file: at 0, 50 and 100 percent, the colour (with its `lumMod` and
+ * `lumOff`) plus `a:tint` 66/44.5/23.5% and `a:satMod` 160% (light), or `a:shade` 30/67.5/100% and
+ * `a:satMod` 115% (dark). A corner direction also writes PowerPoint's `a:tileRect`. A theme colour
+ * stays `a:schemeClr`.
  *
  * @module render/ribbon-galleries/table-shading-gradients
  */
-import type { PptxTableCellStyle, PptxThemeColorRef } from 'ooxml-core/pptx';
-import { resolveThemeColorRef } from 'ooxml-core/pptx';
+import type { PptxTableCellStyle, XmlObject } from 'ooxml-core/pptx';
+import {
+	applyDrawingColorTransforms,
+	resolveThemeColorRef,
+	themeColorRefToXml,
+} from 'ooxml-core/pptx';
 
 import {
 	shapeGradientDirectionChange,
@@ -23,17 +30,32 @@ import type {
 
 const TILE = 24;
 const HEX = /^#[0-9a-f]{6}$/iu;
+const POSITIONS = [0, 50, 100] as const;
 
-/** What stays of the colour in each stop; the rest is white or black. */
 const VARIATIONS = {
-	light: { titleKey: 'lightVariations', title: 'Light Variations', keep: [1, 0.5, 0.2] },
-	dark: { titleKey: 'darkVariations', title: 'Dark Variations', keep: [1, 0.75, 0.5] },
+	light: {
+		titleKey: 'lightVariations',
+		title: 'Light Variations',
+		transform: 'a:tint',
+		values: [66000, 44500, 23500],
+		satMod: 160000,
+	},
+	dark: {
+		titleKey: 'darkVariations',
+		title: 'Dark Variations',
+		transform: 'a:shade',
+		values: [30000, 67500, 100000],
+		satMod: 115000,
+	},
 } as const;
 type Variation = keyof typeof VARIATIONS;
 
+/** The colour the variations are made of, as the colour element they add their transforms to. */
 interface BaseColour {
-	hex: string;
-	ref?: PptxThemeColorRef | undefined;
+	tag: 'a:srgbClr' | 'a:schemeClr';
+	node: XmlObject;
+	/** The colour of the theme slot or sRGB value, before the node's own transforms. */
+	slot: string;
 }
 type Stops = NonNullable<PptxTableCellStyle['gradientFillStops']>;
 
@@ -41,6 +63,39 @@ interface Direction {
 	value: string;
 	labelKey: string;
 	fill: Partial<PptxTableCellStyle>;
+}
+
+const slotColour = (scheme: string, ctx: RibbonGalleryContext): string | undefined => {
+	const hex = resolveThemeColorRef({ scheme: scheme as never }, ctx.themeColorMap);
+	return hex && HEX.test(hex) ? hex.toLowerCase() : undefined;
+};
+
+const srgb = (hex: string): BaseColour => ({
+	tag: 'a:srgbClr',
+	node: { '@_val': hex.slice(1).toUpperCase() },
+	slot: hex.toLowerCase(),
+});
+
+/** `colorXml` as a base colour, without the variation transforms an earlier pick added to it. */
+function baseFromXml(
+	colorXml: XmlObject | undefined,
+	ctx: RibbonGalleryContext,
+): BaseColour | undefined {
+	for (const tag of ['a:schemeClr', 'a:srgbClr'] as const) {
+		const source = colorXml?.[tag] as XmlObject | undefined;
+		if (!source) continue;
+		const node: XmlObject = { ...source };
+		const satMod = (node['a:satMod'] as XmlObject | undefined)?.['@_val'];
+		if (Object.values(VARIATIONS).some((v) => String(v.satMod) === String(satMod))) {
+			delete node['a:satMod'];
+			delete node['a:tint'];
+			delete node['a:shade'];
+		}
+		const value = String(node['@_val']);
+		const slot = tag === 'a:schemeClr' ? slotColour(value, ctx) : `#${value.toLowerCase()}`;
+		return slot && HEX.test(slot) ? { tag, node, slot } : undefined;
+	}
+	return undefined;
 }
 
 /** The colour the variations are made of: the cell's own, or the theme's first accent. */
@@ -52,33 +107,44 @@ function baseColour(
 	const stop = mode === 'gradient' ? style?.gradientFillStops?.[0] : undefined;
 	const hex = stop?.color ?? (mode === 'solid' ? style?.backgroundColor : undefined);
 	if (hex && HEX.test(hex)) {
-		return { hex: hex.toLowerCase(), ref: stop ? stop.colorRef : style?.backgroundColorRef };
+		const ref = stop ? stop.colorRef : style?.backgroundColorRef;
+		if (ref && slotColour(ref.scheme, ctx)) {
+			return baseFromXml({ 'a:schemeClr': themeColorRefToXml(ref) }, ctx);
+		}
+		const raw = stop ? stop.originalColorXml : style?.backgroundColorXml;
+		return baseFromXml(raw, ctx) ?? srgb(hex);
 	}
-	const ref: PptxThemeColorRef = { scheme: 'accent1' };
-	const accent = resolveThemeColorRef(ref, ctx.themeColorMap);
-	return accent && HEX.test(accent) ? { hex: accent.toLowerCase(), ref } : undefined;
+	const accent = slotColour('accent1', ctx);
+	return accent ? { tag: 'a:schemeClr', node: { '@_val': 'accent1' }, slot: accent } : undefined;
 }
 
-const rounded = (value: number): number => Math.round(value * 1e5) / 1e5;
-
-function variationStops(
-	{ hex, ref }: BaseColour,
-	variation: Variation,
-	ctx: RibbonGalleryContext,
-): Stops {
-	const known = ref && ref.tint === undefined && ref.shade === undefined ? ref : undefined;
-	// A colour outside the theme is varied the same way, as the only colour of a map of its own.
-	const map = known ? ctx.themeColorMap : { accent1: hex };
-	return VARIATIONS[variation].keep.map((keep, index) => {
-		const next: PptxThemeColorRef = { ...(known ?? { scheme: 'accent1' }) };
-		if (keep < 1) {
-			const lumOff = (next.lumOff ?? 0) * keep + (variation === 'light' ? 1 - keep : 0);
-			next.lumMod = rounded((next.lumMod ?? 1) * keep);
-			if (lumOff > 0) next.lumOff = rounded(lumOff);
-		}
-		const color = keep < 1 ? (resolveThemeColorRef(next, map) ?? hex) : hex;
-		return { color, position: index * 50, ...(known && { colorRef: next }) };
+function variationStops({ tag, node, slot }: BaseColour, variation: Variation): Stops {
+	const { transform, values, satMod } = VARIATIONS[variation];
+	return values.map((value, index) => {
+		const next: XmlObject = {
+			...node,
+			[transform]: { '@_val': String(value) },
+			'a:satMod': { '@_val': String(satMod) },
+		};
+		return {
+			color: applyDrawingColorTransforms(slot, next).toLowerCase(),
+			position: POSITIONS[index] ?? 0,
+			originalColorXml: { [tag]: next },
+		};
 	});
+}
+
+/** PowerPoint's `a:tileRect` of a corner direction: the far side of the focus, one box further. */
+function cornerTileRect(focus: { l: number; t: number; r: number; b: number }) {
+	const corner = (focus.l === 1 || focus.r === 1) && (focus.t === 1 || focus.b === 1);
+	return corner
+		? {
+				l: focus.r === 1 ? -1 : 0,
+				t: focus.b === 1 ? -1 : 0,
+				r: focus.l === 1 ? -1 : 0,
+				b: focus.t === 1 ? -1 : 0,
+			}
+		: undefined;
 }
 
 /** The linear and radial directions, as the cell fill that points a gradient that way. */
@@ -90,6 +156,7 @@ function directions(): Direction[] {
 			fillGradientPathType: type === 'radial' ? 'circle' : undefined,
 		}).map(({ value, labelKey }) => {
 			const change = shapeGradientDirectionChange(String(value));
+			const focus = change.fillGradientFillToRect;
 			return {
 				value: String(value),
 				labelKey: labelKey ?? '',
@@ -98,8 +165,9 @@ function directions(): Direction[] {
 						? { gradientFillType: type, gradientFillAngle: change.fillGradientAngle }
 						: {
 								gradientFillType: type,
-								gradientFillPathType: 'circle',
-								gradientFillFillToRect: change.fillGradientFillToRect,
+								gradientFillPathType: 'circle' as const,
+								gradientFillFillToRect: focus,
+								gradientFillTileRect: focus && cornerTileRect(focus),
 							},
 			};
 		}),
@@ -121,7 +189,10 @@ function tile(id: string, stops: Stops, fill: Direction['fill']): string {
 }
 
 const cellFill = (stops: Stops, fill: Direction['fill']): Partial<PptxTableCellStyle> =>
-	tableCellGradientPatch({}, { fillMode: 'gradient', gradientFillStops: stops, ...fill });
+	tableCellGradientPatch(
+		{},
+		{ fillMode: 'gradient', gradientFillStops: stops, gradientFillTileRect: undefined, ...fill },
+	);
 
 /** What tells one fill of this gallery from another. */
 function fillKey(style: Partial<PptxTableCellStyle>): string {
@@ -147,7 +218,7 @@ export function shadingGradientSections(
 	const current = style?.fillMode === 'gradient' ? fillKey(style) : undefined;
 	return (Object.keys(VARIATIONS) as Variation[]).map((variation) => {
 		const { titleKey, title } = VARIATIONS[variation];
-		const stops = variationStops(base, variation, ctx);
+		const stops = variationStops(base, variation);
 		return {
 			id: `gradient-${variation}`,
 			titleKey: `pptx.gallery.tableDesign.shading.${titleKey}`,
@@ -156,7 +227,7 @@ export function shadingGradientSections(
 			tileWidth: TILE,
 			tileHeight: TILE,
 			items: directions().map(({ value, labelKey, fill }): RibbonGalleryItem => {
-				const paintId = `shading-${variation}-${value.replace(':', '-')}-${base.hex.slice(1)}`;
+				const paintId = `shading-${variation}-${value.replace(':', '-')}-${base.slot.slice(1)}`;
 				return {
 					id: `gradient-${variation}-${value}`,
 					labelKey,
@@ -179,5 +250,5 @@ export function shadingGradientFill(
 	const base = variation ? baseColour(style, ctx) : undefined;
 	const direction = directions().find((entry) => entry.value === value);
 	if (!base || !direction) return undefined;
-	return cellFill(variationStops(base, variation as Variation, ctx), direction.fill);
+	return cellFill(variationStops(base, variation as Variation), direction.fill);
 }

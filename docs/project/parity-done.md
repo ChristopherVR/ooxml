@@ -4387,6 +4387,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       step from the runs as they were, and a drag that ends where it started leaves them alone
       (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
       `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [x] **P3** Table Design > Shading > Gradient: the Light and Dark Variations are PowerPoint's.
+      Measured 2026-12-29 by picking its tiles in PowerPoint 16 build 20625 and reading the saved
+      file: stops at 0, 50 and 100 percent of the colour (keeping `lumMod`/`lumOff`, sRGB or theme)
+      with `a:tint` 66/44.5/23.5% and `a:satMod` 160%, or `a:shade` 30/67.5/100% and `a:satMod`
+      115%, the eight `a:lin` angles, the centre and corner circle paths and each corner's
+      `a:tileRect`. The colours computed here are within two 8-bit levels of PowerPoint's own export
+      of the same cell. A later pick starts from the colour without those transforms, and a theme
+      change recolours the stops (`table-shading-gallery.test.ts`,
+      `table-cell-shading-edit.test.ts`; all five bindings share the gallery).
+
 - [x] **P3** Table Layout > Cell Margins: the Wide preset is PowerPoint's, 0.15 inch (137160 EMU)
       on every side, not 0.1 inch. Measured 2026-12-29 by picking Wide, Narrow, None and Normal in
       PowerPoint 16 build 20625 and reading the saved `a:tcPr`: Narrow writes only `marL` and

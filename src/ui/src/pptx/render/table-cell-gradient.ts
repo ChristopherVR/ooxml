@@ -42,9 +42,13 @@ export function tableCellGradientPatch(
 				gradientFillStops: stops.map((stop, index) => {
 					const before = style.gradientFillStops?.[index];
 					const edited =
-						before?.colorRef === stop.colorRef &&
-						before?.color.toLowerCase() !== stop.color.toLowerCase();
-					return stop.colorRef && edited ? { ...stop, colorRef: undefined } : stop;
+						before !== undefined &&
+						before.colorRef === stop.colorRef &&
+						before.color.toLowerCase() !== stop.color.toLowerCase();
+					const theme = stop.colorRef ?? stop.originalColorXml;
+					return theme && edited
+						? { ...stop, colorRef: undefined, originalColorXml: undefined }
+						: stop;
 				}),
 			};
 	return { ...next, gradientFillCss: tableCellGradientCss({ ...style, ...next }) };

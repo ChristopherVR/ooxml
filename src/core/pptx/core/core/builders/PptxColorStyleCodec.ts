@@ -59,6 +59,7 @@ export interface IPptxColorStyleCodec {
 	extractGradientPathType(gradFill: XmlObject): ShapeStyle['fillGradientPathType'];
 	extractGradientFocalPoint(gradFill: XmlObject): ShapeStyle['fillGradientFocalPoint'];
 	extractGradientFillToRect(gradFill: XmlObject): ShapeStyle['fillGradientFillToRect'];
+	extractGradientTileRect(gradFill: XmlObject): ShapeStyle['fillGradientTileRect'];
 	extractGradientFlip(gradFill: XmlObject): ShapeStyle['fillGradientFlip'];
 	extractGradientRotWithShape(gradFill: XmlObject): boolean | undefined;
 	extractGradientScaled(gradFill: XmlObject): boolean | undefined;
@@ -267,6 +268,10 @@ export class PptxColorStyleCodec implements IPptxColorStyleCodec {
 
 	public extractGradientFillColor(gradFill: XmlObject): string | undefined {
 		return this.gradientStyleCodec.extractGradientFillColor(gradFill);
+	}
+
+	public extractGradientTileRect(gradFill: XmlObject): ShapeStyle['fillGradientTileRect'] {
+		return this.gradientStyleCodec.extractGradientTileRect(gradFill);
 	}
 
 	public extractGradientFlip(gradFill: XmlObject): ShapeStyle['fillGradientFlip'] {

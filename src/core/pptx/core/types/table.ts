@@ -160,6 +160,11 @@ export interface PptxTableCellStyle {
 				opacity?: number | undefined;
 				/** The theme colour the stop is written as; it wins over `color`. */
 				colorRef?: PptxThemeColorRef | undefined;
+				/**
+				 * The stop's colour element with transforms a {@link colorRef} cannot hold
+				 * (`a:satMod`), written while it still resolves to `color`.
+				 */
+				originalColorXml?: import('./common').XmlObject | undefined;
 		  }>
 		| undefined;
 	/** Gradient angle in degrees. */
@@ -172,6 +177,8 @@ export interface PptxTableCellStyle {
 	gradientFillFocalPoint?: { x: number; y: number } | undefined;
 	/** Raw fillToRect LTRB values (0–1 fractions) for gradient sizing. */
 	gradientFillFillToRect?: { l: number; t: number; r: number; b: number } | undefined;
+	/** `a:gradFill/a:tileRect` LTRB (0-1 fractions) of a path gradient. */
+	gradientFillTileRect?: { l: number; t: number; r: number; b: number } | undefined;
 	/** Pre-computed CSS gradient string for rendering. */
 	gradientFillCss?: string | undefined;
 	/** Pattern fill preset name (e.g. "ltDnDiag"). */

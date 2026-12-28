@@ -208,14 +208,22 @@ describe('Table Design > Shading', () => {
 		} as PptxElement;
 		const data = apply('gradient-light-angle:45', ctx({ element: solid }));
 		const light = style(data, 1, 1);
+		const stopXml = (transform: string, value: number, satMod: number) => ({
+			'a:schemeClr': {
+				'@_val': 'accent1',
+				[transform]: { '@_val': String(value) },
+				'a:satMod': { '@_val': String(satMod) },
+			},
+		});
+		// The stops PowerPoint 16 writes for its own Light Variations tiles.
 		expect(light).toMatchObject({
 			fillMode: 'gradient',
 			gradientFillType: 'linear',
 			gradientFillAngle: 45,
 			gradientFillStops: [
-				{ color: '#4472c4', position: 0, colorRef: { scheme: 'accent1' } },
-				{ position: 50, colorRef: { scheme: 'accent1', lumMod: 0.5, lumOff: 0.5 } },
-				{ position: 100, colorRef: { scheme: 'accent1', lumMod: 0.2, lumOff: 0.8 } },
+				{ position: 0, originalColorXml: stopXml('a:tint', 66000, 160000) },
+				{ position: 50, originalColorXml: stopXml('a:tint', 44500, 160000) },
+				{ position: 100, originalColorXml: stopXml('a:tint', 23500, 160000) },
 			],
 		});
 		expect(light.gradientFillCss).toMatch(/^linear-gradient/u);
@@ -232,22 +240,29 @@ describe('Table Design > Shading', () => {
 			gradientFillType: 'radial',
 			gradientFillPathType: 'circle',
 			gradientFillFillToRect: { l: 0, t: 0, r: 1, b: 1 },
+			gradientFillTileRect: { l: -1, t: -1, r: 0, b: 0 },
+			gradientFillStops: [
+				{ originalColorXml: stopXml('a:shade', 30000, 115000) },
+				{ originalColorXml: stopXml('a:shade', 67500, 115000) },
+				{ originalColorXml: stopXml('a:shade', 100000, 115000) },
+			],
 		});
-		expect(dark.gradientFillStops?.map((stop) => stop.colorRef?.lumMod)).toStrictEqual([
-			undefined,
-			0.75,
-			0.5,
-		]);
 		expect(dark.gradientFillAngle).toBeUndefined();
 	});
 
 	it('varies a colour outside the theme without a theme reference', () => {
 		const element = { ...table(), tableData: apply('standard-red', ctx()) } as PptxElement;
-		const [first, middle] =
+		const [first] =
 			style(apply('gradient-dark-angle:90', ctx({ element })), 0, 0).gradientFillStops ?? [];
-		expect(first).toStrictEqual({ color: '#ff0000', position: 0 });
-		expect(middle?.color).toMatch(/^#[0-9a-f]{6}$/iu);
-		expect(middle?.color).not.toBe('#ff0000');
+		expect(first?.originalColorXml).toStrictEqual({
+			'a:srgbClr': {
+				'@_val': 'FF0000',
+				'a:shade': { '@_val': '30000' },
+				'a:satMod': { '@_val': '115000' },
+			},
+		});
+		expect(first?.color).toMatch(/^#[0-9a-f]{6}$/iu);
+		expect(first?.color).not.toBe('#ff0000');
 	});
 
 	it('No Fill writes an explicit none and drops the old fill', () => {

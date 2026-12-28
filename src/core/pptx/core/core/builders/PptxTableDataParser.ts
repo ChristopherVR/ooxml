@@ -34,6 +34,9 @@ export interface PptxTableDataParserContext {
 	extractGradientFillToRect?: (
 		gradFill: XmlObject,
 	) => { l: number; t: number; r: number; b: number } | undefined;
+	extractGradientTileRect?: (
+		gradFill: XmlObject,
+	) => { l: number; t: number; r: number; b: number } | undefined;
 	/** See {@link TableCellFillBorderContext.resolveCellImagePath}. */
 	resolveCellImagePath?: (
 		rEmbed: string | undefined,

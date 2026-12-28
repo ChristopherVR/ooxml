@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PptxTableCellStyle } from '../../index';
 import { PptxHandler } from '../../index';
+import { applyDrawingColorTransforms } from '../../core/color';
 import { PptxSaveState } from '../../core/core/builders/PptxSaveSessionBuilder';
 import { cloneSlide } from '../../core/utils/clone-utils';
 import { shareModel } from '../../core/utils/shared-model';
@@ -79,6 +80,7 @@ const FILL_KEYS = [
 	'gradientFillPathType',
 	'gradientFillFocalPoint',
 	'gradientFillFillToRect',
+	'gradientFillTileRect',
 	'gradientFillCss',
 	'backgroundImageFillPath',
 	'backgroundImageFillData',
@@ -132,6 +134,55 @@ describe('table cell shading edits on save', () => {
 		}
 		const styles = await reload(shade({ fillMode: 'none' }));
 		expect(styles.map((style) => style?.fillMode)).toStrictEqual(['none', 'none']);
+	});
+});
+
+describe('table cell gradient variations on save', () => {
+	// What PowerPoint 16 writes for a Light Variations tile from a corner.
+	const stop = (position: number, tint: number, color: string) => ({
+		color,
+		position,
+		originalColorXml: {
+			'a:schemeClr': {
+				'@_val': 'accent1',
+				'a:tint': { '@_val': String(tint) },
+				'a:satMod': { '@_val': '160000' },
+			},
+		},
+	});
+	const read = async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(buffer(await deck()));
+		const theme = data.themeColorMap?.accent1 as string;
+		return applyDrawingColorTransforms(theme, stop(0, 66000, '').originalColorXml['a:schemeClr']);
+	};
+
+	it('keeps the scheme colour, its tint and satMod, and the corner tile', async () => {
+		const color = (await read()).toLowerCase();
+		const fill: PptxTableCellStyle = {
+			fillMode: 'gradient',
+			gradientFillType: 'radial',
+			gradientFillPathType: 'circle',
+			gradientFillFillToRect: { l: 1, t: 1, r: 0, b: 0 },
+			gradientFillTileRect: { l: 0, t: 0, r: -1, b: -1 },
+			gradientFillStops: [stop(0, 66000, color)],
+		};
+		const [a1] = await saveWith(shade(fill));
+		expect(a1).toMatch(
+			/<a:schemeClr val="accent1"><a:tint val="66000"[^>]*>(?:<\/a:tint>)?<a:satMod val="160000"/u,
+		);
+		expect(a1).toMatch(/<a:tileRect r="-100000" b="-100000"/u);
+		const [styleA] = await reload(shade(fill));
+		expect(styleA?.gradientFillTileRect).toStrictEqual(fill.gradientFillTileRect);
+		expect(styleA?.gradientFillStops?.[0]?.color.toLowerCase()).toBe(color);
+	});
+
+	it('writes the colour as sRGB once it no longer matches the preserved element', async () => {
+		const [a1] = await saveWith(
+			shade({ fillMode: 'gradient', gradientFillStops: [stop(0, 66000, '#123456')] }),
+		);
+		expect(a1).toMatch(/<a:srgbClr val="123456"/u);
+		expect(a1).not.toMatch(/satMod/u);
 	});
 });
 

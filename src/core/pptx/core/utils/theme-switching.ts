@@ -13,6 +13,8 @@
  * @module utils/theme-switching
  */
 
+import { normalizeHexColor } from '../../../color/color-primitives';
+import { applyDrawingColorTransforms } from '../color/color-transforms';
 import { resolveThemeColorRef, themeColorRefFromColorChoice } from '../color/theme-color-ref';
 import type {
 	PptxSlide,
@@ -373,6 +375,18 @@ function remapElementColors(
 	return patched as unknown as PptxElement;
 }
 
+/** A preserved `a:schemeClr` with its transforms, in the new theme. */
+function resolveSchemeColorXml(
+	colorXml: XmlObject | undefined,
+	colorMap: Readonly<Record<string, string>>,
+): string | undefined {
+	const node = colorXml?.['a:schemeClr'] as XmlObject | undefined;
+	const base = node ? colorMap[String(node['@_val'])] : undefined;
+	return node && base
+		? normalizeHexColor(applyDrawingColorTransforms(normalizeHexColor(base), node)).toLowerCase()
+		: undefined;
+}
+
 /**
  * Re-resolve colours in a single table cell style.
  */
@@ -401,7 +415,9 @@ function remapCellStyleColors(
 	patched.patternFillBackground = remapColor(patched.patternFillBackground, remap);
 	patched.gradientFillStops = patched.gradientFillStops?.map((stop) => ({
 		...stop,
-		color: remapColorWithRef(stop.color, stop.colorRef, remap, newColorMap) ?? stop.color,
+		color:
+			(!stop.colorRef && resolveSchemeColorXml(stop.originalColorXml, newColorMap)) ||
+			(remapColorWithRef(stop.color, stop.colorRef, remap, newColorMap) ?? stop.color),
 	}));
 	if (patched.gradientFillStops?.length) {
 		// Made of the old colours; the renderer builds it from the stops.

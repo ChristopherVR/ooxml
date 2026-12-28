@@ -24,6 +24,7 @@ type CellGradient = Pick<
 	| 'gradientFillPathType'
 	| 'gradientFillFocalPoint'
 	| 'gradientFillFillToRect'
+	| 'gradientFillTileRect'
 >;
 
 /** A cell's gradient as it is compared: a theme colour is its reference, in any theme. */
@@ -41,6 +42,7 @@ const gradientKey = (gradient: CellGradient): string => {
 			: [
 					gradient.gradientFillPathType ?? 'circle',
 					gradient.gradientFillFillToRect ?? gradient.gradientFillFocalPoint,
+					gradient.gradientFillTileRect,
 				],
 	]);
 };
@@ -61,7 +63,7 @@ export function writeCellFill(
 		delete tcPr['a:pattFill'];
 		delete tcPr['a:blipFill'];
 		delete tcPr['a:noFill'];
-		// The model has no room for all of it (`a:tileRect`, `@flip`, `a:lin/@scaled`).
+		// The model has no room for all of it (`@flip`, `a:lin/@scaled`).
 		const authored = tcPr['a:gradFill'];
 		if (authored && typeof authored === 'object' && !Array.isArray(authored) && readGradient) {
 			if (gradientKey(readGradient(authored)) === gradientKey(style)) return;
@@ -74,6 +76,13 @@ export function writeCellFill(
 					'@_pos': String(position),
 					'a:schemeClr': themeColorRefToXml(refWithStopOpacity(stop.colorRef, stop.opacity)),
 				};
+			}
+			const original = stop.originalColorXml;
+			if (
+				original &&
+				resolveColorXml?.(original)?.toLowerCase() === (stop.color || '').toLowerCase()
+			) {
+				return { '@_pos': String(position), ...original };
 			}
 			const stopXml: XmlObject = {
 				'@_pos': String(position),
@@ -111,6 +120,14 @@ export function writeCellFill(
 				};
 			}
 			gradientXml['a:path'] = pathXml;
+			if (style.gradientFillTileRect) {
+				const { l, t, r, b } = style.gradientFillTileRect;
+				gradientXml['a:tileRect'] = Object.fromEntries(
+					Object.entries({ l, t, r, b })
+						.filter(([, value]) => value !== 0)
+						.map(([key, value]) => [`@_${key}`, String(Math.round(value * 100000))]),
+				);
+			}
 		} else {
 			const angle = typeof style.gradientFillAngle === 'number' ? style.gradientFillAngle : 90;
 			gradientXml['a:lin'] = {

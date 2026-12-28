@@ -170,6 +170,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			gradientFillPathType: this.colorStyleCodec.extractGradientPathType(gradFill),
 			gradientFillFocalPoint: this.colorStyleCodec.extractGradientFocalPoint(gradFill),
 			gradientFillFillToRect: this.colorStyleCodec.extractGradientFillToRect(gradFill),
+			gradientFillTileRect: this.colorStyleCodec.extractGradientTileRect(gradFill),
 		}));
 
 		// Vertical alignment
