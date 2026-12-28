@@ -2451,8 +2451,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       names for its own fonts before it looks at the list, and Aptos Serif, Aptos Mono and missing Chinese,
       Japanese and Korean fonts draw Latin letters in their substitutes; in a PDF without fonts from the host, a
       missing font is drawn in Helvetica, Times or Courier by its name, with its lines broken for Calibri; Carlito
-      is not among the fonts requested for a missing font when font downloads are on; text flipped in a shape with vertical text
-      (`TextDirection`) was not compared; Thai text breaks between the
+      is not among the fonts requested for a missing font when font downloads are on; in vertical text
+      (`TextDirection`), symbols that a Latin font lacks come from a font the browser picks and can lie otherwise than in Visio;
+      in the PDF export a justified line keeps its no-break spaces narrow; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
       a line that mixes fonts has Visio's height only with the common
       fonts of Windows and Office listed in `visio-font-measures.generated.ts`: with any other font Visio's

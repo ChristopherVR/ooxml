@@ -33,9 +33,9 @@ const offset16 = (v: DataView, base: number, field: number) => {
 	return offset && base + offset < v.byteLength ? base + offset : 0;
 };
 
-/** The joined forms of a letter (`isol`, `init`, `medi`, `fina`). */
+/** The joined forms of a letter (`isol`, `init`, `medi`, `fina`), and its form in vertical text. */
 const isFormFeature = (tag: string) =>
-	tag === 'isol' || tag === 'init' || tag === 'medi' || tag === 'fina';
+	tag === 'isol' || tag === 'init' || tag === 'medi' || tag === 'fina' || tag === 'vert';
 
 const isNumberFeature = (tag: string) =>
 	tag === 'pnum' || tag === 'tnum' || tag === 'lnum' || tag === 'onum';
@@ -242,7 +242,7 @@ export function substituteGlyphs(
 export function featureGlyph(
 	font: TrueTypeFont,
 	glyph: number,
-	tag: 'isol' | 'init' | 'medi' | 'fina',
+	tag: 'isol' | 'init' | 'medi' | 'fina' | 'vert',
 	script: string,
 ): number | undefined {
 	const found = glyph ? substitutionLookups(font, [tag], script) : undefined;

@@ -13,7 +13,12 @@ import { visioFontStack } from './font-stack';
 import type { PositionedLine } from './paragraph-layout';
 import { note } from './render-silhouette';
 import { safeColor, svgElement } from './render-svg';
-import { TextLayoutBudgetError, measureBrowserText, type TextLayoutBudget } from './text-layout';
+import {
+	TextLayoutBudgetError,
+	measureBrowserText,
+	measureVerticalText,
+	type TextLayoutBudget,
+} from './text-layout';
 
 /** The lines of a run as a browser draws them, where they are not measured. */
 function browserLines(run: VisioTextRun): string {
@@ -30,6 +35,8 @@ function browserLines(run: VisioTextRun): string {
 interface RunDrawing {
 	letterSpacing?: number;
 	lines: boolean;
+	/** The baseline of a run below that of the row. */
+	shift?: (run: VisioTextRun) => number;
 }
 
 /** The run spans of one row of text, with super- and subscript baseline shifts. */
@@ -37,7 +44,7 @@ export function appendRuns(
 	row: SVGElement,
 	runs: readonly VisioTextRun[],
 	text: VisioText,
-	{ letterSpacing = 0, lines }: RunDrawing,
+	{ letterSpacing = 0, lines, shift: shiftOf = runBaselineShift }: RunDrawing,
 ): void {
 	let shift = 0;
 	for (const run of runs) {
@@ -51,7 +58,7 @@ export function appendRuns(
 			const spacing = (run.letterSpacing ?? 0) + letterSpacing;
 			if (spacing) span.setAttribute('letter-spacing', String(spacing / (run.fontScale ?? 1)));
 			// Super/subscript: relative dy moves the baseline and the next run moves it back.
-			const target = runBaselineShift(run);
+			const target = shiftOf(run);
 			if (target !== shift) span.setAttribute('dy', String(target - shift));
 			shift = target;
 			span.setAttribute('fill', safeColor(run.color));
@@ -65,7 +72,8 @@ export function appendRuns(
 }
 
 /**
- * Draws in `group` the lines at the letters of a line of text with its baseline at `y`. It returns
+ * Draws in `group` the lines at the letters of a line of text with its baseline at `y`, or its middle
+ * where the text is vertical. It returns
  * whether the letters are left to have the browser's own: there is no room to measure them.
  */
 export function drawLetterLines(
@@ -80,8 +88,8 @@ export function drawLetterLines(
 	let lines: ReturnType<typeof visioLetterLines>;
 	try {
 		const measure = (value: string, run: VisioTextRun) =>
-			budget.measure(value, run, measureBrowserText);
-		lines = visioLetterLines(parts, measure, edge);
+			budget.measure(value, run, text.vertical ? measureVerticalText : measureBrowserText);
+		lines = visioLetterLines(parts, measure, edge, text.vertical);
 	} catch (error) {
 		if (error instanceof TextLayoutBudgetError) return true;
 		throw error;
@@ -123,10 +131,12 @@ export function runFromLeft(row: SVGElement, runs: readonly VisioTextRun[]): voi
 export function partsOf(
 	line: PositionedLine,
 	budget: TextLayoutBudget,
+	vertical = false,
 ): VisioLinePart[] | undefined {
-	if (isPlainLine(line)) return undefined;
+	if (!vertical && isPlainLine(line)) return undefined;
+	const measure = vertical ? measureVerticalText : measureBrowserText;
 	try {
-		const parts = placeVisioLine({ ...line, room: line.availableWidth }, measureBrowserText);
+		const parts = placeVisioLine({ ...line, room: line.availableWidth }, measure);
 		for (const _ of parts) budget.reserveFragment();
 		return parts;
 	} catch (error) {
@@ -146,6 +156,7 @@ export function partElement(
 	y: number,
 	lines: boolean,
 	space?: SVGElement,
+	shift?: RunDrawing['shift'],
 ): SVGElement {
 	const row = svgElement('tspan');
 	row.setAttribute('x', String(part.rtl ? part.width / part.scale : 0));
@@ -153,7 +164,11 @@ export function partElement(
 	row.setAttribute('text-anchor', 'start');
 	if (part.wordSpacing) row.setAttribute('word-spacing', String(part.wordSpacing / part.scale));
 	if (!part.rtl) runFromLeft(row, part.runs);
-	appendRuns(row, part.runs, text, { letterSpacing: part.letterSpacing, lines });
+	appendRuns(row, part.runs, text, {
+		letterSpacing: part.letterSpacing,
+		lines,
+		...(shift && { shift }),
+	});
 	if (space) row.append(space);
 	const element = node.cloneNode(false) as SVGElement;
 	// On the element itself: a space at the end goes by the direction of that, not of the row.

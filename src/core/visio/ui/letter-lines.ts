@@ -18,7 +18,7 @@ interface Letters {
 	run: VisioTextRun;
 	x: number;
 	right: number;
-	/** The baseline below that of the line, down-positive. */
+	/** The baseline below that of the line (or below its middle in vertical text), down-positive. */
 	shift: number;
 	under: number;
 	thickness: number;
@@ -31,6 +31,7 @@ interface Letters {
 function lettersOf(
 	parts: readonly Omit<VisioLinePart, 'scale' | 'last'>[],
 	measure: (text: string, run: VisioTextRun) => number,
+	vertical: boolean,
 ): Letters[] {
 	const all: Letters[] = [];
 	for (const part of parts) {
@@ -44,15 +45,17 @@ function lettersOf(
 				const start = Math.min(at, part.width);
 				at += measure(text, run) + wider;
 				const end = Math.min(at, part.width);
-				const [under, thickness, strike, strikeThickness, over] = lines;
+				const [under, thickness, strike, strikeThickness, over, , middle, left] = lines;
+				// Through upright letters it goes just beside the middle.
+				const beside = vertical && left !== undefined;
 				all.push({
 					run,
 					x: part.x + (part.rtl ? part.width - end : start),
 					right: part.x + (part.rtl ? part.width - start : end),
-					shift: runBaselineShift(run),
+					shift: runBaselineShift(run) + (vertical ? middle * size : 0),
 					under: under * size,
 					thickness: thickness * size,
-					strike: strike * size,
+					strike: (beside ? middle - strikeThickness / 2 : strike) * size,
 					strikeThickness: strikeThickness * size,
 					over: over * size,
 				});
@@ -118,13 +121,17 @@ function averageLine(
  * strikethrough changes with the font and size. A double underline is two lines half as thick, a double
  * strikethrough two whole ones; either replaces the single one. No line goes past `edge`, where the
  * spaces at the end of a line begin.
+ *
+ * In `vertical` text (`vertical-text-native.md`) `y` is from the middle of the line, one underline is that of
+ * the letters lowest on the page's left, raised ones too, and every run has an overline of its own.
  */
 export function visioLetterLines(
 	parts: readonly Omit<VisioLinePart, 'scale' | 'last'>[],
 	measure: (text: string, run: VisioTextRun) => number,
 	edge = Infinity,
+	vertical = false,
 ): VisioLetterLine[] {
-	const letters = lettersOf(parts, measure);
+	const letters = lettersOf(parts, measure, vertical);
 	const lines: VisioLetterLine[] = [];
 	/** The line of each kind that letters went on with last, `at` telling the two of a double one apart. */
 	const open = new Map<string, VisioLetterLine>();
@@ -158,20 +165,24 @@ export function visioLetterLines(
 	const underlineOf = (run: VisioTextRun) =>
 		run.doubleUnderline ? 'double' : run.underline ? 'single' : '';
 	for (const group of groupsOf(letters, underlineOf, 'subscript')) {
-		const { at, thickness } = averageLine(group, 'superscript', (each) => each.shift + each.under);
+		const lowest = group.reduce((low, each) => (each.shift > low.shift + 1e-9 ? each : low));
+		const { at, thickness } = vertical
+			? { at: lowest.shift + lowest.under, thickness: lowest.thickness }
+			: averageLine(group, 'superscript', (each) => each.shift + each.under);
 		for (const each of group)
 			if (each.run.doubleUnderline)
 				for (const by of [-0.75, 1.25])
 					add('underline', each, at + by * thickness, thickness / 2, by);
 			else add('underline', each, at, thickness);
 	}
-	const overlineOf = (run: VisioTextRun) => (run.overline && !underlineOf(run) ? 'single' : '');
+	const own = (run: VisioTextRun) => vertical || !!underlineOf(run);
+	const overlineOf = (run: VisioTextRun) => (run.overline && !own(run) ? 'single' : '');
 	for (const group of groupsOf(letters, overlineOf, 'superscript')) {
 		const { at, thickness } = averageLine(group, 'subscript', (each) => each.shift - each.over);
 		for (const each of group) add('overline', each, at, thickness);
 	}
 	for (const each of letters) {
-		if (each.run.overline && underlineOf(each.run))
+		if (each.run.overline && own(each.run))
 			add('overline', each, each.shift - each.over, each.thickness);
 		const at = each.shift - each.strike;
 		const thickness = each.strikeThickness;

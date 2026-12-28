@@ -6384,6 +6384,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Initial capitals in Visio shapes start a word where Visio 16 does: after spaces, breaks, hyphens,
       `!`, `?`, `|` and `}`, no longer after quotation marks, brackets, slashes, full stops, underscores or
       combining accents. Recorded with 104 characters: `src/core/visio/text-case.test.ts`.
+- [x] **P2** Vertical text in Visio shapes (`TextDirection`), which was drawn horizontally, runs down its lines as in
+      Visio 16, on the page, in SVG, PDF and print, and in the in-place editor: Latin letters turned, Chinese,
+      Japanese and Korean ones upright with the forms of their font, with margins, alignment, tabs, lines at
+      the letters, rotation and flips. Within 0.4 pt of Visio's own PDF on 35 recorded texts, and compared on 110 more in 16 fonts:
+      `src/ui/src/visio/vertical-text-native.test.ts`, `src/core/visio/__fixtures__/vertical-text-native.md`.
 
 ## Review history
 

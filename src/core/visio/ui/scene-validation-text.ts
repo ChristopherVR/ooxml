@@ -66,8 +66,8 @@ export function assertRunExtras(run: RunExtras): void {
 		if (
 			lines !== undefined &&
 			(!Array.isArray(lines) ||
-				lines.length !== 5 ||
-				!lines.every((value) => Number.isFinite(value) && Math.abs(value) <= 4))
+				![7, 10].includes(lines.length) ||
+				!lines.every((value) => Math.abs(value ?? NaN) <= 4))
 		)
 			fail('font measure');
 }

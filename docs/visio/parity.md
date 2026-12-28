@@ -2500,6 +2500,8 @@ underline/strikethrough, overline and the bullet font are drawn but not offered.
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by
 0.477 or lowered by 0.14 of it, as Visio 16 draws Arial and Segoe UI). A text background
 is one rectangle behind all lines.
+Vertical text (`TextDirection`) is drawn and edited in place since 2026-12-29, as recorded from Visio 16
+(`vertical-text-native.md`); no command sets it yet.
 
 Home > Tools > Text Block (Ctrl+Shift+4) frames the selected shape's text block
 with a movable body, eight resize handles and a rotation handle (whole degrees).

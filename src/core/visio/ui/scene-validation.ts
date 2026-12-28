@@ -175,6 +175,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 		for (const key of ['bold', 'italic', 'underline', 'strikethrough'] as const)
 			if (shape.text[key] !== undefined) member(shape.text[key], [true, false], 'text style');
 		member(shape.text.verticalAlign, ['top', 'middle', 'bottom'], 'text alignment');
+		if (shape.text.vertical !== undefined) member(shape.text.vertical, [true], 'text direction');
 		label(shape.name);
 		label(shape.text.fontFamily, 1024);
 		label(shape.style.fill, 256);

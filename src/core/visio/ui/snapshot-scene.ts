@@ -304,6 +304,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			'color',
 			'horizontalAlign',
 			'verticalAlign',
+			'vertical',
 			'width',
 			'height',
 			'defaultTabStop',
@@ -342,10 +343,8 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			underline: !!run.underline,
 			...(run.strikethrough === undefined ? {} : { strikethrough: !!run.strikethrough }),
 			...Object.fromEntries(
-				RUN_LINES.flatMap((key) => {
-					const [under, thickness, strike, strikeThickness, over] = run[key] ?? [];
-					return run[key] ? [[key, [under, thickness, strike, strikeThickness, over]]] : [];
-				}),
+				// One more than there can be, so that the check of the copy still finds a list too long.
+				RUN_LINES.flatMap((key) => (run[key] ? [[key, run[key].slice(0, 11)]] : [])),
 			),
 		})),
 		...(source.paragraphs === undefined

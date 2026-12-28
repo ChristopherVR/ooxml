@@ -4,7 +4,7 @@ import {
 	createReferenceTextMeasurer,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
-import { runDisplaySize } from 'ooxml-core/visio/ui';
+import { runDisplaySize, visioVerticalMeasure } from 'ooxml-core/visio/ui';
 export type MeasureText = (text: string, run: VisioTextRun) => number;
 export interface TextLayoutLimits {
 	maxCharacters: number;
@@ -192,3 +192,5 @@ export const measureBrowserText: MeasureText = (text, run) => {
 		),
 	);
 };
+/** How long text is along the lines of vertical text. */
+export const measureVerticalText: MeasureText = visioVerticalMeasure(measureBrowserText);

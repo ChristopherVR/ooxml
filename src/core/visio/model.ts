@@ -241,7 +241,7 @@ export interface VisioTextRun {
 	positionShift?: number;
 	/**
 	 * Where Visio draws lines at the letters of the font, and at ideographs, kana and Hangul where the
-	 * run has any. Only on the runs that have such a line.
+	 * run has any. Only on the runs that have such a line, and on those of vertical text.
 	 */
 	letterLines?: VisioLetterLines;
 	hanLines?: VisioLetterLines;
@@ -251,7 +251,10 @@ export interface VisioTextRun {
 /**
  * By font size: how far the middle of an underline is below the baseline and its thickness, how far
  * the middle of a strikethrough is above it and its thickness, and how far the middle of an overline,
- * as thick as the underline, is above it.
+ * as thick as the underline, is above it. For vertical text: how far beside the middle of the line,
+ * towards the one after it, the baseline of turned letters is, and the baseline its lines go by. For a
+ * Chinese, Japanese or Korean font also how far beside it the left edge of an upright character is, how
+ * far the baseline of that is below the top of its cell, and how high the cell is.
  */
 export type VisioLetterLines = readonly [
 	underline: number,
@@ -259,6 +262,11 @@ export type VisioLetterLines = readonly [
 	strike: number,
 	strikeThickness: number,
 	overline: number,
+	turned: number,
+	middle: number,
+	left?: number,
+	baseline?: number,
+	cell?: number,
 ];
 /** A text field's span in plainText. Display text is evaluated where supported. */
 export interface VisioTextField {
@@ -339,6 +347,11 @@ export interface VisioText {
 	opacity?: number;
 	horizontalAlign: 'left' | 'center' | 'right' | 'justify';
 	verticalAlign: 'top' | 'middle' | 'bottom';
+	/**
+	 * TextDirection: the lines run from the top to the bottom of the box and follow each other from
+	 * its right to its left. `verticalAlign: 'top'` is at the right (`visioVerticalFrame`).
+	 */
+	vertical?: true;
 	/** Local text box transform (y-up), dimensions and margins in inches. */
 	transform: VisioMatrix;
 	width: number;

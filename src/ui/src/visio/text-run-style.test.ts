@@ -152,7 +152,7 @@ it('draws every line itself, by the numbers of the font', () => {
 			}),
 		]);
 	};
-	const letterLines = [0.1, 0.06, 0.25, 0.04, 0.9] as const;
+	const letterLines = [0.1, 0.06, 0.25, 0.04, 0.9, 0.25, 0.28] as const;
 	expect(lines({ letterLines, underline: true, strikethrough: true, overline: true })).toEqual([
 		['underline', 0.07, 0.06],
 		['overline', -0.93, 0.06],

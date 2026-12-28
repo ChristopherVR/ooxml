@@ -21,8 +21,7 @@ const LINES = new Map<string, VisioLetterLines>();
 for (const row of VISIO_LINE_MEASURES) {
 	const [numbers, names] = row.split(':') as [string, string];
 	const measures = numbers.split(' ').map((value) => Number(value) / 1000);
-	for (const name of names.split(','))
-		LINES.set(name, measures.slice(0, 5) as unknown as VisioLetterLines);
+	for (const name of names.split(',')) LINES.set(name, measures as unknown as VisioLetterLines);
 }
 
 /** What Visio 16 draws a font with that is not installed, whatever the drawing's default font. */
@@ -39,7 +38,7 @@ const EAST_ASIAN = /^(ms (p|ui )?gothic|yu gothic|malgun|n?simsun$|microsoft (ya
  * in the font of the run where it is a font for them. Else Hangul is in Malgun Gothic, and the
  * others are in the run's `Char.AsianFont`, a Chinese or Korean one for its ideographs only, or in the
  * font Windows picks. An Asian font that is not in the table counts as one that is not installed.
- * `lined` tells which runs get to know where their lines are.
+ * `lined` tells which runs get to know where their lines, or their letters in vertical text, are.
  */
 export function setFontMeasures(
 	runs: readonly VisioTextRun[],

@@ -7,9 +7,11 @@ import {
 	type VisioTextBlock,
 	type VisioTextRun,
 } from 'ooxml-core/visio';
+import { visioVerticalFrame } from 'ooxml-core/visio/ui';
 import { displayableBullet } from './bullet-glyph';
 import {
 	measureBrowserText,
+	measureVerticalText,
 	createTextLayoutBudget,
 	TextLayoutBudgetError,
 	type TextLayoutBudget,
@@ -55,19 +57,23 @@ export interface ParagraphLayout extends Omit<VisioTextBlock, 'lines'> {
 }
 /** {@link ParagraphLayout.rise} of a text, for an editor that shows it in one font. */
 export function mixedFontRise(text: VisioText): number {
-	if (!text.runs.some((run) => run.ascent !== undefined)) return 1;
+	if (text.vertical || !text.runs.some((run) => run.ascent !== undefined)) return 1;
 	try {
 		return layoutParagraphs(text).rise;
 	} catch {
 		return 1; // More text than is laid out: it is not painted either.
 	}
 }
-/** The lines of a text block as `layoutVisioText` breaks and places them, within a work budget. */
+/**
+ * The lines of a text block as `layoutVisioText` breaks and places them, within a work budget. Those of
+ * vertical text are placed in its turned box (`visioVerticalFrame`).
+ */
 export function layoutParagraphs(
-	text: VisioText,
-	measure: MeasureText = measureBrowserText,
+	source: VisioText,
+	measure: MeasureText = source.vertical ? measureVerticalText : measureBrowserText,
 	budget: TextLayoutBudget = createTextLayoutBudget(),
 ): ParagraphLayout {
+	const text = source.vertical ? visioVerticalFrame(source) : source;
 	const scope = budget.forShape();
 	const paragraphs = text.paragraphs ?? [];
 	if (![text.width, text.margins.left, text.margins.right].every(Number.isFinite))
@@ -92,6 +98,8 @@ export function layoutParagraphs(
 	}
 	const block = layoutVisioText(text, {
 		measure: (value, run) => scope.measure(value, run, measure),
+		// Unlike a horizontal line, a vertical one can be filled to its end.
+		...(text.vertical && { fits: (width, room) => width < room + 1e-4 }),
 		line: () => scope.reserveLine(),
 		fragment: () => scope.reserveFragment(),
 		bullet: displayableBullet,

@@ -11,6 +11,7 @@ import {
 	runFromLeft,
 	stretchedAt,
 } from './text-row';
+import { verticalPart, verticalPlace } from './vertical-row';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { layoutParagraphs, type ParagraphLayout, type PositionedLine } from './paragraph-layout';
 
@@ -70,7 +71,7 @@ export function renderText(
 		down = flip.y ? '0' : `${text.height}`;
 	group.setAttribute(
 		'transform',
-		`${matrix(text.transform)} translate(${across} ${down}) scale(${flip.x ? -1 : 1} ${flip.y ? 1 : -1})`,
+		`${matrix(text.transform)} translate(${across} ${down}) scale(${flip.x ? -1 : 1} ${flip.y ? 1 : -1})${text.vertical ? ` ${verticalPlace(text)}` : ''}`,
 	);
 	const behind = svgElement('g');
 	// Hidden and left out wherever `text` is (`task-pane.css`, `shapes-document.ts`).
@@ -121,8 +122,9 @@ export function renderText(
 	const y = layout.top;
 	if (text.backgroundColor) appendBackground(behind, text, layout);
 	for (const line of layout.lines) {
-		const parts = partsOf(line, budget);
-		const lineY = y + line.y;
+		const parts = partsOf(line, budget, text.vertical);
+		// The letters of vertical text are placed from the middle of their line.
+		const lineY = y + (text.vertical ? line.top + line.height / 2 : line.y);
 		// Only a left-aligned line keeps the spaces at its end, and Visio draws no line below those.
 		const edge = line.align === 'left' && line.direction === 'ltr' ? line.x + line.width : Infinity;
 		let [left, right] = lineEnds(line);
@@ -136,10 +138,15 @@ export function renderText(
 				left = Math.min(...parts.map((part) => part.x));
 				right = Math.max(...parts.map((part) => part.x + part.width));
 			}
-			const apart = parts.some((part) => part.scale !== 1 || part.rtl);
+			const apart = text.vertical || parts.some((part) => part.scale !== 1 || part.rtl);
 			if (apart) rows = undefined;
 			const lines = drawLetterLines(parts, text, letterLines, budget, lineY, edge);
 			for (const part of parts) {
+				if (text.vertical) {
+					const own = verticalPart(node, text, part, lineY, lines, part.last ? space : undefined);
+					content.push(...own);
+					continue;
+				}
 				if (apart) {
 					content.push(partElement(node, text, part, lineY, lines, part.last ? space : undefined));
 					continue;
@@ -189,13 +196,16 @@ export function renderText(
 			// A right-to-left paragraph has its bullet at the other side.
 			const rtl = line.direction === 'rtl';
 			const at = rtl ? right + gap : left - gap;
+			// It lies beside the middle of a vertical line as the letters after it do.
+			const beside = text.vertical ? (line.runs[0]?.letterLines?.[5] ?? 0.251) : 0;
+			const bulletY = lineY + beside * line.bullet.fontSize;
 			let place: SVGElement = behind;
 			if (fontScale) {
-				place = stretchedAt(at, lineY, fontScale);
+				place = stretchedAt(at, bulletY, fontScale);
 				behind.append(place);
 			} else {
 				bullet.setAttribute('x', String(at));
-				bullet.setAttribute('y', String(lineY));
+				bullet.setAttribute('y', String(bulletY));
 			}
 			if (rtl) bullet.setAttribute('text-anchor', 'end');
 			bullet.setAttribute('font-family', visioFontStack(line.bullet.fontFamily));

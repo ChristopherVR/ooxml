@@ -598,6 +598,7 @@ export class ViewerInlineText {
 		style.textAlign =
 			direction !== 'rtl' ? align : ({ left: 'right', right: 'left' }[align as string] ?? align);
 		this.input.dataset.verticalAlign = text?.verticalAlign ?? 'middle';
+		style.writingMode = text?.vertical ? 'vertical-rl' : '';
 	}
 	/** Cover the shape's drawn box and keep the text vertically placed as the shape aligns it. */
 	#layout(): void {
@@ -612,32 +613,37 @@ export class ViewerInlineText {
 		const rect = session.group?.getBoundingClientRect();
 		const width = Math.max(48, rect?.width ?? 160);
 		const height = Math.max(24, rect?.height ?? 48);
+		const left = (rect ? rect.left - box.left : 16) + this.viewport.scrollLeft;
+		const top = (rect ? rect.top - box.top : 16) + this.viewport.scrollTop;
 		const style = this.input.style;
-		style.left = `${(rect ? rect.left - box.left : 16) + this.viewport.scrollLeft}px`;
-		style.top = `${(rect ? rect.top - box.top : 16) + this.viewport.scrollTop}px`;
+		// The lines of vertical text follow each other from the right of the box to its left.
+		const vertical = !!style.writingMode;
+		style.left = `${left}px`;
+		style.top = `${top}px`;
 		style.width = `${width}px`;
+		style.height = `${height}px`;
+		style.padding = vertical ? '4px 0' : '';
+		style.overflowX = style.overflowY = '';
 		if (!this.autoSize) {
 			// Keep the shape's own frame and let longer text scroll inside it.
-			style.paddingTop = '0px';
-			style.height = `${height}px`;
-			style.overflowY = 'auto';
+			style[vertical ? 'overflowX' : 'overflowY'] = 'auto';
 			return;
 		}
-		style.overflowY = '';
 		// Measure the text alone (no padding, no height), then pad it to the shape's alignment.
-		style.paddingTop = '0px';
-		style.height = '0px';
-		const content = this.input.scrollHeight;
-		const free = Math.max(0, height - content);
-		style.height = `${Math.max(height, content)}px`;
+		const [size, room] = vertical ? (['width', width] as const) : (['height', height] as const);
+		style[size] = '0px';
+		const content = vertical ? this.input.scrollWidth : this.input.scrollHeight;
+		const free = Math.max(0, room - content);
+		style[size] = `${Math.max(room, content)}px`;
 		const align = this.input.dataset.verticalAlign;
-		style.paddingTop = `${align === 'top' ? 0 : align === 'bottom' ? free : free / 2}px`;
+		const before = align === 'top' ? 0 : align === 'bottom' ? free : free / 2;
+		style[vertical ? 'paddingRight' : 'paddingTop'] = `${before}px`;
 		// Text taller than the shape grows the frame the way the shape will: around its middle,
 		// or away from the edge the text is aligned to. A shape sized by its text takes that size
 		// when the edit is saved.
-		const extra = Math.max(0, content - height);
-		const shift = align === 'top' ? 0 : align === 'bottom' ? extra : extra / 2;
-		if (shift)
-			style.top = `${(rect ? rect.top - box.top : 16) + this.viewport.scrollTop - shift}px`;
+		const extra = Math.max(0, content - room);
+		const above = align === 'top' ? 0 : align === 'bottom' ? extra : extra / 2;
+		if (vertical) style.left = `${left - (extra - above)}px`;
+		else style.top = `${top - above}px`;
 	}
 }

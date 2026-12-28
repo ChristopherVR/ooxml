@@ -7,7 +7,7 @@ import type { VisioLetterLines, VisioShape, VisioText, VisioTextRun } from './mo
 export const eastAsian = (text: string): boolean =>
 	/[\u1100-\uffff]/.test(text) && [...text].some(isEastAsianChar);
 
-const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
+export const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
 const VARIATION = /\p{Variation_Selector}/u;
 /** Which of a run's shares a character counts with; a variation selector goes with its letter. */
@@ -97,19 +97,24 @@ export function letterLinePieces(run: VisioTextRun): { text: string; lines: Visi
 	}
 	return pieces;
 }
-const ARIAL_LINES: VisioLetterLines = [0.106, 0.073, 0.234, 0.05, 0.832];
+const ARIAL_LINES: VisioLetterLines = [0.106, 0.073, 0.234, 0.05, 0.832, 0.251, 0.276];
 
 const sameFace = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.fontFamily === b.fontFamily && a.bold === b.bold && a.italic === b.italic;
 
 /**
  * Whether how a text is drawn depends on more of its fonts than their advances: it mixes fonts, a
- * paragraph mark in another font than the text included, or it has raised or lowered characters or
- * lines at its letters.
+ * paragraph mark in another font than the text included, it has raised or lowered characters or
+ * lines at its letters, or it is vertical.
  */
-const needsMeasures = ({ runs }: VisioText): boolean =>
+const needsMeasures = ({ runs, vertical }: VisioText): boolean =>
 	runs.some(
-		(run) => run.position || hasLetterLine(run) || !sameFace(run, runs[0]!) || eastAsian(run.text),
+		(run) =>
+			vertical ||
+			run.position ||
+			hasLetterLine(run) ||
+			!sameFace(run, runs[0]!) ||
+			eastAsian(run.text),
 	);
 
 /**
@@ -121,7 +126,7 @@ export async function measureRunFonts(
 	sheets: readonly { shapes: readonly VisioShape[]; isBackground?: boolean }[],
 	check: () => void,
 ): Promise<boolean> {
-	const texts: { runs: VisioTextRun[]; renamed: boolean }[] = [];
+	const texts: { runs: VisioTextRun[]; renamed: boolean; vertical: boolean }[] = [];
 	for (const { shapes: top, isBackground } of sheets) {
 		const pending = [top];
 		for (let shapes = pending.pop(); shapes; shapes = pending.pop())
@@ -130,16 +135,21 @@ export async function measureRunFonts(
 				// The name of the page in front takes the place of this one (`background-fields.ts`).
 				const renamed =
 					!!isBackground && !!text.fields?.some(({ formula }) => PAGE_NAME.test(formula ?? ''));
-				if (renamed || needsMeasures(text)) texts.push({ runs: text.runs, renamed });
+				if (renamed || needsMeasures(text))
+					texts.push({ runs: text.runs, renamed, vertical: !!text.vertical });
 				if (children.length) pending.push(children);
 			}
 	}
 	if (!texts.length) return true;
 	const load = await loadModule(() => import('./font-measures')).catch(() => undefined);
 	if (!load) return false;
-	for (const { runs, renamed } of texts) {
+	for (const { runs, renamed, vertical } of texts) {
 		check();
-		load.setFontMeasures(runs, (text) => renamed || eastAsian(text), hasLetterLine);
+		load.setFontMeasures(
+			runs,
+			(text) => renamed || eastAsian(text),
+			vertical ? () => true : hasLetterLine,
+		);
 	}
 	return true;
 }
