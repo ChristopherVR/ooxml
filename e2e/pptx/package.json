@@ -7,7 +7,7 @@
 	"devDependencies": {
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
-		"fast-xml-parser": "^5.12.1",
+		"fast-xml-parser": "^5.12.2",
 		"jszip": "^3.10.2",
 		"pptx-viewer-core": "workspace:*",
 		"pptx-viewer-shared": "workspace:*"

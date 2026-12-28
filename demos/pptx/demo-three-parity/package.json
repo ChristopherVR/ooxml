@@ -8,15 +8,15 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"fast-xml-parser": "^5.12.1",
+		"fast-xml-parser": "^5.12.2",
 		"jszip": "^3.10.2",
 		"pptx-viewer-core": "workspace:*",
 		"pptx-viewer-shared": "workspace:*",
-		"three": "^0.187.0"
+		"three": "^0.188.0"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	}
 }

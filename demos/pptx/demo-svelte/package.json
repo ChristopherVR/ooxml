@@ -9,28 +9,28 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.109",
-		"@ai-sdk/svelte": "^5.0.204",
-		"@lucide/svelte": "^1.94.0",
-		"ai": "^7.1.14",
+		"@ai-sdk/openai-compatible": "^3.0.112",
+		"@ai-sdk/svelte": "^5.0.210",
+		"@lucide/svelte": "^1.96.0",
+		"ai": "^7.1.20",
 		"emf-converter": "5.1.2",
-		"fast-xml-parser": "^5.12.1",
+		"fast-xml-parser": "^5.12.2",
 		"jszip": "^3.10.2",
 		"ooxml-demo-onedrive": "workspace:*",
 		"pptx-svelte-viewer": "workspace:*",
 		"pptx-viewer-core": "workspace:*",
 		"pptx-viewer-locales": "workspace:*",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"y-webrtc": "^10.3.0",
 		"y-websocket": "^3.1.0",
 		"yjs": "^13.6.33"
 	},
 	"devDependencies": {
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^26.6.12",
 		"tailwindcss": "^4.3.5",
 		"typescript": "6.0.3",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	}
 }

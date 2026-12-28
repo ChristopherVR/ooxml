@@ -126,12 +126,12 @@
 		"pack": "bun run build && bun pm pack"
 	},
 	"dependencies": {
-		"dompurify": "^3.5.1",
-		"fast-xml-parser": "^5.12.1",
-		"html2canvas-pro": "^2.6.7",
+		"dompurify": "^3.5.2",
+		"fast-xml-parser": "^5.12.2",
+		"html2canvas-pro": "^2.6.9",
 		"jspdf": "^4.2.1",
 		"jszip": "^3.10.2",
-		"lucide": "^1.94.0",
+		"lucide": "^1.96.0",
 		"ooxml-core": "workspace:*",
 		"ooxml-ui": "workspace:*",
 		"opentype.js": "^2.0.2"
@@ -162,7 +162,7 @@
 		}
 	},
 	"optionalDependencies": {
-		"three": "^0.187.0",
+		"three": "^0.188.0",
 		"y-webrtc": "^10.3.0",
 		"y-websocket": "^3.1.0"
 	},

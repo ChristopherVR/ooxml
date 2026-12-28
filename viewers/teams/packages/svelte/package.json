@@ -58,7 +58,7 @@
 		"ooxml-ui": "*"
 	},
 	"devDependencies": {
-		"svelte": "^5.61.1"
+		"svelte": "^5.63.0"
 	},
 	"peerDependencies": {
 		"svelte": "^5.0.0"
