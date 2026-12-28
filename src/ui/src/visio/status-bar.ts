@@ -3,7 +3,8 @@ import { MAX_ZOOM, MIN_ZOOM } from './viewer-touch-math';
 /**
  * Visio's status bar on the shared `office-ui-status-bar`: Page n of m, the selection's Width,
  * Height and Angle, and the drawing language on the left; Presentation Mode and the shared zoom
- * slider on the right. Announcements go to a visually hidden live region; only errors show.
+ * slider on the right. Announcements go to a visually hidden live region; only errors show, and
+ * what is missing from a page too large to draw whole.
  */
 export function createStatusBar(doc: Document): HTMLElement {
 	const bar = doc.createElement('office-ui-status-bar');
@@ -22,6 +23,9 @@ export function createStatusBar(doc: Document): HTMLElement {
 	const text = doc.createElement('span');
 	text.dataset.status = '';
 	message.append(text);
+	const omitted = doc.createElement('div');
+	omitted.className = 'status-omitted';
+	omitted.setAttribute('role', 'status');
 	const footer = doc.createElement('slot');
 	footer.name = 'workspace-footer';
 	const zoom = doc.createElement('office-ui-zoom-slider');
@@ -48,6 +52,7 @@ export function createStatusBar(doc: Document): HTMLElement {
 		item('data-angle-status'),
 		item('data-language-status'),
 		message,
+		omitted,
 		footer,
 		presentation,
 		zoom,

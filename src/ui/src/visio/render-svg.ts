@@ -41,7 +41,7 @@ import {
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
-import { NO_FLIP, renderText, type TextFlip } from './render-text';
+import { NO_FLIP, renderText, TEXT_OMITTED, type TextFlip } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
 import { renderShadow, type ShadowContext } from './render-shadow';
@@ -108,14 +108,21 @@ interface RenderContext extends ShadowContext {
 	walls: WallBudget;
 	solids: number;
 }
-/** The most nodes of a page, and as many again for its solids: their depth never costs a flat shape. */
-export const MAX_NODES = 50_000;
+/**
+ * The most nodes of a page: 30,000 plain shapes, which take a group and a path each. The time to open
+ * a page, to zoom and to select grows with it.
+ */
+const MAX_NODES = 60_000;
+/** Said when a page has more nodes than are drawn: the shapes past them are missing. */
+const CONTENT_OMITTED =
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.';
+/** The warnings that shapes or their texts are missing from a drawn page, which its reader has to see. */
+export const omissionsOf = (warnings: readonly string[]): string[] =>
+	[CONTENT_OMITTED, TEXT_OMITTED].filter((omission) => warnings.includes(omission));
 /** Counts a node about to be drawn for a page; false, with a notice, where it has no room for it. */
 function admitNode(context: RenderContext): boolean {
 	if (++context.nodes <= MAX_NODES) return true;
-	context.warnings.add(
-		'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-	);
+	context.warnings.add(CONTENT_OMITTED);
 	return false;
 }
 const validatedDocuments = new WeakSet<VisioDocument>();

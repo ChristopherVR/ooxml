@@ -144,6 +144,10 @@ export const koText: Readonly<Record<string, string>> = {
 		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 편집에는 {limit}MB를 초과하는 메모리가 필요합니다.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'이 드로잉은 너무 커서 편집할 수 없습니다. 편집에서 추적할 수 있는 ShapeSheet 셀은 최대 {limit}개입니다.',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'그릴 수 있는 요소 수의 안전 한도를 초과하여 드로잉 내용의 일부가 생략되었습니다.',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'레이아웃 복잡성의 안전 한도를 초과하여 텍스트가 생략되었습니다.',
 	'It opens read-only.': '읽기 전용으로 열립니다.',
 	'Edit rejected': '편집이 거부됨',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

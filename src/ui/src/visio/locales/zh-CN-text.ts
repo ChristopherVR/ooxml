@@ -133,6 +133,10 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'此绘图太大，无法在此编辑：编辑需要超过 {limit} MB 内存。',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'此绘图太大，无法编辑：编辑最多跟踪 {limit} 个 ShapeSheet 单元格。',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'部分绘图内容已省略，因为它超出了安全的绘制元素数量限制。',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'部分文本已省略，因为它超出了安全的布局复杂度限制。',
 	'It opens read-only.': '它以只读方式打开。',
 	'Edit rejected': '编辑被拒绝',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

@@ -139,6 +139,10 @@ export const enText: Readonly<Record<string, string>> = {
 		'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'Some drawing content was omitted because it exceeds the safe rendering node limit.',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'Text was omitted because it exceeded the safe layout complexity limit.',
 	'It opens read-only.': 'It opens read-only.',
 	'Edit rejected': 'Edit rejected',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

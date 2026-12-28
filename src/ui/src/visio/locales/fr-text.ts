@@ -147,6 +147,10 @@ export const frText: Readonly<Record<string, string>> = {
 		'Ce dessin est trop volumineux pour être modifié ici : une modification nécessiterait plus de {limit} Mo de mémoire.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'Ce dessin est trop volumineux pour être modifié : une modification suit au plus {limit} cellules ShapeSheet.',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		"Une partie du contenu du dessin a été omise, car elle dépasse la limite sûre d'éléments dessinés.",
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'Du texte a été omis, car il dépasse la limite sûre de complexité de mise en page.',
 	'It opens read-only.': "Il s'ouvre en lecture seule.",
 	'Edit rejected': 'Modification refusée',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

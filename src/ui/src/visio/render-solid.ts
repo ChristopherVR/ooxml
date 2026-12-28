@@ -1,6 +1,9 @@
 import { closedOutline, visioFillOutline, type SolidRender } from 'ooxml-core/visio/ui';
 import { extrudePaths, extrusionPathData, shadeColor, type VisioShape } from 'ooxml-core/visio';
-import { MAX_NODES, svgElement } from './render-svg';
+import { svgElement } from './render-svg';
+
+/** The most paths of the solids of a page, beside its other nodes: their depth never costs a flat shape. */
+const MAX_SOLID_PATHS = 50_000;
 
 /** What the inner walls of the solids of a page may still cost (`extrusion-walls.ts`). */
 export type WallBudget = NonNullable<Parameters<typeof extrudePaths>[4]>;
@@ -56,7 +59,7 @@ export function renderSolid(
 		: undefined;
 	const sides = faces ? faces.sides.length + 1 : 0;
 	const count = (contour ? projectedPaths.length + sides : 0) + sides;
-	if (context.solids + count > MAX_NODES) {
+	if (context.solids + count > MAX_SOLID_PATHS) {
 		context.warnings.add(
 			'The depth or contour of some 3-D shapes was omitted because it exceeds the safe drawing limit.',
 		);

@@ -145,6 +145,10 @@ export const deText: Readonly<Record<string, string>> = {
 		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Eine Bearbeitung würde mehr als {limit} MB Arbeitsspeicher benötigen.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'Diese Zeichnung ist zu groß zum Bearbeiten: Eine Bearbeitung folgt höchstens {limit} ShapeSheet-Zellen.',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'Ein Teil des Zeichnungsinhalts wurde weggelassen, weil er die sichere Grenze für gezeichnete Elemente überschreitet.',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'Text wurde weggelassen, weil er die sichere Grenze für das Textlayout überschreitet.',
 	'It opens read-only.': 'Sie wird schreibgeschützt geöffnet.',
 	'Edit rejected': 'Bearbeitung abgelehnt',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
