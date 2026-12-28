@@ -6390,6 +6390,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       within 16 of 255) with `gradient-kinds-native.vsdx`, recorded from Visio 16 by
       `record-visio-gradient-kinds.ps1`; `src/ui/src/visio/gradient-kinds-native.test.ts` (SVG and PDF).
 
+- [x] **P3** The classic gradients of Visio (fill patterns 25 to 40) have the colors of Visio's page and PDF, no longer those of its
+      SVG export, and the reflections of see-through shapes and of text, which were right already, are held to a
+      recording. Evidence: `src/core/visio/gradient-area-native.test.ts` and `e2e/visio/half-transparent-native.spec.ts`
+      (45 cases within 10 of 255) with `half-transparent-native.vsdx`, recorded by `record-visio-half-transparent.ps1`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

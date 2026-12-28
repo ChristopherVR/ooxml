@@ -8,7 +8,11 @@ import {
 	loadSvgRegions,
 	pdfPictureResource,
 } from 'ooxml-core/pdf/write';
-import { assertViewableDocument, copySnapshotScene } from 'ooxml-core/visio/ui';
+import {
+	assertViewableDocument,
+	copySnapshotScene,
+	visioRenderedGradientStops,
+} from 'ooxml-core/visio/ui';
 import { centreGradient, outlineGradient } from './__fixtures__/pdfa-corpus';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 import { exportPageSvg } from './export-svg';
@@ -27,7 +31,11 @@ it('renders triangle regions through shared gradient stops and captures immutabl
 	const document = await parseVsdx(await zip.generateAsync({ type: 'uint8array' }));
 	const live = renderPage(document, document.pages[0]!);
 	expect(live.svg.querySelectorAll('pattern path')).toHaveLength(4);
-	expect(live.svg.querySelectorAll('linearGradient stop')).toHaveLength(8);
+	// The blend of two opaque colors is sampled once for all four.
+	expect(live.svg.querySelectorAll('linearGradient')).toHaveLength(5);
+	expect(live.svg.querySelectorAll('linearGradient stop')).toHaveLength(
+		visioRenderedGradientStops(document.pages[0]!.shapes[0]!.style.fillGradient!).length,
+	);
 	// The tile fills the box of the outline wherever that is: no turn about the origin of the page.
 	expect(live.svg.querySelector('pattern')!.hasAttribute('patternTransform')).toBe(false);
 	expect(live.svg.querySelectorAll('pattern path')[2]!.getAttribute('d')).toBe(
@@ -36,9 +44,11 @@ it('renders triangle regions through shared gradient stops and captures immutabl
 	const snapshot = createPrintSnapshot(document, { pageIndices: [0] });
 	const paint = document.pages[0]!.shapes[0]!.style.fillGradient!;
 	if (paint.type !== 'regions') throw new Error('Expected region fill.');
+	const [red] = visioRenderedGradientStops(paint);
 	paint.stops[0]!.color = '#00ff00';
-	expect(snapshot.pages[0]!.svg).toContain('#ff0000');
-	expect(snapshot.pages[0]!.svg).not.toContain('#00ff00');
+	const [green] = visioRenderedGradientStops(paint);
+	expect(snapshot.pages[0]!.svg).toContain(red!.color);
+	expect(snapshot.pages[0]!.svg).not.toContain(green!.color);
 	live.dispose();
 });
 

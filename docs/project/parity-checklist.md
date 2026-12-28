@@ -2509,11 +2509,6 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** The color of a layer cannot be changed. Shapes are painted in it
       (`src/core/visio/__fixtures__/layer-paint-native.md`).
 
-- [ ] **P3** The reflection of a half transparent shape is as
-      strong as that of an opaque one here and paler in Visio, which also reflects the text. A classic
-      gradient (fill patterns 25 to 40) follows Visio's SVG export, while its PNG export reaches the
-      background color sooner (`layer-paint-native.md`).
-
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
