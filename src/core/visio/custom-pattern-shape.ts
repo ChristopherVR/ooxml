@@ -30,10 +30,11 @@ export function drawPatterns(
 	fail: (cell: CustomPatternCell, limit: PatternLimit) => void,
 	/** Called when a pattern cannot be drawn just as Visio does. */
 	approximate: () => void,
+	solid?: PatternInks['solid'],
 ): void {
 	const { style } = shape;
 	const line: Ink = { color: style.lineColor, opacity: style.lineColorOpacity ?? 1 };
-	const inks: PatternInks = { black: line, pen: style.lineWidth, pageScale, approximate };
+	const inks: PatternInks = { black: line, pen: style.lineWidth, pageScale, approximate, solid };
 	/** Draws one kind of pattern, or leaves the shape as it is where there is too much to draw. */
 	const attempt = (cells: readonly CustomPatternCell[], draw: () => void) => {
 		const before = { ...budget };
@@ -72,6 +73,7 @@ export function drawPatterns(
 			pen: 0,
 			pageScale,
 			approximate,
+			solid,
 		};
 		const scale = source.flags & SCALED_FILL ? pageScale : 1;
 		return fillPatternPaints(source, boxes, scale, fill, budget);

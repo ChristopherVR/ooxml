@@ -2397,20 +2397,18 @@ installed Visio 16 build is used to check that saved files open without repair.
       outline is written more than once (a shape of several filled sections, or with a shadow, a glow or
       depth) can be too large (16 MB) for the SVG and PDF export.
 
-- [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
-      (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,
-      and a classic radial or rectangular gradient (fill patterns 31 to 40) inside one is
-      approximate, both with a notice; the glow of a fill pattern with gaps surrounds the whole
-      shape where Visio's follows the visible parts; repeats that carry a gradient of their own can show a
-      hairline between them; a shape with a 3-D rotation, or in a group with one, keeps the plain line and fill, and so
-      does one whose repeats would make its page too large to export, both with a notice;
-      stencil previews show the plain line and fill; a formula that chooses between several masters
-      is reported and not evaluated; a stretched pattern on a closed line starts with a mitred corner
-      where Visio's starts with a diagonal cut; at a sharp corner the repeats of a stretched or tiled
-      pattern can overlap in another order; a stretched pattern does not start again at an arc line
-      jump as Visio's does; with several shapes on the master's page, what lies outside the page is
-      not cut off; line ends on a line inside a pattern are not drawn; the lines of a hatch inside a
-      pattern lie further apart than Visio's. Patterns cannot be created, edited or picked in the editor.
+- [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16
+      (`custom-patterns-native.md`, `pattern-parts-native.md`), are drawn; what is left: a metafile or an object
+      inside a pattern is not drawn, with a notice; on a shape with a bevel Visio bevels each part of a custom line, and each
+      part of a fill where the shape is also turned, and here the line stays flat, with a notice, and the bevel of a turned
+      fill shows no gaps; pictures of a pattern do not take the light of a bevel; the glow of a fill
+      pattern with gaps surrounds the whole shape where Visio's follows the visible parts; repeats that carry a
+      gradient of their own can show a hairline between them; a shape whose repeats would make its page too large to
+      export keeps the plain line and fill, with a notice; stencil previews show the plain line and fill; a formula that
+      chooses between several masters is reported and not evaluated; at a sharp corner the repeats of a stretched or
+      tiled pattern can overlap in another order; a stretched pattern does not start again at an arc line
+      jump as Visio's does; along a `PolylineTo` row Visio draws no tiled pattern and runs a bent one past the
+      end of the line, which was seen but not understood. Patterns cannot be created, edited or picked in the editor.
 
 - [ ] **P3** In a Visio PDF, the glow of a line is round at flat and extended caps and runs on over
       dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:

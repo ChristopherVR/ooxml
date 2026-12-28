@@ -9,7 +9,8 @@ import { svgElement, uniqueId } from './render-svg';
 export const TONE_FILTER = 'visio-image-adjust';
 
 /** Brightness, contrast and gamma of a picture as colour transfers per channel. */
-function toneFilter(image: VisioImage): SVGFilterElement | undefined {
+/** The brightness, contrast and gamma of a picture as an SVG filter. */
+export function toneFilter(image: VisioImage): SVGFilterElement | undefined {
 	const tone = visioPictureTone(image);
 	if (!tone) return undefined;
 	const { slope, intercept, exponent } = tone;

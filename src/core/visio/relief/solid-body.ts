@@ -69,14 +69,17 @@ export function shrunk(outer: readonly Point2[], width: number): Shrink {
 /** The solid of a shape without line ends (`withoutLineEnds`); `turned` when its hatch turns with it. */
 export function bodyOf(shape: VisioShape, walls: WallBudget, turned = false): Body | undefined {
 	const { style, geometry } = shape;
-	const lined = style.linePattern !== 0 && style.lineWidth > 0;
+	const lined =
+		style.linePattern !== 0 &&
+		style.lineWidth > 0 &&
+		!geometry.some((section) => section.pattern?.line);
 	const strokes = geometry.filter((section) => section.stroke);
 	const filled = geometry.filter((section) => section.fill);
 	const pattern = filled.some((section) => section.pattern?.fill?.length);
 	if (!filled.length || (style.fill === 'none' && !pattern)) {
 		if (!lined || !strokes.length) return undefined;
 		// Whatever its dashes and strands, a line alone is one solid.
-		const paths = strokes.flatMap((section) => flat(section.path));
+		const paths = strokes.flatMap((section) => flat(section.pattern?.path ?? section.path));
 		const area = strokeArea(paths, style.lineWidth);
 		const [fill, opacity] = [style.lineColor, style.lineOpacity];
 		return area && { area, fill, opacity, plain: !style.lineGradient, stroke: true };

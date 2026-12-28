@@ -209,7 +209,10 @@ export function childScene(
 	return { unit, lamps: lampsOf(world), projection: ownProjection(shape, unit, world) };
 }
 /** How a turned group flattens its own plane, as a matrix; with a perspective, as near its centre. */
-export function planeMatrix({ width, height }: VisioShape, { projection }: Scene): VisioMatrix {
+export function planeMatrix(
+	{ width, height }: Pick<VisioShape, 'width' | 'height'>,
+	{ projection }: Pick<Scene, 'projection'>,
+): VisioMatrix {
 	const [x, y, step] = [width / 2, height / 2, 1e-3];
 	const at = projection.point(x, y);
 	const right = projection.point(x + step, y);

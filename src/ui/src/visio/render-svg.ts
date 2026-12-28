@@ -27,6 +27,7 @@ import {
 	drawingOrder,
 	solidRender,
 	type Scene,
+	readVisioTransform,
 	spentSoFar,
 	type SolidBudget,
 	visioCompoundBudget,
@@ -47,7 +48,7 @@ import {
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { NO_FLIP, renderText, TEXT_OMITTED, type TextFlip } from './render-text';
 import { outlinePath, strandsPath, thinLine } from './render-outline';
-import { drawFillPattern, drawPattern, markPath, takePointer } from './render-pattern';
+import { clipBevel, drawFillPattern, drawPattern, markPath, takePointer } from './render-pattern';
 import { castsText, renderShadow } from './render-shadow';
 import type { ShadowContext } from './render-shadow-parts';
 import { applyFilter, renderShapeEffects } from './render-effects';
@@ -393,12 +394,14 @@ function drawOwn(
 	const paths: SVGPathElement[] = [],
 		outlines: SVGPathElement[] = [],
 		/** The area and the outlines themselves, without what is drawn along them. */
-		bases: SVGPathElement[] = [];
+		bases: SVGPathElement[] = [],
+		/** The repeats of a custom line and of its ends, which lie over a solid. */
+		custom = new Set<SVGPathElement>();
 	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
 	const pathData = (geometry: VisioShape['geometry'][number], index: number) =>
-		(solid && projectPathData(geometry.path, solid.projection)) ||
+		(solid && projectPathData(geometry.pattern?.path ?? geometry.path, solid.projection)) ||
 		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
 	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
 	// The area is painted first and every section keeps its own stroke, on top of all fills.
@@ -427,7 +430,7 @@ function drawOwn(
 		// Not an outline to mark a selection on: it also runs where the shape has no line.
 		if (context.interactive) area.dataset.geometry = 'area';
 		if (patternFill) {
-			const drawn = drawFillPattern(area, patternFill, outline, style, context, world);
+			const drawn = drawFillPattern(area, patternFill, outline, style, context, world, solid);
 			context.nodes += drawn.paths.length;
 			group.append(...drawn.paths);
 			paths.push(...drawn.paths);
@@ -477,7 +480,8 @@ function drawOwn(
 			stroked && !geometry.pattern?.line
 				? strandsPath(path, lineStyle, stroke, context)
 				: undefined;
-		const drawn = drawPattern(path, geometry, context, world, strands);
+		const drawn = drawPattern(path, geometry, context, world, strands, solid);
+		for (const node of drawn.repeats) custom.add(node);
 		if (strands && context.zoomed) drawn.paths.push(thinLine(path, lineStyle, stroke));
 		drawn.paths.push(...apart);
 		context.nodes += drawn.paths.length - 1;
@@ -502,6 +506,7 @@ function drawOwn(
 	}
 	if (relief?.hidden) {
 		for (const path of paths) {
+			if (custom.has(path)) continue;
 			// The parts of the solid show the shape; the path stays for the pointer, and a copy for its marks.
 			path.setAttribute('visibility', 'hidden');
 			for (const side of ['start', 'end']) path.removeAttribute(`marker-${side}`);
@@ -517,10 +522,14 @@ function drawOwn(
 	const layers = relief && drawLayers(relief, fill, stroke, context);
 	if (layers) {
 		layers.dataset.bevelType = String(style.bevel?.type ?? 0);
-		group.append(layers);
+		if (patternFill && !solid) clipBevel(layers, patternFill, relief?.matrix, context);
+		group.append(layers, ...custom);
 	}
 	if (relief?.matrix)
-		for (const path of paths) path.setAttribute('transform', matrix(relief.matrix));
+		for (const path of paths) {
+			const own = readVisioTransform(path.getAttribute('transform'));
+			path.setAttribute('transform', matrix(composeVisioTransform(relief.matrix, own)));
+		}
 	if (relief?.body) {
 		if (relief.away) over = relief.body;
 		else group.insertBefore(relief.body, paths[0] ?? null);

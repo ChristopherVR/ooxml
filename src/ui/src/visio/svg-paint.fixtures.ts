@@ -60,6 +60,17 @@ export function paintedAt(svg: Element, group: Element, x: number, y: number): R
 		const inverse = invertVisioTransform(placedIn(svg, node));
 		if (!inverse) continue;
 		const [px, py] = moved(inverse, x, y);
+		const clip = node.localName === 'path' && node.getAttribute('clip-path');
+		if (clip) {
+			const area = node.ownerDocument.createElementNS(node.namespaceURI, 'path');
+			area.setAttribute(
+				'd',
+				svg.closest('svg')!.querySelector(clip.slice(4, -1))!.firstElementChild!.getAttribute('d')!,
+			);
+			area.setAttribute('fill', '#000');
+			area.setAttribute('fill-rule', 'evenodd');
+			if (!covers(area, px, py)) continue;
+		}
 		const number = (name: string) => Number(node.getAttribute(name) ?? 0);
 		if (node.localName === 'image') {
 			const picture = decoded(node.getAttribute('href')!)!;

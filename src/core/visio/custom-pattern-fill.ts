@@ -2,7 +2,8 @@ import type { VisioPatternPaint, VisioShape } from './model';
 import { parsePath } from '../geometry/absolute-svg-path';
 import { PatternLimit, spend, type PatternBudget } from './custom-pattern-budget';
 import { boxOf, NO_BOX, type Box, type Placement } from './custom-pattern-outline';
-import { patternPaints, type PatternInks } from './custom-pattern-paint';
+import { patternPaints, picturePaints, type PatternInks } from './custom-pattern-paint';
+import { MAX_FITTED } from './custom-pattern-gradient';
 import type { PatternSource } from './custom-pattern-source';
 
 /** How a fill pattern covers the shape: the PatternFlags of its master. */
@@ -39,7 +40,8 @@ export function sectionBoxes(shape: VisioShape, budget: PatternBudget): SectionB
  * the repeats start at the lower left of the box around all sections the shape shows, filled or not, and
  * turn and flip with the shape; a centred pattern is drawn once in the middle of that box; a stretched
  * one once, just large enough to cover it without losing its proportions. Repeats are not cut at their
- * own region, so a pen on its edge is drawn whole.
+ * own region, so a pen on its edge is drawn whole; but none starts left of or below the box, whatever
+ * would reach into it. A picture covers the whole region, and nothing else of the master is painted.
  */
 export function fillPatternPaints(
 	source: PatternSource,
@@ -48,7 +50,7 @@ export function fillPatternPaints(
 	inks: PatternInks,
 	budget: PatternBudget,
 ): VisioPatternPaint[] {
-	const { width, height, flags } = source;
+	const { width, height, flags, picture } = source;
 	const [w, h] = [width * scale, height * scale];
 	const [left, bottom, right, top] = boxes.all;
 	const box = boxes.filled;
@@ -57,7 +59,23 @@ export function fillPatternPaints(
 		const size =
 			flags & STRETCH ? Math.max((right - left) / width, (top - bottom) / height) : scale;
 		const [x, y] = [(left + right - width * size) / 2, (bottom + top - height * size) / 2];
-		return patternPaints(source, [{ matrix: [size, 0, 0, size, x, y] }], inks, budget);
+		const matrix = [size, 0, 0, size, x, y] as const;
+		if (picture) return picturePaints(picture, matrix, [width, height], budget);
+		return patternPaints(source, [{ matrix }], inks, budget);
+	}
+	if (picture) {
+		const repeats = [Math.ceil((box[2] - left) / w), Math.ceil((box[3] - bottom) / h)] as const;
+		// The painter repeats it, but a page of specks is slow to draw.
+		if (!(repeats[0] * repeats[1] <= budget.nodes)) throw new PatternLimit();
+		if (inks.solid?.apart && repeats[0] * repeats[1] <= MAX_FITTED)
+			return Array.from({ length: repeats[0] * repeats[1] }, (_, at) => {
+				const [i, j] = [at % repeats[0], Math.floor(at / repeats[0])];
+				const matrix = [scale, 0, 0, scale, left + i * w, bottom + j * h] as const;
+				return picturePaints(picture, matrix, [width, height], budget, [1, 1], 0.008 / scale);
+			}).flat();
+		if (inks.solid?.apart) inks.approximate();
+		const matrix = [scale, 0, 0, scale, left, bottom] as const;
+		return picturePaints(picture, matrix, [width, height], budget, repeats);
 	}
 	if (!source.items.length) return [];
 	// How far one repeat reaches, pens included.
@@ -78,7 +96,8 @@ export function fillPatternPaints(
 			reach[3] = Math.max(reach[3], Math.max(...y) * scale + pen);
 		}
 	}
-	const first = (low: number, high: number, step: number) => Math.ceil((low - high) / step + 1e-9);
+	const first = (low: number, high: number, step: number) =>
+		Math.max(0, Math.ceil((low - high) / step + 1e-9));
 	const last = (high: number, low: number, step: number) => Math.floor((high - low) / step - 1e-9);
 	const [i0, i1] = [first(box[0] - left, reach[2], w), last(box[2] - left, reach[0], w)];
 	const [j0, j1] = [first(box[1] - bottom, reach[3], h), last(box[3] - bottom, reach[1], h)];

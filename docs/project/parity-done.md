@@ -6539,6 +6539,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       recorded from Visio 16 by `record-visio-solids.ps1` (80 shapes, 6 by 6 places each: 1 of 255 off on average, 6
       in the worst shape); `src/core/visio/relief/solid-parts.test.ts`, `converge.test.ts`.
 
+- [x] **P2** Custom patterns of Visio with pictures, round gradients and arrowheads, and on shapes in 3-D. The picture of a
+      pattern is drawn where and as large as in Visio 16, in fills, tiled lines and line ends (before: left out);
+      the round gradients 36 to 40 repeat as discs with gaps between them (before: one gradient in each repeat); lines with
+      arrowheads inside a pattern are cut back for them without a head; no repeat of a fill starts before the box of
+      the shape; and custom fills, lines and ends turn with a shape in 3-D and converge with its perspective (before: a
+      plain fill and line). The gradients 31 to 35 and the distance of a hatch were right already: Visio's hatch has a line
+      every 8 pixels of an export, which is ours at 96 pixels to an inch. The start of a closed stretched line is a defect
+      in Visio and is not copied. Evidence: `custom-patterns-native.test.ts` (35 shapes: every even place within 24 of
+      255, 6 on average), `pattern-parts-native.test.ts` in `ooxml-ui` and `e2e/visio/solids-native.spec.ts` with
+      `pattern-parts-native.vsdx`, recorded by `record-visio-pattern-parts.ps1`; limits in `custom-pattern-limits.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

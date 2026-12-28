@@ -65,7 +65,10 @@ export function visioOutlineSvgBytes(
 		for (const stop of gradient.stops) stops += 256 + stop.color.length * 6;
 		bytes += instances * (1024 + stops) + sampled * (256 + 7 * 6);
 	}
-	if (style.fillPattern) bytes += 1536 + 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3);
+	// A picture of a custom pattern is written once (`visioPatternShapes`).
+	if (style.fillPattern)
+		bytes +=
+			1536 + (style.fillPattern.place ? 0 : 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3));
 	return bytes;
 }
 

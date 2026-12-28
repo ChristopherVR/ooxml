@@ -310,7 +310,15 @@ export function assertViewableDocument(model: VisioDocument): void {
 				!/^#[0-9a-f]{6}$/i.test(shape.style.fillBackgroundColor))
 		)
 			throw new Error('The scene has an invalid source fill background color.');
-		if (shape.style.fillPattern) {
+		const picture = shape.style.fillPattern?.place;
+		if (picture) {
+			// Its pixels are checked with those of the pictures of the page (`visioPatternShapes`).
+			const { width, height } = shape.style.fillPattern!;
+			finite(width, 'pattern picture width', Number.MIN_VALUE);
+			finite(height, 'pattern picture height', Number.MIN_VALUE);
+			if (picture.length !== 6) throw new Error('The scene has an invalid pattern picture.');
+			for (const value of picture) finite(value, 'pattern picture position');
+		} else if (shape.style.fillPattern) {
 			const tile = shape.style.fillPattern;
 			finite(tile.width, 'fill pattern width', 1 / 12, 1 / 12);
 			finite(tile.height, 'fill pattern height', 1 / 12, 1 / 12);

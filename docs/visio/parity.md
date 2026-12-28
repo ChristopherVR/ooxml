@@ -3091,6 +3091,15 @@ drawing that has such a shape.
 - Of the recorded shapes the mean difference is 1 of 255, and 6 in the worst. What still differs is in the
   [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
+## What custom patterns can hold, measured on Visio 16, 2026-12-29
+
+Measured on Visio 16 PNG exports of a generated drawing (`__fixtures__/pattern-parts-native.*`, recorded by
+`record-visio-pattern-parts.ps1`). A picture inside a pattern is painted alone: over the whole region in a fill, at its
+own size in a tiled line or a line end, and not at all in a line pattern that bends or stretches. Round gradients repeat
+as discs with gaps. Lines with arrowheads are cut back but have no head. Custom fills, lines and line ends are projected
+with a shape in 3-D (`custom-pattern-picture.ts`, `custom-pattern-gradient.ts`, `custom-pattern-cut.ts`,
+`render-pattern.ts`). A metafile inside a pattern and the bevel of a custom line are not drawn, both with a notice.
+
 ## Capability inventory
 
 Full Microsoft Visio parity is a target, not a current claim. Snapshot: first written 2026-10-09 and updated through 2026-10-28 (Stencils and callouts 2026-10-15, Editing and history 2026-10-28; Collaboration and comments re-verified 2026-10-22). Rows not named were not re-checked after 2026-10-09.

@@ -1,5 +1,7 @@
 import { VisioGradientStopCounter, visioRenderedGradientStopCount } from './native-gradient-stops';
-import type { VisioFillGradient, VisioPage, VisioPatternUse } from './model';
+import { isDrawnMetafile } from './metafile-drawing';
+import type { VisioFillGradient, VisioPage, VisioPatternUse, VisioShape } from './model';
+import { visioPatternShapes } from './pattern-shapes';
 import { VISIO_MAX_GEOMETRY, VISIO_MAX_SHAPES } from './scene-limits';
 
 export const LIMITS = ['work', 'paints', 'stops', 'characters'] as const;
@@ -18,6 +20,9 @@ const SCENE = {
 	geometry: VISIO_MAX_GEOMETRY,
 	characters: 16_000_000,
 	stops: 100_000,
+	pixels: 64_000_000,
+	drawnPixels: 256_000_000,
+	pictureBytes: 64 * 1024 * 1024,
 };
 
 /** The most one shape may take: more would be slow to draw. `work` also counts samples of its lines. */
@@ -52,12 +57,32 @@ export function patternsFitScene(
 		geometry = shapes,
 		characters = usedBy(pages, 'characters'),
 		stops = usedBy(pages, 'stops');
+	let pixels = 0,
+		drawnPixels = 0,
+		pictureBytes = 0,
+		pictured = false;
+	const pictures = new Set<Uint8Array>();
+	const addPicture = ({ image }: VisioShape) => {
+		if (!image) return;
+		const own = isDrawnMetafile(image) ? 0 : image.pixelWidth * image.pixelHeight;
+		drawnPixels += own;
+		if (pictures.has(image.bytes)) return;
+		pictures.add(image.bytes);
+		pixels += own;
+		pictureBytes += image.bytes.byteLength;
+	};
 	const counter = new VisioGradientStopCounter();
 	const stack = pages.flatMap((page) => page.shapes);
 	while (stack.length) {
 		const shape = stack.pop()!;
 		shapes++;
 		geometry += shape.geometry.length;
+		addPicture(shape);
+		for (const paint of visioPatternShapes(shape))
+			if (paint.image) {
+				pictured = true;
+				addPicture(paint);
+			}
 		for (const { path } of shape.geometry) characters += path.length;
 		for (const gradient of [shape.style.fillGradient, shape.style.lineGradient])
 			if (gradient)
@@ -68,7 +93,11 @@ export function patternsFitScene(
 		shapes <= Math.min(maxShapes, SCENE.shapes) &&
 		geometry <= SCENE.geometry &&
 		characters <= SCENE.characters &&
-		stops <= SCENE.stops
+		stops <= SCENE.stops &&
+		(!pictured ||
+			(pixels <= SCENE.pixels &&
+				drawnPixels <= SCENE.drawnPixels &&
+				pictureBytes <= SCENE.pictureBytes))
 	);
 }
 

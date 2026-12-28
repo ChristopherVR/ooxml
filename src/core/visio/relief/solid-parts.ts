@@ -91,7 +91,11 @@ export function solidParts(
 		const body = bodyOf(own, budget.walls, !!projection);
 		if (body) return drawBody({ ...view, shape: own }, body, parts, index > 0);
 		// A line has a solid unless it has too many pieces.
-		if (style.fill === 'none' && style.linePattern && own.geometry.some(({ stroke }) => stroke))
+		if (
+			style.fill === 'none' &&
+			style.linePattern &&
+			own.geometry.some((g) => g.stroke && !g.pattern?.line)
+		)
 			budget.short = true;
 		return false;
 	});
