@@ -31,6 +31,11 @@ const BYTES_PER_CELL = 1200;
  */
 const CELLS_PER_MS = 40;
 /**
+ * A host that gives an edit gigabytes may follow a cell for each 6,400 bytes, however long that
+ * takes: it was always allowed to, and the deadline still ends an edit that takes too long.
+ */
+const LARGE_BUDGET_BYTES_PER_CELL = 6400;
+/**
  * The ShapeSheet cells an edit indexes at most (`maxCells` of its dependency index). The index
  * keeps an entry of about 400 bytes for each cell with a formula, and for the others only those of
  * the shapes an edit reaches (`edit-cell-index.ts`), so the XML of the cells is what costs memory.
@@ -188,6 +193,7 @@ export function editSizeRefusal(
 ): string | undefined {
 	const maxCells = Math.max(
 		EDIT_MIN_CELLS,
+		Math.floor(limit / LARGE_BUDGET_BYTES_PER_CELL),
 		Math.min(editMaxCells(limit), runtimeMs * CELLS_PER_MS),
 	);
 	if (cells > maxCells)

@@ -117,6 +117,9 @@ describe('memory budget of a read or an edit', () => {
 		// A host that gives an edit more time and memory may follow more.
 		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB)).toMatch(/400000/);
 		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB, 60_000)).toBeUndefined();
+		// Beyond 2.4 GiB the memory alone allows more, as it did before edits were bound by time.
+		expect(editSizeRefusal(1, 671_088, 4096 * MiB)).toBeUndefined();
+		expect(editSizeRefusal(1, 671_089, 4096 * MiB)).toMatch(/more than the 671088 an edit/);
 	});
 
 	it('counts the parsed form of each different formula, and what every cell reads', () => {
