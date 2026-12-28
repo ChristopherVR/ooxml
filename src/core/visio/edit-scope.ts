@@ -181,13 +181,17 @@ export async function assertGeometryPackageScope(
 	const deletingSet = new Set(deleting.map((target) => `${target.pageId}\0${target.shapeId}`));
 	const rootPageIds = [...roots.keys()];
 	let query: ReturnType<typeof createVisioDependencyQuery> | undefined;
+	/** The sheets an edited cell reaches, once a first question needed the index. */
+	let reached: ReadonlySet<string> | undefined;
 	const hasMasterInstances = [...roots.values()].some(hasMasterShape);
 	const dependencyCache = new Map<string, boolean>();
 	const depends = (pageId: string, shapeId: string, cell: string) => {
+		if (reached && !reached.has(`${pageId}\0${shapeId}`)) return false;
 		const key = `${pageId}\0${shapeId}\0${cell.toLowerCase()}`;
 		let result = dependencyCache.get(key);
 		if (result === undefined) {
 			query ??= createVisioDependencyQuery(roots, { check, groupResizeShapes });
+			reached ??= query.readingSheets(changed);
 			result = query({ pageId, shapeId, cell }, changed);
 			dependencyCache.set(key, result);
 		}
@@ -364,7 +368,12 @@ export async function assertGeometryPackageScope(
 		analysis: ReturnType<typeof analyzeVisioFormula> | null;
 		error?: string;
 	}
-	const styleEntriesCache = new Map<string, StyleEntry[]>();
+	interface StyleEntries {
+		all: readonly StyleEntry[];
+		/** They read cells of their own shape only, so a shape no edit reaches takes no look at them. */
+		local: boolean;
+	}
+	const styleEntriesCache = new Map<string, StyleEntries>();
 	interface StyleNodeAnalysis {
 		analysis: ReturnType<typeof analyzeVisioFormula> | null;
 		error?: string;
@@ -392,7 +401,7 @@ export async function assertGeometryPackageScope(
 			return entry;
 		}
 	};
-	const relevantInherited = (id: string, category: string): StyleEntry[] => {
+	const relevantInherited = (id: string, category: string): StyleEntries => {
 		const cacheKey = `${category}:${id}`;
 		const cached = styleEntriesCache.get(cacheKey);
 		if (cached) return cached;
@@ -415,8 +424,17 @@ export async function assertGeometryPackageScope(
 				});
 			}
 		}
-		styleEntriesCache.set(cacheKey, entries);
-		return entries;
+		const result: StyleEntries = {
+			all: entries,
+			local: entries.every(
+				({ analysis, error }) =>
+					error === undefined &&
+					!analysis?.dynamic &&
+					!analysis?.references.some((ref) => ref.shapeId !== undefined),
+			),
+		};
+		styleEntriesCache.set(cacheKey, result);
+		return result;
 	};
 	const defaultStyleByCategory = new Map<string, string | undefined>();
 	for (const category of ['FillStyle', 'LineStyle', 'TextStyle']) {
@@ -469,8 +487,8 @@ export async function assertGeometryPackageScope(
 				const styleId = attribute(shape, category) ?? defaultStyleByCategory.get(category);
 				if (styleId === undefined) continue;
 				const entries = relevantInherited(styleId, category);
-				if (!entries.length) continue;
-				for (const entry of entries) {
+				if (entries.local && reached && !reached.has(`${pageId}\0${shapeId}`)) continue;
+				for (const entry of entries.all) {
 					const override = local.get(entry.name);
 					if (override && attribute(override, 'F') !== 'Inh') continue;
 					// The page graph supplies defaults only for truly absent effective cells.

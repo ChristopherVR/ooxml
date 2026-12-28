@@ -1003,7 +1003,15 @@ async function runTransaction(
 		if (await measuresOwnText(root, target.shapeId, masterTemplate(pkg), check))
 			clock.textSizes.push({ pageId: target.pageId, shapeId: target.shapeId });
 	};
-	for (const command of deleteOnly ? [] : commands) {
+	/** A resize of a drawn group by a handle: it writes to its members. */
+	const resizesGroup = (command: VisioEdit): command is VisioGeometryEdit => {
+		if (command.type !== 'resize-shape' || !command.anchor) return false;
+		const root = roots.get(command.pageId);
+		const target = root && topShape(root, command.shapeId);
+		return attribute(target, 'Type') === 'Group' && !target?.hasAttribute('Master');
+	};
+	const provenResizes = new Set<VisioEdit>();
+	for (const [index, command] of (deleteOnly ? [] : commands).entries()) {
 		check();
 		if (isVisioValidationEdit(command)) continue; // Its own transaction, above.
 		const path = pages.get(command.pageId);
@@ -1228,11 +1236,13 @@ async function runTransaction(
 			!isVisioDocumentMasterEdit(command)
 		) {
 			// A group may have been created or pasted earlier in this transaction. Its member
-			// writes were not visible to the initial package proof; check the current tree too.
-			if (command.type === 'resize-shape' && command.anchor) {
-				const target = topShape(root, command.shapeId);
-				if (attribute(target, 'Type') === 'Group' && !target?.hasAttribute('Master'))
-					await assertGeometryPackageScope(pkg, pagePaths, [command], check, roots);
+			// writes were not visible to the initial package proof; check the current tree too. The proof
+			// reads the whole drawing, so group resizes that follow each other are proven as one.
+			if (!provenResizes.has(command) && resizesGroup(command)) {
+				const end = commands.findIndex((later, at) => at > index && !resizesGroup(later));
+				const run = commands.slice(index, end < 0 ? undefined : end).filter(resizesGroup);
+				for (const resize of run) provenResizes.add(resize);
+				await assertGeometryPackageScope(pkg, pagePaths, run, check, roots);
 			}
 			const mayBlock =
 				command.type === 'move-shape' ||

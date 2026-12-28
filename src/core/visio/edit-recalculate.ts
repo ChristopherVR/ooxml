@@ -264,17 +264,39 @@ export function visioCellDependsOn(
 	return createVisioDependencyQuery(roots, options)(source, targets);
 }
 
+/** Whether a cell can be proven to read one of the targets, on an index that is built once. */
+export interface VisioDependencyQuery {
+	(source: VisioCellKey, targets: readonly VisioCellKey[]): boolean;
+	/**
+	 * The sheets (`pageId\0shapeId`) with a target or a cell that may read one: the answer for a
+	 * cell of any other sheet is no.
+	 */
+	readingSheets(targets: readonly VisioCellKey[]): ReadonlySet<string>;
+}
+
 /** Reuse a bounded index for package admission instead of rebuilding it per reference. */
 export function createVisioDependencyQuery(
 	roots: ReadonlyMap<string, Element>,
 	options: VisioRecalculationOptions = {},
 	replaced = false,
-): (source: VisioCellKey, targets: readonly VisioCellKey[]) => boolean {
+): VisioDependencyQuery {
 	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const maxSteps = bound(options.maxSteps, 100_000);
 	let lastTargets: readonly VisioCellKey[] | undefined;
 	let lastWanted: Set<string> | undefined;
-	return (source, targets) => {
+	const readingSheets = (targets: readonly VisioCellKey[]): ReadonlySet<string> => {
+		const readers = cells.readers();
+		const reached = new Set(targets.map(key));
+		const sheets = new Set<string>();
+		// A set visits what is added to it while it is walked.
+		for (const id of reached) {
+			options.check?.();
+			sheets.add(id.slice(0, id.lastIndexOf('\0')));
+			for (const reader of readers(id)) reached.add(reader);
+		}
+		return sheets;
+	};
+	const depends = (source: VisioCellKey, targets: readonly VisioCellKey[]): boolean => {
 		options.check?.();
 		const startId = key(source);
 		const startItem = cells.get(startId);
@@ -321,4 +343,5 @@ export function createVisioDependencyQuery(
 		}
 		return found;
 	};
+	return Object.assign(depends, { readingSheets });
 }
