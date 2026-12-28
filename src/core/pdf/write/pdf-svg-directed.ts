@@ -126,8 +126,9 @@ function lineParts(row: Element, spans: readonly Element[], writer: Writer): Par
 		return { span, text, at, shift, symbol };
 	});
 	const own = inherited(row, 'direction') === 'rtl' ? 'rtl' : 'ltr';
-	if (own === 'ltr' && !needsBidi(line)) return undefined;
-	const plain = row.getAttribute('unicode-bidi') === 'plaintext';
+	const bidi = row.getAttribute('unicode-bidi');
+	if (own === 'ltr' && (bidi === 'bidi-override' || !needsBidi(line))) return undefined;
+	const plain = bidi === 'plaintext';
 	const levels = bidiLevels(line, (plain && firstStrongDirection(line)) || own);
 	const forms = lineForms(line);
 	return visualPieces(sources, levels)

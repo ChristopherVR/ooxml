@@ -112,9 +112,8 @@ it('applies font color, strike, bullets, indent and justify through the ribbon a
 	expect(ui.shape().text.runs[0]).toMatchObject({ strikethrough: true, underline: true });
 	expect(ui.button('strikethrough').getAttribute('pressed')).toBe('true');
 	const svg = renderText(ui.shape().text, new Set());
-	expect(svg.querySelector('tspan tspan')!.getAttribute('text-decoration')).toBe(
-		'underline line-through',
-	);
+	const kinds = [...svg.querySelectorAll('.letter-lines rect')].map((line) => line.classList[0]);
+	expect(new Set(kinds)).toEqual(new Set(['underline', 'strikethrough']));
 	expect(ui.button('indent-decrease').disabled).toBe(true);
 	ui.press('indent-increase');
 	await ui.done();

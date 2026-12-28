@@ -1,7 +1,7 @@
 import { isEastAsianChar } from '../text/east-asian';
 import { PAGE_NAME } from './background-fields';
 import { loadModule } from './load-module';
-import type { VisioShape, VisioText, VisioTextRun } from './model';
+import type { VisioLetterLines, VisioShape, VisioText, VisioTextRun } from './model';
 
 /** Whether a text has Chinese, Japanese or Korean characters. */
 export const eastAsian = (text: string): boolean =>
@@ -65,15 +65,52 @@ export function laidOutPieces(run: VisioTextRun): VisioTextRun[] {
 	return pieces;
 }
 
+/** Whether a run has a line under, over or through its letters. */
+export const hasLetterLine = (run: VisioTextRun): boolean =>
+	!!(
+		run.underline ||
+		run.doubleUnderline ||
+		run.overline ||
+		run.strikethrough ||
+		run.doubleStrikethrough
+	);
+
+/**
+ * The parts of a run whose letters have their lines at different places, with those places. They are
+ * those of Arial where the font is not known.
+ */
+export function letterLinePieces(run: VisioTextRun): { text: string; lines: VisioLetterLines }[] {
+	const own = run.letterLines ?? ARIAL_LINES;
+	if (!run.hanLines) return [{ text: run.text, lines: own }];
+	const pieces: { text: string; lines: VisioLetterLines }[] = [];
+	for (const char of run.text) {
+		const last = pieces.at(-1);
+		const lines = {
+			ascent: own,
+			hanAscent: run.hanLines,
+			kanaAscent: run.kanaLines,
+			hangulAscent: run.hangulLines,
+			none: last?.lines,
+		}[shareOf(char) ?? 'none'];
+		if (last && (!lines || lines === last.lines)) last.text += char;
+		else pieces.push({ text: char, lines: lines ?? own });
+	}
+	return pieces;
+}
+const ARIAL_LINES: VisioLetterLines = [0.106, 0.073, 0.234, 0.05, 0.832];
+
 const sameFace = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.fontFamily === b.fontFamily && a.bold === b.bold && a.italic === b.italic;
 
 /**
  * Whether how a text is drawn depends on more of its fonts than their advances: it mixes fonts, a
- * paragraph mark in another font than the text included, or it has raised or lowered characters.
+ * paragraph mark in another font than the text included, or it has raised or lowered characters or
+ * lines at its letters.
  */
 const needsMeasures = ({ runs }: VisioText): boolean =>
-	runs.some((run) => run.position || !sameFace(run, runs[0]!) || eastAsian(run.text));
+	runs.some(
+		(run) => run.position || hasLetterLine(run) || !sameFace(run, runs[0]!) || eastAsian(run.text),
+	);
 
 /**
  * Gives the runs of such texts what Visio lays their lines out with (`VisioTextRun.ascent` and the
@@ -102,7 +139,7 @@ export async function measureRunFonts(
 	if (!load) return false;
 	for (const { runs, renamed } of texts) {
 		check();
-		load.setFontMeasures(runs, (text) => renamed || eastAsian(text));
+		load.setFontMeasures(runs, (text) => renamed || eastAsian(text), hasLetterLine);
 	}
 	return true;
 }

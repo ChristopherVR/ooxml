@@ -124,7 +124,7 @@ describe('the glow of a group', () => {
 				{ ...run!, text: 'de', underline, position: 'superscript' },
 			];
 			const drawn = draw({ model });
-			expect(drawn.all('.underlines rect')).toHaveLength(underline ? 1 : 0);
+			expect(drawn.all('.letter-lines rect')).toHaveLength(underline ? 1 : 0);
 			return drawn.all('[data-glow] path').length;
 		};
 		expect(lines(true)).toBe(lines(false) + 1);

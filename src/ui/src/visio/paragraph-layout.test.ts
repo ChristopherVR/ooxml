@@ -64,7 +64,7 @@ describe('paragraph layout', () => {
 		expect(performance.now() - start).toBeLessThan(500);
 		expect(line!.runs[0]!.text).toBe(text.plainText);
 	});
-	it('anchors right-to-left lines as Visio does, their hanging spaces included', () => {
+	it('aligns right-to-left lines as Visio does, their hanging spaces included', () => {
 		// Visio 16, Hebrew in a 72 pt box: a line of 63.2 pt with its space is at 8.86 to 72.07 for
 		// HorzAlign 0, 4.46 for 1 and 0.05 to 63.27 for 2.
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
@@ -87,16 +87,16 @@ describe('paragraph layout', () => {
 			return [line!.anchor, line!.x, line!.width];
 		};
 		const hebrew = '\u05d0\u05d1\u05d2 \u05d3\u05d4 \u05d5\u05d6\u05d7\u05d8';
-		expect(place(hebrew, 'left')).toEqual(['end', 9, 7]);
-		expect(place(hebrew, 'center')).toEqual(['end', 8, 7]);
-		expect(place(hebrew, 'right')).toEqual(['end', 7, 7]);
+		expect(place(hebrew, 'left')).toEqual(['start', 2, 7]);
+		expect(place(hebrew, 'center')).toEqual(['start', 1, 7]);
+		expect(place(hebrew, 'right')).toEqual(['start', 0, 7]);
 		expect(place('aaa bb cccc', 'center')).toEqual(['start', 1, 7]);
 		// A space with no room: the letters keep to the edge they start from.
-		expect(place(hebrew, 'left', 6.5)).toEqual(['end', 6.5, 6.5]);
-		expect(place(hebrew, 'right', 6.5)).toEqual(['end', 6.5, 6.5]);
+		expect(place(hebrew, 'left', 6.5)).toEqual(['start', 0, 6.5]);
+		expect(place(hebrew, 'right', 6.5)).toEqual(['start', 0, 6.5]);
 		expect(place('aaa bb cccc', 'left', 6.5)).toEqual(['start', 0, 6.5]);
 		// A letter wider than the box leaves it on the left.
-		expect(place(hebrew, 'right', 0.5)).toEqual(['end', 0.5, 1]);
+		expect(place(hebrew, 'right', 0.5)).toEqual(['start', -0.5, 1]);
 	});
 	it('keeps a stretched right-to-left line in its box, and one without a space as it is', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
@@ -115,8 +115,8 @@ describe('paragraph layout', () => {
 			return [line!.anchor, line!.x, line!.width, line!.span];
 		};
 		const hebrew = '\u05d0\u05d1 \u05d2\u05d3 \u05d4\u05d5\u05d6\u05d7';
-		expect(place(hebrew, 'justify')).toEqual(['end', 8, 6, 8]);
-		expect(place(hebrew, 'distributed')).toEqual(['end', 8, 6, 8]);
+		expect(place(hebrew, 'justify')).toEqual(['start', 0, 6, 8]);
+		expect(place(hebrew, 'distributed')).toEqual(['start', 0, 6, 8]);
 		expect(place('aa bb cccc', 'justify')).toEqual(['start', 0, 6, 8]);
 		// Visio 16 aligns the first line of these to the side its paragraph starts from.
 		expect(place('aaaaa bbbbb', 'justify')).toEqual(['start', 2, 6, 6]);

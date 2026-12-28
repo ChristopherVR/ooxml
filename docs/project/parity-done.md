@@ -6368,6 +6368,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/fill-gaps-native.test.ts`, `src/ui/src/visio/fill-under-lines-native.test.ts`,
       `src/ui/src/visio/hole-effects-native.test.ts`; `src/core/visio/extrusion-walls.test.ts`.
 
+- [x] **P2** The lines under, over and through the letters of a Visio shape are those of Visio 16, on the page
+      and in SVG, PDF and print: overlines (`Char.Overline`), double underlines (`Char.DblUnderline`)
+      and double strikethroughs, which were not drawn, and every line at the place and thickness of the
+      font (a strikethrough was 2 pt too high in Arial at 30 pt), in steps through several fonts.
+      Letters side by side share one underline, also where the line is distributed or has right-to-left
+      letters. Within 0.3 pt of Visio's own PDF on 29 recorded texts:
+      `src/ui/src/visio/text-decorations-native.test.ts`.
+- [x] **P2** Lines of mixed directions in Visio shapes have the order of Visio 16: words of right-to-left
+      scripts from the right, everything else from the left, in the direction of the paragraph (Hebrew
+      words in a left-to-right paragraph ran from the right here). Tab stops and bullets of right-to-left
+      lines are measured from the right, and justified and distributed lines share out their room as in
+      Visio, after their last tab and between two directions. Within 0.6 pt of Visio's own PDF on 31
+      recorded texts, in Chromium and in the PDF export: `src/ui/src/visio/mixed-direction-native.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

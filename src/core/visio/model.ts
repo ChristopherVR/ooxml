@@ -209,8 +209,12 @@ export interface VisioTextRun {
 	bold: boolean;
 	italic: boolean;
 	underline: boolean;
-	/** Single native Strikethru decoration; double strikethrough is separate. */
+	/** Char.Strikethru, one line; omitted or false without it. */
 	strikethrough?: boolean;
+	/** Char.DblUnderline, Char.DoubleStrikethrough and Char.Overline; omitted when off. */
+	doubleUnderline?: true;
+	doubleStrikethrough?: true;
+	overline?: true;
 	/** Char.Letterspace in inches; omitted when zero. */
 	letterSpacing?: number;
 	/** Char.FontScale, the width of the letters as a share of their own; omitted at 1. */
@@ -235,7 +239,27 @@ export interface VisioTextRun {
 	/** The size of superscript or subscript and how far it is above the baseline, by font size. */
 	positionSize?: number;
 	positionShift?: number;
+	/**
+	 * Where Visio draws lines at the letters of the font, and at ideographs, kana and Hangul where the
+	 * run has any. Only on the runs that have such a line.
+	 */
+	letterLines?: VisioLetterLines;
+	hanLines?: VisioLetterLines;
+	kanaLines?: VisioLetterLines;
+	hangulLines?: VisioLetterLines;
 }
+/**
+ * By font size: how far the middle of an underline is below the baseline and its thickness, how far
+ * the middle of a strikethrough is above it and its thickness, and how far the middle of an overline,
+ * as thick as the underline, is above it.
+ */
+export type VisioLetterLines = readonly [
+	underline: number,
+	thickness: number,
+	strike: number,
+	strikeThickness: number,
+	overline: number,
+];
 /** A text field's span in plainText. Display text is evaluated where supported. */
 export interface VisioTextField {
 	start: number;
@@ -290,6 +314,9 @@ export interface VisioText {
 	underline?: boolean;
 	strikethrough?: boolean;
 	/** Default character extras (Char row 0), as on VisioTextRun. */
+	doubleUnderline?: true;
+	doubleStrikethrough?: true;
+	overline?: true;
 	letterSpacing?: number;
 	fontScale?: number;
 	position?: 'superscript' | 'subscript';

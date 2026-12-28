@@ -1,4 +1,4 @@
-import type { VisioTextRun } from 'ooxml-core/visio';
+import type { VisioTextRun } from '../model';
 
 /**
  * Superscript and subscript as shares of the font size. Visio 16 takes both from the font, which the

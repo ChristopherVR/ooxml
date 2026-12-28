@@ -28,15 +28,24 @@ export interface PositionedLine {
 	height: number;
 	x: number;
 	y: number;
+	/** The left edge of the room of the line, and its width. */
+	left: number;
 	availableWidth: number;
+	/** The room for the spaces at the end of a right-to-left line, which are not in `runs`. */
+	hanging: number;
 	align: VisioParagraph['horizontalAlign'];
 	/** Which part of the line `x` is: its left side, its middle or its right side. */
 	anchor: 'start' | 'middle' | 'end';
 	direction: 'ltr' | 'rtl';
 	last: boolean;
+	/** Whether it starts after a line break within its paragraph. */
+	afterBreak?: boolean;
 	/** The bullet, drawn like a run `gap` before the line's text. */
 	bullet?: VisioTextRun & { gap: number };
-	/** The paragraph's tab stops, the edge they are measured from and the spacing past the last. */
+	/**
+	 * The paragraph's tab stops, the edge they are measured from, itself from where the line starts,
+	 * and the spacing past the last.
+	 */
 	tabs?: { stops: readonly VisioTabStop[]; origin: number; spacing: number };
 }
 export interface ParagraphLayout extends Omit<VisioTextBlock, 'lines'> {
@@ -53,9 +62,6 @@ export function mixedFontRise(text: VisioText): number {
 		return 1; // More text than is laid out: it is not painted either.
 	}
 }
-/** Text whose first letter is Hebrew, Arabic or of another right-to-left script. */
-const STARTS_RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
-
 /** The lines of a text block as `layoutVisioText` breaks and places them, within a work budget. */
 export function layoutParagraphs(
 	text: VisioText,
@@ -110,16 +116,8 @@ export function layoutParagraphs(
 				(align === 'justify' && !line.last && line.runs.some((run) => /\s/u.test(run.text)));
 			const span = filled ? Math.max(0.001, end - start) : width;
 			const left = rtl ? text.width - at - span : at;
-			// The spaces that hang are on the side the line's own letters run to.
-			const anchor: PositionedLine['anchor'] = !rtl
-				? align === 'center'
-					? 'middle'
-					: align === 'right'
-						? 'end'
-						: 'start'
-				: STARTS_RTL.test(line.runs.map((run) => run.text).join(''))
-					? 'end'
-					: 'start';
+			const anchor: PositionedLine['anchor'] =
+				!rtl && align === 'center' ? 'middle' : !rtl && align === 'right' ? 'end' : 'start';
 			return {
 				runs: line.runs,
 				trimmed: line.trimmed,
@@ -130,13 +128,16 @@ export function layoutParagraphs(
 				x: left + { start: 0, middle: span / 2, end: span }[anchor],
 				y: line.baseline,
 				anchor,
+				left: rtl ? text.width - end : start,
 				availableWidth: Math.max(0.001, end - start),
+				hanging: width - line.width,
 				align,
 				direction,
 				last: line.last,
+				...(line.afterBreak ? { afterBreak: true } : {}),
 				tabs: {
 					stops: line.tabs,
-					origin: text.margins.left,
+					origin: text.margins[rtl ? 'right' : 'left'] - start,
 					spacing: text.defaultTabStop ?? VISIO_DEFAULT_TAB_SPACING,
 				},
 				...(line.bullet ? { bullet: line.bullet } : {}),

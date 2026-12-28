@@ -153,7 +153,7 @@ office-ui-status-bar.status .zoom-controls {
 	font-variant-ligatures: none;
 	min-height: 0;
 }
-.paper [data-editing-text] :is(text, .underlines) {
+.paper [data-editing-text] :is(text, .letter-lines) {
 	visibility: hidden;
 }
 /* What shows the text again keeps the old one: the reflection of the shape or of a group it is in, and

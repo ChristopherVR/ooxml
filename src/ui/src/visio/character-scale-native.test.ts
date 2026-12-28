@@ -69,7 +69,7 @@ it('draws one straight underline below raised letters of another scale', () => {
 	expect(group.querySelector('[text-decoration]')).toBeNull();
 });
 
-it('draws the parts of a right-to-left paragraph in the order of Visio', () => {
+it('draws the parts of a right-to-left paragraph where Visio does, in reading order', () => {
 	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
 	const [first] = text.runs;
 	const order = (...parts: [string, number?][]) => {
@@ -83,17 +83,22 @@ it('draws the parts of a right-to-left paragraph in the order of Visio', () => {
 		];
 		return [...renderText(text, new Set()).querySelectorAll('text')]
 			.filter((node) => node.querySelector('tspan')?.textContent)
-			.map((node) => [node.textContent, node.getAttribute('direction')]);
+			.map((node) => ({ node, left: Number(placeOf(node)![1]) }))
+			.map(({ node, left }, _, all) => [
+				node.textContent,
+				node.getAttribute('direction'),
+				all.filter((other) => other.left < left).length,
+			]);
 	};
 	expect(order(['xx'], ['xx yy', 1.6], ['yy a.'])).toEqual([
-		['xx', 'ltr'],
-		['xx yy', 'ltr'],
-		['yy a.', 'ltr'],
+		['xx', 'ltr', 0],
+		['xx yy', 'ltr', 1],
+		['yy a.', 'ltr', 2],
 	]);
 	expect(order(['\u05e9\u05dc'], ['\u05d5 ab', 1.6])).toEqual([
-		[' ab', 'ltr'],
-		['\u05d5', 'rtl'],
-		['\u05e9\u05dc', 'rtl'],
+		['\u05e9\u05dc', 'rtl', 2],
+		['\u05d5', 'rtl', 1],
+		[' ab', 'ltr', 0],
 	]);
 });
 
@@ -117,22 +122,22 @@ it('fills a justified right-to-left line, its last space beside the last word', 
 		const indents = { indentLeft: 0, indentRight: 0, indentFirst: 0 };
 		text.paragraphs = [{ ...range, ...indents, direction: 'rtl', horizontalAlign: 'justify' }];
 		return [...renderText(text, new Set()).querySelectorAll('text')]
-			.slice(0, last === 'abc' ? 3 : 4)
-			.filter((node) => placeOf(node))
+			.slice(0, last === 'abc' ? 2 : 3)
 			.map((node) => ({ text: node.textContent, left: Number(placeOf(node)![1]) }));
 	};
-	const [latin, first] = places('abc');
-	expect([latin!.text, first!.text]).toEqual([' abc', '\u05d0\u05d1\u05d2']);
+	const [first, latin] = places('abc');
+	// The space that hangs is drawn too, for a copy or a screen reader.
+	expect([latin!.text, first!.text]).toEqual([' abc ', '\u05d0\u05d1\u05d2']);
 	expect(latin!.left).toBeCloseTo(0);
 	expect(first!.left).toBeCloseTo(2 - width('abc', 0.8));
 	// After letters that run from the right, the space is at their left.
-	const [hebrew, , start] = places('\u05d3\u05d4\u05d5');
-	expect(hebrew!.text).toBe('\u05d3\u05d4\u05d5');
+	const [start, , hebrew] = places('\u05d3\u05d4\u05d5');
+	expect(hebrew!.text).toBe('\u05d3\u05d4\u05d5 ');
 	expect(hebrew!.left).toBeCloseTo(width(' ', 1.5));
 	expect(start!.left).toBeCloseTo(2 - width('abc', 0.8));
 });
 
-it('leaves the underline to letters beside a right-to-left mark', () => {
+it('draws an underline to a right-to-left mark and on', () => {
 	const text = structuredClone(shapes.find((shape) => shape.nameU === 'mixed')!.text!);
 	const { fontScale: _, ...plain } = text.runs[0]!;
 	text.runs = [
@@ -142,8 +147,8 @@ it('leaves the underline to letters beside a right-to-left mark', () => {
 	text.plainText = 'a\u200fb';
 	text.paragraphs = [{ ...text.paragraphs![0]!, start: 0, end: 3 }];
 	const group = renderText(text, new Set());
-	expect(group.querySelector('.underline')).toBeNull();
-	expect(group.querySelectorAll('[text-decoration]')).toHaveLength(2);
+	expect(group.querySelectorAll('.underline')).toHaveLength(1);
+	expect(group.querySelector('[text-decoration]')).toBeNull();
 });
 
 it('repeats scaled letters and bullets for a glow in the place they are drawn', async () => {

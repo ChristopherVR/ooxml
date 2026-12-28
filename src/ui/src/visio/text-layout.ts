@@ -4,7 +4,7 @@ import {
 	createReferenceTextMeasurer,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
-import { runDisplaySize } from './text-run-style';
+import { runDisplaySize } from 'ooxml-core/visio/ui';
 export type MeasureText = (text: string, run: VisioTextRun) => number;
 export interface TextLayoutLimits {
 	maxCharacters: number;
