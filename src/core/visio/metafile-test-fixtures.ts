@@ -46,6 +46,15 @@ export function windowsMetafile(...records: number[][]): Uint8Array {
 	const header = [1, 9, 0x300, size & 0xffff, size >>> 16, 1, 0xffff, 0, 0];
 	return new Uint8Array(new Uint16Array([...header, ...body]).buffer);
 }
+/** A Windows metafile with the header that gives its size, 100 by 100 units. */
+export function placed(wmf: Uint8Array): Uint8Array {
+	const header = new Uint16Array([0xcdd7, 0x9ac6, 0, 0, 0, 100, 100, 96, 0, 0, 0]);
+	header[10] = header.slice(0, 10).reduce((sum, word) => sum ^ word, 0);
+	const bytes = new Uint8Array(22 + wmf.length);
+	bytes.set(new Uint8Array(header.buffer));
+	bytes.set(wmf, 22);
+	return bytes;
+}
 /** What `GetWinMetaFileBits` writes: a Windows metafile with the original in its comments. */
 export function wmfCarrying(
 	emf: Uint8Array,
@@ -70,13 +79,7 @@ export function wmfCarrying(
 		return wmfRecord(0x0626, [...new Uint16Array(bytes.buffer)]);
 	});
 	const wmf = windowsMetafile(...records);
-	if (!placeable) return wmf;
-	const header = new Uint16Array([0xcdd7, 0x9ac6, 0, 0, 0, 100, 100, 96, 0, 0, 0]);
-	header[10] = header.slice(0, 10).reduce((sum, word) => sum ^ word, 0);
-	const bytes = new Uint8Array(22 + wmf.length);
-	bytes.set(new Uint8Array(header.buffer));
-	bytes.set(wmf, 22);
-	return bytes;
+	return placeable ? placed(wmf) : wmf;
 }
 
 /** A drawing of `files`, with a shape for each index of `placed`. */
