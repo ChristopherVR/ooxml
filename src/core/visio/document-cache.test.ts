@@ -55,6 +55,22 @@ describe('the document cache', () => {
 		expect(cache.entry).toBe(entry);
 	});
 
+	it('is used whatever memory the page has at the moment', async () => {
+		const bytes = await withMaster();
+		const cache: VisioDocumentCache = {};
+		const read = (megabytes: number) =>
+			parseVsdx(bytes, {
+				pages: ['5'],
+				documentCache: cache,
+				limits: { maxXmlHeapBytes: megabytes * 1024 * 1024 },
+				editXmlHeapBytes: megabytes * 1024,
+			});
+		await read(400);
+		const { entry } = cache;
+		await read(401);
+		expect(cache.entry).toBe(entry);
+	});
+
 	it('merges to a whole read through parseVsdxPages with a cache', async () => {
 		const before = await withMaster();
 		const cache: VisioDocumentCache = {};

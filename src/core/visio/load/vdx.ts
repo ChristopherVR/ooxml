@@ -10,6 +10,7 @@ import type { VisioDocument } from '../model';
 import { DEFAULTS, VisioPackageError, fail, type VisioPackageLimits } from '../package-common';
 import { DRAWING_MAIN } from '../package-kind';
 import { parseVsdx, type ParseVsdxOptions } from '../parser';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 import { inspectXml } from '../xml-validation';
 import { contents, header, part, parts, sheet, type PreviewContext } from './vdx-sheet';
 
@@ -117,7 +118,7 @@ async function preview(
 	let pictures: [string, string][] = [];
 	const ctx: PreviewContext = {
 		check,
-		shapesLeft: options.maxShapes ?? 25_000,
+		shapesLeft: options.maxShapes ?? VISIO_MAX_SHAPES,
 		maxDepth: options.maxShapeDepth ?? 64,
 		picture(parent, data) {
 			const kind = data.getAttribute('ForeignType') ?? '';

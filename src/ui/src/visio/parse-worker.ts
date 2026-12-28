@@ -1,9 +1,26 @@
-import type { VisioDocumentCache } from 'ooxml-core/visio';
-import { loadVisio } from 'ooxml-core/visio/load';
+import type { ParseVsdxOptions, VisioDocumentCache } from 'ooxml-core/visio';
+import { defaultXmlHeapBytes, loadVisio } from 'ooxml-core/visio/load';
 import { convertVisioMetafile } from './worker-metafile';
 import type { ParseWorkerRequest } from './worker-parser';
 import type { EditWorkerAdvances, EditWorkerRequest } from './worker-editor';
 import { visioWorkerScope } from './worker-scope';
+
+/**
+ * The limits of a read: the host's, and for memory the budget that suits the page's heap. An edit
+ * keeps to a worker's own budget whatever a read may take, so a drawing past it opens read-only.
+ */
+export function readLimits({
+	limits,
+	heapLimit,
+}: Pick<Exclude<ParseWorkerRequest, ArrayBuffer>, 'limits' | 'heapLimit'>): Pick<
+	ParseVsdxOptions,
+	'limits' | 'editXmlHeapBytes'
+> {
+	const maxXmlHeapBytes =
+		limits?.maxXmlHeapBytes ?? (heapLimit ? defaultXmlHeapBytes(heapLimit) : undefined);
+	if (maxXmlHeapBytes === undefined) return limits ? { limits } : {};
+	return { limits: { ...limits, maxXmlHeapBytes }, editXmlHeapBytes: defaultXmlHeapBytes() };
+}
 
 const worker = visioWorkerScope;
 /** The styles, themes and masters of the last page read: this worker stays for the next one. */
@@ -30,7 +47,7 @@ if (worker)
 					: await loadVisio(request.bytes, {
 							metafileConverter: convertVisioMetafile,
 							...(request.pages && { pages: request.pages, documentCache }),
-							...(request.limits && { limits: request.limits }),
+							...readLimits(request),
 						});
 			worker.postMessage({ ok: true, document });
 		} catch (cause) {

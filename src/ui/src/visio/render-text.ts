@@ -205,6 +205,9 @@ export interface TextFlip {
 }
 export const NO_FLIP: TextFlip = { x: false, y: false };
 
+/** Said when a page has more text than is laid out for it: the rest is not drawn. */
+export const TEXT_OMITTED =
+	'Text was omitted because it exceeded the safe layout complexity limit.';
 /** Browser-font layout is approximate until compared with the licensed Visio reference corpus. */
 export function renderText(
 	text: VisioText,
@@ -250,7 +253,7 @@ export function renderText(
 	try {
 		layout = layoutParagraphs(text, undefined, budget);
 	} catch {
-		warnings.add('Text was omitted because it exceeded the safe layout complexity limit.');
+		warnings.add(TEXT_OMITTED);
 		return group;
 	}
 	const stretched: SVGElement[] = [];

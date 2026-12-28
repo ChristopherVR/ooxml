@@ -1,10 +1,80 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createWorkerParser, type WorkerLike } from './worker-parser';
+import { readLimits } from './parse-worker';
+import { createWorkerParser, workerHeapLimit, type WorkerLike } from './worker-parser';
 import { demoDocument } from 'ooxml-core/visio/ui';
 function fake(): WorkerLike {
 	return { onmessage: null, onerror: null, postMessage: vi.fn(), terminate: vi.fn() };
 }
 afterEach(() => vi.useRealTimers());
+const MiB = 1024 * 1024;
+describe('memory of the parsing worker', () => {
+	it('is what the page is told, less what the page took of the space both share', () => {
+		const told = (jsHeapSizeLimit: number, usedJSHeapSize: number) =>
+			workerHeapLimit({
+				jsHeapSizeLimit: jsHeapSizeLimit * MiB,
+				usedJSHeapSize: usedJSHeapSize * MiB,
+			})! / MiB;
+		expect(told(4192, 96)).toBe(4000);
+		expect(told(2144, 600)).toBe(2144);
+		expect(told(512, 100)).toBe(512);
+		// Firefox and Safari tell nothing, and neither do a worker or Node.
+		expect(workerHeapLimit(undefined)).toBeUndefined();
+		expect(workerHeapLimit({})).toBeUndefined();
+	});
+
+	it('goes to the worker with every read', () => {
+		vi.stubGlobal('performance', { memory: { jsHeapSizeLimit: 2144 * MiB, usedJSHeapSize: 0 } });
+		try {
+			const worker = fake();
+			const parser = createWorkerParser(() => worker);
+			void parser(new Uint8Array([1])).catch(() => {});
+			const pages = parser.pages!(new Uint8Array([1]), ['1']).catch(() => {});
+			const sent = vi.mocked(worker.postMessage).mock.calls.map(([request]) => request);
+			expect(sent).toEqual([
+				expect.objectContaining({ heapLimit: 2144 * MiB }),
+				expect.objectContaining({ heapLimit: 2144 * MiB, pages: ['1'] }),
+			]);
+			parser.cancel?.();
+			return pages;
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('keeps to the budget of the host when pages are read again', () => {
+		const worker = fake();
+		const parser = createWorkerParser(() => worker);
+		const read = [
+			parser(new Uint8Array([1]), { limits: { maxXmlHeapBytes: 64 * MiB, maxEntries: 10 } }),
+			parser.pages!(new Uint8Array([1]), ['1']),
+		];
+		expect(vi.mocked(worker.postMessage).mock.calls[1]![0]).toMatchObject({
+			pages: ['1'],
+			limits: { maxXmlHeapBytes: 64 * MiB },
+		});
+		parser.cancel?.();
+		return Promise.allSettled(read);
+	});
+
+	it('sets the budget of a read as on a host, and leaves edits their own', () => {
+		const { limits, editXmlHeapBytes } = readLimits({
+			heapLimit: 4000 * MiB,
+			limits: { maxEntries: 10 },
+		});
+		expect(limits).toEqual({ maxEntries: 10, maxXmlHeapBytes: 2340 * MiB });
+		expect(editXmlHeapBytes).toBeGreaterThan(0);
+		// A phone that tells less than a worker is taken to have gets less.
+		expect(readLimits({ heapLimit: 512 * MiB }).limits).toEqual({ maxXmlHeapBytes: 160 * MiB });
+		const host = { maxXmlHeapBytes: 64 * MiB };
+		// The host's own budget is for reads: an edit past the worker's would fail after it was offered.
+		for (const heapLimit of [4000 * MiB, undefined])
+			expect(readLimits({ ...(heapLimit && { heapLimit }), limits: host })).toEqual({
+				limits: host,
+				editXmlHeapBytes,
+			});
+		expect(readLimits({})).toEqual({});
+	});
+});
 describe('isolated parser lifecycle', () => {
 	it('checks the configured input size before posting package limits to the worker', async () => {
 		const worker = fake();

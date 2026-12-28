@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-core@2.3.0) - 2026-12-28
+
+### Features
+
+- **visio:** Graduate Visio from Beta to Stable ([6ba0828](https://github.com/ChristopherVR/ooxml/commit/6ba082849b6ea31ac9019df88741de2ec2394f6c))
+
 ## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-core@2.2.1) - 2026-12-23
 
 ## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-core@2.2.0) - 2026-12-19

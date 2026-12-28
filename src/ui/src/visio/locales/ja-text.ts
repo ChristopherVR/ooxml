@@ -149,6 +149,10 @@ export const jaText: Readonly<Record<string, string>> = {
 		'この図面は大きすぎてここでは編集できません。編集には {limit} MB を超えるメモリが必要です。',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'この図面は大きすぎて編集できません。編集で追跡できる ShapeSheet セルは最大 {limit} 個です。',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'描画できる要素数の安全な上限を超えているため、図面の内容の一部が省略されました。',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'レイアウトの複雑さの安全な上限を超えているため、テキストが省略されました。',
 	'It opens read-only.': '読み取り専用で開きます。',
 	'Edit rejected': '編集は拒否されました',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-28
+
+_Releases: docx-react-viewer@2.14.0, docx-vue-viewer@2.14.0, docx-angular-viewer@2.14.0, docx-svelte-viewer@2.14.0, docx-solid-viewer@2.14.0, docx-vanilla-viewer@2.14.0_
+
+### Features
+
+- **docx:** Mark a host's spelling and grammar findings while typing ([f49f063](https://github.com/ChristopherVR/ooxml/commit/f49f063a1a43d762e70069879acd6df9a2203890))
+
 ## 2026-12-25
 
 _Releases: docx-viewer-mcp@2.5.0, docx-core@2.5.0, docx-react-viewer@2.13.0, docx-vue-viewer@2.13.0, docx-angular-viewer@2.13.0, docx-svelte-viewer@2.13.0, docx-solid-viewer@2.13.0, docx-vanilla-viewer@2.13.0_

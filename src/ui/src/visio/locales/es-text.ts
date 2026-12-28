@@ -142,6 +142,10 @@ export const esText: Readonly<Record<string, string>> = {
 		'Este dibujo es demasiado grande para editarlo aquí: una edición necesitaría más de {limit} MB de memoria.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
 		'Este dibujo es demasiado grande para editarlo: una edición sigue como máximo {limit} celdas de ShapeSheet.',
+	'Some drawing content was omitted because it exceeds the safe rendering node limit.':
+		'Se omitió parte del contenido del dibujo porque supera el límite seguro de elementos dibujados.',
+	'Text was omitted because it exceeded the safe layout complexity limit.':
+		'Se omitió texto porque supera el límite seguro de complejidad del diseño.',
 	'It opens read-only.': 'Se abre en modo de solo lectura.',
 	'Edit rejected': 'Edición rechazada',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

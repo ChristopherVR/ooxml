@@ -7,16 +7,15 @@
 import { patternsMerge } from './custom-pattern-use';
 import type { VisioDocument, VisioDiagnostic, VisioShape } from './model';
 import { parseVsdx, type ParseVsdxOptions } from './parser';
+import { VISIO_MAX_POLYLINE_VERTICES, VISIO_MAX_SHAPES } from './scene-limits';
 
 /** Diagnostics that validating the page list adds; they depend on no page part. */
 const BACKGROUND_CODES = new Set(['background-cycle', 'missing-background-page']);
 /** Above this many diagnostics the collector's limits could make a spliced list differ. */
 const MAX_SPLICED_DIAGNOSTICS = 1000;
-const DEFAULT_MAX_SHAPES = 25_000;
 
 /** A polyline of more lines than this counts towards the limit of the drawing (`parser.ts`). */
 const LONG_POLYLINE = 256;
-const DEFAULT_MAX_GEOMETRY = 500_000;
 
 /** The points of long polylines, with those of other outlines as long, which look the same here. */
 function longPoints(shapes: readonly VisioShape[]): number {
@@ -62,7 +61,7 @@ export function mergeVisioPages(
 	const pages = previous.pages.map((page) => fresh.get(page.id) ?? page);
 	if (
 		pages.reduce((sum, page) => sum + countShapes(page.shapes), 0) >
-		(options.maxShapes ?? DEFAULT_MAX_SHAPES)
+		(options.maxShapes ?? VISIO_MAX_SHAPES)
 	)
 		return undefined;
 	// Custom patterns share the limits of the drawing, so a page alone may show more of them.
@@ -70,7 +69,7 @@ export function mergeVisioPages(
 	// Long polylines share one as well: past it a whole read leaves some of them out.
 	if (
 		pages.reduce((sum, page) => sum + longPoints(page.shapes), 0) >
-		(options.maxGeometryCommands ?? DEFAULT_MAX_GEOMETRY) / 2
+		Math.min((options.maxGeometryCommands ?? Infinity) / 2, VISIO_MAX_POLYLINE_VERTICES)
 	)
 		return undefined;
 	const diagnostics = spliceDiagnostics(previous.diagnostics, partial.diagnostics, wanted);

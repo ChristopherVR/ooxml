@@ -27,7 +27,7 @@ const IMAGE = `${NS.r}/image`;
 export const VISIO_RASTER_IMAGE_LIMITS = RASTER_IMAGE_LIMITS;
 /**
  * Sixteen million pixels, the raster limit, take 64 MB in the uncompressed bitmaps Visio stores. A
- * package part may take 16 MiB unless the caller raises `maxEntryBytes`.
+ * package part may take 64 MiB unless the caller raises `maxEntryBytes`.
  */
 export const VISIO_BITMAP_MAX_BYTES = 64 * 1024 * 1024;
 export class VisioImageError extends Error {

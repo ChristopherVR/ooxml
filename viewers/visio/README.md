@@ -92,7 +92,7 @@ Choose a sample to open it in Visio, or [download the files](https://christopher
 - **Export and print:** SVG, PNG and PDF export (vector pages with extractable standard-font text), print preview and frozen print artifacts.
 - **Collaboration:** the `collaboration` property shares the open drawing in a room, merged per page and shape ([collaboration](../../docs/visio/collaboration.md)).
 - **Host integration:** `--office-*` theming, `customization` capabilities and hidden tabs, host-owned `storage` and `fileProviders` (such as OneDrive), ribbon add-in tabs, and [building blocks](../../docs/visio/building-blocks.md) for your own layout.
-- **Bounded and local:** drawings parse in a worker with a time limit and a memory budget; pages of up to about 10,000 shapes open, and a drawing too large to edit opens read-only with the reason.
+- **Bounded and local:** drawings parse in a worker with a time limit and a memory budget; pages of up to about 10,000 shapes open (about 28,000 in Chromium on a desktop), and a drawing too large to edit opens read-only with the reason.
 
 ## Status and limits
 

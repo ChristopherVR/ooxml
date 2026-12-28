@@ -65,5 +65,6 @@ export async function applyShapeAltText(
 		edit.title,
 		edit.description,
 		target.masterId !== undefined,
+		target.masterId !== undefined,
 	);
 }

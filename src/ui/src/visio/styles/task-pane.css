@@ -117,6 +117,22 @@ office-ui-status-bar.status .zoom-controls {
 	min-width: 0;
 	color: var(--_vv-danger);
 }
+.status-omitted {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--_vv-danger);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* Still there for screen readers, which announce only what changes in an element they know. */
+.status-omitted:empty {
+	flex: none;
+}
+:host([status-bar='colorful']) .status-omitted {
+	color: inherit;
+	font-weight: 600;
+}
 
 /* In-place text editing: the editor sits on the shape and replaces its drawn text. */
 .inline-text {

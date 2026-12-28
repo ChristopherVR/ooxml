@@ -4,7 +4,7 @@ import { assertLoadSize, createWorkerParser } from './worker-parser';
 import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
 import { selectedShape } from './shape-inspector';
-import { renderPage } from './render-svg';
+import { omissionsOf, renderPage } from './render-svg';
 import { PROTECTED_SHAPE_MESSAGE, wireViewerInputs } from './viewer-input';
 import { viewerStyles } from './styles';
 import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
@@ -415,6 +415,7 @@ export class VisioViewerElement extends BaseElement {
 	#signatures: SignatureChrome;
 	#replace: ViewerReplace;
 	#status: HTMLSpanElement;
+	#omitted: HTMLElement;
 	/** Under the ribbon: what sharing left out of the drawing shown. */
 	readonly #shareNotices = document.createElement('div');
 	#titleBar: HTMLElement;
@@ -524,6 +525,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#rulers = createRulers(this.#viewport);
 		this.#zoomSlider = this.#root.querySelector('office-ui-zoom-slider')!;
 		this.#status = this.#root.querySelector('[data-status]')!;
+		this.#omitted = this.#root.querySelector('.status-omitted')!;
 		this.#toolbar = this.#root.querySelector('.toolbar')!;
 		const say = (message: string): void => {
 			this.#announce(message);
@@ -1643,6 +1645,17 @@ export class VisioViewerElement extends BaseElement {
 			if (hidden && ribbon.selected === id && shown[0]) ribbon.selected = shown[0];
 		}
 	}
+	/** Says beside the page, for as long as it shows, that shapes or texts are missing from it. */
+	#showOmitted(): void {
+		const locale = normalizeVisioLocale(this.#locale());
+		const text = omissionsOf(this.#canvas.warnings)
+			.map((omission) => translateRibbonText(locale, omission))
+			.join(' ');
+		// Written only when it changes, so that a screen reader says it once for a page.
+		if (this.#omitted.textContent === text) return;
+		this.#omitted.textContent = text;
+		this.#omitted.title = text;
+	}
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {
 		this.#announcement = TRANSLATED_MESSAGES.has(message)
@@ -1695,6 +1708,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#signatures.update(this.controller.state.document?.signatures, this.#locale());
 		this.#syncTrust();
 		this.#shareUi.relocalize();
+		this.#showOmitted();
 		applyScreenTips(this.#toolbar, this.#behaviour.screenTips);
 		this.#overflow.refit();
 	}
@@ -1971,6 +1985,7 @@ export class VisioViewerElement extends BaseElement {
 						: undefined) ??
 					this.#announcement ??
 					'');
+		this.#showOmitted();
 		// Routine announcements are for assistive technology; errors also show, as Visio's do.
 		this.#status.parentElement!.toggleAttribute(
 			'data-error',

@@ -56,15 +56,18 @@ export interface VisioPackageRelationship {
 export const DEFAULTS: VisioPackageLimits = {
 	maxInputBytes: 32 * 1024 * 1024,
 	maxEntries: 2048,
-	maxEntryBytes: 16 * 1024 * 1024,
+	// Visio stores icons as uncompressed bitmaps (2400 x 2400 pixels are 23 MB) and saves pages of
+	// 28,000 shapes as 47 MB of XML. Memory is bounded by the total and by the heap estimate.
+	maxEntryBytes: 64 * 1024 * 1024,
 	maxTotalBytes: 128 * 1024 * 1024,
-	maxCompressionRatio: 200,
-	maxXmlChars: 16 * 1024 * 1024,
+	// Previews of nearly empty pages compress 320:1.
+	maxCompressionRatio: 500,
+	maxXmlChars: 64 * 1024 * 1024,
 	maxXmlDepth: 128,
 	// Bounds the DOM construction of one part, which `maxRuntimeMs` cannot interrupt: a
-	// 10,000-shape page at 150 nodes a shape (Visio saves 128 for a Basic Shapes rectangle).
-	maxXmlNodes: 1_500_000,
-	maxTotalXmlNodes: 2_000_000,
+	// 28,000-shape page at 150 nodes a shape (Visio saves 128 for a Basic Shapes rectangle).
+	maxXmlNodes: 4_500_000,
+	maxTotalXmlNodes: 6_000_000,
 	// Memory is bounded by the heap estimate, not the node counts, and the estimate follows the
 	// host's heap so no drawing can exhaust it (README, Bounded processing).
 	maxXmlHeapBytes: defaultXmlHeapBytes(),

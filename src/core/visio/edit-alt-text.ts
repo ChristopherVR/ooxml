@@ -1,6 +1,7 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { executableCellFormula } from './cell-formula';
+import { assertKept } from './edit-metadata-commands';
 
 /** Native Visio stores Title and AlternativeText in these named User rows. */
 export function writeShapeAltText(
@@ -8,6 +9,8 @@ export function writeShapeAltText(
 	title: string,
 	description: string,
 	inherited = false,
+	/** The texts were compared with the inherited ones already: see `assertKept`. */
+	isChecked = false,
 ): boolean {
 	const sections = children(shape, 'Section').filter(
 		(section) => attribute(section, 'N') === 'User',
@@ -36,6 +39,7 @@ export function writeShapeAltText(
 			fail('UNSUPPORTED_METADATA_EDIT', 'Formula-driven alternative text cannot be replaced.');
 		let cell = cells[0];
 		if (attribute(cell, 'V') === value || (!row && !value && !inherited)) continue;
+		if (!isChecked) assertKept(value, undefined);
 		const create = (tag: string) => shape.ownerDocument!.createElementNS(shape.namespaceURI, tag);
 		if (!section) {
 			section = create('Section');

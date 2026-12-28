@@ -35,6 +35,11 @@ import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './pack
 import { pictureMemory, usePictureCache } from './picture-memory';
 import { editCellCount, editSizeRefusal, MODEL_HEAP, withOperationMemory } from './memory-budget';
 import { DEFAULTS } from './package-common';
+import {
+	VISIO_MAX_GEOMETRY_COMMANDS,
+	VISIO_MAX_POLYLINE_VERTICES,
+	VISIO_MAX_SHAPES,
+} from './scene-limits';
 import { normalizeShapes, type ShapeContext } from './shapes';
 import { normalizeVisioPageGeometry, visioPageGeometryScale } from './page-scale';
 import { readVisioPageSetup } from './page-setup';
@@ -98,6 +103,11 @@ export interface ParseVsdxOptions {
 	 * read without it gives.
 	 */
 	documentCache?: VisioDocumentCache;
+	/**
+	 * The memory budget edits of this drawing have where it is below the one of this read
+	 * (`limits.maxXmlHeapBytes`): `edit-size-limit` goes by the lower of the two.
+	 */
+	editXmlHeapBytes?: number;
 }
 
 function option(value: number | undefined, fallback: number): number {
@@ -144,11 +154,11 @@ export async function parseVsdxWithSheets(
 		if (Date.now() >= deadline + pkg.pausedMs)
 			throw new VisioPackageError('LIMIT_RUNTIME', 'Visio parsing deadline exceeded.');
 	};
-	const maxShapes = option(options.maxShapes, 25_000),
+	const maxShapes = option(options.maxShapes, VISIO_MAX_SHAPES),
 		maxShapeDepth = option(options.maxShapeDepth, 64);
 	const maxCurveWork = option(options.maxCurveWork, 20_000_000);
 	let curveWork = 0;
-	const maxGeometry = option(options.maxGeometryCommands, 500_000),
+	const maxGeometry = option(options.maxGeometryCommands, VISIO_MAX_GEOMETRY_COMMANDS),
 		maxText = option(options.maxTextCharacters, 5_000_000);
 	const maxDiagnostics = option(options.maxDiagnostics, 2_000);
 	const maxRuns = option(options.maxTextRuns, 100_000),
@@ -225,10 +235,13 @@ export async function parseVsdxWithSheets(
 		expansionCount = 0,
 		textRuns = 0,
 		paragraphCount = 0;
-	const polylines = polylineBudget(maxGeometry / 2, (vertices) => {
-		checkTime();
-		chargeHeap(vertices * MODEL_HEAP.geometry);
-	});
+	const polylines = polylineBudget(
+		Math.min(maxGeometry / 2, VISIO_MAX_POLYLINE_VERTICES),
+		(vertices) => {
+			checkTime();
+			chargeHeap(vertices * MODEL_HEAP.geometry);
+		},
+	);
 	const context: ShapeContext = {
 		metadataBudget: createMetadataBudget(options.metadata),
 		layerBudget: createLayerBudget(),
@@ -511,7 +524,10 @@ export async function parseVsdxWithSheets(
 		: editSizeRefusal(
 				pkg.xmlHeap,
 				editCells,
-				options.limits?.maxXmlHeapBytes ?? DEFAULTS.maxXmlHeapBytes,
+				Math.min(
+					options.limits?.maxXmlHeapBytes ?? DEFAULTS.maxXmlHeapBytes,
+					options.editXmlHeapBytes ?? Infinity,
+				),
 			);
 	try {
 		if (!only) comments.push(...(await readVisioComments(pkg, documentPart, report)));

@@ -75,8 +75,18 @@ export interface VisioDocumentCache {
 }
 
 export function optionsKey(options: ParseVsdxOptions): string {
-	const { metafileConverter: _converter, pages: _pages, documentCache: _cache, ...rest } = options;
-	return JSON.stringify(rest);
+	const {
+		metafileConverter: _converter,
+		pages: _pages,
+		documentCache: _cache,
+		editXmlHeapBytes: _editHeap,
+		limits,
+		...rest
+	} = options;
+	// The memory budgets decide whether a drawing is read, not what is read. A viewer's page has
+	// another one for every read, since its own heap grows and shrinks.
+	const { maxXmlHeapBytes: _heap, ...others } = limits ?? {};
+	return JSON.stringify({ ...rest, limits: others });
 }
 
 export const cacheMatches = (

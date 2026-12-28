@@ -2,7 +2,11 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { executableCellFormula } from './cell-formula';
 import { visioRecalculationContext } from './edit-recalculate-context';
+import { isOnlyKept } from './edit-metadata-commands';
+import type { MasterTemplate } from './edit-text-instance';
 import {
+	shapeDataText,
+	shapeDataTexts,
 	VISIO_SHAPE_DATA_TYPES,
 	type VisioShapeDataEdit,
 	type VisioShapeDataFields,
@@ -209,17 +213,41 @@ export function removePropertyRow(shape: Element, name: string): boolean {
 	return true;
 }
 
+/** Refuses a text the editor does not write, unless the row, or the master's row, holds it already. */
+async function assertShapeDataKept(
+	shape: Element,
+	name: string,
+	data: VisioShapeDataFields,
+	template: MasterTemplate,
+): Promise<void> {
+	const texts = shapeDataTexts(data).filter(([, text]) => isOnlyKept(text, true));
+	if (!texts.length) return;
+	const master = attribute(shape, 'Master');
+	const sources = [shape, ...(master === undefined ? [] : [await template(master)])];
+	const rows = sources.map((source) => propertyRow(propertySection(source, false), name));
+	for (const [cell, text, label] of texts) {
+		const current = rows
+			.flatMap((row) => children(row, 'Cell'))
+			.find((item) => attribute(item, 'N') === cell);
+		if (attribute(current, 'V') !== text) shapeDataText(text, label);
+	}
+}
+
 /** Apply a Shape Data edit to cloned page roots. Returns whether the page changed. */
-export function applyShapeDataEdit(
+export async function applyShapeDataEdit(
 	roots: ReadonlyMap<string, Element>,
 	edit: VisioShapeDataEdit,
+	template: MasterTemplate,
 	check: () => void,
-): boolean {
+): Promise<boolean> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const shape = shapeDataOwner(root, edit.shapeId);
 	assertShapeDataUnreferenced(roots, new Set([edit.row]), check);
-	if (edit.data) return writePropertyRow(shape, edit.row, edit.data);
+	if (edit.data) {
+		await assertShapeDataKept(shape, edit.row, edit.data, template);
+		return writePropertyRow(shape, edit.row, edit.data);
+	}
 	if (!removePropertyRow(shape, edit.row))
 		fail('EDIT_TARGET_NOT_FOUND', 'The Shape Data row does not exist on this shape.');
 	return true;

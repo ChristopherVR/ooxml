@@ -21,6 +21,7 @@ export class InsertDialog {
 	readonly error: HTMLElement;
 	readonly fields = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
 	readonly buttons = new Map<string, Button>();
+	readonly #filled = new Map<string, { text: string; shown: string }>();
 	constructor(
 		root: ShadowRoot,
 		className: string,
@@ -77,8 +78,17 @@ export class InsertDialog {
 		}
 		root.append(this.dialog);
 	}
+	/** Shows `text` in a field. A one-line field leaves line breaks out; `value` still has them. */
+	fill(name: string, text: string): void {
+		const field = this.fields.get(name)!;
+		field.value = text;
+		this.#filled.set(name, { text, shown: field.value });
+	}
+	/** What a field holds: the text it was filled with, unless that was changed. */
 	value(name: string): string {
-		return this.fields.get(name)?.value ?? '';
+		const shown = this.fields.get(name)?.value ?? '';
+		const filled = this.#filled.get(name);
+		return filled?.shown === shown ? filled.text : shown;
 	}
 	checked(name: string): boolean {
 		const field = this.fields.get(name);

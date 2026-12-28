@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import JSZip from 'jszip';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setupFormattingViewer } from './__fixtures__/formatting-viewer';
 // The Data tab loads the workbook reader on first use; load it up front so waits stay short.
@@ -335,5 +336,32 @@ it('positions, configures and auto spaces data graphics', async () => {
 	view.data({ type: 'data', command: 'graphic-auto-space' });
 	await view.done();
 	expect(view.controller.state.document!.pages[0]!.shapes[0]!.children).toHaveLength(1);
+	view.dispose();
+});
+
+it('changes the label of a row whose value is too long, or has too many lines, to be typed here', async () => {
+	const view = await setup();
+	const saved = `first&#xA;${'x'.repeat(20_000)}`;
+	const zip = await JSZip.loadAsync(view.bytes);
+	const page = await zip.file('visio/pages/page1.xml')!.async('string');
+	const cells = `<Cell N="Value" V="${saved}"/><Cell N="Label" V="Note"/><Cell N="Type" V="0"/>`;
+	zip.file(
+		'visio/pages/page1.xml',
+		page.replace('<Text>', `<Section N="Property"><Row N="Note">${cells}</Row></Section><Text>`),
+	);
+	await view.controller.load(await zip.generateAsync({ type: 'uint8array' }));
+	view.selection();
+	view.data({ type: 'data', command: 'define-shape-data' });
+	view.field('shape-data-dialog', 'label', 'Renamed');
+	view.dialogButton('shape-data-dialog', 'OK');
+	await vi.waitFor(() => expect(view.shape().shapeData![0]!.label).toBe('Renamed'));
+	expect(view.shape().shapeData![0]!.rawValue).toBe(`first\n${'x'.repeat(20_000)}`);
+	await view.done();
+	view.data({ type: 'data', command: 'define-shape-data' });
+	view.field('shape-data-dialog', 'value', 'y'.repeat(20_000));
+	view.dialogButton('shape-data-dialog', 'OK');
+	await vi.waitFor(() =>
+		expect(view.q('.shape-data-dialog [role="alert"]').textContent).toContain('length limit'),
+	);
 	view.dispose();
 });

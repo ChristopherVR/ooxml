@@ -1,4 +1,5 @@
 import type { VisioShape } from '../index';
+import { VISIO_MAX_SHAPE_TEXT } from '../scene-limits';
 
 export interface DetailBudget {
 	rows: number;
@@ -17,7 +18,7 @@ export function assertShapeDetails(shape: VisioShape, budget: DetailBudget): voi
 		throw new Error('The scene exceeds shape metadata row limits.');
 	for (const value of [shape.screenTip, shape.accessibilityTitle, shape.alternativeText]) {
 		if (value === undefined) continue;
-		if (typeof value !== 'string' || value.length > 8192)
+		if (typeof value !== 'string' || value.length > VISIO_MAX_SHAPE_TEXT)
 			throw new Error('The scene has invalid accessibility or ScreenTip text.');
 		if ((budget.characters += value.length) > 5_000_000)
 			throw new Error('The scene exceeds shape metadata string limits.');
@@ -39,7 +40,7 @@ export function assertShapeDetails(shape: VisioShape, budget: DetailBudget): voi
 		for (const [name, value] of values) {
 			if (skipTarget && name === 'target') continue;
 			if (typeof value === 'string') {
-				if (value.length > 8192 || (budget.characters += value.length) > 5_000_000)
+				if (value.length > VISIO_MAX_SHAPE_TEXT || (budget.characters += value.length) > 5_000_000)
 					throw new Error('The scene exceeds shape metadata string limits.');
 			} else if (typeof value === 'number') {
 				if (!Number.isFinite(value)) throw new Error('The scene has invalid numeric metadata.');

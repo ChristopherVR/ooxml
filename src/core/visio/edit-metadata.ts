@@ -1,7 +1,11 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { executableCellFormula } from './cell-formula';
-import type { VisioMetadataEdit, VisioHyperlinkFields } from './edit-metadata-commands';
+import {
+	assertKept,
+	type VisioMetadataEdit,
+	type VisioHyperlinkFields,
+} from './edit-metadata-commands';
 
 const HYPERLINK_CELLS: readonly [string, string][] = [
 	['Description', ''],
@@ -59,6 +63,7 @@ function writableCell(owner: Element, name: string): Element | undefined {
 function setText(owner: Element, name: string, value: string): boolean {
 	let cell = writableCell(owner, name);
 	if (cell && attribute(cell, 'V') === value) return false;
+	assertKept(value, undefined);
 	if (!cell) {
 		cell = owner.ownerDocument!.createElementNS(owner.namespaceURI, 'Cell');
 		cell.setAttribute('N', name);

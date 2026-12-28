@@ -40,6 +40,16 @@ describe('memory budget of a read or an edit', () => {
 		expect(roomy.diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
 	});
 
+	it('says so by the budget of the edits where a read has more', async () => {
+		const read = { maxXmlHeapBytes: 64 * MiB };
+		const codes = async (editXmlHeapBytes: number) =>
+			(await parseVsdx(await drawing(300), { limits: read, editXmlHeapBytes })).diagnostics.map(
+				(item) => item.code,
+			);
+		expect(await codes(12 * MiB)).toContain('edit-size-limit');
+		expect(await codes(64 * MiB)).not.toContain('edit-size-limit');
+	});
+
 	it('charges every package an edit opens to one budget', async () => {
 		// Each package alone fits; the edit's copy of what it reads and its re-read of the result do not.
 		const bytes = await drawing(300);
