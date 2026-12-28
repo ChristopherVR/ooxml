@@ -1,13 +1,13 @@
 import { isEastAsianChar } from '../text/east-asian';
 import { PAGE_NAME } from './background-fields';
 import { loadModule } from './load-module';
-import type { VisioShape, VisioText, VisioTextRun } from './model';
+import type { VisioLetterLines, VisioShape, VisioText, VisioTextRun } from './model';
 
 /** Whether a text has Chinese, Japanese or Korean characters. */
 export const eastAsian = (text: string): boolean =>
 	/[\u1100-\uffff]/.test(text) && [...text].some(isEastAsianChar);
 
-const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
+export const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
 const VARIATION = /\p{Variation_Selector}/u;
 /** Which of a run's shares a character counts with; a variation selector goes with its letter. */
@@ -65,15 +65,57 @@ export function laidOutPieces(run: VisioTextRun): VisioTextRun[] {
 	return pieces;
 }
 
+/** Whether a run has a line under, over or through its letters. */
+export const hasLetterLine = (run: VisioTextRun): boolean =>
+	!!(
+		run.underline ||
+		run.doubleUnderline ||
+		run.overline ||
+		run.strikethrough ||
+		run.doubleStrikethrough
+	);
+
+/**
+ * The parts of a run whose letters have their lines at different places, with those places. They are
+ * those of Arial where the font is not known.
+ */
+export function letterLinePieces(run: VisioTextRun): { text: string; lines: VisioLetterLines }[] {
+	const own = run.letterLines ?? ARIAL_LINES;
+	if (!run.hanLines) return [{ text: run.text, lines: own }];
+	const pieces: { text: string; lines: VisioLetterLines }[] = [];
+	for (const char of run.text) {
+		const last = pieces.at(-1);
+		const lines = {
+			ascent: own,
+			hanAscent: run.hanLines,
+			kanaAscent: run.kanaLines,
+			hangulAscent: run.hangulLines,
+			none: last?.lines,
+		}[shareOf(char) ?? 'none'];
+		if (last && (!lines || lines === last.lines)) last.text += char;
+		else pieces.push({ text: char, lines: lines ?? own });
+	}
+	return pieces;
+}
+const ARIAL_LINES: VisioLetterLines = [0.106, 0.073, 0.234, 0.05, 0.832, 0.251, 0.276];
+
 const sameFace = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.fontFamily === b.fontFamily && a.bold === b.bold && a.italic === b.italic;
 
 /**
  * Whether how a text is drawn depends on more of its fonts than their advances: it mixes fonts, a
- * paragraph mark in another font than the text included, or it has raised or lowered characters.
+ * paragraph mark in another font than the text included, it has raised or lowered characters or
+ * lines at its letters, or it is vertical.
  */
-const needsMeasures = ({ runs }: VisioText): boolean =>
-	runs.some((run) => run.position || !sameFace(run, runs[0]!) || eastAsian(run.text));
+const needsMeasures = ({ runs, vertical }: VisioText): boolean =>
+	runs.some(
+		(run) =>
+			vertical ||
+			run.position ||
+			hasLetterLine(run) ||
+			!sameFace(run, runs[0]!) ||
+			eastAsian(run.text),
+	);
 
 /**
  * Gives the runs of such texts what Visio lays their lines out with (`VisioTextRun.ascent` and the
@@ -84,7 +126,7 @@ export async function measureRunFonts(
 	sheets: readonly { shapes: readonly VisioShape[]; isBackground?: boolean }[],
 	check: () => void,
 ): Promise<boolean> {
-	const texts: { runs: VisioTextRun[]; renamed: boolean }[] = [];
+	const texts: { runs: VisioTextRun[]; renamed: boolean; vertical: boolean }[] = [];
 	for (const { shapes: top, isBackground } of sheets) {
 		const pending = [top];
 		for (let shapes = pending.pop(); shapes; shapes = pending.pop())
@@ -93,16 +135,21 @@ export async function measureRunFonts(
 				// The name of the page in front takes the place of this one (`background-fields.ts`).
 				const renamed =
 					!!isBackground && !!text.fields?.some(({ formula }) => PAGE_NAME.test(formula ?? ''));
-				if (renamed || needsMeasures(text)) texts.push({ runs: text.runs, renamed });
+				if (renamed || needsMeasures(text))
+					texts.push({ runs: text.runs, renamed, vertical: !!text.vertical });
 				if (children.length) pending.push(children);
 			}
 	}
 	if (!texts.length) return true;
 	const load = await loadModule(() => import('./font-measures')).catch(() => undefined);
 	if (!load) return false;
-	for (const { runs, renamed } of texts) {
+	for (const { runs, renamed, vertical } of texts) {
 		check();
-		load.setFontMeasures(runs, (text) => renamed || eastAsian(text));
+		load.setFontMeasures(
+			runs,
+			(text) => renamed || eastAsian(text),
+			vertical ? () => true : hasLetterLine,
+		);
 	}
 	return true;
 }

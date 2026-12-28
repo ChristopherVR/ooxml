@@ -11,4 +11,5 @@ Calibri, Arial or Georgia as the drawing's own default, with and without a saved
 (sans-serif, serif, monospaced), and for names such as Helvetica or "Arial Something".
 A drawing with 40 more names gave Calibri for every one that was not installed, Times, Courier, MS Sans Serif, Palatino,
 Helvetica Neue, Trebuchet, Bebas Neue, Oswald, Aptos and SimHei among them.
+A third with 38 names gave the same for MS Serif, Aptos Serif, Aptos Mono, Arial CE, System and Fixedsys.
 Only output was measured; no Visio binary was inspected.

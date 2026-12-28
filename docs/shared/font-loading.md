@@ -23,8 +23,12 @@ in `ooxml-core/text` and a generic family, in every place that measures or paint
   footers. `load()` waits before showing the workbook; faces that arrive later re-measure and
   repaint the grid without changing stored row heights or marking the workbook dirty.
 - **Visio** (`<visio-viewer>`): `getSubstituteFontFamily` for shape text, bullets, the in-place
-  text editor and the wrap measurement; exported SVG keeps the original family first. PDF export
-  is unchanged. `load()` waits before showing the drawing; later faces re-render the page.
+  text editor and the wrap measurement; exported SVG keeps the original family first. A font that is not
+  installed is drawn in Calibri or its clone Carlito, as in Visio, so with downloads on Carlito is requested for it
+  (`missingAs` of `prepareWebfonts`) unless the catalogue serves the font itself. Helvetica, Times, Courier, MS Sans
+  Serif and MS Serif, which Windows browsers take for Arial, Times New Roman and so on, come after Calibri in the
+  list unless the host's `fonts` option supplies them. PDF export writes such text as Calibri too, in the font
+  supplied for it or the standard Helvetica. `load()` waits before showing the drawing; later faces re-render the page.
 
 The fonts a file uses are collected by `collectDocxWebfontRuns` (`ooxml-core/docx/layout`),
 `collectWorkbookWebfontRuns` (`ooxml-core/xlsx`) and `collectVisioWebfontRuns`

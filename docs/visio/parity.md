@@ -530,8 +530,8 @@ Text dialog's Tabs tab writes the stops (`tabStops` on `format-text`, a list suc
 `e2e/visio/text-tab-stops.spec.ts`. The dialog fields are English only, as the dialog's other
 fields are today.
 
-Still open: justified and distributed lines keep one run; right-to-left lines are untouched;
-stops are measured from the text block margin, not from a paragraph's left indent (not checked);
+Justified and distributed lines with tabs and right-to-left ones follow since 2026-12-28
+(`mixed-direction-native.test.ts`). Still open: stops are measured from the text block margin, not from a paragraph's left indent (not checked);
 the shortened list zeroes surplus pairs rather than removing cells;
 the file Visio itself would write for a single stop is unknown.
 
@@ -2497,10 +2497,12 @@ and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
 point, moving it drops them, and they are saved with the text as one undo step
 (`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
-underline/strikethrough and the bullet font are not offered. The renderer now draws letter
+underline/strikethrough, overline and the bullet font are drawn but not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by
 0.477 or lowered by 0.14 of it, as Visio 16 draws Arial and Segoe UI). A text background
 is one rectangle behind all lines.
+Vertical text (`TextDirection`) is drawn and edited in place since 2026-12-29, as recorded from Visio 16
+(`vertical-text-native.md`); no command sets it yet.
 
 Home > Tools > Text Block (Ctrl+Shift+4) frames the selected shape's text block
 with a movable body, eight resize handles and a rotation handle (whole degrees).

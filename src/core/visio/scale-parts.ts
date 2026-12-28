@@ -17,10 +17,14 @@ export interface VisioScalePart {
  */
 const RTL_LETTERS =
 	/([\u0590-\u060b\u060d-\u065f\u066d-\u06dc\u06de-\u06ef\u06fa-\u08ff\u200f\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]+)/u;
+const ANY_RTL_LETTER = new RegExp(RTL_LETTERS.source, 'u');
+
+/** Whether a text has a letter or mark that runs from the right. */
+export const hasRightToLeft = (text: string): boolean => ANY_RTL_LETTER.test(text);
 
 /**
- * The parts of a line that mixes character scales, from left to right. Visio 16 does not order such a
- * line by the Unicode algorithm: right-to-left letters run from the right, everything else (spaces,
+ * The parts of a line of one character scale and one direction, from left to right. Visio 16 does not
+ * order a line by the Unicode algorithm: right-to-left letters run from the right, everything else (spaces,
  * punctuation and all digits) from the left, and the blocks follow the direction of the paragraph.
  */
 export function visioScaleParts(

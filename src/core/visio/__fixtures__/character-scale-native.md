@@ -16,7 +16,7 @@ ignored it, so condensed text was too wide and wrapped too early.
   Compared in 23 texts at 60% and 160% in both directions. One difference is kept: Visio takes Hebrew vowel points for
   characters that run from the left and draws them on dotted circles, the renderer leaves them on their letter.
 - A justified line without a space is not stretched, nor is the background behind it. In a right-to-left paragraph the
-  space at the end of a line keeps its width and its place in that order.
+  space at the end of a line keeps its width and its place in that order (`mixed-direction-native.md` has the rules).
 
 ![Visio 16, the renderer before the fix and after it](character-scale-native.png)
 

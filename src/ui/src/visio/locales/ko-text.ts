@@ -150,6 +150,8 @@ export const koText: Readonly<Record<string, string>> = {
 		'그릴 수 있는 요소 수의 안전 한도를 초과하여 드로잉 내용의 일부가 생략되었습니다.',
 	'Text was omitted because it exceeded the safe layout complexity limit.':
 		'레이아웃 복잡성의 안전 한도를 초과하여 텍스트가 생략되었습니다.',
+	'Some text is drawn more simply than in Visio because the page has too much of it.':
+		'페이지에 텍스트가 너무 많아 일부 텍스트가 Visio보다 단순하게 그려집니다.',
 	'It opens read-only.': '읽기 전용으로 열립니다.',
 	'Edit rejected': '편집이 거부됨',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

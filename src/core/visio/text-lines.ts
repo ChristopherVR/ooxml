@@ -18,6 +18,8 @@ export interface VisioTextLine {
 	 * any of them has above the baseline and the most that any has below it.
 	 */
 	extent: number;
+	/** Whether it starts after a line break within its paragraph. */
+	afterBreak?: boolean;
 }
 
 export interface VisioLineBreaking {
@@ -53,6 +55,9 @@ const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.italic === b.italic &&
 	a.underline === b.underline &&
 	!!a.strikethrough === !!b.strikethrough &&
+	a.doubleUnderline === b.doubleUnderline &&
+	a.doubleStrikethrough === b.doubleStrikethrough &&
+	a.overline === b.overline &&
 	(a.letterSpacing ?? 0) === (b.letterSpacing ?? 0) &&
 	(a.fontScale ?? 1) === (b.fontScale ?? 1) &&
 	a.position === b.position &&
@@ -212,6 +217,7 @@ export function breakVisioLines(
 			setTab(0);
 			count(run);
 			finish();
+			line.afterBreak = true;
 		} else if (unit.kind === 'tab') {
 			setTab(0);
 			waiting = run;

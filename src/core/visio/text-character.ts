@@ -26,7 +26,18 @@ function languageOf(cells: Cells, report: Report): number {
 export function characterExtras(
 	cells: Cells,
 	report: Report,
-): Pick<VisioTextRun, 'letterSpacing' | 'fontScale' | 'position' | 'textCase' | 'language'> {
+): Pick<
+	VisioTextRun,
+	| 'letterSpacing'
+	| 'fontScale'
+	| 'position'
+	| 'textCase'
+	| 'language'
+	| 'doubleUnderline'
+	| 'doubleStrikethrough'
+	| 'overline'
+> {
+	const on = (name: string) => number(cells, name, 0, report) !== 0;
 	const spacing = number(cells, 'Letterspace', 0, report);
 	const scale = number(cells, 'FontScale', 1, report);
 	const textCase =
@@ -40,6 +51,9 @@ export function characterExtras(
 		...(scale >= 0 && scale <= MAX_FONT_SCALE && scale !== 1
 			? { fontScale: Math.max(scale, MIN_FONT_SCALE) }
 			: {}),
+		...(on('DblUnderline') ? { doubleUnderline: true } : {}),
+		...(on('DoubleStrikethrough') ? { doubleStrikethrough: true } : {}),
+		...(on('Overline') ? { overline: true } : {}),
 		...(textCase ? { textCase } : {}),
 		...(position ? { position } : {}),
 		...(Number.isSafeInteger(language) && language > 0 && language <= 0xffff ? { language } : {}),

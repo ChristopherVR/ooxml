@@ -6,11 +6,20 @@ import {
 	webfontRunsKey,
 	type WebfontReadiness,
 } from '../fonts/webfonts-browser';
+import { isWindowsFontAlias, missingFontFamily } from './font-stack';
 import { prefetchWebfontsLazily, prepareWebfontsLazily } from '../fonts/webfonts-lazy';
 
 /** The managed `<link>` id of the first viewer in a document; later ones add a number. */
 export const VISIO_WEBFONT_LINK_ID = 'visio-viewer-webfonts';
 let viewers = 0;
+
+/** The text of a drawing, with the names that are drawn in Calibri though a browser knows them. */
+const drawnRuns = (document: VisioDocument) =>
+	collectVisioWebfontRuns(document).map((run) =>
+		run.family && isWindowsFontAlias(run.family)
+			? { ...run, family: missingFontFamily(run.family) }
+			: run,
+	);
 
 /**
  * The `googleFonts` webfont fallback of one `<visio-viewer>`: which CSS2 base the host's option
@@ -74,7 +83,7 @@ export class ViewerWebfonts {
 		const generation = ++this.#generation;
 		const base = this.base();
 		if (base === null || !document) return undefined;
-		const runs = collectVisioWebfontRuns(document);
+		const runs = drawnRuns(document);
 		this.#lastKey = webfontRunsKey(base, runs);
 		let readiness: WebfontReadiness;
 		try {
@@ -84,6 +93,7 @@ export class ViewerWebfonts {
 					linkId: this.linkId,
 					runs,
 					base,
+					missingAs: missingFontFamily,
 				},
 				() => this.base(),
 			);
@@ -100,7 +110,7 @@ export class ViewerWebfonts {
 	loadIfChanged(document: VisioDocument | null): Promise<WebfontReadiness | undefined> {
 		const base = this.base();
 		if (base === null || !document) return Promise.resolve(undefined);
-		const key = webfontRunsKey(base, collectVisioWebfontRuns(document));
+		const key = webfontRunsKey(base, drawnRuns(document));
 		if (key === this.#lastKey) return Promise.resolve(undefined);
 		return this.load(document);
 	}

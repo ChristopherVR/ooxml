@@ -72,7 +72,7 @@ export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
 			zoomed: true,
 			pictureFilters: false,
 		});
-		for (const node of svg.querySelectorAll('title, text, .underlines, foreignObject'))
+		for (const node of svg.querySelectorAll('title, text, .letter-lines, foreignObject'))
 			node.remove();
 		const box = visioMasterPreviewBox(master);
 		// A square view with a little room for the outline, y down as SVG is.

@@ -8,9 +8,12 @@ export function visioTextRoom({ text }: VisioShape, world: VisioMatrix): VisioBo
 	if (text.hidden || !text.plainText) return undefined;
 	const size = Math.max(text.fontSize, ...text.runs.map((run) => run.fontSize));
 	const lines =
-		text.plainText.split('\n').length + (text.plainText.length * size) / Math.max(text.width, size);
+		text.plainText.split('\n').length +
+		(text.plainText.length * size) / Math.max(text.vertical ? text.height : text.width, size);
+	const room = Math.min(lines * size * 1.5, 50);
+	const [across, down] = text.vertical ? [room, size] : [size, room];
 	return moveVisioBox(
-		padVisioBox([0, 0, text.width, text.height], size, Math.min(lines * size * 1.5, 50)),
+		padVisioBox([0, 0, text.width, text.height], across, down),
 		composeVisioTransform(world, text.transform),
 	);
 }

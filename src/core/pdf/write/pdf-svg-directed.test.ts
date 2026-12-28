@@ -95,6 +95,13 @@ describe('right-to-left text of a page SVG', () => {
 		expect(all(await draw(line('ab (12) a.', RTL)))).toBe('.ab (12) a');
 	});
 
+	it('leaves a row that says so in the order it is written in', async () => {
+		const override = 'direction="ltr" unicode-bidi="bidi-override"';
+		expect(all(await draw(line(`a \u0628\u0628${ALEF}.`, override)))).toBe(
+			`a \u0628\u0628${ALEF}.`,
+		);
+	});
+
 	it('starts a right-to-left line at its right end', async () => {
 		// Two letters of 6 and 7 units.
 		await draw(line(ALEF + BET, RTL));

@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest';
 import { setFontMeasures } from './font-measures';
 import type { VisioTextRun } from './model';
-import { eastAsian, fontShares, laidOutPieces } from './run-measures';
+import {
+	eastAsian,
+	fontShares,
+	hasLetterLine,
+	laidOutPieces,
+	letterLinePieces,
+} from './run-measures';
 
 const measured = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => {
 	const run: VisioTextRun = {
@@ -14,7 +20,7 @@ const measured = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun
 		underline: false,
 		...extra,
 	};
-	setFontMeasures([run], eastAsian);
+	setFontMeasures([run], eastAsian, hasLetterLine);
 	return run;
 };
 
@@ -24,6 +30,8 @@ it('takes the numbers of the face, or of the family where they are the same', ()
 	expect(share({ fontFamily: 'Arial', bold: true })).toBe(0.776);
 	expect(share({ fontFamily: 'Arial', italic: true })).toBe(0.778);
 	expect(share({ fontFamily: 'Times New Roman', bold: true, italic: true })).toBe(0.758);
+	expect(share({ fontFamily: 'Rockwell' })).toBe(0.757);
+	expect(share({ fontFamily: 'Bookman Old Style', bold: true })).toBe(0.763);
 });
 
 it('leaves a font it does not know as it is', () => {
@@ -107,4 +115,31 @@ it('leaves small and all capitals to each piece', () => {
 			['\u6f22', other],
 			[' b', other],
 		]);
+});
+
+it('knows where the lines at the letters of a font are, for runs that have one', () => {
+	expect(measured('a')).not.toHaveProperty('letterLines');
+	const pieces = (text: string, extra: Partial<VisioTextRun>) =>
+		letterLinePieces(measured(text, extra)).map((piece) => [
+			piece.text,
+			...piece.lines.slice(0, 2),
+		]);
+	const calibri = [0.113, 0.065];
+	expect(pieces('ab', { underline: true })).toEqual([['ab', ...calibri]]);
+	expect(pieces('ab', { overline: true, fontFamily: 'No Such Font' })).toEqual([
+		['ab', ...calibri],
+	]);
+	expect(pieces('ab', { doubleStrikethrough: true, fontFamily: 'Arial', bold: true })).toEqual([
+		['ab', 0.106, 0.105],
+	]);
+	// Each Asian letter goes by the font it is drawn in, a variation selector by that of its letter.
+	expect(pieces('a\u6f22\ufe00\u3042\ud55c b', { underline: true })).toEqual([
+		['a', ...calibri],
+		['\u6f22\ufe00\u3042', expect.any(Number), expect.any(Number)],
+		['\ud55c', expect.any(Number), expect.any(Number)],
+		[' b', ...calibri],
+	]);
+	const unknown = measured('\u6f22', { fontFamily: 'No Such Font', underline: true });
+	expect(unknown).not.toHaveProperty('letterLines');
+	expect(letterLinePieces(unknown)).toHaveLength(1);
 });

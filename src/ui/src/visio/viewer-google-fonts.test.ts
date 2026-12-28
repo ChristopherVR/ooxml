@@ -1,15 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import type { VisioDocument } from 'ooxml-core/visio';
-import { resetWebfontSessionCache } from '../fonts/webfonts';
+import { prepareWebfonts, resetWebfontSessionCache } from '../fonts/webfonts';
 import { mountViewer } from './binding';
+import { ViewerWebfonts } from './viewer-webfonts';
 
 const links = () => document.head.querySelectorAll('link[id^="visio-viewer-webfonts"]');
-const calibri = (): VisioDocument => {
+const calibri = (family = 'Calibri'): VisioDocument => {
 	const model = structuredClone(demoDocument);
 	const shape = model.pages[0]!.shapes.find((item) => item.text.plainText)!;
-	shape.text.fontFamily = 'Calibri';
-	for (const run of shape.text.runs) run.fontFamily = 'Calibri';
+	shape.text.fontFamily = family;
+	for (const run of shape.text.runs) run.fontFamily = family;
 	return model;
 };
 
@@ -50,4 +51,39 @@ it('links the clone of the open drawing and redraws the page, keeping page and z
 	viewer.destroy();
 	expect(links()).toHaveLength(0);
 	host.remove();
+});
+
+it('requests the clone of Calibri for a font that is drawn in it, and never its name', async () => {
+	const base = 'https://fonts.example.test/css2';
+	const requested = async (family: string, installed: readonly string[] = []) => {
+		const model = calibri(family);
+		model.pages = model.pages.slice(0, 1);
+		const shape = model.pages[0]!.shapes.find((item) => item.text.fontFamily === family)!;
+		model.pages[0]!.shapes = [shape];
+		model.masters = [];
+		const webfonts = new ViewerWebfonts(
+			() => document,
+			(options) =>
+				prepareWebfonts({
+					...options,
+					timeoutMs: 1,
+					isLocallyInstalled: (name) => installed.includes(name),
+				}),
+		);
+		webfonts.option = { baseUrl: base };
+		await webfonts.load(model);
+		const href = document.getElementById(webfonts.linkId)?.getAttribute('href') ?? '';
+		webfonts.remove();
+		resetWebfontSessionCache();
+		return new URL(href || base).searchParams.getAll('family').map((name) => name.split(':')[0]);
+	};
+	expect(await requested('Private Face')).toEqual(['Carlito']);
+	expect(await requested('Private Face', ['Private Face'])).toEqual([]);
+	expect(await requested('Private Face', ['Calibri'])).toEqual([]);
+	// The browser says it has Helvetica, which is Arial.
+	expect(await requested('Helvetica', ['Helvetica'])).toEqual(['Carlito']);
+	expect(await requested('Helvetica Neue')).toEqual(['Carlito']);
+	// A family of the catalogue comes under its own name, one with a clone as that.
+	expect(await requested('Oswald')).toEqual(['Oswald']);
+	expect(await requested('Georgia')).toEqual(['Gelasio']);
 });

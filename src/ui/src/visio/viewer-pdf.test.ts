@@ -337,9 +337,9 @@ describe('exportDocumentPdfDetailed', () => {
 			spy.mockRestore();
 			latin.mockRestore();
 		}
-		// The first word stands right of the second, with its last letter first.
+		// The first word stands left of the second, as its paragraph runs, with its last letter first.
 		pieces.sort((left, right) => left.x - right.x);
-		expect(pieces.map(({ text }) => text.trim())).toEqual(['ab', '\u05D1\u05D0']);
+		expect(pieces.map(({ text }) => text.trim())).toEqual(['\u05D1\u05D0', 'ab']);
 	});
 
 	it('honours the current-page and range options', async () => {

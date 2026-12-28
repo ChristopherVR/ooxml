@@ -4,6 +4,11 @@ baseline of a font when a line mixes fonts, and its superscript and subscript.
     python scripts/office/visio/make-visio-font-measures.py cases <directory>
     pwsh scripts/office/visio/record-visio-text-lines.ps1 -Cases <directory>/cases.json -OutputDirectory <directory>
     python scripts/office/visio/make-visio-font-measures.py table <directory>
+    python scripts/office/visio/make-visio-font-measures.py lines
+
+`lines` writes visio-line-measures.generated.ts next to it: where Visio draws the lines under, over and
+through letters, and vertical text. It needs no recording: the numbers are the published `post` and `OS/2`
+metrics, by the rules checked in `text-decorations-native.md` and `vertical-text-native.md`.
 
 `cases` lists two pages per installed family of FAMILIES: a letter,
 the letter raised and lowered at 100 pt, and a paragraph mark in Calibri; and a Japanese letter without
@@ -21,27 +26,39 @@ import json
 import os
 import sys
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTCollection, TTFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 METRICS = os.path.join(ROOT, 'src', 'core', 'text', 'font-metrics')
 TARGET = os.path.join(METRICS, 'visio-font-measures.generated.ts')
+LINES_TARGET = os.path.join(METRICS, 'visio-line-measures.generated.ts')
 FONTS = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
 FACES = {'bold': 'b', 'italic': 'i', 'bold italic': 'bi'}
 DEFAULT = (667, 300, 667, 140)
 # The text fonts of Windows and Office and the free ones that stand in for them. The table is loaded in
 # every worker that opens a drawing, so it has the common ones only.
 FAMILIES = '''
-arial;arial black;arial narrow;caladea;calibri;calibri light;cambria;candara
-carlito;century gothic;comic sans ms;consolas;constantia;corbel;courier new;franklin gothic book
-franklin gothic medium;garamond;georgia;gill sans mt;impact;leelawadee ui;liberation mono
-liberation sans;liberation serif;lucida console;lucida sans unicode;malgun gothic
-malgun gothic semilight;microsoft jhenghei;microsoft jhenghei light;microsoft jhenghei ui
-microsoft sans serif;microsoft yahei;microsoft yahei light;microsoft yahei ui;ms gothic;ms pgothic;ms ui gothic
-nirmala ui;nsimsun;palatino linotype;segoe ui;segoe ui emoji;segoe ui light
-segoe ui semibold;segoe ui semilight;segoe ui symbol;simsun;symbol;tahoma;times new roman
-trebuchet ms;tw cen mt;verdana;wingdings;wingdings 2;wingdings 3;yu gothic;yu gothic light
-yu gothic medium;yu gothic ui
+arial;arial black;arial narrow;arial rounded mt bold;bahnschrift;baskerville old face;bell mt
+bodoni mt;book antiqua;bookman old style;brush script mt;caladea;calibri;calibri light
+californian fb;calisto mt;cambria;candara;carlito;cascadia code;cascadia mono;century
+century gothic;century schoolbook;comic sans ms;consolas;constantia;cooper black
+copperplate gothic bold;copperplate gothic light;corbel;corbel light;courier new;dejavu sans
+dejavu serif;ebrima;franklin gothic book;franklin gothic demi;franklin gothic demi cond
+franklin gothic heavy;franklin gothic medium;franklin gothic medium cond;garamond;georgia
+gill sans mt;gill sans mt condensed;goudy old style;high tower text;impact;leelawadee
+leelawadee ui;liberation mono;liberation sans;liberation sans narrow;liberation serif
+lucida bright;lucida console;lucida fax;lucida sans;lucida sans typewriter;lucida sans unicode
+malgun gothic;malgun gothic semilight;microsoft jhenghei;microsoft jhenghei light
+microsoft jhenghei ui;microsoft jhenghei ui light;microsoft sans serif;microsoft yahei
+microsoft yahei light;microsoft yahei ui;microsoft yahei ui light;mingliu-extb;mingliu_hkscs-extb
+monotype corsiva;ms gothic;ms pgothic;ms reference sans serif;ms ui gothic;nirmala ui;noto sans
+noto serif;nsimsun;palatino linotype;papyrus;perpetua;pmingliu-extb;rockwell;rockwell condensed
+segoe print;segoe script;segoe ui;segoe ui black;segoe ui emoji;segoe ui light;segoe ui semibold
+segoe ui semilight;segoe ui symbol;simsun;simsun-extb;sylfaen;symbol;tahoma;times new roman
+trebuchet ms;tw cen mt;tw cen mt condensed;verdana;wingdings;wingdings 2;wingdings 3;yu gothic
+yu gothic light;yu gothic medium;yu gothic ui;yu gothic ui light;yu gothic ui semibold
+yu gothic ui semilight
 '''
 FAMILIES = set(FAMILIES.strip().replace('\n', ';').split(';'))
 MARGINS = ['LeftMargin', 'RightMargin', 'TopMargin', 'BottomMargin']
@@ -67,10 +84,27 @@ HEAD = '''
 export const VISIO_FONT_MEASURES: readonly string[] = [
 '''
 
+LINES_HEAD = '''
+/**
+ * Where Visio 16 draws the lines of a font's letters, in thousandths of the font size: how far the
+ * middle of an underline is below the baseline and its thickness, how far the middle of a
+ * strikethrough is above it and its thickness, how far the middle of an overline is above it (it is as
+ * thick as the underline). For vertical text: how far the baseline of its turned letters is beside the
+ * middle of the line, and how far the baseline is that its lines go by; and for a font with vertical
+ * metrics, how far the left edge of an upright ideograph is beside the middle of the line, how far its
+ * baseline is below the top of its cell, and the height of that cell.
+ * Each row is `<numbers>:<families>`; `|b`, `|i` and `|bi` after a family mark a face with numbers of its own.
+ *
+ * GENERATED by `scripts/office/visio/make-visio-font-measures.py lines`: do not edit by hand.
+ *
+ * @module text/font-metrics/visio-line-measures.generated
+ */
+export const VISIO_LINE_MEASURES: readonly string[] = [
+'''
 
-def families():
-    """Each known family's faces, as (ascent, script) in thousandths of the size."""
-    found = {}
+
+def installed_faces():
+    """The family, face ('' for regular) and opened font of every installed face of FAMILIES."""
     for name in sorted(os.listdir(FONTS)):
         if not name.lower().endswith(('.ttf', '.otf', '.ttc')):
             continue
@@ -81,19 +115,25 @@ def families():
             face = FACES.get((font['name'].getDebugName(2) or '').strip().lower(), '')
             if family.lower() not in FAMILIES or 'OS/2' not in font:
                 continue
-            os2 = font['OS/2']
-            up, down = os2.sTypoAscender, abs(os2.sTypoDescender)
-            if up + down <= 0:
-                continue
-            em = font['head'].unitsPerEm / 1000
-            script = (
-                os2.ySuperscriptYSize,
-                os2.ySuperscriptYOffset,
-                os2.ySubscriptYSize,
-                os2.ySubscriptYOffset,
-            )
-            measures = (round(1000 * up / (up + down)), tuple(round(v / em) for v in script))
-            found.setdefault(family, {}).setdefault(face, measures)
+            if font['OS/2'].sTypoAscender + abs(font['OS/2'].sTypoDescender) > 0:
+                yield family, face, font
+
+
+def families():
+    """Each known family's faces, as (ascent, script) in thousandths of the size."""
+    found = {}
+    for family, face, font in installed_faces():
+        os2 = font['OS/2']
+        up, down = os2.sTypoAscender, abs(os2.sTypoDescender)
+        em = font['head'].unitsPerEm / 1000
+        script = (
+            os2.ySuperscriptYSize,
+            os2.ySuperscriptYOffset,
+            os2.ySubscriptYSize,
+            os2.ySubscriptYOffset,
+        )
+        measures = (round(1000 * up / (up + down)), tuple(round(v / em) for v in script))
+        found.setdefault(family, {}).setdefault(face, measures)
     return {family: faces for family, faces in sorted(found.items()) if '' in faces}
 
 
@@ -178,5 +218,46 @@ def table(directory):
     print(sum(map(len, groups.values())), 'faces in', len(groups), 'groups')
 
 
+def lines():
+    found = {}
+    for family, face, font in installed_faces():
+        os2, post = font['OS/2'], font['post']
+        em = font['head'].unitsPerEm / 1000
+        up, down = os2.sTypoAscender, abs(os2.sTypoDescender)
+        thickness = post.underlineThickness
+        # Letters are turned about the middle of their Windows ascent and descent, moved by what
+        # scaling the typographic ones to the size does to the ascent.
+        rest = up * (1000 * em / (up + down) - 1)
+        beside = (os2.usWinAscent - os2.usWinDescent) / 2 - rest * (2 if rest > 0 else -0.5)
+        numbers = (
+            -post.underlinePosition,
+            thickness,
+            os2.yStrikeoutPosition - os2.yStrikeoutSize / 2,
+            os2.yStrikeoutSize,
+            os2.usWinAscent - thickness,
+            beside,
+            1000 * em * (up / (up + down) - 0.5),
+        )
+        ideograph = 'vmtx' in font and font.getBestCmap().get(ord('\u65e5'))
+        if ideograph:
+            height, bearing = font['vmtx'][ideograph]
+            pen = BoundsPen(font.getGlyphSet())
+            font.getGlyphSet()[ideograph].draw(pen)
+            numbers += (beside + down, pen.bounds[3] + bearing, height)
+        found.setdefault(family, {}).setdefault(face, tuple(round(v / em) for v in numbers))
+    groups = {}
+    for family, faces in sorted(found.items()):
+        for face, numbers in faces.items():
+            if '' in faces and (not face or numbers != faces['']):
+                groups.setdefault(numbers, []).append(family.lower() + ('|' + face if face else ''))
+    rows = '\n'.join(
+        "\t'%s:%s'," % (' '.join(map(str, key)), ','.join(sorted(names)))
+        for key, names in sorted(groups.items())
+    )
+    with open(LINES_TARGET, 'w', encoding='utf-8', newline='\n') as out:
+        out.write(LINES_HEAD.lstrip('\n') + rows + '\n];\n')
+    print(sum(map(len, groups.values())), 'faces in', len(groups), 'groups')
+
+
 if __name__ == '__main__':
-    {'cases': cases, 'table': table}[sys.argv[1]](sys.argv[2])
+    {'cases': cases, 'table': table, 'lines': lines}[sys.argv[1]](*sys.argv[2:])

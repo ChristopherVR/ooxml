@@ -191,6 +191,33 @@ it('lets the frame follow its text again when auto-size is on', async () => {
 	view.end();
 });
 
+it('writes vertical text from the top, its lines from the right of the box', async () => {
+	const view = await setup();
+	const { input } = view.editor;
+	view.ui.select(['1']);
+	const { text } = view.ui.controller.state.document!.pages[0]!.shapes[0]!;
+	Object.assign(text, { vertical: true, verticalAlign: 'top' });
+	const sides = vi.spyOn(input, 'scrollWidth', 'get').mockReturnValue(30);
+	view.editor.start();
+	const { width } = view.ui.group('1').getBoundingClientRect();
+	const shown = Math.max(48, width);
+	expect(input.style.writingMode).toBe('vertical-rl');
+	expect([input.style.width, input.style.paddingRight]).toEqual([`${shown}px`, '0px']);
+	const left = Number.parseFloat(input.style.left);
+	// More lines than there is room for: the box grows to the left, away from the first of them.
+	sides.mockReturnValue(shown + 40);
+	view.editor.render(view.ui.controller.state);
+	expect(input.style.width).toBe(`${shown + 40}px`);
+	expect(Number.parseFloat(input.style.left)).toBe(left - 40);
+	view.key({ key: 'Escape' });
+	// The next text is horizontal again.
+	delete text.vertical;
+	view.editor.start();
+	expect(input.style.writingMode).toBe('');
+	expect(input.style.paddingRight).toBe('');
+	view.end();
+});
+
 it('formats the selected characters while the editor stays open', async () => {
 	const view = await setup();
 	const formatting = new ViewerFormatting(

@@ -245,6 +245,66 @@ describe('text formatting scene contracts', () => {
 		expect(() => assertViewableDocument(copy)).toThrow(/strikethrough/i);
 	});
 
+	it('reads double lines and overlines, and keeps where they are in the copy that is printed', async () => {
+		const lines = cell('DblUnderline', 1) + cell('DoubleStrikethrough', 1) + cell('Overline', 1);
+		const bytes = await source(row('Character', lines), '');
+		const model = await parseVsdx(bytes);
+		const { text } = model.pages[0]!.shapes[0]!;
+		const on = { doubleUnderline: true, doubleStrikethrough: true, overline: true };
+		expect(text.runs[0]).toMatchObject({
+			...on,
+			letterLines: [0.106, 0.073, 0.234, 0.05, 0.832, 0.251, 0.276],
+		});
+		assertViewableDocument(model);
+		const copy = copySnapshotScene(model);
+		expect(copy.pages[0]!.shapes[0]!.text.runs).toEqual(text.runs);
+		const [run] = copy.pages[0]!.shapes[0]!.text.runs;
+		run!.letterLines = [1, 1e9, 1, 1, 1, 1, 1];
+		expect(() => assertViewableDocument(copy)).toThrow('font measure');
+		run!.letterLines = [1, 1] as never;
+		expect(() => assertViewableDocument(copy)).toThrow('font measure');
+		delete run!.letterLines;
+		run!.overline = 'yes' as never;
+		expect(() => assertViewableDocument(copy)).toThrow('text line');
+		// Another edit of the text keeps the cells, and a plain text has none of it.
+		const saved = await editVsdx(bytes, [{ ...command, bold: true }]);
+		for (const name of ['DblUnderline', 'DoubleStrikethrough', 'Overline'])
+			expect(await xml(saved.bytes)).toContain(`N="${name}" V="1"`);
+		const plain = await parsed(await source(row('Character', cell('Overline', 0))));
+		for (const key of ['overline', 'letterLines']) expect(plain.runs[0]).not.toHaveProperty(key);
+	});
+
+	it('reads vertical text, and keeps it in the copy that is printed and when the text is edited', async () => {
+		const bytes = await source(cell('TextDirection', 1));
+		const model = await parseVsdx(bytes);
+		const { text } = model.pages[0]!.shapes[0]!;
+		expect(text.vertical).toBe(true);
+		// Where the letters are beside the middle of their line.
+		expect(text.runs[0]!.letterLines).toHaveLength(7);
+		assertViewableDocument(model);
+		const copy = copySnapshotScene(model);
+		expect(copy.pages[0]!.shapes[0]!.text).toEqual(text);
+		copy.pages[0]!.shapes[0]!.text.runs[0]!.letterLines = Array.from(
+			{ length: 12 },
+			() => 0,
+		) as never;
+		expect(() => assertViewableDocument(copySnapshotScene(copy))).toThrow('font measure');
+		copy.pages[0]!.shapes[0]!.text.vertical = 1 as never;
+		expect(() => assertViewableDocument(copy)).toThrow();
+		const edits = [
+			{ ...command, bold: true },
+			{ type: 'replace-plain-text' as const, pageId: '0', shapeId: '1', text: 'Other' },
+		];
+		const saved = await editVsdx(bytes, edits);
+		expect(await xml(saved.bytes)).toContain('N="TextDirection" V="1"');
+		expect(await parsed(saved.bytes)).toMatchObject({ vertical: true, plainText: 'Other' });
+		for (const other of [0, 2]) {
+			const plain = await parsed(await source(cell('TextDirection', other)));
+			expect(plain).not.toHaveProperty('vertical');
+			expect(plain.runs[0]).not.toHaveProperty('letterLines');
+		}
+	});
+
 	it('aggregates mixed selection without inventing common font or toggled states', async () => {
 		const model = await parseVsdx(await source());
 		const a = model.pages[0]!.shapes[0]!;

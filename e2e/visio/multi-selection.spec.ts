@@ -97,10 +97,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(viewer.locator('svg.paper [data-selected="true"]')).toHaveCount(2);
 		await viewer.locator('[command="strikethrough"] button').click();
 		for (const shape of [first, second])
-			await expect(shape.locator('tspan[font-family]').first()).toHaveAttribute(
-				'text-decoration',
-				'line-through',
-			);
+			await expect(shape.locator('rect.strikethrough').first()).toBeAttached();
 		await pickColor(viewer, 'font', '#ff0000');
 		for (const shape of [first, second])
 			await expect(shape.locator('tspan[font-family]').first()).toHaveAttribute('fill', '#ff0000');
@@ -154,10 +151,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		});
 		await expect(page.locator('#file-name')).toHaveText('reopened-selection.vsdx');
 		for (const shape of [first, second]) {
-			await expect(shape.locator('tspan[font-family]').first()).toHaveAttribute(
-				'text-decoration',
-				'line-through',
-			);
+			await expect(shape.locator('rect.strikethrough').first()).toBeAttached();
 			await expect(shape.locator('tspan[font-family]').first()).toHaveAttribute('fill', '#ff0000');
 		}
 		await expect(viewer.locator('svg.paper [data-selected="true"]')).toHaveCount(0);

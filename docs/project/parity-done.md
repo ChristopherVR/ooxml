@@ -6423,6 +6423,43 @@ An item here works within the scope it describes. It is not a claim of Office pa
       5 of 255) with `line-gradient-arrows-native.vsdx`, recorded from Visio 16 by
       `record-visio-line-gradient-arrows.ps1`; `src/ui/src/visio/line-gradient-arrows-native.test.ts`.
 
+- [x] **P2** The lines under, over and through the letters of a Visio shape are those of Visio 16, on the page
+      and in SVG, PDF and print: overlines (`Char.Overline`), double underlines (`Char.DblUnderline`)
+      and double strikethroughs, which were not drawn, and every line at the place and thickness of the
+      font (a strikethrough was 2 pt too high in Arial at 30 pt), in steps through several fonts.
+      Letters side by side share one underline, also where the line is distributed or has right-to-left
+      letters. Within 0.3 pt of Visio's own PDF on 29 recorded texts:
+      `src/ui/src/visio/text-decorations-native.test.ts`. Not in `.vsd` files, whose text formats are not read.
+- [x] **P2** Lines of mixed directions in Visio shapes have the order of Visio 16: words of right-to-left
+      scripts from the right, everything else from the left, in the direction of the paragraph (Hebrew
+      words in a left-to-right paragraph ran from the right here). Tab stops and bullets of right-to-left
+      lines are measured from the right, and justified and distributed lines share out their room as in
+      Visio, after their last tab and between two directions. Within 0.6 pt of Visio's own PDF on 31
+      recorded texts, in Chromium and in the PDF export: `src/ui/src/visio/mixed-direction-native.test.ts`.
+- [x] **P2** Initial capitals in Visio shapes start a word where Visio 16 does: after spaces, breaks, hyphens,
+      `!`, `?`, `|` and `}`, no longer after quotation marks, brackets, slashes, full stops, underscores or
+      combining accents. Recorded with 104 characters: `src/core/visio/text-case.test.ts`.
+- [x] **P2** Vertical text in Visio shapes (`TextDirection`), which was drawn horizontally, runs down its lines as in
+      Visio 16, on the page, in SVG, PDF and print, and in the in-place editor: Latin letters turned, Chinese,
+      Japanese and Korean ones upright with the forms of their font, with margins, alignment, tabs, lines at
+      the letters, rotation and flips. Within 0.4 pt of Visio's own PDF on 35 recorded texts, and compared on 110 more in 16 fonts:
+      `src/ui/src/visio/vertical-text-native.test.ts`, `src/core/visio/__fixtures__/vertical-text-native.md`.
+      Underlines and overlines beside mixed fonts and sizes are within 0.1 pt on 24 more
+      (`src/ui/src/visio/vertical-lines-native.test.ts`). Visio's PNG and PDF exports turn arrows of Asian fonts
+      differently; the PNG is followed. Not in `.vsd` files. The elements of a page's text are bounded
+      (`src/ui/src/visio/text-drawing-budget.test.ts`).
+- [x] **P2** Helvetica, Times, Courier, MS Sans Serif and MS Serif in Visio drawings are drawn in Calibri, as Visio 16
+      draws them where they are not installed; a browser on Windows took them for Arial, Times New Roman and so
+      on, up to 30% wider. Aptos Serif and Aptos Mono fall back to Calibri too. The PDF export writes such fonts in
+      the Calibri or Carlito supplied to it, and Carlito is requested for them when font downloads are on. 38 font names
+      were recorded, and Chromium gives each text the width Visio gives it: `src/ui/src/visio/font-stack.test.ts`,
+      `src/ui/src/visio/viewer-google-fonts.test.ts`.
+- [x] **P3** 56 more fonts of Windows and Office (Book Antiqua, Bookman Old Style, Rockwell, Century, Lucida Sans,
+      Segoe Print, Bahnschrift, Ebrima, MingLiU-ExtB and others) have Visio 16's line heights, superscripts and lines at
+      the letters in Visio drawings, where they counted as Calibri: lines that mix them were up to 18% off. Recorded at
+      100 pt with every one within 0.15 pt, and the lines at the letters within 0.15 pt at 72 pt:
+      `scripts/office/visio/make-visio-font-measures.py`, `src/core/visio/font-measures.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

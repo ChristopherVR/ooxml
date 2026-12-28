@@ -23,7 +23,7 @@ import { VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui';
 import { loadPicturePainter } from './picture-filter';
 import { bakeEffects } from './pdf-effect-pictures';
 import { bakePictureTones } from './pdf-picture-tone';
-import { drawingFontFamily, primaryFontFamily } from './font-stack';
+import { drawingFontFamily, namedFontFamily, pdfFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
 
 /** Which pages the PDF holds. Background pages are always drawn behind the pages that use them. */
@@ -188,8 +188,8 @@ async function exportPages(
 		// Typefaces of the page that no supplied font is named for.
 		const missing = new Set<string>();
 		const familyOf = (value: string) => {
-			const family = drawingFontFamily(value);
-			if (!fontSet.has(family)) missing.add(primaryFontFamily(family) || 'sans-serif');
+			const family = pdfFontFamily(value, fontSet);
+			if (!fontSet.has(family)) missing.add(namedFontFamily(value) || 'sans-serif');
 			return family;
 		};
 		await prepareSvgText(parsed, fontSet, familyOf);
@@ -234,7 +234,7 @@ async function exportPages(
 		});
 		page.restore();
 		// The picture shows the text; this layer keeps it selectable and readable by assistive tools.
-		await drawSvgTextLayer(page, parsed, fontSet, drawingFontFamily);
+		await drawSvgTextLayer(page, parsed, fontSet, (value) => pdfFontFamily(value, fontSet));
 		pages.push(page);
 		reports.push({
 			index,

@@ -10,10 +10,12 @@ param(
     [switch]$Png
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'visio-native-pixels.ps1')
 [void](New-Item -ItemType Directory -Path $OutputDirectory -Force)
 $directory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $list = Get-Content -LiteralPath $Cases -Raw -Encoding utf8 | ConvertFrom-Json
-$characterColumns = @{ Font=0; Color=1; Style=2; Case=3; Pos=4; FontScale=5; Size=7; Letterspace=16; AsianFont=51 }
+# Columns of the Character section; those of the decorations are read from the shape below.
+$characterColumns = @{ Font=0; Color=1; Style=2; Case=3; Pos=4; FontScale=5; Size=7; Letterspace=16; ColorTrans=17; AsianFont=51 }
 $paragraphColumns = @{ IndFirst=0; IndLeft=1; IndRight=2; SpLine=3; SpBefore=4; SpAfter=5; HorzAlign=6; Flags=11 }
 $application = New-Object -ComObject Visio.InvisibleApp
 $document = $null
@@ -31,6 +33,9 @@ try {
         $shape.CellsU('LinePattern').FormulaU = '0'
         $shape.CellsU('FillPattern').FormulaU = '0'
         $shape.Text = $case.text
+        foreach ($name in 'Overline', 'DblUnderline', 'Strikethru', 'DoubleStrikethrough') {
+            $characterColumns[$name] = $shape.CellsU("Char.$name").Column
+        }
         foreach ($cell in $case.cells.PSObject.Properties) { $shape.CellsU($cell.Name).FormulaForceU = $cell.Value }
         # A range gets its own row from its size (or alignment); its other cells are then set on that row.
         foreach ($range in @($case.chars | Where-Object { $_ })) {
@@ -63,9 +68,7 @@ try {
         $extent.textHeight = $shape.CellsU('User.H').Result('pt')
         $extents += $extent
         if ($Png) {
-            $application.Settings.SetRasterExportResolution(3, 192, 192, 0)
-            $application.Settings.SetRasterExportSize(2)
-            $page.Export((Join-Path $directory "$($case.id).png"))
+            Export-VisioPagePng $application $page (Join-Path $directory "$($case.id).png") 192
         }
     }
     [void]$document.SaveAs((Join-Path $directory 'native.vsdx'))

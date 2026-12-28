@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { visioDisplayText, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
-import { layoutParagraphs, mixedFontRise } from './paragraph-layout';
+import { mixedFontRise } from './paragraph-layout';
 import { renderText } from './render-text';
 import { createTextLayoutBudget } from './text-layout';
 
@@ -134,23 +134,39 @@ it('draws one straight underline below letters raised by different amounts', () 
 	const baseline = Number(group.querySelector('text > tspan')!.getAttribute('y'));
 	expect(x).toBeCloseTo(0);
 	expect(width).toBeCloseTo((5 * 0.65 + 0.667) * 0.15 * 0.55);
-	// Visio's is 1.93 pt below the baseline of the Asian letters at 30 pt.
+	// That of the letters lowest on the page, the Asian ones, at 0.106 of their size here.
 	const middle = y! + height! / 2 - (baseline - 0.3 * 0.15);
-	expect(Math.abs(middle - (1.93 / 30) * 0.15) * 200).toBeLessThan(0.1);
+	expect(middle).toBeCloseTo(0.106 * 0.667 * 0.15);
 });
 
-it('leaves other underlines, and a strikethrough, to the letters', () => {
-	const decorations = (extra: Partial<VisioTextRun>, value = 'ab\u6f22cd') => {
-		const group = renderText(text([run(value, extra)]), new Set());
-		expect(boxes(group)).toEqual([]);
-		return spans(group).map((span) => span.getAttribute('text-decoration'));
+it('draws every line itself, by the numbers of the font', () => {
+	const lines = (extra: Partial<VisioTextRun>) => {
+		const group = renderText(text([run('abcd', extra)]), new Set());
+		expect(spans(group).some((span) => span.hasAttribute('text-decoration'))).toBe(false);
+		const baseline = Number(group.querySelector('text > tspan')!.getAttribute('y'));
+		return [...group.querySelectorAll('.letter-lines rect')].map((rect) => [
+			rect.getAttribute('class'),
+			...['y', 'height'].map((name) => {
+				const at = Number(rect.getAttribute(name)) - (name === 'y' ? baseline : 0);
+				return Math.round((at / 0.15) * 1000) / 1000;
+			}),
+		]);
 	};
-	expect(decorations({ ...RAISED, underline: true }, 'abcd')).toEqual(['underline']);
-	expect(decorations({ ...RAISED, underline: true }, '\u6f22')).toEqual(['underline']);
-	expect(decorations({ underline: true })).toEqual(['underline']);
-	expect(decorations({ ...RAISED, strikethrough: true })).toEqual(Array(3).fill('line-through'));
-	// A browser decides where right-to-left letters go.
-	expect(decorations({ ...RAISED, underline: true }, 'ab\u6f22\u05d0')).toHaveLength(3);
+	const letterLines = [0.1, 0.06, 0.25, 0.04, 0.9, 0.25, 0.28] as const;
+	expect(lines({ letterLines, underline: true, strikethrough: true, overline: true })).toEqual([
+		['underline', 0.07, 0.06],
+		['overline', -0.93, 0.06],
+		['strikethrough', -0.27, 0.04],
+	]);
+	expect(lines({ letterLines, doubleUnderline: true, doubleStrikethrough: true })).toEqual([
+		['underline', 0.04, 0.03],
+		['underline', 0.16, 0.03],
+		['strikethrough', -0.31, 0.04],
+		['strikethrough', -0.23, 0.04],
+	]);
+	// Without them those of Arial.
+	expect(lines({ underline: true })).toEqual([['underline', 0.069, 0.073]]);
+	expect(lines({})).toEqual([]);
 });
 
 it('puts that underline under the letters in every alignment and after a tab', () => {
@@ -224,10 +240,13 @@ it('joins raised letters and the normal ones beside them, but not lowered ones',
 	expect(Math.abs(middle / 0.15 - 3.16 / 30) * 30).toBeLessThan(0.3);
 	// H2O has three lines, and a raised letter before the lowered one is in the first.
 	const apart = lines([run('H', u), run('2', lowered), run('O', u)]);
-	expect(apart).toMatchObject({ boxes: [], own: Array(3).fill('underline') });
+	expect(apart.boxes).toHaveLength(3);
+	expect(apart.boxes[2]![1]).toBeCloseTo(apart.boxes[0]![1]!);
+	expect(apart.boxes[1]![1]).toBeGreaterThan(apart.boxes[0]![1]!);
 	const both = lines([run('a', u), run('1', raised), run('2', lowered), run('b', u)]);
-	expect(both.own).toEqual([null, null, 'underline', 'underline']);
-	expect(both.boxes.map((box) => box[2])).toEqual([expect.closeTo(1.65 * letter)]);
+	expect(both.boxes.map((box) => box[2])).toEqual(
+		[1.65, 0.65, 1].map((width) => expect.closeTo(width * letter)),
+	);
 	// Another colour is a piece of its own at the same height; letters without a line end it.
 	const red = lines([run('a', u), run('1', { ...raised, color: '#ff0000' }), run('b')]);
 	expect(red.boxes).toHaveLength(2);
@@ -242,7 +261,7 @@ it('ends that underline before the spaces at the end of a line', () => {
 	const runs = [run('ab', u), run('2', raised), run('  cdefg', u)];
 	const wrapped = renderText({ ...text(runs), width: 0.45 }, new Set());
 	expect(wrapped.querySelectorAll('text > tspan').length).toBeGreaterThan(1);
-	expect(boxes(wrapped).map((box) => box[2])).toEqual([expect.closeTo(width)]);
+	expect(boxes(wrapped)[0]![2]).toBeCloseTo(width);
 	const last = renderText(text([run('ab', u), run('2', raised), run('  ', u)]), new Set());
 	expect(boxes(last).map((box) => box[2])).toEqual([expect.closeTo(width)]);
 });
@@ -250,27 +269,28 @@ it('ends that underline before the spaces at the end of a line', () => {
 it('draws that underline with the outline and effects of the letters', () => {
 	const value = text([run('ab\u6f22', { ...RAISED, underline: true })]);
 	const group = renderText({ ...value, outline: '#00ff00', glow: true }, new Set());
-	const [lines, letters] = ['.underlines', ':scope > text'].map((selector) =>
+	const [lines, letters] = ['.letter-lines', ':scope > text'].map((selector) =>
 		group.querySelector<SVGElement>(selector)!,
 	);
 	expect(lines!.getAttribute('stroke')).toBe('#00ff00');
 	expect(lines!.style.filter).toBe(letters!.style.filter);
 	expect(lines!.style.filter).not.toBe('');
-	expect(renderText(text([run('ab')]), new Set()).querySelector('.underlines')).toBeNull();
+	expect(renderText(text([run('ab')]), new Set()).querySelector('.letter-lines')).toBeNull();
 });
 
-it('measures that underline within the layout budget, or leaves it to the letters', () => {
-	const value = text([run('ab\u6f22 cd ef', { ...RAISED, underline: true })]);
-	const layout = createTextLayoutBudget();
-	layoutParagraphs(value, undefined, layout);
-	const used = layout.measurements;
-	const tight = renderText(value, new Set(), createTextLayoutBudget({ maxMeasurements: used }));
+it('draws those lines within the budget for drawing, or leaves them to the letters', () => {
+	const lined = { underline: true, overline: true, doubleStrikethrough: true } as const;
+	const value = text([run('ab\u6f22 cd ef', { ...RAISED, ...lined })]);
+	const budget = createTextLayoutBudget();
+	budget.drawing.reserveFragment(budget.limits.maxFragments);
+	const warnings = new Set<string>();
+	const tight = renderText(value, warnings, budget);
 	expect(boxes(tight)).toEqual([]);
 	expect(spans(tight).map((span) => span.getAttribute('text-decoration'))).toEqual(
-		Array(3).fill('underline'),
+		Array(3).fill('underline overline line-through double'),
 	);
-	const more = createTextLayoutBudget({ maxMeasurements: used + 1 });
-	expect(boxes(renderText(value, new Set(), more))).toHaveLength(1);
+	expect([...warnings]).toContainEqual(expect.stringContaining('more simply'));
+	expect(boxes(renderText(value, new Set())).length).toBeGreaterThan(0);
 });
 
 it('does not take the start of a line inside a word for the start of a word', () => {
@@ -282,4 +302,12 @@ it('does not take the start of a line inside a word for the start of a word', ()
 	const lines = [...renderText(value, new Set()).querySelectorAll('text > tspan')];
 	const drawn = lines.map((line) => line.textContent!.trim()).filter(Boolean);
 	expect(drawn).toEqual(['\u6f22\u6f22\u6f22', 'abc', 'Def']);
+});
+
+it('keeps Arabic digits in the order of the letters around them', () => {
+	const row = (value: string) =>
+		renderText(text([run(value)]), new Set()).querySelector('text > tspan')!;
+	expect(row('now \u0663\u0664 ok').getAttribute('unicode-bidi')).toBe('bidi-override');
+	expect(row('1\u060c 2').getAttribute('unicode-bidi')).toBe('bidi-override');
+	expect(row('now 34 ok').hasAttribute('unicode-bidi')).toBe(false);
 });

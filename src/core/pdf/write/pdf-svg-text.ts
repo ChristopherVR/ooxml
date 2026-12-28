@@ -61,7 +61,8 @@ const shapedSpans = new WeakMap<Element, ShapedSpan>();
 
 /**
  * Gets `svg` ready for text that is not simply written from left to right: Hebrew, Arabic and the
- * like are put in display order and joined, with the `fonts` and `familyOf` the page is drawn with.
+ * like are put in display order and joined, with the `fonts` and `familyOf` the page is drawn with, and
+ * upright characters of vertical text (`data-pdf-vertical`) get the forms their font has for it.
  * Does nothing, and loads nothing, for other text.
  */
 export async function prepareSvgText(
@@ -79,6 +80,8 @@ export async function prepareSvgText(
 			fonts ?? new PdfFontSet(),
 			familyOf,
 		);
+	if (fonts && descendantElements(svg).some((node) => node.hasAttribute('data-pdf-vertical')))
+		(await import('./pdf-svg-vertical')).verticalSvgText(svg, shapedSpans, fonts, familyOf);
 }
 
 /** The slope that stands in for an italic. */

@@ -78,11 +78,12 @@ describe('ViewerWebfonts', () => {
 		expect(document.getElementById(fonts.linkId)).toBeNull();
 	});
 
-	it('requests nothing for a family the catalogue does not serve', async () => {
+	it('requests the clone of Calibri for a family the catalogue does not serve, not its name', async () => {
 		const fonts = new ViewerWebfonts(() => document, quick);
 		fonts.option = { baseUrl: 'https://fonts.example.test/css2' };
-		expect(await fonts.load(drawing('Private Corporate Face'))).toBeUndefined();
-		expect(links()).toHaveLength(0);
+		expect((await fonts.load(drawing('Private Corporate Face')))?.families).toEqual(['Carlito']);
+		expect(links()).toHaveLength(1);
+		expect(links()[0]!.getAttribute('href')).not.toMatch(/private/iu);
 	});
 
 	it('gives every viewer its own link and ignores a superseded wait', async () => {

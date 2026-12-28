@@ -2315,7 +2315,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       this app shows its theme here, but in Visio only after a theme is picked again.
 
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
-      text formats; no conversion or editing). `.vdx` opens as a read-only preview
+      text formats: vertical text, overlines, underlines and strikethroughs, double ones too, are drawn as plain
+      horizontal text; no conversion or editing). `.vdx` opens as a read-only preview
       (`src/core/visio/load/vdx.ts`): it is converted to a temporary package with its pages,
       masters, style sheets, layers, connection points, groups, connects, text and bitmaps, from
       stored values, with a `legacy-vdx-preview` notice; it cannot be edited or saved, and
@@ -2440,33 +2441,26 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where
       a font is drawn in another than Visio's (a missing one on a system with neither Calibri nor Carlito),
       and text can run past its saved text-box height, which the viewer reports.
-      Open: Helvetica, Times, Courier and MS Sans Serif, which Visio draws in Calibri where they are not
-      installed, are drawn in Arial, Times New Roman and so on by a browser on Windows, which takes these
-      names for its own fonts before it looks at the list, and Aptos Serif, Aptos Mono and missing Chinese,
-      Japanese and Korean fonts draw Latin letters in their substitutes; in a PDF without fonts from the host, a
-      missing font is drawn in Helvetica, Times or Courier by its name, with its lines broken for Calibri; Carlito
-      is not among the fonts requested for a missing font when font downloads are on; the bullet and
-      the tab stops of a right-to-left line with tabs are misplaced; text flipped in a shape with vertical text
-      (`TextDirection`) was not compared; overlines and double underlines
-      (`Char.Overline`, `Char.DblUnderline`) are not drawn as such; Thai text breaks between the
+      Open: missing Chinese, Japanese and Korean fonts with substitutes of their own (SimHei, MS Mincho) draw Latin
+      letters in those; a PDF without fonts from the host writes Calibri, and what is drawn in it, in the standard
+      Helvetica, with its lines broken for Calibri; a real Helvetica, Times or Courier that a reader has installed is not
+      used unless the host supplies it, since a browser does not tell it from the font Windows gives for the name; in vertical text
+      (`TextDirection`), symbols that a Latin font lacks come from a font the browser picks and can lie otherwise than in Visio;
+      past a safe number of elements (some 30,000 upright letters on a page, 10,000 in a shape) vertical lines are turned
+      as a whole and other lines are placed by the browser, which the viewer reports;
+      in the PDF export a justified line keeps its no-break spaces narrow; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
-      the lines of a justified or distributed paragraph with tabs are not stretched; a line that mixes fonts has Visio's height only with the common
+      a line that mixes fonts has Visio's height only with the common
       fonts of Windows and Office listed in `visio-font-measures.generated.ts`: with any other font Visio's
       line is up to 18% higher; so it is by up to 13% where a symbol (such as U+203B, U+2163, U+25C6 or
       U+25A0) comes from the Asian font because the font of the text lacks it, by up to 3% where it, an
       emoji or a Thai letter comes from another font, and by 1 to 4% beside a bullet, whose font does
       not count here unless it is larger than the text; Chinese, Japanese and Korean letters count with the font Visio picks, but
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
-      SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
-      a font that is installed but not listed have the size and offsets of Calibri; an underline below
-      raised letters and those beside them is not one straight line where the line is distributed or has
-      right-to-left letters, and is up to 0.8 pt off where they have several sizes; a strikethrough
-      through letters of several fonts is not in steps, and is about 2 pt too high for Arial at 30 pt;
-      initial capitals start a word after a curly apostrophe, an underscore or a combining accent; and Visio orders a line of mixed directions from the
-      direction of its paragraph, where the browser goes by its first letter unless the line mixes character
-      scales, so Hebrew words in a left-to-right paragraph run from the right here, and a full stop or a space
-      between the directions can be on the other side; the room in a justified or distributed line of mixed directions is
-      not shared out between its spaces and letters just as Visio does.
+      SimHei, DengXian, MingLiU, Batang, none of which was at hand to record) counts as one that is not installed; superscript and subscript in
+      a font that is installed but not listed have the size and offsets of Calibri; the lines under, over
+      and through letters are those of Calibri in a font that is not listed. Where a space
+      at the end of a right-to-left line fits only in part, Visio narrows the others by up to 0.6 pt to keep it.
 - [ ] **P3** Somebody who joins a shared Visio drawing whose master part names have gaps can get
       masters under names its pages do not use.
 

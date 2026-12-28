@@ -17,6 +17,13 @@ type RunExtras = Pick<
 	| 'hangulAscent'
 	| 'positionSize'
 	| 'positionShift'
+	| 'doubleUnderline'
+	| 'doubleStrikethrough'
+	| 'overline'
+	| 'letterLines'
+	| 'hanLines'
+	| 'kanaLines'
+	| 'hangulLines'
 >;
 
 /** Character extras are bounded scalars or members of their closed vocabularies. */
@@ -52,6 +59,16 @@ export function assertRunExtras(run: RunExtras): void {
 		run.positionShift,
 	])
 		if (share !== undefined && (!Number.isFinite(share) || Math.abs(share) > 1))
+			fail('font measure');
+	for (const on of [run.doubleUnderline, run.doubleStrikethrough, run.overline])
+		if (on !== undefined && on !== true) fail('text line');
+	for (const lines of [run.letterLines, run.hanLines, run.kanaLines, run.hangulLines])
+		if (
+			lines !== undefined &&
+			(!Array.isArray(lines) ||
+				![7, 10].includes(lines.length) ||
+				!lines.every((value) => Math.abs(value ?? NaN) <= 4))
+		)
 			fail('font measure');
 }
 

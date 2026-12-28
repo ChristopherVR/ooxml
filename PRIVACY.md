@@ -719,7 +719,8 @@ which is off by default (a host value locks the toggle). With
 requests PowerPoint does, from the same shared code (`ooxml-core/text`, `src/ui/src/fonts`): the
 public catalogue families (or metric-compatible clones such as Carlito for Calibri) the file
 declares (theme, styles, font table) and the device lacks, then the font files for the faces it
-draws. When downloads are enabled, choosing a new theme or font scheme in Word can cause the same
+draws. Visio draws a font found nowhere in Calibri, so `<visio-viewer>` also asks for Carlito, the clone of
+Calibri, when a drawing names such a font and the device has no Calibri; the request does not name that font. When downloads are enabled, choosing a new theme or font scheme in Word can cause the same
 requests during editing. The file, its text and the names of fonts outside Google's public
 catalogue are never sent. `false` or an invalid `baseUrl` sends nothing.
 

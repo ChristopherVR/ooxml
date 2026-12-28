@@ -1,0 +1,16 @@
+[
+	"Q A!B Q A\"b Q A#b Q A$b Q A%b Q A&b Q A'b Q A(b Q A)b Q A*b Q A+b Q A,b",
+	"Q A-B Q A.b Q A/b Q A0b Q A1b Q A2b Q A3b Q A4b Q A5b Q A6b Q A7b Q A8b",
+	"Q A9b Q A:b Q A;b Q A<b Q A=b Q A>b Q A?B Q A@b Q A[b Q A\\b Q A]b Q A^b",
+	"Q A_b Q A`b Q A{b Q A|B Q A}B Q A~b",
+	"Q A\u00a0B Q A\u00adB Q A\u00b4b Q A\u00b7b Q A\u00bfb Q A\u00a1b Q A\u2000B Q A\u2002B Q A\u2003B Q A\u2007B Q A\u2008B Q A\u2009B",
+	"Q A\u200aB Q A\u200bB Q A\u200cb Q A\u200db Q A\u202fB Q A\u205fB Q A\u2010b Q A\u2011b Q A\u2012b Q A\u2013b Q A\u2014b Q A\u2015b",
+	"Q A\u2212b Q A\u2018b Q A\u2019b Q A\u201cb Q A\u201db Q A\u2022b Q A\u2026b Q A\u00a7b Q A\u0301b Q A\u0308b Q A\u05d0b Q A\u0628b",
+	"Q A\u0661b Q A\u6f22b Q A\u3042b Q A\u3000B Q A\u3001b Q A\u3002b Q A\u30fbb Q A\uff01B Q A\uff08b Q A\uff0dB Q A\uff1fB Q A\u300cb",
+	"Q A\u300db Q A\u3010b",
+	"Don't It\u2019s \u2019tis 'tis",
+	"Foo_bar E\u0301cole Cafe\u0301s \u00c9a Na\u00efve",
+	"1st (abc) \"def\" A\nB\tC",
+	"\u00dfa \ufb01x \u01c4a \u00aab",
+	"Q A\u1680b Q A\u2001B Q A\u2004B Q A\u2005B Q A\u2006B Q A\u0085b Q A\ufeffb Q A\uff5cB Q A\uff5dB Q A\ufe57b Q A\ufe56b Q A\ufe63b"
+]

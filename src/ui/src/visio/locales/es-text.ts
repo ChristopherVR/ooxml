@@ -148,6 +148,8 @@ export const esText: Readonly<Record<string, string>> = {
 		'Se omitió parte del contenido del dibujo porque supera el límite seguro de elementos dibujados.',
 	'Text was omitted because it exceeded the safe layout complexity limit.':
 		'Se omitió texto porque supera el límite seguro de complejidad del diseño.',
+	'Some text is drawn more simply than in Visio because the page has too much of it.':
+		'Parte del texto se dibuja de forma más sencilla que en Visio porque la página contiene demasiado.',
 	'It opens read-only.': 'Se abre en modo de solo lectura.',
 	'Edit rejected': 'Edición rechazada',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

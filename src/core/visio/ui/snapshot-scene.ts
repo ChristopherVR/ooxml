@@ -12,7 +12,17 @@ import { VISIO_MAX_SHAPES } from '../scene-limits';
 import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
-const RUN_EXTRAS = ['letterSpacing', 'fontScale', 'position', 'textCase', 'language'] as const;
+const RUN_EXTRAS = [
+	'letterSpacing',
+	'fontScale',
+	'position',
+	'textCase',
+	'language',
+	'doubleUnderline',
+	'doubleStrikethrough',
+	'overline',
+] as const;
+const RUN_LINES = ['letterLines', 'hanLines', 'kanaLines', 'hangulLines'] as const;
 const RUN_MEASURES = [
 	'ascent',
 	'hanAscent',
@@ -298,6 +308,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			'color',
 			'horizontalAlign',
 			'verticalAlign',
+			'vertical',
 			'width',
 			'height',
 			'defaultTabStop',
@@ -335,6 +346,10 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			italic: !!run.italic,
 			underline: !!run.underline,
 			...(run.strikethrough === undefined ? {} : { strikethrough: !!run.strikethrough }),
+			...Object.fromEntries(
+				// One more than there can be, so that the check of the copy still finds a list too long.
+				RUN_LINES.flatMap((key) => (run[key] ? [[key, run[key].slice(0, 11)]] : [])),
+			),
 		})),
 		...(source.paragraphs === undefined
 			? {}

@@ -15,4 +15,4 @@ down. The renderer drew the text with the whole transform of the shape, so it ca
 `flipped-text-native.vsdx` is generated and contains no third-party content. `flipped-text-native.json` holds the start of
 each text on the page (inches from the top left corner, on the baseline) and its counterclockwise angle in degrees, read
 from the SVG that Visio 16.0 (build 20625) exported. The painted picture shows the same.
-Vertical text (`TextDirection`) is not covered. Only output was measured; no Visio binary was inspected.
+Vertical text (`TextDirection`) is in `vertical-text-native.md`. Only output was measured; no Visio binary was inspected.

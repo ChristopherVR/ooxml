@@ -27,13 +27,11 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   0.14 down instead, whatever their table says. Asian letters in a raised Latin run have those of the
   Asian font, so one run can have letters of two sizes. Letter spacing does not change that: it is
   added after each letter and the paragraph mark, in `TEXTWIDTH` as well.
-- Initial capitals go by the whole text, not by the run: a letter starts a word unless a letter, a digit
-  or an apostrophe is before it, whatever the format of that one, and not because a line begins with
-  it. The text after a field does start a word; that of the field itself need not. A letter without a
-  capital of one letter (U+00DF) stays as it is.
-- An underline below raised letters and the letters beside them, raised or not, is one straight line
-  where the lowest of them has it (`underline` in the JSON file, the middle of the line). Lowered letters
-  have their own. Spaces at the end of a line have none.
+- Initial capitals go by the whole text, not by the run: the character before a letter counts whatever its
+  format, and a letter does not start a word because a line begins with it. The text after a field does start
+  a word; that of the field itself need not. `initial-capitals-native.md` has the characters that count.
+- An underline below raised letters and the letters beside them is one straight line (`underline` in the
+  JSON file, the middle of the line). The rules of all lines are in `text-decorations-native.md`.
 
 ![Visio 16, the renderer before the change and after it](text-fonts-native.png)
 
@@ -62,12 +60,4 @@ Also recorded, and not followed:
   (1.9% more), whatever `Char.AsianFont` is. PMingLiU-ExtB as the Asian font lacks the usual ideographs,
   and Yu Gothic takes its place beside Calibri (1.9% more).
 - A zero-width space in Courier New between Arial counts as Cambria Math, 0.9% less than here.
-- An underline is as thick as its font says, 0.05 to 0.07 of the size, and up to 0.3 pt higher or lower
-  than here at 30 pt. Below letters of several sizes Visio puts it between their lines (0.8 pt higher than
-  here for 30 and 50 pt). Without raised letters on the line the browser draws it, below the spaces at the
-  end of a line too.
-- A strikethrough is set by the letters of each font: at 30 pt, in Arial beside Yu Gothic, it is 4.9 pt
-  higher through the Yu Gothic letters where they are not raised, and 2 pt lower where they are. Here it is
-  the browser's: straight in unraised text, and about 2 pt too high for Arial.
-- Initial capitals: Visio does not start a word after U+2019, an underscore or a combining accent either.
 - Ideographs outside the Basic Multilingual Plane come from MingLiU-ExtB, 5% less than here.

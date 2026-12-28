@@ -462,6 +462,7 @@ export function shapeText(
 		horizontalAlign:
 			alignment === 1 ? 'center' : alignment === 2 ? 'right' : alignment === 3 ? 'justify' : 'left',
 		verticalAlign: vertical === 0 ? 'top' : vertical === 2 ? 'bottom' : 'middle',
+		...(number(cells, 'TextDirection', 0, report) === 1 ? { vertical: true } : {}),
 		width: textWidth,
 		height: textHeight,
 		transform: transform(
