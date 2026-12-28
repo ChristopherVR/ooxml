@@ -81,6 +81,26 @@ describe('blurredSilhouette', () => {
 });
 
 describe('drawBlurredSilhouette', () => {
+	it('shares one picture between shapes that repeat, and none between others', () => {
+		const page = new PdfVectorPage(200, 200);
+		const part = { segments: square, fill: 'nonzero' as const };
+		for (const opacity of [0.5, 0.25]) {
+			page.save();
+			page.concat([1, 0, 0, 1, 50, 20]);
+			expect(drawBlurredSilhouette(page, [{ ...part }], 6, black, opacity)).toBe(true);
+			page.restore();
+		}
+		expect(page.images.size).toBe(1);
+		expect(page.content.match(/ Do/g)).toHaveLength(2);
+		drawBlurredSilhouette(page, [part], 5, black, 1);
+		drawBlurredSilhouette(page, [part], 6, { ...black, r: 1 }, 1);
+		drawBlurredSilhouette(page, [{ ...part, matrix: [1, 0, 0, 1, 3, 0] }], 6, black, 1);
+		drawBlurredSilhouette(page, [{ segments: square, stroke: 3 }], 6, black, 1);
+		expect(page.images.size).toBe(5);
+		const other = new PdfVectorPage(200, 200);
+		drawBlurredSilhouette(other, [part], 6, black, 1);
+		expect(other.images.size).toBe(1);
+	});
 	it('paints one image with a soft mask at the shadow opacity', () => {
 		const page = new PdfVectorPage(200, 200);
 		expect(
