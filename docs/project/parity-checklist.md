@@ -2087,8 +2087,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). A click
       into the Format pane ends the text edit; its paragraph fields keep the edited paragraphs and
       its character fields the selected words (`held-paragraphs.ts`, `live-character-state.ts`).
-      Open: dragging the text colour box of the pane shows no shades on those words until the pick
-      settles. Dragging a whole paragraph to another place in the same box adds a block
+      Open: dragging a whole paragraph to another place in the same box adds a block
       the list editor does not know: from reading the code, paragraph formats then stop being drawn
       until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 

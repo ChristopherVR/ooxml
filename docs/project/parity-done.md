@@ -4365,6 +4365,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P3** Dragging the Format pane's text colour box shows each shade on the words that were
+      selected when the pane was opened, in all five PowerPoint bindings; the settled pick is one undo
+      step from the runs as they were, and a drag that ends where it started leaves them alone
+      (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
+      `e2e/pptx/inline-edit-formatting.spec.ts`).
 - [x] **P1** The headless PowerPoint SVG and PDF exports set vertical and stacked text (`vert`,
       `vert270`, `eaVert`, `mongolianVert`, `wordArtVert`, `wordArtVertRtl`) in shapes and table
       cells, and draw the shadow, glow, soft edges and reflection of groups, tables, charts and

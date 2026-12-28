@@ -177,11 +177,18 @@ describe('characters held for the Format pane', () => {
 		).toEqual([8, undefined, undefined]);
 	});
 
-	it('get a colour once, when the pick settles', () => {
-		let element = box(LINES);
+	it('show each shade of a dragged colour, and get the settled one once', () => {
+		const original = box(LINES);
+		let element = original;
 		leaveForPane(element, 'title');
-		const preview = vi.fn();
+		const shades: unknown[] = [];
+		const preview = vi.fn((patch: Partial<PptxElement>) => {
+			element = { ...element, ...patch } as Box;
+			shades.push(runsWith(element, 'color'));
+		});
+		let committedFrom: Box | undefined;
 		const commit = vi.fn((patch: Partial<PptxElement>) => {
+			committedFrom = element;
 			element = { ...element, ...liveTextFormatPatch(element, patch) } as Box;
 		});
 		const input = createLiveColorInput<Box, Partial<PptxElement>>({
@@ -194,11 +201,35 @@ describe('characters held for the Format pane', () => {
 		});
 		input.input('#00ff00');
 		input.input('#0000ff');
+		expect(shades).toEqual([[['title', '#00ff00']], [['title', '#0000ff']]]);
+		expect(element.textStyle).toEqual(original.textStyle);
 		input.change('#0000ff');
 		input.blur('#0000ff');
-		expect(preview).not.toHaveBeenCalled();
 		expect(commit).toHaveBeenCalledOnce();
+		// The undo step starts from the runs as they were before the drag.
+		expect(committedFrom!.textSegments).toEqual(original.textSegments);
 		expect(runsWith(element, 'color')).toEqual([['title', '#0000ff']]);
+	});
+
+	it('leave the runs as they were when the drag ends where it started', () => {
+		const original = box(LINES);
+		let element = original;
+		leaveForPane(element, 'title');
+		const commit = vi.fn();
+		const input = createLiveColorInput<Box, Partial<PptxElement>>({
+			read: () => ({ key: 'box', color: textColorAtHeldSelection(element), value: element }),
+			patch: (value, hex) => formatEditPatch(value, { textStyle: { color: hex } }),
+			lookup: () => element,
+			preview: (patch) => {
+				element = { ...element, ...patch } as Box;
+			},
+			commit,
+			remember: () => {},
+		});
+		input.input('#00ff00');
+		input.blur('#111111');
+		expect(commit).not.toHaveBeenCalled();
+		expect(element.textSegments).toEqual(original.textSegments);
 	});
 });
 

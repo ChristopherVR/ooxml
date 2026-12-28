@@ -305,6 +305,42 @@ for (const list of [true, false]) {
 			await expect.poll(async () => (await runs(page, id, 'color')).length).toBe(1);
 		});
 
+		test('a colour dragged in the pane shows on the words that were selected', async ({
+			page,
+		}) => {
+			const id = await typeIntoBox(page, list);
+			const color = await openFontThenType(page, 'Item typed', ' more');
+			await selectLast(page, 5);
+			// The press that opens the picker; its drag reports `input`, then `change`.
+			await color.click();
+			const pick = (type: 'input' | 'change', hex: string) =>
+				color.evaluate(
+					(input, [event, value]) => {
+						// Past React's value tracking, as the browser's own picker writes it.
+						Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+							input,
+							value,
+						);
+						input.dispatchEvent(new Event(event!, { bubbles: true }));
+					},
+					[type, hex] as const,
+				);
+			for (const shade of ['#00ff00', '#0000ff']) {
+				await pick('input', shade);
+				await expect
+					.poll(async () => (await runs(page, id, 'color')).at(-1))
+					.toEqual([' more', shade]);
+				expect((await runs(page, id, 'color'))[0]![1]).not.toBe(shade);
+			}
+			await pick('change', '#0000ff');
+			await expect
+				.poll(async () => (await runs(page, id, 'color')).at(-1))
+				.toEqual([' more', '#0000ff']);
+			// One step, back to the colour from before the drag.
+			await undo(page);
+			await expect.poll(async () => (await runs(page, id, 'color')).length).toBe(1);
+		});
+
 		test('Escape after a format keeps the text and the format, and leaves the box selected', async ({
 			page,
 		}) => {

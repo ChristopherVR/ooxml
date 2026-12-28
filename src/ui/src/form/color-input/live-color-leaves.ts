@@ -22,6 +22,8 @@ export interface LiveColorLeaf {
 	readonly value: unknown;
 	/** An object the previews created: it goes again once putting the drag back leaves it empty. */
 	readonly created?: boolean;
+	/** A list whose length the previews changed (a run split in two): it goes back as one. */
+	readonly list?: boolean;
 }
 
 interface Diff {
@@ -60,6 +62,14 @@ function diffLeaves(
 	out: Diff,
 ): void {
 	if (beforeHas === afterHas && Object.is(before, after)) {
+		return;
+	}
+	// The entries of lists of different lengths do not stand for each other.
+	if (
+		Array.isArray(after) &&
+		(before === undefined || (Array.isArray(before) && before.length !== after.length))
+	) {
+		out.changed.push(path);
 		return;
 	}
 	if (before === undefined && isContainer(after)) {
@@ -119,10 +129,14 @@ export function recordLiveColorLeaves(
 			holder = childOf(holder, segment);
 		}
 		const last = path[path.length - 1]!;
+		const before = childOf(holder, last);
+		const after = path.reduce<unknown>(childOf, patch);
+		const list = Array.isArray(before) && Array.isArray(after) && before.length !== after.length;
 		leaves.set(JSON.stringify(path), {
 			path,
 			present: hasChild(holder, last),
-			value: childOf(holder, last),
+			value: before,
+			...(list ? { list } : {}),
 		});
 	}
 }
@@ -150,6 +164,16 @@ function isEmptyContainer(value: unknown): boolean {
 	return isContainer(value) && Object.keys(value).length === 0;
 }
 
+/** The text a list of runs spells; other entries count as nothing. */
+const textOf = (list: unknown): string =>
+	Array.isArray(list)
+		? list.map((entry) => (childOf(entry, 'text') as string | undefined) ?? '').join('')
+		: '';
+
+/** Whether `leaf` can go back: a list another hand has retyped since is left as it is now. */
+const canPutBack = (value: unknown, leaf: LiveColorLeaf): boolean =>
+	!leaf.list || textOf(leaf.path.reduce<unknown>(childOf, value)) === textOf(leaf.value);
+
 /**
  * The patch that puts every leaf a drag wrote back to what it was before the drag, rebased on
  * `value` (the target now): the top-level entries it names are `value`'s own, with only those
@@ -164,7 +188,7 @@ export function liveColorRevertPatch<P extends object>(
 	const entry = (head: string): unknown =>
 		Object.hasOwn(patch, head) ? patch[head] : childOf(value, head);
 	const all = [...leaves];
-	for (const leaf of all.filter((candidate) => !candidate.created)) {
+	for (const leaf of all.filter((each) => !each.created && canPutBack(value, each))) {
 		const [head, ...rest] = leaf.path;
 		if (head === undefined) {
 			continue;

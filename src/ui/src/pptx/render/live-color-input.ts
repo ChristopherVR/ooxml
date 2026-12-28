@@ -4,13 +4,17 @@
  *
  * @module render/live-color-input
  */
+import type { PptxElement } from 'ooxml-core/pptx';
+
 import type {
 	LiveColorInput,
 	LiveColorInputOptions,
 } from '../../form/color-input/live-color-input';
 import { createLiveColorInput as createSharedInput } from '../../form/color-input/live-color-input';
+import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
 import { hasHeldCharacters } from './held-paragraphs';
 import { isInlineListOpenFor } from './inline-list-controller';
+import { liveTextFormatPatch } from './live-text-format';
 import { isMixedColorPick } from './mixed-color-pick';
 
 export * from '../../form/color-input/live-color-input';
@@ -21,19 +25,32 @@ export * from '../../form/color-input/live-color-input';
  * match its draft as a replacement and closes without the typed text. The settled pick goes through
  * the draft, as any other format does.
  *
- * Nor are there shades for characters held for the Format pane: colouring those splits their run,
- * which a drag cannot take back run by run. The settled pick colours them.
+ * Text shades for characters held for the Format pane reach those characters alone, as the
+ * settled pick does.
  */
 export function createLiveColorInput<T, P extends object>(
 	options: LiveColorInputOptions<T, P>,
 ): LiveColorInput {
 	const isText = (patch: P): boolean => 'textStyle' in patch || 'textSegments' in patch;
-	const control = createSharedInput<T, P>({
+	const isElement = (value: unknown): value is PptxElement =>
+		typeof value === 'object' && value !== null && 'id' in value && 'type' in value;
+	const isEditing = (): boolean =>
+		typeof document !== 'undefined' && document.querySelector(INLINE_EDITOR_SELECTOR) !== null;
+	return createSharedInput<T, P>({
 		read: () => options.read(),
-		patch: (value, hex) => options.patch(value, hex),
+		patch: (value, hex) => {
+			const patch = options.patch(value, hex);
+			// With an editor still open the format is drawn there, which only a settled pick may do.
+			if (!patch || !isElement(value) || !isText(patch) || !hasHeldCharacters(value.id) || isEditing()) {
+				return patch;
+			}
+			const held = liveTextFormatPatch(value, patch as Partial<PptxElement>);
+			return Object.keys(held).length > 0 ? (held as P) : undefined;
+		},
 		lookup: (key) => options.lookup(key),
 		preview: (patch, key) => {
-			if (!isText(patch) || !isInlineListOpenFor(key)) {
+			// A shade not cut to the held characters would colour the whole box.
+			if (!isText(patch) || !(isInlineListOpenFor(key) || (hasHeldCharacters(key) && isEditing()))) {
 				options.preview(patch, key);
 			}
 		},
@@ -41,15 +58,4 @@ export function createLiveColorInput<T, P extends object>(
 		remember: (hex) => options.remember(hex),
 		mixed: isMixedColorPick,
 	});
-	return {
-		input: (hex) => {
-			const source = options.read();
-			const patch = source && hasHeldCharacters(source.key) && options.patch(source.value, hex);
-			if (!patch || !isText(patch)) {
-				control.input(hex);
-			}
-		},
-		change: (hex) => control.change(hex),
-		blur: (hex) => control.blur(hex),
-	};
 }
