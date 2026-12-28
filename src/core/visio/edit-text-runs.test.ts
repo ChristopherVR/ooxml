@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import type { VisioShape } from './model';
 import { parseVsdx } from './parser';
-import { cell, fixture, rectangle, section, shape } from './test-fixtures';
+import { cell, fixture, rectangle, section, shape, textRow } from './test-fixtures';
 import { visioTextDraftEdit } from './ui/text-draft';
 import { visioDraftShape } from './ui/text-range-format';
 
@@ -45,17 +45,20 @@ const RECORDED: readonly [number, number, string, string, string][] = [
 	[0, 5, '', 'uu..b....s', 'rrc'],
 ];
 
-const row = (index: number, name: string, value: number) =>
-	`<Row IX="${index}">${cell(name, value)}</Row>`;
 const BODY =
 	cell('Width', 2) +
 	cell('Height', 1) +
 	rectangle +
 	section(
 		'Character',
-		[0, 2, 1, 4, 0, 1, 0, 8, 0].map((value, index) => row(index, 'Style', value)).join(''),
+		[0, 2, 1, 4, 0, 1, 0, 8, 0]
+			.map((Style, index) => textRow('Character', index, { Style }))
+			.join(''),
 	) +
-	section('Paragraph', [0, 2, 1].map((value, index) => row(index, 'HorzAlign', value)).join('')) +
+	section(
+		'Paragraph',
+		[0, 2, 1].map((HorzAlign, index) => textRow('Paragraph', index, { HorzAlign })).join(''),
+	) +
 	'<Text><cp IX="0"/><pp IX="0"/><tp IX="0"/>ab<cp IX="1"/>CD<cp IX="2"/>\n' +
 	'<cp IX="3"/><pp IX="1"/>EF<cp IX="4"/>gh<cp IX="5"/>\n<cp IX="6"/>ij\n' +
 	'<pp IX="2"/>k<cp IX="7"/>L<cp IX="8"/>\n</Text>';
@@ -155,7 +158,7 @@ it.each([
 	['x\ny', 5, 'abCD\nx\nyij', '..bb......', 'lll'],
 ])('puts %j typed at the start of a paragraph before its text', async (typed, at, ...expected) => {
 	const text = 'abCD\nij';
-	const bytes = await lines('<cp IX="0"/><pp IX="0"/>ab<cp IX="2"/>CD<cp IX="0"/>\nij');
+	const bytes = await lines('<cp IX="0"/><pp IX="0"/>ab<cp IX="2"/>CD<cp IX="4"/>\nij');
 	expect(await drafted(bytes, text.slice(0, at) + typed + text.slice(at))).toEqual(expected);
 });
 

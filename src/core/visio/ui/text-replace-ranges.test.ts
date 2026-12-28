@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from '../edit';
 import { parseVsdx } from '../parser';
 import { VisioPackage } from '../package';
-import { cell, fixture, shape } from '../test-fixtures';
+import { cell, fixture, shape, textRow } from '../test-fixtures';
 import {
 	visioTextReplaceCommands,
 	visioTextReplacePlan,
@@ -26,11 +26,10 @@ const bytesFor = (text: string, extra = '') =>
 const rows =
 	'<Section N="Character"><Row IX="0">' +
 	cell('Style', 0) +
-	'</Row><Row IX="1">' +
-	cell('Style', 1) +
-	'</Row><Row IX="2">' +
-	cell('Style', 2) +
-	'</Row></Section><Section N="Paragraph"><Row IX="0">' +
+	'</Row>' +
+	textRow('Character', 1, { Style: 1 }) +
+	textRow('Character', 2, { Style: 2 }) +
+	'</Section><Section N="Paragraph"><Row IX="0">' +
 	cell('HorzAlign', 0) +
 	'</Row></Section>';
 

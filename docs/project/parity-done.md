@@ -6529,6 +6529,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       formulas back and scales the picture with the frame in its own resize. A flipped picture with a
       local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
+- [x] **P1** Formatting a part of a Visio text opens in Visio with the same letters formatted. The rows
+      were saved with only the changed cells and out of order, so Visio showed another letter bold, black
+      and 12 pt. Characters, paragraphs and tabs are now saved as Visio saves them, also after typing
+      over a stencil text of several formats and after Change Shape, and files of other programs with such
+      rows show the letters that Visio shows (`incomplete-text-format` tells of letters that Visio piles
+      up). Evidence: `src/core/visio/partial-formats.test.ts`, `__fixtures__/partial-formats-native.md`,
+      `scripts/office/visio/record-visio-partial-formats.ps1`: Visio 16 reads the same formats in all 17
+      texts edited here and in Visio, and exports the same pixels.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

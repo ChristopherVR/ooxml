@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseVsdx } from './index';
-import { cell, fixture, row, section, shape } from './test-fixtures';
+import { cell, fixture, row, section, shape, textRow } from './test-fixtures';
 const parseText = async (data: string, text: string, document = '', attrs = '') =>
 	(
 		await parseVsdx(
@@ -66,7 +66,10 @@ describe('cached Visio paragraph and text styles', () => {
 	});
 	it('preserves built-in/custom bullets and character font fallback', async () => {
 		const data =
-			section('Character', row(1, '', cell('Style', 1))) +
+			section(
+				'Character',
+				textRow('Character', 1, { Style: 1, Font: 'Courier New', Size: 0.5, Color: '#123456' }),
+			) +
 			section(
 				'Paragraph',
 				row(0, '', cell('Bullet', 1)) +
@@ -169,7 +172,7 @@ describe('cached Visio paragraph and text styles', () => {
 			[4, 8],
 		]);
 	});
-	it('inherits row defaults without leaking local sibling formatting', async () => {
+	it('gives a row after the first nothing of row zero, as Visio 16 does', async () => {
 		const styles = `<StyleSheets><StyleSheet ID="1">${section('Character', row(0, '', cell('Font', 'Courier New') + cell('Size', 0.5) + cell('Style', 0)))}</StyleSheet></StyleSheets>`;
 		const local = section(
 			'Character',
@@ -178,7 +181,7 @@ describe('cached Visio paragraph and text styles', () => {
 		const text = await parseText(local, 'Bold<cp IX="1"/>Normal', styles, 'TextStyle="1"');
 		expect(text.runs).toMatchObject([
 			{ bold: true, fontFamily: 'Courier New', fontSize: 0.5 },
-			{ bold: false, fontFamily: 'Courier New', fontSize: 0.75 },
+			{ bold: false, fontFamily: 'Calibri', fontSize: 0.75, color: '#000000' },
 		]);
 	});
 	it('bounds normalized paragraphs and runs separately from text character counts', async () => {

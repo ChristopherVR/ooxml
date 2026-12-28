@@ -81,6 +81,12 @@ function paragraphStyle(
 			: {}),
 	};
 }
+/** Visio saves every cell of a row after the first; without them it draws letters or lines on each other. */
+export const reportIncompleteRow = (report: Report): void =>
+	report(
+		'incomplete-text-format',
+		'Part of a text has an incomplete format, which Microsoft Visio draws with letters or lines on top of each other. It is shown readable here.',
+	);
 /** Keep paragraph offsets separate from runs so formatting markers never become displayed text. */
 export function textParagraphs(
 	text: string,
@@ -116,6 +122,7 @@ export function textParagraphs(
 		const style = rows.get(styleIndex);
 		if (!style && styleIndex !== '0')
 			report('missing-paragraph-style', `Paragraph style ${styleIndex} could not be resolved.`);
+		if (style && styleIndex !== '0' && !style.has('SpLine')) reportIncompleteRow(report);
 		while (runIndex < runs.length - 1 && runStart + runs[runIndex]!.text.length <= start)
 			runStart += runs[runIndex++]!.text.length;
 		const firstRun = runs[runIndex];

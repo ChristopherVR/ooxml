@@ -1,0 +1,728 @@
+{
+	"version": "16.0",
+	"cases": [
+		{
+			"name": "plain: bold first",
+			"shape": "3",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						0,
+						2
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						2,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						11,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: bold middle",
+			"shape": "4",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						3,
+						5
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						8,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: bold last",
+			"shape": "5",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						9,
+						13
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						4,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: two parts",
+			"shape": "6",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						0,
+						2
+					]
+				},
+				{
+					"size": 20,
+					"c": [
+						5,
+						8
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						2,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						3,
+						0,
+						20.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						5,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: overlap",
+			"shape": "7",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						0,
+						6
+					]
+				},
+				{
+					"italic": true,
+					"c": [
+						3,
+						11
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						3,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						3,
+						3,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						5,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: second paragraph",
+			"shape": "8",
+			"edits": [
+				{
+					"align": 2,
+					"p": [
+						9,
+						13
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						4,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "plain: first paragraph",
+			"shape": "9",
+			"edits": [
+				{
+					"align": 1,
+					"p": [
+						0,
+						3
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						1
+					],
+					[
+						4,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "rich: across formats",
+			"shape": "10",
+			"edits": [
+				{
+					"italic": true,
+					"c": [
+						3,
+						8
+					]
+				}
+			],
+			"native": {
+				"text": "abCD z\nEFgh",
+				"runs": [
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						5,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						1,
+						6,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						1,
+						4,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "rich: new text",
+			"shape": "11",
+			"edits": [
+				{
+					"t": "New words"
+				}
+			],
+			"native": {
+				"text": "New words",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "rich: first bold",
+			"shape": "12",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						0,
+						1
+					]
+				}
+			],
+			"native": {
+				"text": "abCD z\nEFgh",
+				"runs": [
+					[
+						1,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						1,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						4,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "rich: both kinds",
+			"shape": "13",
+			"edits": [
+				{
+					"size": 8,
+					"c": [
+						9,
+						11
+					]
+				},
+				{
+					"align": 1,
+					"p": [
+						0,
+						2
+					]
+				}
+			],
+			"native": {
+				"text": "abCD z\nEFgh",
+				"runs": [
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						1
+					],
+					[
+						2,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						1
+					],
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						1
+					],
+					[
+						2,
+						4,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						2,
+						0,
+						8.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "own: bold first",
+			"shape": "14",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						0,
+						2
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						2,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						11,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "own: bold middle",
+			"shape": "15",
+			"edits": [
+				{
+					"bold": true,
+					"c": [
+						3,
+						5
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						1,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						8,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "own: second paragraph",
+			"shape": "16",
+			"edits": [
+				{
+					"align": 2,
+					"p": [
+						9,
+						13
+					]
+				}
+			],
+			"native": {
+				"text": "Text Tab\nmore",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						4,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "own rich: across formats",
+			"shape": "17",
+			"edits": [
+				{
+					"italic": true,
+					"c": [
+						3,
+						8
+					]
+				}
+			],
+			"native": {
+				"text": "abCD z\nEFgh",
+				"runs": [
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						5,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						1,
+						6,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						1,
+						4,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		},
+		{
+			"name": "own rich: new text",
+			"shape": "18",
+			"edits": [
+				{
+					"t": "New words"
+				}
+			],
+			"native": {
+				"text": "New words",
+				"runs": [
+					[
+						9,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					]
+				]
+			}
+		},
+		{
+			"name": "own rich: untouched",
+			"shape": "19",
+			"edits": [],
+			"native": {
+				"text": "abCD z\nEFgh",
+				"runs": [
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						2,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						3,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						0
+					],
+					[
+						2,
+						4,
+						18.0,
+						"RGB(200, 0, 0)",
+						2
+					],
+					[
+						2,
+						0,
+						11.0,
+						"RGB(200, 0, 0)",
+						2
+					]
+				]
+			}
+		}
+	],
+	"others": [
+		{
+			"name": "own: later row with a style only",
+			"shape": "9"
+		},
+		{
+			"name": "own: later row first",
+			"shape": "14"
+		},
+		{
+			"name": "own: later row first, with a style only",
+			"shape": "15"
+		},
+		{
+			"name": "own: a row used twice",
+			"shape": "16"
+		},
+		{
+			"name": "own: a number left out",
+			"shape": "17"
+		},
+		{
+			"name": "own: only a later row",
+			"shape": "18"
+		},
+		{
+			"name": "own: paragraphs in reverse",
+			"shape": "19"
+		},
+		{
+			"name": "rich: no markers over formats",
+			"shape": "10"
+		}
+	]
+}

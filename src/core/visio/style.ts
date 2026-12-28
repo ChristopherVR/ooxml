@@ -34,7 +34,8 @@ import { textFieldDisplay } from './text-field-display';
 import type { VisioFieldContext } from './text-fields';
 import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
-import { textParagraphs, type ParagraphMarker } from './paragraphs';
+import { textRowParts, type TextRowMarker } from './text-row-order';
+import { reportIncompleteRow, textParagraphs, type ParagraphMarker } from './paragraphs';
 import { VISIO_DEFAULT_TAB_SPACING } from './tab-stops';
 import { decodeVisioPlainText } from './plain-text';
 import type {
@@ -345,6 +346,7 @@ export function shapeText(
 	consume: (length: number) => void,
 	consumeParagraph: () => void,
 	allowFieldEditing = false,
+	inherited?: Element,
 ): VisioText {
 	const editableFields = editableTextFieldIndices(node, allowFieldEditing);
 	const cells = sheet.cells;
@@ -362,6 +364,12 @@ export function shapeText(
 	const append = (text: string, direct = false, pageName = false) => {
 		terminalDirectText = direct;
 		if (text) {
+			if (
+				currentCells !== defaultCells &&
+				!currentCells.has('FontScale') &&
+				!used.has(currentCells)
+			)
+				reportIncompleteRow(report);
 			used.add(currentCells);
 			consume(text.length);
 			// A page name can become another page's (`background-fields.ts`), with other letters.
@@ -377,21 +385,23 @@ export function shapeText(
 			textOffset += text.length;
 		}
 	};
+	const mark = (kind: TextRowMarker, index: string) => {
+		if (kind === 'cp') currentCells = characters.get(index) ?? defaultCells;
+		else (kind === 'pp' ? paragraphMarkers : tabMarkers).push({ offset: textOffset, index });
+	};
 	if (node) {
-		for (const part of node.childNodes) {
+		for (const part of textRowParts(node, inherited)) {
 			if (typeof part === 'string') {
 				if (part) append(part, true);
-			} else if (part.nodeType === 3 || part.nodeType === 4) {
+			} else if ('marker' in part) mark(part.marker, part.index);
+			else if (part.nodeType === 3 || part.nodeType === 4) {
 				if (part.nodeValue) append(part.nodeValue, true);
 			} else if (part.nodeType === 1) {
 				const element = part as Element;
-				if (element.localName === 'cp')
-					currentCells = characters.get(element.getAttribute('IX') ?? '0') ?? defaultCells;
-				else if (element.localName === 'tp')
-					tabMarkers.push({ offset: textOffset, index: element.getAttribute('IX') ?? '0' });
-				else if (element.localName === 'pp')
-					paragraphMarkers.push({ offset: textOffset, index: element.getAttribute('IX') ?? '0' });
-				else if (element.localName === 'fld') {
+				const kind = element.localName;
+				if (kind === 'cp' || kind === 'tp' || kind === 'pp')
+					mark(kind, element.getAttribute('IX') ?? '0');
+				else if (kind === 'fld') {
 					const field = textFieldDisplay(element, sheet, resources.fieldContext);
 					fields.push({
 						start: textOffset,
@@ -406,11 +416,8 @@ export function shapeText(
 							: { index: field.index, format: field.format!, sourceKey: field.sourceKey! }),
 					});
 					append(field.text, false, PAGE_NAME.test(field.formula ?? ''));
-				} else if (element.localName !== 'pp' && element.localName !== 'tp') {
-					report(
-						'unsupported-text-element',
-						`Text element ${element.localName} is represented as plain text.`,
-					);
+				} else {
+					report('unsupported-text-element', `Text element ${kind} is represented as plain text.`);
 					append(element.textContent ?? '');
 				}
 			}

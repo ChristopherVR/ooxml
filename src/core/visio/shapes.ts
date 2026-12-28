@@ -142,6 +142,7 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		...mergeSheets(masterSheet(base, local.attributes, context.styles), local),
 		attributes: new Map([...base.attributes, ...local.attributes]),
 		...((local.text ?? base.text) ? { text: local.text ?? base.text } : {}),
+		...(local.text && base.text ? { masterText: base.text } : {}),
 		...(base.data || local.data ? { data: { ...base.data, ...local.data } } : {}),
 		children: inherited,
 		foreign: local.foreign || base.foreign,
@@ -355,6 +356,7 @@ export function normalizeShapes(
 						!sheet.cells.get('LockTextEdit')?.error &&
 						!sheet.cells.get('LockTextEdit')?.formula &&
 						number(sheet.cells, 'LockTextEdit', 0, note) === 0,
+					shape.masterText,
 				),
 			});
 			let hasGeometry = false;

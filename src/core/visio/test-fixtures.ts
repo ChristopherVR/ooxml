@@ -9,6 +9,27 @@ export const row = (index: number, type: string, cells: string) =>
 	`<Row IX="${index}" T="${type}">${cells}</Row>`;
 export const section = (name: string, contents: string, index = 0) =>
 	`<Section N="${name}" IX="${index}">${contents}</Section>`;
+const TEXT_ROW = {
+	Character:
+		'Font=Calibri Color=0 Style=0 Case=0 Pos=0 FontScale=1 Size=0.16666666666666666 DblUnderline=0 Overline=0 Strikethru=0 DoubleStrikethrough=0 Letterspace=0 ColorTrans=0 AsianFont=0 ComplexScriptFont=0 ComplexScriptSize=-1 LangID=en-US',
+	Paragraph:
+		'IndFirst=0 IndLeft=0 IndRight=0 SpLine=-1.2 SpBefore=0 SpAfter=0 HorzAlign=0 Bullet=0 BulletStr= BulletFont=0 BulletFontSize=-1 TextPosAfterBullet=0 Flags=0',
+};
+/** A text row after the first as Visio saves it: with every cell, `values` among them. */
+export const textRow = (
+	kind: keyof typeof TEXT_ROW,
+	index: number,
+	values: Readonly<Record<string, string | number>> = {},
+) =>
+	row(
+		index,
+		'',
+		TEXT_ROW[kind]
+			.split(' ')
+			.map((item) => item.split('=') as [string, string])
+			.map(([name, value]) => cell(name, values[name] ?? value))
+			.join(''),
+	).replace(' T=""', '');
 export const rectangle = section(
 	'Geometry',
 	row(1, 'RelMoveTo', cell('X', 0) + cell('Y', 0)) +

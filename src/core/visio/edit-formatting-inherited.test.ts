@@ -57,7 +57,8 @@ describe('proven local text formatting delegation', () => {
 			const model = (await parseVsdx(saved.bytes)).pages[0]!.shapes[0]!;
 			expect(model.text.runs.map((run) => [run.bold, run.italic])).toEqual([
 				[true, true],
-				[true, true],
+				// A row after the first inherits nothing in Visio.
+				[true, false],
 			]);
 			expect(model.text.paragraphs?.[0]?.horizontalAlign).toBe('left');
 			expect(await pageXml(saved.bytes)).toContain(

@@ -34,12 +34,26 @@ export function delegatedFormattingCell(cell: Element | undefined): Element | un
 	return cell;
 }
 
+/** The formula an inherited cell stands for, however its cached value came about. */
+export function inheritedFormula(cell: Element): string | undefined {
+	const seen = new Set<Element>();
+	let source: Element | undefined = cell;
+	while (source && attribute(source, 'F') === 'Inh' && !seen.has(source)) {
+		seen.add(source);
+		source = delegatedSources.get(source);
+	}
+	const formula = attribute(source, 'F');
+	return formula === 'Inh' ? undefined : formula;
+}
+
 /** Canonical XML indices prevent aliases such as 01 from creating duplicate rows. */
 export function formattingIndex(value: string | undefined): string {
 	if (value === undefined || !/^(0|[1-9]\d{0,9})$/.test(value) || Number(value) > 0xffffffff)
 		fail('UNSUPPORTED_FORMAT_EDIT', 'Formatting requires canonical unsigned row indices.');
 	return value;
 }
+/** A row of the master that the shape does without: Visio keeps one for each past its last run. */
+const deletedRow = (row: Element): boolean => ['1', 'true'].includes(attribute(row, 'Del') ?? '');
 export function formattingRows(sheet: Element, sectionName: string): Map<string, Element> {
 	const sections = children(sheet, 'Section').filter((section) => {
 		const name = attribute(section, 'N');
@@ -64,6 +78,7 @@ export function formattingRows(sheet: Element, sectionName: string): Map<string,
 			continue;
 		}
 		const index = formattingIndex(attribute(row, 'IX') ?? '0');
+		if (deletedRow(row) && index !== '0' && !result.has(index)) continue;
 		if (
 			row.hasAttribute('Del') ||
 			row.hasAttribute('N') ||
@@ -86,7 +101,7 @@ export function formattingRow(
 export type FormattingRowSources = ReadonlyMap<string, ReadonlyMap<string, Element>>;
 
 /** Mirror mergeSheets while retaining source cell attributes for protection and dependency proof.
- * Each local row inherits the previous sheet's matching row or row zero, never a local sibling.
+ * Each local row inherits the previous sheet's matching row, never row zero or a local sibling.
  */
 export function mergeFormattingRows(
 	base: FormattingRowSources,
@@ -95,8 +110,13 @@ export function mergeFormattingRows(
 	cells: (row: Element) => ReadonlyMap<string, Element>,
 ): FormattingRowSources {
 	const result = new Map(base);
-	for (const [index, row] of formattingRows(sheet, sectionName)) {
-		const merged = new Map(base.get(index) ?? base.get('0'));
+	const live = formattingRows(sheet, sectionName);
+	for (const section of children(sheet, 'Section'))
+		if (attribute(section, 'N') === sectionName)
+			for (const row of children(section, 'Row'))
+				if (deletedRow(row)) result.delete(attribute(row, 'IX') ?? '0');
+	for (const [index, row] of live) {
+		const merged = new Map(base.get(index));
 		for (const [name, cell] of cells(row)) {
 			// A cache-bearing Inh cell remains the parser's effective saved value.
 			// Admission rejects overriding that unresolved source rather than trusting its cache.

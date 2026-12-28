@@ -2643,9 +2643,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       Ctrl+U format the selected characters, and alignment, indents and bullets the paragraphs they
       are in (`edit-formatting-range.test.ts`); with no selected characters a character command
       formats the text typed next (`viewer-inline-text.test.ts`). The editor itself is still a plain
-      text area, so different formatting inside one text shows once the edit ends. Text that a
-      numbered row of a style formats, or a stencil part whose formatting comes from another part,
-      is refused (typed text is then saved without its format, and says so).
+      text area, so different formatting inside one text shows once the edit ends. A stencil part
+      whose formatting comes from another part is refused (typed text is then saved without its format,
+      and says so), and so is an edit that would move a row whose number a formula reads.
 
 ### Ribbon
 

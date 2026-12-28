@@ -332,9 +332,9 @@ async function formatTarget(
 	if (instance) {
 		commitInstanceFormatting(
 			instance,
-			part ? new Set([...part.names(instance, changed.keys()), ...changed.keys()]) : changed.keys(),
+			[...changed.keys()].filter((name) => !part?.made(name)),
 		);
-		if (part?.rows.size) part.commitText(instance);
+		if (part?.rows.size) part.commit(instance);
 	}
 	return true;
 }

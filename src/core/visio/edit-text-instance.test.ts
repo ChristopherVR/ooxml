@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
-import { cell, fixture, rectangle, shape } from './test-fixtures';
+import { cell, fixture, rectangle, shape, textRow, section } from './test-fixtures';
 
 const PAGE = 'visio/pages/page1.xml';
 const MASTER = 'visio/masters/master1.xml';
@@ -110,16 +110,26 @@ describe('text of stencil (master) instances', () => {
 
 	it('keeps the one format that text of its own or of the master starts with', async () => {
 		// Visio leaves these markers once all of a formatted text was replaced.
-		const local = instance('<Text><cp IX="1"/><pp IX="0"/><tp IX="0"/>Mine\n</Text>');
-		const saved = await type(await source(local), 'Yours');
-		expect(await part(saved.bytes, PAGE)).toContain(
-			'<Text><cp IX="1"/><pp IX="0"/><tp IX="0"/>Yours\n</Text>',
+		const rows = section(
+			'Character',
+			`<Row IX="0">${cell('Style', 0)}</Row>${textRow('Character', 1, { Style: 1 })}`,
 		);
+		const local = instance(`${rows}<Text><cp IX="1"/><pp IX="0"/><tp IX="0"/>Mine\n</Text>`);
+		const saved = await type(await source(local), 'Yours');
+		// One run is row zero, so the format moves there.
+		expect(await part(saved.bytes, PAGE)).toContain(
+			'<Text><cp IX="0"/><pp IX="0"/><tp IX="0"/>Yours\n</Text>',
+		);
+		const bold = async (bytes: Uint8Array) =>
+			(await parseVsdx(bytes)).pages[0]!.shapes[0]!.text.runs.map((run) => run.bold);
+		expect(await bold(saved.bytes)).toEqual([true]);
 		expect((await type(saved.bytes, 'Yours')).changedParts).toEqual([]);
-		const later = master('<Text><cp IX="1"/><pp IX="0"/>Rich\n</Text>');
-		expect(
-			await part((await type(await source(instance(), later), 'Plain')).bytes, PAGE),
-		).toContain('<Text><cp IX="1"/>Plain\n</Text>');
+		const later = master(`${rows}<Text><cp IX="1"/><pp IX="0"/>Rich\n</Text>`);
+		const typed = await type(await source(instance(), later), 'Plain');
+		expect(await part(typed.bytes, PAGE)).toMatch(
+			/<Row IX="0">.*<Cell N="Style" V="1"\/>.*<\/Row><Row IX="1" Del="1"\/><\/Section><Text><cp IX="0"\/>Plain\n<\/Text>/,
+		);
+		expect(await bold(typed.bytes)).toEqual([true]);
 	});
 
 	it('refuses unknown master markup, local formatted text and a missing master', async () => {

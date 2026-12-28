@@ -13,6 +13,7 @@ export {
 	settleSettingWrites,
 	visioSettingWrites,
 } from './edit-setting-formula';
+export { saveTextRows, textRowsTarget } from './edit-text-rows';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { setVisioPageCell } from './edit-page-cell';
 export { deleteVisioPage } from './edit-page-delete';

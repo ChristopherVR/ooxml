@@ -999,6 +999,22 @@ async function runTransaction(
 			dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 	const formulaDiagnostics: { code: string; message: string }[] = [];
 	// A shape that sizes itself from its text follows it after the transaction.
+	/** Read before a command changes a text, and told afterwards to save its formats as Visio does. */
+	const textRows = async (
+		target: { pageId: string; shapeId: string },
+		root: Element,
+		/** The master the shape is about to change to. */
+		masterId?: string,
+	) => {
+		const { saveTextRows, textRowsTarget } = await loadOnDemand();
+		const template = masterTemplate(pkg);
+		const found = await textRowsTarget(root, target.shapeId, template, check);
+		if (!found) return () => {};
+		const { shape, template: from } = found;
+		const next =
+			masterId !== undefined && from ? { shape, from, template: await template(masterId) } : found;
+		return () => saveTextRows(next, document!, roots, check);
+	};
 	const noteTextSize = async (target: { pageId: string; shapeId: string }, root: Element) => {
 		if (await measuresOwnText(root, target.shapeId, masterTemplate(pkg), check))
 			clock.textSizes.push({ pageId: target.pageId, shapeId: target.shapeId });
@@ -1014,6 +1030,13 @@ async function runTransaction(
 			root = (sourceRoot.ownerDocument!.cloneNode(true) as Document).documentElement;
 			roots.set(command.pageId, root);
 		}
+		const saveRows =
+			command.type === 'replace-plain-text' ||
+			command.type === 'replace-text-ranges' ||
+			command.type === 'insert-text-field' ||
+			command.type === 'format-text'
+				? await textRows(command, root)
+				: undefined;
 		if (command.type === 'replace-plain-text' || command.type === 'replace-text-ranges') {
 			if (
 				await (command.type === 'replace-plain-text'
@@ -1036,12 +1059,14 @@ async function runTransaction(
 							formulaDiagnostics,
 						))
 			) {
+				saveRows?.();
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (command.type === 'insert-text-field' || command.type === 'update-text-field') {
 			if (await insertVisioTextField(pkg, pagePaths, roots, document!, command, check)) {
+				saveRows?.();
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
@@ -1057,6 +1082,7 @@ async function runTransaction(
 				(name, kept) => (kept ? formatKept : formatSettled).add(name),
 			);
 			if (changed) {
+				saveRows?.();
 				dirty.set(path, root);
 				// A font the drawing did not list yet was added to its FaceNames.
 				if (takeAddedFaceNames(document!)) dirty.set(documentPath!, document!);
@@ -1118,6 +1144,7 @@ async function runTransaction(
 				orderChanged = true;
 			}
 		} else if (command.type === 'change-shape') {
+			const keepRows = 'masterId' in command && (await textRows(command, root, command.masterId));
 			if (
 				'masterId' in command
 					? await (
@@ -1136,6 +1163,7 @@ async function runTransaction(
 			) {
 				dirty.set(path, root);
 				outlineChanged = true;
+				if (keepRows) keepRows();
 			}
 		} else if (isVisioGroupEdit(command)) {
 			if (command.type === 'group-shapes')

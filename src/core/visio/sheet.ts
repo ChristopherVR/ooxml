@@ -68,6 +68,8 @@ export interface RawShape extends Sheet {
 	id: string;
 	attributes: Map<string, string>;
 	text?: Element;
+	/** The text of the master, when `text` is one of the shape itself. */
+	masterText?: Element;
 	/** The Data1, Data2 and Data3 texts by their number. */
 	data?: Readonly<Record<string, string>>;
 	children: RawShape[];
@@ -220,6 +222,19 @@ export function mergeCells(base: Cells, local: Cells): Cells {
 	}
 	return result;
 }
+const NEW_TEXT_ROWS: Readonly<Record<string, Cells>> = {
+	Character: new Map([
+		['Font', { value: 'Calibri' }],
+		['Size', { value: String(12 / 72) }],
+	]),
+	Paragraph: new Map([['HorzAlign', { value: '0' }]]),
+};
+/**
+ * What a text row has that no master or style knows: a row after the first takes nothing from row
+ * zero. Visio 16 reads a cell it leaves out as zero, and draws that as here (`partial-formats-native.md`).
+ */
+const newTextRow = (section: string, index: string): Cells =>
+	(index === '0' ? undefined : NEW_TEXT_ROWS[section]) ?? new Map();
 export function mergeSheets(base: Sheet, local: Sheet): Sheet {
 	const sections = new Map(base.sections);
 	for (const [key, section] of local.sections) {
@@ -234,16 +249,12 @@ export function mergeSheets(base: Sheet, local: Sheet): Sheet {
 				rows.delete(index);
 				continue;
 			}
-			const old =
-				previous?.rows.get(index) ??
-				(['Character', 'Paragraph', 'Tabs'].includes(section.name)
-					? previous?.rows.get('0')
-					: undefined);
+			const old = previous?.rows.get(index);
 			rows.set(index, {
 				...row,
 				...(row.name === undefined && old?.name !== undefined ? { name: old.name } : {}),
 				type: row.type || old?.type || '',
-				cells: mergeCells(old?.cells ?? new Map(), row.cells),
+				cells: mergeCells(old?.cells ?? newTextRow(section.name, index), row.cells),
 			});
 		}
 		sections.set(key, {
