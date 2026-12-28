@@ -1,4 +1,4 @@
-import { writeLikeCopy } from '../xml/xml';
+import { writeLikeCopy } from '../xml/line-endings';
 import type { VisioPackage } from './package';
 import { indexedPart, related, visioXml } from './parts';
 import { children } from './sheet';

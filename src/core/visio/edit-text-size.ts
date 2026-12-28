@@ -1,4 +1,4 @@
-import { writeLikeCopy } from '../xml/xml';
+import { writeLikeCopy } from '../xml/line-endings';
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
 import { rerouteConnector } from './edit-connector-reroute';
