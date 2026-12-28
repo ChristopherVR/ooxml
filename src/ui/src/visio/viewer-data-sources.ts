@@ -1,10 +1,4 @@
-import {
-	visioRefreshReport,
-	type VisioDataRecordset,
-	type VisioEdit,
-	type VisioPage,
-	type VisioRefreshReport,
-} from 'ooxml-core/visio';
+import { loadModule } from 'ooxml-core/visio/ui';
 import type { ViewerController } from './controller';
 import type { InsertDialog } from './viewer-insert-dialog';
 import {
@@ -18,7 +12,14 @@ import {
 } from './viewer-data-import';
 import type { ViewerDataLinks } from './viewer-data-links';
 
-type Run = (action: () => Promise<void>, success: string) => void;
+export type Run = (action: () => Promise<void>, success: string) => void;
+
+/** Where the rows of a recordset came from. */
+export interface DataSource {
+	name: string;
+	handle?: DataFileHandle;
+	options: DataSourceOptions;
+}
 
 /**
  * Quick Import, Custom Import and Refresh All. A recordset remembers how it was read and, when
@@ -29,10 +30,7 @@ export class ViewerDataSources {
 	readonly picker: DataFilePicker;
 	readonly importer: InsertDialog;
 	showExternalDataAfterImport = true;
-	#sources = new Map<
-		string,
-		{ name: string; handle?: DataFileHandle; options: DataSourceOptions }
-	>();
+	#sources = new Map<string, DataSource>();
 	#pendingImport:
 		| { picked: PickedFile; workbook: Awaited<ReturnType<typeof readWorkbook>> }
 		| undefined;
@@ -45,10 +43,6 @@ export class ViewerDataSources {
 	) {
 		this.picker = new DataFilePicker(root);
 		this.importer = createImportDialog(root, (button) => void this.#customImport(button));
-	}
-	#page(): VisioPage | undefined {
-		const state = this.controller.state;
-		return state.document?.pages[state.pageIndex];
 	}
 	async import(mode: 'quick' | 'custom' | 'link'): Promise<void> {
 		const picked = await this.picker.pick();
@@ -114,7 +108,8 @@ export class ViewerDataSources {
 			reveal = this.showExternalDataAfterImport,
 		}: { key?: string; reveal?: boolean } = {},
 	): Promise<void> {
-		const page = this.#page();
+		const { document, pageIndex } = this.controller.state;
+		const page = document?.pages[pageIndex];
 		if (!page) return;
 		let table;
 		try {
@@ -167,97 +162,22 @@ export class ViewerDataSources {
 				: summary,
 		);
 	}
+	/** Refresh All, whose code is loaded with its first use. */
 	async refresh(): Promise<void> {
-		const sets = this.controller.state.document?.dataRecordsets ?? [];
-		const page = this.#page();
-		if (!sets.length || !page) return this.announce('There is no external data to refresh.');
-		const edits: VisioEdit[] = [];
-		const reports: { set: VisioDataRecordset; report: VisioRefreshReport }[] = [];
-		const missing: VisioDataRecordset[] = [];
-		for (const set of sets) {
-			const source = this.#sources.get(set.id);
-			if (!source?.handle) {
-				missing.push(set);
-				continue;
-			}
-			try {
-				const table = readTable(await readWorkbook(await source.handle.getFile()), source.options);
-				const report = visioRefreshReport(set, table.columns, table.rows);
-				if (report.keyMissing)
-					return this.announce(
-						`${set.name} cannot be refreshed: the data has no ${report.key} column, its unique identifier.`,
-					);
-				reports.push({ set, report });
-				edits.push({
-					type: 'refresh-data-recordset',
-					pageId: page.id,
-					recordsetId: set.id,
-					...table,
-				});
-			} catch (error) {
-				return this.announce(
-					`${set.name} cannot be refreshed: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			}
-		}
-		const active = missing.find((set) => set.id === this.links.activeId) ?? missing[0];
-		if (!edits.length && active) {
-			// Without a saved file handle the browser cannot read the original path again.
-			this.announce(
-				`Choose ${active.name} again to refresh it; this browser cannot re-read the original file.`,
+		try {
+			const { refreshData } = await loadModule(() => import('./data-refresh'));
+			if (this.controller.destroyed) return;
+			await refreshData(
+				this.controller,
+				this.#sources,
+				this.links.activeId,
+				this.picker,
+				async (file, options) => readTable(await readWorkbook(file), options),
+				this.announce,
+				this.run,
 			);
-			const picked = await this.picker.pick();
-			if (!picked) return;
-			try {
-				const options = this.#sources.get(active.id)?.options ?? {
-					sheet: 0,
-					range: '',
-					header: true,
-				};
-				const table = readTable(await readWorkbook(picked.file), options);
-				const report = visioRefreshReport(active, table.columns, table.rows);
-				if (report.keyMissing)
-					return this.announce(
-						`${active.name} cannot be refreshed: the data has no ${report.key} column, its unique identifier.`,
-					);
-				reports.push({ set: active, report });
-				this.#sources.set(active.id, {
-					name: picked.file.name,
-					options,
-					...(picked.handle ? { handle: picked.handle } : {}),
-				});
-				edits.push({
-					type: 'refresh-data-recordset',
-					pageId: page.id,
-					recordsetId: active.id,
-					...table,
-				});
-			} catch (error) {
-				return this.announce(
-					`${picked.file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			}
+		} catch (error) {
+			this.announce(error instanceof Error ? error.message : String(error));
 		}
-		this.run(
-			() => this.controller.applyEdits(edits),
-			`Refreshed ${edits.length === 1 ? '1 recordset' : `${edits.length} recordsets`}${missing.length && edits.length < sets.length ? '; choose the other files again to refresh them' : ''}.${reports.map(refreshNote).join('')}`,
-		);
 	}
-}
-
-/** What a refresh did to linked shapes: how rows were matched and which links were lost. */
-function refreshNote({ set, report }: { set: VisioDataRecordset; report: VisioRefreshReport }) {
-	const lost = report.unmatched.length;
-	const by = report.key ? `by ${report.key}` : 'by row order';
-	const parts = [`${set.name}: matched ${report.matched} linked shapes ${by}`];
-	if (lost)
-		parts.push(
-			`${lost} linked ${lost === 1 ? 'shape has' : 'shapes have'} no matching row and ${lost === 1 ? 'was' : 'were'} unlinked (shape ${report.unmatched
-				.slice(0, 5)
-				.map((link) => link.shapeId)
-				.join(', ')}${lost > 5 ? ', ...' : ''})`,
-		);
-	if (report.added)
-		parts.push(`${report.added} new ${report.added === 1 ? 'row' : 'rows'} to link`);
-	return ` ${parts.join('; ')}.`;
 }
