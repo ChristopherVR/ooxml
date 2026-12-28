@@ -2622,7 +2622,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       licence forbids embedding are refused and reported. XPS remains open.
 
 - [ ] **P2** The ShapeSheet window does not store formulas that need `TINT`, `HSL`, a theme function
-      or a number with a unit inside text (Visio writes the unit in its own language), nor the events
+      or a number with a unit or a percentage inside text (Visio writes the unit in its own language),
+      a `%` in a `FORMAT` picture, nor the events
       `EventXFMod`, `TheText` and `TheData`, whose steps would have to run on each edit. It refuses the
       size, scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,

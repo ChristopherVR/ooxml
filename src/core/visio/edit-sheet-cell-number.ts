@@ -14,6 +14,7 @@ import {
 	type VisioFormulaUnit,
 	type VisioFormulaValue,
 } from './formula';
+import { hasHiddenUnit, hasPercent } from './formula-number-text';
 import { isBooleanFormula } from './formula-text-functions';
 import { fail } from './package-common';
 import { attribute } from './sheet';
@@ -40,18 +41,36 @@ const FREE = new Set(['User', 'Scratch']);
 
 function expected(cell: InstanceCell): VisioFormulaUnit | undefined {
 	const unit = attribute(cell.local, 'U') ?? attribute(cell.inherited, 'U');
+	const free = FREE.has(cell.section?.name ?? '');
 	if (unit !== undefined) {
+		// Such a cell takes the unit of what is typed.
+		if (free && unit === 'PER') return undefined;
 		try {
-			return visioFormulaCachedValue('0', unit).unit;
+			const saved = visioFormulaCachedValue('0', unit).unit;
+			return cell.section?.name === 'User' && !/^(STR|DATE)$/i.test(unit) ? undefined : saved;
 		} catch {
 			fail('UNSUPPORTED_SHEET_CELL', 'This cell holds text or a date, which cannot be typed here.');
 		}
 	}
 	const section = cell.section?.name ?? '';
-	if (FREE.has(section)) return undefined;
+	if (free) return undefined;
 	if (['Control', 'Connection'].includes(section) && /^(X|Y|XDyn|YDyn)$/.test(cell.name))
 		return 'length';
 	return cellUnit(cell.names[0]!, cell.relative);
+}
+
+/**
+ * The unit Visio saves with a cell that takes any number (`sheet-values-native.md`). What joins the
+ * cell to a text goes by it: `TRUE`, `100%`, `5"`.
+ */
+function freeUnit(
+	ast: VisioFormulaAst,
+	unit: VisioFormulaUnit,
+	constant: boolean,
+): string | undefined {
+	if (!constant && isBooleanFormula(ast)) return 'BOOL';
+	if (hasPercent(ast)) return 'PER';
+	return unit === 'length' ? 'DL' : unit === 'angle' ? 'DA' : undefined;
 }
 
 const isConstant = (ast: VisioFormulaAst): boolean =>
@@ -136,14 +155,18 @@ export function numericSheetCell(
 	const constant = isConstant(ast);
 	const typed = constant ? /([a-z]+)\s*$/i.exec(source)?.[1] : undefined;
 	const size = typed === undefined ? undefined : visioUnitSize(typed);
+	const own = size
+		? size.name === 'inch'
+			? 'IN'
+			: size.name.toUpperCase()
+		: FREE.has(cell.section?.name ?? '')
+			? freeUnit(ast, result.unit, constant)
+			: undefined;
 	return {
 		cell,
 		value: result.value,
 		...(constant ? {} : { formula: source }),
-		// As Visio saves it: such a cell reads as TRUE in a text.
-		...(!constant && FREE.has(cell.section?.name ?? '') && isBooleanFormula(ast)
-			? { unit: 'BOOL' }
-			: {}),
-		...(size ? { unit: size.name === 'inch' ? 'IN' : size.name.toUpperCase() } : {}),
+		...(own || cell.section?.name === 'User' ? { unit: own } : {}),
+		...(!own && (result.unit === 'area' || hasHiddenUnit(ast)) ? { hidden: true } : {}),
 	};
 }

@@ -141,6 +141,11 @@ export function recalculateInstanceCaches(
 	keepTextSize = false,
 	/** Cells that take a text or a colour, which other cells may follow. */
 	plains: ReadonlyMap<InstanceCell, VisioPlainValue> = new Map(),
+	/**
+	 * The units that changed cells take instead of those they have; `undefined` for a bare number,
+	 * `?` for one whose unit is not known.
+	 */
+	units: ReadonlyMap<InstanceCell, string | undefined> = new Map(),
 ): { writes: InstanceCacheWrite[]; pinned: ReadonlyMap<InstanceCell, number> } {
 	const scope = 'sheets' in target ? target : singleScope(target);
 	const overrides = new Map(changed);
@@ -253,6 +258,9 @@ export function recalculateInstanceCaches(
 	/** The text or colour a cell holds after the edit; `undefined` for a number. */
 	const plainOf = (cell: InstanceCell): VisioPlainValue | undefined => {
 		const saved = plainValues.get(cell) ?? savedPlainValue(effectiveNode(cell));
+		const override = overrides.get(cell);
+		if (override !== undefined)
+			return saved?.kind === 'color' ? { kind: 'color', value: String(override) } : undefined;
 		if (!saved || plainValues.has(cell) || !affected.has(cell)) return saved;
 		const own = dependenciesOf(cell);
 		if (!own?.parsed || evaluating.has(cell)) throw new Unevaluable();
@@ -280,6 +288,7 @@ export function recalculateInstanceCaches(
 					cellText: (reference) => cellText(cell, own.local, reference),
 					onStep,
 				},
+				saved.kind === 'color',
 			);
 			if (result?.kind !== saved.kind || (plainText += result.value.length) > MAX_PLAIN_TEXT)
 				throw new Unevaluable();
@@ -298,15 +307,28 @@ export function recalculateInstanceCaches(
 		const cell = scope.resolve(from, reference.cell, reference.shapeId, local);
 		const value = cell && plainOf(cell);
 		if (value) return plainValueText(value);
-		if (!cell || attribute(effectiveNode(cell), 'U') !== 'BOOL') return undefined;
+		const unit = cell && (units.has(cell) ? units.get(cell) : attribute(effectiveNode(cell), 'U'));
+		if (unit === '?') throw new Unevaluable();
+		if (!cell || unit !== 'BOOL') return undefined;
 		return evaluate(cell).value ? 'TRUE' : 'FALSE';
+	};
+	/** A value as a cell will hold it that takes any unit. */
+	const typed = (value: number, unit: string | undefined): VisioFormulaValue => {
+		try {
+			return visioFormulaCachedValue(String(value), unit === '?' ? undefined : unit);
+		} catch {
+			throw new Unevaluable();
+		}
 	};
 	const evaluateCell = (cell: InstanceCell): VisioFormulaValue => {
 		check();
 		if (--steps < 0)
 			fail('LIMIT_FORMULA_STEPS', 'ShapeSheet dependency evaluation limit exceeded.');
 		const override = overrides.get(cell);
-		if (override !== undefined) return { value: override, unit: expectedUnit(cell) ?? 'scalar' };
+		if (override !== undefined) {
+			if (units.has(cell)) return typed(override, units.get(cell));
+			return { value: override, unit: expectedUnit(cell) ?? 'scalar' };
+		}
 		const known = values.get(cell);
 		if (known) {
 			if (tainted.has(cell)) sawDeferred = true;
@@ -377,12 +399,12 @@ export function recalculateInstanceCaches(
 				writes.push({ sheet: scope.owner(cell), cell, value: NaN, length: false, plain });
 				continue;
 			}
-			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size && !units.size) continue;
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				cell.section?.name === 'Field'
 					? 'A text field of the shape shows this value; it cannot be written again here.'
-					: `The stencil shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,
+					: `The shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,
 			);
 		}
 		let value: number;
@@ -399,7 +421,7 @@ export function recalculateInstanceCaches(
 			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size) continue;
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
-				`The stencil shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,
+				`The shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,
 			);
 		}
 		let previous: number | undefined;

@@ -115,6 +115,7 @@ async function setStoredCell(
 		const refresh = await prepare([what], cell.names.slice(1));
 		const node = writeInstanceCell(scope.root, cell, String(write.value || 0));
 		if (write.unit) node.setAttribute('U', write.unit);
+		else if ('unit' in write) node.removeAttribute('U');
 		if (write.formula) node.setAttribute('F', write.formula);
 		refresh();
 	}

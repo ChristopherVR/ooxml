@@ -272,7 +272,12 @@ describe('bounded Visio ShapeSheet formulas', () => {
 				{ kind: 'number', value: 1 },
 			],
 		});
-		expect(parseVisioFormula('50%')).toEqual({ kind: 'number', value: 0.5, unit: 'scalar' });
+		expect(parseVisioFormula('50%')).toEqual({
+			kind: 'number',
+			value: 0.5,
+			unit: 'scalar',
+			percent: true,
+		});
 		expect(parseVisioFormula('USE({12345678-1234-1234-1234-1234567890AB})')).toMatchObject({
 			kind: 'call',
 			name: 'USE',

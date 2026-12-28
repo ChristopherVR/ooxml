@@ -48,7 +48,7 @@ control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an 
 table. Formulas may give text or a colour (`IF(Width>2 in,"big","small")`, `User.Note&" soon"`,
 `IF(User.Late,RGB(255,0,0),RGB(0,0,0))`) and follow the shape from then on; how numbers and text
 turn into each other was recorded from Visio 16 (`__fixtures__/sheet-values-native.md`). A number with
-a unit inside text, `TINT` and `HSL` are refused. `EventDblClick` takes `OPENTEXTWIN()` or
+a unit or a percentage inside text, a `FORMAT` picture with `%`, `TINT` and `HSL` are refused. `EventDblClick` takes `OPENTEXTWIN()` or
 `DEFAULTEVENT()`, and `EventDblClick`, `EventDrop`, `EventMultiDrop` and an action take
 `SETF(GetRef(cell),value)` steps on cells of the shape. A change that a text field or a formula which
 cannot be worked out reads is refused, because that reader would keep its old result

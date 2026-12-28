@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
@@ -109,5 +110,117 @@ describe('cells and rows as Visio stores them', () => {
 		const { pages } = await parseVsdx(narrow);
 		for (const id of native.shapes)
 			expect(pages[0]!.shapes.find((shape) => shape.id === id)!.style.fill).toBe('#00c8ff');
+	});
+
+	it('joins small numbers and percentages as Visio does, or not at all', async () => {
+		const [shapeId] = native.shapes as [string];
+		const set = (cell: string, formula: string): VisioEdit => ({
+			type: 'set-sheet-cell',
+			pageId,
+			shapeId,
+			cell,
+			formula,
+		});
+		const start = await apply(file('sheet-values-original.vsdx'), [
+			set('User.Next', 'User.Tint&" t"'),
+			set('User.Size', 'IF(STRSAME(User.Next,"0.5 t"),"yes","no")'),
+			set('User.Tint', '0.5'),
+		]);
+		const names = ['User.Next', 'User.Size', 'User.Tint'].map((cell) => `${shapeId}!${cell}`);
+		expect(Object.values(await cells(start, names))).toEqual(['0.5t', 'yes', '0.5']);
+		// Visio saves `V='1' U='PER' F='50%*2'` and joins the cell as "100%".
+		const percent = await apply(start, [set('User.Next', '"-"'), set('User.Tint', '50%*2')]);
+		await expect(editVsdx(percent, [set('User.Next', 'User.Tint&""')])).rejects.toThrow(
+			/cannot be calculated/,
+		);
+		for (const formula of ['50%*2', 'Width*2', 'Width*Height', 'Angle*2']) {
+			await expect(editVsdx(start, [set('User.Tint', formula)]), formula).rejects.toThrow();
+			const typed = await apply(start, [set('User.Next', '"-"'), set('User.Tint', formula)]);
+			await expect(editVsdx(typed, [set('User.Next', 'User.Tint&""')]), formula).rejects.toThrow();
+		}
+		const plain = await apply(percent, [
+			set('User.Tint', '0.25'),
+			set('User.Next', 'User.Tint&""'),
+		]);
+		expect(Object.values(await cells(plain, names))).toEqual(['0.25', 'no', '0.25']);
+	});
+
+	it('follows a colour that is one of the palette at one size and RGB at another', async () => {
+		for (const shapeId of native.shapes) {
+			const set = (cell: string, formula: string): VisioEdit => ({
+				type: 'set-sheet-cell',
+				pageId,
+				shapeId,
+				cell,
+				formula,
+			});
+			const resize = (width: number): VisioEdit => ({
+				type: 'resize-shape',
+				pageId,
+				shapeId,
+				width,
+				height: 1,
+			});
+			const names = ['LineColor', 'FillForegnd', 'User.Tint', 'User.Next'].map(
+				(cell) => `${shapeId}!${cell}`,
+			);
+			const wide = await apply(file('sheet-values-original.vsdx'), [
+				set('LineColor', 'IF(Width>2 in,RGB(1,2,250),4)'),
+				set('FillForegnd', 'IF(Width>2 in,3,RGB(9,8,7))'),
+				set('User.Tint', 'LineColor'),
+				set('User.Next', 'FillForegnd&""'),
+			]);
+			expect(Object.values(await cells(wide, names))).toEqual(['#0102fa', '3', '#0102fa', '3']);
+			const narrow = await apply(wide, [resize(1.5)]);
+			const small = ['4', '#090807', '4', 'rgb(9,8,7)'];
+			expect(Object.values(await cells(narrow, names))).toEqual(small);
+			const again = await apply(narrow, [set('Width', '3 in'), set('Width', '1.5 in')]);
+			expect(Object.values(await cells(again, names))).toEqual(small);
+		}
+	});
+
+	it('takes the unit of what is typed, as Visio saves it', async () => {
+		const [shapeId] = native.shapes as [string];
+		const typed = async (formula: string) => {
+			const { bytes } = await editVsdx(file('sheet-values-original.vsdx'), [
+				{ type: 'set-sheet-cell', pageId, shapeId, cell: 'User.Tint', formula },
+			]);
+			const page = strFromU8(unzipSync(bytes)['visio/pages/page1.xml']!);
+			return /<Row N=["']Tint["']><Cell ([^>]*?)\/?>/.exec(page)![1]!.replaceAll('"', "'");
+		};
+		expect(await typed('Width*2')).toBe("N='Value' V='6' U='DL' F='Width*2'");
+		expect(await typed('30 deg*2')).toContain("U='DA' F='30 deg*2'");
+		expect(await typed('50%*2')).toBe("N='Value' V='1' U='PER' F='50%*2'");
+		expect(await typed('Width/Height')).toBe("N='Value' V='3' F='Width/Height'");
+	});
+
+	it('gives a text formula the result it has in Visio, or refuses it', async () => {
+		const { shape, text } = JSON.parse(file('sheet-text-native.json').toString('utf8')) as {
+			shape: string;
+			text: Record<string, string>;
+		};
+		const refused: string[] = [];
+		for (const [formula, expected] of Object.entries(text)) {
+			const edit = { type: 'set-sheet-cell', pageId, shapeId: shape, cell: 'User.Next', formula };
+			try {
+				const bytes = await apply(file('sheet-values-original.vsdx'), [edit as VisioEdit]);
+				const name = `${shape}!User.Next`;
+				expect((await cells(bytes, [name]))[name], formula).toBe(spaced(expected));
+			} catch (error) {
+				if (!/cannot be calculated/.test(String(error))) throw error;
+				refused.push(formula);
+			}
+		}
+		expect(refused.filter((formula) => !/%|"0|TRUE|\u1fb3/.test(text[formula]! + formula))).toEqual(
+			[
+				'(Width*2)&""',
+				'(Width*Height)&""',
+				'(Angle*2)&""',
+				'LineWeight&""',
+				'FlipX&""',
+				'Geometry1.NoFill&""',
+			],
+		);
+		expect(refused).not.toContain('FORMAT(0.3,"0.00")');
 	});
 });

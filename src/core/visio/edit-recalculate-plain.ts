@@ -66,6 +66,7 @@ export function createVisioPlainCells(
 					}),
 					...(options.check && { onStep: options.check }),
 				},
+				saved.kind === 'color',
 			);
 			if (result && (written += result.value.length) > MAX_PLAIN_TEXT)
 				formulaFailure('limit', 'Formula text limit');

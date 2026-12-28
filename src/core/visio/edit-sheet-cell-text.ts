@@ -123,7 +123,7 @@ export function plainSheetCell(
 		return { value: '0', formula: source };
 	}
 	if (isColor(cell)) {
-		const typed = typedPlainValue(scope, cell, ast, source);
+		const typed = typedPlainValue(scope, cell, ast, source, ast.kind === 'call');
 		if (typed?.kind === 'color') return { ...typed, formula: source };
 		// A number is an index into the colour table; the numeric writer stores it.
 		if (!typed) return undefined;

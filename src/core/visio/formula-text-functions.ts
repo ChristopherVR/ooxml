@@ -1,7 +1,7 @@
 import { proofingLanguages } from './languages';
 import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure, VisioFormulaError } from './formula';
-import { visioNumberText } from './formula-number-text';
+import { hasHiddenUnit, visioLetterCase, visioNumberText } from './formula-number-text';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
 import {
 	formatNumberPicture,
@@ -181,7 +181,9 @@ export function evaluateFormulaText(
 				? value.value
 					? 'TRUE'
 					: 'FALSE'
-				: visioNumberText(value.value);
+				: hasHiddenUnit(node)
+					? unsupported('Text from a number with a unit of its own')
+					: visioNumberText(value.value);
 	if (node.kind === 'reference') {
 		const read = context.cellText?.(node.reference);
 		if (read !== undefined) return read;
@@ -238,8 +240,7 @@ export function evaluateFormulaText(
 	}
 	if (name === 'UPPER' || name === 'LOWER') {
 		arity(1);
-		const source = text(args[0], name);
-		return name === 'UPPER' ? source.toUpperCase() : source.toLowerCase();
+		return visioLetterCase(text(args[0], name), name === 'UPPER');
 	}
 	if (name === 'TRIM') {
 		arity(1);
@@ -337,6 +338,7 @@ export function evaluateFormulaText(
 	if (name === 'FORMAT') {
 		// FORMAT(number, picture): numeric pictures only (formula-extra-functions.ts).
 		arity(2);
+		if (hasHiddenUnit(args[0]!)) return unsupported('FORMAT of a number with a unit of its own');
 		return formatNumberPicture(context.number(args[0]!), text(args[1], name));
 	}
 	if (name === 'FORMATEX') {
@@ -347,6 +349,7 @@ export function evaluateFormulaText(
 			return node.value;
 		};
 		if (isFormulaTextValue(args[0]!)) return unsupported('FORMATEX with text expression');
+		if (hasHiddenUnit(args[0]!)) return unsupported('FORMATEX of a number with a unit of its own');
 		return formatNumericPictureEx(
 			context.number(args[0]!),
 			text(args[1], name),

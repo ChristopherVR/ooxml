@@ -77,8 +77,10 @@ export interface SheetCellWrite {
 	value: number;
 	/** The formula to store with the value; absent stores a plain value (no F attribute). */
 	formula?: string;
-	/** The unit the value was given in, which the cell keeps to show it. */
-	unit?: string;
+	/** The unit the cell takes with the value; one that is `undefined` takes away what it has. */
+	unit?: string | undefined;
+	/** The value has a unit that is not saved with it, so no text can show it. */
+	hidden?: boolean;
 	/** Text, a colour or a command, stored instead of `value`. */
 	plain?: PlainSheetCell;
 }
@@ -146,9 +148,16 @@ export function commitSheetCells(
 		);
 	const overrides = new Map<InstanceCell, number>();
 	const plains = new Map<InstanceCell, VisioPlainValue>();
-	for (const { cell, plain, value } of writes)
+	const units = new Map<InstanceCell, string | undefined>();
+	for (const write of writes) {
+		const { cell, plain, value } = write;
 		if (plain?.kind) plains.set(cell, { kind: plain.kind, value: plain.value });
-		else overrides.set(cell, plain ? Number(plain.value) : value);
+		else {
+			overrides.set(cell, plain ? Number(plain.value) : value);
+			if ('unit' in write && DATA.has(cell.section?.name ?? ''))
+				units.set(cell, write.hidden ? '?' : write.unit);
+		}
+	}
 	const { writes: caches } = recalculateInstanceCaches(
 		scope,
 		overrides,
@@ -157,6 +166,7 @@ export function commitSheetCells(
 		undefined,
 		false,
 		plains,
+		units,
 	);
 	const changed = new Map<string, Set<string>>();
 	const touch = (owner: typeof sheet, names: readonly string[]) => {
@@ -181,6 +191,7 @@ export function commitSheetCells(
 		// Visio leaves the unit off a cell it creates on the instance.
 		if (created) node.removeAttribute('U');
 		if (write.unit) node.setAttribute('U', write.unit);
+		else if ('unit' in write) node.removeAttribute('U');
 		if (write.formula) node.setAttribute('F', write.formula);
 	}
 	for (const cache of caches) {
