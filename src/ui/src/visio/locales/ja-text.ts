@@ -155,6 +155,8 @@ export const jaText: Readonly<Record<string, string>> = {
 		'描画できる要素数の安全な上限を超えているため、図面の内容の一部が省略されました。',
 	'Text was omitted because it exceeded the safe layout complexity limit.':
 		'レイアウトの複雑さの安全な上限を超えているため、テキストが省略されました。',
+	'Some text is drawn more simply than in Visio because the page has too much of it.':
+		'ページ内のテキストが多すぎるため、一部のテキストは Visio より簡略化して描画されています。',
 	'It opens read-only.': '読み取り専用で開きます。',
 	'Edit rejected': '編集は拒否されました',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

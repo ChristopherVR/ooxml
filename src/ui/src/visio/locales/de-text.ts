@@ -151,6 +151,8 @@ export const deText: Readonly<Record<string, string>> = {
 		'Ein Teil des Zeichnungsinhalts wurde weggelassen, weil er die sichere Grenze für gezeichnete Elemente überschreitet.',
 	'Text was omitted because it exceeded the safe layout complexity limit.':
 		'Text wurde weggelassen, weil er die sichere Grenze für das Textlayout überschreitet.',
+	'Some text is drawn more simply than in Visio because the page has too much of it.':
+		'Ein Teil des Textes wird einfacher als in Visio gezeichnet, weil die Seite zu viel davon enthält.',
 	'It opens read-only.': 'Sie wird schreibgeschützt geöffnet.',
 	'Edit rejected': 'Bearbeitung abgelehnt',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

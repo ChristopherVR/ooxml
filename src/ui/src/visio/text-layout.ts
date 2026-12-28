@@ -44,6 +44,8 @@ export class TextLayoutBudget {
 	#measurements = 0;
 	#lines = 0;
 	#fragments = 0;
+	#drawing?: TextLayoutBudget;
+	#exhausted = false;
 	private constructor(
 		readonly limits: Readonly<TextLayoutLimits>,
 		private readonly cache: MeasurementCache,
@@ -66,6 +68,17 @@ export class TextLayoutBudget {
 	}
 	get fragments(): number {
 		return this.#fragments;
+	}
+	/**
+	 * What drawing the text of the page may cost beside laying it out, a fragment being a few elements.
+	 * Text past it is drawn more simply, so it leaves the budget of the layout alone.
+	 */
+	get drawing(): TextLayoutBudget {
+		return (this.#drawing ??= new TextLayoutBudget(this.limits, this.cache));
+	}
+	/** Whether it had no room for something. */
+	get exhausted(): boolean {
+		return this.#exhausted;
 	}
 	/** A shape may be omitted without consuming the rest of the page's budget. */
 	forShape(): TextLayoutBudget {
@@ -97,17 +110,32 @@ export class TextLayoutBudget {
 		this.parent?.reserveLine();
 		++this.#lines;
 	}
-	reserveFragment(): void {
-		if (this.#fragments >= this.limits.maxFragments)
-			throw new TextLayoutBudgetError('Text layout exceeds its styled-fragment budget.');
-		this.parent?.reserveFragment();
-		++this.#fragments;
+	/** Reserves fragments, and says whether there was room for them. */
+	takeFragments(count: number): boolean {
+		if (
+			this.#fragments + count > this.limits.maxFragments ||
+			this.parent?.takeFragments(count) === false
+		) {
+			this.#exhausted = true;
+			return false;
+		}
+		this.#fragments += count;
+		return true;
 	}
-	private reserveMeasurement(): void {
-		if (this.#measurements >= this.limits.maxMeasurements)
-			throw new TextLayoutBudgetError('Text layout exceeds its measurement budget.');
-		this.parent?.reserveMeasurement();
+	reserveFragment(count = 1): void {
+		if (!this.takeFragments(count))
+			throw new TextLayoutBudgetError('Text layout exceeds its styled-fragment budget.');
+	}
+	private takeMeasurement(): boolean {
+		if (
+			this.#measurements >= this.limits.maxMeasurements ||
+			this.parent?.takeMeasurement() === false
+		) {
+			this.#exhausted = true;
+			return false;
+		}
 		++this.#measurements;
+		return true;
 	}
 	measure(text: string, run: VisioTextRun, measure: MeasureText): number {
 		if (
@@ -130,13 +158,16 @@ export class TextLayoutBudget {
 						run.position,
 						run.positionSize,
 						run.textCase,
+						// How far apart ideographs are in vertical text, which `Char.AsianFont` decides.
+						run.hanLines?.[9],
 						text,
 					])
 				: undefined;
 		const cache = this.cache.byMeasure.get(measure);
 		const cached = key === undefined ? undefined : cache?.get(key);
 		if (cached !== undefined) return cached;
-		this.reserveMeasurement();
+		if (!this.takeMeasurement())
+			throw new TextLayoutBudgetError('Text layout exceeds its measurement budget.');
 		const width = measure(text, run);
 		if (!Number.isFinite(width) || width < 0)
 			throw new TextLayoutBudgetError('Text measurement returned an invalid width.');

@@ -6,7 +6,9 @@ import {
 	runDisplaySize,
 	visioBoxPath,
 	visioLetterLines,
+	visioVerticalLetters,
 	type VisioLinePart,
+	type VisioVerticalLetters,
 } from 'ooxml-core/visio/ui';
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
@@ -31,12 +33,31 @@ function browserLines(run: VisioTextRun): string {
 	return lines.filter(Boolean).join(' ');
 }
 
-/** How the runs of a row are drawn: what is added to each letter, and whether with their lines. */
-interface RunDrawing {
-	letterSpacing?: number;
+/** Whether letters are drawn with the browser's own lines, and what drawing them may cost. */
+export interface LetterDrawing {
 	lines: boolean;
+	budget: TextLayoutBudget;
+}
+/** How the runs of a row are drawn: with what added to each letter and with which lines. */
+interface RunDrawing extends LetterDrawing {
+	letterSpacing?: number;
 	/** The baseline of a run below that of the row. */
 	shift?: (run: VisioTextRun) => number;
+}
+
+/**
+ * The pieces of a run that are drawn in one size: small capitals are capitals, the lowercase letters
+ * at 0.8 of the size of the run. All of them are where there is no room for a span each.
+ */
+function sizedPieces(run: VisioTextRun, budget: TextLayoutBudget) {
+	const pieces = visioCasedPieces(run.text, run);
+	if (pieces.length < 2 || budget.takeFragments(pieces.length - 1)) return pieces;
+	return [
+		{
+			text: pieces.map((piece) => piece.text).join(''),
+			scale: pieces.reduce((least, { scale }) => Math.min(least, scale), 1),
+		},
+	];
 }
 
 /** The run spans of one row of text, with super- and subscript baseline shifts. */
@@ -44,12 +65,11 @@ export function appendRuns(
 	row: SVGElement,
 	runs: readonly VisioTextRun[],
 	text: VisioText,
-	{ letterSpacing = 0, lines, shift: shiftOf = runBaselineShift }: RunDrawing,
+	{ letterSpacing = 0, lines, budget, shift: shiftOf = runBaselineShift }: RunDrawing,
 ): void {
 	let shift = 0;
 	for (const run of runs) {
-		// Small caps: capitals, the lowercase letters of the run at 0.8 of its size (one span each).
-		for (const piece of visioCasedPieces(run.text, run)) {
+		for (const piece of sizedPieces(run, budget)) {
 			const span = svgElement('tspan');
 			span.textContent = piece.text;
 			span.setAttribute('font-family', visioFontStack(run.fontFamily));
@@ -90,6 +110,7 @@ export function drawLetterLines(
 		const measure = (value: string, run: VisioTextRun) =>
 			budget.measure(value, run, text.vertical ? measureVerticalText : measureBrowserText);
 		lines = visioLetterLines(parts, measure, edge, text.vertical);
+		budget.reserveFragment(lines.length);
 	} catch (error) {
 		if (error instanceof TextLayoutBudgetError) return true;
 		throw error;
@@ -127,17 +148,46 @@ export function runFromLeft(row: SVGElement, runs: readonly VisioTextRun[]): voi
 		row.setAttribute('unicode-bidi', 'bidi-override');
 }
 
-/** The parts of a line the browser cannot place by itself, or nothing where it can (or must). */
+/** A part of a line, and the pieces it is drawn in where the text is vertical. */
+export interface DrawnPart extends VisioLinePart {
+	letters?: VisioVerticalLetters[];
+}
+
+/** Whether the parts of a line need text elements of their own (`partElement`, `verticalPart`). */
+export const drawnApart = (parts: readonly DrawnPart[]): boolean =>
+	parts.some((part) => part.letters || part.scale !== 1 || part.rtl);
+
+/**
+ * What parts cost to draw, a fragment for each two or three elements: two for a text element of its own,
+ * and one for each upright character in it or for a part that needs none.
+ */
+const costOf = (parts: readonly DrawnPart[]): number =>
+	drawnApart(parts)
+		? parts.reduce((sum, { rtl, letters }) => {
+				const pieces = (!rtl && letters) || [{ upright: undefined, text: '' }];
+				return pieces.reduce(
+					(all, piece) => all + 2 + (piece.upright ? piece.text.length : 0),
+					sum,
+				);
+			}, 0)
+		: parts.length;
+
+/**
+ * The parts of a line that the browser cannot place by itself, or nothing where it can, or has to
+ * because there is no room to draw them.
+ */
 export function partsOf(
 	line: PositionedLine,
 	budget: TextLayoutBudget,
 	vertical = false,
-): VisioLinePart[] | undefined {
+): DrawnPart[] | undefined {
 	if (!vertical && isPlainLine(line)) return undefined;
-	const measure = vertical ? measureVerticalText : measureBrowserText;
+	const measure = (value: string, run: VisioTextRun) =>
+		budget.measure(value, run, vertical ? measureVerticalText : measureBrowserText);
 	try {
-		const parts = placeVisioLine({ ...line, room: line.availableWidth }, measure);
-		for (const _ of parts) budget.reserveFragment();
+		const parts: DrawnPart[] = placeVisioLine({ ...line, room: line.availableWidth }, measure);
+		if (vertical) for (const part of parts) part.letters = visioVerticalLetters(part, measure);
+		budget.reserveFragment(costOf(parts));
 		return parts;
 	} catch (error) {
 		if (error instanceof TextLayoutBudgetError) return undefined;
@@ -154,7 +204,7 @@ export function partElement(
 	text: VisioText,
 	part: VisioLinePart,
 	y: number,
-	lines: boolean,
+	drawing: LetterDrawing,
 	space?: SVGElement,
 	shift?: RunDrawing['shift'],
 ): SVGElement {
@@ -165,8 +215,8 @@ export function partElement(
 	if (part.wordSpacing) row.setAttribute('word-spacing', String(part.wordSpacing / part.scale));
 	if (!part.rtl) runFromLeft(row, part.runs);
 	appendRuns(row, part.runs, text, {
+		...drawing,
 		letterSpacing: part.letterSpacing,
-		lines,
 		...(shift && { shift }),
 	});
 	if (space) row.append(space);

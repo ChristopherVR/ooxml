@@ -1,4 +1,4 @@
-import { countSpaces, visioBoxPath } from 'ooxml-core/visio/ui';
+import { countSpaces, isPlainLine, visioBoxPath } from 'ooxml-core/visio/ui';
 import type { VisioText } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { note } from './render-silhouette';
@@ -6,6 +6,7 @@ import { matrix, safeColor, svgElement } from './render-svg';
 import {
 	appendRuns,
 	drawLetterLines,
+	drawnApart,
 	partElement,
 	partsOf,
 	runFromLeft,
@@ -58,6 +59,9 @@ export const NO_FLIP: TextFlip = { x: false, y: false };
 /** Said when a page has more text than is laid out for it: the rest is not drawn. */
 export const TEXT_OMITTED =
 	'Text was omitted because it exceeded the safe layout complexity limit.';
+/** Said when a page has more text than is drawn letter by letter: the browser places the rest. */
+const TEXT_SIMPLIFIED =
+	'Some text is drawn more simply than in Visio because the page has too much of it.';
 /** Browser-font layout is approximate until compared with the licensed Visio reference corpus. */
 export function renderText(
 	text: VisioText,
@@ -120,11 +124,17 @@ export function renderText(
 		rows.append(row);
 	};
 	const y = layout.top;
+	/** What is left for drawing it, apart from laying it out. */
+	const room = budget.drawing.forShape();
 	if (text.backgroundColor) appendBackground(behind, text, layout);
 	for (const line of layout.lines) {
-		const parts = partsOf(line, budget, text.vertical);
+		const parts = partsOf(line, room, text.vertical);
 		// The letters of vertical text are placed from the middle of their line.
 		const lineY = y + (text.vertical ? line.top + line.height / 2 : line.y);
+		const first = line.runs[0];
+		/** The baseline of a whole row and of a bullet, which lies beside the middle of a vertical line. */
+		const baselineOf = (size: number) =>
+			lineY + (text.vertical ? (first?.letterLines?.[5] ?? 0.251) * size : 0);
 		// Only a left-aligned line keeps the spaces at its end, and Visio draws no line below those.
 		const edge = line.align === 'left' && line.direction === 'ltr' ? line.x + line.width : Infinity;
 		let [left, right] = lineEnds(line);
@@ -138,17 +148,20 @@ export function renderText(
 				left = Math.min(...parts.map((part) => part.x));
 				right = Math.max(...parts.map((part) => part.x + part.width));
 			}
-			const apart = text.vertical || parts.some((part) => part.scale !== 1 || part.rtl);
+			const apart = drawnApart(parts);
 			if (apart) rows = undefined;
-			const lines = drawLetterLines(parts, text, letterLines, budget, lineY, edge);
+			const lines = drawLetterLines(parts, text, letterLines, room, lineY, edge);
+			const drawing = { lines, budget: room };
 			for (const part of parts) {
 				if (text.vertical) {
-					const own = verticalPart(node, text, part, lineY, lines, part.last ? space : undefined);
+					const own = verticalPart(node, text, part, lineY, drawing, part.last ? space : undefined);
 					content.push(...own);
 					continue;
 				}
 				if (apart) {
-					content.push(partElement(node, text, part, lineY, lines, part.last ? space : undefined));
+					content.push(
+						partElement(node, text, part, lineY, drawing, part.last ? space : undefined),
+					);
 					continue;
 				}
 				const segment = svgElement('tspan');
@@ -157,11 +170,13 @@ export function renderText(
 				runFromLeft(segment, part.runs);
 				segment.setAttribute('text-anchor', 'start');
 				if (part.wordSpacing) segment.setAttribute('word-spacing', String(part.wordSpacing));
-				appendRuns(segment, part.runs, text, { letterSpacing: part.letterSpacing, lines });
+				appendRuns(segment, part.runs, text, { ...drawing, letterSpacing: part.letterSpacing });
 				if (space && part.last) segment.append(space);
 				addRow(line, segment);
 			}
 		} else {
+			// A browser takes seconds to order many lines of two directions within one text element.
+			if (!isPlainLine(line)) rows = undefined;
 			const spaces = line.align === 'justify' && !line.last ? countSpaces(line.runs) : 0;
 			const wordSpacing = spaces ? Math.max(0, (line.availableWidth - line.width) / spaces) : 0;
 			const whole = { runs: line.runs, x: left, width: right - left, rtl: false };
@@ -169,21 +184,22 @@ export function renderText(
 				[{ ...whole, wordSpacing, letterSpacing: 0 }],
 				text,
 				letterLines,
-				budget,
+				room,
 				lineY,
 			);
+			const rowY = String(baselineOf(first?.fontSize ?? text.fontSize));
 			const row = svgElement('tspan');
 			row.setAttribute('x', String(line.x));
-			row.setAttribute('y', String(lineY));
+			row.setAttribute('y', rowY);
 			runFromLeft(row, line.runs);
 			row.setAttribute('text-anchor', line.anchor);
 			if (spaces) row.setAttribute('word-spacing', String(wordSpacing));
-			appendRuns(row, line.runs, text, { lines });
+			appendRuns(row, line.runs, text, { lines, budget: room });
 			addRow(line, row);
 			if (space) {
 				// A place of its own keeps it out of the alignment.
 				space.setAttribute('x', String(right));
-				space.setAttribute('y', String(lineY));
+				space.setAttribute('y', rowY);
 				space.setAttribute('text-anchor', 'start');
 				addRow(line, space);
 			}
@@ -196,9 +212,7 @@ export function renderText(
 			// A right-to-left paragraph has its bullet at the other side.
 			const rtl = line.direction === 'rtl';
 			const at = rtl ? right + gap : left - gap;
-			// It lies beside the middle of a vertical line as the letters after it do.
-			const beside = text.vertical ? (line.runs[0]?.letterLines?.[5] ?? 0.251) : 0;
-			const bulletY = lineY + beside * line.bullet.fontSize;
+			const bulletY = baselineOf(line.bullet.fontSize);
 			let place: SVGElement = behind;
 			if (fontScale) {
 				place = stretchedAt(at, bulletY, fontScale);
@@ -217,6 +231,7 @@ export function renderText(
 			place.append(bullet);
 		}
 	}
+	if (room.exhausted) warnings.add(TEXT_SIMPLIFIED);
 	warnings.add(
 		'Text metrics and automatic wrapping use browser fonts; lines can break elsewhere when a font is missing.',
 	);

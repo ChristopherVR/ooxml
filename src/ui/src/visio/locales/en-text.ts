@@ -145,6 +145,8 @@ export const enText: Readonly<Record<string, string>> = {
 		'Some drawing content was omitted because it exceeds the safe rendering node limit.',
 	'Text was omitted because it exceeded the safe layout complexity limit.':
 		'Text was omitted because it exceeded the safe layout complexity limit.',
+	'Some text is drawn more simply than in Visio because the page has too much of it.':
+		'Some text is drawn more simply than in Visio because the page has too much of it.',
 	'It opens read-only.': 'It opens read-only.',
 	'Edit rejected': 'Edit rejected',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':

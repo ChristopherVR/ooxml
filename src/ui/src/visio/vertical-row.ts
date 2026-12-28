@@ -3,14 +3,19 @@ import {
 	runBaselineShift,
 	runDisplaySize,
 	visioBoxPath,
-	visioVerticalLetters,
 	type VisioLinePart,
 	type VisioVerticalLetters,
 } from 'ooxml-core/visio/ui';
 import { note } from './render-silhouette';
 import { svgElement } from './render-svg';
-import { measureVerticalText } from './text-layout';
-import { appendRuns, partElement, runFromLeft, stretchedAt } from './text-row';
+import {
+	appendRuns,
+	partElement,
+	runFromLeft,
+	stretchedAt,
+	type DrawnPart,
+	type LetterDrawing,
+} from './text-row';
 
 /** Turns the box of a vertical text block, in which its lines run from the left, to where it is. */
 export const verticalPlace = (text: VisioText): string => `matrix(0 1 -1 0 ${text.width} 0)`;
@@ -31,7 +36,7 @@ function uprightLetters(
 	text: VisioText,
 	part: VisioLinePart,
 	{ run, text: letters, x, y, step, baseline }: VisioVerticalLetters,
-	lines: boolean,
+	drawing: LetterDrawing,
 ): SVGElement {
 	const place = svgElement('g');
 	place.setAttribute('transform', `translate(${x} ${y}) rotate(-90) scale(1 ${part.scale})`);
@@ -45,7 +50,7 @@ function uprightLetters(
 		row.setAttribute('x', '0');
 		row.setAttribute('y', String((baseline + index * step) / part.scale));
 		row.setAttribute('text-anchor', 'start');
-		appendRuns(row, [{ ...plain, text: letter }], text, { lines, shift: () => 0 });
+		appendRuns(row, [{ ...plain, text: letter }], text, { ...drawing, shift: () => 0 });
 		element.append(row);
 	}
 	const size = runDisplaySize(run);
@@ -61,23 +66,23 @@ function uprightLetters(
 export function verticalPart(
 	node: SVGElement,
 	text: VisioText,
-	part: VisioLinePart,
+	part: DrawnPart,
 	middle: number,
-	lines: boolean,
+	drawing: LetterDrawing,
 	space?: SVGElement,
 ): SVGElement[] {
-	const letters = visioVerticalLetters(part, measureVerticalText);
+	const { letters = [] } = part;
 	if (part.rtl) {
 		const baselines = new Map(letters.map(({ run, y }) => [run, y]));
 		const shift = (run: VisioLinePart['runs'][number]) =>
 			baselines.get(run) ?? runBaselineShift(run);
-		return [partElement(node, text, part, middle, lines, space, shift)];
+		return [partElement(node, text, part, middle, drawing, space, shift)];
 	}
 	return letters.map((piece, index) => {
 		const at = { ...piece, y: middle + piece.y };
 		const ending = index === letters.length - 1 ? space : undefined;
 		if (piece.upright) {
-			const upright = uprightLetters(node, text, part, at, lines);
+			const upright = uprightLetters(node, text, part, at, drawing);
 			if (ending) upright.querySelector('text')!.append(ending);
 			return upright;
 		}
@@ -89,7 +94,7 @@ export function verticalPart(
 		const run = { ...piece.run, text: piece.text };
 		runFromLeft(row, [run]);
 		const { letterSpacing } = part;
-		appendRuns(row, [run], text, { letterSpacing, lines, shift: () => 0 });
+		appendRuns(row, [run], text, { ...drawing, letterSpacing, shift: () => 0 });
 		if (ending) row.append(ending);
 		const element = node.cloneNode(false) as SVGElement;
 		element.setAttribute('direction', 'ltr');
