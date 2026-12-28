@@ -140,6 +140,8 @@ export const koText: Readonly<Record<string, string>> = {
 		'이 {size}KB 드로잉을 편집하려면 {limit}MB를 초과하는 메모리가 필요하며, 이는 같은 크기의 드로잉에 필요한 것보다 훨씬 많습니다.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 페이지에 약 {cells}개의 ShapeSheet 셀이 있어 편집에서 추적할 수 있는 {limit}개를 초과합니다.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 한 페이지에 셰이프가 {shapes}개 있어 편집할 수 있는 {limit}개를 초과합니다.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'이 드로잉은 너무 커서 여기에서 편집할 수 없습니다. 편집에는 {limit}MB를 초과하는 메모리가 필요합니다.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -153,6 +155,8 @@ export const koText: Readonly<Record<string, string>> = {
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'앱의 일부를 로드할 수 없습니다. 연결을 확인하고 다시 시도하거나 작업을 저장한 다음 페이지를 다시 로드하세요.',
 	'The text you type next takes this format.': '다음에 입력하는 텍스트에 이 서식이 적용됩니다.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'이 변경은 시간이 너무 오래 걸려 중지되었습니다. 드로잉은 변경되지 않았습니다.',
 	'The text was saved without the format chosen while typing.':
 		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
 	'Select one shape.': '셰이프를 하나 선택하세요.',

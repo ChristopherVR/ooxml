@@ -5,6 +5,7 @@ import {
 	type InstanceCell,
 } from './edit-instance-sheet';
 import { cellUnit, key, parseKey, type IndexedCell } from './edit-recalculate-types';
+import type { VisioCellIndex } from './edit-cell-index';
 import { stencilTemplate } from './edit-stencil-connector';
 import { analyzeVisioFormula, parseVisioFormula } from './formula';
 import { fail } from './package-common';
@@ -25,10 +26,10 @@ interface InheritedInputs {
 
 // Each index lasts for one evaluation. Re-indexing after an edit must pick
 // up new local overrides, even if the page element itself was reused.
-const inherited = new WeakMap<ReadonlyMap<string, IndexedCell>, InheritedInputs>();
+const inherited = new WeakMap<VisioCellIndex, InheritedInputs>();
 
 export function registerInheritedInputs(
-	cells: ReadonlyMap<string, IndexedCell>,
+	cells: VisioCellIndex,
 	prefix: string,
 	shape: Element,
 	limit: number,
@@ -46,7 +47,7 @@ export function registerInheritedInputs(
 /** Resolve a requested input only. Never place master XML in the mutable
  * dependency graph or use the master's cached result of an instance formula. */
 export function inheritedInput(
-	cells: ReadonlyMap<string, IndexedCell>,
+	cells: VisioCellIndex,
 	id: string,
 	local: IndexedCell | undefined,
 	check?: () => void,

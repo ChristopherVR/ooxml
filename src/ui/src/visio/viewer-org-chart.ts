@@ -174,22 +174,15 @@ export class ViewerOrgChart {
 			types.disabled = reason !== undefined;
 			types.title = reason ?? types.getAttribute('label') ?? '';
 		}
-		for (const [id, command] of [
-			['org-subordinate', 'subordinate'],
-			['org-coworker', 'coworker'],
-			['org-assistant', 'assistant'],
-			['org-delete', 'delete'],
-			['org-layout', 'layout'],
-			['org-import', 'import'],
-			['org-import-data', 'import'],
-		] as const) {
-			// The Org Chart tab and the Data tab both hold an Import command.
-			for (const item of this.root.querySelectorAll<RibbonCommand>(`[command="${id}"]`)) {
-				const reason = this.reason(state, command);
-				item.disabled = reason !== undefined;
-				// Once available again the tooltip is the command's name, not the old reason.
-				item.title = reason ?? item.getAttribute('label') ?? item.title;
-			}
+		// One lookup for all: each visits every node of the drawn page. The Org Chart tab and the Data
+		// tab both hold an Import command.
+		for (const item of this.root.querySelectorAll<RibbonCommand>('[command^="org-"]')) {
+			// `org-import-data` is the one of the Data tab.
+			const command = item.getAttribute('command')!.replace(/^org-|-data$/g, '') as Command;
+			const reason = this.reason(state, command);
+			item.disabled = reason !== undefined;
+			// Once available again the tooltip is the command's name, not the old reason.
+			item.title = reason ?? item.getAttribute('label') ?? item.title;
 		}
 	}
 }

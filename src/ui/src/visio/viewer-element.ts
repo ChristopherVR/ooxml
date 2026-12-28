@@ -125,6 +125,7 @@ import {
 import { createCanvasEditing } from './canvas-editing';
 import { ViewerChrome, viewerChromeTemplate } from './viewer-chrome';
 import { ViewerCanvas } from './viewer-canvas';
+import { lookOutsidePaper } from './outside-paper';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerPresentation } from './viewer-presentation';
 import type { ViewerLineEndpoints } from './viewer-line-endpoints';
@@ -132,6 +133,7 @@ import type { ViewerControlHandles } from './viewer-control-handles';
 import type { ViewerRotationHandle } from './viewer-rotation-handle';
 import type { ViewerResizeHandles } from './viewer-resize-handles';
 import {
+	EDIT_TOOK_TOO_LONG,
 	FORMATTING_COMPUTED,
 	MODULE_LOAD_MESSAGE,
 	PROTECTED_BACKGROUNDS,
@@ -159,6 +161,7 @@ const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
 	TYPED_FORMAT_MESSAGE,
 	TYPED_FORMAT_REFUSED,
 	FORMATTING_COMPUTED,
+	EDIT_TOOK_TOO_LONG,
 	PROTECTED_SHAPE_MESSAGE,
 	PROTECTED_BACKGROUNDS,
 	PROTECTED_MASTERS,
@@ -522,6 +525,7 @@ export class VisioViewerElement extends BaseElement {
 		workspace.after(createPageTabs(document), createStatusBar(document));
 		this.#root.querySelector('[data-language-status]')!.after(this.#signatures.badge);
 		this.#viewport = this.#root.querySelector('.viewport')!;
+		lookOutsidePaper(this.#root, this.#viewport);
 		this.#rulers = createRulers(this.#viewport);
 		this.#zoomSlider = this.#root.querySelector('office-ui-zoom-slider')!;
 		this.#status = this.#root.querySelector('[data-status]')!;

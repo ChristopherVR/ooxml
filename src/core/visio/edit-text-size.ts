@@ -1,3 +1,4 @@
+import { writeLikeCopy } from '../xml/xml';
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
 import { rerouteConnector } from './edit-connector-reroute';
@@ -11,6 +12,7 @@ import { recalculateInstanceCaches } from './edit-instance-recalculate';
 import { instanceSheet, writeInstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
+import { operationStep } from './memory-budget';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate } from './edit-text-scope';
 import { registerStencilShapes } from './edit-stencil-connector';
@@ -83,6 +85,149 @@ export async function measuresOwnText(
 	}
 }
 
+/** Writes the sizes the text of `targets` gives them, or nothing when none changed. */
+async function resizeToText(
+	targets: readonly TextSizeTarget[],
+	source: Uint8Array,
+	model: VisioDocument,
+	kept: string[],
+	budget: { limits: VisioPackageLimits; maxOutput: number; deadline: number; check: () => void },
+): Promise<{ bytes: Uint8Array; changed: string[]; resized: number } | undefined> {
+	const { limits, maxOutput, deadline, check } = budget;
+	const { pkg, parts, pages } = await openEditablePackage(
+		source,
+		limits,
+		check,
+		false,
+		undefined,
+		1,
+	);
+	// One target is all or nothing: of several, each works on a copy of its page. A single one
+	// needs none, since nothing is saved when it fails.
+	const copies = targets.length > 1;
+	if (copies) pkg.chargeCopies();
+	const template = masterTemplate(pkg);
+	const roots = new Map<string, Element>();
+	await registerVisioRecalculationContext(pkg, roots);
+	const readRoot = async (pageId: string, path: string): Promise<Element> => {
+		const cached = roots.get(pageId);
+		if (cached) return cached;
+		const root = await visioXml(pkg, path, 'PageContents');
+		await registerStencilShapes(new Map([[pageId, root]]), template, check);
+		roots.set(pageId, root);
+		return root;
+	};
+	// Whether a page may name another page: a qualifier in the text, an entity that could hide
+	// one, or bytes that are not UTF-8. Decided once per page for all the targets.
+	const naming = new Map<string, boolean>();
+	const mayNamePage = (id: string, path: string): boolean => {
+		let known = naming.get(id);
+		if (known === undefined) {
+			const bytes = parts.get(path);
+			try {
+				known =
+					!!bytes && /pages\s*\[|&#/i.test(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+			} catch {
+				known = true;
+			}
+			naming.set(id, known);
+		}
+		return known;
+	};
+	const dirty = new Set<string>();
+	let resized = 0;
+	for (const target of targets) {
+		check();
+		const path = pages.get(target.pageId);
+		if (!path) continue;
+		const root = await readRoot(target.pageId, path);
+		const copy = copies
+			? (root.ownerDocument!.cloneNode(true) as Document).documentElement
+			: writeLikeCopy(root);
+		try {
+			const found = textTarget(copy, target.shapeId, check);
+			const master =
+				found.masterId === undefined
+					? undefined
+					: await template(found.masterId, found.masterShapeId);
+			if (!measures(found.node) && !(master && measures(master))) continue;
+			const sheet = instanceSheet(
+				found.node,
+				master ?? copy.ownerDocument!.createElementNS(copy.namespaceURI, 'Shape'),
+			);
+			const shape = findShape(
+				model.pages.find((page) => page.id === target.pageId)?.shapes ?? [],
+				target.shapeId,
+			);
+			// A guessed font (missing cell, or a theme font scheme) would measure a wrong size.
+			const text = shape && !visioFontAssumed(shape.text) ? shape.text : undefined;
+			if (!text) {
+				kept.push(target.shapeId);
+				continue;
+			}
+			const { writes } = recalculateInstanceCaches(
+				sheet,
+				new Map(),
+				check,
+				new Map(),
+				visioTextExtents(text),
+			);
+			if (!writes.length) continue;
+			const changed = new Map([
+				[
+					attribute(found.node, 'ID')!,
+					new Set(writes.flatMap((write) => write.cell.names).map((name) => name.toLowerCase())),
+				],
+			]);
+			assertNoPageDependents(
+				copy,
+				found.node,
+				changed,
+				check,
+				storedSheetsOf(roots, target.pageId),
+			);
+			// A page that names another page anywhere may read this one; the others stay unread.
+			for (const [id, path] of pages)
+				if (id !== target.pageId && mayNamePage(id, path)) await readRoot(id, path);
+			assertNoCrossPageReaders(roots, target.pageId, changed, check);
+			for (const write of writes) {
+				const own = write.cell.local;
+				if (own && executableCellFormula(attribute(own, 'F'))) {
+					own.setAttribute('V', format(write.value));
+					own.removeAttribute('E');
+				} else writeInstanceCell(sheet, write.cell, format(write.value), { formula: 'Inh' });
+			}
+			const touched = new Set([target.pageId]);
+			const connectors = writes.some((write) => write.cell.names.some((name) => OUTLINE.test(name)))
+				? glueParticipants(copy, target.shapeId).connectors
+				: [];
+			if (connectors.length) {
+				// Rerouting includes a document-wide formula proof. Plain text resizing needs only
+				// the pages with measured text; open the other DOMs when that proof is required.
+				for (const [pageId, pagePath] of pages) await readRoot(pageId, pagePath);
+				const trial = new Map(roots).set(target.pageId, copy);
+				for (const connector of connectors)
+					for (const page of rerouteConnector(trial, target.pageId, connector, check))
+						touched.add(page);
+			}
+			roots.set(target.pageId, copy);
+			for (const page of touched) dirty.add(page);
+			++resized;
+		} catch (error) {
+			if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+			kept.push(target.shapeId);
+		}
+	}
+	if (!dirty.size) return undefined;
+	const changed: string[] = [];
+	for (const pageId of dirty) {
+		const path = pages.get(pageId)!;
+		parts.set(path, serializeEditedXml(roots.get(pageId)!, limits, check).bytes);
+		changed.push(path);
+	}
+	return { bytes: await writeEditedPackage(parts, maxOutput, deadline, check), changed, resized };
+}
+
 /**
  * After text, font or text-block edits: shapes that size themselves from their text
  * (`TEXTWIDTH`, `TEXTHEIGHT`, the flowchart masters' Resize with Text) get the caches Visio would
@@ -111,136 +256,21 @@ export async function refreshTextSizes<T extends Result>(
 	const kept: string[] = [];
 	let resized = 0;
 	try {
-		const { pkg, parts, pages } = await openEditablePackage(result.bytes, limits, check);
-		const template = masterTemplate(pkg);
-		const roots = new Map<string, Element>();
-		await registerVisioRecalculationContext(pkg, roots);
-		const readRoot = async (pageId: string, path: string): Promise<Element> => {
-			const cached = roots.get(pageId);
-			if (cached) return cached;
-			const root = await visioXml(pkg, path, 'PageContents');
-			await registerStencilShapes(new Map([[pageId, root]]), template, check);
-			roots.set(pageId, root);
-			return root;
-		};
-		// Whether a page may name another page: a qualifier in the text, an entity that could hide
-		// one, or bytes that are not UTF-8. Decided once per page for all the targets.
-		const naming = new Map<string, boolean>();
-		const mayNamePage = (id: string, path: string): boolean => {
-			let known = naming.get(id);
-			if (known === undefined) {
-				const bytes = parts.get(path);
-				try {
-					known =
-						!!bytes &&
-						/pages\s*\[|&#/i.test(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-				} catch {
-					known = true;
-				}
-				naming.set(id, known);
-			}
-			return known;
-		};
+		// Read before the package is opened: each needs the memory of the whole XML.
 		const targetPages = [...new Set(targets.map(({ pageId }) => pageId))];
-		const dirty = new Set<string>();
-		let model: VisioDocument | undefined;
-		for (const target of targets) {
-			check();
-			const path = pages.get(target.pageId);
-			if (!path) continue;
-			const root = await readRoot(target.pageId, path);
-			// One target is all or nothing: it works on a copy of its page.
-			const copy = (root.ownerDocument!.cloneNode(true) as Document).documentElement;
-			try {
-				const found = textTarget(copy, target.shapeId, check);
-				const master =
-					found.masterId === undefined
-						? undefined
-						: await template(found.masterId, found.masterShapeId);
-				if (!measures(found.node) && !(master && measures(master))) continue;
-				const sheet = instanceSheet(
-					found.node,
-					master ?? copy.ownerDocument!.createElementNS(copy.namespaceURI, 'Shape'),
-				);
-				model ??= await parseVsdx(result.bytes, { limits, pages: targetPages });
-				const shape = findShape(
-					model.pages.find((page) => page.id === target.pageId)?.shapes ?? [],
-					target.shapeId,
-				);
-				// A guessed font (missing cell, or a theme font scheme) would measure a wrong size.
-				const text = shape && !visioFontAssumed(shape.text) ? shape.text : undefined;
-				if (!text) {
-					kept.push(target.shapeId);
-					continue;
-				}
-				const { writes } = recalculateInstanceCaches(
-					sheet,
-					new Map(),
-					check,
-					new Map(),
-					visioTextExtents(text),
-				);
-				if (!writes.length) continue;
-				const changed = new Map([
-					[
-						attribute(found.node, 'ID')!,
-						new Set(writes.flatMap((write) => write.cell.names).map((name) => name.toLowerCase())),
-					],
-				]);
-				assertNoPageDependents(
-					copy,
-					found.node,
-					changed,
-					check,
-					storedSheetsOf(roots, target.pageId),
-				);
-				// A page that names another page anywhere may read this one; the others stay unread.
-				for (const [id, path] of pages)
-					if (id !== target.pageId && mayNamePage(id, path)) await readRoot(id, path);
-				assertNoCrossPageReaders(roots, target.pageId, changed, check);
-				for (const write of writes) {
-					const own = write.cell.local;
-					if (own && executableCellFormula(attribute(own, 'F'))) {
-						own.setAttribute('V', format(write.value));
-						own.removeAttribute('E');
-					} else writeInstanceCell(sheet, write.cell, format(write.value), { formula: 'Inh' });
-				}
-				const touched = new Set([target.pageId]);
-				const connectors = writes.some((write) =>
-					write.cell.names.some((name) => OUTLINE.test(name)),
-				)
-					? glueParticipants(copy, target.shapeId).connectors
-					: [];
-				if (connectors.length) {
-					// Rerouting includes a document-wide formula proof. Plain text resizing needs only
-					// the pages with measured text; open the other DOMs when that proof is required.
-					for (const [pageId, pagePath] of pages) await readRoot(pageId, pagePath);
-					const trial = new Map(roots).set(target.pageId, copy);
-					for (const connector of connectors)
-						for (const page of rerouteConnector(trial, target.pageId, connector, check))
-							touched.add(page);
-				}
-				roots.set(target.pageId, copy);
-				for (const page of touched) dirty.add(page);
-				++resized;
-			} catch (error) {
-				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
-				kept.push(target.shapeId);
-			}
-		}
-		if (dirty.size) {
-			const changed: string[] = [];
-			for (const pageId of dirty) {
-				const path = pages.get(pageId)!;
-				parts.set(path, serializeEditedXml(roots.get(pageId)!, limits, check).bytes);
-				changed.push(path);
-			}
-			const bytes = await writeEditedPackage(
-				parts,
-				options.maxOutputBytes ?? limits.maxInputBytes,
+		const model = await parseVsdx(result.bytes, { limits, pages: targetPages });
+		// Its own step, so its package is given back before the result is read again.
+		const work = await operationStep(limits, () =>
+			resizeToText(targets, result.bytes, model, kept, {
+				limits,
+				maxOutput: options.maxOutputBytes ?? limits.maxInputBytes,
 				deadline,
 				check,
-			);
+			}),
+		);
+		if (work) {
+			({ resized } = work);
+			const { bytes, changed } = work;
 			// The refreshed drawing must read back before it replaces the text edit's result.
 			await parseVsdx(bytes, { limits });
 			result = {
@@ -248,7 +278,7 @@ export async function refreshTextSizes<T extends Result>(
 				bytes,
 				changedParts: [...new Set([...result.changedParts, ...changed])],
 			};
-		} else resized = 0;
+		}
 	} catch (error) {
 		// The text edit itself is sound; a size that could not be refreshed stays as saved.
 		if (!(error instanceof VisioPackageError)) throw error;

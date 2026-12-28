@@ -141,6 +141,8 @@ export const deText: Readonly<Record<string, string>> = {
 		'Diese Zeichnung mit {size} KB würde zum Bearbeiten mehr als {limit} MB Arbeitsspeicher benötigen, weit mehr als Zeichnungen dieser Größe brauchen.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Ihre Seiten enthalten etwa {cells} ShapeSheet-Zellen, mehr als die {limit}, denen eine Bearbeitung folgen kann.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Eine Seite enthält {shapes} Shapes, mehr als die {limit}, die bearbeitet werden können.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Eine Bearbeitung würde mehr als {limit} MB Arbeitsspeicher benötigen.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -155,6 +157,8 @@ export const deText: Readonly<Record<string, string>> = {
 		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut, oder speichern Sie Ihre Arbeit, und laden Sie die Seite neu.',
 	'The text you type next takes this format.':
 		'Der als Nächstes eingegebene Text erhält dieses Format.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'Diese Änderung hat zu lange gedauert und wurde abgebrochen. Die Zeichnung ist unverändert.',
 	'The text was saved without the format chosen while typing.':
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
 	'Select one shape.': 'Wählen Sie ein Shape aus.',

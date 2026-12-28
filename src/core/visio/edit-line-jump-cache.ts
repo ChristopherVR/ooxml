@@ -99,10 +99,25 @@ export async function refreshLineJumpCaches(
 		...options.limits,
 		maxRuntimeMs: Math.max(1, deadline - Date.now()),
 	};
-	const { pkg, parts, pages } = await openEditablePackage(result.bytes, limits, check);
+	// The drawings are read before the package is opened: each needs the memory of the whole XML.
 	const targetPages = [...pageIds];
 	const model = await parseVsdx(result.bytes, { limits, pages: targetPages });
 	const before = source ? await parseVsdx(source, { limits, pages: targetPages }) : undefined;
+	const jumping = model.pages.filter((page) => {
+		if (!pageIds.has(page.id)) return false;
+		const prior = before?.pages.find((item) => item.id === page.id);
+		return !prior || jumpState(prior) !== jumpState(page);
+	});
+	if (!jumping.length) return result;
+	// The connectors are rewritten in the parsed page itself, so there is one copy to charge.
+	const { pkg, parts, pages } = await openEditablePackage(
+		result.bytes,
+		limits,
+		check,
+		false,
+		undefined,
+		1,
+	);
 	const template = masterTemplate(pkg);
 	const changed = new Set(result.changedParts);
 	const kept: string[] = [];
@@ -124,10 +139,7 @@ export async function refreshLineJumpCaches(
 		return false;
 	};
 	let anyDirty = false;
-	for (const page of model.pages) {
-		if (!pageIds.has(page.id)) continue;
-		const prior = before?.pages.find((item) => item.id === page.id);
-		if (prior && jumpState(prior) === jumpState(page)) continue;
+	for (const page of jumping) {
 		const path = pages.get(page.id)!;
 		const root = await visioXml(pkg, path, 'PageContents');
 		let dirty = false;

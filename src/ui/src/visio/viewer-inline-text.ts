@@ -1,3 +1,4 @@
+import { markEditedText } from './edited-text';
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
@@ -6,6 +7,7 @@ import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
 	isEditCancellation,
+	isEditLimit,
 	visioDraftShape,
 	visioFormatRange,
 	visioFormattedSpansShape,
@@ -38,6 +40,7 @@ const keepsRuns = (shape: VisioShape) => shape.text.runs.length > 1;
 interface Session {
 	pageId: string;
 	shapeId: string;
+	selected: NonNullable<ViewerState['selectedShape']>;
 	initial: string;
 	/** The loaded source; a different file ends the session without saving. */
 	generation: number;
@@ -45,6 +48,8 @@ interface Session {
 	group: SVGGElement | null;
 	/** Set while the edits that store the typed formats run, to the text they were made for. */
 	storing?: string;
+	/** Opened again with text the drawing's size refused; a second refusal ends it. */
+	reopened?: boolean;
 }
 
 /**
@@ -313,12 +318,13 @@ export class ViewerInlineText {
 		this.#session = {
 			pageId: page.id,
 			shapeId: shape.id,
+			selected,
 			initial,
 			generation: this.controller.sourceGeneration,
 			document: state.document,
 			group,
 		};
-		group?.setAttribute('data-editing-text', '');
+		markEditedText(group, true);
 		// Selection handles step aside while typing, as in Visio.
 		this.viewport.dataset.textEditing = '';
 		this.#style(shape, state.zoom || 1);
@@ -425,9 +431,29 @@ export class ViewerInlineText {
 				return this.#outcome('cancelled', { reason, text: draft }, session);
 			}
 			const message = editErrorMessage(error);
-			if (request === this.#request) this.announce(message);
+			if (request === this.#request) {
+				if (isEditLimit(error)) this.#reopen(session, draft, formats);
+				this.announce(message);
+			}
 			return this.#outcome('refused', { reason: 'rejected', message, text: draft }, session);
 		}
+	}
+	/** Put text back in the box when the edit was too much for this drawing, so it is not lost. */
+	#reopen(session: Session, draft: string, spans: readonly VisioFormattedSpan[]): void {
+		const { state, sourceGeneration } = this.controller;
+		const page = state.document?.pages[state.pageIndex];
+		if (
+			session.reopened ||
+			this.#session ||
+			page?.id !== session.pageId ||
+			sourceGeneration !== session.generation
+		)
+			return;
+		if (state.selectedShapes.length !== 1 || state.selectedShape?.id !== session.shapeId)
+			this.controller.selectShape(session.selected);
+		if (!this.start(draft)) return;
+		this.#session!.reopened = true;
+		this.#format.replace(spans);
 	}
 	/** Store the text with its formats, or alone where the shape refuses formats of its own. */
 	async #store(edits: VisioEdit[], session: Session): Promise<void> {
@@ -437,6 +463,7 @@ export class ViewerInlineText {
 			const text = edits.filter((edit) => edit.type !== 'format-text');
 			if (
 				isEditCancellation(error) ||
+				isEditLimit(error) ||
 				!text.length ||
 				text.length === edits.length ||
 				this.controller.sourceGeneration !== session.generation
@@ -487,14 +514,14 @@ export class ViewerInlineText {
 			session.group = this.viewport.querySelector<SVGGElement>(
 				`svg.paper [data-shape-id="${CSS.escape(shape.id)}"]`,
 			);
-			session.group?.setAttribute('data-editing-text', '');
+			markEditedText(session.group, true);
 			this.#style(shape, state.zoom || 1);
 		} else if (!session.group?.isConnected) {
 			// The same drawing redrawn (webfonts arrived): hide the shape's own text again.
 			session.group = this.viewport.querySelector<SVGGElement>(
 				`svg.paper [data-shape-id="${CSS.escape(shape.id)}"]`,
 			);
-			session.group?.setAttribute('data-editing-text', '');
+			markEditedText(session.group, true);
 		}
 		// Edits that were refused left the typed formats waiting.
 		if (!state.edit.busy) delete session.storing;
@@ -516,7 +543,7 @@ export class ViewerInlineText {
 		const session = this.#session;
 		const selected = this.input.selectionStart !== this.input.selectionEnd;
 		this.#session = undefined;
-		session?.group?.removeAttribute('data-editing-text');
+		markEditedText(session?.group, false);
 		delete this.viewport.dataset.textEditing;
 		this.input.hidden = true;
 		this.input.remove();

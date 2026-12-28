@@ -98,7 +98,7 @@ export function resizeVisioShapeAtAnchor(
 			if (!/^EDIT_UNSUPPORTED_[DF]/.test((error as VisioPackageError).code)) throw error;
 			const saved = { ...item, unsafe: false };
 			delete saved.formula;
-			graph.set(cellId, saved);
+			graph.replace(cellId, saved);
 		}
 	}
 	const read = (name: string, fallback?: number): number =>

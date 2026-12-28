@@ -143,6 +143,8 @@ export const frText: Readonly<Record<string, string>> = {
 		'Ce dessin de {size} Ko nécessiterait plus de {limit} Mo de mémoire pour être modifié, bien plus que les dessins de cette taille.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		"Ce dessin est trop volumineux pour être modifié ici : ses pages contiennent environ {cells} cellules ShapeSheet, plus que les {limit} qu'une modification peut suivre.",
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'Ce dessin est trop volumineux pour être modifié ici : une page contient {shapes} formes, plus que les {limit} qui peuvent être modifiées.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'Ce dessin est trop volumineux pour être modifié ici : une modification nécessiterait plus de {limit} Mo de mémoire.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -157,6 +159,8 @@ export const frText: Readonly<Record<string, string>> = {
 		"Une partie de l'application n'a pas pu être chargée. Vérifiez la connexion et réessayez, ou enregistrez votre travail et rechargez la page.",
 	'The text you type next takes this format.':
 		'Le texte que vous saisirez ensuite prendra cette mise en forme.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'Cette modification a pris trop de temps et a été arrêtée. Le dessin est inchangé.',
 	'The text was saved without the format chosen while typing.':
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 	'Select one shape.': 'Sélectionnez une forme.',

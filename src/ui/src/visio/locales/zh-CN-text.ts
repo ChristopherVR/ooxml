@@ -129,6 +129,8 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'编辑此 {size} KB 的绘图需要超过 {limit} MB 内存，远超同等大小的绘图所需。',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'此绘图太大，无法在此编辑：其页面包含约 {cells} 个 ShapeSheet 单元格，超过编辑可跟踪的 {limit} 个。',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'此绘图太大，无法在此编辑：某一页有 {shapes} 个形状，超过可编辑的 {limit} 个。',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'此绘图太大，无法在此编辑：编辑需要超过 {limit} MB 内存。',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -142,6 +144,8 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'无法加载应用的一部分。请检查网络连接，然后重试，或保存您的工作并重新加载页面。',
 	'The text you type next takes this format.': '接下来键入的文本将采用此格式。',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'此更改耗时过长，已停止。绘图未更改。',
 	'The text was saved without the format chosen while typing.':
 		'文本已保存，但未应用键入时选择的格式。',
 	'Select one shape.': '请选择一个形状。',

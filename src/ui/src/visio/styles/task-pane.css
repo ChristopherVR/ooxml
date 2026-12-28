@@ -157,10 +157,10 @@ office-ui-status-bar.status .zoom-controls {
 	visibility: hidden;
 }
 /* What shows the text again keeps the old one: the reflection of the shape or of a group it is in, and
-   the letters in the glow of such a group. */
+   the letters in the glow of such a group (marked in edited-text.ts). */
 .paper [data-editing-text] > [data-reflection],
-.paper [data-reflection]:has(~ * [data-editing-text]),
-.paper [data-glow]:has(~ * [data-editing-text], ~ [data-editing-text]) use {
+.paper [data-reflection][data-edited-copy],
+.paper [data-glow][data-edited-copy] use {
 	visibility: hidden;
 }
 

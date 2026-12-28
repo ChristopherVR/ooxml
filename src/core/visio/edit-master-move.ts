@@ -5,7 +5,7 @@ import type { MasterCellSource } from './edit-master-index';
 import { cells, editableCell, numeric } from './edit-geometry-admission';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
 import { executableCellFormula } from './cell-formula';
-import { indexCells, key } from './edit-recalculate-index';
+import { indexCells } from './edit-recalculate-index';
 
 interface MoveBinding {
 	instance?: Element;
@@ -36,10 +36,11 @@ export function prepareMasterMovePins(
 	commands: readonly VisioGeometryEdit[],
 	bindings: readonly MoveBinding[],
 	check: () => void,
+	/** The steps the proof may take. */
+	work = 100_000,
 ): MasterMoveProof {
 	const result = new Set<Element>();
 	const provenDimensions = new Map<Element, { width: number; height: number }>();
-	let work = 100_000;
 	const charge = (amount = 1) => {
 		check();
 		work -= amount;
@@ -159,15 +160,15 @@ export function prepareMasterMovePins(
 	// This first slice changes only the two local pin leaves, never dependent caches.
 	if (result.size) {
 		const indexed = indexCells(roots, { check, scope: 'affected' });
-		const pins = new Set(
-			[...indexed.values()].filter((cell) => cell.node && result.has(cell.node)).map(key),
-		);
-		const pinPages = new Set(
-			[...indexed.values()]
-				.filter((cell) => cell.node && result.has(cell.node))
-				.map((c) => c.pageId),
-		);
-		for (const cell of indexed.values()) {
+		const pins = new Set<string>();
+		const pinPages = new Set<string>();
+		for (const [id, cell] of indexed)
+			if (cell.node && result.has(cell.node)) {
+				pins.add(id);
+				pinPages.add(cell.pageId);
+			}
+		// The sizing cells a shape leaves to their defaults read its width and height, never a pin.
+		for (const cell of indexed.reading().values()) {
 			charge();
 			// A formula that may read cells it does not name could read the pin; every other
 			// unevaluable formula only matters if it names it.

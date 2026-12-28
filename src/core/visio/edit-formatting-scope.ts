@@ -36,7 +36,9 @@ export async function assertFormattingDependencies(
 		check,
 		scope: 'affected',
 		formulaPageId: pageId,
-	}).values())
+	})
+		.reading()
+		.values())
 		// A formula that spells out the cells it reads is judged by them below (`inspect`).
 		if (
 			item.refusal &&

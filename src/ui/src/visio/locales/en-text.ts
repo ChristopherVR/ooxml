@@ -135,6 +135,8 @@ export const enText: Readonly<Record<string, string>> = {
 		'This {size} KB drawing would need more than {limit} MB of memory to edit, far more than drawings of its size need.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -148,6 +150,8 @@ export const enText: Readonly<Record<string, string>> = {
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.',
 	'The text you type next takes this format.': 'The text you type next takes this format.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'This change took too long and was stopped. The drawing is unchanged.',
 	'The text was saved without the format chosen while typing.':
 		'The text was saved without the format chosen while typing.',
 	'Select one shape.': 'Select one shape.',

@@ -54,14 +54,14 @@ it('opens a drawing too large to edit read-only and says why in the viewer langu
 	const host = document.createElement('div');
 	document.body.append(host);
 	// The cells an edit follows scale with the memory budget (editMaxCells), so a host on a large
-	// heap edits this drawing; a 600 MiB budget keeps the 100,000-cell floor and still reads it.
-	const limits = { maxXmlHeapBytes: 600 * 1024 * 1024 };
+	// heap edits this drawing; a 118 MiB budget keeps to about 103,000 cells and still reads it.
+	const limits = { maxXmlHeapBytes: 118 * 1024 * 1024 };
 	const viewer = mountViewer(host, { document: demoDocument, limits });
 	viewer.element.setAttribute('locale', 'de');
 	await viewer.element.load(await cellHeavyPage(4_000));
 	expect(viewer.element.canEdit).toBe(false);
 	expect(viewer.element.shadowRoot!.querySelector('[data-status]')!.textContent).toBe(
-		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Ihre Seiten enthalten etwa 104000 ShapeSheet-Zellen, mehr als die 100000, denen eine Bearbeitung folgen kann. Sie wird schreibgeschützt geöffnet.',
+		'Diese Zeichnung ist zu groß, um sie hier zu bearbeiten: Ihre Seiten enthalten etwa 104000 ShapeSheet-Zellen, mehr als die 103109, denen eine Bearbeitung folgen kann. Sie wird schreibgeschützt geöffnet.',
 	);
 	// A drawing within the limit is editable again.
 	await viewer.element.load(await cellHeavyPage(100));

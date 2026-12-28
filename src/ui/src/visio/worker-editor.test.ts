@@ -77,7 +77,10 @@ it('terminates workers at the hard timeout', async () => {
 	const worker = fake(),
 		edit = createWorkerEditor(() => worker, 20);
 	const pending = edit(new Uint8Array([1]), [command]);
-	const rejected = expect(pending).rejects.toThrow('time limit');
+	const rejected = expect(pending).rejects.toMatchObject({
+		code: 'LIMIT_RUNTIME',
+		message: 'This change took too long and was stopped. The drawing is unchanged.',
+	});
 	await vi.advanceTimersByTimeAsync(20);
 	await rejected;
 	expect(worker.terminate).toHaveBeenCalledOnce();

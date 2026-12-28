@@ -138,6 +138,8 @@ export const esText: Readonly<Record<string, string>> = {
 		'Este dibujo de {size} KB necesitaría más de {limit} MB de memoria para editarse, mucho más de lo que necesitan los dibujos de su tamaño.',
 	'This drawing is too large to edit here: its pages hold about {cells} ShapeSheet cells, more than the {limit} an edit can follow.':
 		'Este dibujo es demasiado grande para editarlo aquí: sus páginas contienen unas {cells} celdas de ShapeSheet, más de las {limit} que puede seguir una edición.',
+	'This drawing is too large to edit here: a page has {shapes} shapes, more than the {limit} that can be edited.':
+		'Este dibujo es demasiado grande para editarlo aquí: una página tiene {shapes} formas, más de las {limit} que se pueden editar.',
 	'This drawing is too large to edit here: an edit would need more than {limit} MB of memory.':
 		'Este dibujo es demasiado grande para editarlo aquí: una edición necesitaría más de {limit} MB de memoria.',
 	'This drawing is too large to edit: an edit follows at most {limit} ShapeSheet cells.':
@@ -152,6 +154,8 @@ export const esText: Readonly<Record<string, string>> = {
 		'No se pudo cargar una parte de la aplicación. Compruebe la conexión e inténtelo de nuevo, o guarde su trabajo y vuelva a cargar la página.',
 	'The text you type next takes this format.':
 		'El texto que escriba a continuación tendrá este formato.',
+	'This change took too long and was stopped. The drawing is unchanged.':
+		'Este cambio tardó demasiado y se detuvo. El dibujo no ha cambiado.',
 	'The text was saved without the format chosen while typing.':
 		'El texto se guardó sin el formato elegido al escribir.',
 	'Select one shape.': 'Seleccione una forma.',

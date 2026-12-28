@@ -8,6 +8,7 @@ import {
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import { visioPageEditToDrawing } from './page-edit';
+import { connectorsFromShape } from './page-shape-index';
 import { visioMovementShape } from './shape-move';
 
 export type VisioLayoutStyle = GraphLayoutStyle;
@@ -67,15 +68,23 @@ function pageBox(shape: VisioShape): Box | undefined {
 		: undefined;
 }
 
-/** Movable top-level 2D shapes in scope: the given IDs, or every top-level shape when omitted. */
-function scope(page: VisioPage, ids?: readonly string[]): { boxes: Box[]; skipped: number } {
-	const wanted = ids && new Set(ids);
+/**
+ * Movable top-level 2D shapes in scope: the given IDs, or every top-level shape for fewer than two.
+ * None for a list that repeats an ID or is too long. Stops once it has `enough` of them.
+ */
+function scope(
+	page: VisioPage,
+	ids?: readonly string[],
+	enough = Infinity,
+): { boxes: Box[]; skipped: number } {
+	const wanted = ids && ids.length > 1 && new Set(ids);
 	const boxes: Box[] = [];
 	let skipped = 0;
+	if (wanted && (wanted.size > 1000 || wanted.size !== ids.length)) return { boxes, skipped };
 	for (const shape of page.shapes) {
+		if (boxes.length >= enough) break;
 		if (wanted && !wanted.has(shape.id)) continue;
-		const connector = page.connectors.some((connection) => connection.fromShapeId === shape.id);
-		if (shape.kind === 'connector' || connector) continue;
+		if (shape.kind === 'connector' || connectorsFromShape(page, shape.id).length) continue;
 		const movable = visioMovementShape(page, shape.id);
 		const box = movable && !movable.visibility?.guide && pageBox(movable);
 		if (box) boxes.push(box);
@@ -103,6 +112,12 @@ export function visioConnectorEdges(page: VisioPage): GraphLayoutEdge[] {
 		if (begin !== undefined && end !== undefined && begin !== end)
 			edges.push({ from: begin, to: end });
 	return edges;
+}
+
+/** The edges between two of these shapes. */
+function edgesAmong(page: VisioPage, boxes: readonly Box[]): GraphLayoutEdge[] {
+	const ids = new Set(boxes.map((box) => box.shape.id));
+	return visioConnectorEdges(page).filter(({ from, to }) => ids.has(from) && ids.has(to));
 }
 
 /** One move per shape whose box changes; pins move by the same page-inch delta as the box. */
@@ -134,6 +149,20 @@ function moves(
 }
 
 /**
+ * Whether Re-Layout Page and Auto Align & Space have two shapes to place in this scope. It lays out
+ * nothing, so it can be asked after every edit of a large page.
+ */
+export function visioCanLayOut(page: VisioPage, ids?: readonly string[]): boolean {
+	const { boxes } = scope(page, ids, 2);
+	const targets = new Map(boxes.map(({ shape, x, y }) => [shape.id, { x: x + 1, y: y + 1 }]));
+	try {
+		return boxes.length === 2 && !!moves(page, boxes, targets);
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Design > Re-Layout Page: lay out the selection (two or more shapes) or every movable top-level
  * shape on the page from the connector graph of the page's Connect rows. The laid-out diagram
  * keeps the top-left corner of the shapes' current bounds. Only shapes move: glued connectors
@@ -146,14 +175,10 @@ export function visioReLayoutCommands(
 	options: VisioLayoutOptions = {},
 ): VisioLayoutPlan | undefined {
 	if (!VISIO_LAYOUT_STYLES.includes(style)) return undefined;
-	if (ids && (ids.length > 1000 || new Set(ids).size !== ids.length)) return undefined;
-	const { boxes, skipped } = scope(page, ids && ids.length > 1 ? ids : undefined);
+	const { boxes, skipped } = scope(page, ids);
 	if (boxes.length < 2) return undefined;
 	const spacing = options.spacing ?? 0.5;
-	const inScope = new Set(boxes.map((box) => box.shape.id));
-	const edges = visioConnectorEdges(page).filter(
-		(edge) => inScope.has(edge.from) && inScope.has(edge.to),
-	);
+	const edges = edgesAmong(page, boxes);
 	let centres: Map<string, { x: number; y: number }>;
 	try {
 		centres = layoutGraph(
@@ -194,9 +219,8 @@ export function visioAutoAlignCommands(
 	ids?: readonly string[],
 	minimumGap = 0.25,
 ): VisioLayoutPlan | undefined {
-	if (ids && (ids.length > 1000 || new Set(ids).size !== ids.length)) return undefined;
 	if (!Number.isFinite(minimumGap) || minimumGap < 0) return undefined;
-	const { boxes, skipped } = scope(page, ids && ids.length > 1 ? ids : undefined);
+	const { boxes, skipped } = scope(page, ids);
 	if (boxes.length < 2) return undefined;
 	try {
 		const targets = autoAlignBoxes(
@@ -210,11 +234,9 @@ export function visioAutoAlignCommands(
 			{ minimumGap },
 		);
 		const commands = moves(page, boxes, targets);
-		const inScope = new Set(boxes.map((box) => box.shape.id));
-		const edges = visioConnectorEdges(page).filter(
-			(edge) => inScope.has(edge.from) && inScope.has(edge.to),
+		return (
+			commands && { commands, placed: boxes.length, skipped, edges: edgesAmong(page, boxes).length }
 		);
-		return commands && { commands, placed: boxes.length, skipped, edges: edges.length };
 	} catch {
 		return undefined;
 	}

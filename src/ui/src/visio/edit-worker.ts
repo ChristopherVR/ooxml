@@ -4,6 +4,7 @@ import { installBrowserTextMeasurer, runMeasured } from './text-measurer';
 import { convertVisioMetafile } from './worker-metafile';
 import { createHostFonts, hostFontsSettled } from '../fonts/host-fonts';
 import type { FaceAdvances, WorkerFonts } from './worker-fonts';
+import { limitEditedShapes } from './edit-shape-limit';
 
 /**
  * The host's fonts the request carries (`worker-fonts.ts`): byte and URL entries join this
@@ -19,6 +20,22 @@ async function useHostFonts(scope: DedicatedWorkerGlobalScope, fonts: WorkerFont
 	}
 	return fonts ? installBrowserTextMeasurer(fonts.advances) : undefined;
 }
+
+/**
+ * The shapes of a drawing this worker keeps for an edit that changes nothing. The model of a larger
+ * one would take memory the next edit needs, and the page has it already.
+ */
+const KEPT_SHAPES = 2000;
+/**
+ * The shapes of a drawing this worker stays for. A larger one leaves hundreds of megabytes here,
+ * which the browser frees only when the worker ends, and a new worker edits it as fast.
+ */
+const STAYS_SHAPES = 5000;
+/**
+ * The time an edit has here: what the page allows this worker (20 seconds, `worker-editor.ts`),
+ * less the time to read the result back and send it.
+ */
+const EDIT_MS = 15_000;
 
 export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	let last: { bytes: Uint8Array; document: VisioDocument } | undefined;
@@ -43,19 +60,27 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			// Keep font measurements bounded to one request even when the worker is reused.
 			installBrowserTextMeasurer();
 			const measurer = await useHostFonts(worker, data.fonts);
-			const result = await runMeasured(() => editVsdx(source, data.edits), measurer, ask);
+			const result = await runMeasured(
+				() => editVsdx(source, data.edits, { limits: { maxRuntimeMs: EDIT_MS } }),
+				measurer,
+				ask,
+			);
 			const document =
 				previous && sameBytes(previous.bytes, result.bytes)
 					? previous.document
-					: await parseVsdx(result.bytes, {
-							metafileConverter: convertVisioMetafile,
-							documentCache,
-						});
+					: limitEditedShapes(
+							await parseVsdx(result.bytes, {
+								metafileConverter: convertVisioMetafile,
+								documentCache,
+							}),
+						);
 			// A caller may terminate the worker any time. Host fonts still use a disposable worker, and
 			// none of their state lives past this result. The converted metafiles and bitmaps stay in
 			// the cache of the document, so the next edit does not convert them again.
-			const keepAlive = !data.fonts;
-			last = keepAlive ? { bytes: result.bytes.slice(), document } : undefined;
+			const shapes = document.pages.reduce((sum, page) => sum + page.shapes.length, 0);
+			const keepAlive = !data.fonts && shapes <= STAYS_SHAPES;
+			last =
+				keepAlive && shapes <= KEPT_SHAPES ? { bytes: result.bytes.slice(), document } : undefined;
 			worker.postMessage({ ok: true, ...result, document, keepAlive }, [result.bytes.buffer]);
 		} catch (cause) {
 			worker.postMessage({

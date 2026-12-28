@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { editVsdx, parseVsdx } from './index';
-import { editMaxCells } from './memory-budget';
+import { editMaxCells, editSizeRefusal, FormulaHeap } from './memory-budget';
 
 const MiB = 1024 * 1024;
 
@@ -22,12 +22,12 @@ async function drawing(count: number): Promise<Uint8Array> {
 }
 
 describe('memory budget of a read or an edit', () => {
-	// 300 shapes cost about 9 MiB of XML and 1 MiB of model: a read fits 12 MiB, an edit does not.
+	// 370 shapes cost about 9 MiB of XML and 1 MiB of model: a read fits 12 MiB, an edit does not.
 	const limits = { maxXmlHeapBytes: 12 * MiB };
 
 	it('opens a drawing within the budget and says when an edit of it would not fit', async () => {
-		const document = await parseVsdx(await drawing(300), { limits });
-		expect(document.pages[0]!.shapes).toHaveLength(300);
+		const document = await parseVsdx(await drawing(370), { limits });
+		expect(document.pages[0]!.shapes).toHaveLength(370);
 		expect(document.diagnostics).toContainEqual(
 			expect.objectContaining({
 				code: 'edit-size-limit',
@@ -36,14 +36,14 @@ describe('memory budget of a read or an edit', () => {
 					'This drawing is too large to edit here: an edit would need more than 12 MB of memory.',
 			}),
 		);
-		const roomy = await parseVsdx(await drawing(300), { limits: { maxXmlHeapBytes: 64 * MiB } });
+		const roomy = await parseVsdx(await drawing(370), { limits: { maxXmlHeapBytes: 64 * MiB } });
 		expect(roomy.diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
 	});
 
 	it('says so by the budget of the edits where a read has more', async () => {
 		const read = { maxXmlHeapBytes: 64 * MiB };
 		const codes = async (editXmlHeapBytes: number) =>
-			(await parseVsdx(await drawing(300), { limits: read, editXmlHeapBytes })).diagnostics.map(
+			(await parseVsdx(await drawing(370), { limits: read, editXmlHeapBytes })).diagnostics.map(
 				(item) => item.code,
 			);
 		expect(await codes(12 * MiB)).toContain('edit-size-limit');
@@ -52,7 +52,7 @@ describe('memory budget of a read or an edit', () => {
 
 	it('charges every package an edit opens to one budget', async () => {
 		// Each package alone fits; the edit's copy of what it reads and its re-read of the result do not.
-		const bytes = await drawing(300);
+		const bytes = await drawing(370);
 		await expect(
 			editVsdx(bytes, [{ type: 'rename-page', pageId: '0', name: 'Renamed' }], { limits }),
 		).rejects.toMatchObject({
@@ -79,30 +79,79 @@ describe('memory budget of a read or an edit', () => {
 		await expect(parseVsdx(bytes, { limits: { maxXmlHeapBytes: 2 * MiB } })).resolves.toBeDefined();
 	});
 
-	it('follows as many cells in an edit as its memory budget has room for', () => {
-		// Never fewer than 100,000; a sixteenth of the budget at 400 bytes a cell above that.
-		expect(editMaxCells(480 * MiB)).toBe(100_000);
-		expect(editMaxCells(2048 * MiB)).toBe(335_544);
-		expect(editMaxCells(4096 * MiB)).toBe(671_088);
+	it('charges an edit that works on the parsed page once, and one that copies it twice', async () => {
+		// 370 shapes cost about 9 MiB: one copy fits 16 MiB, the page and a copy of it do not.
+		const bytes = await drawing(370);
+		const limits = { maxXmlHeapBytes: 16 * MiB };
+		const { diagnostics } = await parseVsdx(bytes, { limits });
+		expect(diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
+		const target = { pageId: '0', shapeId: '7' };
+		for (const edit of [
+			{ ...target, type: 'move-shape', x: 3, y: 4 },
+			{ ...target, type: 'replace-plain-text', text: 'Edited' },
+			{ ...target, type: 'format-shape', fillColor: '#ff0000' },
+			{ ...target, type: 'delete-shape' },
+		] as const) {
+			const result = await editVsdx(bytes, [edit], { limits });
+			expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+		}
+		const reorder = { ...target, type: 'reorder-shape', order: 'front' } as const;
+		await expect(editVsdx(bytes, [reorder], { limits })).rejects.toMatchObject({
+			code: 'LIMIT_XML_MEMORY',
+		});
+		const roomy = { maxXmlHeapBytes: 32 * MiB };
+		await expect(editVsdx(bytes, [reorder], { limits: roomy })).resolves.toBeDefined();
 	});
 
-	it('says a drawing whose pages hold more cells than an edit follows is too large to edit', async () => {
-		const bytes = await drawing(4_600);
-		// 4,600 shapes are 101,200 cells: more than a 600 MiB budget follows, which fits their XML.
-		const tight = await parseVsdx(bytes, {
-			limits: { maxRuntimeMs: 120_000, maxXmlHeapBytes: 600 * MiB },
-		});
-		expect(tight.diagnostics).toContainEqual(
-			expect.objectContaining({
-				code: 'edit-size-limit',
-				message:
-					'This drawing is too large to edit here: its pages hold about 101200 ShapeSheet cells, more than the 100000 an edit can follow.',
-			}),
+	it('follows as many cells in an edit as its memory budget has room for', () => {
+		expect(editMaxCells(64 * MiB)).toBe(100_000);
+		expect(editMaxCells(480 * MiB)).toBe(419_430);
+		expect(editMaxCells(2048 * MiB)).toBe(1_789_569);
+	});
+
+	it('says a drawing is too large for the memory or the time of an edit', () => {
+		// The largest drawing a web worker edits: 320 MiB of XML and 400,000 cells in ten seconds.
+		expect(editSizeRefusal(320 * MiB, 400_000, 480 * MiB)).toBeUndefined();
+		expect(editSizeRefusal(321 * MiB, 1, 480 * MiB)).toMatch(/more than 480 MB of memory/);
+		expect(editSizeRefusal(1, 400_001, 480 * MiB)).toMatch(/more than the 400000 an edit/);
+		// A host that gives an edit more time and memory may follow more.
+		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB)).toMatch(/400000/);
+		expect(editSizeRefusal(1, 1_000_000, 2048 * MiB, 60_000)).toBeUndefined();
+		// Beyond 2.4 GiB the memory alone allows more, as it did before edits were bound by time.
+		expect(editSizeRefusal(1, 671_088, 4096 * MiB)).toBeUndefined();
+		expect(editSizeRefusal(1, 671_089, 4096 * MiB)).toMatch(/more than the 671088 an edit/);
+	});
+
+	it('counts the parsed form of each different formula, and what every cell reads', () => {
+		const heap = (...formulas: string[]) => {
+			const counted = new FormulaHeap();
+			for (const formula of formulas) counted.add(formula);
+			return counted.used;
+		};
+		const long = (first: number) => `${first}${'+1'.repeat(240)}`;
+		// Measured: 80,000 such formulas take about 28 KB each.
+		expect(heap(long(1))).toBeGreaterThan(28_000);
+		expect(heap(long(1), long(2))).toBe(2 * heap(long(1)));
+		// An equal formula shares the parsed form, not the cells it reads.
+		expect(heap(long(1), long(1)) - heap(long(1))).toBeLessThan(500);
+		expect(heap('Width*0.5', 'Width*0.5')).toBeGreaterThan(heap('Width*0.5') + 300);
+		// A formula too long to parse is never kept.
+		expect(heap('1'.repeat(8193))).toBe(0);
+	});
+
+	it('says a drawing is too large for its formulas', () => {
+		expect(editSizeRefusal(100 * MiB, 1, 480 * MiB, undefined, 380 * MiB)).toBeUndefined();
+		expect(editSizeRefusal(100 * MiB, 1, 480 * MiB, undefined, 381 * MiB)).toBe(
+			'This drawing is too large to edit here: an edit would need more than 480 MB of memory.',
 		);
-		// A budget with room for them leaves the drawing editable, and the edit follows them.
-		const limits = { maxRuntimeMs: 120_000, maxXmlHeapBytes: 4096 * MiB };
-		const roomy = await parseVsdx(bytes, { limits });
-		expect(roomy.diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
+	});
+
+	it('edits a page of more than 100,000 cells in the memory of a web worker', async () => {
+		const bytes = await drawing(4_600);
+		// 4,600 shapes are 101,200 cells: more than an edit followed before.
+		const limits = { maxRuntimeMs: 120_000, maxXmlHeapBytes: 480 * MiB };
+		const document = await parseVsdx(bytes, { limits });
+		expect(document.diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
 		const edited = await editVsdx(
 			bytes,
 			[{ type: 'replace-plain-text', pageId: '0', shapeId: '7', text: 'Edited' }],

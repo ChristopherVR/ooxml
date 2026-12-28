@@ -18,6 +18,7 @@ import { setVisioSnapGlue } from './edit-snap-glue';
 import { loadOnDemand } from './load-on-demand';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
+import { writeLikeCopy } from '../xml/xml';
 import type { VisioPageEdit } from './edit-commands';
 import type { EditVsdxResult } from './edit';
 
@@ -41,13 +42,14 @@ export async function editVsdxPages(
 	const slash = pagesPart.lastIndexOf('/');
 	const directory = pagesPart.slice(0, slash + 1);
 	const relsPart = relationshipsPartFor(pagesPart);
-	const pages = copy(await visioXml(pkg, pagesPart, 'Pages'));
+	const editable = (root: Element) => (pkg.editsInPlace ? writeLikeCopy(root) : copy(root));
+	const pages = editable(await visioXml(pkg, pagesPart, 'Pages'));
 	const priorCount = children(pages, 'Page').length;
 	const pagePaths = new Map<string, string>();
 	for (const page of children(pages, 'Page'))
 		pagePaths.set(attribute(page, 'ID')!, await indexedPart(pkg, pagesPart, page, 'page'));
-	const rels = copy(await pkg.readXml(relsPart, 'Relationships'));
-	const types = copy(await pkg.readXml('[Content_Types].xml', 'Types'));
+	const rels = editable(await pkg.readXml(relsPart, 'Relationships'));
+	const types = editable(await pkg.readXml('[Content_Types].xml', 'Types'));
 	const dirty = new Map<string, Element>();
 	const removed = new Set<string>();
 	const added = new Set<string>();
@@ -233,6 +235,9 @@ export async function editVsdxPages(
 		bytes,
 		{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
 		check,
+		false,
+		undefined,
+		1,
 	);
 	const pageParts = new Set(verified.pages.values());
 	for (const path of dirty.keys())

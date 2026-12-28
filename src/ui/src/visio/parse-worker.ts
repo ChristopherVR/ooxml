@@ -4,6 +4,7 @@ import { convertVisioMetafile } from './worker-metafile';
 import type { ParseWorkerRequest } from './worker-parser';
 import type { EditWorkerAdvances, EditWorkerRequest } from './worker-editor';
 import { visioWorkerScope } from './worker-scope';
+import { limitEditedShapes } from './edit-shape-limit';
 
 /**
  * The limits of a read: the host's, and for memory the budget that suits the page's heap. An edit
@@ -49,7 +50,9 @@ if (worker)
 							...(request.pages && { pages: request.pages, documentCache }),
 							...readLimits(request),
 						});
-			worker.postMessage({ ok: true, document });
+			// A read of some pages leaves out what is said of the whole drawing.
+			const pages = !(request instanceof ArrayBuffer) && request.pages;
+			worker.postMessage({ ok: true, document: pages ? document : limitEditedShapes(document) });
 		} catch (cause) {
 			worker.postMessage({
 				ok: false,
