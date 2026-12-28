@@ -6376,6 +6376,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
       with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
 
+- [x] **P1** A move, resize, turn, flip, line end, format or page setting of a Visio drawing goes into a
+      `BOUND` or `SETATREF` formula as Visio writes it: into the first argument of `BOUND`, held to its
+      limits, and into the cell `SETATREF` names, through a chain, to several cells, to the page or to
+      a value cell of another shape. Lines, groups and stencil shapes take part, and a stencil shape
+      that shares its master's pin can be moved. What stays refused is in the checklist. Evidence: 59
+      operations recorded in Visio 16
+      (`scripts/office/visio/record-visio-redirected-values.ps1`) and the recorded format cells and
+      page sizes, compared cell by cell in `src/core/visio/edit-redirected-values.test.ts` and
+      `edit-replaced-format-formulas.test.ts`; Visio 16 opened the drawings edited here and read back
+      the recorded formulas and values, apart from the spelling of a unit (0.0416 in for 3 pt) and a
+      constant local pin after a handle resize, where Visio writes `Width*0.3333` and this editor
+      keeps the pin centered.
+
 - [x] **P3** Picture Format > Format Picture sets Brightness, Contrast, Gamma, Transparency, Blur, Sharpen
       and Denoise of a Visio picture, as one edit and one undo step, with Reset. A value takes the place of
       any formula but `GUARD`. On a metafile the button is disabled and says why (Visio 16 draws one the

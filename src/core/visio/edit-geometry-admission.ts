@@ -58,6 +58,9 @@ export const takesNewValue = (shape: Element | undefined): shape is Element =>
 	children(shape, 'Cell').some((cell) =>
 		/\b(BOUND|SETATREF)\s*\(/i.test(attribute(cell, 'F') ?? ''),
 	);
+/** Whether the formula of a cell takes a new value, written on demand, instead of giving way to it. */
+export const formulaTakesValue = (node: Element | undefined): boolean =>
+	/^\s*(BOUND|SETATREF)\s*\(/i.test(executableCellFormula(attribute(node, 'F')) ?? '');
 export function editableCell(
 	node: Element | undefined,
 	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue,

@@ -5,6 +5,7 @@ export { editVsdxDocumentMaster } from './edit-document-master';
 export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
 export { visioFormulaWriter } from './edit-formula-writer';
+export { applySettingWrites, visioSettingWrites } from './edit-setting-formula';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { setVisioPageCell } from './edit-page-cell';
 export { setVisioPageDecoration } from './edit-page-decoration';

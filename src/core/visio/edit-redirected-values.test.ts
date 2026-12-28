@@ -154,6 +154,12 @@ describe('a value written to a formula that takes it', () => {
 					// A cell the file leaves to its default did not change.
 					if (!saved) expect(item.changed[shapeId]?.[name], where).toBeUndefined();
 					else expect(saved.value, where).toBeCloseTo(value, 9);
+					if (
+						item.kind === 'stencil' &&
+						item.name === 'setatref-inherited' &&
+						/^SETATREF/.test(formula)
+					)
+						expect(saved?.formula, where).toBe('Inh');
 					// `Inh` keeps the formula of the master, as Visio saves it.
 					if (saved?.formula === 'Inh') expect(item.before[name]!.formula, where).toBe(formula);
 					else if (item.changed[shapeId]?.[name])

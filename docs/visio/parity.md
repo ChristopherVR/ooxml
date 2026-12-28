@@ -1936,8 +1936,17 @@ and an edit of a `SETATREF` cell is written to the cell it names (`edit-formula-
 forms,
 `edit-replaced-formulas.test.ts` checks them). Visio 16 (build 20625) did the same with
 `Shape.SetCenter` and `Shape.Resize`, and
-the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
-difference: an axis whose position does not change keeps its formula here.
+the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). An axis
+whose position does not change keeps its formula here, as with `Selection.Move` in Visio;
+`SetCenter` drops it.
+
+Update 2026-12-28: `BOUND` and `SETATREF` also take the value on lines, groups and stencil shapes, on
+a flip, on a line end, and in format cells and page settings. `SETATREF` passes it through a chain of
+cells, to several cells, to the page and to a value cell of another shape. A handle resize lets a
+limited pin stop at its limit. Checked against 59 more operations recorded in Visio 16
+(`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Still
+refused: a guarded target, the position or format of another shape as the target, either function on
+a local pin or on the format of a stencil shape, and a line move that a limit would shorten.
 
 A resize with a handle and a resize by size share one recalculation. Readers on the page and
 document sheets and references computed with `INDIRECT` are followed, a lookup the editor cannot run
