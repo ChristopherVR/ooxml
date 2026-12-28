@@ -5,8 +5,8 @@ import { editMasterWork } from './memory-budget';
 import { related, indexedPart, visioXml } from './parts';
 import { fail } from './package-common';
 import { isPlannedMemberCell } from './edit-group-rotation';
-import { visioPointGlueTarget } from './edit-connector-glue';
-import { proveConnector, type ConnectorGlue } from './edit-connector';
+import { visioGlueTriggerTarget, visioPointGlueTarget } from './edit-connector-glue';
+import { connectRows, proveConnector, type ConnectorGlue } from './edit-connector';
 import { isStencilConnector } from './edit-stencil-connector';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { analyzeVisioMasterFormula } from './formula-master';
@@ -257,6 +257,38 @@ export async function assertVisioMasterIndependence(
 		const end = glue.ends[name.startsWith('Begin') ? 'begin' : 'end'];
 		return glue.shape === shape && end?.target === point.shapeId && end.point === point.index;
 	}
+	/**
+	 * The glue of a stencil connector to a shape that is deleted: the delete writer turns it into
+	 * plain values (`releaseStencilGlue`) and refuses glue it cannot release.
+	 */
+	function releasedGlue(pageId: string, node: Element): boolean {
+		const name = attribute(node, 'N') ?? '';
+		const end = /^(Beg|End)(?:in)?(?:[XY]|Trigger)$/.exec(name)?.[1];
+		const formula = executableCellFormula(attribute(node, 'F'));
+		const shape = node.parentNode as Element | null;
+		const root = roots.get(pageId);
+		if (!end || !formula || !root || !shape?.hasAttribute('Master')) return false;
+		const target = name.endsWith('Trigger')
+			? visioGlueTriggerTarget(formula)
+			: visioPointGlueTarget(formula)?.shapeId;
+		if (
+			!target ||
+			!commands.some(
+				(command) =>
+					command.pageId === pageId &&
+					command.type === 'delete-shape' &&
+					command.shapeId === target,
+			)
+		)
+			return false;
+		const from = `${end === 'Beg' ? 'Begin' : 'End'}X`;
+		return connectRows(root).some(
+			(row) =>
+				attribute(row, 'FromSheet') === attribute(shape, 'ID') &&
+				attribute(row, 'FromCell') === from &&
+				attribute(row, 'ToSheet') === target,
+		);
+	}
 	const directAffected = (pageId: string, shapeId: string, cell: string) =>
 		commands.some(
 			(command) =>
@@ -354,9 +386,11 @@ export async function assertVisioMasterIndependence(
 				problem(`Missing effective master reference ${name}.`);
 		} else if (
 			source.kind === 'instance' &&
-			(isPlannedMemberCell(source.node) || reroutedPoint(binding.pageId, source.node))
+			(isPlannedMemberCell(source.node) ||
+				reroutedPoint(binding.pageId, source.node) ||
+				releasedGlue(binding.pageId, source.node))
 		) {
-			// The resize or connector writer refreshes this cache and checks its dependents.
+			// The resize, connector or delete writer refreshes this cache and checks its dependents.
 		} else {
 			const formula = executableCellFormula(attribute(source.node, 'F'));
 			if (formula && !inertDoubleClickFormula(attribute(source.node, 'N') ?? '', formula)) {

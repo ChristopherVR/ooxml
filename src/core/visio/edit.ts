@@ -343,7 +343,7 @@ async function dropRemovedNames(
 
 /**
  * Groups and stencil instances can only be deleted in a transaction of deletions alone. A batch
- * that deletes a group among other edits runs as several (`edit-delete-runs.ts`). Deletions marked
+ * that deletes one among other edits runs as several (`edit-delete-runs.ts`). Deletions marked
  * `deferred` (a refresh that updates, draws and removes in one call) run after the other edits as
  * a second transaction; the caller still sees one edit.
  */

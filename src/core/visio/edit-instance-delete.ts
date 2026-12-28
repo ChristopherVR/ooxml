@@ -1,5 +1,5 @@
 import { executableCellFormula } from './cell-formula';
-import { connectRows, topShape } from './edit-connector';
+import { connectRows, glueShape, topShape } from './edit-connector';
 import { isNativeGlueCell, visioGlueTriggerTarget } from './edit-connector-glue';
 import { cells } from './edit-geometry-cells';
 import { assertInstanceUnlocked, stencilInstance } from './edit-instance-shape';
@@ -41,7 +41,7 @@ const END_CELLS = {
  * Before deletion: release the glue of stencil connectors (Visio's Dynamic connector is a master
  * instance). A deleted connector loses its Connect rows. A connector that stays and was glued to
  * a deleted shape keeps the end where it was: the glue formulas and the trigger become plain
- * values and the Connect row goes, which is what Visio saves.
+ * values and the Connect row goes, which is what Visio saves (`group-glue-native.json`).
  */
 export function releaseStencilGlue(
 	roots: ReadonlyMap<string, Element>,
@@ -54,12 +54,13 @@ export function releaseStencilGlue(
 			const from = attribute(row, 'FromSheet') ?? '',
 				to = attribute(row, 'ToSheet') ?? '';
 			if (!ids.has(from) && !ids.has(to)) continue;
-			const connector = topShape(root, from);
-			// A line inside the deleted instance, glued to another part of it: all of it goes.
-			if (!connector && ids.has(from) && ids.has(to)) {
+			// A line inside what is deleted, glued to another part of it: all of it goes.
+			if (!topShape(root, from) && ids.has(from) && ids.has(to)) {
 				row.parentNode!.removeChild(row);
 				continue;
 			}
+			// The connector can sit in a group, where its end stays in place just the same.
+			const connector = glueShape(root, from);
 			if (!connector?.hasAttribute('Master')) continue;
 			const names = END_CELLS[attribute(row, 'FromCell') as keyof typeof END_CELLS];
 			if (ids.has(from)) {

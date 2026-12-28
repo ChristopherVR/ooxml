@@ -28,9 +28,6 @@ function groupable(page: VisioPage, id: string): VisioShape | undefined {
 		: undefined;
 }
 
-const holdsShape = (shape: VisioShape, id: string): boolean =>
-	shape.id === id || shape.children.some((child) => holdsShape(child, id));
-
 /** A connector can be grouped with the shapes its ends are glued to, or while keeping glue to a
  * 2D shape outside the group or in another one; a free end stays a point. */
 function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<string>): boolean {

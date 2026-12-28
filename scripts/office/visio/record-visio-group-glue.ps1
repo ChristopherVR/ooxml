@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$OutputDirectory)
 # What Visio does with the glue of a connector when it, or what it is glued to, is grouped or let go.
 # One page per case. `group-glue-native.vsdx` is the drawing before, `group-glue-native.json` the
-# connector and its Connect rows before and after, and once more when the shapes at its ends have moved. Pass a fresh directory.
+# connector and its Connect rows before and after, and once more when the shapes at its ends have moved, or shape 2 is deleted. Pass a fresh directory.
 $ErrorActionPreference = 'Stop'
 $directory = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $app = New-Object -ComObject Visio.InvisibleApp
@@ -58,7 +58,7 @@ try {
             $members = & $build $page $a $b $c $line
             $script:cases.Add([pscustomobject]@{
                 name = $name; operation = $operation; route = $route; pageId = $page.ID; line = $line.ID
-                shapes = @($a.ID, $b.ID, $c.ID); targets = @($members | ForEach-Object ID); before = $null; after = $null; moved = $null; followed = $null })
+                shapes = @($a.ID, $b.ID, $c.ID); targets = @($members | ForEach-Object ID); before = $null; after = $null; moved = $null; followed = $null; deleted = $null; deletedInGroup = $null })
         }
         $glue = {
             param($line, $end, $shape, $how)
@@ -99,6 +99,21 @@ try {
             }
         }
     } finally { $doc.Saved = $true; $doc.Close() }
+    # The shape at the end of the connector is deleted, before the command and after it.
+    foreach ($step in @('deleted', 'deletedInGroup')) {
+        $doc = $app.Documents.OpenEx($source, 8)
+        try {
+            foreach ($case in $cases) {
+                $page = $doc.Pages.ItemFromID($case.pageId)
+                if ($step -eq 'deletedInGroup') {
+                    if ($case.operation -ne 'group') { continue }
+                    $null = New-Group $page @($case.targets | ForEach-Object { $page.Shapes.ItemFromID($_) })
+                }
+                $page.Shapes.ItemFromID($case.shapes[1]).Delete()
+                $case.$step = Read-Line $page $case.line
+            }
+        } finally { $doc.Saved = $true; $doc.Close() }
+    }
     [ordered]@{ application = 'Microsoft Visio'; version = $app.Version; build = $app.Build; cases = $cases } |
         ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $directory 'group-glue-native.json') -Encoding utf8
 } finally { $app.Quit() }

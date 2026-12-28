@@ -94,11 +94,12 @@ describe('proven local master rotation-pin moves', () => {
 		expect(scene.pages[0]!.shapes[0]!.transform.slice(4)).toEqual([3.5, 4.5]);
 		expect(bytes).toEqual(snapshot);
 	});
-	it('keeps unsupported deletion atomic even after an admitted move', async () => {
-		for (const edit of [{ type: 'delete-shape' as const, pageId: '0', shapeId: '1' }])
-			expect((await rejected(await source(), [command(), edit])).code).toBe(
-				'UNSUPPORTED_GEOMETRY_EDIT',
-			);
+	it('deletes an instance that the same batch moved, or refuses both when it is locked', async () => {
+		const gone = { type: 'delete-shape' as const, pageId: '0', shapeId: '1' };
+		const { bytes } = await editVsdx(await source(), [command(), gone]);
+		expect((await parseVsdx(bytes)).pages[0]!.shapes.some(({ id }) => id === '1')).toBe(false);
+		const locked = await source({ template: dimensions() + rectangle + cell('LockDelete', 1) });
+		expect((await rejected(locked, [command(), gone])).code).toBe('EDIT_PROTECTED_CELL');
 	});
 	it.each(['LockMoveX', 'LockMoveY'])(
 		'refuses effective inherited movement protection %s',

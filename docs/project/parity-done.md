@@ -6376,6 +6376,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
       with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
 
+- [x] **P1** A stencil shape in a Visio drawing is deleted together with other kinds of edits in one call
+      and one undo step (it was refused unless every edit was a deletion), and so is a shape that a
+      stencil connector is glued to. A shape on the page with Visio's Dynamic connector glued to it can be
+      deleted at all (it was refused), also when that connector sits in a group: the end stays where it is
+      with plain values, its trigger becomes 2 and the Connect row goes. Evidence:
+      `src/core/visio/edit-delete-runs.test.ts` and the deletions recorded from Visio 16 in
+      `src/core/visio/edit-group-glue-kept.test.ts` (15 connectors, on the page and in a group); Visio 16
+      opens the drawings edited here with the same ends and glue.
+
 - [x] **P1** Group takes a connector in a Visio drawing whatever its ends are glued to: nothing, a shape
       outside the selection or a shape inside another group. The glue is kept and the ends stay in place.
       Ungroup works on a group that connectors are glued to: only that glue goes, and those ends stay as

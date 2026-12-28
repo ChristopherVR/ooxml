@@ -199,11 +199,10 @@ describe('operation-specific proven master movement protection', () => {
 	it('retains non-master style protection policy without a master move certificate', async () => {
 		await refuse(await source('LockAspect', 'style', cell('LockAspect', 1), pins, false));
 	});
-	it('keeps mastered resize/delete batches atomic despite an admitted aspect-locked move', async () => {
-		for (const edit of [
+	it('keeps a mastered resize batch atomic despite an admitted aspect-locked move', async () => {
+		await refuse(await source('LockAspect'), [
+			move,
 			{ type: 'resize-shape' as const, pageId: '0', shapeId: '1', width: 5, height: 5 },
-			{ type: 'delete-shape' as const, pageId: '0', shapeId: '1' },
-		])
-			await refuse(await source('LockAspect'), [move, edit]);
+		]);
 	});
 });

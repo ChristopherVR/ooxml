@@ -116,8 +116,10 @@ describe('read-only inherited transforms during local master moves', () => {
 			expect(saved).toMatch(new RegExp(`<Cell N="PinX" V="${move.x}"(?: U="\\w+")?/>`));
 		},
 	);
-	it('retains the atomic mastered delete refusal after an admitted inherited move', async () => {
-		await refusal(await source(), [move, { type: 'delete-shape', pageId: '0', shapeId: '1' }]);
+	it('deletes the instance in the same batch as an admitted inherited move', async () => {
+		const gone = { type: 'delete-shape' as const, pageId: '0', shapeId: '1' };
+		const { bytes } = await editVsdx(await source(), [move, gone]);
+		expect((await parseVsdx(bytes)).pages[0]!.shapes.some(({ id }) => id === '1')).toBe(false);
 	});
 	it('resizes the instance in the same transaction as an admitted move', async () => {
 		const result = await editVsdx(await source(), [

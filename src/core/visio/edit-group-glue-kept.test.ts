@@ -34,10 +34,13 @@ interface Case {
 	readonly pageId: number;
 	readonly line: number;
 	readonly targets: readonly number[];
+	readonly shapes: readonly number[];
 	readonly before: Line;
 	readonly after: Line;
 	readonly moved: Move;
 	readonly followed: Move | null;
+	readonly deleted: Line;
+	readonly deletedInGroup: Line | null;
 }
 const fixture = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url));
 const cases = (JSON.parse(fixture('group-glue-native.json').toString('utf8')) as { cases: Case[] })
@@ -105,6 +108,35 @@ describe('the glue of a connector through Group and Ungroup, as in Visio', () =>
 				const edit: VisioEdit = { type: 'move-shape', pageId, shapeId: String(shape), x, y };
 				({ bytes } = await editVsdx(bytes, [edit]));
 				same(await read(bytes, item), move.line, step);
+			}
+		},
+	);
+});
+
+/** Deleting what a connector is glued to, where shape 2 sits on the page itself. */
+describe('a connector whose shape is deleted, as in Visio', () => {
+	const loose = cases.filter(({ name }) => /^(free-end|outside|line-only)/.test(name));
+	it.each(loose.map((item) => [`${item.name} ${item.route}`, item] as const))(
+		'%s: keeps its end in place, on the page and in a group',
+		async (_, item) => {
+			const pageId = String(item.pageId);
+			const gone: VisioEdit = { type: 'delete-shape', pageId, shapeId: String(item.shapes[1]) };
+			const { bytes } = await editVsdx(native(), [gone]);
+			same(await read(bytes, item), item.deleted, 'on the page');
+			const members = item.targets.map(String);
+			const group: VisioEdit = {
+				type: 'group-shapes',
+				pageId,
+				shapeId: '90',
+				memberIds: members,
+			};
+			// In one batch, and in one of its own after the group was saved.
+			for (const batches of [[[group, gone]], [[group], [gone]]]) {
+				let grouped: Uint8Array = native();
+				for (const batch of batches) ({ bytes: grouped } = await editVsdx(grouped, batch));
+				same(await read(grouped, item), item.deletedInGroup!, 'in a group');
+				const { shapes } = (await parseVsdx(grouped)).pages.find(({ id }) => id === pageId)!;
+				expect(shapes.map(({ id }) => id)).not.toContain('2');
 			}
 		},
 	);

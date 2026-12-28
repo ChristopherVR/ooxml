@@ -2591,8 +2591,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       made on a shape while someone deletes it shows again when the deletion is undone. The data
       links are one part, and the last person to write it wins. With an earlier release in the room,
       a comment that release deletes comes back, and one it adds at the very moment of another
-      change can be lost. Open: merging data links per row in a room; deleting a stencil shape in
-      one transaction with other kinds of edits.
+      change can be lost. Open: merging data links per row in a room.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its

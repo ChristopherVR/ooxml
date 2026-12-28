@@ -366,7 +366,7 @@ export function releaseDeletedGlue(
 		for (const connectorId of touched) {
 			let glue: ConnectorGlue;
 			try {
-				glue = proveConnector(root, connectorId);
+				glue = proveConnector(root, connectorId, glueShape(root, connectorId));
 			} catch {
 				// Foreign glue is not healed by guessing; the shared delete guard reports it.
 				fail('EDIT_REFERENCED_DELETE', 'Shape participates in a Connect record.');
