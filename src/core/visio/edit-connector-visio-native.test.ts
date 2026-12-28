@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
-import { visioConnectorMovePreviews } from './ui/connector-preview';
+import { loadConnectorPreviews, visioConnectorMovePreviews } from './ui/connector-preview';
 
 /**
  * A drawing saved by Microsoft Visio 16 (BASFLO_U Process, Decision and Dynamic connector, glued
@@ -55,6 +55,7 @@ describe('connectors in a drawing saved by Visio', () => {
 
 	it('previews the same AutoConnect attachment sites as the saved move', async () => {
 		const page = (await parseVsdx(variants())).pages[0]!;
+		await loadConnectorPreviews();
 		const previews = visioConnectorMovePreviews(page, new Set(['4']), { x: 1, y: -2 });
 		const points = previews.find((preview) => preview.connectorId === '10')!.points;
 		const endpoints = [points[0]!, points.at(-1)!];

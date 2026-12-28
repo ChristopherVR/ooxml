@@ -12,7 +12,7 @@ import {
 	visioGlueableShape,
 } from './ui/connection-points';
 import { connectorRoutePoints } from './line-jumps';
-import { visioConnectorMovePreviews } from './ui/connector-preview';
+import { loadConnectorPreviews, visioConnectorMovePreviews } from './ui/connector-preview';
 
 const PAGE = 'visio/pages/page1.xml';
 const c = (name: string, value: string | number, formula = '') =>
@@ -335,6 +335,7 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		expect(visioConnectorRouteOf(line!)).toBe('right-angle');
 		expect(visioConnectorEndHandles(line!)).toBeDefined();
 		// Dragging shape 2 three inches down previews the bend the core then saves.
+		await loadConnectorPreviews();
 		const [preview] = visioConnectorMovePreviews(model, new Set(['2']), { x: 0, y: -3 });
 		expect(preview).toMatchObject({ connectorId: '3', route: 'right-angle' });
 		expect(preview!.points.map((point) => [point.x, model.height - point.y])).toEqual([

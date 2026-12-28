@@ -3,7 +3,6 @@ import { unquotedVisioFormula } from './formula-source';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import type { VisioWalkEnd } from './connector-route-sides';
-import { visioWalkPath, visioWalkRoute } from './connector-route-walk';
 import type { VisioSpacedConnector } from './connector-spacing';
 import type { VisioGlueBox } from './edit-connector-glue';
 import { dynamicSites, type ConnectorSite } from './edit-connector-layout';
@@ -72,7 +71,7 @@ export function stencilConnectorPath(
 ): VisioRoutePoint[] | undefined {
 	return (
 		(route === 'right-angle' ? routing().visioStraightWay(style, begin, end) : undefined) ??
-		visioWalkRoute(begin, end, route, obstacles, style) ??
+		routing().visioWalkRoute(begin, end, route, obstacles, style) ??
 		(route === 'right-angle' ? routing().visioWayAround(begin, end, obstacles, style) : undefined)
 	);
 }
@@ -88,7 +87,8 @@ export function spacedEnds(
 	/** The routing style in effect. */
 	style = 0,
 ): Pick<VisioSpacedConnector, 'begin' | 'end' | 'walked' | 'across' | 'others'> {
-	const path = walked && begin.shape && end.shape ? visioWalkPath(begin, end, style) : undefined;
+	const path =
+		walked && begin.shape && end.shape ? routing().visioWalkPath(begin, end, style) : undefined;
 	return {
 		begin,
 		end,

@@ -13,7 +13,6 @@ import {
 	isWholeShapeGlueCell,
 	type VisioGlueBox,
 } from '../edit-connector-glue';
-import { visioWalkRoute } from '../connector-route-walk';
 import { walkPoint, walkShape, type VisioDrawnEnd } from '../edit-stencil-connector-layout';
 import { loadOnDemand } from '../load-on-demand';
 import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
@@ -43,8 +42,9 @@ function drawnRoutes(page: VisioPage): Map<string, VisioSpacedRoute> {
 
 let drawn: Awaited<ReturnType<typeof loadOnDemand>> | undefined;
 /**
- * Finds the ends of connectors on what a shape draws, their places beside each other and their ways
- * round other shapes. Until it is loaded they are shown on the boxes, each on its first way.
+ * Finds the ways of connectors as Visio draws them, their ends on what a shape draws and their places
+ * beside each other. Until it is loaded, with the first preview, they take a general way between the
+ * boxes.
  */
 export const loadConnectorPreviews = async (): Promise<void> => {
 	drawn ??= await loadOnDemand();
@@ -184,7 +184,7 @@ export function visioConnectorMovePreviews(
 			const style = connector.connectorStyle ?? spacing?.style ?? 0;
 			const walked = stencil
 				? ((route === 'right-angle' ? code?.visioStraightWay(style, from, to) : undefined) ??
-					visioWalkRoute(from, to, route, obstacles, style) ??
+					code?.visioWalkRoute(from, to, route, obstacles, style) ??
 					(route === 'right-angle' ? code?.visioWayAround(from, to, obstacles, style) : undefined))
 				: undefined;
 			let points = walked ?? routeVertices(route, chosen, obstacles);
