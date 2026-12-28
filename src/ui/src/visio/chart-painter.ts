@@ -6,7 +6,7 @@
 // shape while the rest loads; `onVisioChartPainter` tells the viewer to draw the page again.
 import type { renderChartSvg } from 'ooxml-core/chart';
 import type { VisioDocument, VisioShape } from 'ooxml-core/visio';
-import { hasVisioSolids, loadVisioSolids, visioSolidsReady } from 'ooxml-core/visio/ui';
+import { hasVisioSolids, loadVisioSolids, visioSolids } from 'ooxml-core/visio/ui';
 
 type Painter = typeof renderChartSvg;
 
@@ -48,7 +48,7 @@ export const visioChartPainterReady = (): boolean => painter !== undefined;
  * all have already. The returned function stops listening.
  */
 export function onVisioChartPainter(listener: () => void): () => void {
-	if (painter && visioSolidsReady()) return () => {};
+	if (painter && visioSolids()) return () => {};
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 }
@@ -69,7 +69,7 @@ export const hasVisioCharts = (document: VisioDocument): boolean =>
 export function prepareVisioCharts(document: VisioDocument): Promise<void> | undefined {
 	const loads = [
 		...(painter || !hasVisioCharts(document) ? [] : [loadVisioChartPainter]),
-		...(visioSolidsReady() || !hasVisioSolids(document) ? [] : [loadSolidPainter]),
+		...(visioSolids() || !hasVisioSolids(document) ? [] : [loadSolidPainter]),
 	];
 	if (!loads.length) return undefined;
 	return Promise.all(loads.map((load) => load())).then(() => undefined);

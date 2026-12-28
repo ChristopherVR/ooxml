@@ -3108,6 +3108,14 @@ infinite line are in `__fixtures__/outlines-native.md`, recorded by `record-visi
 outlines there are within 0.002 in of the ones in Visio's own SVG export. The notice `unsupported-corner-rounding` is left
 for outlines whose saved coordinates cannot be read.
 
+## Glows of lines and of shapes in 3-D, measured on Visio 16, 2026-12-29
+
+The glow of a line has the ends of the line, and of each dash (`glow-ends.ts`); that of a shape in 3-D is widened and
+blurred in the plane of the shape and projected with it (`turned-glow.ts`). The PDF writer blurs lines with their caps and
+arrowheads, and gets their dashes cut (`pdf-copies.ts`). Measured on PNG exports, see `__fixtures__/line-glows-native.md`,
+recorded by `record-visio-line-glows.ps1`. The effects of a page cut a million characters of outlines at most; after
+that dashes glow with round ends and a perspective does not change the width of a glow.
+
 ## Capability inventory
 
 Full Microsoft Visio parity is a target, not a current claim. Snapshot: first written 2026-10-09 and updated through 2026-10-28 (Stencils and callouts 2026-10-15, Editing and history 2026-10-28; Collaboration and comments re-verified 2026-10-22). Rows not named were not re-checked after 2026-10-09.

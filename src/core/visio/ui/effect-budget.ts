@@ -15,6 +15,8 @@ export const SOFT_EDGES = 20;
 /** What any filter costs, however small, in square inches. */
 const SMALLEST = 5;
 const MAX_COPIED = 20_000;
+/** Outlines are cut no more for the effects of a page once they have this many characters. */
+export const MAX_CUTS = 1_000_000;
 
 export const EFFECTS_OMITTED =
 	'Some glows and reflections were omitted because they exceed the safe drawing limit.';

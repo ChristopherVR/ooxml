@@ -5,7 +5,7 @@ import {
 	type VisioPatternPaint,
 	type VisioStyle,
 } from 'ooxml-core/visio';
-import { visioPatternIn3d, type SolidRender, type VisioLineContext } from 'ooxml-core/visio/ui';
+import { visioSolids, type SolidRender, type VisioLineContext } from 'ooxml-core/visio/ui';
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
 import type { RenderResources } from './render-resources';
@@ -62,7 +62,7 @@ function layOn(
 	clipped?: string,
 ): string[] {
 	const drawn = nodes.map((node) => node.getAttribute('d')!);
-	const laid = (solid && visioPatternIn3d(paints, drawn, solid, clipped)) || [];
+	const laid = (solid && visioSolids()?.layPattern(paints, drawn, solid, clipped)) || [];
 	return laid.map(({ path, matrix: place, clip }, index) => {
 		if (path) nodes[index]!.setAttribute('d', path);
 		if (place) nodes[index]!.setAttribute('transform', matrix(place));

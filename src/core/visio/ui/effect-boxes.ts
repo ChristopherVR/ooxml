@@ -1,4 +1,3 @@
-import { visioArrowPlacement } from '../arrow-path';
 import { fillPatternPixels, fillPatternTile } from '../fill-pattern';
 import type {
 	VisioFillGradient,
@@ -84,31 +83,6 @@ export function drawnBoxes(
 		}
 	}
 	return (drawn.boxes = { outline, painted });
-}
-
-/**
- * Both ends of every open part of a path: the edges across them, and the half squares that extended
- * caps add before those edges.
- */
-export function bluntLineEnds(
-	d: string,
-	width: number,
-	beyond: number,
-): { edges: string; squares: string } {
-	const edges: string[] = [],
-		squares: string[] = [];
-	for (const [part] of d.matchAll(/M[^M]*/g))
-		for (const side of ['start', 'end'] as const) {
-			const place = visioArrowPlacement(part, side, beyond);
-			if (!place) continue;
-			const [x, y, , , right, top] = place;
-			const across = [(-y * width) / 2, (x * width) / 2] as const;
-			edges.push(
-				`M ${right - across[0]} ${top - across[1]} L ${right + across[0]} ${top + across[1]}`,
-			);
-			if (beyond) squares.push(`M ${right - x * beyond} ${top - y * beyond} L ${right} ${top}`);
-		}
-	return { edges: edges.join(' '), squares: squares.join(' ') };
 }
 
 /** The gradient of a shadow, in one colour and as strong as that of the shape; none if that is even. */

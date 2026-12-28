@@ -9,7 +9,7 @@ import {
 } from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
 import { writePageSvg } from './export-svg';
-import { withCopies } from './pdf-copies';
+import { BLURRED_DASHES, withCopies } from './pdf-copies';
 import {
 	collectSvgImages,
 	convertSvgPage,
@@ -19,7 +19,7 @@ import {
 	type SvgPageConversion,
 } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
-import { VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui';
+import { loadVisioSolids, VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui';
 import { loadPicturePainter } from './picture-filter';
 import { bakeEffects } from './pdf-effect-pictures';
 import { bakePictureTones } from './pdf-picture-tone';
@@ -179,6 +179,7 @@ async function exportPages(
 		// After the filters above, since a glow or a reflection shows what is in a picture.
 		const simpler = !archived && (await bakeEffects(doc, parsed, images, fontSet));
 		await bakePictureTones(doc, parsed, images);
+		if (parsed.querySelector(BLURRED_DASHES)) await loadVisioSolids().catch(() => undefined);
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		for (const href of hrefs) {
 			if (images.has(href)) continue;

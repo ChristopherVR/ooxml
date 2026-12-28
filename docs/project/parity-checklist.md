@@ -2371,7 +2371,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       its PDF, a group with `DisplayMode` 0 vanishes with its members when it has a glow, a reflection or
       the shadow of all it draws; here its members are shown without the effect, as in Visio's PDF. A
       member hidden by its layer comes back when its group has such an effect; here it stays hidden on
-      purpose. The glow of a single shape turned in 3-D is slightly wider than Visio's. Two glows
+      purpose. The glow of a shape turned in 3-D is as wide as a flat one's before it is turned; Visio
+      has two widths, a tenth more or a quarter less, and what chooses between them by size and angle was not found
+      (`line-glows-native.md`). Two glows
       inside each other can lie a pixel off, since Visio rounds to whole pixels. The effects of a page may paint 20,000
       weighted square inches and repeat 20,000 nodes (`src/core/visio/ui/effect-budget.ts`); past that a
       glow or reflection is left out and the shadow of soft edges is hard, with a notice; the soft edges of the shapes themselves are not limited. Soft shadows take their share of
@@ -2409,10 +2411,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       jump as Visio's does; along a `PolylineTo` row Visio draws no tiled pattern and runs a bent one past the
       end of the line, which was seen but not understood. Patterns cannot be created, edited or picked in the editor.
 
-- [ ] **P3** In a Visio PDF, the glow of a line is round at flat and extended caps and runs on over
-      dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:
-      the coverage picture in `pdf-blur-mask.ts` knows no caps, dashes or markers.
-
 - [ ] **P2** 3-D shapes in Visio: what still differs from Visio 16 (`solids-native.md` has what is drawn and how it was
       measured). Solids that pass through each other or share a face: a turned group's members are ordered whole, not
       face by face, and one of more than 400 members keeps its drawing order. Visio hides the side of a solid behind a flat
@@ -2420,8 +2418,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       fill that can be seen through is half as wide in Visio; the dashes of a beveled outline around a fill start elsewhere
       and take no light of their own; the edges of a wire frame without a contour size have the fill's color here; and an
       arrowhead seen from behind has a faint line over it in Visio. Highlights on narrow bevels can be a few pixels off. The
-      triangles that a text or a picture in a perspective is shown in make small letters slightly uneven in Chromium. A custom
-      pattern is not drawn on a shape in 3-D. A page works out 16 million points of bevels and draws 50,000 paths of
+      triangles that a text or a picture in a perspective is shown in make small letters slightly uneven in Chromium. A page works out 16 million points of bevels and draws 50,000 paths of
       solids and converging text; past that a bevel, a depth or the convergence is left out, with a notice. The oblique
       gallery presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel is read and
       reported (Visio 16 shows no change on the front), and the shipped Visio themes carry no `a:bevelT`, so the themed

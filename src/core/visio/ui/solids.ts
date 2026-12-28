@@ -2,21 +2,27 @@ import type { VisioDocument, VisioPage, VisioShape } from '../model';
 import { loadOnDemand } from '../load-on-demand';
 import type { SolidRender } from '../scene-3d';
 import type { ConvergingCell, SolidBudget, SolidParts } from '../relief';
-import type { LaidPaint } from '../pattern-in-3d';
 import type { VisioBox } from './path-box';
 
 export type { SolidBudget, SolidLayer, SolidParts, SolidPath } from '../relief';
 
 type Draw = Pick<
 	typeof import('../on-demand'),
-	'convergingCells' | 'layPattern' | 'singleEdges' | 'solidParts'
+	| 'glowLines'
+	| 'convergingCells'
+	| 'dashedLine'
+	| 'glowPlane'
+	| 'layPattern'
+	| 'singleEdges'
+	| 'solidParts'
 >;
 let draw: Draw | undefined;
 /** Loads what works out bevels, lights, depths and glows, which few drawings have. */
 export const loadVisioSolids = async (): Promise<void> => {
 	draw ??= await loadOnDemand();
 };
-export const visioSolidsReady = (): boolean => draw !== undefined;
+/** What `loadVisioSolids` has loaded; undefined before. */
+export const visioSolids = (): Draw | undefined => draw;
 
 const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;
 const countSolids = (shapes: readonly VisioShape[]): number =>
@@ -29,13 +35,6 @@ const needsSolids = (shape: VisioShape): boolean =>
 /** Whether any page has a shape that needs `loadVisioSolids`. */
 export const hasVisioSolids = (document: VisioDocument): boolean =>
 	document.pages.some((page) => page.shapes.some(needsSolids));
-
-/** Where the paints of a pattern lie in 3-D (`layPattern`). */
-export const visioPatternIn3d = (
-	...args: Parameters<Draw['layPattern']>
-): LaidPaint[] | undefined => draw?.layPattern(...args);
-/** The edges of a fill that glow (`singleEdges`): undefined for all of them, or before they load. */
-export const visioSingleEdges = (path: string): string | undefined => draw?.singleEdges(path);
 
 /** The points worked out for the bevels of a page, four to a pixel: some seconds the first time. */
 const MAX_PLACES = 16_000_000;

@@ -11,6 +11,7 @@ import {
 	visioPathBox,
 	VISIO_IDENTITY_TRANSFORM,
 	type VisioBox,
+	MAX_CUTS,
 } from 'ooxml-core/visio/ui';
 import type { ArrowGlyph } from './arrowheads';
 import { append, glowOutlines, scale, setAttributes } from './render-effects';
@@ -54,9 +55,8 @@ const MAX_DETAIL = 2000;
 const LETTER = 12.5;
 /** A picture of more nodes than this (a chart, a drawing of vectors) glows around its frame. */
 const MAX_COPY_RING_NODES = 60;
-/** Longer path data, and all once a page has more than this of what was cut, is clipped instead. */
+/** Longer path data, and all once a page has `MAX_CUTS` of what was cut, is clipped instead. */
 const MAX_CUT = 20_000;
-const MAX_CUTS = 1_000_000;
 const NOT_DRAWN = 'title,desc,defs,[data-text-hit],[data-bevel],[data-geometry="mark"]';
 
 interface ReflectionEnd {
@@ -147,7 +147,9 @@ export class Silhouette {
 				? { d }
 				: { d: cut || moveVisioPath(d, world), 'stroke-width': side('stroke-width') * unit },
 		);
-		const outlines = glowOutlines([path], () => arrows, '#000', local ? spread / unit : spread);
+		const wide = local ? spread / unit : spread;
+		const drawn = { paths: [path], arrows: new Map([[path, arrows]]) };
+		const outlines = glowOutlines(drawn, '#000', wide, this.context);
 		if (outlines.length)
 			append(
 				cut ? this.outline : this.#within(this.#end),

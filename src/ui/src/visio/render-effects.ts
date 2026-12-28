@@ -1,8 +1,7 @@
 import { visioArrowPlacement, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
 import {
-	bluntLineEnds,
 	closedOutline,
-	visioSingleEdges,
+	visioSolids,
 	joinVisioBoxes,
 	moveVisioBox,
 	padVisioBox,
@@ -12,6 +11,7 @@ import {
 	admitEffect,
 	effectArea,
 	type EffectBudget,
+	type SolidRender,
 	shapeBox,
 } from 'ooxml-core/visio/ui';
 import type { ArrowGlyph } from './arrowheads';
@@ -116,11 +116,11 @@ const painted = (path: SVGPathElement, name: 'fill' | 'stroke') =>
 	Number(path.getAttribute(`${name}-opacity`) ?? 1) > 0.001;
 
 /** A stroke that widens an outline by `spread` with round corners. */
-export const wideStroke = (stroke: string, width: number, spread: number, cap = 'round') => ({
+export const wideStroke = (stroke: string, width: number, spread: number) => ({
 	stroke,
 	'stroke-width': width + spread * 2,
 	'stroke-linejoin': 'round',
-	'stroke-linecap': cap,
+	'stroke-linecap': 'round',
 });
 
 /**
@@ -128,59 +128,48 @@ export const wideStroke = (stroke: string, width: number, spread: number, cap = 
  * round joins and caps, which give the rounded corners Visio paints.
  */
 export function glowOutlines(
-	paths: readonly SVGPathElement[],
-	arrowsOf: (path: SVGPathElement) => readonly ArrowGlyph[],
+	{ paths, arrows: heads }: { paths: readonly SVGPathElement[]; arrows: Arrows },
 	color: string,
 	spread: number,
+	budget: { cut: number },
 ): SVGPathElement[] {
 	const out: SVGPathElement[] = [];
-	const add = (d: string, fill: boolean, width: number, transform?: VisioMatrix, cap = 'round') => {
+	const add = (d: string, fill: boolean, width: number, transform?: VisioMatrix, look = {}) => {
 		const path = svgElement('path');
 		if (transform) path.setAttribute('transform', matrix(transform));
 		setAttributes(path, {
 			d,
 			fill: fill ? color : 'none',
-			...wideStroke(color, width, spread, cap),
+			...wideStroke(color, width, spread),
+			...look,
 		});
 		out.push(path);
-		return path;
 	};
 	for (const path of paths) {
 		const fill = painted(path, 'fill');
 		const stroked = painted(path, 'stroke');
-		const arrows = arrowsOf(path);
+		const arrows = heads.get(path) ?? [];
 		if (!stroked && !fill && !arrows.length) continue;
 		const d = path.getAttribute('d') ?? '';
 		const width = stroked ? Number(path.getAttribute('stroke-width')) || 0 : 0;
-		const cap = path.getAttribute('stroke-linecap');
-		const dash = path.getAttribute('stroke-dasharray');
-		const blunt = !fill && !dash && (cap === 'butt' || cap === 'square');
 		const outline = fill ? closedOutline(d) : d;
 		// Visio's glow goes round the whole fill, also where an open or dashed outline has no line.
-		const apart = stroked && (outline !== d || !!dash);
+		const apart = stroked && (outline !== d || path.hasAttribute('stroke-dasharray'));
 		if (fill) {
 			const rule = path.getAttribute('fill-rule') ?? 'nonzero';
 			// A line shows on edges that have the same fill on both sides, and so does its glow.
 			const edges =
-				rule === 'evenodd' && (apart || !stroked) ? visioSingleEdges(outline) : undefined;
-			const area = add(outline, true, apart ? 0 : width);
-			area.setAttribute('fill-rule', rule);
-			if (edges !== undefined) {
-				area.setAttribute('stroke', 'none');
-				if (edges) add(edges, false, 0);
-			}
+				rule === 'evenodd' && (apart || !stroked) ? visioSolids()?.singleEdges(outline) : undefined;
+			add(outline, true, apart ? 0 : width, undefined, {
+				'fill-rule': rule,
+				...(edges !== undefined && { stroke: 'none' }),
+			});
+			if (edges) add(edges, false, 0);
 		}
 		if (!fill || apart) {
-			const line = add(d, false, width, undefined, blunt ? 'butt' : 'round');
-			if (dash) line.setAttribute('stroke-dasharray', dash);
-			const phase = path.getAttribute('stroke-dashoffset');
-			if (phase) line.setAttribute('stroke-dashoffset', phase);
-		}
-		if (blunt) {
-			// Widen each blunt end itself.
-			const ends = bluntLineEnds(d, width, cap === 'square' ? width / 2 : 0);
-			if (ends.squares) add(ends.squares, false, width, undefined, 'butt');
-			if (ends.edges) add(ends.edges, false, 0);
+			// Each blunt end is widened itself, those of dashes too.
+			const lines = visioSolids()?.glowLines(path, width, budget) ?? [{ d, width }];
+			for (const line of lines) add(line.d, false, line.width, undefined, line.look);
 		}
 		for (const arrow of arrows) {
 			const place = visioArrowPlacement(d, arrow.side, arrow.setback);
@@ -219,8 +208,9 @@ export function renderShapeEffects(
 	paths: readonly SVGPathElement[],
 	defs: SVGDefsElement,
 	world: VisioMatrix,
-	arrows: Arrows = new Map(),
-	budget?: EffectBudget,
+	arrows: Arrows,
+	budget: EffectBudget,
+	solid?: SolidRender,
 ): { glow?: Halo; geometryFilter?: SVGFilterElement } {
 	const { softEdges } = shape.style;
 	const glow = glowsWhole(shape) ? undefined : shape.style.glow;
@@ -235,21 +225,27 @@ export function renderShapeEffects(
 			sigma = GLOW.blur * size;
 		const filter = svgElement('filter');
 		filter.id = uniqueId('visio-glow');
-		bounds(filter, box, spread + sigma * 3 + reach);
 		append(filter, 'feGaussianBlur', { stdDeviation: sigma });
-		const outlines = (color: string) =>
-			glowOutlines(paths, (path) => arrows.get(path) ?? [], color, spread);
+		// The outlines as they lie in the plane that the glow is turned with.
+		const plane = solid && visioSolids()?.glowPlane(shape, solid, paths, arrows);
+		const own = plane ?? { paths, arrows };
+		const room = outlineBox(shape, own.paths);
+		const padded = padVisioBox(room, spread + sigma * 3 + reach);
+		bounds(filter, plane?.room(padded) ?? padded, 0);
+		const outlines = (color: string) => {
+			const lines = glowOutlines(own, color, spread, budget);
+			return plane?.turn(lines, budget) ?? lines;
+		};
 		const draw = (color: string) => {
 			const group = effectGroup('glow');
 			group.setAttribute('opacity', String(glow.opacity));
 			group.append(...outlines(color));
+			if (plane) group.setAttribute('transform', matrix(plane.matrix));
 			applyFilter(group, filter);
 			return note(group, { reach: FAINTEST * sigma * FILTER_UNITS, surrounds: paths });
 		};
-		const area = budget
-			? effectArea(budget, moveVisioBox(padVisioBox(box, reach), world), glow.size)
-			: 0;
-		if (outlines('#000000').length && (!budget || admitEffect(budget, { area }))) {
+		const area = effectArea(budget, moveVisioBox(padVisioBox(room, reach), world), glow.size);
+		if (outlines('#000000').length && admitEffect(budget, { area })) {
 			defs.append(filter);
 			result.glow = { draw, area };
 		}

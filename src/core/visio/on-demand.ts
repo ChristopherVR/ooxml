@@ -30,5 +30,7 @@ export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';
 export * as stencilEditor from './stencil-editor';
 export { convergingCells, solidParts } from './relief';
+export { dashedLine, glowLines } from './ui/glow-ends';
+export { glowPlane } from './ui/turned-glow';
 export { singleEdges } from './ui/single-edges';
 export { layPattern } from './pattern-in-3d';

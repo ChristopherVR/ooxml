@@ -6559,6 +6559,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `outlines-glow-native.test.ts` in `ooxml-ui`, with `outlines-native.vsdx`, recorded by
       `record-visio-outlines.ps1`; hostile outlines in `rounded-corners.test.ts` and `single-edges.test.ts`.
 
+- [x] **P3** The glow and the soft edges of Visio lines keep dashes, caps and arrowheads, on the page and in a PDF (before:
+      a glow was round at every dash and in a PDF ran on over the gaps, soft edges left arrowheads out there, and
+      arrowheads at a stray move-to row were missing), and the glow of a shape in 3-D lies in the plane of the shape.
+      Evidence: `line-glows-native.test.ts` in `ooxml-ui` (32 shapes; opacity on a grid of 0.06 in within 0.045 of
+      Visio 16's PNG on average, 0.05 for its tenths aside) with `line-glows-native.vsdx`, recorded by
+      `record-visio-line-glows.ps1`; `turned-glow.test.ts`, `pdf-blur-mask.test.ts` and `pdf-svg-effects.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared
