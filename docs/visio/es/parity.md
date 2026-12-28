@@ -101,8 +101,8 @@ posición horizontal conservada.
   y `User.msvReplaceClass = "visOrgChart"`, de modo que el tipo lo cambia el reemplazo del complemento de
   organigramas, no una fórmula, y el complemento no se ejecuta en una aplicación COM invisible
   (`Addons` lista Organization Chart, pero ningún comando para Subordinate o Delete es
-  accesible sin la interfaz). Nada de lo observado indica si Visio revierte un Manager Belt ni
-  qué hace con una forma pegada bajo un Position Belt, así que no se implementa ninguna de las dos cosas.
+  accesible sin la interfaz). En un organigrama creado por su propio asistente, ni un Manager Belt ni
+  un Position Belt cambian cuando se van o se pegan subordinados (visto el 2026-12-29), así que aquí tampoco cambia nada.
 
 ## Alineación de tabulaciones y el editor de Tabulaciones, revisado frente a Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -575,10 +575,7 @@ ajustes.
   el árbol se dispone con el nuevo id y la forma antigua se elimina al final, todo en
   un solo paso de deshacer. El id de forma de la posición cambia. Un compañero es siempre un Position Belt (el
   compañero de un asistente es un Assistant Belt) y un asistente nunca asciende a su jefe.
-- **No verificado.** Si Visio también convierte un Manager Belt de vuelta en Position Belt cuando se va su
-  último subordinado: su complemento de organigramas (ORGCHART.DLL) no se ejecuta bajo COM, así que la
-  regla no se puede observar con una revisión de archivo. Aquí no se revierte nada. Leído mediante COM en su lugar:
-  un Executive Belt soltado desde ORGCH_M.VSTX y pegado a un Position Belt mediante
+- **Leído mediante COM.** Un Executive Belt soltado desde ORGCH_M.VSTX y pegado a un Position Belt mediante
   `Shape.CellsSRC(7, row, 0)` conserva ambos nombres y registra el pegado como FromCell BeginX ToCell
   `Connections.Bottom.X` y FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
 - **Pegado.** Las líneas de dependencia ahora se pegan al Bottom (fila Connection 3) del jefe y al

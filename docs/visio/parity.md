@@ -504,8 +504,8 @@ horizontal position preserved.
   and `User.msvReplaceClass = "visOrgChart"`, so the type is switched by the org chart
   add-in's replace, not by a formula, and the add-in is not run by an invisible COM
   application (`Addons` lists Organization Chart, but no command to Subordinate or Delete is
-  reachable without the UI). Nothing observed shows whether Visio reverts a Manager Belt or
-  what it does for a shape glued under a Position Belt, so neither is implemented.
+  reachable without the UI). In a chart its own wizard built, neither a Manager Belt nor a
+  Position Belt changes when subordinates leave or are glued (seen on 2026-12-29), so nothing changes here.
 
 ## Tab stop alignment and the Tabs editor, checked against Visio 16, 2026-10-31
 
@@ -1024,10 +1024,7 @@ checks undo and redo. The Layout and Routing browser test saves and reopens the 
   the assistant's side that faces it, to the Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
   again as well. A position whose master is made of other parts, or that is protected against
   replacement, is refused with that reason and nothing changes.
-- **Not verified.** Whether Visio also turns a Manager Belt back into a Position Belt when its
-  last subordinate goes: its org chart add-in (ORGCHART.DLL) does not run under COM, so the
-  rule cannot be observed from a file check. Nothing reverts here. Read through COM instead:
-  an Executive Belt dropped from ORGCH_M.VSTX and glued to a Position Belt through
+- **Read through COM.** An Executive Belt dropped from ORGCH_M.VSTX and glued to a Position Belt through
   `Shape.CellsSRC(7, row, 0)` keeps both names and records the glue as FromCell BeginX ToCell
   `Connections.Bottom.X` and FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
 - **Seen in Visio (2026-12-29).** With the add-in running in a chart its wizard built, a Manager Belt

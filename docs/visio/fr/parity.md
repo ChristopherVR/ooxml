@@ -100,8 +100,8 @@ position horizontale conservée.
   et `User.msvReplaceClass = "visOrgChart"`, de sorte que le type est changé par le remplacement du complément
   d'organigramme, et non par une formule, et le complément n'est pas exécuté par une application COM
   invisible (`Addons` liste Organization Chart, mais aucune commande Subordinate ou Delete n'est
-  accessible sans l'interface). Rien de ce qui a été observé n'indique si Visio rétablit un Manager Belt ni
-  ce qu'il fait pour une forme collée sous un Position Belt ; ni l'un ni l'autre n'est donc implémenté.
+  accessible sans l'interface). Dans un organigramme créé par son propre assistant, ni un Manager Belt ni
+  un Position Belt ne change quand des subordonnés partent ou sont collés (vu le 2026-12-29) ; rien ne change donc ici.
 
 ## Alignement des taquets de tabulation et l'éditeur Tabulations, vérifié par rapport à Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -576,10 +576,7 @@ les paramètres.
   connexion), l'arbre est disposé avec le nouvel identifiant, et l'ancienne forme est supprimée en dernier, le tout dans
   une seule étape d'annulation. L'identifiant de forme de la position change. Un collègue est toujours un Position Belt (le
   collègue d'un assistant un Assistant Belt) et un assistant ne promeut jamais son responsable.
-- **Non vérifié.** Si Visio ramène aussi un Manager Belt en Position Belt lorsque son
-  dernier subordonné s'en va : son complément d'organigramme (ORGCHART.DLL) ne s'exécute pas sous COM, si bien que la
-  règle ne peut pas être observée par une vérification de fichier. Rien n'est rétabli ici. Lu par COM à la place :
-  un Executive Belt déposé depuis ORGCH_M.VSTX et collé à un Position Belt par
+- **Lu par COM.** Un Executive Belt déposé depuis ORGCH_M.VSTX et collé à un Position Belt par
   `Shape.CellsSRC(7, row, 0)` conserve les deux noms et enregistre la liaison comme FromCell BeginX ToCell
   `Connections.Bottom.X` et FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
 - **Liaison.** Les lignes hiérarchiques se collent désormais au Bottom (ligne Connection 3) du responsable et au

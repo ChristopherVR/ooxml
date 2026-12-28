@@ -92,8 +92,8 @@ Visio 16 通过 COM 重新打开了导出的图纸，OLE 对象完好无损，�
   和 `User.msvReplaceClass = "visOrgChart"`，因此类型是由组织结构图
   加载项的替换操作切换的，而不是由公式切换，且无界面的 COM
   应用程序不会运行该加载项（`Addons` 列出了 Organization Chart，但不借助界面就无法
-  触达 Subordinate 或 Delete 命令）。目前没有任何观察结果表明 Visio 是否会还原 Manager Belt，
-  也不知道它对粘合在 Position Belt 之下的形状会如何处理，因此两者都未实现。
+  触达 Subordinate 或 Delete 命令）。在 Visio 自己的向导生成的图表中，
+  下属离开或被粘合时，Manager Belt 和 Position Belt 都不会改变（2026-12-29 观察到），因此此处也不做更改。
 
 ## 制表位对齐与“制表位”编辑器，已对照 Visio 16 检查，2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -552,10 +552,7 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   点），树以新的 id 重新布局，旧形状最后删除，全部在
   一个撤销步骤中完成。该职位的形状 id 会改变。同事总是 Position Belt（助理的同事则是
   Assistant Belt），助理绝不会使其经理晋升。
-- **未验证。** 当最后一名下属离开时，Visio 是否也会把 Manager Belt 变回
-  Position Belt：它的组织结构图加载项（ORGCHART.DLL）无法在 COM 下运行，
-  因此无法通过文件检查观察该规则。此处不做任何还原。改为通过 COM 读取：
-  从 ORGCH_M.VSTX 放置的 Executive Belt 经
+- **通过 COM 读取。** 从 ORGCH_M.VSTX 放置的 Executive Belt 经
   `Shape.CellsSRC(7, row, 0)` 粘合到 Position Belt 后，两者名称保持不变，并将粘合记录为 FromCell BeginX ToCell
   `Connections.Bottom.X` 以及 FromCell EndX ToCell `Connections.Top.X`（ShapeRouteStyle 3）。
 - **粘合。** 汇报线现在粘合到经理的 Bottom（Connection 行 3）和

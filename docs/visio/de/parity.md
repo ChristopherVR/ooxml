@@ -104,9 +104,9 @@ horizontale Position erhalten blieb.
   und `User.msvReplaceClass = "visOrgChart"`; der Typ wird also durch das Ersetzen des
   Organigramm-Add-ins umgeschaltet, nicht durch eine Formel, und das Add-in wird von einer unsichtbaren
   COM-Anwendung nicht ausgeführt (`Addons` listet Organization Chart, aber ohne die Oberfläche ist kein
-  Befehl zum Untergeordneten oder zum Löschen erreichbar). Nichts Beobachtetes zeigt, ob Visio einen
-  Manager Belt zurücksetzt oder was es bei einem unter einem Position Belt verklebten Shape tut;
-  daher ist keines von beidem umgesetzt.
+  Befehl zum Untergeordneten oder zum Löschen erreichbar). In einem Diagramm, das der
+  Assistent von Visio gebaut hat, ändert sich weder ein Manager Belt noch ein Position Belt, wenn
+  Untergebene gehen oder verklebt werden (gesehen am 2026-12-29); daher ändert sich auch hier nichts.
 
 ## Tabulatorausrichtung und der Tabulatoren-Editor, geprüft gegen Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -636,10 +636,7 @@ prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing speic
   gelöscht, alles in einem Rückgängig-Schritt. Die Shape-ID der Position ändert sich. Ein Kollege ist
   immer ein Position Belt (der Kollege eines Assistenten ein Assistant Belt), und ein Assistent befördert
   seinen Vorgesetzten nie.
-- **Nicht geprüft.** Ob Visio einen Manager Belt auch wieder in einen Position Belt zurückverwandelt,
-  wenn sein letzter Untergebener geht: Sein Organigramm-Add-in (ORGCHART.DLL) läuft unter COM nicht, die
-  Regel lässt sich also nicht aus einer Dateiprüfung beobachten. Hier wird nichts zurückgesetzt.
-  Stattdessen über COM gelesen: Ein aus ORGCH_M.VSTX abgelegter Executive Belt, über
+- **Über COM gelesen.** Ein aus ORGCH_M.VSTX abgelegter Executive Belt, über
   `Shape.CellsSRC(7, row, 0)` an einen Position Belt geklebt, behält beide Namen und zeichnet die
   Klebung als FromCell BeginX ToCell `Connections.Bottom.X` und FromCell EndX ToCell
   `Connections.Top.X` auf (ShapeRouteStyle 3).
