@@ -42,5 +42,6 @@ assert.equal(stocks.status, 'ok');
 assert.equal(stocks.vector.items.length, 1);
 assert.equal(stocks.vector.items[0].paint.fill, 'none');
 assert.equal(stocks.vector.items[0].paint.stroke, '#ffffff');
-assert.deepEqual(stocks.vector.items[0].commands[0], { command: 'M', values: [5.5, 10.5] });
+// The declared frame, 100.01 by 99.92 pixels here, is stretched over the picture, as Visio does.
+assert.deepEqual(stocks.vector.items[0].commands[0], { command: 'M', values: [5, 10.01] });
 parentPort.postMessage({ passed: 7 });
