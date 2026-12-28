@@ -79,6 +79,10 @@ export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];
 	/** Native opaque two-stop interpolation; source stops remain unchanged. */
 	interpolation?: 'sigma-gamma22';
+	/** What a line gradient spans without the line's width, or a turned rectangular one, in inches. */
+	bounds?: readonly [x: number, y: number, width: number, height: number];
+	/** A line gradient that spans the outline alone, not the width of the line around it. */
+	inside?: boolean;
 }
 export interface VisioLinearGradient extends VisioGradientPaint {
 	type: 'linear';
@@ -87,10 +91,6 @@ export interface VisioLinearGradient extends VisioGradientPaint {
 	end: readonly [number, number];
 	/** Rotation in local y-up degrees around the normalized bounding-box center. */
 	boundingBoxAngle?: number;
-	/** With boundingBoxAngle: what a line gradient spans without the line's width, in local inches. */
-	bounds?: readonly [x: number, y: number, width: number, height: number];
-	/** A line gradient that spans the outline alone, not the width of the line around it. */
-	inside?: boolean;
 }
 export interface VisioRadialGradient extends VisioGradientPaint {
 	type: 'radial';
@@ -115,6 +115,8 @@ export interface VisioRegionGradient extends VisioGradientPaint {
 	/** Shape uses normalized y-up endpoints shared by every triangle; absent uses triangle bounds. */
 	coordinateSpace?: 'shape';
 	regions: VisioGradientRegion[];
+	/** How the bounds are turned in the shape, for one that is upright on the page. */
+	turn?: VisioMatrix;
 }
 export type VisioFillGradient = VisioLinearGradient | VisioRadialGradient | VisioRegionGradient;
 export interface VisioFillPattern extends VisioImage {

@@ -1,4 +1,9 @@
-import type { VisioGradientPaint, VisioFillGradient } from './model';
+import type {
+	VisioFillGradient,
+	VisioGradientPaint,
+	VisioRadialGradient,
+	VisioRegionGradient,
+} from './model';
 import { hexToRgbChannels } from '../color/color-primitives';
 import { sigmaGradientStops } from '../color/sigma-gradient-stops';
 import { VISIO_SIGMA_FACTORS } from './native-gradient-curve';
@@ -61,11 +66,11 @@ export function visioStrokeGradient(
 	/** The shape's size, for a gradient that does not say what it spans. */
 	size?: readonly [number, number],
 ): VisioFillGradient | undefined {
+	const margin = source?.inside ? 0 : lineWidth / 2;
+	if (source && source.type !== 'linear') return strokeArea(source, margin);
 	let gradient = source;
-	const margin = gradient?.type === 'linear' && gradient.inside ? 0 : lineWidth / 2;
-	const spanned =
-		gradient?.type === 'linear' ? (gradient.bounds ?? (size && [0, 0, ...size])) : undefined;
-	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && spanned) {
+	const spanned = gradient?.bounds ?? (size && [0, 0, ...size]);
+	if (gradient?.boundingBoxAngle !== undefined && spanned) {
 		const { boundingBoxAngle, bounds: _, ...physical } = gradient;
 		const [x, y, width, height] = spanned;
 		const [left, bottom] = [x! - margin, y! - margin];
@@ -80,7 +85,7 @@ export function visioStrokeGradient(
 			end: [endpoints.end[0] + left, endpoints.end[1] + bottom],
 		};
 	}
-	if (gradient?.type === 'linear' && gradient.boundingBoxAngle === undefined) {
+	if (gradient && gradient.boundingBoxAngle === undefined) {
 		// Native stroke paint spans the stroke's outer bounds, including its physical half-width.
 		const dx = gradient.end[0] - gradient.start[0],
 			dy = gradient.end[1] - gradient.start[1],
@@ -96,4 +101,34 @@ export function visioStrokeGradient(
 			};
 	}
 	return gradient;
+}
+
+/** A radial or rectangular gradient over what a line covers. */
+function strokeArea(
+	gradient: VisioRadialGradient | VisioRegionGradient,
+	margin: number,
+): VisioFillGradient {
+	if (!gradient.bounds) return gradient;
+	const [x, y, width, height] = gradient.bounds;
+	const area = [x - margin, y - margin, width + 2 * margin, height + 2 * margin] as const;
+	if (gradient.type === 'regions') return { ...gradient, bounds: area };
+	const { bounds: _, inside, ...paint } = gradient;
+	const [cx, cy] = paint.center;
+	const [across, up] = [area[2], area[3]];
+	const placed: VisioRadialGradient = {
+		...paint,
+		coordinateSpace: 'local',
+		center: [area[0] + cx * across, area[1] + cy * up],
+		radius: Math.hypot(Math.max(cx, 1 - cx) * across, Math.max(cy, 1 - cy) * up),
+	};
+	if (!inside) return placed;
+	// Beside a fill gradient the line ends where the gradient does.
+	const { interpolation: _i, ...clipped } = placed;
+	const stops = [...visioRenderedGradientStops(placed)];
+	const last = stops.pop()!;
+	const edge = Math.max(stops.at(-1)?.offset ?? 0, Math.min(last.offset, 1 - 1e-4));
+	return {
+		...clipped,
+		stops: [...stops, { ...last, offset: edge }, { ...last, offset: 1, opacity: 0 }],
+	};
 }

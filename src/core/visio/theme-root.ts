@@ -18,6 +18,8 @@ const LINE_PROPERTIES = [
 	'LineCap',
 	'LinePattern',
 	'LineColorTrans',
+	'LineGradientDir',
+	'LineGradientAngle',
 	'LineGradientEnabled',
 	'BeginArrow',
 	'EndArrow',
@@ -97,9 +99,10 @@ export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?:
 	if (colorRoot || integer(sheet.cells.get('QuickStyleEffectsMatrix')?.value) === 0)
 		cells = replaceThemed(cells, root.cells, SHADOW_PROPERTIES, report);
 	let sections = sheet.sections;
-	if (fillRoot) {
+	if (fillRoot || lineRoot) {
 		for (const [key, section] of sheet.sections) {
-			if (section.name !== 'FillGradient' || section.deleted) continue;
+			const shown = section.name === 'FillGradient' ? fillRoot : lineRoot;
+			if (!/^(?:Fill|Line)Gradient$/.test(section.name) || !shown || section.deleted) continue;
 			const source = root.sections.get(key);
 			if (!source || source.deleted) continue;
 			let rows = section.rows;

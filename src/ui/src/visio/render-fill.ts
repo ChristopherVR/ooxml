@@ -12,6 +12,7 @@ import {
 	visioStrokeGradient,
 } from 'ooxml-core/visio/ui';
 import { safeColor, svgElement, matrix, uniqueId } from './render-svg';
+import { setAttributes } from './render-effects';
 import type { RenderResources } from './render-resources';
 export function fillPaint(
 	style: Pick<VisioStyle, 'fill' | 'fillPattern' | 'fillGradient'>,
@@ -50,10 +51,21 @@ export function fillPaint(
 		const { stops, interpolation } = paint;
 		const pattern = svgElement('pattern');
 		pattern.id = uniqueId('visio-fill');
-		pattern.setAttribute('patternUnits', 'objectBoundingBox');
-		pattern.setAttribute('patternContentUnits', 'objectBoundingBox');
-		pattern.setAttribute('width', '1');
-		pattern.setAttribute('height', '1');
+		if (paint.bounds) {
+			// Over the width of a line, or upright in a turned shape: not over the box of the path.
+			const [x, y, width, height] = paint.bounds;
+			pattern.setAttribute('data-regions', '');
+			pattern.setAttribute('patternUnits', 'userSpaceOnUse');
+			setAttributes(pattern, { x, y, width, height });
+			pattern.setAttribute('viewBox', '0 0 1 1');
+			pattern.setAttribute('preserveAspectRatio', 'none');
+			if (paint.turn) pattern.setAttribute('patternTransform', matrix(paint.turn));
+		} else {
+			pattern.setAttribute('patternUnits', 'objectBoundingBox');
+			pattern.setAttribute('patternContentUnits', 'objectBoundingBox');
+			pattern.setAttribute('width', '1');
+			pattern.setAttribute('height', '1');
+		}
 		const shapeCoordinates = paint.coordinateSpace === 'shape';
 		for (const region of paint.regions) {
 			const path = svgElement('path');

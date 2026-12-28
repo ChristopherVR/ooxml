@@ -6382,6 +6382,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `record-visio-shadow-kinds.ps1` (the boxes of ten shadows within 0.05 inch); `src/core/visio/shadow.test.ts`,
       `src/core/visio/ui/effect-boxes.test.ts`.
 
+- [x] **P2** Visio line gradients of every direction (`LineGradientDir` 1 to 13), over the outline and the
+      width of the line, or cut off at the outline beside a fill gradient; rectangular fill gradients that
+      stay upright in a turned shape; and gradients short of stops in a drawing without a theme: white
+      without stops of its own, no line with one, neither fill nor line with none. The same in SVG and as
+      vectors in PDF. Evidence: `src/core/visio/gradient-kinds-native.test.ts` (the colors of 23 gradients
+      within 16 of 255) with `gradient-kinds-native.vsdx`, recorded from Visio 16 by
+      `record-visio-gradient-kinds.ps1`; `src/ui/src/visio/gradient-kinds-native.test.ts` (SVG and PDF).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

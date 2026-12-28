@@ -2297,16 +2297,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       a line, fill or text cell which a stencil shape has from a style of its own.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
-      (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). A line gradient
-      that is on without stops of its own is drawn in the line color, where
-      Visio paints it white in a drawing without a theme, and nothing when only one stop is left. The
+      (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). The
       inner shadow of a theme (`innerShdw`) is not read. A PDF made where there is no canvas leaves out
       inner shadows and the shadows of pictures.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
-      behaviour). A rectangular gradient that stays upright in a turned shape
-      (`FillGradientDir` 8 to 12 with `RotateGradientWithShape` 0) and a
-      theme line gradient with a direction are not drawn as gradients. Beside a fill gradient that
+      behaviour). A line gradient with a direction is recorded from cells of the shape
+      (`gradient-kinds-native.md`), not yet from a theme that has one. Beside a fill gradient that
       stays upright (`RotateGradientWithShape` 0), Visio shifts and wraps the colors of a line
       gradient, and here it turns with the shape. Beside any fill gradient, a line gradient that runs
       across a straight line has the color of its first stop in Visio and the whole blend here.

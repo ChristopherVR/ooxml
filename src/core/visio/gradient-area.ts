@@ -63,13 +63,14 @@ export function placeGradient(
 /** Whether the scene can hold the gradient: an outline can lie far outside its shape. */
 export function gradientFits(gradient: VisioFillGradient, pageScale: number): boolean {
 	const reach =
-		gradient.type === 'linear'
+		gradient.bounds ??
+		(gradient.type === 'linear'
 			? gradient.boundingBoxAngle === undefined
 				? [...gradient.start, ...gradient.end]
-				: (gradient.bounds ?? [])
+				: []
 			: gradient.type === 'radial' && gradient.coordinateSpace
 				? [...gradient.center, gradient.radius / 2, (gradient.radiusY ?? 0) / 2]
-				: [];
+				: []);
 	return reach.every((value) => Math.abs(value) * pageScale <= 20_000);
 }
 

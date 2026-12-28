@@ -28,14 +28,14 @@ export function assertVisioFillGradient(
 		(gradient.interpolation !== 'sigma-gamma22' || !canUseVisioSigmaInterpolation(gradient))
 	)
 		throw new Error('The scene has invalid native gradient interpolation.');
+	if (gradient.bounds) {
+		if (gradient.bounds.length !== 4) throw new Error('The scene has invalid gradient bounds.');
+		for (const [index, value] of gradient.bounds.entries())
+			finite(value, 'gradient bounds', index < 2 ? -20_000 : 0, 40_000);
+	}
 	if (gradient.type === 'linear') {
 		if (gradient.boundingBoxAngle !== undefined)
 			finite(gradient.boundingBoxAngle, 'gradient bounding-box angle', -360, 360);
-		if (gradient.bounds) {
-			if (gradient.bounds.length !== 4) throw new Error('The scene has invalid gradient bounds.');
-			for (const [index, value] of gradient.bounds.entries())
-				finite(value, 'gradient bounds', index < 2 ? -20_000 : 0, 40_000);
-		}
 		if (gradient.start.length !== 2 || gradient.end.length !== 2)
 			throw new Error('The scene has invalid gradient endpoints.');
 		for (const value of [...gradient.start, ...gradient.end])
@@ -62,6 +62,10 @@ export function assertVisioFillGradient(
 	} else {
 		if (gradient.coordinateSpace !== undefined && gradient.coordinateSpace !== 'shape')
 			throw new Error('The scene has invalid region gradient coordinates.');
+		if (gradient.turn) {
+			if (gradient.turn.length !== 6) throw new Error('The scene has invalid gradient bounds.');
+			for (const value of gradient.turn) finite(value, 'gradient turn', -20_000, 20_000);
+		}
 		const shapeCoordinates = gradient.coordinateSpace === 'shape';
 		if (
 			!Array.isArray(gradient.regions) ||

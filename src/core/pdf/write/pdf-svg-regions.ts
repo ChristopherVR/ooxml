@@ -70,24 +70,26 @@ function repetitions(start: number, size: number, low: number, span: number): nu
 	return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
 }
 
+/** Whether a pattern fills the box of a path once. */
+const coversBox = (pattern: Element): boolean =>
+	pattern.localName === 'pattern' &&
+	pattern.getAttribute('patternUnits') === 'objectBoundingBox' &&
+	pattern.getAttribute('patternContentUnits') === 'objectBoundingBox' &&
+	number(pattern.getAttribute('width')) === 1 &&
+	number(pattern.getAttribute('height')) === 1 &&
+	!['x', 'y', 'viewBox', 'href', 'xlink:href'].some((name) => pattern.hasAttribute(name));
+
 /** The regions of `pattern` for a path with `bounds`; `undefined` when it is another pattern. */
 export function regionPaint(
 	pattern: Element | undefined,
 	bounds: readonly [number, number, number, number] | undefined,
 	resolve: (id: string | undefined) => Element | undefined,
 ): RegionPaint | undefined {
-	if (
-		pattern?.localName !== 'pattern' ||
-		pattern.getAttribute('patternUnits') !== 'objectBoundingBox' ||
-		pattern.getAttribute('patternContentUnits') !== 'objectBoundingBox' ||
-		number(pattern.getAttribute('width')) !== 1 ||
-		number(pattern.getAttribute('height')) !== 1 ||
-		['x', 'y', 'viewBox', 'href', 'xlink:href'].some((name) => pattern.hasAttribute(name)) ||
-		!bounds
-	)
-		return undefined;
+	// Its own place in user space, once, over all that it paints.
+	const placed = pattern?.localName === 'pattern' && pattern.hasAttribute('data-regions');
+	if (!pattern || (!placed && !coversBox(pattern)) || !bounds) return undefined;
 	// SVG paints nothing with a bounding-box pattern on a shape without an area (a straight line).
-	if (!(bounds[2] > 0 && bounds[3] > 0))
+	if (!placed && !(bounds[2] > 0 && bounds[3] > 0))
 		return { regions: [], placements: [], opacity: 1, spreadApproximated: false };
 	const children = childElements(pattern);
 	if (!children.length || children.length > MAX_REGIONS) return undefined;
@@ -114,7 +116,12 @@ export function regionPaint(
 		regions.push({ points, paint });
 	}
 	// The tile lies on the bounding box and is then moved by the pattern's own transform.
-	const [x, y, width, height] = bounds;
+	const [x, y, width, height] = placed
+		? (['x', 'y', 'width', 'height'].map((side) => number(pattern.getAttribute(side))) as [
+				...typeof bounds,
+			])
+		: bounds;
+	if (!(width > 0 && height > 0)) return undefined;
 	const tile = [
 		...parseTransform(pattern.getAttribute('patternTransform')),
 		[width, 0, 0, height, x, y] as AffineMatrix,
@@ -123,17 +130,19 @@ export function regionPaint(
 	// Turned or resized tiles repeat in a way no Office gradient does.
 	const same = (value: number, length: number) =>
 		Math.abs(Math.abs(value) - length) <= length * 1e-6;
-	if (b !== 0 || c !== 0 || !same(a, width) || !same(d, height)) return undefined;
-	const placements = repetitions(f, d, y, height).flatMap((row) =>
-		repetitions(e, a, x, width).map((column): AffineMatrix => [
-			a,
-			0,
-			0,
-			d,
-			e + column * width,
-			f + row * height,
-		]),
-	);
+	if (!placed && (b !== 0 || c !== 0 || !same(a, width) || !same(d, height))) return undefined;
+	const placements = placed
+		? [tile]
+		: repetitions(f, d, y, height).flatMap((row) =>
+				repetitions(e, a, x, width).map((column): AffineMatrix => [
+					a,
+					0,
+					0,
+					d,
+					e + column * width,
+					f + row * height,
+				]),
+			);
 	const opacities = regions.flatMap(({ paint }) => paint.shading.stops.map((stop) => stop.a ?? 1));
 	if (!opacities.length) opacities.push(1);
 	return {
@@ -176,9 +185,9 @@ function paintRegions(
 	bleed: number,
 	options?: PdfPathPaintOptions,
 ): void {
-	const [a, , , d, e, f] = placement;
+	const [a, b, c, d, e, f] = placement;
 	for (const { points, paint } of regions) {
-		const corners = points.map(([x, y]): Point => [a * x + e, d * y + f]);
+		const corners = points.map(([x, y]): Point => [a * x + c * y + e, b * x + d * y + f]);
 		const outline = opacity === undefined ? corners : grown(corners, bleed);
 		page.save();
 		for (const operator of pathOperators([
@@ -254,7 +263,8 @@ export function regionStroke(
 	if (!placement) return undefined;
 	return () => {
 		const tile = new PdfVectorPage(1, 1);
-		const size = Math.sqrt(Math.abs(placement[0] * placement[3]));
+		const [a, b, c, d] = placement;
+		const size = Math.sqrt(Math.abs(a * d - b * c));
 		paintRegions(tile, paint, IDENTITY_AFFINE, regionBleed(page) / size, options);
 		page.strokePattern(tile, [placement]);
 	};
