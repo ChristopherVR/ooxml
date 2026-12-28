@@ -2251,6 +2251,17 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 ### File format and model
 
+- [ ] **P2** Large drawings open to read, with limits Visio does not have (measured in Chromium on
+      2026-12-28 with generated pages). A drawing whose pages hold more than 100,000 ShapeSheet cells,
+      such as a page of 10,000 rectangles, opens read-only, because edits keep a budget of 480 MiB
+      (`edit-worker.ts`). A page draws at most 60,000 groups and paths, 30,000 plain shapes
+      (`render-svg.ts`), and lays out a limited amount of text (labels are missing from a page of 15,000
+      labelled shapes); the status bar says what is left out. SVG export and print refuse a
+      page whose SVG could pass 16 MB, already one of 2,000 formatted and labelled rectangles
+      (`export-svg.ts`). A page of 28,000 labelled shapes takes up to 20 seconds to open and about four to zoom,
+      on the main thread. Firefox and Safari report no heap limit, so they stop at about 10,000
+      shapes.
+
 - [ ] **P1** Formulas that still stop an edit. A move or resize of an ordinary page shape replaces
       the formula of its pin or size as Visio does, stencil drawings with many instances no longer
       exhaust the master proof, and fill and line edits pass container and list lookups that name

@@ -63,7 +63,7 @@ The full edit catalogue, limits and module map are in the [area overview](https:
 
 ### Limits
 
-Every read and edit has a ten-second cooperative deadline and one memory budget, `maxXmlHeapBytes`, which by default follows the host's heap (480 MiB where the runtime reports none). Pass `limits` to tighten it:
+Every read and edit has a ten-second cooperative deadline and one memory budget, `maxXmlHeapBytes`, which by default follows the host's heap (480 MiB where the runtime reports none, as in a web worker). Pass `limits` to tighten it:
 
 ```js
 import { parseVsdx, VisioPackageError } from 'visio-core';
