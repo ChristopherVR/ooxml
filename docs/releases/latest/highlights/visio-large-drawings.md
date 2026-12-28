@@ -10,6 +10,6 @@ rectangles was on screen in about seven seconds on our test computer, one of 28,
 Browsers that do not tell a page how much memory it has, such as Firefox and Safari, still stop at
 about 10,000 shapes.
 
-Such large drawings open to read, not to edit. A page shows up to about 30,000 plain shapes, and
-labels past the layout limit are left out; the status bar now says so for as long as that page is on
-screen.
+Most drawings this large open to read, not to edit. A page shows up to about 30,000 plain shapes,
+and only as many labels as the layout limit allows: some are already missing from a page of 8,000
+labelled shapes. The status bar now says so for as long as that page is on screen.
