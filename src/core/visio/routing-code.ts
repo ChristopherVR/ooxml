@@ -1,4 +1,5 @@
 import type { VisioEdit } from './edit-commands';
+import { stencilTemplate } from './edit-stencil-connector';
 import { loadOnDemand } from './load-on-demand';
 import { attribute } from './sheet';
 
@@ -11,11 +12,24 @@ let code: Awaited<ReturnType<typeof loadOnDemand>> | undefined;
 const WITHOUT_LINES =
 	/^(create-(rectangle|ellipse|text-box)|(move|resize|rotate|flip|delete|reorder)-shape|(format|replace)-.+|set-shape-.+)$/;
 
+const beginsLine = (part: Element): boolean =>
+	Array.from(part.getElementsByTagName('Cell')).some((cell) => attribute(cell, 'N') === 'BeginX');
+
+/**
+ * Whether a page has a line. An instance stores no BeginX that equals the one of its master, so its
+ * registered master is asked too; one without a registered master, such as a group's member, may be
+ * a line.
+ */
 const hasLine = (root: Element): boolean =>
 	root.getElementsByTagName('Connect').length > 0 ||
-	Array.from(root.getElementsByTagName('Cell')).some((cell) => attribute(cell, 'N') === 'BeginX');
+	beginsLine(root) ||
+	Array.from(root.getElementsByTagName('Shape')).some((shape) => {
+		if (!shape.hasAttribute('Master')) return false;
+		const master = stencilTemplate(shape);
+		return !master || beginsLine(master);
+	});
 
-/** Load the routing code when the edit of these pages may lay a connector out. */
+/** Load the routing code when the edit of these pages, whose masters are registered, may lay a connector out. */
 export async function prepareRouting(
 	roots: Iterable<Element>,
 	commands: readonly VisioEdit[],
