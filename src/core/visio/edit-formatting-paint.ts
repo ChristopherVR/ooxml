@@ -64,7 +64,7 @@ export function shapeFormattingWrites(edit: VisioShapeFormatEdit): FormattingWri
 			edit.lineColorTheme ? visioThemeColorFormula(edit.lineColorTheme) : rgb(edit.lineColor),
 		);
 		add('LineColorTrans', 0, 'LineStyle');
-		add('LineGradientEnabled', 0, 'LineStyle');
+		add('LineGradientEnabled', 0, 'FillStyle');
 	}
 	if (edit.linePattern !== undefined) add('LinePattern', edit.linePattern, 'LineStyle');
 	if (edit.lineTransparency !== undefined) {

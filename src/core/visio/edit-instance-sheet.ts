@@ -3,6 +3,7 @@ import { executableCellFormula } from './cell-formula';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
+import { replacedByStyle } from './style-inheritance';
 
 /** One effective ShapeSheet cell of a stencil instance: the master's, and the local override if any. */
 export interface InstanceCell {
@@ -39,6 +40,21 @@ function unique(items: readonly Element[], key: (node: Element) => string, what:
 		result.set(id, item);
 	}
 	return result;
+}
+/** The cells and sections of the master that the instance takes, its own styles considered. */
+function inheritedParts(instance: Element, template: Element, name: 'Cell' | 'Section') {
+	const replaced = replacedByStyle((category) => instance.hasAttribute(category));
+	const all = children(template, name);
+	if (!replaced) return all;
+	const gone = name === 'Cell' ? replaced.cell : replaced.section;
+	return all.filter((node) => !gone(attribute(node, 'N') ?? ''));
+}
+/** Take out of a copy of the master what the instance's own styles replace. */
+export function dropReplacedParts(instance: Element, copy: Element): void {
+	for (const name of ['Cell', 'Section'] as const) {
+		const kept = new Set(inheritedParts(instance, copy, name));
+		for (const node of children(copy, name)) if (!kept.has(node)) copy.removeChild(node);
+	}
 }
 const cellMap = (parent: Element) =>
 	unique(children(parent, 'Cell'), (cell) => attribute(cell, 'N') ?? '', 'cell');
@@ -86,7 +102,11 @@ export function instanceSheet(
 		fail('UNSUPPORTED_INSTANCE_EDIT', 'The master of this stencil shape inherits another master.');
 	const cells: InstanceCell[] = [];
 	const localCells = cellMap(instance);
-	const masterCells = cellMap(template);
+	const masterCells = unique(
+		inheritedParts(instance, template, 'Cell'),
+		(cell) => attribute(cell, 'N') ?? '',
+		'cell',
+	);
 	for (const name of new Set([...masterCells.keys(), ...localCells.keys()])) {
 		const local = localCells.get(name),
 			inherited = masterCells.get(name);
@@ -98,9 +118,8 @@ export function instanceSheet(
 			...(inherited ? { inherited } : {}),
 		});
 	}
-	const sections = (shape: Element) => unique(children(shape, 'Section'), sectionKey, 'section');
-	const localSections = sections(instance),
-		masterSections = sections(template);
+	const localSections = unique(children(instance, 'Section'), sectionKey, 'section'),
+		masterSections = unique(inheritedParts(instance, template, 'Section'), sectionKey, 'section');
 	for (const key of new Set([...masterSections.keys(), ...localSections.keys()])) {
 		const localSection = localSections.get(key),
 			masterSection = masterSections.get(key);

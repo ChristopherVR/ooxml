@@ -245,11 +245,13 @@ describe('effective plain-text edit protection', () => {
 		await expect(editVsdx(bytes, [replace])).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
 	});
 	it('resolves explicit style ancestry conservatively for existing plain replacement', async () => {
-		const document = `<StyleSheets><StyleSheet ID="3" TextStyle="4"/><StyleSheet ID="4">${cell('LockTextEdit', 1)}</StyleSheet></StyleSheets>`;
-		const bytes = await source(
-			document,
-			`<Shapes>${shape('1', '<Text>Old</Text>', 'TextStyle="3"')}</Shapes>`,
-		);
-		await expect(editVsdx(bytes, [replace])).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
+		const document = `<StyleSheets><StyleSheet ID="3" FillStyle="4" TextStyle="4"/><StyleSheet ID="4">${cell('LockTextEdit', 1)}</StyleSheet></StyleSheets>`;
+		const styled = (style: string) =>
+			source(document, `<Shapes>${shape('1', '<Text>Old</Text>', style)}</Shapes>`);
+		await expect(editVsdx(await styled('FillStyle="3"'), [replace])).rejects.toMatchObject({
+			code: 'EDIT_PROTECTED_CELL',
+		});
+		// Visio 16 takes no lock from a text or a line style, LockTextEdit included.
+		await expect(editVsdx(await styled('TextStyle="3"'), [replace])).resolves.toBeDefined();
 	});
 });

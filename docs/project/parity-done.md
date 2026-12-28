@@ -5621,6 +5621,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P2** The line, fill or text style of a Visio instance goes before the cells of its master, as in
+      Visio 16, for all 244 cells a style can hold (`style-inheritance.ts`,
+      `instance-style-native.test.ts`), the `DisplayMode` of a group included. Formatting, locks, line
+      gradients and Add to Stencil follow the same order (`edit-instance-style.test.ts`).
+
 - [x] **P1** Beveled shapes keep their fill, and groups turned in 3-D are drawn as one scene. The face
       of a bevel no longer goes black in Chromium, the 12 profiles and the light's direction
       follow Visio 16, members of a turned group share the group's camera, and depth and

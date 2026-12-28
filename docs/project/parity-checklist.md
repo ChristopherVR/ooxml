@@ -2293,14 +2293,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       move leaves in place keeps its formula, where `SetCenter` drops it; and a cache kept with
       `FORMULA_STALE` stays out of date until Visio recalculates. A cell that only the master
       defines is read as an input (`edit-recalculate-inherited.ts`), but one the edit changes, or
-      whose master formula names another sheet, still refuses the edit.
+      whose master formula names another sheet, still refuses the edit. So does a formula that reads
+      a line, fill or text cell which a stencil shape has from a style of its own.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
       (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
       casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
       of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
-      inner shadows are left out. A group that takes another `DisplayMode` than 2 from
-      a style is drawn as if it had 2: its own geometry and text in front of its members. A line gradient that is on without stops of its own is drawn in the line color, where
+      inner shadows are left out. A line gradient that is on without stops of its own is drawn in the line color, where
       Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
       a PDF, a blurred member shadow inside a group's shadow has a hard edge, and the blurred shadow of
       a hatch is even.

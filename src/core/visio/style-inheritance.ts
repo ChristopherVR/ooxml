@@ -49,27 +49,30 @@ const OTHER_CELLS = new RegExp(
 );
 
 /**
- * What an instance takes from its master. A style set on the instance itself replaces all the master
- * saves in that category, whatever the style of the master; the rest still comes from the master.
+ * What of its master an instance does not take. A style set on the instance itself replaces all the
+ * master saves in that category, whatever the style of the master.
  */
+export function replacedByStyle(has: (category: StyleCategory) => boolean) {
+	const own = STYLE_CATEGORIES.filter(has);
+	return (
+		own.length > 0 && {
+			cell: (name: string) => own.some((category) => STYLE_CELLS[category].test(name)),
+			section: (name: string) => own.some((category) => STYLE_SECTIONS[category].includes(name)),
+		}
+	);
+}
+
+/** What an instance takes from its master, with the styles set on the instance (`replacedByStyle`). */
 export function masterSheet(
 	master: Sheet,
 	attributes: ReadonlyMap<string, string>,
 	styles: ReadonlyMap<string, StyleRecord>,
 ): Sheet {
-	const own = STYLE_CATEGORIES.filter((category) => styles.has(attributes.get(category) ?? ''));
-	if (!own.length) return master;
+	const replaced = replacedByStyle((category) => styles.has(attributes.get(category) ?? ''));
+	if (!replaced) return master;
 	return {
-		cells: new Map(
-			[...master.cells].filter(
-				([name]) => !own.some((category) => STYLE_CELLS[category].test(name)),
-			),
-		),
-		sections: new Map(
-			[...master.sections].filter(
-				([, { name }]) => !own.some((category) => STYLE_SECTIONS[category].includes(name)),
-			),
-		),
+		cells: new Map([...master.cells].filter(([name]) => !replaced.cell(name))),
+		sections: new Map([...master.sections].filter(([, { name }]) => !replaced.section(name))),
 	};
 }
 

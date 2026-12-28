@@ -27,7 +27,8 @@ export async function assertNonGradientPaint(
 		if (paint === 'Fill' && value !== undefined && value >= 25)
 			fail('UNSUPPORTED_FORMAT_EDIT', 'Classic gradient and custom fill edits are unsupported.');
 	}
-	const enabled = effectiveShapeCell(shape, document, `${paint}GradientEnabled`, category);
+	// Visio takes the gradient of the line from the fill style too (`instance-style-native.md`).
+	const enabled = effectiveShapeCell(shape, document, `${paint}GradientEnabled`, 'FillStyle');
 	if (!enabled) return;
 	if (attribute(enabled, 'V') !== 'Themed') {
 		if (scalar(enabled) === 0) return;

@@ -184,7 +184,7 @@ export async function quickStyleWrites(
 	add('LineColorTrans', 0, 'LineStyle');
 	if (!themed) {
 		add('FillGradientEnabled', 0, 'FillStyle');
-		add('LineGradientEnabled', 0, 'LineStyle');
+		add('LineGradientEnabled', 0, 'FillStyle');
 	}
 	paint('FillForegnd', 'FillStyle', fallback.fill);
 	paint('LineColor', 'LineStyle', fallback.line);

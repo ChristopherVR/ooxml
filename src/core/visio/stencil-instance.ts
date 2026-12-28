@@ -1,5 +1,5 @@
 import { assertInstanceClipboardScope } from './edit-instance-clipboard';
-import { instanceSheet, rowKey, sectionKey } from './edit-instance-sheet';
+import { dropReplacedParts, instanceSheet, rowKey, sectionKey } from './edit-instance-sheet';
 import { groupScope, isGroupInstance, singleScope } from './edit-instance-scope';
 import type { MasterTemplate } from './edit-text-instance';
 import { remapSheetIds, unquotedVisioFormula } from './formula-source';
@@ -100,6 +100,7 @@ export async function standaloneInstance(
 			const formula = attribute(node, 'F');
 			if (formula) node.setAttribute('F', remapSheetIds(formula, mapping));
 		}
+		dropReplacedParts(sheet.instance, copy);
 		overlay(copy, sheet.instance, check);
 		for (const key of [
 			'Master',

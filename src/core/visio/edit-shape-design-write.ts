@@ -26,8 +26,6 @@ import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 
-const CATEGORIES = ['LineStyle', 'FillStyle', 'TextStyle'] as const;
-
 /** The master shape behind the target; a group of a many-shape master has none of its own. */
 async function masterShape(
 	template: MasterTemplate,
@@ -78,11 +76,14 @@ export async function applyShapeProtection(
 		const name = VISIO_LOCK_CELLS[lock];
 		const local = named(target.node, name);
 		let inherited = named(base, name);
+		// Visio takes locks from the fill style alone: that of the shape, else that of its master.
 		if (!local && !inherited)
-			for (const category of CATEGORIES) {
-				const style = effectiveShapeCell(target.node, document, name, category);
-				if (style && (!inherited || isSet(style, name))) inherited = style;
-			}
+			inherited = effectiveShapeCell(
+				base && !target.node.hasAttribute('FillStyle') ? base : target.node,
+				document,
+				name,
+				'FillStyle',
+			);
 		const cell: InstanceCell = {
 			names: [name.toLowerCase()],
 			name,

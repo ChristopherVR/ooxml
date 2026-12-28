@@ -1,5 +1,10 @@
 import { isGroupInstance } from './edit-instance-scope';
-import { instanceSheet, instanceTarget, writeInstanceCell } from './edit-instance-sheet';
+import {
+	dropReplacedParts,
+	instanceSheet,
+	instanceTarget,
+	writeInstanceCell,
+} from './edit-instance-sheet';
 import type { InstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
 import type { VisioPackage } from './package';
@@ -144,6 +149,7 @@ function formattingView(
 	const view = target.template.cloneNode(true) as Element;
 	// The planners judge one sheet: the sub-shapes are formatted as members of their own.
 	for (const container of children(view, 'Shapes')) view.removeChild(container);
+	dropReplacedParts(target.instance, view);
 	for (const name of ['ID', 'LineStyle', 'FillStyle', 'TextStyle', 'Type']) {
 		const value = attribute(target.instance, name);
 		if (value !== undefined) view.setAttribute(name, value);

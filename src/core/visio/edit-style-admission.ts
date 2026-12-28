@@ -92,7 +92,6 @@ function formattingStyles(
 		const style = styles.get(id);
 		if (!style) fail('EDIT_PROTECTED_CELL', 'Formatting style ancestry cannot be resolved.');
 		// A disabled style contributes no cells; Visio looks through it to the one it is based on.
-		// Protection still uses all categories, matching geometry admission.
 		if (!gate || categoryEnabled(style, category)) result.push(style);
 		const parent = attribute(style, category);
 		id = parent !== id ? parent : undefined;
@@ -204,10 +203,9 @@ export function assertShapeLocks(
 		if (locks.includes(attribute(cell, 'N') ?? '')) inheritedShape.removeChild(cell);
 	for (const lock of locks)
 		for (const [target, category] of [
-			[shape, 'LineStyle'],
-			[inheritedShape, 'LineStyle'],
+			// Visio takes locks from the fill style alone (`instance-style-native.md`).
+			[shape, 'FillStyle'],
 			[inheritedShape, 'FillStyle'],
-			[inheritedShape, 'TextStyle'],
 		] as const) {
 			const cell = effectiveShapeCell(target, document, lock, category);
 			if (!cell) continue;
