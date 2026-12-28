@@ -49,6 +49,8 @@ export interface VisioFormulaWriter {
 
 /** SETATREF may name a cell that redirects in turn. Real chains are one or two long. */
 const MAX_REDIRECTS = 8;
+/** Cells one new value may be worked out for: calls that branch at each step of a chain multiply. */
+const MAX_RESOLVED = 256;
 const UNITS: Readonly<Record<string, string | null>> = { length: 'IN', angle: 'RAD', scalar: null };
 const refuse = (message: string): never => fail('EDIT_PROTECTED_CELL', message);
 /** Another shape may lend a value cell; writing its transform would move it past its own rules. */
@@ -104,7 +106,21 @@ export function visioFormulaWriter(
 				);
 			}
 		};
+		/** A cell that several calls name takes the same value the same way. */
+		const known = new Map<string, Outcome>();
 		const write = (id: string, given: VisioFormulaValue, depth: number): Outcome => {
+			const request = `${given.value} ${given.unit} ${id}`;
+			let outcome = known.get(request);
+			if (!outcome) {
+				check();
+				if (known.size >= MAX_RESOLVED)
+					return refuse(`${name} redirects its value to too many cells.`);
+				outcome = place(id, given, depth);
+				known.set(request, outcome);
+			}
+			return outcome;
+		};
+		const place = (id: string, given: VisioFormulaValue, depth: number): Outcome => {
 			const item = graph.get(id);
 			const node = item?.node;
 			if (!item || !node || node.hasAttribute('E') || attribute(node, 'U') === 'STR')
