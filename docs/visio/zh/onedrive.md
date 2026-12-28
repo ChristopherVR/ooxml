@@ -31,7 +31,7 @@ const oneDrive = createOneDriveFileProvider({
 - 可取消的 `file-command` 事件仍会先行触发（`open`、`save`）；取消 `open` 会使当前图纸保持不变。图纸打开后，后台视图随即关闭。
 - 导出诊断与任何其他保存一样进行报告。旧版 `.vsd` 不是云端编辑的目标。
 
-演示默认提供一个 OneDrive 位置，通过仅用于演示的对话框登录（输入客户端 ID，或将 Graph Explorer 令牌粘贴到**访问令牌**中）。该对话框属于演示配置，而非产品界面；请参阅 `demos/onedrive`。若要跳过该对话框，请在 `demos/visio/.env.local` 中设置 `VITE_ONEDRIVE_CLIENT_ID`（以及可选的 `VITE_ONEDRIVE_AUTHORITY`），在 `viewers/visio` 中运行 `bun run dev`，并将其打印出的地址（末尾带斜杠）注册为单页应用的重定向 URI。
+演示默认提供一个 OneDrive 位置，通过仅用于演示的对话框登录（输入客户端 ID，或在 **Quick personal test with an access token** 下使用 Graph Explorer 令牌）。该对话框属于演示配置，而非产品界面；请参阅 `demos/onedrive`。若要跳过该对话框，请在 `demos/visio/.env.local` 中设置 `VITE_ONEDRIVE_CLIENT_ID`（以及可选的 `VITE_ONEDRIVE_AUTHORITY`），在 `viewers/visio` 中运行 `bun run dev`，并将其打印出的地址（末尾带斜杠）注册为单页应用的重定向 URI。
 
 ## 账户 > 已连接的服务 {#account-connected-services}
 

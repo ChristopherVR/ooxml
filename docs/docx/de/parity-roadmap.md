@@ -79,20 +79,9 @@ vorhandene Kanten an. Freihändiges **Tabelle zeichnen** und der **Radierer** si
 werden beim Einfügen zwischengespeichert. Siehe `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts` und die Kerntests zur Tabellenbearbeitung.
 
-Drucklayout und PDF wenden die AutoAnpassen-Regeln von Word auf ausdrückliche Twip-Breiten bei
-führenden und nachgestellten Lücken in gewöhnlichen Zeilen an. Eine linksbündige automatische Tabelle
-im Kompatibilitätsmodus 15 kann den zusätzlichen Platz eines negativen Einzugs nutzen. Prozentuale und
-implizite Lückenbreiten, Zellenabstand und widersprüchliche Breiten verbundener Zellen brauchen noch Arbeit.
+Seitenlayout und PDF verwenden die AutoAnpassen-Regeln von Word für führende und nachgestellte Lücken (Twips, Prozentwerte und Lücken ohne Breite), für verbundene Zellen, deren bevorzugte Breite von der ihrer Spalten abweicht, und für prozentuale Spalten neben anderen. Eine linksbündige automatische Tabelle im Kompatibilitätsmodus 15 kann den zusätzlichen Platz eines negativen Einzugs nutzen. Automatische und prozentuale Spalten einer in eine feste Tabelle verschachtelten Tabelle brauchen noch Arbeit. Der Zellenabstand (`w:tblCellSpacing`) wird so bemessen und gezeichnet, wie Word ihn speichert und exportiert, und lässt sich in den Tabelleneigenschaften festlegen.
 
-Zwischenablagebefehle in der Symbolleiste und im Kontextmenü behalten
-unterstützte HTML-Formatierungen und Tabellen im Textkörper und in den Textbereichen (`formatted-clipboard.spec.ts`);
-Browser-APIs, die nur Klartext liefern, funktionieren weiterhin. Externes HTML garantiert nicht die Erhaltung
-nicht unterstützter OOXML-Eigenschaften oder -Objekte.
-Nach dem Einfügen aus Word stellt Strg und dann K, M oder T die ursprüngliche Formatierung wieder her,
-führt die Formatierung zusammen oder behält nur den Text. Inhalte einfügen kann auch RTF verwenden.
-Word 16 hat Browserbeispiele mit den gewählten Absatzformatvorlagen, einer Fußnote und einem
-eingebetteten Bild wieder geöffnet (`word-paste.spec.ts`). Feldergebnisse können weiterhin
-eingeebnet werden, und manche Zielformatierungen weichen von Word ab.
+Zwischenablagebefehle in der Symbolleiste und im Kontextmenü behalten unterstützte HTML-Formatierungen und Tabellen im Textkörper und in den Textbereichen (`formatted-clipboard.spec.ts`); Browser-APIs, die nur Klartext liefern, funktionieren weiterhin. Externes HTML garantiert nicht die Erhaltung nicht unterstützter OOXML-Eigenschaften oder -Objekte. Eine eingefügte Tabelle behält Rahmen, Spaltenbreiten, Zeilenhöhen, Zellenränder, Abstand, Schattierung und Ausrichtung, aus diesem Editor, aus Word, von einer Webseite oder aus einer Tabellenkalkulation; ein Muster wird zu einer einfarbigen Fläche, und eine schwebende Position wird nicht übernommen. Nach dem Einfügen aus Word stellt Strg und dann K, M oder T die ursprüngliche Formatierung wieder her, führt die Formatierung zusammen oder behält nur den Text. Inhalte einfügen kann auch RTF verwenden. Word 16 hat Browserbeispiele mit den gewählten Absatzformatvorlagen, einer Fußnote und einem eingebetteten Bild wieder geöffnet (`word-paste.spec.ts`). Ein ganzes Word-Feld bleibt ein Feld; Felder, die Dateien abrufen oder Befehle ausführen, Formularfelder und von der Auswahl angeschnittene Felder fügen ihr Ergebnis ein. Ein innerhalb des geöffneten Dokuments kopiertes oder gezogenes INCLUDETEXT-, USERNAME-, MACROBUTTON- oder EMBED-Feld bleibt dort ein Feld; zwischen Textkörper und Kopfzeile, Fußzeile oder Notiz hinterlässt es sein Ergebnis als Text. Formatierung zusammenführen folgt der Beschreibung von Microsoft: Hervorhebungen auf einem Teil des Textes bleiben, und die Formatierung vor der Einfügemarke wird übernommen. In einem Dokument kopierter Text bringt seine Notizen, Kommentare, Textmarken, Formatvorlagen, Listen und Zeichnungen in ein anderes mit, auch in einem anderen Browsertab (`copied-notes.spec.ts`, `copied-between-windows.spec.ts` und [Text in ein anderes Dokument kopieren](/de/editing#copy-text-to-another-document) zu den Grenzen). Auch Kopf- und Fußzeilen und Notizen übernehmen Formatvorlagen und Bilder; die Notizen aus Words eigenem HTML bleiben dort Text, und die von in diesem Editor kopiertem Text entfallen, wie in Word. Inhalte einfügen bietet ein kopiertes PNG- oder SVG-Bild an. Bilder, die Word nur über einen lokalen Pfad referenziert, können nicht wiederhergestellt werden.
 
 ## Nächste Umsetzungsprioritäten
 

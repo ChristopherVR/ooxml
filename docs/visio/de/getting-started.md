@@ -2,8 +2,8 @@
 
 Öffnen Sie ein Diagramm lokal, verstehen Sie die aktuellen Grenzen und binden Sie denselben Viewer in Ihre Anwendung ein.
 
-::: warning Erste Viewer-Unterstützung, keine Visio-Zertifizierung
-Dies ist eine öffentliche Beta. Werten Sie ein erfolgreich geöffnetes Dokument nicht als Beleg dafür, dass jede Form, jede Formel oder jedes Formatmerkmal originalgetreu dargestellt wird. Siehe das [Funktionsverzeichnis](/de/parity).
+::: warning Stabile API, keine Parität mit Microsoft Visio
+Visio ist gemäß der [Stabilitätsrichtlinie](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md) stabil, mit einer [Erhaltungsgarantie](/preservation), aber nicht mit Parität zu Microsoft Visio. Werten Sie ein erfolgreich geöffnetes Dokument nicht als Beleg dafür, dass jede Form, jede Formel oder jedes Formatmerkmal originalgetreu dargestellt wird. Siehe das [Funktionsverzeichnis](/de/parity).
 :::
 
 ## Das lokale Playground ausprobieren {#try-the-local-playground}
@@ -13,7 +13,7 @@ Dies ist eine öffentliche Beta. Werten Sie ein erfolgreich geöffnetes Dokument
 3. Wechseln Sie die Seiten, passen Sie den Zoom an, lassen Sie die Seite einpassen und wählen Sie eine Form aus.
 4. Lesen Sie die Kompatibilitätshinweise. Vergleichen Sie wichtige Dateien mit ihrer Darstellung in Microsoft Visio.
 
-Es wird kein Dokument hochgeladen. Die Steuerelemente unterstützen Suche, Anzeigeebenen, experimentelle Nur-Text-Bearbeitung, begrenztes Rückgängig/Wiederholen, SVG-Export und ausdrückliche Downloads von VSDX-Kopien. Datei > Drucken zeigt eine Vorschau und druckt die aktuelle Seite als ein Blatt, ohne Visios Druckkacheln und gespeicherte Druckereinstellungen. Druck-Snapshots sind nur eine API-Vorbereitung. Datei > Exportieren kann ein PDF aus Bildseiten erzeugen, aber vektorbasiertes oder textauswählbares PDF, allgemeines Zeichnen und die meisten Funktionen des älteren binären `.vsd`-Formats liegen außerhalb dieses Builds.
+Es wird kein Dokument hochgeladen. Die Steuerelemente unterstützen Suche, Anzeigeebenen, quellbasierte Nur-Text- und Geometriebearbeitung, die Formen-Zwischenablage, begrenztes Rückgängig/Wiederholen, SVG-Export und ausdrückliche Downloads von VSDX-Kopien. Datei > Drucken zeigt eine Vorschau und druckt die aktuelle Seite als ein Blatt, ohne Visios Druckkacheln und gespeicherte Druckereinstellungen. Datei > Exportieren kann ein PDF aus Bildseiten erzeugen, während vollständiges allgemeines Zeichnen und die meisten Funktionen des älteren binären `.vsd`-Formats außerhalb dieses Builds liegen.
 
 Die Builds desselben Playgrounds für die anderen Frameworks sind auf [der Seite der Demos](/de/demos) aufgeführt.
 
@@ -91,7 +91,7 @@ bun run dev
 
 Verwenden Sie die von Vite ausgegebene lokale URL. Dies startet einen Entwicklungsserver; die Website wird dadurch nicht veröffentlicht.
 
-## Experimentelle Nur-Text-Bearbeitung {#editing}
+## Lokale Nur-Text-Bearbeitung {#editing}
 
 Laden Sie ein lokales Quellpaket, wählen Sie eine unterstützte Form aus und nutzen Sie deren Textsteuerelemente. `replacePlainText(pageId, shapeId, text)`, `undo()` und `redo()` stellen dieselben Operationen über jedes Handle bereit. Ein mit `document` zugewiesenes Modell hat keine Paketbytes und bleibt schreibgeschützt.
 

@@ -556,7 +556,9 @@ une action de page plus récente la remplace. Les opérations échouées, annul�
 modifier partiellement les octets sources ni la sélection. Les événements ordinaires `selection-change` et
 `document-change` exposent le résultat accepté à l'état du framework natif.
 
-## Presse-papiers de formes expérimental {#experimental-shape-clipboard}
+## Presse-papiers de formes {#shape-clipboard}
+
+Portée stable : `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard`, `paste-shapes` et `visioPasteCommand` avec le format d'échange `text/plain` versionné `OOXML-VISIO-SHAPES/1`. Preuve native : Visio 16.0 build 20625 a ouvert, vérifié, enregistré et rouvert `clipboard-repeated-paste`, `clipboard-cross-document` et `clipboard-scaled-page` (échelle de dessin 2:1) sans réparation ([registre de vérification](/verification)). Limites : le collage entre échelles différentes, les ressources de document ou paramètres de page non concordants, les formats natifs du presse-papiers système de Microsoft Visio et le Collage spécial restent hors de la portée admise et sont refusés proprement.
 
 Chaque handle monté ou natif expose `copySelection()`, `cutSelection()` et
 `pasteSelection()`, chacun renvoyant `Promise<void>`. Appelez-les depuis un geste de l'utilisateur

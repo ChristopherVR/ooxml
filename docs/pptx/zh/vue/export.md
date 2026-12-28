@@ -54,7 +54,8 @@ const canvas: HTMLCanvasElement = await renderToCanvas(element, { scale: 2 });
 
 ```ts
 import { exportSlideToSvg, exportAllSlidesToSvg } from 'pptx-vue-viewer';
-// also: exportSlideToSvgBlob, exportAllSlidesToSvgBlobs
+// also: exportSlideToSvgBlob, exportAllSlidesToSvgBlobs, and exportDeckSvgBlobs(data), which
+// draws with the deck's theme and table styles and puts the pictures inside the files
 
 const svg: string = exportSlideToSvg(slide, width, height, options);
 const all: string[] = exportAllSlidesToSvg(pptxData, options);
@@ -128,7 +129,9 @@ interface WebmExportOptions extends MediaExportOptions {
 
 ## 打印 {#print}
 
-`usePrint`（通过 `useExportWiring` 组合）驱动独立的打印对话框和打印窗口流程，支持幻灯片、备注页、讲义（每页 1/2/3/4/6/9 张幻灯片）和大纲视图。它由共享的 `PrintSettings` 控制：`printWhat`（`'slides' | 'handouts' | 'notes' | 'outline'`）、`orientation`、`colorMode`（`'color' | 'grayscale' | 'blackAndWhite'`）、`frameSlides`、`slidesPerPage`，以及 `slideRange`（`'all' | 'current' | 'custom'`，自定义范围使用 `customRangeFrom` / `To`）。幻灯片通过矢量 SVG 文档打印，大纲使用普通 HTML，无需栅格化；备注和讲义复用栅格化截图。
+`usePrint`（通过 `useExportWiring` 组合）驱动独立的打印对话框和打印窗口流程，支持幻灯片、备注页、讲义（每页 1/2/3/4/6/9 张幻灯片）和大纲视图。它由共享的 `PrintSettings` 控制：`printWhat`（`'slides' | 'handouts' | 'notes' | 'outline'`）、`orientation`、`colorMode`（`'color' | 'grayscale' | 'blackAndWhite'`）、`frameSlides`、`slidesPerPage`，以及 `slideRange`（`'all' | 'current' | 'custom'`，自定义范围使用 `customRangeFrom` / `To`）。幻灯片通过矢量 SVG 文档打印，大纲使用普通 HTML；备注和讲义会被栅格化，包含 SVG 会遗漏内容的幻灯片同样如此。无法绘制也无法捕获的幻灯片会打印为注明此情况的页面；幻灯片打印内容达到 64 Mi 个字符时，输出以一个页面结束，并指出被遗漏的第一张幻灯片。关闭正在等待的打印窗口，或开始另一次打印，都会停止本次运行。
+
+`usePrint` 接受两个可选的自定义打开函数。`openPrintWindow(html)` 接收完成的文档：幻灯片会在点击事件内绘制，最长 1.5 秒，图表以简化方式绘制，不含表格样式和字段值；备注、讲义以及此时无法绘制的内容，则稍后再交给它处理，届时浏览器可能会拦截窗口。`openPendingPrint(preparingLabel)` 在点击事件内调用，返回 `{ print(html), cancel(), signal? }`；若窗口被拦截则返回 `null`。该函数没有上述两项限制。
 
 ## 导出流程的限制 {#pipeline-limitations}
 

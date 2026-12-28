@@ -647,9 +647,9 @@ oder die Auswahl nicht teilweise ändern. Die gewöhnlichen Ereignisse
 `selection-change` und `document-change` machen das angenommene Ergebnis für den
 nativen Zustand des Frameworks sichtbar.
 
-## Experimentelle Formen-Zwischenablage {#experimental-shape-clipboard}
+## Formen-Zwischenablage {#shape-clipboard}
 
-Bleibt experimentell. Es fehlen: native Nachweise für das Einfügen über Seiten und Dokumente hinweg, skalierte Seiten und die Einfüge-Kaskade (aufgezeichnet ist nur ein Fall auf derselben Seite mit `captureVisioClipboard` und danach `paste-shapes`) sowie eine Entscheidung über das Übertragungsformat.
+Stabiler Umfang: `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard`, `paste-shapes` und `visioPasteCommand` mit dem versionierten `text/plain`-Übertragungsformat `OOXML-VISIO-SHAPES/1`. Nativer Nachweis: Visio 16.0 Build 20625 öffnete, prüfte, speicherte und öffnete erneut `clipboard-repeated-paste`, `clipboard-cross-document` und `clipboard-scaled-page` (Zeichnungsmaßstab 2:1) ohne Reparatur ([Verifikationsprotokoll](../verification.md)). Grenzen: Einfügen über Maßstäbe hinweg, nicht übereinstimmende Dokumentressourcen oder Seiteneinstellungen, native Systemzwischenablage-Formate von Microsoft Visio und „Inhalte einfügen“ bleiben außerhalb des zugelassenen Umfangs und werden sauber abgelehnt.
 
 Jeder eingehängte bzw. native Handle stellt `copySelection()`, `cutSelection()` und
 `pasteSelection()` bereit, die jeweils `Promise<void>` zurückgeben. Rufen Sie sie aus einer

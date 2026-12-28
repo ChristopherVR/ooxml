@@ -2,8 +2,8 @@
 
 Ouvrez un diagramme en local, comprenez les limites actuelles et intégrez le même visualiseur dans votre application.
 
-::: warning Prise en charge initiale du visualiseur, pas une certification Visio
-Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie d'un fichier comme la preuve que chaque forme, formule ou fonctionnalité du format est représentée fidèlement. Consultez le [registre des capacités](/fr/parity).
+::: warning API stable, pas la parité avec Microsoft Visio
+Visio est Stable au sens de la [politique de stabilité](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md), avec une [garantie de préservation](/preservation), et non à parité avec Microsoft Visio. Ne considérez pas l'ouverture réussie d'un fichier comme la preuve que chaque forme, formule ou fonctionnalité du format est représentée fidèlement. Consultez le [registre des capacités](/fr/parity).
 :::
 
 ## Essayer le terrain de jeu local {#try-the-local-playground}
@@ -13,7 +13,7 @@ Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie 
 3. Changez de page, ajustez le zoom, ajustez la page à la fenêtre et sélectionnez une forme.
 4. Consultez les notes de compatibilité. Comparez les fichiers importants avec leur rendu dans Microsoft Visio.
 
-Aucun document n'est envoyé. Les commandes permettent la recherche, l'affichage des calques, l'édition expérimentale de texte brut, l'annulation/rétablissement bornés, l'export SVG et le téléchargement explicite de copies VSDX. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille, sans découpage d'impression de Visio ni paramètres d'imprimante enregistrés. Les instantanés d'impression ne sont qu'une préparation disponible par l'API. Fichier > Exporter peut créer un PDF de pages-images, mais le PDF vectoriel ou à texte sélectionnable, le dessin général et la plupart des fonctionnalités des anciens fichiers binaires `.vsd` ne font pas partie de cette version.
+Aucun document n'est envoyé. Les commandes permettent la recherche, l'affichage des calques, l'édition de texte brut et de géométrie adossée à la source, le presse-papiers de formes, l'annulation/rétablissement bornés, l'export SVG et le téléchargement explicite de copies VSDX. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille, sans découpage d'impression de Visio ni paramètres d'imprimante enregistrés. Fichier > Exporter peut créer un PDF de pages-images, tandis que le dessin général complet et la plupart des fonctionnalités des anciens fichiers binaires `.vsd` ne font pas partie de cette version.
 
 Les autres versions du même terrain de jeu pour chaque framework sont répertoriées sur [la page des démos](/fr/demos).
 
@@ -91,7 +91,7 @@ bun run dev
 
 Utilisez l'URL locale affichée par Vite. Cette commande démarre un serveur de développement ; elle ne publie pas le site.
 
-## Édition expérimentale de texte brut {#editing}
+## Édition locale de texte brut {#editing}
 
 Chargez un paquet source local, sélectionnez une forme prise en charge et utilisez ses commandes de texte. `replacePlainText(pageId, shapeId, text)`, `undo()` et `redo()` exposent les mêmes opérations via chaque handle. Un modèle affecté avec `document` n'a pas d'octets de paquet et reste en lecture seule.
 

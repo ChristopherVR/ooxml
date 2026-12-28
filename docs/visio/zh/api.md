@@ -313,7 +313,9 @@ UTF-8 的上限为 16 MiB；调用方可以降低它。保守的预检可能会�
 
 生成的副本在一个原子历史步骤中成为选区。撤销会恢复原来的选区，重做会恢复副本，除非更新的选择或页面操作取代了它。失败、被取消或被取代的操作不会部分地改变源字节或选择。普通的 `selection-change` 和 `document-change` 事件会向原生框架状态公开已接受的结果。
 
-## 实验性形状剪贴板 {#experimental-shape-clipboard}
+## 形状剪贴板 {#shape-clipboard}
+
+稳定范围：`captureVisioClipboard`、`serializeVisioClipboard`、`deserializeVisioClipboard`、`paste-shapes` 和 `visioPasteCommand`，使用带版本的 `OOXML-VISIO-SHAPES/1` `text/plain` 传输格式。原生证据：Visio 16.0 版本 20625 打开、验证、保存并重新打开了 `clipboard-repeated-paste`、`clipboard-cross-document` 和 `clipboard-scaled-page`（2:1 绘图比例），无需修复（[验证记录](/verification)）。限制：跨比例粘贴、不匹配的文档资源或页面设置、原生 Microsoft Visio 系统剪贴板格式以及“选择性粘贴”仍在准入范围之外，会被干净地拒绝。
 
 每个已挂载的/原生句柄都提供 `copySelection()`、`cutSelection()` 和 `pasteSelection()`，均返回 `Promise<void>`。请从用户手势中调用它们，以便浏览器授予剪贴板访问权限。“开始”、右键菜单、“告诉我”以及 Ctrl/Meta+C、X 和 V 使用同一个共享适配器。文本输入框保留其原生剪贴板行为。剪贴板失败会显示在查看器中，而不改变源字节、历史记录或选择。剪切会先写入剪贴板再删除；如果保护阻止删除，被复制的形状仍保留在剪贴板中，查看器会报告它们无法被剪切。
 

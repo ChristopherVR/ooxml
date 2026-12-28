@@ -33,7 +33,7 @@ Un dibujo elegido allí se carga por la ruta normal de `.vsdx` y toma el nombre 
 - El evento `file-command` cancelable se dispara primero (`open`, `save`); cancelar `open` deja el dibujo actual en su sitio. La vista de backstage se cierra cuando el dibujo está abierto.
 - Los diagnósticos de exportación se informan como en cualquier otro guardado. El `.vsd` heredado no es un destino de edición en la nube.
 
-Las demostraciones pasan una ubicación de OneDrive por defecto, con inicio de sesión mediante el diálogo exclusivo de la demostración (un identificador de cliente, o un token de Graph Explorer pegado en **Token de acceso**). Ese diálogo es configuración de la demostración, no interfaz del producto; consulte `demos/onedrive`. Para omitir el diálogo, defina `VITE_ONEDRIVE_CLIENT_ID` (y opcionalmente `VITE_ONEDRIVE_AUTHORITY`) en `demos/visio/.env.local`, ejecute `bun run dev` en `viewers/visio` y registre la dirección que muestra (con una barra final) como URI de redirección de aplicación de una sola página.
+Las demostraciones pasan una ubicación de OneDrive por defecto, con inicio de sesión mediante el diálogo exclusivo de la demostración (un identificador de cliente, o un token de Graph Explorer en **Quick personal test with an access token**). Ese diálogo es configuración de la demostración, no interfaz del producto; consulte `demos/onedrive`. Para omitir el diálogo, defina `VITE_ONEDRIVE_CLIENT_ID` (y opcionalmente `VITE_ONEDRIVE_AUTHORITY`) en `demos/visio/.env.local`, ejecute `bun run dev` en `viewers/visio` y registre la dirección que muestra (con una barra final) como URI de redirección de aplicación de una sola página.
 
 ## Cuenta > Servicios conectados {#account-connected-services}
 

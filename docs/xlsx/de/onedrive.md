@@ -52,6 +52,15 @@ Dieselben `fileProviders` füllen außerdem die Seite **Konto** der Backstage-An
 
 Datei > Öffnen ist erst erreichbar, wenn bereits ein Dokument geöffnet ist. Um eine Datei von einer Startseite oder aus Ihrer eigenen Auswahl zu öffnen, holen Sie sich ein `CloudOpenedFile` von einem beliebigen `CloudFileProvider` (der gemeinsame Browser `<office-ui-cloud-files>` sendet es im Ereignis `office-cloud-file-open`) und übergeben Sie es an `editor.openCloudFile(file)` auf `<xlsx-editor>` (das Handle jedes Bindings stellt es ebenfalls bereit). Dabei läuft derselbe Weg wie bei Datei > Öffnen > OneDrive: der Name der Datei, schreibgeschützt, wenn `canEdit` false ist, und Speichern wird an den eigenen Speicher der Datei geleitet, bis ein anderes Dokument geladen wird.
 
+## Live-Änderungen
+
+Mit eingeschaltetem `live` zeigt die geöffnete Arbeitsmappe, was andere in der Datei speichern, und speichert Ihre Änderungen selbst: siehe [Live-Änderungen](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#live-changes).
+
+- Eine Arbeitsmappe, die von diesem Gerät gewählt oder hineingezogen wurde, wird nicht verfolgt und nicht selbst gespeichert. Sie wird gespeichert, sobald Sie sie selbst im Speicher sichern.
+- Eine signierte Arbeitsmappe wird nicht selbst gespeichert, weil dadurch die Signatur entfernt würde. Sie bleibt als „Nicht gespeicherte Änderungen“ markiert, bis Sie sie speichern.
+- Wenn jemand Zeilen oder Spalten zwischen Zeilen einfügt oder löscht, die gleich aussehen (etwa leere Zeilen), kann niemand erkennen, welche davon verschoben wurden. Die Rückgängig-Schritte, die sie betreffen, und die davor liegenden Schritte werden dann verworfen. Die Zellen selbst sind korrekt.
+- Solche Zeilen haben auch keine eigene Identität für Ihre Auswahl: Sie kann danach neben der Stelle liegen, an der sie war.
+
 ## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
 
 Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von Excel zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.

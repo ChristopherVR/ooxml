@@ -564,9 +564,9 @@ Las operaciones fallidas, canceladas o reemplazadas no pueden cambiar parcialmen
 Los eventos ordinarios `selection-change` y `document-change` exponen el resultado aceptado al
 estado nativo del framework.
 
-## Portapapeles de formas experimental {#experimental-shape-clipboard}
+## Portapapeles de formas {#shape-clipboard}
 
-Se mantiene experimental. Faltan: evidencia nativa de pegar entre páginas y documentos, páginas escaladas y la cascada de pegado (solo se ha registrado un caso de `captureVisioClipboard` seguido de `paste-shapes` en la misma página), y una decisión sobre el formato de transmisión.
+Alcance estable: `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard`, `paste-shapes` y `visioPasteCommand` con el formato de transmisión `text/plain` versionado `OOXML-VISIO-SHAPES/1`. Evidencia nativa: Visio 16.0, compilación 20625, abrió, verificó, guardó y volvió a abrir `clipboard-repeated-paste`, `clipboard-cross-document` y `clipboard-scaled-page` (escala de dibujo 2:1) sin reparación ([registro de verificación](/verification)). Límites: el pegado entre escalas distintas, los recursos de documento o ajustes de página que no coinciden, los formatos nativos del portapapeles del sistema de Microsoft Visio y Pegado especial quedan fuera del alcance admitido y se rechazan de forma limpia.
 
 Todo manejador montado o nativo expone `copySelection()`, `cutSelection()` y
 `pasteSelection()`, y cada uno devuelve `Promise<void>`. Invóquelos desde un gesto

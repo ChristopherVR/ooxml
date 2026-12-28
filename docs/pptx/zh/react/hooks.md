@@ -125,6 +125,8 @@ function Editor({ content }) {
 
 缩略图栏的展开状态就是工具栏的侧边栏开关：折叠任一处都会隐藏缩略图栏。幻灯片右键菜单中的“版式”项会将该幻灯片设为当前幻灯片，并调用可选的 `onOpenLayoutGallery({ slideIndex, x, y })`，因为这些构建块不渲染版式库。`SlidesPane` 需要完整的 `styles.css`，而不是 `canvas.css`。
 
+传入 `onNewFile(templateId)` 即可自行打开“文件 > 新建”，与 `PowerPointViewer` 相同。未传入时，“新建”会在这些构建块中直接开始一个新演示文稿；在共享会话中，它只会显示一个对话框说明原因。
+
 ### 单张幻灯片缩略图 {#single-slide-thumbnail}
 
 `SlideThumbnail`（及其 `SlideThumbnailProps` 类型）从包根入口导出，按 `SlidesPane` 的方式绘制单张幻灯片，适用于保留自有缩略图条的宿主。它基于幻灯片模型渲染，因此会反映尚未保存的编辑；它是静态的：没有选择、编辑、指针处理或元素 id。设置了切换效果（“剪切”除外）的幻灯片会在右上角以小标记显示切换名称，各绑定的缩略图一致。属性包括 `slide`、`templateElements`（该幻灯片的版式和母版元素，绘制在其自身元素下方）、`canvasSize`、`previewWidth`（像素；高度随演示文稿的宽高比变化）、`fieldContext` 和 `tableStyleContext`。从 `slidesPaneProps` 取值：

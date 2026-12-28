@@ -32,13 +32,14 @@ También hay una [demo de una sola página](/demo/collaboration.html){target="_s
 
 ## Qué se admite y qué no
 
-| Admitido                                                                                     | No admitido                                                                             |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Lotes de pasos de ProseMirror ordenados y validados a través de una autoridad                | Un servidor alojado, la red, la autenticación o la persistencia (corresponden al host)  |
-| Fusión de texto y formato con Yjs, cursores relativos, hilos de comentarios y deshacer local | Edición concurrente de estilos, definiciones de numeración y el texto de una misma nota |
-| Una autoridad de referencia en memoria para pruebas y la demo local                          | Comandos estructurales de tablas durante la colaboración                                |
+| Admitido                                                                                                    | No admitido                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Lotes de pasos de ProseMirror ordenados y validados a través de una autoridad                               | Un servidor alojado, la red, la autenticación o la persistencia (corresponden al host)                                |
+| Fusión de texto y formato con Yjs, cursores relativos, hilos de comentarios y deshacer local                | Edición concurrente de un mismo estilo; fusión de una misma nota, encabezado o pie de página con una versión anterior |
+| Notas, encabezados, pies de página, configuración de página, saltos de sección y listas nuevas, uno por uno | Combinar, dividir, mover y distribuir celdas; combinación de correspondencia, temas y tablas de referencia            |
+| Una autoridad de referencia en memoria para pruebas y la demo local                                         |                                                                                                                       |
 
-## Modo Yjs
+## Modo Yjs {#yjs-mode}
 
 Cargue el mismo paquete DOCX de origen en cada editor, incluidos sus medios, estilos,
 comentarios, notas y partes opacas. El host proporciona un `documentId` estable para
@@ -75,7 +76,18 @@ Espere a la sincronización inicial real con el proveedor, en lugar de al period
 gracia de la puerta de escritura, antes de unirse. El creador inicializa una sala
 vacía; los demás participantes adoptan el cuerpo existente y los atributos de página y
 sección en lugar de sobrescribirlos con una instantánea local. Un ID de documento o un
-formato de sala que no coincidan rechazan la unión. Una sesión de autoridad y una sesión
+formato de sala que no coincidan rechazan la unión.
+
+Cuando la unión lanza una excepción, por este o por cualquier otro motivo, el editor no está en ninguna sala y tiene el documento que tenía, con su historial de deshacer: puede volver a unirse o abrir otro documento. La sala queda entonces como estaba, o tiene el documento completo de su creador, cuyo siguiente intento se une a él. Unirse sustituye el documento que estaba abierto. A quien lo había cambiado se le [avisa](#notices) en ese momento, pero el editor no conserva los cambios: un host que quiera ofrecer una copia consulta `dirty` y llama a `save()` antes de unirse. Qué cuenta como cambio:
+
+- Se comparan el texto y su aspecto, las imágenes y tablas, la configuración y el color de página, los encabezados, pies y notas al pie, si el Control de cambios está activado, los comentarios con sus autores y si están resueltos, y las listas por sus niveles, sean cuales sean sus números.
+- No se compara lo que la unión no sustituye, como las propiedades del documento, la combinación de correspondencia y el catálogo de estilos.
+- No se avisa cuando el documento está como se abrió o se guardó por última vez, tampoco después de un cambio que se deshizo, ni cuando la sala dice lo mismo. El contenido que el host o el asistente introduce con `replaceContent` es un cambio.
+- Para una sala que se abandonó, el documento cuenta como estaba entonces, si la sala tiene todo lo que se escribió y borró en él hasta ese momento. Lo que se escribió o borró fuera del alcance de la sala, y nunca llegó allí, se avisa, salvo que el documento se guardara después de abandonarla.
+- Los documentos se comparan enteros. Si la sala tiene el mismo cambio y más, se avisa aunque no se pierda nada. Ocurre lo mismo cuando ambos registraron el mismo cambio con control de cambios, pues cada uno tiene su autor y su hora.
+
+`stopCollaboration()` siempre abandona la sala; si ya no se puede leer el contenido de la sala, un `document-error` lo indica y el documento mostrado permanece.
+Una sesión de autoridad y una sesión
 Yjs no pueden controlar un mismo editor al mismo tiempo.
 
 El esquema de Word compartido actual inicializa salas `word-yjs-v3`. Cada propiedad
@@ -140,10 +152,72 @@ host abandone la sala.
 
 Los editores de solo lectura y los roles de visor reciben las actualizaciones remotas
 pero bloquean las escrituras locales en el documento. Los roles de cliente son
-orientativos: aplique también la autorización en el servidor o en el proveedor. La
-edición fuera del cuerpo y los comandos estructurales de tablas siguen desactivados. Los
-atributos de página y de sección se conservan y sincronizan, pero la colaboración en
-varias historias (stories) y un arranque completo del paquete siguen sin terminar.
+orientativos: aplique también la autorización en el servidor o en el proveedor. Un arranque completo del paquete sigue sin terminar.
+
+### Encabezados, pies de página, configuración de página y tablas {#headers-footers-page-setup-and-tables}
+
+Ambos modos comparten los encabezados, pies de página y la configuración de página entrada por entrada: el texto de cada encabezado o pie, cuál muestra cada sección, cada salto de sección y cada ajuste de una sección. El tamaño y la orientación de página cuentan como un solo ajuste, y también la numeración de líneas. Los cambios en entradas distintas se conservan todos. De dos cambios simultáneos en la misma entrada queda uno, el mismo para todos, salvo en el texto de un encabezado, pie o nota: lo que varias personas escriben a la vez en uno se une letra por letra, con el formato y las celdas de tabla, como en el cuerpo. Un encabezado que usan varias secciones tiene un solo texto en todas. Una parte nueva de encabezado o pie recibe un nombre aleatorio (`word/header1839201746.xml`), de modo que las partes creadas a la vez no se mezclan. Deshacer solo revierte los cambios propios: de un párrafo nuevo en una nota o encabezado, lo que otros escribieron en él permanece. Cuando una persona cambia las filas o columnas de una tabla de un encabezado, pie o nota mientras otra escribe en ella, se conservan ambas cosas; de dos que cambian sus filas a la vez, queda la disposición de una, y el texto de las celdas nuevas de la otra está en la última celda. Un encabezado, pie o nota abierto sigue abierto y muestra lo que un coautor cambió en él.
+
+En una tabla sin celdas combinadas se pueden añadir y eliminar filas y columnas mientras otros también editan, incluso en el mismo lugar a la vez. Solo se insertan o quitan sus propias celdas, así que lo que un coautor escribe en las demás permanece. Una fila que una persona añade mientras otra añade o elimina una columna recibe la celda que le falta, o pierde la vacía que le sobra: de ello se ocupa el editor de quien añadió la fila en cuanto tiene ambos cambios. Si ese editor ya no está, la fila queda con una celda de menos o de más, algo que el archivo puede contener. Lo que un coautor escribe en ese momento en una fila, columna o tabla que alguien elimina se elimina con ella, como en un párrafo del cuerpo, y deshacer la eliminación devuelve lo que veía quien eliminó. Deshacer una fila o columna añadida quita el texto que otros escribieron en ella. Con el Control de cambios activado, una fila añadida o eliminada y una columna añadida se registran como en un documento de una sola persona. Cuando dos personas eliminan cada una una de las dos últimas columnas, la tabla queda sin celdas: el archivo se guarda sin ella, y deshacer cualquiera de los dos cambios devuelve esa columna.
+
+Combinar, dividir y mover celdas siguen desactivados, con su motivo, igual que los comandos de filas y columnas de una tabla con celdas combinadas. Combinar mueve texto de una celda a otra, y lo que un coautor escribiera mientras tanto en la primera se perdería. Dividir deja celdas de distinto ancho, cuyas filas y columnas ya no encajan cuando dos personas las cambian a la vez.
+
+Un editor de una versión anterior en la misma sesión tiene cada encabezado, pie y nota completos. Lo que se escriba allí mientras él escribe en el mismo puede conservar solo una versión, como antes; lo que escriba después de tener el texto de los demás se conserva, y todos ven lo mismo.
+
+### Listas {#lists}
+
+En una sala Yjs, una lista creada con un pegado, con los botones de lista, al escribir `1. ` o con un bloque de creación se comparte con su definición: todos ven sus números o viñetas y pueden guardarla. Cada una de estas listas tiene un id elegido al azar entre 2^30 y 2^31 - 1 (se vuelve a elegir mientras la sala o el archivo abierto ya lo tengan), de modo que dos personas que empiezan listas a la vez obtienen dos listas. La lista conserva ese id mientras el documento esté abierto: en el texto, las notas, los encabezados, pies y cuadros de texto, en el formato con control de cambios, al deshacer y en lo que se copia y pega dentro de la sala.
+
+Un archivo tiene en cambio números pequeños. Guardar, la exportación a PDF, `documentModel` y `document-change` dan a estas listas los números siguientes a los del archivo abierto, en el orden de sus ids. Así los archivos de todos los que tienen las mismas listas tienen los mismos números. Una lista que no se pudo compartir solo está en el archivo de su creador y desplaza allí los números; y cuando una sala tiene más de 4000 (los editores no ponen más de eso, salvo que hayan estado separados), quién tiene cuáles depende de lo que les llegó primero. Un número puede ser otro en el archivo siguiente cuando alguien añade una lista entretanto. Una lista de ese modelo también indica su id, como `roomId` en `numberingCatalog.nums`. Déjelo al cambiar el modelo y devuélvalo con `applyDocumentModel` después de la sesión: la lista continúa como la misma. Un host que guarde por sí mismo un modelo así usa el `LoadedDocument` que abrió la sesión, no el de un archivo guardado entretanto: allí la misma lista puede tener otro número, y el guardado rechaza un modelo que cambie una definición de su archivo.
+
+Todos en una sala abren el mismo archivo o reciben el mismo `documentModel`. Un archivo guardado durante la sesión no es el mismo: le faltan las imágenes eliminadas hasta entonces, y si una vuelve con Deshacer, quien abrió ese archivo para unirse no puede guardar. Las listas que tiene entonces no se envían y conservan sus números. Una lista que el creador de la sala haya hecho desde entonces llega a los demás. Quien se une a una sala adopta sus listas: una lista hecha antes de unirse que no está en el documento abierto se omite, al igual que el texto para el que se hizo. Un bloque de creación hecho con ese texto deja fuera su lista al insertarse, y el editor indica que falta algo. A quien crea una lista que no se puede compartir, porque la sala tiene el máximo de listas o la lista es demasiado grande, se le [avisa](#notices). También a los demás, que ven esos párrafos sin números ni viñetas y en cuyos archivos no están en ninguna lista.
+
+Lo mismo vale para cualquier párrafo cuya lista nadie definió. Se guarda con el número 0, que no es ninguna lista, porque otra lista podría recibir su número en el archivo. Solo lo que el propio archivo abierto nombra sin definición se guarda como estaba, y ninguna lista de la sala recibe ese número. La única excepción es un archivo que la versión 3.0.0 guardó desde esta sala: lo que nombra es una lista que la sala define, y se muestra y guarda como tal. Al pegar texto se omite una lista no definida aquí, también cuando se cortó del mismo documento. Un párrafo arrastrado dentro del cuerpo, o dentro de un encabezado, pie o nota, permanece en su lista.
+
+Una definición no cambia una vez que está en la sala: una entrada de los datos compartidos (`docx:lists`) lleva toda la definición en su clave. Eliminar una entrada, cosa que ningún editor hace, no cambia nada para quienes tienen la lista. Quien se une después no ve números ni viñetas en esos párrafos y los guarda como párrafos sin lista. Un editor defectuoso o malintencionado puede dar una segunda definición para un id, igual que dos personas que estuvieron separadas y sacaron el mismo, con una probabilidad de una entre mil millones. Todos los editores usan entonces la que tiene la clave que se ordena primero, también los que se unan después, y no se cambia ningún párrafo. Si esa entrada se elimina de nuevo, quienes estaban la conservan y quienes se unan después obtienen la otra.
+
+Las versiones de `ooxml-core` hasta la 3.0.0 no conocen las listas compartidas, pero pueden estar en la misma sala. Quien usa una de ellas ve las listas de los demás como párrafos sin números ni viñetas. Un archivo que guarde nombra esas listas por sus ids largos, sin definición; los ids caben en un entero de 32 bits con signo. Una lista que cree tiene un número pequeño y una definición solo en su editor: los demás no ven números ni viñetas allí y guardan los párrafos sin lista. Para las listas de una sala, todos necesitan la versión actual.
+
+Cada título sigue la lista elegida para él por última vez, para todos. Los títulos que una lista nueva no numera conservan la que tenían, así que dos títulos pueden tener dos listas. Cuando dos personas eligen listas para los mismos títulos a la vez, una de las dos gana para todos. Un estilo de lista, como Lista con números, conserva la primera lista que recibió.
+
+Una viñeta de imagen llega a los demás como el carácter que la acompaña. Deshacer la lista deja su definición en la sala. Una definición del editor de un coautor se comprueba (campos conocidos, dentro de los límites, como máximo 2000 listas) y se omite cuando no lo es. En el modo de pasos con autoridad las definiciones no se comparten: una lista creada allí solo muestra su marcador en el editor que la creó. Los demás guardan sus párrafos sin lista, o en una lista propia con el mismo número.
+
+### Párrafos movidos {#moved-paragraphs}
+
+Un párrafo arrastrado en una sala Yjs se quita y se vuelve a poner, como al cortar y pegar. Lo que otros escriben a la vez en los párrafos de alrededor permanece donde lo escribieron. Lo que escriben en el propio párrafo arrastrado antes de que les llegue el movimiento se pierde. Un párrafo que dos personas mueven a la vez queda dos veces, entero. Uno que alguien mueve mientras otro lo elimina permanece, en su nuevo lugar. Ordenar recoloca la mayoría de los párrafos seleccionados, así que cuenta como moverlos; subir o bajar un título en la vista Esquema mueve la parte con menos párrafos de las dos que cambian de lugar. Una copia deja su origen como está, se ponga donde se ponga. En una celda de tabla, un párrafo arrastrado sigue escribiéndose como un cambio del texto en su lugar, así que dos personas que lo hagan a la vez pueden mezclar letras de dos párrafos.
+
+### Avisos {#notices}
+
+Cuando algo en un documento compartido no es lo que una persona esperaría, el editor lo dice en una barra bajo la cinta y lanza `document-warning`. El evento es cancelable: `event.preventDefault()` evita la barra, para un host que muestre el texto por sí mismo. Estos son los avisos, según las constantes que `ooxml-core/collab` exporta para su texto en inglés:
+
+| Constante                   | Se dice a                                                                                          | Cuándo                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `LEFT_OUT_MESSAGE`          | Todos aquellos cuyo editor omitió contenido de un coautor                                          | Una vez por sesión, y una más cuando el archivo se guarda sin él                                            |
+| `DRAWINGS_AS_TEXT_MESSAGE`  | Quien guarda un archivo que no puede contener un dibujo de un coautor                              | Una vez por archivo                                                                                         |
+| `LIST_NOT_SHARED_MESSAGE`   | Quien creó una lista que no se puede compartir                                                     | Una vez por sesión                                                                                          |
+| `LIST_NOT_RECEIVED_MESSAGE` | Los demás, que tienen párrafos en una lista sin su definición                                      | Una vez por sesión, tras 10 a 20 segundos en una sala accesible. Una que llega tarde no genera aviso        |
+| `CHANGES_REPLACED_MESSAGE`  | Quien se une con cambios que el documento de la sala no tiene; qué cuenta está [arriba](#yjs-mode) | De inmediato al unirse, también cuando un creador lo intenta de nuevo y se une a la sala del primer intento |
+
+El detalle del evento es el texto en el idioma del editor; un guardado puede decir los dos primeros en un solo evento. Para actuar ante uno de ellos:
+
+```ts
+import { CHANGES_REPLACED_MESSAGE } from 'ooxml-core/collab';
+import { translateCollabText } from 'ooxml-core/i18n';
+
+editor.addEventListener('document-warning', (event) => {
+	if (event.detail !== translateCollabText(CHANGES_REPLACED_MESSAGE, editor.locale)) return;
+	event.preventDefault();
+	offerEarlierVersion(event.detail); // Yours.
+});
+```
+
+### Valores que se comprueban {#values-that-are-checked}
+
+Lo que envía el editor de un coautor se comprueba, en el cuerpo igual que en una nota, encabezado, pie o configuración de página. Un valor que el documento no puede contener se omite del modelo y, con él, de lo que usted guarda o imprime, y el editor [lo indica](#notices). El valor en sí permanece en el documento compartido. Los temas, estilos, ajustes de combinación de correspondencia y la configuración de página se comprueban igual: lo que no sea un color, fuente, formato o ajuste queda como el documento lo tenía antes, un salto de sección que termina en una tabla se omite, y un documento siempre conserva una sección. Un encabezado o pie cuya parte tiene un nombre que ninguna parte de un archivo puede tener, o que tiene otra parte, se guarda con un nombre libre junto con su texto. Una imagen cuyos datos nunca llegan se guarda como su texto.
+
+La forma, el cuadro de texto y el aspecto de un dibujo también se comprueban antes de que la página los dibuje. Un dibujo se dibuja sin un relleno, línea, efecto, trazado o miembro de grupo que no se pueda leer; una imagen, sin un borde, efecto, recorte, contorno o giro que no se pueda leer; y WordArt heredado, sin un texto más largo de lo que un archivo puede contener. Un dibujo cuya forma no es una forma no se dibuja ni se guarda, ni tampoco la tinta sin trazos. Los datos de un gráfico y de SmartArt no se comprueban campo por campo: si fueran a detener un guardado, el dibujo se escribe como su texto.
+
+Los editores de una versión anterior pueden permanecer en la sala, pero solo conocen estas listas enteras. Lo que ese editor cambie en una sustituye la lista completa tal como la vio por última vez: un cambio que otra persona hizo a la vez en otra entrada puede perderse. Use una sola versión en una sala para conservar ambos.
 
 Las salas Yjs nuevas también comparten anclas de comentarios, respuestas, resolución y
 eliminación a través del panel de revisión existente. El creador inicializa los
@@ -168,9 +242,7 @@ Las salas compatibles que no la tienen conservan sus comentarios cargados y desa
 la edición de comentarios. Cree una sala nueva a partir de una instantánea guardada
 canónica para actualizar; no cambie la capacidad en una sala en directo. El modo de
 pasos con autoridad no sincroniza los metadatos de los comentarios, por lo que su
-edición de comentarios permanece desactivada. Estos comportamientos del cliente no
-proporcionan autorización en el servidor, persistencia duradera ni las menciones,
-notificaciones y asignación de tareas de los comentarios modernos de Word.
+edición de comentarios permanece desactivada. Estos comportamientos del cliente no proporcionan autorización en el servidor, persistencia duradera, notificaciones ni asignación de tareas. Una mención (`customization.people`) es el nombre de la persona en el comentario, con un vínculo a su dirección de correo donde el host la proporcione: no se notifica a nadie.
 
 Pruebe la [demo Yjs de dos pares](/demo/collaboration.html?mode=yjs){target="_self"}.
 Sus acciones Pause delivery, Reconnect providers y Resync providers ejercitan la
@@ -203,6 +275,7 @@ Límites honestos:
 - **Dos creadores compiten.** Con el valor por defecto `intent: 'create'`, una ventana inicializa una sala vacía. Si varias ventanas abren una sala vacía a la vez, cada una la inicializa y la sala acaba con ambos cuerpos. Dé `create` a exactamente una ventana e `intent: 'join'` a las demás; esta nunca inicializa y notifica `document-error` si la sala sigue vacía tras sincronizar.
 - Un creador espera el primer intercambio con la sala o a que se abra la puerta de escritura (unos segundos) cuando está solo en una malla sin servidor; en ese segundo caso inicializa sin haber visto la sala, de modo que un servidor lento cuyo contenido llega después se inicializa dos veces. Use un servidor o `join` cuando eso importe.
 - Tras salir y volver a unirse en torno a una carga, una `session` propiedad del host conserva el contenido anterior de la sala, que prevalece sobre el documento recién cargado; una sesión propiedad del editor empieza de nuevo.
+- La capa Yjs no añade autorización en el servidor ni persistencia.
 
 ## Cargar la colaboración solo al compartir un documento {#loading-collaboration-only-when-a-document-is-shared}
 
@@ -234,11 +307,13 @@ const state = EditorState.create({ doc: canonicalDoc, plugins: [history(), clien
 
 Para el elemento personalizado, llame a `editor.startCollaboration({ sessionId, clientId, version })` después de cargar la instantánea del modelo correspondiente. Mantenga montado cada receptor mientras participe: `receiveCollaboration` se aplica a través de la vista del editor en directo. Escuche `collaboration-send`; envíe cada `StepBatch` a la autoridad y entregue el lote aceptado a cada editor con `receiveCollaboration(batch)`. Los rechazos como `stale`, `out-of-order` o `wrong-session` deben activar una recuperación a nivel del host en lugar de descartarse en silencio.
 
-Tras las transacciones locales, llame a `client.createPendingBatch(state)`. Devuelve `null` cuando no hay pasos sin confirmar y, en caso contrario, un sobre inmutable. Siga reintentando exactamente ese sobre hasta que la autoridad lo acepte; no inicie otra solicitud mientras esté en curso. El método devuelve el mismo sobre hasta que se reciba su lote aceptado correspondiente.
+Tras las transacciones locales, llame a `client.createPendingBatch(state)`. Devuelve `null` cuando no hay pasos sin confirmar y, en caso contrario, un sobre inmutable. Siga reintentando exactamente ese sobre hasta que la autoridad lo acepte; no inicie otra solicitud mientras esté en curso. El método devuelve el mismo sobre hasta que se reciba su lote aceptado correspondiente, o hasta que nada de él tenga ya sitio en el documento: una autoridad rechaza un lote cuyo texto se escribió todo dentro de algo que otra persona eliminó (`rebase-conflict`), y una vez recibida esa eliminación el cliente sigue con lo escrito desde entonces. De un lote que solo perdió una parte, la autoridad confirma el resto.
 
 El host envía el sobre a su autoridad y retransmite el `batch` aceptado a todos los participantes, incluido el remitente. La `version` de un lote aceptado es la versión de la autoridad inmediatamente anterior a los pasos del lote. Los participantes pasan el sobre a `client.receive(state, batch)`. Con `applied`, despache la transacción devuelta por la vía habitual de actualización de estado del editor. Así las actualizaciones ordinarias del modelo, los eventos de estado y el comportamiento de guardado también se ejecutan con los cambios remotos. Aplicar lotes remotos no consulta el ajuste de solo lectura de la vista; ese ajuste solo bloquea las ediciones locales.
 
-El protocolo acepta como máximo 500 pasos y 1.000.000 de caracteres JSON serializados por lote. La `CollaborationAuthority` de referencia es una implementación en memoria de ordenación y rebase. Acepta solicitudes de la versión actual y asigna las solicitudes obsoletas a través de los pasos aceptados intermedios. Su historial predeterminado conserva 2000 pasos y almacena en caché 5000 confirmaciones de solicitudes para los reintentos. Una solicitud obsoleta anterior al historial retenido se rechaza; una versión futura se rechaza por estar fuera de orden. El cliente recuerda los últimos 1000 ID de lotes recibidos para ignorar duplicados. Los hosts deben ofrecer una puesta al día o recargar desde su instantánea canónica tras un hueco, una versión caducada o un lote sobredimensionado rechazado.
+Retransmita cada paso tal como está. Un paso que establece los comentarios, notas, encabezados o pies de página contiene la lista completa, un campo `own` que nombra las entradas que cambió y un campo `from` con el texto que tenían antes esas notas, encabezados y pies. Los editores necesitan `own` para recuperar lo que la lista de otro autor, escrita al mismo tiempo, dejó fuera, y `from` para unir lo que dos autores escribieron en un mismo texto. Una autoridad que reconstruya los pasos debe conservar ambos (`CollaborationAuthority` lo hace). Sin ellos, los cambios que se cruzan aún pueden perderse.
+
+El protocolo acepta como máximo 500 pasos y 1.000.000 de caracteres JSON serializados por lote. `createPendingBatch` envía más que eso, tras mucho tiempo sin conexión, en varios lotes, uno tras otro; un solo paso que por sí mismo sea más largo no se puede enviar. La `CollaborationAuthority` de referencia es una implementación en memoria de ordenación y rebase. Acepta solicitudes de la versión actual y asigna las solicitudes obsoletas a través de los pasos aceptados intermedios. Su historial predeterminado conserva 2000 pasos y almacena en caché 5000 confirmaciones de solicitudes para los reintentos. Una solicitud obsoleta anterior al historial retenido se rechaza; una versión futura se rechaza por estar fuera de orden. El cliente recuerda los últimos 1000 ID de lotes recibidos para ignorar duplicados. Los hosts deben ofrecer una puesta al día o recargar desde su instantánea canónica tras un hueco, una versión caducada o un lote sobredimensionado rechazado.
 
 ## Presencia
 
@@ -274,7 +349,7 @@ Los ID de párrafos y tablas son contenido del documento y viajan en los pasos d
 
 ## Responsabilidades y límites de la autoridad
 
-El host de la aplicación se encarga del transporte, la autenticación y la autorización, el almacenamiento duradero, la distribución de instantáneas, la identidad de los clientes, la política de reconexión y el momento de la exportación. La autoridad en memoria es útil para pruebas y para una demo local, no como servidor multiproceso ni de producción. La exportación a DOCX debe usar un modelo canónico suficientemente sincronizado si la aplicación necesita una semántica de guardado compartido; esta biblioteca no coordina bloqueos de archivo ni exportaciones simultáneas. Los participantes remotos solo reciben pasos de ProseMirror admitidos por el esquema, y la autoridad valida esos pasos antes de aceptarlos. Los comandos estructurales de tablas están desactivados durante la colaboración porque el editor de tablas actual reemplaza la estructura de la tabla en bloque; harán falta transacciones granulares a nivel de celda para activar esos comandos con seguridad.
+El host de la aplicación se encarga del transporte, la autenticación y la autorización, el almacenamiento duradero, la distribución de instantáneas, la identidad de los clientes, la política de reconexión y el momento de la exportación. La autoridad en memoria es útil para pruebas y para una demo local, no como servidor multiproceso ni de producción. La exportación a DOCX debe usar un modelo canónico suficientemente sincronizado si la aplicación necesita una semántica de guardado compartido; esta biblioteca no coordina bloqueos de archivo ni exportaciones simultáneas. Un host que guarde un modelo que él mismo construyó a partir de `CollaborationAuthority.doc` o `WordYjsCollaboration` lo pasa primero por `withOwnMarkup(model, ownMarkup(startingModel))` de `ooxml-core/docx/ui`, como hace el editor: el marcado que el guardado copia tal cual solo permanece donde lo tenía el documento inicial. Así, quien se une a un documento que su host creó con Comparar guarda como su texto los SmartArt y objetos desconocidos que trajo la comparación, y una ecuación que contiene más que una fórmula, como un vínculo, como su texto; el archivo del propio host los conserva. Los participantes remotos solo reciben pasos de ProseMirror admitidos por el esquema, y la autoridad valida esos pasos antes de aceptarlos. De los comandos estructurales de tablas, durante la colaboración solo funciona añadir una fila, porque los demás sustituyen la tabla en bloque; harán falta transacciones granulares a nivel de celda para activarlos con seguridad.
 
 Los vínculos admitidos de imágenes en línea, saltos y referencias de nota se transportan
 mediante atributos de fragmento, por lo que importarlos o editarlos no depende de marcas

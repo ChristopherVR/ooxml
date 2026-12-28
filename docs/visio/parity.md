@@ -2772,7 +2772,7 @@ Paste requires matching font/style/theme definitions and page settings, ordinal,
 background context and drawing ratio. Groups, masters, layers, foreign content,
 outside-selection references and unsupported formulas remain refused. Paste
 Special, resource import, cross-scale placement and native paste cascade remain
-open. See the [API](api.md#experimental-shape-clipboard) and
+open. See the [API](api.md#shape-clipboard) and
 [verification record](verification.md) for the precise contract and evidence.
 
 ## Format Painter and Change Case, 2026-10-09

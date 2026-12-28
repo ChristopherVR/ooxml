@@ -2,8 +2,8 @@
 
 Abra un diagrama en local, conozca los límites actuales e incruste el mismo visor en su aplicación.
 
-::: warning Compatibilidad inicial del visor, no certificación de Visio
-Esta es una beta pública. No tome la apertura correcta de un archivo como prueba de que todas las formas, fórmulas o funciones del formato se representan con fidelidad. Consulte el [registro de capacidades](/es/parity).
+::: warning API estable, no paridad con Microsoft Visio
+Visio es Stable (estable) según la [política de estabilidad](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md), con una [garantía de conservación](/preservation), lo que no supone paridad con Microsoft Visio. No tome la apertura correcta de un archivo como prueba de que todas las formas, fórmulas o funciones del formato se representan con fidelidad. Consulte el [registro de capacidades](/es/parity).
 :::
 
 ## Pruebe el área de pruebas local {#try-the-local-playground}
@@ -13,7 +13,7 @@ Esta es una beta pública. No tome la apertura correcta de un archivo como prueb
 3. Cambie de página, ajuste el zoom, encaje la página y seleccione una forma.
 4. Revise las notas de compatibilidad. Compare los archivos importantes con su representación en Microsoft Visio.
 
-No se sube ningún documento. Los controles admiten búsqueda, capas de visualización, edición experimental de texto sin formato, deshacer y rehacer acotados, exportación a SVG y descargas explícitas de copias VSDX. Archivo > Imprimir muestra una vista previa de la página actual y la imprime en una sola hoja, sin la división en páginas de impresión de Visio ni los ajustes de impresora guardados. Archivo > Exportar puede crear un PDF de páginas como imagen, pero el PDF vectorial o con texto seleccionable, el dibujo general y la mayoría de las funciones del formato binario heredado `.vsd` quedan fuera de esta compilación.
+No se sube ningún documento. Los controles admiten búsqueda, capas de visualización, edición de texto sin formato y de geometría respaldada por el origen, portapapeles de formas, deshacer y rehacer acotados, exportación a SVG y descargas explícitas de copias VSDX. Archivo > Imprimir muestra una vista previa de la página actual y la imprime en una sola hoja, sin la división en páginas de impresión de Visio ni los ajustes de impresora guardados. Archivo > Exportar puede crear un PDF de páginas como imagen, mientras que el dibujo general completo y la mayoría de las funciones del formato binario heredado `.vsd` siguen fuera de esta compilación.
 
 Las compilaciones del mismo área de pruebas para los demás frameworks figuran en [la página de demostraciones](/es/demos).
 
@@ -91,7 +91,7 @@ bun run dev
 
 Use la URL local que muestra Vite. Esto inicia un servidor de desarrollo; no publica el sitio.
 
-## Edición experimental de texto sin formato {#editing}
+## Edición local de texto sin formato {#editing}
 
 Cargue un paquete de origen local, seleccione una forma compatible y use sus controles de texto. `replacePlainText(pageId, shapeId, text)`, `undo()` y `redo()` exponen las mismas operaciones a través de cada manejador. Un modelo asignado con `document` no tiene bytes de paquete y permanece en solo lectura.
 

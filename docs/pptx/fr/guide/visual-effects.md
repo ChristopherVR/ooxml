@@ -13,7 +13,7 @@ Le SVG et le PDF vectoriel sans interface conservent le barré simple d'une séq
 
 ## Reflets (`a:effectLst/a:reflection`) {#reflections-a-effectlst-a-reflection}
 
-Rendus comme un nœud miroir frère qui reflète tout le contenu rendu de l'élément : remplissage, contour et son propre corps de texte pour une forme ou une image, et chaque enfant (avec son propre remplissage, contour et texte) pour un groupe, récursivement. `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn` sont tous pris en charge, dans les cinq liaisons.
+Rendus comme un nœud miroir frère qui reflète tout le contenu rendu de l'élément : remplissage, contour et son propre corps de texte pour une forme ou une image, et chaque enfant (avec son propre remplissage, contour et texte) pour un groupe, récursivement. `@sx` / `@sy` / `@kx` / `@ky` / `@dir` / `@fadeDir` / `@algn` sont tous pris en charge, dans les cinq liaisons, avec les valeurs par défaut du format : un reflet sans `@sy` n'est pas inversé, et un reflet sans `@dir` se décale vers la droite. Une règle partagée unique place les reflets dans les éditeurs ainsi que dans les exports SVG et PDF. Le reflet d'un segment de texte commence à sa ligne de base.
 
 Le reflet propre d'un groupe (sans remplissage propre) est aussi pris en charge, de même que l'ombre, la lueur et le bord progressif propres du groupe, résolus sur le raster composite du groupe sous forme de `filter` CSS (jamais de `box-shadow`, qui ombrerait le rectangle englobant du groupe au lieu de son contenu). Un enfant d'un groupe reflété qui porte lui-même un reflet est reflété deux fois, conformément à la manière dont PowerPoint compose le reflet d'un groupe à partir du contenu déjà entièrement rendu du groupe (qui inclut le reflet propre de l'enfant).
 

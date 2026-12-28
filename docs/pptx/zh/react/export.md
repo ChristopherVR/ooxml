@@ -73,7 +73,7 @@ interface ExportHandlersResult {
 
 ## 打印 {#print}
 
-`usePrintHandlers` 驱动打印对话框和打印窗口，支持幻灯片、备注页、每页 1/2/3/4/6/9 张的讲义和大纲。`PrintSettings` 包括打印内容、方向、颜色模式（`'color' | 'grayscale' | 'blackAndWhite'`）、幻灯片边框和范围（`'all' | 'current' | 'custom'`）。幻灯片可通过**矢量 SVG** 文档打印，无需栅格化；备注和讲义则按倍率 3 捕获。
+`usePrintHandlers` 驱动打印对话框和打印窗口，支持幻灯片、备注页、每页 1/2/3/4/6/9 张的讲义和大纲。`PrintSettings` 包括打印内容、方向、颜色模式（`'color' | 'grayscale' | 'blackAndWhite'`）、幻灯片边框和范围（`'all' | 'current' | 'custom'`）。幻灯片通过**矢量 SVG** 文档打印；包含 SVG 会遗漏内容的幻灯片则改为栅格化。无法绘制也无法捕获的幻灯片会打印为注明此情况的页面；打印内容达到 64 Mi 个字符时，输出以一个页面结束，并指出被遗漏的第一张幻灯片。备注和讲义按倍率 3 栅格化。关闭正在等待的打印窗口，或开始另一次打印，都会停止本次运行。
 
 ## `renderToCanvas` {#rendertocanvas}
 

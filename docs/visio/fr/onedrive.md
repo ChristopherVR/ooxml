@@ -32,7 +32,7 @@ Un dessin choisi à cet endroit se charge par le chemin `.vsdx` normal et prend 
 - L'événement annulable `file-command` se déclenche toujours en premier (`open`, `save`) ; annuler `open` laisse le dessin courant en place. Le volet des coulisses se ferme une fois le dessin ouvert.
 - Les diagnostics d'export sont signalés comme pour tout autre enregistrement. Le `.vsd` ancien n'est pas une cible d'édition cloud.
 
-Les démos utilisent par défaut un emplacement OneDrive, connecté via la boîte de dialogue réservée à la démo (un identifiant client, ou un jeton de Graph Explorer collé dans **Jeton d'accès**). Cette boîte de dialogue fait partie de la configuration de la démo, pas de l'interface du produit ; voir `demos/onedrive`. Pour passer cette boîte de dialogue, définissez `VITE_ONEDRIVE_CLIENT_ID` (et, au besoin, `VITE_ONEDRIVE_AUTHORITY`) dans `demos/visio/.env.local`, lancez `bun run dev` dans `viewers/visio`, et enregistrez l'adresse affichée (avec une barre oblique finale) comme URI de redirection d'application monopage.
+Les démos utilisent par défaut un emplacement OneDrive, connecté via la boîte de dialogue réservée à la démo (un identifiant client, ou un jeton de Graph Explorer sous **Test personnel rapide avec un jeton d'accès**). Cette boîte de dialogue fait partie de la configuration de la démo, pas de l'interface du produit ; voir `demos/onedrive`. Pour passer cette boîte de dialogue, définissez `VITE_ONEDRIVE_CLIENT_ID` (et, au besoin, `VITE_ONEDRIVE_AUTHORITY`) dans `demos/visio/.env.local`, lancez `bun run dev` dans `viewers/visio`, et enregistrez l'adresse affichée (avec une barre oblique finale) comme URI de redirection d'application monopage.
 
 ## Compte > Services connectés {#account-connected-services}
 

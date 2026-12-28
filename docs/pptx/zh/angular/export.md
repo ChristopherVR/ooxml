@@ -80,6 +80,8 @@ export class MyComponent {
 exportSlideToSvg(slide: PptxSlide, width: number, height: number, options?: SvgExportOptions): string;
 exportSlideToSvgBlob(slide: PptxSlide, width: number, height: number, options?: SvgExportOptions): Blob;
 exportAllSlidesToSvg(data: PptxData, options?: SvgExportOptions): string[];
+// Files drawn with the deck's theme and table styles, with their pictures inside
+exportDeckSvgBlobs(data: PptxData, options?): Promise<{ blobs: Blob[]; slideIndices: number[]; warnings: DeckSvgWarning[] }>;
 
 // Presentation bytes
 savePptx(bytes: Uint8Array, fileName: string): void;
@@ -137,10 +139,10 @@ print(
 	activeSlideIndex: number,
 	captureSlide: (index: number) => Promise<string | null>, // PNG data URL per slide
 	slideSize?: { width: number; height: number },
-): Promise<boolean>; // false when the popup was blocked or nothing to print
+): Promise<boolean>; // false when the window was blocked or closed, or nothing to print
 ```
 
-`PrintSettings` 使用共享结构，带有 `DEFAULT_PRINT_SETTINGS`：`printWhat`（`'slides' | 'handouts' | 'notes' | 'outline'`，默认 `'slides'`）、`orientation`（默认 `'landscape'`）、`colorMode`（`'color' | 'grayscale' | 'blackAndWhite'`）、`frameSlides`、`slidesPerPage`（`1 | 2 | 3 | 4 | 6 | 9`，默认 `6`）、`slideRange`（`'all' | 'current' | 'custom'`）、`customRangeFrom`、`customRangeTo`。幻灯片以矢量 SVG 打印，大纲使用 HTML，无需栅格化；备注和讲义通过 `captureSlide` 栅格化每张选中的幻灯片。
+`PrintSettings` 使用共享结构，带有 `DEFAULT_PRINT_SETTINGS`：`printWhat`（`'slides' | 'handouts' | 'notes' | 'outline'`，默认 `'slides'`）、`orientation`（默认 `'landscape'`）、`colorMode`（`'color' | 'grayscale' | 'blackAndWhite'`）、`frameSlides`、`slidesPerPage`（`1 | 2 | 3 | 4 | 6 | 9`，默认 `6`）、`slideRange`（`'all' | 'current' | 'custom'`）、`customRangeFrom`、`customRangeTo`。幻灯片以矢量 SVG 打印，大纲使用 HTML，无需栅格化；备注和讲义通过 `captureSlide` 栅格化每张选中的幻灯片。可选的最后一个参数将文档的主题、表格样式和字段传递给矢量页面。含有 SVG 会省略内容的幻灯片（例如链接图片）同样通过 `captureSlide` 捕获，其余幻灯片保持矢量。无法绘制也无法捕获的幻灯片会打印为注明此情况的页面；打印内容达到 64 Mi 个字符时，输出以一个页面结束，并指出被遗漏的第一张幻灯片。关闭正在等待的打印窗口，或开始另一次打印，都会停止本次运行。
 
 ## 进度与取消 {#progress-and-cancellation}
 

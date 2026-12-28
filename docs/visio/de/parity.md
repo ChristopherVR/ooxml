@@ -139,8 +139,8 @@ einzelnen Lauf beizubehalten. Die Registerkarte Tabulatoren des Dialogs Text sch
 `edit-text-tabs.test.ts` und `e2e/visio/text-tab-stops.spec.ts`. Die Dialogfelder sind nur englisch,
 wie die anderen Felder des Dialogs heute.
 
-Noch offen: Blocksatz- und verteilte Zeilen behalten einen Lauf; Zeilen von rechts nach links bleiben
-unberührt; die Stopps werden vom Rand des Textblocks gemessen, nicht vom linken Einzug eines Absatzes
+Blocksatz- und verteilte Zeilen mit Tabulatoren sowie Zeilen von rechts nach links folgen seit dem
+2026-12-28 (`mixed-direction-native.test.ts`). Noch offen: die Stopps werden vom Rand des Textblocks gemessen, nicht vom linken Einzug eines Absatzes
 (nicht geprüft); der Editor schreibt Tabs-Zeile 0 für das ganze Shape, sodass ein Text mit
 `tp`-Markierungen, die auf andere Tabs-Zeilen zeigen, diese Zeilen behält; die verkürzte Liste setzt
 überzählige Paare auf null, statt Zellen zu entfernen; die Datei, die Visio selbst für einen einzelnen
@@ -275,8 +275,9 @@ Muttersprachler.
 - **Ein Rückgängig-Schritt.** Ein Zeichnen oder Aktualisieren ist ein einziger Aufruf von
   `applyEdits`. Eine Schablonen-Instanz kann nur in einer Transaktion allein aus Löschungen gelöscht
   werden, daher nimmt `delete-shape` `deferred: true` an: Der Editor führt diese Löschungen nach dem
-  Rest des Stapels in einer eigenen Transaktion aus, für den Aufrufer weiterhin ein Aufruf. Andere
-  gemischte Löschstapel lehnen weiterhin atomar ab.
+  Rest des Stapels in einer eigenen Transaktion aus, für den Aufrufer weiterhin ein Aufruf. (Aktualisierung
+  2026-12-29: Andere Stapel, die eine Gruppe oder eine Schablonenform zwischen anderen Bearbeitungen
+  löschen, werden in der angegebenen Reihenfolge ausgeführt, `edit-delete-runs.ts`.)
 - **Noch offen: Datengrafik-Master.** Datengrafiken bleiben getrennte markierte Shapes. Befunde für
   den, der weitermacht: `Shape.DataGraphic = master` über die `InvisibleApp` von Visio 16 importiert
   die Master der Grafik in das Dokument, bindet sie aber nicht an das Shape (das Zurücklesen von
@@ -355,9 +356,17 @@ Visio geprüft, und die Verzierungsgeometrie wird nicht gezeichnet.
 Picture Format > Adjust setzt Brightness und Contrast jetzt aus den Voreinstellungen von -40 % bis
 +40 % von Visio. Visio 16 speichert beide als einfache Shape-Zellen (`Brightness`, `Contrast`, 0 bis 1,
 0.5 neutral), nicht in einem Image-Abschnitt; der Viewer zeichnet sie mit einer SVG-Farbübertragung.
-Crop to Square und Reset Crop schreiben `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` und
-`ImgWidth/Height` (Zoll) und behalten den Maßstab des Bildes bei. Freies Zuschneiden durch Ziehen wird
-nicht angeboten.
+Seit 2026-12-27 ist diese
+Übertragung die, die Visio 16 verwendet, und auch Gamma wird gezeichnet, und Blur, Sharpen und Denoise
+ändern die Pixel wie in Visio (`src/core/visio/__fixtures__/picture-adjust-native.md`). Ein Worker
+erledigt das beim Zeichnen der Seite, für bis zu 40 Millionen Pixel je Seite; das unveränderte Bild wird
+gezeigt, bis er fertig ist, und ein Hinweis sagt, wo es dabei bleibt. Denoise lässt ein deckendes PNG
+oder GIF mit Palette unverändert, das Visio geringfügig ändert. Crop to Square und Reset Crop schreiben
+`Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` und `ImgWidth/Height` und behalten den Maßstab des Bildes
+bei, auch bei Metafiles. Seit 2026-12-28 sind die letzten vier Anteile des Rahmens, wie Visio sie für
+ein importiertes Bild schreibt, sodass ein zugeschnittenes Bild mit seinem Rahmen wächst. Freies
+Zuschneiden durch Ziehen wird nicht angeboten. Format Picture stellt alle sieben Anpassungen in einem
+Dialog ein.
 
 Bei einem eingebetteten PNG oder JPEG misst **Auto Balance** die Leuchtdichte des sichtbaren Ausschnitts und
 gewichtet die Pixel nach Deckkraft. Es passt den Bereich vom 1. bis zum 99. Perzentil an die Helligkeits- und
@@ -546,9 +555,17 @@ speichert die Einstellungen und öffnet sie erneut.
   PDF-Schattierungen (zusammengesetzte Exponentialfunktionen, Einheiten des Begrenzungsrahmens und
   `gradientTransform` beachtet, mit `sh` innerhalb des Ausschnitts der Füllung gemalt). Eine passende
   Graustufen-Schattierung in einer Luminanzmaske bewahrt die Transparenz pro Stopp, einschließlich der
-  Verlaufstransformation (`viewer-pdf.test.ts`). Verlaufskonturen verwenden eine Farbe. Ein unterstützter
-  unscharfer Schatten ist ein weich maskiertes Bild. Das Leuchten ist ein hartkantiger Halo. Weiche Kanten
-  und Spiegelungen werden weiterhin ausgelassen und gemeldet.
+  Verlaufstransformation (`viewer-pdf.test.ts`). Ein unterstützter
+  unscharfer Schatten ist ein weich maskiertes Bild. Seit 2026-12-22 (`pdf-svg-effects.test.ts`) ist eine
+  Verlaufskontur ein Schattierungsmuster entlang des Strichs, durch eine Maske gesehen, wenn sich die
+  Deckkraft ihrer Stopps unterscheidet, ein Leuchten ein weichgezeichnetes Bild der verbreiterten Form,
+  eine Spiegelung blendet durch eine Luminanzmaske aus (ihre Unschärfe ist ein Bild), und weiche Kanten
+  sind eine weichgezeichnete Maske über der Vektorform. Auch das Leuchten einer Gruppe ist ein Bild
+  (`pdf-copies.ts`). Wovon der Schreiber keine Umrisse hat (ein Leuchten um ein Bild oder um Text in einer
+  Standardschrift, eine weichgezeichnete Spiegelung davon und ein eigenes Muster mit weichen Kanten), das
+  malt der Browser in ein Bild mit derselben Detailtiefe (200 Pixel pro Zoll für das Muster), für bis zu
+  200 Effekte je Seite (`pdf-effect-pictures.ts`). Darüber hinaus, bei einem Bild neben Text in einer
+  mitgegebenen Schrift und wenn der Browser nichts malt, wird vereinfacht, und der Bericht weist darauf hin.
 - **Schraffurfüllungen.** Das PDF wiederholt die 8 × 8-PNG-Kachel von Visio mit sechs Punkten pro Wiederholung,
   einschließlich ihrer Transparenz und der seitenausgerichteten Achsen. Umgebende Pfade bleiben Vektor und Text
   bleibt auswählbar (`render-fill-pattern.test.ts`). Bereichsverläufe aus mehreren Dreiecken
@@ -567,7 +584,7 @@ speichert die Einstellungen und öffnet sie erneut.
   CFF-Umrissen wird vollständig eingebettet, eine mit CIDs adressierte (wie viele ostasiatische
   Schriften) auf die verwendeten Glyphen beschränkt. Geprüft mit
   Textextraktion über `pypdf` und einem Rendern einer Arial-Teilmenge (Latein, Minuszeichen,
-  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, Unschärfe des Leuchtens, weiche Kanten und Spiegelungen.
+  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS.
 - **Komprimierte Streams, 2026-10-30.** Jeder Stream, den der Writer erzeugt, ist Flate
   (`/FlateDecode`): die Schriftdatei (`/Length1` bleibt die unkomprimierte Größe), ToUnicode, der
   Seiteninhalt und rohe Bilder. Bilder, die bereits einen Filter tragen (Flate oder JPEG), werden so
@@ -1143,6 +1160,11 @@ neu geroutet, wie Visio ihn speichert, aufgezeichnet mit Visio 16 über
   Form, wenn sie nicht auf gleicher Höhe liegen), seitwärts und dann nach oben oder
   unten, wenn sich die Formen überlappen oder in der Höhe fast berühren, sonst nach
   oben oder unten und dann von der Seite hinein.
+- Ein gerader Dynamic connector endet auf dem Umriss dessen, woran er geklebt ist (Aktualisierung
+  2026-12-29): auf dem ersten, den die Linie durch die Mitte der Form oder Gruppe trifft, oder in der
+  Mitte, wenn sie keinen trifft. Aufgezeichnet für 31 Arten von Formen und Gruppen in Visio 16
+  (`edit-straight-glue-native.test.ts`). Eine abgerundete Ecke neben einer Kurve oder eines Umrisses mit
+  einem `PolylineTo` zählt als eckig, da sie hier nicht rund gezeichnet wird.
 - Gezeichnete Formen in einer Zeichnung, die ein mit dem Verbindungspunkt einer
   Schablonenform verklebtes Ende oder einen Verbinder mit freiem Ende hat, lassen sich
   wieder bearbeiten; die Prüfungen, die gespeicherte Werte schützen, halten bei diesen
@@ -1227,19 +1249,30 @@ betroffene Form selbst ein Container ist.
 
 Weiterhin abgelehnt, mit einer klaren Begründung:
 
-- Linien und Verbinder aus einer Schablone werden nicht dupliziert, kopiert oder
-  gruppiert.
+- Das Gruppieren einer Linie einer Schablone, deren Master die Linie nicht aus ihren zwei Enden
+  berechnet. (Aktualisierung 2026-12-28: Ein mit einer Form innerhalb einer anderen Gruppe verklebter
+  Verbinder wird mitgruppiert und behält seine Verklebung, und das Aufheben einer Gruppierung löst die
+  an die Gruppe selbst geklebten Verbinder, wie in Visio.) (Aktualisierung 2026-12-27: Die übrigen Linien
+  einer Schablone werden gruppiert. Ihre Enden werden zu Punkten der Gruppe, und der Rest wird mit den
+  eigenen Formeln des Masters neu berechnet; der gezeichnete Pfad wird vorher und nachher verglichen,
+  und eine Linie, die sich verschieben würde, wird abgelehnt. Eine von Visio mit einer solchen Linie
+  gespeicherte Gruppe, deren freies Ende Visio an die Größe der Gruppe bindet, wird ebenfalls bearbeitet
+  und aufgelöst.)
 - Das Einfügen einer Schablonenform in eine andere Zeichnung oder auf eine andere Seite:
   Die Zwischenablage benötigt denselben Master und dieselben Seiteneinstellungen.
-- Das Gruppieren oder Auflösen von Formen, mit denen ein Verbinder verklebt ist, und das
-  Auflösen einer gedrehten oder gespiegelten Gruppe, die Schablonenformen enthält.
+- Das Auflösen einer Gruppe, mit der ein Verbinder verklebt ist. (Aktualisierung 2026-12-27: Eine
+  gedrehte oder gespiegelte Gruppe, die Verbinder enthält, wird wie in Visio 16 aufgelöst, gemessen mit
+  `scripts/office/visio/record-visio-group-lines.ps1`: Ein rechtwinkliger oder gekrümmter Verbinder
+  behält seinen Verlauf, seine Beschriftung steht aufrecht in der Mitte des Pfads, und eine Linie einer
+  Schablone wird mit den Formeln ihres Masters zwischen ihren Enden gezeichnet. In einer solchen Gruppe
+  weiterhin abgelehnt: ein Verbinder mit Linienüberbrückungen, einer, dessen Knicke schräg zur Seite
+  verlaufen, und eine Kurve, die dieser Editor nicht zeichnet.)
 - Change Shape, wenn ein Verbinder mit einem Verbindungspunkt der Form verklebt ist,
   wenn ein verklebter Verbinder einer anderen Größe folgen müsste oder wenn die Form die
   Kontur ihres Masters von Hand geändert hat. Eine gezeichnete Form wechselt weiterhin
   zu einer Kontur aus Basic Shapes, nicht zu einem Master; eine Schablonenform wechselt
   zu einem Master, nicht zu einer Kontur.
-- Das Löschen einer hier erstellten Gruppe und das Duplizieren einer gezeichneten Form,
-  mit der ein Verbinder verklebt ist.
+- Das Duplizieren einer gezeichneten Form, mit der ein Verbinder verklebt ist.
 
 Anders als in Visio: Change Shape behält die Shape-ID der Form, wo Visio eine neue
 vergibt; eine gruppierte Schablonenform erhält eine einfache Position in der Gruppe, wo
@@ -1275,8 +1308,8 @@ Was jedes Farbfeld der Galerien Fill, Line und Font Color von Visio 16 schreibt,
 Weiterhin anders als in Visio:
 
 - Der Farbverlauf ist im Bereich aufgeführt, aber deaktiviert: Farbverläufe werden
-  gezeichnet, aber es gibt keine Bearbeitung für Stopps, Winkel oder Typ. Verbundlinien,
-  Verbindungstyp, Abschrägung und 3D-Drehung werden ebenfalls nicht angeboten.
+  gezeichnet, aber es gibt keine Bearbeitung für Stopps, Winkel oder Typ. Verbundlinien werden gezeichnet,
+  aber wie Verbindungstyp, Abschrägung und 3D-Drehung werden ebenfalls nicht angeboten.
 - Pfeiltypen sind nummeriert (Arrow 1 bis Arrow 45) ohne Vorschau, und Füllmuster sind
   nummeriert ohne Farbfeld.
 - Visio schreibt auch `FillBkgnd` mit einer `SHADE`-Formel um, wenn eine Füllfarbe
@@ -1588,6 +1621,60 @@ und die statischen Zulassungsprüfungen für Bearbeitungen einer dynamischen Zel
 Bedeutung der `ROUND`-Stellenzahl stammt aus der Dokumentation der Funktion und ist noch
 nicht mit Visio abgeglichen.
 
+### Einfache Bearbeitungen ersetzen Formeln wie Visio, 2026-12-19 {#plain-edits-replace-formulas-as-visio-does-2026-12-19}
+
+Das Verschieben einer gewöhnlichen Seitenform oder das Ändern ihrer Größe mit einem Griff oder per
+Größenangabe schreibt den neuen Pin bzw. die neue Größe anstelle der Formel, die die Zelle enthielt, auch
+wenn diese Formel andere Blätter liest, eine Funktion aufruft, die der Editor nicht ausführen kann, oder
+ein `GUARD` innerhalb eines größeren Ausdrucks enthält, und berechnet die Zellen, die sie lesen, auch auf
+anderen Seiten neu. Ein `GUARD` um die ganze Formel lehnt die Bearbeitung weiterhin ab. Ein Wert unter
+einem `BOUND` um die ganze Formel wird in dessen Grenzen gehalten und bleibt in der Formel, und die
+Bearbeitung einer `SETATREF`-Zelle wird in die Zelle geschrieben, die sie benennt
+(`edit-formula-writer.ts` führt die Formen auf, `edit-replaced-formulas.test.ts` prüft sie). Visio 16
+(Build 20625) tat mit `Shape.SetCenter` und `Shape.Resize` dasselbe, und die gespeicherten Werte stimmen
+damit überein (`scripts/office/visio/record-visio-replaced-formulas.ps1`). Eine Achse, deren Position
+sich nicht ändert, behält hier ihre Formel, wie bei `Selection.Move` in Visio; `SetCenter` verwirft sie.
+
+Aktualisierung 2026-12-28: `BOUND` und `SETATREF` übernehmen den Wert auch bei Linien, Gruppen und
+Schablonenformen, bei einer Spiegelung, an einem Linienende sowie in Formatzellen und
+Seiteneinstellungen. `SETATREF` reicht ihn durch eine Kette von Zellen, an mehrere Zellen, an die Seite
+und an eine Wertzelle einer anderen Form weiter. Beim Skalieren mit einem Griff bleibt ein begrenzter
+Pin an seiner Grenze stehen. Hält eine Grenze die Größe fest, behält ein Seitengriff die
+gegenüberliegende Seite an ihrem Platz und ein Eckgriff nicht: Der Pin geht dorthin, wohin ihn die volle
+Größe setzen würde, wie in Visio (in allen acht Richtungen aufgezeichnet,
+`edit-limits-native.test.ts`). Geprüft gegen 63 weitere in Visio 16 aufgezeichnete Vorgänge
+(`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Weiterhin
+abgelehnt: ein geschütztes Ziel, die Position oder das Format einer anderen Form als Ziel, jede der
+beiden Funktionen auf einem lokalen Pin oder auf dem Format einer Schablonenform und eine
+Linienverschiebung, die eine Grenze verkürzen würde.
+
+Eine Größenänderung mit einem Griff und eine per Größenangabe teilen sich eine Neuberechnung. Leser auf
+den Seiten- und Dokumentblättern und mit `INDIRECT` berechnete Verweise werden verfolgt, ein Nachschlagen,
+das der Editor nicht ausführen kann, behält seinen Wert mit dem Hinweis `FORMULA_STALE`, und die
+Größenänderung wird abgelehnt, wenn sich nicht beweisen lässt, dass eine Größe, ein Pin oder ein lokaler
+Pin, der seine Formel behält, weiterhin gilt (`edit-resize-paths.test.ts`). Ein Griff ersetzt auch eine
+Pin-Formel, die der Größe folgt, und lehnt ein Textfeld ab, dessen Wert sich ändert, oder eine Zeichnung,
+deren gespeicherte Werte den Formeln, die der Bearbeitung folgen, bereits widersprechen.
+
+Ein Pin, eine Größe, eine Drehung oder ein lokaler Pin mit `BOUND`-Grenzen lehnt eine einfache
+Bearbeitung ab. Visio setzt den neuen Wert in das erste Argument eines `BOUND`, das die ganze Formel ist,
+und wendet die Grenzen an (`BOUND(3 in,0,FALSE,0 in,2.5 in)` ergibt 2.5 in), und verwirft ein `BOUND`
+innerhalb eines größeren Ausdrucks.
+
+Das Verschieben einer Schablonenform baut nicht mehr die effektiven Zellen jeder anderen Instanz auf:
+Eine Instanz, deren eigene Formeln sowie Master- und Formatvorlagenformeln kein anderes Blatt lesen, kann
+der Bearbeitung nicht folgen. Die Nachweisbudgets sind unverändert. Eine Bewegungs- oder Größensperre,
+die kein Blatt erwähnt, zählt als aus, der Standard von Visio.
+
+Die Füllungs-, Linien- und Textformatierung lässt Formeln wie `CONTAINERSHEETREF(1)!User.Style`,
+`DEPENDSON(cell)` und `SETF(GetRef(cell), LISTMEMBERCOUNT())` durch, deren Zellen ausgeschrieben sind,
+auch wenn das Blatt erst zur Laufzeit gefunden wird, außer sie nennen eine Zelle, die die Bearbeitung
+ändert, oder entnehmen sie einer Designfunktion (`THEMEVAL` liest die Quick-Style-Zellen ohne Nennung).
+Eine Schablonenform wird als Ganzes abgelehnt, wenn ein anderer ihrer Teile eine Formel erbt, die eine
+formatierte Zelle liest. Die Teile eines funktionsübergreifenden Flussdiagramms tun dies mit der Füllung
+in anderen Stilen als 1 bis 3, wo Visio `User.FillForegnd` mitändert und der gespeicherte Wert gleich
+geblieben wäre.
+
 ## Rechtwinklige Verbinder umgehen platzierbare Formen, 2026-10-10 {#right-angle-connectors-route-around-placeable-shapes-2026-10-10}
 
 Rechtwinklige Verbinder, die hier gezeichnet werden, weichen anderen Formen jetzt so aus wie in Visio.
@@ -1885,10 +1972,32 @@ ReflectionDist und ReflectionBlur über die `format-shape`-Bearbeitung, mit ders
 Zulassung wie Schatten. Der Parser modelliert sie, und der SVG-Renderer zeichnet sie
 mit Filtern: Leuchten als verbreiterte, weichgezeichnete Kopie in der Leuchtfarbe unter der
 Form, weiche Kanten als die Geometrie, maskiert durch ihren verkleinerten, weichgezeichneten Alphakanal, und
-Spiegelung als die an der Unterkante der Form gespiegelte Geometrie, die durch eine
-Verlaufsmaske ausgeblendet wird (Text wird nicht gespiegelt). Von Designs gewählte Effektzellen werden nicht
-gezeichnet. Abschrägung und 3D-Drehung bleiben deaktiviert: Sie benötigen einen 3D-Renderer. Die
-Spiegelung ist eine Näherung ohne Pixelvergleich mit Visio.
+Spiegelung als alles, was die Form zeichnet, unterhalb ihrer Umrisse gespiegelt und durch eine
+Verlaufsmaske ausgeblendet. Abschrägung und 3D-Drehung bleiben deaktiviert: Sie benötigen einen
+3D-Renderer.
+
+Seit 2026-12-27 geht das Leuchten einer Gruppe einmal um alles, was ihre Mitglieder zeichnen, und
+Spiegelungen schließen Text, Pfeilspitzen und Mitglieder ein und fallen immer zum unteren Seitenrand hin.
+Beides wurde mit Visio-16-PNG-Exporten verglichen (`record-visio-group-effects.ps1`,
+`group-effects-native.md`). Eine Gruppe mit einem Schatten ihrer eigenen Geometrie wirft den Schatten von
+allem, was sie zeichnet, sobald sie einen dieser Effekte hat. Der Schatten einer Gruppe enthält die
+Spiegelungen ihrer Mitglieder, weiche Kanten machen auch den Schatten weich, und das Leuchten einer in 3D
+gedrehten Gruppe wird mit ihr gedreht, um 0.37 seiner Größe verbreitert und nicht um 0.45.
+
+Das Leuchten einer Gruppe wird als eine Silhouette ihrer Mitglieder mit breiteren Linien gezeichnet,
+deren Zeitbedarf nicht mit der Größe des Leuchtens wächst, und mit einer Weichzeichnung. Text und Bilder
+darin sowie die gesamte Spiegelung wiederholen die Zeichnung per Verweis. Was die Leuchteffekte,
+Spiegelungen und weichen Schatten einer Seite kosten dürfen, ist durch die Fläche begrenzt, die sie
+malen, gewichtet nach ihrer Weichzeichnung: 20.000 Quadratzoll und 20.000 wiederholte Knoten
+(`effect-budget.ts`). Leuchteffekte und Spiegelungen, die alles davon nutzen, werden in Chromium ohne
+Grafikkarte in etwa einer Sekunde gemalt und bei 400 % in etwa zwei. Schatten weicher Kanten sind
+langsamer: Eine Seite voller großer davon dauert zwei bis drei Sekunden. Die weichen Kanten der Formen
+selbst sind nicht begrenzt, sodass achtzig davon mit acht Zoll Seitenlänge etwa zwölf Sekunden brauchen.
+Was nicht passt, wird ausgelassen oder beim Schatten weicher Kanten scharf gezeichnet, mit einem Hinweis,
+und weiche Schatten nehmen höchstens die Hälfte davon ein: Zwanzig Leuchteffekte von 180 pt um Gruppen
+von neun Zoll passen nicht, dreihundert kleine Gruppen mit Leuchten, Schatten und Spiegelung passen. Der
+Filter einer Gruppe rechnet in Bruchteilen eines Zolls (`applyFilter` in `render-effects.ts`), weil WebKit
+das, was ein solcher Filter aufnimmt, auf ganze Einheiten abrundet.
 
 Seit 2026-12-27 sind Leuchten und weiche Kanten an Visio-16-PNG-Exporte mit 300 und 600 Pixeln
 pro Zoll angepasst (`record-visio-glow.ps1`). Das Leuchten ist der Umriss der Form und ihrer
@@ -1897,7 +2006,7 @@ Sechstel davon weichgezeichnet; GlowColorTrans skaliert es gleichmäßig. Weiche
 Form um 0.86 von SoftEdgesSize und zeichnen mit einer Abweichung von einem Drittel davon weich, über
 alle Umrisse der Form zusammen. Beides hängt weder von der Exportauflösung noch vom Zeichnungsmaßstab
 ab. Visio rundet auf ganze Pixel, daher weichen Größen von wenigen Punkt um bis zu ein Pixel davon
-ab. Das Leuchten einer Gruppe wird nicht gezeichnet.
+ab.
 
 Die Optionen-Befehle des Effekte-Menüs öffnen den Dialog „Form formatieren“ (gemeinsamer
 `office-ui-dialog`) mit den Abschnitten Füllung (Farbe, Transparenz), Linie (Farbe, Breite, Strich-
@@ -1930,10 +2039,12 @@ zeigen stets die Ersatzfarben als Vorschau. Keine Kachel zeigt, welcher Stil ang
 Effekte > Schatten bietet „Kein Schatten“ und neun äußere Versatzvorgaben. Der Core schreibt
 ShdwPattern, ShdwForegnd (Schwarz), ShdwForegndTrans 60 %, ShapeShdwType 1,
 ShapeShdwOffsetX/Y (3 pt) und ShapeShdwBlur (4 pt, 8 pt für Mitte) an die Form.
-Der Parser modelliert jetzt einen gespeicherten einfachen Schatten (Farbe, Deckkraft, Seitenversatz, Weichzeichnung),
-und der SVG-Renderer zeichnet ihn unter der Geometrie als versetzte, weichgezeichnete Kopie,
-die durch Drehung und Spiegelung der Form abgebildet wird; schräge und skalierte Schatten werden
-diagnostiziert und als einfache versetzte Schatten gezeichnet. Seit 2026-12-27 wird jede Schattenzelle
+Der Parser modelliert einen gespeicherten Schatten (Farbe, Deckkraft, Seitenversatz, Weichzeichnung,
+Skalierung, Neigung, innen), und der SVG-Renderer zeichnet ihn als weichgezeichnete Kopie, die durch
+Drehung und Spiegelung der Form abgebildet wird. Seit 2026-12-28 folgen skalierte, schräge und innere
+Schatten, die Schatten von Text ohne Füllung, von Bildern und von Pfeilspitzen, die Breite einer
+Weichzeichnung und das, was eine Gruppe wirft, auf der Seite, in SVG und im PDF Visio 16
+(`shadow-kinds-native.test.ts`). Seit 2026-12-27 wird jede Schattenzelle
 aus einem Design einzeln aus dem Design gelesen, `ShapeShdwShow` wird für Gruppen und ihre Mitglieder
 befolgt, und eine leere oder durchscheinende Füllung wirft nicht mehr Schatten, als sie bedeckt
 (`fills-shadows-native.test.ts`, aus Visio 16 aufgezeichnet). Die übrigen Füllungs-, Linien-, Text- und
@@ -1956,7 +2067,8 @@ in Visio und der Pixelvergleich von Stilen und Schatten wurden nicht durchgefüh
 Einfügen > Bilder und Dateiablagen auf der Zeichenfläche betten validierte PNG-, JPEG-, GIF-, BMP-,
 TIFF-, statische SVG- und begrenzte klassische EMF-Dateien als `Type="Foreign"`-Formen ein. Jede
 hat `ImgWidth`/`ImgHeight`-Zellen, einen `visio/media`-Teil und eine interne Bild-
-Beziehung. Bilder werden in ihrer natürlichen Größe bei 96 DPI zentriert und
+Beziehung. Bilder werden in ihrer natürlichen Größe bei 96 DPI zentriert,
+ein EMF in der Größe seines Rahmens in Millimetern, und
 so verkleinert, dass sie 80 % der Seite füllen. Auswählen, Verschieben, Skalieren und Löschen verwenden die bestehenden
 Bearbeitungen. Das Löschen belässt die Medien und die Beziehung im Paket.
 
@@ -2038,11 +2150,14 @@ oder ein benutzerdefiniertes Zeichen). Es werden nur geänderte Felder geschrieb
 `format-text`-Bearbeitung über den gesamten Text jeder ausgewählten Form. Die Registerkarte Tabulatoren ist
 informativ: Tabstopps werden nicht geschrieben, weil das Layout des Abschnitts Tabs
 nicht anhand einer von Visio erstellten Datei verifiziert ist (der Renderer setzt die gelesenen Stopps durchaus um). Zeichen-
-skalierung und Positionsversatz, doppeltes Unterstreichen/Durchstreichen, Bearbeitung einzelner Läufe
-im Dialog und die Schriftart der Aufzählungszeichen werden nicht angeboten. Der Renderer zeichnet jetzt Zeichen-
+skalierung und Positionsversatz, doppeltes Unterstreichen/Durchstreichen, Überstreichung und die Schriftart
+der Aufzählungszeichen werden gezeichnet, aber nicht angeboten; die Bearbeitung einzelner Läufe
+im Dialog wird ebenfalls nicht angeboten. Der Renderer zeichnet jetzt Zeichen-
 abstand, Großbuchstaben/Initialen/Kapitälchen sowie Hoch-/Tiefgestellt (0.65 der Größe, um 0.477 davon
 angehoben oder um 0.14 abgesenkt, wie Visio 16 Arial und Segoe UI zeichnet). Ein Texthintergrund
 ist ein einziges Rechteck hinter allen Zeilen.
+Vertikaler Text (`TextDirection`) wird seit 2026-12-29 wie aus Visio 16 aufgezeichnet gezeichnet und
+an Ort und Stelle bearbeitet (`vertical-text-native.md`); noch setzt ihn kein Befehl.
 
 Start > Tools > Textblock (Strg+Umschalt+4) rahmt den Textblock der ausgewählten Form
 mit einem verschiebbaren Körper, acht Skalierungsgriffen und einem Drehgriff (ganze Grad) ein.
@@ -2289,7 +2404,7 @@ Das Einfügen erfordert übereinstimmende Schriftart-/Stil-/Designdefinitionen u
 Hintergrundkontext und Zeichnungsverhältnis. Gruppen, Mastershapes, Ebenen, Fremdinhalt,
 Verweise außerhalb der Auswahl und nicht unterstützte Formeln werden weiterhin abgelehnt. Inhalte
 einfügen, Ressourcenimport, Platzierung über Maßstäbe hinweg und die native Kaskade beim Einfügen bleiben
-offen. Den genauen Vertrag und die Belege finden Sie in der [API](/de/api#experimental-shape-clipboard) und im
+offen. Den genauen Vertrag und die Belege finden Sie in der [API](/de/api#shape-clipboard) und im
 [Verifizierungsprotokoll](/verification).
 
 ## Format übertragen und Groß-/Kleinschreibung, 2026-10-09 {#format-painter-and-change-case-2026-10-09}
@@ -2390,7 +2505,7 @@ zwischengespeicherten Werte um. Die geparste Seitenraum-Transformation jedes Mit
 ein Blatt verschoben werden; der erste Klick auf ein Mitglied wählt dessen äußerste Gruppe aus, und ein zweiter
 Klick wählt eine Ebene tiefer aus, wie in Visio. Beide Änderungen sind einzelne rückgängig machbare
 Transaktionen, und die neue Gruppe bzw. die früheren Mitglieder werden zur Auswahl.
-Abgelehnt werden Mastershapes, Linien und andere 1D-Blätter, fremde Objekte, verbundene Formen, Mitglieder auf Ebenen,
+Abgelehnt werden Mastershapes, Linien und andere 1D-Blätter, fremde Objekte, Mitglieder auf Ebenen,
 LockGroup oder anderer aktiver Schutz, Formeln, die den Pin eines Mitglieds lesen
 (beim Aufheben der Gruppierung auch dessen Drehung und Spiegelungen), dynamische oder seitenreferenzierende Mitgliedsformeln,
 Verweise auf die entfernte Gruppe sowie Gruppen mit eigener Geometrie oder
@@ -2438,7 +2553,8 @@ von Visio ignoriert beide Effekte.
   die Breite, Y die Höhe, X mit Y schert, sodass die rechte Seite fällt, Z dreht gegen den Uhrzeigersinn, und
   `RotationType` 0 bis 2 zeichnen gleich. Perspektivische Verkürzung und Extrusion werden nicht gezeichnet (eine
   Perspektiv-Voreinstellung wird parallel gezeichnet, und der PDF-Export weist darauf hin); `KeepTextFlat` hält den Text
-  aus der Transformation heraus. Untergeordnete Formen einer Gruppe werden nicht mit ihr gedreht.
+  aus der Transformation heraus, und sein Schatten folgt der Regel in `flat-text-shadow-native.md`.
+  Untergeordnete Formen einer Gruppe werden nicht mit ihr gedreht.
 - Der PDF-Export überspringt das Abschrägungs-Overlay und meldet dies; die Drehmatrix wird exportiert. Der SVG-Export
   enthält beide Näherungen.
 - Verzierung: `EmbellishmentIndex` ist eine Seitenzelle, die in Visio 16 keine aufgelöste Formzelle ändert
@@ -2473,6 +2589,11 @@ ist weiterhin nicht pixelidentisch zu Visio: Die folgenden Zahlen sind Anpassung
   RotationZAngle in der Seitenebene. Das ist eine starre Drehung, daher ist die alte Parallelmatrix ihr
   Fall `f -> infinity` (per Unit-Test geprüft). Eine Form mit Perspektive oder Extrusion wird aus ihrem
   projizierten, abgeflachten Umriss gezeichnet (`solid-3d.ts`, `render-solid.ts`), daher besteht der Umriss aus Polylinien.
+- Alle gefüllten Abschnitte sind eine Even-odd-Fläche (`hole-effects-native.md`): Ein Loch hat Wände in
+  seinem Inneren, und Wände wechseln die Seite, wo sich Umrisse kreuzen (`extrusion-walls.ts`, bis zu
+  1.000 Kanten und 4.000 Stücke zwischen Kreuzungen je Form und 250 Millionen verglichene Kantenpaare je
+  Seite; darüber hinaus zählt jeder Umriss als massiv, mit einem Hinweis). Massive Körper dürfen 50.000
+  Pfade je Seite belegen, neben ihren 60.000 anderen Knoten.
 - Extrusion: läuft vom Betrachter weg; der hintere Umriss ist dieselbe Form bei `z = -depth`, und die
   sichtbaren Seitenflächen werden per Back-Face-Culling aussortiert und von hinten nach vorne gemalt. Die Versätze stimmen bei den
   gemessenen Winkeln mit Visio überein (Tiefe 30 pt, 35 Grad: 0,4 Zoll * sin 35 im Bild). Die Seitenhelligkeit ist eine Anpassung an vier
@@ -2827,7 +2948,11 @@ deckender Ebenenfüllung. Schräge Rechteckstriche bei 45 Grad und bei 225 Grad
 an einer um 30 Grad gedrehten Form erfüllen diese Innenraumgrenzen ebenfalls und verwenden den gemeinsamen
 Helfer für physische Endpunkte. Exakte Pixel, Konturen, andere Winkel/Formen/Gruppen,
 Pfeilspitzen, nichtlineare Richtungen, Bearbeitungs-Steuerelemente und die native Akzeptanz beim Speichern/Wiederöffnen
-bleiben offen.
+bleiben offen. Seit 2026-12-28 haben auch Linien die runden und rechteckigen Verläufe
+(`LineGradientDir` 1 bis 13), über den Umriss und die halbe Linienbreite um ihn herum, und ein
+rechteckiger Füllungsverlauf bleibt in einer gedrehten Form aufrecht; `gradient-kinds-native.md` hält
+beides fest sowie das, was Visio 16 für einen Verlauf mit einem Stopp oder keinem malt. Pfeilspitzen
+haben den Verlauf ihrer Linie (`line-gradient-arrows-native.md`).
 
 Gespeicherte deckende Zweistopp-Füllungen verwenden jetzt das gemessene Sigma/Gamma-Profil, und gespeicherte
 radiale Füllungen verwenden physische kreisförmige Radien. Der native PNG-Innenraum-Benchmark
@@ -2890,7 +3015,7 @@ Der Implementierungsstand beruht auf einer Quellprüfung. Testdateinamen bezeich
 | Legacy- und andere Visio-Formate   | VSD, VDX, Schablonen, Vorlagen, Makros                                                                                                                                                                                                                                       | Begrenzte Vorschau des binären VSD v11 über ole2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Dispatch nach Byte-Signatur; explizite Seiten-/Formtransformationen, Verschiebe-/Liniengeometrie und einfacher Text mit diagnostizierten Ersatzformatvorlagen. Die Legacy-Quelle bleibt erhalten, VSDX-Bearbeiten/-Export sind deaktiviert.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ältere Binärversionen, Gruppen/Master, Rich-Formatierung, komplexe Geometrie, native Visio-Treue, VDX, Schablonen, Vorlagen und Makros                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Zusammenarbeit und Kommentare      | Gemeinsames Bearbeiten mit dauerhaftem Zustand                                                                                                                                                                                                                               | Teilweise: Datei > Freigeben startet eine Live-Sitzung (ooxml-core/collab, Yjs) zwischen Fenstern dieses Browsers über BroadcastChannel, und ein Host setzt die Eigenschaft `collaboration`, um über Geräte hinweg über seinen eigenen y-websocket-Server, Provider, seine Yjs-Sitzung oder WebRTC zu teilen. Seiten, Formen (bis hinunter zu Zellen, Zeilen und Abschnitten), Verbinder, Master und Bilder werden Element für Element zusammengeführt (`ooxml-core/visio/collab`); andere Paketteile werden als Ganzes geteilt, der letzte Schreibvorgang je Teil gewinnt. Rückgängig und Wiederholen wirken nur auf die Änderungen dieses Fensters. Live-Cursor und -Auswahlen, `authToken` und Rückschreiben durch den Besitzer (`onWriteBack`) sind vorhanden; Mitwirkende werden mit dem gemeinsamen ooxml-ui-Präsenzelement angezeigt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | core collab/mapping.test.ts und collab/session.test.ts; viewer-share.test.ts, viewer-collaboration.test.ts, viewer-presence.test.ts; viewer-write-back.ts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Ein gehosteter Server (selbst mitbringen), Zusammenführen innerhalb einer Form (zwei Änderungen einer Zelle behalten einen Wert), inkrementelles Parsen entfernter Änderungen, Kommentare in Threads und live (Kommentare werden in der Datei gespeichert; siehe oben), Rollen über reine Hinweise hinaus (ein Server muss sie durchsetzen). Siehe [Zusammenarbeit](/de/collaboration)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Visuelle Parität mit Visio         | Gemessene Äquivalenz an echten Dokumenten                                                                                                                                                                                                                                    | Nicht hergestellt; echtes Korpus im Vergleich                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 19 Upstream-Zeichnungen werden importiert; sekundäre Vergleiche mit eingebetteten Miniaturen zeigen Lücken                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Vollständige Referenz-Renderings, Schriftarten/Einstellungen, gemessene Treue und manuelle Prüfung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Eckenrundung                       | Gerundete zusammenhängende Geometrie                                                                                                                                                                                                                                         | Teilweise: geschlossene achsparallele Rechtecke und nativ beobachtete begrenzte offene orthogonale Pfade                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Analytische Regressionen; neun native Visio-16-Fälle; fünf Rechtecke aus 60973 und sieben Verbinder (18 zwischengespeicherte Ecken)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Allgemeine Polygone, komprimiertes PolylineTo und Rundung gemischter/gekrümmter Pfade; Live-Neurouting und breiterer nativer visueller Vergleich                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Eckenrundung                       | Gerundete zusammenhängende Geometrie                                                                                                                                                                                                                                         | Teilweise: gerade Linien in beliebigem Winkel, offen oder geschlossen, mit den Radien von Visio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 31 in Visio 16 aufgezeichnete Umrisse (`corner-rounding-native.test.ts`); analytische Regressionen; fünf Rechtecke aus 60973 und sieben Verbinder (18 zwischengespeicherte Ecken)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Komprimiertes PolylineTo und Rundung gemischter/gekrümmter Pfade; Live-Neurouting und breiterer nativer visueller Vergleich                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Zeichnungs-/Seitenmaßstäbe         | Native physische Seiten- und Zeichnungseinheiten                                                                                                                                                                                                                             | Teilweise: Seiten- und Formgeometrie normalisiert; das Einfügen per Zeiger rechnet zurück in Zeichnungszoll                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Core page-scale.test.ts; UI page-scale.test.ts; sechs native Visio-Seiten                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Breiteres natives Korpus zu Gruppen/Bildern/Hintergründen; Abhängigkeitsabschluss beim nativen Bearbeiten; Browser-Pixel                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Erforderliche Nachweise {#evidence-required}

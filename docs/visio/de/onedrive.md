@@ -31,7 +31,7 @@ Eine dort gewählte Zeichnung wird über den normalen Pfad für `.vsdx` geladen 
 - Das abbrechbare Ereignis `file-command` wird weiterhin zuerst ausgelöst (`open`, `save`); das Abbrechen von `open` lässt die aktuelle Zeichnung unverändert. Das Backstage schließt sich, sobald die Zeichnung geöffnet ist.
 - Diagnosen des Exports werden wie bei jedem anderen Speichern gemeldet. Das alte `.vsd` ist kein Ziel für die Bearbeitung in der Cloud.
 
-Die Demos übergeben standardmäßig einen OneDrive-Speicherort, angemeldet über den nur für die Demo gedachten Dialog (eine Client-ID oder ein im Feld **Zugriffstoken** eingefügtes Token aus dem Graph Explorer). Dieser Dialog ist Demo-Konfiguration, kein Produkt-UI; siehe `demos/onedrive`. Um den Dialog zu überspringen, setzen Sie `VITE_ONEDRIVE_CLIENT_ID` (und optional `VITE_ONEDRIVE_AUTHORITY`) in `demos/visio/.env.local`, führen `bun run dev` in `viewers/visio` aus und registrieren die ausgegebene Adresse (mit abschließendem Schrägstrich) als Redirect-URI einer Single-Page-Anwendung.
+Die Demos übergeben standardmäßig einen OneDrive-Speicherort, angemeldet über den nur für die Demo gedachten Dialog (eine Client-ID oder ein Token aus dem Graph Explorer unter **Quick personal test with an access token**). Dieser Dialog ist Demo-Konfiguration, kein Produkt-UI; siehe `demos/onedrive`. Um den Dialog zu überspringen, setzen Sie `VITE_ONEDRIVE_CLIENT_ID` (und optional `VITE_ONEDRIVE_AUTHORITY`) in `demos/visio/.env.local`, führen `bun run dev` in `viewers/visio` aus und registrieren die ausgegebene Adresse (mit abschließendem Schrägstrich) als Redirect-URI einer Single-Page-Anwendung.
 
 ## Konto > Verbundene Dienste {#account-connected-services}
 

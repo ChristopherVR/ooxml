@@ -55,7 +55,7 @@ npm install yjs
 2. 在 React、Vue、Svelte、Angular 和 Vanilla 中，将 `packageBackedMedia: true` 与 `externalSession` 一起传入。查看器会等待宿主初始化房间，并在画布和缩略图栏中绘制仅记录路径的图片和背景。创建、加入或恢复房间时，请通过宿主的 `content` 或 `source` 传入同一份基础 PPTX。在 Vanilla 中，可先加载文件再调用 `startCollaboration`，也可等待 `startCollaboration` 完成后再用 `loadFile` 或 `loadUrl` 加载。会话处于活动状态时，这两个方法只加载基础文件，不替换或发布其中的幻灯片。请将基础文件与后续导出分开保存。打开其他演示文稿之前请先退出房间。
 3. 如果在内置界面之外自定义渲染，可调用 `await media.resolveDisplay(roomSlides)`，或为每个渲染区域创建 `media.bindDisplay(render)`。模型变化时调用绑定的 `show(roomSlides)`，重新加载或卸载时调用 `dispose()`；绑定会忽略过时的结果。同一个实例的各渲染区域共享进行中的读取与未命中缓存。`media.project(roomSlides)` 同步返回已缓存的结果，不会发起读取。编辑和保存时仍使用原始房间数据。
 
-仅在所有客户端都支持此约定时使用。加入者的文件中必须在原路径（可位于任意包文件夹）下有对应的媒体。在房间幻灯片中，`backgroundImagePath` 代替背景图片。加载时会在每张幻灯片以及设置了图片路径的每个元素上记录 `packageFingerprint`：它是包内所有图片部件的名称、CRC-32 值和大小的摘要。它是普通数据，编辑、撤销、`structuredClone`、Worker 消息和 JSON 都会保留它。只有旁边的指纹与 `fileBytes` 一致且该部件存在时，路径才可信。保存不会使指纹失效，除非保存添加、删除或重写了图片部件；此后请用当初加载的文件初始化，或重新加载保存后的文件。来自其他演示文稿的图片（例如 `mergePresentation` 添加的幻灯片或粘贴的元素）保留原演示文稿的指纹，因此保留其内联数据；如果此类图片只有路径或仅在当前页面有效的 URL，`preparePackageSlides` 会返回 `'unsupported-media'`。与 ZIP 目录一样，指纹按 CRC-32 和大小区分部件，而不是按字节的加密摘要。匹配的路径会按原样采用，因此编辑时必须清除它。请使用 `ooxml-core/pptx/editor/render/slide-background-patch` 中的 `mergeSlidePatch` 或内置的背景补丁编辑背景，它们会在替换或删除图片时清除该路径。替换图片时请使用 `ooxml-core/pptx` 中的 `replacePicturePatch`，它会清除图片路径并设置 `imageDataEdited`。保存后撤销删除幻灯片时，如果普通幻灯片的位图仍在文件中，写入器可恢复图片关系，但无法恢复已删除的备注部件中的图像或已移除的媒体数据。需要异步上传的本地图片项目符号会返回 `'unsupported-media'`。导出 PDF（包括备注页和背景）时，请传入房间幻灯片和 `loadImage: path => handler.getMediaArrayBuffer(path)`。打印渲染器需要图片字节，而非显示用的 URL。
+仅在所有客户端都支持此约定时使用。加入者的文件中必须在原路径（可位于任意包文件夹）下有对应的媒体。在房间幻灯片中，`backgroundImagePath` 代替背景图片。加载时会在每张幻灯片以及设置了图片路径的每个元素上记录 `packageFingerprint`：它是包内所有图片部件的名称、CRC-32 值和大小的摘要。它是普通数据，编辑、撤销、`structuredClone`、Worker 消息和 JSON 都会保留它。只有旁边的指纹与 `fileBytes` 一致且该部件存在时，路径才可信。保存不会使指纹失效，除非保存添加、删除或重写了图片部件。删除最后一张显示某个部件的图片后，保存的文件中会移除该部件。在发生此类保存后，请用当初加载的文件初始化，或重新加载保存后的文件。来自其他演示文稿的图片（例如 `mergePresentation` 添加的幻灯片或粘贴的元素）保留原演示文稿的指纹，因此保留其内联数据；如果此类图片只有路径或仅在当前页面有效的 URL，`preparePackageSlides` 会返回 `'unsupported-media'`。与 ZIP 目录一样，指纹按 CRC-32 和大小区分部件，而不是按字节的加密摘要。匹配的路径会按原样采用，因此编辑时必须清除它。请使用 `ooxml-core/pptx/editor/render/slide-background-patch` 中的 `mergeSlidePatch` 或内置的背景补丁编辑背景，它们会在替换或删除图片时清除该路径。替换图片时请使用 `ooxml-core/pptx` 中的 `replacePicturePatch`，它会清除图片路径并设置 `imageDataEdited`。删除并保存后，在仍处于打开状态的演示文稿中撤销，可重新连接普通幻灯片的图片：该演示文稿保留了保存文件中已省去的图片部件。撤销无法恢复已删除的备注部件中的图像或缺失的媒体数据。需要异步上传的本地图片项目符号会返回 `'unsupported-media'`。导出 PDF（包括备注页和背景）时，请传入房间幻灯片和 `loadImage: path => handler.getMediaArrayBuffer(path)`。打印渲染器需要图片字节，而非显示用的 URL。
 
 ## 仅共享不可变 PPTX 的更改 {#sharing-only-changes-to-an-immutable-pptx}
 
@@ -133,7 +133,7 @@ Vanilla 保留 `onCollaborationStatus` 和 `getCollaborationStatus()`，用于�
 
 查看器管理 `pptx:slides`、`pptx:assets`、`pptx:media` 及其嵌套的 Yjs 类型。房间通过 `pptx:media` 传递嵌入的图片和媒体，每个房间最多 16 MiB，点对点房间最多 128 KiB。请为所有参与者提供同一源 PPTX，以便共用母版、版式和主题。应用数据可使用独立的 Yjs 键。请勿在宿主端独立合并完整的幻灯片快照。
 
-会话期间插入的文件，以及从另一个演示文稿粘贴的元素所带来的内容（例如图表的工作簿），都计入同一预算。放不下的文件只保留在添加者一方：该处的幻灯片带有 `COLLABORATION_MEDIA_UNSENT` 警告，其他参与者看到的是 `COLLABORATION_MEDIA_WITHHELD`，查看器会给出提示。从另一个演示文稿粘贴时，放不下的部分对所有人都会省略，并在提示中列出。使用 `storeMedia` 时，只有房间本身保存的内容才计入预算：保存在您存储中的文件只是一个引用，不占预算；而粘贴元素自带的部件留在房间中，绝不会交给 `storeMedia`。
+会话期间插入的文件，以及从另一个演示文稿粘贴的元素所带来的内容（例如图表的工作簿），都计入同一预算。放不下的文件只保留在添加者一方：该处的幻灯片带有 `COLLABORATION_MEDIA_UNSENT` 警告，其他参与者看到的是 `COLLABORATION_MEDIA_WITHHELD`，查看器会给出提示。从另一个演示文稿粘贴时，放不下的部分对所有人都会省略，并在提示中列出。使用 `storeMedia` 时，只有房间本身保存的内容才计入预算：保存在您存储中的文件只是一个引用，不占预算；而粘贴元素自带的部件留在房间中，绝不会交给 `storeMedia`。粘贴表格的自定义样式不属于房间内容：只有执行粘贴的人拥有它，并且会有提示说明。
 
 请使用有代表性的演示文稿检查宿主的消息和持久化限制，包括初始文档更新以及编辑后的 `Y.encodeStateAsUpdate(doc)`。压缩后的 PPTX 文件大小并不等于其 Yjs 快照大小：共享 schema 还携带解析后的 XML、形状/组元数据和资源载荷。仅将图片移出文档可能并不足够。此会话 API 不会增加传输分块，也不会改变宿主的限制。
 
@@ -194,6 +194,8 @@ const collaboration = {
 内容策略要求使用 data URL 时，仍可设置 `hostMedia.preferDataUrls`。富文本和嵌套幻灯片数据（例如表格单元格和组合对象）中由媒体令牌生成的显示 URL 仅适用于当前房间，即使其字节与内联媒体或其他令牌相同。在同一房间内编辑或复制时，请保持这些 URL 不变。拆分文本片段或重新排列嵌套内容不会改变媒体来源。如需独立可用的嵌入数据，请使用导出快照。
 
 保存 PowerPoint 文件时，查看器会使用媒体已加载的共享幻灯片快照。如果本地媒体编辑尚未发布或发布失败，或引用的文件无法读取，保存会被拒绝。重用幻灯片和粘贴幻灯片包也要求目标演示文稿的媒体已就绪。这两项操作会保留目标演示文稿中现有的媒体引用，只为导入的幻灯片准备媒体。如果读取尚未完成或上传失败，操作将被拒绝，不会更改当前打开的演示文稿或房间。读取完成或存储服务恢复后可以重试。所有参与者的 `loadMedia` 都必须检查引用是否属于当前房间，以及参与者是否有权读取该引用。
+
+房间共享幻灯片，但不共享演示文稿的表格样式和嵌入字体。带有这些内容的幻灯片，只在插入者的副本中保留它们，查看器会给出提示说明。
 
 提交待处理的本地编辑后，宿主可用 `readSlidesForExport(doc)` 读取当前房间进行导出。无论显示使用哪种 URL，共享媒体都会以嵌入数据的形式交给 PPTX 写入器。如果媒体尚未解析，该函数会报错，而不是保存包含空白图片的文件。如果宿主仍在读取媒体，请在媒体观察回调通知资源到达后重试。
 

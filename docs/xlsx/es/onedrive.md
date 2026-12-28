@@ -72,6 +72,15 @@ Archivo > Abrir solo es accesible cuando hay un documento abierto. Para abrir un
 ruta que Archivo > Abrir > OneDrive: el nombre del archivo, solo lectura cuando `canEdit` es false, y Guardar dirigido al
 almacenamiento propio del archivo hasta que se cargue otro documento.
 
+## Cambios en vivo
+
+Con `live` activado, el libro abierto muestra lo que otros guardan en el archivo y guarda sus ediciones por sí mismo: consulte [cambios en vivo](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#live-changes).
+
+- Un libro elegido o arrastrado desde este dispositivo no se sigue y no se guarda por sí mismo. Lo hace una vez que lo guarda usted en el almacenamiento.
+- Un libro firmado no se guarda por sí mismo, porque eso eliminaría la firma. Sigue sin guardar hasta que lo guarde usted.
+- Cuando alguien inserta o elimina filas o columnas entre filas que se parecen (como filas vacías), nadie puede saber cuáles se desplazaron. Los pasos de deshacer que las afectan, y los anteriores a ellos, se descartan entonces. Las celdas en sí son correctas.
+- Estas filas tampoco tienen identidad propia para su selección: esta puede quedar una fila al lado del lugar donde estaba.
+
 ## Cuando otra persona ha cambiado el archivo {#save-conflicts}
 
 Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de Excel; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.

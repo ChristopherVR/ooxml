@@ -78,20 +78,9 @@ los bordes existentes. Dibujar tabla a mano alzada y el Borrador no están dispo
 se almacenan en caché al insertarlas. Consulte `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts` y las pruebas de edición de tablas del núcleo.
 
-Diseño de impresión y PDF aplican las reglas de Autoajustar de Word a los anchos explícitos en twips de los
-huecos iniciales y finales en las filas ordinarias. Una tabla automática alineada a la izquierda en el modo de
-compatibilidad 15 puede aprovechar el espacio adicional de una sangría negativa. Los anchos de hueco en
-porcentaje o implícitos, el espaciado entre celdas y los anchos contradictorios de celdas combinadas aún
-necesitan trabajo.
+Diseño de impresión y PDF usan las reglas de Autoajuste de Word para los huecos iniciales y finales (twips, porcentajes y huecos sin ancho), para las celdas combinadas cuyo ancho preferido difiere del de sus columnas y para columnas porcentuales junto a otras. Una tabla automática alineada a la izquierda en el modo de compatibilidad 15 puede aprovechar el espacio adicional de una sangría negativa. Las columnas automáticas y porcentuales de una tabla anidada en una tabla fija aún necesitan trabajo. El espaciado entre celdas (`w:tblCellSpacing`) se dimensiona y dibuja como Word lo guarda y exporta, y se define en Propiedades de tabla.
 
-Los comandos de portapapeles de la barra de herramientas y del menú contextual conservan
-el formato HTML admitido y las tablas en el cuerpo y en las historias (`formatted-clipboard.spec.ts`);
-las API del navegador que solo admiten texto sin formato siguen funcionando. El HTML externo no garantiza la conservación
-de las propiedades u objetos OOXML no admitidos.
-Tras pegar desde Word, Ctrl y después K, M o T vuelven a aplicar el formato original, combinan el formato o
-conservan solo el texto. Pegado especial también puede usar RTF. Word 16 volvió a abrir muestras del navegador
-con los estilos de párrafo seleccionados, una nota al pie y una imagen incrustada (`word-paste.spec.ts`). Los
-resultados de los campos todavía pueden aplanarse y parte del formato de destino difiere del de Word.
+Los comandos de portapapeles de la barra de herramientas y del menú contextual conservan el formato HTML admitido y las tablas en el cuerpo y en las historias (`formatted-clipboard.spec.ts`); las API del navegador que solo admiten texto sin formato siguen funcionando. El HTML externo no garantiza la conservación de las propiedades u objetos OOXML no admitidos. Una tabla pegada conserva sus bordes, anchos de columna, altos de fila, márgenes de celda, espaciado, sombreado y alineación, ya venga de este editor, de Word, de una página web o de una hoja de cálculo; una trama pasa a ser un color liso y no se toma la posición flotante. Tras pegar desde Word, Ctrl y después K, M o T vuelven a aplicar el formato original, combinan el formato o conservan solo el texto. Pegado especial también puede usar RTF. Word 16 volvió a abrir muestras del navegador con los estilos de párrafo seleccionados, una nota al pie y una imagen incrustada (`word-paste.spec.ts`). Un campo de Word completo sigue siendo un campo; los campos que recuperan archivos o ejecutan comandos, los campos de formulario y los campos que la selección corta pegan su resultado. Un campo INCLUDETEXT, USERNAME, MACROBUTTON o EMBED copiado o arrastrado dentro del documento abierto sigue siendo un campo allí; entre el cuerpo y un encabezado, pie o nota deja su resultado como texto. Combinar formato sigue la descripción de Microsoft: conserva el énfasis que está en una parte del texto y toma el formato anterior al cursor. El texto copiado en un documento trae sus notas, comentarios, marcadores, estilos, listas y dibujos a otro, también en otra pestaña del navegador (`copied-notes.spec.ts`, `copied-between-windows.spec.ts` y [Copiar texto a otro documento](/es/editing#copy-text-to-another-document) para los límites). Los encabezados, pies y notas también toman los estilos e imágenes; las notas del HTML propio de Word siguen siendo texto allí, y las del texto copiado en este editor se omiten, como en Word. Pegado especial ofrece una imagen PNG o SVG copiada. Las imágenes que Word solo referencia por ruta local no se pueden recuperar.
 
 ## Próximas prioridades de implementación
 
