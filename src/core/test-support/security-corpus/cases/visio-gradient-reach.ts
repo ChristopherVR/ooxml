@@ -8,8 +8,8 @@ const WIDE = section(
 	'Geometry',
 	[
 		[0, 0],
-		[30_000, 0],
-		[30_000, 1],
+		[45_000, 0],
+		[45_000, 1],
 	]
 		.map(([x, y], index) =>
 			row(index + 1, index ? 'LineTo' : 'MoveTo', cell('X', x!) + cell('Y', y!)),
