@@ -7,11 +7,13 @@
 const EPSILON = 1e-6;
 /** The most places looked at for one run. */
 export const VISIO_LANE_LIMIT = 64;
+/** How often a line's space is halved; a 32nd of it is the finest Visio was recorded using. */
+const HALVINGS = 8;
 /** A page's space between lines is only kept down to about this share of itself on a side. */
 const SIDE_SHARE = 0.55;
-/** Below this distance between two shapes a line turns at a share of the way, not at its lane. */
-const SHORT_GAP = 0.375;
-const SHORT_TURN = 0.3125;
+/** What the first line leaves free on the other side: this much, or this share of a short way. */
+const FAR_ROOM = 0.125;
+const FAR_SHARE = 0.4;
 /** Lines that run beside each other for less than this share of the avenue are parted outwards. */
 const SHORT_RUN = 5 / 6;
 
@@ -64,19 +66,24 @@ export interface VisioLaneSettings {
 	rising: boolean;
 }
 
-/** Where the first line turns, measured from its side. */
+/**
+ * Where the first line turns, measured from its side: half an avenue, halved again until the other
+ * side has room.
+ */
 export function visioFirstLane(kind: LaneStyle['kind'], settings: VisioLaneSettings): number {
 	const { across, avenue } = settings;
 	if (kind === 'middle') return across / 2;
-	return across < Math.max(SHORT_GAP, avenue) ? across * SHORT_TURN : avenue / 2;
+	const most = across - Math.min(FAR_ROOM, FAR_SHARE * across) + EPSILON;
+	let first = avenue / 2;
+	for (let halving = 0; halving < HALVINGS && first > most; halving++) first /= 2;
+	return Math.min(first, most);
 }
 
 /**
- * The distances from its side at which a line may turn, best first. The first place is half an
- * avenue. The right-angle style then goes towards the side in sixths of an avenue for a line that
- * runs up or right, and away from it otherwise, or when the lines run beside each other for a short
- * way only (`shared`). The flowchart, tree and network styles go both ways. When a step is used up,
- * half of it follows, then a quarter.
+ * The distances from its side at which a line may turn, best first. The right-angle style then goes towards the side, a line's space at a time, for a line
+ * that runs up or right, and away from it otherwise, or when the lines run beside each other for a
+ * short way only (`shared`). The flowchart, tree and network styles go both ways. When a step is
+ * used up, half of it follows, then a quarter.
  */
 export function visioLanes(
 	kind: LaneStyle['kind'],
@@ -86,31 +93,30 @@ export function visioLanes(
 	const first = visioFirstLane(kind, settings);
 	const lanes = [first];
 	if (kind === 'middle' || kind === 'avenue' || !(settings.line > 0) || !(first > 0)) return lanes;
-	const short = settings.across < Math.max(SHORT_GAP, settings.avenue);
-	const avenue = short ? 2 * first : settings.avenue;
+	const short = first < settings.avenue / 2 - EPSILON;
 	const inwards =
-		kind === 'right-angle' && (short || (settings.rising && shared > SHORT_RUN * avenue));
-	const farthest = inwards ? first : avenue + settings.block / 2;
-	const nearest = kind === 'right-angle' && !inwards ? first : 0;
-	const whole = Math.min(settings.line, avenue / (inwards ? 6 : 3));
-	for (let step = whole; step >= whole / 4; step /= 2) {
-		for (let count = 1; lanes.length < VISIO_LANE_LIMIT; count++) {
+		kind === 'right-angle' && settings.rising && (short || shared > SHORT_RUN * settings.avenue);
+	const outwards = kind === 'right-angle' && !inwards;
+	const farthest = first + settings.block / 2;
+	// What the far edge keeps free, in steps: more on the low side of the page.
+	const margin = settings.increasing ? 0.5 : 1;
+	for (let halving = 0; halving < HALVINGS && lanes.length < VISIO_LANE_LIMIT; halving++) {
+		const step = settings.line / 2 ** halving;
+		// Every second place is known from the step before, so this many counts reach the limit.
+		for (let count = 1; count <= 2 * VISIO_LANE_LIMIT; count++) {
+			const near = !outwards && first - count * step >= step - EPSILON;
+			const far =
+				!inwards &&
+				farthest / step - count >= margin &&
+				settings.across - first - count * step >= step - EPSILON;
+			if (!near && !far) break;
 			const steps = settings.increasing ? [count, -count] : [-count, count];
-			let left = false;
 			for (const offset of steps) {
+				if (offset > 0 ? !far : !near) continue;
 				const lane = first + offset * step;
-				const room = farthest - lane;
-				if (lane >= Math.max(nearest, step) - EPSILON && room >= -EPSILON) left = true;
-				else continue;
-				// The far edge keeps half a step free, and its own place on the low side of the page.
-				if (
-					!inwards &&
-					(settings.increasing ? room < step / 2 - EPSILON : room <= step / 2 + EPSILON)
-				)
-					continue;
 				if (!lanes.some((known) => Math.abs(known - lane) < EPSILON)) lanes.push(lane);
 			}
-			if (!left) break;
+			if (lanes.length >= VISIO_LANE_LIMIT) break;
 		}
 	}
 	return lanes;

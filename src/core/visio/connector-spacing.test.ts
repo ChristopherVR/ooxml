@@ -171,19 +171,37 @@ describe('parallel connector spacing', () => {
 		).toEqual([p(0, 0.25), p(2, 0.25), p(2, 2)]);
 	});
 
+	it('halves the space between lines when a side is full, whatever the avenue is', () => {
+		// Recorded in Visio 16: five lines between two columns, by avenue, line and block size.
+		const places = (kind: 'right-angle' | 'flow', avenue: number, line: number, up = true) =>
+			visioLanes(kind, { line, avenue, block: 0.25, across: 5, increasing: true, rising: up }, 9)
+				.slice(0, 4)
+				.map((place) => Number(place.toFixed(5)));
+		expect(places('right-angle', 0.9, 0.2)).toEqual([0.45, 0.25, 0.35, 0.15]);
+		expect(places('right-angle', 0.5, 0.125)).toEqual([0.25, 0.125, 0.1875, 0.0625]);
+		expect(places('flow', 0.6, 0.17)).toEqual([0.3, 0.47, 0.385, 0.215]);
+	});
+
 	it('looks at a bounded number of places whatever the page and its connectors say', () => {
 		const layouts = [
 			{ lineToLineX: 1e-9, lineToLineY: 1e-9, avenueSizeX: 1e4, blockSizeX: 1e6 },
 			{ lineToLineX: 1e6, lineToLineY: 1e6, avenueSizeX: 1e-9 },
 			{ lineToLineX: 0, lineToLineY: 0, avenueSizeX: 0, blockSizeX: 0 },
+			{ lineToLineX: 1e-300, lineToLineY: 1e-300 },
+			{ avenueSizeX: 1e-300 },
+			{ lineToLineX: 1e-300, avenueSizeX: 1e-300, blockSizeX: 1e-300 },
 		];
 		for (const layout of layouts)
 			for (const routeStyle of [0, 5, 17, 22, 99]) {
 				const page = visioConnectorSpacing({ ...layout, routeStyle, lineAdjustFrom: 1 });
 				for (const increasing of [true, false])
-					for (const rising of [true, false]) {
+					for (const [kind, rising] of [
+						['flow', true],
+						['right-angle', true],
+						['right-angle', false],
+					] as const) {
 						const lanes = visioLanes(
-							'flow',
+							kind,
 							{
 								line: page.lineToLineX,
 								avenue: page.avenueSizeX,

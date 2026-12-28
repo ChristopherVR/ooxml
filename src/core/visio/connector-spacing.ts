@@ -335,14 +335,7 @@ export function spaceVisioRoute(
 			const run = { a: { ...a, [axis]: first }, b: { ...b, [axis]: first } };
 			const length = taken(run, 1e-4);
 			const list = length > EPSILON ? visioLanes(lanes.kind, settings, length) : [];
-			if (
-				!list.some(
-					(distance) =>
-						Math.abs(across) - distance >= Math.min(NODE_SPACE, Math.abs(across) / 4) &&
-						place(from + way * distance, 1e-4),
-				) &&
-				fits(first)
-			) {
+			if (!list.some((distance) => place(from + way * distance, 1e-4)) && fits(first)) {
 				a[axis] = first;
 				b[axis] = first;
 			}
