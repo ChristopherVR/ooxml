@@ -433,8 +433,9 @@ export function assertViewableDocument(model: VisioDocument): void {
 				!(image.bytes instanceof Uint8Array)
 			)
 				throw new Error('Unsupported embedded image.');
-			// Shapes that show the same picture share its bytes.
-			if (!imageResources.has(image.bytes)) imageBytes += image.bytes.byteLength;
+			// Shapes that show the same bitmap share its pixels; an SVG is painted again in every place.
+			if (image.mimeType === 'image/svg+xml' || !imageResources.has(image.bytes))
+				imageBytes += image.bytes.byteLength;
 			if (image.bytes.byteLength > 8 * 1024 * 1024 || imageBytes > 64 * 1024 * 1024)
 				throw new Error('The scene exceeds safe image limits.');
 			finite(image.pixelWidth, 'image width', 1, 16_384);
