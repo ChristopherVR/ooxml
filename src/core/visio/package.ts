@@ -138,6 +138,10 @@ export class VisioPackage {
 		this.memory.charge(this.xmlHeap);
 		this.copies = 2;
 	}
+	/** Whether an edit works on the parsed parts themselves and makes no copies of them. */
+	get editsInPlace(): boolean {
+		return this.copies === 1;
+	}
 	/** The time since this package was opened that counts towards its deadline. */
 	get ownMs(): number {
 		return Date.now() - this.deadline + this.limits.maxRuntimeMs - this.pausedMs;

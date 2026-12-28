@@ -27,14 +27,16 @@ export async function editableVisioPageRoots(
 		}
 	}
 	const roots = new Map<string, Element>();
+	// A package charged once is edited in its own parsed parts.
+	const inPlace = pkg.editsInPlace;
 	for (const [path, expected] of admitted) {
 		check();
 		const source =
 			path === pagesPart ? pages : (dirty.get(path) ?? (await visioXml(pkg, path, expected)));
 		roots.set(
 			path,
-			path === pagesPart
-				? pages
+			path === pagesPart || inPlace
+				? source
 				: (source.ownerDocument!.cloneNode(true) as Document).documentElement,
 		);
 	}

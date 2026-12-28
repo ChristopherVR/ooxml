@@ -79,6 +79,10 @@ const IN_PLACE: ReadonlySet<VisioEdit['type']> = new Set([
 	'create-ellipse',
 	'create-line',
 	'create-text-box',
+	'set-page-size',
+	'set-page-setup',
+	'set-page-layout',
+	'set-page-cell',
 ]);
 /** How many copies of the parts these edits read are charged to their memory budget. */
 export const editCopies = (edits: readonly VisioEdit[]): 1 | 2 =>

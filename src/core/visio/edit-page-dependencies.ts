@@ -44,7 +44,15 @@ function readPageCells(
 	const jumpDecorationOnly = changed.every((name) =>
 		/^(LineJumpCode|LineJumpStyle|PageLineJumpDir[XY]|LineJumpFactor[XY])$/.test(name),
 	);
-	for (const [path, root] of roots)
+	for (const [path, root] of roots) {
+		// The shapes the page's Connect rows name, listed once for all its formulas.
+		let glued: Set<string | undefined> | undefined;
+		const connects = (id: string) =>
+			(glued ??= new Set(
+				children(root, 'Connects').flatMap((connections) =>
+					children(connections, 'Connect').map((connection) => attribute(connection, 'FromSheet')),
+				),
+			)).has(id);
 		for (const node of [root, ...Array.from(root.getElementsByTagName('*'))]) {
 			check();
 			if (replaced.has(node)) continue;
@@ -58,7 +66,7 @@ function readPageCells(
 			const owner = node.parentNode as Element | null,
 				container = owner?.parentNode as Element | null;
 			const ownerId = attribute(owner ?? undefined, 'ID');
-			const connected =
+			const connected = () =>
 				ownerId &&
 				/^[1-9]\d{0,9}$/.test(ownerId) &&
 				owner?.localName === 'Shape' &&
@@ -72,14 +80,9 @@ function readPageCells(
 				) &&
 				container?.localName === 'Shapes' &&
 				container.parentNode === root &&
-				children(root, 'Connects').some((connections) =>
-					children(connections, 'Connect').some(
-						(connection) => attribute(connection, 'FromSheet') === ownerId,
-					),
-				);
+				connects(ownerId);
 			const nativeGlue =
 				paths.has(path) &&
-				connected &&
 				node.localName === 'Cell' &&
 				node.namespaceURI === root.namespaceURI &&
 				((/^(BeginX|BeginY|EndX|EndY)$/.test(name) &&
@@ -89,7 +92,8 @@ function readPageCells(
 							code,
 						))) ||
 					(/^(BegTrigger|EndTrigger)$/.test(name) &&
-						/^\s*_XFTRIGGER\(Sheet\.[1-9]\d*!EventXFMod\)\s*$/i.test(code)));
+						/^\s*_XFTRIGGER\(Sheet\.[1-9]\d*!EventXFMod\)\s*$/i.test(code))) &&
+				connected();
 			// Unglued native master instances keep self-transform notifications. Jump
 			// decorations do not alter their endpoints or transform caches.
 			const nativeJumpTrigger =
@@ -165,6 +169,7 @@ function readPageCells(
 				read.add(ref.cell.toLowerCase());
 			}
 		}
+	}
 	return read;
 }
 
