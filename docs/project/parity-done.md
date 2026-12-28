@@ -6541,7 +6541,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       takes one straight line through the shared part of the sides in the others; in the styles 4, 6, 9, 11
       and 13 (6 is the flowchart template's) it turns near its begin while the shapes above each other share
       enough of their sides, and near its end otherwise; the space between lines is halved when a side is
-      full.
+      full. The box across a level or plumb run keeps the sign Visio gives it (`GUARD(-0.25DL)`), so a line
+      that runs slightly down or to the left no longer stops its shapes either.
       Evidence: 549 drawings recorded in Visio 16
       (`scripts/office/visio/record-visio-connector-lanes.ps1`), 541 of them equal within 0.001 in
       (`src/core/visio/connector-lanes.test.ts`); 34 connectors on 11 pages Visio drew, moved there and here:

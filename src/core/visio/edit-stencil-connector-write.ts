@@ -106,8 +106,9 @@ const drop = (shape: Element, node: Element) => {
  * it, recorded with `scripts/office/visio/record-visio-instance-connector.ps1`:
  *
  * - the ends keep their glue formulas and take the new values;
- * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` (see `flatConnectorSize`) across
- *   a run whose ends are level or plumb, with the path drawn through the middle of that box;
+ * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` (see
+ *   `flatConnectorSize`) across a run whose ends are about level or plumb, negative for an end
+ *   below or to the left, with the path drawn through the middle of that box;
  * - the pin, the local pin and the text pin are refreshed caches of the master's formulas (`Inh`);
  * - Geometry rows override only the master's row cells that differ, rows past the master's are
  *   added and unused master rows are marked deleted;
@@ -142,12 +143,14 @@ export function writeStencilConnector(
 	const localCells = cellsOf(shape);
 	const known = [localCells.get('Height'), localCells.get('Width')].find(flatConnectorSize);
 	const flat = flatConnectorSize(known) ?? FLAT,
-		flatFormula = (known && attribute(known, 'F')) ?? 'GUARD(0.25DL)';
+		flatFormula = ((known && attribute(known, 'F')) ?? 'GUARD(0.25DL)').replace('-', '');
+	const flatCell = (across: number): [number, string] =>
+		across < -EPSILON ? [-flat, flatFormula.replace('(', '(-')] : [flat, flatFormula];
 	// Recorded: an extent under a quarter inch takes the quarter-inch box, not only a zero one.
 	const flatX = Math.abs(dx) < flat - EPSILON,
 		flatY = Math.abs(dy) < flat - EPSILON;
-	const width = flatX ? flat : dx,
-		height = flatY ? flat : dy;
+	const width = flatX ? flatCell(dx)[0] : dx,
+		height = flatY ? flatCell(dy)[0] : dy;
 	const controlled = hasTextPositionControl(template);
 	const place = controlled ? undefined : stencilLabelPlace(shape);
 	// Keep equivalent local formulas when refreshing their values. A flat route must still
@@ -163,14 +166,14 @@ export function writeStencilConnector(
 		undefined,
 		'Width',
 		width,
-		flatX ? flatFormula : formula('Width', 'GUARD(EndX-BeginX)'),
+		flatX ? flatCell(dx)[1] : formula('Width', 'GUARD(EndX-BeginX)'),
 	);
 	put(
 		shape,
 		undefined,
 		'Height',
 		height,
-		flatY ? flatFormula : formula('Height', 'GUARD(EndY-BeginY)'),
+		flatY ? flatCell(dy)[1] : formula('Height', 'GUARD(EndY-BeginY)'),
 	);
 	put(shape, template, 'LocPinX', width / 2, formula('LocPinX'));
 	put(shape, template, 'LocPinY', height / 2, formula('LocPinY'));

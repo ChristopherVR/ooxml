@@ -178,13 +178,16 @@ export const hasTextPositionControl = (template: Element): boolean =>
 	textPositionRows(template).length > 0;
 /**
  * The size Visio gives the box of a connector across a run whose ends are level or plumb, as a
- * guarded constant: 0.25 in, or 0.2 in or 5 mm in a metric drawing, times the drawing scale.
+ * guarded constant: 0.25 in, or 0.2 in or 5 mm in a metric drawing, times the drawing scale. The
+ * constant is negative when the end lies a little below, or to the left of, the begin.
  */
 export function flatConnectorSize(node: Element | undefined): number | undefined {
 	if (!node || node.hasAttribute('E')) return undefined;
-	if (!/^guard\(\d+(?:\.\d*)?(?:dl|in|mm|cm)?\)$/.test(normal(attribute(node, 'F')) ?? ''))
-		return undefined;
-	const size = Number(attribute(node, 'V'));
+	const formula = /^guard\((-?)\d+(?:\.\d*)?(?:dl|in|mm|cm)?\)$/.exec(
+		normal(attribute(node, 'F')) ?? '',
+	);
+	if (!formula) return undefined;
+	const size = Number(attribute(node, 'V')) * (formula[1] ? -1 : 1);
 	return size > 0 && size < 1e4 ? size : undefined;
 }
 

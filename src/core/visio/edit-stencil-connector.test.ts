@@ -358,6 +358,44 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		});
 	});
 
+	// Visio 16 gives a run whose ends are 0.1 in apart across it this box, with the sign of that
+	// difference, in an inch drawing (0.25 in) and in a metric one (0.2 in or 5 mm).
+	it.each([
+		['0.25', '0.25DL'],
+		['0.2', '0.2DL'],
+		['0.1968503937007874', '0.19685039370079DL'],
+	])('keeps a box of %s in with the sign of the way it runs', async (value, constant) => {
+		const flat = (sign: string) => `V="${sign}${value}" F="GUARD(${sign}${constant})"`;
+		const size = Number(value);
+		const start = await source({
+			connector: LEVEL.replace('V="0.25" F="GUARD(0.25DL)"', flat('-')),
+		});
+		for (const [y, sign] of [
+			[5.95, '-'],
+			[6.05, ''],
+			[6, ''],
+		] as const) {
+			const moved = await edited(start, move('2', 7, y));
+			const saved = await connector(moved);
+			expect(saved).toContain(`<Cell N="Height" ${flat(sign)}/>`);
+			expect(saved).toContain(c('LocPinY', (sign ? -size : size) / 2, 'Inh'));
+			const line = (await parseVsdx(moved)).pages[0]!.shapes.find(({ id }) => id === '3')!;
+			const points = connectorRoutePoints(line)!;
+			expect(points[0]!.y).toBeCloseTo(6, 9);
+			expect(points.at(-1)!.y).toBeCloseTo(y, 9);
+			// It can be moved again.
+			await edited(moved, move('2', 7, 6));
+		}
+		// Upright, to the left and to the right.
+		for (const [x, sign] of [
+			[1.95, '-'],
+			[2.05, ''],
+		] as const)
+			expect(await connector(await edited(start, move('2', x, 3)))).toContain(
+				`<Cell N="Width" ${flat(sign)}/>`,
+			);
+	});
+
 	it('goes over another side when the first line of the pair is there already, in page order', async () => {
 		const flat = BOX.replace(
 			/<Section N="Connection">.*?<\/Section>/,
