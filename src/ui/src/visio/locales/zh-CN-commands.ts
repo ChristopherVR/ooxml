@@ -404,8 +404,8 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': '网页 (150 ppi)',
 	'Email (96 ppi)': '电子邮件 (96 ppi)',
 	'Compressed the picture.': '已压缩图片。',
-	'Brightness and contrast do not change a metafile picture.': '亮度和对比度不会更改图元文件图片。',
-	'A metafile picture cannot be cropped here.': '无法在此处裁剪图元文件图片。',
+	'Format Picture...': '设置图片格式...',
+	'Picture adjustments do not change a metafile picture.': '图片调整不会更改图元文件图片。',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'请选择嵌入的 PNG、JPEG、GIF 或 TIFF 图片。',
 	'Compression requires a picture used only once.': '只能压缩使用一次的图片。',

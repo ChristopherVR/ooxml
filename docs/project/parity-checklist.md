@@ -2496,8 +2496,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       what `exportSvg` and a print snapshot give before the page shows them (both answer at once, and the
       pixels are worked out in a worker; the commands of the File tab wait), of pictures past 40 million
       pixels on one page, of those an SVG file has no room for, and of a picture drawn from the SVG kept
-      beside its PNG. A large photo may be in an SVG file with half of its colour detail. Picture Format
-      has no controls for them.
+      beside its PNG. A large photo may be in an SVG file with half of its colour detail.
 
 - [ ] **P3** The Denoise cell leaves an opaque PNG or GIF with a palette as it is, with the notice when
       it is the only such cell. Visio 16 changes 2 to 7 percent of its pixels, by a rule that is not
@@ -2507,9 +2506,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       Gamma can be missing on the page: WebKit rounds what a filter takes in down to whole units, which
       are inches there. Glows, shadows and soft edges are drawn in smaller units for this
       (`applyFilter` in `src/ui/src/visio/render-effects.ts`); pictures are not yet.
-
-- [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
-      ShapeSheet cells.
 
 - [ ] **P3** The shadow of a half transparent shape is even here; Visio 16 casts the fill and the line
       one over the other, so that it is darker where they overlap. The reflection of such a shape is as
@@ -2544,9 +2540,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       draws them a pixel wide: a line that is black there comes out as light as 218 of 255 at 96 pixels
       per inch. The width depends on each placement and on the zoom, and an image takes neither from
       the page. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
-
-- [ ] **P3** A metafile picture cannot be cropped in Picture Format; the command says so. A crop saved
-      in the file is shown.
 
 - [ ] **P3** A Visio drawing with a picture part of more than 16 MiB, such as an uncompressed bitmap of
       2,400 by 2,400 pixels, is refused as a whole; Visio opens it. The limit is that of the package

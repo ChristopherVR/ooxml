@@ -413,9 +413,9 @@ export const jaCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': '電子メール (96 ppi)',
 	'Compressed the picture.': '画像を圧縮しました。',
-	'Brightness and contrast do not change a metafile picture.':
-		'明るさとコントラストはメタファイルの図を変更しません。',
-	'A metafile picture cannot be cropped here.': 'メタファイルの図はここではトリミングできません。',
+	'Format Picture...': '図の書式設定...',
+	'Picture adjustments do not change a metafile picture.':
+		'図の調整はメタファイルの図を変更しません。',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'埋め込まれた PNG、JPEG、GIF、または TIFF の画像を選択してください。',
 	'Compression requires a picture used only once.':

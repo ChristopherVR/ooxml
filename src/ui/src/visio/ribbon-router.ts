@@ -167,6 +167,7 @@ export function routeRibbonAction(targets: RibbonTargets, action: VisioRibbonAct
 			return targets.containerOptions(action);
 		case 'picture-adjust':
 		case 'picture-auto-balance':
+		case 'picture-dialog':
 		case 'picture-compression':
 		case 'picture-crop':
 			return targets.picture(action);

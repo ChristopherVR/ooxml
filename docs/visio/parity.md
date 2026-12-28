@@ -725,8 +725,10 @@ in Visio (`src/core/visio/__fixtures__/picture-adjust-native.md`). A worker does
 painted, for up to 40 million pixels a page; the plain picture shows until it is ready, and a notice
 says where it stays. Denoise leaves an opaque PNG or GIF with a palette
 as it is, which Visio changes a little. Crop to Square and Reset
-Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` (inches) and keep the
-picture's scale. Free-drag cropping is not offered.
+Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` and keep the
+picture's scale, for metafiles too. Since 2026-12-28 the last four are shares of the frame, as Visio writes
+them for an imported picture, so a cropped picture grows with its frame. Free-drag cropping is not offered.
+Format Picture sets all seven adjustments in one dialog.
 
 For an embedded PNG, JPEG, GIF or TIFF, **Auto Balance** measures the visible crop's luminance, weighting
 pixels by opacity. It fits the 1st to 99th percentile range to the viewer's brightness and contrast

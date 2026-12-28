@@ -6376,6 +6376,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
       with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
 
+- [x] **P3** Picture Format > Format Picture sets Brightness, Contrast, Gamma, Transparency, Blur, Sharpen
+      and Denoise of a Visio picture, as one edit and one undo step, with Reset. A value takes the place of
+      any formula but `GUARD`. On a metafile the button is disabled and says why (Visio 16 draws one the
+      same whatever these cells say). Evidence: `src/core/visio/edit-picture-adjust.test.ts`,
+      `src/ui/src/visio/viewer-picture-format.test.ts`, `e2e/visio/picture-layer-dialogs.spec.ts` (by
+      keyboard, saved and reopened); Visio 16 opens the drawing and reads back the same seven values.
+
+- [x] **P3** Picture Format > Crop works on EMF and WMF pictures of a Visio drawing, and a WMF can be moved
+      and resized. The crop is saved as a share of the frame, the form Visio gives an imported picture, so
+      a cropped picture grows with its frame; before, it kept its size. `LockCrop` refuses it. Evidence:
+      `src/core/visio/edit-picture-adjust.test.ts`; Visio 16 opens the cropped EMF, WMF and PNG, reads the
+      formulas back and scales the picture with the frame in its own resize.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

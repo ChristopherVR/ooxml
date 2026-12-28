@@ -411,10 +411,9 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': 'E-Mail (96 ppi)',
 	'Compressed the picture.': 'Bild komprimiert.',
-	'Brightness and contrast do not change a metafile picture.':
-		'Helligkeit und Kontrast ändern ein Metadateibild nicht.',
-	'A metafile picture cannot be cropped here.':
-		'Ein Metadateibild kann hier nicht zugeschnitten werden.',
+	'Format Picture...': 'Bild formatieren...',
+	'Picture adjustments do not change a metafile picture.':
+		'Bildanpassungen ändern ein Metadateibild nicht.',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'Wählen Sie ein eingebettetes PNG-, JPEG-, GIF- oder TIFF-Bild aus.',
 	'Compression requires a picture used only once.':

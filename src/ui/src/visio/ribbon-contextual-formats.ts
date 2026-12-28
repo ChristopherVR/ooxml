@@ -100,6 +100,13 @@ export function buildPictureFormatPanel(doc: Document, panel: HTMLElement): void
 							action: { type: 'picture-compression', targetPpi },
 						})),
 					}),
+					command(doc, {
+						id: 'picture-dialog',
+						label: 'Format Picture...',
+						icon: 'visioPicture',
+						size: 'small',
+						action: { type: 'picture-dialog' },
+					}),
 				]),
 			]),
 			shapeStylesGroup(doc, { label: 'Picture Styles', parts: ['line', 'effects'] }),

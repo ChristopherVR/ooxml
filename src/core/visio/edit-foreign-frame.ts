@@ -14,7 +14,9 @@ export function isLocalForeignFrameShape(shape: Element): boolean {
 		!children(shape, 'Shapes').length &&
 		!children(shape, 'Rel').length &&
 		data.length === 1 &&
-		['Bitmap', 'EnhMetaFile', 'Object'].includes(attribute(data[0], 'ForeignType') ?? '') &&
+		['Bitmap', 'EnhMetaFile', 'MetaFile', 'Object'].includes(
+			attribute(data[0], 'ForeignType') ?? '',
+		) &&
 		children(data[0], 'Rel').length === 1 &&
 		!Array.from(data[0]!.childNodes).some(
 			(node) =>

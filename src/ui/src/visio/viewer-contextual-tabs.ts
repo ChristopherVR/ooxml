@@ -19,7 +19,7 @@ const MIRRORED = ['disabled', 'main-disabled', 'checked', 'pressed', 'title'] as
 /** The kind of object that decides which specialised tab a single selection gets. */
 export function selectionKind(shape: VisioShape | undefined): SelectionKind {
 	if (shape?.embeddedObject) return 'chart';
-	if (shape?.image) return 'picture';
+	if (shape?.image || shape?.foreignVector) return 'picture';
 	if (
 		shape?.structure?.type === 'container' ||
 		(shape?.structure?.type === 'list' && shape.structure.editable)
