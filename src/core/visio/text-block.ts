@@ -67,6 +67,7 @@ function bulletRun(
 		bold: !bullet.glyph && first.bold,
 		italic: !bullet.glyph && first.italic,
 		underline: false,
+		...(bullet.ascent === undefined ? {} : { ascent: bullet.ascent }),
 	};
 }
 
@@ -173,8 +174,8 @@ function runSlicer(runs: readonly VisioTextRun[]) {
  * line is as high as its paragraph's line spacing says, of its own largest font size, paragraph
  * mark included, and its baseline is at three quarters of that height. Where a line mixes fonts, the
  * most that one of them has above the baseline and the most that one has below it stand in for that
- * size (`font-measures.ts`); a line with a font this is not known of is as high as in one font, and so
- * is every line of vertical text.
+ * size (`font-measures.ts`), and the font of a bullet counts like any other. A line with a font this is
+ * not known of is as high as in one font, and so is every line of vertical text.
  * Space before the first paragraph and after the last one is not used, and an indent never moves
  * text out of the block. A bullet stands where its first line would start, and the text after it at
  * the next stop.
@@ -231,6 +232,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 			tabSpacing: spacing,
 			rtl,
 			mark,
+			bullet,
 		});
 		for (const [index, line] of broken.entries()) {
 			// A larger bullet makes its line higher.
