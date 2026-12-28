@@ -77,18 +77,12 @@ it('accepts SVG pictures inside each other as deep as the converter draws them',
 });
 
 it('counts what SVG pictures hold with the rest of the picture', () => {
-	const png = new Uint8Array(30);
-	const view = new DataView(png.buffer);
-	view.setUint32(0, 0x89504e47);
-	view.setUint32(16, 4000);
-	view.setUint32(20, 4000);
-	const photo = (salt: number) => {
-		png[29] = salt;
-		return `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
-	};
-	const one = tree({ href: nested(image(photo(1)) + image(photo(2))) }, 'image');
+	/** The start of a PNG of 4,000 by 4,000 pixels; `name` makes it a different one. */
+	const photo = (name: string) =>
+		`data:image/png;base64,${btoa(`\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x0f\xa0\0\0\x0f\xa0${name.padEnd(8)}`)}`;
+	const one = tree({ href: nested(image(photo('1')) + image(photo('2'))) }, 'image');
 	expect(metafileMarkup(one)).toMatchObject({ pixels: 32_000_000 });
-	const { children } = tree({ href: photo(3) }, 'image');
+	const { children } = tree({ href: photo('3') }, 'image');
 	expect(metafileMarkup({ ...one, children: [...one.children, ...children] })).toEqual({
 		failure: 'pixels',
 	});
