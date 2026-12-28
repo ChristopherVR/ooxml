@@ -1,4 +1,5 @@
 import type { VisioDocument, VisioShape } from '../model';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 
 /** Review > Shape Reports: one row per shape, group members after their group. */
 export interface VisioShapeReportRow {
@@ -49,7 +50,7 @@ export function visioShapeReport(
 	document: VisioDocument,
 	options: { pageIndex?: number; maxRows?: number } = {},
 ): VisioShapeReport {
-	const limit = options.maxRows ?? 25_000;
+	const limit = options.maxRows ?? VISIO_MAX_SHAPES;
 	const rows: VisioShapeReportRow[] = [];
 	const keys = new Set<string>();
 	let truncated = false;

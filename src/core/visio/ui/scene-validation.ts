@@ -5,7 +5,7 @@ import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
 import { VisioGradientStopCounter } from '../native-gradient-stops';
 import { visioPatternShapes } from '../pattern-shapes';
-import { VISIO_MAX_SHAPES } from '../scene-limits';
+import { VISIO_MAX_GEOMETRY, VISIO_MAX_SHAPES } from '../scene-limits';
 import { assertShapeDetails } from './scene-details';
 import { assertSceneDataRecordsets } from './scene-data';
 import { ForeignVectorBudget } from './foreign-vector-budget';
@@ -77,7 +77,11 @@ export function assertViewableDocument(model: VisioDocument): void {
 		if (typeof value !== 'string' || value.length > limit)
 			throw new Error('The scene exceeds safe metadata string limits.');
 		metadataBytes += value.length;
-		if (metadataBytes > MAX_METADATA_CHARACTERS + METADATA_CHARACTERS_PER_SHAPE * seen.size)
+		// The most any drawing may hold; how much this one may is known when its shapes are counted.
+		assertMetadata(VISIO_MAX_SHAPES);
+	};
+	const assertMetadata = (shapes: number) => {
+		if (metadataBytes > MAX_METADATA_CHARACTERS + METADATA_CHARACTERS_PER_SHAPE * shapes)
 			throw new Error('The scene exceeds aggregate metadata limits.');
 	};
 	if (model.fontFamilies !== undefined) {
@@ -342,7 +346,10 @@ export function assertViewableDocument(model: VisioDocument): void {
 				throw new Error('The scene has an invalid own paint of a shape.');
 			for (const paint of [text, ...runs]) label(paint.color, 256);
 		}
-		if (!Array.isArray(shape.geometry) || geometryCount + shape.geometry.length > 100_000)
+		if (
+			!Array.isArray(shape.geometry) ||
+			geometryCount + shape.geometry.length > VISIO_MAX_GEOMETRY
+		)
 			throw new Error('The scene exceeds safe geometry limits or has an invalid geometry list.');
 		for (const geometry of shape.geometry) {
 			if (typeof geometry.path !== 'string') throw new Error('The scene has invalid path text.');
@@ -358,7 +365,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 		}
 		for (const paint of visioPatternShapes(shape))
 			stack.push({ shape: paint, depth: depth + 1, ids: new Set() });
-		if (geometryCount > 100_000) throw new Error('The scene exceeds safe geometry limits.');
+		if (geometryCount > VISIO_MAX_GEOMETRY)
+			throw new Error('The scene exceeds safe geometry limits.');
 		if (pathBytes > 16_000_000 || textBytes > 5_000_000 || runCount > 100_000)
 			throw new Error('The scene exceeds safe path/text limits.');
 		for (const value of [
@@ -470,6 +478,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 		}
 		for (const child of shape.children) stack.push({ shape: child, depth: depth + 1, ids });
 	}
+	assertMetadata(seen.size);
 	// Raw host scenes bypass package parsing. Reuse canonical format checks before any
 	// browser decoding/export. Validate each shared resource once per pass, after cheap
 	// aggregate checks. Never cache by byte identity across calls: typed arrays can mutate.
