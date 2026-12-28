@@ -1,21 +1,15 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
-import type { VisioDataGraphicItemSpec } from '../edit-data-graphic';
+import type { VisioDataGraphicItemSpec } from '../edit-data-graphic-commands';
 import { visioDataGraphicPositionOf, type VisioDataGraphicPosition } from '../data-graphic-place';
 import type { VisioDataGraphicConfig } from './data-graphic-config';
+import {
+	VISIO_DG_DISPLAY_ROW,
+	visioHasNativeGraphic,
+	visioIsCallout,
+	visioUserCell,
+} from './data-graphic-plain';
 import { visioDataGraphicMarker, visioDataGraphicParts } from './data-graphic-rules';
-
-/** The User row Visio keeps on a shape that has a data graphic: it names the graphic's master. */
-export const VISIO_DG_DISPLAY_ROW = 'visDGDisplayFormat';
-
-const user = (shape: VisioShape, name: string): string | undefined =>
-	shape.userCells?.find((cell) => cell.name === name)?.value;
-
-/** True for a shape that carries a data graphic made of callout instances. */
-export const visioHasNativeGraphic = (shape: VisioShape): boolean =>
-	user(shape, VISIO_DG_DISPLAY_ROW) !== undefined && shape.children.some(isCallout);
-
-const isCallout = (shape: VisioShape): boolean => user(shape, 'visDGField0') !== undefined;
 
 const KINDS: Record<string, VisioDataGraphicConfig['kind']> = {
 	'Text Callout': 'text',
@@ -30,13 +24,13 @@ export function visioNativeGraphicItems(
 ): VisioDataGraphicConfig[] {
 	const owner = page.shapes.find((shape) => shape.id === ownerId);
 	if (!owner || !visioHasNativeGraphic(owner)) return [];
-	return owner.children.filter(isCallout).flatMap((child) => {
-		const calloutType = user(child, 'msvCalloutType') ?? '';
+	return owner.children.filter(visioIsCallout).flatMap((child) => {
+		const calloutType = visioUserCell(child, 'msvCalloutType') ?? '';
 		// Own keys only; a type "constructor" must not read Object.prototype.
 		const kind = Object.hasOwn(KINDS, calloutType) ? KINDS[calloutType] : undefined;
-		const field = /^\{(.*)\}$/.exec(user(child, 'visDGField0') ?? '')?.[1];
+		const field = /^\{(.*)\}$/.exec(visioUserCell(child, 'visDGField0') ?? '')?.[1];
 		if (!kind || !field) return [];
-		const point = /^PNT\((-?\d+),(-?\d+)\)$/.exec(user(child, 'visDGDefaultPos') ?? '');
+		const point = /^PNT\((-?\d+),(-?\d+)\)$/.exec(visioUserCell(child, 'visDGDefaultPos') ?? '');
 		const position = point
 			? visioDataGraphicPositionOf(Number(point[1]), Number(point[2]))
 			: undefined;
@@ -62,15 +56,26 @@ export const visioNativeGraphicOwners = (page: VisioPage): string[] =>
 	page.shapes.filter(visioHasNativeGraphic).map((shape) => shape.id);
 
 /**
- * Whether the next text, bar or icon item on this shape is written natively: a local shape (or
- * the group a native graphic made) that is not already drawn with marked shapes. Instances of a
- * stencil master and ordinary groups keep the marked-shape drawing.
+ * Whether the next text, bar or icon item on this shape is written natively: a shape or a group,
+ * drawn here or an instance of a stencil master, that is not already drawn with marked shapes.
+ * Lines, pictures, and containers and their like, whose members mean something, keep the
+ * marked-shape drawing; so does a graphic that the shape's master holds.
  */
 export function visioNativeGraphicAccepts(page: VisioPage, shape: VisioShape): boolean {
-	if (visioDataGraphicMarker(shape) || shape.masterId) return false;
+	if (visioDataGraphicMarker(shape)) return false;
 	if (visioHasNativeGraphic(shape)) return true;
 	if (visioDataGraphicParts(page).get(shape.id)?.length) return false;
-	return shape.kind === 'shape' && !shape.children.length && shape.geometry.length > 0;
+	if (
+		visioUserCell(shape, VISIO_DG_DISPLAY_ROW) !== undefined &&
+		shape.children.some(visioIsCallout)
+	)
+		return false;
+	return (
+		(shape.kind === 'shape' || shape.kind === 'group') &&
+		!shape.lineEnds &&
+		!shape.structure &&
+		(shape.geometry.length > 0 || shape.children.length > 0)
+	);
 }
 
 const nativeSpec = (config: VisioDataGraphicConfig): VisioDataGraphicItemSpec => ({

@@ -93,9 +93,12 @@ import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
 import { loadCffMasters } from './cff-masters';
 import { relateCffMasters, stampCffMasters, unstampCffMasters } from './edit-swimlane-stamp';
 import { ensureCffMasters } from './cff-author';
-import { editVsdxDataGraphics, isVisioDataGraphicEdit } from './edit-data-graphic';
-import { changesDataGraphicValues, refreshDataGraphics } from './edit-data-graphic-refresh';
-import { bytesMayHaveDataGraphic, stripDataGraphics } from './edit-data-graphic-guard';
+import { isVisioDataGraphicEdit } from './edit-data-graphic-commands';
+import {
+	bytesMayHaveDataGraphic,
+	changesDataGraphicValues,
+	reachesDataGraphics,
+} from './edit-data-graphic-reach';
 import { setVisioContainerMembers } from './edit-container-members';
 import { reconcileVisioContainers } from './edit-container-fit';
 import { applyShapeDataEdit } from './edit-shape-data';
@@ -392,33 +395,39 @@ async function editVisioPrepared(
 	options: EditVsdxOptions,
 	clock: Parameters<typeof editVsdxTransaction>[3] & object,
 	preopened?: VisioPackage,
+	/** The data graphics these edits concern are off already. */
+	stripped = false,
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
 	// Resizing, deleting or copying a shape with a data graphic: the graphic is off while the edit
 	// runs and written again for the shape afterwards.
 	// Each step below opens packages of its own and keeps none of them.
 	const step = <T>(run: () => Promise<T>) => operationStep(options.limits, run);
-	const guarded = await step(() =>
-		stripDataGraphics(
-			input,
-			edits,
-			limits,
-			positive(options.maxOutputBytes ?? limits.maxInputBytes),
-			Date.now() + limits.maxRuntimeMs,
-			preopened,
-		),
-	);
+	const graphics =
+		!stripped && (await reachesDataGraphics(edits, preopened)) ? await loadOnDemand() : undefined;
+	const guarded =
+		graphics &&
+		(await step(() =>
+			graphics.stripDataGraphics(
+				input,
+				edits,
+				limits,
+				positive(options.maxOutputBytes ?? limits.maxInputBytes),
+				Date.now() + limits.maxRuntimeMs,
+			),
+		));
 	if (guarded) {
-		const done = await editVisioPrepared(guarded.bytes, edits, options, clock);
+		const done = await editVisioPrepared(guarded.bytes, edits, options, clock, undefined, true);
 		const restored = guarded.restore.length
 			? await step(() =>
-					editVsdxDataGraphics(
+					graphics.editVsdxDataGraphics(
 						done.bytes,
 						guarded.restore,
 						limits,
 						positive(options.maxOutputBytes ?? limits.maxInputBytes),
 						Date.now() + limits.maxRuntimeMs,
 						() => undefined,
+						true,
 					),
 				)
 			: done;
@@ -467,6 +476,7 @@ async function editVisioPrepared(
 	// Data graphic callouts follow the Shape Data they show.
 	if (clock.noDataGraphics || !edits.some((edit) => changesDataGraphicValues(edit.type)))
 		return grown;
+	const { refreshDataGraphics } = await loadOnDemand();
 	return step(() =>
 		refreshDataGraphics(
 			grown,
@@ -586,6 +596,7 @@ async function runTransaction(
 	}
 	if (allCommands.some(isVisioDataGraphicEdit)) {
 		// The graphic is written first, as a transaction of its own; the other edits follow it.
+		const { editVsdxDataGraphics } = await loadOnDemand();
 		const graphic = await operationStep(options.limits, () =>
 			editVsdxDataGraphics(
 				original,

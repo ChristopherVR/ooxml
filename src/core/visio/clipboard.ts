@@ -1,6 +1,9 @@
 import { buildXml } from '../xml/index';
 import type { EditVsdxOptions } from './edit';
-import { DEFAULTS, fail } from './package-common';
+import { mayHaveDataGraphic } from './edit-data-graphic-reach';
+import { loadOnDemand } from './load-on-demand';
+import { VisioPackage } from './package';
+import { DEFAULTS, fail, type VisioPackageLimits } from './package-common';
 import { openEditablePackage } from './edit-package';
 import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -34,6 +37,18 @@ export {
 } from './clipboard-types';
 export type { VisioClipboardSnapshot } from './clipboard-types';
 
+async function capturedGraphics(
+	source: Uint8Array,
+	pageId: string,
+	shapeIds: readonly string[],
+	limits: VisioPackageLimits,
+	deadline: number,
+) {
+	if (!(await mayHaveDataGraphic(await VisioPackage.open(source, limits)))) return undefined;
+	const { detachDataGraphics } = await loadOnDemand();
+	return detachDataGraphics(source, pageId, shapeIds, limits, deadline);
+}
+
 /** Capture bounded source XML, never a rendering approximation or an entire package. */
 export async function captureVisioClipboard(
 	input: Uint8Array | ArrayBuffer,
@@ -59,7 +74,9 @@ export async function captureVisioClipboard(
 	const check = () => {
 		if (Date.now() >= deadline) fail('LIMIT_RUNTIME', 'Clipboard capture deadline exceeded.');
 	};
-	const { pkg, pages } = await openEditablePackage(original, limits, check);
+	// A shape is captured without the callouts of its data graphic, which a paste writes again.
+	const graphics = await capturedGraphics(original, pageId, selected, limits, deadline);
+	const { pkg, pages } = await openEditablePackage(graphics?.bytes ?? original, limits, check);
 	const path = pages.get(pageId);
 	if (!path) fail('EDIT_TARGET_NOT_FOUND', 'Clipboard page does not exist.');
 	const root = await visioXml(pkg, path, 'PageContents');
@@ -118,6 +135,13 @@ export async function captureVisioClipboard(
 			.map((node) => ({ shapeId: attribute(node, 'ID')!, xml: buildXml(node) })),
 		resources: await clipboardResources(pkg),
 		...(masterIds.size ? { masters: await masterIdentities(pkg, [...masterIds]) } : {}),
+		...(graphics
+			? {
+					graphics: graphics.items
+						.filter((edit) => chosen.has(edit.shapeId))
+						.map(({ shapeId, items }) => ({ shapeId, items })),
+				}
+			: {}),
 	});
 	serializeVisioClipboard(snapshot);
 	assertClipboardXmlLimits(snapshot, check);

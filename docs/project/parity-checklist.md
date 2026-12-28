@@ -2605,12 +2605,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Ctrl and Alt during a resize are not verified against Visio's gestures (COM cannot
       drive the pointer); the size-match outline is our drawing, not Visio's.
 
-- [ ] **P1** Data graphics still fall back to separate marked shapes for an instance of a stencil
-      master (so every Data Visualizer shape) and for ordinary groups: Visio's own structure there
-      is a group holding an inheriting copy of the shape plus the callouts, not written yet: MS-VSDX
-      says how a member inherits (`MasterShape`), but not which cells, Shape Data, text and glue
-      Visio leaves on the group and which it moves to the copy, so that needs a recording. The
-      callout masters are this package's own minimal ones with Visio's names (Text callout, Data
+- [ ] **P2** Data graphics on lines, pictures, containers and lists are still separate marked
+      shapes; stencil shapes and groups have Visio's own structure since 2026-12-29. A graphic that
+      a master holds can be shown, but not changed on the instance. The callout masters are this package's own minimal ones with Visio's names (Text callout, Data
       bar 1, Status icons), not the DVCALL stencil's, so Visio's gallery of icon sets, data bar
       styles and callout shapes is not offered; the `msvDGPosition` drag handle, the Data
       Graphic layer and the document's last-applied graphic are not written; Visio's own Edit

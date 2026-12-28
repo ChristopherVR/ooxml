@@ -107,14 +107,7 @@ describe('native data graphics', () => {
 		expect(shape.shapeData!.map((data) => data.name)).toEqual(['Sales', 'Region']);
 	});
 
-	it('refuses a shape that is an instance of a master and a row the shape does not have', async () => {
-		const dropped = await editVsdx(await createVsdx(), [
-			{ type: 'drop-stencil-master', pageId: '0', shapeId: '1', master: 'rectangle', x: 2, y: 2 },
-			row('Sales', '1'),
-		]);
-		await expect(
-			editVsdx(dropped.bytes, [graphic([{ kind: 'text', field: 'Sales' }])]),
-		).rejects.toMatchObject({ code: 'UNSUPPORTED_DATA_GRAPHIC' });
+	it('refuses a row the shape does not have and a name that is none', async () => {
 		await expect(
 			editVsdx(await owner(), [graphic([{ kind: 'text', field: 'Missing' }])]),
 		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });

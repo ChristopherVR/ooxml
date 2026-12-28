@@ -1,4 +1,5 @@
 import type { VisioConnection, VisioLayer, VisioPage, VisioShape } from '../model';
+import { visioPlainShape } from './data-graphic-plain';
 
 export interface SubShapeEntry {
 	readonly top: VisioShape;
@@ -12,9 +13,9 @@ export interface PageShapeIndex {
 	readonly layersLen: number;
 	readonly connectorsRef: readonly VisioConnection[];
 	readonly connectorsLen: number;
-	/** Top-level shapes by ID; `null` marks a duplicate top-level ID. */
+	/** Top-level shapes by ID, without a data graphic's callouts; `null` marks a duplicate ID. */
 	readonly uniqueTop: ReadonlyMap<string, VisioShape | null>;
-	/** First top-level shape by ID (matches `page.shapes.find`). */
+	/** First top-level shape by ID (as `page.shapes.find`), without a data graphic's callouts. */
 	readonly firstTop: ReadonlyMap<string, VisioShape>;
 	/** Layers by ID (matches `page.layers?.find`). */
 	readonly layersById: ReadonlyMap<string, VisioLayer>;
@@ -46,7 +47,7 @@ export function pageShapeIndex(page: VisioPage): PageShapeIndex {
 	const uniqueTop = new Map<string, VisioShape | null>();
 	const firstTop = new Map<string, VisioShape>();
 	for (let i = 0; i < page.shapes.length; i++) {
-		const shape = page.shapes[i]!;
+		const shape = visioPlainShape(page.shapes[i]!);
 		if (firstTop.has(shape.id)) {
 			uniqueTop.set(shape.id, null);
 		} else {

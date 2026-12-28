@@ -6160,6 +6160,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       resize, copy, delete and formatting work on such a shape (`data-graphic-masters.ts`,
       `edit-data-graphic*.ts`; ledger 2026-10-31, wave 6).
 
+- [x] **P1** Data graphics of stencil shapes, groups and instances of group masters are Visio data
+      graphics too, not separate marked shapes. Recorded from Visio 16: the shape stays an instance
+      with its own cells, text and data, and becomes a group of the callouts; there is no copy of
+      the shape in it. On five kinds of owner Visio 16 reads all 15 of our callouts as callouts of
+      the graphic, at our places and with our values, before and after data and widths change
+      there. Moving, sizing, turning, formatting, gluing, grouping, copying, pasting and deleting
+      such a shape does what it does without the graphic; removing the graphic gives the page XML
+      it had (`data-graphic-owners.test.ts`, `data-graphic-owners-native.md`; ledger 2026-12-29).
+
 - [x] **P1** PDF export writes vector paths, arrowheads, pictures and selectable text per page,
       with a per-page report of what degraded (`src/core/pdf/write/pdf-vector.ts`,
       `visio/viewer-pdf.ts`).

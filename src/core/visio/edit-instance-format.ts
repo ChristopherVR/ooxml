@@ -1,3 +1,4 @@
+import { isDataGraphicCallout } from './edit-data-graphic-owner';
 import { isGroupInstance } from './edit-instance-scope';
 import {
 	dropReplacedParts,
@@ -119,7 +120,7 @@ export async function formattingInstances(
 				'The stencil shape holds a part that does not come from its master.',
 			);
 		result.push(formattingView({ instance: node, template: base }, true));
-		queue.push(...members(node));
+		queue.push(...members(node).filter((member) => !isDataGraphicCallout(member)));
 	}
 	return result;
 }

@@ -1,3 +1,7 @@
+import {
+	snapshotDataGraphicEdit,
+	type VisioSetDataGraphicEdit,
+} from './edit-data-graphic-commands';
 import { fail, safePath } from './package-common';
 
 /** Source fragments only. No ZIP, package images, or unrelated page content is included. */
@@ -16,6 +20,11 @@ export interface VisioClipboardSnapshot {
 	 * what identifies the master itself. A paste needs the same master under the same ID.
 	 */
 	masters?: readonly { id: string; identity: string }[];
+	/**
+	 * The data graphics of captured shapes. The shapes are captured without the callouts, which a
+	 * paste writes again: they are instances of masters the other drawing may not have.
+	 */
+	graphics?: readonly { shapeId: string; items: VisioSetDataGraphicEdit['items'] }[];
 }
 export const VISIO_CLIPBOARD_MAGIC = 'OOXML-VISIO-SHAPES/1\n';
 export const VISIO_CLIPBOARD_MAX_CHARS = 8 * 1024 * 1024;
@@ -94,8 +103,27 @@ export function snapshotVisioClipboard(value: VisioClipboardSnapshot): VisioClip
 				: fail('INVALID_CLIPBOARD', 'Invalid clipboard masters.');
 	if (masters && new Set(masters.map((master) => master.id)).size !== masters.length)
 		fail('INVALID_CLIPBOARD', 'Clipboard masters must be unique.');
+	const graphics =
+		value.graphics === undefined
+			? undefined
+			: Array.isArray(value.graphics) && value.graphics.length <= shapes.length
+				? value.graphics.map((graphic) => {
+						const shapeId = clipboardId(graphic?.shapeId);
+						const { items } = snapshotDataGraphicEdit({
+							type: 'set-data-graphic',
+							pageId: sourcePageId,
+							shapeId,
+							items: graphic.items,
+						});
+						for (const item of items) text(item.field);
+						return { shapeId, items };
+					})
+				: fail('INVALID_CLIPBOARD', 'Invalid clipboard data graphics.');
+	if (graphics && new Set(graphics.map((graphic) => graphic.shapeId)).size !== graphics.length)
+		fail('INVALID_CLIPBOARD', 'Clipboard data graphics must be unique.');
 	return {
 		...(masters?.length ? { masters } : {}),
+		...(graphics?.length ? { graphics } : {}),
 		format: 'ooxml.visio-shapes',
 		version: 1,
 		sourcePageId,

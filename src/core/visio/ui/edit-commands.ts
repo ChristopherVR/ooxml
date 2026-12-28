@@ -29,7 +29,7 @@ import { snapshotAssignLayers } from '../edit-layer-commands';
 import { snapshotLayerProperties } from '../edit-layer-properties';
 import { snapshotMasterInstance } from '../edit-master-instance-commands';
 import { snapshotStencilMasterDrop } from '../edit-master-drop-commands';
-import { isVisioDataGraphicEdit, snapshotDataGraphicEdit } from '../edit-data-graphic';
+import { isVisioDataGraphicEdit, snapshotDataGraphicEdit } from '../edit-data-graphic-commands';
 import { isVisioGuideEdit, snapshotGuideEdit } from '../edit-guide-commands';
 import { isVisioContainerEdit, snapshotContainerEdit } from '../edit-container-options';
 import { isVisioPictureEdit, snapshotPictureEdit } from '../edit-picture-adjust';

@@ -603,16 +603,30 @@ callout's field to `South`, the bar's and the icon's `Prop.msvCalloutField` to 1
 `PercentFilled` to 0.2 and the icon's fill to red, and the exported page reads `Region: South`.
 So the callouts follow the data in Visio itself, not only in our viewer.
 
-**Not done.** An instance of a stencil master (every Data Visualizer shape) and an ordinary
-group still get the marked shapes: Visio makes a group holding an inheriting copy there, and the
-member and pose-formula rules of the group edits refuse it. The callout masters are ours: the
+**Stencil shapes and groups, 2026-12-29.** They have the same structure now. We had assumed that
+Visio puts a copy of the shape in the group; a recording of five kinds of owner shows that it does
+not (`scripts/office/visio/record-visio-data-graphic-owners.ps1`,
+`__fixtures__/data-graphic-owners-native.md`). The shape keeps its `Master`, cells, text and Shape
+Data, and the callouts become its members. A shape becomes a `Group` with `DisplayMode` 1,
+`IsSnapTarget` 0, `LockGroup` 1 and an `OPENTEXTWIN()` double-click; a group and an instance of a
+group master get no cells. A callout reads the row of the shape or of its master. Opened in Visio
+16, all 15 callouts of our file are callouts of the graphic `Data Graphic`, at the places and with
+the values we wrote, and they follow when `Cost` and `Width` change there. Visio drops the cells of
+a callout that are the same as in its master when it saves, so the items are read with the master.
+Edits of such a shape act on the shape: move, size, turn, flip, format, order, layers, glue, group,
+ungroup, duplicate, copy, paste and delete are allowed and refused as without the graphic. Removing
+the graphic gives the page back as it was, where Visio leaves an empty group.
+
+**Not done.** Lines, pictures, containers and lists still get the marked shapes, and a graphic that
+a master holds cannot be changed on an instance. With 400 shapes that have three callouts each on
+a page, sizing one shape takes about 5 seconds and a change to one value 2 seconds. The callout masters are ours: the
 gallery of Visio's data bar styles, icon sets and callout shapes (DVCALL) is not offered, and a
 graphic Visio built from them reads back but is edited through the same three kinds. The
 `msvDGPosition` handle, the `Data Graphic` layer, `msvDGCalloutGap` on the page and
 `msvLastAppliedDataGraphic` are not written (the gap is a literal 0.05 in the formulas). Visio's
 Edit Data Graphic dialog was not opened on our file (COM cannot drive a dialog); a bar and an
 icon callout are drawn here, but their look was checked in the viewer, not compared pixel by
-pixel with Visio's. Grouping an owner, ungrouping it and change-shape on it are not supported.
+pixel with Visio's.
 
 ## Tab stop cells, checked against Visio 16, 2026-10-31
 
@@ -660,7 +674,8 @@ matched the expected terms. The strings still need a native review.
   runs those deletions after the rest of the batch in a transaction of their own, still one call for
   the caller. (Update 2026-12-29: other batches that delete a group or a stencil shape among other edits
   run in the order given, `edit-delete-runs.ts`.)
-- **Still open: data graphic masters.** Data graphics stay separate marked shapes. Findings for
+- **Still open: data graphic masters.** (Update 2026-12-29: written; see the entry of 2026-10-31
+  above. A stencil shape gets no copy of itself in the group, as was thought here.) Data graphics stay separate marked shapes. Findings for
   whoever continues: `Shape.DataGraphic = master` through Visio 16's `InvisibleApp` imports the
   graphic's masters into the document but does not bind it to the shape (reading `DataGraphic` back
   is empty and the page gets no callouts), so applying one could not be captured through COM here.

@@ -1,6 +1,7 @@
 import type { VisioPackage } from './package';
 import type { VisioFormatEdit } from './edit-formatting-commands';
 import { afterSections, attribute, children } from './sheet';
+import { shapesOf } from './edit-master-add';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
@@ -18,7 +19,7 @@ import { masterTemplate } from './edit-text-scope';
 import { formulaTakesValue } from './edit-geometry-admission';
 import type { VisioSettingWrite } from './edit-setting-formula';
 import { loadOnDemand } from './load-on-demand';
-import { isDataGraphicOwner } from './edit-data-graphic-owner';
+import { isDataGraphicCallout, isDataGraphicOwner } from './edit-data-graphic-owner';
 import {
 	assertEditableFormattingCell,
 	assertShapeLocks,
@@ -43,8 +44,9 @@ function targetShape(root: Element, shapeId: string): Element {
 		shape.hasAttribute('Master') ||
 		shape.hasAttribute('MasterShape') ||
 		shape.hasAttribute('Del') ||
-		// A shape with a data graphic is a group of callouts, formatted as the shape it was.
-		(!isDataGraphicOwner(shape) &&
+		// A shape with a data graphic is a group of callouts, formatted as the shape it was. A
+		// group that has one is still a group.
+		(!(isDataGraphicOwner(shape) && shapesOf(shape).every(isDataGraphicCallout)) &&
 			(children(shape, 'Shapes').length ||
 				!['Shape', undefined].includes(attribute(shape, 'Type')))) ||
 		children(shape, 'ForeignData').length ||

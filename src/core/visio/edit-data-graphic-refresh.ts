@@ -1,17 +1,20 @@
 import { NATIVE_CALLOUTS, type NativeDataGraphicKind } from './data-graphic-masters';
 import { visioDataGraphicPositionOf } from './data-graphic-place';
-import {
-	editVsdxDataGraphics,
-	type VisioDataGraphicItemSpec,
-	type VisioSetDataGraphicEdit,
-} from './edit-data-graphic';
+import { editVsdxDataGraphics } from './edit-data-graphic';
+import type {
+	VisioDataGraphicItemSpec,
+	VisioSetDataGraphicEdit,
+} from './edit-data-graphic-commands';
+import { isDataGraphicCallout, isDataGraphicOwner } from './edit-data-graphic-owner';
+import { graphicPageShapes } from './edit-data-graphic-page';
+import { graphicMasters, graphicRowValue, type GraphicMasters } from './edit-data-graphic-sheets';
 import type { EditVsdxResult } from './edit';
-import { cells } from './edit-geometry-cells';
 import { openEditablePackage } from './edit-package';
 import { shapesOf } from './edit-master-add';
+import { operationStep } from './memory-budget';
 import type { VisioPackageLimits } from './package-common';
 import { visioXml } from './parts';
-import { attribute, children } from './sheet';
+import { attribute } from './sheet';
 
 const KIND_OF = new Map<string, NativeDataGraphicKind>(
 	(Object.entries(NATIVE_CALLOUTS) as [NativeDataGraphicKind, { type: string }][]).map(
@@ -19,57 +22,68 @@ const KIND_OF = new Map<string, NativeDataGraphicKind>(
 	),
 );
 
-const rows = (shape: Element, section: string): Element[] =>
-	children(shape, 'Section')
-		.filter((item) => attribute(item, 'N') === section)
-		.flatMap((item) => children(item, 'Row'));
-const rowValue = (shape: Element, section: string, name: string): string | undefined => {
-	const row = rows(shape, section).find((item) => attribute(item, 'N') === name);
-	return row && attribute(cells(row).get('Value') ?? row, 'V');
-};
-
-/** The callouts a shape's data graphic is made of, as the shape's cells record them. */
-export function readDataGraphicItems(owner: Element): VisioDataGraphicItemSpec[] | undefined {
-	if (rowValue(owner, 'User', 'visDGDisplayFormat') === undefined) return undefined;
+/**
+ * The callouts a shape's data graphic is made of, as the shape's cells record them. Visio drops
+ * the cells a callout has the same as its master when it saves, so the master is asked for those.
+ */
+export async function readDataGraphicItems(
+	owner: Element,
+	masters: GraphicMasters,
+): Promise<VisioDataGraphicItemSpec[] | undefined> {
+	if (!isDataGraphicOwner(owner)) return undefined;
 	const items: VisioDataGraphicItemSpec[] = [];
-	for (const container of children(owner, 'Shapes'))
-		for (const member of children(container, 'Shape')) {
-			const field = /^\{(.*)\}$/.exec(rowValue(member, 'User', 'visDGField0') ?? '')?.[1];
-			const kind = KIND_OF.get(rowValue(member, 'User', 'msvCalloutType') ?? '');
-			if (!field || !kind) continue;
-			const point = /^PNT\((-?\d+),(-?\d+)\)$/.exec(
-				rowValue(member, 'User', 'visDGDefaultPos') ?? '',
-			);
-			const position = point
-				? visioDataGraphicPositionOf(Number(point[1]), Number(point[2]))
-				: undefined;
-			const range = (name: string) => {
-				const value = Number(rowValue(member, 'Property', name));
-				return rowValue(member, 'Property', name) === undefined || !Number.isFinite(value)
-					? undefined
-					: value;
-			};
-			const [min, max] = [range('msvCalloutPropMin'), range('msvCalloutPropMax')];
-			items.push({
-				kind,
-				field,
-				...(position ? { position } : {}),
-				...(kind === 'text' || min === undefined ? {} : { min }),
-				...(kind === 'text' || max === undefined ? {} : { max }),
-			});
-		}
+	for (const member of shapesOf(owner)) {
+		if (!isDataGraphicCallout(member)) continue;
+		const master = await masters(attribute(member, 'Master'));
+		const user = (name: string) => graphicRowValue(member, master, 'User', name) ?? '';
+		const field = /^\{(.*)\}$/.exec(user('visDGField0'))?.[1];
+		const kind = KIND_OF.get(user('msvCalloutType'));
+		if (!field || !kind) continue;
+		const point = /^PNT\((-?\d+),(-?\d+)\)$/.exec(user('visDGDefaultPos'));
+		const position = point
+			? visioDataGraphicPositionOf(Number(point[1]), Number(point[2]))
+			: undefined;
+		const range = (name: string) => {
+			const text = graphicRowValue(member, master, 'Property', name);
+			return text === undefined || !Number.isFinite(Number(text)) ? undefined : Number(text);
+		};
+		const [min, max] = [range('msvCalloutPropMin'), range('msvCalloutPropMax')];
+		items.push({
+			kind,
+			field,
+			...(position ? { position } : {}),
+			...(kind === 'text' || min === undefined ? {} : { min }),
+			...(kind === 'text' || max === undefined ? {} : { max }),
+		});
+	}
 	return items.length ? items : undefined;
 }
 
-/** Edit types that can change what a callout shows. */
-export const changesDataGraphicValues = (type: string): boolean =>
-	type === 'set-shape-data' ||
-	type === 'resize-shape' ||
-	type === 'import-data-recordset' ||
-	type === 'link-data-rows' ||
-	type === 'unlink-data-rows' ||
-	type === 'refresh-data-recordset' ||
-	type === 'delete-data-recordset';
+/** The graphics of these pages, as the cells of their callouts record them. */
+async function storedGraphics(
+	bytes: Uint8Array,
+	pageIds: ReadonlySet<string> | 'all',
+	limits: VisioPackageLimits,
+): Promise<VisioSetDataGraphicEdit[]> {
+	const { pkg, pages } = await openEditablePackage(bytes, limits, () => undefined);
+	const masters = graphicMasters(pkg);
+	const edits: VisioSetDataGraphicEdit[] = [];
+	for (const [pageId, path] of pages) {
+		if (pageIds !== 'all' && !pageIds.has(pageId)) continue;
+		const root = await visioXml(pkg, path, 'PageContents');
+		for (const shape of graphicPageShapes(root).values()) {
+			const items = await readDataGraphicItems(shape, masters);
+			if (items)
+				edits.push({
+					type: 'set-data-graphic',
+					pageId,
+					shapeId: attribute(shape, 'ID') ?? '',
+					items,
+				});
+		}
+	}
+	return edits;
+}
 
 /**
  * Callouts read their value from the shape by formula, which Visio recalculates; the cached
@@ -84,22 +98,7 @@ export async function refreshDataGraphics(
 	deadline: number,
 ): Promise<EditVsdxResult> {
 	const check = () => undefined;
-	const { pkg, pages } = await openEditablePackage(result.bytes, limits, check);
-	const edits: VisioSetDataGraphicEdit[] = [];
-	for (const [pageId, path] of pages) {
-		if (pageIds !== 'all' && !pageIds.has(pageId)) continue;
-		const root = await visioXml(pkg, path, 'PageContents');
-		for (const shape of shapesOf(root)) {
-			const items = readDataGraphicItems(shape);
-			if (items)
-				edits.push({
-					type: 'set-data-graphic',
-					pageId,
-					shapeId: attribute(shape, 'ID') ?? '',
-					items,
-				});
-		}
-	}
+	const edits = await operationStep(limits, () => storedGraphics(result.bytes, pageIds, limits));
 	if (!edits.length) return result;
 	const refreshed = await editVsdxDataGraphics(
 		result.bytes,
@@ -108,6 +107,7 @@ export async function refreshDataGraphics(
 		maxOutput,
 		deadline,
 		check,
+		true,
 	);
 	return {
 		...result,

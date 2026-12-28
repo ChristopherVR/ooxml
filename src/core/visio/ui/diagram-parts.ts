@@ -1,3 +1,4 @@
+import { topShapeById } from './page-shape-index';
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioEdit } from '../edit-commands';
 import {
@@ -24,7 +25,7 @@ const CALLOUT = { width: 1.5, height: 0.6 };
 /** How far a new callout sits above and to the right of its target, in page inches. */
 const CALLOUT_OFFSET = 0.5;
 
-const topLevel = (page: VisioPage, id: string) => page.shapes.find((shape) => shape.id === id);
+const topLevel = topShapeById;
 /** The page-space (y-up) bounds of a top-level shape's alignment box. */
 export function visioShapePageBounds(shape: VisioShape) {
 	const [a, b, c, d, e, f] = shape.transform;

@@ -1,3 +1,4 @@
+import { visioPlainShape } from './data-graphic-plain';
 import type { VisioMatrix, VisioPage, VisioShape } from '../model';
 import type { VisioGeometryEdit } from '../edit-commands';
 import type { VisioConnectorRoute } from '../edit-connector-commands';
@@ -32,10 +33,12 @@ export function visioConnectableShape(shape: VisioShape | undefined): shape is V
  * Dynamic and point glue can target a drawn 2D shape, single-shape stencil instance or local group.
  */
 export function visioGlueableShape(shape: VisioShape | undefined): shape is VisioShape {
+	const plain = shape && visioPlainShape(shape);
 	return (
 		!!shape &&
-		((shape.kind === 'shape' && !shape.children.length) ||
-			(shape.kind === 'group' && !shape.masterId && shape.children.length > 0)) &&
+		!!plain &&
+		((plain.kind === 'shape' && !plain.children.length) ||
+			(plain.kind === 'group' && !plain.masterId && plain.children.length > 0)) &&
 		visioShows(shape) &&
 		shape.width > 0 &&
 		shape.height > 0
