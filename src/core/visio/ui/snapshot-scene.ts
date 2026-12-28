@@ -194,6 +194,9 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 							'offsetX',
 							'offsetY',
 							'blur',
+							'scale',
+							'oblique',
+							'inner',
 							'group',
 						]),
 					}

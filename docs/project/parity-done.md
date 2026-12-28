@@ -6373,6 +6373,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/fill-gaps-native.test.ts`, `src/ui/src/visio/fill-under-lines-native.test.ts`,
       `src/ui/src/visio/hole-effects-native.test.ts`; `src/core/visio/extrusion-walls.test.ts`.
 
+- [x] **P2** The shadows of Visio shapes, all kinds of them. Scaled, oblique and inner shadows, those of the
+      page included, and what casts one: text where the fill pattern is 0, what is opaque in a picture,
+      arrowheads, fill and line one over the other, and all that a group draws. A blur is as wide as in Visio
+      (its deviation is a third of the cell; it was half). The same in SVG and PDF, where the browser
+      paints blurred hatches, blurred text, pictures and inner shadows. Evidence:
+      `src/ui/src/visio/shadow-kinds-native.test.ts` with `shadow-kinds-native.vsdx`, recorded from Visio 16 by
+      `record-visio-shadow-kinds.ps1` (the boxes of ten shadows within 0.05 inch); `src/core/visio/shadow.test.ts`,
+      `src/core/visio/ui/effect-boxes.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

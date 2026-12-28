@@ -2297,13 +2297,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       a line, fill or text cell which a stencil shape has from a style of its own.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
-      (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
-      casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
-      of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
-      inner shadows are left out. A line gradient that is on without stops of its own is drawn in the line color, where
-      Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
-      a PDF, a blurred member shadow inside a group's shadow has a hard edge, and the blurred shadow of
-      a hatch is even.
+      (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). A line gradient
+      that is on without stops of its own is drawn in the line color, where
+      Visio paints it white in a drawing without a theme, and nothing when only one stop is left. The
+      inner shadow of a theme (`innerShdw`) is not read. A PDF made where there is no canvas leaves out
+      inner shadows and the shadows of pictures.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
       behaviour). A rectangular gradient that stays upright in a turned shape
@@ -2514,8 +2512,7 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** The color of a layer cannot be changed. Shapes are painted in it
       (`src/core/visio/__fixtures__/layer-paint-native.md`).
 
-- [ ] **P3** The shadow of a half transparent shape is even here; Visio 16 casts the fill and the line
-      one over the other, so that it is darker where they overlap. The reflection of such a shape is as
+- [ ] **P3** The reflection of a half transparent shape is as
       strong as that of an opaque one here and paler in Visio, which also reflects the text. A classic
       gradient (fill patterns 25 to 40) follows Visio's SVG export, while its PNG export reaches the
       background color sooner (`layer-paint-native.md`).

@@ -44,7 +44,8 @@ import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { NO_FLIP, renderText, TEXT_OMITTED, type TextFlip } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
-import { renderShadow, type ShadowContext } from './render-shadow';
+import { castsText, renderShadow } from './render-shadow';
+import type { ShadowContext } from './render-shadow-parts';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
@@ -319,7 +320,8 @@ function drawShape(
 	if (whole) renderGroupGlow(shape, group, world, context, childScene(shape, world, scene));
 	// A group that casts the shadow of all it draws lies on it as a whole.
 	const shadow = title && castsWhole(shape) ? renderShadow(shape, world, context) : undefined;
-	if (shadow) title!.after(shadow);
+	if (shadow && shape.style.shadow!.inner) group.append(shadow);
+	else if (shadow) title!.after(shadow);
 	if (whole) renderReflection(shape, group, world, context, before);
 }
 function drawOwn(
@@ -364,6 +366,8 @@ function drawOwn(
 		hit.setAttribute('vector-effect', 'non-scaling-stroke');
 		flat.append(hit);
 	}
+	// The shadow goes right after this, beneath all the shape draws.
+	const last = group.lastElementChild;
 	const fill = shape.geometry.some((geometry) => geometry.fill)
 		? fillPaint(shape.style, defs, resources, world, context.pageHeight)
 		: 'none';
@@ -463,6 +467,7 @@ function drawOwn(
 		.map(({ path }) => visioPathBox(path, VISIO_IDENTITY_TRANSFORM));
 	drawing.reach = Math.max(0, ...reaches.map((box) => (box ? box[2] - box[0] : 0)));
 	for (const [path, glyphs] of arrows) note(path, { arrows: glyphs });
+	drawing.arrows = arrows;
 	const effects = renderShapeEffects(shape, outlines, defs, world, arrows, context);
 	if (effects.geometryFilter) drawing.soft = effects.geometryFilter;
 	const glow = effects.glow?.draw(safeColor(shape.style.glow!.color, '#000000'));
@@ -470,8 +475,6 @@ function drawOwn(
 		drawing.glow = effects.glow!;
 		group.insertBefore(glow, paths[0]!);
 	}
-	const shadow = castsWhole(shape) ? undefined : renderShadow(shape, world, context);
-	if (shadow) group.insertBefore(shadow, glow ?? paths[0]!);
 	const bevel = renderBevel(shape, outlines, defs, world, solid);
 	if (bevel) group.append(bevel);
 	let over: SVGGElement | undefined;
@@ -498,6 +501,7 @@ function drawOwn(
 	if (chart) flat.append(note(chart, { frame: () => pictureFrame(shape) }));
 	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
+	drawing.pictures = [shape.image && raster, chart, vector].filter((picture) => !!picture);
 	if (!shape.text.hidden && shape.text.plainText) {
 		drawing.text = renderText(shape.text, warnings, context.textBudget, flip);
 		(upright ? outer : flat).append(drawing.text);
@@ -512,6 +516,16 @@ function drawOwn(
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
 	if (flat !== group) group.append(flat);
 	if (over) outer.append(over);
+	const shadow = castsWhole(shape) ? undefined : renderShadow(shape, world, context);
+	if (!shadow) return;
+	const { text } = drawing;
+	if (!shape.style.shadow!.inner) {
+		if (last) last.after(shadow);
+		else group.prepend(shadow);
+	}
+	// An inner one lies on the shape, but the text of a filled one lies on that.
+	else if (text?.parentNode === group && !castsText(shape)) text.before(shadow);
+	else group.append(shadow);
 }
 /** Soft edges mask the shape's outlines together, so where two overlap no edge shows. */
 function softenGeometry(paths: readonly SVGPathElement[], filter: SVGFilterElement): void {

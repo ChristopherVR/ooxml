@@ -1,4 +1,4 @@
-import { visioBoxPath, visioScaleParts } from 'ooxml-core/visio/ui';
+import { visioBoxPath, visioScaleParts, type VisioBox } from 'ooxml-core/visio/ui';
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { note } from './render-silhouette';
@@ -180,20 +180,27 @@ function scaledRow(
 	});
 }
 
-/** One rectangle behind the whole block: as wide as its widest line, all its lines high. */
+/** The whole block: as wide as its widest line, all its lines high. */
+function blockOf({ lines, height, top }: ParagraphLayout): VisioBox {
+	let left = Infinity,
+		right = -Infinity;
+	for (const [start, end] of lines.map(lineEnds)) {
+		left = Math.min(left, start);
+		right = Math.max(right, end);
+	}
+	return [left, top, right, top + height];
+}
+/** One rectangle behind the whole block. */
 function appendBackground(
 	group: SVGElement,
 	text: VisioText,
-	{ lines, height, top }: ParagraphLayout,
+	[left, top, right, bottom]: VisioBox,
 ): void {
-	const ends = lines.map(lineEnds);
-	const left = Math.min(...ends.map(([start]) => start)),
-		right = Math.max(...ends.map(([, end]) => end));
 	const rectangle = svgElement('rect');
 	rectangle.setAttribute('x', String(left));
 	rectangle.setAttribute('y', String(top));
 	rectangle.setAttribute('width', String(right - left));
-	rectangle.setAttribute('height', String(height));
+	rectangle.setAttribute('height', String(bottom - top));
 	rectangle.setAttribute('fill', safeColor(text.backgroundColor!));
 	rectangle.setAttribute('fill-opacity', String(text.backgroundOpacity ?? 1));
 	group.append(rectangle);
@@ -258,7 +265,8 @@ export function renderText(
 	}
 	const stretched: SVGElement[] = [];
 	const y = layout.top;
-	if (text.backgroundColor) appendBackground(behind, text, layout);
+	const block = blockOf(layout);
+	if (text.backgroundColor) appendBackground(behind, text, block);
 	for (const line of layout.lines) {
 		const tabbed = layoutTabbedLine(line);
 		const lineY = String(y + line.y);
@@ -369,5 +377,5 @@ export function renderText(
 	group.append(behind);
 	if (underlines.firstChild) group.append(underlines);
 	group.append(note(node, { frame: () => linesPath(layout, text.fontSize) }), ...stretched);
-	return group;
+	return note(group, { block });
 }

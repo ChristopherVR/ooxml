@@ -120,29 +120,46 @@ describe('ShapeShdwType', () => {
 		const { style } = await parse(own + cell('ShapeShdwType', 0), page);
 		expect(style.shadow).toMatchObject({ offsetX: 0.5, offsetY: -0.375, blur: 0 });
 	});
-	it('leaves out an inner shadow and says so', async () => {
-		const { style, diagnostics } = await parse(own + cell('ShapeShdwType', 3), page);
-		expect(style.shadow).toBeUndefined();
-		expect(diagnostics.map((note) => note.code)).toContain('unsupported-inner-shadow');
+	const degrees = (angle: number) => (angle * Math.PI) / 180;
+	const slanted = (angle: number) =>
+		cell('ShapeShdwType', 2) + cell('ShapeShdwObliqueAngle', degrees(angle));
+	it.each([
+		['an inner shadow', cell('ShapeShdwType', 3), page, { inner: true }],
+		['that of the page', cell('ShapeShdwType', 0), page + cell('ShdwType', 3), { inner: true }],
+		['a scaled one', cell('ShapeShdwScaleFactor', 0.5), page, { scale: 0.5 }],
+		['one scaled too far', cell('ShapeShdwScaleFactor', 3), page, { scale: 2 }],
+		[
+			'a scaled one of the page',
+			cell('ShapeShdwType', 0) + cell('ShapeShdwScaleFactor', 0.5),
+			page + cell('ShdwScaleFactor', 1.5),
+			{ scale: 1.5 },
+		],
+		['an oblique one', slanted(30), page, { oblique: degrees(30) }],
+		[
+			'an oblique one of the page',
+			slanted(30).replace("V='2'", "V='0'").replace('V="2"', 'V="0"'),
+			page + cell('ShdwType', 2) + cell('ShdwObliqueAngle', degrees(-20)),
+			{ oblique: degrees(-20) },
+		],
+		// Visio 16 ignores the angle of another type and paints types it does not know as plain ones.
+		['a plain one', cell('ShapeShdwType', 1) + cell('ShapeShdwObliqueAngle', 1), page, {}],
+		['an unknown one', cell('ShapeShdwType', 9), page, {}],
+	])('reads %s', async (_name, type, pageCells, expected) => {
+		const { shadow } = (await parse(own + type, pageCells)).style;
+		const { color: _c, opacity: _o, offsetX: _x, offsetY: _y, blur: _b, ...kind } = shadow!;
+		expect(kind).toEqual(expected);
 	});
 	it.each([
-		['an oblique shadow', cell('ShapeShdwType', 2), page, 'unsupported-oblique-shadow'],
+		['without a size', cell('ShapeShdwScaleFactor', 0)],
+		['with a size below nothing', cell('ShapeShdwScaleFactor', -0.5)],
+		['that lies flat', slanted(90)],
 		[
-			'an oblique page shadow',
-			cell('ShapeShdwType', 0),
-			page + cell('ShdwType', 2),
-			'unsupported-oblique-shadow',
+			'on the shape that nothing moves or blurs',
+			cell('ShapeShdwType', 3) +
+				['OffsetX', 'OffsetY', 'Blur'].map((name) => cell(`ShapeShdw${name}`, 0)).join(''),
 		],
-		[
-			'a scaled page shadow',
-			cell('ShapeShdwType', 0),
-			page + cell('ShdwScaleFactor', 1.5),
-			'unsupported-shadow-scale',
-		],
-	])('draws %s as an offset shadow and says so', async (_name, type, pageCells, code) => {
-		const { style, diagnostics } = await parse(own + type, pageCells);
-		expect(style.shadow).toBeDefined();
-		expect(diagnostics.map((note) => note.code)).toContain(code);
+	])('has no shadow %s', async (_name, type) => {
+		expect((await parse(own + type, page)).style.shadow).toBeUndefined();
 	});
 	it("takes the shape's own offset for an offset shadow", async () => {
 		const { style } = await parse(own + cell('ShapeShdwType', 1), page);

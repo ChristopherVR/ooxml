@@ -239,6 +239,10 @@ export function assertViewableDocument(model: VisioDocument): void {
 			finite(shadow.offsetX, 'shadow offset', -1000, 1000);
 			finite(shadow.offsetY, 'shadow offset', -1000, 1000);
 			finite(shadow.blur, 'shadow blur', 0, 10);
+			if (shadow.scale !== undefined) finite(shadow.scale, 'shadow scale', 0, 2);
+			if (shadow.oblique !== undefined) finite(shadow.oblique, 'shadow angle', -7, 7);
+			if (shadow.inner !== undefined && shadow.inner !== true)
+				throw new Error('The scene has an invalid shadow kind.');
 			if (shadow.group !== undefined && shadow.group !== true)
 				throw new Error('The scene has an invalid shadow scope.');
 		}

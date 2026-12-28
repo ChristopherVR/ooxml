@@ -123,13 +123,19 @@ export interface VisioFillPattern extends VisioImage {
 	height: number;
 	bytes: Uint8Array;
 }
-/** A simple outer shape shadow. Offsets are page inches with Y up; blur is a radius in inches. */
+/** A shape shadow. Offsets are page inches with Y up; blur is a radius in inches. */
 export interface VisioShadow {
 	color: string;
 	opacity: number;
 	offsetX: number;
 	offsetY: number;
 	blur: number;
+	/** The size of the shadow, from 0 to 2, where it is not that of the shape; of a slanted one its height. */
+	scale?: number;
+	/** A shadow that is slanted by this angle, in radians to the right, about its lowest point. */
+	oblique?: number;
+	/** Painted on the shape, where a moved and blurred copy of it leaves it uncovered. */
+	inner?: true;
 	/** Set on a group whose shadow is that of all it draws, its members and their shadows. */
 	group?: true;
 }

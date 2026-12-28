@@ -26,6 +26,8 @@ export interface DrawnNote {
 	width?: number;
 	/** Where a picture or lines of text are, as path data. */
 	frame?: () => string;
+	/** Of a text: its lines as wide and as high as they are laid out, y down. */
+	block?: VisioBox;
 	/** The outline that clipped repeats of a pattern fill; empty for all but one of them. */
 	fills?: string;
 	/** Where the mask of a reflection lets it show. */
@@ -38,6 +40,9 @@ export function note<E extends Element>(node: E, more: DrawnNote): E {
 	notes.set(node, { ...notes.get(node), ...more });
 	return node;
 }
+
+/** What was said about a drawn node. */
+export const noted = (node: Element): DrawnNote | undefined => notes.get(node);
 
 /**
  * What the copies and wide lines around text and pictures may cost one silhouette, in the units of

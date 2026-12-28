@@ -16,12 +16,12 @@ function plainLine(path: Element): void {
 
 /**
  * The page SVG shows what was drawn again by reference, for reflections and for text and pictures
- * in the glow of a group (`render-copies.ts`, which also bounds that). The PDF writer reads no
+ * in a shadow or the glow of a group (`render-copies.ts`, which also bounds that). The PDF writer reads no
  * references, so this writes the copies out: a reflection as it is, a glow as outlines of its colour,
  * which the writer blurs. A page without either is returned as it is.
  */
 export function withCopies(svg: Element): Element {
-	if (!svg.querySelector('[data-glow],[data-reflection]')) return svg;
+	if (!svg.querySelector('[data-glow],[data-reflection],[data-cast],[data-inner]')) return svg;
 	const page = svg.cloneNode(true) as Element;
 	const ids = new Map([...page.querySelectorAll('[id]')].map((node) => [node.id, node]));
 	// The writer covers the box of a picture and has no clips in a silhouette.
@@ -36,17 +36,35 @@ export function withCopies(svg: Element): Element {
 		const id = use.getAttributeNS('http://www.w3.org/1999/xlink', 'href')?.slice(1) ?? '';
 		if (/^visio-(drawn|outline)-/.test(id)) use.replaceWith(ids.get(id)!.cloneNode(true));
 	}
+	const filterOf = (node: Element) => ids.get(node.getAttribute('filter')!.slice(5, -1))!;
+	const colorOf = (node: Element) =>
+		filterOf(node).querySelector('feFlood')?.getAttribute('flood-color');
+	const recolor = (node: Element, color: string) => {
+		for (const part of node.querySelectorAll('path,rect,text,tspan'))
+			for (const name of ['fill', 'stroke'])
+				if ((part.getAttribute(name) ?? 'none') !== 'none') part.setAttribute(name, color);
+	};
+	// Without a browser to paint it there is no inner shadow.
+	for (const inner of page.querySelectorAll('[data-inner]')) inner.remove();
+	// Texts and vectors in a shadow, whose filter gives them its colour on the page.
+	for (const cast of page.querySelectorAll('[data-recolor],[data-shadow][filter]')) {
+		const color = colorOf(cast);
+		if (!color) continue;
+		recolor(cast, color);
+		// Pictures that could not be painted beforehand: the writer has no colour for them.
+		for (const picture of cast.querySelectorAll('image')) picture.remove();
+		const blur = filterOf(cast).querySelector('feGaussianBlur');
+		if (blur) filterOf(cast).replaceChildren(blur);
+		else cast.removeAttribute('filter');
+	}
 	for (const halo of page.querySelectorAll('[data-glow]')) {
-		const filter = ids.get(halo.getAttribute('filter')!.slice(5, -1))!;
-		const color = filter.querySelector('feFlood')?.getAttribute('flood-color');
+		const color = colorOf(halo);
 		halo.querySelectorAll('path').forEach(plainLine);
 		// The glow of one shape has its colour already.
 		if (!color) continue;
-		for (const node of halo.querySelectorAll('path,rect,text,tspan')) {
+		for (const node of halo.querySelectorAll('path,rect,text,tspan'))
 			node.removeAttribute('fill-opacity');
-			for (const name of ['fill', 'stroke'])
-				if ((node.getAttribute(name) ?? 'none') !== 'none') node.setAttribute(name, color);
-		}
+		recolor(halo, color);
 		const texts = halo.querySelectorAll('text');
 		for (const text of texts) {
 			const width = amount(text.parentElement!, 'stroke-width');

@@ -2365,10 +2365,11 @@ always preview the fallback colours. No tile shows which style is applied.
 Effects > Shadow offers No Shadow and nine outer offset presets. Core writes
 ShdwPattern, ShdwForegnd (black), ShdwForegndTrans 60%, ShapeShdwType 1,
 ShapeShdwOffsetX/Y (3 pt) and ShapeShdwBlur (4 pt, 8 pt for Center) on the shape.
-The parser now models a saved simple shadow (colour, opacity, page offset, blur)
-and the SVG renderer draws it beneath the geometry as an offset, blurred copy
-mapped through the shape's rotation and flips; oblique and scaled shadows are
-diagnosed and drawn as plain offset shadows. Since 2026-12-27 each themed shadow
+The parser models a saved shadow (colour, opacity, page offset, blur, scale, slant, inner)
+and the SVG renderer draws it as a blurred copy mapped through the shape's rotation and
+flips. Since 2026-12-28 scaled, oblique and inner shadows, the shadows of text without a fill,
+of pictures and of arrowheads, the width of a blur and what a group casts follow Visio 16, on the page, in SVG and in
+PDF (`shadow-kinds-native.test.ts`). Since 2026-12-27 each themed shadow
 cell is read from the theme on its own, `ShapeShdwShow` is followed for groups and
 their members, and a clear or translucent fill casts no more shadow than it covers
 (`fills-shadows-native.test.ts`, recorded from Visio 16). The other themed fill, line, text and

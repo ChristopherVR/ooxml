@@ -13,7 +13,8 @@ const MAX_SOURCE = 100_000_000;
 const DETAIL = 3;
 /** The least pixels to an inch where a pattern shows, which has more detail than its soft edges. */
 const PATTERN_DETAIL = 200;
-const BLURRED = '[data-glow],[data-shadow][filter],[data-reflection]>[filter],[data-soft-edges]';
+const BLURRED =
+	'[data-glow],[data-shadow][filter],[data-inner],[data-recolor],[data-reflection]>[filter],[data-soft-edges]';
 const FACES = [
 	['Times', '"Times New Roman","Liberation Serif",Times,serif'],
 	['Courier', '"Courier New","Liberation Mono",Courier,monospace'],
@@ -55,9 +56,12 @@ function needsPicture(node: Element, parts: readonly Element[], letters = 'text,
 	// The repeats of a pattern are clipped to its shape, and the writer softens outlines only.
 	if (node.matches('[data-soft-edges]')) return has('[clip-path]');
 	if (node.matches('[data-glow]')) return has(`${letters}[data-frame],[clip-path]`);
+	if (node.matches('[data-inner]')) return true;
+	if (node.matches('[data-recolor]')) return has('image');
+	// The tile of a hatch is an image as well.
 	return has(
 		node.matches('[data-shadow]')
-			? '[filter],[mask]'
+			? `${letters}image,[filter],[mask]`
 			: `${letters}image,[filter],[mask],[clip-path],[fill^="url(#visio-pattern"]`,
 	);
 }
@@ -111,8 +115,9 @@ export async function bakeEffects(
 		const side = (name: string) => Number(filter.getAttribute(name));
 		const place = { x: side('x'), y: side('y'), width: side('width'), height: side('height') };
 		const blur = Number(filter.querySelector('feGaussianBlur')?.getAttribute('stdDeviation'));
-		const detail = node.matches('[data-soft-edges]')
-			? Math.min(blur / DETAIL, FILTER_UNITS / PATTERN_DETAIL)
+		const sharp = FILTER_UNITS / PATTERN_DETAIL;
+		const detail = node.matches('[data-soft-edges],[data-inner],[data-recolor]')
+			? Math.min(blur ? blur / DETAIL : sharp, sharp)
 			: blur / DETAIL;
 		const pixel = Math.max(detail, Math.max(place.width, place.height) / MAX_SIDE);
 		if (!(pixel > 0 && place.width > 0 && place.height > 0)) continue;

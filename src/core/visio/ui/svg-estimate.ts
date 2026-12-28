@@ -86,6 +86,8 @@ export function visioShapeSvgBytes(
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
 	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter, copies);
+	// Its filter, and the references to its text and picture.
+	if (style.shadow) bytes += 2048;
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
 	bytes += pathBytes(shape.pictureClip ?? '') * copies;
 	if (shape.image) {

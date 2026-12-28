@@ -75,7 +75,7 @@ export function append<K extends keyof SVGElementTagNameMap>(
  * of two for the numbers to stay exact.
  */
 export const FILTER_UNITS = 128;
-const IN_UNITS = ['x', 'y', 'width', 'height', 'stdDeviation', 'radius'];
+const IN_UNITS = ['x', 'y', 'width', 'height', 'stdDeviation', 'radius', 'dx', 'dy'];
 const enlarged = new WeakMap<SVGFilterElement, SVGFilterElement>();
 /** The filter in the units of a group, once for all groups; `shared` with an outline as it is. */
 function enlarge(filter: SVGFilterElement, shared: boolean): SVGFilterElement {

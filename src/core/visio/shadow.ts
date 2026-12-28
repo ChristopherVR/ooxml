@@ -6,9 +6,9 @@ const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit,
 
 /**
  * Saved shape shadow (Fill Format section): ShdwPattern, ShdwForegnd, ShdwForegndTrans and the
- * ShapeShdw offset and blur cells. Only a simple, unscaled outer shadow is modelled. Each cell can
- * be `Themed` on its own: a formula that only decides whether there is a shadow leaves its colour,
- * transparency, offset and blur to the theme.
+ * ShapeShdw type, offset, scale, angle and blur cells, as Visio 16 paints them
+ * (`shadow-kinds-native.md`). Each cell can be `Themed` on its own: a formula that only decides
+ * whether there is a shadow leaves its colour, transparency, offset and blur to the theme.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/shapeshdwtype-cell-fill-format-section
  */
 export function shapeShadow(
@@ -44,23 +44,27 @@ export function shapeShadow(
 		hasOffset && !cells.has('ShapeShdwType') ? 1 : 0,
 	);
 	const onPage = page ?? new Map();
-	if (type === 3) {
-		report('unsupported-inner-shadow', 'Inner shadows are not drawn.');
-		return undefined;
-	}
-	if (type === 2 || (type === 0 && number(onPage, 'ShdwType', 1) === 2))
-		report('unsupported-oblique-shadow', 'Oblique shadows are drawn as offset shadows.');
-	const scale =
+	// Any other type than these is painted as a plain one, that of the page included.
+	const kind = type === 0 ? number(onPage, 'ShdwType', 1) : type;
+	const inner = kind === 3;
+	const size =
 		type === 0 ? number(onPage, 'ShdwScaleFactor', 1) : value('ShapeShdwScaleFactor', 1, 1);
-	if (Math.abs(scale - 1) > 1e-9)
-		report('unsupported-shadow-scale', 'Scaled shadows are drawn at the shape size.');
+	const scale = Math.max(0, Math.min(2, size));
+	const oblique =
+		kind !== 2
+			? undefined
+			: type === 0
+				? number(onPage, 'ShdwObliqueAngle', 0)
+				: value('ShapeShdwObliqueAngle', 0, 0);
+	// Nothing is left of a shadow without a size or one that lies flat.
+	if (!inner && scale * Math.abs(Math.cos(oblique ?? 0)) < 1e-6) return undefined;
 	report(
 		'unverified-shadow',
 		"Shadows are drawn as an offset, blurred copy and may differ from Microsoft Visio's rendering.",
 	);
 	const transparency = value('ShdwForegndTrans', theme && 1 - theme.opacity, 0);
 	// Type 0 is the page's own shadow: its offset, never a blur (as Visio 16 paints it).
-	const place =
+	const { offsetX, offsetY, blur } =
 		type === 0
 			? {
 					offsetX: number(onPage, 'ShdwOffsetX', 0.125),
@@ -72,15 +76,22 @@ export function shapeShadow(
 					offsetY: value('ShapeShdwOffsetY', theme?.offsetY, 0),
 					blur: value('ShapeShdwBlur', theme?.blur, 0),
 				};
+	if (inner && !offsetX && !offsetY && !blur) return undefined;
 	return {
 		color:
 			themed && isThemed('ShdwForegnd')
 				? (theme?.color ?? '#000000')
 				: color('ShdwForegnd', '#000000'),
 		opacity: Math.max(0, Math.min(1, 1 - transparency)),
-		offsetX: clamp(place.offsetX, 1000),
-		offsetY: clamp(place.offsetY, 1000),
-		blur: Math.max(0, Math.min(10, place.blur)),
+		offsetX: clamp(offsetX, 1000),
+		offsetY: clamp(offsetY, 1000),
+		blur: Math.max(0, Math.min(10, blur)),
+		...(inner
+			? { inner }
+			: {
+					...(Math.abs(scale - 1) > 1e-9 && { scale }),
+					...(oblique !== undefined && { oblique: oblique % (2 * Math.PI) }),
+				}),
 	};
 }
 

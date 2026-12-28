@@ -21,6 +21,7 @@ export interface VisioShapeFormattingState {
 export function visioShadowPreset(shape: VisioShape): VisioShadowPreset | undefined {
 	const shadow = shape.style.shadow;
 	if (!shadow) return 'none';
+	if (shadow.inner || shadow.scale !== undefined || shadow.oblique) return undefined;
 	const near = (left: number, right: number) => Math.abs(left - right) < 1e-6;
 	return VISIO_SHADOW_PRESETS.find((preset) => {
 		if (preset === 'none') return false;
