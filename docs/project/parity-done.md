@@ -6368,6 +6368,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/fill-gaps-native.test.ts`, `src/ui/src/visio/fill-under-lines-native.test.ts`,
       `src/ui/src/visio/hole-effects-native.test.ts`; `src/core/visio/extrusion-walls.test.ts`.
 
+- [x] **P3** Layer Properties changes the color of a Visio layer and its transparency, with No Color, the
+      theme and standard colors and More Colors. As in Visio 16, the new color takes the place of any
+      formula in the cell but `GUARD`, which is refused with the reason; so is a layer whose color a
+      formula on the page reads. One OK is one undo step, and it reaches the others in a shared drawing.
+      Evidence: `src/core/visio/edit-layer-color.test.ts` against `layer-edit-native.json` (recorded by
+      `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
+      with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

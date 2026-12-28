@@ -309,7 +309,7 @@ describe('shared layer controls and rendering', () => {
 		const titles = [...properties.dialog().querySelectorAll('thead th')].map(
 			(cell) => cell.textContent,
 		);
-		expect(titles).toEqual(['Name', '#', 'Visible', 'Print', 'Lock', 'Color']);
+		expect(titles).toEqual(['Name', '#', 'Visible', 'Print', 'Lock', 'Color', 'Transparency (%)']);
 		const visible = properties.box('1', '0', 'visible');
 		expect(visible.checked).toBe(true);
 		expect(visible.getAttribute('aria-label')).toBe('Layer 0: Visible');

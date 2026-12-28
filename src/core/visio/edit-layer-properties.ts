@@ -3,14 +3,15 @@ import { fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 import { executableCellFormula } from './cell-formula';
+import { replaceableCell } from './edit-geometry-admission';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
 import type { EditVsdxResult } from './edit';
 
 /**
- * Home > Editing > Layers > Layer Properties: set a page layer's Visible, Print, Lock, Snap or Glue flag. These
- * are the corresponding cells of the layer's row in the page's Layer section. Omitted
- * flags are left as they are.
+ * Home > Editing > Layers > Layer Properties: set a page layer's Visible, Print, Lock, Snap or Glue flag, its
+ * color or the transparency of that color. These are the corresponding cells of the layer's row in the page's
+ * Layer section. Omitted properties are left as they are.
  */
 export interface VisioLayerPropertiesEdit {
 	type: 'set-layer-properties';
@@ -22,6 +23,10 @@ export interface VisioLayerPropertiesEdit {
 	lock?: boolean;
 	snap?: boolean;
 	glue?: boolean;
+	/** The color its shapes are painted in, as `#rrggbb`; null gives each shape its own colors. */
+	color?: string | null;
+	/** How far that color lets through what is behind it, from 0 to 1. */
+	colorTransparency?: number;
 }
 
 const FLAGS = [
@@ -31,6 +36,9 @@ const FLAGS = [
 	['snap', 'Snap'],
 	['glue', 'Glue'],
 ] as const;
+
+/** What Visio saves for a layer without a color. */
+const NO_COLOR = '255';
 
 /** Copy and validate the command; page admission stays with the transaction. */
 export function snapshotLayerProperties(edit: VisioLayerPropertiesEdit): VisioLayerPropertiesEdit {
@@ -49,9 +57,53 @@ export function snapshotLayerProperties(edit: VisioLayerPropertiesEdit): VisioLa
 		if (typeof value !== 'boolean') fail('INVALID_EDIT', 'Layer flags are true or false.');
 		result[key] = value;
 	}
-	if (!FLAGS.some(([key]) => result[key] !== undefined))
-		fail('INVALID_EDIT', 'A layer edit needs at least one flag.');
+	const { color, colorTransparency } = edit;
+	if (color !== undefined) {
+		if (color !== null && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)))
+			fail('INVALID_EDIT', 'A layer color is #rrggbb, or null for none.');
+		result.color = color && color.toLowerCase();
+	}
+	if (colorTransparency !== undefined) {
+		if (
+			typeof colorTransparency !== 'number' ||
+			!(colorTransparency >= 0 && colorTransparency <= 1)
+		)
+			fail('INVALID_EDIT', 'The transparency of a layer color is a fraction from 0 to 1.');
+		result.colorTransparency = colorTransparency;
+	}
+	if (Object.keys(result).length === 3)
+		fail('INVALID_EDIT', 'A layer edit needs at least one property.');
 	return result;
+}
+
+/**
+ * Writes the Color or ColorTrans of a layer. Visio puts the new value in the place of any formula
+ * but `GUARD` (`__fixtures__/layer-edit-native.json`).
+ */
+function setLayerColor(row: Element, name: 'Color' | 'ColorTrans', next: string): boolean {
+	const cells = children(row, 'Cell').filter((cell) => attribute(cell, 'N') === name);
+	if (cells.length > 1) fail('UNSUPPORTED_LAYER_EDIT', `Duplicate layer ${name} cells.`);
+	let cell = cells[0];
+	replaceableCell(cell);
+	if (cell && !executableCellFormula(attribute(cell, 'F')) && attribute(cell, 'V') === next)
+		return false;
+	if (!cell) {
+		cell = row.ownerDocument!.createElementNS(row.namespaceURI, 'Cell');
+		cell.setAttribute('N', name);
+		row.appendChild(cell);
+	}
+	cell.setAttribute('V', next);
+	for (const stale of ['F', 'U']) cell.removeAttribute(stale);
+	return true;
+}
+
+/** A cell that takes its value from a layer color would keep the old one: refused. */
+function refuseColorReaders(parts: readonly (Uint8Array | undefined)[], check: () => void): void {
+	for (const part of parts) {
+		check();
+		if (part && /\bLayers\.Color/i.test(new TextDecoder().decode(part)))
+			fail('UNSUPPORTED_LAYER_EDIT', 'A formula reads the color of a layer on this page.');
+	}
 }
 
 /** Layer rows live in pages.xml, in each page's PageSheet; only that part changes. */
@@ -103,6 +155,15 @@ export async function editVsdxLayerProperties(
 				row.appendChild(cell);
 			}
 			cell.setAttribute('V', next);
+			changed = true;
+		}
+		const { color, colorTransparency } = edit;
+		let recolored = false;
+		if (color !== undefined) recolored = setLayerColor(row, 'Color', color ?? NO_COLOR);
+		if (colorTransparency !== undefined)
+			recolored = setLayerColor(row, 'ColorTrans', String(colorTransparency)) || recolored;
+		if (recolored) {
+			refuseColorReaders([parts.get(pagesPart), parts.get(pages.get(edit.pageId)!)], check);
 			changed = true;
 		}
 	}
