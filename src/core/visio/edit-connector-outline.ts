@@ -1,4 +1,6 @@
 import type { VisioOutline } from './connector-outline';
+import type { VisioRoutePoint } from './connector-route';
+import type { VisioDrawnEnd } from './edit-stencil-connector-layout';
 import { stencilConnectorRoute, isStencilConnector } from './edit-stencil-connector';
 import type { VisioEdit } from './edit-commands';
 import { loadOnDemand } from './load-on-demand';
@@ -11,14 +13,20 @@ import type { MasterTemplate } from './edit-text-instance';
 
 /** The drawn paths of a shape and its members, for a shape that lies at `transform` on the page. */
 export type OutlineReader = (shape: Element, transform: VisioMatrix) => VisioOutline[];
-const readers = new WeakMap<Element, OutlineReader>();
+type DrawnEnd = (
+	shape: Element,
+	transform: VisioMatrix,
+	line: Parameters<VisioDrawnEnd>,
+) => VisioRoutePoint;
+const ends = new WeakMap<Element, DrawnEnd>();
 
-/** What a glued shape of this page draws, or undefined when its page was not prepared. */
-export const drawnOutlines = (
+/** Where a line ends on a glued shape of this page, or undefined when its page was not prepared. */
+export const drawnEnd = (
 	root: Element,
 	shape: Element | undefined,
 	transform: VisioMatrix,
-): VisioOutline[] | undefined => shape && readers.get(root)?.(shape, transform);
+	line: Parameters<VisioDrawnEnd>,
+): VisioRoutePoint | undefined => shape && ends.get(root)?.(shape, transform, line);
 
 const drawsStraight = (command: VisioEdit): boolean =>
 	command.type === 'paste-shapes' ||
@@ -42,7 +50,7 @@ export async function registerOutlines(
 			),
 	);
 	if (!pages.length) return;
-	const { outlineReaders } = await loadOnDemand();
-	for (const [root, reader] of await outlineReaders(pkg, pages, template, check))
-		readers.set(root, reader);
+	const { outlineReaders, visioOutlineEnd } = await loadOnDemand();
+	for (const [root, read] of await outlineReaders(pkg, pages, template, check))
+		ends.set(root, (shape, transform, line) => visioOutlineEnd(read(shape, transform), ...line));
 }

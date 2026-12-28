@@ -15,8 +15,8 @@ import {
 	type VisioGlueBox,
 } from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
-import { walkShape } from '../edit-stencil-connector-layout';
-import { shapeOutlines } from './connector-outlines';
+import { walkShape, type VisioDrawnEnd } from '../edit-stencil-connector-layout';
+import { loadOnDemand } from '../load-on-demand';
 import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
 import {
 	spaceVisioRoute,
@@ -45,6 +45,13 @@ function drawnRoutes(page: VisioPage): Map<string, VisioSpacedRoute> {
 	}
 	return routes;
 }
+
+type Drawn = Pick<Awaited<ReturnType<typeof loadOnDemand>>, 'shapeOutlines' | 'visioOutlineEnd'>;
+let drawn: Drawn | undefined;
+/** Finds the ends of straight connectors. Until it is loaded they are shown on the boxes. */
+export const loadConnectorPreviews = async (): Promise<void> => {
+	drawn ??= await loadOnDemand();
+};
 
 /** Characters of path data that one preview looks through for the ends of straight connectors. */
 const MAX_OUTLINE_WORK = 2_000_000;
@@ -100,12 +107,18 @@ export function visioConnectorMovePreviews(
 		};
 	};
 	let outlineWork = 0;
-	/** What a shape draws, or its box once the paths of this call are too long to follow the pointer. */
-	const outlines = (shape: VisioShape) => {
-		const drawn = shapeOutlines(shape, box(shape).transform);
-		for (const { path } of drawn) outlineWork += path.length;
-		return outlineWork > MAX_OUTLINE_WORK ? undefined : drawn;
-	};
+	/** On what a shape draws, or on its box once the paths are too long to follow the pointer. */
+	const drawnEnd =
+		(shape: VisioShape): VisioDrawnEnd =>
+		(...line) => {
+			if (!drawn) {
+				loadConnectorPreviews().catch(() => {});
+				return;
+			}
+			const outlines = drawn.shapeOutlines(shape, box(shape).transform);
+			for (const { path } of outlines) outlineWork += path.length;
+			return outlineWork > MAX_OUTLINE_WORK ? undefined : drawn.visioOutlineEnd(outlines, ...line);
+		};
 	// Compute candidate obstacles lazily at most once per call.
 	let obstacleEntries: { id: string; box: ReturnType<typeof routeBox> }[] | undefined;
 	const obstaclesExcluding = (glued: ReadonlySet<string>) => {
@@ -165,7 +178,7 @@ export function visioConnectorMovePreviews(
 			const row = rows.find((candidate) => candidate.fromCell === cell);
 			const target = row && isWholeShapeGlueCell(row.toCell) ? byId.get(row.toShapeId) : undefined;
 			return target
-				? walkShape(box(target), !target.connectionPoints?.length, () => outlines(target))
+				? walkShape(box(target), !target.connectionPoints?.length, drawnEnd(target))
 				: { point: found[0]!.point };
 		};
 		// A stencil connector (Visio's Dynamic connector) is right-angle unless its cells say otherwise.

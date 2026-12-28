@@ -7,7 +7,6 @@ import {
 import { VISIO_ROUTE_CLEARANCE, routeCrossings } from './connector-route-avoid';
 import { alignedVisioCurve } from './connector-curve-aligned';
 import { cornerCurve, flattenCornerCurve } from './connector-curve-spans';
-import { visioOutlineEnd, type VisioOutline } from './connector-outline';
 
 /** One end of a connector for walking glue: a glued shape (its sides) or a fixed point. */
 export interface VisioWalkEnd {
@@ -21,8 +20,8 @@ export interface VisioWalkEnd {
 		corners: readonly VisioRoutePoint[];
 		/** The shape has no connection points, so a glued end floats along its side. */
 		floating?: boolean;
-		/** What the shape draws, which a straight connector ends on. Its box when it is not known. */
-		outlines?: () => readonly VisioOutline[] | undefined;
+		/** Where a straight connector from a point ends on what the shape draws; its box when not known. */
+		drawnEnd?: (from: VisioRoutePoint) => VisioRoutePoint | undefined;
 	};
 }
 
@@ -111,19 +110,28 @@ export function visioWalkPath(
 	return simple.length >= 2 ? simple : undefined;
 }
 
-/** Where a straight connector from `from` ends on the shape. */
-function straightEnd(
+/** Where the line from a shape's centre towards `target` leaves the shape's box. */
+function exit(shape: NonNullable<VisioWalkEnd['shape']>, target: VisioRoutePoint): VisioRoutePoint {
+	const o = shape.center;
+	const dx = target.x - o.x,
+		dy = target.y - o.y;
+	let best = Infinity;
+	for (const [index, p] of shape.corners.entries()) {
+		const q = shape.corners[(index + 1) % shape.corners.length]!;
+		const ex = q.x - p.x,
+			ey = q.y - p.y;
+		const det = dx * ey - dy * ex;
+		if (Math.abs(det) <= EPSILON) continue;
+		const t = ((p.x - o.x) * ey - (p.y - o.y) * ex) / det;
+		const u = ((p.x - o.x) * dy - (p.y - o.y) * dx) / det;
+		if (t > EPSILON && u >= -EPSILON && u <= 1 + EPSILON && t < best) best = t;
+	}
+	return Number.isFinite(best) ? { x: o.x + dx * best, y: o.y + dy * best } : o;
+}
+const straightEnd = (
 	shape: NonNullable<VisioWalkEnd['shape']>,
 	from: VisioRoutePoint,
-): VisioRoutePoint {
-	const outlines = shape.outlines?.() ?? [
-		{
-			path: `M ${shape.corners.map(({ x, y }) => `${x} ${y}`).join(' L ')} Z`,
-			transform: [1, 0, 0, 1, 0, 0] as const,
-		},
-	];
-	return visioOutlineEnd(outlines, from, shape.center, shape.bounds);
-}
+): VisioRoutePoint => shape.drawnEnd?.(from) ?? exit(shape, from);
 
 /**
  * The vertices of Visio's Dynamic connector between two ends for a route style, or undefined

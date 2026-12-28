@@ -6400,7 +6400,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       what the shape draws, not on its box: at the first outline the line through the middle meets, the
       members of a group included and also beyond the middle, and at the middle when it meets none. What
       has neither a line nor a fill, lies on a hidden layer or is a connector does not count. The line
-      shown during a drag ends in the same place. Evidence: 31 kinds of target with the other end in 9
+      shown during a drag ends in the same place (on the box until the code for it has loaded, once). Evidence: 31 kinds of target with the other end in 9
       places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
       saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
 

@@ -5,7 +5,6 @@ import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
 import type { VisioGlueBox } from './edit-connector-glue';
 import { dynamicSites } from './edit-connector-layout';
-import type { VisioOutline } from './connector-outline';
 import { effectiveCells, effectiveNumber } from './edit-stencil-connector';
 import { writeStencilConnector } from './edit-stencil-connector-write';
 import { fail } from './package-common';
@@ -14,11 +13,18 @@ import { attribute } from './sheet';
 const same = (a: number, b: number) =>
 	Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
+/** Where the line from `from` through the middle of a shape ends on what it draws, if that is known. */
+export type VisioDrawnEnd = (
+	from: VisioRoutePoint,
+	through: VisioRoutePoint,
+	box: VisioRouteBox,
+) => VisioRoutePoint | undefined;
+
 /** A dynamically glued shape as a walking-glue end: side midpoints, bounds, middle and outline. */
 export function walkShape(
 	box: VisioGlueBox,
 	floating = false,
-	outlines?: () => readonly VisioOutline[] | undefined,
+	drawnEnd?: VisioDrawnEnd,
 ): VisioWalkEnd {
 	const [a, b, c, d, e, f] = box.transform;
 	const at = (x: number, y: number): VisioRoutePoint => ({
@@ -26,14 +32,16 @@ export function walkShape(
 		y: b * x + d * y + f,
 	});
 	const sites = dynamicSites(box, floating);
+	const bounds = sites[0]!.box!,
+		center = at(box.width / 2, box.height / 2);
 	return {
 		shape: {
 			sites: sites.map((site) => ({ point: site.point, normal: site.normal! })),
-			bounds: sites[0]!.box!,
-			center: at(box.width / 2, box.height / 2),
+			bounds,
+			center,
 			corners: [at(0, 0), at(box.width, 0), at(box.width, box.height), at(0, box.height)],
 			...(floating ? { floating } : {}),
-			...(outlines ? { outlines } : {}),
+			...(drawnEnd ? { drawnEnd: (from) => drawnEnd(from, center, bounds) } : {}),
 		},
 	};
 }

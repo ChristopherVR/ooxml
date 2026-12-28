@@ -9,7 +9,7 @@ import { cells, numeric } from './edit-geometry-cells';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { attribute } from './sheet';
-import { visioConnectorMovePreviews } from './ui/connector-preview';
+import { loadConnectorPreviews, visioConnectorMovePreviews } from './ui/connector-preview';
 import { visioGroupCommand, visioUngroupCommand } from './ui/shape-group';
 
 /**
@@ -192,7 +192,8 @@ it('lets go of a connector that sits in another group, and undoes nothing of its
 	const all = await editVsdx(loose.bytes, [{ type: 'ungroup-shape', pageId: '0', shapeId: '6' }]);
 	same(await read(all.bytes, item), { ...before, connects: [before.connects[0]!] }, 'all');
 });
-it('previews a straight connector to the middle of a group, where Visio ends it', async () => {
+it('previews a straight connector to the middle of a group that draws nothing on its way', async () => {
+	await loadConnectorPreviews();
 	const item = cases.find(
 		({ name, route }) => name === 'group-glued dynamic' && route === 'straight',
 	)!;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import type { VisioDocument } from './model';
 import { parseVsdx } from './parser';
-import { visioConnectorMovePreviews } from './ui/connector-preview';
+import { loadConnectorPreviews, visioConnectorMovePreviews } from './ui/connector-preview';
 
 /**
  * Where Visio 16 ends a straight connector glued to a whole shape or group
@@ -47,6 +47,7 @@ describe('a straight connector ends on what its shape draws, as in Visio', () =>
 					? { type: 'move-shape', shapeId: String(item.begin), ...at }
 					: { type: 'move-line-endpoint', shapeId: String(item.line), endpoint: 'begin', ...at };
 			});
+			await loadConnectorPreviews();
 			const source = await parseVsdx(native);
 			const moved = await parseVsdx((await editVsdx(native, edits)).bytes);
 			for (const item of cases) {
