@@ -3,7 +3,7 @@ import { cells, numeric } from './edit-geometry-cells';
 import { visioShapeBounds } from './edit-group';
 import { applyGeometryEdit } from './edit-geometry';
 import { listPosition } from './container-relationships';
-import { reflowVisioList } from './edit-list-reflow';
+import { isLevelList, planListReflow, reflowVisioList } from './edit-list-reflow';
 import {
 	VISIO_CONTAINER_HEADING_ROW,
 	VISIO_CONTAINER_MARGIN,
@@ -22,6 +22,8 @@ import {
 	shapeIdOf,
 	topLevelShapes,
 	userValue,
+	looseMembersOf,
+	setLooseMember,
 	writeContainerMembers,
 } from './edit-container-members';
 
@@ -106,8 +108,8 @@ export function placeVisioBox(
 
 /**
  * Grow (or, when always-fit, shrink) a container so it surrounds its members with its margin and
- * heading allowance. Returns whether the container changed. Only an unrotated ordinary container
- * is resized; any other is left alone. `tight` is Fit to Contents: it takes the members' box
+ * heading allowance. Returns whether the container changed. Only an unrotated container or a list
+ * along the page is resized; any other is left alone. `tight` is Fit to Contents: it takes the members' box
  * whatever the resize mode, so it also shrinks an expanding container and fits a non-resizing one.
  */
 export function fitVisioContainer(
@@ -124,8 +126,11 @@ export function fitVisioContainer(
 	const members = topLevelShapes(root).filter((shape) => memberIds.has(shapeIdOf(shape)));
 	const need = boundsOf(members);
 	const have = boundsOf([container]);
-	if ((!tight && mode === CONTAINER_RESIZE_NONE) || !need || !have || !unrotated(container))
-		return false;
+	// Visio fits a list whose items lie in their places, whatever its resize setting says.
+	const placed = isOrdinaryList(container) && planListReflow(root, container)?.length === 0;
+	const fitted = tight || placed || mode === CONTAINER_RESIZE_TIGHT;
+	if ((!fitted && mode === CONTAINER_RESIZE_NONE) || !need || !have) return false;
+	if (!unrotated(container) && !(placed && isLevelList(container))) return false;
 	const margin = number(userValue(container, VISIO_CONTAINER_MARGIN_ROW), VISIO_CONTAINER_MARGIN);
 	const heading = number(userValue(container, VISIO_CONTAINER_HEADING_ROW), 0);
 	const wanted: Box = {
@@ -134,15 +139,14 @@ export function fitVisioContainer(
 		maxX: need.maxX + margin,
 		maxY: need.maxY + margin + heading,
 	};
-	const target: Box =
-		tight || mode === CONTAINER_RESIZE_TIGHT
-			? wanted
-			: {
-					minX: Math.min(have.minX, wanted.minX),
-					minY: Math.min(have.minY, wanted.minY),
-					maxX: Math.max(have.maxX, wanted.maxX),
-					maxY: Math.max(have.maxY, wanted.maxY),
-				};
+	const target: Box = fitted
+		? wanted
+		: {
+				minX: Math.min(have.minX, wanted.minX),
+				minY: Math.min(have.minY, wanted.minY),
+				maxX: Math.max(have.maxX, wanted.maxX),
+				maxY: Math.max(have.maxY, wanted.maxY),
+			};
 	if (
 		(['minX', 'minY', 'maxX', 'maxY'] as const).every(
 			(side) => Math.abs(target[side] - have[side]) < EPSILON,
@@ -152,8 +156,21 @@ export function fitVisioContainer(
 	return placeVisioBox(roots, document, pageId, container, target, check);
 }
 
+/** How a container takes a shape dropped into it; a list tries it as an item first. */
+function admission(container: Element, shape: Element): 'item' | 'member' | undefined {
+	const verdict = categoryVerdict(container, shape);
+	if (verdict === 'admitted') return 'item';
+	// Rules that cannot be read decide nothing.
+	return verdict &&
+		isOrdinaryList(container) &&
+		categoryVerdict(container, shape, false) === 'admitted'
+		? 'member'
+		: undefined;
+}
+
 /**
- * After shapes moved or resized: a shape fully inside a container joins it (the innermost one), a
+ * After shapes moved or resized: a shape fully inside a container joins it (the innermost one; a list
+ * that does not take it as an item can take it as a member of its container, as Visio does), a
  * member whose centre left its container leaves it, and every container whose members changed
  * grows to fit (and so do the containers that hold it). Shapes that moved together with their
  * container keep their membership. Returns whether the page changed.
@@ -182,7 +199,9 @@ export function reconcileVisioContainers(
 		const mine = isContainerSheet(shape) ? containerClosure(root, shape) : new Set<string>();
 		const candidates = containers.filter((c) => c !== shape && !moved.has(shapeIdOf(c)));
 		let inner: Element | undefined;
+		let asItem = true;
 		for (const container of candidates) {
+			check();
 			const frame = boxes.get(container);
 			if (!frame || mine.has(shapeIdOf(container))) continue;
 			const members = containerMembersOf(container);
@@ -198,6 +217,12 @@ export function reconcileVisioContainers(
 				centre.x <= frame.maxX &&
 				centre.y >= frame.minY &&
 				centre.y <= frame.maxY;
+			if (looseMembersOf(container).includes(id)) {
+				if (centred || locked) continue;
+				setLooseMember(container, shape, false);
+				changed = true;
+				continue;
+			}
 			if (members.includes(id) && !centred) {
 				if (!locked) {
 					writeContainerMembers(
@@ -208,18 +233,24 @@ export function reconcileVisioContainers(
 					touched.add(container);
 					changed = true;
 				}
-			} else if (
+				continue;
+			}
+			const joins =
 				inside &&
 				!locked &&
 				(!isOrdinaryList(container) || canJoinList(shape, shapeIdOf(container))) &&
 				!members.includes(id) &&
 				(!inner || area(frame) < area(boxes.get(inner)!)) &&
-				categoryVerdict(container, shape) === 'admitted'
-			)
+				admission(container, shape);
+			if (joins) {
 				inner = container;
-			else if (members.includes(id)) touched.add(container);
+				asItem = joins === 'item';
+			} else if (members.includes(id)) touched.add(container);
 		}
-		if (inner) {
+		if (inner && !asItem) {
+			setLooseMember(inner, shape, true);
+			changed = true;
+		} else if (inner) {
 			writeContainerMembers(root, inner, [...containerMembersOf(inner), id]);
 			touched.add(inner);
 			changed = true;

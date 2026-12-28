@@ -6554,6 +6554,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       refused and, for the master glued to connection points, the route itself not compared. What stays open is
       in the checklist.
 
+- [x] **P1** A list closes up around its items as Visio's does, also when `msvSDContainerResize` is 0 or 1; turned
+      items take the room of the box around them; a flipped list or one turned by half a turn is laid out by
+      the page's directions. A shape that is refused as an item becomes a member of the list's container when the
+      `msvSDContainer...Categories` cells let it (`DEPENDSON` kind 1 on the list, 4 on the shape). Category names
+      are compared with their case. A locked list keeps its order with or without `msvSDListNoReorder`.
+      Before, a list never shrank unless set to, one turned item stopped the layout, such a shape joined
+      neither way and names that differ in case were refused. Evidence: Visio 16
+      (`scripts/office/visio/record-visio-list-layout.ps1`): 38 layouts, each with three items placed and one
+      moved to the end, 11 category rules and 3 locks, all equal within 0.00001 in
+      (`src/core/visio/edit-list-layout.test.ts`). COM calls, not a drag, were recorded.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

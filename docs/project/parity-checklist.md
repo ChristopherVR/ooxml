@@ -2335,17 +2335,18 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** List items snap into place after a drag: members follow the list's
       direction, alignment, spacing and margin (`edit-list-reflow.ts`, `edit-ordered-list.test.ts`)
-      in the same undo step, glued connectors follow, and the list grows or fits as its resize
-      setting says. Locked or turned lists, and lists whose members are turned, nested containers,
-      or refused by the move rules (locks, formulas), only change order and membership. Lists and
+      in the same undo step, glued connectors follow, and the frame closes up around the items. Lists
+      turned by anything but half a turn, and lists whose members are nested containers
+      or refused by the move rules (locks, formulas), only change order and membership; through COM, Visio
+      16 loses the items of such a turned list. Lists and
       containers with required or excluded categories are edited like any other, and a shape joins
       only when its own or its master's categories meet them
       ([Microsoft's description](https://techcommunity.microsoft.com/blog/microsoft_365blog/custom-containers-lists-and-callouts-in-visio-2010/237586);
       `container-categories.test.ts`). Shapes that are members
-      already stay. Open: a shape a list keeps out as an item could still become a container member
-      of it in Visio, and here it joins neither way; categories that differ only in case are
-      refused, since the comparison is not documented; a locked list without `msvSDListNoReorder`
-      keeps its order here.
+      already stay. Open: how far inside a list a shape must be dropped to join it, where a drag puts
+      it, and whether a drag reorders a locked list without `msvSDListNoReorder` (Visio's COM call refuses
+      that, so the order is kept here): only the pointer shows those. Where a list goes when its last item leaves
+      was not recorded either.
 
 - [ ] **P1** Visio Insert > Object now embeds a local macro-free DOCX, XLSX or PPTX as an icon. The
       suite saves edits back to a direct attachment in the same drawing revision. Missing or

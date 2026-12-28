@@ -10,9 +10,14 @@ Visio spaces by the cell value in drawing units; its own masters write `0.25IN*D
 its members. Dropping a shape in or out updates the ordered relationships and the reverse
 links. Lock Container prevents membership changes. After a drag, drop into or removal from a list the items snap back into the list's
 direction, alignment, spacing and margin cells, the order in the list relationships follows
-the drop, glued connectors follow and the list grows or fits as `msvSDContainerResize` says,
-in the same undo step. A locked or turned list, or a member that is turned, a container, locked or
-driven by formulas, is not reflowed: only the order and membership change. Category-restricted lists and swimlane or phase lists stay outside the
+the drop, glued connectors follow and the frame closes up around the items, whatever
+`msvSDContainerResize` says, in the same undo step: Visio 16 does that for lists in all four directions and
+three alignments, for turned items (they take the room of the box around them) and for a list that is
+flipped or turned by half a turn (`edit-list-layout.test.ts`). A shape whose categories the list does not
+take as an item becomes a member of its container when the container's own rules let it, moves with
+the list and is not laid out; category names are compared with their case. A locked list, one turned by another
+angle, or a member that is a container, locked or driven by formulas, is not reflowed: only the order and
+membership change, and a locked list keeps those too. Swimlane and phase lists stay outside the
 ordinary list editor.
 
 Visio 16 opened the three-rectangle examples in `edit-ordered-list.test.ts`.

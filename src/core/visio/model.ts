@@ -659,6 +659,8 @@ export type VisioShapeStructure =
 	| {
 			type: 'list';
 			memberIds: string[];
+			/** Shapes that belong to the list as to a container: they move with it, outside its order. */
+			looseMemberIds?: string[];
 			direction: number;
 			options?: VisioContainerOptions;
 			/** Ordinary list whose membership and container options can be edited. */
