@@ -17,10 +17,23 @@ import {
 	sectionRows,
 	type Sheet,
 } from './sheet';
-import { styleSheet, type StyleContext } from './style-inheritance';
+import {
+	masterSheet,
+	STYLE_CATEGORIES,
+	styleSheet,
+	type StyleCategory,
+	type StyleContext,
+} from './style-inheritance';
 import { layersHideShape } from './visibility';
 
 const deleted = (node: Element) => ['1', 'true'].includes(attribute(node, 'Del') ?? '');
+const styleIds = (sheet: Element) =>
+	new Map(
+		STYLE_CATEGORIES.flatMap((name) => {
+			const value = attribute(sheet, name);
+			return value === undefined ? [] : [[name as string, value] as const];
+		}),
+	);
 const members = (shape: Element | undefined) =>
 	children(child(shape, 'Shapes'), 'Shape').filter((member) => !deleted(member));
 
@@ -43,12 +56,7 @@ export async function outlineReaders(
 				attribute(style, 'ID') ?? '',
 				{
 					sheet: readSheet(style),
-					attributes: new Map(
-						['LineStyle', 'FillStyle'].flatMap((name) => {
-							const value = attribute(style, name);
-							return value === undefined ? [] : [[name, value] as const];
-						}),
-					),
+					attributes: styleIds(style),
 				},
 			]),
 		),
@@ -95,7 +103,7 @@ export async function outlineReaders(
 		visible: ReadonlyMap<string, boolean>,
 	): VisioOutline[] {
 		const result: VisioOutline[] = [];
-		const paint = (shape: Element, master: Element | undefined, category: string): Sheet => {
+		const paint = (shape: Element, master: Element | undefined, category: StyleCategory): Sheet => {
 			const id =
 				attribute(shape, category) ??
 				attribute(master, category) ??
@@ -111,10 +119,13 @@ export async function outlineReaders(
 			frame?: VisioMatrix,
 		) => {
 			check();
-			const own = mergeSheets(
-				readSheet(master),
-				shape === master ? emptySheet() : readSheet(shape),
-			);
+			const own =
+				shape === master
+					? readSheet(master)
+					: mergeSheets(
+							masterSheet(readSheet(master), styleIds(shape), styles.styles),
+							readSheet(shape),
+						);
 			const { cells } = own;
 			if (number(cells, 'NoShow', 0) !== 0) return;
 			const width = number(cells, 'Width', 1),
@@ -138,7 +149,7 @@ export async function outlineReaders(
 				cells.has('BeginX') && cells.has('EndX') && number(cells, 'ObjType', 0) === 2;
 			const layers = cells.get('LayerMember')?.value?.split(';') ?? [];
 			if (!connector && !layersHideShape(layers.map((id) => visible.get(id.trim())))) {
-				const pattern = (name: 'LinePattern' | 'FillPattern', category: string) =>
+				const pattern = (name: 'LinePattern' | 'FillPattern', category: StyleCategory) =>
 					number(cells.has(name) ? cells : paint(shape, master, category).cells, name, 1) !== 0;
 				const picture =
 					attribute(shape, 'Type') === 'Foreign' || attribute(master, 'Type') === 'Foreign';
