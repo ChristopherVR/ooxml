@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { shapeBevel, shapeRotation3d } from './bevel-3d';
 import type { VisioShape } from './model';
-import { placedProjection, sceneOrder } from './scene-3d';
+import { placedProjection } from './scene-3d';
+import { sceneOrder } from './scene-order';
 import { createProjection, extrudePaths } from './solid-3d';
 
 const cells = (values: Record<string, string>) =>

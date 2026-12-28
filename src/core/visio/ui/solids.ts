@@ -1,6 +1,6 @@
 import type { VisioDocument, VisioPage, VisioShape } from '../model';
 import { loadOnDemand } from '../load-on-demand';
-import type { SolidRender } from '../scene-3d';
+import type { Scene, SolidRender } from '../scene-3d';
 import type { ConvergingCell, SolidBudget, SolidParts } from '../relief';
 import type { VisioBox } from './path-box';
 
@@ -13,6 +13,7 @@ type Draw = Pick<
 	| 'dashedLine'
 	| 'glowPlane'
 	| 'layPattern'
+	| 'sceneOrder'
 	| 'singleEdges'
 	| 'solidParts'
 >;
@@ -23,6 +24,13 @@ export const loadVisioSolids = async (): Promise<void> => {
 };
 /** What `loadVisioSolids` has loaded; undefined before. */
 export const visioSolids = (): Draw | undefined => draw;
+
+/** The order to draw a group's members in: as saved, or far to near among solids in a scene. */
+export const drawingOrder = (
+	{ children }: VisioShape,
+	scene: Scene | undefined,
+): readonly VisioShape[] =>
+	(scene && draw?.sceneOrder(children, scene.projection, scene.unit)) || children;
 
 const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;
 const countSolids = (shapes: readonly VisioShape[]): number =>

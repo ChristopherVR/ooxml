@@ -38,7 +38,6 @@ export * from './run-position';
 export { hasLetterLine } from '../run-measures';
 export {
 	childScene,
-	drawingOrder,
 	inchesPerUnit,
 	isTurned,
 	planeMatrix,
@@ -48,6 +47,7 @@ export {
 	type SolidRender,
 } from '../scene-3d';
 export {
+	drawingOrder,
 	hasVisioSolids,
 	loadVisioSolids,
 	visioConvergence,

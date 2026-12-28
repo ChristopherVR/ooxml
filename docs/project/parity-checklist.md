@@ -2373,7 +2373,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       member hidden by its layer comes back when its group has such an effect; here it stays hidden on
       purpose. The glow of a shape turned in 3-D is as wide as a flat one's before it is turned; Visio
       has two widths, a tenth more or a quarter less, and what chooses between them by size and angle was not found
-      (`line-glows-native.md`). Two glows
+      (`line-glows-native.md`). Between extended caps Visio's PNG export starts the
+      dashes of a line elsewhere than its PDF; here they start as in the PDF. Two glows
       inside each other can lie a pixel off, since Visio rounds to whole pixels. The effects of a page may paint 20,000
       weighted square inches and repeat 20,000 nodes (`src/core/visio/ui/effect-budget.ts`); past that a
       glow or reflection is left out and the shadow of soft edges is hard, with a notice; the soft edges of the shapes themselves are not limited. Soft shadows take their share of
