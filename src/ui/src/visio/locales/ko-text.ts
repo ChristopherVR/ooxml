@@ -157,6 +157,12 @@ export const koText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': '다음에 입력하는 텍스트에 이 서식이 적용됩니다.',
 	'This change took too long and was stopped. The drawing is unchanged.':
 		'이 변경은 시간이 너무 오래 걸려 중지되었습니다. 드로잉은 변경되지 않았습니다.',
+	'With this change the drawing would be too large to edit here. It is unchanged.':
+		'이 변경을 적용하면 드로잉이 너무 커서 여기에서 편집할 수 없게 됩니다. 드로잉은 변경되지 않았습니다.',
+	'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.':
+		'이 변경을 적용하면 한 페이지의 셰이프가 여기에서 편집할 수 있는 {limit}개를 초과합니다. 드로잉은 변경되지 않았습니다.',
+	'The text you typed is kept: edit the text of its shape again to get it back.':
+		'입력한 텍스트는 보관되어 있습니다. 해당 셰이프의 텍스트를 다시 편집하면 돌아옵니다.',
 	'The text was saved without the format chosen while typing.':
 		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
 	'Select one shape.': '셰이프를 하나 선택하세요.',

@@ -10,7 +10,7 @@ import {
 	type LiteNode,
 } from './lite-node';
 import { NS } from './namespaces';
-import { normalizeXmlLineEndings } from './line-endings';
+import { crlfDeclarations, normalizeXmlLineEndings } from './line-endings';
 
 export type XmlDocument = Document;
 export type XmlElement = Element;
@@ -190,7 +190,6 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 // Parsing turns the CRLF that Office writes after a part's XML declaration into LF (XML
 // end-of-line handling); a document parsed from such a part is written back with its CRLF.
 const CRLF_DECLARATION = /^<\?xml[^>]*\?>\r\n/;
-const crlfDeclarations = new WeakSet<XmlNode>();
 const xmlSerializer = new XMLSerializer();
 installXmldomGrammarCache();
 
@@ -239,15 +238,6 @@ export const buildXml = (node: XmlNode): string => {
 	// the part unreadable, so it is dropped here (writers that can encode it do so before).
 	const xml = stripNonXml(xmlSerializer.serializeToString(node as unknown as XmldomNode));
 	return crlfDeclarations.has(node) ? xml.replace(/^(<\?xml[^>]*\?>)\n/, '$1\r\n') : xml;
-};
-
-/**
- * Has the document of `root` written as a clone of it would be: with a plain line break after its
- * XML declaration. An edit that stopped cloning a part then still saves the same bytes.
- */
-export const writeLikeCopy = (root: XmlElement): XmlElement => {
-	crlfDeclarations.delete(root.ownerDocument as unknown as XmlNode);
-	return root;
 };
 
 export const isElement = (node: Node): node is XmlElement => node.nodeType === 1;

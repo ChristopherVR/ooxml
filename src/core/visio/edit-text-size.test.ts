@@ -202,6 +202,87 @@ describe('shapes that size themselves from their text', () => {
 		expect(value(await page(typed.bytes), '1', 'Height')).toBe(2);
 	});
 
+	it('resizes several shapes at once with the stencil connector glued to one', async () => {
+		const sized = (id: string, y: number, width = 'TEXTWIDTH(TheText)') =>
+			shape(
+				id,
+				len('PinX', id === '2' ? 6 : 2) +
+					len('PinY', y) +
+					len('Width', 1, width) +
+					len('Height', 0.5) +
+					len('LocPinX', 0.5, 'Width*0.5') +
+					len('LocPinY', 0.25, 'Height*0.5') +
+					style() +
+					rectangle +
+					`<Text>S${id}</Text>`,
+				'Type="Shape"',
+			);
+		const walk = (from: string, to: string) => `_WALKGLUE(${from},${to},WalkPreference)`;
+		const line = (y: number) =>
+			`<Section N="Geometry" IX="0">${c('NoFill', 1)}<Row T="MoveTo" IX="1">${c('X', 0)}${c('Y', y)}</Row><Row T="LineTo" IX="2">${c('X', 3)}${c('Y', y)}</Row></Section>`;
+		const connector = shape(
+			'7',
+			len('PinX', 4, 'Inh') +
+				len('PinY', 5, 'Inh') +
+				len('Width', 3, 'GUARD(EndX-BeginX)') +
+				len('Height', 0.25, 'GUARD(0.25DL)') +
+				len('LocPinX', 1.5, 'Inh') +
+				len('LocPinY', 0.125, 'Inh') +
+				len('BeginX', 2.5, walk('BegTrigger', 'EndTrigger')) +
+				len('BeginY', 5, walk('BegTrigger', 'EndTrigger')) +
+				len('EndX', 5.5, walk('EndTrigger', 'BegTrigger')) +
+				len('EndY', 5, walk('EndTrigger', 'BegTrigger')) +
+				c('BegTrigger', 2, '_XFTRIGGER(Sheet.1!EventXFMod)') +
+				c('EndTrigger', 2, '_XFTRIGGER(Sheet.2!EventXFMod)') +
+				line(0.125),
+			'Type="Shape" Master="4"',
+		);
+		const master = shape(
+			'5',
+			len('PinX', 1.5, 'GUARD((BeginX+EndX)/2)') +
+				len('PinY', 1.5, 'GUARD((BeginY+EndY)/2)') +
+				len('Width', 1, 'GUARD(EndX-BeginX)') +
+				len('Height', -1, 'GUARD(EndY-BeginY)') +
+				len('LocPinX', 0.5, 'GUARD(Width*0.5)') +
+				len('LocPinY', -0.5, 'GUARD(Height*0.5)') +
+				c('Angle', 0, 'GUARD(0DA)') +
+				len('BeginX', 1) +
+				len('BeginY', 2) +
+				len('EndX', 2) +
+				len('EndY', 1) +
+				c('ObjType', 2) +
+				line(0),
+			'Type="Shape"',
+		);
+		const glue = (end: string, part: number, to: string) =>
+			`<Connect FromSheet="7" FromCell="${end}" FromPart="${part}" ToSheet="${to}" ToCell="PinX" ToPart="3"/>`;
+		const bytes = await fixture({
+			masters: [
+				{
+					id: '4',
+					attributes: 'Name="Dynamic connector" NameU="Dynamic connector"',
+					shapes: master,
+				},
+			],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${sized('1', 5)}${sized('2', 5, '')}${sized('3', 8)}${connector}</Shapes><Connects>${glue('BeginX', 9, '1')}${glue('EndX', 12, '2')}</Connects>`,
+				},
+			],
+		});
+		const alone = await editVsdx(bytes, [replace('a much longer text here')]);
+		const both = await editVsdx(bytes, [replace('a much longer text here'), replace('x', '3')]);
+		for (const result of [alone, both]) {
+			expect(sizing(result).map(({ code }) => code)).toEqual(['edit-text-size']);
+			const doc = await page(result.bytes);
+			const right = 2 + value(doc, '1', 'Width') / 2;
+			expect(right).toBeGreaterThan(2.7);
+			expect(value(doc, '7', 'BeginX')).toBeCloseTo(right, 6);
+			expect(value(doc, '7', 'Width')).toBeCloseTo(5.5 - right, 6);
+		}
+	});
+
 	it('keeps the saved size, and says so, when the text cannot be measured reliably', async () => {
 		const source = (font: string) =>
 			fixture({

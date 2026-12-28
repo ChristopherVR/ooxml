@@ -4,7 +4,7 @@ import { installBrowserTextMeasurer, runMeasured } from './text-measurer';
 import { convertVisioMetafile } from './worker-metafile';
 import { createHostFonts, hostFontsSettled } from '../fonts/host-fonts';
 import type { FaceAdvances, WorkerFonts } from './worker-fonts';
-import { limitEditedShapes } from './edit-shape-limit';
+import { editedDocument, limitEditedShapes } from './edit-shape-limit';
 
 /**
  * The host's fonts the request carries (`worker-fonts.ts`): byte and URL entries join this
@@ -68,7 +68,7 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			const document =
 				previous && sameBytes(previous.bytes, result.bytes)
 					? previous.document
-					: limitEditedShapes(
+					: (result.changedParts.length ? editedDocument : limitEditedShapes)(
 							await parseVsdx(result.bytes, {
 								metafileConverter: convertVisioMetafile,
 								documentCache,

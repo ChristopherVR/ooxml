@@ -18,7 +18,7 @@ import { setVisioSnapGlue } from './edit-snap-glue';
 import { loadOnDemand } from './load-on-demand';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
-import { writeLikeCopy } from '../xml/xml';
+import { writeLikeCopy } from '../xml/line-endings';
 import type { VisioPageEdit } from './edit-commands';
 import type { EditVsdxResult } from './edit';
 

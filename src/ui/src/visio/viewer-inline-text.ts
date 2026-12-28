@@ -16,6 +16,7 @@ import {
 	visioTextShape,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
+import { canvasMayTakeFocus, KeptText, TYPED_TEXT_KEPT } from './kept-text';
 import type { TextEditOutcome } from './text-edit-outcome';
 import { TypedTextFormat, type TypedPatch } from './typed-text-format';
 
@@ -48,7 +49,7 @@ interface Session {
 	group: SVGGElement | null;
 	/** Set while the edits that store the typed formats run, to the text they were made for. */
 	storing?: string;
-	/** Opened again with text the drawing's size refused; a second refusal ends it. */
+	/** Opened again with text the drawing's size refused; after a second refusal it is kept. */
 	reopened?: boolean;
 }
 
@@ -73,6 +74,8 @@ export class ViewerInlineText {
 	 * next commit and never applied.
 	 */
 	#stale: { session: Session; text: string; reason: 'stale-document' | 'read-only' } | undefined;
+	/** Text refused for the drawing's size that could not go back in its box. */
+	readonly #kept = new KeptText();
 	constructor(
 		private readonly viewport: HTMLElement,
 		private readonly controller: ViewerController,
@@ -284,13 +287,15 @@ export class ViewerInlineText {
 			unregister();
 			++this.#request;
 			this.#stale = undefined;
+			this.#kept.clear();
 			this.#close();
 			input.remove();
 		};
 	}
 	/**
 	 * Start editing the one selected shape's text. `typed` replaces the text with a typed character,
-	 * as typing on a selected shape does in Visio. False when the selection has no editable text.
+	 * as typing on a selected shape does in Visio. Text kept for the shape (`#restore`) comes back
+	 * otherwise. False when the selection has no editable text.
 	 */
 	start(typed?: string): boolean {
 		const state = this.controller.state;
@@ -328,7 +333,11 @@ export class ViewerInlineText {
 		// Selection handles step aside while typing, as in Visio.
 		this.viewport.dataset.textEditing = '';
 		this.#style(shape, state.zoom || 1);
-		this.input.value = typed ?? initial;
+		const kept =
+			typed === undefined
+				? this.#kept.take(this.controller.sourceGeneration, page.id, shape.id)
+				: undefined;
+		this.input.value = typed ?? kept?.text ?? initial;
 		this.#format.reset();
 		this.input.hidden = false;
 		this.viewport.append(this.input);
@@ -336,6 +345,7 @@ export class ViewerInlineText {
 		this.input.focus({ preventScroll: true });
 		const end = this.input.value.length;
 		this.input.setSelectionRange(end, end);
+		if (kept) this.#format.replace(kept.spans);
 		this.onCaret?.();
 		return true;
 	}
@@ -424,6 +434,7 @@ export class ViewerInlineText {
 			// Another source took over while the edit ran: report it as the old document's.
 			if (this.controller.sourceGeneration !== session.generation)
 				return this.#outcome('cancelled', { reason: 'stale-document', text: draft }, session);
+			this.#kept.take(session.generation, session.pageId, session.shapeId);
 			return this.#outcome('committed', { text: corrected }, session);
 		} catch (error) {
 			if (isEditCancellation(error)) {
@@ -432,28 +443,41 @@ export class ViewerInlineText {
 			}
 			const message = editErrorMessage(error);
 			if (request === this.#request) {
-				if (isEditLimit(error)) this.#reopen(session, draft, formats);
-				this.announce(message);
+				const kept = isEditLimit(error) && this.#restore(session, draft, formats) === 'kept';
+				this.announce(kept ? `${message} ${TYPED_TEXT_KEPT}` : message);
 			}
 			return this.#outcome('refused', { reason: 'rejected', message, text: draft }, session);
 		}
 	}
-	/** Put text back in the box when the edit was too much for this drawing, so it is not lost. */
-	#reopen(session: Session, draft: string, spans: readonly VisioFormattedSpan[]): void {
+	/**
+	 * Keep text from being lost when the edit was too much for this drawing: it goes back in its box,
+	 * or, when the user went on to something else meanwhile (another shape, page or control), waits
+	 * until the text of its shape is edited again.
+	 */
+	#restore(
+		session: Session,
+		text: string,
+		spans: readonly VisioFormattedSpan[],
+	): 'reopened' | 'kept' | 'lost' {
 		const { state, sourceGeneration } = this.controller;
-		const page = state.document?.pages[state.pageIndex];
+		if (sourceGeneration !== session.generation) return 'lost';
+		const { selectedShapes: selected } = state;
 		if (
-			session.reopened ||
-			this.#session ||
-			page?.id !== session.pageId ||
-			sourceGeneration !== session.generation
-		)
-			return;
-		if (state.selectedShapes.length !== 1 || state.selectedShape?.id !== session.shapeId)
-			this.controller.selectShape(session.selected);
-		if (!this.start(draft)) return;
-		this.#session!.reopened = true;
-		this.#format.replace(spans);
+			!session.reopened &&
+			!this.#session &&
+			state.document?.pages[state.pageIndex]?.id === session.pageId &&
+			(!selected.length || (selected.length === 1 && selected[0]!.id === session.shapeId)) &&
+			canvasMayTakeFocus(this.viewport)
+		) {
+			if (!selected.length) this.controller.selectShape(session.selected);
+			if (this.start(text)) {
+				this.#session!.reopened = true;
+				this.#format.replace(spans);
+				return 'reopened';
+			}
+		}
+		this.#kept.keep(session.generation, session.pageId, session.shapeId, { text, spans });
+		return 'kept';
 	}
 	/** Store the text with its formats, or alone where the shape refuses formats of its own. */
 	async #store(edits: VisioEdit[], session: Session): Promise<void> {

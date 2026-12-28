@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createRibbon } from './ribbon';
+import { EDIT_TOO_LARGE } from './edit-shape-limit';
+import { TYPED_TEXT_KEPT } from './kept-text';
 import { VISIO_SHAPES_STRINGS } from './locales/shapes';
 import { VISIO_ISSUES_STRINGS } from './locales/issues';
 import { VISIO_STENCIL_STRINGS } from './locales/stencils';
@@ -166,6 +168,11 @@ describe('load refusals', () => {
 });
 
 describe('edit refusals', () => {
+	it('says in every language that a change was too large and that typed text is kept', () => {
+		for (const locale of VISIO_LOCALES.filter((locale) => locale !== 'en'))
+			for (const message of [EDIT_TOO_LARGE, TYPED_TEXT_KEPT])
+				expect(translateRibbonText(locale, message), locale).not.toBe(message);
+	});
 	it('tells the user in their language why a drawing cannot be edited', () => {
 		expect(
 			translateRibbonText(
@@ -183,6 +190,7 @@ describe('edit refusals', () => {
 				'This drawing is too large to edit here: its pages hold about 260000 ShapeSheet cells, more than the 100000 an edit can follow. It opens read-only.',
 				'This drawing is too large to edit here: a page has 21000 shapes, more than the 20000 that can be edited. It opens read-only.',
 				'This drawing is too large to edit here: an edit would need more than 480 MB of memory. It opens read-only.',
+				'Edit rejected: With this change a page would have more than the 20000 shapes that can be edited here. The drawing is unchanged.',
 			]) {
 				const translated = translateRibbonText(locale, message);
 				expect(translated, locale).not.toMatch(/Edit rejected|too large|would need|read-only/);
