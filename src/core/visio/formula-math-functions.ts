@@ -33,7 +33,48 @@ export const mathFormulaFunctions: ReadonlySet<string> = new Set([
 	'RAD',
 	'ANG360',
 	'SUM',
+	'_ELLIPSE_THETA',
+	'_ELLIPSE_ECC',
 ]);
+
+/**
+ * The angle, and the ratio of the axes, of an ellipse after its frame went from one size to another:
+ * `_ELLIPSE_THETA(angle,ratio,width0,height0,Width,Height)` and `_ELLIPSE_ECC(...,axis angle)`, which
+ * Visio writes for the turned arcs of its Operations. Fitted to values of Visio 16
+ * (`operations-native.md`); it treats an ellipse that is not turned otherwise, so that is refused.
+ */
+function ellipseInFrame(theta: boolean, args: readonly VisioFormulaValue[]): VisioFormulaValue {
+	const values = args.map((item) => finiteFormulaValue(item).value);
+	const [angle, ratio, width0, height0, width, height, axis] = values as [
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number?,
+	];
+	const across = width / width0,
+		up = height / height0;
+	const cos = Math.cos(angle),
+		sin = Math.sin(angle);
+	if (!(ratio > 0) || !(across > 0) || !(up > 0) || Math.abs(cos * sin) < 1e-9)
+		return formulaFailure('unsupported', 'An ellipse needs a slanted axis and positive sizes');
+	const p = { x: ratio * cos * across, y: ratio * sin * up },
+		q = { x: -sin * across, y: cos * up };
+	if (theta) {
+		const turn =
+			Math.atan2(2 * (p.x * q.x + p.y * q.y), p.x ** 2 + p.y ** 2 - q.x ** 2 - q.y ** 2) / 2;
+		const along = Math.atan2(
+			p.y * Math.cos(turn) + q.y * Math.sin(turn),
+			p.x * Math.cos(turn) + q.x * Math.sin(turn),
+		);
+		return finiteFormulaValue({ value: along > 0 ? along - Math.PI : along, unit: 'angle' });
+	}
+	const inverse = (x: number, y: number) => Math.hypot(x * q.y - y * q.x, p.x * y - p.y * x);
+	const [x, y] = [Math.cos(axis!), Math.sin(axis!)];
+	return scalar(inverse(-y, x) / inverse(x, y));
+}
 
 /** A quotient a rounding error away from a whole number is that whole number. */
 function snap(value: number): number {
@@ -155,6 +196,10 @@ export function evaluateMathFormulaFunction(
 		// A rounding error short of a full turn is the start of the turn.
 		if (Math.abs(angle - turn) < 1e-12) angle = 0;
 		return { value: angle + 0, unit: 'angle' };
+	}
+	if (name === '_ELLIPSE_THETA' || name === '_ELLIPSE_ECC') {
+		arity(name === '_ELLIPSE_ECC' ? 7 : 6);
+		return ellipseInFrame(name === '_ELLIPSE_THETA', args);
 	}
 	if (name === 'POW') {
 		arity(2);

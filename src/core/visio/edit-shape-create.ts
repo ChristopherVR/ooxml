@@ -154,6 +154,29 @@ export function applyShapeCreationStyles(shape: Element, document: Element): voi
 	}
 }
 
+type LineFrameCell = readonly [name: string, value: number, formula?: string];
+type Place = Readonly<{ x: number; y: number }>;
+/** The frame of a straight line with two ends, with the formulas Visio gives one. */
+export function lineFrameCells(begin: Place, end: Place): LineFrameCell[] {
+	const width = Math.hypot(end.x - begin.x, end.y - begin.y);
+	return [
+		['BeginX', begin.x],
+		['BeginY', begin.y],
+		['EndX', end.x],
+		['EndY', end.y],
+		['PinX', (begin.x + end.x) / 2, '(BeginX+EndX)/2'],
+		['PinY', (begin.y + end.y) / 2, '(BeginY+EndY)/2'],
+		['Width', width, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'],
+		['Height', 0],
+		['LocPinX', width / 2, 'Width*0.5'],
+		['LocPinY', 0, 'Height*0.5'],
+		['Angle', Math.atan2(end.y - begin.y, end.x - begin.x), 'ATAN2(EndY-BeginY,EndX-BeginX)'],
+		['FlipX', 0],
+		['FlipY', 0],
+		['ResizeMode', 0],
+	];
+}
+
 export function createLine(
 	root: Element,
 	document: Element,
@@ -162,26 +185,9 @@ export function createLine(
 	const shape = createShape(root, edit.shapeId);
 	applyShapeCreationStyles(shape, document);
 	const width = Math.hypot(edit.endX - edit.beginX, edit.endY - edit.beginY);
-	const entries: [string, number, string?][] = [
-		['BeginX', edit.beginX],
-		['BeginY', edit.beginY],
-		['EndX', edit.endX],
-		['EndY', edit.endY],
-		['PinX', (edit.beginX + edit.endX) / 2, '(BeginX+EndX)/2'],
-		['PinY', (edit.beginY + edit.endY) / 2, '(BeginY+EndY)/2'],
-		['Width', width, 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)'],
-		['Height', 0],
-		['LocPinX', width / 2, 'Width*0.5'],
-		['LocPinY', 0, 'Height*0.5'],
-		[
-			'Angle',
-			Math.atan2(edit.endY - edit.beginY, edit.endX - edit.beginX),
-			'ATAN2(EndY-BeginY,EndX-BeginX)',
-		],
-		['FlipX', 0],
-		['FlipY', 0],
-		['ResizeMode', 0],
-		...['Line', 'Fill', 'Effects', 'Font'].map((kind): [string, number] => [
+	const entries: LineFrameCell[] = [
+		...lineFrameCells({ x: edit.beginX, y: edit.beginY }, { x: edit.endX, y: edit.endY }),
+		...['Line', 'Fill', 'Effects', 'Font'].map((kind): LineFrameCell => [
 			`QuickStyle${kind}Matrix`,
 			1,
 		]),

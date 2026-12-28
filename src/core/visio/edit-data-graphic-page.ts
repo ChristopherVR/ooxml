@@ -11,8 +11,8 @@ import { clearDataGraphic, makeDataGraphicGroup } from './edit-data-graphic-grou
 import { graphicCell, graphicMasters, graphicRow } from './edit-data-graphic-sheets';
 import { numeric } from './edit-geometry-cells';
 import { copy, shapesOf } from './edit-master-add';
-import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
-import { serializeEditedXml } from './edit-text';
+import { openEditablePackage } from './edit-package';
+import { savePageParts } from './edit-page-save';
 import type { VisioPackage } from './package';
 import { fail, type VisioPackageLimits } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
@@ -230,28 +230,5 @@ export async function writeDataGraphicPage(
 			: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
 		if (await relateMasters(pkg, path, rels, usedMasters)) dirty.set(part, rels);
 	}
-	let total = [...parts.values()].reduce((sum, part) => sum + part.length, 0);
-	let nodes = 0;
-	if (new Set([...parts.keys(), ...dirty.keys()]).size > limits.maxEntries)
-		fail('LIMIT_ENTRIES', 'The edit exceeds the package entry limit.');
-	for (const [name, xml] of dirty) {
-		const serialized = serializeEditedXml(xml, limits, check);
-		nodes += serialized.nodes;
-		if (nodes > limits.maxTotalXmlNodes)
-			fail('LIMIT_XML_TOTAL', 'Edited XML node total exceeds limit.');
-		total += serialized.bytes.length - (parts.get(name)?.length ?? 0);
-		if (total > limits.maxTotalBytes) fail('LIMIT_TOTAL', 'Edited package total exceeds limit.');
-		parts.set(name, serialized.bytes);
-	}
-	const output = await writeEditedPackage(parts, maxOutput, deadline, check);
-	const known = verifyPageRewrite(output, parts, new Set([path]), dirty, limits, check);
-	if (!known) {
-		const verified = await openEditablePackage(
-			output,
-			{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
-			check,
-		);
-		await visioXml(verified.pkg, path, 'PageContents');
-	}
-	return { bytes: output, changedParts: [...dirty.keys()] };
+	return savePageParts(path, parts, dirty, limits, maxOutput, deadline, check);
 }

@@ -14,6 +14,33 @@ const run = (source: string) => evaluateVisioFormula(source, resolve);
 const scalar = (value: number): VisioFormulaValue => ({ value, unit: 'scalar' });
 
 describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functions', () => {
+	it('works the axes of a turned ellipse out for another frame as Visio 16 does', () => {
+		for (const [angle, ratio, frame, theta, ecc] of [
+			[0.5, 0.4, '3,2,3,2', -1.070796327, 2.5],
+			[0.5, 1.5, '3,2,6,2', -2.986507982, 2.671733438],
+			[-0.5, 0.4, '3,2,3,5', -1.75095287, 5.204214632],
+			[-0.5, 1.5, '3,2,4,1', -0.108937241, 3.527571398],
+			[1.2, 1.5, '3,2,3,2', -1.941592654, 1.5],
+			[2, 0.4, '3,2,6,2', -2.947698832, 4.428688205],
+			[2, 1.5, '3,2,3,5', -1.469324346, 3.421319984],
+			[-2, 0.4, '3,2,4,1', -0.142852561, 5.811164068],
+			[-2.6, 0.4, '3,2,3,2', -1.029203673, 2.5],
+			[-2.6, 1.5, '3,2,6,2', -2.973962026, 2.619387634],
+			[3, 0.4, '3,2,3,5', -1.61979287, 6.15983343],
+			[3, 1.5, '3,2,4,1', -0.031428324, 3.959404952],
+		] as const) {
+			const turned = run(`_ELLIPSE_THETA(${angle},${ratio},${frame})`);
+			expect(turned.unit).toBe('angle');
+			expect(turned.value).toBeCloseTo(theta, 7);
+			expect(
+				run(`_ELLIPSE_ECC(${angle},${ratio},${frame},${turned.value.toFixed(15)})`).value,
+			).toBeCloseTo(ecc, 7);
+		}
+		// Visio has a rule of its own for one that is not turned, which is not known.
+		expect(() => run('_ELLIPSE_ECC(0,2,1,1,3,1,0)')).toThrow();
+		expect(() => run('_ELLIPSE_THETA(1,2,0,1,3,1)')).toThrow();
+	});
+
 	it('rounds half away from zero to a number of digits and keeps the unit', () => {
 		expect(run('ROUND(2.5,0)')).toEqual(scalar(3));
 		expect(run('ROUND(-2.5)')).toEqual(scalar(-3));

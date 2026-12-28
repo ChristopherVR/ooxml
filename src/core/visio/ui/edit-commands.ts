@@ -47,6 +47,7 @@ import { snapshotPageTheme } from '../edit-page-theme-commands';
 import { isVisioCommentEdit, snapshotCommentEdit } from '../edit-comment-commands';
 import { isVisioValidationEdit, snapshotValidationEdit } from '../edit-validation-commands';
 import { snapshotSubprocessEdit } from '../edit-subprocess-commands';
+import { snapshotOperationEdit } from '../edit-operation-commands';
 
 /** Bound cloning and strip arbitrary host properties. Semantic validation belongs to core. */
 export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
@@ -85,6 +86,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 		if (isVisioPageSetupEdit(command)) return snapshotPageSetupEdit(command);
 		if (isVisioCommentEdit(command)) return snapshotCommentEdit(command);
 		if (command.type === 'create-subprocess') return snapshotSubprocessEdit(command);
+		if (command.type === 'shape-operation') return snapshotOperationEdit(command);
 		if (isVisioDiagramPartEdit(command)) return snapshotDiagramPartEdit(command);
 		if (command.type === 'set-shape-data') return snapshotShapeDataEdit(command);
 		if (isVisioControlEdit(command)) return snapshotControlEdit(command);

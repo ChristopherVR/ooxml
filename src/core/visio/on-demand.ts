@@ -30,6 +30,7 @@ export { detachDataGraphics, stripDataGraphics } from './edit-data-graphic-guard
 export { refreshDataGraphics } from './edit-data-graphic-refresh';
 export { editVsdxObject } from './edit-chart-object';
 export { editVsdxSubprocess } from './edit-subprocess';
+export { editVsdxOperation } from './edit-operation';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';

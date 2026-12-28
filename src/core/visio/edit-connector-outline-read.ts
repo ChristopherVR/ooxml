@@ -1,5 +1,5 @@
 import type { VisioOutline } from './connector-outline';
-import type { OutlineReader } from './edit-connector-outline';
+import type { PageOutlines, ShapeProblem } from './edit-connector-outline';
 import { composeMatrix } from './edit-connector-world';
 import type { MasterTemplate } from './edit-text-instance';
 import { geometryPaths, transform } from './geometry';
@@ -26,6 +26,7 @@ import {
 } from './style-inheritance';
 import { layersHideShape } from './visibility';
 
+const IDENTITY: VisioMatrix = [1, 0, 0, 1, 0, 0];
 const deleted = (node: Element) => ['1', 'true'].includes(attribute(node, 'Del') ?? '');
 const styleIds = (sheet: Element) =>
 	new Map(
@@ -47,7 +48,7 @@ export async function outlineReaders(
 	pages: readonly (readonly [pageId: string, root: Element])[],
 	template: MasterTemplate,
 	check: () => void,
-): Promise<Map<Element, OutlineReader>> {
+): Promise<Map<Element, PageOutlines>> {
 	const documentPart = await related(pkg, '', 'document');
 	const document = await visioXml(pkg, documentPart!, 'VisioDocument');
 	const styles: StyleContext = {
@@ -93,7 +94,14 @@ export async function outlineReaders(
 					number(row.cells, 'Visible', 1) !== 0,
 				]),
 			);
-			return [root, (shape, at) => read(shape, at, visible)];
+			return [
+				root,
+				{
+					drawn: (shape, at) => read(shape, at, visible),
+					every: (shape, problem) => read(shape, IDENTITY, visible, problem),
+					effective,
+				},
+			];
 		}),
 	);
 
@@ -101,8 +109,12 @@ export async function outlineReaders(
 		top: Element,
 		at: VisioMatrix,
 		visible: ReadonlyMap<string, boolean>,
+		/** Take what neither line nor fill shows, too, and tell what cannot be read. */
+		problem?: ShapeProblem,
 	): VisioOutline[] {
 		const result: VisioOutline[] = [];
+		const report = (code: string) => problem?.(code);
+		let owner = 0;
 		const paint = (shape: Element, master: Element | undefined, category: StyleCategory): Sheet => {
 			const id =
 				attribute(shape, category) ??
@@ -119,13 +131,8 @@ export async function outlineReaders(
 			frame?: VisioMatrix,
 		) => {
 			check();
-			const own =
-				shape === master
-					? readSheet(master)
-					: mergeSheets(
-							masterSheet(readSheet(master), styleIds(shape), styles.styles),
-							readSheet(shape),
-						);
+			const own = merged(shape, master);
+			owner += 1;
 			const { cells } = own;
 			if (number(cells, 'NoShow', 0) !== 0) return;
 			const width = number(cells, 'Width', 1),
@@ -153,12 +160,13 @@ export async function outlineReaders(
 					number(cells.has(name) ? cells : paint(shape, master, category).cells, name, 1) !== 0;
 				const picture =
 					attribute(shape, 'Type') === 'Foreign' || attribute(master, 'Type') === 'Foreign';
-				const line = picture || pattern('LinePattern', 'LineStyle'),
-					fill = picture || pattern('FillPattern', 'FillStyle');
+				if (picture) problem?.('picture');
+				const line = picture || !!problem || pattern('LinePattern', 'LineStyle'),
+					fill = picture || !!problem || pattern('FillPattern', 'FillStyle');
 				if (line || fill)
-					for (const geometry of geometryPaths(own, width, height, () => {}, check, check))
-						if ((geometry.fill && fill) || (geometry.stroke && line))
-							result.push({ path: geometry.path, transform: place });
+					for (const geometry of geometryPaths(own, width, height, report, check, check))
+						if ((geometry.fill && fill) || (geometry.stroke && line) || problem)
+							result.push({ path: geometry.path, transform: place, fill: geometry.fill, owner });
 			}
 			// The members of a stencil shape are its master's, with what the page says of each.
 			const inherited = new Map(
@@ -173,8 +181,27 @@ export async function outlineReaders(
 			}
 			for (const member of inherited.values()) visit(member, member, place);
 		};
-		visit(top, masterOf(top), at, at);
+		visit(top, masterOf(top), at, problem ? undefined : at);
 		return result;
+	}
+
+	function merged(shape: Element, master: Element | undefined): Sheet {
+		return shape === master
+			? readSheet(master)
+			: mergeSheets(
+					masterSheet(readSheet(master), styleIds(shape), styles.styles),
+					readSheet(shape),
+				);
+	}
+
+	function effective(shape: Element): ReturnType<PageOutlines['effective']> {
+		const master = masterOf(shape);
+		const text = child(shape, 'Text') ?? child(master, 'Text');
+		return {
+			sheet: merged(shape, master),
+			styles: new Map([...(master ? styleIds(master) : []), ...styleIds(shape)]),
+			...(text ? { text } : {}),
+		};
 	}
 
 	/** The master shape a shape takes cells from, which for a member hangs on the groups around it. */

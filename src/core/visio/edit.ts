@@ -166,6 +166,8 @@ export type {
 	VisioCommentDeleteEdit,
 	VisioSubprocessEdit,
 	VisioSubprocessSelection,
+	VisioOperation,
+	VisioOperationEdit,
 	VisioShapeDataEdit,
 	VisioShapeDataFields,
 	VisioShapeDataType,
@@ -541,6 +543,12 @@ async function runTransaction(
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_SUBPROCESS_TRANSACTION', 'A subprocess requires its own transaction.');
 		return (await loadOnDemand()).editVsdxSubprocess(original, subprocess, options);
+	}
+	const operation = allCommands.find((command) => command.type === 'shape-operation');
+	if (operation) {
+		if (allCommands.length !== 1)
+			fail('EDIT_MIXED_OPERATION_TRANSACTION', 'An operation requires its own transaction.');
+		return (await loadOnDemand()).editVsdxOperation(original, operation, options);
 	}
 	const masterEdit = allCommands.find(isVisioDocumentMasterEdit);
 	if (masterEdit) {
@@ -1266,6 +1274,7 @@ async function runTransaction(
 			!isVisioObjectEdit(command) &&
 			command.type !== 'set-page-theme' &&
 			command.type !== 'create-subprocess' &&
+			command.type !== 'shape-operation' &&
 			!isVisioCommentEdit(command) &&
 			!isVisioDataEdit(command) &&
 			command.type !== 'assign-layers' &&

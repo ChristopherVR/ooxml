@@ -114,6 +114,8 @@ export type {
 } from './edit-comment-commands';
 import { snapshotSubprocessEdit, type VisioSubprocessEdit } from './edit-subprocess-commands';
 export type { VisioSubprocessEdit, VisioSubprocessSelection } from './edit-subprocess-commands';
+import { snapshotOperationEdit, type VisioOperationEdit } from './edit-operation-commands';
+export type { VisioOperation, VisioOperationEdit } from './edit-operation-commands';
 import {
 	isVisioDiagramPartEdit,
 	snapshotDiagramPartEdit,
@@ -337,6 +339,7 @@ export type VisioEdit =
 	| VisioPageThemeEdit
 	| VisioCommentEdit
 	| VisioSubprocessEdit
+	| VisioOperationEdit
 	| VisioDiagramPartEdit
 	| VisioShapeDataEdit
 	| VisioControlEdit
@@ -478,6 +481,7 @@ export function snapshotVisioEdits(
 		if (isVisioPageSetupEdit(edit)) return snapshotPageSetupEdit(edit);
 		if (isVisioCommentEdit(edit)) return snapshotCommentEdit(edit);
 		if (edit.type === 'create-subprocess') return snapshotSubprocessEdit(edit);
+		if (edit.type === 'shape-operation') return snapshotOperationEdit(edit);
 		if (isVisioDiagramPartEdit(edit)) return snapshotDiagramPartEdit(edit);
 		if (edit.type === 'set-shape-data') return snapshotShapeDataEdit(edit);
 		if (isVisioControlEdit(edit)) return snapshotControlEdit(edit);

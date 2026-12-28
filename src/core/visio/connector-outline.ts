@@ -7,6 +7,9 @@ import type { VisioMatrix } from './model';
 export interface VisioOutline {
 	readonly path: string;
 	readonly transform: VisioMatrix;
+	/** Whether it bounds an area, and which shape of a group has it, where that was read. */
+	readonly fill?: boolean;
+	readonly owner?: number;
 }
 
 const EPSILON = 1e-9;

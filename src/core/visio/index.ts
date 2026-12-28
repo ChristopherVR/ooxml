@@ -479,6 +479,8 @@ export type {
 	VisioCommentDeleteEdit,
 	VisioSubprocessEdit,
 	VisioSubprocessSelection,
+	VisioOperation,
+	VisioOperationEdit,
 } from './edit';
 export { isVisioLayerName, VISIO_LAYER_NAME_LIMIT } from './edit-layer-commands';
 export {

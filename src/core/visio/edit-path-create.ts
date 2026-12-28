@@ -126,13 +126,24 @@ export function createPath(
 	return expected;
 }
 
-/** Resize proof for a relative elliptical arc: no rotation and a Width/Height-proportional ratio. */
+/** The formulas of a turned ellipse, which work its angle and ratio out again for another size. */
+const TURNED_ANGLE = /^_ELLIPSE_THETA\(((?:-?[\d.]+,){4})WIDTH,HEIGHT\)$/;
+const TURNED_RATIO = /^_ELLIPSE_ECC\(((?:-?[\d.]+,){4})WIDTH,HEIGHT,GEOMETRY\d+\.C\d+\)$/;
+
+/**
+ * Resize proof for a relative elliptical arc: a Width/Height-proportional ratio without a rotation, or
+ * the pair of formulas of a turned one.
+ */
 export function assertRelativeArcResizeRow(shape: Element, row: Element): void {
 	const local = cells(shape),
 		values = cells(row);
 	const angle = values.get('C'),
 		ratio = values.get('D');
-	const match = attribute(ratio, 'F')?.replace(/\s/g, '').toUpperCase().match(ARC_RATIO);
+	const formula = (cell: Element | undefined) =>
+		attribute(cell, 'F')?.replace(/\s/g, '').toUpperCase();
+	const turned = formula(angle)?.match(TURNED_ANGLE)?.[1];
+	if (turned && turned === formula(ratio)?.match(TURNED_RATIO)?.[1]) return;
+	const match = formula(ratio)?.match(ARC_RATIO);
 	const expected = match
 		? (numeric(local.get('Width')) / numeric(local.get('Height'))) * Number(match[1])
 		: NaN;
