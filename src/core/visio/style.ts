@@ -34,7 +34,7 @@ import { textFieldDisplay } from './text-field-display';
 import type { VisioFieldContext } from './text-fields';
 import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
-import { textRowParts, type TextRowMarker } from './text-row-order';
+import { textRowParts, type MasterTextRows, type TextRowMarker } from './text-row-order';
 import { reportIncompleteRow, textParagraphs, type ParagraphMarker } from './paragraphs';
 import { VISIO_DEFAULT_TAB_SPACING } from './tab-stops';
 import { decodeVisioPlainText } from './plain-text';
@@ -55,6 +55,8 @@ export interface Resources extends ThemeResources {
 	fonts: Map<string, string>;
 	/** Page and document context for text fields, set per page by the parser. */
 	fieldContext?: VisioFieldContext;
+	/** The text rows of the masters, for one reading of the drawing. */
+	masterTextRows?: MasterTextRows;
 }
 const PALETTE = [
 	'#000000',
@@ -390,7 +392,7 @@ export function shapeText(
 		else (kind === 'pp' ? paragraphMarkers : tabMarkers).push({ offset: textOffset, index });
 	};
 	if (node) {
-		for (const part of textRowParts(node, inherited)) {
+		for (const part of textRowParts(node, inherited, resources.masterTextRows)) {
 			if (typeof part === 'string') {
 				if (part) append(part, true);
 			} else if ('marker' in part) mark(part.marker, part.index);

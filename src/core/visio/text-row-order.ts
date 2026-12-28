@@ -59,41 +59,62 @@ function outOfOrder(marks: readonly Mark[]): boolean {
 }
 
 /** Each row over the length its last marker gives it, in the order of their numbers. */
-function byRow(marks: readonly Mark[], markedLength: number, length: number): Mark[] {
+function byRow(marks: readonly Mark[], length: number): Mark[] {
 	const lengths = new Map<number, number>();
 	for (const [position, { at, index }] of marks.entries())
-		lengths.set(index, (marks[position + 1]?.at ?? markedLength) - at);
+		lengths.set(index, (marks[position + 1]?.at ?? length) - at);
 	const result: Mark[] = [];
 	let at = 0;
 	for (const [index, size] of [...lengths].sort((a, b) => a[0] - b[0])) {
-		if (size && at < length) result.push({ at, index });
+		if (size) result.push({ at, index });
 		at += size;
 	}
 	return result;
 }
 
+type Rows = readonly (readonly [TextRowMarker, readonly Mark[]])[];
+/** The rows of each master text, laid out once for all of its instances. */
+export type MasterTextRows = WeakMap<Element, Rows>;
+
+function masterRows(text: Element, known?: MasterTextRows): Rows {
+	let rows = known?.get(text);
+	if (!rows) {
+		const { marks, length } = marksOf(text);
+		rows = (Object.entries(marks) as [TextRowMarker, Mark[]][])
+			.filter(
+				([, from]) => from.length > 1 && from[0]!.at === 0 && from.every(({ index }) => index >= 0),
+			)
+			.map(([marker, from]) => [marker, byRow(from, length)] as const);
+		known?.set(text, rows);
+	}
+	return rows;
+}
+
 /**
  * The parts of `text` with its markers where Visio applies them. `inherited` is the text of the
  * master when the shape has one of its own: a text without any marker keeps the rows of the master,
- * each over as many characters as there.
+ * each over as many characters as there. `known` keeps those rows while the masters do not change.
  */
-export function textRowParts(text: Element, inherited?: Element): Iterable<Part | TextRowMark> {
+export function textRowParts(
+	text: Element,
+	inherited?: Element,
+	known?: MasterTextRows,
+): Iterable<Part | TextRowMark> {
 	const { marks, length } = marksOf(text);
 	const kinds = Object.keys(marks) as TextRowMarker[];
 	const moved: { at: number; mark: TextRowMark }[] = [];
 	const replaced = new Set<TextRowMarker>();
-	const place = (marker: TextRowMarker, from: readonly Mark[], markedLength: number) => {
+	const place = (marker: TextRowMarker, rows: readonly Mark[]) => {
 		replaced.add(marker);
-		for (const { at, index } of byRow(from, markedLength, length))
+		for (const { at, index } of rows) {
+			if (at >= length) break;
 			moved.push({ at, mark: { marker, index: String(index) } });
+		}
 	};
-	for (const marker of kinds) if (outOfOrder(marks[marker]!)) place(marker, marks[marker]!, length);
-	if (inherited && !kinds.length) {
-		const master = marksOf(inherited);
-		for (const [marker, from] of Object.entries(master.marks) as [TextRowMarker, Mark[]][])
-			if (from.length > 1 && from[0]!.at === 0 && from.every(({ index }) => index >= 0))
-				place(marker, from, master.length);
-	}
+	for (const marker of kinds)
+		if (outOfOrder(marks[marker]!)) place(marker, byRow(marks[marker]!, length));
+	if (inherited && !kinds.length)
+		for (const [marker, rows] of masterRows(inherited, known)) place(marker, rows);
 	if (!moved.length) return text.childNodes;
 	moved.sort((a, b) => a.at - b.at);
 	const parts: (Part | TextRowMark)[] = [];
