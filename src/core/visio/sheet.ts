@@ -4,7 +4,7 @@ import { metadata, metadataAttributes } from './metadata';
 
 export const VISIO_NS = 'http://schemas.microsoft.com/office/visio/2012/main';
 export const VISIO_LEGACY_NS = 'http://schemas.microsoft.com/office/visio/2011/1/core';
-const isVisioElement = (node: ChildNode): node is Element =>
+export const isVisioElement = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
 	((node as Element).namespaceURI === VISIO_NS ||
 		(node as Element).namespaceURI === VISIO_LEGACY_NS);

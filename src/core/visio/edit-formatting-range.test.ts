@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { editVsdx, type VisioTextFormatEdit } from './edit';
 import { parseVsdx } from './parser';
+import { parseXml } from '../xml';
 import { cell, fixture, rectangle, section, shape } from './test-fixtures';
 import { visioTextDraftEdit } from './ui/text-draft';
 import {
@@ -68,6 +69,38 @@ describe('formatting part of a text', () => {
 		);
 		expect((await runs(saved)).at(-1)).toEqual(['two', true, true]);
 		expect((await read(saved)).text.plainText).toBe(draft);
+	});
+
+	it('takes few parts of a text with many formats out of the drawing', async () => {
+		const count = 400;
+		const row = (index: number) =>
+			`<Row IX="${index}">${cell('Style', index % 2)}${cell('Size', 0.1)}</Row>`;
+		const rows = section('Character', Array.from({ length: count }, (_, i) => row(i)).join(''));
+		const text = Array.from({ length: count }, (_, i) => `<cp IX="${i}"/>ab`).join('');
+		let bytes = await drawing(`${rows}<Text>${text}</Text>`);
+		// Each one makes the DOM list the children of its parent again.
+		const node = Object.getPrototypeOf(
+			Object.getPrototypeOf(parseXml('<a/>').documentElement),
+		) as Node;
+		const spies = (['removeChild', 'insertBefore', 'replaceChild'] as const).map((name) =>
+			vi.spyOn(node, name),
+		);
+		try {
+			for (const start of [101, 301]) bytes = await format(bytes, start, start + 2, { bold: true });
+			expect(spies[0]!.mock.calls.length + spies[2]!.mock.calls.length).toBeLessThan(count / 4);
+			expect(
+				spies[1]!.mock.calls.filter(([, before]) => before && before.parentNode).length,
+			).toBeLessThan(count / 4);
+		} finally {
+			for (const spy of spies) spy.mockRestore();
+		}
+		const shown = await runs(bytes);
+		expect(shown).toHaveLength(count + 4);
+		expect(shown.slice(50, 53)).toEqual([
+			['a', false, false],
+			['b', true, false],
+			['a', true, false],
+		]);
 	});
 
 	it('keeps the row that a later run uses', async () => {

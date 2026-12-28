@@ -12,11 +12,9 @@ import {
 	TEXT_ROW_MARKER,
 	type TextRowSection as Section,
 } from './text-row-cells';
+import { replaceText } from './text-row-order';
 
 const refuse = (message: string): never => fail('UNSUPPORTED_TEXT_RANGE', message);
-const removeAll = (node: Element) => {
-	while (node.firstChild) node.removeChild(node.firstChild);
-};
 
 /** The rows that format only the chosen text, made ready for the formatting writer. */
 export interface FormattedTextRange {
@@ -87,6 +85,7 @@ function splitSection(
 	start: number,
 	end: number,
 	made: Set<string>,
+	undo: (() => void)[],
 ): Set<string> {
 	const text = children(shape, 'Text')[0]!;
 	const marker = TEXT_ROW_MARKER[section];
@@ -116,13 +115,21 @@ function splitSection(
 			parent = doc.createElementNS(shape.namespaceURI, 'Section');
 			parent.setAttribute('N', section);
 			shape.insertBefore(parent, afterSections(shape));
+			const added = parent;
+			undo.push(() => shape.removeChild(added));
 		}
-		for (const row of children(parent, 'Row'))
-			if (attribute(row, 'IX') === id) parent.removeChild(row);
+		const owner = parent;
+		for (const row of children(owner, 'Row')) {
+			if (attribute(row, 'IX') !== id) continue;
+			const after = row.nextSibling;
+			owner.removeChild(row);
+			undo.push(() => owner.insertBefore(row, after));
+		}
 		const row = doc.createElementNS(shape.namespaceURI, 'Row');
 		row.setAttribute('IX', id);
 		for (const cell of completeTextRow(shape, section, all, index)) row.appendChild(cell);
-		parent.appendChild(row);
+		owner.appendChild(row);
+		undo.push(() => owner.removeChild(row));
 		copies.set(index, id);
 		made.add(`${section}.${id}`);
 		return id;
@@ -175,8 +182,8 @@ function splitSection(
 			output.push(rest);
 		}
 	}
-	removeAll(text);
-	for (const node of output) text.appendChild(node);
+	replaceText(text, output);
+	undo.push(() => shape.replaceChild(text, children(shape, 'Text')[0]!));
 	return new Set(copies.values());
 }
 
@@ -194,8 +201,7 @@ export function splitFormattingRange(
 		effectiveFormattingRows(shape, document, 'Character'),
 		effectiveFormattingRows(shape, document, 'Paragraph'),
 	);
-	const text = children(shape, 'Text')[0]!;
-	const { tokens, stored } = tokensOf(text);
+	const { tokens, stored } = tokensOf(children(shape, 'Text')[0]!);
 	const logical = decodeVisioPlainText(stored);
 	if (logical !== range.expectedText)
 		fail('EDIT_STALE_TEXT', 'Original text no longer matches the formatting command.');
@@ -215,7 +221,7 @@ export function splitFormattingRange(
 		)
 	)
 		refuse('Paragraph and tab markers inside a paragraph cannot be edited.');
-	const saved = shape.cloneNode(true) as Element;
+	const undo: (() => void)[] = [];
 	const rows = new Map<Section, ReadonlySet<string>>();
 	const made = new Set<string>();
 	for (const section of sections) {
@@ -229,17 +235,16 @@ export function splitFormattingRange(
 		// The stored terminator goes with the last character.
 		if (to >= logical.length) to = stored.length;
 		if (from > 0 || to < stored.length)
-			rows.set(section, splitSection(shape, document, section, from, to, made));
+			rows.set(section, splitSection(shape, document, section, from, to, made, undo));
 	}
 	return {
 		rows,
 		discard() {
-			removeAll(shape);
-			for (const node of Array.from(saved.childNodes)) shape.appendChild(node);
+			for (const step of undo.reverse()) step();
 		},
 		made: (name) => made.has(name.split('.').slice(0, 2).join('.')),
 		commit({ instance }) {
-			const copy = text.cloneNode(true);
+			const copy = children(shape, 'Text')[0]!.cloneNode(true);
 			for (const path of made) {
 				const [name, index] = path.split('.') as [Section, string];
 				const row = formattingRows(shape, name).get(index)!.cloneNode(true) as Element;

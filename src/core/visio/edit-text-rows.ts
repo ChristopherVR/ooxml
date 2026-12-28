@@ -4,7 +4,7 @@ import { effectiveFormattingRows, uniqueFormattingCells } from './edit-style-adm
 import type { MasterTemplate } from './edit-text-instance';
 import { textTarget } from './edit-text-target';
 import { fail, VisioPackageError } from './package-common';
-import { afterSections, attribute, children } from './sheet';
+import { afterSections, attribute, children, isVisioElement } from './sheet';
 import {
 	completeTextRow,
 	OTHER_SHEET,
@@ -12,7 +12,7 @@ import {
 	TEXT_ROW_MARKER,
 	type TextRowSection,
 } from './text-row-cells';
-import { orderTextRows, type TextRowMarker } from './text-row-order';
+import { orderTextRows, replaceText, type TextRowMarker } from './text-row-order';
 
 interface Run {
 	at: number;
@@ -39,47 +39,49 @@ function runsOf(text: Element, marker: TextRowMarker): { runs: Run[]; led: boole
 	return { runs, led };
 }
 
+const ORDER = ['cp', 'pp', 'tp'];
 /** Put a marker in front of each run and take the old ones out. */
 function markRuns(text: Element, marker: TextRowMarker, runs: readonly Run[]): void {
-	for (const node of children(text, marker)) text.removeChild(node);
+	const output: Node[] = [];
 	let next = 0;
 	let at = 0;
-	const order = ['cp', 'pp', 'tp'];
-	const insert = (before: Node | null) => {
+	const insert = () => {
 		const node = text.ownerDocument!.createElementNS(text.namespaceURI, marker);
 		node.setAttribute('IX', String(next++));
 		// Markers at one place stand as Visio writes them: characters, paragraphs, tabs.
-		let place = before;
-		for (
-			let previous = place ? place.previousSibling : text.lastChild;
-			previous?.nodeType === 1 &&
-			order.indexOf((previous as Element).localName) > order.indexOf(marker);
-			previous = previous.previousSibling
-		)
-			place = previous;
-		text.insertBefore(node, place);
+		let place = output.length;
+		while (place && ORDER.indexOf((output[place - 1] as Element).localName) > ORDER.indexOf(marker))
+			place -= 1;
+		output.splice(place, 0, node);
 	};
-	for (const node of Array.from(text.childNodes)) {
+	for (const node of text.childNodes) {
 		const name = node.nodeType === 1 ? (node as Element).localName : undefined;
 		if (name !== undefined && name !== 'fld') {
 			// Another kind of marker: ours goes in front of the text after it, or before it.
+			if (name !== marker) output.push(node);
 			continue;
 		}
-		const length = name === 'fld' ? 1 : (node.nodeValue ?? '').length;
-		let rest: Node = node;
-		let start = at;
+		const value = name === 'fld' ? undefined : (node.nodeValue ?? '');
+		const length = value?.length ?? 1;
+		let start = 0;
 		while (next < runs.length && runs[next]!.at < at + length) {
-			const cut = runs[next]!.at;
+			const cut = runs[next]!.at - at;
 			if (cut > start) {
-				rest = (rest as Text).splitText(cut - start);
+				output.push(text.ownerDocument!.createTextNode(value!.slice(start, cut)));
 				start = cut;
 			}
-			insert(rest);
+			insert();
 		}
+		output.push(start ? text.ownerDocument!.createTextNode(value!.slice(start)) : node);
 		at += length;
 	}
 	// A text without characters still names its first rows.
-	if (!next) insert(text.firstChild);
+	if (!next) {
+		const first = output.splice(0);
+		insert();
+		output.push(...first);
+	}
+	replaceText(text, output);
 }
 
 const same = (a: Element | undefined, b: Element): boolean =>
@@ -136,8 +138,7 @@ export function saveTextRows(
 	roots: ReadonlyMap<string, Element>,
 	check: () => void,
 ): void {
-	const text = children(shape, 'Text')[0];
-	if (!text) return;
+	if (!children(shape, 'Text').length) return;
 	/** A master shape as this one inherits it, without what the shape has of its own. */
 	const inherited = (master: Element) => {
 		const result = master.cloneNode(true) as Element;
@@ -168,13 +169,28 @@ export function saveTextRows(
 			if (error instanceof VisioPackageError && !error.code.startsWith('LIMIT_')) continue;
 			throw error;
 		}
-		saveSection(shape, text, section, { base, rows, stencil: !!template, moved: !!past }, roots);
+		saveSection(shape, section, { base, rows, stencil: !!template, moved: !!past }, roots);
 	}
 }
 
+/** For more new or old rows than this the section is built again: each costs a walk over all rows. */
+const FEW = 64;
+const nextRow = (row: Element): Element | null => {
+	let next = row.nextSibling;
+	while (next && !(isVisioElement(next) && next.localName === 'Row')) next = next.nextSibling;
+	return next as Element | null;
+};
+/** Whether a row is as Visio saves one after the first: with every cell, and none inherited. */
+const whole = (row: Element, section: TextRowSection): boolean => {
+	const cells = new Map(children(row, 'Cell').map((cell) => [attribute(cell, 'N'), cell]));
+	return (
+		ROW_CELLS[section].every(([name]) => cells.has(name)) &&
+		[...cells.values()].every((cell) => attribute(cell, 'F') !== 'Inh')
+	);
+};
+
 function saveSection(
 	shape: Element,
-	text: Element,
 	section: TextRowSection,
 	sources: {
 		base: FormattingRowSources;
@@ -186,6 +202,7 @@ function saveSection(
 ): void {
 	const { base, rows, stencil, moved } = sources;
 	const marker = TEXT_ROW_MARKER[section];
+	const text = children(shape, 'Text')[0]!;
 	const { runs, led } = runsOf(text, marker);
 	const old = children(shape, 'Section').find((node) => attribute(node, 'N') === section);
 	const local = new Map(
@@ -219,21 +236,31 @@ function saveSection(
 		else node.setAttribute('IX', String(index));
 		return node;
 	};
-	const next = create('Section');
+	/** The rows as they are to be, those that only change their number as they are. */
+	const next: Element[] = [];
+	const kept = new Map<Element, number>();
 	let renumbered = false;
 	for (const [position, { index }] of runs.entries()) {
 		renumbered ||= position > 0 && index !== String(position);
-		const kept = local.get(index);
+		const mine = local.get(index);
 		if (index === '0' && position === 0) {
-			if (kept) next.appendChild(kept.cloneNode(true));
+			if (mine) {
+				next.push(mine);
+				kept.set(mine, 0);
+			}
 			continue;
 		}
 		const known = base.get(String(position));
+		if (mine && position && !known && !base.has(index) && !kept.has(mine) && whole(mine, section)) {
+			next.push(mine);
+			kept.set(mine, position);
+			continue;
+		}
 		const row = create('Row', position);
 		// What the row of that number has without this shape. Row zero may leave out what it reads as
 		// anyway; a later row that is new has every cell.
 		const below = new Map(
-			completeTextRow(shape, section, base, String(position))
+			(position === 0 || known ? completeTextRow(shape, section, base, String(position)) : [])
 				.map((cell) => [attribute(cell, 'N')!, cell] as const)
 				.filter(([name]) => position === 0 || known?.has(name)),
 		);
@@ -244,22 +271,32 @@ function saveSection(
 				cell.removeAttribute('F');
 			row.appendChild(cell);
 		}
-		if (row.firstChild || (position > 0 && !known)) next.appendChild(row);
+		if (row.firstChild || (position > 0 && !known)) next.push(row);
 	}
 	for (const index of base.keys()) {
 		if (Number(index) < runs.length) continue;
 		const row = create('Row', Number(index));
 		row.setAttribute('Del', '1');
-		next.appendChild(row);
+		next.push(row);
 	}
 	// A formula that reads the format of the third run would read another one afterwards.
 	if (renumbered || live.some((index) => Number(index) >= runs.length)) assertRowsUnnamed(roots);
-	const first = next.firstChild;
-	for (const cell of children(old, 'Cell')) next.insertBefore(cell.cloneNode(true), first);
-	if (next.firstChild) {
-		if (old) shape.replaceChild(next, old);
-		else shape.insertBefore(next, afterSections(shape));
-	} else if (old) shape.removeChild(old);
+	for (const [row, position] of kept) if (position) row.setAttribute('IX', String(position));
+	if (old && Math.max(next.length, local.size) - kept.size <= FEW) {
+		for (const row of children(old, 'Row')) if (!kept.has(row)) old.removeChild(row);
+		let place = children(old, 'Row')[0] ?? null;
+		for (const row of next)
+			if (row === place) place = nextRow(row);
+			else old.insertBefore(row, place);
+	} else {
+		const all = create('Section');
+		for (const cell of children(old, 'Cell')) all.appendChild(cell.cloneNode(true));
+		for (const row of next) all.appendChild(kept.has(row) ? row.cloneNode(true) : row);
+		if (old) shape.replaceChild(all, old);
+		else shape.insertBefore(all, afterSections(shape));
+	}
+	const result = children(shape, 'Section').find((node) => attribute(node, 'N') === section);
+	if (result && !result.firstChild) shape.removeChild(result);
 	if (!marked) markRuns(text, marker, runs);
 }
 

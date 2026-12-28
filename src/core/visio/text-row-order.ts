@@ -142,6 +142,16 @@ export function textRowParts(
 	return parts;
 }
 
+/**
+ * Put a text with copies of `nodes` in place of `text`. The DOM lists the children of a node again
+ * for each one that is taken out or put between others, which a text of many formats cannot afford.
+ */
+export function replaceText(text: Element, nodes: readonly Node[]): void {
+	const next = text.cloneNode(false);
+	for (const node of nodes) next.appendChild(node.parentNode ? node.cloneNode(true) : node);
+	text.parentNode!.replaceChild(next, text);
+}
+
 /** Rewrite a text about to be edited so that its markers stand where Visio applies them. */
 export function orderTextRows(text: Element, inherited?: Element): void {
 	const parts = textRowParts(text, inherited);
@@ -154,6 +164,5 @@ export function orderTextRows(text: Element, inherited?: Element): void {
 		node.setAttribute('IX', part.index);
 		return node;
 	});
-	while (text.firstChild) text.removeChild(text.firstChild);
-	for (const node of nodes) text.appendChild(node);
+	replaceText(text, nodes);
 }
