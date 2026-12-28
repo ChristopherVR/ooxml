@@ -1,6 +1,7 @@
 import type { VisioDocument, VisioPage } from 'ooxml-core/visio';
 import type { ViewerController, ViewerState } from './controller';
 import { renderPage } from './render-svg';
+import { setScreenPixel } from './screen-pixel';
 import { mapPresentationKey, type PresentationKeyBuffer } from './presentation-keys';
 
 /** Visio presents foreground pages only; background pages appear under the pages using them. */
@@ -203,9 +204,11 @@ export class ViewerPresentation {
 			view && 'ResizeObserver' in view
 				? new view.ResizeObserver(() => {
 						if (this.#active && host.getClientRects().length === 0) this.exit();
+						else this.#fit();
 					})
 				: undefined;
 		watcher?.observe(host);
+		watcher?.observe(this.#stage);
 		return () => {
 			watcher?.disconnect();
 			events.abort();
@@ -289,6 +292,7 @@ export class ViewerPresentation {
 			this.#shown = page;
 			const result = renderPage(state.document!, page, {
 				interactive: false,
+				zoomed: true,
 				layerVisibilityOverrides: state.layerVisibilityOverrides,
 			});
 			this.#dispose = result.dispose;
@@ -296,8 +300,15 @@ export class ViewerPresentation {
 			result.svg.style.aspectRatio = `${page.width} / ${page.height}`;
 			result.svg.style.width = `min(100cqw, ${+(ratio * 100).toFixed(4)}cqh)`;
 			this.#stage.replaceChildren(result.svg);
+			this.#fit();
 		}
 		this.#renderIndicator();
+	}
+	/** Lines are at least a pixel wide at the size the page is shown in. */
+	#fit(): void {
+		const svg = this.#stage.querySelector('svg');
+		const width = svg?.getBoundingClientRect().width;
+		if (svg && width && this.#shown) setScreenPixel(svg, width / this.#shown.width);
 	}
 	#renderIndicator(): void {
 		const pages = presentationPages(this.controller.state.document);

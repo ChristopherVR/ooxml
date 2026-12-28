@@ -143,6 +143,24 @@ describe('shadow edits', () => {
 			expect(visioShadowPreset(cleared)).toBe('none');
 		},
 	);
+	it.each([
+		['scaled', cell('ShapeShdwType', 1) + cell('ShapeShdwScaleFactor', 0.5)],
+		['without a size', cell('ShapeShdwType', 1) + cell('ShapeShdwScaleFactor', 0)],
+		['oblique', cell('ShapeShdwType', 2) + cell('ShapeShdwObliqueAngle', 0.7)],
+		['inner', cell('ShapeShdwType', 3) + cell('ShapeShdwBlur', 0.2)],
+	])('gives a shape with a shadow that is %s that of the preset', async (_, kind) => {
+		const own = cell('ShdwPattern', 1) + cell('ShapeShdwOffsetX', 0.1) + kind;
+		const saved = await editVsdx(await plain(own), [{ ...target, shadow: 'bottom-right' }]);
+		const actual = await read(saved.bytes);
+		expect(actual.style.shadow).toEqual({
+			color: '#000000',
+			opacity: 0.4,
+			offsetX: expect.closeTo(3 / 72),
+			offsetY: expect.closeTo(-3 / 72),
+			blur: expect.closeTo(4 / 72),
+		});
+		expect(visioShadowPreset(actual)).toBe('bottom-right');
+	});
 	it('rejects a shadow on a format-locked shape', async () => {
 		await expect(
 			editVsdx(await plain(cell('LockFormat', 1)), [{ ...target, shadow: 'bottom' }]),

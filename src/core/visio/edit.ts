@@ -102,7 +102,6 @@ import { isVisioSheetCellEdit } from './edit-sheet-cell';
 import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
-import { editVsdxData } from './edit-data';
 import { editVsdxLayers } from './edit-layers';
 import { editVsdxLayerProperties } from './edit-layer-properties';
 import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
@@ -675,7 +674,7 @@ async function runTransaction(
 	if (allCommands.some(isVisioDataEdit)) {
 		if (!allCommands.every(isVisioDataEdit))
 			fail('EDIT_MIXED_DATA_TRANSACTION', 'External data edits require their own transaction.');
-		return editVsdxData(
+		return (await loadOnDemand()).editVsdxData(
 			pkg,
 			parts,
 			pages,

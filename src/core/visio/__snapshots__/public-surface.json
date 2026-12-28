@@ -153,6 +153,7 @@
 	"shadeColor",
 	"trimVisioArrowLine",
 	"validateVisioForeignVector",
+	"visioArrowApart",
 	"visioArrowPlacement",
 	"visioBackgroundFieldShapes",
 	"visioBackgroundShapes",

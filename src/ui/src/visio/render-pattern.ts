@@ -95,15 +95,17 @@ export function drawPattern(
 	{ pattern }: VisioGeometry,
 	context: PatternContext,
 	world: VisioMatrix,
+	/** The strands of a compound line, in place of the line of `base`. */
+	strands?: SVGPathElement,
 ): DrawnGeometry {
-	if (!pattern?.line && !pattern?.over)
+	if (!pattern?.line && !pattern?.over && !strands)
 		return { paths: [base], outlines: [base], shadow: [base], line: [] };
 	const above = [
-		...drawPaints(pattern.line, context, world),
-		...drawPaints(pattern.over, context, world),
+		...(strands ? [strands] : drawPaints(pattern?.line, context, world)),
+		...drawPaints(pattern?.over, context, world),
 	];
 	const drawn = [base, ...above];
-	if (pattern.line) {
+	if (pattern?.line || strands) {
 		base.setAttribute('stroke', 'none');
 		// Unpainted parts still take the pointer.
 		if (context.interactive)

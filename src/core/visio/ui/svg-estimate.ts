@@ -4,6 +4,7 @@ import {
 	visioRenderedGradientStopCount,
 	type VisioGradientStopCounter,
 } from '../native-gradient-stops';
+import { visioCompoundBudget, visioCompoundPath, type VisioCompoundBudget } from './compound-line';
 import { inspectForeignVectorResource } from './foreign-vector-budget';
 import { visioGradientInstances } from './gradient-details';
 
@@ -54,7 +55,8 @@ export function visioOutlineSvgBytes(
 		bytes += 4096 + pathBytes(path) * copies + style.lineColor.length * 24 + style.fill.length * 6;
 	for (const gradient of [style.fillGradient, style.lineGradient]) {
 		if (!gradient) continue;
-		const instances = visioGradientInstances(gradient);
+		// Beside a fill gradient a line has mirror images of its own, and its arrowheads another gradient.
+		const instances = visioGradientInstances(gradient) * (gradient.inside ? 5 : 1);
 		const sampled = stopCounter
 			? stopCounter.addSampled(gradient)
 			: instances * (visioRenderedGradientStopCount(gradient) - gradient.stops.length);
@@ -68,7 +70,7 @@ export function visioOutlineSvgBytes(
 
 /**
  * The most bytes one shape can take in a page's SVG, without its members and custom patterns. An
- * estimate that allocates nothing; the export also measures the page itself before it writes it.
+ * estimate that keeps nothing; the export also measures the page itself before it writes it.
  * `images` holds the pictures counted already, which are written once, and `fontLength` gives the
  * length of the font list painted for a family. `pattern` marks one of `visioPatternShapes`.
  */
@@ -78,6 +80,8 @@ export function visioShapeSvgBytes(
 	fontLength: (family: string) => number,
 	stopCounter?: VisioGradientStopCounter,
 	pattern = false,
+	/** What is left of the limit of a page for compound lines, whose outlines are counted as drawn. */
+	strands: VisioCompoundBudget = visioCompoundBudget(),
 ): number {
 	// A group its layers hide still places the members that show.
 	if (shape.hidden) return visioHidesMembers(shape) ? 0 : 1024 + shape.name.length * 6;
@@ -86,6 +90,13 @@ export function visioShapeSvgBytes(
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
 	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter, copies);
+	// Its filter, and the references to its text and picture.
+	if (style.shadow) bytes += 2048;
+	if (style.lineCompound && style.linePattern)
+		for (const { path, stroke } of shape.geometry) {
+			const outline = stroke && visioCompoundPath(path, style, strands);
+			if (outline) bytes += 512 + outline.length * copies;
+		}
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
 	bytes += pathBytes(shape.pictureClip ?? '') * copies;
 	if (shape.image) {

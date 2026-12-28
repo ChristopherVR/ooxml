@@ -112,6 +112,12 @@ function imageHref(
 	return image ? (hrefOf(image) ?? undefined) : undefined;
 }
 
+/** A `stroke-dashoffset` as PDF takes it, which counts from 0: SVG repeats an odd list of dashes. */
+function dashPhase(dash: readonly number[], offset: number): number {
+	const period = dash.reduce((sum, length) => sum + length, 0) * (dash.length % 2 ? 2 : 1);
+	return offset && period > 0 ? ((offset % period) + period) % period : 0;
+}
+
 class Converter {
 	readonly degraded = new Set<PdfSvgNoteCode>();
 	#nodes = 0;
@@ -501,8 +507,12 @@ class Converter {
 			cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
 			join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
 			dash: dash.some((value) => value > 0) ? dash : [],
+			phase: dashPhase(dash, number(element.getAttribute('stroke-dashoffset'))),
 		};
 		this.page.save();
+		// SVG's limit is 4 and PDF's 10, so only one that is given is written.
+		const miter = join !== 'round' && line ? number(element.getAttribute('stroke-miterlimit')) : 0;
+		if (miter >= 1) this.page.op(`${miter} M`);
 		paintPdfPath(
 			this.page,
 			segments,
@@ -531,7 +541,8 @@ class Converter {
 				this.page.save();
 				if (opacity < 1) this.page.alpha(1, opacity);
 				setPaint();
-				this.page.lineStyle(line.width, line.cap, line.join, line.dash);
+				if (miter >= 1) this.page.op(`${miter} M`);
+				this.page.lineStyle(line.width, line.cap, line.join, line.dash, line.phase);
 				for (const operator of pathOperators(segments)) this.page.op(operator);
 				this.page.op('S');
 				this.page.restore();
@@ -547,7 +558,8 @@ class Converter {
 				);
 			} else draw();
 		}
-		if (outline) this.#markers(element, segments, alpha);
+		// Markers show without a stroke as well: the strands of a compound line have their own path.
+		if (outline || !strokeValue || strokeValue === 'none') this.#markers(element, segments, alpha);
 	}
 	/** Set while a marker is drawn: its own shapes carry none, so a marker cannot hold itself. */
 	#marking = false;

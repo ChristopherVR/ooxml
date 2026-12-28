@@ -1,0 +1,327 @@
+{
+	"application": "Microsoft Visio",
+	"version": "16.0",
+	"build": 20625,
+	"cases": [
+		{
+			"name": "scaled",
+			"page": "outer",
+			"x": 0,
+			"y": 15,
+			"most": 1,
+			"box": [
+				2.96,
+				16.29,
+				3.46,
+				16.69
+			]
+		},
+		{
+			"name": "scaled, line, turned",
+			"page": "outer",
+			"x": 5,
+			"y": 15,
+			"most": 1,
+			"box": [
+				7.18,
+				15.52,
+				9.23,
+				17.46
+			]
+		},
+		{
+			"name": "scaled too far",
+			"page": "outer",
+			"x": 10,
+			"y": 15,
+			"most": 1,
+			"box": [
+				12.2,
+				15.69,
+				14.2,
+				17.29
+			]
+		},
+		{
+			"name": "without a size",
+			"page": "outer",
+			"x": 15,
+			"y": 15,
+			"most": 0
+		},
+		{
+			"name": "oblique",
+			"page": "outer",
+			"x": 0,
+			"y": 12,
+			"most": 1,
+			"box": [
+				2.71,
+				13.09,
+				4.1,
+				13.79
+			]
+		},
+		{
+			"name": "oblique, line, turned",
+			"page": "outer",
+			"x": 5,
+			"y": 12,
+			"most": 1,
+			"box": [
+				7.14,
+				12.9,
+				8.67,
+				13.93
+			]
+		},
+		{
+			"name": "oblique, scaled",
+			"page": "outer",
+			"x": 10,
+			"y": 12,
+			"most": 1,
+			"box": [
+				12.7,
+				13.09,
+				13.97,
+				13.38
+			]
+		},
+		{
+			"name": "oblique, below",
+			"page": "outer",
+			"x": 15,
+			"y": 12,
+			"most": 1,
+			"box": [
+				17.7,
+				12.7,
+				19.38,
+				13.09
+			]
+		},
+		{
+			"name": "plain with an angle",
+			"page": "outer",
+			"x": 0,
+			"y": 9,
+			"most": 1,
+			"box": [
+				2.71,
+				10.09,
+				3.71,
+				10.9
+			]
+		},
+		{
+			"name": "blurred",
+			"page": "outer",
+			"x": 5,
+			"y": 9,
+			"most": 1,
+			"box": [
+				7.68,
+				10.07,
+				8.72,
+				10.92
+			],
+			"deviation": 0.083
+		},
+		{
+			"name": "half clear",
+			"page": "outer",
+			"x": 10,
+			"y": 9,
+			"most": 0.75,
+			"box": [
+				12.66,
+				10.05,
+				13.74,
+				10.95
+			]
+		},
+		{
+			"name": "arrow",
+			"page": "outer",
+			"x": 15,
+			"y": 9,
+			"most": 1,
+			"box": [
+				17.67,
+				10.07,
+				18.69,
+				10.7
+			]
+		},
+		{
+			"name": "arrow, scaled",
+			"page": "outer",
+			"x": 0,
+			"y": 6,
+			"most": 1,
+			"box": [
+				2.94,
+				7.23,
+				3.45,
+				7.54
+			]
+		},
+		{
+			"name": "text",
+			"page": "outer",
+			"x": 5,
+			"y": 6,
+			"most": 1,
+			"box": [
+				7.84,
+				7.29,
+				8.54,
+				7.75
+			]
+		},
+		{
+			"name": "text, scaled",
+			"page": "outer",
+			"x": 10,
+			"y": 6,
+			"most": 1,
+			"box": [
+				13.02,
+				7.36,
+				13.36,
+				7.6
+			]
+		},
+		{
+			"name": "text of a clear fill",
+			"page": "outer",
+			"x": 15,
+			"y": 6,
+			"most": 0.09
+		},
+		{
+			"name": "picture",
+			"page": "outer",
+			"x": 0,
+			"y": 3,
+			"most": 1,
+			"box": [
+				2.71,
+				4.23,
+				3.7,
+				4.97
+			]
+		},
+		{
+			"name": "picture, oblique",
+			"page": "outer",
+			"x": 5,
+			"y": 3,
+			"most": 1,
+			"box": [
+				7.93,
+				4.22,
+				8.99,
+				4.85
+			]
+		},
+		{
+			"name": "group, itself",
+			"page": "outer",
+			"x": 10,
+			"y": 3,
+			"most": 0.18
+		},
+		{
+			"name": "group, whole",
+			"page": "outer",
+			"x": 15,
+			"y": 3,
+			"most": 1,
+			"box": [
+				17.41,
+				3.7,
+				18.82,
+				4.97
+			]
+		},
+		{
+			"name": "group, whole, scaled",
+			"page": "outer",
+			"x": 0,
+			"y": 0,
+			"most": 1,
+			"box": [
+				2.86,
+				0.98,
+				3.56,
+				1.6
+			]
+		},
+		{
+			"name": "inner",
+			"page": "inner",
+			"x": 0,
+			"y": 3,
+			"across": 0.22,
+			"down": 0.31
+		},
+		{
+			"name": "inner, blurred",
+			"page": "inner",
+			"x": 5,
+			"y": 3,
+			"across": 0.23,
+			"down": 0.31
+		},
+		{
+			"name": "inner, half clear",
+			"page": "inner",
+			"x": 10,
+			"y": 3,
+			"across": 0.12,
+			"down": 0.16
+		},
+		{
+			"name": "inner, turned",
+			"page": "inner",
+			"x": 15,
+			"y": 3,
+			"across": 0.25,
+			"down": 0.31
+		},
+		{
+			"name": "inner, scaled",
+			"page": "inner",
+			"x": 0,
+			"y": 0,
+			"across": 0.22,
+			"down": 0.31
+		},
+		{
+			"name": "inner, still",
+			"page": "inner",
+			"x": 5,
+			"y": 0,
+			"across": 0,
+			"down": 0
+		},
+		{
+			"name": "inner, group 0",
+			"page": "inner",
+			"x": 10,
+			"y": 0,
+			"across": 0,
+			"down": 0
+		},
+		{
+			"name": "inner, group 2",
+			"page": "inner",
+			"x": 15,
+			"y": 0,
+			"across": 0.25,
+			"down": 0.31
+		}
+	]
+}

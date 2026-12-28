@@ -19,7 +19,9 @@ const COMPOUND_BANDS: Readonly<Record<string, readonly number[]>> = {
 };
 
 /** Each strand's centre offset and width, as fractions of the line width. */
-function compoundStrands(compoundLine: string | undefined): Array<[number, number]> | undefined {
+export function compoundStrands(
+	compoundLine: string | undefined,
+): Array<[number, number]> | undefined {
 	const bands = compoundLine ? COMPOUND_BANDS[compoundLine] : undefined;
 	if (!Array.isArray(bands)) {
 		return undefined;

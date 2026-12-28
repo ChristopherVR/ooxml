@@ -9,8 +9,9 @@ export interface VisioLineContext {
 	/** An exported or printed page, which keeps the saved widths. */
 	static: boolean;
 	/**
-	 * The drawing is on a canvas that keeps `--vv-hairline`, the width of a screen pixel in inches,
-	 * at every zoom. Elsewhere the property is not set and lines keep their saved width.
+	 * The drawing is on a canvas that keeps `--vv-hairline`, the width of a screen pixel in inches, at
+	 * every zoom, and `--vv-pixel`, that pixel as a CSS length. Elsewhere the properties are not set
+	 * and lines keep their saved width.
 	 */
 	zoomed?: boolean | undefined;
 	/** The width of a pixel in inches, for a page that becomes a picture. */
@@ -25,11 +26,26 @@ export interface VisioThinLine {
 /** Visio's PDF draws an ordinary line at 0.14 points at least; a browser prints none of no width. */
 const PRINTED_HAIRLINE = 0.0019;
 
+/**
+ * Under this width, in inches, Visio draws a dashed line as wide as a pixel too, and counts its dashes
+ * from a 600th of an inch.
+ */
+const LEAST_DASHED = 0.135 / 72;
+const DASH_UNIT = 1 / 600;
+
+/** Visio draws a line of less than one and a half pixels one pixel wide. */
+const pixelWide = (width: number, pixel: number): number => (width < 1.5 * pixel ? pixel : width);
+/** The same in CSS, for a pixel that is an expression: the second term is negative or huge. */
+const pixelWideCss = (width: number | string, pixel: string): string =>
+	`max(${pixel}, min(${width}, (${width} - 1.5 * ${pixel}) * 1000000))`;
+
 /** The pen of an ordinary shape's outline, dashed as its style says. */
 export function visioOutlinePen(style: VisioStyle, context: VisioLineContext): VisioThinLine {
 	const { hairline } = context;
 	const none = style.lineWidth === 0;
 	const dashed = style.linePattern > 1 && !!style.lineDash;
+	if (dashed && !none && style.lineWidth < LEAST_DASHED && (hairline || !context.static))
+		return finelyDashedPen(style, context);
 	// Visio counts the dashes of a line without a width from a pixel, and those of any other from its
 	// width. It widens to a pixel what is solid or has no width, and leaves other dashed lines thin.
 	const widened = none || !dashed;
@@ -39,13 +55,13 @@ export function visioOutlinePen(style: VisioStyle, context: VisioLineContext): V
 			: context.static
 				? visioSvgStrokeStyle(style)
 				: style;
-	const width = widened ? Math.max(pen.lineWidth, hairline ?? 0) : pen.lineWidth;
+	const width = widened ? pixelWide(pen.lineWidth, hairline ?? 0) : pen.lineWidth;
 	const attributes: Record<string, string> = { 'stroke-width': String(width) };
 	const dash = dashed && visioLineDashLengths(pen);
 	if (dash) attributes['stroke-dasharray'] = dash.join(' ');
 	if (context.static || !widened) return { attributes, style: '' };
 	const pixel = `var(--vv-hairline, ${none ? PRINTED_HAIRLINE : 0})`;
-	let css = `stroke-width: max(${width}, ${pixel})`;
+	let css = `stroke-width: ${none ? pixel : pixelWideCss(width, pixel)}`;
 	if (dash && none) {
 		const units = visioLineDashLengths({ ...style, lineWidth: 1 })!;
 		css += `; stroke-dasharray: ${units
@@ -53,6 +69,40 @@ export function visioOutlinePen(style: VisioStyle, context: VisioLineContext): V
 			.join(' ')}`;
 	}
 	return { attributes, style: css };
+}
+
+/**
+ * Dashes too fine for their line (`thin-lines-native.md`). They have flat ends, and while a dash of one
+ * unit is under half a pixel, Visio draws those of a line with round ends longer.
+ */
+function finelyDashedPen(style: VisioStyle, { hairline }: VisioLineContext): VisioThinLine {
+	const cap = style.lineCap === 'butt' ? 0 : 1;
+	const units = style.lineDash!.map((length, index) => length + (index % 2 ? -cap : cap));
+	const round = (style.lineCap ?? 'round') === 'round';
+	const grown = (pixel: number, gap: number) =>
+		round ? Math.max(0, Math.min(0.6 * gap * DASH_UNIT, 0.8 * (pixel / 2 - DASH_UNIT))) : 0;
+	const attributes: Record<string, string> = {
+		'stroke-width': String(hairline ?? style.lineWidth),
+		'stroke-linecap': 'butt',
+		'stroke-dasharray': units
+			.map((unit, index) => {
+				const more = grown(hairline ?? 0, index % 2 ? unit : units[index + 1]!);
+				return short(unit * DASH_UNIT + (index % 2 ? -more : more));
+			})
+			.join(' '),
+	};
+	if (hairline) return { attributes, style: '' };
+	const pixel = 'var(--vv-hairline, 0)';
+	const dashes = units.map((unit, index) => {
+		if (!round) return `${short(unit * DASH_UNIT)}px`;
+		const gap = index % 2 ? unit : units[index + 1]!;
+		const more = `max(0, min(${short(0.6 * gap * DASH_UNIT)}, 0.4 * ${pixel} - ${short(0.8 * DASH_UNIT)}))`;
+		return `calc(1px * (${short(unit * DASH_UNIT)} ${index % 2 ? '-' : '+'} ${more}))`;
+	});
+	return {
+		attributes,
+		style: `stroke-width: ${pixelWideCss(style.lineWidth, pixel)}; stroke-dasharray: ${dashes.join(' ')}`,
+	};
 }
 
 const short = (value: number) => Number(value.toPrecision(6));
@@ -78,15 +128,18 @@ export function visioForeignPen(
 		if (!hairline) return { attributes: plain, style: '' };
 		return measured
 			? {
-					attributes: { ...unscaled, 'stroke-width': String(Math.max(1, inches / hairline)) },
+					attributes: { ...unscaled, 'stroke-width': String(pixelWide(inches / hairline, 1)) },
 					style: '',
 				}
-			: { attributes: { 'stroke-width': String(Math.max(width, hairline / scale)) }, style: '' };
+			: { attributes: { 'stroke-width': String(pixelWide(width, hairline / scale)) }, style: '' };
 	}
 	return measured && zoomed
 		? {
 				attributes: { ...plain, ...unscaled },
-				style: `stroke-width: max(1px, ${inches}px / var(--vv-hairline, 1))`,
+				style: `stroke-width: calc(var(--vv-pixel, 1px) * ${pixelWideCss(`${inches} / var(--vv-hairline, 1)`, '1')})`,
 			}
-		: { attributes: plain, style: `stroke-width: max(${width}, var(--vv-hairline, 0) / ${scale})` };
+		: {
+				attributes: plain,
+				style: `stroke-width: ${pixelWideCss(width, `var(--vv-hairline, 0) / ${scale}`)}`,
+			};
 }

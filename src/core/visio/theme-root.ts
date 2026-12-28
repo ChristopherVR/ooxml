@@ -16,8 +16,11 @@ import { rootThemeSelected, type ThemeResources } from './theme-resolve';
 const LINE_PROPERTIES = [
 	'LineWeight',
 	'LineCap',
+	'CompoundType',
 	'LinePattern',
 	'LineColorTrans',
+	'LineGradientDir',
+	'LineGradientAngle',
 	'LineGradientEnabled',
 	'BeginArrow',
 	'EndArrow',
@@ -82,6 +85,11 @@ function replaceThemed(
 	}
 	return result;
 }
+/** The root style has fewer stops than a shape: a color set in a later one is opaque in Visio. */
+const opaqueStop = (cells: Cells) =>
+	(cells.get('GradientStopColor')?.value ?? 'Themed') === 'Themed'
+		? undefined
+		: { deleted: false, cells: new Map([['GradientStopColorTrans', { value: '0' }]]) };
 /** Never mutate inherited sheets or fill absent caches from a root-style guess. */
 export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?: Report): Sheet {
 	const root = resources.rootSheet;
@@ -97,14 +105,15 @@ export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?:
 	if (colorRoot || integer(sheet.cells.get('QuickStyleEffectsMatrix')?.value) === 0)
 		cells = replaceThemed(cells, root.cells, SHADOW_PROPERTIES, report);
 	let sections = sheet.sections;
-	if (fillRoot) {
+	if (fillRoot || lineRoot) {
 		for (const [key, section] of sheet.sections) {
-			if (section.name !== 'FillGradient' || section.deleted) continue;
+			const shown = section.name === 'FillGradient' ? fillRoot : lineRoot;
+			if (!/^(?:Fill|Line)Gradient$/.test(section.name) || !shown || section.deleted) continue;
 			const source = root.sections.get(key);
 			if (!source || source.deleted) continue;
 			let rows = section.rows;
 			for (const [index, row] of section.rows) {
-				const saved = source.rows.get(index);
+				const saved = source.rows.get(index) ?? opaqueStop(row.cells);
 				if (row.deleted || !saved || saved.deleted) continue;
 				const names = ['GradientStopColorTrans', 'GradientStopPosition'];
 				if (colorRoot) names.push('GradientStopColor');

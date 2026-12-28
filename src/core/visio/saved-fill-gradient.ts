@@ -81,9 +81,8 @@ export function savedShapeGradient(
 		!Number.isInteger(direction) ||
 		direction < 0 ||
 		direction > 13 ||
-		(paint === 'Line' && direction !== 0) ||
 		![0, 1].includes(turns) ||
-		(turn && (direction >= 8 || !back)) ||
+		(turn && !back) ||
 		number(cells, 'UseGroupGradient', NaN) !== 0
 	)
 		return reject();
@@ -111,36 +110,52 @@ export function savedShapeGradient(
 		if (!color) return reject();
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
+	const bounds = [area.x, area.y, width, height] as const;
+	const spanned = <T extends VisioFillGradient>(gradient: T | undefined): T | undefined =>
+		gradient && { ...gradient, bounds, ...(beside && { inside: true }) };
 	const shaped: VisioFillGradient | undefined =
-		direction === 13
-			? pathFillGradient(geometry, width, height, stops)
-			: direction >= 8
-				? regionFillGradient(direction, stops)
-				: direction !== 0
-					? radialFillGradient(direction, stops, [width, height])
-					: {
-							type: 'linear',
-							...((orthogonal && width > 0 && height > 0) || paint === 'Fill'
-								? linearGradientEndpoints(
-										width,
-										height,
-										orthogonal ? (quarter % 4) * 90 * 60_000 : (wrapped * 180 * 60_000) / Math.PI,
-									)
-								: {
-										start: [0, 1] as const,
-										end: [1, 1] as const,
-										boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
-										bounds: [area.x, area.y, width, height] as const,
-									}),
-							// Without the width, a gradient across a straight line would have no length.
-							...(beside &&
-								Math.abs(Math.cos(wrapped)) * width + Math.abs(Math.sin(wrapped)) * height >
-									1e-9 && {
-									inside: true,
-								}),
-							stops,
-						};
+		paint === 'Line' && direction !== 0
+			? // Along a line, the path gradient is the round one.
+				direction >= 8 && direction !== 13
+				? spanned(regionFillGradient(direction, stops))
+				: spanned(radialFillGradient(direction === 13 ? 3 : direction, stops))
+			: turn && back && direction >= 8 && direction !== 13
+				? { ...regionFillGradient(direction, stops)!, bounds, turn: back }
+				: direction === 13
+					? pathFillGradient(geometry, width, height, stops)
+					: direction >= 8
+						? regionFillGradient(direction, stops)
+						: direction !== 0
+							? radialFillGradient(direction, stops, [width, height])
+							: {
+									type: 'linear',
+									...((orthogonal && width > 0 && height > 0) || paint === 'Fill'
+										? linearGradientEndpoints(
+												width,
+												height,
+												orthogonal
+													? (quarter % 4) * 90 * 60_000
+													: (wrapped * 180 * 60_000) / Math.PI,
+											)
+										: {
+												start: [0, 1] as const,
+												end: [1, 1] as const,
+												boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
+												bounds,
+											}),
+									...(beside && { inside: true }),
+									stops,
+								};
 	if (!shaped) return reject();
+	if (
+		beside &&
+		direction === 0 &&
+		Math.abs(Math.cos(wrapped)) * width + Math.abs(Math.sin(wrapped)) * height <= 1e-9
+	) {
+		// Without the width, a gradient across a straight line has no length: Visio paints its first stop.
+		delete shaped.inside;
+		shaped.stops = stops.map((stop) => ({ ...stops[0]!, offset: stop.offset }));
+	}
 	const gradient = placeGradient(shaped, area, back);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;
@@ -152,13 +167,25 @@ function turnOf([a, b, c, d]: VisioMatrix): VisioMatrix | undefined {
 	return same ? undefined : [a, b, c, d, 0, 0];
 }
 
+const hasSection = (sheet: Sheet | undefined, name: string) =>
+	[...(sheet?.sections.values() ?? [])].some((section) => section.name === name);
+
 /**
- * The only stop of a fill gradient where no theme gives the others: Visio 16 fills the shape with
- * its color. A gradient whose other stops are deleted has nothing to blend and paints nothing.
+ * The only stop of a gradient where no theme gives the others: Visio 16 paints with its color. A
+ * gradient whose other stops are deleted has nothing to blend and paints nothing (`none`), and one
+ * without any leaves out the fill and the line both (`nothing`).
  */
-export function onlyFillStop(sheet: Sheet): Cells | 'none' | undefined {
-	if (number(sheet.cells, 'FillGradientEnabled', 0) !== 1) return undefined;
-	const rows = sectionRows(sheet, 'FillGradient');
+export function onlyStop(
+	sheet: Sheet,
+	paint: 'Fill' | 'Line',
+	/** The root style, whose stop every shape has that does not delete it. */
+	root: Sheet | undefined,
+): Cells | 'none' | 'nothing' | undefined {
+	if (number(sheet.cells, `${paint}GradientEnabled`, 0) !== 1) return undefined;
+	const name = `${paint}Gradient`;
+	const rows = sectionRows(sheet, name);
+	if (!rows.length)
+		return hasSection(sheet, name) && hasSection(root, name) ? 'nothing' : undefined;
 	const saved = rows.filter((row) => row.cells.get('GradientStopColor')?.value !== 'Themed');
 	if (saved.length !== 1) return undefined;
 	return rows.length === 1 ? 'none' : saved[0]!.cells;

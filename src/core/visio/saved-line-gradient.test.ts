@@ -72,16 +72,13 @@ it('parses independent saved fill and line gradients through the shared parser',
 	expect(parsed.diagnostics.some((item) => item.code === 'unsupported-gradient')).toBe(false);
 });
 
-it.each([1, 8, 13])(
-	'reports unsupported line direction %i without using fill geometry',
-	async (direction) => {
-		const parsed = await parseVsdx(await source(cell('LineGradientDir', direction)));
-		expect(parsed.pages[0]!.shapes[0]!.style.lineGradient).toBeUndefined();
-		expect(parsed.diagnostics.some((item) => item.code === 'unsupported-saved-line-gradient')).toBe(
-			true,
-		);
-	},
-);
+it.each([-1, 14, 1.5])('reports unsupported line direction %s', async (direction) => {
+	const parsed = await parseVsdx(await source(cell('LineGradientDir', direction)));
+	expect(parsed.pages[0]!.shapes[0]!.style.lineGradient).toBeUndefined();
+	expect(parsed.diagnostics.some((item) => item.code === 'unsupported-saved-line-gradient')).toBe(
+		true,
+	);
+});
 
 it('disables line gradient paint when the line is hidden', async () => {
 	const parsed = await parseVsdx(await source(cell('LinePattern', 0)));

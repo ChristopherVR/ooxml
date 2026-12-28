@@ -200,3 +200,25 @@ it('maps keys like Visio and ignores chords', () => {
 	expect(mapPresentationKey({ key: 'Enter' }, buffer)).toEqual({ type: 'none' });
 	expect(mapPresentationKey({ key: 'Escape' }, buffer)).toEqual({ type: 'exit' });
 });
+
+it('keeps lines a pixel wide at the size the page is shown in', async () => {
+	const { controller, presentation } = await setup();
+	const box = vi
+		.spyOn(SVGElement.prototype, 'getBoundingClientRect')
+		.mockReturnValue(new DOMRect(0, 0, 420, 300));
+	cleanups.push(() => box.mockRestore());
+	presentation.start();
+	const svg = presentation.overlay.querySelector('svg')!;
+	const inch = 420 / presentationPages(controller.state.document)[0]!.width;
+	const { ratio, numbers } = pixelOf(svg);
+	expect(ratio).toContain('--pptx-dpr');
+	expect(numbers[1]).toBeCloseTo(inch);
+	// Its lines ask for that pixel.
+	expect(svg.innerHTML).toContain('var(--vv-hairline');
+});
+
+/** What a drawing was told about the pixels of the screen. */
+function pixelOf(svg: SVGSVGElement) {
+	const ratio = svg.style.getPropertyValue('--vv-hairline');
+	return { ratio, numbers: ratio.match(/[\d.]+/g)?.map(Number) ?? [] };
+}

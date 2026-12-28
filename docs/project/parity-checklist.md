@@ -2297,23 +2297,17 @@ installed Visio 16 build is used to check that saved files open without repair.
       a line, fill or text cell which a stencil shape has from a style of its own.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
-      (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
-      casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
-      of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
-      inner shadows are left out. A line gradient that is on without stops of its own is drawn in the line color, where
-      Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
-      a PDF, a blurred member shadow inside a group's shadow has a hard edge, and the blurred shadow of
-      a hatch is even.
+      (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). The
+      inner shadow of a theme (`innerShdw`) is not read. A PDF made where there is no canvas leaves out
+      inner shadows and the shadows of pictures.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
-      behaviour). A rectangular gradient that stays upright in a turned shape
-      (`FillGradientDir` 8 to 12 with `RotateGradientWithShape` 0) and a
-      theme line gradient with a direction are not drawn as gradients. Beside a fill gradient that
-      stays upright (`RotateGradientWithShape` 0), Visio shifts and wraps the colors of a line
-      gradient, and here it turns with the shape. Beside any fill gradient, a line gradient that runs
-      across a straight line has the color of its first stop in Visio and the whole blend here.
-      A line thinner than a pixel is
-      drawn paler than Visio's export draws it. The Format Shape pane reads the theme of a group
+      behaviour). A line gradient with a direction is recorded from cells of the shape
+      (`gradient-kinds-native.md`), not yet from a theme that has one. Beside a fill gradient that
+      stays upright (`RotateGradientWithShape` 0), Visio repeats the colors of a line gradient from the
+      corner of the page (`line-gradient-ends-native.md`), and here it turns with the shape. Beside any
+      fill gradient, a line with arrowheads spans its colors over the part that is left between them in Visio, and
+      over the whole outline here (`line-gradient-arrows-native.md`). The Format Shape pane reads the theme of a group
       member from the page, not from its group. Visio paints its own
       themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a
       shape sets over such a theme is a guess (`approximate-theme-background`), and a drawing whose
@@ -2359,14 +2353,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       the kept SVG when it saves. Only an EMF of classic vector records can be inserted; a WMF, an EMF+
       or an EMF with text or bitmaps cannot, though a saved one is drawn.
 
-- [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
-      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): two arrowheads that overlap on
-      a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
-      stray move-to row before the line points the other way than in Visio; a line without extent
-      leaves a dot. A section
-      that holds a line and a closed outline gets one pair of arrowheads where Visio puts a pair on
-      each; a line whose last row repeats its end point is not cut back under its arrowhead; and the
-      glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
+- [ ] **P3** Lines that still differ from Visio 16 (`line-outlines-native.md`): where a compound line (double,
+      thick and thin, triple) folds sharper than 60 degrees, its strands cross in Visio and stop at each other
+      here; an arrowhead on an arc about as short as itself is up to six degrees off; the compound type of a
+      line in a theme is not read; and the dashes of a closed outline with a line gradient are joined at its first corner,
+      where Visio leaves a notch. Arrowheads follow Visio's SVG export; its PNG export has a disc in place of the ring
+      of 35 to 38, other sizes for 8, 23 and 42, and cuts a line of several segments back at its end
+      (`line-gradient-arrows-native.md`). The arrowheads of a closed outline without a fill have the plain color of
+      a line with a gradient, which was not measured.
 
 - [ ] **P2** Glows and reflections of groups that still differ from Visio 16
       (`group-effects-native.md` has the recorded behaviour). On the page and in its PNG export, not in
@@ -2514,23 +2508,14 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** The color of a layer cannot be changed. Shapes are painted in it
       (`src/core/visio/__fixtures__/layer-paint-native.md`).
 
-- [ ] **P3** The shadow of a half transparent shape is even here; Visio 16 casts the fill and the line
-      one over the other, so that it is darker where they overlap. The reflection of such a shape is as
-      strong as that of an opaque one here and paler in Visio, which also reflects the text. A classic
-      gradient (fill patterns 25 to 40) follows Visio's SVG export, while its PNG export reaches the
-      background color sooner (`layer-paint-native.md`).
-
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P3** Lines of 1 to 1.5 pixels are drawn as wide as they are, where Visio 16 draws them one
-      pixel wide (`metafile-lines-native.md`), in shapes and in metafile pictures. Presentation mode
-      and stencil icons have no least width of a line yet. A metafile pen of width 0 grows with an
-      enlarged picture, because the converter writes it as wide as a pen of width 1; in Visio it
-      stays one pixel. The least width on screen is one CSS pixel, so on a high-density screen thin
-      lines are two or more of its pixels wide. A dashed line of a tenth of a point or so is drawn
-      thin and pale, where Visio draws it nearly solid.
+- [ ] **P3** A pen of width 0 in a metafile picture grows when the picture is enlarged, because the converter
+      writes it as wide as a pen of width 1; in Visio it stays one pixel (`metafile-lines-native.md`). A thick
+      pen of a picture stretched unevenly keeps two widths, where Visio draws one pixel while the narrower is
+      under one and a half.
 
 - [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more

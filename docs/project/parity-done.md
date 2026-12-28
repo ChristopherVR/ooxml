@@ -6373,6 +6373,56 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/fill-gaps-native.test.ts`, `src/ui/src/visio/fill-under-lines-native.test.ts`,
       `src/ui/src/visio/hole-effects-native.test.ts`; `src/core/visio/extrusion-walls.test.ts`.
 
+- [x] **P2** The shadows of Visio shapes, all kinds of them. Scaled, oblique and inner shadows, those of the
+      page included, and what casts one: text where the fill pattern is 0, what is opaque in a picture,
+      arrowheads, fill and line one over the other, and all that a group draws. A blur is as wide as in Visio
+      (its deviation is a third of the cell; it was half). The same in SVG and PDF, where the browser
+      paints blurred hatches, blurred text, pictures and inner shadows. Evidence:
+      `src/ui/src/visio/shadow-kinds-native.test.ts` with `shadow-kinds-native.vsdx`, recorded from Visio 16 by
+      `record-visio-shadow-kinds.ps1` (the boxes of ten shadows within 0.05 inch); `src/core/visio/shadow.test.ts`,
+      `src/core/visio/ui/effect-boxes.test.ts`.
+
+- [x] **P2** Visio line gradients of every direction (`LineGradientDir` 1 to 13), over the outline and the
+      width of the line, or cut off at the outline beside a fill gradient; rectangular fill gradients that
+      stay upright in a turned shape; and gradients short of stops in a drawing without a theme: white
+      without stops of its own, no line with one, neither fill nor line with none. The same in SVG and as
+      vectors in PDF. Beside a fill gradient the colors go on as their mirror image outside the outline.
+      Evidence: `src/core/visio/gradient-kinds-native.test.ts` (the colors of 27 gradients
+      within 16 of 255) with `gradient-kinds-native.vsdx`, recorded from Visio 16 by
+      `record-visio-gradient-kinds.ps1`; `src/ui/src/visio/gradient-kinds-native.test.ts` (SVG and PDF).
+
+- [x] **P2** Compound lines of Visio shapes (`CompoundType` 1 to 4: double, thick and thin, thin and thick, triple),
+      with clear gaps, round ends that are not split, dashes and arrowheads; the start of the dashes of a closed outline;
+      and mitred corners with flat and extended line ends. The same on the page, in SVG and as vectors in PDF. Evidence:
+      `src/core/visio/ui/line-outlines-native.test.ts`, `src/ui/src/visio/line-outlines-native.test.ts` and
+      `e2e/visio/line-outlines-native.spec.ts` with `line-outlines-native.vsdx`, recorded from Visio 16 by
+      `record-visio-line-outlines.ps1` (76 cases, 48 by 48 samples each: none differs in more than 3).
+
+- [x] **P2** Arrowheads of unusual Visio outlines: two that overlap on a short arc, stray move-to rows before and after a line,
+      rows that repeat the end point, and lines without extent, which paint nothing. A section with a line and
+      a closed outline has one pair of arrowheads in Visio too; the checklist said two. The glow of a filled shape with a
+      dashed outline follows the dashes. Evidence: the page `arrows` of the same recording; `src/core/visio/arrow-path.test.ts`.
+
+- [x] **P3** Thin lines of Visio drawings: a solid line under one and a half pixels is one pixel wide, a pixel of the screen and
+      not of CSS, also in presentation mode and in the pictures of masters; very fine dashed lines are drawn as dark as in Visio.
+      Evidence: `src/core/visio/ui/thin-lines-native.test.ts` with `thin-lines-native.vsdx`, recorded from Visio 16 by
+      `record-visio-thin-lines.ps1`; `src/ui/src/visio/viewer-presentation.test.ts`, `shapes-document.test.ts`.
+
+- [x] **P3** The classic gradients of Visio (fill patterns 25 to 40) have the colors of Visio's page and PDF, no longer those of its
+      SVG export, and the reflections of see-through shapes and of text, which were right already, are held to a
+      recording. Evidence: `src/core/visio/gradient-area-native.test.ts` and `e2e/visio/half-transparent-native.spec.ts`
+      (45 cases within 10 of 255) with `half-transparent-native.vsdx`, recorded by `record-visio-half-transparent.ps1`.
+
+- [x] **P2** The area of a Visio line gradient: the whole width of the line around the outline with flat and extended ends, half of
+      it with round ones; one color across a straight line beside a fill gradient; and stops saved without a transparency.
+      Evidence: `src/core/visio/line-gradient-ends-native.test.ts` with `line-gradient-ends-native.vsdx`, recorded from Visio 16
+      by `record-visio-line-gradient-ends.ps1` (40 cases within 16 of 255).
+
+- [x] **P2** The arrowheads of a Visio line with a gradient are painted with it, over an area that reaches as far as they do; the
+      same in SVG, in PDF and in shadows. Evidence: `src/core/visio/line-gradient-arrows-native.test.ts` (56 cases within
+      5 of 255) with `line-gradient-arrows-native.vsdx`, recorded from Visio 16 by
+      `record-visio-line-gradient-arrows.ps1`; `src/ui/src/visio/line-gradient-arrows-native.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

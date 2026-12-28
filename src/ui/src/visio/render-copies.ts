@@ -31,7 +31,7 @@ import {
 	scale,
 	setAttributes,
 } from './render-effects';
-import type { ShadowContext } from './render-shadow';
+import type { ShadowContext } from './render-shadow-parts';
 import { note, repeat, Silhouette } from './render-silhouette';
 import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
 
@@ -180,7 +180,7 @@ export function renderReflection(
 		}
 		return mirror;
 	};
-	context.drawn.get(shape)!.mirror = { draw, area: cost };
+	context.drawn.get(shape)!.mirror = { draw, area: cost, box: band };
 	const drawn = gather(nodes);
 	drawn.before(draw(drawn));
 }

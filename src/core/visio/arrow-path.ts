@@ -31,10 +31,15 @@ type Xy = readonly [number, number];
  * - A closed outline (an ellipse or a rounded rectangle without a fill) has both ends where it
  *   starts. It is not cut, and the glyph tips meet there.
  * - A move-to before the first or after the last drawn row moves that end's glyph to its point. The
- *   line is then not cut on that side. One that repeats the end point changes nothing.
+ *   line is then not cut on that side. One that repeats the end point changes nothing. A last part
+ *   without extent is such a move-to.
+ * - Rows that repeat the end point are passed over.
+ * - Where the setbacks of a curve overlap, the line stays whole, with both glyphs on the chords they
+ *   would have alone.
  *
  * Returns `undefined` when the path is malformed or has several closed parts, and when the setbacks
- * overlap: Visio then keeps the line whole, with the tips of its full-size glyphs on the ends.
+ * of a straight line overlap: Visio then keeps the line whole, with the tips of its full-size glyphs
+ * on the ends.
  */
 export function layoutVisioArrowPath(
 	source: string,
@@ -63,8 +68,8 @@ export function layoutVisioArrowPath(
 		ends,
 	);
 	if (!layout) return undefined;
-	const move = (to: Xy | undefined) => (to ? [`M ${pair(to)}`] : []);
-	const path = [...move(line.before), layout.path, ...move(line.after)].join(' ');
+	const moves = (points: readonly Xy[] = []) => points.map((to) => `M ${pair(to)}`);
+	const path = [...moves(line.before), layout.path, ...moves(line.after).reverse()].join(' ');
 	return { ...layout, path };
 }
 
@@ -77,13 +82,21 @@ export function layoutVisioArrowPath(
 export function visioDrawsArrowheads(geometry: Pick<VisioGeometry, 'path' | 'fill'>): boolean {
 	if (geometry.fill) return false;
 	const pieces = drawnLine(geometry.path)?.pieces;
-	return !pieces || pieces.some((piece) => piece.controls || openPathChord(piece) > 0);
+	if (!pieces) return /[LHVCSQTAZ]/i.test(geometry.path);
+	return pieces.some((piece) => piece.controls || openPathChord(piece) > 0);
+}
+
+/** Whether a stray move-to carries the glyph of this end, away from the line that is drawn. */
+export function visioArrowApart(path: string, side: 'start' | 'end'): boolean {
+	const line = drawnLine(path);
+	return !!line && !line.closed && !!(side === 'start' ? line.before : line.after);
 }
 
 /**
  * Where a marker of `layoutVisioArrowPath` lands, as a matrix for its glyph: the glyph's tip lies
  * `setback` beyond the path's end, along the direction the path has there. A stray move-to outside
- * the drawn rows carries the marker, turned as SVG turns it: away from the nearest drawn end.
+ * the drawn rows carries the marker, turned away from the point next to it: a drawn end, or another
+ * stray move-to.
  * Undefined for a closed outline, which has no ends.
  */
 export function visioArrowPlacement(
@@ -99,9 +112,9 @@ export function visioArrowPlacement(
 	const points = [piece.from, ...(piece.controls ?? []), piece.to];
 	if (side === 'end') points.reverse();
 	const stray = side === 'start' ? line.before : line.after;
-	if (stray) points.unshift(stray);
-	const tip = points[0]!;
-	const next = points.find((point) => !same(point, tip));
+	const outward = stray ? [...stray, ...points] : points;
+	const tip = outward[0]!;
+	const next = outward.find((point) => !same(point, tip));
 	if (!next) return undefined;
 	const length = Math.hypot(tip[0] - next[0], tip[1] - next[1]);
 	const x = (tip[0] - next[0]) / length,
@@ -110,18 +123,41 @@ export function visioArrowPlacement(
 }
 
 interface DrawnLine {
+	readonly source: string;
 	path: string;
 	pieces: OpenPathPiece[];
 	closed: boolean;
-	/** Points moved to outside the drawn rows, when they do not repeat the end point. */
-	before?: Xy;
-	after?: Xy;
+	/** Points moved to outside the drawn rows, the outermost first, when that is not the end point. */
+	before?: readonly Xy[];
+	after?: readonly Xy[];
 }
+
+/** The line read last: drawing one asks for it several times in a row. Not kept once that is done. */
+let latest: WeakRef<DrawnLine> | undefined;
 
 /** The drawn rows of a path as one open line, without the move-to commands around them. */
 function drawnLine(source: string): DrawnLine | undefined {
-	const commands = source.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? [];
+	const known = latest?.deref();
+	if (known?.source === source) return known;
+	const line = readLine(source);
+	if (line) latest = new WeakRef(line);
+	return line;
+}
+
+function readLine(source: string): DrawnLine | undefined {
+	const rows = source.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? [];
 	const isMove = (command: string | undefined) => command?.trimStart().startsWith('M') === true;
+	const repeats = (row: string, before: string) => {
+		if (!/^\s*[ML]/.test(before) || !/^\s*L/.test(row)) return false;
+		const [a, b] = [moveTarget(before), moveTarget(row)];
+		return !!a && !!b && same(a, b);
+	};
+	// Rows that repeat the end point have no direction for an arrowhead.
+	let begin = 1,
+		end = rows.length;
+	while (end - begin > 1 && repeats(rows[begin]!, rows[0]!)) begin++;
+	while (end - begin > 1 && repeats(rows[end - 1]!, rows[end - 2]!)) end--;
+	const commands = begin > 1 ? [rows[0]!, ...rows.slice(begin, end)] : rows.slice(0, end);
 	let from = 0,
 		to = commands.length;
 	while (isMove(commands[from]) && isMove(commands[from + 1])) from++;
@@ -141,12 +177,18 @@ function drawnLine(source: string): DrawnLine | undefined {
 		pieces = openPathPieces(path)!;
 	}
 	const last = pieces[pieces.length - 1]!.to;
-	const line: DrawnLine = { path, pieces, closed };
-	const before = from > 0 ? moveTarget(commands[0]!) : undefined;
-	const after = to < commands.length ? moveTarget(commands[commands.length - 1]!) : undefined;
-	if (before && !same(before, first)) line.before = before;
-	if (after && !same(after, last)) line.after = after;
+	const line: DrawnLine = { source, path, pieces, closed };
+	const before = strays(commands.slice(0, from)),
+		after = strays(commands.slice(to).reverse());
+	if (before && !same(before[0]!, first)) line.before = before;
+	if (after && !same(after[0]!, last)) line.after = after;
 	return line;
+}
+
+/** The points of move-to commands; nothing when one is malformed. */
+function strays(moves: readonly string[]): Xy[] | undefined {
+	const points = moves.map(moveTarget);
+	return points.length && points.every((point) => !!point) ? points : undefined;
 }
 
 const same = (a: Xy, b: Xy) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-9;
@@ -186,8 +228,16 @@ function layoutLine(
 		endCut &&
 		(startCut.at.piece > endCut.at.piece ||
 			(startCut.at.piece === endCut.at.piece && startCut.at.t >= endCut.at.t))
-	)
-		return undefined;
+	) {
+		// The path runs from each glyph to the end it points at before it follows the line.
+		const back = (cut: Cut) => [cut.anchor, cut.at.point].map(pair);
+		const tail = back(endCut).reverse();
+		return {
+			path: `M ${[...back(startCut), pair(first.from)].join(' L ')} ${path.replace(FIRST_MOVE, '')} L ${tail.join(' L ')}`,
+			startSetback: startCut.setback,
+			endSetback: endCut.setback,
+		};
+	}
 	// Commands the cuts do not touch are copied unchanged (a line jump's arc stays an arc).
 	let data = openPathTrimmed(path, pieces, startCut?.at, endCut?.at);
 	if (startCut) {
@@ -202,6 +252,9 @@ function layoutLine(
 		endSetback: endCut ? endCut.setback : 0,
 	};
 }
+
+/** The move-to that opens the data of a path. */
+const FIRST_MOVE = /^\s*M[^A-Za-z]*/;
 
 interface Cut {
 	at: OpenPathLocation;

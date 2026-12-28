@@ -412,7 +412,9 @@ Für eine Seite, die als Bild gezeichnet wird, gibt `hairline` die Breite eines 
 ist dann dünner, wie in den PNG-Dateien von Visio. Ohne diese Angabe behalten Linien ihre gespeicherte Breite.
 Zulässig ist eine Zahl von 1e-6 bis zur längeren Seite der Seite, alles andere löst einen Fehler aus. `renderPage`
 nimmt `zoomed: true` von einem Host an, der die CSS-Eigenschaft `--vv-hairline` am SVG auf der Breite eines
-Bildschirmpixels in Zoll hält; dünne Linien bleiben dann bei jedem Zoom einen Pixel breit.
+Bildschirmpixels in Zoll hält; dünne Linien bleiben dann bei jedem Zoom einen Pixel breit: Eine Linie unter
+eineinhalb Pixeln wird einen Pixel breit. Optional ist `--vv-pixel` dieser Pixel als CSS-Länge, für Bildschirme mit mehr
+als einem Pixel je CSS-Pixel; ohne die Angabe gilt ein CSS-Pixel.
 
 Die UTF-8-Obergrenze beträgt 16 MiB; Aufrufer können sie senken. Konservative
 Vorabprüfungen können Inhalte ablehnen, deren spätere Serialisierung kleiner

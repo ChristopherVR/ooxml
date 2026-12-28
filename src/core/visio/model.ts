@@ -79,6 +79,10 @@ export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];
 	/** Native opaque two-stop interpolation; source stops remain unchanged. */
 	interpolation?: 'sigma-gamma22';
+	/** What a line gradient spans without the line's width, or a turned rectangular one, in inches. */
+	bounds?: readonly [x: number, y: number, width: number, height: number];
+	/** A line gradient that spans the outline alone, and goes back through its colors past that. */
+	inside?: boolean;
 }
 export interface VisioLinearGradient extends VisioGradientPaint {
 	type: 'linear';
@@ -87,10 +91,6 @@ export interface VisioLinearGradient extends VisioGradientPaint {
 	end: readonly [number, number];
 	/** Rotation in local y-up degrees around the normalized bounding-box center. */
 	boundingBoxAngle?: number;
-	/** With boundingBoxAngle: what a line gradient spans without the line's width, in local inches. */
-	bounds?: readonly [x: number, y: number, width: number, height: number];
-	/** A line gradient that spans the outline alone, not the width of the line around it. */
-	inside?: boolean;
 }
 export interface VisioRadialGradient extends VisioGradientPaint {
 	type: 'radial';
@@ -115,6 +115,8 @@ export interface VisioRegionGradient extends VisioGradientPaint {
 	/** Shape uses normalized y-up endpoints shared by every triangle; absent uses triangle bounds. */
 	coordinateSpace?: 'shape';
 	regions: VisioGradientRegion[];
+	/** How the bounds are turned in the shape, for one that is upright on the page. */
+	turn?: VisioMatrix;
 }
 export type VisioFillGradient = VisioLinearGradient | VisioRadialGradient | VisioRegionGradient;
 export interface VisioFillPattern extends VisioImage {
@@ -123,13 +125,19 @@ export interface VisioFillPattern extends VisioImage {
 	height: number;
 	bytes: Uint8Array;
 }
-/** A simple outer shape shadow. Offsets are page inches with Y up; blur is a radius in inches. */
+/** A shape shadow. Offsets are page inches with Y up; blur is a radius in inches. */
 export interface VisioShadow {
 	color: string;
 	opacity: number;
 	offsetX: number;
 	offsetY: number;
 	blur: number;
+	/** The size of the shadow, from 0 to 2, where it is not that of the shape; of a slanted one its height. */
+	scale?: number;
+	/** A shadow that is slanted by this angle, in radians to the right, about its lowest point. */
+	oblique?: number;
+	/** Painted on the shape, where a moved and blurred copy of it leaves it uncovered. */
+	inner?: true;
 	/** Set on a group whose shadow is that of all it draws, its members and their shadows. */
 	group?: true;
 }
@@ -164,6 +172,8 @@ export interface VisioStyle {
 	lineWidth: number;
 	/** Normalized SVG-compatible cap; absent means the effective cap is unresolved. */
 	lineCap?: 'round' | 'butt' | 'square';
+	/** CompoundType: 1 double, 2 thick and thin, 3 thin and thick, 4 triple; absent for a plain line. */
+	lineCompound?: number;
 	/** Effective ShapeSheet line pattern; 0 is no line, 1 is solid (also invalid-cache fallback). */
 	linePattern: number;
 	/** Alternating dash/gap lengths in stroke-width multiples, not inches.

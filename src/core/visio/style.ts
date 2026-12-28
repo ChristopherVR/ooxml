@@ -6,14 +6,14 @@ import {
 	visioGradientArea,
 } from './gradient-area';
 import { visioPageGeometryScale } from './page-scale';
-import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
+import { onlyStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
 import { clampUnitInterval } from '../color/color-primitives';
 import { themeEffects } from './theme-effects';
 import { themeFontFamily } from './theme-font';
 import { reportThemeEffects } from './theme-line';
-import { lineCap } from './line-style';
+import { lineCap, lineCompound } from './line-style';
 import { linePattern } from './line-pattern';
 import { sourcePaint } from './source-paint';
 import { shapeShadow } from './shadow';
@@ -113,16 +113,22 @@ export function shapeStyle(
 		pattern = number(cells, 'FillPattern', 1, report);
 	// Visio paints a fill gradient that is on over any fill pattern, 0 (no fill) included. A line
 	// gradient needs a line: LinePattern 0 draws nothing.
-	const savedGradient = savedShapeGradient(
-		sheet,
-		width,
-		height,
-		(stops) => color(stops, 'GradientStopColor', '', resources, report),
-		report,
-		geometry,
-		'Fill',
-		toPage,
-	);
+	const stop = (paint: 'Fill' | 'Line') =>
+		rootThemeSelected(cells, resources) ? onlyStop(sheet, paint, resources.rootSheet) : undefined;
+	const fillStop = stop('Fill'),
+		lineStop = stop('Line');
+	const saved = (paint: 'Fill' | 'Line', turned?: VisioMatrix) =>
+		savedShapeGradient(
+			sheet,
+			width,
+			height,
+			(stops) => color(stops, 'GradientStopColor', '', resources, report),
+			report,
+			geometry,
+			paint,
+			turned,
+		);
+	const savedGradient = fillStop ? undefined : saved('Fill', toPage);
 	// The classic gradients are the fill patterns 25 to 40. They span the sections without a fill too;
 	// only the rectangular ones, which are drawn in the bounds of the fill, do not.
 	const area =
@@ -149,29 +155,17 @@ export function shapeStyle(
 				? ellipticalGradient(placeGradient(legacyGradient, area), area)
 				: legacyGradient),
 	);
-	const onlyStop =
-		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
+	const lineGradient =
+		number(cells, 'LinePattern', 1) !== 0 && !lineStop ? fitting(saved('Line')) : undefined;
+	const nothing = fillStop === 'nothing' || lineStop === 'nothing';
 	const unfilled =
-		onlyStop === 'none' ||
+		nothing ||
+		fillStop === 'none' ||
 		(pattern === 0 && !fillGradient && number(cells, 'FillGradientEnabled', 0) !== 1);
 	const fillPattern =
-		fillGradient || onlyStop
+		fillGradient || fillStop
 			? undefined
 			: cachedFillPattern(cells, (name) => color(cells, name, '', resources, report));
-	const lineGradient =
-		number(cells, 'LinePattern', 1) !== 0
-			? fitting(
-					savedShapeGradient(
-						sheet,
-						width,
-						height,
-						(stops) => color(stops, 'GradientStopColor', '', resources, report),
-						report,
-						geometry,
-						'Line',
-					),
-				)
-			: undefined;
 	if (fillGradient || lineGradient)
 		report(
 			'unverified-gradient-raster',
@@ -189,8 +183,8 @@ export function shapeStyle(
 			'Native pixel equality for oblique hatch fills is not established.',
 		);
 	if (
-		(!fillGradient && number(cells, 'FillGradientEnabled', 0, report)) ||
-		(!lineGradient && number(cells, 'LineGradientEnabled', 0, report))
+		(!fillGradient && !fillStop && number(cells, 'FillGradientEnabled', 0, report)) ||
+		(!lineGradient && !lineStop && number(cells, 'LineGradientEnabled', 0, report))
 	)
 		report(
 			'unsupported-gradient',
@@ -242,24 +236,28 @@ export function shapeStyle(
 	const cap = lineCap(cells, report);
 	// The geometry reader reports a bad value; here it is only shown to the user.
 	const rounding = number(cells, 'Rounding', 0, () => {});
+	const stopColor = (only: typeof fillStop) =>
+		typeof only === 'object'
+			? color(only, 'GradientStopColor', '#ffffff', resources, report)
+			: undefined;
 	return {
 		fill: unfilled
 			? 'none'
-			: onlyStop
-				? color(onlyStop, 'GradientStopColor', '#ffffff', resources, report)
-				: color(cells, 'FillForegnd', '#ffffff', resources, report),
+			: (stopColor(fillStop) ?? color(cells, 'FillForegnd', '#ffffff', resources, report)),
 		...(fillGradient ? { fillGradient } : {}),
 		...(fillPattern ? { fillPattern } : {}),
 		...sourcePaint(cells, (name, fallback) => color(cells, name, fallback, resources, () => {})),
-		lineColor: color(cells, 'LineColor', '#000000', resources, report),
+		lineColor: stopColor(lineStop) ?? color(cells, 'LineColor', '#000000', resources, report),
 		...(lineGradient ? { lineGradient } : {}),
 		lineWidth: Math.max(0, number(cells, 'LineWeight', 0.01, report)),
 		...(cap === undefined ? {} : { lineCap: cap }),
+		...lineCompound(cells),
 		...linePattern(cells, report, cap),
+		...((nothing || lineStop === 'none') && { linePattern: 0 }),
 		// The stops of a gradient carry their own transparency: Visio ignores FillForegndTrans.
 		fillOpacity:
 			fillGradient || fillPattern ? 1 : opacity(number(cells, 'FillForegndTrans', 0, report)),
-		lineOpacity: lineGradient ? 1 : opacity(number(cells, 'LineColorTrans', 0, report)),
+		lineOpacity: lineGradient || lineStop ? 1 : opacity(number(cells, 'LineColorTrans', 0, report)),
 		startArrow: number(cells, 'BeginArrow', 0, report),
 		endArrow: number(cells, 'EndArrow', 0, report),
 		startArrowSize: number(cells, 'BeginArrowSize', 2, report),

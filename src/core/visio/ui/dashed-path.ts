@@ -18,8 +18,8 @@ export function dashedPath(d: string, dash: readonly number[], phase = 0): strin
  * A line for a PDF writer that blurs whole lines with flat ends: the dashes are cut out and every end
  * gets a dot.
  */
-export function dottedEnds(d: string, dash?: readonly number[]): string {
-	return ((dash && dashedPath(d, dash)) || d).replace(/M[^MZ]*(?=M|$)/g, (part) => {
+export function dottedEnds(d: string, dash?: readonly number[], phase = 0): string {
+	return ((dash && dashedPath(d, dash, phase)) || d).replace(/M[^MZ]*(?=M|$)/g, (part) => {
 		const values = part.match(/-?[\d.]+(?:e[-+]?\d+)?/gi) ?? [];
 		return `${part} M ${values.slice(0, 2).join(' ')} Z M ${values.slice(-2).join(' ')} Z `;
 	});

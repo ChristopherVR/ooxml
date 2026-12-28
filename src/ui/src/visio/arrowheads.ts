@@ -2,8 +2,11 @@ import {
 	visioOpenArrowPath,
 	visioFilledArrow,
 	layoutVisioArrowPath,
+	visioArrowApart,
+	visioArrowPlacement,
 	type VisioFilledArrow,
 	type VisioGeometryEnd,
+	type VisioMatrix,
 	type VisioStyle,
 } from 'ooxml-core/visio';
 import { safeColor, svgElement, uniqueId } from './render-svg';
@@ -49,6 +52,10 @@ export function applyArrowheads(
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
 	/** The core has drawn the custom patterns of this path, its line ends (254) included. */
 	patterned = false,
+	/** Takes the glyphs that a stray move-to carries: a marker gets no direction from one. */
+	apart: SVGPathElement[] = [],
+	/** The gradient of the arrowheads, in the coordinates of the shape. A marker has others. */
+	gradient?: string,
 ): ArrowGlyph[] {
 	const sizes = { start: style.startArrowSize ?? 2, end: style.endArrowSize ?? 2 };
 	const builtIn = {
@@ -74,8 +81,17 @@ export function applyArrowheads(
 		}
 		const setback = builtIn[side] ? (layout?.[`${side}Setback`] ?? 0) : 0;
 		const arrow: ArrowGlyph = { side, path: glyph.path, filled: glyph.filled, setback };
-		path.setAttribute(`marker-${side}`, `url(#${arrowMarker(arrow, style, defs, resources)})`);
 		drawn.push(arrow);
+		const d = path.getAttribute('d') ?? '';
+		const place = (gradient || visioArrowApart(d, side)) && visioArrowPlacement(d, side, setback);
+		if (place) {
+			const alone = glyphPath(arrow, style, gradient);
+			alone.setAttribute('d', placedGlyph(arrow, place));
+			alone.setAttribute('pointer-events', 'none');
+			apart.push(alone);
+			continue;
+		}
+		path.setAttribute(`marker-${side}`, `url(#${arrowMarker(arrow, style, defs, resources)})`);
 	}
 	return drawn;
 }
@@ -105,6 +121,23 @@ function arrowMarker(
 		['overflow', 'visible'],
 	] as const)
 		marker.setAttribute(name, value);
+	marker.append(glyphPath(arrow, style));
+	defs.append(marker);
+	resources?.rememberMarker(key, marker.id);
+	return marker.id;
+}
+
+/** The path data of a glyph where it is drawn. */
+export const placedGlyph = ({ path }: ArrowGlyph, [a, b, c, d, e, f]: VisioMatrix): string =>
+	path.replace(/(-?[\d.]+(?:e-?\d+)?) (-?[\d.]+(?:e-?\d+)?)/g, (_, x, y) =>
+		[a * x + c * y + e, b * x + d * y + f].map((value) => +value.toFixed(9)).join(' '),
+	);
+
+function glyphPath(
+	arrow: ArrowGlyph,
+	style: VisioStyle,
+	color = safeColor(style.lineColor),
+): SVGPathElement {
 	const glyph = svgElement('path');
 	glyph.setAttribute('d', arrow.path);
 	if (arrow.filled) {
@@ -118,9 +151,6 @@ function arrowMarker(
 		glyph.setAttribute('stroke-linecap', 'round');
 		glyph.setAttribute('stroke-linejoin', 'round');
 	}
-	glyph.setAttribute('opacity', opacity);
-	marker.append(glyph);
-	defs.append(marker);
-	resources?.rememberMarker(key, marker.id);
-	return marker.id;
+	glyph.setAttribute('opacity', String(style.lineOpacity));
+	return glyph;
 }

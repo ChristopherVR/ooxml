@@ -55,7 +55,19 @@ describe('the boxes of what was drawn', () => {
 		const shape = square('1', 0, { style: effects });
 		const { outline, painted } = drawnBoxes(shape, IDENTITY, drawn([shape]));
 		expect(rounded(outline)).toEqual([0, 0, 1, 1]);
-		expect(rounded(painted)).toEqual([-0.25, -1.5, 2.55, 1.55]);
+		expect(rounded(painted)).toEqual([-0.25, -1.5, 2.35, 1.35]);
+	});
+	it('scale and slant a shadow about the box it is cast from, and leave an inner one inside', () => {
+		const at = (more: object) => {
+			const shadow = { color: '#000', opacity: 1, offsetX: 2, offsetY: 0, blur: 0, ...more };
+			const style = { lineWidth: 0, shadow } as unknown as VisioShape['style'];
+			const shape = square('1', 0, { style });
+			return rounded(drawnBoxes(shape, IDENTITY, drawn([shape])).painted);
+		};
+		expect(at({ scale: 2 })).toEqual([0, -0.5, 3.5, 1.5]);
+		expect(at({ oblique: Math.PI / 6 })).toEqual([0, 0, 3.5, 1]);
+		expect(at({ oblique: Math.PI, scale: 0.5 })).toEqual([0, -0.5, 3, 1]);
+		expect(at({ inner: true })).toEqual([0, 0, 1, 1]);
 	});
 	it('are measured once, and are none for what was not drawn', () => {
 		const shape = square('1', 0);

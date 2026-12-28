@@ -35,9 +35,7 @@ What it does to a shape:
 - Themed shapes behave like any other. `themedFills` has the fill Visio painted for every shape of
   `theme-paint-native.vsdx` on one red layer; the few that are not white are hatches.
 
-Still different, with or without a layer: the shadow and the reflection of a half transparent shape, reflected text,
-bevels on a line, and the steps of the classic gradients 25 to 40, which reach the background color sooner in the PNG
-export than in Visio's own SVG export.
+Still different, with or without a layer: bevels on a line.
 
 `layer-paint-native.vsdx` and `layer-paint-native.json` are written by
 `scripts/office/visio/record-visio-layer-paint.ps1` and contain no third-party content.

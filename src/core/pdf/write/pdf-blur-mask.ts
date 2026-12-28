@@ -214,6 +214,11 @@ export function drawSilhouettePicture(
 	page.restore();
 }
 
+/** The pictures of a page by what they show: shapes that repeat on it share one. */
+const painted = new WeakMap<PdfVectorPage, Map<string, BlurredSilhouette>>();
+/** Outlines of more segments than this are painted each time, not compared. */
+const MAX_COMPARED = 64;
+
 /**
  * Paints the blurred silhouette of `parts` at `opacity` in the current space (y down). Returns
  * false when there was nothing to paint.
@@ -227,8 +232,13 @@ export function drawBlurredSilhouette(
 	sampling?: SilhouetteSampling,
 ): boolean {
 	if (!(opacity > 0)) return false;
-	const mask = blurredSilhouette(parts, sigma, color, sampling);
+	const small = parts.reduce((sum, part) => sum + part.segments.length, 0) <= MAX_COMPARED;
+	const key = small && JSON.stringify([parts, sigma, color, sampling]);
+	const known = painted.get(page) ?? new Map<string, BlurredSilhouette>();
+	painted.set(page, known);
+	const mask = (key && known.get(key)) || blurredSilhouette(parts, sigma, color, sampling);
 	if (!mask) return false;
+	if (key) known.set(key, mask);
 	drawSilhouettePicture(page, mask, opacity);
 	return true;
 }

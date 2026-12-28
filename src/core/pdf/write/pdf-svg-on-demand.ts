@@ -33,7 +33,8 @@ export async function loadSvgRegions(svg: Element): Promise<SvgRegions | undefin
 	const used = descendantElements(svg).some(
 		(node) =>
 			node.localName === 'pattern' &&
-			node.getAttribute('patternContentUnits') === 'objectBoundingBox',
+			(node.getAttribute('patternContentUnits') === 'objectBoundingBox' ||
+				node.hasAttribute('data-regions')),
 	);
 	return used ? import('./pdf-svg-regions') : undefined;
 }

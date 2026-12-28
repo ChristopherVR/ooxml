@@ -24,7 +24,7 @@ Page `opacity`:
 - A line casts its shadow by its own opacity. A fully clear line still casts a full shadow, but only when the shadow is not
   blurred and the fill is absent or opaque.
 - `ShapeShdwType` 0 takes the offset of the page and ignores the blur.
-- Text casts a shadow only when the fill pattern is 0. This is recorded and not drawn yet.
+- Text casts a shadow only when the fill pattern is 0 (`shadow-kinds-native.md`).
 
 `fills-shadows-native.vsdx` and `fills-shadows-native.json` are written by
 `scripts/office/visio/record-visio-fills-shadows.ps1` and contain no third-party content.

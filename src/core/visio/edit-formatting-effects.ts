@@ -133,6 +133,8 @@ export function shadowWrites(preset: VisioShadowPreset, add: Add): void {
 	add('ShdwForegnd', '#000000', 'FillStyle', undefined, rgb('#000000'));
 	add('ShdwForegndTrans', 0.6, 'FillStyle');
 	add('ShapeShdwType', 1, 'FillStyle');
+	// A preset is as large as the shape, whatever shadow was there. Its type has no slant.
+	add('ShapeShdwScaleFactor', 1, 'FillStyle');
 	add('ShapeShdwOffsetX', x / 72, 'FillStyle', 'PT');
 	add('ShapeShdwOffsetY', y / 72, 'FillStyle', 'PT');
 	add('ShapeShdwBlur', blur / 72, 'FillStyle', 'PT');

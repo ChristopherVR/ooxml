@@ -50,6 +50,7 @@ export {
 	VisioGradientStopCounter,
 	visioSampledStopsKey,
 } from '../native-gradient-stops';
+export { visioArrowReach } from '../filled-arrow';
 
 export * from './rotation-preview';
 
@@ -91,6 +92,8 @@ export * from './format-painter';
 export * from './svg-stroke';
 export * from './pen-scale';
 export * from './thin-line';
+export { extendedOutline, joinedOutline, visioDashedOutline } from './dash-start';
+export * from './compound-line';
 export * from './page-size';
 export * from './page-setup';
 export { visioPictureTone, type VisioPictureTone } from './picture-tone';

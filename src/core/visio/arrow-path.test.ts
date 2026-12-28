@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { layoutVisioArrowPath } from './arrow-path';
+import { layoutVisioArrowPath, visioArrowApart, visioArrowPlacement } from './arrow-path';
 import { visioFilledArrow } from './filled-arrow';
 import type { VisioShape } from './model';
 import { parseVsdx } from './parser';
@@ -139,4 +139,39 @@ describe('layoutVisioArrowPath', () => {
 			expect(layoutVisioArrowPath(path, small, small)).toBeUndefined();
 		},
 	);
+	it('passes over rows that repeat the end point', () => {
+		const plain = layoutVisioArrowPath('M 0 0 L 1 0', small, small);
+		for (const path of ['M 0 0 L 1 0 L 1 0 L 1 0', 'M 0 0 L 0 0 L 1 0', 'M 0 0 L 0 0 L 1 0 L 1 0'])
+			expect(layoutVisioArrowPath(path, small, small)).toEqual(plain);
+	});
+	it('moves the glyph to a last part without extent, as to a stray move-to', () => {
+		const stray = layoutVisioArrowPath('M 0 0 L 1 0 M 0.5 0.7', small, small);
+		expect(layoutVisioArrowPath('M 0 0 L 1 0 M 0.5 0.7 L 0.5 0.7', small, small)).toEqual(stray);
+		expect(visioArrowApart('M 0 0 L 1 0 M 0.5 0.7 L 0.5 0.7', 'end')).toBe(true);
+		expect(visioArrowApart('M 0 0 L 1 0 M 0.5 0.7 L 0.5 0.7', 'start')).toBe(false);
+		expect(visioArrowApart('M 0 0 L 1 0 M 1 0', 'end')).toBe(false);
+	});
+	it('turns the glyph of a stray move-to away from the next one', () => {
+		const path = layoutVisioArrowPath('M 0 0 M 0 1 M 3 0 L 4 0', small, small)!.path;
+		expect(path).toMatch(/^M 0 0 M 0 1 M 3 0 L /);
+		const [a, b] = visioArrowPlacement(path, 'start', 0)!;
+		expect([a, b]).toEqual([expect.closeTo(0), expect.closeTo(-1)]);
+	});
+	it('lays the glyphs of an arc that is too short for both as each would lie alone', () => {
+		// Half a circle, 1.2 setbacks across.
+		const [radius, across] = [0.6 * small.setback, 1.2 * small.setback];
+		const arc = `M 0 0 A ${radius} ${radius} 0 0 1 ${across} 0`;
+		const place = (side: 'start' | 'end', ...arrows: [typeof small | undefined, typeof small?]) => {
+			const { path, startSetback, endSetback } = layoutVisioArrowPath(
+				arc,
+				...([arrows[0], arrows[1]] as const),
+			)!;
+			return visioArrowPlacement(path, side, side === 'start' ? startSetback : endSetback)!;
+		};
+		const near = (values: readonly number[]) => values.map((value) => expect.closeTo(value, 6));
+		expect(place('start', small, small)).toEqual(near(place('start', small)));
+		expect(place('end', small, small)).toEqual(near(place('end', undefined, small)));
+		// The line stays whole.
+		expect(layoutVisioArrowPath(arc, small, small)!.path).toContain(`L 0 0 ${arc.slice(6)} L `);
+	});
 });

@@ -104,17 +104,17 @@ export function classicGradient(
 	if (!source) return undefined;
 	const stops = source.stops.map((stop) => ({ offset: stop.offset, ...recolor(stop) }));
 	const average = eased(stops, 16)[8] ?? stops[0]!;
-	if (source.type !== 'linear')
-		return parts.length > MAX_FITTED
-			? [{ parts, color: average, approximate: true }]
-			: parts.map((part) => ({
-					parts: [part],
-					gradient: { ...source, stops },
-					approximate: true,
-				}));
+	if (source.type !== 'linear') {
+		if (parts.length > MAX_FITTED) return [{ parts, color: average, approximate: true }];
+		// The whole curve would be hundreds of stops to each repeat.
+		const { interpolation, ...rest } = source;
+		const gradient = { ...rest, stops: interpolation ? eased(stops, 4) : stops };
+		return parts.map((part) => ({ parts: [part], gradient, approximate: true }));
+	}
+	const { interpolation: _, ...plain } = source;
 	const split = (some: readonly Outline[], depth: number): GradientPart[] => {
 		const last = depth === 0 || some.length < 2;
-		const gradient = mirrored({ ...source, stops }, union(some), last ? 1 : 4);
+		const gradient = mirrored({ ...plain, stops }, union(some), last ? 1 : 4);
 		if (gradient) return [{ parts: some, gradient }];
 		if (last) return [{ parts: some, color: average, approximate: true }];
 		const middle = some.length >> 1;

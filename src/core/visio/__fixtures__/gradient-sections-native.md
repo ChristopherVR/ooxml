@@ -12,4 +12,4 @@ origin of the shape.
 inches from the origin of each shape. Only output was measured; no Visio binary was inspected.
 
 The PNG export blends the colours of the classic patterns like those of a saved gradient, and ends a radial one at the sides of
-the outline. The viewer follows the SVG export there, so the test compares the area alone for those.
+the outline. The viewer does the same.

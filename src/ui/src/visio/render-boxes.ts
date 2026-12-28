@@ -1,5 +1,6 @@
 import type { VisioShape } from 'ooxml-core/visio';
-import type { MeasuredShape } from 'ooxml-core/visio/ui';
+import type { MeasuredShape, VisioBox } from 'ooxml-core/visio/ui';
+import type { ArrowGlyph } from './arrowheads';
 import type { Halo } from './render-effects';
 
 /** What was drawn for a shape, for the effects that repeat it. */
@@ -9,11 +10,15 @@ export interface Drawn extends MeasuredShape {
 	line?: Set<SVGPathElement>;
 	/** The wrapper that turned the shape in 3-D. */
 	turned?: SVGGElement;
+	/** The arrowheads on each of its paths. */
+	arrows?: ReadonlyMap<SVGPathElement, readonly ArrowGlyph[]>;
 	text?: SVGElement;
+	/** Its picture, metafile or chart. */
+	pictures?: SVGElement[];
 	glow?: Halo;
 	/** The filter that softens its edges, for the shadow too. */
 	soft?: SVGFilterElement;
-	/** Mirrors what it casts in the shadow of a group; what that costs in square inches. */
-	mirror?: { draw: (shown: Element) => SVGGElement; area: number };
+	/** Mirrors what it casts in the shadow of a group; what that costs in square inches, and where. */
+	mirror?: { draw: (shown: Element) => SVGGElement; area: number; box: VisioBox };
 }
 export type DrawnShapes = Map<VisioShape, Drawn>;

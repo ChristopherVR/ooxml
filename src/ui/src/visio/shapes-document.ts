@@ -5,6 +5,7 @@ import {
 	visioMasterPreviewBox,
 } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
+import { setScreenPixel } from './screen-pixel';
 import type { Master } from './stencil-catalog';
 
 /** The stencil of the drawing's own masters, as Visio's Document Stencil. */
@@ -14,6 +15,9 @@ export const DOCUMENT_STENCIL_NAME = 'Document Stencil';
 export const DOCUMENT_MASTER_PREFIX = 'document:';
 /** Masters drawn in the Shapes window; a drawing with more lists the first ones. */
 export const DOCUMENT_MASTER_LIMIT = 200;
+
+/** The size of a master's picture in CSS pixels, as in `shapes.css`. */
+const PREVIEW_SIZE = 28;
 
 /** What the Shapes window shows for one drawing. */
 export interface ShapesDocument {
@@ -65,6 +69,7 @@ export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
 	try {
 		const { svg } = renderPage({ format: 'vsdx', pages: [page], diagnostics: [] }, page, {
 			interactive: false,
+			zoomed: true,
 			pictureFilters: false,
 		});
 		for (const node of svg.querySelectorAll('title, text, .underlines, foreignObject'))
@@ -75,6 +80,7 @@ export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
 		const x = box.x + box.width / 2 - side / 2;
 		const y = master.height - (box.y + box.height / 2) - side / 2;
 		svg.setAttribute('viewBox', `${x} ${y} ${side} ${side}`);
+		setScreenPixel(svg, PREVIEW_SIZE / side);
 		svg.removeAttribute('role');
 		svg.removeAttribute('aria-label');
 		svg.setAttribute('aria-hidden', 'true');

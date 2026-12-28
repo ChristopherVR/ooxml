@@ -9,7 +9,7 @@ import type {
 	VisioStyle,
 } from '../model';
 import type { SolidRender } from '../scene-3d';
-import { composeVisioTransform } from './fill-pattern-transform';
+import { composeVisioTransform, invertVisioTransform } from './fill-pattern-transform';
 import { joinVisioBoxes, moveVisioBox, padVisioBox, visioPathBox, type VisioBox } from './path-box';
 import { shapeBox, visioTextRoom } from './shape-box';
 
@@ -69,13 +69,13 @@ export function drawnBoxes(
 	const { glow, shadow, reflection } = style;
 	if (painted && drawn.shown) {
 		if (glow) painted = padVisioBox(painted, glow.size);
-		if (shadow)
+		if (shadow && !shadow.inner)
 			painted = joinVisioBoxes(
 				painted,
-				moveVisioBox(padVisioBox(painted, shadow.blur * 3), [
-					...[1, 0, 0, 1],
-					...[shadow.offsetX, shadow.offsetY],
-				] as unknown as VisioMatrix),
+				moveVisioBox(
+					padVisioBox(moveVisioBox(painted, onPage(shadow, outline ?? painted)), shadow.blur),
+					[1, 0, 0, 1, shadow.offsetX, shadow.offsetY],
+				),
 			);
 		if (reflection && outline) {
 			// As far below the outline as it reaches above.
@@ -148,6 +148,31 @@ export function placedShadow(world: VisioMatrix, shadow: VisioShadow) {
 		y: (-b * shadow.offsetX + a * shadow.offsetY) / det,
 		blur: shadow.blur / Math.sqrt(Math.abs(det)),
 	};
+}
+
+/**
+ * How a scaled or slanted shadow changes what it copies, before it is moved, in the shape's own
+ * inches; `box` holds that on the page. Visio 16 scales about the middle of the box, and slants
+ * upwards from its bottom edge: what stood upright then leans by the angle and keeps its length.
+ */
+export function shapedShadow(
+	world: VisioMatrix,
+	shadow: VisioShadow,
+	box: VisioBox,
+): VisioMatrix | undefined {
+	const inverse = invertVisioTransform(world);
+	if (!inverse || (shadow.scale === undefined && shadow.oblique === undefined)) return undefined;
+	return composeVisioTransform(inverse, composeVisioTransform(onPage(shadow, box), world));
+}
+function onPage({ scale = 1, oblique }: VisioShadow, box: VisioBox): VisioMatrix {
+	const [left, bottom, right, top] = box;
+	if (oblique === undefined) {
+		const rest = (1 - scale) / 2;
+		return [scale, 0, 0, scale, (left + right) * rest, (bottom + top) * rest];
+	}
+	const across = scale * Math.sin(oblique),
+		up = scale * Math.cos(oblique);
+	return [1, 0, across, up, -bottom * across, bottom * (1 - up)];
 }
 
 /** Where copies of a picture lie around it, in shares of the width added on every side. */

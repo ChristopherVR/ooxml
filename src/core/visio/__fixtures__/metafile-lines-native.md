@@ -26,14 +26,14 @@ its PNG exports as the black across a line, in pixels.
 
 What we do:
 
-- On screen a line is at least one CSS pixel wide, at any zoom without drawing the page again (`--vv-hairline`). PNG export,
-  and a PDF page that has to become a picture, use the pixels of that picture.
-- A line of 0 pt has its dashes counted from the same pixel. Other dashed lines are drawn as they are saved.
+- On screen a solid line under one and a half pixels is one pixel of the screen wide, at any zoom without drawing the page
+  again (`--vv-hairline`), also in presentation mode and in the pictures of masters. PNG export, and a PDF page that has to
+  become a picture, use the pixels of that picture.
+- Very fine dashed lines are widened too; see [thin lines of shapes](thin-lines-native.md).
 - Where nobody sets `--vv-hairline`, as in a page that a host draws with `renderPage`, lines keep their saved width.
 - An SVG, a vector PDF page and a print keep the true width. An SVG has it in the plain `stroke-width` attribute.
-- Left: a width from 1 to 1.5 pixels is drawn as it is, for ordinary lines too. A pen of width 0 comes from the converter as a
-  unit wide and grows with an enlarged picture. A thick pen of an uneven picture keeps its two widths where Visio falls back to one
-  pixel. Presentation mode and stencil icons have no least width. Dashed lines under about 0.13 pt stay pale.
+- Left: a pen of width 0 comes from the converter as a unit wide and grows with an enlarged picture. A thick pen of an uneven
+  picture keeps its two widths where Visio falls back to one pixel.
 
 ![Visio 16, the renderer before the fix and after it](metafile-lines-native.png)
 

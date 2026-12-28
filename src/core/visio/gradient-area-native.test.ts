@@ -1,19 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { visioGradientArea } from './gradient-area';
-import type {
-	VisioFillGradient,
-	VisioGeometry,
-	VisioRegionGradient,
-	VisioShape,
-	VisioStyle,
-} from './model';
+import type { VisioFillGradient, VisioGeometry, VisioRegionGradient, VisioShape } from './model';
 import { visioRenderedGradientStops, visioStrokeGradient } from './native-gradient-stops';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 import { joinVisioBoxes, visioPathBox, type VisioBox } from './ui/path-box';
 import { composeAffine, IDENTITY_AFFINE } from '../geometry/affine';
 import sections from './__fixtures__/gradient-sections-native.json';
+import painted from './__fixtures__/half-transparent-native.json';
 import native from './__fixtures__/gradient-area-native.json';
 
 const channels = (color: string) =>
@@ -68,18 +63,6 @@ function colorAt(gradient: VisioFillGradient, at: Point, box?: VisioBox): number
 const everyShape = (shapes: readonly VisioShape[]): VisioShape[] =>
 	shapes.flatMap((shape) => [shape, ...everyShape(shape.children)]);
 
-/**
- * The classic patterns follow Visio's SVG export here. Its PNG export, which was measured, spans the
- * same area but blends the colours like a saved gradient, and ends a radial one at the sides.
- */
-function asMeasured({ fillGradient, fillPatternIndex = 1 }: VisioStyle): VisioFillGradient {
-	const gradient = fillGradient!;
-	if (fillPatternIndex < 25) return gradient;
-	if (gradient.type !== 'radial') return { ...gradient, interpolation: 'sigma-gamma22' };
-	const ends = fillPatternIndex === 40 ? 0.5 / 0.73 : 1 / 1.4;
-	return { ...gradient, radius: gradient.radius * ends, radiusY: gradient.radiusY! * ends };
-}
-
 it('counts the sections Visio counts, and keeps upright gradients upright in groups', async () => {
 	const url = new URL('./__fixtures__/gradient-sections-native.vsdx', import.meta.url);
 	const { pages } = await parseVsdx(new Uint8Array(readFileSync(url)));
@@ -88,7 +71,7 @@ it('counts the sections Visio counts, and keeps upright gradients upright in gro
 		const { style, geometry } = shapes.find((shape) => shape.nameU === name)!;
 		const gradient = style.lineGradient
 			? visioStrokeGradient(style.lineGradient, style.lineWidth)
-			: asMeasured(style);
+			: style.fillGradient;
 		let box: VisioBox | undefined;
 		for (const { path, fill } of geometry)
 			if (fill) box = joinVisioBoxes(box, visioPathBox(path, IDENTITY_AFFINE)!);
@@ -178,4 +161,25 @@ it('keeps an upright gradient upright when an edit turns its group', async () =>
 	const angle = (20 * Math.PI) / 180;
 	expect(after.length).toBeCloseTo(0.9 * Math.cos(angle) + 0.6 * Math.sin(angle), 6);
 	expect(after.length).not.toBeCloseTo(before.length, 2);
+});
+
+it('blends the classic gradients 25 to 40 as Visio paints them', async () => {
+	const url = new URL('./__fixtures__/half-transparent-native.vsdx', import.meta.url);
+	const { pages } = await parseVsdx(new Uint8Array(readFileSync(url)));
+	const cases = painted.cases.filter(({ page }) => page === 'classic');
+	expect(cases).toHaveLength(32);
+	for (const { name, points, colors } of cases) {
+		const { style, geometry } = pages[0]!.shapes.find((shape) => shape.nameU === name)!;
+		const gradient = style.fillGradient!;
+		const box = visioPathBox(geometry[0]!.path, IDENTITY_AFFINE)!;
+		// Both colors are half transparent, over white, or neither is.
+		const opacity = gradient.stops[0]!.opacity;
+		points.forEach((at, index) =>
+			colorAt(gradient, at, box).forEach((value, channel) => {
+				const shown = 255 + (value - 255) * opacity;
+				const measured = channels(colors[index]!)[channel]!;
+				expect(Math.abs(shown - measured), `${name} at ${at}`).toBeLessThan(10);
+			}),
+		);
+	}
 });

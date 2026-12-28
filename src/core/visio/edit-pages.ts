@@ -8,7 +8,6 @@ import { updatePageAppProperties } from './edit-page-properties';
 import { recalculatePageFormulas } from './edit-page-formulas';
 import { renameVisioPage } from './edit-page-rename';
 import { duplicateVisioPage } from './edit-page-duplicate';
-import { deleteVisioPage } from './edit-page-delete';
 import { setVisioPageSize } from './edit-page-size';
 import { setVisioPageProperties, setVisioPageSetup } from './edit-page-setup';
 import { setVisioPageLayout } from './edit-page-layout';
@@ -126,6 +125,7 @@ export async function editVsdxPages(
 			continue;
 		}
 		if (command.type === 'delete-page') {
+			const { deleteVisioPage } = await loadOnDemand();
 			await deleteVisioPage(
 				pkg,
 				pagesPart,

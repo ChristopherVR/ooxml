@@ -24,6 +24,8 @@ export interface PathStroke {
 	color: Rgba;
 	width: number;
 	dash: readonly number[];
+	/** How far into the dashes the path starts; 0 or more. */
+	phase?: number;
 	/** 0 butt, 1 round, 2 square. */
 	cap: number;
 	/** 0 miter, 1 round, 2 bevel. */

@@ -38,6 +38,7 @@ const LINE_CELLS = [
 	'LineWeight',
 	'LinePattern',
 	'LineCap',
+	'CompoundType',
 	'Rounding',
 	'BeginArrow',
 	'BeginArrowSize',

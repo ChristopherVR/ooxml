@@ -26,7 +26,6 @@ import {
 	dataElement,
 	visioLinkedRowNames,
 } from './edit-data-parts';
-export { visioLinkedRowNames } from './edit-data-parts';
 import {
 	assertShapeDataUnreferenced,
 	propertyRow,

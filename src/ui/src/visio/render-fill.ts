@@ -6,12 +6,14 @@ import type {
 	VisioGradientPaint,
 } from 'ooxml-core/visio';
 import {
+	visioArrowReach,
 	visioFillPatternTransform,
 	visioRenderedGradientStops,
 	visioSampledStopsKey,
 	visioStrokeGradient,
 } from 'ooxml-core/visio/ui';
 import { safeColor, svgElement, matrix, uniqueId } from './render-svg';
+import { setAttributes } from './render-effects';
 import type { RenderResources } from './render-resources';
 export function fillPaint(
 	style: Pick<VisioStyle, 'fill' | 'fillPattern' | 'fillGradient'>,
@@ -50,10 +52,21 @@ export function fillPaint(
 		const { stops, interpolation } = paint;
 		const pattern = svgElement('pattern');
 		pattern.id = uniqueId('visio-fill');
-		pattern.setAttribute('patternUnits', 'objectBoundingBox');
-		pattern.setAttribute('patternContentUnits', 'objectBoundingBox');
-		pattern.setAttribute('width', '1');
-		pattern.setAttribute('height', '1');
+		if (paint.bounds) {
+			// Over the width of a line, or upright in a turned shape: not over the box of the path.
+			const [x, y, width, height] = paint.bounds;
+			pattern.setAttribute('data-regions', '');
+			pattern.setAttribute('patternUnits', 'userSpaceOnUse');
+			setAttributes(pattern, { x, y, width, height });
+			pattern.setAttribute('viewBox', '0 0 1 1');
+			pattern.setAttribute('preserveAspectRatio', 'none');
+			if (paint.turn) pattern.setAttribute('patternTransform', matrix(paint.turn));
+		} else {
+			pattern.setAttribute('patternUnits', 'objectBoundingBox');
+			pattern.setAttribute('patternContentUnits', 'objectBoundingBox');
+			pattern.setAttribute('width', '1');
+			pattern.setAttribute('height', '1');
+		}
 		const shapeCoordinates = paint.coordinateSpace === 'shape';
 		for (const region of paint.regions) {
 			const path = svgElement('path');
@@ -98,7 +111,13 @@ export function linePaint(
 	pageHeight: number,
 	size: readonly [number, number],
 ): string {
-	const gradient = visioStrokeGradient(style.lineGradient, style.lineWidth, size);
+	const gradient = visioStrokeGradient(
+		style.lineGradient,
+		style.lineWidth,
+		size,
+		style.lineCap,
+		visioArrowReach(style),
+	);
 	if (!gradient) return safeColor(style.lineColor);
 	return fillPaint(
 		{ fill: style.lineColor, fillGradient: gradient },
@@ -109,6 +128,18 @@ export function linePaint(
 	);
 }
 
+/** The gradient of the arrowheads of a line: beside a fill gradient the line leaves out its width, and they do not. */
+export function arrowPaint(
+	stroke: string,
+	style: VisioStyle,
+	...page: DropFirst<Parameters<typeof linePaint>>
+): string | undefined {
+	if (!style.lineGradient?.inside) return style.lineGradient && stroke;
+	const { inside: _, ...lineGradient } = style.lineGradient;
+	return linePaint({ ...style, lineGradient }, ...page);
+}
+type DropFirst<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest : never;
+
 /** All gradient kinds share the existing stop, color and alpha serialization. Equal ones are written once. */
 function gradientPaint(
 	paint: VisioLinearGradient | VisioRadialGradient,
@@ -118,6 +149,7 @@ function gradientPaint(
 	rotation?: number,
 ): string {
 	const sampled = paint.interpolation === 'sigma-gamma22';
+	const reflects = paint.type === 'linear' && paint.inside;
 	if (paint.type === 'linear') {
 		normalized ||= paint.boundingBoxAngle !== undefined;
 		rotation ??= paint.boundingBoxAngle;
@@ -129,7 +161,7 @@ function gradientPaint(
 	const colors = sampled
 		? [visioSampledStopsKey(paint)]
 		: paint.stops.map((stop) => `${stop.offset},${safeColor(stop.color)},${stop.opacity}`);
-	const dedupKey = [...place, sampled, ...colors].join('|');
+	const dedupKey = [...place, reflects, sampled, ...colors].join('|');
 	const cached = resources.cachedGradient(dedupKey);
 	if (cached) return cached;
 	const gradient = svgElement(paint.type === 'radial' ? 'radialGradient' : 'linearGradient');
@@ -159,6 +191,7 @@ function gradientPaint(
 		if (rotation !== undefined)
 			gradient.setAttribute('gradientTransform', `rotate(${rotation} 0.5 0.5)`);
 	}
+	if (reflects) gradient.setAttribute('spreadMethod', 'reflect');
 	if (sampled) {
 		const list = sampledStops(paint, defs, resources);
 		if (resources.portable)

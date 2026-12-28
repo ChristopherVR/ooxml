@@ -1632,7 +1632,7 @@ recorded through UI Automation, and the pickers now do the same:
 Still different from Visio:
 
 - Gradient fill is listed in the pane but disabled: gradients are drawn, but
-  there is no edit for stops, angle or type. Compound lines, join type, bevel
+  there is no edit for stops, angle or type. Compound lines are drawn but, like join type, bevel
   and 3-D rotation are not offered either.
 - Arrow types are numbered (Arrow 1 to Arrow 45) with no preview, and fill
   patterns are numbered with no swatch.
@@ -2365,10 +2365,11 @@ always preview the fallback colours. No tile shows which style is applied.
 Effects > Shadow offers No Shadow and nine outer offset presets. Core writes
 ShdwPattern, ShdwForegnd (black), ShdwForegndTrans 60%, ShapeShdwType 1,
 ShapeShdwOffsetX/Y (3 pt) and ShapeShdwBlur (4 pt, 8 pt for Center) on the shape.
-The parser now models a saved simple shadow (colour, opacity, page offset, blur)
-and the SVG renderer draws it beneath the geometry as an offset, blurred copy
-mapped through the shape's rotation and flips; oblique and scaled shadows are
-diagnosed and drawn as plain offset shadows. Since 2026-12-27 each themed shadow
+The parser models a saved shadow (colour, opacity, page offset, blur, scale, slant, inner)
+and the SVG renderer draws it as a blurred copy mapped through the shape's rotation and
+flips. Since 2026-12-28 scaled, oblique and inner shadows, the shadows of text without a fill,
+of pictures and of arrowheads, the width of a blur and what a group casts follow Visio 16, on the page, in SVG and in
+PDF (`shadow-kinds-native.test.ts`). Since 2026-12-27 each themed shadow
 cell is read from the theme on its own, `ShapeShdwShow` is followed for groups and
 their members, and a clear or translucent fill casts no more shadow than it covers
 (`fills-shadows-native.test.ts`, recorded from Visio 16). The other themed fill, line, text and
@@ -3293,7 +3294,11 @@ solid layer paint. Oblique rectangle strokes at 45 degrees and at 225 degrees
 on a 30-degree rotated shape also meet those interior bounds, using the shared
 physical endpoint helper. Exact pixels, contours, other angles/shapes/groups,
 arrowheads, nonlinear directions, editing controls and native save/reopen
-acceptance remain open.
+acceptance remain open. Since 2026-12-28 lines have the round and rectangular gradients too
+(`LineGradientDir` 1 to 13), over the outline and half the width of the line around it, and a
+rectangular fill gradient stays upright in a turned shape; `gradient-kinds-native.md` records both and
+what Visio 16 paints for a gradient with one stop or none. Arrowheads have the gradient of their
+line (`line-gradient-arrows-native.md`).
 
 Saved opaque two-stop fills now use the measured sigma/gamma profile, and saved
 radial fills use physical circular radii. The native PNG interior benchmark
