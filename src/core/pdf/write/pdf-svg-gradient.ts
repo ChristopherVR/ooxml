@@ -94,9 +94,11 @@ type Bounds = [number, number, number, number];
 /** Most stops one repeating gradient is written out into. */
 const MAX_SPREAD_STOPS = 8192;
 
-/** The stops that the repeating gradients of one drawing may still be written out into. */
+/** What the repeating gradients of one drawing may still be written out into. */
 export class SpreadBudget {
 	stops = 200_000;
+	/** How far the outline that is painted reaches past the bounds of its path. */
+	margin = 0;
 }
 
 /** Outside its stops a gradient has the colour of the nearest one, which a PDF function has to be told. */
@@ -116,7 +118,7 @@ function wholeRange(stops: Stops): Stops {
 function unrolled(
 	{ coords, stops }: PdfShading,
 	matrices: readonly PdfSceneMatrix[],
-	[left, top, width, height]: Bounds,
+	bounds: Bounds,
 	mirrored: boolean,
 	budget: SpreadBudget,
 ): Pick<PdfShading, 'coords' | 'stops'> | undefined {
@@ -125,15 +127,16 @@ function unrolled(
 	const [dx, dy] = [x2 - x1, y2 - y1];
 	const square = dx * dx + dy * dy;
 	if (!inverse || !(square > 0)) return undefined;
-	const periods = [left, left + width].flatMap((x) =>
-		[top, top + height].map((y) => {
+	const { margin } = budget;
+	const [left, top] = [bounds[0] - margin, bounds[1] - margin];
+	const periods = [left, left + bounds[2] + 2 * margin].flatMap((x) =>
+		[top, top + bounds[3] + 2 * margin].map((y) => {
 			const at = transformAffinePoint(inverse, x, y);
 			return ((at.x - x1) * dx + (at.y - y1) * dy) / square;
 		}),
 	);
-	// One more on each side: an outline reaches past the bounds of its path.
-	const first = Math.floor(Math.min(...periods)) - 1;
-	const count = Math.ceil(Math.max(...periods)) + 1 - first;
+	const first = Math.floor(Math.min(...periods));
+	const count = Math.max(1, Math.ceil(Math.max(...periods)) - first);
 	const total = count * stops.length;
 	if (!(total <= MAX_SPREAD_STOPS && total <= budget.stops)) return undefined;
 	budget.stops -= total;

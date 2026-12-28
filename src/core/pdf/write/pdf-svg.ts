@@ -245,11 +245,15 @@ class Converter {
 	#strokeGradient(
 		value: string | null,
 		bounds: [number, number, number, number] | undefined,
+		width: number,
 	): GradientPaint | undefined {
 		const target = this.#byId(urlId(value));
 		// A tile has no room for a pattern of its own, and a glow has one colour.
 		if (!this.allowPatterns || this.#glow !== undefined || !isGradient(target)) return undefined;
+		// Half the width, and as much again for its pointed corners.
+		this.spread.margin = width;
 		const paint = gradientPaint(target, bounds, this.#byId, this.spread);
+		this.spread.margin = 0;
 		if (!paint) return undefined;
 		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 		// Differing stop opacities go into the mask the outline is seen through (see `#path`).
@@ -449,7 +453,11 @@ class Converter {
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
 		const strokeValue = resolveCurrentColor(element, element.getAttribute('stroke'));
-		const along = this.#strokeGradient(strokeValue, bounds);
+		const along = this.#strokeGradient(
+			strokeValue,
+			bounds,
+			number(element.getAttribute('stroke-width'), 1),
+		);
 		const tiled = along ? undefined : this.#regions(strokeValue, bounds);
 		const shaded = along ?? tiled;
 		const flat = shaded

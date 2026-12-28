@@ -58,6 +58,17 @@ it.each([
 	expect(paint.stops!.at(-1)!.offset).toBe(1);
 });
 
+it('writes out the gradient of an outline as far as the outline reaches', async () => {
+	const svg = await parseSvgMarkup(
+		`<svg xmlns="http://www.w3.org/2000/svg"><defs>${spreading('repeat', '1')}</defs><path d="M10 5h8" fill="none" stroke="url(#a)" stroke-width="6"/></svg>`,
+	);
+	const { page } = await convertSvgPage(svg!, 100, 10, new Map());
+	const pdf = new TextDecoder('latin1').decode(buildVectorPdf([page!]));
+	const [from, , to] = /\/Coords \[([^\]]+)\]/.exec(pdf)![1]!.split(' ').map(Number);
+	expect(from).toBeLessThanOrEqual(7);
+	expect(to).toBeGreaterThanOrEqual(21);
+});
+
 it('gives a gradient the colour of its nearest stop outside its stops', async () => {
 	const stops = '<stop offset=".25" stop-color="#f00"/><stop offset=".75" stop-color="#00f"/>';
 	const paint = await shading(
