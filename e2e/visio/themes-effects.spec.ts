@@ -80,16 +80,25 @@ test('applies a page theme and variant, shape effects and Format Shape values', 
 	);
 	await menuItem(viewer, ['Reflection', 'Half Reflection, touching']);
 	await expect(shape.locator('[data-reflection]')).toHaveCount(1);
-	// Bevel and 3-D Rotation write Visio's cells and are drawn as approximations.
+	// Bevel and 3-D Rotation write Visio's cells and are drawn in the light of Visio.
 	await menuItem(viewer, ['Bevel', 'Soft Round']);
 	await expect(shape.locator('[data-bevel]')).toHaveCount(1);
-	await expect(shape.locator('[data-bevel]')).toHaveAttribute(
-		'filter',
-		/^url\(#visio-bevel-\d+\)$/,
-	);
+	await expect(shape.locator('[data-bevel] image')).toHaveAttribute('href', /^data:image\/png/);
 	await menuItem(viewer, ['3-D Rotation', 'Isometric Right Up']);
-	await expect(shape.locator('[data-rotation3d]')).toHaveAttribute('transform', /^matrix\(/);
-	await expect(shape.locator('[data-rotation3d] [data-geometry]').first()).toBeVisible();
+	await expect(shape.locator('[data-rotation3d]')).toHaveCount(1);
+	await expect(shape.locator('[data-rotation3d] [data-bevel]')).toBeVisible();
+	// The solid takes the pointer where it is seen.
+	const hit = await shape.evaluate((group) => {
+		const { left, top, width, height } = group
+			.querySelector('[data-bevel]')!
+			.getBoundingClientRect();
+		const root = group.getRootNode() as ShadowRoot;
+		return root
+			.elementFromPoint(left + width / 2, top + height / 2)!
+			.closest('[data-shape-id]')
+			?.getAttribute('data-shape-id');
+	});
+	expect(hit).toBe('1');
 
 	// Glow Options... opens the Format Shape task pane at Effects; a change applies at once.
 	await menuItem(viewer, ['Glow', 'Glow Options...']);

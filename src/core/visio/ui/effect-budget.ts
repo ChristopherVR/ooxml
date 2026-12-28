@@ -28,8 +28,8 @@ export interface EffectBudget {
 	warnings: Set<string>;
 	/** Shapes and paths drawn, and what was drawn again for a glow, a reflection or a shadow. */
 	nodes: number;
-	/** The paths of solids, which have a limit of their own. */
-	solids?: number;
+	/** What is left of the limit that the paths of solids have of their own. */
+	solids?: { paths: number };
 	copied: number;
 	castCost: number;
 	/** Square inches that filters and masks paint, weighted by their blur. */
@@ -39,9 +39,9 @@ export interface EffectBudget {
 	/** Characters of the outlines that end where a reflection does. */
 	cut: number;
 }
-/** Everything painted so far, copies included. */
-export const spentSoFar = ({ nodes, solids = 0, copied, castCost, area, shade }: EffectBudget) => ({
-	nodes: nodes + solids + copied + castCost,
+/** Everything painted so far, copies included, to tell what was added since. */
+export const spentSoFar = ({ nodes, solids, copied, castCost, area, shade }: EffectBudget) => ({
+	nodes: nodes - (solids?.paths ?? 0) + copied + castCost,
 	area: area + shade,
 });
 export type Spent = ReturnType<typeof spentSoFar>;

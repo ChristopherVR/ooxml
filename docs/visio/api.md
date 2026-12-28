@@ -29,8 +29,9 @@ Importing the module is SSR-safe; mounting and element registration are
 browser-only. `ViewerController` is DOM-free, so another renderer can subscribe
 to the same state/events. `renderPage` is the SVG renderer port; it draws an
 embedded chart only once the chart engine has loaded (until then, the chart's
-labelled frame), so a caller awaits `prepareVisioCharts(document)` first. The
-viewer does that itself, and a drawing without a chart never loads the engine. See
+labelled frame), and the light of 3-D shapes only once the code for it has loaded
+(until then they are flat), so a caller awaits `prepareVisioCharts(document)` first. The
+viewer does that itself, and a drawing without either never loads them. See
 [architecture](architecture.md) for the module ownership.
 
 Pictures with a blur, sharpening or noise reduction are drawn plain first and replaced when a worker

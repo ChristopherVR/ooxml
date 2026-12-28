@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { parseVsdx, visioFallbackQuickStyle } from 'ooxml-core/visio';
 import type { OfficeUiGallery } from '../ribbon/gallery';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
+import { loadSolidPainter } from './chart-painter';
 import { renderPage } from './render-svg';
 
 afterEach(() => document.body.replaceChildren());
@@ -80,14 +81,13 @@ it('draws a Bevel and a 3-D Rotation preset and checks it, flat text staying put
 	await ui.done();
 	expect(ui.shape().style.rotation3d?.perspective).toBe(0);
 	expect(ui.button('rotation-3d-isometric-right-up').getAttribute('checked')).toBe('true');
+	await loadSolidPainter();
 	const document = ui.controller.state.document!;
 	const rendered = renderPage(document, document.pages[0]!);
 	const bevel = rendered.svg.querySelector('[data-bevel]')!;
-	expect(bevel.getAttribute('filter')).toMatch(/^url\(#visio-bevel-\d+\)$/);
+	expect(bevel.querySelector('image')!.getAttribute('href')).toMatch(/^data:image\/png/);
 	expect(bevel.getAttribute('pointer-events')).toBe('none');
-	expect(rendered.svg.querySelector('filter feDiffuseLighting')).not.toBeNull();
 	const turned = rendered.svg.querySelector('[data-rotation3d]')!;
-	expect(turned.getAttribute('transform')).toMatch(/^matrix\(/);
 	expect(turned.querySelector('[data-geometry]')).not.toBeNull();
 	rendered.dispose();
 	ui.press('bevel-none');

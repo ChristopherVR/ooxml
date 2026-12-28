@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { parseVsdx } from 'ooxml-core/visio';
 import { afterEach, expect, it } from 'vitest';
 import measured from '../../../core/visio/__fixtures__/bevel-scene-native.json';
+import { prepareVisioCharts } from './chart-painter';
 import { renderPage } from './render-svg';
+import { paintedAt } from './svg-paint.fixtures';
 
 const file = resolve(process.cwd(), '../core/visio/__fixtures__/bevel-scene-native.vsdx');
 type Matrix = [number, number, number, number, number, number];
@@ -13,6 +15,7 @@ afterEach(() => document.body.replaceChildren());
 
 async function render() {
 	const drawing = await parseVsdx(new Uint8Array(readFileSync(file)));
+	await prepareVisioCharts(drawing);
 	const page = drawing.pages[0]!;
 	const names = new Map<string, string>();
 	const visit = (shapes: typeof page.shapes) => {
@@ -66,54 +69,37 @@ function placed(element: Element): Matrix {
 	return result;
 }
 
-it('lights a bevel in turned page pixels, so its face keeps the fill', async () => {
-	const { shape, svg, dispose } = await render();
-	for (const [name, colours] of Object.entries(measured.colours)) {
-		const bevel = shape(name).querySelector('[data-bevel]')!;
-		const [a, b, c, d] = placed(bevel);
-		// Chromium scales the light's height by the mean of the two scales: 0 under a mirrored axis,
-		// which the copy in a reflection has. Turned by 90 degrees it paints both upright first.
-		expect(b, name).toBeCloseTo(-1 / 96, 6);
-		expect(c, name).toBeCloseTo(1 / 96, 6);
-		expect(Math.abs(a) + Math.abs(d), name).toBeLessThan(1e-9);
-
-		// Work the filter out for the face and for the facets of a 45 degree chamfer.
-		const filter = svg.querySelector(/url\((#[^)]+)\)/.exec(bevel.getAttribute('filter')!)![1]!)!;
-		const light = filter.querySelector('feDistantLight')!;
-		const [azimuth, elevation] = ['azimuth', 'elevation'].map(
-			(key) => (Number(light.getAttribute(key)) * Math.PI) / 180,
-		) as [number, number];
-		const [low, high] = [...filter.querySelectorAll('feColorMatrix')].map((node) =>
-			node.getAttribute('values')!.trim().split(/\s+/).map(Number),
-		) as [number[], number[]];
-		const fill = name === 'circle' ? [112, 173, 71] : [68, 114, 196];
-		const paint = (nx: number, ny: number, nz: number) => {
-			const [cos, sin] = [Math.cos(elevation), Math.sin(elevation)];
-			const lit = Math.max(
-				0,
-				Math.min(1, nx * cos * Math.cos(azimuth) + ny * cos * Math.sin(azimuth) + nz * sin),
-			);
-			const alpha = (row: number[]) => Math.max(0, Math.min(1, row[15]! * lit + row[19]!));
-			return fill.map((v) => {
-				const dark = v * (1 - alpha(low));
-				return dark + (255 - dark) * alpha(high);
-			});
+it('lights the face and the facets of a bevel', async () => {
+	const { shape, svg, dispose, height } = await render();
+	const root = svg.querySelector(':scope > g[transform]')!;
+	const left: Record<string, readonly [number, number]> = {
+		'cool slant': [0.25, 4.5],
+		circle: [2.1, 4.5],
+		angle: [3.95, 4.5],
+		'angle flipped': [5.8, 4.5],
+		'angle light': [0.25, 3],
+		'light 5': [2.1, 3],
+		'angle no light': [4, 0.8],
+	};
+	expect(height).toBe(6);
+	for (const [name, colors] of Object.entries(measured.colours)) {
+		const [x, y] = left[name]!;
+		const places: Record<Side, readonly [number, number]> = {
+			face: [x + 0.75, y + 0.5],
+			top: [x + 0.75, y + 0.9],
+			right: [x + 1.4, y + 0.5],
+			bottom: [x + 0.75, y + 0.1],
+			left: [x + 0.1, y + 0.5],
 		};
-		const near = (actual: number[], expected: readonly number[], within: number, what: string) => {
-			for (const [i, v] of actual.entries())
-				expect(Math.abs(v - expected[i]!), `${name} ${what} ${actual}`).toBeLessThan(within);
-		};
-		near(paint(0, 0, 1), colours.face, 12, 'face');
-		if (!name.startsWith('angle')) continue;
-		const s = Math.SQRT1_2;
-		const facets: Record<Exclude<Side, 'face'>, [number, number]> = {
-			top: [0, -s],
-			right: [s, 0],
-			bottom: [0, s],
-			left: [-s, 0],
-		};
-		for (const [side, [x, y]] of Object.entries(facets))
-			near(paint(-y, x, s), colours[side as Side], 18, side);
+		for (const [side, at] of Object.entries(places)) {
+			const own = paintedAt(root, shape(name), ...at);
+			for (const [channel, value] of own.entries())
+				expect(
+					Math.abs(value - colors[side as Side][channel]!),
+					`${name} ${side} ${own}`,
+					// These have places at the edge of a highlight.
+				).toBeLessThan(['circle', 'light 5'].includes(name) ? 24 : 8);
+		}
 	}
 	dispose();
 });

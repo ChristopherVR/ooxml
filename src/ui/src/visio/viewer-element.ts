@@ -433,10 +433,14 @@ export class VisioViewerElement extends BaseElement {
 	#notes: HTMLUListElement;
 	#unsubscribe: () => void;
 	#eventUnsubscribe: () => void;
-	/** While connected: charts drawn as frames before the chart painter loaded, drawn again. */
+	/** While connected: charts and 3-D shapes drawn before their painters loaded, drawn again. */
 	#stopChartPainter: (() => void) | undefined;
 	#chartPainterLoaded = () => {
-		if (this.#disposed || !this.#viewport.querySelector('[data-chart-pending]')) return;
+		if (
+			this.#disposed ||
+			!this.#viewport.querySelector('[data-chart-pending],[data-solid-pending]')
+		)
+			return;
 		this.#canvas.invalidate();
 		this.#render(this.controller.state);
 	};

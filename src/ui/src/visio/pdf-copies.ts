@@ -72,7 +72,9 @@ function evenShadow(shadow: Element, page: Element, id: string): void {
  */
 export function withCopies(svg: Element): Element {
 	if (
-		!svg.querySelector('[data-glow],[data-reflection],[data-cast],[data-inner]') &&
+		!svg.querySelector(
+			'[data-glow],[data-reflection],[data-cast],[data-inner],[data-converging]',
+		) &&
 		!unevenShadows(svg).length
 	)
 		return svg;

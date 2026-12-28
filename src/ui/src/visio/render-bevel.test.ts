@@ -1,62 +1,55 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { VisioShape } from 'ooxml-core/visio';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
+import { loadSolidPainter } from './chart-painter';
 import { renderPage } from './render-svg';
+import { paintedAt } from './svg-paint.fixtures';
+import { decodePng } from '../../../core/drawingml/raster-decode';
 
 afterEach(() => document.body.replaceChildren());
 
-const table = (svg: Element) =>
-	svg
-		.querySelector('feComponentTransfer feFuncA')!
-		.getAttribute('tableValues')!
-		.split(' ')
-		.map(Number);
+beforeAll(loadSolidPainter);
 
-it('lights a height field built from the bevel type, the lighting and the material', async () => {
+it('draws the light of a bevel for its type, its light and its material', async () => {
 	const ui = await setup();
 	ui.selection();
 	ui.press('bevel-angle');
 	await ui.done();
-	const document = ui.controller.state.document!;
-	const angle = renderPage(document, document.pages[0]!);
-	const filter = angle.svg.querySelector('filter')!;
-	expect([...filter.children].map((node) => node.localName).slice(0, 3)).toEqual([
-		'feGaussianBlur',
-		'feComponentTransfer',
-		'feDiffuseLighting',
-	]);
-	const heights = table(angle.svg);
-	expect(heights).toHaveLength(128);
-	expect(Math.max(...heights)).toBe(1);
-	const light = filter.querySelector('feDistantLight')!;
-	expect(Number.isFinite(Number(light.getAttribute('azimuth')))).toBe(true);
-	// The group no longer fades the overlay: the filter's alphas carry the strength.
-	expect(angle.svg.querySelector('[data-bevel]')!.hasAttribute('opacity')).toBe(false);
-	expect(angle.svg.querySelector('[data-bevel]')!.getAttribute('data-bevel-type')).toBe('5');
-	angle.dispose();
+	const shape = () => ui.controller.state.document!.pages[0]!.shapes[0]!;
+	const draw = () => {
+		const document = ui.controller.state.document!;
+		const { svg, dispose } = renderPage(document, document.pages[0]!);
+		dispose();
+		const layers = svg.querySelector(`[data-shape-id="${shape().id}"] [data-bevel]`)!;
+		return {
+			type: layers.getAttribute('data-bevel-type'),
+			picture: layers.querySelector('image')?.getAttribute('href'),
+			layers,
+		};
+	};
+	const angle = draw();
+	expect(angle.type).toBe('5');
+	expect(angle.picture).toMatch(/^data:image\/png;base64,/);
+	expect(angle.layers.getAttribute('pointer-events')).toBe('none');
+	expect(draw().picture).toBe(angle.picture);
 
 	ui.press('bevel-circle');
 	await ui.done();
-	const circle = renderPage(ui.controller.state.document!, ui.controller.state.document!.pages[0]!);
-	expect(table(circle.svg)).not.toEqual(heights);
-	circle.dispose();
-
-	// A saved lighting type moves the light; the flat material draws no bevel at all.
-	const shape = ui.controller.state.document!.pages[0]!.shapes[0]!;
-	const first = filter.querySelector('feDistantLight')!.getAttribute('azimuth');
-	shape.style.bevel = { ...shape.style.bevel!, lighting: 5 };
-	const relit = renderPage(ui.controller.state.document!, ui.controller.state.document!.pages[0]!);
-	expect(relit.svg.querySelector('feDistantLight')!.getAttribute('azimuth')).not.toBe(first);
-	relit.dispose();
-	shape.style.bevel = { ...shape.style.bevel!, material: 7 };
-	const flat = renderPage(ui.controller.state.document!, ui.controller.state.document!.pages[0]!);
-	expect(flat.svg.querySelector('[data-bevel]')).toBeNull();
-	flat.dispose();
-	shape.style.bevel = { ...shape.style.bevel!, material: 10 };
-	const powder = renderPage(ui.controller.state.document!, ui.controller.state.document!.pages[0]!);
-	expect(powder.svg.querySelector('filter feFlood')).not.toBeNull();
-	powder.dispose();
+	const circle = draw();
+	expect(circle.picture).not.toBe(angle.picture);
+	shape().style.bevel = { ...shape().style.bevel!, lighting: 5 };
+	const relit = draw();
+	expect(relit.picture).not.toBe(circle.picture);
+	shape().style.bevel = { ...shape().style.bevel!, material: 7 };
+	expect(draw().picture).not.toBe(relit.picture);
+	// A wire frame has edges alone.
+	shape().style.bevel = { ...shape().style.bevel!, material: 8 };
+	const { picture, layers } = draw();
+	expect(picture).toBeUndefined();
+	expect([...layers.querySelectorAll('path')].map((path) => path.getAttribute('fill'))).toEqual([
+		'none',
+	]);
 	ui.dispose();
 	ui.controller.destroy();
 });
@@ -78,6 +71,13 @@ it('fits the pinhole projection to the text of a shape drawn from projected path
 	expect(numbers).toHaveLength(6);
 	expect(numbers.every(Number.isFinite)).toBe(true);
 	expect(text.querySelector('text, tspan, [data-text]')).not.toBeNull();
+	// It converges in triangles that show it again, and is found where it was.
+	expect(text.getAttribute('opacity')).toBe('0');
+	const [content] = text.children;
+	const cells = perspective.svg.querySelectorAll('[data-converging] > g > use');
+	expect(cells.length).toBeGreaterThan(3);
+	for (const cell of cells) expect(cell.getAttribute('href')).toBe(`#${content!.id}`);
+	expect(cells[0]!.closest('[aria-hidden="true"]')).not.toBeNull();
 	perspective.dispose();
 	// The same text under the parallel isometric preset takes the parallel matrix instead.
 	ui.press('rotation-3d-isometric-right-up');
@@ -86,9 +86,10 @@ it('fits the pinhole projection to the text of a shape drawn from projected path
 		ui.controller.state.document!,
 		ui.controller.state.document!.pages[0]!,
 	);
-	expect(parallel.svg.querySelector('[data-rotation3d]')!.getAttribute('transform')).toMatch(
-		/^matrix\(/,
-	);
+	const flat = parallel.svg.querySelector('[data-solid-flat]')!;
+	expect(flat.getAttribute('transform')).toMatch(/^matrix\(/);
+	expect(flat.hasAttribute('opacity')).toBe(false);
+	expect(parallel.svg.querySelector('[data-converging]')).toBeNull();
 	parallel.dispose();
 	ui.dispose();
 	ui.controller.destroy();
@@ -148,24 +149,58 @@ describe('the bevel of a turned or see-through shape', () => {
 		perspective,
 		keepTextFlat: false,
 	});
-	const extrusion = { depth: 0.1, color: '#808080' };
-	const azimuth = (svg: Element) =>
-		Number(svg.querySelector('feDistantLight')!.getAttribute('azimuth'));
-
-	it('turns the light with a solid as with a shape without depth', () => {
-		const rotation3d = turn(Math.PI / 2);
-		const plain = azimuth(draw({ rotation3d }));
-		expect(azimuth(draw({ rotation3d, extrusion }))).toBeCloseTo(plain, 6);
-		expect(azimuth(draw({}))).not.toBeCloseTo(plain, 0);
+	it('turns the light with a flat shape, and leaves it where it is for a turned solid', () => {
+		/** The colors of the four sides of a box, 0.05 in inside, from the left clockwise. */
+		const sides = (style: object, change?: (shape: VisioShape) => void) => {
+			let box!: VisioShape;
+			const svg = draw({ fill: '#808080', linePattern: 0, ...style }, (shape) => {
+				Object.assign(shape, { width: 1, height: 1, transform: [1, 0, 0, 1, 0, 0] });
+				shape.geometry = [{ path: 'M 0 0 L 1 0 L 1 1 L 0 1 Z', fill: true, stroke: false }];
+				shape.text.plainText = '';
+				change?.(shape);
+				box = shape;
+			});
+			const root = svg.querySelector(':scope > g[transform]')!;
+			const group = svg.querySelector(`[data-shape-id="${box.id}"]`)!;
+			const [a, b, c, d, e, f] = box.transform;
+			return [
+				[0.05, 0.5],
+				[0.5, 0.95],
+				[0.95, 0.5],
+				[0.5, 0.05],
+			].map(([x, y]) =>
+				Math.round(paintedAt(root, group, a * x! + c * y! + e, b * x! + d * y! + f)[0]),
+			);
+		};
+		const upright = sides({});
+		expect(new Set(upright).size).toBe(4);
+		const quarter = (shape: VisioShape) => (shape.transform = [0, 1, -1, 0, 1, 0]);
+		expect(sides({}, quarter)).toEqual(upright);
+		// Turned in the plane of the picture alone, all of it turns.
+		const [left, top, right, bottom] = upright;
+		expect(sides({ rotation3d: turn(Math.PI / 2) })).toEqual([top, right, bottom, left]);
+		// The angle of a shape turned out of that plane does not take the light along.
+		const solid = sides({ rotation3d: { ...turn(0), x: 0.01 } }, quarter);
+		for (const [side, value] of [bottom, left, top, right].entries())
+			expect(Math.abs(solid[side]! - value!)).toBeLessThan(6);
 	});
 	it('is as see-through as the fill', () => {
-		const bevel = (svg: Element) => svg.querySelector('[data-bevel]')!;
-		expect(bevel(draw({ fillOpacity: 0.5 })).getAttribute('opacity')).toBe('0.5');
-		expect(bevel(draw({ fillOpacity: 1 })).hasAttribute('opacity')).toBe(false);
+		const shown = (fillOpacity: number) => {
+			const svg = draw({ fillOpacity, linePattern: 0 });
+			const picture = svg.querySelector('[data-bevel] image')!.getAttribute('href')!;
+			const { alpha } = decodePng(
+				Uint8Array.from(atob(picture.split(',')[1]!), (c) => c.charCodeAt(0)),
+			)!;
+			return alpha!.reduce((most, value) => Math.max(most, value), 0) / 255;
+		};
+		expect(shown(0.5)).toBeCloseTo(0.5, 1);
+		expect(shown(1)).toBeCloseTo(1, 1);
 	});
 	it('marks only what a PDF simplifies', () => {
-		const group = (perspective: number) =>
+		const group = (perspective: number, letters = 1) =>
 			draw({ bevel: undefined }, (shape) => {
+				shape.text.plainText = 'ab '.repeat(letters);
+				shape.text.runs = [];
 				const child = structuredClone(shape);
 				child.id = 'member';
 				shape.kind = 'group';
@@ -173,6 +208,8 @@ describe('the bevel of a turned or see-through shape', () => {
 				shape.style.rotation3d = { ...turn(0, perspective), x: 0.5 };
 			}).querySelectorAll('[data-shape-id="member"] [data-solid3d]').length;
 		expect(group(0)).toBe(0);
-		expect(group(1)).toBe(1);
+		expect(group(1)).toBe(0);
+		// Too much to be shown in many triangles.
+		expect(group(1, 4000)).toBe(1);
 	});
 });

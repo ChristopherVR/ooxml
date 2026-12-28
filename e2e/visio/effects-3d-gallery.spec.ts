@@ -64,28 +64,20 @@ test('the 3-D Rotation gallery follows the Office presets; bevels are lit from a
 	await expect(shape.locator('[data-rotation3d]')).toHaveAttribute('transform', /^matrix\(/);
 	await menuItem(viewer, ['Bevel', 'Angle']);
 	await menuItem(viewer, ['3-D Rotation', 'Perspective Relaxed']);
-	await expect(shape.locator('[data-rotation3d]')).toHaveAttribute('data-solid3d', '');
 	await expect(shape.locator('[data-solid-flat]')).toHaveAttribute('transform', /^matrix\(/);
 	await expect(shape.locator('[data-solid-flat] text').first()).toBeAttached();
+	// Its text converges: it is shown in triangles, and stays where it was for the pointer.
+	await expect(shape.locator('[data-converging] use').first()).toBeAttached();
+	await expect(shape.locator('[data-solid-flat]')).toHaveAttribute('opacity', '0');
 
-	// The bevel is a profile through a height-field filter: a table of heights and one light.
+	// The light on a bevel is a picture over the shape.
 	await menuItem(viewer, ['3-D Rotation', 'No Rotation']);
+	const picture = shape.locator('[data-bevel] image');
 	await expect(shape.locator('[data-bevel]')).toHaveAttribute('data-bevel-type', '5');
-	const angle = await viewer
-		.locator('svg.paper filter feComponentTransfer feFuncA')
-		.first()
-		.getAttribute('tableValues');
-	expect(angle!.split(' ')).toHaveLength(128);
+	const angle = await picture.getAttribute('href');
+	expect(angle).toMatch(/^data:image\/png;base64,/);
 	await menuItem(viewer, ['Bevel', 'Circle']);
 	await expect(shape.locator('[data-bevel]')).toHaveAttribute('data-bevel-type', '1');
-	const circle = await viewer
-		.locator('svg.paper filter feComponentTransfer feFuncA')
-		.last()
-		.getAttribute('tableValues');
-	expect(circle).not.toBe(angle);
-	await expect(viewer.locator('svg.paper filter feDistantLight').last()).toHaveAttribute(
-		'azimuth',
-		/^-?[\d.]+$/,
-	);
+	expect(await picture.getAttribute('href')).not.toBe(angle);
 	expect(errors).toEqual([]);
 });

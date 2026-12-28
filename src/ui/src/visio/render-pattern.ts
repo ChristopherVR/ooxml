@@ -85,6 +85,17 @@ export function drawFillPattern(
 	return { paths, outline };
 }
 
+/** A copy of an outline that is not painted itself, for the marks of the canvas. */
+export function markPath(base: SVGPathElement): SVGPathElement {
+	const mark = svgElement('path');
+	mark.dataset.geometry = 'mark';
+	mark.setAttribute('d', base.getAttribute('d')!);
+	mark.setAttribute('fill', 'none');
+	mark.setAttribute('stroke-width', '0.025');
+	mark.setAttribute('pointer-events', 'none');
+	return mark;
+}
+
 /**
  * Adds the custom line pattern and line ends of a geometry above its own path `base`. `base` stays for
  * the pointer, and a copy that the canvas styles can colour lies on top for the selection, the keyboard
@@ -113,13 +124,7 @@ export function drawPattern(
 	}
 	const paths = [...drawn];
 	if (context.interactive) {
-		const mark = svgElement('path');
-		mark.dataset.geometry = 'mark';
-		mark.setAttribute('d', base.getAttribute('d')!);
-		mark.setAttribute('fill', 'none');
-		mark.setAttribute('stroke-width', '0.025');
-		mark.setAttribute('pointer-events', 'none');
-		paths.push(mark);
+		paths.push(markPath(base));
 	}
 	return { paths, outlines: drawn, shadow: drawn, line: above };
 }

@@ -13,7 +13,10 @@ import { number, type Cells } from './sheet';
 import { VISIO_ROTATION_PRESETS } from './rotation-presets';
 import type { ThemeSolid } from './theme-solid';
 
-/** A top bevel: Visio type 1-12 and its width and height in inches. */
+/**
+ * A top bevel: Visio type 1-12 and its width and height in inches. Type 0 has no bevel, but its light,
+ * its material or a bevel at its back still makes the shape a solid.
+ */
 export interface VisioBevel {
 	type: number;
 	width: number;
@@ -25,6 +28,17 @@ export interface VisioBevel {
 	/** `BevelLightingAngle`: how far a chosen light is turned clockwise, in radians. */
 	lightingAngle?: number;
 }
+/** Whether a bevel is more than what makes a shape a solid. */
+export const hasBevelSize = (bevel: VisioBevel | undefined): bevel is VisioBevel =>
+	!!bevel && bevel.type > 0 && bevel.width > 0 && bevel.height > 0;
+/** Whether Visio puts a shape in the light, which also changes the color of its flat parts. */
+export const isLitSolid = ({
+	bevel,
+	extrusion,
+}: {
+	bevel?: VisioBevel;
+	extrusion?: VisioExtrusion;
+}): boolean => !!bevel && (!!bevel.lighting || !!extrusion || hasBevelSize(bevel));
 /** Extrusion (Format Shape > 3-D Format > Depth): `BevelDepthSize` in inches and its colour. */
 export interface VisioExtrusion {
 	depth: number;
@@ -160,8 +174,9 @@ const saved = (cells: Cells, name: string) =>
 const clamp = (value: number, high: number) => Math.max(0, Math.min(high, value));
 /**
  * The top bevel: the saved cells, or for a `Themed` cell the theme's `a:bevelT`. A bevel of type
- * 1-12 with no size still makes the shape a solid (extrusion and contour need it, measured in
- * Visio 16), so it is returned with zero width and height.
+ * 1-12 with no size still makes the shape a solid, and so do a light, a material and a bottom bevel
+ * (extrusion and contour need one of them, measured in Visio 16), so it is returned with no width
+ * and height.
  */
 export function shapeBevel(cells: Cells, themed?: ThemeSolid): VisioBevel | undefined {
 	const read = (name: string, themeValue: number | undefined) =>
@@ -169,20 +184,22 @@ export function shapeBevel(cells: Cells, themed?: ThemeSolid): VisioBevel | unde
 	const type = Math.trunc(read('BevelTopType', themed?.bevel?.type));
 	const width = clamp(read('BevelTopWidth', themed?.bevel?.width), 2);
 	const height = clamp(read('BevelTopHeight', themed?.bevel?.height), 2);
-	if (type < 1 || type > 12) return undefined;
 	const lighting = Math.trunc(saved(cells, 'BevelLightingType'));
 	const material = Math.trunc(saved(cells, 'BevelMaterialType'));
+	const top = type >= 1 && type <= 12;
+	if (!top && !(lighting >= 1 && lighting <= 15) && !(material >= 1 && material <= 12))
+		if (!hasUndrawnBevel(cells)) return undefined;
 	const lightingAngle = saved(cells, 'BevelLightingAngle') % (2 * Math.PI);
 	return {
-		type,
-		width,
-		height,
+		type: top ? type : 0,
+		width: top ? width : 0,
+		height: top ? height : 0,
 		...(lighting >= 1 && lighting <= 15 ? { lighting } : {}),
 		...(material >= 1 && material <= 12 ? { material } : {}),
 		...(lightingAngle && lighting >= 1 && lighting <= 15 ? { lightingAngle } : {}),
 	};
 }
-/** The extrusion, only on a shape with a top bevel (a depth alone is not drawn by Visio 16). */
+/** The extrusion, only on a solid (a depth alone is not drawn by Visio 16). */
 export function shapeExtrusion(
 	cells: Cells,
 	solid: boolean,

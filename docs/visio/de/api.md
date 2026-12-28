@@ -30,7 +30,7 @@ sodass ein anderer Renderer denselben Zustand und dieselben Ereignisse
 abonnieren kann. `renderPage` ist der Port des SVG-Renderers. Die
 Modulzuständigkeiten stehen in der [Architektur](/de/architecture).
 
-Ein eingebettetes Diagramm wird erst gezeichnet, wenn die Diagramm-Engine geladen ist; vorher erscheint nur sein beschrifteter Rahmen. Direkte Aufrufer warten zuvor auf `prepareVisioCharts(document)`. Der Viewer übernimmt das selbst und lädt die Engine nicht, wenn die Zeichnung kein Diagramm enthält.
+Ein eingebettetes Diagramm wird erst gezeichnet, wenn die Diagramm-Engine geladen ist; vorher erscheint nur sein beschrifteter Rahmen. Auch 3-D-Formen erscheinen flach, bis der Code für ihr Licht geladen ist. Direkte Aufrufer warten zuvor auf `prepareVisioCharts(document)`. Der Viewer übernimmt das selbst und lädt beides nur, wenn die Zeichnung es braucht.
 
 Bilder mit Weichzeichnung, Schärfung oder Rauschminderung werden zuerst unverändert gezeichnet und ersetzt, sobald ein Worker sie berechnet hat. Das Ergebnis von `renderPage` hat dann ein Promise `ready`. `exportPageSvg` und `exportSvg()` können nicht warten: Sie enthalten die berechneten Bilder einer Seite, die sie bereits anzeigt, sonst die unveränderten mit einem Hinweis in `diagnostics`. Um eine nicht angezeigte Seite zu exportieren, zeichnen Sie sie, warten auf `ready`, exportieren sie und rufen danach `dispose()` auf.
 

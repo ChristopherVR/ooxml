@@ -28,7 +28,9 @@ import {
 	solidRender,
 	type Scene,
 	spentSoFar,
+	type SolidBudget,
 	visioCompoundBudget,
+	visioSolidBudget,
 	type VisioCompoundBudget,
 } from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
@@ -45,14 +47,13 @@ import {
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { NO_FLIP, renderText, TEXT_OMITTED, type TextFlip } from './render-text';
 import { outlinePath, strandsPath, thinLine } from './render-outline';
-import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
+import { drawFillPattern, drawPattern, markPath, takePointer } from './render-pattern';
 import { castsText, renderShadow } from './render-shadow';
 import type { ShadowContext } from './render-shadow-parts';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
-import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
-import { renderSolid, type WallBudget } from './render-solid';
+import { converge, drawLayers, drawSolid, flatContent, rotation3dWrapper } from './render-solid';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
@@ -108,11 +109,10 @@ interface RenderContext extends ShadowContext {
 	hairline: number | undefined;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
-	/** What the inner walls of extruded shapes may still cost. */
-	walls: WallBudget;
 	/** What the strands of compound lines may still take. */
 	strands: VisioCompoundBudget;
-	solids: number;
+	/** What bevels, depths and contours may still cost. */
+	solids: SolidBudget;
 }
 /**
  * The most nodes of a page: 30,000 plain shapes, which take a group and a path each. The time to open
@@ -223,10 +223,8 @@ function renderPageCore(
 		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),
-		// Well under a second.
-		walls: { pairs: 250_000_000 },
 		strands: visioCompoundBudget(),
-		solids: 0,
+		solids: visioSolidBudget(pages),
 		drawn: new Map(),
 		castCost: 0,
 		copied: 0,
@@ -341,16 +339,19 @@ function drawOwn(
 	const { warnings, defs, resources } = context;
 	// A 3-D rotation turns the shape's own drawing (and its text, unless kept flat) as one unit.
 	const solid = solidRender(shape, world, scene);
-	const turned = rotation3dWrapper(shape, solid);
+	const turned = rotation3dWrapper(shape, solid, world);
 	if (turned) {
 		outer.append(turned);
 		Object.assign(context.drawn.get(shape)!, { turned, bounds: solid?.bounds });
 	}
 	const group = turned ?? outer;
+	const relief = drawSolid(shape, solid, world, group, context);
+	// In its light a solid has other colors.
+	const { style, geometry: sections } = relief ?? shape;
 	// With projected outlines, text and pictures sit in a parallel-projected container.
 	const upright = !solid?.member && shape.style.rotation3d?.keepTextFlat;
 	const flat = solid && !upright ? flatContent(shape, solid) : group;
-	const lineStyle = context.static ? visioSvgStrokeStyle(shape.style) : shape.style;
+	const lineStyle = context.static ? visioSvgStrokeStyle(style) : style;
 	// A paint-free text box needs its text bounds as a pointer target, including gaps between glyphs.
 	if (
 		context.interactive &&
@@ -374,8 +375,8 @@ function drawOwn(
 	}
 	// The shadow goes right after this, beneath all the shape draws.
 	const last = group.lastElementChild;
-	const fill = shape.geometry.some((geometry) => geometry.fill)
-		? fillPaint(shape.style, defs, resources, world, context.pageHeight)
+	const fill = sections.some((geometry) => geometry.fill)
+		? fillPaint(style, defs, resources, world, context.pageHeight)
 		: 'none';
 	const linePage = [
 		lineStyle,
@@ -386,11 +387,13 @@ function drawOwn(
 		[shape.width, shape.height],
 	] as const;
 	const stroke =
-		shape.geometry.some((geometry) => geometry.stroke) && shape.style.linePattern !== 0
+		sections.some((geometry) => geometry.stroke) && style.linePattern !== 0
 			? linePaint(...linePage)
 			: 'none';
 	const paths: SVGPathElement[] = [],
-		outlines: SVGPathElement[] = [];
+		outlines: SVGPathElement[] = [],
+		/** The area and the outlines themselves, without what is drawn along them. */
+		bases: SVGPathElement[] = [];
 	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
@@ -399,23 +402,23 @@ function drawOwn(
 		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
 	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
 	// The area is painted first and every section keeps its own stroke, on top of all fills.
-	const filled = shape.geometry.flatMap((geometry, index) => {
+	const filled = sections.flatMap((geometry, index) => {
 		if (!geometry.fill) return [];
 		const path = jumps?.[index] ?? geometry.path;
 		return [{ path, outline: visioFillOutline(path) }];
 	});
-	const patternFill = shape.geometry.find((geometry) => geometry.pattern?.fill)?.pattern?.fill;
+	const patternFill = sections.find((geometry) => geometry.pattern?.fill)?.pattern?.fill;
 	const compound =
 		!!patternFill ||
 		(fill !== 'none' &&
 			filled.length > 0 &&
-			(shape.geometry.length > 1 || filled[0]!.outline !== filled[0]!.path));
+			(sections.length > 1 || filled[0]!.outline !== filled[0]!.path));
 	if (compound) {
 		context.nodes++;
 		const outline = filled.map((section) => section.outline).join(' ');
 		const area = outlinePath(
 			(solid && projectPathData(outline, solid.projection)) || outline,
-			shape.style,
+			style,
 			fill,
 			'none',
 			context,
@@ -424,7 +427,7 @@ function drawOwn(
 		// Not an outline to mark a selection on: it also runs where the shape has no line.
 		if (context.interactive) area.dataset.geometry = 'area';
 		if (patternFill) {
-			const drawn = drawFillPattern(area, patternFill, outline, shape.style, context, world);
+			const drawn = drawFillPattern(area, patternFill, outline, style, context, world);
 			context.nodes += drawn.paths.length;
 			group.append(...drawn.paths);
 			paths.push(...drawn.paths);
@@ -435,13 +438,14 @@ function drawOwn(
 		}
 		group.append(area);
 		paths.push(area);
+		bases.push(area);
 	}
-	for (const [index, geometry] of shape.geometry.entries()) {
+	for (const [index, geometry] of sections.entries()) {
 		if (!admitNode(context)) return;
-		const stroked = geometry.stroke && shape.style.linePattern !== 0;
+		const stroked = geometry.stroke && style.linePattern !== 0;
 		const path = outlinePath(
 			pathData(geometry, index),
-			shape.style,
+			style,
 			geometry.fill && !compound ? fill : 'none',
 			stroked ? stroke : 'none',
 			context,
@@ -452,6 +456,7 @@ function drawOwn(
 			path.dataset.geometry = '';
 			if (jumps) path.dataset.lineJumps = '';
 		}
+		bases.push(path);
 		const apart: SVGPathElement[] = [];
 		if (stroked && (lineStyle.startArrow || lineStyle.endArrow) && visioDrawsArrowheads(geometry))
 			arrows.set(
@@ -495,24 +500,34 @@ function drawOwn(
 		drawing.glow = effects.glow!;
 		group.insertBefore(glow, paths[0]!);
 	}
-	const bevel = renderBevel(shape, outlines, defs, world, solid);
-	if (bevel) group.append(bevel);
+	if (relief?.hidden) {
+		for (const path of paths) {
+			// The parts of the solid show the shape; the path stays for the pointer, and a copy for its marks.
+			path.setAttribute('visibility', 'hidden');
+			for (const side of ['start', 'end']) path.removeAttribute(`marker-${side}`);
+		}
+		for (const path of context.interactive ? bases : []) {
+			takePointer(path, 'all');
+			const mark = markPath(path);
+			path.after(mark);
+			paths.push(mark);
+		}
+	}
 	let over: SVGGElement | undefined;
-	if (solid) {
-		const sides = renderSolid(
-			shape,
-			solid,
-			paths
-				.filter((path) => path.getAttribute('fill') !== 'none')
-				.map((path) => path.getAttribute('d') ?? ''),
-			context,
-		);
-		if (sides?.dataset.solid) over = sides;
-		else if (sides) group.insertBefore(sides, paths[0] ?? null);
+	const layers = relief && drawLayers(relief, fill, stroke, context);
+	if (layers) {
+		layers.dataset.bevelType = String(style.bevel?.type ?? 0);
+		group.append(layers);
+	}
+	if (relief?.matrix)
+		for (const path of paths) path.setAttribute('transform', matrix(relief.matrix));
+	if (relief?.body) {
+		if (relief.away) over = relief.body;
+		else group.insertBefore(relief.body, paths[0] ?? null);
 	}
 	if (effects.geometryFilter)
 		softenGeometry(
-			paths.filter((path) => path.dataset.geometry !== 'mark'),
+			[...paths.filter((path) => path.dataset.geometry !== 'mark'), ...(layers ? [layers] : [])],
 			effects.geometryFilter,
 		);
 	const raster = renderImage(shape, resources);
@@ -522,9 +537,10 @@ function drawOwn(
 	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
 	drawing.pictures = [shape.image && raster, chart, vector].filter((picture) => !!picture);
+	let words: SVGGElement | undefined;
 	if (!shape.text.hidden && shape.text.plainText) {
-		drawing.text = renderText(shape.text, warnings, context.textBudget, flip);
-		(upright ? outer : flat).append(drawing.text);
+		drawing.text = words = renderText(shape.text, warnings, context.textBudget, flip);
+		(upright ? outer : flat).append(words);
 	}
 	if (
 		shape.kind === 'foreign' &&
@@ -534,7 +550,10 @@ function drawOwn(
 		!shape.oleObject
 	)
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
-	if (flat !== group) group.append(flat);
+	if (solid && flat !== group) {
+		group.append(flat);
+		converge(shape, solid, flat, upright ? undefined : words, context);
+	}
 	if (over) outer.append(over);
 	const shadow = castsWhole(shape) ? undefined : renderShadow(shape, world, context);
 	if (!shadow) return;
@@ -548,7 +567,7 @@ function drawOwn(
 	else group.append(shadow);
 }
 /** Soft edges mask the shape's outlines together, so where two overlap no edge shows. */
-function softenGeometry(paths: readonly SVGPathElement[], filter: SVGFilterElement): void {
+function softenGeometry(paths: readonly SVGGraphicsElement[], filter: SVGFilterElement): void {
 	const [first, ...rest] = paths;
 	if (!first) return;
 	if (!rest.length) {

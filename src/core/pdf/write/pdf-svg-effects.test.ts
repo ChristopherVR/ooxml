@@ -160,6 +160,24 @@ describe('shape effects in the SVG converter', () => {
 		).toEqual(['filterDropped']);
 	});
 
+	it('draws the lit picture of a bevel, and says so where there is none', async () => {
+		const path = '<path d="M0 0H9V9Z" fill="#336699"/>';
+		const page = (body: string) => draw(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
+		const lit = await page(`<g data-bevel="">${path}</g>`);
+		expect(lit.notes).toEqual([]);
+		expect(lit.content).toBe((await page(path)).content);
+		const bare = await page('<g data-bevel=""/>');
+		const filtered = await page(`<g data-bevel="circle">${path}</g>`);
+		for (const { notes } of [bare, filtered]) expect(notes).toEqual(['bevelDropped']);
+	});
+	it('leaves out a hidden path, but not what is shown in a hidden group', async () => {
+		const path = (more: string) => `<path ${more} d="M0 0H9V9Z" fill="#336699"/>`;
+		const page = async (body: string) =>
+			(await draw(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`)).content;
+		const shown = await page(path(''));
+		expect(await page(path('') + path('visibility="hidden"'))).toBe(shown);
+		expect(await page(`<g visibility="hidden">${path('visibility="visible"')}</g>`)).toContain('f');
+	});
 	it('reads soft edges whose silhouette is first made opaque', async () => {
 		const svg = (await parseSvgMarkup(
 			'<svg xmlns="http://www.w3.org/2000/svg"><filter><feComponentTransfer><feFuncA type="linear" slope="2"/></feComponentTransfer><feMorphology operator="erode" radius="2"/><feGaussianBlur stdDeviation="1"/><feComposite operator="in"/></filter></svg>',

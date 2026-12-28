@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { decodePng } from '../../drawingml/raster-decode';
+import { solidRender, type SolidRender } from '../scene-3d';
+import type { VisioShape, VisioStyle } from '../model';
+import { demoDocument } from '../ui/demo-document';
+import { visioSolidBudget } from '../ui/solids';
+import { solidParts, type SolidBudget } from '.';
+import { bevelSurface } from './bevel-profiles';
+
+const turned = { x: 0.6, y: 0.4, z: 0, perspective: 0, keepTextFlat: false };
+function shapeOf(style: Partial<VisioStyle>, path = 'M 0 0 L 1 0 L 1 1 L 0 1 Z'): VisioShape {
+	const shape = structuredClone(demoDocument.pages[0]!.shapes[0]!);
+	return Object.assign(shape, {
+		width: 1,
+		height: 1,
+		children: [],
+		geometry: [{ path, fill: true, stroke: true }],
+		style: {
+			...shape.style,
+			fill: '#808080',
+			fillOpacity: 1,
+			linePattern: 0,
+			bevel: { type: 1, width: 0.2, height: 0.2 },
+			...style,
+		},
+	});
+}
+const budget = (): SolidBudget =>
+	visioSolidBudget([{ ...demoDocument.pages[0]!, shapes: [shapeOf({})] }]);
+const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
+const draw = (shape: VisioShape, left = budget()) => {
+	const solid: SolidRender | undefined = solidRender(shape, [...IDENTITY], undefined);
+	return solidParts(shape, solid, 1, left);
+};
+const pixels = (href: string) =>
+	decodePng(Uint8Array.from(atob(href.split(',')[1]!), (c) => c.charCodeAt(0)))!;
+
+describe('the cross sections of bevels', () => {
+	it.each(Array.from({ length: 12 }, (_, i) => i + 1))('%i is as high as it says', (type) => {
+		const { points, heights, slopes } = bevelSurface(type);
+		expect(points[0]).toEqual({ t: 0, h: 0 });
+		expect(points.at(-1)!.t).toBe(1);
+		expect(Math.abs(Math.max(...heights) - 1)).toBeLessThan(0.01);
+		expect(slopes.every(Number.isFinite)).toBe(true);
+	});
+	it('keeps long straight pieces flat beside a round corner', () => {
+		// The ledge of a cross, and its top.
+		const { slopes } = bevelSurface(3);
+		expect(slopes[Math.round(0.25 * 1024)]).toBeCloseTo(0, 5);
+		expect(slopes[Math.round(0.7 * 1024)]).toBeCloseTo(0, 5);
+	});
+});
+
+describe('the parts of a solid', () => {
+	it('is flat without a light, a bevel or a depth', () => {
+		expect(draw(shapeOf({ bevel: { type: 0, width: 0, height: 0 } }))).toBeUndefined();
+		expect(draw(shapeOf({ bevel: undefined } as object))).toBeUndefined();
+	});
+	it('gives a flat face the color of its light', () => {
+		const plain = draw(shapeOf({}))!;
+		const lit = draw(shapeOf({ bevel: { type: 0, width: 0, height: 0, lighting: 5 } }))!;
+		expect(plain.style.fill).toBe('#858585');
+		expect(lit.style.fill).not.toBe(plain.style.fill);
+		expect(lit.layers[0]!.picture).toBeUndefined();
+	});
+	it('puts only what differs from the face in the picture of a flat solid', () => {
+		const { picture } = draw(shapeOf({}))!.layers[0]!;
+		const { width, height, alpha } = pixels(picture!.href);
+		expect(picture!.whole).toBe(false);
+		expect(alpha![Math.floor(height / 2) * width + Math.floor(width / 2)]).toBe(0);
+		expect(Math.max(...alpha!)).toBeGreaterThan(100);
+	});
+	it('draws the visible walls of a depth from far to near, and the back from behind', () => {
+		const extrusion = { depth: 0.3, color: '#ff0000' };
+		const front = draw(shapeOf({ rotation3d: turned, extrusion }))!;
+		expect(front.away).toBe(false);
+		expect(front.walls).toHaveLength(2);
+		const back = draw(shapeOf({ rotation3d: { ...turned, x: 2.8 }, extrusion }))!;
+		expect(back.away).toBe(true);
+		expect(back.hidden).toBe(true);
+		expect(back.walls.length).toBeGreaterThan(2);
+	});
+	it('lights a wall unevenly with a perspective alone', () => {
+		const extrusion = { depth: 1, color: '#808080' };
+		const shaded = (perspective: number) =>
+			draw(shapeOf({ rotation3d: { ...turned, x: -0.6, perspective }, extrusion }))!.walls.some(
+				(wall) => wall.shade,
+			);
+		expect(shaded(0)).toBe(false);
+		expect(shaded(1.5)).toBe(true);
+	});
+	it('draws the edges of a wire frame, and those behind it', () => {
+		const wire = { type: 5, width: 0.1, height: 0.1, material: 8 };
+		const [flat] = draw(shapeOf({ bevel: wire }))!.layers;
+		expect(flat!.base).toEqual([]);
+		expect(flat!.frame.map(({ hollow }) => hollow)).toEqual([true]);
+		const [solid] = draw(
+			shapeOf({ bevel: wire, rotation3d: turned, extrusion: { depth: 0.3, color: '#00ff00' } }),
+		)!.layers;
+		// Four edges in front, four behind and four between them.
+		expect(solid!.frame[0]!.d.match(/M/g)).toHaveLength(12);
+	});
+	it('gives a line and each of its ends a solid of its own', () => {
+		const line = shapeOf(
+			{ fill: 'none', linePattern: 1, lineWidth: 0.1, endArrow: 4, startArrow: 4 },
+			'M 0 0.5 L 1 0.5',
+		);
+		line.geometry = [{ ...line.geometry[0]!, fill: false }];
+		const { layers, hidden } = draw(line)!;
+		expect(layers).toHaveLength(3);
+		expect(hidden).toBe(true);
+		for (const layer of layers) expect(layer.picture).toBeDefined();
+	});
+	it('says what it had no room for, and spends no more than that', () => {
+		const deep = { extrusion: { depth: 0.3, color: '#ff0000' }, rotation3d: turned };
+		const small = { ...budget(), places: 10, each: 10, paths: 1 };
+		const parts = draw(shapeOf(deep), small)!;
+		expect(small.short).toBe(true);
+		expect(small.shortPaths).toBe(true);
+		expect(parts.walls).toEqual([]);
+		expect(parts.layers.every(({ picture }) => !picture)).toBe(true);
+		// Far more corners than can be a bevel are given up at once.
+		const count = 20_000;
+		const star = `M ${Array.from({ length: count }, (_, i) => {
+			const [angle, far] = [(i * 2 * Math.PI) / count, i % 2 ? 0.5 : 0.05];
+			return `${0.5 + far * Math.cos(angle)} ${0.5 + far * Math.sin(angle)}`;
+		}).join(' L ')} Z`;
+		const left = budget();
+		const from = performance.now();
+		draw(shapeOf({ ...deep, bevel: { type: 12, width: 1, height: 1 } }, star), left);
+		expect(performance.now() - from).toBeLessThan(8000);
+		expect(left.places).toBeGreaterThanOrEqual(0);
+	});
+	it('stays finite for shapes and bevels of any size', () => {
+		for (const size of [1e-12, 1, 1e4])
+			for (const bevel of [1e-12, 0.1, 9])
+				for (const x of [0.6, Math.PI / 2, 2.8]) {
+					const shape = shapeOf(
+						{
+							bevel: { type: 9, width: bevel, height: bevel },
+							extrusion: { depth: bevel, color: '#ff0000' },
+							contour: { size: bevel, color: '#0000ff' },
+							rotation3d: { ...turned, x, perspective: 2 },
+							linePattern: 1,
+							lineWidth: bevel,
+						},
+						`M 0 0 L ${size} 0 L ${size} ${size} L 0 ${size} Z`,
+					);
+					Object.assign(shape, { width: size, height: size });
+					expect(JSON.stringify(draw(shape))).not.toMatch(/NaN|Infinity/);
+				}
+	});
+});

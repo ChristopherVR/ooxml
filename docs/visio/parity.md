@@ -3070,6 +3070,27 @@ section and the ones above it differ, this one holds.
   face by face), the outline of the back, and text and pictures that converge with the perspective.
   These need a real 3-D renderer or per-pixel lighting.
 
+## The light of shapes in 3-D, measured on Visio 16, 2026-12-29
+
+Measured on Visio 16 PNG exports of generated drawings (`__fixtures__/solids-native.*`, recorded by
+`scripts/office/visio/record-visio-solids.ps1`, and some twenty further pages that are not committed). Where this
+section and the ones above it differ, this one holds. The code is `src/core/visio/relief/`, loaded with the first
+drawing that has such a shape.
+
+- **Light.** Each of the fifteen lights is an even part and two to five lamps with a colour, a direction and a
+  highlight, fitted to balls and turned plates. The materials weigh those parts; 8 draws edges only. The colour of
+  every place is worked out from the slope of the bevel there and drawn as a picture over the flat shape, or as
+  paths where a side is even. No SVG filter is left, so every browser draws the same.
+- **Shape.** The bevels are solids with the cross sections of Visio: corners are mitred, a turned bevel is seen from
+  its side and hides what is behind it. An outline around a fill, a line and an arrowhead are solids too. A
+  contour runs around the outside and along the edges.
+- **Perspective.** The colour runs over an even side, because Visio lights corners and mixes between them. Text and
+  pictures are shown in up to 300 triangles, each in its place within 1/500 inch; they stay one text for a search, a
+  screen reader and the clipboard.
+- **PDF** export has the light, the depth and the converging text; the page stays vectors, with pictures for bevels.
+- Of the recorded shapes the mean difference is 1 of 255, and 6 in the worst. What still differs is in the
+  [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
+
 ## Capability inventory
 
 Full Microsoft Visio parity is a target, not a current claim. Snapshot: first written 2026-10-09 and updated through 2026-10-28 (Stencils and callouts 2026-10-15, Editing and history 2026-10-28; Collaboration and comments re-verified 2026-10-22). Rows not named were not re-checked after 2026-10-09.

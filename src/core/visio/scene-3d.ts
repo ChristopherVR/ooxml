@@ -8,9 +8,13 @@
  * adds to that of its members. Depth is not inherited: only a member with its own bevel is solid.
  * A solid covers and is covered by what lies farther and nearer, whatever the drawing order; flat
  * members keep theirs, and so does a solid whose front lies in the plane of a flat one.
+ *
+ * A flip is no part of the turn: Visio mirrors the flat shape top to bottom, turns that in 3-D, and
+ * then turns the picture by its `Angle`, with half a turn more for `FlipX`. The lamps of a turned
+ * shape or group stay where they are on the page, while those of a flat shape go with it.
  */
 import type { VisioMatrix, VisioShape } from './model';
-import { visioRotation3dMatrix } from './bevel-3d';
+import { isLitSolid, visioRotation3dMatrix } from './bevel-3d';
 import { createProjection, type Point2, type Projection } from './solid-3d';
 
 const apply = (m: VisioMatrix, x: number, y: number) => ({
@@ -33,6 +37,10 @@ export function placedProjection(scene: Projection, m: VisioMatrix, lift = 0): P
 		depth(x, y, z = 0) {
 			const p = apply(m, x, y);
 			return scene.depth(p.x, p.y, z + lift);
+		},
+		scale(x, y, z = 0) {
+			const p = apply(m, x, y);
+			return scene.scale(p.x, p.y, z + lift);
 		},
 		eye: { ...back(scene.eye), z: scene.eye.z - lift },
 		perspective: scene.perspective,
@@ -118,9 +126,15 @@ export function sceneOrder(
 	return result;
 }
 
+/** The rotation of a shape as it is in its own frame, which `world` can mirror. */
+function turnOf(shape: VisioShape, world: VisioMatrix) {
+	const turn = shape.style.rotation3d!;
+	const mirrored = world[0] * world[3] < world[1] * world[2];
+	return mirrored ? { ...turn, y: -turn.y, z: -turn.z } : turn;
+}
 /** The rotation about the shape's centre as a matrix over its local y-up coordinates. */
-export function turnMatrix(shape: VisioShape): VisioMatrix {
-	const [a, b, c, d] = visioRotation3dMatrix(shape.style.rotation3d!);
+export function turnMatrix(shape: VisioShape, world: VisioMatrix): VisioMatrix {
+	const [a, b, c, d] = visioRotation3dMatrix(turnOf(shape, world));
 	const [cx, cy] = [shape.width / 2, shape.height / 2];
 	return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
 }
@@ -128,6 +142,8 @@ export function turnMatrix(shape: VisioShape): VisioMatrix {
 /** A shape drawn through the point-by-point projection (perspective and/or extrusion). */
 export interface SolidRender {
 	projection: Projection;
+	/** Turns a direction in the shape into one in the light: `[a, b, c, d]` of a matrix. */
+	lamps: Lamps;
 	/** Inches per local unit, so a depth in inches becomes local units. */
 	unit: number;
 	/** Where the projected shape, its extrusion and its contour can reach, in local units. */
@@ -135,13 +151,28 @@ export interface SolidRender {
 	/** Drawn as the member of a turned group, whose rotation replaces the shape's own. */
 	member: boolean;
 }
+export type Lamps = readonly [a: number, b: number, c: number, d: number];
+/** How a matrix turns and mirrors, without its size. */
+function lampsOf([a, b, c, d]: VisioMatrix): Lamps {
+	const long = Math.hypot(a, b) || 1;
+	const [x, y] = [a / long, b / long];
+	return a * d < b * c ? [x, y, y, -x] : [x, y, -y, x];
+}
+const joinLamps = ([a, b, c, d]: Lamps, [e, f, g, h]: Lamps): Lamps => [
+	a * e + c * f,
+	b * e + d * f,
+	a * g + c * h,
+	b * g + d * h,
+];
 /** A group turned in 3-D, as seen from the frame of the shapes directly in it. */
 export interface Scene {
 	projection: Projection;
+	lamps: Lamps;
 	unit: number;
 }
 
-const inchesPerUnit = (world: VisioMatrix) =>
+/** Inches to a unit of a shape placed by `world`. */
+export const inchesPerUnit = (world: VisioMatrix) =>
 	Math.sqrt(Math.abs(world[0] * world[3] - world[1] * world[2])) || 1;
 
 export const isTurned = ({ style: { rotation3d } }: VisioShape): boolean =>
@@ -152,9 +183,9 @@ export const startsScene = (shape: VisioShape): boolean =>
 const liftOf = (shape: VisioShape, unit: number) => (shape.style.rotation3d?.distance ?? 0) / unit;
 
 /** The shape's own camera, turning about its centre, with the shape lifted from the ground. */
-function ownProjection(shape: VisioShape, unit: number): Projection {
+function ownProjection(shape: VisioShape, unit: number, world: VisioMatrix): Projection {
 	const projection = createProjection(
-		shape.style.rotation3d!,
+		turnOf(shape, world),
 		{ x: shape.width / 2, y: shape.height / 2 },
 		unit,
 	);
@@ -171,9 +202,11 @@ export function childScene(
 	if (scene)
 		return {
 			unit,
+			lamps: joinLamps(scene.lamps, lampsOf(shape.transform)),
 			projection: placedProjection(scene.projection, shape.transform, liftOf(shape, unit)),
 		};
-	return startsScene(shape) ? { unit, projection: ownProjection(shape, unit) } : undefined;
+	if (!startsScene(shape)) return undefined;
+	return { unit, lamps: lampsOf(world), projection: ownProjection(shape, unit, world) };
 }
 /** How a turned group flattens its own plane, as a matrix; with a perspective, as near its centre. */
 export function planeMatrix({ width, height }: VisioShape, { projection }: Scene): VisioMatrix {
@@ -190,8 +223,8 @@ export const drawingOrder = (shape: VisioShape, scene: Scene | undefined): reado
 	scene ? sceneOrder(shape.children, scene.projection, scene.unit) : shape.children;
 
 /**
- * Perspective cannot be expressed as an SVG matrix, and an extrusion needs the projected outline,
- * so a shape with either, one lifted from the ground and every member of a turned group is drawn
+ * Perspective cannot be expressed as an SVG matrix, and a solid needs the projected outline, so a
+ * shape with either, one lifted from the ground and every member of a turned group is drawn
  * from projected polylines (curves flattened). Without them the 3-D rotation stays a matrix on a
  * wrapper group (`rotation3dWrapper`).
  */
@@ -205,18 +238,19 @@ export function solidRender(
 	if (
 		!scene &&
 		!(rotation?.perspective
-			? turned || rotation.distance
-			: turned && (extrusion || rotation?.distance))
+			? turned || rotation.distance || isLitSolid(shape.style)
+			: turned && (isLitSolid(shape.style) || rotation?.distance))
 	)
 		return undefined;
 	const unit = scene?.unit ?? inchesPerUnit(world);
 	const projection = scene
 		? placedProjection(scene.projection, shape.transform, liftOf(shape, unit))
-		: ownProjection(shape, unit);
+		: ownProjection(shape, unit, world);
 	const depth = (extrusion?.depth ?? 0) / unit;
-	const margin = ((shape.style.contour?.size ?? 0) + (shape.style.bevel?.width ?? 0)) / unit;
+	const height = (shape.style.bevel?.height ?? 0) / unit;
+	const margin = ((shape.style.contour?.size ?? 0) + shape.style.lineWidth) / unit;
 	const corners: Point2[] = [];
-	for (const z of depth > 0 ? [0, -depth] : [0])
+	for (const z of depth + height > 0 ? [0, -height - depth] : [0])
 		for (const x of [0, shape.width])
 			for (const y of [0, shape.height]) corners.push(projection.point(x, y, z));
 	const xs = corners.map((p) => p.x);
@@ -224,6 +258,7 @@ export function solidRender(
 	const [x, y] = [Math.min(...xs) - margin, Math.min(...ys) - margin];
 	return {
 		projection,
+		lamps: scene ? joinLamps(scene.lamps, lampsOf(shape.transform)) : lampsOf(world),
 		unit,
 		member: !!scene,
 		bounds: { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y },

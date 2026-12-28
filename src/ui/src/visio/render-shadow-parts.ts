@@ -8,7 +8,6 @@ import {
 	shadowGradient,
 	visioPathBox,
 	visioShadowCast,
-	turnMatrix,
 	type VisioBox,
 	admitEffect,
 	effectArea,
@@ -225,5 +224,7 @@ export function silhouettes(
 function ownBox(shape: VisioShape, context: ShadowContext, inside = false): VisioBox {
 	const { bounds, turned } = context.drawn.get(shape) ?? {};
 	const box = shapeBox(shape, bounds);
-	return turned && !bounds && !inside ? moveVisioBox(box, turnMatrix(shape)) : box;
+	if (!turned || bounds || inside) return box;
+	const turn = turned.getAttribute('transform')!.slice('matrix('.length, -1);
+	return moveVisioBox(box, turn.split(' ').map(Number) as unknown as VisioMatrix);
 }

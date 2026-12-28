@@ -6529,6 +6529,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       formulas back and scales the picture with the frame in its own resize. A flipped picture with a
       local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
+- [x] **P1** 3-D shapes in Visio have the light of Visio 16, not an approximation of it: the shine on bevels, balls and
+      faces, the colors of the fifteen lights on every side, the eleven materials with the wire frame, mitred corners, bevels
+      that narrow with a side, beveled lines, arrowheads and thick outlines, the outline of a turned shape in its place, contours
+      around flat and deep shapes and along the edges, the closed back, and sides whose color runs with a perspective. Text and
+      pictures converge with the perspective. PDF export has all of it. A depth without `BevelTopType` stays flat in Visio
+      too, unless a light or a material is set; the checklist said otherwise. Evidence:
+      `src/ui/src/visio/solids-native.test.ts` and `e2e/visio/solids-native.spec.ts` with `solids-native.vsdx`,
+      recorded from Visio 16 by `record-visio-solids.ps1` (80 shapes, 6 by 6 places each: 1 of 255 off on average, 6
+      in the worst shape); `src/core/visio/relief/solid-parts.test.ts`, `converge.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

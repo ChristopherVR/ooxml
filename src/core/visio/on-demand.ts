@@ -29,3 +29,4 @@ export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';
 export * as stencilEditor from './stencil-editor';
+export { convergingCells, solidParts } from './relief';

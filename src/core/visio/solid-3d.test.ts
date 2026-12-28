@@ -142,6 +142,16 @@ describe('Visio extrusion and contour cells', () => {
 		expect(style.extrusion).toBeUndefined();
 		expect(style.contour).toBeUndefined();
 	});
+	it.each([
+		[{}, undefined],
+		[{ BevelTopWidth: 0.1, BevelTopHeight: 0.1 }, undefined],
+		[{ BevelLightingType: 3 }, 0.3],
+		[{ BevelMaterialType: 2 }, 0.3],
+	])('takes a depth without BevelTopType, with %o, as Visio 16 does', async (cells, depth) => {
+		const extra = Object.entries(cells).map(([name, value]) => cell(name, value));
+		const style = await readStyle(await plain(cell('BevelDepthSize', 0.3) + extra.join('')));
+		expect(style.extrusion?.depth).toBe(depth);
+	});
 	it('keeps a bevel of type 1-12 with no size so a solid shape is recognised', async () => {
 		const style = await readStyle(await plain(cell('BevelTopType', 1)));
 		expect(style.bevel).toEqual({ type: 1, width: 0, height: 0 });

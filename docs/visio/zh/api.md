@@ -20,7 +20,7 @@ viewer.destroy(); // idempotent; later commands reject
 
 导入该模块对 SSR 是安全的；挂载和元素注册仅限浏览器。`ViewerController` 不依赖 DOM，因此其他渲染器可以订阅相同的状态和事件。`renderPage` 是 SVG 渲染器端口。模块的职责归属见[架构](/zh/architecture)。
 
-图表引擎加载之后才会绘制嵌入的图表；加载之前只显示带标签的边框。直接调用渲染器时，请先等待 `prepareVisioCharts(document)` 完成。查看器会自动处理这一点；绘图没有图表时，不会加载该引擎。
+图表引擎加载之后才会绘制嵌入的图表；加载之前只显示带标签的边框。同样，三维形状在其光照代码加载之前显示为平面。直接调用渲染器时，请先等待 `prepareVisioCharts(document)` 完成。查看器会自动处理这一点，并且只在绘图需要时才加载它们。
 
 带有模糊、锐化或降噪设置的图片会先按原图绘制，待 worker 计算完成后再替换。此时 `renderPage` 的结果带有 `ready` Promise。`exportPageSvg` 和 `exportSvg()` 无法等待：如果页面已显示处理后的图片，导出中就包含这些图片；否则包含原图，并在 `diagnostics` 中给出说明。要导出未显示的页面，请先渲染该页面，等待 `ready`，导出，然后调用 `dispose()`。
 

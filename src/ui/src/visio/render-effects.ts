@@ -191,7 +191,9 @@ export interface Halo {
 export const glowsWhole = ({ kind }: VisioShape): boolean => kind === 'group' || kind === 'foreign';
 
 /** An empty group for what an effect paints. It takes no pointer and is not read aloud. */
-export function effectGroup(name: 'glow' | 'reflection' | 'shadow' | 'bevel'): SVGGElement {
+export function effectGroup(
+	name: 'glow' | 'reflection' | 'shadow' | 'bevel' | 'solid' | 'extrusion' | 'contour',
+): SVGGElement {
 	const group = svgElement('g');
 	group.dataset[name] = '';
 	setAttributes(group, { 'pointer-events': 'none', 'aria-hidden': 'true' });

@@ -282,6 +282,8 @@ class Converter {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
 		const name = element.localName;
 		if (SKIPPED.has(name) || element.getAttribute('display') === 'none') return;
+		// Only a group can have a part that is seen all the same.
+		if (name !== 'g' && element.getAttribute('visibility') === 'hidden') return;
 		const shadow = element.hasAttribute('data-shadow');
 		const glow = element.hasAttribute('data-glow');
 		const fade = this.#fadeMask(element);
@@ -289,7 +291,9 @@ class Converter {
 			this.degraded.add('reflectionDropped');
 			return;
 		}
-		if (element.hasAttribute('data-bevel')) {
+		// Visio's has the lit bevel in it. Others only say here that there is one.
+		const bevel = element.getAttribute('data-bevel');
+		if (bevel || (bevel === '' && !childElements(element).length)) {
 			this.degraded.add('bevelDropped');
 			return;
 		}

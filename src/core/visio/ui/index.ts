@@ -39,6 +39,7 @@ export { hasLetterLine } from '../run-measures';
 export {
 	childScene,
 	drawingOrder,
+	inchesPerUnit,
 	isTurned,
 	planeMatrix,
 	solidRender,
@@ -46,7 +47,17 @@ export {
 	type Scene,
 	type SolidRender,
 } from '../scene-3d';
-export { bevelFilter, type VisioBevelFilter } from '../bevel-lighting';
+export {
+	hasVisioSolids,
+	loadVisioSolids,
+	visioConvergence,
+	visioSolidBudget,
+	visioSolidParts,
+	visioSolidsReady,
+	type SolidBudget,
+	type SolidParts,
+	type SolidPath,
+} from './solids';
 export { visioShapeSvgBytes } from './svg-estimate';
 export {
 	visioRenderedGradientStops,

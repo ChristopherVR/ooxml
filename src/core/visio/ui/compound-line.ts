@@ -9,6 +9,13 @@ import { visioLineDashLengths } from './line-dash';
 /** CompoundType 1 to 4: the bands that Visio 16 draws (`line-outlines-native.md`) are those of DrawingML. */
 const TYPES = ['sng', 'dbl', 'thickThin', 'thinThick', 'tri'] as const;
 
+/** The strands of a line as the shares of its width where they start and end, from its left side. */
+export const visioStrands = (compound: number | undefined): [number, number][] | undefined =>
+	compoundStrands(TYPES[compound ?? 0])?.map(([middle, width]) => [
+		0.5 + middle - width / 2,
+		0.5 + middle + width / 2,
+	]);
+
 /** What the compound lines of a page may take: corners of their outlines, a few numbers each. */
 export interface VisioCompoundBudget {
 	points: number;
@@ -37,10 +44,7 @@ export function visioCompoundPath(
 	style: VisioStyle,
 	budget: VisioCompoundBudget,
 ): string | undefined {
-	// Each strand as the shares of the width where it starts and ends, from the left side of the line.
-	const strands = compoundStrands(TYPES[style.lineCompound ?? 0])?.map(
-		([middle, width]): [number, number] => [0.5 + middle - width / 2, 0.5 + middle + width / 2],
-	);
+	const strands = visioStrands(style.lineCompound);
 	const { lineWidth: width, lineCap: cap = 'round' } = style;
 	if (!strands || !(width > 0)) return undefined;
 	const dash = style.linePattern > 1 ? visioLineDashLengths(style) : undefined;
