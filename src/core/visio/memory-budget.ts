@@ -39,15 +39,16 @@ export function editMaxCells(limit: number = DEFAULTS.maxXmlHeapBytes): number {
 	return Math.max(EDIT_MIN_CELLS, Math.floor(limit / BYTES_PER_CELL));
 }
 /**
- * The effective cells of master instances one proof may build for these pages, and as many it may
- * look at. A glued stencil shape takes about four for each cell of its own and one for each of its
- * master, so more is left for a page only as it holds more: a small one that multiplies a large
- * master stays with the fewest.
+ * The effective cells of master instances one proof may build for these pages; it may look at twice
+ * as many, since what a cell reads counts too. A glued stencil shape takes about four for each cell
+ * of its own and up to three for each of its master, so more is left for a page only as it holds
+ * more: a small one that multiplies a large master stays with the fewest. The most take about four
+ * seconds and 200 MB.
  */
 export function editMasterWork(pages: Iterable<Element>): number {
 	let cells = 0;
 	for (const page of pages) cells += editCellCount(page);
-	return Math.min(2_500_000, Math.max(100_000, 10 * cells));
+	return Math.min(4_000_000, Math.max(100_000, 32 * cells));
 }
 /**
  * The budget of the read or edit these limits belong to. It rides on the limits object, so every

@@ -115,3 +115,33 @@ it('changes the size of a page of thousands of glued connectors in time', async 
 	});
 	expect(result.changedParts).toEqual(['visio/pages/pages.xml']);
 }, 30_000);
+
+it('moves a shape on a page of many instances of a large master', async () => {
+	const rows = Array.from(
+		{ length: 118 },
+		(_, at) => `<Row N="r${at}">${cell('Value', 1, 'Width*0+1')}</Row>`,
+	).join('');
+	// Reading another shape is what makes each instance one to look through.
+	const instance = box(2, 2) + cell('Angle', 0, 'Sheet.1!Angle*0');
+	const instances = Array.from({ length: 1_500 }, (_, at) =>
+		shape(String(100 + at), instance, 'Type="Shape" Master="2"'),
+	).join('');
+	const bytes = await fixture({
+		masters: [
+			{
+				id: '2',
+				attributes: 'Name="Big" NameU="Big"',
+				shapes: shape('5', box(2, 2) + rectangle + section('User', rows), 'Type="Shape"'),
+			},
+		],
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', box(1, 1) + cell('Angle', 0) + rectangle, 'Type="Shape"')}${instances}</Shapes>`,
+			},
+		],
+	});
+	const move = { type: 'move-shape', pageId: '0', shapeId: '1', x: 3, y: 2 } as const;
+	const result = await editVsdx(bytes, [move], { limits: { maxRuntimeMs: 30_000 } });
+	expect(result.changedParts).toEqual([PAGE]);
+}, 60_000);

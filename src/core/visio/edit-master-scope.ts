@@ -180,7 +180,7 @@ export async function assertVisioMasterIndependence(
 		const templateIds = new Set<string>();
 		for (const template of templates) {
 			charge();
-			if (bindings.length >= 10_000) problem('Master effective binding limit exceeded.');
+			if (bindings.length >= 40_000) problem('Master effective binding limit exceeded.');
 			check();
 			if (template.hasAttribute('Master') || template.hasAttribute('MasterShape'))
 				problem('Chained master definitions are unsupported.');
@@ -312,7 +312,7 @@ export async function assertVisioMasterIndependence(
 		}
 		return false;
 	};
-	let steps = budget;
+	let steps = 2 * budget;
 	const inspect = (binding: Binding, name: string): void => {
 		check();
 		if (--steps < 0) problem('Master dependency proof exceeded its cell budget.');
@@ -360,6 +360,8 @@ export async function assertVisioMasterIndependence(
 		} else {
 			const formula = executableCellFormula(attribute(source.node, 'F'));
 			if (formula && !inertDoubleClickFormula(attribute(source.node, 'N') ?? '', formula)) {
+				// A long formula takes as long to analyse as many short ones.
+				steps -= formula.length >> 5;
 				const textFieldFree = (binding.textFieldFree ??= showsNoField(binding));
 				// A formula this proof cannot follow (menus, container lookups, add-on calls: every
 				// Visio stencil shape has some) still cannot read another page shape without naming
