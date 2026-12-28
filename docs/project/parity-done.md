@@ -6537,8 +6537,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       is dropped. Connectors that move with a shape are placed in page order. Before, two of these settings
       were not read, ends on turned shapes and connection points stayed on each other, and a level connector
       of a metric drawing (its box is 0.2 in or 5 mm, not 0.25 in) stopped its shapes from being moved.
-      Evidence: 300 drawings recorded in Visio 16
-      (`scripts/office/visio/record-visio-connector-lanes.ps1`), 298 of them equal within 0.001 in
+      A line between two whole shapes jogs from middle to middle in the page styles that spread no lines and
+      takes one straight line through the shared part of the sides in the others; in the styles 4, 6, 9, 11
+      and 13 (6 is the flowchart template's) it turns near its begin while the shapes above each other share
+      enough of their sides, and near its end otherwise; the space between lines is halved when a side is
+      full.
+      Evidence: 549 drawings recorded in Visio 16
+      (`scripts/office/visio/record-visio-connector-lanes.ps1`), 541 of them equal within 0.001 in
       (`src/core/visio/connector-lanes.test.ts`); 34 connectors on 11 pages Visio drew, moved there and here:
       32 end in the same place, one on an oval takes another of the free places and one differs by 0.001 in.
       What stays open is in the checklist.

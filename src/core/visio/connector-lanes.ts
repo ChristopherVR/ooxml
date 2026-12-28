@@ -1,3 +1,5 @@
+import { spreadsLines } from './connector-route-sides';
+
 /**
  * The places Visio gives lines that would lie on each other, as numbers. Recorded from Visio 16
  * with `scripts/office/visio/record-visio-connector-lanes.ps1` (`connector-lanes-native.json`).
@@ -34,7 +36,12 @@ interface LaneStyle {
  * undefined for a style that draws straight lines.
  * https://learn.microsoft.com/office/client-developer/visio/routestyle-cell-page-layout-section
  */
-export function visioLaneStyle(style: number, axis: VisioLaneAxis): LaneStyle | undefined {
+export function visioLaneStyle(
+	style: number,
+	axis: VisioLaneAxis,
+	/** The shapes are above each other: see `visioFacing`. */
+	above = false,
+): LaneStyle | undefined {
 	if (style === 0 || style === 1) return { kind: 'right-angle', fromEnd: false, related: true };
 	if (style >= 17 && style <= 20) return { kind: 'middle', fromEnd: false, related: false };
 	if (style === 21 || style === 22)
@@ -44,12 +51,12 @@ export function visioLaneStyle(style: number, axis: VisioLaneAxis): LaneStyle | 
 		? {
 				kind: 'flow',
 				fromEnd: style === 4 || style === 11,
-				related: ![4, 6, 11, 13].includes(style),
+				related: spreadsLines(style, axis),
 			}
 		: {
 				kind: 'flow',
-				fromEnd: style !== 5 && style !== 12,
-				related: ![3, 5, 10, 12].includes(style),
+				fromEnd: style === 3 || style === 10 || (style !== 5 && style !== 12 && !above),
+				related: spreadsLines(style, axis),
 			};
 }
 

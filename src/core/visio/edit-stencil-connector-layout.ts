@@ -2,7 +2,8 @@ import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { unquotedVisioFormula } from './formula-source';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
-import { visioWalkPath, visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
+import type { VisioWalkEnd } from './connector-route-sides';
+import { visioWalkPath, visioWalkRoute } from './connector-route-walk';
 import type { VisioSpacedConnector } from './connector-spacing';
 import type { VisioGlueBox } from './edit-connector-glue';
 import { dynamicSites, type ConnectorSite } from './edit-connector-layout';
@@ -57,7 +58,7 @@ export function walkPoint(site: ConnectorSite): VisioWalkEnd {
 		box &&
 		((Math.abs(normal.y) < 1e-9 && same(point.x, normal.x > 0 ? box.maxX : box.minX)) ||
 			(Math.abs(normal.x) < 1e-9 && same(point.y, normal.y > 0 ? box.maxY : box.minY)));
-	return { point, ...(onSide ? { leaves: normal } : {}) };
+	return { point, ...(onSide ? { leaves: normal } : {}), ...(box ? { of: box } : {}) };
 }
 
 /** The path of a stencil connector between its ends, or undefined to use the general router. */
@@ -71,8 +72,8 @@ export function stencilConnectorPath(
 ): VisioRoutePoint[] | undefined {
 	return (
 		(route === 'right-angle' ? routing().visioStraightWay(style, begin, end) : undefined) ??
-		visioWalkRoute(begin, end, route, obstacles) ??
-		(route === 'right-angle' ? routing().visioWayAround(begin, end, obstacles) : undefined)
+		visioWalkRoute(begin, end, route, obstacles, style) ??
+		(route === 'right-angle' ? routing().visioWayAround(begin, end, obstacles, style) : undefined)
 	);
 }
 
@@ -84,8 +85,10 @@ export function spacedEnds(
 	begin: VisioWalkEnd,
 	end: VisioWalkEnd,
 	walked: boolean,
+	/** The routing style in effect. */
+	style = 0,
 ): Pick<VisioSpacedConnector, 'begin' | 'end' | 'walked' | 'across' | 'others'> {
-	const path = walked && begin.shape && end.shape ? visioWalkPath(begin, end) : undefined;
+	const path = walked && begin.shape && end.shape ? visioWalkPath(begin, end, style) : undefined;
 	return {
 		begin,
 		end,

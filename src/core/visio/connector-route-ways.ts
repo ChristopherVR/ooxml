@@ -4,23 +4,14 @@ import {
 	routeCrossings,
 	VISIO_ROUTE_CLEARANCE as CLEARANCE,
 } from './connector-route-avoid';
-import { visioWalkPath, visioWalkRoute, walkSide, type VisioWalkEnd } from './connector-route-walk';
+import { visioFacing, visioJog, walkSide, type VisioWalkEnd } from './connector-route-sides';
+import { visioWalkPath, visioWalkRoute } from './connector-route-walk';
 
 /** What a line over another side keeps from the shape it enters (LineToNode of a new page). */
 const NODE_SPACE = 0.125;
 const EPSILON = 1e-9;
-const FIRST_TURN = 0.3125;
 
 const middle = (end: VisioWalkEnd): VisioRoutePoint => end.shape?.center ?? end.point!;
-
-/** A route with one jog near its begin. */
-function jog(p: VisioRoutePoint, q: VisioRoutePoint, level: boolean): VisioRoutePoint[] {
-	const across = level ? q.x - p.x : q.y - p.y;
-	const turn = Math.sign(across) * Math.min(CLEARANCE, Math.abs(across) * FIRST_TURN);
-	return level
-		? [p, { x: p.x + turn, y: p.y }, { x: p.x + turn, y: q.y }, q]
-		: [p, { x: p.x, y: p.y + turn }, { x: q.x, y: p.y + turn }, q];
-}
 
 /** Out of one side, past both shapes and into the same side of the other one. */
 function over(
@@ -77,16 +68,21 @@ export function visioWalkWays(
 	if (flat) return [];
 	const p = walkSide(begin, sx, 0),
 		q = walkSide(end, 0, -sy);
-	const swapped = [p, { x: q.x, y: p.y }, q];
-	if (!begin.shape) return [swapped];
-	return [swapped, jog(p, walkSide(end, -sx, 0), true), jog(walkSide(begin, 0, sy), q, false)];
+	// The swapped legs need the end shape to begin past the middle of the begin shape.
+	const swapped = (q.y - p.y) * sy > EPSILON ? [[p, { x: q.x, y: p.y }, q]] : [];
+	if (!begin.shape) return swapped;
+	return [
+		...swapped,
+		visioJog(p, walkSide(end, -sx, 0), true),
+		visioJog(walkSide(begin, 0, sy), q, false),
+	];
 }
 
 /**
  * The straight line of the page styles that draw one, for a connector without a style of its own:
  * middle to middle (16), between the tops and bottoms (7 and 14, the vertical tree and chart styles)
- * or the left and right sides (8 and 15), or between the near corners (2). Undefined for the other
- * styles, and where a side style has no room for its line.
+ * or the left and right sides (8 and 15), the other pair when only those are apart, or between the
+ * near corners (2; the sides when the shapes are level or above each other). Undefined for the other styles, and where none of these has room for its line.
  */
 export function visioStraightWay(
 	style: number,
@@ -103,15 +99,20 @@ export function visioStraightWay(
 		b = end.shape?.bounds ?? { minX: to.x, maxX: to.x, minY: to.y, maxY: to.y };
 	const apartX = Math.max(b.minX - a.maxX, a.minX - b.maxX) > 0,
 		apartY = Math.max(b.minY - a.maxY, a.minY - b.maxY) > 0;
-	if (style === 2) {
-		if (!apartX || !apartY) return undefined;
+	if (style === 2 && apartX && apartY) {
 		return [
 			{ x: sx > 0 ? a.maxX : a.minX, y: sy > 0 ? a.maxY : a.minY },
 			{ x: sx > 0 ? b.minX : b.maxX, y: sy > 0 ? b.minY : b.maxY },
 		];
 	}
-	const upright = style === 7 || style === 14;
-	if (!(upright ? apartY : apartX)) return undefined;
+	// Shapes with no room for the sides of the style take the others when they face each other.
+	let upright = style === 7 || style === 14;
+	// Sides without connection points have a level or upright line of their own (`facingPath`).
+	if (style === 2 && [begin, end].some((end) => !end.shape || end.shape.floating)) return undefined;
+	if (!(upright ? apartY : apartX)) {
+		upright = !upright;
+		if (!(upright ? apartY : apartX) || !visioFacing(a, b, upright ? 'y' : 'x')) return undefined;
+	}
 	return upright
 		? [walkSide(begin, 0, sy), walkSide(end, 0, -sy)]
 		: [walkSide(begin, sx, 0), walkSide(end, -sx, 0)];
@@ -270,8 +271,10 @@ export function visioWayAround(
 	begin: VisioWalkEnd,
 	end: VisioWalkEnd,
 	obstacles: readonly VisioRouteBox[],
+	/** The routing style in effect. */
+	style = 0,
 ): VisioRoutePoint[] | undefined {
-	const path = visioWalkPath(begin, end);
+	const path = visioWalkPath(begin, end, style);
 	if (!path) return undefined;
 	const clear = (way: readonly VisioRoutePoint[]) => !routeCrossings(way, obstacles);
 	if (clear(path)) return path;

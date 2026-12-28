@@ -362,7 +362,7 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
 两端自由的线会绕过路径上可放置的形状。已有的线保持不动，而 Visio 会移动其中一些；其余未完成的部分见
 [清单](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)。
 
-`connector-lanes.test.ts` 重放在 Visio 16 中记录的 300 个绘图中的 298 个。
+`connector-lanes.test.ts` 重放在 Visio 16 中记录的 549 个绘图中的 541 个。
 `edit-connector-spacing.test.ts` 在绘制平行线后检查保存的路径和粘合，并将拖动预览与移动结果进行比较。
 `viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器测试会保存并重新打开这些设置。
 

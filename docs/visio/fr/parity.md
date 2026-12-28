@@ -382,7 +382,7 @@ voies, et une ligne aux extrémités libres contourne les formes plaçables sur 
 présentes restent en place, alors que Visio en déplace certaines ; les autres points ouverts sont dans la
 [liste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`connector-lanes.test.ts` rejoue 298 des 300 dessins enregistrés dans Visio 16.
+`connector-lanes.test.ts` rejoue 541 des 549 dessins enregistrés dans Visio 16.
 `edit-connector-spacing.test.ts` vérifie les chemins et les liaisons enregistrés après le tracé de lignes
 parallèles et compare les aperçus de glissement aux résultats du déplacement. `viewer-page-setup.test.ts`
 vérifie l'annulation et le rétablissement. Le test navigateur de Layout and Routing enregistre et rouvre

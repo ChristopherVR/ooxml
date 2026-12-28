@@ -233,7 +233,7 @@ export function rerouteConnector(
 						glue,
 						vertices,
 						obstacles,
-						org ? {} : spacedEnds(walk('begin'), walk('end'), !!walked),
+						org ? {} : spacedEnds(walk('begin'), walk('end'), !!walked, routingStyle(root, shape)),
 					)
 				: vertices;
 		// Glue and obstacle routing use page axes. A grouped connector stores all of its

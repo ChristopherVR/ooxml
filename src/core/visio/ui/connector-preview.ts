@@ -184,8 +184,8 @@ export function visioConnectorMovePreviews(
 			const style = connector.connectorStyle ?? spacing?.style ?? 0;
 			const walked = stencil
 				? ((route === 'right-angle' ? code?.visioStraightWay(style, from, to) : undefined) ??
-					visioWalkRoute(from, to, route, obstacles) ??
-					(route === 'right-angle' ? code?.visioWayAround(from, to, obstacles) : undefined))
+					visioWalkRoute(from, to, route, obstacles, style) ??
+					(route === 'right-angle' ? code?.visioWayAround(from, to, obstacles, style) : undefined))
 				: undefined;
 			let points = walked ?? routeVertices(route, chosen, obstacles);
 			if (route === 'right-angle' && code && spacing) {
@@ -199,7 +199,7 @@ export function visioConnectorMovePreviews(
 					{
 						targets: glued,
 						style,
-						...code.spacedEnds(from, to, !!walked),
+						...code.spacedEnds(from, to, !!walked, style),
 					},
 					[...routes.values()],
 					spacing,

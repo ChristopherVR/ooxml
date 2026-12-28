@@ -382,7 +382,7 @@ línea con extremos libres rodea las formas colocables de su camino. Las líneas
 mientras que Visio mueve algunas; las demás partes abiertas están en la
 [lista](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`connector-lanes.test.ts` reproduce 298 de 300 dibujos grabados en Visio 16.
+`connector-lanes.test.ts` reproduce 541 de 549 dibujos grabados en Visio 16.
 `edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar líneas paralelas y
 compara las vistas previas de arrastre con los resultados del movimiento. `viewer-page-setup.test.ts`
 comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing guarda y vuelve a abrir los

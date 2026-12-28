@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { visioWalkPath, visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
+import type { VisioWalkEnd } from './connector-route-sides';
+import { visioWalkPath, visioWalkRoute } from './connector-route-walk';
 import curveEvidence from './__fixtures__/curved-route-native.json';
 import { cornerCurveKnots } from './connector-curve-spans';
 

@@ -421,7 +421,7 @@ eigene Bahnen, und eine Linie mit freien Enden umgeht die platzierbaren Shapes a
 vorhandene Linien bleiben liegen, während Visio einige davon verschiebt; die übrigen offenen Teile stehen in der
 [Checkliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`connector-lanes.test.ts` spielt 298 von 300 in Visio 16 aufgezeichneten Zeichnungen nach.
+`connector-lanes.test.ts` spielt 541 von 549 in Visio 16 aufgezeichneten Zeichnungen nach.
 `edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen
 paralleler Linien und vergleicht Ziehvorschauen mit den Verschiebeergebnissen. `viewer-page-setup.test.ts`
 prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing speichert die Einstellungen und

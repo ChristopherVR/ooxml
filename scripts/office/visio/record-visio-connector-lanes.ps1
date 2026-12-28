@@ -155,6 +155,71 @@ foreach ($kind in '', 'points') {
 	Add-Case "${tag} at the end: corner, level legs of both" @((@(3, 5) + $end), @(7, 9, 2, 2, 'block'), @(7, 5, 2, 2, 'block')) @(, @('12,9', '1'))
 }
 
+# Shapes that are shifted a little, for every style: beside each other and above each other.
+$beside = { param([double]$shift, [double]$size, [object[]]$one, [object[]]$other) @((@(10, 10, $size, $size) + $one), (@(16, (10 + $shift), $size, $size) + $other)) }
+$above = { param([double]$shift, [double]$size, [object[]]$one, [object[]]$other) @((@(10, 10, $size, $size) + $one), (@((10 + $shift), 16, $size, $size) + $other)) }
+foreach ($style in 0..22) {
+	Add-Case "shifted, style $style" (& $beside 0.2 1.2 @() @()) (Repeat 1 2 1) @{ RouteStyle = $style }
+	Add-Case "shifted above, style $style" (& $above 0.2 1.2 @() @()) (Repeat 1 2 1) @{ RouteStyle = $style }
+	Add-Case "shifted, points, style $style" (& $beside 0.2 1.2 @('points') @('points')) (Repeat 1 2 1) @{ RouteStyle = $style }
+	Add-Case "shifted above, points, style $style" (& $above 0.2 1.2 @('points') @('points')) (Repeat 1 2 1) @{ RouteStyle = $style }
+	Add-Case "far shifted, style $style" (& $beside 3 1.2 @() @()) (Repeat 1 2 1) @{ RouteStyle = $style }
+	Add-Case "far shifted above, style $style" (& $above -3 1.2 @('points') @('points')) (Repeat 1 2 1) @{ RouteStyle = $style }
+}
+# Where the turn changes from the begin to the end of the line, from point to point.
+foreach ($style in 4, 6, 9, 11, 13) {
+	foreach ($shift in 0.79, 0.81) {
+		Add-Case "turn, style $style, shifted $shift" (& $above $shift 1 @('points') @('points')) @(, @('1.3', '2.1')) @{ RouteStyle = $style }
+		Add-Case "turn down, style $style, shifted $shift" @(@(10, 16, 1, 1, 'points'), @((10 - $shift), 10, 1, 1, 'points')) @(, @('1.1', '2.3')) @{ RouteStyle = $style }
+	}
+}
+foreach ($q in @(@(1.79, 2, 1), @(1.81, 2, 1), @(3.19, 4, 4), @(3.21, 4, 4))) {
+	Add-Case "turn, sides of $($q[1]) and $($q[2]) in, shifted $($q[0])" @(@(10, 10, $q[1], $q[2], 'points'), @((10 + $q[0]), 20, $q[1], $q[2], 'points')) @(, @('1.3', '2.1')) @{ RouteStyle = 6 }
+}
+# A process and a decision with the page settings of the US and the metric flowchart template.
+$us = @{ RouteStyle = 6; AvenueSizeX = 0.5; AvenueSizeY = 0.5; BlockSizeX = 0.375; BlockSizeY = 0.375 }
+$metric = @{ RouteStyle = 6; AvenueSizeX = 0.59055; AvenueSizeY = 0.59055 }
+foreach ($q in @(@('US', $us, 1, 0.75), @('metric', $metric, 0.98425, 0.59055))) {
+	$size = @($q[2], $q[3], 'points')
+	Add-Case "flowchart $($q[0]): down" @((@(3, 8) + $size), (@(3.4, 4.6) + $size)) (Repeat 1 2 1) $q[1]
+	Add-Case "flowchart $($q[0]): up" @((@(3, 4) + $size), (@(2.7, 7.4) + $size)) (Repeat 1 2 1) $q[1]
+	Add-Case "flowchart $($q[0]): right" @((@(2, 5) + $size), (@(5.8, 5.25) + $size)) (Repeat 1 2 1) $q[1]
+	Add-Case "flowchart $($q[0]): left" @((@(6, 5) + $size), (@(2.8, 5.25) + $size)) (Repeat 1 2 1) $q[1]
+	Add-Case "flowchart $($q[0]): corner" @((@(2, 8) + $size), (@(5.8, 4.9) + $size)) (Repeat 1 2 1) $q[1]
+}
+# One end on a point, the other on the whole shape.
+foreach ($style in 0, 3, 6) {
+	foreach ($shift in 0.2, 0.8, 1.6) {
+		Add-Case "point to shape, style $style, shifted $shift" (& $beside $shift 1.2 @('points') @('points')) @(, @('1.2', '2')) @{ RouteStyle = $style }
+		Add-Case "shape to point, style $style, shifted $shift" (& $beside $shift 1.2 @('points') @('points')) @(, @('1', '2.4')) @{ RouteStyle = $style }
+	}
+}
+# Page settings that are no multiples of each other: avenue, line, block.
+foreach ($q in @(@(0.6, 0.17, 0.25), @(0.5, 0.15, 0.25), @(0.9, 0.2, 0.25), @(0.5, 0.125, 0.25), @(0.59, 0.125, 0.25), @(0.8, 0.15, 0.25), @(0.7, 0.05, 0.3), @(0.6, 0.17, 0.1))) {
+	$set = @{ AvenueSizeX = $q[0]; AvenueSizeY = $q[0]; LineToLineX = $q[1]; LineToLineY = $q[1]; BlockSizeX = $q[2]; BlockSizeY = $q[2] }
+	$tag = "avenue $($q[0]), lines $($q[1]), block $($q[2])"
+	Add-Case "uneven lanes, $tag" (& $row 5 11) (& $rows 5) $set
+	Add-Case "uneven lanes downwards, $tag" (& $row 5 -11) (& $rows 5) $set
+	Add-Case "uneven lanes to the left, downwards, $tag" (& $back 5 -11) (& $backs 5) $set
+	Add-Case "uneven flowchart lanes, $tag" (& $row 5 11) (& $rows 5) ($set + @{ RouteStyle = 5 })
+	Add-Case "uneven flowchart lanes to the left, $tag" (& $back 5 11) (& $backs 5) ($set + @{ RouteStyle = 5 })
+}
+# Shapes that are closer than an avenue.
+foreach ($gap in 0.15, 0.2, 0.26, 0.31, 0.32, 0.42) {
+	foreach ($avenue in 0.375, 0.6) {
+		Add-Case "short way of $gap, avenue $avenue" @(@(10, 10, 1, 1, 'points'), @((11 + $gap), 10.3, 1, 1, 'points')) @(, @('1.2', '2.4')) @{ AvenueSizeX = $avenue }
+	}
+}
+foreach ($rise in 3.3, -3.3) {
+	Add-Case "short lanes, $rise up" (@(0..2 | ForEach-Object { , @(10, (10 + 1.1 * $_), 1, 1, 'points'); , @(11.26, (10 + 1.1 * $_ + $rise), 1, 1, 'points') })) (& $rows 3)
+}
+# Not drawn like Visio yet, kept to show what is left.
+Add-Case 'open: elbow of shapes that almost face each other' (& $beside 1 1.2 @() @()) (Repeat 1 2 1)
+Add-Case 'open: second line of a shape and one with points' (& $beside 0.2 1.2 @('points') @()) (Repeat 1 2 2) @{ RouteStyle = 5 }
+Add-Case 'open: flowchart, half past the shape above' @(@(10, 20, 1, 1), @(11.1, 15, 1, 1)) (Repeat 1 2 1) @{ RouteStyle = 6 }
+Add-Case 'open: flowchart, close and past each other' @(@(10, 10, 1, 1, 'points'), @(11.2, 11.6, 1, 1, 'points')) @(, @('1.2', '2.4')) @{ RouteStyle = 5 }
+Add-Case 'open: a free end past the side of a shape' @(, @(12, 5, 1, 1)) @(, @('10,9', '1')) @{ RouteStyle = 6 }
+
 $results = [System.Collections.Generic.List[object]]::new()
 try {
 	$version = $app.Version + '.' + $app.Build

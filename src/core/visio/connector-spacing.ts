@@ -1,6 +1,6 @@
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { segmentCrossesBox } from './connector-route-avoid';
-import type { VisioWalkEnd } from './connector-route-walk';
+import { sizeOf, spreadsLines, visioFacing, type VisioWalkEnd } from './connector-route-sides';
 import {
 	VISIO_ELBOW_LANES,
 	visioFirstLane,
@@ -180,10 +180,15 @@ export function spaceVisioRoute(
 	const only = result.length === 2 ? { a: result[0]!, b: result[1]! } : undefined;
 	const axis =
 		connector.across ?? (only && horizontal(only) ? 'y' : only && vertical(only) ? 'x' : undefined);
+	const spreads = axis && spreadsLines(style, axis === 'y' ? 'x' : 'y');
+	if (spreads && only && !begin?.shape?.floating !== !end?.shape?.floating) {
+		// The end on a side without connection points lies level with the other end.
+		const near = begin?.shape?.floating ? begin.shape : end!.shape!;
+		const [own, far] = near === begin?.shape ? [0, 1] : [1, 0];
+		result[own] = sideEnd(near, result[far]!, { ...near.center, [axis]: result[far]![axis] });
+	}
 	if (axis && begin?.shape?.floating && end?.shape?.floating) {
 		const flat = axis === 'y';
-		const lanes = visioLaneStyle(style, flat ? 'x' : 'y');
-		const spreads = rightAngle || style === 2 || (lanes?.kind === 'flow' && lanes.related);
 		if (spreads) {
 			const along: Axis = flat ? 'x' : 'y';
 			const one = extent(begin.shape.bounds, axis),
@@ -267,6 +272,11 @@ export function spaceVisioRoute(
 			}
 		}
 
+	const above = visioFacing(
+		sizeOf(begin ?? { point: result[0]! }),
+		sizeOf(end ?? { point: result.at(-1)! }),
+		'y',
+	);
 	const boxes = [...obstacles];
 	if (begin?.shape) boxes.push(begin.shape.bounds);
 	if (end?.shape) boxes.push(end.shape.bounds);
@@ -279,7 +289,7 @@ export function spaceVisioRoute(
 		const flat = horizontal(run);
 		if (!flat && !vertical(run)) continue;
 		const axis: Axis = flat ? 'y' : 'x';
-		const lanes = visioLaneStyle(style, axis);
+		const lanes = visioLaneStyle(style, axis, above);
 		if (!lanes) continue;
 		const parted = (other: VisioSpacedRoute): boolean => {
 			if (lanes.kind === 'middle' || lanes.kind === 'avenue') return false;

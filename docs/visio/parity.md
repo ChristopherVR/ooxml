@@ -793,7 +793,7 @@ Bends that would lie on each other get lanes, and a line with free ends passes t
 way. Lines that are there already stay, where Visio moves some of them; the other open parts are in the
 [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`connector-lanes.test.ts` replays 298 of 300 drawings recorded in Visio 16
+`connector-lanes.test.ts` replays 541 of 549 drawings recorded in Visio 16
 (`record-visio-connector-lanes.ps1`). `edit-connector-spacing.test.ts` checks the saved paths and glue
 after drawing parallel lines and compares drag previews to move results. `viewer-page-setup.test.ts`
 checks undo and redo. The Layout and Routing browser test saves and reopens the settings.

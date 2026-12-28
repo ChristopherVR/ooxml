@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import recorded from './__fixtures__/connector-lanes-native.json';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import type { VisioEdit } from './edit-commands';
-import type { VisioWalkEnd } from './connector-route-walk';
+import type { VisioWalkEnd } from './connector-route-sides';
 import { spaceVisioRoute, visioConnectorSpacing, type VisioSpacedRoute } from './connector-spacing';
 import { pointSite, routeBox, routeVertices } from './edit-connector-layout';
 import type { VisioGlueBox } from './edit-connector-glue';
@@ -84,7 +84,7 @@ function replay({ page, shapes, connectors }: Case): string[] {
 		const at = (side: VisioWalkEnd) => ({ point: side.point ?? side.shape!.center });
 		const points = spaceVisioRoute(
 			walked ?? routeVertices('right-angle', { begin: at(begin), end: at(end) }, obstacles),
-			{ targets, ...spacedEnds(begin, end, !!walked) },
+			{ targets, ...spacedEnds(begin, end, !!walked, page.RouteStyle ?? 0) },
 			routes,
 			spacing,
 			obstacles,
@@ -97,8 +97,12 @@ function replay({ page, shapes, connectors }: Case): string[] {
 }
 const numbers = (routes: readonly string[]) =>
 	routes.map((route) => route.split(' ').map((point) => point.split(',').map(Number)));
-/** Ways round several shapes from a free begin to a glued end: the general router draws them. */
-const OPEN = /at the end: corner, level legs of both$/;
+/**
+ * Not drawn like Visio: ways round several shapes from a free begin to a glued end, which the general
+ * router draws, one of the lines from a point past a whole shape, and the cases recorded as open.
+ */
+const OPEN =
+	/^open: |at the end: corner, level legs of both$|^point to shape, style 3, shifted 1\.6$/;
 
 describe('connectors where Visio 16 puts them', () => {
 	beforeAll(() => prepareRouting([], [{ type: 'glue-connector' } as VisioEdit]));

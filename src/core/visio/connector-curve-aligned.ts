@@ -1,4 +1,4 @@
-import type { VisioWalkEnd } from './connector-route-walk';
+import type { VisioWalkEnd } from './connector-route-sides';
 import type { VisioRoutePoint } from './connector-route';
 
 /** Native curved walking glue uses the midpoint of the overlapping facing sides. */
