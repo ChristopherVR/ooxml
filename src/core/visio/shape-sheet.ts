@@ -7,6 +7,7 @@ import { parseVsdxWithSheets } from './parser';
 import { related, visioXml } from './parts';
 import { rowReferenceNames } from './row-reference-names';
 import { child, readSheet, type Cell, type Cells, type Sheet } from './sheet';
+import { storedSheetElement } from './shape-sheet-list';
 import {
 	OTHER_CELLS,
 	VISIO_EVENT_CELLS,
@@ -15,11 +16,16 @@ import {
 	VISIO_SECTION_TITLES,
 } from './shape-sheet-names';
 
-/** Whose sheet to read: a shape on a page, the page itself or the document. */
+/**
+ * Whose sheet to read: a shape on a page, the page itself, the document, a style sheet, or the
+ * page or a shape of a master. Of a style and a master only the cells they store are shown.
+ */
 export type VisioShapeSheetTarget =
 	| { pageId: string; shapeId: string }
 	| { pageId: string }
-	| { document: true };
+	| { document: true }
+	| { styleId: string }
+	| { masterId: string; shapeId?: string };
 
 export interface VisioShapeSheetCell {
 	/** The cell's name in its row or section. */
@@ -169,6 +175,11 @@ export async function readVisioShapeSheet(
 		const path = await related(pkg, '', 'document');
 		const root = path && (await visioXml(pkg, path, 'VisioDocument'));
 		const sheet = readSheet(root ? child(root, 'DocumentSheet') : undefined);
+		return { sections: sheetSections(sheet, sheet) };
+	}
+	if ('styleId' in target || 'masterId' in target) {
+		const pkg = await VisioPackage.openReadOnly(input);
+		const sheet = readSheet(await storedSheetElement(pkg, target));
 		return { sections: sheetSections(sheet, sheet) };
 	}
 	let found: VisioShapeSheetSection[] | undefined;

@@ -45,17 +45,28 @@ of a shape, group or picture, also of a shape inside a group, can be typed over 
 its unit, or with a formula over the same shape's cells. Text is typed in quotes, as in Visio: user-defined
 values and prompts, Shape Data labels, prompts, formats and text values, action menus and
 control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an index of the colour
-table. `EventDblClick` takes `OPENTEXTWIN()` or `DEFAULTEVENT()`, and an action takes
-`SETF(GetRef(cell),value)` steps on cells of the shape. A text or colour cell that another cell or
-a text field reads is refused, because that reader would keep its old result
-(`shape-sheet.test.ts`). Formulas that build text or colours, other events and commands, the type of a
-Shape Data row, date values, guarded cells and the placement and geometry of connectors
-and containers are read only, as is the document. The text and flags of a hyperlink can be typed; an
+table. Formulas may give text or a colour (`IF(Width>2 in,"big","small")`, `User.Note&" soon"`,
+`IF(User.Late,RGB(255,0,0),RGB(0,0,0))`) and follow the shape from then on; how numbers and text
+turn into each other was recorded from Visio 16 (`__fixtures__/sheet-values-native.md`). A number with
+a unit inside text, `TINT` and `HSL` are refused. `EventDblClick` takes `OPENTEXTWIN()` or
+`DEFAULTEVENT()`, and `EventDblClick`, `EventDrop`, `EventMultiDrop` and an action take
+`SETF(GetRef(cell),value)` steps on cells of the shape. A change that a text field or a formula which
+cannot be worked out reads is refused, because that reader would keep its old result
+(`shape-sheet.test.ts`, `sheet-values.test.ts`). `EventXFMod`, `TheText`, `TheData` and other
+commands, the type of a Shape Data row, date values, guarded cells and the placement and geometry of
+connectors and containers are read only.
+**Add row** adds a row, with a name or the number Visio gives it, to the user-defined cells, Shape Data,
+scratch cells, actions, hyperlinks, handles and connection points; **Delete row** removes one of the
+shape's own rows when no formula reads it (`edit-sheet-row.test.ts`). **Trace cell** lists and marks
+the cells of the sheet that a cell reads and those that read it. **Styles and masters** opens the
+sheets of the drawing's styles, and of the page and shapes of its masters, read only. The text and flags of a hyperlink can be typed; an
 address this editor does not open stays text.
 A shape in a group keeps its placement, size and geometry, which are changed on the drawing.
-Cells of the page take a value, not a formula: the grid, layout, print and shadow cells, user-defined
+Cells of the page take a value, and its user-defined cells, Shape Data and scratch cells also a
+formula: the grid, layout, print and shadow cells, user-defined
 cells, Shape Data, actions, scratch cells and hyperlinks. Shapes that read a number of the page are
-recalculated; a cell that a formula of the page, a master or a text field reads is refused. The size and scale of the
+recalculated, as are the named values of the page; a cell that another formula of the page, a master or a text field reads is
+refused. The document's own cells take the same. The size and scale of the
 page are changed in Page Setup and its layers in Layer Properties
 (`edit-page-cell.test.ts`, `edit-sheet-member.test.ts`).
 The width and height of a group are refused when its shapes keep a size of their
@@ -63,7 +74,6 @@ own: resize the group on the drawing. The `Lock` cells of the Protection section
 do not stop a typed change, because in Visio locking
 ["does not protect against changes made in the ShapeSheet window"](https://learn.microsoft.com/en-us/office/client-developer/visio/protection-section);
 a guarded cell is refused.
-Adding sections or rows, formula tracing and style or master sheets remain open.
 
 ## Shape Name and Protection
 

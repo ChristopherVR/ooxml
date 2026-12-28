@@ -4,13 +4,18 @@ import {
 	type VisioShapeSheetCell,
 	type VisioShapeSheetSection,
 	type VisioShapeSheetTarget,
+	type VisioShapeSheetTrace,
+	type VisioSheetRowSection,
 	readVisioShapeSheet,
+	traceVisioShapeSheet,
+	type VisioEdit,
 } from 'ooxml-core/visio';
 import { editErrorMessage } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import { shapeSheetText, type ShapeSheetTranslate } from './locales/shape-sheet';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 import { ribbonLocale } from './ribbon-localize';
+import { ShapeSheetTools } from './shape-sheet-tools';
 import css from './styles/shape-sheet.css?raw';
 
 type Run = (action: () => Promise<void>, success: string) => void;
@@ -23,9 +28,9 @@ const cellCount = (section: VisioShapeSheetSection) =>
 	section.rows.reduce((sum, row) => sum + row.cells.length, section.cells.length);
 
 /**
- * The ShapeSheet window: every section of a shape's, the page's or the document's sheet with its
- * formulas or values. The cells of a shape, also one in a group, and of the page can be typed over;
- * the core writer refuses what it cannot store and the reason shows here.
+ * The ShapeSheet window: every section of a sheet with its formulas or values. The cells of a shape,
+ * also one in a group, of the page and of the drawing can be typed over, and rows added; the core
+ * writer refuses what it cannot store and the reason shows here. Styles and masters are read only.
  */
 export class ShapeSheetWindow {
 	readonly host: HTMLElement;
@@ -35,8 +40,13 @@ export class ShapeSheetWindow {
 	readonly #view: HTMLSelectElement;
 	readonly #message: HTMLParagraphElement;
 	readonly #body: HTMLDivElement;
+	readonly #tools: ShapeSheetTools;
 	#target: VisioShapeSheetTarget | undefined;
 	#sheet: VisioShapeSheet | undefined;
+	/** What a list called the style or master sheet that is shown. */
+	#label = '';
+	/** The cells before a row was added: the first new one gets the keyboard. */
+	#before: ReadonlySet<string> | undefined;
 	#document: unknown;
 	/** The drawing and the shape in it that the window is about: both can hand their ids on. */
 	#loaded = { drawing: 0, key: undefined as string | undefined };
@@ -44,6 +54,7 @@ export class ShapeSheetWindow {
 	#locale: VisioLocale = 'en';
 	#request = 0;
 	#drawing = false;
+	#marks: (cell: string) => string = () => '';
 	/** Sections the reader opened or closed, by key. */
 	readonly #toggled = new Map<string, boolean>();
 
@@ -78,7 +89,22 @@ export class ShapeSheetWindow {
 		this.#message.setAttribute('role', 'status');
 		this.#body = doc.createElement('div');
 		this.#body.className = 'shape-sheet-sections';
-		this.host.append(heading, this.#view, this.#message, this.#body);
+		this.#tools = new ShapeSheetTools(doc, {
+			addRow: (section, name) =>
+				this.#editRow({ type: 'insert-sheet-row', section, ...(name && { name }) }, 'Added a row.'),
+			deleteRow: (cell) => this.#editRow({ type: 'delete-sheet-row', cell }, 'Deleted the row.'),
+			trace: (cell) => this.#trace(cell),
+			go: (cell) => this.#go(cell),
+			show: (target, name) => void this.open(target, name),
+			bytes: () => this.controller.exportVsdx().bytes,
+			problem: (error) => {
+				this.#message.textContent = this.#reason(error);
+			},
+		});
+		this.#body.addEventListener('focusin', (event) => {
+			if (event.target instanceof HTMLInputElement) this.#tools.select(event.target.dataset.cell);
+		});
+		this.host.append(heading, this.#view, this.#tools.element, this.#message, this.#body);
 		root.append(this.#style);
 		(root.querySelector('.workspace') ?? root).append(this.host);
 		this.#close.addEventListener('click', () => this.close());
@@ -86,14 +112,19 @@ export class ShapeSheetWindow {
 		this.host.addEventListener('keydown', (event) => {
 			// Typing in a cell never reaches the drawing's shortcuts.
 			event.stopPropagation();
-			if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) this.close();
+			const typing = event.target instanceof HTMLInputElement && event.target.dataset.cell;
+			if (event.key === 'Escape' && !typing) this.close();
 		});
 	}
 	get #t(): ShapeSheetTranslate {
 		return shapeSheetText(this.#locale);
 	}
-	async open(target: VisioShapeSheetTarget): Promise<void> {
+	async open(target: VisioShapeSheetTarget, label = ''): Promise<void> {
 		this.#target = target;
+		this.#label = label;
+		this.#before = undefined;
+		this.#tools.select(undefined);
+		this.#tools.forget();
 		this.#toggled.clear();
 		this.host.hidden = false;
 		this.#sheet = undefined;
@@ -140,7 +171,7 @@ export class ShapeSheetWindow {
 	/** What a collaborator cannot give to another shape, unlike the shape's id. */
 	#key(): string | undefined {
 		const target = this.#target;
-		return target && 'shapeId' in target
+		return target && 'pageId' in target && 'shapeId' in target
 			? this.controller.shapeKey(target.pageId, target.shapeId)
 			: undefined;
 	}
@@ -160,7 +191,9 @@ export class ShapeSheetWindow {
 	}
 	#canEdit(state: ViewerState): boolean {
 		const target = this.#target;
-		if (!target || !('pageId' in target) || !canEditDiagram(state)) return false;
+		if (!target || !canEditDiagram(state)) return false;
+		if ('document' in target) return true;
+		if (!('pageId' in target)) return false;
 		// A part of a stencil shape that the page does not mention has no number of its own.
 		if ('shapeId' in target) return /^[1-9]\d*$/.test(target.shapeId) && !!this.#shape(state);
 		return !!state.document?.pages.some((page) => page.id === target.pageId);
@@ -168,7 +201,7 @@ export class ShapeSheetWindow {
 	/** The shape shown, on the page or in a group. */
 	#shape(state: ViewerState): VisioShape | undefined {
 		const target = this.#target;
-		if (!target || !('shapeId' in target)) return undefined;
+		if (!target || !('pageId' in target && 'shapeId' in target)) return undefined;
 		const pending = [
 			...(state.document?.pages.find((page) => page.id === target.pageId)?.shapes ?? []),
 		];
@@ -193,7 +226,7 @@ export class ShapeSheetWindow {
 			sheet = await readVisioShapeSheet(this.controller.exportVsdx().bytes, target);
 		} catch (error) {
 			problem = this.#t('The ShapeSheet cannot be shown: {reason}', {
-				reason: translateRibbonText(this.#locale, editErrorMessage(error)),
+				reason: this.#reason(error),
 			});
 		}
 		if (request !== this.#request) return;
@@ -205,6 +238,7 @@ export class ShapeSheetWindow {
 	#name(): string {
 		const target = this.#target;
 		if (!target || 'document' in target) return this.#t('Document');
+		if (!('pageId' in target)) return this.#label;
 		const { state } = this.controller;
 		if (!('shapeId' in target))
 			return state.document?.pages.find((page) => page.id === target.pageId)?.name ?? target.pageId;
@@ -236,9 +270,15 @@ export class ShapeSheetWindow {
 			? ''
 			: this.#editable
 				? t('Type a formula, a value with its unit or text in quotes, then press Enter.')
-				: this.#target && 'shapeId' in this.#target && this.controller.state.canEdit
+				: this.#target &&
+					  'pageId' in this.#target &&
+					  'shapeId' in this.#target &&
+					  this.controller.state.canEdit
 					? t('Read only: this part of a stencil shape has no cells of its own on the page.')
 					: t('Read only.');
+		this.#tools.clear();
+		this.#marks = () => '';
+		if (this.#target) this.#tools.render(t, this.#editable && !!this.#sheet, this.#target);
 		let budget = OPEN_CELLS;
 		this.#drawing = true;
 		this.#body.replaceChildren(
@@ -251,6 +291,12 @@ export class ShapeSheetWindow {
 		);
 		this.#drawing = false;
 		this.host.scrollTop = scroll;
+		if (this.#sheet && this.#before) {
+			const before = this.#before;
+			this.#before = undefined;
+			const added = this.#references().find((reference) => !before.has(reference));
+			if (added) return this.#go(added);
+		}
 		const input = focused === undefined ? undefined : this.#input(focused);
 		input?.focus();
 		if (!input || !typed || input.readOnly) return;
@@ -341,13 +387,79 @@ export class ShapeSheetWindow {
 				else input.value = shown;
 			}
 		});
+		this.#mark(input);
 		data.append(input);
 		line.append(name, data);
 		return line;
 	}
+	#reason(error: unknown): string {
+		return translateRibbonText(this.#locale, editErrorMessage(error));
+	}
+	#references(): string[] {
+		return (this.#sheet?.sections ?? []).flatMap((section) => [
+			...section.cells.map((cell) => cell.reference),
+			...section.rows.flatMap((row) => row.cells.map((cell) => cell.reference)),
+		]);
+	}
+	/** Add or delete a row of the sheet shown. */
+	#editRow(
+		row:
+			| { type: 'insert-sheet-row'; section: VisioSheetRowSection; name?: string }
+			| { type: 'delete-sheet-row'; cell: string },
+		success: string,
+	): void {
+		const target = this.#target;
+		if (!target || !this.#editable || !('pageId' in target || 'document' in target)) return;
+		if (this.#replaced()) return this.close();
+		const where = 'document' in target ? {} : target;
+		this.run(async () => {
+			try {
+				if (row.type === 'insert-sheet-row') this.#before = new Set(this.#references());
+				await this.controller.applyEdits([{ ...row, ...where } as VisioEdit]);
+				if (row.type === 'delete-sheet-row') this.#tools.select(undefined);
+			} catch (error) {
+				this.#before = undefined;
+				this.#message.textContent = this.#reason(error);
+				throw error;
+			}
+		}, this.#t(success));
+	}
+	/** Mark the cells one cell reads, and those that read it. */
+	async #trace(reference: string): Promise<VisioShapeSheetTrace | undefined> {
+		const sheet = this.#sheet;
+		if (!sheet) return undefined;
+		const trace = await traceVisioShapeSheet(sheet, reference);
+		if (sheet !== this.#sheet) return undefined;
+		const read = new Set(trace.precedents.map((item) => item.reference));
+		const readers = new Set(trace.dependents);
+		this.#marks = (cell) =>
+			cell === reference ? 'cell' : read.has(cell) ? 'read' : readers.has(cell) ? 'reader' : '';
+		for (const input of this.#body.querySelectorAll('input')) this.#mark(input);
+		return trace;
+	}
+	#mark(input: HTMLInputElement): void {
+		const mark = this.#marks(input.dataset.cell ?? '');
+		if (mark) input.dataset.trace = mark;
+		else delete input.dataset.trace;
+	}
+	/** Open the section of a cell and move the keyboard to it. */
+	#go(reference: string): void {
+		const { sections } = this.#sheet ?? { sections: [] };
+		const index = sections.findIndex((section) =>
+			[...section.cells, ...section.rows.flatMap((row) => row.cells)].some(
+				(cell) => cell.reference === reference,
+			),
+		);
+		const details = this.#body.children[index];
+		if (details instanceof HTMLDetailsElement && !details.open)
+			details.querySelector('summary')?.click();
+		const input = this.#input(reference);
+		input?.focus();
+		input?.scrollIntoView?.({ block: 'nearest' });
+	}
 	#commit(reference: string, input: HTMLInputElement, shown: string): void {
 		const target = this.#target;
-		if (!target || !('pageId' in target)) return;
+		if (!target || !('pageId' in target || 'document' in target)) return;
 		if (this.#replaced()) return this.close();
 		const formula = input.value;
 		if (!formula.trim()) {
@@ -362,14 +474,16 @@ export class ShapeSheetWindow {
 			async () => {
 				try {
 					await this.controller.applyEdits([
-						'shapeId' in target
-							? { type: 'set-sheet-cell', ...target, cell: reference, formula }
-							: { type: 'set-page-cell', ...target, cell: reference, formula },
+						'document' in target
+							? { type: 'set-document-cell', cell: reference, formula }
+							: 'shapeId' in target
+								? { type: 'set-sheet-cell', ...target, cell: reference, formula }
+								: { type: 'set-page-cell', ...target, cell: reference, formula },
 					]);
 					input.defaultValue = formula;
 				} catch (error) {
 					input.value = shown;
-					this.#message.textContent = `${reference}: ${translateRibbonText(this.#locale, editErrorMessage(error))}`;
+					this.#message.textContent = `${reference}: ${this.#reason(error)}`;
 					throw error;
 				} finally {
 					input.readOnly = false;

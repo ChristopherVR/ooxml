@@ -6545,6 +6545,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       this work). What is shown is what is saved, by the same rules (`visioDraftShape`). Evidence:
       `e2e/visio/formatted-text-editing.spec.ts` (Chromium), `src/ui/src/visio/formatted-text.test.ts`.
 
+- [x] **P2** The ShapeSheet window takes formulas that build text or colours, the double-click and drop
+      events, formulas in the named values of the page and the drawing, and new rows in seven sections;
+      it traces the cells a cell reads and is read by, and shows style sheets and masters. Evidence:
+      `src/core/visio/sheet-values.test.ts`, `__fixtures__/sheet-values-native.md`,
+      `scripts/office/visio/record-visio-sheet-values.ps1`: after 46 edits, made here and in Visio 16,
+      104 of 104 formulas, results and errors are the same in Visio, also after it changes the width of
+      the shapes. Before, such a shape could not even be resized here.
+
+- [x] **P2** A formula of an ordinary Visio shape that reads its connection points, handles or scratch
+      cells (`Connections.X1`, `Controls.Row_1`, `Scratch.A1`) follows a resize; it kept its old
+      result, without a warning, or refused the edit. A master with two named handles no longer stops
+      every edit of its page. Evidence: `src/core/visio/formula-cell-names.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

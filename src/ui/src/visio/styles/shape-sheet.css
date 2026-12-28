@@ -65,3 +65,52 @@
 .shape-sheet-sections input[data-error] {
 	text-decoration: underline wavy;
 }
+.shape-sheet-tools {
+	margin: 8px 10px 0;
+	font-size: 12px;
+}
+.shape-sheet-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.shape-sheet-line[hidden] {
+	display: none;
+}
+.shape-sheet-line input {
+	flex: 1 1 100px;
+	min-width: 0;
+}
+.shape-sheet-trace p {
+	margin: 0 0 6px;
+	overflow-wrap: anywhere;
+}
+.shape-sheet-trace button {
+	min-height: 24px;
+	padding: 0 4px;
+	border: 0;
+	background: transparent;
+	color: var(--_vv-accent-text);
+	text-decoration: underline;
+}
+.shape-sheet-others summary {
+	padding: 4px 0;
+	cursor: pointer;
+}
+.shape-sheet-others select {
+	display: block;
+	width: 100%;
+	margin-bottom: 6px;
+}
+.shape-sheet-sections input[data-trace] {
+	outline: 2px solid var(--_vv-accent-text);
+	outline-offset: -2px;
+}
+.shape-sheet-sections input[data-trace='reader'] {
+	outline-style: dashed;
+}
+.shape-sheet-sections input[data-trace='cell'] {
+	outline-style: double;
+	outline-width: 3px;
+}

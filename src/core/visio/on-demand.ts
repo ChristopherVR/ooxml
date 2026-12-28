@@ -30,4 +30,6 @@ export { editVsdxSubprocess } from './edit-subprocess';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';
+export { listVisioStoredSheets } from './shape-sheet-list';
+export { traceVisioShapeSheet } from './shape-sheet-trace';
 export * as stencilEditor from './stencil-editor';

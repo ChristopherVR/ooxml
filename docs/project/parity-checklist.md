@@ -2626,15 +2626,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). Fonts whose
       licence forbids embedding are refused and reported. XPS remains open.
 
-- [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
-      `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell
-      (`edit-sheet-cell-text.ts`, `shape-sheet.test.ts`). It does not change formulas
-      that build text or colours, other events, cells of the document, formulas of the page, the size,
-      scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
+- [ ] **P2** The ShapeSheet window does not store formulas that need `TINT`, `HSL`, a theme function
+      or a number with a unit inside text (Visio writes the unit in its own language), nor the events
+      `EventXFMod`, `TheText` and `TheData`, whose steps would have to run on each edit. It refuses the
+      size, scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
-      placement and geometry of connectors and containers, or a formula that reads another sheet; it
-      adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
-      has no Code, Controls, Behavior or Operations commands. Protect Document (Developer) stops selection of the shapes locked against it and changes
+      placement and geometry of connectors and containers, and a formula that reads another sheet.
+      Rows of the geometry, text and layer sections are not added, a connection point is deleted with
+      its tool, and a handle or scratch row only when it is the last. Tracing looks inside the sheet
+      shown. Style sheets and masters are shown and not changed, with the cells they store only. The
+      Developer tab has no Code, Controls, Behavior or Operations commands. Protect Document (Developer) stops selection of the shapes locked against it and changes
       to background pages and masters in the viewer; there are no commands that change styles for it
       to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).
