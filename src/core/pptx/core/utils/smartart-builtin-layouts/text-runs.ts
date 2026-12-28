@@ -1,6 +1,7 @@
 /**
  * The formatting a converted paragraph keeps in its diagram node: bold, italic, underline,
- * strikethrough, superscript and subscript, and colour. Only what the run sets itself counts; what
+ * strikethrough, superscript and subscript, colour, and links (written with their relationships by
+ * the save, smartart-part-links). Only what the run sets itself counts; what
  * it inherits from the text box or the slide's styles belongs to them, and a diagram has its own.
  * Fonts and sizes stay behind, since a diagram fits its text to its shapes.
  *
@@ -18,13 +19,33 @@ export interface TextSmartArtRun {
 
 const HEX = /^#?[0-9a-f]{6}$/iu;
 
+/** What a link says and where it leads; its relationship and sounds belong to the slide. */
+const LINK_KEYS = [
+	'hyperlink',
+	'hyperlinkAction',
+	'hyperlinkTargetSlideIndex',
+	'hyperlinkTooltip',
+	'hyperlinkMouseOver',
+	'hyperlinkInvalidUrl',
+	'hyperlinkTargetFrame',
+	'hyperlinkHistory',
+	'hyperlinkHighlightClick',
+] as const;
+
+function linkOf(style: TextStyle): TextStyle {
+	return Object.fromEntries(
+		LINK_KEYS.flatMap((key) => (style[key] === undefined ? [] : [[key, style[key]]])),
+	);
+}
+
 function keptStyle(style: TextStyle | undefined): TextStyle {
 	if (!style) return {};
 	const owns = createRunStyleGate(style);
 	const kept: TextStyle = {};
 	if (style.bold && owns('bold')) kept.bold = true;
 	if (style.italic && owns('italic')) kept.italic = true;
-	// A link is underlined because it is one, and the link itself is not kept.
+	Object.assign(kept, linkOf(style));
+	// A link is underlined because it is one, so only an underline of its own words is kept.
 	if (style.underline && !style.hyperlink && owns('underline', 'underlineStyle')) {
 		kept.underline = true;
 		if (style.underlineStyle) kept.underlineStyle = style.underlineStyle;

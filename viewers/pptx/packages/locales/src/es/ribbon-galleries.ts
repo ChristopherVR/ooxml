@@ -47,7 +47,6 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.convertToSmartArt.title': 'Convertir a SmartArt',
 	'pptx.gallery.convertToSmartArt.needsText':
 		'Convertir a SmartArt (seleccione un cuadro de texto con texto, con 300 párrafos como máximo y sin ecuaciones)',
-	'pptx.gallery.convertToSmartArt.linksLost': 'Se quitarán los vínculos de este texto.',
 	'pptx.gallery.alignText.title': 'Alinear texto',
 	'pptx.gallery.alignText.top': 'Parte superior',
 	'pptx.gallery.alignText.middle': 'Medio',

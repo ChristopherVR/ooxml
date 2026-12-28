@@ -2198,17 +2198,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with `themeLightColor` resolved through the slide master's `p:clrMap` `bg1` slot):
       how far one sees through a panel is still the default definition's.
 
-- [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
-      superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
-      their links (the picker says when links go), fonts and sizes, nor the text box's own fill and
-      outline (confirmed in PowerPoint 16.0.20625 COM on 2026-12-26: `ConvertTextToSmartArt` drops
-      fonts, sizes, fill and outline while keeping run emphasis). A text box with an equation or
-      more than 300 paragraphs is refused.
-      (A link needs a relationship of its own in both diagram parts.) PowerPoint's short gallery in front of the full
-      picker is not offered: which layouts it holds needs measuring. The diagram keeps
-      the text box's name, alternative text, click action, content placeholder and animations (a
-      build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
-      comment anchored to the text box stays on the slide with its anchor still naming a shape.
+- [ ] **P3** Convert to SmartArt: a text box with an equation or more than 300 paragraphs is
+      refused, and text inside a group is not converted. PowerPoint's short gallery in front of the
+      full picker is not offered: which layouts it holds needs measuring. A build by paragraph
+      becomes one effect, and a threaded comment anchored to the text box stays on the slide with
+      its anchor still naming a shape.
+- [ ] **P3** A slide link in the cached drawing of a diagram PowerPoint saved names no slide (its
+      `r:id` is empty; the data part has it), so clicking it in the drawn diagram does nothing.
 
 - [ ] **P2** Review: Restrict Permission. (Thesaurus and Translate need a host's proofing provider,
       see the shared Proofing line.) (Home > Align Text is done: Top, Middle and Bottom, each plain

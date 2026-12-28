@@ -105,6 +105,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/pptx/core/services/animation-timing-build-surgical.test.ts`,
       `src/core/pptx/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts`.
 
+- [x] **P3** Convert to SmartArt keeps the links of the words: web addresses, screen tips and slide
+      jumps, with a relationship of its own in the diagram's data and drawing parts, read back on
+      reopening. PowerPoint 16.0 COM opens the saved file and keeps both links in its own data
+      part; its own `ConvertTextToSmartArt` keeps only web addresses (2026-12-29). Fonts, sizes and
+      the box's fill and outline are dropped, as PowerPoint drops them. Evidence:
+      `src/core/pptx/__tests__/integration/smartart-text-links-save.test.ts`,
+      `src/ui/src/pptx/render/ribbon-galleries/convert-to-smartart-gallery.test.ts`.
+
 - [x] **P3** PowerPoint Convert to SmartArt (`smartart-builtin-layouts/text-runs.ts`) was verified
       against PowerPoint 16.0.20625 COM on 2026-12-26: `ConvertTextToSmartArt` drops font family,
       font size, text box fill, and text box outline while keeping run emphasis (`b="1"`).

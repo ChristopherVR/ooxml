@@ -49,16 +49,6 @@ export function canConvertToSmartArt(
 	);
 }
 
-/** A diagram's text has no links here, so they would go: the picker says so before the pick. */
-const hasLinks = (element: PptxElement | null): boolean =>
-	Boolean(
-		element &&
-		hasTextProperties(element) &&
-		element.textSegments?.some(
-			({ style }) => style?.hyperlink ?? style?.hyperlinkAction ?? style?.hyperlinkMouseOver,
-		),
-	);
-
 export const CONVERT_TO_SMARTART_GALLERY: RibbonGalleryModule = {
 	build(ctx) {
 		return {
@@ -68,9 +58,6 @@ export const CONVERT_TO_SMARTART_GALLERY: RibbonGalleryModule = {
 			disabled: !canConvertToSmartArt(ctx.element, ctx.activeSlide),
 			// The layouts are offered by the picker dialog, not as tiles in the ribbon.
 			sections: [],
-			...(hasLinks(ctx.element) && {
-				noticeKey: 'pptx.gallery.convertToSmartArt.linksLost',
-			}),
 		};
 	},
 	apply(itemId, ctx) {

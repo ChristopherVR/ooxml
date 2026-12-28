@@ -18,10 +18,6 @@ export function buildDialogControl(
 	let state: RibbonHomeViewState = { controls: {} };
 	let open = false;
 	let wanted = new AbortController();
-	const notice = () => {
-		const labelKey = state.controls[key]?.gallery?.descriptor?.noticeKey;
-		return labelKey ? homeLabel(state, labelKey, labelKey) : '';
-	};
 	const pick = async () => {
 		const code = await loadForCommand(
 			async () => ({
@@ -41,7 +37,6 @@ export function buildDialogControl(
 			button.parentElement ?? ctx.doc.body,
 			code.library,
 			(label, fallback) => homeLabel(state, label, fallback),
-			notice(),
 		);
 	};
 	const button = makeHomeButton(ctx.doc, control, () => {

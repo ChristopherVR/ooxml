@@ -195,6 +195,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		index: number,
 		emuPerPx: number,
 		mergedTextColor?: string,
+		linkTargets?: Map<string, string>,
 	): PptxSmartArtDrawingShape | null {
 		const spPr = this.xmlLookupService.getChildByLocalName(sp, 'spPr');
 		if (!spPr) {
@@ -298,7 +299,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: labelTurn(rotation, Number.isFinite(labelRotation) ? labelRotation : 0);
 		const paragraphs = txBody
 			? resolveSmartArtTextStyles(parseSmartArtTextParagraphs({ 'dgm:t': txBody }), (rPr) =>
-					this.extractTextRunStyle(rPr, undefined, undefined, false),
+					this.extractTextRunStyle(rPr, undefined, linkTargets, false),
 				)
 			: undefined;
 		const structuredText = paragraphs ? smartArtParagraphsText(paragraphs) : text;

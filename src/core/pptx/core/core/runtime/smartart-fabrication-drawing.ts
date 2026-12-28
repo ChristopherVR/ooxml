@@ -36,7 +36,7 @@ import {
 import { drawingShape3dXml } from './smartart-fabrication-3d';
 import { XML_PROLOG, avLstXml, xmlEscape } from './smartart-fabrication-data';
 import { smartArtDrawingFill, smartArtDrawingLine } from './smartart-fabrication-paint';
-import type { SmartArtRunWriter } from './smartart-fabrication-text';
+import type { SmartArtRunWriter, SmartArtTextWriters } from './smartart-fabrication-text';
 import { drawingTextBodyXml } from './smartart-fabrication-text';
 
 /** Content type for the cached diagram drawing part. */
@@ -188,7 +188,7 @@ function shapeXml(
 	index: number,
 	modelId: string | undefined,
 	labelColor: string,
-	writeRun?: SmartArtRunWriter,
+	writers: SmartArtTextWriters,
 ): string {
 	if (!modelId) {
 		return '';
@@ -196,7 +196,7 @@ function shapeXml(
 	return (
 		`<dsp:sp modelId="${modelId}">` +
 		`<dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr>` +
-		`${shapePropsXml(shape)}${styleXml(index, labelColor)}${hasWords(shape) ? drawingTextBodyXml(shape, writeRun) + textTransformXml(shape) : ''}</dsp:sp>`
+		`${shapePropsXml(shape)}${styleXml(index, labelColor)}${hasWords(shape) ? drawingTextBodyXml(shape, writers) + textTransformXml(shape) : ''}</dsp:sp>`
 	);
 }
 
@@ -214,6 +214,7 @@ export function buildFabricatedDrawingXml(
 	 */
 	modelIds: readonly (string | undefined)[],
 	writeRun?: SmartArtRunWriter,
+	links?: Pick<SmartArtTextWriters, 'links' | 'keepUnknownLinks'>,
 ): string | undefined {
 	if (!shapes || shapes.length === 0) {
 		return undefined;
@@ -227,7 +228,7 @@ export function buildFabricatedDrawingXml(
 				shape.connector ? position : position++,
 				modelIds[index],
 				labelColorXml(shape, shapes, index),
-				writeRun,
+				{ writeRun, ...links },
 			),
 		)
 		.join('');

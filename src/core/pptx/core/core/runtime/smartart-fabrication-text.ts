@@ -5,6 +5,7 @@ import type { PptxSmartArtDrawingShape, TextSegment, TextStyle, XmlObject } from
 import { applyTextBodySp3d } from '../../utils/text-body-sp3d-writer';
 import { objectTextSpacing } from '../../utils/paragraph-properties-neutral';
 import { at } from '../../../../geometry/indexed';
+import type { SmartArtPartLinks } from './smartart-part-links';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../../../units/constants';
 
 const builder = new XMLBuilder({
@@ -21,7 +22,20 @@ function normalizeHex(color: string | undefined): string | undefined {
 
 export type SmartArtRunWriter = (style: TextStyle) => XmlObject | undefined;
 
-function runProperties(style: TextStyle, writeRun?: SmartArtRunWriter): XmlObject {
+/** How the runs of a cached drawing are written; `links` names their links in the drawing part. */
+export interface SmartArtTextWriters {
+	writeRun?: SmartArtRunWriter | undefined;
+	links?: SmartArtPartLinks | undefined;
+	/** The drawing part is rewritten in place, so a link the model cannot name stays as it is. */
+	keepUnknownLinks?: boolean | undefined;
+}
+
+function runProperties(style: TextStyle, writers: SmartArtTextWriters): XmlObject {
+	const rPr = plainRunProperties(style, writers.writeRun);
+	return writers.links ? writers.links.apply(rPr, style, writers.keepUnknownLinks) : rPr;
+}
+
+function plainRunProperties(style: TextStyle, writeRun?: SmartArtRunWriter): XmlObject {
 	// WordArt picks replace the raw run properties and set the fill choice explicitly.
 	const authored =
 		!style.runPropertiesXml && style.textFillNone !== undefined ? writeRun?.(style) : undefined;
@@ -121,7 +135,7 @@ function append(target: XmlObject, name: string, value: XmlObject, order: number
 	target[repeated ? orderedXmlKey(name, order) : name] = value;
 }
 
-function paragraphXml(segments: TextSegment[], writeRun?: SmartArtRunWriter): XmlObject {
+function paragraphXml(segments: TextSegment[], writers: SmartArtTextWriters): XmlObject {
 	const paragraph: XmlObject = { 'a:pPr': paragraphProperties(segments[0]) };
 	let order = 0;
 	for (const segment of segments) {
@@ -132,7 +146,7 @@ function paragraphXml(segments: TextSegment[], writeRun?: SmartArtRunWriter): Xm
 				{
 					'a:rPr':
 						(segment.breakRunProperties as XmlObject | undefined) ??
-						runProperties(segment.style, writeRun),
+						runProperties(segment.style, writers),
 				},
 				order++,
 			);
@@ -145,7 +159,7 @@ function paragraphXml(segments: TextSegment[], writeRun?: SmartArtRunWriter): Xm
 				{
 					...(segment.fieldGuid ? { '@_id': segment.fieldGuid } : {}),
 					'@_type': segment.fieldType,
-					'a:rPr': runProperties(segment.style, writeRun),
+					'a:rPr': runProperties(segment.style, writers),
 					...(segment.fieldParagraphPropertiesXml
 						? { 'a:pPr': segment.fieldParagraphPropertiesXml as XmlObject }
 						: {}),
@@ -158,7 +172,7 @@ function paragraphXml(segments: TextSegment[], writeRun?: SmartArtRunWriter): Xm
 				paragraph,
 				'a:r',
 				{
-					'a:rPr': runProperties(segment.style, writeRun),
+					'a:rPr': runProperties(segment.style, writers),
 					'a:t': segment.text,
 				},
 				order++,
@@ -261,7 +275,7 @@ function reconcileFlatText(segments: TextSegment[], desired: string): TextSegmen
 /** Build a cached `dsp:txBody` from standard shape text segments. */
 export function drawingTextBodyXml(
 	shape: PptxSmartArtDrawingShape,
-	writeRun?: SmartArtRunWriter,
+	writers: SmartArtTextWriters = {},
 ): string {
 	const fallbackStyle: TextStyle = {
 		fontSize: shape.fontSize,
@@ -273,7 +287,7 @@ export function drawingTextBodyXml(
 		: [{ text: shape.text ?? '', style: fallbackStyle }];
 	const segments = reconcileFlatText(sourceSegments, shape.text ?? segmentText(sourceSegments));
 	const paragraphs = splitParagraphs(segments).map((items) =>
-		paragraphXml(items.length > 0 ? items : [{ text: '', style: fallbackStyle }], writeRun),
+		paragraphXml(items.length > 0 ? items : [{ text: '', style: fallbackStyle }], writers),
 	);
 	const bodyPr: XmlObject = { '@_anchor': shape.textVerticalAnchor ?? 'ctr' };
 	for (const [attribute, pixels] of [

@@ -46,6 +46,7 @@ import {
 } from './master-part-background-cache';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
+import { SmartArtPartLinks } from './smartart-part-links';
 import { restoreSmartArtParts } from './smartart-part-sources';
 import { MAX_SMARTART_NODES } from '../builders/smart-art-text-helpers';
 import { loadSmartArtSave } from './smartart-save-loader';
@@ -358,6 +359,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								)
 							: undefined;
 						let drawingXml = pictureCache?.drawingXml;
+						const relsPath = relsPathOf(drawingPath);
+						const drawingRels = await this.zip.file(relsPath)?.async('string');
+						const links = new SmartArtPartLinks(
+							(style, resolve) => this.createRunPropertiesFromTextStyle(style, resolve),
+							undefined,
+							drawingRels,
+						);
 						if (pictureCache)
 							this.zip.file(
 								dataPartPath,
@@ -380,18 +388,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								undefined,
 								existingXml,
 							);
-							drawingXml = buildFabricatedDrawingXml(drawingShapes, bound.ids, (style) =>
-								this.createRunPropertiesFromTextStyle(style),
+							drawingXml = buildFabricatedDrawingXml(
+								drawingShapes,
+								bound.ids,
+								(style) => this.createRunPropertiesFromTextStyle(style),
+								{ links, keepUnknownLinks: true },
 							);
 							if (drawingXml) this.zip.file(dataPartPath, bound.dataXml);
 						}
 						if (drawingXml) this.zip.file(drawingPath, drawingXml);
-						const relsPath = relsPathOf(drawingPath);
-						const rels = diagramPictureRelationships(
+						const pictureRels = diagramPictureRelationships(
 							drawingPath,
 							pictureSource,
-							await this.zip.file(relsPath)?.async('string'),
+							drawingRels,
 						);
+						const rels = links.relationshipsXml(pictureRels ?? drawingRels) ?? pictureRels;
 						if (rels) this.zip.file(relsPath, rels);
 					}
 				}

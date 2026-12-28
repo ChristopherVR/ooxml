@@ -41,7 +41,7 @@ describe('Convert to SmartArt', () => {
 		expect(buildRibbonGallery('convertToSmartArt', { element: null }).disabled).toBe(true);
 	});
 
-	it('refuses equations and too many paragraphs, and says that links go', () => {
+	it('refuses equations and too many paragraphs', () => {
 		const lines = (count: number) =>
 			box({
 				textSegments: Array.from({ length: count * 2 - 1 }, (_, index) =>
@@ -57,11 +57,24 @@ describe('Convert to SmartArt', () => {
 		expect(
 			applyRibbonGalleryItem('convertToSmartArt', BLOCKS, { element: withEquation }),
 		).toBeNull();
-		const notice = (element: PptxElement) =>
-			buildRibbonGallery('convertToSmartArt', { element }).noticeKey;
-		expect(notice(box())).toBeUndefined();
-		const linked = [{ text: 'Plan', style: { hyperlink: 'https://example.com/' } }];
-		expect(notice(box({ textSegments: linked }))).toBe('pptx.gallery.convertToSmartArt.linksLost');
+	});
+
+	it('keeps the links of the words in the diagram and its drawing', () => {
+		const element = box({
+			textSegments: [
+				{ text: 'See ', style: {} },
+				{ text: 'docs', style: { hyperlink: 'https://example.com/', hyperlinkRId: 'rId3' } },
+			],
+		});
+		const result = applyRibbonGalleryItem('convertToSmartArt', BLOCKS, { element });
+		if (result?.kind !== 'replaceElement') throw new Error('expected a replacement');
+		const [diagram] = result.elements;
+		if (diagram?.type !== 'smartArt') throw new Error('expected SmartArt');
+		const drawn = diagram.smartArtData!.drawingShapes!.find((shape) => shape.text === 'See docs');
+		expect(drawn?.textSegments?.at(-1)?.style).toMatchObject({
+			hyperlink: 'https://example.com/',
+		});
+		expect(drawn?.textSegments?.at(-1)?.style.hyperlinkRId).toBeUndefined();
 	});
 
 	it('replaces the text box with a drawn diagram of its paragraphs, in place', () => {

@@ -10,6 +10,7 @@ import { parseDrawingShapesFromPart } from './smartart-drawing-blip';
 import type { DrawingBlipDeps } from './smartart-drawing-blip';
 import { resolveSmartArtDrawingPart } from './smartart-drawing-part';
 import { resolveSmartArtLayoutCategory } from './smartart-layout-category';
+import { diagramLinkTargets } from './smartart-part-links';
 import { forgetSmartArtPartSources } from './smartart-part-sources';
 import { preloadSmartArtSave } from './smartart-save-loader';
 import {
@@ -20,7 +21,7 @@ import {
 import { resolveSmartArtTextStyles } from './smartart-text-style-resolution';
 import { isContentPoint } from './smartart-xml-builders';
 import { loadDiagram } from '../../../../diagram/load';
-import { parseRelationships } from '../../../../opc/relationships';
+import { parseRelationships, relationshipsPartFor } from '../../../../opc/relationships';
 import { inspectRasterImage } from '../../../../drawingml/raster-image';
 import { decodeBase64 } from '../../../../digest/base64';
 
@@ -60,6 +61,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const points = this.xmlLookupService.getChildrenArrayByLocalName(pointList, 'pt');
 
 		// ── Parse connections ────────────────────────────────────────────
+		const linkTargets = await this.smartArtLinkTargets(diagramDataPart.partPath);
 		const { parsedConnections, parentByNodeId } = this.parseSmartArtConnections(dataModel);
 		// Each content node's quick-style role, coherent-3D opt-out and
 		// per-presentation-node layout variables, from its `pres` points.
@@ -90,7 +92,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// keeps a node's individual runs (bold / colour / size) instead of
 				// flattening them to a single unstyled run on save.
 				const paragraphs = resolveSmartArtTextStyles(parseSmartArtTextParagraphs(point), (rPr) =>
-					this.extractTextRunStyle(rPr, undefined, undefined, false),
+					this.extractTextRunStyle(rPr, undefined, linkTargets, false),
 				);
 				const runs = firstParagraphRuns(paragraphs);
 				const resolvedText = paragraphs ? smartArtParagraphsText(paragraphs) : textValues.join('');
@@ -173,6 +175,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						colorTransform?.roleColors,
 						localName,
 					),
+					await this.smartArtLinkTargets(drawingResolution.path),
 				)
 			: [];
 		const drawingRelationshipId = drawingResolution?.relId;
@@ -287,6 +290,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		};
 	}
 
+	/** The links the runs of a diagram part name, from that part's own relationships. */
+	private async smartArtLinkTargets(partPath: string): Promise<Map<string, string> | undefined> {
+		return diagramLinkTargets(await this.readPartText(relationshipsPartFor(partPath)));
+	}
+
 	/**
 	 * The layout definition of a layout part and the layout family it names. The filename
 	 * ("layout1") says nothing about the algorithm; the layout definition's categories / uniqueId
@@ -341,16 +349,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		drawingPath: string,
 		drawingText: string | undefined,
 		mergedTextColors?: Map<string, string>,
+		linkTargets?: Map<string, string>,
 	): Promise<PptxSmartArtDrawingShape[]> {
 		return parseDrawingShapesFromPart(drawingPath, {
-			...this.drawingBlipDeps(mergedTextColors),
+			...this.drawingBlipDeps(mergedTextColors, linkTargets),
 			readText: (path) =>
 				path === drawingPath ? Promise.resolve(drawingText) : this.readPartText(path),
 		});
 	}
 
 	/** Bind runtime zip / parser / lookup / image helpers for the drawing parser. */
-	private drawingBlipDeps(mergedTextColors?: Map<string, string>): DrawingBlipDeps {
+	private drawingBlipDeps(
+		mergedTextColors?: Map<string, string>,
+		linkTargets?: Map<string, string>,
+	): DrawingBlipDeps {
 		return {
 			readText: (path) => this.readPartText(path),
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
@@ -362,6 +374,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					index,
 					emuPerPx,
 					mergedTextColors?.get(String(sp['@_modelId'] ?? '')),
+					linkTargets,
 				),
 			emuPerPx: PptxHandlerRuntime.EMU_PER_PX,
 			ensureArray: (value) => this.ensureArray(value),

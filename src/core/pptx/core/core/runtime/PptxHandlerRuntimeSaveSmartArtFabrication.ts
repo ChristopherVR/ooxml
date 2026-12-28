@@ -38,6 +38,7 @@ import {
 	fabricatedColorsUniqueId,
 } from './smartart-fabrication-styles';
 import { fabricatePictureLayoutParts } from './smartart-fabrication-pictures';
+import { SmartArtPartLinks } from './smartart-part-links';
 import { resolveSmartArtSaveLayout } from './smartart-save-geometry';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 
@@ -141,6 +142,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: undefined;
 		// Its shapes may name style labels the fabricated parts do not define (a background arrow).
 		const builtinLabels = builtinLayout ? layoutStyleLabels(builtinLayout.xml) : [];
+		const links = new SmartArtPartLinks(
+			(style, resolve) => this.createRunPropertiesFromTextStyle(style, resolve),
+			ctx.slideTargetAt,
+		);
 		// Every shape gets a presentation point of its own: the arrows of a process or cycle and the
 		// connector lines of a hierarchy present the transitions between the nodes.
 		const bound = bindSmartArtDrawingShapes(
@@ -159,8 +164,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					presentationGuidByNodeId,
 					createModelId: guid,
 					textBodyXml: (node) =>
-						fabricatedNodeTextBody(node as PptxSmartArtNode, (body) =>
-							String(this.builder.build(body)),
+						fabricatedNodeTextBody(
+							node as PptxSmartArtNode,
+							(body) => String(this.builder.build(body)),
+							links,
 						),
 					...(drawingRelId !== undefined && { drawingRelId }),
 				},
@@ -170,8 +177,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			guid,
 			(nodeId) => guidByNodeId.get(nodeId) ?? nodeId,
 		);
-		const drawingXml = buildFabricatedDrawingXml(drawingShapes, bound.ids, (style) =>
-			this.createRunPropertiesFromTextStyle(style),
+		const drawingXml = buildFabricatedDrawingXml(
+			drawingShapes,
+			bound.ids,
+			(style) => this.createRunPropertiesFromTextStyle(style),
+			{ links },
 		);
 		const payloads: Record<(typeof DIAGRAM_PART_KINDS)[number]['prefix'], string> = {
 			data: bound.dataXml,
@@ -203,12 +213,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					},
 				})
 			: undefined;
-		if (pictureParts) {
-			payloads.data = pictureParts.dataXml;
-			if (pictureParts.dataRelsXml)
-				this.zip.file(`ppt/diagrams/_rels/data${index}.xml.rels`, pictureParts.dataRelsXml);
-			if (pictureParts.drawingRelsXml)
-				this.zip.file(`ppt/diagrams/_rels/drawing${index}.xml.rels`, pictureParts.drawingRelsXml);
+		if (pictureParts) payloads.data = pictureParts.dataXml;
+		for (const [part, pictureRels] of [
+			['data', pictureParts?.dataRelsXml],
+			['drawing', pictureParts?.drawingRelsXml],
+		] as const) {
+			if (part === 'drawing' && !(drawingXml && drawingRelId)) continue;
+			const rels = links.relationshipsXml(pictureRels) ?? pictureRels;
+			if (rels) this.zip.file(`ppt/diagrams/_rels/${part}${index}.xml.rels`, rels);
 		}
 
 		const relIds: XmlObject = {

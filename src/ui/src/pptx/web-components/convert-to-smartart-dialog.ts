@@ -21,17 +21,13 @@ export function pickSmartArtLayout(
 	host: HTMLElement,
 	library: Awaited<ReturnType<typeof requireSmartArtBuiltinLayouts>>,
 	text: (key: string, fallback: string) => string,
-	notice = '',
 ): Promise<string | undefined> {
 	const doc = host.ownerDocument;
 	defineSmartArtPicker(doc.defaultView?.customElements);
 	const picker = doc.createElement('office-ui-smartart-picker') as OfficeUiSmartArtPicker;
 	picker.itemsEditor = false;
-	const status = doc.createElement('div');
-	status.setAttribute('role', 'status');
-	status.textContent = notice;
 	const body = doc.createElement('div');
-	body.append(picker, status);
+	body.append(picker);
 	const title = text('pptx.gallery.convertToSmartArt.title', 'Convert to SmartArt');
 	picker.labels = {
 		categories: text('pptx.insertSmartArt.categories', 'SmartArt categories'),
