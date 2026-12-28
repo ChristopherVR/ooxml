@@ -161,7 +161,22 @@ describe('Table Layout commands', () => {
 		const none = dataOf(run('tableCellMargins', { element: table() }, 'none'));
 		expect(none.rows.flatMap((r) => r.cells).every((c) => c.style?.marginTop === 0)).toBe(true);
 		const wide = dataOf(run('tableCellMargins', { element: table() }, 'wide'));
-		expect(wide.rows[1]?.cells[1]?.style?.marginBottom).toBe(9.6);
+		expect(wide.rows[1]?.cells[1]?.style).toMatchObject({
+			marginLeft: 14.4,
+			marginRight: 14.4,
+			marginTop: 14.4,
+			marginBottom: 14.4,
+		});
+		// PowerPoint's own Narrow saves only marL and marR.
+		const saved = table();
+		for (const cell of saved.tableData?.rows.flatMap((row) => row.cells) ?? []) {
+			cell.style = { marginLeft: 4.8, marginRight: 4.8 };
+		}
+		expect(
+			buildRibbonGallery('tableCellMargins', { element: saved }).sections[0]?.items.find(
+				(i) => i.applied,
+			)?.id,
+		).toBe('narrow');
 		expect(run('tableCellMargins', { element: null }, 'wide')).toBeNull();
 	});
 

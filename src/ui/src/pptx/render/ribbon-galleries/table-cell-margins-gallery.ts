@@ -5,8 +5,9 @@
  *
  * Normal removes the four attributes, so the cells fall back to the schema defaults (0.1 inch
  * left and right, 0.05 inch top and bottom). Microsoft confirms Narrow is 0.05 inch on every
- * side (OfficeDev/office-fluent-ui-command-identifiers#17). Wide is the viewer's 0.1-inch
- * preset; it has not been compared with PowerPoint's own output. Custom stays in the Inspector.
+ * side (OfficeDev/office-fluent-ui-command-identifiers#17). Measured on PowerPoint 16 build
+ * 20625, Wide saves 137160 EMU (0.15 inch) on every side and Narrow only marL and marR, the
+ * top and bottom default being 0.05 inch already. Custom stays in the Inspector.
  *
  * @module render/ribbon-galleries/table-cell-margins-gallery
  */
@@ -16,9 +17,10 @@ import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext } from './gallery-types';
 import { styleCells } from './table-layout-ops';
 
-/** 0.05 and 0.1 inch in CSS px at 96 dpi (45720 and 91440 EMU); a cell margin is stored in px. */
+/** 0.05, 0.1 and 0.15 inch in CSS px at 96 dpi; a cell margin is stored in px. */
 const TWENTIETH_INCH = 4.8;
 const TENTH_INCH = 9.6;
+const WIDE_INCH = 14.4;
 
 type Margins = Required<
 	Pick<PptxTableCellStyle, 'marginLeft' | 'marginRight' | 'marginTop' | 'marginBottom'>
@@ -42,10 +44,18 @@ const ENTRIES: readonly Entry[] = [
 	{ id: 'normal', label: 'Normal', margins: undefined },
 	{ id: 'none', label: 'None', margins: all(0) },
 	{ id: 'narrow', label: 'Narrow', margins: all(TWENTIETH_INCH) },
-	{ id: 'wide', label: 'Wide', margins: all(TENTH_INCH) },
+	{ id: 'wide', label: 'Wide', margins: all(WIDE_INCH) },
 ];
 
 const KEYS = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom'] as const;
+
+/** The schema defaults of an omitted `a:tcPr` margin attribute. */
+const DEFAULTS: Margins = {
+	marginLeft: TENTH_INCH,
+	marginRight: TENTH_INCH,
+	marginTop: TWENTIETH_INCH,
+	marginBottom: TWENTIETH_INCH,
+};
 
 /** A fixed tile: an outer cell and the text box its margins leave; never user text. */
 function tile(entry: Entry): string {
@@ -67,13 +77,9 @@ function currentStyle(ctx: RibbonGalleryContext): PptxTableCellStyle | undefined
 }
 
 function matches(entry: Entry, style: PptxTableCellStyle | undefined): boolean {
-	return KEYS.every((key) => {
-		const value = style?.[key];
-		const wanted = entry.margins?.[key];
-		return wanted === undefined
-			? value === undefined
-			: value !== undefined && Math.abs(value - wanted) < 0.01;
-	});
+	return KEYS.every(
+		(key) => Math.abs((style?.[key] ?? DEFAULTS[key]) - (entry.margins ?? DEFAULTS)[key]) < 0.01,
+	);
 }
 
 export const TABLE_CELL_MARGINS_GALLERY: RibbonGalleryModule = {

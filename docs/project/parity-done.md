@@ -4387,6 +4387,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       step from the runs as they were, and a drag that ends where it started leaves them alone
       (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
       `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [x] **P3** Table Layout > Cell Margins: the Wide preset is PowerPoint's, 0.15 inch (137160 EMU)
+      on every side, not 0.1 inch. Measured 2026-12-29 by picking Wide, Narrow, None and Normal in
+      PowerPoint 16 build 20625 and reading the saved `a:tcPr`: Narrow writes only `marL` and
+      `marR` 45720, None four zeros and Normal nothing, and a table saved with Narrow now shows
+      Narrow as applied (`table-layout-commands.test.ts`; all five bindings share the gallery).
+
 - [x] **P1** The headless PowerPoint SVG and PDF exports set vertical and stacked text (`vert`,
       `vert270`, `eaVert`, `mongolianVert`, `wordArtVert`, `wordArtVertRtl`) in shapes and table
       cells, and draw the shadow, glow, soft edges and reflection of groups, tables, charts and

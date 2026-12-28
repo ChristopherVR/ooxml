@@ -2166,9 +2166,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       they are is not measured, and More Gradients is the Inspector's gradient fill. PowerPoint's
       More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog.
 
-- [ ] **P3** Table Layout > Cell Margins: compare the viewer's Wide preset (0.1 inch on every
-      side) with a table PowerPoint saves with Wide selected. Custom Margins stays in the Inspector.
-
 - [ ] **P2** Convert to SmartArt leaves out 55 of the 176 built-in layouts, because the layout
       engine loses, covers, cuts off or shrinks an item of a plain or a two-level list in them
       (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures every layout and fails when
