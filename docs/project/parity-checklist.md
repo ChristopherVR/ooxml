@@ -2226,9 +2226,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Review: unread slide changes and Show Changes. PowerPoint's own Mark All as Read clears
       the highlights on slides others changed; ours covers comments only. An edited comment is not
       marked unread again, and other open tabs do not update live.
-- [ ] **P3** Delete All Ink: the locks of PowerPoint's own ink (`a14:cpLocks`) are not read, so
-      locked ink is deleted too; a group keeps its old frame, and stays a group with one child; a
-      file saved during a shared session still contains the deleted ink parts.
 
 ## Visio
 

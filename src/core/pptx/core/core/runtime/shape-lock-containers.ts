@@ -16,6 +16,9 @@
  * `@noMove` / `@noResize` and nothing else - no rotation, no text editing, no
  * geometry editing, because a frame's payload owns those.
  *
+ * Ink read from an InkML part is a `p:contentPart`, whose lock element is `a14:cpLocks`
+ * ([MS-ODRAWXML] `CT_ContentPartLocking`: `AG_Locking`), on the `p14:` non-visual properties.
+ *
  * The writer used to apply one flat attribute list to every container, so a
  * picture or connector whose locks were edited was emitted with a
  * `@noTextEdit` its type does not declare, and groups had no branch at all.
@@ -81,6 +84,12 @@ export const SHAPE_LOCK_CONTAINERS = {
 		nvKey: 'p:nvCxnSpPr',
 		cNvKey: 'p:cNvCxnSpPr',
 		lockTag: 'a:cxnSpLocks',
+		permitted: AG_LOCKING,
+	},
+	'p:contentPart': {
+		nvKey: 'p14:nvContentPartPr',
+		cNvKey: 'p14:cNvContentPartPr',
+		lockTag: 'a14:cpLocks',
 		permitted: AG_LOCKING,
 	},
 	'p:grpSp': {
@@ -204,12 +213,13 @@ export function resolveLockContainerNode(
 	}
 	const created: XmlObject = {};
 	const rebuilt: XmlObject = {};
-	if ('p:cNvPr' in nv) {
-		rebuilt['p:cNvPr'] = nv['p:cNvPr'];
+	const cNvPr = spec.cNvKey.startsWith('p14:') ? 'p14:cNvPr' : 'p:cNvPr';
+	if (cNvPr in nv) {
+		rebuilt[cNvPr] = nv[cNvPr];
 	}
 	rebuilt[spec.cNvKey] = created;
 	for (const [key, value] of Object.entries(nv)) {
-		if (key !== 'p:cNvPr' && key !== spec.cNvKey) {
+		if (key !== cNvPr && key !== spec.cNvKey) {
 			rebuilt[key] = value;
 		}
 	}

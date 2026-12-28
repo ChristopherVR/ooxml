@@ -41,6 +41,7 @@ import {
 } from './save-picture-fill';
 import { giveElementsOwnMarkup, writeShapeId } from './element-save-source';
 import { packageSaveCopy } from './package-save-copy';
+import { placeContentPartInGroup } from './place-content-part-in-group';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
 import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
@@ -668,6 +669,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			shape = this.createOrUpdateContentPartInkXml(el, shape, ctx);
 			if (shape) {
 				if (!ownTemplate) this.applyShapeIdToCnvPr(shape, el);
+				this.serializeShapeLocks(shape, el);
+				placeContentPartInGroup(shape, el, ctx.preserveGroupChildSpace);
 				collectors.contentParts.push(shape);
 			} else {
 				this.compatibilityService.reportWarning({
@@ -723,6 +726,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!shape) {
 				const contentPart = this.createContentPartInkFromInkElement(el as InkPptxElement, ctx);
 				if (contentPart) {
+					this.serializeShapeLocks(contentPart, el);
+					placeContentPartInGroup(contentPart, el, ctx.preserveGroupChildSpace);
 					collectors.contentParts.push(contentPart);
 				} else {
 					this.compatibilityService.reportWarning({

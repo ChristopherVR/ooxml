@@ -97,6 +97,8 @@ export interface DetachedPictures {
 	readonly removed: ReadonlyMap<string, Pick<JSZip.JSZipObject, 'async'>>;
 	/** Set while the deck is shared: nothing but these parts may go (`clipParts`). */
 	readonly only?: ReadonlySet<string>;
+	/** Shared too: ink parts that may go once nothing shows them (`inkParts`). */
+	readonly ink?: ReadonlySet<string>;
 }
 
 /**
@@ -134,7 +136,7 @@ export async function archiveWithEditedPictures(
 		for (const [id, rel] of rels) {
 			if (values.has(id) || (before && !before.has(id))) continue;
 			const part = mediaPart(zip, owner, rel);
-			if (!part || (before && only && !only.has(part))) continue;
+			if (!part || (before && only && !only.has(part) && !detached?.ink?.has(part))) continue;
 			candidates.set(partNameKey(part), part);
 			rels.delete(id);
 			changed = true;

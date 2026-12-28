@@ -17,6 +17,8 @@ import type { ShapeLockContainerSpec } from './shape-lock-containers';
  */
 export type ShapeLockProperty = Exclude<keyof PptxShapeLocks, 'txBox'>;
 
+const DRAWING_2010_NAMESPACE = 'http://schemas.microsoft.com/office/drawing/2010/main';
+
 /** Model property -> lock attribute name, for every lock this model carries. */
 export const LOCK_ATTRIBUTE: Readonly<Record<ShapeLockProperty, string>> = {
 	noGrouping: '@_noGrp',
@@ -84,7 +86,10 @@ export function buildShapeLockNode(
 			node[LOCK_ATTRIBUTE[prop]] = existing[LOCK_ATTRIBUTE[prop]];
 		}
 	}
-	return Object.keys(node).length > 0 ? node : undefined;
+	if (!Object.keys(node).some((key) => !key.startsWith('@_xmlns:'))) return undefined;
+	// `a14` is rarely declared on a slide, so the lock element declares it itself.
+	if (spec.lockTag.startsWith('a14:')) node['@_xmlns:a14'] = DRAWING_2010_NAMESPACE;
+	return node;
 }
 
 /**

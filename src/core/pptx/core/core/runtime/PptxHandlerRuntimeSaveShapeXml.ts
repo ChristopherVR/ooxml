@@ -62,6 +62,7 @@ interface GroupChildElementWriter {
 		collectors: SlideShapeCollectors,
 		ctx: GroupChildSaveContext,
 	): void;
+	groupContentPartEnvelope(part: XmlObject, el: PptxElement): XmlObject;
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -280,8 +281,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// `processSlideElement` is implemented further down the mixin chain
 		// (`PptxHandlerRuntimeSaveElementWriter`), which is why it is reached
 		// through a structural view rather than `this` directly.
-		(this as unknown as GroupChildElementWriter).processSlideElement(child, collectors, ctx);
-		return pickGroupChildFromCollectors(collectors);
+		const writer = this as unknown as GroupChildElementWriter;
+		writer.processSlideElement(child, collectors, ctx);
+		const entry = pickGroupChildFromCollectors(collectors);
+		if (entry?.tag !== 'p:contentPart') return entry;
+		return { tag: 'mc:AlternateContent', xml: writer.groupContentPartEnvelope(entry.xml, child) };
 	}
 
 	/**

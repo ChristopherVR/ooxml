@@ -41,7 +41,7 @@ import { validateElementGeometry, validateSlideGeometry } from './save-geometry-
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
 import type { SlidePartPlan } from './slide-part-registry';
-import { clipParts } from '../../utils/new-picture-parts';
+import { clipParts, inkParts } from '../../utils/new-picture-parts';
 import { REMOTE_VALUE_REJECTED } from '../../utils/remote-value-code';
 import { chartDataFromBaseline, matchesChartDataBaseline } from './chart-data-baseline';
 import {
@@ -712,7 +712,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					archive,
 					slides,
 					inRoom
-						? { shown: this.shownPictures, removed: new Map(), only: clipParts(this.zip) }
+						? {
+								shown: this.shownPictures,
+								removed: new Map(),
+								only: clipParts(this.zip),
+								ink: inkParts(this.zip),
+							}
 						: { shown: this.shownPictures, removed: this.slideParts.removedRelationships() },
 				);
 		dateZipEntries(output, saveEnvironmentOf(this.zip).zipDate);

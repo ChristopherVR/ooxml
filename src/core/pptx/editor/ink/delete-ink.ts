@@ -1,4 +1,5 @@
 import type { PptxElement } from '../../core/types';
+import { refitGroup } from '../../core/utils/group-refit';
 import { isTemplateElementId } from '../render/element';
 import { canInteractWithElement } from '../render/element-locks';
 
@@ -23,8 +24,9 @@ export function hasDeletableInk(elements: readonly PptxElement[]): boolean {
 }
 
 /**
- * `elements` without their ink, also inside groups; a group left empty goes too. Undefined when
- * there is nothing to delete. Effects of a deleted drawing are pruned by the save and the slide
+ * `elements` without their ink, also inside groups, whose frames are fitted to what stays
+ * ({@link refitGroup}): a group left empty goes too, and one left with a single member gives way to
+ * it. Undefined when there is nothing to delete. Effects of a deleted drawing are pruned by the save and the slide
  * show, as for any deleted object.
  */
 export function deleteSlideInk(elements: readonly PptxElement[]): PptxElement[] | undefined {
@@ -35,6 +37,7 @@ export function deleteSlideInk(elements: readonly PptxElement[]): PptxElement[] 
 		if (element.type !== 'group') return [element];
 		const children = deleteSlideInk(element.children);
 		if (!children) return [element];
-		return children.length > 0 ? [{ ...element, children }] : [];
+		const fitted = refitGroup(element, children);
+		return fitted ? [fitted] : [];
 	});
 }

@@ -46,6 +46,8 @@ export type GroupChildTag =
 	| 'p:cxnSp'
 	| 'p:pic'
 	| 'p:contentPart'
+	// Ink in a group: the envelope its `p:contentPart` needs.
+	| 'mc:AlternateContent'
 	| 'p16:model3D'
 	| 'pslz:sldZm'
 	| 'psezm:sectionZm'

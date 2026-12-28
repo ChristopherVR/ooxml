@@ -55,6 +55,20 @@ export function clipParts(zip: JSZip): ReadonlySet<string> {
 	return clipPartsOf.get(zip) ?? new Set();
 }
 
+/**
+ * The ink parts whose strokes the model holds: a save writes them again from the element, so a
+ * shared session may drop one that nothing shows, unlike a part it could not rebuild.
+ */
+const inkPartsOf = new WeakMap<JSZip, Set<string>>();
+
+export function noteInkPart(zip: JSZip, path: string): void {
+	inkPartsOf.set(zip, (inkPartsOf.get(zip) ?? new Set()).add(path));
+}
+
+export function inkParts(zip: JSZip): ReadonlySet<string> {
+	return inkPartsOf.get(zip) ?? new Set();
+}
+
 /** `previous` was saved and opened again as `next`, where its parts have the names they had. */
 export function continueNewPictureParts(previous: JSZip, next: JSZip): void {
 	const continued = new Map<string, NewPicturePart[]>();
@@ -67,6 +81,7 @@ export function continueNewPictureParts(previous: JSZip, next: JSZip): void {
 	}
 	if (continued.size > 0) partsOf.set(next, continued);
 	for (const path of clipParts(previous)) if (next.file(path)) noteClipPart(next, path);
+	for (const path of inkParts(previous)) if (next.file(path)) noteInkPart(next, path);
 }
 
 function fnv1a(bytes: Uint8Array): number {

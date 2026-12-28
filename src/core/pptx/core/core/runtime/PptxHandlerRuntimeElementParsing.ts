@@ -14,6 +14,8 @@ import { normalizePlaceholderIndex } from '../../utils/placeholder-index';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSavePipeline';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
 import { inlinePictureTarget } from '../../utils/inline-picture-target';
+import { noteInkPart } from '../../utils/new-picture-parts';
+import { parseShapeLocksFromNode, SHAPE_LOCK_CONTAINERS } from './shape-lock-containers';
 
 /**
  * `p:ph/@type` values (CT_Placeholder, lowercased) whose slot carries
@@ -166,6 +168,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						const parsed = parseInkMlContent(inkData, { width, height });
 						inkStrokes = parsed.strokes;
 						inkPartRawXml = parsed.rawXml;
+						if (inkStrokes.length > 0) noteInkPart(this.zip, inkPartPath);
 					}
 				}
 			}
@@ -198,6 +201,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				inkStrokes: inkStrokes.length > 0 ? inkStrokes : undefined,
 				inkPartPath,
 				inkPartRawXml,
+				locks: parseShapeLocksFromNode(contentPart, SHAPE_LOCK_CONTAINERS['p:contentPart']),
 				rawXml: contentPart,
 			} as ContentPartPptxElement;
 		} catch (e) {

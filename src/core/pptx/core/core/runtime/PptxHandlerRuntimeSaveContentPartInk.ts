@@ -1,5 +1,7 @@
-import type { ContentPartPptxElement, InkPptxElement, XmlObject } from '../../types';
+import type { ContentPartPptxElement, InkPptxElement, PptxElement, XmlObject } from '../../types';
+import { reapplyAlternateContentToTree } from '../../utils/alternate-content';
 import { buildInkMlContent, inkElementToStrokes, parseInkMlContent } from '../../utils';
+import { noteInkPart } from '../../utils/new-picture-parts';
 import { canWriteXmlPart, isOwnPartPlace, relatedParts } from '../../utils/own-part';
 import { resolveXfrmEmu } from '../../utils/xfrm-emu-resolution';
 import { ensureXmlChildOrCreate } from '../../utils/xml-access';
@@ -22,6 +24,23 @@ const CUSTOM_XML_RELATIONSHIP_TYPE =
 // exactly the gap real PowerPoint's stricter schema validation does not share.
 const P14_NAMESPACE = 'http://schemas.microsoft.com/office/powerpoint/2010/main';
 const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
+function contentPartEnvelope(part: XmlObject, fallback: XmlObject): XmlObject {
+	return {
+		'@_xmlns:mc': MC_NAMESPACE,
+		// PowerPoint's own SaveAs declares `xmlns:p14` on the wrapping
+		// `mc:AlternateContent`, alongside `xmlns:mc`, not on the nested
+		// `mc:Choice`. Both are legal XML (the declaration is in scope
+		// either way), but matching the exact placement removes one more
+		// variable when a produced file fails to open in real PowerPoint.
+		'@_xmlns:p14': P14_NAMESPACE,
+		'mc:Choice': {
+			'@_Requires': 'p14',
+			'p:contentPart': part,
+		},
+		'mc:Fallback': { 'p:sp': fallback },
+	};
+}
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -93,13 +112,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Captured before the rewrite below: once `el.inkPartRawXml` is
 		// replaced with data derived from `el.inkStrokes`, comparing the two
 		// again would trivially agree even after a real stroke edit.
-		if (!strokesUnchanged || isNew) {
+		if (!strokesUnchanged || isNew || !this.zip.file(inkPath)) {
 			const inkData =
 				strokesUnchanged && el.inkPartRawXml
 					? el.inkPartRawXml
 					: buildInkMlContent(el.inkStrokes, el.inkPartRawXml);
 			this.zip.file(inkPath, this.builder.build(inkData));
 			el.inkPartRawXml = inkData;
+			noteInkPart(this.zip, inkPath);
 		}
 		el.inkPartPath = inkPath;
 
@@ -135,20 +155,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!fallback || this.alternateContentBlockByRawXml.has(part)) {
 				continue;
 			}
-			envelopes.push({
-				'@_xmlns:mc': MC_NAMESPACE,
-				// PowerPoint's own SaveAs declares `xmlns:p14` on the wrapping
-				// `mc:AlternateContent`, alongside `xmlns:mc`, not on the nested
-				// `mc:Choice`. Both are legal XML (the declaration is in scope
-				// either way), but matching the exact placement removes one more
-				// variable when a produced file fails to open in real PowerPoint.
-				'@_xmlns:p14': P14_NAMESPACE,
-				'mc:Choice': {
-					'@_Requires': 'p14',
-					'p:contentPart': part,
-				},
-				'mc:Fallback': { 'p:sp': fallback },
-			});
+			envelopes.push(contentPartEnvelope(part, fallback));
 		}
 		if (envelopes.length === 0) {
 			return;
@@ -158,6 +165,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		spTree['mc:AlternateContent'] = [...existing, ...envelopes];
 	}
 
+	/**
+	 * A content part inside a group with its envelope: the one it was loaded in, or a new one. A
+	 * group's children are written where they are listed, so the slide's own pass does not reach it.
+	 */
+	protected groupContentPartEnvelope(part: XmlObject, el: PptxElement): XmlObject {
+		if (this.alternateContentBlockByRawXml.has(part)) {
+			const wrapped = reapplyAlternateContentToTree(
+				{ 'p:contentPart': part },
+				this.alternateContentBlockByRawXml,
+			);
+			return wrapped['mc:AlternateContent'] as XmlObject;
+		}
+		const fallback =
+			newShapeFallbacks.get(part) ?? this.buildContentPartFallback(el as ContentPartPptxElement);
+		return contentPartEnvelope(part, fallback);
+	}
 	/**
 	 * `path` when this element's ink may be kept there: unchanged ink where the slide has it, an ink
 	 * part of the slide, a free name in the ink folder, or another ink part that is only shown.

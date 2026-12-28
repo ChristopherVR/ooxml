@@ -4788,6 +4788,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       them. Tests: `e2e/pptx/delete-ink.spec.ts` (all five bindings). Not opened in PowerPoint
       itself after a delete.
 
+- [x] **P3** Delete All Ink: the locks of PowerPoint's own ink (`a14:cpLocks`, [MS-ODRAWXML]
+      `CT_ContentPartLocking`) are read and saved, so ink locked against selection stays (PowerPoint
+      16 reports the saved ink as locked for selection, checked through COM). A group that loses ink is
+      fitted to what stays, and one left with a single member gives way to it, as PowerPoint does when
+      a group item is deleted (measured through COM, `core/utils/group-refit.ts`). Ink that stays in
+      a group is now saved inside its `mc:AlternateContent` and in the group's child space, where
+      PowerPoint shows it. A file saved during a shared session no longer keeps the deleted ink parts;
+      the shared elements carry the strokes, so an undo writes them again. Tests:
+      `delete-ink.test.ts`, `ink-locks.test.ts`.
+
 - [x] **P2** Review > Mark All as Read and unread comments (PowerPoint, all five bindings): comments
       and replies by other people are marked as new in the pane, on the slide and on its thumbnail
       until they were read. Viewing a slide for one second reads its comments; File > Options >

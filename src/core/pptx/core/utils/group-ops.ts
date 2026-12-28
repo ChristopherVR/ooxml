@@ -211,7 +211,7 @@ export function groupElements(
  * A length in pixels as the file has it: the model rounds what it loads to whole pixels and keeps
  * the exact value beside it, so grouping and ungrouping do not move a shape by a part of a pixel.
  */
-function exactLength(element: PptxElement, key: 'x' | 'y' | 'width' | 'height'): number {
+export function exactLength(element: PptxElement, key: 'x' | 'y' | 'width' | 'height'): number {
 	const stored = element[`${key}Emu`];
 	return stored !== undefined && isXfrmEmuUnchanged(element[key], stored, EMU_PER_PIXEL)
 		? stored / EMU_PER_PIXEL
