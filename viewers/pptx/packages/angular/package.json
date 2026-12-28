@@ -122,13 +122,13 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@analogjs/vite-plugin-angular": "^3.2.0",
+		"@analogjs/vite-plugin-angular": "^3.2.1",
 		"@angular/common": "^22.3.4",
 		"@angular/compiler": "^22.3.4",
 		"@angular/compiler-cli": "^22.3.4",
 		"@angular/core": "^22.3.4",
 		"@angular/platform-browser": "^22.3.4",
-		"@babel/core": "8.1.8",
+		"@babel/core": "8.1.9",
 		"@tailwindcss/cli": "^4.3.5",
 		"@types/opentype.js": "^1.3.10",
 		"@types/three": "^0.187.0",
