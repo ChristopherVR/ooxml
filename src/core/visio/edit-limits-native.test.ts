@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
+import { connectRows } from './edit-connector';
+import { effectiveCells } from './edit-stencil-connector';
 import { cells, numeric } from './edit-geometry-cells';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
@@ -20,12 +22,23 @@ interface Resize {
 	readonly before: Cells;
 	readonly after: Cells;
 }
+interface Line {
+	readonly ends: readonly number[];
+	readonly connects: readonly { from: string; to: number }[];
+}
+interface Delete {
+	readonly name: string;
+	readonly pageId: number;
+	readonly group: number;
+	readonly line: number;
+	readonly before: Line;
+	readonly after: Line;
+}
 const file = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url));
 const native = () => new Uint8Array(file('edit-limits-native.vsdx'));
-const { distance, resizes } = JSON.parse(file('edit-limits-native.json').toString('utf8')) as {
-	distance: number;
-	resizes: Resize[];
-};
+const { distance, resizes, deletes } = JSON.parse(
+	file('edit-limits-native.json').toString('utf8'),
+) as { distance: number; resizes: Resize[]; deletes: Delete[] };
 
 async function pageRoot(bytes: Uint8Array, pageId: number) {
 	const at = (await parseVsdx(bytes)).pages.findIndex((page) => page.id === String(pageId));
@@ -70,5 +83,33 @@ describe('a resize that a limit holds, as in Visio', () => {
 			for (const [name, value] of Object.entries(item.after))
 				expect(numeric(local.get(name)), `${item.direction} ${name}`).toBeCloseTo(value, 6);
 		}
+	});
+});
+
+describe('a group that is deleted while a connector is glued into it, as in Visio', () => {
+	let saved: Uint8Array;
+	beforeAll(async () => {
+		const edits = deletes.map(({ pageId, group }): VisioEdit => ({
+			type: 'delete-shape',
+			pageId: String(pageId),
+			shapeId: String(group),
+		}));
+		({ bytes: saved } = await editVsdx(native(), edits));
+	});
+	it.each(deletes.map((item) => [item.name, item] as const))('%s', async (_, item) => {
+		const root = await pageRoot(saved, item.pageId);
+		expect(shapeNode(root, item.group)).toBeUndefined();
+		const local = effectiveCells(shapeNode(root, item.line));
+		const rows = connectRows(root).map((row) => ({
+			from: attribute(row, 'FromCell'),
+			to: Number(attribute(row, 'ToSheet')),
+		}));
+		expect(rows).toEqual(item.after.connects);
+		// Not followed yet: from a connection point Visio chooses the side of the other end anew
+		// (docs/project/parity-checklist.md, Grouping still refused).
+		const kept = /^point .*glued$/.test(item.name) ? item.before.ends : item.after.ends;
+		['BeginX', 'BeginY', 'EndX', 'EndY'].forEach((name, index) =>
+			expect(numeric(local.get(name)), name).toBeCloseTo(kept[index]!, 6),
+		);
 	});
 });

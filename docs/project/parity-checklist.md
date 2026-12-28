@@ -2603,7 +2603,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       wrong in desktop Visio until the connector is laid out again here. Not modelled: Visio also
       slides a dynamic end along a turned shape's side to line up with the other end (seen at 1.2
       rad), and along the side of a shape without connection points to line up with a free end
-      across from it (seen once in `group-glue-native.json`), and a selection resize of stencil
+      across from it (seen once in `group-glue-native.json`), and chooses the side of a dynamic end
+      anew when the shape at the other end, glued by a connection point, is deleted, where the end
+      stays here (`edit-limits-native.json`), and a selection resize of stencil
       instances is proved by the caller after the fact, not measured against Visio.
 
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
@@ -2611,7 +2613,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
       around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
       pages name the settings but not the placement, so each part needs a recording in Visio (a
-      shape at a quarter turn already slides like an unturned one).
+      shape at a quarter turn already slides like an unturned one). A straight connector ends on the
+      square corner of a rounded shape other than a rectangle, since that corner is not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

@@ -257,8 +257,29 @@ export async function assertVisioMasterIndependence(
 		const end = glue.ends[name.startsWith('Begin') ? 'begin' : 'end'];
 		return glue.shape === shape && end?.target === point.shapeId && end.point === point.index;
 	}
+	/** What the deletions of a page take away: the shapes and all that lies inside them. */
+	const gone = new Map<string, ReadonlySet<string | undefined>>();
+	function deletedShapes(pageId: string, root: Element): ReadonlySet<string | undefined> {
+		let ids = gone.get(pageId);
+		if (!ids) {
+			const targets = new Set(
+				commands
+					.filter((command) => command.pageId === pageId && command.type === 'delete-shape')
+					.map((command) => command.shapeId as string | undefined),
+			);
+			const found = new Set(targets);
+			for (const node of targets.size ? Array.from(root.getElementsByTagName('*')) : []) {
+				check();
+				if (node.localName !== 'Shape' || !targets.has(attribute(node, 'ID'))) continue;
+				for (const inner of Array.from(node.getElementsByTagName('*')))
+					if (inner.localName === 'Shape') found.add(attribute(inner, 'ID'));
+			}
+			gone.set(pageId, (ids = found));
+		}
+		return ids;
+	}
 	/**
-	 * The glue of a stencil connector to a shape that is deleted: the delete writer turns it into
+	 * The glue of a stencil connector to a shape that is deleted, or to one inside it: the delete writer turns it into
 	 * plain values (`releaseStencilGlue`) and refuses glue it cannot release.
 	 */
 	function releasedGlue(pageId: string, node: Element): boolean {
@@ -271,16 +292,7 @@ export async function assertVisioMasterIndependence(
 		const target = name.endsWith('Trigger')
 			? visioGlueTriggerTarget(formula)
 			: visioPointGlueTarget(formula)?.shapeId;
-		if (
-			!target ||
-			!commands.some(
-				(command) =>
-					command.pageId === pageId &&
-					command.type === 'delete-shape' &&
-					command.shapeId === target,
-			)
-		)
-			return false;
+		if (!target || !deletedShapes(pageId, root).has(target)) return false;
 		const from = `${end === 'Beg' ? 'Begin' : 'End'}X`;
 		return connectRows(root).some(
 			(row) =>
