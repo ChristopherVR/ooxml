@@ -10,6 +10,8 @@ text without a fill, the same text in a group, and in a group with a fill, then 
 - A text that stays flat (`KeepTextFlat` 1) on a shape turned in 3-D has no shadow of its own.
 - The shadow of a group turns the text even then.
 
+Pictures are treated like the text; their shadow was not measured.
+
 Visio's shadow narrows the other way with a perspective; ours has no perspective for text, as the text itself. In a group,
 Visio keeps the text flat with `KeepTextFlat`, which the renderer does not do yet.
 
