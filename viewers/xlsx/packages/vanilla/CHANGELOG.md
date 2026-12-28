@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-vanilla-viewer@2.7.0) - 2026-12-28
+
+### Features
+
+- **xlsx:** Share shapes, text boxes and groups in a workbook ([3e94903](https://github.com/ChristopherVR/ooxml/commit/3e949034c532fdc495b41023f833a3eab94a941d))
+- **xlsx:** Share smartart and form controls in a live session ([693f957](https://github.com/ChristopherVR/ooxml/commit/693f957303f6eeb4927d57ece86bc4ea272d1600))
+
 ## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-vanilla-viewer@2.6.0) - 2026-12-25
 
 ### Features

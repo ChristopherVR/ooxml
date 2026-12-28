@@ -7,6 +7,15 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-28
+
+_Releases: @christophervr/xlsx-react-viewer@2.7.0, xlsx-vue-viewer@2.7.0, xlsx-angular-viewer@2.7.0, xlsx-svelte-viewer@2.7.0, xlsx-solid-viewer@2.7.0, xlsx-vanilla-viewer@2.7.0_
+
+### Features
+
+- **xlsx:** Share shapes, text boxes and groups in a workbook ([3e94903](https://github.com/ChristopherVR/ooxml/commit/3e949034c532fdc495b41023f833a3eab94a941d))
+- **xlsx:** Share smartart and form controls in a live session ([693f957](https://github.com/ChristopherVR/ooxml/commit/693f957303f6eeb4927d57ece86bc4ea272d1600))
+
 ## 2026-12-25
 
 _Releases: @christophervr/xlsx-react-viewer@2.6.0, xlsx-vue-viewer@2.6.0, xlsx-angular-viewer@2.6.0, xlsx-svelte-viewer@2.6.0, xlsx-solid-viewer@2.6.0, xlsx-vanilla-viewer@2.6.0_

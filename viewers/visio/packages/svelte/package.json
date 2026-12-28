@@ -1,6 +1,6 @@
 {
 	"name": "visio-svelte-viewer",
-	"version": "2.6.0",
+	"version": "2.7.0",
 	"description": "Local-first Visio viewer for svelte",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
@@ -45,7 +45,7 @@
 		"emf-converter": "^5.0.20",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
-		"visio-core": "^2.2.1"
+		"visio-core": "^2.3.0"
 	},
 	"peerDependencies": {
 		"svelte": "^5.0.0"

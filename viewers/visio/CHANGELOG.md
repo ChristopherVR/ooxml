@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-28
+
+_Releases: visio-core@2.3.0, visio-react-viewer@2.7.0, visio-vue-viewer@2.7.0, visio-angular-viewer@2.7.0, visio-svelte-viewer@2.7.0, visio-solid-viewer@2.7.0, visio-vanilla-viewer@2.7.0_
+
+### Features
+
+- **visio:** Graduate Visio from Beta to Stable ([6ba0828](https://github.com/ChristopherVR/ooxml/commit/6ba082849b6ea31ac9019df88741de2ec2394f6c))
+
 ## 2026-12-25
 
 _Releases: visio-react-viewer@2.6.0, visio-vue-viewer@2.6.0, visio-angular-viewer@2.6.0, visio-svelte-viewer@2.6.0, visio-solid-viewer@2.6.0, visio-vanilla-viewer@2.6.0_
