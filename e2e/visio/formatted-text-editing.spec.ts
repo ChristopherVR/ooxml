@@ -131,6 +131,54 @@ test('selects, formats, copies and pastes across formats', async ({ page, contex
 		.toEqual(['a///11', 'b/b//11', 'C/b/i/11']);
 });
 
+test('deletes by word and by line as a plain field does', async ({ page }) => {
+	const viewer = await open(page, 'partial-formats-native.vsdx');
+	const editor = await edit(viewer, page, '19');
+	const text = 'abCD z\nEFgh';
+	const behind = viewer.locator('#edit-text');
+	const keys = [
+		'Control+Delete',
+		'Control+Backspace',
+		'Control+Shift+Backspace',
+		'Delete',
+		'Backspace',
+	];
+	for (const key of keys)
+		for (const at of [0, 2, 5, 6, 7, 9, 11]) {
+			await page.keyboard.press('Control+Home');
+			for (let step = 0; step < at; step++) await page.keyboard.press('ArrowRight');
+			await page.keyboard.press(key);
+			const changed = await behind.inputValue();
+			const caret = await behind.evaluate((input: HTMLTextAreaElement) => input.selectionStart);
+			// Undo first: the shape keeps its text for the next key.
+			if (changed !== text) await page.keyboard.press('Control+z');
+			await expect(behind).toHaveValue(text);
+			await page.evaluate(
+				([value, start]) => {
+					const input = document.createElement('textarea');
+					input.id = 'plain';
+					input.value = value as string;
+					document.body.append(input);
+					input.focus();
+					input.setSelectionRange(start as number, start as number);
+				},
+				[text, at],
+			);
+			const plain = page.locator('#plain');
+			await page.keyboard.press(key);
+			expect([key, at, changed, caret]).toEqual([
+				key,
+				at,
+				...(await plain.evaluate((input: HTMLTextAreaElement) => [
+					input.value,
+					input.selectionStart,
+				])),
+			]);
+			await plain.evaluate((input) => input.remove());
+			await editor.focus();
+		}
+});
+
 test('shows a format chosen while typing in a text of one format', async ({ page }) => {
 	const viewer = await open(page, 'partial-formats-native.vsdx');
 	const box = (await viewer.locator('svg.paper [data-shape-id="18"]').first().boundingBox())!;

@@ -136,3 +136,16 @@ export function selectIn(box: HTMLElement, { start, end, backward }: TextRange):
 	const to = start === end ? from : placeIn(box, backward ? start : end);
 	selectionAt(box)?.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 }
+
+/**
+ * How many code units the Delete key takes after `at`, or Backspace in front of it: a letter with
+ * its marks and an emoji go whole, but Backspace takes the last mark of a letter first.
+ */
+export function characterBeside(text: string, at: number, forward: boolean): number {
+	const from = forward ? at : at - 1;
+	if (from < 0 || from >= text.length) return 0;
+	const whole = new Intl.Segmenter(undefined).segment(text).containing(from)!.segment;
+	return forward || /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(whole)
+		? whole.length
+		: [...whole].at(-1)!.length;
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VisioParagraph, VisioText, VisioTextRun } from 'ooxml-core/visio';
 import { TextHistory, type TextMoment } from './formatted-text-history';
 import { hasOwnFormats } from './formatted-text-look';
-import { offsetIn, placeIn, readText } from './formatted-text-offsets';
+import { characterBeside, offsetIn, placeIn, readText } from './formatted-text-offsets';
 import { forgetPaint, paintText } from './formatted-text-paint';
 import { FormattedTextBox } from './viewer-formatted-text';
 
@@ -155,6 +155,20 @@ describe('formatted text of the on-shape editor', () => {
 		view.close();
 		expect(view.box.isConnected).toBe(false);
 		expect(source.hasAttribute('aria-hidden')).toBe(false);
+	});
+
+	it('takes a letter with its marks, or an emoji, with one key', () => {
+		// "e" with an accent of its own, a family of one glyph, a flag, and an astral letter.
+		const text = 'ae\u0301\u{1f468}\u200d\u{1f469}\u{1f1fa}\u{1f1f3}\u{10400}';
+		const before = (at: number) => characterBeside(text, at, false);
+		const after = (at: number) => characterBeside(text, at, true);
+		expect([after(0), after(1), after(3), after(8), after(12), after(14)]).toEqual([
+			1, 2, 5, 4, 2, 0,
+		]);
+		// Backspace takes the accent first, as in a plain field.
+		expect([before(0), before(1), before(3), before(8), before(12), before(14)]).toEqual([
+			0, 1, 1, 5, 4, 2,
+		]);
 	});
 
 	it('undoes typed words one at a time and takes them back', () => {

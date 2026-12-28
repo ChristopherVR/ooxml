@@ -1,7 +1,15 @@
 import type { VisioText } from 'ooxml-core/visio';
 import type { VisioFormattedSpan } from 'ooxml-core/visio/ui';
 import { TextHistory, type TextChange, type TextMoment } from './formatted-text-history';
-import { rangeIn, readText, selectedIn, selectIn, type TextRange } from './formatted-text-offsets';
+import {
+	characterBeside,
+	rangeIn,
+	readText,
+	selectedIn,
+	selectIn,
+	selectionAt,
+	type TextRange,
+} from './formatted-text-offsets';
 import { forgetPaint, paintText } from './formatted-text-paint';
 
 export interface FormattedTextHost {
@@ -272,13 +280,28 @@ export class FormattedTextBox {
 	}
 	#erase(start: number, end: number, type: string): void {
 		if (start !== end) return this.#replace(start, end, '', end - start === 1 ? 'erase' : 'other');
-		// No range from the browser: the character next to the insertion point.
-		const { value } = this.#host.source;
+		// Chromium tells no range in a shadow tree.
 		const forward = type.endsWith('Forward');
-		const near = forward ? [...value.slice(end, end + 2)][0] : [...value.slice(0, start)].at(-1);
-		const length = near?.length ?? 0;
-		if (forward) this.#replace(start, end + length, '', 'erase');
-		else this.#replace(start - length, end, '', 'erase');
+		const far = this.#reach(type, forward);
+		if (far) return this.#replace(far.start, far.end, '', 'other');
+		const near = characterBeside(this.#host.source.value, start, forward);
+		if (forward) this.#replace(start, end + near, '', 'erase');
+		else this.#replace(start - near, end, '', 'erase');
+	}
+	/** What deleting a word or up to an end of the line takes; `undefined` for a character. */
+	#reach(type: string, forward: boolean): TextRange | undefined {
+		const unit = /Word/.test(type)
+			? 'word'
+			: /SoftLine/.test(type)
+				? 'lineboundary'
+				: /HardLine/.test(type)
+					? 'paragraphboundary'
+					: undefined;
+		const selection = unit && selectionAt(this.box);
+		// The selection follows the text once it has changed.
+		selection?.modify?.('extend', forward ? 'forward' : 'backward', unit!);
+		const range = selection ? selectedIn(this.box) : undefined;
+		return range && range.start !== range.end ? range : undefined;
 	}
 	/** The browser changed the text itself, as an input method does. */
 	#composed(): void {
