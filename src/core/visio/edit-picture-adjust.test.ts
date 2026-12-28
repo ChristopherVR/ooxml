@@ -177,10 +177,9 @@ describe('picture crop', () => {
 		const corners = async (bytes: Uint8Array) => {
 			const { transform, image } = await shapeOf(bytes);
 			const [a, b, c, d, e, f] = transform;
-			return [
-				[image!.x, image!.y],
-				[image!.x + image!.width, image!.y + image!.height],
-			].flatMap(([x, y]) => [a * x! + c * y! + e, b * x! + d * y! + f]);
+			const { x, y, width, height } = image!;
+			const place = (u: number, v: number) => [a * u + c * v + e, b * u + d * v + f];
+			return [...place(x, y), ...place(x + width, y + height)];
 		};
 		// Cropped unevenly, and turned over a local pin away from the middle.
 		const source = await patched(
