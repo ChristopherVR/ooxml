@@ -1,7 +1,7 @@
 import { rootThemeSheet } from './theme-root';
 import { memberResources } from './theme-resolve';
 import { themeSheet } from './theme-sheet';
-import { styleSheet, type StyleContext } from './style-inheritance';
+import { masterSheet, styleSheet, type StyleContext } from './style-inheritance';
 import { metadata } from './metadata';
 import { shapeMetadata, type VisioMetadataBudget } from './shape-metadata';
 import { visioShapeStructure } from './shape-structure';
@@ -139,7 +139,7 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 	const result: RawShape = {
 		...base,
 		...local,
-		...mergeSheets(base, local),
+		...mergeSheets(masterSheet(base, local.attributes, context.styles), local),
 		attributes: new Map([...base.attributes, ...local.attributes]),
 		...((local.text ?? base.text) ? { text: local.text ?? base.text } : {}),
 		...(base.data || local.data ? { data: { ...base.data, ...local.data } } : {}),
