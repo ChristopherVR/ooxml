@@ -648,7 +648,8 @@ matched the expected terms. The strings still need a native review.
 - **One undo step.** A draw or refresh is one `applyEdits` call. A stencil instance can only be
   deleted in a transaction of deletions alone, so `delete-shape` takes `deferred: true`: the editor
   runs those deletions after the rest of the batch in a transaction of their own, still one call for
-  the caller. Other mixed delete batches keep refusing atomically.
+  the caller. (Update 2026-12-29: other batches that delete a group or a stencil shape among other edits
+  run in the order given, `edit-delete-runs.ts`.)
 - **Still open: data graphic masters.** Data graphics stay separate marked shapes. Findings for
   whoever continues: `Shape.DataGraphic = master` through Visio 16's `InvisibleApp` imports the
   graphic's masters into the document but does not bind it to the shape (reading `DataGraphic` back
