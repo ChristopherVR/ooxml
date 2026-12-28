@@ -1208,9 +1208,8 @@ export class ViewerController {
 	 * Reads a shared package. With `change` (only the content of these pages differs from the open
 	 * drawing) and a parser that can read pages, just those pages are read and spliced into the
 	 * open document; anything else, or a merge that cannot match a whole read, reads the whole
-	 * package.
+	 * package. The drawing it returns has been checked (`assertViewableDocument`).
 	 */
-	/** The drawing with a change of others, checked: its pages alone where they fit the one shown. */
 	async #parseRemote(
 		bytes: Uint8Array,
 		change: RemoteSourceChange | undefined,
