@@ -37,12 +37,16 @@ async function setup() {
 		});
 	};
 	const shape = () => view.controller.state.document!.pages[0]!.shapes[0]!;
-	/** The Data Graphics dialog loads when it is first opened. */
-	const form = () =>
+	/** The dialogs of the Data tab load when they are first opened. */
+	const form = (name = 'data-graphics-dialog') =>
 		vi.waitFor(() =>
-			expect(q<HTMLElement & { open: boolean }>('.data-graphics-dialog').open).toBe(true),
+			expect(view.root.querySelector<HTMLElement & { open: boolean }>(`.${name}`)?.open).toBe(true),
 		);
-	return { ...view, q, field, dialogButton, data, pane, choose, shape, form };
+	const define = () => {
+		data({ type: 'data', command: 'define-shape-data' });
+		return form('shape-data-dialog');
+	};
+	return { ...view, q, field, dialogButton, data, pane, choose, shape, form, define };
 }
 
 it('imports external data without opening the window when the option is off', async () => {
@@ -75,8 +79,7 @@ it('opens the External Data window when Link Data explicitly requests it', async
 it('defines, edits and deletes Shape Data through the Define Shape Data dialog', async () => {
 	const view = await setup();
 	view.selection();
-	view.data({ type: 'data', command: 'define-shape-data' });
-	expect(view.q<HTMLElement & { open: boolean }>('.shape-data-dialog').open).toBe(true);
+	await view.define();
 	view.field('shape-data-dialog', 'label', 'Cost center');
 	view.field('shape-data-dialog', 'dataType', 'number');
 	view.field('shape-data-dialog', 'value', '42');
@@ -90,7 +93,7 @@ it('defines, edits and deletes Shape Data through the Define Shape Data dialog',
 	expect(view.shape().shapeData).toEqual([
 		expect.objectContaining({ name: 'Cost_center', label: 'Cost center', value: 42 }),
 	]);
-	view.data({ type: 'data', command: 'define-shape-data' });
+	await view.define();
 	expect(view.q<HTMLSelectElement>('.shape-data-dialog [name="row"]').value).toBe('Cost_center');
 	expect(view.q<HTMLInputElement>('.shape-data-dialog [name="value"]').value).toBe('42');
 	view.field('shape-data-dialog', 'value', 'not a number');
@@ -360,19 +363,46 @@ it('changes the label of a row whose value is too long, or has too many lines, t
 	);
 	await view.controller.load(await zip.generateAsync({ type: 'uint8array' }));
 	view.selection();
-	view.data({ type: 'data', command: 'define-shape-data' });
+	await view.define();
 	view.field('shape-data-dialog', 'label', 'Renamed');
 	view.dialogButton('shape-data-dialog', 'OK');
 	await vi.waitFor(() => expect(view.shape().shapeData![0]!.label).toBe('Renamed'));
 	expect(view.shape().shapeData![0]!.rawValue).toBe(`first\n${'x'.repeat(20_000)}`);
 	await view.done();
-	view.data({ type: 'data', command: 'define-shape-data' });
+	await view.define();
 	view.field('shape-data-dialog', 'value', 'y'.repeat(20_000));
 	view.dialogButton('shape-data-dialog', 'OK');
 	await vi.waitFor(() =>
 		expect(view.q('.shape-data-dialog [role="alert"]').textContent).toContain('length limit'),
 	);
 	view.dispose();
+});
+
+it('loads the dialogs of the Data tab when they are opened, and not for a closed viewer', async () => {
+	const view = await setup();
+	expect(view.root.querySelector('.shape-data-dialog, .data-graphic-items-dialog')).toBeNull();
+	view.controller.selectShape({ id: '1', name: '' });
+	await view.define();
+	view.field('shape-data-dialog', 'label', 'Cost');
+	view.field('shape-data-dialog', 'value', 'low');
+	view.dialogButton('shape-data-dialog', 'OK');
+	await vi.waitFor(() => expect(view.shape().shapeData).toHaveLength(1));
+	await view.done();
+	view.data({ type: 'data', command: 'graphic-advanced' });
+	await view.form('data-graphic-items-dialog');
+	view.dialogButton('data-graphic-items-dialog', 'New Item');
+	await view.form();
+	expect(view.q<HTMLElement & { open: boolean }>('.data-graphic-items-dialog').open).toBe(false);
+	view.dialogButton('data-graphics-dialog', 'Cancel');
+	expect(view.q<HTMLElement & { open: boolean }>('.data-graphic-items-dialog').open).toBe(true);
+	view.dispose();
+
+	const closed = await setup();
+	closed.controller.selectShape({ id: '1', name: '' });
+	closed.data({ type: 'data', command: 'define-shape-data' });
+	closed.dispose();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(closed.root.querySelector('.shape-data-dialog')).toBeNull();
 });
 
 it('offers the styles of each kind and keeps the one of an item', async () => {

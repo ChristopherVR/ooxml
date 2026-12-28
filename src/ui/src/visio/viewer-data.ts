@@ -23,11 +23,12 @@ import type { ViewerController, ViewerState } from './controller';
 import type { VisioDataCommand } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import type { DataGraphicForm } from './data-graphic-form';
+import { onlySelectedShape } from './shape-inspector';
 import { ViewerDataSources } from './viewer-data-sources';
 import { ViewerDataLinks } from './viewer-data-links';
-import { ViewerShapeData } from './viewer-shape-data';
+import type { ViewerShapeData } from './viewer-shape-data';
 import { ViewerGraphicFields } from './viewer-data-fields';
-import { ViewerAdvancedGraphics } from './viewer-data-advanced';
+import type { ViewerAdvancedGraphics } from './viewer-data-advanced';
 import { ViewerDataVisualizer } from './viewer-data-visualizer';
 import { GRAPHIC_KINDS as KINDS, kindLabel } from './viewer-data-labels';
 
@@ -43,12 +44,13 @@ export class ViewerData {
 	readonly sources: ViewerDataSources;
 	/** The Data Graphics dialog; it and its wording load when it is first opened. */
 	#graphics: DataGraphicForm | undefined;
+	/** Define Shape Data and Advanced Data Graphics load when they are first opened, too. */
+	#shapeData: ViewerShapeData | undefined;
+	#advanced: ViewerAdvancedGraphics | undefined;
 	/** Counts closings: a form still loading then does not open. */
 	#closed = 0;
 	readonly links: ViewerDataLinks;
-	readonly shapeData: ViewerShapeData;
 	readonly fields: ViewerGraphicFields;
-	readonly advanced: ViewerAdvancedGraphics;
 	readonly visualizer: ViewerDataVisualizer;
 	/** Set while the item form edits one item of Advanced Data Graphics (undefined replacing: new). */
 	#item: { replacing: VisioDataGraphicItem | undefined } | undefined;
@@ -61,40 +63,60 @@ export class ViewerData {
 		this.links = new ViewerDataLinks(root, controller, announce, run);
 		this.sources = new ViewerDataSources(root, controller, announce, run, this.links);
 		this.links.onRefresh = () => void this.sources.refresh();
-		this.shapeData = new ViewerShapeData(root, controller, announce);
 		this.fields = new ViewerGraphicFields(root, controller, run);
 		this.visualizer = new ViewerDataVisualizer(controller, announce, run, this.sources.picker);
-		this.advanced = new ViewerAdvancedGraphics(root, controller, announce, run, (page) =>
-			this.#targets(page),
-		);
-		this.advanced.onEdit = (item) => this.#editItem(item);
+	}
+	/** Code of a dialog, unless it cannot be had or the drawing changed or went while it loaded. */
+	async #load<T>(load: () => Promise<T>): Promise<T | undefined> {
+		const closed = this.#closed;
+		const page = this.#page();
+		try {
+			const loaded = await loadModule(load);
+			if (closed === this.#closed && this.#page() === page && this.#editable(this.controller.state))
+				return loaded;
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
+		return undefined;
+	}
+	async #defineShapeData(): Promise<void> {
+		if (!this.#shapeData) {
+			const loaded = await this.#load(() => import('./viewer-shape-data'));
+			if (!loaded) return;
+			this.#shapeData ??= new loaded.ViewerShapeData(this.root, this.controller, this.announce);
+		}
+		this.#shapeData.open();
+	}
+	async #editGraphic(): Promise<void> {
+		if (!this.#advanced) {
+			const loaded = await this.#load(() => import('./viewer-data-advanced'));
+			if (!loaded) return;
+			this.#advanced ??= new loaded.ViewerAdvancedGraphics(
+				this.root,
+				this.controller,
+				this.announce,
+				this.run,
+				(page) => this.#targets(page),
+			);
+			this.#advanced.onEdit = (item) => this.#editItem(item);
+		}
+		this.#advanced.open();
 	}
 	/** Open the graphics form for one Advanced Data Graphics item, or a new one. */
 	#editItem(item: VisioDataGraphicItem | undefined): void {
 		const page = this.#page();
 		if (!page) return;
 		this.#item = { replacing: item };
-		this.advanced.dialog.dialog.close();
+		this.#advanced?.dialog.dialog.close();
 		void this.#showGraphics(page, item);
 	}
 	async #showGraphics(page: VisioPage, item?: Partial<VisioDataGraphicItem>): Promise<void> {
-		const closed = this.#closed;
 		if (!this.#graphics) {
-			let Form: typeof DataGraphicForm;
-			try {
-				({ DataGraphicForm: Form } = await loadModule(() => import('./data-graphic-form')));
-			} catch (error) {
-				this.announce(editErrorMessage(error));
-				return;
-			}
-			// The drawing can have changed or gone while the form was loading.
-			if (
-				closed !== this.#closed ||
-				this.#page() !== page ||
-				!this.#editable(this.controller.state)
-			)
-				return;
-			this.#graphics ??= new Form(this.root, (button) => this.#applyGraphic(button));
+			const loaded = await this.#load(() => import('./data-graphic-form'));
+			if (!loaded) return;
+			this.#graphics ??= new loaded.DataGraphicForm(this.root, (button) =>
+				this.#applyGraphic(button),
+			);
 		}
 		this.#graphics.open(page, item);
 	}
@@ -119,8 +141,8 @@ export class ViewerData {
 		if (command === 'graphic-fields') return this.fields.toggle();
 		this.#item = undefined;
 		if (!this.#editable(state)) return;
-		if (command === 'define-shape-data') return this.shapeData.open();
-		if (command === 'graphic-advanced') return this.advanced.open();
+		if (command === 'define-shape-data') return void this.#defineShapeData();
+		if (command === 'graphic-advanced') return void this.#editGraphic();
 		if (command === 'visualizer-template') return this.visualizer.downloadTemplate();
 		if (command === 'visualizer-refresh') return void this.visualizer.refresh();
 		if (command.startsWith('visualizer-'))
@@ -189,7 +211,7 @@ export class ViewerData {
 		if (!form) return;
 		if (button === 'Cancel') {
 			form.dialog.close();
-			if (this.#item) this.advanced.dialog.dialog.show();
+			if (this.#item) this.#advanced?.dialog.dialog.show();
 			return;
 		}
 		const page = this.#page();
@@ -214,8 +236,8 @@ export class ViewerData {
 		this.run(
 			async () => {
 				await this.controller.applyEdits(edits);
-				this.advanced.refresh();
-				this.advanced.dialog.dialog.show();
+				this.#advanced?.refresh();
+				this.#advanced?.dialog.dialog.show();
 			},
 			replacing ? 'Changed the data graphic item.' : 'Added the item to the data graphic.',
 		);
@@ -247,7 +269,8 @@ export class ViewerData {
 		this.root.addEventListener(
 			'click',
 			(event) => {
-				if ((event.target as Element)?.closest?.('[data-define-shape-data]')) this.shapeData.open();
+				if ((event.target as Element)?.closest?.('[data-define-shape-data]'))
+					void this.#defineShapeData();
 			},
 			{ signal: events.signal },
 		);
@@ -258,8 +281,8 @@ export class ViewerData {
 			for (const dialog of [
 				this.sources.importer,
 				this.#graphics,
-				this.advanced.dialog,
-				this.shapeData.form,
+				this.#advanced?.dialog,
+				this.#shapeData?.form,
 			])
 				dialog?.dialog.close();
 		};
@@ -341,10 +364,17 @@ export class ViewerData {
 			legend.title = coloured ? 'Insert Legend' : 'Insert Legend: apply Color by Value first.';
 		}
 		this.links.render(state);
-		this.shapeData.render(state);
+		const one = editing && !!onlySelectedShape(state);
+		for (const item of this.root.querySelectorAll<HTMLButtonElement>('[data-define-shape-data]')) {
+			item.disabled = !one;
+			item.title = one
+				? "Add, change or delete this shape's Shape Data."
+				: 'Select one shape on an editable drawing to define Shape Data.';
+		}
+		this.#shapeData?.render(state);
 		this.fields.render(state);
 		this.#renderVisualizer(state, editing);
-		for (const dialog of [this.sources.importer, this.#graphics, this.advanced.dialog])
+		for (const dialog of [this.sources.importer, this.#graphics, this.#advanced?.dialog])
 			if (dialog?.dialog.open && (!canEditDiagram(state) || state.loading)) dialog.dialog.close();
 	}
 }

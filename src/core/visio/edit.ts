@@ -83,7 +83,6 @@ import { groupVisioShapes, ungroupVisioShape } from './edit-group';
 import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
 import { isVisioValidationEdit } from './edit-validation-commands';
 import { isVisioCommentEdit, type VisioCommentEdit } from './edit-comment-commands';
-import { editVsdxComments } from './edit-comments';
 import { isVisioDiagramPartEdit } from './edit-diagram-parts-commands';
 import { applyContainerEdit, isVisioContainerEdit } from './edit-container-options';
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
@@ -108,7 +107,6 @@ import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
 import { editVsdxLayers } from './edit-layers';
-import { editVsdxLayerProperties } from './edit-layer-properties';
 import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
@@ -655,7 +653,16 @@ async function runTransaction(
 		if (!allCommands.every(isVisioCommentEdit))
 			fail('EDIT_MIXED_COMMENT_TRANSACTION', 'Comment edits require their own transaction.');
 		const comments = allCommands as VisioCommentEdit[];
-		return editVsdxComments(pkg, parts, pages, comments, limits, maxOutput, deadline, check);
+		return (await loadOnDemand()).editVsdxComments(
+			pkg,
+			parts,
+			pages,
+			comments,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
 	}
 	if (commands.length === allCommands.length) clock.autoSize = await autoSizePageIds(pkg, commands);
 	const picture = allCommands.find((command) => command.type === 'insert-picture');
@@ -713,7 +720,7 @@ async function runTransaction(
 	if (layerFlags.length) {
 		if (layerFlags.length !== allCommands.length)
 			fail('EDIT_MIXED_LAYER_TRANSACTION', 'Layer properties require their own transaction.');
-		return editVsdxLayerProperties(
+		return (await loadOnDemand()).editVsdxLayerProperties(
 			pkg,
 			parts,
 			pages,

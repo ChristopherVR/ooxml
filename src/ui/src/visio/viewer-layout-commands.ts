@@ -75,7 +75,7 @@ export class ViewerLayoutCommands {
 			case 'select-by-type':
 				return this.select.open();
 			case 'paste-special':
-				return this.paste.open();
+				return void this.paste.open();
 			case 'guides':
 				return this.guides.toggleGuides();
 			case 'dynamic-grid':
@@ -109,10 +109,10 @@ export class ViewerLayoutCommands {
 			this.layout.options,
 			this.layers.dialog,
 			this.select.dialog,
-			this.paste.dialog,
 			this.explorer.dialog,
 		])
 			if (dialog.open) dialog.close();
+		this.paste.close();
 	}
 	render(state: ViewerState): void {
 		this.layout.render(state);

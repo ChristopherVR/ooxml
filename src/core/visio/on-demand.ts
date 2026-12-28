@@ -30,6 +30,8 @@ export {
 } from './edit-shape-design-write';
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
+export { editVsdxLayerProperties } from './edit-layer-properties';
+export { editVsdxComments } from './edit-comments';
 export { editInRuns } from './edit-delete-runs';
 export { editVsdxPageTheme } from './edit-page-theme';
 export { editVsdxData } from './edit-data';
