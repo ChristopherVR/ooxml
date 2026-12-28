@@ -49,9 +49,9 @@
 		"oxlint": "^1.97.0",
 		"rollup": "^5.0.2",
 		"rollup-plugin-dts": "^6.5.1",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.4",
+		"vite": "^8.4.6",
 		"vitest": "^5.1.2"
 	}
 }

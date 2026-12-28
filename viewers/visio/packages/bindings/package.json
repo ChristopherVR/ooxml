@@ -29,7 +29,7 @@
 		"@angular/compiler-cli": "^22.3.4",
 		"@angular/core": "^22.3.4",
 		"@angular/platform-browser": "^22.3.4",
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vue/server-renderer": "^3.5.47",
@@ -37,12 +37,12 @@
 		"react-dom": "^19.3.1",
 		"rxjs": "^7.8.2",
 		"solid-js": "^1.9.21",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"svelte-check": "^4.8.1",
 		"typescript": "~6.0.3",
-		"vite": "^8.4.4",
+		"vite": "^8.4.6",
 		"vite-plugin-solid": "^2.11.17",
 		"vitest": "^5.1.2",
-		"vue": "^3.5.47"
+		"vue": "^3.5.48"
 	}
 }

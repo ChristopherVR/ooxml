@@ -139,10 +139,10 @@
 		"pack": "bun run build && bun pm pack"
 	},
 	"dependencies": {
-		"@lucide/vue": "^1.94.0",
+		"@lucide/vue": "^1.96.0",
 		"clsx": "^2.1.1",
-		"dompurify": "^3.5.1",
-		"html2canvas-pro": "^2.6.7",
+		"dompurify": "^3.5.2",
+		"html2canvas-pro": "^2.6.9",
 		"jspdf": "^4.2.1",
 		"ooxml-core": "workspace:*",
 		"ooxml-ui": "workspace:*",
@@ -150,11 +150,11 @@
 		"tailwind-merge": "^3.7.3"
 	},
 	"devDependencies": {
-		"@ai-sdk/vue": "^4.0.204",
+		"@ai-sdk/vue": "^4.0.210",
 		"@rollup/plugin-terser": "^1.1.0",
 		"@tailwindcss/cli": "^4.3.5",
 		"@types/opentype.js": "^1.3.10",
-		"@types/three": "^0.187.0",
+		"@types/three": "^0.188.0",
 		"@vitejs/plugin-vue": "^6.1.2",
 		"@vue/compiler-sfc": "^3.5.47",
 		"@vue/test-utils": "^2.6.0",
@@ -164,12 +164,12 @@
 		"pptx-viewer-locales": "workspace:*",
 		"tailwindcss": "^4.3.5",
 		"terser": "^5.51.4",
-		"three": "^0.187.0",
+		"three": "^0.188.0",
 		"typescript": "6.0.3",
-		"vite": "^8.4.4",
+		"vite": "^8.4.6",
 		"vite-plugin-dts": "^5.1.2",
 		"vitest": "^5.1.2",
-		"vue-tsc": "^3.4.3",
+		"vue-tsc": "^3.4.4",
 		"y-webrtc": "^10.3.0",
 		"y-websocket": "^3.1.0",
 		"yjs": "^13.6.33"
@@ -179,7 +179,7 @@
 		"ai": ">=6 <8",
 		"fast-xml-parser": "^5.10.1",
 		"jszip": "^3.10.1",
-		"three": "^0.187.0",
+		"three": "^0.188.0",
 		"vue": "^3.5.39",
 		"vue-i18n": "^11.4.6",
 		"yjs": "^13.6.32"
@@ -199,7 +199,7 @@
 		}
 	},
 	"optionalDependencies": {
-		"three": "^0.187.0",
+		"three": "^0.188.0",
 		"y-webrtc": "^10.3.0",
 		"y-websocket": "^3.1.0"
 	},

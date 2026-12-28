@@ -15,9 +15,9 @@
 		"react-dom": "^19.3.1",
 		"rxjs": "^7.8.2",
 		"solid-js": "^1.9.21",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"tailwindcss": "^4.3.5",
-		"vue": "^3.5.47"
+		"vue": "^3.5.48"
 	},
 	"devDependencies": {
 		"@analogjs/vite-plugin-angular": "^3.2.0",
