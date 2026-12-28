@@ -56,6 +56,9 @@ async function msalApp(
 		},
 		// Session storage: closing the tab signs out of the demo.
 		cache: { cacheLocation: 'sessionStorage' },
+		// On by default since 5.32: every start would then look for the browser's Microsoft sign-in
+		// extension and take tokens from the account of the operating system.
+		system: { allowPlatformBroker: false },
 	});
 	await app.initialize();
 	msal = { clientId, authority, app };
