@@ -1949,7 +1949,9 @@ whose position does not change keeps its formula here, as with `Selection.Move` 
 Update 2026-12-28: `BOUND` and `SETATREF` also take the value on lines, groups and stencil shapes, on
 a flip, on a line end, and in format cells and page settings. `SETATREF` passes it through a chain of
 cells, to several cells, to the page and to a value cell of another shape. A handle resize lets a
-limited pin stop at its limit. Checked against 63 more operations recorded in Visio 16
+limited pin stop at its limit. When a limit holds the size, a side handle keeps the opposite side in
+place and a corner handle does not: the pin goes where the full size would put it, as in Visio
+(recorded in all eight directions, `edit-limits-native.test.ts`). Checked against 63 more operations recorded in Visio 16
 (`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Still
 refused: a guarded target, the position or format of another shape as the target, either function on
 a local pin or on the format of a stencil shape, and a line move that a limit would shorten.

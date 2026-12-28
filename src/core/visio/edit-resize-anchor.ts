@@ -127,17 +127,20 @@ export function resizeVisioShapeAtAnchor(
 		resizeGeometry(shape, roots, edit, check, new Set(), glueShapes, group?.shapes);
 	if (resizeLocks.aspect && !close(edit.width / width, edit.height / height))
 		fail('EDIT_PROTECTED_CELL', 'LockAspect prevents changing the aspect ratio.');
-	const geometry = visioAnchoredResizeGeometry(
-		{
-			width,
-			height,
-			pinX,
-			pinY,
-			transform: transform(pinX, pinY, locX, locY, angle, flipX === 1, flipY === 1),
-		},
-		edit,
-		edit.anchor,
-	);
+	const { anchor } = edit;
+	const current = {
+		width,
+		height,
+		pinX,
+		pinY,
+		transform: transform(pinX, pinY, locX, locY, angle, flipX === 1, flipY === 1),
+	};
+	const kept = visioAnchoredResizeGeometry(current, edit, anchor);
+	// A corner puts the pin where the size it was given would, whatever a limit leaves of that size, so
+	// the opposite corner moves; a side goes by the size it gets (`edit-limits-native.json`).
+	const corner = anchor.x !== 0.5 && anchor.y !== 0.5;
+	const placed = corner ? visioAnchoredResizeGeometry(current, asked, anchor) : kept;
+	const geometry = kept && placed && { ...kept, pinX: placed.pinX, pinY: placed.pinY };
 	if (
 		!geometry ||
 		[geometry.pinX, geometry.pinY, geometry.locPinX, geometry.locPinY].some(

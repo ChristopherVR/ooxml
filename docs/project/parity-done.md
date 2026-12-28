@@ -6380,7 +6380,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and one undo step (it was refused unless every edit was a deletion), and so is a shape that a
       stencil connector is glued to. A shape on the page with Visio's Dynamic connector glued to it can be
       deleted at all (it was refused), also when that connector sits in a group: the end stays where it is
-      with plain values, its trigger becomes 2 and the Connect row goes. Evidence:
+      with plain values, its trigger becomes 2 and the Connect row goes. A group goes the same way when
+      the connector is glued to a shape inside it, at any depth (`edit-limits-native.test.ts`). Evidence:
       `src/core/visio/edit-delete-runs.test.ts` and the deletions recorded from Visio 16 in
       `src/core/visio/edit-group-glue-kept.test.ts` (15 connectors, on the page and in a group); Visio 16
       opens the drawings edited here with the same ends and glue.
@@ -6416,7 +6417,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       constant local pin after a handle resize, where Visio writes `Width*0.3333` and this editor
       keeps the pin centered. Copies of such a shape, on the same page or another, do not stand in the
       way of formatting one of them, and two values that go to one cell leave the later one in all
-      (`scripts/office/visio/record-visio-shared-targets.ps1`, `edit-shared-targets.test.ts`).
+      (`scripts/office/visio/record-visio-shared-targets.ps1`, `edit-shared-targets.test.ts`). A resize
+      by a side goes by the size a limit leaves, one by a corner puts the pin where the full size
+      would, as Visio's `Shape.Resize` does in all eight directions, level, turned, flipped and with
+      an off-center local pin, and in four of them for groups (`scripts/office/visio/record-visio-edit-limits.ps1`,
+      `edit-limits-native.test.ts`).
 
 - [x] **P3** Picture Format > Format Picture sets Brightness, Contrast, Gamma, Transparency, Blur, Sharpen
       and Denoise of a Visio picture, as one edit and one undo step, with Reset. A value takes the place of
@@ -6429,7 +6434,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and resized. The crop is saved as a share of the frame, the form Visio gives an imported picture, so
       a cropped picture grows with its frame; before, it kept its size. `LockCrop` refuses it. Evidence:
       `src/core/visio/edit-picture-adjust.test.ts`; Visio 16 opens the cropped EMF, WMF and PNG, reads the
-      formulas back and scales the picture with the frame in its own resize.
+      formulas back and scales the picture with the frame in its own resize. A flipped picture with a
+      local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
 ## Review history
 
