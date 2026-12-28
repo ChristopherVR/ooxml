@@ -860,7 +860,7 @@ async function runTransaction(
 		// Glue and routing read stencil shapes through their masters, resolved before the edits run.
 		await registerStencilShapes(roots, masterTemplate(pkg), check);
 		// Routed connectors are spaced apart by the page's Layout and Routing settings.
-		await registerConnectorSpacing(pkg, roots, check);
+		await registerConnectorSpacing(pkg, roots, commands, check);
 		// Stencil shapes that are grouped, or sit in a group that is ungrouped, moved or rotated.
 		groupMembers = await groupInstances(pkg, roots, commands, masterTemplate(pkg), check);
 		await registerOutlines(pkg, roots, commands, masterTemplate(pkg), check);

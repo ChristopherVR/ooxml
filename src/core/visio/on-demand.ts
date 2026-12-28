@@ -7,7 +7,14 @@ export { editVsdxMasterInstance } from './edit-master-instance';
 export { visioOutlineEnd } from './connector-outline';
 export { spaceVisioRoute, visioConnectorSpacing } from './connector-spacing';
 export { spacedEnds } from './edit-stencil-connector-layout';
-export { visioStraightWay, visioWayAround } from './connector-route-ways';
+export {
+	visioPassShapes,
+	visioStraightWay,
+	visioWalkWays,
+	visioWayAround,
+} from './connector-route-ways';
+export { writeStencilConnector } from './edit-stencil-connector-write';
+export { layoutRoutedStencilLine } from './edit-stencil-routed-line';
 export { outlineReaders } from './edit-connector-outline-read';
 export { shapeOutlines } from './ui/connector-outlines';
 export { visioFormulaWriter } from './edit-formula-writer';

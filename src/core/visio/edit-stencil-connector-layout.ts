@@ -3,13 +3,12 @@ import { unquotedVisioFormula } from './formula-source';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { visioWalkPath, visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
-import { visioStraightWay, visioWalkWays, visioWayAround } from './connector-route-ways';
 import type { VisioSpacedConnector } from './connector-spacing';
 import type { VisioGlueBox } from './edit-connector-glue';
 import { dynamicSites, type ConnectorSite } from './edit-connector-layout';
 import { effectiveCells, effectiveNumber } from './edit-stencil-connector';
-import { writeStencilConnector } from './edit-stencil-connector-write';
 import { fail } from './package-common';
+import { routing } from './routing-code';
 import { attribute } from './sheet';
 
 const same = (a: number, b: number) =>
@@ -71,9 +70,9 @@ export function stencilConnectorPath(
 	style = 0,
 ): VisioRoutePoint[] | undefined {
 	return (
-		(route === 'right-angle' ? visioStraightWay(style, begin, end) : undefined) ??
+		(route === 'right-angle' ? routing().visioStraightWay(style, begin, end) : undefined) ??
 		visioWalkRoute(begin, end, route, obstacles) ??
-		(route === 'right-angle' ? visioWayAround(begin, end, obstacles) : undefined)
+		(route === 'right-angle' ? routing().visioWayAround(begin, end, obstacles) : undefined)
 	);
 }
 
@@ -92,7 +91,7 @@ export function spacedEnds(
 		end,
 		walked,
 		...(path?.length === 2 ? { across: path[0]!.y === path[1]!.y ? 'y' : 'x' } : {}),
-		...(path && path.length !== 3 ? { others: visioWalkWays(begin, end, path) } : {}),
+		...(path && path.length !== 3 ? { others: routing().visioWalkWays(begin, end, path) } : {}),
 	};
 }
 
@@ -148,7 +147,7 @@ export function layoutStencilConnector(
 	// as it was, since a reroute that was not asked for goes on without it.
 	const before = shape.cloneNode(true);
 	try {
-		writeStencilConnector(shape, route, vertices, check);
+		routing().writeStencilConnector(shape, route, vertices, check);
 	} catch (error) {
 		while (shape.firstChild) shape.removeChild(shape.firstChild);
 		while (before.firstChild) shape.appendChild(before.firstChild);

@@ -45,7 +45,8 @@ import {
 	stencilConnectorRoute,
 	stencilTemplate,
 } from './edit-stencil-connector';
-import { isRoutedStencilLine, layoutRoutedStencilLine } from './edit-stencil-routed-line';
+import { isRoutedStencilLine } from './edit-stencil-routed';
+import { routing } from './routing-code';
 import { isStencilLine, layoutStencilLine, proveAnyStencilConnector } from './edit-stencil-line';
 import {
 	layoutStencilConnector,
@@ -241,7 +242,7 @@ export function rerouteConnector(
 		return spaced.map(inParent);
 	};
 	const pages = stencil
-		? (routed ? layoutRoutedStencilLine : layoutStencilConnector)(
+		? (routed ? routing().layoutRoutedStencilLine : layoutStencilConnector)(
 				root,
 				pageId,
 				shape,

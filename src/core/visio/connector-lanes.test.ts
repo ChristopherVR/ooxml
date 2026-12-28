@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import recorded from './__fixtures__/connector-lanes-native.json';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
+import type { VisioEdit } from './edit-commands';
 import type { VisioWalkEnd } from './connector-route-walk';
 import { spaceVisioRoute, visioConnectorSpacing, type VisioSpacedRoute } from './connector-spacing';
 import { pointSite, routeBox, routeVertices } from './edit-connector-layout';
@@ -12,6 +13,7 @@ import {
 	walkShape,
 } from './edit-stencil-connector-layout';
 import { transform } from './geometry';
+import { prepareRouting } from './routing-code';
 
 interface Case {
 	name: string;
@@ -99,6 +101,7 @@ const numbers = (routes: readonly string[]) =>
 const OPEN = /at the end: corner, level legs of both$/;
 
 describe('connectors where Visio 16 puts them', () => {
+	beforeAll(() => prepareRouting([], [{ type: 'glue-connector' } as VisioEdit]));
 	for (const item of cases)
 		if (!OPEN.test(item.name))
 			it(item.name, () => {

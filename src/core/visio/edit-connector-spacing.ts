@@ -1,11 +1,10 @@
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
-import {
-	spaceVisioRoute,
-	visioConnectorSpacing,
-	type VisioConnectorSpacing,
-	type VisioSpacedConnector,
-	type VisioSpacedRoute,
+import type {
+	VisioConnectorSpacing,
+	VisioSpacedConnector,
+	VisioSpacedRoute,
 } from './connector-spacing';
+import type { VisioEdit } from './edit-commands';
 import { connectRows, type ConnectorGlue } from './edit-connector';
 import { cells, numeric } from './edit-geometry-cells';
 import { isLineSheet } from './edit-geometry-admission';
@@ -15,6 +14,7 @@ import type { VisioPackage } from './package';
 import { related, visioXml } from './parts';
 import { attribute, children, readCells } from './sheet';
 import { readVisioPageLayout } from './page-layout';
+import { hasRouting, prepareRouting, routing } from './routing-code';
 
 /** Each page root's spacing policy, read from its PageSheet before the edits run. */
 const policies = new WeakMap<Element, VisioConnectorSpacing>();
@@ -22,13 +22,17 @@ const policies = new WeakMap<Element, VisioConnectorSpacing>();
 /**
  * Read Page Setup > Layout and Routing's style, Separate, Overlap and spacing cells of every page
  * being edited, so connectors routed in this transaction are spaced apart as Visio spaces them.
- * Pages that store none of the cells take Visio's defaults.
+ * Pages that store none of the cells take Visio's defaults. Nothing is read, and the routing code is
+ * not loaded, for pages that have no connector and get none.
  */
 export async function registerConnectorSpacing(
 	pkg: VisioPackage,
 	roots: ReadonlyMap<string, Element>,
+	commands: readonly VisioEdit[],
 	check: () => void,
 ): Promise<void> {
+	await prepareRouting(roots.values(), commands);
+	if (!hasRouting()) return;
 	const documentPart = await related(pkg, '', 'document');
 	const pagesPart = documentPart && (await related(pkg, documentPart, 'pages'));
 	if (!pagesPart) return;
@@ -39,7 +43,7 @@ export async function registerConnectorSpacing(
 		if (!root) continue;
 		const sheet = children(page, 'PageSheet')[0];
 		const layout = sheet ? readVisioPageLayout(readCells(sheet)) : undefined;
-		policies.set(root, visioConnectorSpacing(layout));
+		policies.set(root, routing().visioConnectorSpacing(layout));
 	}
 }
 
@@ -143,7 +147,7 @@ export function routingStyle(root: Element, shape: Element): number {
 
 /**
  * Space a right-angle connector's route apart from the connectors it would lie on (see
- * {@link spaceVisioRoute}), with the page's registered policy; unregistered pages are unchanged.
+ * `spaceVisioRoute`), with the page's registered policy; unregistered pages are unchanged.
  */
 export function spaceConnectorRoute(
 	root: Element,
@@ -159,7 +163,7 @@ export function spaceConnectorRoute(
 			(target): target is string => target !== undefined,
 		),
 	);
-	return spaceVisioRoute(
+	return routing().spaceVisioRoute(
 		vertices,
 		{ ...connector, targets, style: routingStyle(root, glue.shape) },
 		pageRoutes(root, glue.shape),
