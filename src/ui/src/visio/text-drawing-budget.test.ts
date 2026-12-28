@@ -113,3 +113,29 @@ it('measures ideographs of two fonts for vertical text apart', () => {
 	expect(ends[0]).toContain('translate(0.1 ');
 	expect(ends[1]).toContain('translate(0.15');
 });
+
+it('leaves room for the letters of other texts beside a very long one', () => {
+	const budget = createTextLayoutBudget({ maxFragments: 1000, maxShapeFragments: 500 });
+	renderText(textOf('a\u65e5'.repeat(1000), {}, true), new Set(), budget);
+	const warnings = new Set<string>();
+	const next = renderText(textOf('ab\u65e5', {}, true), warnings, budget);
+	expect(next.querySelectorAll('text').length).toBeGreaterThan(1);
+	expect([...warnings].filter((warning) => warning.includes('more simply'))).toEqual([]);
+});
+
+it('keeps lines in reading order around one that is drawn in parts', () => {
+	const apart = { fontScale: 0.5 };
+	const text = textOf('one\ntwo\nend', {}, false);
+	const [run] = text.runs;
+	const runs = ['one\n', 'two', '\nend'].map((value, index) => ({
+		...run!,
+		text: value,
+		...(index === 1 && apart),
+	}));
+	const group = renderText({ ...text, runs }, new Set());
+	expect([...group.querySelectorAll('text')].map((node) => node.textContent)).toEqual([
+		'one',
+		'two',
+		'end',
+	]);
+});
