@@ -8,7 +8,7 @@
 import type { PdfFontSet } from './pdf-embedded-font';
 import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
-import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
+import { pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import {
@@ -23,6 +23,7 @@ import type { SvgLetters, SvgRegions } from './pdf-svg-on-demand';
 import type { RegionPaint } from './pdf-svg-regions';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
+import { lineEnds, placedMarkers } from './pdf-svg-line';
 import { basicShapePath } from './pdf-svg-shapes';
 import {
 	paintBlurredCopy,
@@ -110,12 +111,6 @@ function imageHref(
 			? target
 			: target && descendantElements(target).find((child) => child.localName === 'image');
 	return image ? (hrefOf(image) ?? undefined) : undefined;
-}
-
-/** A `stroke-dashoffset` as PDF takes it, which counts from 0: SVG repeats an odd list of dashes. */
-function dashPhase(dash: readonly number[], offset: number): number {
-	const period = dash.reduce((sum, length) => sum + length, 0) * (dash.length % 2 ? 2 : 1);
-	return offset && period > 0 ? ((offset % period) + period) % period : 0;
 }
 
 class Converter {
@@ -483,13 +478,6 @@ class Converter {
 				: number(element.getAttribute('stroke-width'), 1);
 		const outline = stroke && width > 0 && alpha * stroke.a * strokeOpacity > 0;
 		const join = this.#glow !== undefined ? 'round' : element.getAttribute('stroke-linejoin');
-		const cap = element.getAttribute('stroke-linecap');
-		const dash = outline
-			? (element.getAttribute('stroke-dasharray') ?? '')
-					.split(/[\s,]+/)
-					.map(Number)
-					.filter((value) => Number.isFinite(value) && value >= 0)
-			: [];
 		const evenOdd = element.getAttribute('fill-rule') === 'evenodd';
 		if (pattern && alpha * fillOpacity > 0) {
 			this.page.save();
@@ -508,10 +496,8 @@ class Converter {
 			);
 		const line = outline && {
 			width,
-			cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
-			join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
-			dash: dash.some((value) => value > 0) ? dash : [],
-			phase: dashPhase(dash, number(element.getAttribute('stroke-dashoffset'))),
+			...lineEnds(element),
+			join: ['round', 'bevel'].indexOf(join ?? '') + 1,
 		};
 		this.page.save();
 		// SVG's limit is 4 and PDF's 10, so only one that is given is written.
@@ -569,34 +555,9 @@ class Converter {
 	#marking = false;
 	#markers(element: Element, segments: readonly PathSegment[], alpha: number): void {
 		if (this.#marking) return;
-		const ends = pathEnds(segments);
-		for (const side of ['start', 'end'] as const) {
-			const marker = this.#byId(urlId(element.getAttribute(`marker-${side}`)));
-			const at = ends[side];
-			if (!marker || marker.localName !== 'marker' || !at) continue;
-			const [minX, minY, vw, vh] = (marker.getAttribute('viewBox') ?? '0 0 3 3')
-				.split(/[\s,]+/)
-				.map(Number) as [number, number, number, number];
-			void minX;
-			void minY;
-			const mw = number(marker.getAttribute('markerWidth'), 3),
-				mh = number(marker.getAttribute('markerHeight'), 3);
-			const scale = Math.min(mw / vw, mh / vh);
-			if (!Number.isFinite(scale) || scale <= 0) continue;
-			const angle = side === 'start' ? at.angle + Math.PI : at.angle;
-			const cos = Math.cos(angle),
-				sin = Math.sin(angle);
+		for (const { marker, matrix } of placedMarkers(element, segments, this.#byId)) {
 			this.page.save();
-			this.page.concat([cos, sin, -sin, cos, at.x, at.y]);
-			this.page.concat([scale, 0, 0, scale, 0, 0]);
-			this.page.concat([
-				1,
-				0,
-				0,
-				1,
-				-number(marker.getAttribute('refX')),
-				-number(marker.getAttribute('refY')),
-			]);
+			this.page.concat(matrix);
 			this.#marking = true;
 			try {
 				for (const child of childElements(marker)) this.walk(child, alpha);

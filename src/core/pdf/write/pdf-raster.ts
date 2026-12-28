@@ -226,22 +226,27 @@ function addSpan(row: Float32Array, from: number, to: number, weight: number): v
 	if (last < row.length) row[last] = row[last]! + (b - last) * weight;
 }
 
-/** The coverage of a stroke `half` pixels either side of each line, kept with `max`. */
+/**
+ * The coverage of a stroke `half` pixels either side of each line, kept with `max`. `cap` is how an
+ * open line ends, in PDF's numbers: 0 flat, 1 round, 2 square.
+ */
 export function strokeCoverage(
 	coverage: Float32Array,
 	width: number,
 	height: number,
-	line: Polyline,
+	line: { readonly points: readonly Point[]; readonly closed: boolean },
 	half: number,
+	cap = 0,
 ): void {
 	const points = line.closed ? [...line.points, line.points[0]!] : line.points;
-	for (let index = 0; index + 1 < points.length; index++) {
+	const blunt = !line.closed && cap !== 1;
+	// A function for each piece: V8 can give up on one long loop over all, which is ten times slower.
+	points.slice(1).forEach(([bx, by], index) => {
 		const [ax, ay] = points[index]!;
-		const [bx, by] = points[index + 1]!;
 		const dx = bx - ax;
 		const dy = by - ay;
-		const lengthSquared = dx * dx + dy * dy;
-		const reach = half + 1;
+		const length = Math.hypot(dx, dy);
+		const reach = half * 1.5 + 1;
 		const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - reach));
 		const x1 = Math.min(width - 1, Math.ceil(Math.max(ax, bx) + reach));
 		const y0 = Math.max(0, Math.floor(Math.min(ay, by) - reach));
@@ -250,15 +255,19 @@ export function strokeCoverage(
 			for (let x = x0; x <= x1; x++) {
 				const px = x + 0.5 - ax;
 				const py = y + 0.5 - ay;
-				const along = lengthSquared ? (px * dx + py * dy) / lengthSquared : 0;
-				// An open line ends flat, as SVG lines do unless they ask for another cap.
-				if (!line.closed && ((along < 0 && !index) || (along > 1 && index + 2 === points.length)))
-					continue;
-				const t = Math.max(0, Math.min(1, along));
-				const distance = Math.hypot(px - t * dx, py - t * dy);
-				const value = Math.max(0, Math.min(1, half + 0.5 - distance));
+				const along = length && (px * dx + py * dy) / length / length;
+				// How far past a flat or square end this is; those are cut across the line.
+				const past =
+					blunt && !index && along < 0
+						? -along
+						: blunt && index + 2 === points.length && along > 1
+							? along - 1
+							: 0;
+				const t = past ? along : Math.max(0, Math.min(1, along));
+				let distance = Math.sqrt((px - t * dx) ** 2 + (py - t * dy) ** 2);
+				if (past) distance = Math.max(distance, past * length + (cap ? 0 : half));
 				const at = y * width + x;
-				if (value > coverage[at]!) coverage[at] = value;
+				coverage[at] = Math.max(coverage[at]!, Math.min(1, half + 0.5 - distance));
 			}
-	}
+	});
 }

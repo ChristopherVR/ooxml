@@ -24,6 +24,8 @@ export interface SilhouettePart {
 	fill?: 'nonzero' | 'evenodd';
 	/** Stroke width when the part is stroked, in the part's units. */
 	stroke?: number;
+	/** How the stroke ends, in PDF's numbers: 0 flat (when left out), 1 round, 2 square. */
+	cap?: number;
 	matrix?: readonly number[];
 }
 
@@ -77,7 +79,9 @@ export function emptyRaster(
 		maxY = -Infinity,
 		reach = 0;
 	for (const part of parts) {
-		if (part.stroke) reach = Math.max(reach, (part.stroke * partScale(part)) / 2);
+		// The corner of a square end lies further out.
+		if (part.stroke)
+			reach = Math.max(reach, part.stroke * partScale(part) * (part.cap! > 1 ? 0.71 : 0.5));
 		for (const segment of part.segments) {
 			if (segment.t === 'Z') continue;
 			const coordinates =
@@ -137,8 +141,10 @@ export function coverParts(raster: CoverageRaster, parts: readonly SilhouettePar
 			);
 		else if (part.fill) nonzero.push(...lines.map((line) => line.points));
 		if (part.stroke)
-			for (const line of lines)
-				strokeCoverage(strokes, width, height, line, (part.stroke * partScale(part)) / 2 / pixel);
+			for (const line of lines) {
+				const half = (part.stroke * partScale(part)) / 2 / pixel;
+				strokeCoverage(strokes, width, height, line, half, part.cap);
+			}
 	}
 	if (nonzero.length) fillCoverage(fills, width, height, nonzero, false);
 	let any = false;

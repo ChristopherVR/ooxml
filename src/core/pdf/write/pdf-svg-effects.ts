@@ -292,11 +292,11 @@ export function paintBlurredCopy(
 	for (const [index, part] of collected.parts.entries()) {
 		const inverse = invertAffine(part.matrix ?? IDENTITY);
 		if (!inverse) return false;
-		const { segments, matrix = IDENTITY, fill, stroke } = part;
+		const { fill, stroke, ...line } = part;
 		const paints = collected.paints[index];
 		const layers: [SilhouettePart, PartPaint][] = [];
-		if (fill) layers.push([{ segments, matrix, fill }, paints?.fill]);
-		if (stroke) layers.push([{ segments, matrix, stroke }, paints?.stroke]);
+		if (fill) layers.push([{ ...line, fill }, paints?.fill]);
+		if (stroke) layers.push([{ ...line, stroke }, paints?.stroke]);
 		for (const [layer, paint] of layers) {
 			const color = sampler(paint);
 			if (!color) return false;

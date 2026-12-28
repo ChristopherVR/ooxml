@@ -57,6 +57,42 @@ describe('shape effects in the SVG converter', () => {
 		expect(pdf).toMatch(/\/Type \/Page [^\n]*\/Resources \d+ 0 R/);
 	});
 
+	it('keeps the arrowheads and caps of a line with soft edges', async () => {
+		const line = { d: 'M 0 20 H80', fill: 'none', stroke: '#4472c4', 'stroke-width': '10' };
+		const mask = async (paint: Record<string, string>, marker = '') => {
+			const markup = shape([{ kind: 'softEdge', radiusEmu: 9525 }], undefined, {
+				...line,
+				...paint,
+			});
+			const { page } = await draw(markup.replace('</defs>', `${marker}</defs>`));
+			const { image, x, y, width, height } = page.groups.get('Gr0')!.mask as unknown as {
+				image: { width: number; height: number; data: Uint8Array };
+				[side: string]: unknown;
+			} & Record<'x' | 'y' | 'width' | 'height', number>;
+			return (atX: number, atY: number) => {
+				const column = Math.floor(((atX - x) / width) * image.width),
+					row = Math.floor(((atY - y) / height) * image.height);
+				return column >= 0 && row >= 0 && column < image.width && row < image.height
+					? image.data[row * image.width + column]! > 128
+					: false;
+			};
+		};
+		const plain = await mask({});
+		expect([plain(40, 20), plain(82, 20), plain(76, 32)]).toEqual([true, false, false]);
+		expect((await mask({ 'stroke-linecap': 'square' }))(82, 20)).toBe(true);
+		// A marker may name itself: its own shapes carry none.
+		const arrow =
+			'<marker id="arrow" viewBox="0 0 30 30" markerWidth="30" markerHeight="30">' +
+			'<path d="M 0 0 L -30 -20 L -30 20 Z" fill="#4472c4" marker-end="url(#arrow)"/></marker>';
+		const headed = await mask({ 'marker-end': 'url(#arrow)' }, arrow);
+		expect([headed(40, 20), headed(56, 32), headed(56, 8), headed(24, 32)]).toEqual([
+			true,
+			true,
+			true,
+			false,
+		]);
+	});
+
 	it('draws glow under the shape and an inner shadow over it', async () => {
 		const { page, notes, content } = await draw(
 			shape([
