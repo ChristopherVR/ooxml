@@ -26,7 +26,7 @@ const CELLS = new Set([...VISIO_CELL_PLACES.keys()].map((name) => name.toLowerCa
 export function comparedTextNumber(source: string): number {
 	const text = source.trim();
 	if (!text) return 0;
-	if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return Number(text);
+	if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return Number(text);
 	if (/^(true|false)$/i.test(text)) return Number(/^t/i.test(text));
 	// Plain words name no cell, unless they are the name of one.
 	if (/^\p{L}[\p{L}\p{N}_ ]*$/u.test(text) && !CELLS.has(text.toLowerCase())) return 0;

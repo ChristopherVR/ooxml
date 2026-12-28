@@ -33,6 +33,13 @@ describe('numbers and text in formulas, as Visio 16 gives them', () => {
 		expect(() => value(`LEN(SUBSTITUTE(${long},"a",${long}))`)).toThrow(/text limit/);
 	});
 
+	it('reads a long run of digits in one pass', () => {
+		const start = performance.now();
+		expect(() => comparedTextNumber(`${'1'.repeat(200_000)}x`)).toThrow(/formula of its own/);
+		expect(performance.now() - start).toBeLessThan(500);
+		expect(comparedTextNumber('12.')).toBe(12);
+	});
+
 	it('does not guess what text that may be a formula counts as', () => {
 		expect(comparedTextNumber('New order')).toBe(0);
 		for (const text of ['5x', 'Width', '1+1', '('.repeat(100_000), `${'a '.repeat(50_000)}!`])
