@@ -180,6 +180,84 @@ function memberShapes(
 		context.resources = resources;
 	}
 }
+/** A shape with what it inherits from its master, and the masters it is an instance of by now. */
+function inheritMaster(
+	original: RawShape,
+	context: ShapeContext,
+	masterStack: readonly string[],
+	report: Report,
+): { shape: RawShape; stack: readonly string[] } {
+	let shape = original;
+	const masterId = original.attributes.get('Master');
+	let stack = masterStack;
+	if (masterId !== undefined) {
+		const master = context.masters.get(masterId);
+		if (masterStack.includes(masterId))
+			report(
+				'master-inheritance-cycle',
+				`Master ${masterId} has cyclic inheritance; that inheritance was omitted.`,
+			);
+		else if (master) {
+			stack = [...masterStack, masterId];
+			const base = master[0];
+			if (base && master.length === 1) {
+				if (base.attributes.has('Master'))
+					report(
+						'unsupported-master-chain',
+						'A master root inherits another master; only its locally saved properties are used.',
+					);
+				shape = mergeShape(base, original, context);
+				if (
+					['Width', 'Height'].some(
+						(key) =>
+							original.cells.has(key) &&
+							number(original.cells, key, 0) !== number(base.cells, key, 0),
+					) &&
+					[...base.sections.values()].some(
+						(section) =>
+							section.name === 'Geometry' &&
+							[...section.rows.values()].some((row) => !row.type.startsWith('Rel')),
+					)
+				)
+					report(
+						'master-resize-cached-values',
+						'Resized master geometry uses inherited cached absolute values; formulas are not recalculated.',
+					);
+			} else
+				shape = mergeShape(
+					{
+						...emptySheet(),
+						id: original.id,
+						attributes: new Map(),
+						children: master,
+						foreign: false,
+						deleted: false,
+					},
+					original,
+					context,
+				);
+		} else report('missing-master', `Master ${masterId} could not be resolved.`);
+	}
+	return { shape, stack };
+}
+/**
+ * Visits shapes and their members with the cells they are drawn with, and reads nothing else of
+ * them. `shape` has the cells and members of its master, `original` those before that.
+ */
+export function visitShapeSheets(
+	raw: readonly RawShape[],
+	context: ShapeContext,
+	visit: (shape: RawShape, sheet: Sheet, original: RawShape) => void,
+	masterStack: readonly string[] = [],
+): void {
+	for (const original of raw) {
+		if (original.deleted) continue;
+		context.checkTime();
+		const { shape, stack } = inheritMaster(original, context, masterStack, () => undefined);
+		visit(shape, mergeSheets(combinedStyleSheet(shape, context), shape), original);
+		visitShapeSheets(shape.children, context, visit, stack);
+	}
+}
 export function normalizeShapes(
 	raw: RawShape[],
 	context: ShapeContext,
@@ -198,57 +276,8 @@ export function normalizeShapes(
 			context.chargeHeap(MODEL_HEAP.shape);
 			const report: Report = (code, message, extra) =>
 				context.report(code, message, { ...extra, shapeId: original.id });
-			let shape = original;
 			const masterId = original.attributes.get('Master');
-			let stack = masterStack;
-			if (masterId !== undefined) {
-				const master = context.masters.get(masterId);
-				if (masterStack.includes(masterId))
-					report(
-						'master-inheritance-cycle',
-						`Master ${masterId} has cyclic inheritance; that inheritance was omitted.`,
-					);
-				else if (master) {
-					stack = [...masterStack, masterId];
-					const base = master[0];
-					if (base && master.length === 1) {
-						if (base.attributes.has('Master'))
-							report(
-								'unsupported-master-chain',
-								'A master root inherits another master; only its locally saved properties are used.',
-							);
-						shape = mergeShape(base, original, context);
-						if (
-							['Width', 'Height'].some(
-								(key) =>
-									original.cells.has(key) &&
-									number(original.cells, key, 0) !== number(base.cells, key, 0),
-							) &&
-							[...base.sections.values()].some(
-								(section) =>
-									section.name === 'Geometry' &&
-									[...section.rows.values()].some((row) => !row.type.startsWith('Rel')),
-							)
-						)
-							report(
-								'master-resize-cached-values',
-								'Resized master geometry uses inherited cached absolute values; formulas are not recalculated.',
-							);
-					} else
-						shape = mergeShape(
-							{
-								...emptySheet(),
-								id: original.id,
-								attributes: new Map(),
-								children: master,
-								foreign: false,
-								deleted: false,
-							},
-							original,
-							context,
-						);
-				} else report('missing-master', `Master ${masterId} could not be resolved.`);
-			}
+			const { shape, stack } = inheritMaster(original, context, masterStack, report);
 			let sheet = mergeSheets(combinedStyleSheet(shape, context), shape);
 			reportCachedErrors(sheet, report);
 			sheet = rootThemeSheet(sheet, context.resources, report);
