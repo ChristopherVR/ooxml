@@ -303,3 +303,11 @@ it('does not take the start of a line inside a word for the start of a word', ()
 	const drawn = lines.map((line) => line.textContent!.trim()).filter(Boolean);
 	expect(drawn).toEqual(['\u6f22\u6f22\u6f22', 'abc', 'Def']);
 });
+
+it('keeps Arabic digits in the order of the letters around them', () => {
+	const row = (value: string) =>
+		renderText(text([run(value)]), new Set()).querySelector('text > tspan')!;
+	expect(row('now \u0663\u0664 ok').getAttribute('unicode-bidi')).toBe('bidi-override');
+	expect(row('1\u060c 2').getAttribute('unicode-bidi')).toBe('bidi-override');
+	expect(row('now 34 ok').hasAttribute('unicode-bidi')).toBe(false);
+});

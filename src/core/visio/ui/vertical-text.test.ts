@@ -33,6 +33,16 @@ it('stands East Asian characters upright and turns the others', () => {
 		['\uff71', false],
 		['\u304b\u3099', true],
 	]);
+	// So does any other mark, on an upright letter or a turned one.
+	expect(stands('e\u0301\u65e5\u0301b')).toEqual([
+		['e\u0301', false],
+		['\u65e5\u0301', true],
+		['b', false],
+	]);
+	expect(stands('\u65e5e\u3099')).toEqual([
+		['\u65e5', true],
+		['e\u3099', false],
+	]);
 	// Hangul has cells of its own.
 	const [hangul, han] = verticalPieces(run('\ud55c\u65e5'));
 	expect(hangul!.upright!.cell).toBeGreaterThan(han!.upright!.cell);
