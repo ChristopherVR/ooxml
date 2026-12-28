@@ -10,7 +10,8 @@ with right angles only, and left the whole outline sharp as soon as one corner h
   A line before a corner gives all that the corner before it has left. So the same line drawn backwards can get other radii.
 - The corner that closes an outline comes last and takes what its neighbors have left, on both sides.
 - A section with several parts is a set of open lines: where such a part ends at its start, the corner stays sharp. A
-  move-to after the outline is such a part.
+  move-to after the outline is such a part. Only the first line of the section gives up to half its length, not that of
+  a later part (`rounded-parts.test.ts`).
 - A line straight on or straight back has no arc. The corners after it are rounded.
 - A corner on a repeated point stays sharp, the others are rounded. Visio's SVG export rounds that one as well; its page and
   its PNG do not, and the renderer follows the page.

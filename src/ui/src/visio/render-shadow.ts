@@ -1,6 +1,7 @@
 import type { VisioMatrix, VisioShadow, VisioShape } from 'ooxml-core/visio';
 import {
 	castsWhole,
+	isTurned,
 	composeVisioTransform,
 	invertVisioTransform,
 	joinVisioBoxes,
@@ -44,7 +45,8 @@ function groupSilhouettes(
 	world: VisioMatrix,
 	color: string,
 	context: ShadowContext,
-	member = false,
+	member: boolean,
+	turned: boolean,
 ): Part {
 	// Each member is visited for its shadow and for itself, so the visits double with every level.
 	if (overspent(context, 1)) return { nodes: [] };
@@ -60,13 +62,20 @@ function groupSilhouettes(
 		group.setAttribute('transform', matrix(child.transform));
 		const shadow = drawn.shown && child.style.shadow;
 		if (shadow && !shadow.inner) {
-			const cast = castShadow(child, childWorld, { ...shadow, color }, context, true);
+			const cast = castShadow(child, childWorld, { ...shadow, color }, context, true, turned);
 			if (cast) {
 				group.append(cast.group);
 				reaches(whole, cast.box);
 			}
 		}
-		const inner = groupSilhouettes(child, childWorld, color, context, true);
+		const inner = groupSilhouettes(
+			child,
+			childWorld,
+			color,
+			context,
+			true,
+			turned || (child.kind === 'group' && isTurned(child)),
+		);
 		group.append(...inner.nodes);
 		reaches(whole, inner.box);
 		if (!group.childNodes.length) continue;
@@ -81,7 +90,7 @@ function groupSilhouettes(
 			reaches(whole, mirror.box);
 		}
 	}
-	const text = castText(shape, world, context, true);
+	const text = castText(shape, world, context, true, turned);
 	reaches(whole, text.box);
 	whole.nodes.push(...members, ...text.nodes);
 	const drawn = context.drawn.get(shape);
@@ -142,6 +151,7 @@ function castShadow(
 	shadow: VisioShadow,
 	context: ShadowContext,
 	inGroup = false,
+	inTurned = false,
 ): { group: SVGGElement; box?: VisioBox | undefined } | undefined {
 	if (shadow.opacity <= 0) return undefined;
 	const at = placedShadow(world, shadow);
@@ -150,11 +160,13 @@ function castShadow(
 	const color = safeColor(shadow.color, '#000000');
 	const { inner } = shadow;
 	// Visio treats the text of a shape by itself, but a group as a whole.
-	const parts = castsWhole(shape)
-		? [groupSilhouettes(shape, world, color, context, inGroup)]
+	const whole = castsWhole(shape);
+	const turned = inTurned || (whole && isTurned(shape));
+	const parts = whole
+		? [groupSilhouettes(shape, world, color, context, inGroup, turned)]
 		: [
 				silhouettes(shape, world, color, context, inGroup, inner),
-				...(castsText(shape) ? [castText(shape, world, context, inGroup)] : []),
+				...(castsText(shape) ? [castText(shape, world, context, inGroup, turned)] : []),
 			];
 	const group = effectGroup('shadow');
 	let box: VisioBox | undefined;
@@ -188,7 +200,9 @@ function castShadow(
 		if (shaped) own = moveVisioBox(own, shaped);
 		box = joinVisioBoxes(box, own);
 	}
-	if (!group.querySelector('path,use')) return undefined;
+	// A turned group that draws nothing but flat text has no shadow.
+	const shows = whole && turned ? 'path,use:not([data-flat-text])' : 'path,use';
+	if (!group.querySelector(shows)) return undefined;
 	group.setAttribute('opacity', String(shadow.opacity));
 	if (inner) return { group };
 	group.setAttribute('transform', `translate(${at.x} ${at.y})`);

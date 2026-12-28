@@ -2302,7 +2302,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
       (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). The
       inner shadow of a theme (`innerShdw`) is not read. A PDF made where there is no canvas leaves out
-      inner shadows and the shadows of pictures.
+      inner shadows and the shadows of pictures. In a group turned in 3-D, a text with `KeepTextFlat` is
+      turned with the group, though Visio keeps it flat; its shadow is right.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
       behaviour). A line gradient with a direction is recorded from cells of the shape
@@ -2382,8 +2383,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       follows its box, that of text is uneven, and a blurred reflection stays sharp, with a notice.
 
 - [ ] **P3** Outlines of Visio shapes that still differ from Visio 16 (`fill-closed-parts-native.md`,
-      `hole-effects-native.md`): corner rounding is left out, with a notice, on a section of several
-      parts, where Visio rounds each; a section with an infinite line between other rows loses what
+      `hole-effects-native.md`): corner rounding is left out, with a notice, on a section with
+      a curve or a `PolylineTo`, where Visio rounds; a section with an infinite line between other rows loses what
       comes before it in Visio and not here; a periodic NURBS after other lines is closed here and
       open in Visio; NURBS knots that decrease by more than rounding leave the section out, where
       Visio draws a straight line; edges that lie on each other take a glow, which Visio leaves out;
@@ -2411,8 +2412,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       shape where Visio's follows the visible parts; repeats that carry a gradient of their own can show a
       hairline between them; a shape with a 3-D rotation, or in a group with one, keeps the plain line and fill, and so
       does one whose repeats would make its page too large to export, both with a notice;
-      stencil previews show the plain line and fill; a formula that chooses between several masters
-      is reported and not evaluated; a stretched pattern on a closed line starts with a mitred corner
+      stencil previews show the plain line and fill; a formula that takes its master from another page,
+      or needs a function that is not evaluated here, is reported and shows the plain line or fill; a stretched pattern on a closed line starts with a mitred corner
       where Visio's starts with a diagonal cut; at a sharp corner the repeats of a stretched or tiled
       pattern can overlap in another order; a stretched pattern does not start again at an arc line
       jump as Visio's does; with several shapes on the master's page, what lies outside the page is
@@ -2593,7 +2594,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
       pages name the settings but not the placement, so each part needs a recording in Visio (a
       shape at a quarter turn already slides like an unturned one). A straight connector ends on the
-      square corner beside a curve of a rounded shape, since that corner is not drawn round here.
+      square corner beside a curve of a rounded shape, or of an outline with a `PolylineTo` (up to 0.23
+      inches off), since those corners are not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

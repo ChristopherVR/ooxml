@@ -1,0 +1,19 @@
+{
+	"shape, neither": null,
+	"shape, line": 0.65,
+	"shape, fill": null,
+	"shape, line and fill": null,
+	"group, neither": 1.01,
+	"group, line": 1.01,
+	"group, fill": 1.0,
+	"group, line and fill": 1.0,
+	"group, neither, beside line": 1.0,
+	"group, neither, beside fill": 1.01,
+	"turned group, neither": null,
+	"turned group, line": 0.65,
+	"turned group, fill": 0.65,
+	"turned group, line and fill": 0.65,
+	"turned group, neither, beside line": 0.65,
+	"turned group, neither, beside fill": 0.66,
+	"turned group, neither, beside turned text": 0.65
+}

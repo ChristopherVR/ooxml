@@ -7,8 +7,9 @@ The shadow of a text lay where the text would be without its 3-D rotation: wider
 In Visio 16 the shadow is turned with the text. The upper row has a perspective, the lower one has none. From the left: a
 text without a fill, the same text in a group, and in a group with a fill, then all three with `KeepTextFlat`.
 
-- A text that stays flat (`KeepTextFlat` 1) on a shape turned in 3-D has no shadow of its own.
-- The shadow of a group turns the text even then.
+- A text that stays flat (`KeepTextFlat` 1) on a shape turned in 3-D has no shadow of its own here, where the shape has
+  no line. `flat-text-shadow-native.md` has the whole rule.
+- The shadow of a turned group turns the text even then.
 
 Pictures are treated like the text; their shadow was not measured.
 

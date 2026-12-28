@@ -87,19 +87,30 @@ function inPlane(nodes: SVGElement[], plane: string | undefined): SVGElement[] {
 	wrapper.append(...nodes);
 	return [wrapper];
 }
+/**
+ * Text that stays flat on a shape turned in 3-D has a turned shadow in Visio 16 where the shape has a
+ * line, and none where it has not; that of a group turns it if the group is turned (`inTurned`), and
+ * leaves it flat if it is not (`flat-text-shadow-native.md`).
+ */
 export function castText(
 	shape: VisioShape,
 	world: VisioMatrix,
 	context: ShadowContext,
 	inGroup: boolean,
+	inTurned: boolean,
 ): Part {
-	const { text, turned } = context.drawn.get(shape) ?? {};
-	// Text that stays flat on a turned shape has no shadow of its own; that of a group turns it.
-	if (!inGroup && text && turned && !turned.contains(text)) return { nodes: [] };
-	const plane = planeOf(shape, context, inGroup);
-	const part: Part = {
-		nodes: text?.hasChildNodes() ? inPlane(repeated(text, context), plane) : [],
-	};
+	const { text, turned, paths } = context.drawn.get(shape) ?? {};
+	const flat = !!text && !!turned && !!shape.style.rotation3d?.keepTextFlat;
+	if (
+		flat &&
+		!inGroup &&
+		!paths!.some((path) => (path.getAttribute('stroke') ?? 'none') !== 'none')
+	)
+		return { nodes: [] };
+	const plane = flat && inGroup && !inTurned ? undefined : planeOf(shape, context, inGroup);
+	const copies = text?.hasChildNodes() ? repeated(text, context) : [];
+	if (flat) for (const copy of copies) copy.dataset.flatText = '';
+	const part: Part = { nodes: inPlane(copies, plane) };
 	const block = text && noted(text)?.block;
 	if (!block || !part.nodes.length) return part;
 	const { side, above, below } = TEXT_ROOM;

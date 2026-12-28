@@ -6,9 +6,18 @@ import { parseVsdx, type VisioMatrix } from 'ooxml-core/visio';
 import { withCopies } from './pdf-copies';
 import { renderPage } from './render-svg';
 import recorded from '../../../core/visio/__fixtures__/turned-text-shadow-native.json';
+import flat from '../../../core/visio/__fixtures__/flat-text-shadow-native.json';
 
-const file = resolve(process.cwd(), '../core/visio/__fixtures__/turned-text-shadow-native.vsdx');
-const model = await parseVsdx(new Uint8Array(readFileSync(file)));
+const read = (name: string) =>
+	parseVsdx(
+		new Uint8Array(
+			readFileSync(
+				resolve(process.cwd(), `../core/visio/__fixtures__/${name}-text-shadow-native.vsdx`),
+			),
+		),
+	);
+const model = await read('turned');
+const flatModel = await read('flat');
 
 function toPage(node: Element): VisioMatrix {
 	const own = readVisioTransform(node.getAttribute('transform'));
@@ -34,5 +43,21 @@ it.each(Object.entries(recorded))(
 			const [a, b] = toPage(copy);
 			expect(Math.abs(Math.hypot(a, b) - narrowed)).toBeLessThan(0.015);
 		}
+	},
+);
+
+it.each(Object.entries(flat))(
+	'casts the shadow of a text that stays flat as Visio does: %s',
+	(name, narrowed) => {
+		const page = flatModel.pages[0]!;
+		const shapes = page.shapes.filter(({ nameU }) => nameU === name);
+		const pages = [{ ...page, shapes }];
+		const { svg } = renderPage({ ...flatModel, pages }, pages[0]!, { static: true });
+		const widths = [...svg.querySelectorAll('[data-shadow] [data-flat-text]')].map((copy) => {
+			const [a, b] = toPage(copy);
+			return Math.hypot(a, b);
+		});
+		expect(widths).toHaveLength(narrowed ? 1 : 0);
+		if (narrowed) expect(Math.abs(widths[0]! - narrowed)).toBeLessThan(0.02);
 	},
 );

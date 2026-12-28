@@ -137,8 +137,8 @@ function roundedParts(
 	rounding: number,
 ): { path: string; extraCommands: number } | undefined {
 	let extraCommands = 0;
-	const paths = parts?.map((points) => {
-		const rounded = roundedLinePath(points, rounding, point, parts.length > 1);
+	const paths = parts?.map((points, index) => {
+		const rounded = roundedLinePath(points, rounding, point, parts.length > 1 ? index : undefined);
 		extraCommands += rounded?.extraCommands ?? 0;
 		return rounded?.path ?? points.map((at, i) => `${i ? 'L' : 'M'} ${point(...at)}`).join(' ');
 	});

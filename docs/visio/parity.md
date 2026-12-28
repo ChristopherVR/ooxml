@@ -1508,7 +1508,8 @@ the way Visio saves it, recorded from Visio 16 with
 - A straight Dynamic connector ends on the outline of what it is glued to (update 2026-12-29): the first
   one that the line through the middle of the shape or group meets, or the middle when it meets none.
   Recorded for 31 kinds of shape and group in Visio 16 (`edit-straight-glue-native.test.ts`). A
-  rounded corner beside a curve counts as square, since it is not drawn round here.
+  rounded corner beside a curve, or of an outline with a `PolylineTo`, counts as square, since it is not
+  drawn round here.
 - Drawn shapes in a drawing that has an end glued to a stencil shape's
   connection point, or a connector with a free end, can be edited again; the
   checks that guard saved values no longer stop at those two formulas.
@@ -2921,7 +2922,7 @@ export ignores both effects.
   the width, Y the height, X with Y shears so the right side drops, Z turns counter-clockwise, and
   `RotationType` 0 to 2 draw alike. Perspective foreshortening and extrusion are not drawn (a
   perspective preset is drawn parallel and the PDF export says so); `KeepTextFlat` keeps the text
-  out of the transform. Child shapes of a group are not turned with it.
+  out of the transform, and its shadow follows the rule in `flat-text-shadow-native.md`. Child shapes of a group are not turned with it.
 - PDF export skips the bevel overlay and reports it; the rotation matrix is exported. SVG export
   carries both approximations.
 - Embellishment: `EmbellishmentIndex` is a page cell that changes no resolved shape cell in Visio 16

@@ -33,7 +33,8 @@ neighbors have left on both sides.
 Each visible Geometry section is considered independently. It must contain only
 MoveTo/RelMoveTo and LineTo/RelLineTo rows with finite valid cached coordinates.
 A section with one MoveTo can be closed; in one with several, each part is rounded
-as an open line, as in Visio. Collinear, reversed and repeated vertices are
+as an open line, as in Visio, and only the first line of the section gives half its
+length as an incoming one. Points less than 8e-7 inches apart close an outline. Collinear, reversed and repeated vertices are
 preserved and stay sharp. Every other corner consumes its allocated tangent
 distance along each adjacent source segment. Short segments reduce the radius
 instead of discarding all rounding. Subprecision radii and serialized tangent
