@@ -125,6 +125,7 @@ import {
 import { createCanvasEditing } from './canvas-editing';
 import { ViewerChrome, viewerChromeTemplate } from './viewer-chrome';
 import { ViewerCanvas } from './viewer-canvas';
+import { lookOutsidePaper } from './outside-paper';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerPresentation } from './viewer-presentation';
 import type { ViewerLineEndpoints } from './viewer-line-endpoints';
@@ -522,6 +523,7 @@ export class VisioViewerElement extends BaseElement {
 		workspace.after(createPageTabs(document), createStatusBar(document));
 		this.#root.querySelector('[data-language-status]')!.after(this.#signatures.badge);
 		this.#viewport = this.#root.querySelector('.viewport')!;
+		lookOutsidePaper(this.#root, this.#viewport);
 		this.#rulers = createRulers(this.#viewport);
 		this.#zoomSlider = this.#root.querySelector('office-ui-zoom-slider')!;
 		this.#status = this.#root.querySelector('[data-status]')!;

@@ -3,6 +3,7 @@ import {
 	VISIO_LAYOUT_LABELS,
 	VISIO_LAYOUT_STYLES,
 	visioAutoAlignCommands,
+	visioCanLayOut,
 	visioReLayoutCommands,
 	visioSelectionIsOnPage,
 	type VisioLayoutPlan,
@@ -25,7 +26,7 @@ const AUTO_ALIGN = 'Auto Align & Space';
 export class ViewerLayout {
 	readonly options: ViewerDialog;
 	#style: HTMLSelectElement;
-	#memo: { page: unknown; selection: unknown; layout: boolean; align: boolean } | undefined;
+	#memo: { page: unknown; selection: unknown; available: boolean } | undefined;
 	#spacing: HTMLInputElement;
 	constructor(
 		private readonly root: ShadowRoot,
@@ -140,27 +141,22 @@ export class ViewerLayout {
 		this.options.close();
 		this.#commit(plan, `Laid out ${plan.placed} shapes as ${VISIO_LAYOUT_LABELS[style]}.`);
 	}
-	/** Layout availability per page and selection, planned once rather than on every render. */
-	#availability(state: ViewerState): { layout: boolean; align: boolean } {
+	/** Whether there is something to lay out, asked once per page and selection. */
+	#available(state: ViewerState): boolean {
 		const page = state.document?.pages[state.pageIndex];
 		const memo = this.#memo;
-		if (memo && memo.page === page && memo.selection === state.selectedShapes) return memo;
-		const editable = { ...state, edit: { ...state.edit, busy: false }, loading: false };
-		this.#memo = {
-			page,
-			selection: state.selectedShapes,
-			layout: !!this.#plan(editable, 'flowchart-tb'),
-			align: !!this.#plan(editable, 'auto-align'),
-		};
-		return this.#memo;
+		if (memo && memo.page === page && memo.selection === state.selectedShapes)
+			return memo.available;
+		const available = !!page && visioCanLayOut(page, this.#scope(state));
+		this.#memo = { page, selection: state.selectedShapes, available };
+		return available;
 	}
 	render(state: ViewerState): void {
-		const availability = this.#availability(state);
 		const reason = !canEditDiagram(state)
 			? 'Open a .vsdx file to lay out its shapes.'
 			: state.loading || state.edit.busy
 				? 'Wait for the current edit to finish.'
-				: !availability.layout
+				: !this.#available(state)
 					? 'The page needs two or more movable, unprotected shapes.'
 					: undefined;
 		const gallery = this.root.querySelector<OfficeUiGallery>(
@@ -176,11 +172,8 @@ export class ViewerLayout {
 		}
 		const align = this.root.querySelector<RibbonCommand>('[command="auto-align"]');
 		if (align) {
-			const available = !reason && availability.align;
-			align.disabled = !available;
-			align.title = available
-				? `${AUTO_ALIGN}: snap ${this.#scope(state) ? 'the selected shapes' : 'every shape on the page'} into rows and columns and even out the spacing.`
-				: `${AUTO_ALIGN}: ${reason ?? 'the page needs two or more movable, unprotected shapes.'}`;
+			align.disabled = !!reason;
+			align.title = `${AUTO_ALIGN}: ${reason ?? `snap ${this.#scope(state) ? 'the selected shapes' : 'every shape on the page'} into rows and columns and even out the spacing.`}`;
 		}
 		if (this.options.open) {
 			if (reason && !state.edit.busy) this.options.close();
@@ -189,6 +182,6 @@ export class ViewerLayout {
 	}
 	/** Whether Position can open for Auto Align & Space. */
 	available(state: ViewerState): boolean {
-		return this.#editable(state) && this.#availability(state).align;
+		return this.#editable(state) && this.#available(state);
 	}
 }

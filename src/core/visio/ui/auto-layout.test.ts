@@ -3,7 +3,12 @@ import { editVsdx, type VisioEdit } from '../edit';
 import { parseVsdx } from '../parser';
 import { fixture } from '../test-fixtures';
 import type { VisioPage } from '../model';
-import { visioAutoAlignCommands, visioConnectorEdges, visioReLayoutCommands } from './auto-layout';
+import {
+	visioAutoAlignCommands,
+	visioCanLayOut,
+	visioConnectorEdges,
+	visioReLayoutCommands,
+} from './auto-layout';
 
 const box = (shapeId: string, x: number, y: number): VisioEdit => ({
 	type: 'create-rectangle',
@@ -107,4 +112,38 @@ describe('visioAutoAlignCommands', () => {
 		expect(visioAutoAlignCommands(page, ['1'])?.placed).toBe(3);
 		expect(visioAutoAlignCommands(page, ['1', '2'], -1)).toBeUndefined();
 	});
+});
+
+it('says whether there is something to lay out as the plans do, from the first two shapes', async () => {
+	const page = (await parseVsdx(await flow())).pages[0]!;
+	for (const ids of [
+		undefined,
+		['1'],
+		['1', '2'],
+		['4', '5'],
+		['1', '4'],
+		['1', '1'],
+		['9', '8'],
+	]) {
+		expect(visioCanLayOut(page, ids)).toBe(!!visioReLayoutCommands(page, 'flowchart-tb', ids));
+		expect(visioCanLayOut(page, ids)).toBe(!!visioAutoAlignCommands(page, ids));
+	}
+	expect(visioCanLayOut({ ...page, shapes: page.shapes.slice(0, 1) })).toBe(false);
+	// A large page is asked after every edit: no shape goes through all the connectors.
+	const connectors = Array.from({ length: 400 }, (_, i) => ({
+		...page.connectors[0]!,
+		fromShapeId: `c${i}`,
+	}));
+	const held = Array.from({ length: 400 }, (_, i) => ({ ...page.shapes[0]!, id: `c${i}` }));
+	let read = 0;
+	const counted = new Proxy(connectors, {
+		get: (target, name, receiver) => {
+			if (typeof name === 'string' && /^\d+$/.test(name)) read++;
+			return Reflect.get(target, name, receiver) as unknown;
+		},
+	});
+	expect(visioCanLayOut({ ...page, shapes: [...held, ...page.shapes], connectors: counted })).toBe(
+		true,
+	);
+	expect(read).toBeLessThan(4_000);
 });
