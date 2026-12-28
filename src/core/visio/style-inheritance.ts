@@ -13,6 +13,66 @@ export interface StyleRecord {
 	sheet: Sheet;
 	attributes: Map<string, string>;
 }
+export type StyleCategory = 'LineStyle' | 'FillStyle' | 'TextStyle';
+export const STYLE_CATEGORIES: readonly StyleCategory[] = ['LineStyle', 'FillStyle', 'TextStyle'];
+/**
+ * The cells a shape takes from each of its styles. Every cell a style can hold was tried in Visio 16
+ * (`instance-style-native.md`). The fill style brings all but the line and the text: effects, 3-D and
+ * the theme and Quick Style selectors, those of the line and the text included, and also the line
+ * gradient, which the documentation gives to the line style.
+ */
+const STYLE_CELLS: Readonly<Record<StyleCategory, RegExp>> = {
+	LineStyle:
+		/^(?:Line(?:Weight|Color|ColorTrans|Pattern|Cap)|CompoundType|Rounding|(?:Begin|End)Arrow(?:Size)?)$/,
+	FillStyle:
+		/^(?:Fill|LineGradient|Shdw(?:Foregnd(?:Trans)?|Pattern)$|ShapeShdw|QuickStyle|(?:Color|Effect|Connector|Font)SchemeIndex$|(?:Theme|VariationColor|VariationStyle|Embellishment)Index$|RotateGradientWithShape|UseGroupGradient|Glow|SoftEdges|Reflection|Bevel|Sketch|Rotation|Perspective$|KeepTextFlat$|DistanceFromGround$)/,
+	TextStyle:
+		/^(?:(?:Left|Right|Top|Bottom)Margin|VerticalAlign|TextBkgnd(?:Trans)?|TextDirection|DefaultTabStop)$/,
+};
+const STYLE_SECTIONS: Readonly<Record<StyleCategory, readonly string[]>> = {
+	LineStyle: [],
+	FillStyle: ['FillGradient', 'LineGradient'],
+	TextStyle: ['Character', 'Paragraph', 'Tabs'],
+};
+/**
+ * The cells of no category: locks, behavior and picture settings. A shape takes them from its fill
+ * style too, but only where neither it nor its master saves them. In Visio that goes for the routing
+ * of connectors as well. Those cells are left out: a line that has them is read as a connector.
+ */
+const OTHER_CELLS = new RegExp(
+	`^(?:${[
+		'Lock\\w+|NonPrinting|Hide(?:Text|ForApply)|Display(?:Mode|Level)|SelectMode|LangID|LocalizeMerge',
+		'Gamma|Contrast|Brightness|Sharpen|Blur|Denoise|Transparency|Comment|Calendar|ShapeKeywords',
+		'No(?:AlignBox|CtlHandles|ObjHandles|Proofing)|Is(?:Drop|Snap|TextEdit)\\w+',
+		'DontMoveChildren|DropOnPageScale|UpdateAlignBox',
+	].join('|')})$`,
+);
+
+/**
+ * What an instance takes from its master. A style set on the instance itself replaces all the master
+ * saves in that category, whatever the style of the master; the rest still comes from the master.
+ */
+export function masterSheet(
+	master: Sheet,
+	attributes: ReadonlyMap<string, string>,
+	styles: ReadonlyMap<string, StyleRecord>,
+): Sheet {
+	const own = STYLE_CATEGORIES.filter((category) => styles.has(attributes.get(category) ?? ''));
+	if (!own.length) return master;
+	return {
+		cells: new Map(
+			[...master.cells].filter(
+				([name]) => !own.some((category) => STYLE_CELLS[category].test(name)),
+			),
+		),
+		sections: new Map(
+			[...master.sections].filter(
+				([, { name }]) => !own.some((category) => STYLE_SECTIONS[category].includes(name)),
+			),
+		),
+	};
+}
+
 export interface StyleContext {
 	styles: Map<string, StyleRecord>;
 	styleCache: Map<string, Sheet>;
@@ -21,7 +81,7 @@ export interface StyleContext {
 }
 export function styleSheet(
 	id: string,
-	category: string,
+	category: StyleCategory,
 	context: StyleContext,
 	visited = new Set<string>(),
 ): Sheet {
@@ -58,23 +118,12 @@ export function styleSheet(
 		return inherited;
 	}
 	const full = mergeSheets(inherited, style.sheet);
-	// Visio 16 takes the theme and Quick Style selectors from the FillStyle alone, those of the line
-	// and the text included (`theme-paint-native.md`).
-	const pattern =
-		category === 'LineStyle'
-			? /^(Line|BeginArrow|EndArrow|Rounding|Lock(Width|Height|Aspect)$)/
-			: category === 'FillStyle'
-				? /^(Fill|Shdw|ShapeShdw|QuickStyle|(Color|Effect|Connector|Font)SchemeIndex$|(Theme|VariationColor|VariationStyle)Index$|RotateGradientWithShape|UseGroupGradient|Glow|SoftEdges|Reflection|Bevel|Lock(Width|Height|Aspect)$)/
-				: /^(LeftMargin|RightMargin|TopMargin|BottomMargin|VerticalAlign|TextBkgnd|TextBkgndTrans|Lock(Width|Height|Aspect))$/;
+	const passed = (name: string) =>
+		STYLE_CELLS[category].test(name) || (category === 'FillStyle' && OTHER_CELLS.test(name));
 	const result = {
-		cells: new Map([...full.cells].filter(([key]) => pattern.test(key))),
+		cells: new Map([...full.cells].filter(([name]) => passed(name))),
 		sections: new Map(
-			[...full.sections].filter(
-				([, section]) =>
-					(category === 'TextStyle' && ['Character', 'Paragraph', 'Tabs'].includes(section.name)) ||
-					(category === 'FillStyle' && section.name === 'FillGradient') ||
-					(category === 'LineStyle' && section.name === 'LineGradient'),
-			),
+			[...full.sections].filter(([, section]) => STYLE_SECTIONS[category].includes(section.name)),
 		),
 	};
 	context.styleCache.set(key, result);
@@ -90,7 +139,7 @@ export function pageThemeCells(
 	context: StyleContext,
 ): Cells {
 	const cells: Cells = new Map();
-	for (const category of ['LineStyle', 'FillStyle', 'TextStyle']) {
+	for (const category of STYLE_CATEGORIES) {
 		const id = attribute(pageSheet, category);
 		if (id === undefined) continue;
 		for (const [name, cell] of styleSheet(id, category, context).cells)
