@@ -566,11 +566,11 @@
 		"@types/utif": "3.0.6",
 		"fast-check": "^5.0.1",
 		"node-forge": "^1.4.5",
-		"tsdown": "^0.23.10",
+		"tsdown": "^0.23.12",
 		"tsup": "^9.0.0",
 		"typescript": "^7.0.2",
 		"unrun": "^0.3.1",
-		"vba-interpreter": "0.2.131",
+		"vba-interpreter": "0.2.134",
 		"vitest": "^5.1.2",
 		"xml-crypto": "^6.4.0",
 		"zod": "^4.6.7"
