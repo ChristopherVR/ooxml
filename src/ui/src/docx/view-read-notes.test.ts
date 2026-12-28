@@ -2,11 +2,18 @@
 import { createDocument, type DocumentModel } from 'ooxml-core/docx';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { schema } from './schema';
 import { mountReadNotes, readNoteReferences } from './view-read-notes';
 
-afterEach(() => document.body.replaceChildren());
+// ProseMirror asks for the element under a click in a read-only view; jsdom has no layout to answer.
+beforeEach(() => {
+	Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null });
+});
+afterEach(() => {
+	delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint;
+	document.body.replaceChildren();
+});
 
 const model: DocumentModel = {
 	...createDocument(),

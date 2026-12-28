@@ -109,7 +109,7 @@ const actions = {
 	paste(view: EditorView) {
 		const slice = new Slice(Fragment.from(schema.text('new')), 0, 0);
 		const event = new Event('paste') as ClipboardEvent;
-		if (!view.someProp('handlePaste', (run) => run(view, event, slice)))
+		if (!view.someProp('handlePaste', (run) => run(view, event, slice, false)))
 			view.dispatch(view.state.tr.replaceSelection(slice));
 	},
 };
