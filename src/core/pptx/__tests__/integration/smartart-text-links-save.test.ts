@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
+import { parseRelationships } from '../../../opc/relationships';
 import { loadBuiltinSmartArtStyleDefinitionXml } from '../../../diagram/builtin/style-definitions';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { PptxSlide } from '../../core/types';
@@ -89,7 +90,9 @@ describe('links of text converted to SmartArt on save', () => {
 		const linked = await Promise.all(
 			relsPaths.map(async (path) => ({ path, xml: await zip.file(path)!.async('string') })),
 		);
-		const own = linked.filter(({ xml }) => xml.includes(URL));
+		const own = linked.filter(({ xml }) =>
+			[...parseRelationships(xml).values()].some(({ target }) => target === URL),
+		);
 		expect(own).toHaveLength(2);
 		for (const { path, xml } of own) {
 			expect(xml).toContain(`Target="${URL}" TargetMode="External"`);
