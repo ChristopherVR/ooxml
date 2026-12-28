@@ -10,7 +10,7 @@ import { savePageParts } from './edit-page-save';
 import { createShape } from './edit-shape-create';
 import { masterTemplate } from './edit-text-scope';
 import { operationStep } from './memory-budget';
-import { operationOutlines } from './operation-outlines';
+import { operationOutlines, thinnestPiece } from './operation-outlines';
 import { shapeLook, writeOperationShape } from './operation-shape';
 import { DEFAULTS, fail } from './package-common';
 import { visioXml } from './parts';
@@ -74,14 +74,16 @@ export async function editVsdxOperation(
 		const read = (await outlineReaders(pkg, [[edit.pageId, root]], masterTemplate(pkg), check)).get(
 			root,
 		)!;
-		const operands = selected.flatMap((shape, source) =>
-			operationOperands(shape, read).map((contours) => ({ contours, source })),
+		const members = selected.map((shape) => operationOperands(shape, read));
+		const operands = members.flatMap((shapes, source) =>
+			shapes.map((contours) => ({ contours, source })),
 		);
 		const results = operationOutlines(
 			edit.operation,
 			operands.map(({ contours }) => contours),
 			edit.distance ?? 0,
 			check,
+			thinnestPiece(members.map((shapes) => shapes.flat())),
 		);
 		if (!results.length)
 			fail('EMPTY_OPERATION', 'Nothing would be left of these shapes, so they were not changed.');

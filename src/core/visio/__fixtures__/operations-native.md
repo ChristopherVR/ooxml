@@ -26,6 +26,9 @@ What it shows:
   that share an end.
 - Fragment makes a shape of every area that is closed in, those that no shape covers as well, such as
   the hole of a frame. Trim cuts every outline at every meeting point.
+- Fragment and Trim make no piece narrower than a ten thousandth of the smaller side of the smallest
+  shape selected (`operations-thin-native.json`, `record-visio-thin-pieces.ps1`: 40 pairs of outlines
+  that nearly touch). A group counts with its whole size.
 - A turned ellipse in the result has the formulas `_ELLIPSE_THETA` and `_ELLIPSE_ECC`, so that it
   follows a resize. We write the same; Visio 16 resizes our shapes and its own to the same outlines.
 
@@ -33,6 +36,10 @@ Where we differ, on purpose:
 
 - Where nothing would be left, Visio takes the shapes away without a word. We refuse and change nothing.
 - Offset with a distance that leaves no room for an edge makes loose bits of line in Visio. We refuse.
+- Where a line crosses an ellipse nearer than that to a point where a rectangle touches it, Visio does
+  not cut the ellipse at all. We cut it, and leave out only the narrow pieces.
+- With many outlines at one place Visio also dropped two pieces of 0.0006 by 0.006 inch that it keeps
+  between the same outlines alone. No rule was found for that, so we keep them.
 - Offset draws hidden geometry in Visio. We leave it out.
 - The line beside an ellipse is a few Beziers here, within 0.001 inch of the pieces of Visio.
 - A single arc that Trim cuts off is a 1-D shape in Visio and a 2-D one here; a straight piece is a line

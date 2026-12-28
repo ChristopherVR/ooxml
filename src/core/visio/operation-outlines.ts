@@ -1,4 +1,5 @@
 import { CurveArrangement, CurveLimitError, type CurveShape } from '../geometry/curve-arrangement';
+import { boxOfLoop } from '../geometry/curve-loops';
 import { CurveOffsetError, offsetOutline } from '../geometry/curve-offset';
 import { distanceBetween, partOf, pointOn, type CurvePiece } from '../geometry/curve-piece';
 import type { VisioOperation } from './edit-operation-commands';
@@ -15,6 +16,8 @@ const MAX_PIECES = 4000;
 /** Steps of the geometry; a drawing of the largest allowed size with ordinary outlines takes 1%. */
 const MAX_WORK = 30_000_000;
 const NEAR = 1e-5;
+/** Visio makes no shape narrower than this part of the smaller side of the smallest shape. */
+const THIN = 1e-4;
 
 const backwards = (pieces: readonly CurvePiece[]) =>
 	[...pieces].reverse().map((piece) => partOf(piece, 1, 0));
@@ -22,6 +25,43 @@ const startOf = (pieces: readonly CurvePiece[]) => pointOn(pieces[0]!, 0);
 const endOf = (pieces: readonly CurvePiece[]) => pointOn(pieces.at(-1)!, 1);
 const isClosed = (pieces: readonly CurvePiece[]) =>
 	distanceBetween(startOf(pieces), endOf(pieces)) < NEAR;
+
+/**
+ * The widest piece that Visio leaves out, in inches (`operations-native.md`), for the selected shapes,
+ * each with the outlines of all of its members.
+ */
+export function thinnestPiece(shapes: readonly CurveShape[]): number {
+	const sides = shapes.flatMap((shape) => {
+		const pieces = shape.flatMap((contour) => contour.pieces);
+		if (!pieces.length) return [];
+		const box = boxOfLoop(pieces);
+		// A straight line has only one side.
+		return [box.maxX - box.minX, box.maxY - box.minY].filter((side) => side > NEAR);
+	});
+	return sides.reduce((least, side) => Math.min(least, side), Infinity) * THIN + 1e-9;
+}
+/** How far a closed outline reaches across its longest segment. */
+function widthOf(pieces: readonly CurvePiece[]): number {
+	let length = 0;
+	let along = { x: 1, y: 0 };
+	for (const piece of pieces) {
+		const from = pointOn(piece, 0);
+		const to = pointOn(piece, 1);
+		const size = distanceBetween(from, to);
+		if (size > length)
+			[length, along] = [size, { x: (to.x - from.x) / size, y: (to.y - from.y) / size }];
+	}
+	let low = Infinity;
+	let high = -Infinity;
+	for (const piece of pieces)
+		for (const at of [0, 0.25, 0.5, 0.75]) {
+			const point = pointOn(piece, at);
+			const across = point.y * along.x - point.x * along.y;
+			low = Math.min(low, across);
+			high = Math.max(high, across);
+		}
+	return high - low;
+}
 
 /**
  * Join: the outlines from the last to the first, each run backwards as Visio does it, with those that
@@ -83,6 +123,8 @@ export function operationOutlines(
 	shapes: readonly CurveShape[],
 	distance: number,
 	check: () => void,
+	/** Fragment and Trim make no shape as narrow as this. */
+	thin = 0,
 ): OperationResult[] {
 	let work = 0;
 	const spend = () => {
@@ -112,9 +154,17 @@ export function operationOutlines(
 			return cut
 				.strands()
 				.reverse()
+				.filter(({ pieces, closed }) => {
+					if (closed) return true;
+					const box = boxOfLoop(pieces);
+					return Math.hypot(box.maxX - box.minX, box.maxY - box.minY) > thin;
+				})
 				.map(({ pieces, closed }) => ({ outlines: [{ pieces, fill: closed }], operand: 0 }));
 		if (operation === 'fragment')
-			return cut.faces().map((loops) => ({ outlines: filled(loops), operand: 0 }));
+			return cut
+				.faces()
+				.filter(([outer]) => widthOf(outer!) > thin)
+				.map((loops) => ({ outlines: filled(loops), operand: 0 }));
 		return single(
 			filled(
 				cut.area((inside) =>

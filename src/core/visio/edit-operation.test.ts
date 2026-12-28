@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { distanceBetween, pointOn, type CurvePiece } from '../geometry/curve-piece';
+import { curveContours, distanceBetween, pointOn, type CurvePiece } from '../geometry/curve-piece';
 import type { CurveShape } from '../geometry/curve-arrangement';
 import { editVsdx } from './edit';
 import { outlineReaders } from './edit-connector-outline-read';
@@ -10,7 +10,8 @@ import { VISIO_OPERATIONS, type VisioOperation } from './edit-operation-commands
 import { openEditablePackage } from './edit-package';
 import { masterTemplate } from './edit-text-scope';
 import native from './__fixtures__/operations-native.json';
-import { operationOutlines, type OperationResult } from './operation-outlines';
+import thin from './__fixtures__/operations-thin-native.json';
+import { operationOutlines, thinnestPiece, type OperationResult } from './operation-outlines';
 import { DEFAULTS } from './package-common';
 import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -109,6 +110,37 @@ describe('what the Operations make of outlines, against Visio 16', () => {
 			[expect.objectContaining({ x: 3, y: 1 }), expect.objectContaining({ x: 3, y: 2 })],
 			[expect.objectContaining({ x: 1, y: 1 }), expect.objectContaining({ x: 1, y: 2 })],
 		]);
+	});
+
+	it('makes no pieces narrower than Visio does where outlines nearly touch', () => {
+		const path = (d: string, fill = true): CurveShape =>
+			curveContours(d).map((pieces) => ({ pieces, fill }));
+		const box = (x: number, w: number, h: number) =>
+			path(`M ${x} 1 L ${x + w} 1 L ${x + w} ${1 + h} L ${x} ${1 + h} Z`);
+		const made = (kind: VisioOperation, ...shapes: CurveShape[]) =>
+			operationOutlines(kind, shapes, 0, () => {}, thinnestPiece(shapes)).length;
+		for (const [w, h, by, fragment, trim] of thin.overlap as number[][]) {
+			const shapes = [box(1, w!, h!), box(1 + w! - by!, w!, h!)];
+			expect([made('fragment', ...shapes), made('trim', ...shapes)], `${w} ${h} ${by}`).toEqual([
+				fragment,
+				trim,
+			]);
+		}
+		let left = 0;
+		for (const [a, b, up, fragment, trim] of thin.tangent as number[][]) {
+			const y = 1 + b!;
+			const arc = `A ${a} ${b} 0 0 1`;
+			const shapes = [
+				box(1, 2 * a!, 2 * b!),
+				path(`M ${1 + 2 * a!} ${y} ${arc} 1 ${y} ${arc} ${1 + 2 * a!} ${y} Z`),
+				path(`M 0.5 ${y + up!} L ${1.5 + 2 * a!} ${y + up!}`, false),
+			];
+			const found = [made('fragment', ...shapes), made('trim', ...shapes)];
+			// So near the middle Visio leaves the ellipse whole as well; here the line still cuts it.
+			if (fragment === 5) left += 1;
+			expect(found, `${a} ${b} ${up}`).toEqual(fragment === 5 ? [6, 16] : [fragment, trim]);
+		}
+		expect(left).toBe(5);
 	});
 
 	it('runs beside an ellipse where Visio does', () => {
