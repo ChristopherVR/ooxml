@@ -2593,7 +2593,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
       pages name the settings but not the placement, so each part needs a recording in Visio (a
       shape at a quarter turn already slides like an unturned one). A straight connector ends on the
-      square corner of a rounded shape other than a rectangle, since that corner is not drawn round here.
+      square corner beside a curve of a rounded shape, since that corner is not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

@@ -1,4 +1,4 @@
-# Bounded open connector rounding
+# Corner rounding of straight lines
 
 ## Primary semantics
 
@@ -12,7 +12,7 @@ uses this geometric construction without changing cached endpoints or transforms
 Microsoft's [Cutting Corners](https://techcommunity.microsoft.com/blog/microsoft_365blog/cutting-corners/237250)
 explains that close vertices reduce rounding and coincident vertices can suppress
 it. It does not establish an exact short-segment radius allocation algorithm.
-The extension does not merge repeated vertices. On 2026-10-07, local Visio 16.0
+A corner on a repeated vertex stays sharp. On 2026-10-07, local Visio 16.0
 SVG exports established an ordered clamping rule for the admitted open orthogonal
 line chains. The first incoming segment reserves half its length. Later incoming
 segments offer their length minus the preceding corner's allocated radius;
@@ -20,20 +20,27 @@ forward collinear vertices allocate zero. Every outgoing segment reserves half
 its length. Each corner takes the minimum of these two allowances and the saved
 radius. Allocation follows source traversal, so reversing a path can change its
 radii. This rule is inferred from measured native output, not specified by the
-Rounding reference. The pre-existing closed rectangle clamp is unchanged.
+Rounding reference.
+
+On 2026-12-28 the same was measured for corners at any angle and for closed
+outlines (`corner-rounding-native.md` next to the fixtures). What is allocated is
+the tangent distance, `radius * tan(turn / 2)`, which equals the radius at a right
+angle. The corner that closes an outline is allocated last, from what its
+neighbors have left on both sides.
 
 ## Admission and preservation
 
-Each visible Geometry section is considered independently. It must contain one
-MoveTo/RelMoveTo followed only by LineTo/RelLineTo, have finite valid cached
-coordinates, remain open, and have strictly axis-aligned nonzero segments. Forward
-collinear vertices are preserved; reversals and duplicate vertices are declined.
-Every right-angle corner consumes its allocated radius along each adjacent source
-segment. Short segments reduce the radius instead of discarding all rounding.
-Subprecision radii and serialized tangent collapse are declined.
+Each visible Geometry section is considered independently. It must contain only
+MoveTo/RelMoveTo and LineTo/RelLineTo rows with finite valid cached coordinates.
+A section with one MoveTo can be closed; in one with several, each part is rounded
+as an open line, as in Visio. Collinear, reversed and repeated vertices are
+preserved and stay sharp. Every other corner consumes its allocated tangent
+distance along each adjacent source segment. Short segments reduce the radius
+instead of discarding all rounding. Subprecision radii and serialized tangent
+collapse are declined.
 
-Unsupported sections retain their original path and rounding diagnostic. Curves,
-multiple subpaths, diagonal segments and other closed polygons are not rewritten.
+Unsupported sections retain their original path and rounding diagnostic. Sections
+with curves are not rewritten.
 NoFill/NoLine/NoShow behavior, source transforms, endpoint cells, master inheritance,
 and relative-coordinate normalization remain on the existing paths. Each extra
 arc is charged against the package geometry-command limit. Work and memory are

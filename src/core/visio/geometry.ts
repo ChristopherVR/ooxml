@@ -2,11 +2,7 @@ import { splineGeometry } from './spline-geometry';
 import type { PolylineBudget } from './polyline-budget';
 import { geometryRow } from './complex-geometry';
 import { clipInfiniteLine, type InfiniteLineFrame } from './infinite-line';
-import {
-	roundedRectanglePath,
-	roundedOrthogonalPath,
-	type RectanglePoint,
-} from './rounded-geometry';
+import { roundedLinePath, type RectanglePoint } from './rounded-geometry';
 import type { VisioGeometry, VisioGeometryEnd, VisioMatrix } from './model';
 import { number, type Cells, type Report, type Sheet } from './sheet';
 
@@ -135,6 +131,20 @@ const SEGMENT_ROWS = new Set([
 	'RelQuadBezTo',
 	'RelCubBezTo',
 ]);
+/** A section of straight lines with its corners rounded, each part of it as an outline of its own. */
+function roundedParts(
+	parts: readonly RectanglePoint[][] | undefined,
+	rounding: number,
+): { path: string; extraCommands: number } | undefined {
+	let extraCommands = 0;
+	const paths = parts?.map((points) => {
+		const rounded = roundedLinePath(points, rounding, point, parts.length > 1);
+		extraCommands += rounded?.extraCommands ?? 0;
+		return rounded?.path ?? points.map((at, i) => `${i ? 'L' : 'M'} ${point(...at)}`).join(' ');
+	});
+	return paths && extraCommands ? { path: paths.join(' '), extraCommands } : undefined;
+}
+
 /** Converts the supported cached Geometry rows into inert SVG path data. */
 export function geometryPaths(
 	sheet: Sheet,
@@ -162,12 +172,12 @@ export function geometryPaths(
 		const rows = [...section.rows.values()]
 			.filter((row) => !row.deleted)
 			.sort((a, b) => Number(a.index) - Number(b.index));
-		let linePoints: RectanglePoint[] | undefined =
+		// The vertices of a section of straight lines only, from each move-to on.
+		let lineParts: RectanglePoint[][] | undefined =
 			rows.length >= 3 &&
-			rows.every((row, i) =>
-				i === 0
-					? ['MoveTo', 'RelMoveTo'].includes(row.type)
-					: ['LineTo', 'RelLineTo'].includes(row.type),
+			rows.every(
+				(row, i) =>
+					/^(?:Rel)?MoveTo$/.test(row.type) || (i > 0 && /^(?:Rel)?LineTo$/.test(row.type)),
 			)
 				? []
 				: undefined;
@@ -239,13 +249,14 @@ export function geometryPaths(
 			const cell = (name: string, fallback = 0) =>
 				number(row.cells, name, fallback, (code, message, context) => {
 					// A defaulted coordinate must not turn an invalid path into a proven rounded path.
-					linePoints = undefined;
+					lineParts = undefined;
 					report(code, message, context);
 				});
-			if (!row.cells.has('X') || !row.cells.has('Y')) linePoints = undefined;
+			if (!row.cells.has('X') || !row.cells.has('Y')) lineParts = undefined;
 			const x = cell('X') * xScale,
 				y = cell('Y') * yScale;
-			linePoints?.push([x, y]);
+			if (row.type.endsWith('MoveTo')) lineParts?.push([]);
+			lineParts?.at(-1)?.push([x, y]);
 			const emitted = commands.length;
 			switch (row.type) {
 				case 'MoveTo':
@@ -380,17 +391,14 @@ export function geometryPaths(
 			currentY = y;
 		}
 		if (!supported) continue;
-		const rectangle = rounding > 0 ? roundedRectanglePath(linePoints, rounding, point) : undefined;
-		const open =
-			rounding > 0 && !rectangle ? roundedOrthogonalPath(linePoints, rounding, point) : undefined;
-		const rounded = rectangle ?? open?.path;
+		const rounded = rounding > 0 ? roundedParts(lineParts, rounding) : undefined;
 		if (rounded) {
 			// Charge the extra commands beyond the already charged source rows.
-			for (let i = 0; i < (rectangle ? 5 : open!.extraCommands); i++) consume();
+			for (let i = 0; i < rounded.extraCommands; i++) consume();
 		} else if (rounding > 0 && commands.length)
 			report(
 				'unsupported-corner-rounding',
-				'Corner rounding requires a closed axis-aligned rectangle or an open orthogonal line chain with representable tangent arcs; this geometry was left unchanged.',
+				'Corner rounding requires straight lines with a corner between them and representable tangent arcs; this geometry was left unchanged.',
 			);
 		// Infinite lines are open strokes that never fill, so each is a separate path.
 		if (lines.length) {
@@ -400,7 +408,7 @@ export function geometryPaths(
 		// SVG implicitly closes filled paths; leave strokes open unless the source returns to its origin.
 		if (commands.length)
 			geometry.push({
-				path: rounded ?? commands.join(' '),
+				path: rounded?.path ?? commands.join(' '),
 				fill: !number(section.cells, 'NoFill', 0, report),
 				stroke: !number(section.cells, 'NoLine', 0, report),
 				...(firstEnd && lastEnd && (firstExplicit || lastExplicit)
