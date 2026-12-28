@@ -43,7 +43,7 @@ function difference(name: keyof typeof native.shapes): number {
 }
 const names = (Object.keys(native.shapes) as (keyof typeof native.shapes)[]).filter(
 	// Between extended caps Visio starts the dashes themselves elsewhere.
-	(name) => !/^soft|extended [234]/.test(name),
+	(name) => !/^(?:soft|.*(?:extended [234]))/.test(name),
 );
 
 describe('the glow of lines and of shapes in 3-D', () => {
