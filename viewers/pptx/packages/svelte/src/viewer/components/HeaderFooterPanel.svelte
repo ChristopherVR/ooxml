@@ -130,9 +130,6 @@
 		gap: 7px;
 		font-size: 12px;
 	}
-	.body input[type='checkbox'] {
-		accent-color: var(--pptx-primary, var(--office-accent, #2563eb));
-	}
 	.body input[type='text'] {
 		margin-left: 24px;
 		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));

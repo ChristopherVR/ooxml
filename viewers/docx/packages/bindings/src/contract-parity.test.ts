@@ -144,7 +144,11 @@ describe('every framework adapter matches the contract', () => {
 			'utf8',
 		);
 		const declared = /let \{([^}]*)\}: Props = \$props\(\)/u.exec(source)?.[1] ?? '';
-		const names = declared.split(',').map((entry) => entry.split('=')[0]!.trim());
+		// The list may end in a comma.
+		const names = declared
+			.split(',')
+			.map((entry) => entry.split('=')[0]!.trim())
+			.filter((name) => name !== '');
 		expect(sorted(names)).toEqual(
 			sorted([...EDITOR_PROP_KEYS, ...optionNames(EDITOR_CONTRACT).map(svelteHandlerName)]),
 		);

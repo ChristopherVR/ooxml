@@ -48,7 +48,8 @@ function open(): PageExports {
 	flushSync();
 	return page;
 }
-const text = () => document.querySelector('output')!.textContent;
+/** What a reader sees: a line break in the template shows as one space. */
+const text = () => document.querySelector('output')!.textContent.replace(/\s+/gu, ' ').trim();
 
 it('a host that keeps the state of a removed viewer in $state sees no error', async () => {
 	const { sharing, setShow, blockController } = open();

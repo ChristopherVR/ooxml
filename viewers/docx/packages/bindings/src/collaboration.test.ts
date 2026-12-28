@@ -125,7 +125,7 @@ describe('collaboration in every binding', () => {
 		// Handlers reach the binding through the contract (`contract-parity.test.ts`).
 		expect(source).toContain('...svelteEditorOptions(value)');
 		const attached = source.match(
-			/use:attach=\{resolveDefaults\(\{([^}]*)\}, defaults\(\)\)\}/,
+			/use:attach=\{resolveDefaults\(\s*\{([^}]*)\},\s*defaults\(\),?\s*\)\}/,
 		)?.[1];
 		expect(attached?.split(',').map((prop) => prop.trim())).toEqual(
 			expect.arrayContaining(['collaboration', 'oncollaborationchange']),

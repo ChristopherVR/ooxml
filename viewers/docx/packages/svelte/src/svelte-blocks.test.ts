@@ -34,7 +34,9 @@ function open(composed = false): PageExports {
 	flushSync();
 	return page;
 }
-const text = (name: string) => document.querySelector(`[data-testid="${name}"]`)!.textContent;
+/** What a reader sees: a line break in the template shows as one space. */
+const text = (name: string) =>
+	document.querySelector(`[data-testid="${name}"]`)!.textContent.replace(/\s+/gu, ' ').trim();
 const show = (next: boolean) => {
 	page!.setShow(next);
 	flushSync();

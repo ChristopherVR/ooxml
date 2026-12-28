@@ -9,7 +9,11 @@ describe('svelte viewer styles in forced colours', () => {
 	it('gives the accent buttons of the AI and review panels the matching system pair', () => {
 		// The browser paints a background behind text only: an icon in CanvasText on a Highlight
 		// fill (the send and pick buttons of the AI panel) could not be made out.
-		const forced = source.slice(source.indexOf('@media (forced-colors: active)'));
+		const forced = source
+			.slice(source.indexOf('@media (forced-colors: active)'))
+			// One line per selector, wherever the formatter breaks it.
+			.replace(/\s+/gu, ' ')
+			.replace(/\( | \)/gu, (match) => match.trim());
 		const [selector, body] =
 			/:global\((\.pptx-svelte-viewer :is\(\.pptx-svelte-ai-send[^{]*)\) \{([^}]*)\}/u
 				.exec(forced)!
