@@ -11,6 +11,7 @@ import {
 	visioConnectorRouteOf,
 	visioGlueableShape,
 } from './ui/connection-points';
+import { connectorRoutePoints } from './line-jumps';
 import { visioConnectorMovePreviews } from './ui/connector-preview';
 
 const PAGE = 'visio/pages/page1.xml';
@@ -357,6 +358,53 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		});
 	});
 
+	it('goes over another side when the first line of the pair is there already, in page order', async () => {
+		const flat = BOX.replace(
+			/<Section N="Connection">.*?<\/Section>/,
+			`<Section N="Connection">${row(0, 'Connection', c('X', 0) + c('Y', 0.375, 'Height*0.5'))}</Section>`,
+		);
+		const again = (id: string) => shape(id, LEVEL, 'Type="Shape" Master="4"');
+		const glued = (id: string) =>
+			`<Connect FromSheet="${id}" FromCell="EndX" FromPart="12" ToSheet="2" ToCell="PinX" ToPart="3"/><Connect FromSheet="${id}" FromCell="BeginX" FromPart="9" ToSheet="1" ToCell="PinX" ToPart="3"/>`;
+		const bytes = await fixture({
+			masters: [
+				{ id: '2', shapes: shape('5', flat, 'Type="Shape"') },
+				{ id: '4', shapes: shape('5', DYNAMIC(), 'Type="Shape"') },
+			],
+			pages: [
+				{
+					id: '0',
+					// Visio saves the records of the last connector first.
+					contents: `<Shapes>${box('1', 2, 6)}${box('2', 6, 6)}${again('3')}${again('4')}${again('5')}</Shapes><Connects>${['5', '4', '3'].map(glued).join('')}</Connects>`,
+				},
+			],
+		});
+		const model = (await parseVsdx(await edited(bytes, move('2', 7, 6)))).pages[0]!;
+		const levels = ['3', '4', '5'].map((id) => {
+			const item = model.shapes.find((candidate) => candidate.id === id)!;
+			return connectorRoutePoints(item)!.map(({ x, y }) => [x, y]);
+		});
+		// "points, level" in connector-lanes-native.json: straight, over the top, under the bottom.
+		expect(levels).toEqual([
+			[
+				[2.5, 6],
+				[6.5, 6],
+			],
+			[
+				[2, 6.375],
+				[2, 6.5625],
+				[7, 6.5625],
+				[7, 6.375],
+			],
+			[
+				[2, 5.625],
+				[2, 5.4375],
+				[7, 5.4375],
+				[7, 5.625],
+			],
+		]);
+	});
+
 	it('previews floating glue across the shared height of shapes without connection points', async () => {
 		const model = (await parseVsdx(await source())).pages[0]!;
 		for (const item of model.shapes) delete item.connectionPoints;
@@ -364,6 +412,54 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		expect(preview!.points.map(({ x, y }) => [x, model.height - y])).toEqual([
 			[2.5, 6.125],
 			[5.5, 6.125],
+		]);
+	});
+
+	it('drops a connector around the placeable shapes in its way', async () => {
+		// "free: corner, second leg of both" and "free: level, two boxes" in connector-lanes-native.json.
+		const obstacle = (id: string, x: number, y: number) =>
+			shape(
+				id,
+				c('PinX', x) +
+					c('PinY', y) +
+					c('Width', 2) +
+					c('Height', 2) +
+					c('LocPinX', 1, 'Inh') +
+					c('LocPinY', 1, 'Inh') +
+					c('ObjType', 1),
+				'Type="Shape" Master="2"',
+			);
+		const drop = async (shapes: string, begin: object, end: object) => {
+			const bytes = await edited(await source({ page: shapes, connector: '', connects: '' }), {
+				type: 'insert-master-instance',
+				pageId: '0',
+				shapeId: '8',
+				masterId: '4',
+				x: 7,
+				y: 5,
+				begin,
+				end,
+			} as VisioEdit);
+			const item = (await parseVsdx(bytes)).pages[0]!.shapes.find(({ id }) => id === '8')!;
+			return connectorRoutePoints(item)!.map((at) => [+at.x.toFixed(4), +at.y.toFixed(4)]);
+		};
+		expect(
+			await drop(obstacle('1', 7, 9) + obstacle('2', 12, 6), { x: 2, y: 2 }, { x: 12, y: 9 }),
+		).toEqual([
+			[2, 2],
+			[2, 7.8125],
+			[11.8125, 7.8125],
+			[11.8125, 9],
+			[12, 9],
+		]);
+		expect(
+			await drop(obstacle('1', 6, 5) + obstacle('2', 10, 5), { x: 2, y: 5 }, { x: 14, y: 5 }),
+		).toEqual([
+			[2, 5],
+			[4.8125, 5],
+			[4.8125, 6.1875],
+			[14, 6.1875],
+			[14, 5],
 		]);
 	});
 

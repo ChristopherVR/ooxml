@@ -2,9 +2,11 @@ import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { unquotedVisioFormula } from './formula-source';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
-import { visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
+import { visioWalkPath, visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
+import { visioStraightWay, visioWalkWays, visioWayAround } from './connector-route-ways';
+import type { VisioSpacedConnector } from './connector-spacing';
 import type { VisioGlueBox } from './edit-connector-glue';
-import { dynamicSites } from './edit-connector-layout';
+import { dynamicSites, type ConnectorSite } from './edit-connector-layout';
 import { effectiveCells, effectiveNumber } from './edit-stencil-connector';
 import { writeStencilConnector } from './edit-stencil-connector-write';
 import { fail } from './package-common';
@@ -41,9 +43,22 @@ export function walkShape(
 			center,
 			corners: [at(0, 0), at(box.width, 0), at(box.width, box.height), at(0, box.height)],
 			...(floating ? { floating } : {}),
-			...(drawnEnd ? { drawnEnd: (from) => drawnEnd(from, center, bounds) } : {}),
+			...(drawnEnd
+				? { drawnEnd: (from, through = center) => drawnEnd(from, through, bounds) }
+				: {}),
 		},
 	};
+}
+
+/** An end glued to a connection point; one on a side of its shape leaves the shape there. */
+export function walkPoint(site: ConnectorSite): VisioWalkEnd {
+	const { point, normal, box } = site;
+	const onSide =
+		normal &&
+		box &&
+		((Math.abs(normal.y) < 1e-9 && same(point.x, normal.x > 0 ? box.maxX : box.minX)) ||
+			(Math.abs(normal.x) < 1e-9 && same(point.y, normal.y > 0 ? box.maxY : box.minY)));
+	return { point, ...(onSide ? { leaves: normal } : {}) };
 }
 
 /** The path of a stencil connector between its ends, or undefined to use the general router. */
@@ -52,8 +67,33 @@ export function stencilConnectorPath(
 	end: VisioWalkEnd,
 	route: VisioConnectorRoute,
 	obstacles: readonly VisioRouteBox[],
+	/** The routing style in effect: the connector's own, or the page's. */
+	style = 0,
 ): VisioRoutePoint[] | undefined {
-	return visioWalkRoute(begin, end, route, obstacles);
+	return (
+		(route === 'right-angle' ? visioStraightWay(style, begin, end) : undefined) ??
+		visioWalkRoute(begin, end, route, obstacles) ??
+		(route === 'right-angle' ? visioWayAround(begin, end, obstacles) : undefined)
+	);
+}
+
+/**
+ * What {@link spaceVisioRoute} needs to know of the two ends. Two whole shapes, one of them with
+ * connection points, can also be joined over their other sides.
+ */
+export function spacedEnds(
+	begin: VisioWalkEnd,
+	end: VisioWalkEnd,
+	walked: boolean,
+): Pick<VisioSpacedConnector, 'begin' | 'end' | 'walked' | 'across' | 'others'> {
+	const path = walked && begin.shape && end.shape ? visioWalkPath(begin, end) : undefined;
+	return {
+		begin,
+		end,
+		walked,
+		...(path?.length === 2 ? { across: path[0]!.y === path[1]!.y ? 'y' : 'x' } : {}),
+		...(path && path.length !== 3 ? { others: visioWalkWays(begin, end, path) } : {}),
+	};
 }
 
 /** Other shapes that compute cells from this connector are not recalculated here. */

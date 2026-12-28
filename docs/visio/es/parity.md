@@ -370,22 +370,23 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
 
 ## Separación de conectores paralelos {#parallel-connector-spacing}
 
-Configurar página > Layout and Routing guarda Separate (LineAdjustFrom) y las separaciones de línea horizontal y
-vertical (LineToLineX y LineToLineY, en pulgadas del dibujo). El siguiente dibujo o
-reenrutado las usa. Seleccione **All lines** para separar los conectores que comparten la misma forma.
-El valor predeterminado en ángulo recto separa las líneas no relacionadas.
+Configurar página > Layout and Routing guarda Separate (LineAdjustFrom) y las
+separaciones de línea horizontal y vertical (LineToLineX y LineToLineY, en pulgadas del dibujo). El
+siguiente dibujo o reenrutado las usa. También se leen Overlap (LineAdjustTo), el estilo de
+enrutado, la avenida y el bloque que Visio guardó para la página; el cuadro no los ofrece.
 
-El pegado a una forma completa puede deslizarse por un lado alineado con la página sin cruzar una esquina ni
-un obstáculo. Un tramo único necesita espacio en ambos extremos. Cada tramo de un codo puede moverse de forma
-independiente. Los extremos libres, el pegado fijo, las formas giradas y los destinos con puntos de conexión explícitos se quedan donde están.
-El enrutador prueba hasta seis separaciones en cualquier dirección y deja un tramo en su sitio si
-no hay espacio. No redistribuye las líneas existentes al insertar. Esto aproxima la colocación de
-Visio. Otros valores predeterminados de enrutado y LineAdjustTo siguen abiertos.
+Los conectores en ángulo recto de una plantilla quedan entonces donde los pone Visio 16. El pegado a una
+forma completa se desliza por los lados enfrentados, también en una forma girada. Una segunda línea a los
+mismos puntos de conexión pasa por otro lado. Los codos que coincidirían reciben carriles propios, y una
+línea con extremos libres rodea las formas colocables de su camino. Las líneas que ya están se quedan,
+mientras que Visio mueve algunas; las demás partes abiertas están en la
+[lista](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar tres líneas
-paralelas, compara las vistas previas de arrastre con los resultados del movimiento y cubre codos, líneas verticales y las cuatro
-políticas. `viewer-page-setup.test.ts` comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing
-guarda y vuelve a abrir los ajustes.
+`connector-lanes.test.ts` reproduce 298 de 300 dibujos grabados en Visio 16.
+`edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar líneas paralelas y
+compara las vistas previas de arrastre con los resultados del movimiento. `viewer-page-setup.test.ts`
+comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing guarda y vuelve a abrir los
+ajustes.
 
 ## Pegado a través de grupos y miembros de plantilla, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 

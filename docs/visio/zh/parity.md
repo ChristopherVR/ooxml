@@ -354,20 +354,17 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
 ## 平行连接线间距 {#parallel-connector-spacing}
 
 “页面设置”>Layout and Routing 保存 Separate（LineAdjustFrom）以及水平和
-垂直的线间距（LineToLineX 和 LineToLineY，以图纸英寸计）。下一次绘制或
-重新路由会使用它们。选择 **All lines** 可分开共享同一形状的连接线。
-直角默认值会分开不相关的线。
+垂直的线间距（LineToLineX 和 LineToLineY，以图纸英寸计）。下一次绘制或重新路由会使用它们，
+还会读取 Visio 为页面保存的 Overlap（LineAdjustTo）、路由样式、通道大小和块大小；对话框不提供这些设置。
 
-整形状粘合可以沿与页面对齐的一侧滑动，而不越过拐角或
-障碍物。单段走线需要两端都有空间。折线的每一段可以独立移动。
-自由端、固定粘合、旋转的形状以及带有显式连接点的目标保持不动。
-路由器在每个方向上最多尝试六种间距，如果没有空间，则让走线留在原处。
-插入时它不会重新分布现有的线。这近似于 Visio 的放置方式。其他路由默认值和 LineAdjustTo 仍未完成。
+模具中的直角连接线随后位于 Visio 16 放置它们的位置。整形状粘合沿相对的两侧滑动，旋转的形状也是如此。
+连到相同连接点的第二条线会绕过另一侧。会重叠的折弯各有自己的通道，
+两端自由的线会绕过路径上可放置的形状。已有的线保持不动，而 Visio 会移动其中一些；其余未完成的部分见
+[清单](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)。
 
-`edit-connector-spacing.test.ts` 在绘制三条平行线后检查保存的路径和粘合，
-将拖动预览与移动结果进行比较，并涵盖折线、垂直线和全部四种
-策略。`viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器
-测试会保存并重新打开这些设置。
+`connector-lanes.test.ts` 重放在 Visio 16 中记录的 300 个绘图中的 298 个。
+`edit-connector-spacing.test.ts` 在绘制平行线后检查保存的路径和粘合，并将拖动预览与移动结果进行比较。
+`viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器测试会保存并重新打开这些设置。
 
 ## 通过组和模具成员粘合，2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 

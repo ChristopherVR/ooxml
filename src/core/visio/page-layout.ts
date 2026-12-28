@@ -25,6 +25,15 @@ export interface VisioPageLayout {
 	lineToLineY?: number;
 	/** Separate unrelated connectors (0), all (1), none (2), or use the routing style (3). */
 	lineAdjustFrom?: number;
+	/** Lay unrelated connectors (0), all (1), none (2) or related ones (3) on each other. */
+	lineAdjustTo?: number;
+	/** How connectors run that name no style of their own (native ShapeSheet enum); 0 right angle. */
+	routeStyle?: number;
+	/** Routing distances in drawing inches: between shapes, and the size a block of them takes. */
+	avenueSizeX?: number;
+	avenueSizeY?: number;
+	blockSizeX?: number;
+	blockSizeY?: number;
 	gridDensityX: number;
 	gridDensityY: number;
 	/** Minimum spacing; 0 lets the density choose. With density 0 (Fixed) it is the spacing. */
@@ -72,6 +81,12 @@ const NAMES: Readonly<Record<keyof VisioPageLayout, string>> = {
 	lineToLineX: 'LineToLineX',
 	lineToLineY: 'LineToLineY',
 	lineAdjustFrom: 'LineAdjustFrom',
+	lineAdjustTo: 'LineAdjustTo',
+	routeStyle: 'RouteStyle',
+	avenueSizeX: 'AvenueSizeX',
+	avenueSizeY: 'AvenueSizeY',
+	blockSizeX: 'BlockSizeX',
+	blockSizeY: 'BlockSizeY',
 	gridDensityX: 'XGridDensity',
 	gridDensityY: 'YGridDensity',
 	gridSpacingX: 'XGridSpacing',

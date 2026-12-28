@@ -571,6 +571,8 @@ export interface VisioShape {
 	lineEnds?: { begin: VisioLocalPoint; end: VisioLocalPoint };
 	/** A dynamic connector's route from its ShapeRouteStyle and ConLineRouteExt caches. */
 	connectorRoute?: 'right-angle' | 'straight' | 'curved';
+	/** A connector's own ShapeRouteStyle when it names one; without it the page's style applies. */
+	connectorStyle?: number;
 	/** Connector override: 0 page default, 1 arc, 2 gap, 3 square, 4-9 polygon. */
 	lineJumpStyle?: number;
 	/** Connector jump policy: 0 page, 1 never, 2 always, 3 other connector, 4 neither. */

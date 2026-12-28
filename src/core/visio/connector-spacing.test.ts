@@ -5,6 +5,9 @@ import {
 	visioConnectorSpacing,
 	type VisioSpacedRoute,
 } from './connector-spacing';
+import { VISIO_LANE_LIMIT, visioLanes } from './connector-lanes';
+import type { VisioRouteBox } from './connector-route';
+import { walkShape } from './edit-stencil-connector-layout';
 
 const p = (x: number, y: number) => ({ x, y });
 /** A Z route from (0, 0) to (4, 2) whose middle run is vertical at x = 2. */
@@ -16,19 +19,23 @@ const other = (points: { x: number; y: number }[], ...targets: string[]): VisioS
 const defaults = VISIO_CONNECTOR_SPACING_DEFAULTS;
 
 describe('parallel connector spacing', () => {
-	it('reads LineAdjustFrom as Page Setup > Layout and Routing names it', () => {
+	it('reads the cells of Page Setup > Layout and Routing', () => {
 		expect(visioConnectorSpacing(undefined)).toEqual(defaults);
-		expect(visioConnectorSpacing(0).separate).toBe('unrelated');
-		expect(visioConnectorSpacing(1).separate).toBe('all');
-		expect(visioConnectorSpacing(2).separate).toBe('none');
-		expect(visioConnectorSpacing(3).separate).toBe('unrelated');
-		expect(visioConnectorSpacing(0, 0.25, -1)).toMatchObject({ lineToLineX: 0.25, lineToLineY: 0 });
+		expect(visioConnectorSpacing({ lineAdjustFrom: 2, lineAdjustTo: 1 })).toMatchObject({
+			separate: 2,
+			overlap: 1,
+		});
+		expect(visioConnectorSpacing({ lineToLineX: 0.25, lineToLineY: -1 }, 2)).toMatchObject({
+			lineToLineX: 0.5,
+			lineToLineY: 0,
+			avenueSizeX: 0.75,
+		});
 	});
 
 	it('moves an interior run that lies on an unrelated connector by one line spacing', () => {
 		const spaced = spaceVisioRoute(
 			zed,
-			new Set(['A', 'B']),
+			{ targets: new Set(['A', 'B']) },
 			[other([p(2, -1), p(2, 3)], 'C', 'D')],
 			defaults,
 		);
@@ -36,7 +43,12 @@ describe('parallel connector spacing', () => {
 	});
 
 	it('keeps the ends where they are glued', () => {
-		const spaced = spaceVisioRoute(zed, new Set(), [other([p(2, -1), p(2, 3)])], defaults);
+		const spaced = spaceVisioRoute(
+			zed,
+			{ targets: new Set() },
+			[other([p(2, -1), p(2, 3)])],
+			defaults,
+		);
 		expect(spaced[0]).toEqual(zed[0]);
 		expect(spaced.at(-1)).toEqual(zed.at(-1));
 	});
@@ -44,7 +56,7 @@ describe('parallel connector spacing', () => {
 	it('steps further out while the nearer place is also taken', () => {
 		const spaced = spaceVisioRoute(
 			zed,
-			new Set(),
+			{ targets: new Set() },
 			[other([p(2, -1), p(2, 3)]), other([p(2.125, -1), p(2.125, 3)])],
 			defaults,
 		);
@@ -54,16 +66,35 @@ describe('parallel connector spacing', () => {
 
 	it('lets related connectors (sharing a glued shape) overlap unless all lines are separated', () => {
 		const shared = [other([p(2, -1), p(2, 3)], 'A')];
-		expect(spaceVisioRoute(zed, new Set(['A', 'B']), shared, defaults)).toEqual(zed);
-		expect(spaceVisioRoute(zed, new Set(['A', 'B']), shared, visioConnectorSpacing(1))[1]).toEqual(
-			p(2.125, 0),
-		);
+		expect(spaceVisioRoute(zed, { targets: new Set(['A', 'B']) }, shared, defaults)).toEqual(zed);
+		expect(
+			spaceVisioRoute(
+				zed,
+				{ targets: new Set(['A', 'B']) },
+				shared,
+				visioConnectorSpacing({ lineAdjustFrom: 1 }),
+			)[1],
+		).toEqual(p(2.125, 0));
 	});
 
 	it('does nothing when the page separates no lines or the spacing is zero', () => {
 		const blocker = [other([p(2, -1), p(2, 3)])];
-		expect(spaceVisioRoute(zed, new Set(), blocker, visioConnectorSpacing(2))).toEqual(zed);
-		expect(spaceVisioRoute(zed, new Set(), blocker, visioConnectorSpacing(0, 0, 0))).toEqual(zed);
+		expect(
+			spaceVisioRoute(
+				zed,
+				{ targets: new Set() },
+				blocker,
+				visioConnectorSpacing({ lineAdjustFrom: 2 }),
+			),
+		).toEqual(zed);
+		expect(
+			spaceVisioRoute(
+				zed,
+				{ targets: new Set() },
+				blocker,
+				visioConnectorSpacing({ lineToLineX: 0, lineToLineY: 0 }),
+			),
+		).toEqual(zed);
 	});
 
 	it('leaves runs that only touch, cross or are parallel at a distance', () => {
@@ -71,59 +102,115 @@ describe('parallel connector spacing', () => {
 		const crossing = [other([p(1, 1), p(3, 1)])];
 		const apart = [other([p(2.5, -1), p(2.5, 3)])];
 		for (const others of [touching, crossing, apart])
-			expect(spaceVisioRoute(zed, new Set(), others, defaults)).toEqual(zed);
+			expect(spaceVisioRoute(zed, { targets: new Set() }, others, defaults)).toEqual(zed);
 	});
 
 	it('never moves a run so far that a neighbouring run turns back into its shape', () => {
 		// The first run is 0.1 long, so the middle run may only move right.
 		const short = [p(0, 0), p(0.1, 0), p(0.1, 2), p(4, 2)];
-		const spaced = spaceVisioRoute(short, new Set(), [other([p(0.1, -1), p(0.1, 3)])], defaults);
+		const spaced = spaceVisioRoute(
+			short,
+			{ targets: new Set() },
+			[other([p(0.1, -1), p(0.1, 3)])],
+			defaults,
+		);
 		expect(spaced[1]).toEqual(p(0.225, 0));
 	});
 
 	it('does not move a run into an obstacle', () => {
-		const spaced = spaceVisioRoute(zed, new Set(), [other([p(2, -1), p(2, 3)])], defaults, [
-			{ minX: 2.05, minY: 0.5, maxX: 2.2, maxY: 1.5 },
-		]);
+		const spaced = spaceVisioRoute(
+			zed,
+			{ targets: new Set() },
+			[other([p(2, -1), p(2, 3)])],
+			defaults,
+			[{ minX: 2.05, minY: 0.5, maxX: 2.2, maxY: 1.5 }],
+		);
 		expect(spaced[1]).toEqual(p(1.875, 0));
 	});
 
 	it('keeps one- and two-run routes fixed without a sliding end', () => {
 		const straight = [p(0, 0), p(4, 0)];
 		const ell = [p(0, 0), p(2, 0), p(2, 2)];
-		expect(spaceVisioRoute(straight, new Set(), [other([p(-1, 0), p(5, 0)])], defaults)).toEqual(
-			straight,
-		);
-		expect(spaceVisioRoute(ell, new Set(), [other([p(-1, 0), p(5, 0)])], defaults)).toEqual(ell);
+		expect(
+			spaceVisioRoute(straight, { targets: new Set() }, [other([p(-1, 0), p(5, 0)])], defaults),
+		).toEqual(straight);
+		expect(
+			spaceVisioRoute(ell, { targets: new Set() }, [other([p(-1, 0), p(5, 0)])], defaults),
+		).toEqual(ell);
 	});
 
-	it('slides a single run only when both sides have room and the path is clear', () => {
+	const side = (x: number, y: number, size = 1) =>
+		walkShape({ width: size, height: size, transform: [1, 0, 0, 1, x, y] }, true);
+
+	it('spreads a single run only when both ends lie on sides that let them', () => {
 		const straight = [p(0, 0), p(4, 0)];
 		const others = [other([p(1, 0), p(3, 0)])];
-		const begin = { minX: -1, maxX: 0, minY: -0.5, maxY: 0.5 };
-		const end = { minX: 4, maxX: 5, minY: -0.5, maxY: 0.5 };
-		const obstacle = { minX: 2, maxX: 3, minY: 0.1, maxY: 0.2 };
-		const spread = spaceVisioRoute(straight, new Set(), others, defaults, [obstacle], {
-			begin,
-			end,
-		});
-		expect(spread).toEqual([p(0, -0.125), p(4, -0.125)]);
-		for (const sliding of [
-			{ begin },
-			{ end },
-			{ begin, end: { ...end, minY: -0.125, maxY: 0.125 } },
-			{ begin: { ...begin, minX: 0, maxX: 1 }, end },
-		])
-			expect(spaceVisioRoute(straight, new Set(), others, defaults, [], sliding)).toEqual(straight);
+		const begin = side(-1, -0.5),
+			end = side(4, -0.5);
+		const spread = (ends: object, obstacles: VisioRouteBox[] = []) =>
+			spaceVisioRoute(straight, { targets: new Set(), ...ends }, others, defaults, obstacles);
+		expect(spread({ begin, end })).toEqual([p(0, -0.28125), p(4, -0.28125)]);
+		expect(spread({ begin })).toEqual(straight);
+		expect(spread({ end })).toEqual(straight);
+		// The lower part of the side is covered, so the line lies in the middle of the free part.
+		expect(spread({ begin, end }, [{ minX: 2, maxX: 3, minY: -1, maxY: 0.1 }])).toEqual([
+			p(0, 0.3),
+			p(4, 0.3),
+		]);
 	});
 
 	it('moves only the floating leg of an elbow when the far end is fixed', () => {
 		const elbow = [p(0, 0), p(2, 0), p(2, 2)];
-		const begin = { minX: -1, maxX: 0, minY: -0.5, maxY: 0.5 };
-		expect(spaceVisioRoute(elbow, new Set(), [other(elbow)], defaults, [], { begin })).toEqual([
-			p(0, 0.125),
-			p(2, 0.125),
-			p(2, 2),
-		]);
+		expect(
+			spaceVisioRoute(
+				elbow,
+				{ targets: new Set(), begin: side(-1, -0.5), end: { point: p(2, 2) } },
+				[other(elbow)],
+				defaults,
+			),
+		).toEqual([p(0, 0.25), p(2, 0.25), p(2, 2)]);
+	});
+
+	it('looks at a bounded number of places whatever the page and its connectors say', () => {
+		const layouts = [
+			{ lineToLineX: 1e-9, lineToLineY: 1e-9, avenueSizeX: 1e4, blockSizeX: 1e6 },
+			{ lineToLineX: 1e6, lineToLineY: 1e6, avenueSizeX: 1e-9 },
+			{ lineToLineX: 0, lineToLineY: 0, avenueSizeX: 0, blockSizeX: 0 },
+		];
+		for (const layout of layouts)
+			for (const routeStyle of [0, 5, 17, 22, 99]) {
+				const page = visioConnectorSpacing({ ...layout, routeStyle, lineAdjustFrom: 1 });
+				for (const increasing of [true, false])
+					for (const rising of [true, false]) {
+						const lanes = visioLanes(
+							'flow',
+							{
+								line: page.lineToLineX,
+								avenue: page.avenueSizeX,
+								block: page.blockSizeX,
+								across: 1e6,
+								increasing,
+								rising,
+							},
+							1e6,
+						);
+						expect(lanes.length).toBeLessThanOrEqual(VISIO_LANE_LIMIT + 2);
+					}
+			}
+		const many = Array.from({ length: 5000 }, () => other([p(0, 0), p(4, 0)]));
+		const start = performance.now();
+		spaceVisioRoute(
+			[p(0, 0), p(4, 0)],
+			{ targets: new Set(), begin: side(-1, -0.5), end: side(4, -0.5) },
+			many,
+			defaults,
+			Array.from({ length: 5000 }, (_, index) => ({
+				minX: 1,
+				maxX: 2,
+				minY: index / 1e4 - 0.5,
+				maxY: index / 1e4 - 0.49995,
+			})),
+		);
+		expect(performance.now() - start).toBeLessThan(5000);
 	});
 });

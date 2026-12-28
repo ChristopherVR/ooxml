@@ -15,7 +15,6 @@ import {
 	layoutConnectorShape,
 	prefix,
 	routeVertices,
-	slidingEnds,
 	setRouteCells,
 	type ConnectorSite,
 	type End,
@@ -39,7 +38,7 @@ import { settleDrawnLine } from './edit-line-settle';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { connectorObstacles } from './edit-connector-obstacles';
 import { drawnEnd } from './edit-connector-outline';
-import { spaceConnectorRoute } from './edit-connector-spacing';
+import { layOutInOrder, routingStyle, spaceConnectorRoute } from './edit-connector-spacing';
 import {
 	effectiveCells,
 	isStencilConnector,
@@ -51,6 +50,8 @@ import { isStencilLine, layoutStencilLine, proveAnyStencilConnector } from './ed
 import {
 	layoutStencilConnector,
 	stencilConnectorPath,
+	spacedEnds,
+	walkPoint,
 	walkShape,
 } from './edit-stencil-connector-layout';
 
@@ -175,7 +176,7 @@ export function rerouteConnector(
 	}
 	const walk = (end: End) => {
 		const target = glue.ends[end];
-		if (!target || target.point !== undefined) return { point: sites(end)[0]!.point };
+		if (!target || target.point !== undefined) return walkPoint(sites(end)[0]!);
 		const box = glueBox(root, target);
 		return walkShape(box, !hasConnectionPoints(root, target.target), (...line) =>
 			drawnEnd(root, glueShape(root, target.target), box.transform, line),
@@ -210,12 +211,29 @@ export function rerouteConnector(
 					]),
 				))
 			: [];
-	// Visio spaces a right-angle route apart from the unrelated connectors it would run on.
+	// Visio's own side choice first; the general router when none of its ways is free.
+	const walked =
+		stencil && !org && !path
+			? stencilConnectorPath(
+					walk('begin'),
+					walk('end'),
+					route,
+					obstacles,
+					routingStyle(root, shape),
+				)
+			: undefined;
+	// Visio spaces a right-angle route apart from the connectors it would run on.
 	const space = (vertices: VisioRoutePoint[]) => {
 		if (path) return path.map(inParent);
 		const spaced =
 			route === 'right-angle'
-				? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
+				? spaceConnectorRoute(
+						root,
+						glue,
+						vertices,
+						obstacles,
+						org ? {} : spacedEnds(walk('begin'), walk('end'), !!walked),
+					)
 				: vertices;
 		// Glue and obstacle routing use page axes. A grouped connector stores all of its
 		// coordinates, including the bend, in its immediate parent's frame. One that was just
@@ -228,17 +246,25 @@ export function rerouteConnector(
 				pageId,
 				shape,
 				route,
-				// Visio's own side choice first; the general router when that path is blocked.
-				space(
-					(org || path
-						? undefined
-						: stencilConnectorPath(walk('begin'), walk('end'), route, obstacles)) ??
-						routeVertices(route, chosen, obstacles),
-				),
+				space(walked ?? routeVertices(route, chosen, obstacles)),
 				check,
 			)
 		: layoutConnectorShape(roots, pageId, shape, route, chosen, check, obstacles, space);
 	proveConnectorShape(shape, route);
+	return pages;
+}
+
+/** Lay the connectors of an edited shape out again, in order; the pages this changed. */
+export function rerouteConnectors(
+	roots: ReadonlyMap<string, Element>,
+	pageId: string,
+	connectors: readonly ConnectorGlue[],
+	check: () => void,
+): Set<string> {
+	const pages = new Set<string>();
+	layOutInOrder(roots.get(pageId)!, connectors, (connector) => {
+		for (const page of rerouteConnector(roots, pageId, connector, check)) pages.add(page);
+	});
 	return pages;
 }
 

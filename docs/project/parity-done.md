@@ -6529,6 +6529,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       formulas back and scales the picture with the frame in its own resize. A flipped picture with a
       local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
+- [x] **P1** Right-angle connectors of a Visio drawing take the places Visio gives them: lines between the
+      same shapes spread along the facing sides (turned shapes too, at any angle, and on the outline an oval
+      draws) or go over another side when their connection point is taken; bends get lanes by the routing
+      style of the page or connector (all 22), Separate and Overlap (`LineAdjustFrom`, `LineAdjustTo`), line
+      spacing, avenue and block size; a connector with free ends passes the shapes in its way, also when it
+      is dropped. Connectors that move with a shape are placed in page order. Before, two of these settings
+      were not read, ends on turned shapes and connection points stayed on each other, and a level connector
+      of a metric drawing (its box is 0.2 in or 5 mm, not 0.25 in) stopped its shapes from being moved.
+      Evidence: 300 drawings recorded in Visio 16
+      (`scripts/office/visio/record-visio-connector-lanes.ps1`), 298 of them equal within 0.001 in
+      (`src/core/visio/connector-lanes.test.ts`); 34 connectors on 11 pages Visio drew, moved there and here:
+      32 end in the same place, one on an oval takes another of the free places and one differs by 0.001 in.
+      What stays open is in the checklist.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

@@ -370,22 +370,23 @@ et non par rendu. Les chaînes de/es/fr/zh-CN n'ont pas été relues.
 
 ## Espacement des connecteurs parallèles {#parallel-connector-spacing}
 
-Mise en page > Layout and Routing enregistre Separate (LineAdjustFrom) ainsi que les espacements de ligne horizontal et
-vertical (LineToLineX et LineToLineY, en pouces du dessin). Le prochain tracé ou
-rerouteage les utilise. Sélectionnez **All lines** pour séparer les connecteurs qui partagent la même forme.
-La valeur par défaut à angle droit sépare les lignes sans rapport.
+Mise en page > Layout and Routing enregistre Separate (LineAdjustFrom) ainsi que
+les espacements de ligne horizontal et vertical (LineToLineX et LineToLineY, en pouces du dessin). Le
+prochain tracé ou reroutage les utilise. Overlap (LineAdjustTo), le style de routage,
+l'avenue et le bloc enregistrés par Visio pour la page sont lus aussi ; la boîte de dialogue ne les propose pas.
 
-La liaison à une forme entière peut glisser le long d'un côté aligné sur la page sans franchir un coin ni
-un obstacle. Un tronçon unique a besoin de place aux deux extrémités. Chaque segment d'un coude peut se déplacer
-indépendamment. Les extrémités libres, la liaison fixe, les formes pivotées et les cibles avec points de connexion explicites ne bougent pas.
-Le routeur essaie jusqu'à six espacements dans chaque sens et laisse un tronçon en place s'il
-n'y a pas de place. Il ne redistribue pas les lignes existantes lors de l'insertion. Cela approxime le placement de
-Visio. Les autres valeurs par défaut de routage et LineAdjustTo restent ouvertes.
+Les connecteurs à angle droit d'un stencil se placent alors là où Visio 16 les met. La liaison à une forme
+entière glisse le long des côtés en regard, aussi pour une forme pivotée. Une deuxième ligne vers les mêmes
+points de connexion passe par un autre côté. Les coudes qui se superposeraient reçoivent leurs propres
+voies, et une ligne aux extrémités libres contourne les formes plaçables sur son chemin. Les lignes déjà
+présentes restent en place, alors que Visio en déplace certaines ; les autres points ouverts sont dans la
+[liste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` vérifie les chemins et les liaisons enregistrés après le tracé de trois lignes
-parallèles, compare les aperçus de glissement aux résultats du déplacement et couvre les coudes, les lignes verticales et les quatre
-politiques. `viewer-page-setup.test.ts` vérifie l'annulation et le rétablissement. Le test navigateur de Layout and Routing
-enregistre et rouvre les paramètres.
+`connector-lanes.test.ts` rejoue 298 des 300 dessins enregistrés dans Visio 16.
+`edit-connector-spacing.test.ts` vérifie les chemins et les liaisons enregistrés après le tracé de lignes
+parallèles et compare les aperçus de glissement aux résultats du déplacement. `viewer-page-setup.test.ts`
+vérifie l'annulation et le rétablissement. Le test navigateur de Layout and Routing enregistre et rouvre
+les paramètres.
 
 ## Liaison à travers les groupes et les membres de stencil, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 

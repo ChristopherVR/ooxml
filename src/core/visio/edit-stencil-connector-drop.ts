@@ -1,4 +1,7 @@
+import { relevantObstacles } from './connector-route-avoid';
+import { visioWayAround } from './connector-route-ways';
 import { visioWalkPath } from './connector-route-walk';
+import { connectorObstacles } from './edit-connector-obstacles';
 import { cells, setCell } from './edit-geometry-cells';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import { isDynamicConnectorMaster, registerStencilShape } from './edit-stencil-connector';
@@ -22,12 +25,14 @@ const number = (shape: Element, name: string): number => {
  * Fill a new instance of a connector master (Visio's Dynamic connector) dropped on a page, as
  * Visio saves one: the two free ends, the transform that follows them, the one-bend path and the
  * triggers Visio gives an unglued connector (they name the connector's own sheet). The ends are
- * the edit's, or the master's own ends carried to the drop point.
+ * the edit's, or the master's own ends carried to the drop point. The path goes around the
+ * placeable shapes of the page (`free:` in `connector-lanes-native.json`).
  */
 export function dropStencilConnector(
 	shape: Element,
 	master: Element,
 	edit: VisioMasterInstanceEdit,
+	root: Element,
 ): void {
 	const dx = edit.x - number(master, 'PinX'),
 		dy = edit.y - number(master, 'PinY');
@@ -61,11 +66,17 @@ export function dropStencilConnector(
 		return;
 	}
 	registerStencilShape(shape, master);
+	const obstacles = relevantObstacles(
+		begin,
+		end,
+		connectorObstacles(root, new Set([edit.shapeId])),
+	);
 	try {
 		writeStencilConnector(
 			shape,
 			'right-angle',
-			visioWalkPath({ point: begin }, { point: end }) ?? [begin, end],
+			visioWayAround({ point: begin }, { point: end }, obstacles) ??
+				visioWalkPath({ point: begin }, { point: end }) ?? [begin, end],
 		);
 	} catch (error) {
 		if (error instanceof VisioPackageError && error.code === 'UNSUPPORTED_GEOMETRY_EDIT')

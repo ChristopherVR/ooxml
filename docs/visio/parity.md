@@ -777,22 +777,21 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
 
 ## Parallel connector spacing
 
-Page Setup > Layout and Routing stores Separate (LineAdjustFrom) and the horizontal and
-vertical line spacings (LineToLineX and LineToLineY, in drawing inches). The next draw or
-reroute uses them. Select **All lines** to separate connectors sharing the same shape.
-The right-angle default separates unrelated lines.
+Page Setup > Layout and Routing stores Separate (LineAdjustFrom) and the horizontal and vertical
+line spacings (LineToLineX and LineToLineY, in drawing inches). The next draw or reroute uses them. It also
+reads Overlap (LineAdjustTo), the routing style, the avenue size and the block size that Visio saved for the
+page; the dialog does not offer those.
 
-Whole-shape glue can slide along a page-aligned side without crossing a corner or obstacle.
-A single run needs room at both ends. Each leg of an elbow can move independently. Free
-ends, fixed glue, turned shapes and targets with explicit connection points stay put.
-The router tries up to six spacings in either direction and leaves a run in place if
-there is no room. It does not redistribute existing lines on insertion. This approximates
-Visio's placement. Other routing defaults and LineAdjustTo remain open.
+Right-angle connectors of a stencil then lie where Visio 16 puts them. Whole-shape glue slides along the
+facing sides, also of a turned shape. A second line to the same connection points goes over another side.
+Bends that would lie on each other get lanes, and a line with free ends passes the placeable shapes in its
+way. Lines that are there already stay, where Visio moves some of them; the other open parts are in the
+[checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` checks the saved paths and glue after drawing three parallel
-lines, compares drag previews to move results, and covers elbows, vertical lines and all four
-policies. `viewer-page-setup.test.ts` checks undo and redo. The Layout and Routing browser
-test saves and reopens the settings.
+`connector-lanes.test.ts` replays 298 of 300 drawings recorded in Visio 16
+(`record-visio-connector-lanes.ps1`). `edit-connector-spacing.test.ts` checks the saved paths and glue
+after drawing parallel lines and compares drag previews to move results. `viewer-page-setup.test.ts`
+checks undo and redo. The Layout and Routing browser test saves and reopens the settings.
 
 ## Glue through groups and stencil members, 2026-10-31
 

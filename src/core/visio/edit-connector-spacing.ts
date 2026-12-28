@@ -3,8 +3,8 @@ import {
 	spaceVisioRoute,
 	visioConnectorSpacing,
 	type VisioConnectorSpacing,
+	type VisioSpacedConnector,
 	type VisioSpacedRoute,
-	type VisioSlidingEnds,
 } from './connector-spacing';
 import { connectRows, type ConnectorGlue } from './edit-connector';
 import { cells, numeric } from './edit-geometry-cells';
@@ -20,9 +20,9 @@ import { readVisioPageLayout } from './page-layout';
 const policies = new WeakMap<Element, VisioConnectorSpacing>();
 
 /**
- * Read Page Setup > Layout and Routing's Separate and spacing cells (LineAdjustFrom, LineToLineX,
- * LineToLineY) of every page being edited, so connectors routed in this transaction are spaced
- * apart as Visio spaces them. Pages that store none of the cells take Visio's defaults.
+ * Read Page Setup > Layout and Routing's style, Separate, Overlap and spacing cells of every page
+ * being edited, so connectors routed in this transaction are spaced apart as Visio spaces them.
+ * Pages that store none of the cells take Visio's defaults.
  */
 export async function registerConnectorSpacing(
 	pkg: VisioPackage,
@@ -39,11 +39,14 @@ export async function registerConnectorSpacing(
 		if (!root) continue;
 		const sheet = children(page, 'PageSheet')[0];
 		const layout = sheet ? readVisioPageLayout(readCells(sheet)) : undefined;
-		policies.set(
-			root,
-			visioConnectorSpacing(layout?.lineAdjustFrom, layout?.lineToLineX, layout?.lineToLineY),
-		);
+		policies.set(root, visioConnectorSpacing(layout));
 	}
+}
+
+/** A copy of a page keeps the page's spacing policy. */
+export function copyConnectorSpacing(from: Element, to: Element): void {
+	const policy = policies.get(from);
+	if (policy) policies.set(to, policy);
 }
 
 /** A connector's drawn route in page coordinates, or undefined when it is not a plain polyline. */
@@ -79,6 +82,37 @@ function drawnRoute(shape: Element): VisioRoutePoint[] | undefined {
 	return points.length >= 2 ? points : undefined;
 }
 
+/**
+ * Connectors of a page that this edit still lays out again. They are not in the way of the ones
+ * before them: Visio, too, gives the lines of a moved shape their places in order.
+ */
+const waiting = new WeakMap<Element, Set<Element>>();
+/** Lay the `connectors` of a page out one after the other. */
+export function layOutInOrder(
+	root: Element,
+	connectors: readonly ConnectorGlue[],
+	layOut: (connector: ConnectorGlue) => void,
+): void {
+	const shapes = new Set(connectors.map((connector) => connector.shape));
+	// In the order of the page, which is not the one Visio saves the Connect records in.
+	const place = new Map<Element, number>();
+	if (connectors.length > 1)
+		for (const [index, shape] of Array.from(root.getElementsByTagName('Shape')).entries())
+			if (shapes.has(shape)) place.set(shape, index);
+	const ordered = [...connectors].sort(
+		(one, other) => (place.get(one.shape) ?? 0) - (place.get(other.shape) ?? 0),
+	);
+	waiting.set(root, shapes);
+	try {
+		for (const connector of ordered) {
+			shapes.delete(connector.shape);
+			layOut(connector);
+		}
+	} finally {
+		waiting.delete(root);
+	}
+}
+
 /** The other connectors on the page with the shapes they are glued to. */
 function pageRoutes(root: Element, except: Element): VisioSpacedRoute[] {
 	const glued = new Map<string, Set<string>>();
@@ -91,7 +125,7 @@ function pageRoutes(root: Element, except: Element): VisioSpacedRoute[] {
 	}
 	const routes: VisioSpacedRoute[] = [];
 	for (const shape of children(children(root, 'Shapes')[0], 'Shape')) {
-		if (shape === except) continue;
+		if (shape === except || waiting.get(root)?.has(shape)) continue;
 		const local = isStencilConnector(shape) ? effectiveCells(shape) : cells(shape);
 		if (numeric(local.get('ObjType'), 0) !== 2) continue;
 		const points = drawnRoute(shape);
@@ -99,6 +133,12 @@ function pageRoutes(root: Element, except: Element): VisioSpacedRoute[] {
 			routes.push({ points, targets: glued.get(attribute(shape, 'ID') ?? '') ?? new Set() });
 	}
 	return routes;
+}
+
+/** The routing style in effect on a connector: its own, or its page's. */
+export function routingStyle(root: Element, shape: Element): number {
+	const own = isStencilConnector(shape) ? effectiveCells(shape) : cells(shape);
+	return numeric(own.get('ShapeRouteStyle'), 0) || (policies.get(root)?.style ?? 0);
 }
 
 /**
@@ -110,10 +150,10 @@ export function spaceConnectorRoute(
 	glue: ConnectorGlue,
 	vertices: readonly VisioRoutePoint[],
 	obstacles: readonly VisioRouteBox[],
-	sliding: VisioSlidingEnds,
+	connector: Omit<VisioSpacedConnector, 'targets' | 'style'>,
 ): VisioRoutePoint[] {
 	const policy = policies.get(root);
-	if (!policy || policy.separate === 'none') return [...vertices];
+	if (!policy) return [...vertices];
 	const targets = new Set(
 		[glue.ends.begin?.target, glue.ends.end?.target].filter(
 			(target): target is string => target !== undefined,
@@ -121,10 +161,9 @@ export function spaceConnectorRoute(
 	);
 	return spaceVisioRoute(
 		vertices,
-		targets,
+		{ ...connector, targets, style: routingStyle(root, glue.shape) },
 		pageRoutes(root, glue.shape),
 		policy,
 		obstacles,
-		sliding,
 	);
 }

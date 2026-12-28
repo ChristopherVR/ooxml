@@ -1,0 +1,194 @@
+/**
+ * The places Visio gives lines that would lie on each other, as numbers. Recorded from Visio 16
+ * with `scripts/office/visio/record-visio-connector-lanes.ps1` (`connector-lanes-native.json`).
+ * Every list is bounded, whatever the page cells say.
+ */
+
+const EPSILON = 1e-6;
+/** The most places looked at for one run. */
+export const VISIO_LANE_LIMIT = 64;
+/** A page's space between lines is only kept down to about this share of itself on a side. */
+const SIDE_SHARE = 0.55;
+/** Below this distance between two shapes a line turns at a share of the way, not at its lane. */
+const SHORT_GAP = 0.375;
+const SHORT_TURN = 0.3125;
+/** Lines that run beside each other for less than this share of the avenue are parted outwards. */
+const SHORT_RUN = 5 / 6;
+
+/** `x`: between a left and a right side, so the middle run is upright. `y`: between top and bottom. */
+export type VisioLaneAxis = 'x' | 'y';
+
+interface LaneStyle {
+	/** `right-angle` and `flow` part their lines; the simple styles (`middle`, `avenue`) never do. */
+	kind: 'right-angle' | 'flow' | 'middle' | 'avenue';
+	/** The turn is measured from the end of the line, not from its begin. */
+	fromEnd: boolean;
+	/** What Separate lines means when the page leaves it to the style: lines that share a shape too. */
+	related: boolean;
+}
+
+/**
+ * How a routing style (`RouteStyle`, `ShapeRouteStyle`) places the middle run of a line, or
+ * undefined for a style that draws straight lines.
+ * https://learn.microsoft.com/office/client-developer/visio/routestyle-cell-page-layout-section
+ */
+export function visioLaneStyle(style: number, axis: VisioLaneAxis): LaneStyle | undefined {
+	if (style === 0 || style === 1) return { kind: 'right-angle', fromEnd: false, related: true };
+	if (style >= 17 && style <= 20) return { kind: 'middle', fromEnd: false, related: false };
+	if (style === 21 || style === 22)
+		return { kind: 'avenue', fromEnd: axis === 'y', related: false };
+	if (![3, 4, 5, 6, 9, 10, 11, 12, 13].includes(style)) return undefined;
+	return axis === 'x'
+		? {
+				kind: 'flow',
+				fromEnd: style === 4 || style === 11,
+				related: ![4, 6, 11, 13].includes(style),
+			}
+		: {
+				kind: 'flow',
+				fromEnd: style !== 5 && style !== 12,
+				related: ![3, 5, 10, 12].includes(style),
+			};
+}
+
+export interface VisioLaneSettings {
+	/** LineToLine, AvenueSize and BlockSize of the page across the run, in drawing inches. */
+	line: number;
+	avenue: number;
+	block: number;
+	/** The distance between the two sides. */
+	across: number;
+	/** The coordinate grows from the side the lane is measured from. */
+	increasing: boolean;
+	/** Where the run goes along itself: up or right. Only the right-angle style looks at it. */
+	rising: boolean;
+}
+
+/** Where the first line turns, measured from its side. */
+export function visioFirstLane(kind: LaneStyle['kind'], settings: VisioLaneSettings): number {
+	const { across, avenue } = settings;
+	if (kind === 'middle') return across / 2;
+	return across < Math.max(SHORT_GAP, avenue) ? across * SHORT_TURN : avenue / 2;
+}
+
+/**
+ * The distances from its side at which a line may turn, best first. The first place is half an
+ * avenue. The right-angle style then goes towards the side in sixths of an avenue for a line that
+ * runs up or right, and away from it otherwise, or when the lines run beside each other for a short
+ * way only (`shared`). The flowchart, tree and network styles go both ways. When a step is used up,
+ * half of it follows, then a quarter.
+ */
+export function visioLanes(
+	kind: LaneStyle['kind'],
+	settings: VisioLaneSettings,
+	shared: number,
+): number[] {
+	const first = visioFirstLane(kind, settings);
+	const lanes = [first];
+	if (kind === 'middle' || kind === 'avenue' || !(settings.line > 0) || !(first > 0)) return lanes;
+	const short = settings.across < Math.max(SHORT_GAP, settings.avenue);
+	const avenue = short ? 2 * first : settings.avenue;
+	const inwards =
+		kind === 'right-angle' && (short || (settings.rising && shared > SHORT_RUN * avenue));
+	const farthest = inwards ? first : avenue + settings.block / 2;
+	const nearest = kind === 'right-angle' && !inwards ? first : 0;
+	const whole = Math.min(settings.line, avenue / (inwards ? 6 : 3));
+	for (let step = whole; step >= whole / 4; step /= 2) {
+		for (let count = 1; lanes.length < VISIO_LANE_LIMIT; count++) {
+			const steps = settings.increasing ? [count, -count] : [-count, count];
+			let left = false;
+			for (const offset of steps) {
+				const lane = first + offset * step;
+				const room = farthest - lane;
+				if (lane >= Math.max(nearest, step) - EPSILON && room >= -EPSILON) left = true;
+				else continue;
+				// The far edge keeps half a step free, and its own place on the low side of the page.
+				if (
+					!inwards &&
+					(settings.increasing ? room < step / 2 - EPSILON : room <= step / 2 + EPSILON)
+				)
+					continue;
+				if (!lanes.some((known) => Math.abs(known - lane) < EPSILON)) lanes.push(lane);
+			}
+			if (!left) break;
+		}
+	}
+	return lanes;
+}
+
+/** A free stretch of a side, from its low to its high end. */
+export interface VisioLaneBand {
+	low: number;
+	high: number;
+}
+
+/** The parts of a stretch that no box covers, cut by the `boxes` across it. */
+export function visioFreeBands(
+	stretch: VisioLaneBand,
+	boxes: readonly VisioLaneBand[],
+): VisioLaneBand[] {
+	const bands: VisioLaneBand[] = [];
+	let low = stretch.low;
+	for (const box of [...boxes].sort((a, b) => a.low - b.low)) {
+		if (box.high <= low) continue;
+		if (box.low >= stretch.high) break;
+		if (box.low - low > EPSILON) bands.push({ low, high: box.low });
+		low = Math.max(low, box.high);
+	}
+	if (stretch.high - low > EPSILON) bands.push({ low, high: stretch.high });
+	return bands;
+}
+
+/**
+ * Where straight lines between two sides without connection points lie: the middle of the shared
+ * stretch, then halves, quarters and eighths of half the stretch and a line's space. Of several
+ * stretches between shapes, the place with the most room comes first.
+ */
+export function visioSideLanes(
+	stretch: VisioLaneBand,
+	bands: readonly VisioLaneBand[],
+	line: number,
+	upright: boolean,
+): number[] {
+	const middle = (stretch.low + stretch.high) / 2;
+	const found: { at: number; room: number }[] = [];
+	for (const { low, high } of bands) {
+		const centre = (low + high) / 2;
+		const reach = (high - low + line) / 2;
+		found.push({ at: centre, room: reach });
+		// Horizontal lines go down first and upright ones right, in a part of the side inwards first.
+		const inwards =
+			Math.abs(middle - centre) < EPSILON ? (upright ? 1 : -1) : Math.sign(middle - centre);
+		for (let parts = 2; parts <= 16; parts *= 2) {
+			const room = reach / parts;
+			if (room < SIDE_SHARE * line - EPSILON) break;
+			for (let at = 1; at < parts; at += 2) {
+				const sign = ((parts - 1 - at) / 2) % 2 ? -inwards : inwards;
+				for (const offset of [sign * at * room, -sign * at * room])
+					if (centre + offset > low && centre + offset < high)
+						found.push({ at: centre + offset, room });
+			}
+		}
+	}
+	return found
+		.sort((a, b) => b.room - a.room)
+		.slice(0, VISIO_LANE_LIMIT)
+		.map(({ at }) => at);
+}
+
+/**
+ * The shares of half a side at which an end of a line with one bend leaves a shape without
+ * connection points, best first; positive is towards the other shape.
+ */
+export const VISIO_ELBOW_LANES: readonly number[] = [
+	0,
+	1 / 2,
+	-1 / 2,
+	3 / 4,
+	1 / 4,
+	-1 / 4,
+	-3 / 4,
+	...[8, 16].flatMap((parts) =>
+		Array.from({ length: parts }, (_, index) => (parts - 1 - 2 * index) / parts),
+	),
+];

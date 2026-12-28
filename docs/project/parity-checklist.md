@@ -2587,13 +2587,18 @@ installed Visio 16 build is used to check that saved files open without repair.
       stays here (`edit-limits-native.json`), and a selection resize of stencil
       instances is proved by the caller after the fact, not measured against Visio.
 
-- [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
-      explicit connection points, moving existing lines when a new one is routed onto them,
-      LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
-      around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
-      pages name the settings but not the placement, so each part needs a recording in Visio (a
-      shape at a quarter turn already slides like an unturned one). A straight connector ends on the
-      square corner of a rounded shape other than a rectangle, since that corner is not drawn round here.
+- [ ] **P1** Connector spacing remainders. New and rerouted connectors of a stencil take Visio's places
+      (done: 298 recorded cases), but lines that are there already stay: Visio also moves some of them
+      when a line arrives, and the recordings gave no rule for which. Not modelled, each recorded once or
+      twice: shapes with connection points turned by about 0.6 to 1.2 rad, whose lines slide as if there
+      were none; the begin of an elbow for lines 0.6 in apart; which places lines on the side of an oval
+      take first; stacked obstacles 0.2 in apart and an obstacle within the clearance of an end; a free
+      begin with a glued end and shapes on the level legs of both corners; a blocked jog; a very narrow
+      avenue (0.1 in); elbows glued to whole shapes in the flowchart, tree and simple page styles. A level
+      free line with nothing in its way lies straight here and 0.1875 in to the side when automation draws
+      it in Visio. Connectors that are no stencil instance keep the path of the general router before they
+      are spaced. A straight connector ends on the square corner of a rounded shape other than a rectangle,
+      since that corner is not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

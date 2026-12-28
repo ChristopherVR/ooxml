@@ -409,22 +409,23 @@ nicht durchgesehen.
 
 ## Abstand paralleler Verbinder {#parallel-connector-spacing}
 
-Seite einrichten > Layout und Routing speichert Separate (LineAdjustFrom) sowie die horizontalen und
-vertikalen Linienabstände (LineToLineX und LineToLineY, in Zeichnungszoll). Das nächste Zeichnen oder
-Neurouten verwendet sie. Wählen Sie **All lines**, um Verbinder zu trennen, die dasselbe Shape teilen.
-Die rechtwinklige Voreinstellung trennt nicht zusammengehörige Linien.
+Seite einrichten > Layout und Routing speichert Separate (LineAdjustFrom) sowie die
+horizontalen und vertikalen Linienabstände (LineToLineX und LineToLineY, in Zeichnungszoll). Das nächste
+Zeichnen oder Neurouten verwendet sie. Overlap (LineAdjustTo), Routingstil, Gassenbreite und Blockgröße,
+die Visio für die Seite gespeichert hat, werden gelesen; der Dialog bietet sie nicht an.
 
-Eine Klebeverbindung an einem ganzen Shape kann an einer seitenparallelen Seite entlanggleiten, ohne eine Ecke oder
-ein Hindernis zu kreuzen. Ein einzelner Abschnitt braucht an beiden Enden Platz. Jedes Teilstück eines Winkels kann sich
-unabhängig bewegen. Freie Enden, feste Klebeverbindungen, gedrehte Shapes und Ziele mit expliziten Verbindungspunkten bleiben stehen.
-Der Router probiert bis zu sechs Abstände in jede Richtung und lässt einen Abschnitt an Ort und Stelle, wenn
-kein Platz ist. Er verteilt vorhandene Linien beim Einfügen nicht neu. Das nähert die Platzierung von
-Visio an. Andere Routing-Voreinstellungen und LineAdjustTo bleiben offen.
+Rechtwinklige Verbinder einer Schablone liegen dann dort, wo Visio 16 sie hinlegt. Eine Klebeverbindung an
+einem ganzen Shape gleitet an den zugewandten Seiten entlang, auch bei einem gedrehten Shape. Eine zweite
+Linie zu denselben Verbindungspunkten geht über eine andere Seite. Knicke, die aufeinander lägen, bekommen
+eigene Bahnen, und eine Linie mit freien Enden umgeht die platzierbaren Shapes auf ihrem Weg. Schon
+vorhandene Linien bleiben liegen, während Visio einige davon verschiebt; die übrigen offenen Teile stehen in der
+[Checkliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen von drei parallelen
-Linien, vergleicht Ziehvorschauen mit den Verschiebeergebnissen und deckt Winkel, senkrechte Linien und alle vier
-Richtlinien ab. `viewer-page-setup.test.ts` prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing
-speichert die Einstellungen und öffnet sie erneut.
+`connector-lanes.test.ts` spielt 298 von 300 in Visio 16 aufgezeichneten Zeichnungen nach.
+`edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen
+paralleler Linien und vergleicht Ziehvorschauen mit den Verschiebeergebnissen. `viewer-page-setup.test.ts`
+prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing speichert die Einstellungen und
+öffnet sie erneut.
 
 ## Klebeverbindungen durch Gruppen und Schablonenmitglieder, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
