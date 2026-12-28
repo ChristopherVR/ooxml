@@ -1,6 +1,7 @@
 import type {
 	VisioFillGradient,
 	VisioGradientPaint,
+	VisioGradientRegion,
 	VisioRadialGradient,
 	VisioRegionGradient,
 	VisioStyle,
@@ -63,6 +64,7 @@ export function visioSampledStopsKey(paint: VisioGradientPaint): string {
 /**
  * Native raster stroke paint projects through physical bounds including line width: half of it on each
  * side with round line ends, and all of it with flat and extended ones (`line-gradient-ends-native.md`).
+ * Arrowheads widen them on every side, by as far as they reach (`line-gradient-arrows-native.md`).
  */
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
@@ -70,8 +72,12 @@ export function visioStrokeGradient(
 	/** The shape's size, for a gradient that does not say what it spans. */
 	size?: readonly [number, number],
 	lineCap: VisioStyle['lineCap'] = 'round',
+	/** How far the arrowheads reach (`visioArrowReach`). */
+	reach = 0,
 ): VisioFillGradient | undefined {
-	const margin = source?.inside ? 0 : lineCap === 'round' ? lineWidth / 2 : lineWidth;
+	const margin = source?.inside
+		? 0
+		: Math.max(reach, lineCap === 'round' ? lineWidth / 2 : lineWidth);
 	if (source && source.type !== 'linear') return strokeArea(source, margin);
 	let gradient = source;
 	const spanned = gradient?.bounds ?? (size && [0, 0, ...size]);
@@ -115,7 +121,8 @@ function strokeArea(
 	if (!gradient.bounds) return gradient;
 	const [x, y, width, height] = gradient.bounds;
 	const area = [x - margin, y - margin, width + 2 * margin, height + 2 * margin] as const;
-	if (gradient.type === 'regions') return { ...gradient, bounds: area };
+	if (gradient.type === 'regions')
+		return gradient.inside ? mirrored(gradient, gradient.bounds) : { ...gradient, bounds: area };
 	const { bounds: _, inside, ...paint } = gradient;
 	const [cx, cy] = paint.center;
 	const [across, up] = [area[2], area[3]];
@@ -126,13 +133,47 @@ function strokeArea(
 		radius: Math.hypot(Math.max(cx, 1 - cx) * across, Math.max(cy, 1 - cy) * up),
 	};
 	if (!inside) return placed;
-	// Beside a fill gradient the line ends where the gradient does.
 	const { interpolation: _i, ...clipped } = placed;
 	const stops = [...visioRenderedGradientStops(placed)];
+	// Beside a fill gradient the ends of a straight line go back through the colors.
+	if (Math.min(width, height) < 1e-9)
+		return {
+			...clipped,
+			radius: 2 * placed.radius,
+			stops: [
+				...stops.map((stop) => ({ ...stop, offset: stop.offset / 2 })),
+				...stops.reverse().map((stop) => ({ ...stop, offset: 1 - stop.offset / 2 })),
+			],
+		};
+	// Any other line ends where the gradient does.
 	const last = stops.pop()!;
 	const edge = Math.max(stops.at(-1)?.offset ?? 0, Math.min(last.offset, 1 - 1e-4));
 	return {
 		...clipped,
 		stops: [...stops, { ...last, offset: edge }, { ...last, offset: 1, opacity: 0 }],
+	};
+}
+
+/** A rectangular gradient that its mirror images continue on every side: as one tile of two by two. */
+function mirrored(
+	gradient: VisioRegionGradient,
+	[x, y, width, height]: NonNullable<VisioRegionGradient['bounds']>,
+): VisioRegionGradient {
+	const image = (region: VisioGradientRegion, across: boolean, up: boolean) => {
+		const angle = (across ? 180 - region.angle : region.angle) * (up ? -1 : 1);
+		return {
+			...region,
+			angle: ((angle % 360) + 360) % 360,
+			points: region.points.map(
+				([px, py]) => [across ? 1 - px / 2 : px / 2, up ? 1 - py / 2 : py / 2] as const,
+			),
+		};
+	};
+	return {
+		...gradient,
+		bounds: [x, y, 2 * width, 2 * height],
+		regions: gradient.regions.flatMap((region) =>
+			[false, true].flatMap((across) => [false, true].map((up) => image(region, across, up))),
+		),
 	};
 }

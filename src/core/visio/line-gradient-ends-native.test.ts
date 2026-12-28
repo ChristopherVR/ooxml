@@ -23,8 +23,6 @@ it.each(native.cases)('$name spans what it does in Visio', ({ name, points, colo
 		if (name.endsWith('dashed') && x === 1.2 && y === 0.4) return;
 		// The very middle of a round gradient is half a pixel.
 		if (/level.*direction 3/.test(name) && x === 0.6 && y === 0) return;
-		// Beside a fill gradient Visio blends back past the ends of the area.
-		if (/box.*beside/.test(name) && (x! <= 0 || x! >= 1.2)) return;
 		// A line runs along its own x axis, however it lies on the page.
 		const own = name.startsWith('slope')
 			? [Math.hypot(x!, y!), 0]

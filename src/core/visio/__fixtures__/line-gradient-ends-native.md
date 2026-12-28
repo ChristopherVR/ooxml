@@ -8,10 +8,11 @@ each outline.
   same for straight lines, boxes, rounded corners, dashes and compound lines, and for linear, round and rectangular gradients.
 - Beside a fill gradient that is on, the area is the outline alone for every kind of end. A gradient that runs across a
   straight line then has no length, and the line has the color of its first stop.
+- Past that area a linear gradient blends back, as its mirror image, and so does a round one at the ends of a straight
+  line. At the corners of an outline with an area a round one paints nothing (`gradient-kinds-native.md`).
 - A color in a later stop whose transparency is saved nowhere, as when only colors and positions were set, is opaque.
 
-Left: beside a fill gradient Visio blends back past the ends of the area, where ours keeps the last color: up to 35 of 255
-levels in the outer half of the line. Beside a fill gradient that stays upright (`RotateGradientWithShape` 0), Visio's line gradient
+Left: beside a fill gradient that stays upright (`RotateGradientWithShape` 0), Visio's line gradient
 keeps its direction on the page and repeats back and forth from the corner of the page, once in the width (or height) of the
 unturned shape and four times half the line. So it moves over the shape as the shape moves. That was measured for 24 shapes,
 and is not drawn: whether other views start at the same corner is not known.

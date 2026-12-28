@@ -26,6 +26,22 @@ it('places a rectangular gradient over the width of a line, not over the box of 
 	expect(root.querySelector(`path[stroke="url(#${pattern.id})"]`)).not.toBeNull();
 });
 
+it('goes on in mirror images past the outline beside a fill gradient', () => {
+	const { root } = draw('line direction 8 beside a fill, on both sides');
+	const stroke = root.querySelector('path[stroke^="url("]')!.getAttribute('stroke')!.slice(5, -1);
+	const pattern = root.querySelector(`[id="${stroke}"]`)!;
+	const box = amounts(pattern, ['x', 'y', 'width', 'height']);
+	[0, 0, 2, 1.6].forEach((value, side) => expect(box[side]).toBeCloseTo(value, 6));
+	// The first triangle of each quarter leaves the corner in the middle, or that of the tile.
+	const turns = [...pattern.children].map((region) => {
+		const paint = root.querySelector(`[id="${region.getAttribute('fill')!.slice(5, -1)}"]`)!;
+		return Number(/rotate\((-?\d+)/.exec(paint.getAttribute('gradientTransform')!)![1]);
+	});
+	expect(turns.map((turn) => ((turn % 360) + 360) % 360)).toEqual([
+		90, 270, 90, 270, 180, 180, 0, 0,
+	]);
+});
+
 it('keeps an upright one upright in a turned shape', () => {
 	const pattern = draw('upright fill direction 10').root.querySelector('pattern[data-regions]')!;
 	const [a, b] = pattern
@@ -35,13 +51,15 @@ it('keeps an upright one upright in a turned shape', () => {
 	expect((Math.atan2(b!, a!) * 180) / Math.PI).toBeCloseTo(-30, 4);
 });
 
-it.each(['line direction 8', 'upright fill direction 11', 'line direction 10 beside a fill'])(
-	'%s stays a vector in a PDF',
-	async (name) => {
-		const { root, width, height } = draw(name);
-		const regions = await loadSvgRegions(root);
-		expect(regions).toBeDefined();
-		const result = convertSvgPage(root, width, height, new Map(), undefined, undefined, regions);
-		expect([result.fallback, result.degraded]).toEqual([[], []]);
-	},
-);
+it.each([
+	'line direction 8',
+	'upright fill direction 11',
+	'line direction 10 beside a fill',
+	'line direction 9 beside a fill, on both sides',
+])('%s stays a vector in a PDF', async (name) => {
+	const { root, width, height } = draw(name);
+	const regions = await loadSvgRegions(root);
+	expect(regions).toBeDefined();
+	const result = convertSvgPage(root, width, height, new Map(), undefined, undefined, regions);
+	expect([result.fallback, result.degraded]).toEqual([[], []]);
+});

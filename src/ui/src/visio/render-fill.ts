@@ -141,7 +141,7 @@ function gradientPaint(
 	const colors = sampled
 		? [visioSampledStopsKey(paint)]
 		: paint.stops.map((stop) => `${stop.offset},${safeColor(stop.color)},${stop.opacity}`);
-	const dedupKey = [...place, sampled, ...colors].join('|');
+	const dedupKey = [...place, reflects, sampled, ...colors].join('|');
 	const cached = resources.cachedGradient(dedupKey);
 	if (cached) return cached;
 	const gradient = svgElement(paint.type === 'radial' ? 'radialGradient' : 'linearGradient');
@@ -149,6 +149,7 @@ function gradientPaint(
 	if (paint.type === 'radial') {
 		gradient.setAttribute(
 			'gradientUnits',
+	const reflects = paint.type === 'linear' && paint.inside;
 			paint.coordinateSpace === 'local' ? 'userSpaceOnUse' : 'objectBoundingBox',
 		);
 		gradient.setAttribute('cx', String(paint.center[0]));
@@ -190,6 +191,7 @@ function sampledStops(
 	resources: RenderResources,
 ): string {
 	const key = `stops|${visioSampledStopsKey(paint)}`;
+	if (reflects) gradient.setAttribute('spreadMethod', 'reflect');
 	const cached = resources.cachedGradient(key);
 	if (cached) return cached;
 	const list = svgElement('linearGradient');

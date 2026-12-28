@@ -50,6 +50,9 @@ try {
  Add-Case 'line with one stop, filled' {param($shape);Set-Stops $shape 'Line' @('RGB(255,0,0)');Set-Cells $shape $shadow;Set-Cells $shape @{LineGradientEnabled=1}} -points $few
  Add-Case 'line with no stop' {param($shape);Set-Stops $shape 'Line' @();Set-Cells $shape $shadow;Set-Cells $shape @{LineGradientEnabled=1}} -points $few
  Add-Case 'fill with no stop' {param($shape);Set-Stops $shape 'Fill' @();Set-Cells $shape $shadow;Set-Cells $shape @{FillGradientEnabled=1}} -points $few
+ # Beside a fill, from a corner: past the outline as well.
+ $past=@(@(-0.05,0.2),@(-0.05,0.6),@(0.05,0.2),@(0.05,0.6),@(1.05,0.2),@(1.05,0.6),@(0.95,0.2),@(0.3,-0.05),@(0.7,-0.05),@(0.3,0.05),@(0.3,0.85),@(0.7,0.85),@(0.7,0.75),@(-0.03,-0.03),@(1.03,-0.03),@(-0.03,0.83),@(1.03,0.83))
+ foreach($direction in 8,9,11,12){Add-Case "line direction $direction beside a fill, on both sides" {param($shape);Set-Stops $shape 'Line' $blend;Set-Stops $shape 'Fill' $blend;Set-Cells $shape @{LineGradientEnabled=1;LineGradientDir=$direction;FillGradientEnabled=1}} -points $past}
  $file=Join-Path $directory 'gradient-kinds.png';$page.Export($file)
  $image=New-Object Drawing.Bitmap $file
  try{foreach($case in $script:cases){

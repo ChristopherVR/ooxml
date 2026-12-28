@@ -22,7 +22,7 @@ it.each(native.cases.filter(({ name }) => / direction |triangle/.test(name)))(
 		points.forEach((point, index) => {
 			// Beside a fill the gradient ends in the corners, and a rectangular one all along the outline.
 			const edges = [0, 1].filter((axis) => [0, axis ? 0.8 : 1].includes(point[axis]!));
-			if (/beside/.test(name) && edges.length > (/10/.test(name) ? 0 : 1)) return;
+			if (/beside a fill$/.test(name) && edges.length > (/10/.test(name) ? 0 : 1)) return;
 			const drawn = gradientColorAt(gradient!, point);
 			const expected = channels(colors[index]!);
 			for (const channel of [0, 1, 2])

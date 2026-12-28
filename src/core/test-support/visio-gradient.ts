@@ -9,7 +9,9 @@ export const channels = (color: string) =>
 function positionAt(gradient: VisioFillGradient, [x, y]: readonly number[]): number {
 	if (gradient.type === 'linear') {
 		const [dx, dy] = [gradient.end[0] - gradient.start[0], gradient.end[1] - gradient.start[1]];
-		return ((x! - gradient.start[0]) * dx + (y! - gradient.start[1]) * dy) / (dx * dx + dy * dy);
+		const at =
+			((x! - gradient.start[0]) * dx + (y! - gradient.start[1]) * dy) / (dx * dx + dy * dy);
+		return gradient.inside ? 1 - Math.abs((((at % 2) + 2) % 2) - 1) : at;
 	}
 	if (gradient.type === 'radial')
 		return Math.hypot(x! - gradient.center[0], y! - gradient.center[1]) / gradient.radius;

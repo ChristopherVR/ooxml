@@ -81,7 +81,7 @@ export interface VisioGradientPaint {
 	interpolation?: 'sigma-gamma22';
 	/** What a line gradient spans without the line's width, or a turned rectangular one, in inches. */
 	bounds?: readonly [x: number, y: number, width: number, height: number];
-	/** A line gradient that spans the outline alone, not the width of the line around it. */
+	/** A line gradient that spans the outline alone, and goes back through its colors past that. */
 	inside?: boolean;
 }
 export interface VisioLinearGradient extends VisioGradientPaint {

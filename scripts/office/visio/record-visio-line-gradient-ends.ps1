@@ -20,6 +20,7 @@ try {
  foreach($at in @(0,0),@((2*$columns-0.02),(2*$rows-0.02))){$mark=$page.DrawRectangle($at[0],$at[1],$at[0]+0.02,$at[1]+0.02);Set-Cells $mark @{LinePattern=0;FillPattern=1;FillForegnd='RGB(0,0,0)'}}
  $script:cases=@();$script:index=0
  $level=@(@(0.02,0),@(0.3,0),@(0.6,0),@(0.9,0),@(1.18,0),@(0.6,0.12),@(0.6,-0.12),@(0.6,0.06),@(0.6,-0.06))
+ $past=@(@(-0.12,0),@(-0.06,0),@(-0.05,0.08),@(0.06,0),@(0.3,0),@(0.9,0.05),@(1.14,0),@(1.26,0),@(1.32,0),@(1.25,-0.08))
  $around=@(@(0,0),@(0.3,0),@(0.6,0),@(0.9,0),@(1.2,0),@(1.2,0.4),@(1.2,0.8),@(0.6,0.8),@(0,0.8),@(0,0.4),@(0.05,0.4),@(-0.05,0.4),@(0.6,0.75),@(0.6,0.85))
  $upright=@(@(0,0.02),@(0,0.3),@(0,0.6),@(0,0.98),@(0.12,0.5),@(-0.12,0.5))
  $slope=@(@(0.05,0.04),@(0.3,0.2),@(0.6,0.4),@(0.9,0.6),@(1.15,0.76))
@@ -27,6 +28,7 @@ try {
   $x=2*($script:index % $columns)+0.4;$y=2*[Math]::Floor($script:index/$columns)+0.6;$script:index++
   switch($kind){
    'level'{$shape=$page.DrawLine($x,$y,$x+1.2,$y);$points=$level}
+   'past'{$shape=$page.DrawLine($x,$y,$x+1.2,$y);$points=$past}
    'upright'{$shape=$page.DrawLine($x,$y,$x,$y+1);$points=$upright}
    'slope'{$shape=$page.DrawLine($x,$y,$x+1.2,$y+0.8);$points=$slope}
    'box'{$shape=$page.DrawRectangle($x,$y,$x+1.2,$y+0.8);$points=$around}
@@ -53,6 +55,10 @@ try {
  Add-Case 'box' 1 0 '0 deg' '0.2 in' $fill ', beside a fill'
  Add-Case 'level' 1 3 '0 deg' '0.3 in' $fill ', beside a fill'
  Add-Case 'level' 1 10 '0 deg' '0.3 in' $fill ', beside a fill'
+ Add-Case 'past' 0 3 '0 deg' '0.3 in' $fill ', beside a fill'
+ Add-Case 'past' 2 3 '0 deg' '0.3 in' $fill ', beside a fill'
+ Add-Case 'past' 0 1 '0 deg' '0.3 in' $fill ', beside a fill'
+ Add-Case 'past' 0 0 '0 deg' '0.3 in' $fill ', beside a fill'
  $file=Join-Path $directory 'line-gradient-ends.png';$page.Export($file)
  $image=New-Object Drawing.Bitmap $file
  try{foreach($case in $script:cases){
