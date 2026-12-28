@@ -6395,6 +6395,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the Calibri or Carlito supplied to it, and Carlito is requested for them when font downloads are on. 38 font names
       were recorded, and Chromium gives each text the width Visio gives it: `src/ui/src/visio/font-stack.test.ts`,
       `src/ui/src/visio/viewer-google-fonts.test.ts`.
+- [x] **P3** 56 more fonts of Windows and Office (Book Antiqua, Bookman Old Style, Rockwell, Century, Lucida Sans,
+      Segoe Print, Bahnschrift, Ebrima, MingLiU-ExtB and others) have Visio 16's line heights, superscripts and lines at
+      the letters in Visio drawings, where they counted as Calibri: lines that mix them were up to 18% off. Recorded at
+      100 pt with every one within 0.15 pt, and the lines at the letters within 0.15 pt at 72 pt:
+      `scripts/office/visio/make-visio-font-measures.py`, `src/core/visio/font-measures.test.ts`.
 
 ## Review history
 

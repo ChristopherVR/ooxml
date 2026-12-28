@@ -2460,7 +2460,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       emoji or a Thai letter comes from another font, and by 1 to 4% beside a bullet, whose font does
       not count here unless it is larger than the text; Chinese, Japanese and Korean letters count with the font Visio picks, but
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
-      SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
+      SimHei, DengXian, MingLiU, Batang, none of which was at hand to record) counts as one that is not installed; superscript and subscript in
       a font that is installed but not listed have the size and offsets of Calibri; the lines under, over
       and through letters are those of Calibri in a font that is not listed. Where a space
       at the end of a right-to-left line fits only in part, Visio narrows the others by up to 0.6 pt to keep it.

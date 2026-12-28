@@ -39,16 +39,26 @@ DEFAULT = (667, 300, 667, 140)
 # The text fonts of Windows and Office and the free ones that stand in for them. The table is loaded in
 # every worker that opens a drawing, so it has the common ones only.
 FAMILIES = '''
-arial;arial black;arial narrow;caladea;calibri;calibri light;cambria;candara
-carlito;century gothic;comic sans ms;consolas;constantia;corbel;courier new;franklin gothic book
-franklin gothic medium;garamond;georgia;gill sans mt;impact;leelawadee ui;liberation mono
-liberation sans;liberation serif;lucida console;lucida sans unicode;malgun gothic
-malgun gothic semilight;microsoft jhenghei;microsoft jhenghei light;microsoft jhenghei ui
-microsoft sans serif;microsoft yahei;microsoft yahei light;microsoft yahei ui;ms gothic;ms pgothic;ms ui gothic
-nirmala ui;nsimsun;palatino linotype;segoe ui;segoe ui emoji;segoe ui light
-segoe ui semibold;segoe ui semilight;segoe ui symbol;simsun;symbol;tahoma;times new roman
-trebuchet ms;tw cen mt;verdana;wingdings;wingdings 2;wingdings 3;yu gothic;yu gothic light
-yu gothic medium;yu gothic ui
+arial;arial black;arial narrow;arial rounded mt bold;bahnschrift;baskerville old face;bell mt
+bodoni mt;book antiqua;bookman old style;brush script mt;caladea;calibri;calibri light
+californian fb;calisto mt;cambria;candara;carlito;cascadia code;cascadia mono;century
+century gothic;century schoolbook;comic sans ms;consolas;constantia;cooper black
+copperplate gothic bold;copperplate gothic light;corbel;corbel light;courier new;dejavu sans
+dejavu serif;ebrima;franklin gothic book;franklin gothic demi;franklin gothic demi cond
+franklin gothic heavy;franklin gothic medium;franklin gothic medium cond;garamond;georgia
+gill sans mt;gill sans mt condensed;goudy old style;high tower text;impact;leelawadee
+leelawadee ui;liberation mono;liberation sans;liberation sans narrow;liberation serif
+lucida bright;lucida console;lucida fax;lucida sans;lucida sans typewriter;lucida sans unicode
+malgun gothic;malgun gothic semilight;microsoft jhenghei;microsoft jhenghei light
+microsoft jhenghei ui;microsoft jhenghei ui light;microsoft sans serif;microsoft yahei
+microsoft yahei light;microsoft yahei ui;microsoft yahei ui light;mingliu-extb;mingliu_hkscs-extb
+monotype corsiva;ms gothic;ms pgothic;ms reference sans serif;ms ui gothic;nirmala ui;noto sans
+noto serif;nsimsun;palatino linotype;papyrus;perpetua;pmingliu-extb;rockwell;rockwell condensed
+segoe print;segoe script;segoe ui;segoe ui black;segoe ui emoji;segoe ui light;segoe ui semibold
+segoe ui semilight;segoe ui symbol;simsun;simsun-extb;sylfaen;symbol;tahoma;times new roman
+trebuchet ms;tw cen mt;tw cen mt condensed;verdana;wingdings;wingdings 2;wingdings 3;yu gothic
+yu gothic light;yu gothic medium;yu gothic ui;yu gothic ui light;yu gothic ui semibold
+yu gothic ui semilight
 '''
 FAMILIES = set(FAMILIES.strip().replace('\n', ';').split(';'))
 MARGINS = ['LeftMargin', 'RightMargin', 'TopMargin', 'BottomMargin']

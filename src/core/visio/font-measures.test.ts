@@ -30,6 +30,8 @@ it('takes the numbers of the face, or of the family where they are the same', ()
 	expect(share({ fontFamily: 'Arial', bold: true })).toBe(0.776);
 	expect(share({ fontFamily: 'Arial', italic: true })).toBe(0.778);
 	expect(share({ fontFamily: 'Times New Roman', bold: true, italic: true })).toBe(0.758);
+	expect(share({ fontFamily: 'Rockwell' })).toBe(0.757);
+	expect(share({ fontFamily: 'Bookman Old Style', bold: true })).toBe(0.763);
 });
 
 it('leaves a font it does not know as it is', () => {
