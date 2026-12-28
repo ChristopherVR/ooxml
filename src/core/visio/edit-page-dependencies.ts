@@ -1,3 +1,4 @@
+import { isRecalculatedSheetCell } from './edit-sheet-formula';
 import { attribute, children } from './sheet';
 import { editableVisioPageRoots } from './edit-page-roots';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
@@ -9,7 +10,11 @@ import type { VisioPackage } from './package';
 import { visioGlueTriggerTarget, visioPointGlueTarget } from './edit-connector-glue';
 import { textSizeFormula } from './edit-text-size-formula';
 import { recalculateVisioCells } from './edit-recalculate';
-import { createVisioRecalculationContext, resolveVisioPage } from './edit-recalculate-context';
+import {
+	createVisioRecalculationContext,
+	DOCUMENT_PAGE,
+	resolveVisioPage,
+} from './edit-recalculate-context';
 import { editMaxCells } from './memory-budget';
 import { related } from './parts';
 import { pageFormulaContexts } from './edit-page-formulas';
@@ -33,7 +38,9 @@ function readPageCells(
 	pagesPart: string,
 	context: ReturnType<typeof createVisioRecalculationContext>,
 	pagePaths: ReadonlyMap<string, string>,
+	/** The page whose sheet changes, or `DOCUMENT_PAGE` for the sheet of the drawing. */
 	pageId: string,
+	documentPath: string,
 	changed: readonly string[],
 	/** The changed cells themselves: their old formulas go with the edit. */
 	replaced: ReadonlySet<Element>,
@@ -154,16 +161,35 @@ function readPageCells(
 				local = ancestor ? attribute(ancestor as Element, 'ID') : undefined;
 			}
 			for (const ref of references) {
-				if (!keys.has(ref.cell.toLowerCase()) || ref.sheet === 'doc' || ref.shapeId) continue;
-				const target = ref.page === undefined ? local : resolveVisioPage(context, ref.page);
+				if (!keys.has(ref.cell.toLowerCase()) || ref.shapeId) continue;
+				const own = pageId === DOCUMENT_PAGE;
+				if (own) {
+					// The document sheet reads its own cells without a name before them.
+					const inside = path === documentPath && !ref.sheet && ref.page === undefined;
+					if (ref.sheet !== 'doc' && !inside) continue;
+				} else if (ref.sheet === 'doc') continue;
+				const target = own
+					? DOCUMENT_PAGE
+					: ref.page === undefined
+						? local
+						: resolveVisioPage(context, ref.page);
 				if (target !== undefined && target !== pageId) continue;
+				// A named value of a page or of the drawing is recalculated with the shapes.
+				const named =
+					(path === pagesPart || path === documentPath) &&
+					(ref.sheet === undefined || ref.sheet === (own ? 'doc' : 'page')) &&
+					isRecalculatedSheetCell(node, root);
+				if (target && named) {
+					read.add(ref.cell.toLowerCase());
+					continue;
+				}
 				if (
 					!target ||
 					!local ||
 					!paths.has(path) ||
 					node.localName !== 'Cell' ||
 					node.namespaceURI !== root.namespaceURI ||
-					ref.sheet !== 'page'
+					ref.sheet !== (own ? 'doc' : 'page')
 				)
 					fail(
 						'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
@@ -199,6 +225,8 @@ export async function preparePageCellChange(
 			roots.set(path, dirty.get(path) ?? (await pkg.readXml(path)));
 		}
 	const documentPath = (await related(pkg, '', 'document'))!;
+	// The caller writes into its own tree of the drawing, not into a copy.
+	if (pageId === DOCUMENT_PAGE) roots.set(documentPath, dirty.get(documentPath)!);
 	const context = createVisioRecalculationContext(pages, roots.get(documentPath), {
 		pagesPath: pagesPart,
 		documentPath,
@@ -207,12 +235,24 @@ export async function preparePageCellChange(
 	});
 	const names = [...changed, ...fixed];
 	const page = children(pages, 'Page').find((node) => attribute(node, 'ID') === pageId);
+	const sheet =
+		pageId === DOCUMENT_PAGE
+			? children(roots.get(documentPath), 'DocumentSheet')[0]
+			: children(page, 'PageSheet')[0];
 	const replaced = new Set(
-		children(children(page, 'PageSheet')[0], 'Cell').filter((node) =>
-			changed.includes(attribute(node, 'N') ?? ''),
-		),
+		children(sheet, 'Cell').filter((node) => changed.includes(attribute(node, 'N') ?? '')),
 	);
-	const read = readPageCells(roots, pagesPart, context, pagePaths, pageId, names, replaced, check);
+	const read = readPageCells(
+		roots,
+		pagesPart,
+		context,
+		pagePaths,
+		pageId,
+		documentPath,
+		names,
+		replaced,
+		check,
+	);
 	if (fixed.some((name) => read.has(name.toLowerCase())))
 		fail(
 			'EDIT_UNSUPPORTED_DEPENDENCY',
@@ -226,6 +266,7 @@ export async function preparePageCellChange(
 			context,
 			check,
 			follow: false,
+			storedValues: true,
 			pageContext: pageFormulaContexts(pages),
 		});
 		for (const id of affected) dirty.set(pagePaths.get(id)!, contents.get(id)!);

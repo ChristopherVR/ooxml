@@ -12,11 +12,16 @@ import {
 } from '../edit-metadata-commands';
 import { isVisioObjectEdit, snapshotObjectEdit } from '../edit-chart-object-commands';
 import { isVisioGroupEdit, snapshotGroupEdit } from '../edit-group-commands';
-import { isVisioPageSetupEdit, snapshotPageSetupEdit } from '../edit-page-setup-commands';
+import {
+	isVisioDrawingEdit,
+	isVisioPageSetupEdit,
+	snapshotPageSetupEdit,
+} from '../edit-page-setup-commands';
 import { isVisioDiagramPartEdit, snapshotDiagramPartEdit } from '../edit-diagram-parts-commands';
 import { snapshotShapeDataEdit } from '../edit-shape-data-commands';
 import { isVisioControlEdit, snapshotControlEdit } from '../edit-control';
 import { isVisioSheetCellEdit, snapshotSheetCellEdit } from '../edit-sheet-cell';
+import { isVisioShapeRowEdit, snapshotSheetRowEdit } from '../edit-sheet-row-commands';
 import { isVisioShapeDesignEdit, snapshotShapeDesignEdit } from '../edit-shape-design';
 import { isVisioActionEdit, snapshotActionEdit } from '../edit-action';
 import { isVisioDataEdit, snapshotDataEdit } from '../edit-data-commands';
@@ -49,8 +54,8 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 		throw new Error('At most 1000 edits are accepted per operation.');
 	let characters = 0;
 	return edits.map((command): VisioEdit => {
-		// Snap & Glue and Protect Document belong to the drawing, not to a page.
-		if (command?.type === 'set-snap-glue' || command?.type === 'set-document-protection')
+		// Snap & Glue, Protect Document and the document's ShapeSheet belong to no page.
+		if (command && isVisioDrawingEdit(command) && isVisioPageSetupEdit(command))
 			return snapshotPageSetupEdit(command);
 		// Check Diagram's rule sets and issues belong to the drawing.
 		if (command && isVisioValidationEdit(command)) return snapshotValidationEdit(command);
@@ -84,6 +89,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 		if (command.type === 'set-shape-data') return snapshotShapeDataEdit(command);
 		if (isVisioControlEdit(command)) return snapshotControlEdit(command);
 		if (isVisioSheetCellEdit(command)) return snapshotSheetCellEdit(command);
+		if (isVisioShapeRowEdit(command)) return snapshotSheetRowEdit(command);
 		if (isVisioShapeDesignEdit(command)) return snapshotShapeDesignEdit(command);
 		if (isVisioActionEdit(command)) return snapshotActionEdit(command);
 		if (isVisioDataEdit(command)) return snapshotDataEdit(command);

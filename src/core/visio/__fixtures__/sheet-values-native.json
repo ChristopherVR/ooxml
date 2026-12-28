@@ -1,0 +1,483 @@
+{
+	"visio": "16.0",
+	"shapes": [
+		"2",
+		"3"
+	],
+	"edits": [
+		{
+			"sheet": "2",
+			"cell": "User.Next",
+			"formula": "User.Note&\" soon\"",
+			"cells": [
+				"User.Next"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "User.Size",
+			"formula": "IF(Width>2 in,\"big\",\"small\")",
+			"cells": [
+				"User.Size"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "User.Tint",
+			"formula": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))",
+			"cells": [
+				"User.Tint"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "User.Same",
+			"formula": "STRSAME(User.Note,\"done\",TRUE)",
+			"cells": [
+				"User.Same"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "Prop.State",
+			"formula": "UPPER(User.Size)&\": \"&(10/3)",
+			"cells": [
+				"Prop.State"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "Prop.State.Label",
+			"formula": "\"Same \"&User.Same",
+			"cells": [
+				"Prop.State.Label"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "FillForegnd",
+			"formula": "User.Tint",
+			"cells": [
+				"FillForegnd"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "LineColor",
+			"formula": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))",
+			"cells": [
+				"LineColor"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "EventDrop",
+			"formula": "SETF(GetRef(User.Note),7)",
+			"cells": [
+				"EventDrop"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "User",
+			"cells": [
+				"User.Row_6",
+				"User.Row_6.Prompt"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "User",
+			"cells": [
+				"User.Cost"
+			],
+			"name": "Cost"
+		},
+		{
+			"sheet": "2",
+			"section": "Property",
+			"cells": [
+				"Prop.Cost",
+				"Prop.Cost.Type"
+			],
+			"name": "Cost"
+		},
+		{
+			"sheet": "2",
+			"section": "Scratch",
+			"cells": [
+				"Scratch.X1",
+				"Scratch.D1"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "Scratch",
+			"cells": [
+				"Scratch.A2"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "Actions",
+			"cells": [
+				"Actions.Go.Menu",
+				"Actions.Go.Checked"
+			],
+			"name": "Go"
+		},
+		{
+			"sheet": "2",
+			"section": "Hyperlink",
+			"cells": [
+				"Hyperlink.Row_1.Address"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "Controls",
+			"cells": [
+				"Controls.Row_1",
+				"Controls.Row_1.CanGlue"
+			]
+		},
+		{
+			"sheet": "2",
+			"section": "Connections",
+			"cells": [
+				"Connections.X1",
+				"Connections.Y1"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "User.Cost",
+			"formula": "4.5",
+			"cells": [
+				"User.Cost"
+			]
+		},
+		{
+			"sheet": "2",
+			"cell": "Scratch.A2",
+			"formula": "User.Cost*2",
+			"cells": [
+				"Scratch.A2"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "User.Next",
+			"formula": "User.Note&\" soon\"",
+			"cells": [
+				"User.Next"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "User.Size",
+			"formula": "IF(Width>2 in,\"big\",\"small\")",
+			"cells": [
+				"User.Size"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "User.Tint",
+			"formula": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))",
+			"cells": [
+				"User.Tint"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "User.Same",
+			"formula": "STRSAME(User.Note,\"done\",TRUE)",
+			"cells": [
+				"User.Same"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "Prop.State",
+			"formula": "UPPER(User.Size)&\": \"&(10/3)",
+			"cells": [
+				"Prop.State"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "Prop.State.Label",
+			"formula": "\"Same \"&User.Same",
+			"cells": [
+				"Prop.State.Label"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "FillForegnd",
+			"formula": "User.Tint",
+			"cells": [
+				"FillForegnd"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "LineColor",
+			"formula": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))",
+			"cells": [
+				"LineColor"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "EventDrop",
+			"formula": "SETF(GetRef(User.Note),7)",
+			"cells": [
+				"EventDrop"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "User",
+			"cells": [
+				"User.Row_6",
+				"User.Row_6.Prompt"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "User",
+			"cells": [
+				"User.Cost"
+			],
+			"name": "Cost"
+		},
+		{
+			"sheet": "3",
+			"section": "Property",
+			"cells": [
+				"Prop.Cost",
+				"Prop.Cost.Type"
+			],
+			"name": "Cost"
+		},
+		{
+			"sheet": "3",
+			"section": "Scratch",
+			"cells": [
+				"Scratch.X1",
+				"Scratch.D1"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "Scratch",
+			"cells": [
+				"Scratch.A2"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "Actions",
+			"cells": [
+				"Actions.Go.Menu",
+				"Actions.Go.Checked"
+			],
+			"name": "Go"
+		},
+		{
+			"sheet": "3",
+			"section": "Hyperlink",
+			"cells": [
+				"Hyperlink.Row_1.Address"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "Controls",
+			"cells": [
+				"Controls.Row_1",
+				"Controls.Row_1.CanGlue"
+			]
+		},
+		{
+			"sheet": "3",
+			"section": "Connections",
+			"cells": [
+				"Connections.X1",
+				"Connections.Y1"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "User.Cost",
+			"formula": "4.5",
+			"cells": [
+				"User.Cost"
+			]
+		},
+		{
+			"sheet": "3",
+			"cell": "Scratch.A2",
+			"formula": "User.Cost*2",
+			"cells": [
+				"Scratch.A2"
+			]
+		},
+		{
+			"sheet": "page",
+			"section": "User",
+			"cells": [
+				"User.Title"
+			],
+			"name": "Title"
+		},
+		{
+			"sheet": "page",
+			"cell": "User.Title",
+			"formula": "\"Rate \"&User.Rate",
+			"cells": [
+				"User.Title"
+			]
+		},
+		{
+			"sheet": "document",
+			"section": "User",
+			"cells": [
+				"User.Title"
+			],
+			"name": "Title"
+		},
+		{
+			"sheet": "document",
+			"cell": "User.Title",
+			"formula": "\"Level \"&User.Level",
+			"cells": [
+				"User.Title"
+			]
+		},
+		{
+			"sheet": "document",
+			"cell": "User.Level",
+			"formula": "5",
+			"cells": [
+				"User.Level"
+			]
+		},
+		{
+			"sheet": "4",
+			"cells": [
+				"User.Level"
+			]
+		}
+	],
+	"after": {
+		"2!User.Next": "User.Note&\" soon\"|Done soon|0",
+		"2!User.Size": "IF(Width>2 in,\"big\",\"small\")|big|0",
+		"2!User.Tint": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))|RGB(255, 200, 0)|0",
+		"2!User.Same": "STRSAME(User.Note,\"done\",TRUE)|TRUE|0",
+		"2!Prop.State": "UPPER(User.Size)&\": \"&(10/3)|BIG: 3.3333333333333|0",
+		"2!Prop.State.Label": "\"Same \"&User.Same|Same TRUE|0",
+		"2!FillForegnd": "User.Tint|RGB(255, 200, 0)|0",
+		"2!LineColor": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))|RGB(200, 0, 0)|0",
+		"2!EventDrop": "SETF(GetRef(User.Note),7)|0|0",
+		"2!User.Row_6": "0|0.0000|0",
+		"2!User.Row_6.Prompt": "\"\"||0",
+		"2!User.Cost": "4.5|4.5000|0",
+		"2!Prop.Cost": "0|0.0000|0",
+		"2!Prop.Cost.Type": "0|0|0",
+		"2!Scratch.X1": "|0.0000 in|0",
+		"2!Scratch.D1": "|0.0000|0",
+		"2!Scratch.A2": "User.Cost*2|9.0000|0",
+		"2!Actions.Go.Menu": "\"\"||0",
+		"2!Actions.Go.Checked": "0|0|0",
+		"2!Hyperlink.Row_1.Address": "\"\"||0",
+		"2!Controls.Row_1": "Width*0|0.0000 in|0",
+		"2!Controls.Row_1.CanGlue": "TRUE|TRUE|0",
+		"2!Connections.X1": "Width*0|0.0000 in|0",
+		"2!Connections.Y1": "Height*0|0.0000 in|0",
+		"3!User.Next": "User.Note&\" soon\"|Done soon|0",
+		"3!User.Size": "IF(Width>2 in,\"big\",\"small\")|big|0",
+		"3!User.Tint": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))|RGB(255, 200, 0)|0",
+		"3!User.Same": "STRSAME(User.Note,\"done\",TRUE)|TRUE|0",
+		"3!Prop.State": "UPPER(User.Size)&\": \"&(10/3)|BIG: 3.3333333333333|0",
+		"3!Prop.State.Label": "\"Same \"&User.Same|Same TRUE|0",
+		"3!FillForegnd": "User.Tint|RGB(255, 200, 0)|0",
+		"3!LineColor": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))|RGB(200, 0, 0)|0",
+		"3!EventDrop": "SETF(GetRef(User.Note),7)|0|0",
+		"3!User.Row_6": "0|0.0000|0",
+		"3!User.Row_6.Prompt": "\"\"||0",
+		"3!User.Cost": "4.5|4.5000|0",
+		"3!Prop.Cost": "0|0.0000|0",
+		"3!Prop.Cost.Type": "0|0|0",
+		"3!Scratch.X1": "|0.0000 in|0",
+		"3!Scratch.D1": "|0.0000|0",
+		"3!Scratch.A2": "User.Cost*2|9.0000|0",
+		"3!Actions.Go.Menu": "\"\"||0",
+		"3!Actions.Go.Checked": "0|0|0",
+		"3!Hyperlink.Row_1.Address": "\"\"||0",
+		"3!Controls.Row_1": "Width*0|0.0000 in|0",
+		"3!Controls.Row_1.CanGlue": "TRUE|TRUE|0",
+		"3!Connections.X1": "Width*0|0.0000 in|0",
+		"3!Connections.Y1": "Height*0|0.0000 in|0",
+		"page!User.Title": "\"Rate \"&User.Rate|Rate 2|0",
+		"document!User.Title": "\"Level \"&User.Level|Level 5|0",
+		"document!User.Level": "5|5.0000|0",
+		"4!User.Level": "TheDoc!User.Level*2|10.0000|0"
+	},
+	"narrow": {
+		"2!User.Next": "User.Note&\" soon\"|Done soon|0",
+		"2!User.Size": "IF(Width>2 in,\"big\",\"small\")|small|0",
+		"2!User.Tint": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))|RGB(0, 200, 255)|0",
+		"2!User.Same": "STRSAME(User.Note,\"done\",TRUE)|TRUE|0",
+		"2!Prop.State": "UPPER(User.Size)&\": \"&(10/3)|SMALL: 3.3333333333333|0",
+		"2!Prop.State.Label": "\"Same \"&User.Same|Same TRUE|0",
+		"2!FillForegnd": "User.Tint|RGB(0, 200, 255)|0",
+		"2!LineColor": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))|RGB(200, 0, 0)|0",
+		"2!EventDrop": "SETF(GetRef(User.Note),7)|0|0",
+		"2!User.Row_6": "0|0.0000|0",
+		"2!User.Row_6.Prompt": "\"\"||0",
+		"2!User.Cost": "4.5|4.5000|0",
+		"2!Prop.Cost": "0|0.0000|0",
+		"2!Prop.Cost.Type": "0|0|0",
+		"2!Scratch.X1": "|0.0000 in|0",
+		"2!Scratch.D1": "|0.0000|0",
+		"2!Scratch.A2": "User.Cost*2|9.0000|0",
+		"2!Actions.Go.Menu": "\"\"||0",
+		"2!Actions.Go.Checked": "0|0|0",
+		"2!Hyperlink.Row_1.Address": "\"\"||0",
+		"2!Controls.Row_1": "Width*0|0.0000 in|0",
+		"2!Controls.Row_1.CanGlue": "TRUE|TRUE|0",
+		"2!Connections.X1": "Width*0|0.0000 in|0",
+		"2!Connections.Y1": "Height*0|0.0000 in|0",
+		"3!User.Next": "User.Note&\" soon\"|Done soon|0",
+		"3!User.Size": "IF(Width>2 in,\"big\",\"small\")|small|0",
+		"3!User.Tint": "IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))|RGB(0, 200, 255)|0",
+		"3!User.Same": "STRSAME(User.Note,\"done\",TRUE)|TRUE|0",
+		"3!Prop.State": "UPPER(User.Size)&\": \"&(10/3)|SMALL: 3.3333333333333|0",
+		"3!Prop.State.Label": "\"Same \"&User.Same|Same TRUE|0",
+		"3!FillForegnd": "User.Tint|RGB(0, 200, 255)|0",
+		"3!LineColor": "IF(User.Same,RGB(200,0,0),RGB(0,0,200))|RGB(200, 0, 0)|0",
+		"3!EventDrop": "SETF(GetRef(User.Note),7)|0|0",
+		"3!User.Row_6": "0|0.0000|0",
+		"3!User.Row_6.Prompt": "\"\"||0",
+		"3!User.Cost": "4.5|4.5000|0",
+		"3!Prop.Cost": "0|0.0000|0",
+		"3!Prop.Cost.Type": "0|0|0",
+		"3!Scratch.X1": "|0.0000 in|0",
+		"3!Scratch.D1": "|0.0000|0",
+		"3!Scratch.A2": "User.Cost*2|9.0000|0",
+		"3!Actions.Go.Menu": "\"\"||0",
+		"3!Actions.Go.Checked": "0|0|0",
+		"3!Hyperlink.Row_1.Address": "\"\"||0",
+		"3!Controls.Row_1": "Width*0|0.0000 in|0",
+		"3!Controls.Row_1.CanGlue": "TRUE|TRUE|0",
+		"3!Connections.X1": "Width*0|0.0000 in|0",
+		"3!Connections.Y1": "Height*0|0.0000 in|0",
+		"page!User.Title": "\"Rate \"&User.Rate|Rate 2|0",
+		"document!User.Title": "\"Level \"&User.Level|Level 5|0",
+		"document!User.Level": "5|5.0000|0",
+		"4!User.Level": "TheDoc!User.Level*2|10.0000|0"
+	}
+}

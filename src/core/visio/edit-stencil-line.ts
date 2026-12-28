@@ -2,7 +2,11 @@ import { executableCellFormula } from './cell-formula';
 import type { VisioRoutePoint } from './connector-route';
 import type { End } from './edit-connector-layout';
 import { inchTagged } from './edit-instance-checks';
-import { recalculateInstanceCaches, type InstanceCacheWrite } from './edit-instance-recalculate';
+import {
+	cacheText,
+	recalculateInstanceCaches,
+	type InstanceCacheWrite,
+} from './edit-instance-recalculate';
 import {
 	instanceSheet,
 	writeInstanceCell,
@@ -356,7 +360,7 @@ function applyLineWrites(
 		check();
 		const own = write.cell.local;
 		if (own && executableCellFormula(attribute(own, 'F'))) {
-			own.setAttribute('V', format(write.value));
+			own.setAttribute('V', cacheText(write));
 			own.removeAttribute('E');
 			continue;
 		}
@@ -369,7 +373,7 @@ function applyLineWrites(
 			continue;
 		}
 		if (!own && near(baseValue, write.value)) continue;
-		writeInstanceCell(write.sheet, write.cell, format(write.value), {
+		writeInstanceCell(write.sheet, write.cell, cacheText(write), {
 			formula: 'Inh',
 			...(inchTagged(write) ? { unit: 'IN' } : {}),
 		});

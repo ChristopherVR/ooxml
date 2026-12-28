@@ -86,6 +86,9 @@ const TOP_SECTIONS: readonly (readonly [title: string, cells: string])[] = [
 	['Style Properties', 'EnableLineProps EnableFillProps EnableTextProps HideForApply'],
 ];
 
+/** The events whose steps run only when the user double-clicks or drops the shape. */
+export const VISIO_EVENT_CELLS = ['EventDblClick', 'EventDrop', 'EventMultiDrop'] as const;
+
 export const OTHER_CELLS = 'Other Cells';
 /** Section titles in window order. */
 export const VISIO_CELL_SECTIONS: readonly string[] = [

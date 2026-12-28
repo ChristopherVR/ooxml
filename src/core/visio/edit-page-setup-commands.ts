@@ -1,7 +1,17 @@
 import { fail } from './package-common';
 import { metadataText } from './edit-metadata-commands';
 import { snapshotPageLayoutEdit, type VisioPageLayoutEdit } from './edit-page-layout';
-import { snapshotPageCellEdit, type VisioPageCellEdit } from './edit-sheet-cell';
+import {
+	snapshotDocumentCellEdit,
+	snapshotPageCellEdit,
+	type VisioPageCellEdit,
+} from './edit-sheet-cell';
+import {
+	isVisioSheetRowEdit,
+	snapshotSheetRowEdit,
+	type VisioDocumentCellEdit,
+	type VisioStoredRowEdit,
+} from './edit-sheet-row-commands';
 import {
 	snapshotDocumentProtectionEdit,
 	type VisioDocumentProtectionEdit,
@@ -68,6 +78,8 @@ export type VisioPageSetupEdits =
 	| VisioPageDecorationEdit
 	| VisioPageLayoutEdit
 	| VisioPageCellEdit
+	| VisioDocumentCellEdit
+	| VisioStoredRowEdit
 	| VisioSnapGlueEdit
 	| VisioDocumentProtectionEdit;
 
@@ -78,8 +90,17 @@ export const isVisioPageSetupEdit = (edit: { type: string }): edit is VisioPageS
 	edit.type === 'set-page-decoration' ||
 	edit.type === 'set-page-layout' ||
 	edit.type === 'set-page-cell' ||
+	edit.type === 'set-document-cell' ||
+	(isVisioSheetRowEdit(edit) && edit.shapeId === undefined) ||
 	edit.type === 'set-snap-glue' ||
 	edit.type === 'set-document-protection';
+
+/** Edits of the drawing itself, which name no page. */
+export const isVisioDrawingEdit = (edit: { type: string; pageId?: unknown }): boolean =>
+	edit.type === 'set-snap-glue' ||
+	edit.type === 'set-document-protection' ||
+	edit.type === 'set-document-cell' ||
+	(isVisioSheetRowEdit(edit) && edit.pageId === undefined);
 
 const pageId = (value: unknown, label: string): string => {
 	if (typeof value !== 'string' || !value || value.length > 256)
@@ -103,6 +124,8 @@ export function snapshotPageSetupEdit(edit: VisioPageSetupEdits): VisioPageSetup
 	if (edit.type === 'set-snap-glue') return snapshotSnapGlueEdit(edit);
 	if (edit.type === 'set-document-protection') return snapshotDocumentProtectionEdit(edit);
 	if (edit.type === 'set-page-cell') return snapshotPageCellEdit(edit);
+	if (edit.type === 'set-document-cell') return snapshotDocumentCellEdit(edit);
+	if (isVisioSheetRowEdit(edit)) return snapshotSheetRowEdit(edit);
 	const id = pageId(edit.pageId, 'page');
 	if (edit.type === 'set-page-alt-text')
 		return {

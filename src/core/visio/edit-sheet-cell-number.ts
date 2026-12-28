@@ -1,5 +1,7 @@
 import type { InstanceScope } from './edit-instance-scope';
 import { effectiveFormula, effectiveNode, type InstanceCell } from './edit-instance-sheet';
+import { sheetCellText } from './edit-sheet-cell-formula';
+import { assertNoLoop } from './edit-sheet-cell-loop';
 import { cellUnit } from './edit-recalculate-types';
 import { readScopeCell, type SheetCellWrite } from './edit-sheet-cells';
 import {
@@ -12,6 +14,7 @@ import {
 	type VisioFormulaUnit,
 	type VisioFormulaValue,
 } from './formula';
+import { isBooleanFormula } from './formula-text-functions';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 
@@ -34,32 +37,6 @@ export function assertNumberCell(cell: InstanceCell): void {
 
 /** Sections whose cells may hold a number of any kind. */
 const FREE = new Set(['User', 'Scratch']);
-const MAX_VISITED = 20_000;
-
-const mentioned = (source: string): { cell: string; shapeId?: string }[] =>
-	[...source.matchAll(/(?:\bSheet\.(\d+)!)?([A-Za-z_][A-Za-z_0-9.]*)/g)].map((match) => ({
-		cell: match[2]!,
-		...(match[1] === undefined ? {} : { shapeId: match[1] }),
-	}));
-
-/** Whether `from` already follows `target`, so a formula in `target` that reads it would be a loop. */
-function follows(scope: InstanceScope, from: InstanceCell[], target: InstanceCell): boolean {
-	const seen = new Set(from);
-	for (const cell of seen) {
-		if (cell === target) return true;
-		if (seen.size > MAX_VISITED)
-			fail('LIMIT_FORMULA_STEPS', 'ShapeSheet dependency evaluation limit exceeded.');
-		const source = effectiveFormula(cell);
-		if (!source) continue;
-		const own = attribute(cell.local, 'F');
-		const local = own !== undefined && own !== 'Inh';
-		for (const reference of mentioned(source)) {
-			const read = scope.resolve(cell, reference.cell, reference.shapeId, local);
-			if (read) seen.add(read);
-		}
-	}
-	return false;
-}
 
 function expected(cell: InstanceCell): VisioFormulaUnit | undefined {
 	const unit = attribute(cell.local, 'U') ?? attribute(cell.inherited, 'U');
@@ -114,7 +91,6 @@ export function numericSheetCell(
 		fail('UNSUPPORTED_FORMULA', 'Type a value: only a value can be stored in this cell here.');
 	if (analysis.dynamic)
 		fail('UNSUPPORTED_FORMULA', 'The formula uses a function this editor cannot calculate.');
-	const inputs: InstanceCell[] = [];
 	const read = (reference: { cell: string; shapeId?: string }): VisioFormulaValue => {
 		if (reference.shapeId !== undefined)
 			fail('UNSUPPORTED_FORMULA', 'The formula may only read cells of the same shape.');
@@ -126,13 +102,13 @@ export function numericSheetCell(
 	for (const reference of analysis.references) {
 		if (reference.shapeId !== undefined)
 			fail('UNSUPPORTED_FORMULA', 'The formula may only read cells of the same shape.');
-		const input = scope.resolve(cell, reference.cell, undefined, true);
-		if (input) inputs.push(input);
 	}
-	if (follows(scope, inputs, cell)) fail('INVALID_FORMULA', 'The formula would read its own cell.');
+	assertNoLoop(scope, cell, source);
 	let result: VisioFormulaValue;
 	try {
-		result = evaluateVisioFormula(ast, read);
+		result = evaluateVisioFormula(ast, read, {
+			cellText: (reference) => sheetCellText(scope, cell, reference),
+		});
 	} catch (error) {
 		if (error instanceof Error && error.name === 'VisioFormulaError')
 			fail('UNSUPPORTED_FORMULA', 'The formula cannot be calculated here.');
@@ -164,6 +140,10 @@ export function numericSheetCell(
 		cell,
 		value: result.value,
 		...(constant ? {} : { formula: source }),
+		// As Visio saves it: such a cell reads as TRUE in a text.
+		...(!constant && FREE.has(cell.section?.name ?? '') && isBooleanFormula(ast)
+			? { unit: 'BOOL' }
+			: {}),
 		...(size ? { unit: size.name === 'inch' ? 'IN' : size.name.toUpperCase() } : {}),
 	};
 }

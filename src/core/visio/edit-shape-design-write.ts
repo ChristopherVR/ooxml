@@ -16,7 +16,6 @@ import type {
 	VisioShapeProtectionEdit,
 	VisioShapeSpecialEdit,
 } from './edit-shape-design';
-import { commitPlainSheetCell } from './edit-sheet-cell-text';
 import { commitSheetCells } from './edit-sheet-cells';
 import { memberScope } from './edit-sheet-member';
 import { effectiveShapeCell } from './edit-style-admission';
@@ -268,7 +267,14 @@ export async function applyShapeSpecial(
 		if (value === current) continue;
 		if (name === 'Copyright' && current)
 			fail('EDIT_PROTECTED_CELL', 'The copyright of a shape cannot be changed once it is set.');
-		commitPlainSheetCell(roots, edit.pageId, scope, cell, { value }, check);
+		commitSheetCells(
+			roots,
+			edit.pageId,
+			edit.shapeId,
+			scope,
+			[{ cell, value: 0, plain: { value, kind: 'text' } }],
+			check,
+		);
 		changed = true;
 	}
 	return changed;

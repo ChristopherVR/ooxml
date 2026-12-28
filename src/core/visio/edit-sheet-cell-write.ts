@@ -1,13 +1,14 @@
 import { assertPartsFollow } from './edit-instance-checks';
 import { effectiveNode, type InstanceCell } from './edit-instance-sheet';
 import type { VisioSheetCellEdit } from './edit-sheet-cell';
-import { commitPlainSheetCell, plainSheetCell } from './edit-sheet-cell-text';
+import { plainSheetCell } from './edit-sheet-cell-text';
 import { assertNumberCell, numericSheetCell } from './edit-sheet-cell-number';
 import { commitSheetCells } from './edit-sheet-cells';
 import { memberScope, type MemberScope } from './edit-sheet-member';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
+import { VISIO_EVENT_CELLS } from './shape-sheet-names';
 
 const PLACEMENT =
 	/^(pin[xy]|locpin[xy]|width|height|angle|flip[xy]|begin[xy]|end[xy]|geometry\d+\.(?!no[a-z]+$).+)$/;
@@ -53,6 +54,12 @@ function assertEditable(scope: MemberScope, root: Element, cell: InstanceCell): 
 	}
 }
 
+/** An event nobody has set: Visio saves no cell for it, though its window shows one. */
+function eventCell(cell: string): InstanceCell | undefined {
+	const name = VISIO_EVENT_CELLS.find((event) => event.toLowerCase() === cell.toLowerCase());
+	return name && { names: [name.toLowerCase()], name, relative: false };
+}
+
 /**
  * Type a value or a formula into a ShapeSheet cell. Text goes in quotes and a colour is
  * `RGB(r,g,b)` (`edit-sheet-cell-text.ts`). The shape may be inside a group, which is then worked
@@ -73,12 +80,12 @@ export async function applySheetCellEdit(
 	check();
 	const cell =
 		scope.root.byName.get(edit.cell.toLowerCase()) ??
+		eventCell(edit.cell) ??
 		fail('EDIT_TARGET_NOT_FOUND', 'The shape has no such ShapeSheet cell.');
 	if (/^(user|prop)\.msv/.test(cell.names[0]!))
 		fail('EDIT_PROTECTED_CELL', 'This cell tells Visio what the shape is and cannot be changed.');
 	const plain = plainSheetCell(scope, cell, edit.formula);
-	if (plain) return commitPlainSheetCell(roots, edit.pageId, scope, cell, plain, check);
-	assertEditable(scope, root, cell);
-	const write = numericSheetCell(scope, cell, edit.formula);
+	if (!plain) assertEditable(scope, root, cell);
+	const write = plain ? { cell, value: 0, plain } : numericSheetCell(scope, cell, edit.formula);
 	return commitSheetCells(roots, edit.pageId, edit.shapeId, scope, [write], check);
 }

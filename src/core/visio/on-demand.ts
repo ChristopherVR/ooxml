@@ -15,7 +15,8 @@ export {
 } from './edit-setting-formula';
 export { saveTextRows, textRowsTarget } from './edit-text-rows';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
-export { setVisioPageCell } from './edit-page-cell';
+export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './edit-page-cell';
+export { applySheetRowEdit } from './edit-sheet-row';
 export { deleteVisioPage } from './edit-page-delete';
 export { setVisioPageDecoration } from './edit-page-decoration';
 export { applyShapeName, applyShapeProtection, applyShapeSpecial } from './edit-shape-design-write';

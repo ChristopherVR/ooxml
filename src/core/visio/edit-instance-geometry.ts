@@ -5,6 +5,7 @@ import { registerStencilShape } from './edit-stencil-connector';
 import { rerouteConnector } from './edit-connector-reroute';
 import {
 	assertOverridable,
+	cacheText,
 	recalculateInstanceCaches,
 	type InstanceCacheWrite,
 } from './edit-instance-recalculate';
@@ -189,10 +190,10 @@ export function writeInstanceResult(
 		check();
 		const own = write.cell.local;
 		if (own && executableCellFormula(attribute(own, 'F'))) {
-			own.setAttribute('V', format(write.value));
+			own.setAttribute('V', cacheText(write));
 			own.removeAttribute('E');
 		} else
-			writeInstanceCell(write.sheet, write.cell, format(write.value), {
+			writeInstanceCell(write.sheet, write.cell, cacheText(write), {
 				formula: 'Inh',
 				...(inchTagged(write) ? { unit: 'IN' } : {}),
 			});

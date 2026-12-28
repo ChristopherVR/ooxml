@@ -47,6 +47,8 @@ export interface VisioFormulaLimits {
 	shapeCategories?: readonly string[];
 	/** The plain text of a `TheText` reference, for the text functions; unknown when undefined. */
 	textOf?: (reference: VisioFormulaReference) => string | undefined;
+	/** How a cell that holds text, a colour or TRUE reads as text; undefined for a number. */
+	cellText?: (reference: VisioFormulaReference) => string | undefined;
 	onStep?: () => void;
 	/**
 	 * A bare number added to or subtracted from a length is inches, the unit ShapeSheet formulas

@@ -4,7 +4,7 @@ import { relationshipsPartFor } from '../opc/relationships';
 import { executableCellFormula } from './cell-formula';
 import { connectRows } from './edit-connector';
 import { isConnectedGlueCell } from './edit-connector-glue';
-import { recalculateInstanceCaches } from './edit-instance-recalculate';
+import { cacheText, recalculateInstanceCaches } from './edit-instance-recalculate';
 import {
 	effectiveNode,
 	instanceSheet,
@@ -225,7 +225,7 @@ export async function replaceInstanceMaster(
 	registerStencilShape(instance, replacement);
 	for (const write of writes) {
 		check();
-		writeInstanceCell(sheet, write.cell, String(Object.is(write.value, -0) ? 0 : write.value), {
+		writeInstanceCell(sheet, write.cell, cacheText(write), {
 			formula: 'Inh',
 		});
 	}

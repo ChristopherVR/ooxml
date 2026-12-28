@@ -12,9 +12,17 @@ import {
 	visioFormulaCachedValue,
 	type VisioFormulaAst,
 	type VisioFormulaLimits,
+	type VisioFormulaReference,
 	type VisioFormulaUnit,
 	type VisioFormulaValue,
 } from './formula';
+import {
+	evaluatePlainFormula,
+	MAX_PLAIN_TEXT,
+	plainValueText,
+	savedPlainValue,
+	type VisioPlainValue,
+} from './formula-plain';
 import { textSizeFormula } from './edit-text-size-formula';
 import { fail } from './package-common';
 import { attribute } from './sheet';
@@ -82,6 +90,8 @@ interface Dependencies {
 	/** The formula was written on the page: its `Sheet.N!` names are page shape IDs. */
 	local: boolean;
 	references: InstanceCell[];
+	/** The parsed formula, also when only its text or colour can be worked out here. */
+	parsed?: VisioFormulaAst;
 	/** The formula measures the shape's text (TEXTWIDTH, TEXTHEIGHT). */
 	text?: boolean;
 	/**
@@ -98,7 +108,13 @@ export interface InstanceCacheWrite {
 	value: number;
 	/** The value is a length in inches. */
 	length: boolean;
+	/** The cell holds this text or colour, and `value` is no number. */
+	plain?: string;
 }
+
+/** What to store in `V` for a refreshed cache. */
+export const cacheText = ({ plain, value }: Pick<InstanceCacheWrite, 'plain' | 'value'>): string =>
+	plain ?? String(Object.is(value, -0) ? 0 : value);
 
 /**
  * The inherited caches that change when `overrides` become local values of the instance. Only
@@ -123,6 +139,8 @@ export function recalculateInstanceCaches(
 	 * measured by the text size pass that follows the edit, instead of refusing it.
 	 */
 	keepTextSize = false,
+	/** Cells that take a text or a colour, which other cells may follow. */
+	plains: ReadonlyMap<InstanceCell, VisioPlainValue> = new Map(),
 ): { writes: InstanceCacheWrite[]; pinned: ReadonlyMap<InstanceCell, number> } {
 	const scope = 'sheets' in target ? target : singleScope(target);
 	const overrides = new Map(changed);
@@ -157,8 +175,9 @@ export function recalculateInstanceCaches(
 							references: sized.references.flatMap((ref) => found(ref.cell, ref.shapeId)),
 						}
 					: analysis.dynamic
-						? { local, references: mentioned() }
+						? { local, references: mentioned(), parsed: ast }
 						: {
+								parsed: ast,
 								ast,
 								local,
 								references: analysis.references.flatMap((ref) => found(ref.cell, ref.shapeId)),
@@ -172,11 +191,11 @@ export function recalculateInstanceCaches(
 	};
 	// Walk outwards from the inputs. This also reaches every member of a cycle
 	// fed by a changed dimension, independent of the order of its XML cells.
-	const affected = new Set(overrides.keys());
+	const affected = new Set([...overrides.keys(), ...plains.keys()]);
 	const readers = new Map<InstanceCell, Set<InstanceCell>>();
 	for (const cell of scope.cells) {
 		check();
-		if (overrides.has(cell)) continue;
+		if (overrides.has(cell) || plains.has(cell)) continue;
 		const own = dependenciesOf(cell);
 		if (!own) continue;
 		if (own.text) affected.add(cell);
@@ -223,6 +242,65 @@ export function recalculateInstanceCaches(
 			sawDeferred = sawDeferred || outer;
 		}
 	};
+	const onStep = () => {
+		if (--steps < 0)
+			fail('LIMIT_FORMULA_STEPS', 'ShapeSheet dependency evaluation limit exceeded.');
+	};
+	const isFlag = (reference: VisioFormulaReference) =>
+		reference.shapeId === undefined && /^(true|false)$/i.test(reference.cell);
+	const plainValues = new Map(plains);
+	let plainText = 0;
+	/** The text or colour a cell holds after the edit; `undefined` for a number. */
+	const plainOf = (cell: InstanceCell): VisioPlainValue | undefined => {
+		const saved = plainValues.get(cell) ?? savedPlainValue(effectiveNode(cell));
+		if (!saved || plainValues.has(cell) || !affected.has(cell)) return saved;
+		const own = dependenciesOf(cell);
+		if (!own?.parsed || evaluating.has(cell)) throw new Unevaluable();
+		if (evaluating.size >= 128)
+			fail('LIMIT_FORMULA_STEPS', 'The stencil formula dependency chain is too deep.');
+		evaluating.add(cell);
+		try {
+			const read = (reference: VisioFormulaReference) =>
+				scope.resolve(cell, reference.cell, reference.shapeId, own.local);
+			const result = evaluatePlainFormula(
+				own.parsed,
+				(reference) => {
+					if (isFlag(reference))
+						return { value: Number(/^true$/i.test(reference.cell)), unit: 'scalar' };
+					const input = read(reference);
+					if (!input) throw new Unevaluable();
+					return evaluate(input);
+				},
+				(reference) => {
+					const input = isFlag(reference) ? undefined : read(reference);
+					return input && plainOf(input);
+				},
+				{
+					bareLengths: true,
+					cellText: (reference) => cellText(cell, own.local, reference),
+					onStep,
+				},
+			);
+			if (result?.kind !== saved.kind || (plainText += result.value.length) > MAX_PLAIN_TEXT)
+				throw new Unevaluable();
+			plainValues.set(cell, result);
+			return result;
+		} catch (error) {
+			if (error instanceof Error && error.name === 'VisioFormulaError') throw new Unevaluable();
+			throw error;
+		} finally {
+			evaluating.delete(cell);
+		}
+	};
+	/** How a cell that holds text, a colour or TRUE reads as text; undefined for a number. */
+	const cellText = (from: InstanceCell, local: boolean, reference: VisioFormulaReference) => {
+		if (isFlag(reference)) return undefined;
+		const cell = scope.resolve(from, reference.cell, reference.shapeId, local);
+		const value = cell && plainOf(cell);
+		if (value) return plainValueText(value);
+		if (!cell || attribute(effectiveNode(cell), 'U') !== 'BOOL') return undefined;
+		return evaluate(cell).value ? 'TRUE' : 'FALSE';
+	};
 	const evaluateCell = (cell: InstanceCell): VisioFormulaValue => {
 		check();
 		if (--steps < 0)
@@ -261,10 +339,8 @@ export function recalculateInstanceCaches(
 				},
 				{
 					bareLengths: true,
-					onStep: () => {
-						if (--steps < 0)
-							fail('LIMIT_FORMULA_STEPS', 'ShapeSheet dependency evaluation limit exceeded.');
-					},
+					cellText: (reference) => cellText(cell, own!.local, reference),
+					onStep,
 					...(text ? { text } : {}),
 				},
 			);
@@ -287,7 +363,28 @@ export function recalculateInstanceCaches(
 	};
 	const writes: InstanceCacheWrite[] = [];
 	for (const cell of scope.cells) {
-		if (overrides.has(cell) || !affected.has(cell)) continue;
+		if (overrides.has(cell) || plains.has(cell) || !affected.has(cell)) continue;
+		const saved = effectiveFormula(cell) && savedPlainValue(effectiveNode(cell));
+		if (saved) {
+			let plain: string | undefined;
+			try {
+				plain = plainOf(cell)?.value;
+			} catch (error) {
+				if (!(error instanceof Unevaluable)) throw error;
+			}
+			if (plain === saved.value) continue;
+			if (plain !== undefined && cell.section?.name !== 'Field') {
+				writes.push({ sheet: scope.owner(cell), cell, value: NaN, length: false, plain });
+				continue;
+			}
+			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size) continue;
+			fail(
+				'EDIT_UNSUPPORTED_DEPENDENCY',
+				cell.section?.name === 'Field'
+					? 'A text field of the shape shows this value; it cannot be written again here.'
+					: `The stencil shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,
+			);
+		}
 		let value: number;
 		let length: boolean;
 		try {
@@ -299,7 +396,7 @@ export function recalculateInstanceCaches(
 			if (tainted.has(cell) && cell.section && PASSIVE.has(cell.section.name)) continue;
 		} catch (error) {
 			if (!(error instanceof Unevaluable)) throw error;
-			if (cell.section && PASSIVE.has(cell.section.name)) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size) continue;
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				`The stencil shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,

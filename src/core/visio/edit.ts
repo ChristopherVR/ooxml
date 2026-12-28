@@ -101,6 +101,7 @@ import { reconcileVisioContainers } from './edit-container-fit';
 import { applyShapeDataEdit } from './edit-shape-data';
 import { applyControlEdit, isVisioControlEdit } from './edit-control';
 import { isVisioSheetCellEdit } from './edit-sheet-cell';
+import { isVisioShapeRowEdit } from './edit-sheet-row-commands';
 import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
@@ -773,6 +774,7 @@ async function runTransaction(
 			command.type !== 'set-shape-data' &&
 			!isVisioControlEdit(command) &&
 			!isVisioSheetCellEdit(command) &&
+			!isVisioShapeRowEdit(command) &&
 			!isVisioShapeDesignEdit(command) &&
 			!isVisioActionEdit(command) &&
 			!isVisioGroupEdit(command) &&
@@ -803,6 +805,7 @@ async function runTransaction(
 				command.type === 'set-shape-data' ||
 				isVisioControlEdit(command) ||
 				isVisioSheetCellEdit(command) ||
+				isVisioShapeRowEdit(command) ||
 				isVisioShapeDesignEdit(command) ||
 				isVisioActionEdit(command) ||
 				command.type === 'reorder-shape' ||
@@ -1113,6 +1116,11 @@ async function runTransaction(
 			const { applySheetCellEdit } = await loadOnDemand();
 			for (const pageId of await applySheetCellEdit(roots, command, masterTemplate(pkg), check))
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
+		} else if (isVisioShapeRowEdit(command)) {
+			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
+			const { applySheetRowEdit } = await loadOnDemand();
+			await applySheetRowEdit(roots, command, masterTemplate(pkg), check);
+			dirty.set(path, root);
 		} else if (isVisioShapeDesignEdit(command)) {
 			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
 			const { applyShapeName, applyShapeProtection, applyShapeSpecial } = await loadOnDemand();

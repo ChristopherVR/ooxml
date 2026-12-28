@@ -509,6 +509,12 @@ export type {
 } from './shape-sections-types';
 export type { VisioControlEdit } from './edit-control';
 export type { VisioPageCellEdit, VisioSheetCellEdit } from './edit-sheet-cell';
+export type {
+	VisioDeleteSheetRowEdit,
+	VisioDocumentCellEdit,
+	VisioInsertSheetRowEdit,
+	VisioSheetRowSection,
+} from './edit-sheet-row-commands';
 export {
 	VISIO_SHAPE_NAME_LIMIT,
 	type VisioShapeDesignEdit,

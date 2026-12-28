@@ -60,6 +60,13 @@ function localOneDimensional(cells: VisioCellIndex, item: IndexedCell) {
 	);
 }
 
+/** Tell once per transaction that a cell keeps a result its formula may no longer give. */
+export function reportStaleFormula(item: IndexedCell, options: VisioRecalculationOptions): void {
+	const message = `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`;
+	if (!options.diagnostics?.some((known) => known.message === message))
+		options.diagnostics?.push({ code: 'FORMULA_STALE', message });
+}
+
 /** Read-only bounded evaluation reused by cache recalculation and transform-source admission. */
 export function createVisioCellEvaluator(
 	cells: VisioCellIndex,
@@ -165,10 +172,7 @@ export function createVisioCellEvaluator(
 		unprove();
 		if (reported.has(id)) return;
 		reported.add(id);
-		const message = `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`;
-		// Once per transaction: the same cell met again by a later command is not reported again.
-		if (!options.diagnostics?.some((item) => item.message === message))
-			options.diagnostics?.push({ code: 'FORMULA_STALE', message });
+		reportStaleFormula(item, options);
 	};
 	const evaluateCell = (id: string, item: IndexedCell, inherited = false): VisioFormulaValue => {
 		let result: VisioFormulaValue;
@@ -211,6 +215,14 @@ export function createVisioCellEvaluator(
 						...(options.textOf
 							? {
 									textOf: (ref) => options.textOf!(item.pageId, ref.shapeId ?? item.shapeId),
+								}
+							: {}),
+						...(options.cellText
+							? {
+									cellText: (ref) =>
+										isBooleanLiteral(ref)
+											? undefined
+											: options.cellText!(referenceKey(ref, item, context)),
 								}
 							: {}),
 						onStep: () => {
