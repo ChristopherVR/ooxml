@@ -81,7 +81,7 @@ function groupSilhouettes(
 			reaches(whole, mirror.box);
 		}
 	}
-	const text = castText(shape, world, context);
+	const text = castText(shape, world, context, true);
 	reaches(whole, text.box);
 	whole.nodes.push(...members, ...text.nodes);
 	const drawn = context.drawn.get(shape);
@@ -154,7 +154,7 @@ function castShadow(
 		? [groupSilhouettes(shape, world, color, context, inGroup)]
 		: [
 				silhouettes(shape, world, color, context, inGroup, inner),
-				...(castsText(shape) ? [castText(shape, world, context)] : []),
+				...(castsText(shape) ? [castText(shape, world, context, inGroup)] : []),
 			];
 	const group = effectGroup('shadow');
 	let box: VisioBox | undefined;

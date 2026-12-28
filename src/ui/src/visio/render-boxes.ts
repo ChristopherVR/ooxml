@@ -10,6 +10,8 @@ export interface Drawn extends MeasuredShape {
 	line?: Set<SVGPathElement>;
 	/** The wrapper that turned the shape in 3-D. */
 	turned?: SVGGElement;
+	/** The matrix that turned its text and pictures in 3-D, or would have without `KeepTextFlat`. */
+	plane?: string;
 	/** The arrowheads on each of its paths. */
 	arrows?: ReadonlyMap<SVGPathElement, readonly ArrowGlyph[]>;
 	text?: SVGElement;

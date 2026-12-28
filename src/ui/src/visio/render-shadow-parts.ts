@@ -72,9 +72,34 @@ function repeated(node: SVGElement, context: ShadowContext): SVGElement[] {
 	use.dataset.cast = '';
 	return [use];
 }
-export function castText(shape: VisioShape, world: VisioMatrix, context: ShadowContext): Part {
-	const { text } = context.drawn.get(shape) ?? {};
-	const part: Part = { nodes: text?.hasChildNodes() ? repeated(text, context) : [] };
+/**
+ * The matrix that a copy of a shape's text or picture still needs to lie where a 3-D rotation has
+ * them. The shape's own shadow is inside the wrapper that turns it, unless its outline is projected.
+ */
+function planeOf(shape: VisioShape, context: ShadowContext, inGroup: boolean): string | undefined {
+	const { turned, plane } = context.drawn.get(shape) ?? {};
+	return inGroup || !turned?.hasAttribute('transform') ? plane : undefined;
+}
+function inPlane(nodes: SVGElement[], plane: string | undefined): SVGElement[] {
+	if (!plane || !nodes.length) return nodes;
+	const wrapper = svgElement('g');
+	wrapper.setAttribute('transform', plane);
+	wrapper.append(...nodes);
+	return [wrapper];
+}
+export function castText(
+	shape: VisioShape,
+	world: VisioMatrix,
+	context: ShadowContext,
+	inGroup: boolean,
+): Part {
+	const { text, turned } = context.drawn.get(shape) ?? {};
+	// Text that stays flat on a turned shape has no shadow of its own; that of a group turns it.
+	if (!inGroup && text && turned && !turned.contains(text)) return { nodes: [] };
+	const plane = planeOf(shape, context, inGroup);
+	const part: Part = {
+		nodes: text?.hasChildNodes() ? inPlane(repeated(text, context), plane) : [],
+	};
 	const block = text && noted(text)?.block;
 	if (!block || !part.nodes.length) return part;
 	const { side, above, below } = TEXT_ROOM;
@@ -84,7 +109,10 @@ export function castText(shape: VisioShape, world: VisioMatrix, context: ShadowC
 		part,
 		moveVisioBox(
 			[left - side * size, top - above * size, right + side * size, bottom + below * size],
-			composeVisioTransform(world, readVisioTransform(text.getAttribute('transform'))),
+			composeVisioTransform(
+				plane ? composeVisioTransform(world, readVisioTransform(plane)) : world,
+				readVisioTransform(text.getAttribute('transform')),
+			),
 		),
 	);
 	return part;
@@ -207,9 +235,12 @@ export function silhouettes(
 		result.unshift(...halo);
 		if (halo.length && part.box) part.box = padVisioBox(part.box, style.glow?.size ?? 0);
 	}
+	// With a turn of the whole copy, pictures get it below.
+	const plane = turn ? undefined : planeOf(shape, context, inGroup);
+	const at = plane ? composeVisioTransform(place, readVisioTransform(plane)) : place;
 	for (const picture of pictures) {
-		result.push(...repeated(picture, context));
-		reaches(part, visioPathBox(noted(picture)?.frame?.() ?? '', place));
+		result.push(...inPlane(repeated(picture, context), plane));
+		reaches(part, visioPathBox(noted(picture)?.frame?.() ?? '', at));
 	}
 	part.nodes = result;
 	// Its own shadow is drawn inside the wrapper that turns the shape; a copy brings its own.
