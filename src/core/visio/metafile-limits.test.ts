@@ -9,11 +9,15 @@ import { rasterPixels } from './metafile-pixels';
 import { playedMetafile } from './metafile-played';
 import {
 	metafileDrawing,
+	placed,
 	plus,
 	plusBrush,
+	plusObject,
 	plusRecord,
 	tangle,
+	windowsMetafile,
 	wmfCarrying,
+	wmfRecord,
 } from './metafile-test-fixtures';
 import { parseVsdx } from './index';
 import type { VisioShape } from './model';
@@ -108,6 +112,33 @@ describe('ordinary metafiles that take real work', () => {
 		expect(result.image.bytes.length).toBeGreaterThan(5000);
 		expect(inspectMetafileImage(result.image.bytes)?.pixels).toBe(result.pixels);
 	});
+});
+
+it('draws a Windows metafile inside an EMF+ picture', async () => {
+	const inner = placed(
+		windowsMetafile(
+			wmfRecord(0x020b, [0, 0]),
+			wmfRecord(0x020c, [100, 100]),
+			wmfRecord(0x02fc, [0, 0xff, 0, 0]),
+			wmfRecord(0x012d, [0]),
+			wmfRecord(0x041b, [100, 100, 0, 0]),
+		),
+	);
+	const PLACEABLE = 2;
+	const data = new Uint8Array(Math.ceil(inner.length / 4) * 4);
+	data.set(inner);
+	const outer = picture(
+		plus(
+			plusObject(5, [2, PLACEABLE, inner.length, ...new Uint32Array(data.buffer)]),
+			plusRecord(0x401a, 0x4001, [0, 2, 0, 0, float(100), float(100), 0, SIDE | (SIDE << 16)]),
+		),
+	);
+	const model = await parseVsdx(await metafileDrawing([outer]), { metafileConverter });
+	expect(notices(model)).not.toContain('emf-picture-content');
+	const markup = new TextDecoder().decode(model.pages[0]!.shapes[0]!.image!.bytes);
+	const [, inside] = /href="data:image\/svg\+xml;base64,([^"]+)"/u.exec(markup)!;
+	expect(atob(inside!)).toContain('fill="#ff0000"');
+	expect(() => assertViewableDocument(model)).not.toThrow();
 });
 
 describe('metafiles that ask for too much', () => {

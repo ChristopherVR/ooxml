@@ -16,8 +16,9 @@ browser runs no script and loads nothing. An exported SVG file holds it as a `da
 
 Its markup is built and checked by `metafile-markup.ts`, and checked again when a scene is validated: still drawing elements,
 names without a prefix except the declarations of SVG and XLink and `xml:space`, the entities `&amp;`, `&lt;`, `&gt;` and
-`&quot;`, raster `data:` pictures and references inside the picture. An SVG picture inside it is refused; the converter
-writes none.
+`&quot;`, raster `data:` pictures and references inside the picture. The converter
+writes a Windows metafile inside an EMF+ picture as an SVG picture of its own. That one has to pass the same check, up to three inside
+each other, and its elements and pixels count with those of the picture around it.
 
 Limits: 16 MiB and 500,000 records of input and 8 MiB of markup per metafile; 1,024 metafiles, 64 MiB of input and 32 MiB of
 markup per document; 64 MiB of markup per page, each placement counted, which bounds the time a page takes to draw. These
