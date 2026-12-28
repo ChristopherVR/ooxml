@@ -112,9 +112,9 @@ export function visioArrowPlacement(
 	const points = [piece.from, ...(piece.controls ?? []), piece.to];
 	if (side === 'end') points.reverse();
 	const stray = side === 'start' ? line.before : line.after;
-	if (stray) points.unshift(...stray);
-	const tip = points[0]!;
-	const next = points.find((point) => !same(point, tip));
+	const outward = stray ? [...stray, ...points] : points;
+	const tip = outward[0]!;
+	const next = outward.find((point) => !same(point, tip));
 	if (!next) return undefined;
 	const length = Math.hypot(tip[0] - next[0], tip[1] - next[1]);
 	const x = (tip[0] - next[0]) / length,
@@ -123,6 +123,7 @@ export function visioArrowPlacement(
 }
 
 interface DrawnLine {
+	readonly source: string;
 	path: string;
 	pieces: OpenPathPiece[];
 	closed: boolean;
@@ -131,19 +132,32 @@ interface DrawnLine {
 	after?: readonly Xy[];
 }
 
+/** The line read last: drawing one asks for it several times in a row. Not kept once that is done. */
+let latest: WeakRef<DrawnLine> | undefined;
+
 /** The drawn rows of a path as one open line, without the move-to commands around them. */
 function drawnLine(source: string): DrawnLine | undefined {
-	const commands = source.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? [];
+	const known = latest?.deref();
+	if (known?.source === source) return known;
+	const line = readLine(source);
+	if (line) latest = new WeakRef(line);
+	return line;
+}
+
+function readLine(source: string): DrawnLine | undefined {
+	const rows = source.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? [];
 	const isMove = (command: string | undefined) => command?.trimStart().startsWith('M') === true;
-	const stays = (index: number) => {
-		if (!/^\s*[ML]/.test(commands[index - 1] ?? '') || !/^\s*L/.test(commands[index]!))
-			return false;
-		const [a, b] = [moveTarget(commands[index - 1]!), moveTarget(commands[index]!)];
+	const repeats = (row: string, before: string) => {
+		if (!/^\s*[ML]/.test(before) || !/^\s*L/.test(row)) return false;
+		const [a, b] = [moveTarget(before), moveTarget(row)];
 		return !!a && !!b && same(a, b);
 	};
 	// Rows that repeat the end point have no direction for an arrowhead.
-	while (commands.length > 2 && stays(1)) commands.splice(1, 1);
-	while (commands.length > 2 && stays(commands.length - 1)) commands.pop();
+	let begin = 1,
+		end = rows.length;
+	while (end - begin > 1 && repeats(rows[begin]!, rows[0]!)) begin++;
+	while (end - begin > 1 && repeats(rows[end - 1]!, rows[end - 2]!)) end--;
+	const commands = begin > 1 ? [rows[0]!, ...rows.slice(begin, end)] : rows.slice(0, end);
 	let from = 0,
 		to = commands.length;
 	while (isMove(commands[from]) && isMove(commands[from + 1])) from++;
@@ -163,7 +177,7 @@ function drawnLine(source: string): DrawnLine | undefined {
 		pieces = openPathPieces(path)!;
 	}
 	const last = pieces[pieces.length - 1]!.to;
-	const line: DrawnLine = { path, pieces, closed };
+	const line: DrawnLine = { source, path, pieces, closed };
 	const before = strays(commands.slice(0, from)),
 		after = strays(commands.slice(to).reverse());
 	if (before && !same(before[0]!, first)) line.before = before;
