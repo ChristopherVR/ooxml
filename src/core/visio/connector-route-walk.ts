@@ -20,6 +20,8 @@ export interface VisioWalkEnd {
 		corners: readonly VisioRoutePoint[];
 		/** The shape has no connection points, so a glued end floats along its side. */
 		floating?: boolean;
+		/** Where a straight connector from a point ends on what the shape draws; its box when not known. */
+		drawnEnd?: (from: VisioRoutePoint) => VisioRoutePoint | undefined;
 	};
 }
 
@@ -108,7 +110,7 @@ export function visioWalkPath(
 	return simple.length >= 2 ? simple : undefined;
 }
 
-/** Where the segment from a shape's centre towards `target` leaves the shape's outline. */
+/** Where the line from a shape's centre towards `target` leaves the shape's box. */
 function exit(shape: NonNullable<VisioWalkEnd['shape']>, target: VisioRoutePoint): VisioRoutePoint {
 	const o = shape.center;
 	const dx = target.x - o.x,
@@ -126,11 +128,16 @@ function exit(shape: NonNullable<VisioWalkEnd['shape']>, target: VisioRoutePoint
 	}
 	return Number.isFinite(best) ? { x: o.x + dx * best, y: o.y + dy * best } : o;
 }
+const straightEnd = (
+	shape: NonNullable<VisioWalkEnd['shape']>,
+	from: VisioRoutePoint,
+): VisioRoutePoint => shape.drawnEnd?.(from) ?? exit(shape, from);
 
 /**
  * The vertices of Visio's Dynamic connector between two ends for a route style, or undefined
  * when the simple path is blocked or the shapes overlap (the caller's router then takes over).
- * Straight (centre to centre) runs between the outlines along the line that joins the middles;
+ * Straight (centre to centre) runs along the line that joins the middles, and ends on what the
+ * shapes draw: the begin is placed first, and the end is looked for from there;
  * curved uses native two-span corner geometry between axis-aligned shapes, with
  * a general single-cubic fallback for other endpoints.
  */
@@ -141,8 +148,8 @@ export function visioWalkRoute(
 	obstacles: readonly VisioRouteBox[] = [],
 ): VisioRoutePoint[] | undefined {
 	if (route === 'straight') {
-		const p = begin.shape ? exit(begin.shape, center(end)) : begin.point!;
-		const q = end.shape ? exit(end.shape, center(begin)) : end.point!;
+		const p = begin.shape ? straightEnd(begin.shape, center(end)) : begin.point!;
+		const q = end.shape ? straightEnd(end.shape, p) : end.point!;
 		return Math.hypot(q.x - p.x, q.y - p.y) > EPSILON ? [p, q] : undefined;
 	}
 	if (route === 'curved') {

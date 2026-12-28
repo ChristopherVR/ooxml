@@ -2,9 +2,13 @@ import { canEditDiagram } from './controller';
 import type { VisioEdit, VisioLayer } from 'ooxml-core/visio';
 import { editErrorMessage, isEditCancellation } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
+import { LayerColorField } from './layer-color-field';
+import { layerText, type LayerTranslate } from './locales/layers';
+import { ribbonLocale } from './ribbon-localize';
 import { ViewerDialog } from './viewer-dialog';
 import { layerOverrideMaps, VIEWER_LAYER_LIMITS } from './viewer-layers';
 import { LAYER_PROPERTIES as LABEL, layerSources } from './viewer-layer-properties';
+import { ViewerMoreColors } from './viewer-more-colors';
 
 const FLAGS = [
 	['visible', 'Visible'],
@@ -17,8 +21,8 @@ const saved = (layer: VisioLayer, flag: Flag): boolean =>
 
 /**
  * Home > Editing > Layers > Layer Properties, as Visio's dialog: one row per layer of the page
- * (and of its background pages) with its shape count, Visible, Print and Lock boxes and colour.
- * OK saves the changed flags as one `set-layer-properties` edit. A read-only drawing can still
+ * (and of its background pages) with its shape count, Visible, Print and Lock boxes, colour and the
+ * transparency of that colour. OK saves the changes as one `set-layer-properties` edit. A read-only drawing can still
  * show or hide layers here, for this view only.
  */
 export class LayerPropertiesDialog {
@@ -27,6 +31,9 @@ export class LayerPropertiesDialog {
 	#note: HTMLElement;
 	#generation: number | undefined;
 	#initialChecks = new WeakMap<HTMLInputElement, boolean>();
+	#colors = new WeakMap<HTMLTableRowElement, LayerColorField>();
+	#moreColors: ViewerMoreColors | undefined;
+	#t: LayerTranslate = layerText('en');
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
@@ -46,10 +53,16 @@ export class LayerPropertiesDialog {
 		const state = this.controller.state;
 		const model = state.document;
 		const sources = layerSources(state);
+		const ribbon = this.root.querySelector('office-ui-ribbon');
+		const t = (this.#t = layerText(ribbon ? ribbonLocale(ribbon) : 'en'));
 		if (!model || !sources.some((source) => source.layers?.length)) {
-			this.announce(`${LABEL}: this page has no layers. Use Assign to Layer to add one.`);
+			this.announce(
+				`${t(LABEL)}: ${t('This page has no layers. Use Assign to Layer to add one.')}`,
+			);
 			return;
 		}
+		this.dialog.dialog.setAttribute('heading', t(LABEL));
+		for (const [name, button] of this.dialog.buttons) button.setAttribute('label', t(name));
 		const doc = this.root.ownerDocument;
 		const editable = canEditDiagram(state);
 		const overrides = layerOverrideMaps(model, state.layerVisibilityOverrides);
@@ -57,8 +70,8 @@ export class LayerPropertiesDialog {
 			Object.assign(doc.createElement(tag), { textContent: text });
 		const head = doc.createElement('thead');
 		const titles = doc.createElement('tr');
-		for (const title of ['Name', '#', 'Visible', 'Print', 'Lock', 'Color'])
-			titles.append(Object.assign(cell('th', title), { scope: 'col' }));
+		for (const title of ['Name', '#', 'Visible', 'Print', 'Lock', 'Color', 'Transparency (%)'])
+			titles.append(Object.assign(cell('th', t(title)), { scope: 'col' }));
 		head.append(titles);
 		const body = doc.createElement('tbody');
 		let shown = 0;
@@ -70,9 +83,11 @@ export class LayerPropertiesDialog {
 				const caption = doc.createElement('tr');
 				const label = cell(
 					'th',
-					source.id === sources[0]!.id ? source.name : `${source.name} (background)`,
+					source.id === sources[0]!.id
+						? source.name
+						: t('{page} (background)', { page: source.name }),
 				);
-				label.colSpan = 6;
+				label.colSpan = 7;
 				label.scope = 'rowgroup';
 				caption.className = 'layer-page';
 				caption.append(label);
@@ -81,7 +96,7 @@ export class LayerPropertiesDialog {
 			for (const layer of layers) {
 				if (shown >= VIEWER_LAYER_LIMITS.controls) break;
 				++shown;
-				const name = layer.name.slice(0, 256) || 'Layer';
+				const name = layer.name.slice(0, 256) || t('Layer');
 				const row = doc.createElement('tr');
 				row.dataset.pageId = source.id;
 				row.dataset.layerId = layer.id;
@@ -93,7 +108,7 @@ export class LayerPropertiesDialog {
 					const box = doc.createElement('input');
 					box.type = 'checkbox';
 					box.dataset.flag = flag;
-					box.setAttribute('aria-label', `${name}: ${title}`);
+					box.setAttribute('aria-label', t('{layer}: {flag}', { layer: name, flag: t(title) }));
 					const override = flag === 'visible' ? overrides.get(source.id)?.get(layer.id) : undefined;
 					box.checked = override ?? saved(layer, flag);
 					this.#initialChecks.set(box, box.checked);
@@ -103,22 +118,24 @@ export class LayerPropertiesDialog {
 					holder.append(box);
 					row.append(holder);
 				}
-				const colour = cell('td');
-				if (layer.color) {
-					const swatch = doc.createElement('span');
-					swatch.className = 'layer-colour';
-					swatch.style.background = layer.color;
-					swatch.title = layer.color;
-					colour.append(swatch);
-				}
-				row.append(colour);
+				const colour = new LayerColorField(
+					doc,
+					layer,
+					name,
+					editable,
+					page,
+					t,
+					() => (this.#moreColors ??= new ViewerMoreColors(this.root)),
+				);
+				this.#colors.set(row, colour);
+				row.append(...colour.cells);
 				body.append(row);
 			}
 		}
 		this.#table.replaceChildren(head, body);
 		this.#note.textContent = editable
 			? ''
-			: 'This drawing is read-only: Visible changes how it is shown here and is not saved.';
+			: t('This drawing is read-only: Visible changes how it is shown here and is not saved.');
 		this.#generation = this.controller.documentGeneration;
 		this.dialog.show();
 		this.#table.querySelector<HTMLInputElement>('input:not([disabled])')?.focus();
@@ -153,14 +170,18 @@ export class LayerPropertiesDialog {
 					shown.push({ pageId, layerId, visible: visible === layer.visible ? null : visible });
 				continue;
 			}
-			const changed = [...changes].filter(([flag, value]) => value !== saved(layer, flag));
-			if (changed.length)
-				edits.push({
-					type: 'set-layer-properties',
-					pageId,
-					layerId,
-					...Object.fromEntries(changed),
-				});
+			const field = this.#colors.get(row);
+			if (field && !field.valid) {
+				this.dialog.error.textContent = this.#t('Enter a transparency from 0 to 100 percent.');
+				field.focusTransparency();
+				return;
+			}
+			const changed = {
+				...Object.fromEntries([...changes].filter(([flag, value]) => value !== saved(layer, flag))),
+				...field?.changes(),
+			};
+			if (Object.keys(changed).length)
+				edits.push({ type: 'set-layer-properties', pageId, layerId, ...changed });
 			// Only a deliberate Visible change replaces the display-only override.
 			if (visible !== undefined) shown.push({ pageId, layerId, visible: null });
 		}
@@ -171,7 +192,11 @@ export class LayerPropertiesDialog {
 				this.controller.setLayerVisibility(item.pageId, item.layerId, item.visible);
 			this.dialog.close();
 			if (edits.length)
-				this.announce(`Updated ${edits.length} layer${edits.length === 1 ? '' : 's'}.`);
+				this.announce(
+					edits.length === 1
+						? this.#t('Updated 1 layer.')
+						: this.#t('Updated {count} layers.', { count: String(edits.length) }),
+				);
 		} catch (error) {
 			if (this.dialog.open && !isEditCancellation(error))
 				this.dialog.error.textContent = editErrorMessage(error);
@@ -183,7 +208,9 @@ export class LayerPropertiesDialog {
 		if (
 			this.dialog.open &&
 			(state.loading || this.controller.documentGeneration !== this.#generation)
-		)
+		) {
+			this.#moreColors?.close();
 			this.dialog.close();
+		}
 	}
 }

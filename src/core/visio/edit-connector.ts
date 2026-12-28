@@ -36,7 +36,7 @@ import {
 	type End,
 } from './edit-connector-layout';
 
-const triggerName = (end: End) => (end === 'begin' ? 'BegTrigger' : 'EndTrigger');
+export const triggerName = (end: End) => (end === 'begin' ? 'BegTrigger' : 'EndTrigger');
 const UNSUPPORTED = 'Glued connections outside owned straight dynamic glue are unsupported.';
 /** Visio's own Dynamic connector is a master instance; its inherited cell form is not written yet. */
 export const STENCIL_CONNECTOR =
@@ -366,7 +366,7 @@ export function releaseDeletedGlue(
 		for (const connectorId of touched) {
 			let glue: ConnectorGlue;
 			try {
-				glue = proveConnector(root, connectorId);
+				glue = proveConnector(root, connectorId, glueShape(root, connectorId));
 			} catch {
 				// Foreign glue is not healed by guessing; the shared delete guard reports it.
 				fail('EDIT_REFERENCED_DELETE', 'Shape participates in a Connect record.');

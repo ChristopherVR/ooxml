@@ -4,7 +4,15 @@
 export { editVsdxDocumentMaster } from './edit-document-master';
 export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
+export { visioOutlineEnd } from './connector-outline';
+export { outlineReaders } from './edit-connector-outline-read';
+export { shapeOutlines } from './ui/connector-outlines';
 export { visioFormulaWriter } from './edit-formula-writer';
+export {
+	applySettingWrites,
+	settleSettingWrites,
+	visioSettingWrites,
+} from './edit-setting-formula';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { setVisioPageCell } from './edit-page-cell';
 export { deleteVisioPage } from './edit-page-delete';

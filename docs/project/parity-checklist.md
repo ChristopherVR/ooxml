@@ -2277,20 +2277,23 @@ installed Visio 16 build is used to check that saved files open without repair.
       writes into the formulas that take the value: the first argument of a `BOUND` that is the
       whole formula, with its limits applied, and the cell a `SETATREF` names, through its
       `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded Visio 16
-      results in `edit-replaced-formulas.test.ts`). Open: a `SETATREF` to another shape, to a
-      guarded, limited or redirected cell, with an expression that is not evaluated first, or used
-      twice in one formula is refused, as are both functions on a stencil shape, a line or a group,
-      on a local pin, on a flip, and in a container or list that the editor moves itself; limits
-      that hold the pin of a handle resize away from its anchor are refused (not recorded from
-      Visio); a resize is refused when a size, pin or local pin that keeps its formula cannot be
-      proven to still hold (`edit-resize-paths.test.ts`); a format or page setting whose whole
-      formula is `BOUND`, or that uses `SETATREF`, is refused, where Visio writes the value into it;
-      a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula names is refused instead
+      results in `edit-replaced-formulas.test.ts` and `edit-redirected-values.test.ts`), also on lines,
+      groups, stencil shapes, flips, line ends, format cells and page settings. Open: a `SETATREF`
+      to a guarded cell is refused (Visio moves the other axis and leaves the guarded one), as is one
+      to the transform or format of another shape, to another page, or, for a format cell or page
+      setting, to anything but a `User` or `Prop` value of the same sheet; both functions on a local
+      pin are refused (Visio keeps the local pin and moves the side that should stay), as are both on
+      the format of a stencil shape, a line move that a limit would shorten, an angle limit below
+      zero, and an edit of a stencil shape that a formula of another shape reads; a container or list
+      that the editor moves itself refuses both functions on its members (Visio moves members only
+      from its own window, so nothing was recorded); a resize is refused when a size, pin or local pin that keeps its formula cannot be
+      proven to still hold (`edit-resize-paths.test.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula names is refused instead
       of recalculated, and so is a fill or line that another part of the stencil shape copies (such
       as a frame or lane in chart styles other than 1 to 3); moving the swimlane list or phase list
       of a cross-functional flowchart is refused because a formula may read its master pin
       (`edit-master-move.ts`); resizing refuses stencil geometry it cannot evaluate; an axis that a
-      move leaves in place keeps its formula, where `SetCenter` drops it; and a cache kept with
+      move leaves in place keeps its formula, as `Selection.Move` does in Visio, where `SetCenter`
+      drops it; and a cache kept with
       `FORMULA_STALE` stays out of date until Visio recalculates. A cell that only the master
       defines is read as an input (`edit-recalculate-inherited.ts`), but one the edit changes, or
       whose master formula names another sheet, still refuses the edit. So does a formula that reads
@@ -2484,8 +2487,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       what `exportSvg` and a print snapshot give before the page shows them (both answer at once, and the
       pixels are worked out in a worker; the commands of the File tab wait), of pictures past 40 million
       pixels on one page, of those an SVG file has no room for, and of a picture drawn from the SVG kept
-      beside its PNG. A large photo may be in an SVG file with half of its colour detail. Picture Format
-      has no controls for them.
+      beside its PNG. A large photo may be in an SVG file with half of its colour detail.
 
 - [ ] **P3** The Denoise cell leaves an opaque PNG or GIF with a palette as it is, with the notice when
       it is the only such cell. Visio 16 changes 2 to 7 percent of its pixels, by a rule that is not
@@ -2495,12 +2497,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       Gamma can be missing on the page: WebKit rounds what a filter takes in down to whole units, which
       are inches there. Glows, shadows and soft edges are drawn in smaller units for this
       (`applyFilter` in `src/ui/src/visio/render-effects.ts`); pictures are not yet.
-
-- [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
-      ShapeSheet cells.
-
-- [ ] **P3** The color of a layer cannot be changed. Shapes are painted in it
-      (`src/core/visio/__fixtures__/layer-paint-native.md`).
 
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
@@ -2526,9 +2522,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       draws them a pixel wide: a line that is black there comes out as light as 218 of 255 at 96 pixels
       per inch. The width depends on each placement and on the zoom, and an image takes neither from
       the page. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
-
-- [ ] **P3** A metafile picture cannot be cropped in Picture Format; the command says so. A crop saved
-      in the file is shown.
 
 - [ ] **P3** A Visio drawing with a picture part of more than 16 MiB, such as an uncompressed bitmap of
       2,400 by 2,400 pixels, is refused as a whole; Visio opens it. The limit is that of the package
@@ -2577,29 +2570,30 @@ installed Visio 16 build is used to check that saved files open without repair.
       made on a shape while someone deletes it shows again when the deletion is undone. The data
       links are one part, and the last person to write it wins. With an earlier release in the room,
       a comment that release deletes comes back, and one it adds at the very moment of another
-      change can be lost. Open: merging data links per row in a room; deleting a stencil shape in
-      one transaction with other kinds of edits.
+      change can be lost. Open: merging data links per row in a room.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its
-      two ends; a connector glued to a shape inside another group; a selected connector with a free
-      end or an end glued outside the selection; a locked layer on any member; stencil members whose
-      pose cells carry formulas other than the group's own size; resizing a group whose stencil
-      member has a part with a fixed size. Ungrouping is refused for a group a connector is glued to
-      and, in a turned or flipped group, for a connector with line jumps, bends at an angle to the
-      page or a curve not drawn here. In desktop Visio the members of a group made here keep their
+      two ends; a locked layer on any member; stencil members whose pose cells carry formulas other
+      than the group's own size; resizing a group whose stencil member has a part with a fixed size.
+      Ungrouping is refused, in a turned or flipped group, for a connector with line jumps, bends at
+      an angle to the page or a curve not drawn here. In desktop Visio the members of a group made here keep their
       size and place when the group is resized. Curves and end glue saved by earlier versions stay
       wrong in desktop Visio until the connector is laid out again here. Not modelled: Visio also
       slides a dynamic end along a turned shape's side to line up with the other end (seen at 1.2
-      rad), and a selection resize of stencil instances is proved by the caller after the fact, not
-      measured against Visio.
+      rad), and along the side of a shape without connection points to line up with a free end
+      across from it (seen once in `group-glue-native.json`), and chooses the side of a dynamic end
+      anew when the shape at the other end, glued by a connection point, is deleted, where the end
+      stays here (`edit-limits-native.json`), and a selection resize of stencil
+      instances is proved by the caller after the fact, not measured against Visio.
 
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
       explicit connection points, moving existing lines when a new one is routed onto them,
       LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
       around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
       pages name the settings but not the placement, so each part needs a recording in Visio (a
-      shape at a quarter turn already slides like an unturned one).
+      shape at a quarter turn already slides like an unturned one). A straight connector ends on the
+      square corner of a rounded shape other than a rectangle, since that corner is not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

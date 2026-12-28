@@ -9,7 +9,12 @@ import { isConnectedGlueCell, visioGlueTriggerTarget } from './edit-connector-gl
 import { textReadFormula } from './edit-recalculate-text';
 import { textSizeFormula } from './edit-text-size-formula';
 import { independentTextFieldFormula } from './text-field-independent';
-import { canonicalCell, namesCell, spellsOutItsCells } from './edit-formatting-lookups';
+import {
+	canonicalCell,
+	namesCell,
+	redirectsToItsCells,
+	spellsOutItsCells,
+} from './edit-formatting-lookups';
 
 /** Nonnumeric font/color caches cannot be recalculated by the numeric engine.
  * Refuse every dependent formula, including metadata/styles/masters, before writes.
@@ -96,12 +101,15 @@ export async function assertFormattingDependencies(
 			)
 				continue;
 			let localShapeId: string | undefined;
+			// A name without a sheet on a page sheet is a cell of the page.
+			let pageSheet = false;
 			let parent: Node | null = node;
 			while (parent?.nodeType === 1) {
 				if ((parent as Element).localName === 'Shape') {
 					localShapeId = attribute(parent as Element, 'ID');
 					break;
 				}
+				pageSheet ||= (parent as Element).localName === 'PageSheet';
 				parent = parent.parentNode;
 			}
 			const mentions = () => namesCell(source, changedNames);
@@ -146,17 +154,17 @@ export async function assertFormattingDependencies(
 				analysis.references.some(
 					(ref) =>
 						changedNames.has(canonicalCell(ref.cell)) &&
-						(sourcePageId === undefined || sourcePageId === pageId) &&
+						(sourcePageId === undefined || sourcePageId === pageId || ref.page !== undefined) &&
 						(ref.shapeId === shapeId ||
 							(ref.shapeId === undefined &&
-								(localShapeId === shapeId || sourcePageId === undefined))),
+								(localShapeId === shapeId || (sourcePageId === undefined && !pageSheet)))),
 				);
-			if (
-				analysis.dynamic &&
-				(named || spellsOutItsCells(parseVisioFormula(source, { qualified: true })))
-			) {
-				if (mentions() || readsChanged()) failure();
-				continue;
+			if (analysis.dynamic) {
+				const ast = named ? undefined : parseVisioFormula(source, { qualified: true });
+				if (!ast || spellsOutItsCells(ast)) {
+					if ((!(ast && redirectsToItsCells(ast)) && mentions()) || readsChanged()) failure();
+					continue;
+				}
 			}
 			// A dynamic formula that names what it reads is judged by those names; one that may read
 			// anything refuses on the edited page and elsewhere only when it mentions a changed cell.

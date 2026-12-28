@@ -405,9 +405,9 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': 'Email (96 ppi)',
 	'Compressed the picture.': 'Compressed the picture.',
-	'Brightness and contrast do not change a metafile picture.':
-		'Brightness and contrast do not change a metafile picture.',
-	'A metafile picture cannot be cropped here.': 'A metafile picture cannot be cropped here.',
+	'Format Picture...': 'Format Picture...',
+	'Picture adjustments do not change a metafile picture.':
+		'Picture adjustments do not change a metafile picture.',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'Select an embedded PNG, JPEG, GIF or TIFF picture.',
 	'Compression requires a picture used only once.':

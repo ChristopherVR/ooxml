@@ -1,7 +1,6 @@
 import { attribute } from './sheet';
-import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { dependentPageSetting, pageSettingConstant } from './edit-page-size';
+import { dependentPageSetting, pageSettingConstant, planPageSettings } from './edit-page-size';
 import { preparePageCellChange } from './edit-page-dependencies';
 import { explicitPageSheet, pageById } from './edit-page-setup';
 import type { VisioPackage } from './package';
@@ -106,6 +105,7 @@ export async function setVisioPageLayout(
 		if (current !== value || dependentPageSetting(node)) changed.push([name, value, length]);
 	}
 	if (!changed.length) return;
+	const plan = await planPageSettings(sheet, cells, changed);
 	const refresh = await preparePageCellChange(
 		pkg,
 		pagesPart,
@@ -113,17 +113,15 @@ export async function setVisioPageLayout(
 		pagePaths,
 		dirty,
 		command.pageId,
-		changed.map(([name]) => name),
+		plan.names,
 		check,
 	);
-	for (const [name, value, length] of changed) {
-		setCell(sheet, name, value);
-		if (!length) continue;
+	plan.write(refresh, (name, length) => {
+		if (!length) return;
 		// Visio writes lengths with a unit; keep the one the cell already shows.
 		const node = explicitPageSheet(page).cells.get(name)!;
 		const unit = attribute(node, 'U');
 		if (!unit || !/^(IN|MM|CM|M|FT|PT|DL|IN_F)$/i.test(unit)) node.setAttribute('U', 'IN');
-	}
-	refresh();
+	});
 	dirty.set(pagesPart, pages);
 }

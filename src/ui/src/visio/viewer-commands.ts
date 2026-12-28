@@ -205,6 +205,7 @@ export class ViewerCommands {
 			host.root,
 			host.controller,
 			(run, message) => void this.#edit(run, message),
+			host.announce,
 		);
 		this.#swimlanes = new ViewerSwimlanes(
 			host.root,

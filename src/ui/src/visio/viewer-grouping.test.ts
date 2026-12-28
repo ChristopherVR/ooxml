@@ -143,15 +143,22 @@ it('disables Group and Ungroup for read-only, single, busy and inadmissible sele
 	]);
 	select(view, ['2', '5']);
 	expect(view.button('group-shapes').disabled).toBe(false);
-	// Not to a shape inside another group.
+	// And to a shape inside another group: grouping keeps the glue, in one undo step.
 	await view.controller.applyEdits([
 		{ type: 'create-rectangle', pageId: '1', shapeId: '6', x: 6, y: 3, width: 1, height: 1 },
 		{ type: 'group-shapes', pageId: '1', shapeId: '7', memberIds: ['3', '6'] },
 	]);
 	select(view, ['2', '5']);
-	expect(view.button('group-shapes').disabled).toBe(true);
+	expect(view.button('group-shapes').disabled).toBe(false);
 	view.commands.run({ type: 'grouping', operation: 'group' });
-	expect(view.edits).toHaveLength(edits + 2);
+	await view.done();
+	expect(view.edits).toHaveLength(edits + 3);
+	const page = () => view.controller.state.document!.pages[0]!;
+	expect(page().connectors).toHaveLength(2);
+	expect(page().shapes.filter(({ kind }) => kind === 'group')).toHaveLength(2);
+	await view.controller.undo();
+	expect(page().shapes.filter(({ kind }) => kind === 'group')).toHaveLength(1);
+	expect(page().connectors).toHaveLength(2);
 	view.dispose();
 	view.controller.destroy();
 });

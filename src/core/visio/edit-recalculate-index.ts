@@ -210,7 +210,7 @@ export function indexCells(
 					};
 					try {
 						item.formula = parseVisioFormula(source!, { qualified: true });
-						if (options.follow && !sheet.unsafe && /SETATREF\s*\(/i.test(source!))
+						if (options.follow && /SETATREF\s*\(/i.test(source!))
 							item.formula = redirectedValue(item.formula);
 						if (canReadCategories && /\bHASCATEGORY\s*\(/i.test(source!)) {
 							if (categories === undefined) categories = literalShapeCategories(sheet.node) ?? null;

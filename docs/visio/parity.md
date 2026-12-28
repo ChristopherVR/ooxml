@@ -648,7 +648,8 @@ matched the expected terms. The strings still need a native review.
 - **One undo step.** A draw or refresh is one `applyEdits` call. A stencil instance can only be
   deleted in a transaction of deletions alone, so `delete-shape` takes `deferred: true`: the editor
   runs those deletions after the rest of the batch in a transaction of their own, still one call for
-  the caller. Other mixed delete batches keep refusing atomically.
+  the caller. (Update 2026-12-29: other batches that delete a group or a stencil shape among other edits
+  run in the order given, `edit-delete-runs.ts`.)
 - **Still open: data graphic masters.** Data graphics stay separate marked shapes. Findings for
   whoever continues: `Shape.DataGraphic = master` through Visio 16's `InvisibleApp` imports the
   graphic's masters into the document but does not bind it to the shape (reading `DataGraphic` back
@@ -725,8 +726,10 @@ in Visio (`src/core/visio/__fixtures__/picture-adjust-native.md`). A worker does
 painted, for up to 40 million pixels a page; the plain picture shows until it is ready, and a notice
 says where it stays. Denoise leaves an opaque PNG or GIF with a palette
 as it is, which Visio changes a little. Crop to Square and Reset
-Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` (inches) and keep the
-picture's scale. Free-drag cropping is not offered.
+Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` and keep the
+picture's scale, for metafiles too. Since 2026-12-28 the last four are shares of the frame, as Visio writes
+them for an imported picture, so a cropped picture grows with its frame. Free-drag cropping is not offered.
+Format Picture sets all seven adjustments in one dialog.
 
 For an embedded PNG, JPEG, GIF or TIFF, **Auto Balance** measures the visible crop's luminance, weighting
 pixels by opacity. It fits the 1st to 99th percentile range to the viewer's brightness and contrast
@@ -1502,6 +1505,10 @@ the way Visio saves it, recorded from Visio 16 with
   across between facing sides (with one jog close to the first shape when they
   are not level), sideways and then up or down when the shapes overlap or
   nearly meet in height, otherwise up or down and then in from the side.
+- A straight Dynamic connector ends on the outline of what it is glued to (update 2026-12-29): the first
+  one that the line through the middle of the shape or group meets, or the middle when it meets none.
+  Recorded for 31 kinds of shape and group in Visio 16 (`edit-straight-glue-native.test.ts`). The
+  rounded corners of anything but a rectangle count as square, since they are not drawn round here.
 - Drawn shapes in a drawing that has an end glued to a stencil shape's
   connection point, or a connector with a free end, can be edited again; the
   checks that guard saved values no longer stop at those two formulas.
@@ -1577,8 +1584,9 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Grouping a line of a stencil whose master does not compute the line from its two ends, or a
-  connector glued to a shape inside another group. (Update 2026-12-27: the other lines of a
+- Grouping a line of a stencil whose master does not compute the line from its two ends. (Update
+  2026-12-28: a connector glued to a shape inside another group is grouped and keeps its glue, and
+  ungrouping a group lets go of the connectors glued to the group itself, as in Visio.) (Update 2026-12-27: the other lines of a
   stencil are grouped. Their ends become points of the group and the rest is recalculated by the
   master's own formulas; the drawn path is compared before and after, and a line that would move is
   refused. A group Visio saved with such a line, whose free end it ties to the group's size, is edited
@@ -1934,8 +1942,19 @@ and an edit of a `SETATREF` cell is written to the cell it names (`edit-formula-
 forms,
 `edit-replaced-formulas.test.ts` checks them). Visio 16 (build 20625) did the same with
 `Shape.SetCenter` and `Shape.Resize`, and
-the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). One
-difference: an axis whose position does not change keeps its formula here.
+the saved values match it (`scripts/office/visio/record-visio-replaced-formulas.ps1`). An axis
+whose position does not change keeps its formula here, as with `Selection.Move` in Visio;
+`SetCenter` drops it.
+
+Update 2026-12-28: `BOUND` and `SETATREF` also take the value on lines, groups and stencil shapes, on
+a flip, on a line end, and in format cells and page settings. `SETATREF` passes it through a chain of
+cells, to several cells, to the page and to a value cell of another shape. A handle resize lets a
+limited pin stop at its limit. When a limit holds the size, a side handle keeps the opposite side in
+place and a corner handle does not: the pin goes where the full size would put it, as in Visio
+(recorded in all eight directions, `edit-limits-native.test.ts`). Checked against 63 more operations recorded in Visio 16
+(`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Still
+refused: a guarded target, the position or format of another shape as the target, either function on
+a local pin or on the format of a stencil shape, and a line move that a limit would shorten.
 
 A resize with a handle and a resize by size share one recalculation. Readers on the page and
 document sheets and references computed with `INDIRECT` are followed, a lookup the editor cannot run
@@ -2853,7 +2872,7 @@ edits. A top-level group can be moved (pointer drag or the Size & Position pane)
 one sheet; the first click on a member selects its outermost group and a second
 click subselects one level deeper, as in Visio. Both edits are single undoable
 transactions and the new group, or the former members, become the selection.
-Lines of a stencil and other 1D sheets, foreign objects, a connector glued to the group itself, layered
+Lines of a stencil and other 1D sheets, foreign objects, layered
 members, LockGroup or other active protection, formulas that read a member's pin
 (or, on ungroup, its rotation and flips), dynamic or page-referencing member
 formulas, references to the removed group and groups with their own geometry or

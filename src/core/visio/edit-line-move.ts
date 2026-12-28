@@ -1,6 +1,7 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
-import { cells, editableCell, numeric, setCell } from './edit-geometry-admission';
+import { cells, editableCell, numeric, replaceableCell, setCell } from './edit-geometry-admission';
+import type { VisioFormulaWriter } from './edit-formula-writer';
 import { executableCellFormula } from './cell-formula';
 import type { VisioCellKey } from './edit-recalculate';
 import type { VisioGeometryEdit } from './edit-commands';
@@ -107,6 +108,31 @@ export function proveLocalLine(shape: Element): ReadonlyMap<string, number> {
 	);
 }
 
+/** Whether a write replaces the formula: a guard keeps it, BOUND and SETATREF take the value. */
+function replacedFormula(node: Element | undefined): boolean {
+	const formula = executableCellFormula(attribute(node, 'F'));
+	return !!formula && !/\b(GUARD|BOUND|SETATREF)\s*\(/i.test(formula);
+}
+
+/** Writes an end as Visio does: into a formula that takes the value, or in the place of any other. */
+function writeEnd(
+	shape: Element,
+	owner: { pageId: string; shapeId: string },
+	name: string,
+	value: number,
+	given: number,
+	writer: VisioFormulaWriter | undefined,
+): readonly VisioCellKey[] {
+	const planned = writer?.plan(name, given);
+	if (planned) {
+		planned.apply();
+		return planned.cells;
+	}
+	replaceableCell(cells(shape).get(name));
+	setCell(shape, name, value);
+	return [{ pageId: owner.pageId, shapeId: owner.shapeId, cell: name }];
+}
+
 /** Native DrawLine leaves: midpoint/length formulas survive endpoint translation. */
 export function moveLocalLine(
 	shape: Element,
@@ -114,12 +140,14 @@ export function moveLocalLine(
 	shapeId: string,
 	x: number,
 	y: number,
+	writer?: VisioFormulaWriter,
 ): { changed: VisioCellKey[]; fixed: ReadonlyMap<string, number> } {
 	const fixed = proveLocalLine(shape);
 	const local = cells(shape);
 	const value = (name: string) => numeric(local.get(name));
 	const changed: VisioCellKey[] = [];
-	if (x !== value('PinX') || y !== value('PinY'))
+	const moves = x !== value('PinX') || y !== value('PinY');
+	if (moves)
 		for (const name of ['LockBegin', 'LockEnd'])
 			if (numeric(local.get(name), 0) !== 0)
 				fail('EDIT_PROTECTED_CELL', `${name} prevents moving a locked endpoint.`);
@@ -128,15 +156,22 @@ export function moveLocalLine(
 		['Y', y],
 	] as const) {
 		const delta = target - value(`Pin${axis}`);
-		if (delta === 0) continue;
+		if (delta === 0) {
+			// Visio writes all four ends: one that does not move loses the formula it had.
+			for (const name of [`Begin${axis}`, `End${axis}`])
+				if (moves && replacedFormula(local.get(name))) {
+					setCell(shape, name, value(name));
+					changed.push({ pageId, shapeId, cell: name });
+				}
+			continue;
+		}
 		if (numeric(local.get(`LockMove${axis}`), 0) !== 0)
 			fail('EDIT_PROTECTED_CELL', `LockMove${axis} prevents this operation.`);
 		for (const prefix of ['Begin', 'End']) {
 			const name = `${prefix}${axis}`;
-			editableCell(local.get(name));
-			setCell(shape, name, value(name) + delta);
-			numeric(local.get(name));
-			changed.push({ pageId, shapeId, cell: name });
+			const next = value(name) + delta;
+			changed.push(...writeEnd(shape, { pageId, shapeId }, name, next, next, writer));
+			numeric(cells(shape).get(name));
 		}
 	}
 	return { changed, fixed };
@@ -156,6 +191,9 @@ export function assertLineTranslation(shape: Element, fixed: ReadonlyMap<string,
 export function moveLocalLineEndpoint(
 	shape: Element,
 	edit: Extract<VisioGeometryEdit, { type: 'move-line-endpoint' }>,
+	/** The place before the limits of the cells, which `writer` writes into them. */
+	asked: { x: number; y: number } = edit,
+	writer?: VisioFormulaWriter,
 ) {
 	const proof = proveLocalLine(shape);
 	const local = cells(shape);
@@ -198,18 +236,16 @@ export function moveLocalLineEndpoint(
 	if (!(width > 0))
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Coincident endpoint geometry is unverified.');
 	const changed: VisioCellKey[] = [];
-	for (const [axis, target] of [
-		['X', edit.x],
-		['Y', edit.y],
+	for (const [axis, target, given] of [
+		['X', edit.x, asked.x],
+		['Y', edit.y, asked.y],
 	] as const) {
 		const name = `${prefix}${axis}`;
-		if (numeric(local.get(name)) === target) continue;
+		if (numeric(local.get(name)) === target && given === target) continue;
 		for (const lock of [`Lock${prefix}`, `LockMove${axis}`, 'LockWidth'])
 			if (numeric(local.get(lock), 0) !== 0)
 				fail('EDIT_PROTECTED_CELL', `${lock} prevents endpoint editing.`);
-		editableCell(local.get(name));
-		setCell(shape, name, target);
-		changed.push({ pageId: edit.pageId, shapeId: edit.shapeId, cell: name });
+		changed.push(...writeEnd(shape, edit, name, target, given, writer));
 	}
 	return {
 		changed,

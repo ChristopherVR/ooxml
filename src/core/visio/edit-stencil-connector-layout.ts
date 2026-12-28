@@ -13,21 +13,35 @@ import { attribute } from './sheet';
 const same = (a: number, b: number) =>
 	Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
+/** Where the line from `from` through the middle of a shape ends on what it draws, if that is known. */
+export type VisioDrawnEnd = (
+	from: VisioRoutePoint,
+	through: VisioRoutePoint,
+	box: VisioRouteBox,
+) => VisioRoutePoint | undefined;
+
 /** A dynamically glued shape as a walking-glue end: side midpoints, bounds, middle and outline. */
-export function walkShape(box: VisioGlueBox, floating = false): VisioWalkEnd {
+export function walkShape(
+	box: VisioGlueBox,
+	floating = false,
+	drawnEnd?: VisioDrawnEnd,
+): VisioWalkEnd {
 	const [a, b, c, d, e, f] = box.transform;
 	const at = (x: number, y: number): VisioRoutePoint => ({
 		x: a * x + c * y + e,
 		y: b * x + d * y + f,
 	});
 	const sites = dynamicSites(box, floating);
+	const bounds = sites[0]!.box!,
+		center = at(box.width / 2, box.height / 2);
 	return {
 		shape: {
 			sites: sites.map((site) => ({ point: site.point, normal: site.normal! })),
-			bounds: sites[0]!.box!,
-			center: at(box.width / 2, box.height / 2),
+			bounds,
+			center,
 			corners: [at(0, 0), at(box.width, 0), at(box.width, box.height), at(0, box.height)],
 			...(floating ? { floating } : {}),
+			...(drawnEnd ? { drawnEnd: (from) => drawnEnd(from, center, bounds) } : {}),
 		},
 	};
 }

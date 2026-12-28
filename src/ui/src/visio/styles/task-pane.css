@@ -217,7 +217,7 @@ office-ui-status-bar.status .zoom-controls {
 	color: var(--_vv-muted);
 	font-size: 11px;
 }
-.layer-table input {
+.layer-table input[type='checkbox'] {
 	width: 16px;
 	height: 16px;
 	min-height: 16px;
@@ -229,6 +229,38 @@ office-ui-status-bar.status .zoom-controls {
 	width: 28px;
 	height: 12px;
 	border: 1px solid var(--_vv-border);
+}
+.layer-colour[hidden] {
+	display: none;
+}
+.layer-colour,
+.layer-colour-menu {
+	vertical-align: middle;
+}
+.layer-table .layer-transparency {
+	box-sizing: border-box;
+	width: 72px;
+}
+/* Format Picture: a column of names beside a column of numbers. */
+.picture-dialog label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 96px;
+	gap: 12px;
+	align-items: center;
+	margin-bottom: 8px;
+}
+.picture-dialog input {
+	box-sizing: border-box;
+	width: 100%;
+}
+.picture-dialog [role='alert']:empty {
+	display: none;
+}
+@media (forced-colors: active) {
+	.layer-colour {
+		forced-color-adjust: none;
+		border-color: CanvasText;
+	}
 }
 .layer-note:empty {
 	display: none;

@@ -149,12 +149,19 @@ export function applyGeometryEdit(
 	/** Writes `given` into the formula of the cell, or `value` in its place. */
 	const replaceValue = (shape: Element, name: string, value: number, given: number) => {
 		const planned = writer?.plan(name, given);
-		if (planned) planned.apply();
-		else {
-			replaceableCell(cells(shape).get(name));
-			setCell(shape, name, value);
+		if (planned) {
+			planned.apply();
+			changed.push(...planned.cells);
+			// The cells that carry the place of a proven local group are recalculated like its pins.
+			if (groupRotation.groups.has(shape))
+				for (const node of [cells(shape).get(name)!, ...planned.nodes])
+					groupRotation.angleCells.add(node);
+			return true;
 		}
-		add(planned?.cell ?? name);
+		replaceableCell(cells(shape).get(name));
+		setCell(shape, name, value);
+		add(name);
+		return false;
 	};
 	if (edit.type === 'create-line') {
 		const line = planConnector(root, edit);
@@ -262,13 +269,12 @@ export function applyGeometryEdit(
 			)
 				fail('EDIT_FORMULA_UNIT', 'Angle must use angular units.');
 			const retainAngle = edit.type === 'flip-shape' && (rotationLocked || guardedCell(angle));
-			const turned = asked.type === 'rotate-shape' ? writer?.plan('Angle', asked.angle) : undefined;
 			if (!retainAngle) unlocked('LockRotate');
-			if (!retainAngle && !turned) {
-				editableTransformCell(roots, edit, angle, check, {
-					groupRotationCells: groupRotation.angleCells,
-				});
-			}
+			// A flip turns what is saved around, so a formula has to agree with the value next to it.
+			const agrees = (node: Element | undefined, name: string) => {
+				if (!writer?.plan(name, numeric(node, 0))) editableTransformCell(roots, edit, node, check);
+			};
+			if (!retainAngle && edit.type === 'flip-shape') agrees(angle, 'Angle');
 			const replaceAngleFormula =
 				edit.type === 'rotate-shape' && !!executableCellFormula(attribute(angle, 'F'));
 			const targetAngle =
@@ -279,7 +285,7 @@ export function applyGeometryEdit(
 				if (flag?.hasAttribute('E'))
 					fail('UNSUPPORTED_GEOMETRY_EDIT', 'Cannot transform an erroneous flip cache.');
 				const retainFlag = guardedCell(flag);
-				if (!retainFlag) editableTransformCell(roots, edit, flag, check);
+				if (!retainFlag) agrees(flag, name);
 				const value = numeric(flag, 0);
 				if (
 					(value !== 0 && value !== 1) ||
@@ -289,8 +295,9 @@ export function applyGeometryEdit(
 					fail('EDIT_FORMULA_UNIT', 'Flip flags must be scalar booleans.');
 				expectedFlip = { cell: name, value: retainFlag ? value : 1 - value };
 				if (!retainFlag) {
-					setCell(shape, name, expectedFlip.value);
-					add(name);
+					if (writer && writer.settled(name, 1 - value) !== 1 - value)
+						fail('EDIT_PROTECTED_CELL', `The formula of ${name} does not let the shape flip.`);
+					replaceValue(shape, name, 1 - value, 1 - value);
 				}
 			} else if (numeric(angle, 0) === targetAngle && !replaceAngleFormula) return [];
 			expected = {
@@ -300,13 +307,12 @@ export function applyGeometryEdit(
 				y: numeric(local.get('PinY'), numeric(local.get('Height')) / 2),
 			};
 			expectedAngle = targetAngle;
-			if (turned) {
-				turned.apply();
-				add(turned.cell);
-			} else if (!retainAngle && (numeric(angle, 0) !== targetAngle || replaceAngleFormula)) {
-				setCell(shape, 'Angle', targetAngle);
-				cells(shape).get('Angle')!.setAttribute('U', 'RAD');
-				add('Angle');
+			if (!retainAngle && (numeric(angle, 0) !== targetAngle || replaceAngleFormula)) {
+				if (edit.type === 'flip-shape' && writer)
+					expectedAngle = writer.settled('Angle', targetAngle);
+				const given = asked.type === 'rotate-shape' ? asked.angle : targetAngle;
+				if (!replaceValue(shape, 'Angle', targetAngle, given))
+					cells(shape).get('Angle')!.setAttribute('U', 'RAD');
 			}
 		} else if (edit.type === 'move-shape') {
 			const proven = masterDimensions.get(shape);
@@ -317,7 +323,7 @@ export function applyGeometryEdit(
 				y: edit.y,
 			};
 			if (lineMove) {
-				const translation = moveLocalLine(shape, edit.pageId, edit.shapeId, edit.x, edit.y);
+				const translation = moveLocalLine(shape, edit.pageId, edit.shapeId, edit.x, edit.y, writer);
 				changed.push(...translation.changed);
 				fixedLine = translation.fixed;
 				lineEditShapes.add(shape);
@@ -338,7 +344,7 @@ export function applyGeometryEdit(
 		} else if (edit.type === 'move-line-endpoint') {
 			if (!isLineSheet(local))
 				fail('UNSUPPORTED_GEOMETRY_EDIT', 'Endpoint editing requires a local line.');
-			const endpoint = moveLocalLineEndpoint(shape, edit);
+			const endpoint = moveLocalLineEndpoint(shape, edit, asked as typeof edit, writer);
 			changed.push(...endpoint.changed);
 			expected = endpoint.expected;
 			fixedLine = endpoint.fixed;

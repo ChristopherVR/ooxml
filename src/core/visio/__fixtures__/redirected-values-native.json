@@ -1,0 +1,4714 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "cases": [
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "other-shape",
+      "cell": "PinX",
+      "pageId": "0",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(Sheet.1!User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "1": {
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(Sheet.1!User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "other-pin",
+      "cell": "PinX",
+      "pageId": "4",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(Sheet.1!PinX)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "1": {
+          "PinX": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(Sheet.1!PinX)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "page-cell",
+      "cell": "PinX",
+      "pageId": "5",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(ThePage!User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "page": {
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(ThePage!User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "formula-target",
+      "cell": "PinX",
+      "pageId": "6",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-target",
+      "cell": "PinX",
+      "pageId": "7",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "GUARD(2 in)",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "limited-target",
+      "cell": "PinX",
+      "pageId": "8",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "chain",
+      "cell": "PinX",
+      "pageId": "9",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "SETATREF(User.Next)",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "SETATREF(User.Next)",
+            "value": 4.25
+          },
+          "User.Next": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "chain-limited",
+      "cell": "PinX",
+      "pageId": "10",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "SETATREF(User.Next)",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "SETATREF(User.Next)",
+            "value": 3.0
+          },
+          "User.Next": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "twice-one-cell",
+      "cell": "PinX",
+      "pageId": "11",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)*0.5+SETATREF(User.Target)*0.5",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)*0.5+SETATREF(User.Target)*0.5",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "twice-two-cells",
+      "cell": "PinX",
+      "pageId": "12",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)+SETATREF(User.Next)*0",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)+SETATREF(User.Next)*0",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          },
+          "User.Next": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "expression",
+      "cell": "PinX",
+      "pageId": "13",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target,SETATREFEXPR()-1 in)+1 in",
+          "value": 3.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target,SETATREFEXPR(5.25 in)-1 in)+1 in",
+            "value": 5.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "5.25 in-1 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 10.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "expression-first",
+      "cell": "PinX",
+      "pageId": "14",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target,SETATREFEVAL(SETATREFEXPR()-1 in))+1 in",
+          "value": 3.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target,SETATREFEVAL(SETATREFEXPR(5.25 in)-1 in))+1 in",
+            "value": 5.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 10.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "scaled",
+      "cell": "PinX",
+      "pageId": "15",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)*2",
+          "value": 4.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)*2",
+            "value": 12.5
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "6.25 in",
+            "value": 6.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 25.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guard-around",
+      "cell": "PinX",
+      "pageId": "16",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "GUARD(SETATREF(User.Target))",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "bound-around",
+      "cell": "PinX",
+      "pageId": "17",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(SETATREF(User.Target),0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "bound-around-inside",
+      "cell": "PinX",
+      "pageId": "18",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(SETATREF(User.Target),0,FALSE,0 in,6 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,6 in)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "bound-excluded",
+      "cell": "PinX",
+      "pageId": "19",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(2 in,1,FALSE,3 in,6 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,1,FALSE,3 in,6 in)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "stay",
+      "kind": "shape",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "20",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2 in",
+            "value": 2.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "stay",
+      "kind": "shape",
+      "name": "guard",
+      "cell": "PinX",
+      "pageId": "21",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "GUARD(2 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "stay",
+      "kind": "shape",
+      "name": "bound",
+      "cell": "PinX",
+      "pageId": "22",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(Width*1,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+            "value": 2.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "stay",
+      "kind": "shape",
+      "name": "bound-holding",
+      "cell": "PinX",
+      "pageId": "23",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(9 in,0,FALSE,0 in,2 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(2 in,0,FALSE,0 in,2 in)",
+            "value": 2.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "stay",
+      "kind": "shape",
+      "name": "setatref",
+      "cell": "PinX",
+      "pageId": "24",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "2 in",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "shape",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "25",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "shape",
+      "name": "bound",
+      "cell": "PinX",
+      "pageId": "26",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(Width*1,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "shape",
+      "name": "setatref",
+      "cell": "PinX",
+      "pageId": "27",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "line",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "28",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "Sheet.1!Width*0.5",
+          "value": 1.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 3.0
+          },
+          "BeginX": {
+            "formula": "1 in",
+            "value": 1.0
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "EndY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "group",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "29",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "slide",
+      "kind": "stencil",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "30",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "Width*1",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "setatref",
+      "cell": "Width",
+      "pageId": "31",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          },
+          "User.Target": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "other-shape",
+      "cell": "Width",
+      "pageId": "32",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SETATREF(Sheet.1!User.Target)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "1": {
+          "User.Target": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SETATREF(Sheet.1!User.Target)",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "pin-setatref",
+      "cell": "Width",
+      "pageId": "33",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          },
+          "User.Target": {
+            "formula": "2.5 in",
+            "value": 2.5
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "pin-bound",
+      "cell": "Width",
+      "pageId": "34",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,2.2 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(2.5 in,0,FALSE,0 in,2.2 in)",
+            "value": 2.2
+          },
+          "Width": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "local-constant",
+      "cell": "Width",
+      "pageId": "35",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.33333333333333",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "local-bound",
+      "cell": "Width",
+      "pageId": "36",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "BOUND(1 in,0,FALSE,0 in,3 in)",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "BOUND(Width*0.33333333333333,0,FALSE,0 in,3 in)",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "shape",
+      "name": "local-setatref",
+      "cell": "Width",
+      "pageId": "37",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "Width*0.33333333333333",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "rotate",
+      "kind": "shape",
+      "name": "setatref",
+      "cell": "Angle",
+      "pageId": "38",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "10 deg",
+          "value": 0.17453292519943334
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "Angle": {
+            "formula": "SETATREF(User.Target)",
+            "value": 0.9599310885968833
+          },
+          "User.Target": {
+            "formula": "55 deg",
+            "value": 0.9599310885968833
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!Angle*2",
+            "value": 1.9198621771937665
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "bound",
+      "cell": "FlipX",
+      "pageId": "39",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "BOUND(0,0,FALSE,0,1)",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "FlipX": {
+            "formula": "BOUND(1,0,FALSE,0,1)",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "bound-off",
+      "cell": "FlipX",
+      "pageId": "40",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "BOUND(0,0,FALSE,0,0)",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "FlipX": {
+            "formula": "BOUND(1,0,FALSE,0,0)",
+            "value": 0.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "setatref",
+      "cell": "FlipX",
+      "pageId": "41",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "FlipX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 1.0
+          },
+          "User.Target": {
+            "formula": "1",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "formula",
+      "cell": "FlipX",
+      "pageId": "42",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "Width<1 in",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "FlipX": {
+            "formula": "TRUE",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "angle-bound",
+      "cell": "FlipX",
+      "pageId": "43",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "BOUND(10 deg,0,FALSE,-5 deg,20 deg)",
+          "value": 0.3490658503988667
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "Angle": {
+            "formula": "BOUND(-20 deg,0,FALSE,-5 deg,20 deg)",
+            "value": 5.934119456780734
+          },
+          "FlipX": {
+            "formula": "TRUE",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "angle-setatref",
+      "cell": "FlipX",
+      "pageId": "44",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "10 deg",
+          "value": 0.17453292519943334
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "Angle": {
+            "formula": "SETATREF(User.Target)",
+            "value": -0.17453292519943334
+          },
+          "FlipX": {
+            "formula": "TRUE",
+            "value": 1.0
+          },
+          "User.Target": {
+            "formula": "-10 deg",
+            "value": -0.17453292519943334
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "angle-guard",
+      "cell": "FlipX",
+      "pageId": "45",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "GUARD(10 deg)",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "FlipX": {
+            "formula": "TRUE",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "flip",
+      "kind": "shape",
+      "name": "angle-formula",
+      "cell": "FlipX",
+      "pageId": "46",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "Sheet.1!Width/1 in*5 deg",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "Angle": {
+            "formula": "-10 deg",
+            "value": -0.17453292519943334
+          },
+          "FlipX": {
+            "formula": "TRUE",
+            "value": 1.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!FlipX*2",
+            "value": 2.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "line",
+      "name": "bound",
+      "cell": "PinX",
+      "pageId": "47",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "BOUND(1 in,0,FALSE,0 in,2 in)",
+          "value": 1.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "(BeginX+EndX)/2",
+            "value": 3.625
+          },
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 3.0
+          },
+          "Width": {
+            "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+            "value": 3.25
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.625
+          },
+          "BeginX": {
+            "formula": "BOUND(3.25 in,0,FALSE,0 in,2 in)",
+            "value": 2.0
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "EndX": {
+            "formula": "5.25 in",
+            "value": 5.25
+          },
+          "EndY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 7.25
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "line",
+      "name": "setatref",
+      "cell": "PinX",
+      "pageId": "48",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 1.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "(BeginX+EndX)/2",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 3.0
+          },
+          "BeginX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.25
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "EndX": {
+            "formula": "5.25 in",
+            "value": 5.25
+          },
+          "EndY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "3.25 in",
+            "value": 3.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "line",
+      "name": "formula",
+      "cell": "PinX",
+      "pageId": "49",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.5
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 1.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 0.5
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "Sheet.1!Width*1",
+          "value": 2.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "(BeginX+EndX)/2",
+            "value": 4.75
+          },
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 3.0
+          },
+          "BeginX": {
+            "formula": "4.25 in",
+            "value": 4.25
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "EndX": {
+            "formula": "5.25 in",
+            "value": 5.25
+          },
+          "EndY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!PinX*2",
+            "value": 9.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "end",
+      "kind": "line",
+      "name": "bound",
+      "cell": "BeginX",
+      "pageId": "50",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "BOUND(1 in,0,FALSE,0 in,2 in)",
+          "value": 1.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "(BeginX+EndX)/2",
+            "value": 2.5
+          },
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+            "value": 1.4142135623730951
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 0.7071067811865476
+          },
+          "Angle": {
+            "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+            "value": -0.7853981633974483
+          },
+          "BeginX": {
+            "formula": "BOUND(2.5 in,0,FALSE,0 in,2 in)",
+            "value": 2.0
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!BeginX*2",
+            "value": 4.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "end",
+      "kind": "line",
+      "name": "setatref",
+      "cell": "BeginX",
+      "pageId": "51",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "(BeginX+EndX)/2",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "(BeginY+EndY)/2",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "0 in",
+          "value": 0.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.0
+        },
+        "Angle": {
+          "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "BeginX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 1.0
+        },
+        "BeginY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "EndX": {
+          "formula": "3 in",
+          "value": 3.0
+        },
+        "EndY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "(BeginX+EndX)/2",
+            "value": 2.75
+          },
+          "PinY": {
+            "formula": "(BeginY+EndY)/2",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)",
+            "value": 1.118033988749895
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 0.5590169943749475
+          },
+          "Angle": {
+            "formula": "ATAN2(EndY-BeginY,EndX-BeginX)",
+            "value": -1.1071487177940904
+          },
+          "BeginX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 2.5
+          },
+          "BeginY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "2.5 in",
+            "value": 2.5
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "Sheet.2!BeginX*2",
+            "value": 5.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "group",
+      "name": "bound",
+      "cell": "PinX",
+      "pageId": "52",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "4": {
+          "User.Follow": {
+            "formula": "Sheet.3!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "group",
+      "name": "setatref",
+      "cell": "PinX",
+      "pageId": "53",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "4": {
+          "User.Follow": {
+            "formula": "Sheet.3!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "group",
+      "name": "bound",
+      "cell": "Width",
+      "pageId": "54",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,2.5 in)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "PinX": {
+            "formula": "2.25 in",
+            "value": 2.25
+          },
+          "Width": {
+            "formula": "BOUND(3 in,0,FALSE,0 in,2.5 in)",
+            "value": 2.5
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.25
+          }
+        },
+        "4": {
+          "User.Follow": {
+            "formula": "Sheet.3!Width*2",
+            "value": 5.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "group",
+      "name": "setatref",
+      "cell": "Width",
+      "pageId": "55",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          },
+          "User.Target": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "4": {
+          "User.Follow": {
+            "formula": "Sheet.3!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "rotate",
+      "kind": "group",
+      "name": "setatref",
+      "cell": "Angle",
+      "pageId": "56",
+      "shapeId": "3",
+      "readerId": "4",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "10 deg",
+          "value": 0.17453292519943334
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "3": {
+          "Angle": {
+            "formula": "SETATREF(User.Target)",
+            "value": 0.9599310885968833
+          },
+          "User.Target": {
+            "formula": "55 deg",
+            "value": 0.9599310885968833
+          }
+        },
+        "4": {
+          "User.Follow": {
+            "formula": "Sheet.3!Angle*2",
+            "value": 1.9198621771937665
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "bound",
+      "cell": "PinX",
+      "pageId": "57",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "plain!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "setatref",
+      "cell": "PinX",
+      "pageId": "58",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "plain!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "setatref-inherited",
+      "cell": "PinX",
+      "pageId": "59",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "SETATREF(User.Target)",
+            "value": 4.25
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          },
+          "User.Target": {
+            "formula": "4.25 in",
+            "value": 4.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "'move setatref-inherited'!PinX*2",
+            "value": 8.5
+          }
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "bound-inherited",
+      "cell": "PinX",
+      "pageId": "60",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,3 in)",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "BOUND(4.25 in,0,FALSE,0 in,3 in)",
+            "value": 3.0
+          },
+          "PinY": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "'move bound-inherited'!PinX*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "stencil",
+      "name": "bound",
+      "cell": "Width",
+      "pageId": "61",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,2.5 in)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.25 in",
+            "value": 2.25
+          },
+          "Width": {
+            "formula": "BOUND(3 in,0,FALSE,0 in,2.5 in)",
+            "value": 2.5
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "plain!Width*2",
+            "value": 5.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "stencil",
+      "name": "setatref",
+      "cell": "Width",
+      "pageId": "62",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          },
+          "User.Target": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "plain!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "stencil",
+      "name": "bound-inherited",
+      "cell": "Width",
+      "pageId": "63",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "BOUND(2 in,0,FALSE,0 in,2.5 in)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.25 in",
+            "value": 2.25
+          },
+          "Width": {
+            "formula": "BOUND(3 in,0,FALSE,0 in,2.5 in)",
+            "value": 2.5
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.25
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "'resize bound-inherited'!Width*2",
+            "value": 5.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "kind": "stencil",
+      "name": "setatref-inherited",
+      "cell": "Width",
+      "pageId": "64",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "SETATREF(User.Target)",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "0 deg",
+          "value": 0.0
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "PinX": {
+            "formula": "2.5 in",
+            "value": 2.5
+          },
+          "Width": {
+            "formula": "SETATREF(User.Target)",
+            "value": 3.0
+          },
+          "LocPinX": {
+            "formula": "Width*0.5",
+            "value": 1.5
+          },
+          "User.Target": {
+            "formula": "3 in",
+            "value": 3.0
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "'resize setatref-inherited'!Width*2",
+            "value": 6.0
+          }
+        }
+      }
+    },
+    {
+      "operation": "rotate",
+      "kind": "stencil",
+      "name": "setatref",
+      "cell": "Angle",
+      "pageId": "65",
+      "shapeId": "2",
+      "readerId": "3",
+      "otherId": "1",
+      "before": {
+        "PinX": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "PinY": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Width": {
+          "formula": "2 in",
+          "value": 2.0
+        },
+        "Height": {
+          "formula": "1 in",
+          "value": 1.0
+        },
+        "LocPinX": {
+          "formula": "Width*0.5",
+          "value": 1.0
+        },
+        "LocPinY": {
+          "formula": "Height*0.5",
+          "value": 0.5
+        },
+        "Angle": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.17453292519943334
+        },
+        "FlipX": {
+          "formula": "FALSE",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "10 deg",
+          "value": 0.17453292519943334
+        },
+        "User.Next": {
+          "formula": "2 in",
+          "value": 2.0
+        }
+      },
+      "error": null,
+      "changed": {
+        "2": {
+          "Angle": {
+            "formula": "SETATREF(User.Target)",
+            "value": 0.9599310885968833
+          },
+          "User.Target": {
+            "formula": "55 deg",
+            "value": 0.9599310885968833
+          }
+        },
+        "3": {
+          "User.Follow": {
+            "formula": "plain!Angle*2",
+            "value": 1.9198621771937665
+          }
+        }
+      }
+    }
+  ]
+}

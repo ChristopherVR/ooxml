@@ -1,8 +1,10 @@
 import { canEditDiagram } from './controller';
-import type { VisioEdit } from 'ooxml-core/visio';
+import type { VisioEdit, VisioShape } from 'ooxml-core/visio';
+import { editErrorMessage, loadModule } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioPictureAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
+import type { PictureDialog } from './picture-dialog';
 import { selectedShape } from './shape-inspector';
 
 /** The formats Compress Pictures and Auto Balance read. */
@@ -19,7 +21,8 @@ export function selectedPicture(
 ): { pageId: string; shapeId: string } | undefined {
 	const page = state.document?.pages[state.pageIndex];
 	const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
-	if (!page || state.selectedShapes.length !== 1 || !shape?.image) return undefined;
+	if (!page || state.selectedShapes.length !== 1 || !(shape?.image || shape?.foreignVector))
+		return undefined;
 	return { pageId: page.id, shapeId: shape.id };
 }
 
@@ -28,10 +31,12 @@ export function selectedPicture(
  * selected picture. Core admission decides whether the picture can take it.
  */
 export class ViewerPictureFormat {
+	#dialog: PictureDialog | undefined;
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly edit: (run: () => Promise<void>, message: string) => void,
+		private readonly announce: (message: string) => void = () => {},
 	) {}
 	reason(state: ViewerState): string | undefined {
 		if (!canEditDiagram(state)) return 'Open a .vsdx file to edit a picture.';
@@ -46,13 +51,33 @@ export class ViewerPictureFormat {
 			return 'Select an embedded PNG, JPEG, GIF or TIFF picture.';
 		return undefined;
 	}
-	/** Visio draws a metafile the same whatever its picture cells say, and we cannot crop one. */
-	private bitmapReason(state: ViewerState, use: 'adjust' | 'crop'): string | undefined {
-		const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
-		if (shape?.image?.sourceMimeType !== 'image/x-emf') return undefined;
-		return use === 'crop'
-			? 'A metafile picture cannot be cropped here.'
-			: 'Brightness and contrast do not change a metafile picture.';
+	private shape(state: ViewerState): VisioShape | undefined {
+		return selectedShape(state.document, state.selectedShape, state.pageIndex);
+	}
+	/** Visio draws a metafile the same whatever its picture cells say. */
+	private bitmapReason(state: ViewerState): string | undefined {
+		const shape = this.shape(state);
+		return shape?.foreignVector || shape?.image?.sourceMimeType === 'image/x-emf'
+			? 'Picture adjustments do not change a metafile picture.'
+			: undefined;
+	}
+	private async openDialog(): Promise<void> {
+		const generation = this.controller.documentGeneration;
+		try {
+			const { PictureDialog: Dialog } = await loadModule(() => import('./picture-dialog'));
+			// Another drawing or shape can have been chosen while the dialog was loading.
+			const { state } = this.controller;
+			const target = selectedPicture(state);
+			const image = this.shape(state)?.image;
+			if (this.controller.destroyed || this.controller.documentGeneration !== generation) return;
+			if (!target || !image || (this.reason(state) ?? this.bitmapReason(state))) return;
+			this.#dialog ??= new Dialog(this.root, (edit) =>
+				this.edit(() => this.controller.applyEdits([edit]), 'Adjusted the picture.'),
+			);
+			this.#dialog.open(target, image);
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
 	}
 	run(action: VisioPictureAction): void {
 		const state = this.controller.state;
@@ -70,7 +95,8 @@ export class ViewerPictureFormat {
 			);
 			return;
 		}
-		if (this.bitmapReason(state, action.type === 'picture-crop' ? 'crop' : 'adjust')) return;
+		if (action.type !== 'picture-crop' && this.bitmapReason(state)) return;
+		if (action.type === 'picture-dialog') return void this.openDialog();
 		const edit: VisioEdit =
 			action.type === 'picture-crop'
 				? { type: 'crop-picture', ...target, crop: action.crop }
@@ -89,13 +115,15 @@ export class ViewerPictureFormat {
 		this.edit(() => this.controller.applyEdits([edit]), message);
 	}
 	render(state: ViewerState): void {
+		this.#dialog?.render(selectedPicture(state));
 		const reason = this.reason(state);
-		const adjustReason = reason ?? this.bitmapReason(state, 'adjust');
+		const adjustReason = reason ?? this.bitmapReason(state);
 		const rasterReason = reason ?? this.rasterReason(state);
 		for (const [selector, disabled] of [
 			['[data-menu="picture-brightness"]', adjustReason],
 			['[data-menu="picture-contrast"]', adjustReason],
-			['[data-menu="picture-crop"]', reason ?? this.bitmapReason(state, 'crop')],
+			['[command="picture-dialog"]', adjustReason],
+			['[data-menu="picture-crop"]', reason],
 			['[data-menu="picture-compression"]', rasterReason],
 			['[command="picture-auto-balance"]', rasterReason],
 		] as const) {

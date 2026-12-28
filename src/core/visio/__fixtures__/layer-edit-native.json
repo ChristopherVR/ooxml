@@ -1,0 +1,139 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "cases": [
+    {
+      "name": "none",
+      "row": "0",
+      "shapeId": "1",
+      "before": {
+        "color": "255",
+        "transparency": "0%"
+      },
+      "seenBefore": "255",
+      "after": {
+        "color": "RGB(192,0,0)",
+        "transparency": "40%"
+      },
+      "seenAfter": "RGB(192, 0, 0)",
+      "saved": {
+        "Color": "#c00000",
+        "ColorTrans": "0.4"
+      }
+    },
+    {
+      "name": "index",
+      "row": "1",
+      "shapeId": "2",
+      "before": {
+        "color": "4",
+        "transparency": "0%"
+      },
+      "seenBefore": "4",
+      "after": {
+        "color": "RGB(192,0,0)",
+        "transparency": "40%"
+      },
+      "seenAfter": "RGB(192, 0, 0)",
+      "saved": {
+        "Color": "#c00000",
+        "ColorTrans": "0.4"
+      }
+    },
+    {
+      "name": "value",
+      "row": "2",
+      "shapeId": "3",
+      "before": {
+        "color": "RGB(0,0,255)",
+        "transparency": "0%"
+      },
+      "seenBefore": "RGB(0, 0, 255)",
+      "after": {
+        "color": "RGB(192,0,0)",
+        "transparency": "40%"
+      },
+      "seenAfter": "RGB(192, 0, 0)",
+      "saved": {
+        "Color": "#c00000",
+        "ColorTrans": "0.4"
+      }
+    },
+    {
+      "name": "theme",
+      "row": "3",
+      "shapeId": "4",
+      "before": {
+        "color": "THEMEVAL(\"AccentColor2\")",
+        "transparency": "0%"
+      },
+      "seenBefore": "RGB(157, 187, 97)",
+      "after": {
+        "color": "RGB(192,0,0)",
+        "transparency": "40%"
+      },
+      "seenAfter": "RGB(192, 0, 0)",
+      "saved": {
+        "Color": "#c00000",
+        "ColorTrans": "0.4"
+      }
+    },
+    {
+      "name": "formula",
+      "row": "4",
+      "shapeId": "5",
+      "before": {
+        "color": "RGB(User.Red,0,0)",
+        "transparency": "0%"
+      },
+      "seenBefore": "RGB(200, 0, 0)",
+      "after": {
+        "color": "RGB(192,0,0)",
+        "transparency": "40%"
+      },
+      "seenAfter": "RGB(192, 0, 0)",
+      "saved": {
+        "Color": "#c00000",
+        "ColorTrans": "0.4"
+      }
+    },
+    {
+      "name": "guard",
+      "row": "5",
+      "shapeId": "6",
+      "before": {
+        "color": "GUARD(RGB(0,0,255))",
+        "transparency": "0%"
+      },
+      "seenBefore": "RGB(0, 0, 255)",
+      "refused": true,
+      "after": {
+        "color": "GUARD(RGB(0,0,255))",
+        "transparency": "0%"
+      },
+      "seenAfter": "RGB(0, 0, 255)",
+      "saved": {
+        "Color": "#0000ff",
+        "ColorTrans": "0"
+      }
+    },
+    {
+      "name": "kept",
+      "row": "6",
+      "shapeId": "7",
+      "before": {
+        "color": "RGB(0,0,255)",
+        "transparency": "0%"
+      },
+      "seenBefore": "RGB(0, 0, 255)",
+      "after": {
+        "color": "255",
+        "transparency": "0%"
+      },
+      "seenAfter": "255",
+      "saved": {
+        "Color": "255",
+        "ColorTrans": "0"
+      }
+    }
+  ]
+}

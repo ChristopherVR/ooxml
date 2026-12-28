@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { editVsdx, type VisioEdit } from './edit';
@@ -41,6 +42,47 @@ it('deletes a group that the same batch made', async () => {
 	const loose = (await editVsdx(await createVsdx(), [box('1', 1), box('2', 3), box('3', 5)])).bytes;
 	const { bytes } = await editVsdx(loose, [group, remove('9')]);
 	expect((await page(bytes)).shapes.map((shape) => shape.id)).toEqual(['3']);
+});
+
+/** Page 4 of the recorded drawing: rectangles 1, 2 and 3, and Visio's Dynamic connector 4 glued to 1 and 2. */
+const stencils = () =>
+	new Uint8Array(readFileSync(new URL('./__fixtures__/group-glue-native.vsdx', import.meta.url)));
+const there = { pageId: '4' };
+const lift: VisioEdit = { type: 'move-shape', ...there, shapeId: '3', x: 3.5, y: 9 };
+const bold: VisioEdit = { type: 'format-shape', ...there, shapeId: '3', lineWeight: 3 };
+const drop = (shapeId: string): VisioEdit => ({ type: 'delete-shape', ...there, shapeId });
+it.each([
+	['a stencil shape', '4', 0],
+	['a shape a stencil line is glued to', '1', 1],
+])('deletes %s between other edits, as each of them alone does', async (_, id, glued) => {
+	const result = await editVsdx(stencils(), [lift, drop(id), bold]);
+	const after = (await parseVsdx(result.bytes)).pages.find((entry) => entry.id === '4')!;
+	expect(after.shapes.map((shape) => shape.id)).toEqual(
+		['1', '2', '3', '4'].filter((shape) => shape !== id),
+	);
+	expect(after.connectors).toHaveLength(glued);
+	const moved = after.shapes.find((shape) => shape.id === '3')!;
+	expect(moved.rotation).toMatchObject({ pinX: 3.5, pinY: 9 });
+	expect(moved.style.lineWidth).toBeCloseTo(3 / 72, 6);
+	let one: Uint8Array = stencils();
+	for (const edit of [lift, drop(id), bold]) one = (await editVsdx(one, [edit])).bytes;
+	expect((await parseVsdx(one)).pages.find((entry) => entry.id === '4')).toEqual(after);
+});
+it('refuses the whole batch when a stencil shape in it may not be deleted', async () => {
+	const bytes = stencils();
+	const locked = (
+		await editVsdx(bytes, [
+			{
+				type: 'set-shape-protection',
+				...there,
+				shapeId: '4',
+				locks: { delete: true },
+			},
+		])
+	).bytes;
+	await expect(editVsdx(locked, [lift, drop('4')])).rejects.toMatchObject({
+		code: 'EDIT_PROTECTED_CELL',
+	});
 });
 
 it('changes nothing when a later edit of the batch is refused', async () => {

@@ -1,21 +1,36 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
+import { replaceableCell } from './edit-geometry-admission';
 import { recalculateVisioCells, type VisioCellKey } from './edit-recalculate';
 
 /** Visio's stored neutral value for Brightness and Contrast (0%). */
 export const VISIO_PICTURE_NEUTRAL = 0.5;
+/** The Gamma values Visio paints; it holds a lower one to the first. */
+export const VISIO_PICTURE_GAMMA = Object.freeze({ min: 1 / 32, max: 1000 });
+
+/** The Image Properties cells of a picture, by the property that sets them. */
+const CELLS = {
+	brightness: 'Brightness',
+	contrast: 'Contrast',
+	gamma: 'Gamma',
+	transparency: 'Transparency',
+	blur: 'Blur',
+	sharpen: 'Sharpen',
+	denoise: 'Denoise',
+} as const;
+export type VisioPictureAdjustment = keyof typeof CELLS;
+const ADJUSTMENTS = Object.keys(CELLS) as VisioPictureAdjustment[];
 
 /**
- * Picture Format > Adjust: Brightness and Contrast are the shape cells `Brightness` and `Contrast`
- * (0 to 1, 0.5 neutral), each optional so a preset changes one of them.
+ * Picture Format > Adjust: the Image Properties cells of a picture, each optional so a preset
+ * changes one of them. Brightness and Contrast run from 0 to 1 with 0.5 neutral, Gamma is 1 when
+ * neutral, and Transparency, Blur, Sharpen and Denoise run from 0 (off) to 1.
  */
-export interface VisioPictureAdjustEdit {
+export interface VisioPictureAdjustEdit extends Partial<Record<VisioPictureAdjustment, number>> {
 	type: 'set-picture-adjust';
 	pageId: string;
 	shapeId: string;
-	brightness?: number;
-	contrast?: number;
 }
 /**
  * Picture Format > Crop: `square` crops the longer side equally so the picture is square;
@@ -51,9 +66,10 @@ export const isVisioPictureEdit = (edit: { type: string }): edit is VisioPicture
 	edit.type === 'compress-picture' ||
 	edit.type === 'auto-balance-picture';
 
-const unit = (value: unknown): number => {
-	if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
-		fail('INVALID_EDIT', 'Brightness and contrast are fractions from 0 to 1.');
+const adjustment = (key: VisioPictureAdjustment, value: unknown): number => {
+	const { min, max } = key === 'gamma' ? VISIO_PICTURE_GAMMA : { min: 0, max: 1 };
+	if (typeof value !== 'number' || !(value >= min && value <= max))
+		fail('INVALID_EDIT', `The ${key} of a picture is a number from ${min} to ${max}.`);
 	return value;
 };
 
@@ -80,14 +96,13 @@ export function snapshotPictureEdit(edit: VisioPictureEdit): VisioPictureEdit {
 			fail('INVALID_EDIT', 'Unknown crop command.');
 		return { type: edit.type, pageId: edit.pageId, shapeId: edit.shapeId, crop: edit.crop };
 	}
-	if (edit.brightness === undefined && edit.contrast === undefined)
-		fail('INVALID_EDIT', 'A picture adjustment sets brightness or contrast.');
+	const set = ADJUSTMENTS.filter((key) => edit[key] !== undefined);
+	if (!set.length) fail('INVALID_EDIT', 'A picture adjustment sets at least one value.');
 	return {
 		type: edit.type,
 		pageId: edit.pageId,
 		shapeId: edit.shapeId,
-		...(edit.brightness === undefined ? {} : { brightness: unit(edit.brightness) }),
-		...(edit.contrast === undefined ? {} : { contrast: unit(edit.contrast) }),
+		...Object.fromEntries(set.map((key) => [key, adjustment(key, edit[key])])),
 	};
 }
 
@@ -97,14 +112,32 @@ function findShape(root: Element, shapeId: string): Element | undefined {
 	);
 }
 
-/** A picture is a Foreign shape whose ForeignData is an embedded bitmap. */
-export function pictureShape(root: Element, shapeId: string): Element {
+/** A picture is a Foreign shape whose ForeignData is an embedded bitmap or, for `types`, a metafile. */
+export function pictureShape(
+	root: Element,
+	shapeId: string,
+	types: readonly string[] = ['Bitmap'],
+): Element {
 	const shape = findShape(root, shapeId);
 	const data = shape && children(shape, 'ForeignData')[0];
-	if (!shape || attribute(data, 'ForeignType') !== 'Bitmap')
+	if (!shape || !types.includes(attribute(data, 'ForeignType') ?? ''))
 		fail('EDIT_TARGET_NOT_FOUND', 'A picture shape is required.');
 	return shape;
 }
+
+/** Writes cells as Visio's own edits do: any formula gives way but `GUARD`, which refuses. */
+function overwrite(
+	shape: Element,
+	values: Readonly<Record<string, readonly [value: number, formula?: string]>>,
+): void {
+	const local = cells(shape);
+	for (const name of Object.keys(values)) replaceableCell(local.get(name));
+	for (const [name, [value, formula]] of Object.entries(values))
+		setCell(shape, name, value, formula);
+}
+
+/** A number as a formula holds it. */
+const factor = (value: number): string => String(Number(value.toFixed(12))).toUpperCase();
 
 /** Apply a picture edit to the page root. Returns the pages whose cells changed. */
 export function applyPictureEdit(
@@ -115,12 +148,18 @@ export function applyPictureEdit(
 	check();
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
-	const shape = pictureShape(root, edit.shapeId);
 	if (edit.type === 'set-picture-adjust') {
-		if (edit.brightness !== undefined) setCell(shape, 'Brightness', edit.brightness);
-		if (edit.contrast !== undefined) setCell(shape, 'Contrast', edit.contrast);
+		const set = ADJUSTMENTS.filter((key) => edit[key] !== undefined);
+		overwrite(
+			pictureShape(root, edit.shapeId),
+			Object.fromEntries(set.map((key) => [CELLS[key], [edit[key]!]])),
+		);
 		return [edit.pageId];
 	}
+	// Visio crops a metafile with the same cells (`picture-clipping-native.md`).
+	const shape = pictureShape(root, edit.shapeId, ['Bitmap', 'EnhMetaFile', 'MetaFile']);
+	if (numeric(cells(shape).get('LockCrop'), 0) !== 0)
+		fail('EDIT_PROTECTED_CELL', 'The picture is protected against cropping.');
 	if (numeric(cells(shape).get('Angle'), 0) !== 0)
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Crop needs an unrotated picture.');
 	const width = numeric(cells(shape).get('Width'));
@@ -129,39 +168,48 @@ export function applyPictureEdit(
 	const imageHeight = numeric(cells(shape).get('ImgHeight'), height);
 	const offsetX = numeric(cells(shape).get('ImgOffsetX'), 0);
 	const offsetY = numeric(cells(shape).get('ImgOffsetY'), 0);
-	const left = numeric(cells(shape).get('PinX')) - numeric(cells(shape).get('LocPinX'), width / 2);
-	const bottom =
-		numeric(cells(shape).get('PinY')) - numeric(cells(shape).get('LocPinY'), height / 2);
+	/** Where a point of the frame lies on the page: a flip turns the frame over its local pin. */
+	const placed = (axis: 'X' | 'Y', at: number, size: number) => {
+		const away = at - numeric(cells(shape).get(`LocPin${axis}`), size / 2);
+		const flipped = numeric(cells(shape).get(`Flip${axis}`), 0) !== 0;
+		return numeric(cells(shape).get(`Pin${axis}`)) + (flipped ? -away : away);
+	};
 	// The picture keeps its scale: the frame moves and shrinks while the picture stays put.
 	const frame =
 		edit.crop === 'reset'
 			? {
 					width: imageWidth,
 					height: imageHeight,
-					left: left + offsetX,
-					bottom: bottom + offsetY,
+					middleX: offsetX + imageWidth / 2,
+					middleY: offsetY + imageHeight / 2,
 					offsetX: 0,
 					offsetY: 0,
 				}
 			: {
 					width: width - 2 * Math.max(0, (width - height) / 2),
 					height: height - 2 * Math.max(0, (height - width) / 2),
-					left: left + Math.max(0, (width - height) / 2),
-					bottom: bottom + Math.max(0, (height - width) / 2),
+					middleX: width / 2,
+					middleY: height / 2,
 					offsetX: offsetX - Math.max(0, (width - height) / 2),
 					offsetY: offsetY - Math.max(0, (height - width) / 2),
 				};
 	if (edit.crop === 'square' && width === height) return [];
-	setCell(shape, 'Width', frame.width);
-	setCell(shape, 'Height', frame.height);
-	setCell(shape, 'LocPinX', frame.width / 2, 'Width*0.5');
-	setCell(shape, 'LocPinY', frame.height / 2, 'Height*0.5');
-	setCell(shape, 'PinX', frame.left + frame.width / 2);
-	setCell(shape, 'PinY', frame.bottom + frame.height / 2);
-	setCell(shape, 'ImgOffsetX', frame.offsetX);
-	setCell(shape, 'ImgOffsetY', frame.offsetY);
-	setCell(shape, 'ImgWidth', imageWidth);
-	setCell(shape, 'ImgHeight', imageHeight);
+	if (!(frame.width > 0 && frame.height > 0 && imageWidth && imageHeight))
+		fail('UNSUPPORTED_GEOMETRY_EDIT', 'The picture has no size to crop.');
+	// In the form Visio gives an imported picture (`Width*1`, `ImgWidth*0`), so that the picture still
+	// follows its frame when the shape is resized.
+	overwrite(shape, {
+		Width: [frame.width],
+		Height: [frame.height],
+		LocPinX: [frame.width / 2, 'Width*0.5'],
+		LocPinY: [frame.height / 2, 'Height*0.5'],
+		PinX: [placed('X', frame.middleX, width)],
+		PinY: [placed('Y', frame.middleY, height)],
+		ImgWidth: [imageWidth, `Width*${factor(imageWidth / frame.width)}`],
+		ImgHeight: [imageHeight, `Height*${factor(imageHeight / frame.height)}`],
+		ImgOffsetX: [frame.offsetX, `ImgWidth*${factor(frame.offsetX / imageWidth)}`],
+		ImgOffsetY: [frame.offsetY, `ImgHeight*${factor(frame.offsetY / imageHeight)}`],
+	});
 	const changed: VisioCellKey[] = [
 		'Width',
 		'Height',

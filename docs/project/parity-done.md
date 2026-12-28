@@ -6460,6 +6460,75 @@ An item here works within the scope it describes. It is not a claim of Office pa
       100 pt with every one within 0.15 pt, and the lines at the letters within 0.15 pt at 72 pt:
       `scripts/office/visio/make-visio-font-measures.py`, `src/core/visio/font-measures.test.ts`.
 
+- [x] **P3** Layer Properties changes the color of a Visio layer and its transparency, with No Color, the
+      theme and standard colors and More Colors. As in Visio 16, the new color takes the place of any
+      formula in the cell but `GUARD`, which is refused with the reason; so is a layer whose color a
+      formula on the page reads. One OK is one undo step, and it reaches the others in a shared drawing.
+      Evidence: `src/core/visio/edit-layer-color.test.ts` against `layer-edit-native.json` (recorded by
+      `scripts/office/visio/record-visio-layer-edit.ps1`), and the edited drawing opens in Visio 16
+      with the same formulas; `src/ui/src/visio/layer-properties-dialog.test.ts`.
+
+- [x] **P1** A stencil shape in a Visio drawing is deleted together with other kinds of edits in one call
+      and one undo step (it was refused unless every edit was a deletion), and so is a shape that a
+      stencil connector is glued to. A shape on the page with Visio's Dynamic connector glued to it can be
+      deleted at all (it was refused), also when that connector sits in a group: the end stays where it is
+      with plain values, its trigger becomes 2 and the Connect row goes. A group goes the same way when
+      the connector is glued to a shape inside it, at any depth (`edit-limits-native.test.ts`). Evidence:
+      `src/core/visio/edit-delete-runs.test.ts` and the deletions recorded from Visio 16 in
+      `src/core/visio/edit-group-glue-kept.test.ts` (15 connectors, on the page and in a group); Visio 16
+      opens the drawings edited here with the same ends and glue.
+
+- [x] **P1** Group takes a connector in a Visio drawing whatever its ends are glued to: nothing, a shape
+      outside the selection or a shape inside another group. The glue is kept and the ends stay in place.
+      Ungroup works on a group that connectors are glued to: only that glue goes, and those ends stay as
+      free ends. Evidence: 40 recorded cases (`scripts/office/visio/record-visio-group-glue.ps1`), compared in
+      `src/core/visio/edit-group-glue-kept.test.ts` with the ends and Connect rows of Visio 16 after the
+      command and after the shapes at both ends have moved (but for one end that slides, in the checklist).
+      Visio 16 opens the drawings grouped here with the same glue, and moving the shapes there gives the
+      recorded ends in all 115 readings. Before, dynamic glue inside a group made here was dead in Visio:
+      the group lacked the `ObjType` 8 that Visio gives its groups.
+
+- [x] **P1** A straight Dynamic connector of a Visio drawing that is glued to a whole shape or group ends on
+      what the shape draws, not on its box: at the first outline the line through the middle meets, the
+      members of a group included and also beyond the middle, and at the middle when it meets none. What
+      has neither a line nor a fill, lies on a hidden layer or is a connector does not count. The line
+      shown during a drag ends in the same place (on the box until the code for it has loaded, once). Evidence: 31 kinds of target with the other end in 9
+      places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
+      saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
+
+- [x] **P1** A move, resize, turn, flip, line end, format or page setting of a Visio drawing goes into a
+      `BOUND` or `SETATREF` formula as Visio writes it: into the first argument of `BOUND`, held to its
+      limits, and into the cell `SETATREF` names, through a chain, to several cells, to the page or to
+      a value cell of another shape. Lines, groups and stencil shapes take part, and a stencil shape
+      that shares its master's pin can be moved. What stays refused is in the checklist. Evidence: 63
+      operations recorded in Visio 16
+      (`scripts/office/visio/record-visio-redirected-values.ps1`) and the recorded format cells and
+      page sizes, compared cell by cell in `src/core/visio/edit-redirected-values.test.ts` and
+      `edit-replaced-format-formulas.test.ts`; Visio 16 opened the drawings edited here and read back
+      the recorded formulas and values, apart from the spelling of a unit (0.0416 in for 3 pt) and a
+      constant local pin after a handle resize, where Visio writes `Width*0.3333` and this editor
+      keeps the pin centered. Copies of such a shape, on the same page or another, do not stand in the
+      way of formatting one of them, and two values that go to one cell leave the later one in all
+      (`scripts/office/visio/record-visio-shared-targets.ps1`, `edit-shared-targets.test.ts`). A resize
+      by a side goes by the size a limit leaves, one by a corner puts the pin where the full size
+      would, as Visio's `Shape.Resize` does in all eight directions, level, turned, flipped and with
+      an off-center local pin, and in four of them for groups (`scripts/office/visio/record-visio-edit-limits.ps1`,
+      `edit-limits-native.test.ts`).
+
+- [x] **P3** Picture Format > Format Picture sets Brightness, Contrast, Gamma, Transparency, Blur, Sharpen
+      and Denoise of a Visio picture, as one edit and one undo step, with Reset. A value takes the place of
+      any formula but `GUARD`. On a metafile the button is disabled and says why (Visio 16 draws one the
+      same whatever these cells say). Evidence: `src/core/visio/edit-picture-adjust.test.ts`,
+      `src/ui/src/visio/viewer-picture-format.test.ts`, `e2e/visio/picture-layer-dialogs.spec.ts` (by
+      keyboard, saved and reopened); Visio 16 opens the drawing and reads back the same seven values.
+
+- [x] **P3** Picture Format > Crop works on EMF and WMF pictures of a Visio drawing, and a WMF can be moved
+      and resized. The crop is saved as a share of the frame, the form Visio gives an imported picture, so
+      a cropped picture grows with its frame; before, it kept its size. `LockCrop` refuses it. Evidence:
+      `src/core/visio/edit-picture-adjust.test.ts`; Visio 16 opens the cropped EMF, WMF and PNG, reads the
+      formulas back and scales the picture with the frame in its own resize. A flipped picture with a
+      local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

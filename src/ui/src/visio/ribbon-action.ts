@@ -121,6 +121,7 @@ export type VisioPictureAction =
 	| { type: 'picture-auto-balance' }
 	| { type: 'picture-compression'; targetPpi: number }
 	| { type: 'picture-adjust'; brightness?: number; contrast?: number }
+	| { type: 'picture-dialog' }
 	| { type: 'picture-crop'; crop: 'square' | 'reset' };
 /** The Cross-Functional Flowchart tab: lanes, separators and the Design and Arrange options. */
 export type VisioSwimlaneAction = {

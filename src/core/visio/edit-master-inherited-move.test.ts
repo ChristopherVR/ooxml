@@ -90,7 +90,7 @@ describe('read-only inherited transforms during local master moves', () => {
 		);
 		await refusal(await source((pins + dimensions).replace(cell('LocPinY', 2, 'Height*0.5'), '')));
 	});
-	it('recomputes an inherited transform that reads the pin and refuses unproven local pins', async () => {
+	it('recomputes an inherited transform that reads the pin', async () => {
 		// The pin-only proof refuses a master LocPinX that reads PinX; the instance path refreshes
 		// its inherited cache instead, as Visio does.
 		const dependent = await editVsdx(
@@ -102,11 +102,24 @@ describe('read-only inherited transforms during local master moves', () => {
 		expect(
 			await (await JSZip.loadAsync(dependent.bytes)).file('visio/pages/page1.xml')!.async('string'),
 		).toContain('<Cell N="LocPinX" V="5" U="IN" F="Inh"/>');
-		await refusal(await source(pins + dimensions, cell('PinY', 3)));
-		await refusal(await source(pins + dimensions, cell('PinX', 2, 'Inh') + cell('PinY', 3)));
 	});
-	it('retains the atomic mastered delete refusal after an admitted inherited move', async () => {
-		await refusal(await source(), [move, { type: 'delete-shape', pageId: '0', shapeId: '1' }]);
+	it.each([cell('PinY', 3), cell('PinX', 2, 'Inh') + cell('PinY', 3)])(
+		'gives an instance that shares the pin of its master one of its own: %s',
+		async (local) => {
+			// Visio leaves out the pin of a shape dropped where the master was drawn.
+			const { bytes } = await editVsdx(await source(pins + dimensions, local), [move]);
+			const saved = await (
+				await JSZip.loadAsync(bytes)
+			)
+				.file('visio/pages/page1.xml')!
+				.async('string');
+			expect(saved).toMatch(new RegExp(`<Cell N="PinX" V="${move.x}"(?: U="\\w+")?/>`));
+		},
+	);
+	it('deletes the instance in the same batch as an admitted inherited move', async () => {
+		const gone = { type: 'delete-shape' as const, pageId: '0', shapeId: '1' };
+		const { bytes } = await editVsdx(await source(), [move, gone]);
+		expect((await parseVsdx(bytes)).pages[0]!.shapes.some(({ id }) => id === '1')).toBe(false);
 	});
 	it('resizes the instance in the same transaction as an admitted move', async () => {
 		const result = await editVsdx(await source(), [

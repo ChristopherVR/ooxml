@@ -3,7 +3,12 @@ import type { VisioGroupShapesEdit, VisioUngroupShapeEdit } from '../edit-group-
 import { visioShows } from '../visibility';
 import { visioShapePageBounds } from './diagram-parts';
 import { visioStencilShape } from './formatting';
-import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
+import {
+	connectorsFromShape,
+	hasLockedLayer,
+	subShapeEntry,
+	topShapeById,
+} from './page-shape-index';
 import { visioLocalRotationShape } from './shape-rotation';
 import { visioNextShapeId } from './shape-id';
 
@@ -24,7 +29,7 @@ function groupable(page: VisioPage, id: string): VisioShape | undefined {
 }
 
 /** A connector can be grouped with the shapes its ends are glued to, or while keeping glue to a
- * top-level 2D shape outside the group; a free end stays a point. */
+ * 2D shape outside the group or in another one; a free end stays a point. */
 function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<string>): boolean {
 	const shape = topShapeById(page, id);
 	if (
@@ -42,7 +47,8 @@ function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<st
 		rows.every((row) => {
 			if (row.fromCell !== 'BeginX' && row.fromCell !== 'EndX') return false;
 			if (members.has(row.toShapeId)) return !!groupable(page, row.toShapeId);
-			const target = topShapeById(page, row.toShapeId);
+			// Glue to a member of another group is kept too.
+			const target = topShapeById(page, row.toShapeId) ?? subShapeEntry(page, row.toShapeId)?.top;
 			return !!target && visioShows(target) && (target.kind === 'shape' || target.kind === 'group');
 		}) &&
 		!page.connectors.some((row) => row.toShapeId === id)
@@ -108,6 +114,6 @@ export function visioUngroupCommand(
 ): VisioUngroupShapeEdit | undefined {
 	const id = shapeIds.length === 1 ? shapeIds[0]! : undefined;
 	const group = id === undefined ? undefined : visioMovableGroup(page, id);
-	if (!group || page.connectors.some((connection) => connection.toShapeId === id)) return undefined;
+	if (!group) return undefined;
 	return { type: 'ungroup-shape', pageId: page.id, shapeId: shapeIds[0]! };
 }

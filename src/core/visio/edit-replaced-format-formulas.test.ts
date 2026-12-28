@@ -104,11 +104,24 @@ async function pageCell(bytes: Uint8Array, pageId: string, name: string) {
 	return cellOf(children(page, 'PageSheet')[0]!, name);
 }
 
+async function pagePath(bytes: Uint8Array, pageId: string) {
+	const page = children(await part(bytes, 'visio/pages/pages.xml'), 'Page').find(
+		(node) => attribute(node, 'ID') === pageId,
+	)!;
+	const id = Array.from(children(page, 'Rel')[0]!.attributes).find(
+		(entry) => entry.localName === 'id',
+	)!.value;
+	const relation = Array.from(
+		(await part(bytes, 'visio/pages/_rels/pages.xml.rels')).children,
+	).find((node) => attribute(node, 'Id') === id)!;
+	return `visio/pages/${attribute(relation, 'Target')}`;
+}
+
 const title = (item: Case) => `${item.operation} ${item.cell} ${item.name}`;
 const table = (items: Case[]) => items.map((item) => [title(item), item] as const);
 /** Visio keeps the formula: a guard around all of it. */
 const guarded = (item: Case) => /^guard(-cell)?$/.test(item.name);
-/** Visio writes the value into the formula or the cell it names; this editor refuses. */
+/** Visio writes the value into the formula or the cell it names. */
 const takes = (item: Case) => /^(bound|setatref)$/.test(item.name);
 const replaced = cases.filter((item) => !guarded(item) && !takes(item));
 
@@ -163,7 +176,7 @@ describe('formatting a cell that holds a formula', () => {
 			expect(attribute(reader, 'F')).toBeTruthy();
 		},
 	);
-	it.each(table(cases.filter((item) => guarded(item) || takes(item))))(
+	it.each(table(cases.filter(guarded)))(
 		'%s: refuses without touching the file',
 		async (_, item) => {
 			const bytes = await alone(item);
@@ -174,6 +187,54 @@ describe('formatting a cell that holds a formula', () => {
 			expect(bytes).toEqual(before);
 		},
 	);
+
+	/** A formula as either side spells it: `3 pt`, `3PT` and `0.0416IN` are one value. */
+	const plain = (formula: string | undefined) =>
+		formula
+			?.replace(/\s+/g, '')
+			.replace(/([\d.]+)(PT|IN)\b/gi, (_, value, unit) =>
+				(Number(value) / (/pt/i.test(unit) ? 72 : 1)).toFixed(9),
+			)
+			.toUpperCase();
+	it.each(table(cases.filter(takes)))('%s: goes where Visio writes it', async (_, item) => {
+		const { bytes } = await editVsdx(await alone(item), [command(item)]);
+		const read = (name: string) =>
+			item.pageId
+				? pageCell(bytes, item.pageId, name)
+				: shapeCell(bytes, 'visio/pages/page1.xml', item.shapeId!, name);
+		const saved = await read(item.cell);
+		// The Bold command adds to the style; CharProps, which was recorded, sets it.
+		const style = item.cell === 'Char.Style';
+		const recorded = item.after[item.cell]!;
+		if (item.name === 'setatref') {
+			expect(attribute(saved, 'F')).toBe(recorded.formula.replace(/\s/g, ''));
+			const target = /\((.*)\)/.exec(recorded.formula)![1]!;
+			const passed = await read(target);
+			expect(attribute(passed, 'V')).toBe(attribute(saved, 'V'));
+			if (/^RGB/.test(item.after[target]!.formula)) {
+				expect(attribute(passed, 'F')).toBe(item.after[target]!.formula);
+				expect(attribute(passed, 'U')).toBe('COLOR');
+			} else if (!style && target !== 'User.Tint')
+				expect(Number(attribute(passed, 'V'))).toBeCloseTo(item.after[target]!.value, 9);
+		} else if (!style) {
+			expect(plain(attribute(saved, 'F'))).toBe(plain(recorded.formula));
+			expect(Number(attribute(saved, 'V'))).toBeCloseTo(recorded.value, 9);
+			if (item.readerAfter)
+				expect(
+					Number(
+						attribute(
+							await shapeCell(
+								bytes,
+								await pagePath(bytes, item.pageId!),
+								item.readerId!,
+								'User.Follow',
+							),
+							'V',
+						),
+					),
+				).toBeCloseTo(item.readerAfter['User.Follow']!.value, 9);
+		} else expect(attribute(saved, 'F')).toBe(`BOUND(${attribute(saved, 'V')},0,FALSE,0,30)`);
+	});
 
 	/** `width` and `height` of the page, in the fixture's own cells. */
 	const page = (contents: string, pageCells?: string, width?: string) =>
@@ -190,6 +251,49 @@ describe('formatting a cell that holds a formula', () => {
 		});
 	const box = (cells: string) =>
 		shape('1', cell('Width', 2) + cell('Height', 1) + cells + rectangle);
+	const user = (value: string) => `<Section N="User"><Row N="To">${value}</Row></Section>`;
+	const weight: VisioEdit = { type: 'format-shape', pageId: '0', shapeId: '1', lineWeight: 3 };
+	it.each([
+		['LineWeight', 'SETATREF(User.To)', user(cell('Value', 0.02, 'GUARD(1 pt)')), weight],
+		['LineWeight', 'SETATREF(User.To)', user(cell('Value', 0.02, 'SETATREF(User.To)')), weight],
+		['LineWeight', 'SETATREF(Sheet.2!User.To)', '', weight],
+		['LineWeight', 'SETATREF(User.Missing)', '', weight],
+		['LineWeight', 'SETATREF(User.To)*2', user(cell('Value', 0.01)), weight],
+		['LineWeight', 'BOUND(0.02 in,0,FALSE,0 in,User.To)', user(cell('Value', 1)), weight],
+	] as [string, string, string, VisioEdit][])(
+		'refuses %s F="%s" when the value cannot be written',
+		async (name, formula, rows, edit) => {
+			const bytes = await page(box(cell(name, 0.02, formula) + rows));
+			await expect(editVsdx(bytes, [edit])).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
+		},
+	);
+	it.each(['Sheet.1!User.To', 'Sheet.1!User.To.Value', 'SETATREF(Sheet.1!User.To)'])(
+		'refuses when %s reads the cell that takes the value',
+		async (formula) => {
+			const bytes = await page(
+				box(cell('LineWeight', 0.02, 'SETATREF(User.To)') + user(cell('Value', 0.02))) +
+					shape('2', cell('Width', 1) + cell('Height', 1) + cell('LineWeight', 0.02, formula)),
+			);
+			await expect(editVsdx(bytes, [weight])).rejects.toMatchObject({
+				code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
+			});
+		},
+	);
+	it('sizes a page beside a shape that passes its line weight on', async () => {
+		const bytes = await page(
+			box(cell('LineWeight', 0.02, 'SETATREF(User.To)') + user(cell('Value', 0.02))),
+			cell('PageScale', 1) +
+				cell('DrawingScale', 1) +
+				cell('DrawingSizeType', 3) +
+				cell('DrawingResizeType', 0),
+		);
+		const { bytes: after } = await editVsdx(bytes, [
+			{ type: 'set-page-size', pageId: '0', width: 9, height: 7 },
+		]);
+		expect(attribute(await shapeCell(after, 'visio/pages/page1.xml', '1', 'LineWeight'), 'F')).toBe(
+			'SETATREF(User.To)',
+		);
+	});
 	it('still refuses when another formula reads the formatted cell', async () => {
 		const bytes = await page(
 			box(

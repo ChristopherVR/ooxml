@@ -115,6 +115,39 @@ function instancesIn(top: Element): Element[] {
 	return found;
 }
 
+async function resolveMaster(
+	shape: Element,
+	template: MasterTemplate,
+): Promise<Element | undefined> {
+	try {
+		return await template(attribute(shape, 'Master')!);
+	} catch (error) {
+		if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+		return undefined;
+	}
+}
+
+/**
+ * An end of a connector can hold a stencil shape in a group, whose size and pin are its master's
+ * until it has its own.
+ */
+async function registerHeldTargets(
+	root: Element,
+	connectors: ReadonlySet<string>,
+	template: MasterTemplate,
+	check: () => void,
+): Promise<void> {
+	for (const row of connectRows(root)) {
+		if (!connectors.has(attribute(row, 'FromSheet') ?? '')) continue;
+		check();
+		const chain = shapeChain(root, attribute(row, 'ToSheet') ?? '');
+		const held = chain && chain.length > 1 ? chain.at(-1)! : undefined;
+		if (!held?.hasAttribute('Master') || stencilTemplate(held)) continue;
+		const master = await resolveMaster(held, template);
+		if (master) registerStencilShape(held, master);
+	}
+}
+
 /** Prepare grouped connectors glued to an edited shape outside their group so rerouting updates them. */
 async function prepareExternalGroupConnectors(
 	root: Element,
@@ -132,37 +165,19 @@ async function prepareExternalGroupConnectors(
 		if (id) targetIds.add(id);
 		for (const container of children(node, 'Shapes')) pending.push(...children(container, 'Shape'));
 	}
-	const resolve = async (shape: Element): Promise<Element | undefined> => {
-		try {
-			return await template(attribute(shape, 'Master')!);
-		} catch (error) {
-			if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
-			return undefined;
-		}
-	};
 	const followers = new Set<string>();
 	for (const row of connectRows(root)) {
 		const fromId = attribute(row, 'FromSheet');
 		if (fromId && targetIds.has(attribute(row, 'ToSheet') ?? '')) followers.add(fromId);
 	}
-	// The connector's other end can hold a stencil shape in a group, whose size and pin are its
-	// master's until it has its own.
-	for (const row of connectRows(root)) {
-		if (!followers.has(attribute(row, 'FromSheet') ?? '')) continue;
-		check();
-		const chain = shapeChain(root, attribute(row, 'ToSheet') ?? '');
-		const held = chain && chain.length > 1 ? chain.at(-1)! : undefined;
-		if (!held?.hasAttribute('Master') || stencilTemplate(held)) continue;
-		const master = await resolve(held);
-		if (master) registerStencilShape(held, master);
-	}
+	await registerHeldTargets(root, followers, template, check);
 	for (const fromId of followers) {
 		const chain = shapeChain(root, fromId);
 		if (!chain || chain.length <= 1) continue;
 		const connector = chain.at(-1)!;
 		if (groupConnector(connector)) continue;
 		if (connector.hasAttribute('Master')) {
-			const master = await resolve(connector);
+			const master = await resolveMaster(connector, template);
 			if (master) prepareGroupConnector(connector, master);
 		} else if (isDrawnConnector(connector)) {
 			prepareGroupConnector(connector, undefined);
@@ -194,6 +209,7 @@ export async function groupInstances(
 			command.type === 'resize-shape' ||
 			command.type === 'rotate-shape' ||
 			command.type === 'flip-shape' ||
+			command.type === 'ungroup-shape' ||
 			command.type === 'add-connection-point' ||
 			command.type === 'delete-connection-point'
 		)
@@ -220,6 +236,12 @@ export async function groupInstances(
 						: []
 					: instancesIn(shape);
 			const regroup = grouping || command.type === 'ungroup-shape';
+			await registerHeldTargets(
+				root,
+				new Set(instances.map((instance) => attribute(instance, 'ID') ?? '')),
+				template,
+				check,
+			);
 			for (const instance of instances)
 				if (instance.hasAttribute('Master')) {
 					if (result.has(instance)) continue;

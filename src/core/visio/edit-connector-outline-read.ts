@@ -1,0 +1,178 @@
+import type { VisioOutline } from './connector-outline';
+import type { OutlineReader } from './edit-connector-outline';
+import { composeMatrix } from './edit-connector-world';
+import type { MasterTemplate } from './edit-text-instance';
+import { geometryPaths, transform } from './geometry';
+import type { VisioMatrix } from './model';
+import { VisioPackageError, type VisioPackage } from './package';
+import { related, visioXml } from './parts';
+import {
+	attribute,
+	child,
+	children,
+	emptySheet,
+	mergeSheets,
+	number,
+	readSheet,
+	sectionRows,
+	type Sheet,
+} from './sheet';
+import { styleSheet, type StyleContext } from './style-inheritance';
+import { layersHideShape } from './visibility';
+
+const deleted = (node: Element) => ['1', 'true'].includes(attribute(node, 'Del') ?? '');
+const members = (shape: Element | undefined) =>
+	children(child(shape, 'Shapes'), 'Shape').filter((member) => !deleted(member));
+
+/**
+ * What the shapes of these pages draw, as far as a straight connector ends on it: the geometry that
+ * has a line or a fill, on a layer that shows. Read when a connector is laid out, since the shapes
+ * change during the edit; the masters and styles they take cells from are read here.
+ */
+export async function outlineReaders(
+	pkg: VisioPackage,
+	pages: readonly (readonly [pageId: string, root: Element])[],
+	template: MasterTemplate,
+	check: () => void,
+): Promise<Map<Element, OutlineReader>> {
+	const documentPart = await related(pkg, '', 'document');
+	const document = await visioXml(pkg, documentPart!, 'VisioDocument');
+	const styles: StyleContext = {
+		styles: new Map(
+			children(child(document, 'StyleSheets'), 'StyleSheet').map((style) => [
+				attribute(style, 'ID') ?? '',
+				{
+					sheet: readSheet(style),
+					attributes: new Map(
+						['LineStyle', 'FillStyle'].flatMap((name) => {
+							const value = attribute(style, name);
+							return value === undefined ? [] : [[name, value] as const];
+						}),
+					),
+				},
+			]),
+		),
+		styleCache: new Map(),
+		report: () => {},
+		checkTime: check,
+	};
+	const defaults = child(document, 'DocumentSheet');
+	const masters = new Map<string, Element>();
+	for (const [, root] of pages)
+		for (const shape of Array.from(root.getElementsByTagName('Shape'))) {
+			const id = attribute(shape, 'Master');
+			if (id === undefined || masters.has(id)) continue;
+			check();
+			try {
+				masters.set(id, await template(id));
+			} catch (error) {
+				// The reader of the drawing leaves out what such a master would add, too.
+				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+			}
+		}
+	const pagesPart = await related(pkg, documentPart!, 'pages');
+	const sheets = new Map(
+		children(await visioXml(pkg, pagesPart!, 'Pages'), 'Page').map((page) => [
+			attribute(page, 'ID') ?? '',
+			child(page, 'PageSheet'),
+		]),
+	);
+	return new Map(
+		pages.map(([pageId, root]) => {
+			const visible = new Map(
+				sectionRows(readSheet(sheets.get(pageId)), 'Layer').map((row) => [
+					row.index,
+					number(row.cells, 'Visible', 1) !== 0,
+				]),
+			);
+			return [root, (shape, at) => read(shape, at, visible)];
+		}),
+	);
+
+	function read(
+		top: Element,
+		at: VisioMatrix,
+		visible: ReadonlyMap<string, boolean>,
+	): VisioOutline[] {
+		const result: VisioOutline[] = [];
+		const paint = (shape: Element, master: Element | undefined, category: string): Sheet => {
+			const id =
+				attribute(shape, category) ??
+				attribute(master, category) ??
+				attribute(defaults, category) ??
+				'0';
+			return styles.styles.has(id) ? styleSheet(id, category, styles) : emptySheet();
+		};
+		/** `frame`: where the shape lies when the caller knows it. */
+		const visit = (
+			shape: Element,
+			master: Element | undefined,
+			parent: VisioMatrix,
+			frame?: VisioMatrix,
+		) => {
+			check();
+			const own = mergeSheets(
+				readSheet(master),
+				shape === master ? emptySheet() : readSheet(shape),
+			);
+			const { cells } = own;
+			if (number(cells, 'NoShow', 0) !== 0) return;
+			const width = number(cells, 'Width', 1),
+				height = number(cells, 'Height', 1);
+			const place =
+				frame ??
+				composeMatrix(
+					parent,
+					transform(
+						number(cells, 'PinX', width / 2),
+						number(cells, 'PinY', height / 2),
+						number(cells, 'LocPinX', width / 2),
+						number(cells, 'LocPinY', height / 2),
+						number(cells, 'Angle', 0),
+						number(cells, 'FlipX', 0) !== 0,
+						number(cells, 'FlipY', 0) !== 0,
+					),
+				);
+			// Visio looks past the connectors of a group, but not past its other lines.
+			const connector =
+				cells.has('BeginX') && cells.has('EndX') && number(cells, 'ObjType', 0) === 2;
+			const layers = cells.get('LayerMember')?.value?.split(';') ?? [];
+			if (!connector && !layersHideShape(layers.map((id) => visible.get(id.trim())))) {
+				const pattern = (name: 'LinePattern' | 'FillPattern', category: string) =>
+					number(cells.has(name) ? cells : paint(shape, master, category).cells, name, 1) !== 0;
+				const picture =
+					attribute(shape, 'Type') === 'Foreign' || attribute(master, 'Type') === 'Foreign';
+				const line = picture || pattern('LinePattern', 'LineStyle'),
+					fill = picture || pattern('FillPattern', 'FillStyle');
+				if (line || fill)
+					for (const geometry of geometryPaths(own, width, height, () => {}, check, check))
+						if ((geometry.fill && fill) || (geometry.stroke && line))
+							result.push({ path: geometry.path, transform: place });
+			}
+			// The members of a stencil shape are its master's, with what the page says of each.
+			const inherited = new Map(
+				members(master).map((member) => [attribute(member, 'ID') ?? '', member]),
+			);
+			for (const member of shape === master ? [] : children(child(shape, 'Shapes'), 'Shape')) {
+				const from = attribute(member, 'MasterShape');
+				const own = attribute(member, 'Master');
+				const source = own !== undefined ? masters.get(own) : from && inherited.get(from);
+				if (own === undefined && from) inherited.delete(from);
+				if (!deleted(member)) visit(member, source || undefined, place);
+			}
+			for (const member of inherited.values()) visit(member, member, place);
+		};
+		visit(top, masterOf(top), at, at);
+		return result;
+	}
+
+	/** The master shape a shape takes cells from, which for a member hangs on the groups around it. */
+	function masterOf(shape: Element): Element | undefined {
+		const own = attribute(shape, 'Master');
+		if (own !== undefined) return masters.get(own);
+		const id = attribute(shape, 'MasterShape');
+		const group = shape.parentNode?.parentNode as Element | null | undefined;
+		if (id === undefined || group?.localName !== 'Shape') return undefined;
+		return members(masterOf(group)).find((member) => attribute(member, 'ID') === id);
+	}
+}

@@ -15,6 +15,9 @@ import {
 	type FormattingInstance,
 } from './edit-instance-format';
 import { masterTemplate } from './edit-text-scope';
+import { formulaTakesValue } from './edit-geometry-admission';
+import type { VisioSettingWrite } from './edit-setting-formula';
+import { loadOnDemand } from './load-on-demand';
 import { isDataGraphicOwner } from './edit-data-graphic-owner';
 import {
 	assertEditableFormattingCell,
@@ -177,11 +180,32 @@ async function formatTarget(
 		rows = plan.rows;
 	}
 	const changed = new Map<string, Element | undefined>();
+	/** Settings that go into the formula of their cell, or into the cell it names. */
+	const taken = new Map<string, readonly VisioSettingWrite[]>();
 	for (const write of writes) {
 		check();
 		const [section, index, name] = write.name.split('.');
 		const rowContext = rows?.get(section!);
 		const effective = effectiveShapeCell(shape, document, write.name, write.category, rowContext);
+		const own = name ? rowContext!.local.get(index!) : shape;
+		const asked = own && formattingCell(own, name ?? write.name);
+		if (!instance && asked === effective && formulaTakesValue(asked)) {
+			if (attribute(asked, 'V') === write.value) {
+				cellSeen?.(write.name, false);
+				continue;
+			}
+			const { visioSettingWrites } = await loadOnDemand();
+			const plan = visioSettingWrites(shape, write.name, asked, write);
+			if (plan) {
+				taken.set(write.name, plan);
+				for (const { name, node } of plan) {
+					changed.set(name, node);
+					// The long name of the value of a User or Shape Data row.
+					if (/^(User|Prop)\.[^.]+$/i.test(name)) changed.set(`${name}.Value`, node);
+				}
+				continue;
+			}
+		}
 		try {
 			assertEditableFormattingCell(effective);
 		} catch (error) {
@@ -255,9 +279,18 @@ async function formatTarget(
 		if (staleChecks) staleChecks.push(assertNotStale);
 		else assertNotStale();
 	}
+	if (taken.size > 1) {
+		const settled = (await loadOnDemand()).settleSettingWrites([...taken.values()]);
+		for (const [at, name] of [...taken.keys()].entries()) taken.set(name, settled[at]!);
+	}
 	for (const write of writes) {
 		check();
 		if (!changed.has(write.name)) continue;
+		const plan = taken.get(write.name);
+		if (plan) {
+			(await loadOnDemand()).applySettingWrites(plan);
+			continue;
+		}
 		const [sectionName, index, cellName] = write.name.split('.');
 		let parent = shape;
 		if (cellName) {

@@ -1,8 +1,7 @@
 import { attribute, child, children, yes } from './sheet';
 import { uniqueFormattingCells } from './edit-style-admission';
-import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { dependentPageSetting, pageSettingConstant } from './edit-page-size';
+import { dependentPageSetting, pageSettingConstant, planPageSettings } from './edit-page-size';
 import { preparePageCellChange } from './edit-page-dependencies';
 import type { VisioPackage } from './package';
 import type { VisioPagePropertiesEdit, VisioPageSetupEdit } from './edit-page-setup-commands';
@@ -98,6 +97,15 @@ export async function setVisioPageSetup(
 		);
 		return existing !== value || dependentPageSetting(node);
 	});
+	const plan = await planPageSettings(
+		sheet,
+		cells,
+		changed.map(([name, value]) => [
+			name,
+			value,
+			/^(Page|Drawing)(Width|Height|Scale)$/.test(name),
+		]),
+	);
 	const unit = command.scale?.unit;
 	const unitChanged =
 		unit !== undefined && (attribute(cells.get('DrawingScale'), 'U') ?? 'IN') !== unit;
@@ -109,18 +117,20 @@ export async function setVisioPageSetup(
 		pagePaths,
 		dirty,
 		command.pageId,
-		changed.map(([name]) => name),
+		plan.names,
 		check,
 	);
-	for (const [name, value] of changed) setCell(sheet, name, value);
-	if (command.scale) {
-		const fresh = uniqueFormattingCells(sheet);
-		fresh
-			.get('DrawingScale')!
-			.setAttribute('U', unit ?? attribute(fresh.get('DrawingScale'), 'U') ?? 'IN');
-		if (!fresh.get('PageScale')!.hasAttribute('U')) fresh.get('PageScale')!.setAttribute('U', 'IN');
-	}
-	refresh();
+	plan.write(() => {
+		if (command.scale) {
+			const fresh = uniqueFormattingCells(sheet);
+			fresh
+				.get('DrawingScale')!
+				.setAttribute('U', unit ?? attribute(fresh.get('DrawingScale'), 'U') ?? 'IN');
+			if (!fresh.get('PageScale')!.hasAttribute('U'))
+				fresh.get('PageScale')!.setAttribute('U', 'IN');
+		}
+		refresh();
+	});
 	dirty.set(pagesPart, pages);
 }
 

@@ -8,7 +8,7 @@ import {
 	registerStencilShape,
 	stencilTemplate,
 } from './edit-stencil-connector';
-import { proveConnector, connectRows, topShape } from './edit-connector';
+import { proveConnector, connectRows, glueShape } from './edit-connector';
 import { shapeChain } from './edit-connector-world';
 import { proveConnectorShape } from './edit-connector-reroute';
 import { settleDrawnLine } from './edit-line-settle';
@@ -35,9 +35,9 @@ const scalesWithGroup = (source: string, group: Element): boolean =>
 		source.replace(/\s+/g, ''),
 	)?.[1] === attribute(group, 'ID');
 
-/** A connector moving with its parent. Register exact native glue to siblings or to a top-level
- * shape outside the group (Visio 16.0 keeps both Connect rows and re-routes when the outer shape
- * or group moves); an end that is glued to nothing is a plain point of the parent.
+/** A connector moving with its parent. Register exact native glue to 2D shapes, in this
+ * group, another one or none (Visio 16.0 keeps the Connect rows and re-routes when the shape or its
+ * group moves, `__fixtures__/group-glue-native.json`); an end that is glued to nothing is a plain point of the parent.
  */
 export function prepareGroupConnector(
 	shape: Element,
@@ -50,7 +50,7 @@ export function prepareGroupConnector(
 	const refuse = (): never =>
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'An end of a grouped connector may only be glued to a sibling or top-level 2D shape.',
+			'An end of a grouped connector may only be glued to a 2D shape outside its own groups.',
 		);
 	const siblings = shape.parentNode as Element;
 	const root = pageOf(shape);
@@ -101,10 +101,7 @@ export function prepareGroupConnector(
 			}
 			continue;
 		}
-		const target =
-			(members ?? children(siblings, 'Shape')).find(
-				(item) => attribute(item, 'ID') === end.target,
-			) ?? topShape(root, end.target);
+		const target = glueShape(root, end.target);
 		if (
 			!target ||
 			chain.includes(target) ||

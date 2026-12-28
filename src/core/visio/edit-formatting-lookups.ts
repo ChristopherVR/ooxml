@@ -8,7 +8,7 @@ import type { VisioFormulaAst } from './formula';
  * https://learn.microsoft.com/en-us/office/client-developer/visio/containersheetref-function
  */
 const SPELLED =
-	/^(CONTAINER(SHEETREF|(MEMBER)?COUNT)|LIST(SHEETREF|MEMBERCOUNT|ORDER)|CALLOUT(TARGETREF|COUNT)|DEPENDSON|_SHEETC(E|A)LL|SETF|GETREF)$/;
+	/^(CONTAINER(SHEETREF|(MEMBER)?COUNT)|LIST(SHEETREF|MEMBERCOUNT|ORDER)|CALLOUT(TARGETREF|COUNT)|DEPENDSON|_SHEETC(E|A)LL|SETF|GETREF|SETATREF(EXPR|EVAL)?)$/;
 
 /**
  * A cell name as XML section and row names spell it: native ShapeSheet names differ for text cells.
@@ -29,8 +29,18 @@ export const namesCell = (source: string, cells: ReadonlySet<string>): boolean =
 	formulaNames(source).some((token) => cells.has(canonicalCell(token)));
 
 /**
+ * Whether the only dynamic calls of a formula are redirects to cells it spells out. `SETATREF(cell)`
+ * reads the cell it names, on the sheet it names, so the references of such a formula say it all: the
+ * same formula on a copy of the shape is about the copy.
+ */
+export const redirectsToItsCells = (formula: VisioFormulaAst): boolean =>
+	analyzeVisioFormula(formula).dynamicCalls.every((call) => /^SETATREF(EXPR|EVAL)?$/.test(call)) &&
+	spellsOutItsCells(formula);
+
+/**
  * Whether every cell a dynamic formula reads or writes is spelled out in it, even when the sheet
- * is not: diagram lookups, `DEPENDSON(cell)` and `SETF(GetRef(cell), value)`. Formatting moves no
+ * is not: diagram lookups, `DEPENDSON(cell)`, `SETATREF(cell)` and
+ * `SETF(GetRef(cell), value)`. Formatting moves no
  * shape in or out of a container, so such a formula follows a formatted cell only when it names
  * that cell. A computed address or an unknown function says nothing about what it reads.
  */
@@ -40,6 +50,7 @@ export function spellsOutItsCells(formula: VisioFormulaAst): boolean {
 	traverse(formula, {}, (node) => {
 		if (node.kind !== 'call') return;
 		const target = node.args[0] as { kind?: string; name?: string } | undefined;
+		if (node.name === 'SETATREF') spelled &&= target?.kind === 'reference';
 		if (node.name === 'SETF') spelled &&= target?.name === 'GETREF';
 		if (node.name === 'GETREF')
 			spelled &&=

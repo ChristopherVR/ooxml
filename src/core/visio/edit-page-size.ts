@@ -3,7 +3,8 @@ import { preparePageCellChange } from './edit-page-dependencies';
 import { uniqueFormattingCells } from './edit-style-admission';
 import { executableCellFormula } from './cell-formula';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
-import { replaceableCell } from './edit-geometry-admission';
+import { formulaTakesValue, replaceableCell } from './edit-geometry-admission';
+import { loadOnDemand } from './load-on-demand';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
@@ -36,6 +37,8 @@ export function pageSettingConstant(
 	)
 		fail('EDIT_UNSUPPORTED_PAGE_SIZE', 'Page size or mode has incompatible units.');
 	if (replaced) {
+		// `planPageSettings` writes into a formula that takes the value.
+		if (formulaTakesValue(node)) return value.value;
 		replaceableCell(node);
 		if (dependentPageSetting(node)) return value.value;
 	}
@@ -59,6 +62,53 @@ export function pageSettingConstant(
 			fail('EDIT_PROTECTED_CELL', 'Page setting formula cache cannot be proven.');
 	}
 	return value.value;
+}
+
+/**
+ * How page settings are written: a plain value in the place of any formula, or into a `BOUND` or
+ * `SETATREF` that takes it. `names` are the cells that change, which a redirect adds to.
+ */
+export async function planPageSettings(
+	sheet: Element,
+	cells: ReadonlyMap<string, Element>,
+	settings: readonly (readonly [name: string, value: number, length: boolean])[],
+): Promise<{
+	names: string[];
+	/** Writes the values and runs `refresh`, which reads them as constants. */
+	write: (refresh: () => void, plain?: (name: string, length: boolean) => void) => void;
+}> {
+	const demand = settings.some(([name]) => formulaTakesValue(cells.get(name)))
+		? await loadOnDemand()
+		: undefined;
+	const planned = settings.map(([name, value, length]) =>
+		demand?.visioSettingWrites(sheet, name, cells.get(name), {
+			value: String(value),
+			unit: length ? 'IN' : undefined,
+		}),
+	);
+	const settled = demand?.settleSettingWrites(planned.flatMap((plan) => (plan ? [plan] : [])));
+	const plans = settings.map(([name, value, length], index) => ({
+		name,
+		value,
+		length,
+		taken: planned[index] && settled?.shift(),
+	}));
+	return {
+		names: plans.flatMap(({ name, taken }) => taken?.map((write) => write.name) ?? [name]),
+		write: (refresh, plain) => {
+			for (const { name, value, length, taken } of plans)
+				if (taken)
+					demand!.applySettingWrites(
+						taken.map((write) => ({ ...write, values: { ...write.values, F: null } })),
+					);
+				else {
+					setCell(sheet, name, value);
+					plain?.(name, length);
+				}
+			refresh();
+			for (const { taken } of plans) if (taken) demand!.applySettingWrites(taken);
+		},
+	};
 }
 
 /** Set physical dimensions and explicit fixed/custom mode, preserving shapes and printer settings. */
@@ -138,6 +188,11 @@ export async function setVisioPageSize(
 		(name) => current.get(name) !== values.get(name) || dependentPageSetting(cells.get(name)),
 	);
 	if (!changed.length) return;
+	const plan = await planPageSettings(
+		sheet,
+		cells,
+		changed.map((name) => [name, values.get(name)!, name.startsWith('Page')]),
+	);
 	const refresh = await preparePageCellChange(
 		pkg,
 		pagesPart,
@@ -145,10 +200,9 @@ export async function setVisioPageSize(
 		pagePaths,
 		dirty,
 		command.pageId,
-		changed,
+		plan.names,
 		check,
 	);
-	for (const name of changed) setCell(sheet, name, values.get(name)!);
-	refresh();
+	plan.write(refresh);
 	dirty.set(pagesPart, pages);
 }

@@ -1,5 +1,6 @@
 import type { VisioEdit } from './edit-commands';
 import { bringsMaster } from './edit-master-drop-commands';
+import { connectRows } from './edit-connector';
 import { pageShapes } from './edit-instance-shape';
 import type { EditVsdxResult } from './edit';
 import { operationStep } from './memory-budget';
@@ -8,40 +9,50 @@ import { fail, type VisioPackageLimits } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 
-/** The IDs of the groups drawn here that sit on a page itself. */
-async function drawnGroups(pkg: VisioPackage, pageIds: ReadonlySet<string>): Promise<Set<string>> {
-	const groups = new Set<string>();
+/**
+ * What only a transaction of deletions alone can delete, as `page/shape`: the groups drawn here
+ * and the stencil shapes on a page itself, and the shapes a stencil line is glued to.
+ */
+async function deletedApart(pkg: VisioPackage, pageIds: ReadonlySet<string>): Promise<Set<string>> {
+	const apart = new Set<string>();
 	const documentPart = await related(pkg, '', 'document');
 	const pagesPart = documentPart && (await related(pkg, documentPart, 'pages', false));
-	if (!pagesPart) return groups;
+	if (!pagesPart) return apart;
 	for (const page of children(await visioXml(pkg, pagesPart, 'Pages'), 'Page')) {
 		const pageId = attribute(page, 'ID') ?? '';
 		if (!pageIds.has(pageId)) continue;
 		const path = await indexedPart(pkg, pagesPart, page, 'page');
-		for (const shape of pageShapes(await visioXml(pkg, path, 'PageContents')))
-			if (attribute(shape, 'Type') === 'Group' && !shape.hasAttribute('Master'))
-				groups.add(`${pageId}/${attribute(shape, 'ID')}`);
+		const root = await visioXml(pkg, path, 'PageContents');
+		const stencils = new Set<string | undefined>();
+		for (const shape of pageShapes(root)) {
+			if (shape.hasAttribute('Master')) stencils.add(attribute(shape, 'ID'));
+			else if (attribute(shape, 'Type') !== 'Group') continue;
+			apart.add(`${pageId}/${attribute(shape, 'ID')}`);
+		}
+		for (const row of connectRows(root))
+			if (stencils.has(attribute(row, 'FromSheet')))
+				apart.add(`${pageId}/${attribute(row, 'ToSheet')}`);
 	}
-	return groups;
+	return apart;
 }
 
 /**
- * The transactions of a batch that deletes a group among other edits, in the order given; none
- * when the batch is one transaction. A group is only deleted by the writer that proves a whole set
- * of deletions, so each run of deletions is a transaction of its own. Dropping a stencil shape
- * orders its batch itself (`edit-master-drop.ts`) and comes back here for the other edits.
+ * The transactions of a batch that deletes a group or a stencil shape among other edits, in the
+ * order given; none when the batch is one transaction. They are only deleted by the writer that
+ * proves a whole set of deletions, so each run of deletions is a transaction of its own. Dropping a
+ * stencil shape orders its batch itself (`edit-master-drop.ts`) and comes back here for the other edits.
  */
-async function groupDeletionRuns(
+async function deletionRuns(
 	pkg: VisioPackage,
 	edits: readonly VisioEdit[],
 ): Promise<VisioEdit[][] | undefined> {
 	const deletions = edits.filter((edit) => edit.type === 'delete-shape');
 	if (!deletions.length || deletions.length === edits.length || edits.some(bringsMaster))
 		return undefined;
-	const groups = await drawnGroups(pkg, new Set(deletions.map((edit) => edit.pageId)));
+	const apart = await deletedApart(pkg, new Set(deletions.map((edit) => edit.pageId)));
 	for (const edit of edits)
-		if (edit.type === 'group-shapes') groups.add(`${edit.pageId}/${edit.shapeId}`);
-	if (!deletions.some((edit) => groups.has(`${edit.pageId}/${edit.shapeId}`))) return undefined;
+		if (edit.type === 'group-shapes') apart.add(`${edit.pageId}/${edit.shapeId}`);
+	if (!deletions.some((edit) => apart.has(`${edit.pageId}/${edit.shapeId}`))) return undefined;
 	const runs: VisioEdit[][] = [];
 	let deleting: boolean | undefined;
 	for (const edit of edits) {
@@ -54,8 +65,8 @@ async function groupDeletionRuns(
 }
 
 /**
- * Runs a batch that deletes a group among other edits as several transactions within the time of
- * one; undefined when the batch is one transaction. The caller drops the names of deleted shapes
+ * Runs a batch that deletes a group or a stencil shape among other edits as several
+ * transactions within the time of one; undefined when the batch is one transaction. The caller drops the names of deleted shapes
  * once, from the whole batch, when a shape that replaces one exists.
  */
 export async function editInRuns(
@@ -71,7 +82,7 @@ export async function editInRuns(
 ): Promise<EditVsdxResult | undefined> {
 	const deadline = Date.now() + limits.maxRuntimeMs;
 	const runs = await operationStep(limits, async () =>
-		groupDeletionRuns(preopened ?? (await VisioPackage.openReadOnly(input, limits)), edits),
+		deletionRuns(preopened ?? (await VisioPackage.openReadOnly(input, limits)), edits),
 	);
 	if (!runs) return undefined;
 	let bytes = input;

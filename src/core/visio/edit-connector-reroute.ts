@@ -38,6 +38,7 @@ import { groupConnector } from './edit-group-rotation';
 import { settleDrawnLine } from './edit-line-settle';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { connectorObstacles } from './edit-connector-obstacles';
+import { drawnEnd } from './edit-connector-outline';
 import { spaceConnectorRoute } from './edit-connector-spacing';
 import {
 	effectiveCells,
@@ -174,9 +175,11 @@ export function rerouteConnector(
 	}
 	const walk = (end: End) => {
 		const target = glue.ends[end];
-		return target && target.point === undefined
-			? walkShape(glueBox(root, target), !hasConnectionPoints(root, target.target))
-			: { point: sites(end)[0]!.point };
+		if (!target || target.point !== undefined) return { point: sites(end)[0]!.point };
+		const box = glueBox(root, target);
+		return walkShape(box, !hasConnectionPoints(root, target.target), (...line) =>
+			drawnEnd(root, glueShape(root, target.target), box.transform, line),
+		);
 	};
 	const route = options.route ?? current;
 	if (

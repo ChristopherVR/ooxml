@@ -339,10 +339,17 @@ export function assertOverridable(
 	try {
 		const analysis = analyzeVisioFormula(source);
 		// A constant in place of BOUND would leave its limits.
-		guarded = analysis.guarded || (analysis.bounded && !keepsLimits);
+		// and one in place of SETATREF would never reach the cell it names (`edit-instance-formula.ts`).
+		guarded =
+			analysis.guarded ||
+			(analysis.bounded && !keepsLimits) ||
+			(!replacement && analysis.dynamicCalls.some((name) => name.startsWith('SETATREF')));
 	} catch {
-		guarded = (keepsLimits ? /\bGUARD\s*\(/i : /\b(?:GUARD|BOUND)\s*\(/i).test(source);
+		guarded = (keepsLimits ? /\bGUARD\s*\(/i : /\b(?:GUARD|BOUND|SETATREF)\s*\(/i).test(source);
 	}
 	if (guarded)
-		fail('EDIT_PROTECTED_CELL', `${what} is protected by its own formula (GUARD or BOUND).`);
+		fail(
+			'EDIT_PROTECTED_CELL',
+			`${what} is protected by its own formula (GUARD, BOUND or SETATREF).`,
+		);
 }

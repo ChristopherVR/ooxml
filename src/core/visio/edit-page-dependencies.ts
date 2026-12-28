@@ -1,8 +1,9 @@
 import { attribute, children } from './sheet';
 import { editableVisioPageRoots } from './edit-page-roots';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
-import { analyzeVisioFormula, type VisioFormulaReference } from './formula';
+import { analyzeVisioFormula, parseVisioFormula, type VisioFormulaReference } from './formula';
 import { unquotedVisioFormula } from './formula-source';
+import { redirectsToItsCells } from './edit-formatting-lookups';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
 import { visioGlueTriggerTarget, visioPointGlueTarget } from './edit-connector-glue';
@@ -127,6 +128,8 @@ function readPageCells(
 				// `SETF` may name its target in a string, so strings count here.
 				dynamic =
 					analysis.dynamic &&
+					// `SETATREF(cell)` reads the cell it names, which is among the references.
+					!redirectsToItsCells(parseVisioFormula(formula, { qualified: true })) &&
 					!(
 						/^visio\/masters\//i.test(path) &&
 						analysis.dynamicCalls.every((call) => NAMES_WHAT_IT_READS.has(call)) &&

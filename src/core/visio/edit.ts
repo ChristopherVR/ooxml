@@ -25,10 +25,12 @@ import { measuresOwnText, refreshTextSizes, type TextSizeTarget } from './edit-t
 import { takeDeferredTextSizes } from './edit-text-size-formula';
 import { refreshLineJumpCaches } from './edit-line-jump-cache';
 import { registerConnectorSpacing } from './edit-connector-spacing';
+import { registerOutlines } from './edit-connector-outline';
 import { isVisioDocumentMasterEdit } from './edit-document-master-commands';
 import {
 	applyInstanceGeometryEdit,
 	isGlueTarget,
+	movesByFormula,
 	isCompositeInstanceEdit,
 	isInstanceGeometryEdit,
 } from './edit-instance-geometry';
@@ -341,7 +343,7 @@ async function dropRemovedNames(
 
 /**
  * Groups and stencil instances can only be deleted in a transaction of deletions alone. A batch
- * that deletes a group among other edits runs as several (`edit-delete-runs.ts`). Deletions marked
+ * that deletes one among other edits runs as several (`edit-delete-runs.ts`). Deletions marked
  * `deferred` (a refresh that updates, draws and removes in one call) run after the other edits as
  * a second transaction; the caller still sees one edit.
  */
@@ -861,6 +863,7 @@ async function runTransaction(
 		await registerConnectorSpacing(pkg, roots, check);
 		// Stencil shapes that are grouped, or sit in a group that is ungrouped, moved or rotated.
 		groupMembers = await groupInstances(pkg, roots, commands, masterTemplate(pkg), check);
+		await registerOutlines(pkg, roots, commands, masterTemplate(pkg), check);
 		await prepareGroupResizeInstances(roots, geometryCommands, masterTemplate(pkg), check);
 		await assertGroupMemberLayersUnlocked(pkg, roots, commands, masterTemplate(pkg), check);
 		// Said plainly first: the master proofs below would refuse the same edit in formula terms.
@@ -922,6 +925,7 @@ async function runTransaction(
 				);
 				if (
 					command.type !== 'move-shape' ||
+					movesByFormula(roots, command) ||
 					isGlueTarget(roots, command) ||
 					isCompositeInstanceEdit(roots, command)
 				)
@@ -1237,8 +1241,10 @@ async function runTransaction(
 				command.type === 'flip-shape';
 			const obstacle = mayBlock ? topShape(root, command.shapeId) : undefined;
 			const previous = obstacle && obstacleBox(obstacle);
-			const writer = takesNewValue(obstacle)
-				? (await loadOnDemand()).visioFormulaWriter(roots, obstacle, command, check)
+			const target =
+				command.type === 'move-line-endpoint' ? topShape(root, command.shapeId) : obstacle;
+			const writer = takesNewValue(target)
+				? (await loadOnDemand()).visioFormulaWriter(roots, target, command, check)
 				: undefined;
 			const changedPages =
 				instanceCommands.has(command) && isInstanceGeometryEdit(roots, command)

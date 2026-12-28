@@ -589,7 +589,9 @@ cached value/units can be proven. Cacheless delegation requires a real ancestor;
 an explicit formatting choice creates a local override even if its value is
 unchanged. Top-level inherited protection and transform cells remain guarded.
 Formatting and page settings replace the formula of the cell they write, whatever it
-reads; a cell whose whole formula is `GUARD` or `BOUND`, or that uses `SETATREF`, is refused.
+reads. A `BOUND` takes the value as its first argument, within its limits, and a `SETATREF` passes it
+to the `User` or `Prop` cell it names, as Visio does. A cell whose whole formula is `GUARD`, a `SETATREF` to
+a guarded cell or to another sheet, and either function on a stencil shape are refused.
 Fonts must already exist in the source drawing. Stacking commands support
 front/back/forward/backward on one ordinary top-level shape in display band zero.
 
