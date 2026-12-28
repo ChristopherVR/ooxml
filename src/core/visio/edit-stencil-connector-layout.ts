@@ -144,6 +144,15 @@ export function layoutStencilConnector(
 		)
 			fail('EDIT_PROTECTED_CELL', 'This connector is protected against moving its ends.');
 	assertNoStencilDependents(root, shape, check);
-	writeStencilConnector(shape, route, vertices);
+	// A path that cannot follow is only found once the route is written; the connector is then left
+	// as it was, since a reroute that was not asked for goes on without it.
+	const before = shape.cloneNode(true);
+	try {
+		writeStencilConnector(shape, route, vertices, check);
+	} catch (error) {
+		while (shape.firstChild) shape.removeChild(shape.firstChild);
+		while (before.firstChild) shape.appendChild(before.firstChild);
+		throw error;
+	}
 	return [pageId];
 }

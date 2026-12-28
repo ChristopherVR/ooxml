@@ -1,9 +1,8 @@
-import { cornerCurveKnots } from './connector-curve-spans';
 import type { VisioRoutePoint } from './connector-route';
 import { pagePoint } from './edit-connector-world';
 import type { VisioConnectorRoute } from './edit-connector-commands';
-import { effectiveCells, effectiveNumber, effectiveRows } from './edit-stencil-connector';
-import { stencilPath, stencilRowTypes } from './edit-stencil-path';
+import { effectiveCells, effectiveNumber } from './edit-stencil-connector';
+import { stencilCurveControls, stencilPath } from './edit-stencil-path';
 import { transform } from './geometry';
 import type { VisioMatrix } from './model';
 import { fail } from './package-common';
@@ -12,60 +11,6 @@ import { attribute, children } from './sheet';
 const NEAR = 1e-9;
 /** Visio gives a run this close to level or plumb a box of its own, and draws it straight. */
 const FLAT = 0.25;
-const LITERAL = /^\s*NURBS\s*\(([-+\d.eE,\s]{1,1000})\)\s*$/i;
-
-/**
- * The control points of a curved connector in its own coordinates: one cubic of four controls, or
- * the five of a single corner with the knots Visio gives them. Those are the curves this editor
- * writes (`writeStencilConnector`), so any other one is undefined.
- */
-function curveControls(
-	connector: Element,
-	width: number,
-	height: number,
-): VisioRoutePoint[] | undefined {
-	const types = stencilRowTypes(connector);
-	const rows = [...effectiveRows(connector, 'Geometry')].sort(([a], [b]) => a - b);
-	if (rows.length !== 2 || !types) return undefined;
-	const [move, curve] = rows as [(typeof rows)[0], (typeof rows)[0]];
-	if (
-		!/^(Rel)?MoveTo$/.test(types.get(move[0]) ?? '') ||
-		types.get(curve[0]) !== 'NURBSTo' ||
-		rows.some(([, row]) => [...row.values()].some((cell) => cell.hasAttribute('E')))
-	)
-		return undefined;
-	const number = ([, row]: (typeof rows)[0], name: string) =>
-		Number(attribute(row.get(name), 'V') ?? NaN);
-	const e = curve[1].get('E');
-	const literal = LITERAL.exec(attribute(e, 'F') ?? attribute(e, 'V') ?? '')?.[1];
-	const [last, degree, xType, yType, ...rest] = (literal ?? '').split(',').map(Number);
-	if (
-		degree !== 3 ||
-		![xType, yType].every((type) => type === 0 || type === 1) ||
-		(rest.length !== 8 && rest.length !== 12) ||
-		number(curve, 'B') !== 1 ||
-		number(curve, 'C') !== 0 ||
-		number(curve, 'D') !== 1
-	)
-		return undefined;
-	const scale = /^Rel/.test(types.get(move[0])!) ? [width, height] : [1, 1];
-	const points = [{ x: number(move, 'X') * scale[0]!, y: number(move, 'Y') * scale[1]! }];
-	for (let index = 0; index < rest.length; index += 4) {
-		if (rest[index + 2] !== 0 || rest[index + 3] !== 1) return undefined;
-		points.push({
-			x: rest[index]! * (xType === 0 ? width : 1),
-			y: rest[index + 1]! * (yType === 0 ? height : 1),
-		});
-	}
-	points.push({ x: number(curve, 'X'), y: number(curve, 'Y') });
-	if (!points.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) return undefined;
-	if (points.length === 5) {
-		// The curve's shape follows from how its one inner knot divides the range.
-		const [inner, range] = cornerCurveKnots(points);
-		if (!(Math.abs(number(curve, 'A') / last! - inner / range) < 1e-6)) return undefined;
-	}
-	return points;
-}
 
 /** Whether the points lie on the straight run between the first and the last. */
 const flat = (points: readonly VisioRoutePoint[]): boolean => {
@@ -117,7 +62,7 @@ export function ungroupedRoute(
 	)
 		return refuse('a connector with line jumps');
 	const path =
-		(curved ? curveControls(connector, width, height) : undefined) ?? stencilPath(connector);
+		(curved ? stencilCurveControls(connector, width, height) : undefined) ?? stencilPath(connector);
 	if (
 		!path ||
 		(curved && path.length !== 4 && !(stencil && (path.length === 5 || path.length === 2)))

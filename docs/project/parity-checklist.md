@@ -2603,9 +2603,18 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in
       `edit-stencil-line.test.ts`). Custom connector masters still
-      block moves when they are routable (ObjType 2) with more than one path, when a path holds
-      constants that would stay behind, when their formulas cannot be evaluated here, or when their box is not
-      computed from their ends. They cannot be switched to the curved route.
+      block moves when they are not routable (ObjType 0) and a path holds constants that would stay behind
+      or their box is not computed from their ends, when they are routable (ObjType 2) and guard an angle, a flip
+      or a pin of their own (Visio then draws the line away from its ends), when their formulas cannot be
+      evaluated here, when they draw more than 400 rows, or when they are groups, as Visio's Relationship
+      is. Only routable masters can be switched to the curved route, and not when another path reads the first
+      one (Visio cuts those references off).
+
+- [ ] **P1** Routes between fixed connection points run along the side of a shape where Visio goes 0.1875 in
+      (half the avenue) around it. In 316 recorded pairs of boxes, 6 of the first 96 are equal here. Visio's path
+      has the fewest bends over the lines at that distance from both boxes in 290 of the 304 pairs with
+      room for them, but which of several such paths it takes is not known: the best rule tried
+      explains 87 of the 127 pairs with a choice.
 
 - [ ] **P2** Ctrl and Alt during a resize are not verified against Visio's gestures (COM cannot
       drive the pointer); the size-match outline is our drawing, not Visio's.

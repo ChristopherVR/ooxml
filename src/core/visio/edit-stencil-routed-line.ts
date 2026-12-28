@@ -16,7 +16,7 @@ import {
 } from './edit-stencil-connector-write';
 import { effectiveFormula } from './edit-instance-sheet';
 import { isStencilLine, recalculateStencilLine, refuseStencilLine } from './edit-stencil-line';
-import { movedStencilLabel, stencilPath } from './edit-stencil-path';
+import { stencilLabelPlace, stencilLabelPoint, stencilPath } from './edit-stencil-path';
 import { fail } from './package-common';
 import { attribute, children } from './sheet';
 
@@ -85,7 +85,7 @@ export function layoutRoutedStencilLine(
 		);
 	const begin = vertices[0]!,
 		end = vertices.at(-1)!;
-	const label = movedStencilLabel(shape, vertices);
+	const place = stencilLabelPlace(shape);
 	// Visio's quarter-inch box across a level or plumb run is for that run only.
 	for (const node of children(shape, 'Cell'))
 		if (['Width', 'Height'].includes(attribute(node, 'N') ?? '') && flatConnectorSize(node))
@@ -110,7 +110,7 @@ export function layoutRoutedStencilLine(
 	);
 	writeStencilRows(shape, template, polylineRows(path));
 	if (controlled) writeTextPosition(shape, template, connectorPolylineMiddle(path));
-	else if (label) placeStencilLabel(shape, undefined, local(label));
+	else if (place) placeStencilLabel(shape, undefined, stencilLabelPoint(path, place));
 	else {
 		const pins = ['txtpinx', 'txtpiny'].map((name) => line.sheet.byName.get(name));
 		// A text pin the master computes from the box has followed it already.

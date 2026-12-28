@@ -6543,6 +6543,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       32 end in the same place, one on an oval takes another of the free places and one differs by 0.001 in.
       What stays open is in the checklist.
 
+- [x] **P1** Connectors of a routable custom master (ObjType 2) that draws more than its route, holds
+      constants in its path or guards its text pin can be moved, rerouted and switched to the curved route.
+      The route goes into the first path, the others follow by their formulas or stay with their
+      constants, and a label keeps its place along the line and its distance from it, on curves too.
+      Before, 12 of the 15 recorded masters blocked every move of their shapes, and one more the
+      curved route. Evidence: Visio 16 (`scripts/office/visio/record-visio-routable-masters.ps1`), 13 of 15
+      masters equal over six moves and one curve, cells within 0.00001 in and labels within 0.001 in
+      (`src/core/visio/edit-stencil-routable.test.ts`), with one curve
+      refused and, for the master glued to connection points, the route itself not compared. What stays open is
+      in the checklist.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

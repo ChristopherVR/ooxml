@@ -94,6 +94,15 @@ export function effectiveNumber(
 	return value;
 }
 
+/** The first of a shape's Geometry sections, which holds the route of a connector. */
+export const isFirstPath = (section: Element): boolean =>
+	attribute(section, 'N') === 'Geometry' && (attribute(section, 'IX') ?? '0') === '0';
+/** The master draws more than the route: see `followStencilPaths`. */
+export const hasFurtherPaths = (template: Element): boolean =>
+	children(template, 'Section').some(
+		(node) => attribute(node, 'N') === 'Geometry' && !isFirstPath(node),
+	);
+
 /**
  * A section's rows with their zero-based index: the IX attribute, or for a named row that has
  * none (Visio's org chart Belt masters name their Connection rows Top, Left, Right, Bottom) its
@@ -101,7 +110,13 @@ export function effectiveNumber(
  */
 const sectionRows = (shape: Element | undefined, name: string) =>
 	children(shape, 'Section')
-		.filter((section) => attribute(section, 'N') === name && !deleted(section))
+		.filter(
+			(section) =>
+				attribute(section, 'N') === name &&
+				!deleted(section) &&
+				// The route of a connector is its first path.
+				(name !== 'Geometry' || isFirstPath(section)),
+		)
 		.flatMap((section) =>
 			children(section, 'Row').map((row, position) => ({
 				row,
@@ -183,6 +198,21 @@ const TRANSFORM: readonly ConnectorTransformCell[] = [
 	'Height',
 ];
 
+/**
+ * How many rows a master may draw besides its route. Every connector of it recalculates them all
+ * when it is laid out, so a small file must not hold thousands.
+ */
+const FURTHER_ROWS = 400;
+
+function withinPathLimit(paths: readonly Element[]): boolean {
+	let rows = 0;
+	for (const path of paths) {
+		rows += 1 + children(path, 'Row').length;
+		if (rows > FURTHER_ROWS) return false;
+	}
+	return true;
+}
+
 export function isDynamicConnectorMaster(template: Element): boolean {
 	const cells = cellMap(template);
 	if (!END_CELLS.every((name) => cells.has(name))) return false;
@@ -201,14 +231,17 @@ export function isDynamicConnectorMaster(template: Element): boolean {
 				['TxtPinY', 'height*0.5'],
 			].some(([name, expected]) => {
 				const formula = normal(attribute(cells.get(name!), 'F'));
-				return formula && formula !== expected;
+				// A guarded pin stays where its formula puts it.
+				return formula && formula !== expected && !formula.startsWith('guard(');
 			}))
 	)
 		return false;
-	const geometry = children(template, 'Section').filter(
-		(node) => attribute(node, 'N') === 'Geometry',
-	);
-	if (geometry.length !== 1 || deleted(geometry[0]!)) return false;
+	const paths = children(template, 'Section').filter((node) => attribute(node, 'N') === 'Geometry');
+	const geometry = paths.filter(isFirstPath);
+	if (geometry.length !== 1 || paths.some(deleted)) return false;
+	// Visio routes what is routable (ObjType 2), whatever else the master draws.
+	if (paths.length > 1 && Number(attribute(cells.get('ObjType'), 'V')) !== 2) return false;
+	if (paths.length > 1 && !withinPathLimit(paths)) return false;
 	const rows = children(geometry[0]!, 'Row');
 	// A routable master can describe the unit diagonal in relative coordinates. Its
 	// instances override those rows with the absolute bends of their saved routes.
@@ -299,7 +332,7 @@ export function proveStencilConnector(shape: Element): Element {
 	for (const section of children(shape, 'Section')) {
 		const name = attribute(section, 'N');
 		if (name === 'Geometry') {
-			if (deleted(section) || (attribute(section, 'IX') ?? '0') !== '0') refuse();
+			if (deleted(section) || (!isFirstPath(section) && !hasFurtherPaths(template))) refuse();
 			// Section cells (NoFill, NoShow) may be local; rows are rewritten.
 		} else if (name === 'Control') {
 			for (const row of children(section, 'Row'))

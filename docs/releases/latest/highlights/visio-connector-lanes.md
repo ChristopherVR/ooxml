@@ -11,3 +11,6 @@ That also goes for turned shapes, for the routing style saved with the page, and
 A connector with free ends goes around the shapes in its way, also when it is dropped from the stencil.
 
 Drawings made with metric units, whose level connectors stopped a shape from being moved, can be edited.
+
+Lines from your own routable masters that draw more than one path, such as a double line, now follow their shapes
+and can be made curved.
