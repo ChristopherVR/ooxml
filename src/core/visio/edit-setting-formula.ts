@@ -136,6 +136,31 @@ export function visioSettingWrites(
 	];
 }
 
+/**
+ * The writes of several settings of one sheet, in the order they are made. Two that go to the same
+ * cell leave the later value in it, and every setting that takes its value from that cell shows it,
+ * as in Visio 16 (`__fixtures__/shared-targets-native.json`).
+ */
+export function settleSettingWrites(
+	plans: readonly (readonly VisioSettingWrite[])[],
+): VisioSettingWrite[][] {
+	const final = new Map(plans.map((plan) => [plan.at(-1)!.node, plan.at(-1)!]));
+	return plans.map((plan) => {
+		const last = final.get(plan.at(-1)!.node)!;
+		if (last.values.U !== plan.at(-1)!.values.U)
+			return refuse(
+				'passes its value on to a cell that another setting gives another kind of value',
+			);
+		return [
+			...plan.slice(0, -1).map((write) => ({
+				...write,
+				values: { ...write.values, V: last.values.V },
+			})),
+			last,
+		];
+	});
+}
+
 export function applySettingWrites(writes: readonly VisioSettingWrite[]): void {
 	for (const { node, values } of writes)
 		for (const [name, value] of Object.entries(values))

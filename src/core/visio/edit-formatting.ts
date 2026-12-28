@@ -279,6 +279,10 @@ async function formatTarget(
 		if (staleChecks) staleChecks.push(assertNotStale);
 		else assertNotStale();
 	}
+	if (taken.size > 1) {
+		const settled = (await loadOnDemand()).settleSettingWrites([...taken.values()]);
+		for (const [at, name] of [...taken.keys()].entries()) taken.set(name, settled[at]!);
+	}
 	for (const write of writes) {
 		check();
 		if (!changed.has(write.name)) continue;

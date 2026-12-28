@@ -80,14 +80,18 @@ export async function planPageSettings(
 	const demand = settings.some(([name]) => formulaTakesValue(cells.get(name)))
 		? await loadOnDemand()
 		: undefined;
-	const plans = settings.map(([name, value, length]) => ({
-		name,
-		value,
-		length,
-		taken: demand?.visioSettingWrites(sheet, name, cells.get(name), {
+	const planned = settings.map(([name, value, length]) =>
+		demand?.visioSettingWrites(sheet, name, cells.get(name), {
 			value: String(value),
 			unit: length ? 'IN' : undefined,
 		}),
+	);
+	const settled = demand?.settleSettingWrites(planned.flatMap((plan) => (plan ? [plan] : [])));
+	const plans = settings.map(([name, value, length], index) => ({
+		name,
+		value,
+		length,
+		taken: planned[index] && settled?.shift(),
 	}));
 	return {
 		names: plans.flatMap(({ name, taken }) => taken?.map((write) => write.name) ?? [name]),

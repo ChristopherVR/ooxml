@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
-import { editVsdx } from './edit';
+import { editVsdx, type VisioEdit } from './edit';
 import { attribute, children } from './sheet';
 import { cell, fixture, rectangle, section, shape } from './test-fixtures';
 
@@ -57,6 +57,34 @@ async function sheets(bytes: Uint8Array) {
 }
 
 describe('values that several cells pass on', () => {
+	it('gives two colors that go to one cell the later one, as Visio does', async () => {
+		const { shapeId, pageId, after } = recorded('two colors');
+		const edit: VisioEdit = {
+			type: 'format-shape',
+			pageId: String(pageId),
+			shapeId: String(shapeId),
+			fillColor: '#c8140a',
+			lineColor: '#140ac8',
+		};
+		const cells = (await sheets((await editVsdx(native(), [edit])).bytes)).get(`1:${shapeId}`)!;
+		expect(after['User.T']!.formula).toBe('RGB(20,10,200)');
+		expect(cells('User.T')).toEqual(['#140ac8', 'RGB(20,10,200)']);
+		expect(cells('FillForegnd')).toEqual(['#140ac8', 'SETATREF(User.T)']);
+		expect(cells('LineColor')).toEqual(['#140ac8', 'SETATREF(User.T)']);
+	});
+	it('gives a page whose width and height go to one cell the later one', async () => {
+		const { pageId, after } = recorded('page size');
+		const { bytes } = await editVsdx(native(), [
+			{ type: 'set-page-size', pageId: String(pageId), width: 12, height: 7 },
+		]);
+		const cells = (await sheets(bytes)).get(`page ${pageId}`)!;
+		for (const name of ['PageWidth', 'PageHeight'])
+			expect([Number(cells(name)[0]), cells(name)[1]], name).toEqual([
+				Number.parseFloat(after[name]!.value),
+				'SETATREF(User.T)',
+			]);
+		expect(Number(cells('User.T')[0])).toBe(7);
+	});
 	it('formats one of several copies and leaves the others', async () => {
 		const { pageId, shapeId, after, others } = recorded('one of the copies');
 		const before = await sheets(native());
