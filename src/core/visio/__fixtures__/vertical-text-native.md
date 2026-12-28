@@ -44,6 +44,9 @@ Not followed:
 
 - The PDF export puts upright letters of Yu Gothic, Malgun Gothic and the Microsoft Chinese fonts beside their lines,
   the PNG export in the middle of them, as the renderer does.
+- The two exports turn the arrows of MS Gothic differently. The PNG export, which the renderer follows, turns the
+  vertical form with the line: U+2192 points left, U+2190 right, U+2191 down and U+2193 up. In the PDF export they
+  point down, up, right and left.
 - In a font without vertical metrics, a browser takes symbols the font lacks from a font of its own choice, so they can
   lie otherwise than in Visio (U+2025, U+2642).
 - Which other symbols stand upright was recorded for some 110 characters; circled numbers from 3 are taken to be as 1 and 2.

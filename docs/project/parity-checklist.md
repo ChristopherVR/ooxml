@@ -2321,7 +2321,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       this app shows its theme here, but in Visio only after a theme is picked again.
 
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
-      text formats; no conversion or editing). `.vdx` opens as a read-only preview
+      text formats: vertical text, overlines, underlines and strikethroughs, double ones too, are drawn as plain
+      horizontal text; no conversion or editing). `.vdx` opens as a read-only preview
       (`src/core/visio/load/vdx.ts`): it is converted to a temporary package with its pages,
       masters, style sheets, layers, connection points, groups, connects, text and bitmaps, from
       stored values, with a `legacy-vdx-preview` notice; it cannot be edited or saved, and
@@ -2451,6 +2452,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       Helvetica, with its lines broken for Calibri; a real Helvetica, Times or Courier that a reader has installed is not
       used unless the host supplies it, since a browser does not tell it from the font Windows gives for the name; in vertical text
       (`TextDirection`), symbols that a Latin font lacks come from a font the browser picks and can lie otherwise than in Visio;
+      past a safe number of elements (some 30,000 upright letters on a page, 10,000 in a shape) vertical lines are turned
+      as a whole and other lines are placed by the browser, which the viewer reports;
       in the PDF export a justified line keeps its no-break spaces narrow; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
       a line that mixes fonts has Visio's height only with the common

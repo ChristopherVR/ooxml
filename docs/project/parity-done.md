@@ -6374,7 +6374,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       font (a strikethrough was 2 pt too high in Arial at 30 pt), in steps through several fonts.
       Letters side by side share one underline, also where the line is distributed or has right-to-left
       letters. Within 0.3 pt of Visio's own PDF on 29 recorded texts:
-      `src/ui/src/visio/text-decorations-native.test.ts`.
+      `src/ui/src/visio/text-decorations-native.test.ts`. Not in `.vsd` files, whose text formats are not read.
 - [x] **P2** Lines of mixed directions in Visio shapes have the order of Visio 16: words of right-to-left
       scripts from the right, everything else from the left, in the direction of the paragraph (Hebrew
       words in a left-to-right paragraph ran from the right here). Tab stops and bullets of right-to-left
@@ -6389,6 +6389,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Japanese and Korean ones upright with the forms of their font, with margins, alignment, tabs, lines at
       the letters, rotation and flips. Within 0.4 pt of Visio's own PDF on 35 recorded texts, and compared on 110 more in 16 fonts:
       `src/ui/src/visio/vertical-text-native.test.ts`, `src/core/visio/__fixtures__/vertical-text-native.md`.
+      Underlines and overlines beside mixed fonts and sizes are within 0.1 pt on 24 more
+      (`src/ui/src/visio/vertical-lines-native.test.ts`). Visio's PNG and PDF exports turn arrows of Asian fonts
+      differently; the PNG is followed. Not in `.vsd` files. The elements of a page's text are bounded
+      (`src/ui/src/visio/text-drawing-budget.test.ts`).
 - [x] **P2** Helvetica, Times, Courier, MS Sans Serif and MS Serif in Visio drawings are drawn in Calibri, as Visio 16
       draws them where they are not installed; a browser on Windows took them for Arial, Times New Roman and so
       on, up to 30% wider. Aptos Serif and Aptos Mono fall back to Calibri too. The PDF export writes such fonts in
