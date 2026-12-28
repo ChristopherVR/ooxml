@@ -6,6 +6,7 @@ import { visioDataGraphicPositionOf, type VisioDataGraphicPosition } from '../da
 import type { VisioDataGraphicConfig } from './data-graphic-config';
 import {
 	VISIO_DG_DISPLAY_ROW,
+	visioHasForeignCallouts,
 	visioHasNativeGraphic,
 	visioIsCallout,
 	visioUserCell,
@@ -62,17 +63,15 @@ export const visioNativeGraphicOwners = (page: VisioPage): string[] =>
  * Whether the next text, bar or icon item on this shape is written natively: a shape or a group,
  * drawn here or an instance of a stencil master, that is not already drawn with marked shapes.
  * Lines, pictures, and containers and their like, whose members mean something, keep the
- * marked-shape drawing; so does a graphic that the shape's master holds.
+ * marked-shape drawing; so does a graphic that the shape's master holds, and one without callouts,
+ * such as Visio's Color by Value.
  */
 export function visioNativeGraphicAccepts(page: VisioPage, shape: VisioShape): boolean {
 	if (visioDataGraphicMarker(shape)) return false;
-	if (visioHasNativeGraphic(shape)) return true;
+	// The edit refuses beside callouts of Visio and says so; marked shapes would hide the reason.
+	if (visioHasNativeGraphic(shape) || visioHasForeignCallouts(shape)) return true;
 	if (visioDataGraphicParts(page).get(shape.id)?.length) return false;
-	if (
-		visioUserCell(shape, VISIO_DG_DISPLAY_ROW) !== undefined &&
-		shape.children.some(visioIsCallout)
-	)
-		return false;
+	if (visioUserCell(shape, VISIO_DG_DISPLAY_ROW) !== undefined) return false;
 	return (
 		(shape.kind === 'shape' || shape.kind === 'group') &&
 		!shape.lineEnds &&

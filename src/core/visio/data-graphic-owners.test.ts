@@ -13,7 +13,11 @@ import { parseVsdx } from './parser';
 import { visioDataGraphicItems } from './ui/data-graphic-items';
 import { parseXml } from '../xml/index';
 import { children } from './sheet';
-import { visioDataGraphicEdits, visioPositionDataGraphicEdits } from './ui/data-graphics';
+import {
+	visioDataGraphicEdits,
+	visioPositionDataGraphicEdits,
+	visioRemoveDataGraphicEdits,
+} from './ui/data-graphics';
 import { visioDuplicateCommand } from './ui/shape-duplicate';
 import { visioChangeShapeRefusal } from './ui/shape-change';
 import { visioGlueableShape } from './ui/connection-points';
@@ -172,6 +176,40 @@ describe('data graphics on stencil shapes and groups', () => {
 		await expect(
 			run(file('original'), on('3', [{ kind: 'text', field: 'Missing' }])),
 		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });
+	});
+
+	it('leaves a graphic that Visio made alone and says why', async () => {
+		// Its callouts have no field row of ours, and its master another identity.
+		const made = await run(file('original'), ...OWNERS.map((id) => on(id)));
+		const zip = await JSZip.loadAsync(made);
+		const path = 'visio/pages/page1.xml';
+		const xml = await zip.file(path)!.async('string');
+		zip.file(path, xml.replaceAll('visDGField0', 'visDGCalloutItem'));
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const source = await page(bytes);
+		for (const id of OWNERS) {
+			await expect(run(bytes, on(id)), id).rejects.toThrow(/made in Visio/);
+			await expect(run(bytes, on(id, [])), id).rejects.toThrow(/made in Visio/);
+			// The dialog gets the reason too.
+			const edits = visioDataGraphicEdits(source, [id], { kind: 'text', field: 'Cost' });
+			await expect(run(bytes, ...edits), id).rejects.toThrow(/made in Visio/);
+			expect(visioRemoveDataGraphicEdits(source, [id])).toEqual([]);
+		}
+		// One without callouts, as Color by Value makes it, stays too.
+		zip.file(
+			path,
+			xml.replace(/<Shape [^>]*Master="\d+"[^>]*>(?:(?!<Shape ).)*?visDGField0.*?<\/Shape>/gs, ''),
+		);
+		const colored = await zip.generateAsync({ type: 'uint8array' });
+		expect(await pageXml(colored)).not.toContain('visDGField0');
+		await expect(run(colored, on('1'))).rejects.toThrow(/made in Visio/);
+		const beside = visioDataGraphicEdits(await page(colored), ['1'], {
+			kind: 'text',
+			field: 'Cost',
+		});
+		const marked = await run(colored, ...beside);
+		expect(await pageXml(marked)).toMatch(/visDGDisplayFormat/);
+		expect((await page(marked)).shapes).toHaveLength((await page(colored)).shapes.length + 1);
 	});
 
 	it('leaves a graphic to the master that holds it', async () => {

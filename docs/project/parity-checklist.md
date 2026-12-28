@@ -2608,7 +2608,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Data graphics on lines, pictures, containers and lists are still separate marked
       shapes, in the first style of their kind; stencil shapes and groups have Visio's own
       structure since 2026-12-29. A graphic that a master holds can be shown, but not changed on
-      the instance. Text callouts, bars and icon sets have three styles each, drawn here; the
+      the instance, and a shape whose graphic was made in Visio takes none of ours until that one is
+      removed there. Text callouts, bars and icon sets have three styles each, drawn here; the
       other callouts of Visio's gallery (its DVCALL stencil) are not offered. The
       `msvDGPosition` drag handle, the Data Graphic layer and the document's last-applied graphic
       are not written; Visio's own Edit Data Graphic dialog has not been driven on our file. Data

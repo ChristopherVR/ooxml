@@ -19,6 +19,16 @@ export const visioHasNativeGraphic = (shape: VisioShape): boolean =>
 	visioUserCell(shape, VISIO_DG_DISPLAY_ROW) !== undefined &&
 	shape.children.some((child) => child.masterId !== undefined && visioIsCallout(child));
 
+/** True for a shape with callouts that Visio made: instances of its masters, without our field row. */
+export const visioHasForeignCallouts = (shape: VisioShape): boolean =>
+	visioUserCell(shape, VISIO_DG_DISPLAY_ROW) !== undefined &&
+	shape.children.some(
+		(child) =>
+			child.masterId !== undefined &&
+			!visioIsCallout(child) &&
+			visioUserCell(child, 'visDGDefaultPos') !== undefined,
+	);
+
 /**
  * The shape as it is without its data graphic, for deciding what can be done with it: a graphic
  * makes a shape the group of its callouts, but every command still acts on the shape it was.

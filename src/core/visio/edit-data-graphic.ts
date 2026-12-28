@@ -14,8 +14,14 @@ import {
 	writeDataGraphicPage,
 	type PageGraphic,
 } from './edit-data-graphic-page';
-import { graphicMasters, graphicRow, masterIdentities } from './edit-data-graphic-sheets';
-import { addMasterToDrawing } from './edit-master-add';
+import { isDataGraphicCallout, isDataGraphicOwner } from './edit-data-graphic-owner';
+import {
+	graphicMasters,
+	graphicRow,
+	masterIdentities,
+	type GraphicMasters,
+} from './edit-data-graphic-sheets';
+import { addMasterToDrawing, shapesOf } from './edit-master-add';
 import { openEditablePackage } from './edit-package';
 import { operationStep } from './memory-budget';
 import { fail, type VisioPackageLimits } from './package-common';
@@ -28,6 +34,31 @@ const fnv = (text: string): string => {
 		hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
 	return hash.toString(16).toUpperCase().padStart(8, '0');
 };
+
+/**
+ * Whether a shape has a data graphic that was not made here. Another one would take the place of its
+ * reference and leave its callouts in the shape. Beside callouts of ours it only stops an `added` one,
+ * so that ours can be taken off again.
+ */
+async function hasForeignGraphic(
+	owner: Element,
+	masters: GraphicMasters,
+	added: boolean,
+): Promise<boolean> {
+	if (!isDataGraphicOwner(owner)) return false;
+	let own = false;
+	let foreign = false;
+	for (const member of shapesOf(owner))
+		if (isDataGraphicCallout(member)) own = true;
+		else if (member.hasAttribute('Master'))
+			foreign ||= !!graphicRow(
+				member,
+				await masters(attribute(member, 'Master')),
+				'User',
+				'visDGDefaultPos',
+			);
+	return !own || (foreign && added);
+}
 
 /**
  * Refuse what cannot be done before a master is added for it. A graphic that is written again
@@ -66,6 +97,11 @@ async function prove(
 			fail('UNSUPPORTED_DATA_GRAPHIC', 'The master of the shape cannot be found.');
 		if (inheritsDataGraphic(master))
 			fail('UNSUPPORTED_DATA_GRAPHIC', 'The data graphic of this shape belongs to its master.');
+		if (!restoring && (await hasForeignGraphic(owner!, masters, !!edit.items.length)))
+			fail(
+				'UNSUPPORTED_DATA_GRAPHIC',
+				`${attribute(owner!, 'Name') ?? attribute(owner!, 'NameU') ?? `Shape ${edit.shapeId}`} has a data graphic made in Visio. Remove it there first, or select other shapes.`,
+			);
 		const type = attribute(owner!, 'Type') ?? attribute(master ?? owner!, 'Type') ?? 'Shape';
 		if (!['Shape', 'Group'].includes(type))
 			fail('UNSUPPORTED_DATA_GRAPHIC', 'A data graphic needs a shape or a group.');
