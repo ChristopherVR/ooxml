@@ -9,6 +9,7 @@ import {
 import {
 	effectiveCells,
 	effectiveNumber,
+	flatConnectorSize,
 	hasTextPositionControl,
 	proveStencilConnector,
 } from './edit-stencil-connector';
@@ -99,7 +100,7 @@ const drop = (shape: Element, node: Element) => {
  * it, recorded with `scripts/office/visio/record-visio-instance-connector.ps1`:
  *
  * - the ends keep their glue formulas and take the new values;
- * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` across
+ * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` (see `flatConnectorSize`) across
  *   a run whose ends are level or plumb, with the path drawn through the middle of that box;
  * - the pin, the local pin and the text pin are refreshed caches of the master's formulas (`Inh`);
  * - Geometry rows override only the master's row cells that differ, rows past the master's are
@@ -130,18 +131,22 @@ export function writeStencilConnector(
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'The ends of a connector cannot be in the same place.');
 	const dx = end.x - begin.x,
 		dy = end.y - begin.y;
+	// A connector that has such a box says how large it is in this drawing.
+	const localCells = cellsOf(shape);
+	const known = [localCells.get('Height'), localCells.get('Width')].find(flatConnectorSize);
+	const flat = flatConnectorSize(known) ?? FLAT,
+		flatFormula = (known && attribute(known, 'F')) ?? 'GUARD(0.25DL)';
 	// Recorded: an extent under a quarter inch takes the quarter-inch box, not only a zero one.
-	const flatX = Math.abs(dx) < FLAT - EPSILON,
-		flatY = Math.abs(dy) < FLAT - EPSILON;
-	const width = flatX ? FLAT : dx,
-		height = flatY ? FLAT : dy;
+	const flatX = Math.abs(dx) < flat - EPSILON,
+		flatY = Math.abs(dy) < flat - EPSILON;
+	const width = flatX ? flat : dx,
+		height = flatY ? flat : dy;
 	const label =
 		route === 'curved' || hasTextPositionControl(template)
 			? undefined
 			: movedStencilLabel(shape, vertices);
 	// Keep equivalent local formulas when refreshing their values. A flat route must still
 	// switch the affected extent to Visio's minimum box and back on the next bend.
-	const localCells = cellsOf(shape);
 	const formula = (name: ConnectorTransformCell, fallback = 'Inh') => {
 		const source = attribute(localCells.get(name), 'F');
 		return source && matchesConnectorTransform(name, source) ? source : fallback;
@@ -153,14 +158,14 @@ export function writeStencilConnector(
 		undefined,
 		'Width',
 		width,
-		flatX ? 'GUARD(0.25DL)' : formula('Width', 'GUARD(EndX-BeginX)'),
+		flatX ? flatFormula : formula('Width', 'GUARD(EndX-BeginX)'),
 	);
 	put(
 		shape,
 		undefined,
 		'Height',
 		height,
-		flatY ? 'GUARD(0.25DL)' : formula('Height', 'GUARD(EndY-BeginY)'),
+		flatY ? flatFormula : formula('Height', 'GUARD(EndY-BeginY)'),
 	);
 	put(shape, template, 'LocPinX', width / 2, formula('LocPinX'));
 	put(shape, template, 'LocPinY', height / 2, formula('LocPinY'));

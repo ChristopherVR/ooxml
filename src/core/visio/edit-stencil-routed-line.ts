@@ -1,10 +1,10 @@
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRoutePoint } from './connector-route';
 import { connectorPolylineMiddle } from './connector-curve-spans';
-import { executableCellFormula } from './cell-formula';
 import {
 	effectiveCells,
 	effectiveNumber,
+	flatConnectorSize,
 	hasTextPositionControl,
 	stencilTemplate,
 } from './edit-stencil-connector';
@@ -62,10 +62,6 @@ export function isRoutedStencilLine(shape: Element | undefined): boolean {
 	);
 }
 
-const flatBox = (node: Element | undefined) =>
-	executableCellFormula(attribute(node, 'F'))?.replace(/\s+/g, '').toLowerCase() ===
-	'guard(0.25dl)';
-
 /** Lay a routable stencil connector out along `vertices` through its master's own transform. */
 export function layoutRoutedStencilLine(
 	root: Element,
@@ -92,7 +88,7 @@ export function layoutRoutedStencilLine(
 	const label = movedStencilLabel(shape, vertices);
 	// Visio's quarter-inch box across a level or plumb run is for that run only.
 	for (const node of children(shape, 'Cell'))
-		if (['Width', 'Height'].includes(attribute(node, 'N') ?? '') && flatBox(node))
+		if (['Width', 'Height'].includes(attribute(node, 'N') ?? '') && flatConnectorSize(node))
 			shape.removeChild(node);
 	const line = recalculateStencilLine(root, shape, { begin, end }, check);
 	const [a, b, c, d, e, f] = line.matrix;

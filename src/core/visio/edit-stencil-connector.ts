@@ -161,6 +161,18 @@ const textPositionRows = (template: Element) =>
  */
 export const hasTextPositionControl = (template: Element): boolean =>
 	textPositionRows(template).length > 0;
+/**
+ * The size Visio gives the box of a connector across a run whose ends are level or plumb, as a
+ * guarded constant: 0.25 in, or 0.2 in or 5 mm in a metric drawing, times the drawing scale.
+ */
+export function flatConnectorSize(node: Element | undefined): number | undefined {
+	if (!node || node.hasAttribute('E')) return undefined;
+	if (!/^guard\(\d+(?:\.\d*)?(?:dl|in|mm|cm)?\)$/.test(normal(attribute(node, 'F')) ?? ''))
+		return undefined;
+	const size = Number(attribute(node, 'V'));
+	return size > 0 && size < 1e4 ? size : undefined;
+}
+
 /** Local forms of the cells Visio rewrites when it lays the connector out. */
 const TRANSFORM: readonly ConnectorTransformCell[] = [
 	'PinX',
@@ -274,7 +286,7 @@ export function proveStencilConnector(shape: Element): Element {
 		const source = attribute(node, 'F');
 		if (node.hasAttribute('E')) refuse();
 		if (source === 'Inh' || matchesConnectorTransform(name, source)) continue;
-		if ((name === 'Width' || name === 'Height') && normal(source) === 'guard(0.25dl)') continue;
+		if ((name === 'Width' || name === 'Height') && flatConnectorSize(node)) continue;
 		refuse();
 	}
 	// Without a text control the text pin is a plain value, local or inherited.

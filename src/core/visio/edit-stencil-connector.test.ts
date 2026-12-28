@@ -343,6 +343,20 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		]);
 	});
 
+	it('keeps the box of a level connector that a metric drawing makes 0.2 in or 5 mm', async () => {
+		// Visio 16 writes the constant of the drawing's units (times its scale), here 0.2 in.
+		const metric = LEVEL.replace('V="0.25" F="GUARD(0.25DL)"', 'V="0.2" F="GUARD(0.2DL)"');
+		const moved = await edited(await source({ connector: metric }), move('2', 7, 6));
+		expect(await connector(moved)).toContain(
+			c('Width', 4, 'GUARD(EndX-BeginX)') + c('Height', 0.2, 'GUARD(0.2DL)'),
+		);
+		// A constant that is no size stays refused.
+		const wrong = LEVEL.replace('GUARD(0.25DL)', 'GUARD(0.25DL+1DL)');
+		expect(await refused(await source({ connector: wrong }), [move('2', 7, 6)])).toMatchObject({
+			code: 'UNSUPPORTED_GEOMETRY_EDIT',
+		});
+	});
+
 	it('previews floating glue across the shared height of shapes without connection points', async () => {
 		const model = (await parseVsdx(await source())).pages[0]!;
 		for (const item of model.shapes) delete item.connectionPoints;
