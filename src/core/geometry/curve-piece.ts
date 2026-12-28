@@ -174,6 +174,20 @@ export function curveContours(
 				});
 				at = point(i + 4);
 			}
+		else if (type === 'Q')
+			for (let i = 0; i + 3 < args.length; i += 4) {
+				const [middle, to] = [point(i), point(i + 2)];
+				// The same curve with two handles, each two thirds of the way to the one it has.
+				const handle = (from: Point2): Point2 => ({
+					x: from.x + ((middle.x - from.x) * 2) / 3,
+					y: from.y + ((middle.y - from.y) * 2) / 3,
+				});
+				current.push({
+					kind: 'cubic',
+					points: [map(at), map(handle(at)), map(handle(to)), map(to)],
+				});
+				at = to;
+			}
 		else if (type === 'Z') line(start);
 		else throw new SyntaxError(`Path command ${type} is not one of an outline.`);
 	}

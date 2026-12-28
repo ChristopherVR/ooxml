@@ -2637,9 +2637,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       the viewer; there are no commands that change styles for it to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).
 
-- [ ] **P2** Operations (Developer) refuse a shape with a picture, and outlines that are too complex or
-      too close to each other to be sure of the result; Offset also refuses a curve that meets another
-      line at a corner and a distance that leaves no room for an edge. Offset beside an ellipse is
+- [ ] **P2** Operations (Developer) refuse a shape with a picture, one with a spline outline
+      (`NURBSTo` and `SplineStart` rows; Visio saves the curves it draws, Beziers too, as `NURBSTo`
+      and takes them in all eight operations), and outlines that are too complex or too close to each
+      other to be sure of the result; Offset also refuses a curve that meets another line at a corner
+      and a distance that leaves no room for an edge. Offset beside an ellipse is
       within 0.001 inch of Visio's line, and a single arc that Trim cuts off is no 1-D shape. Update
       Alignment Box, Reverse Ends and Fit Curve are not offered. Of the Behavior dialog the viewer
       itself follows printing, resizing in a group and the display of group data; handles, the

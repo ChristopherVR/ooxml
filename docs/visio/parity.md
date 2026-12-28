@@ -113,7 +113,8 @@ shape selected first, each member of a group counts as a shape of its own, and
 outlines set to have no fill do not take part in Union, Intersect and Subtract. Results were compared with Visio 16 on 25 pages
 (`edit-operation.test.ts`, `__fixtures__/operations-native.md`). Different on purpose: where Visio
 would leave nothing, the shapes stay and the reason is shown; an offset that has no room is refused;
-geometry that is not shown is not offset. Pictures are refused, and so are outlines too complex or too close to
+geometry that is not shown is not offset. Pictures and spline outlines (`NURBSTo`, which is how Visio saves
+Bezier curves, and `SplineStart`) are refused, and so are outlines too complex or too close to
 each other to be sure of the result. A curve that meets another line at a corner cannot be offset.
 
 ## Edit Master in grouped shapes

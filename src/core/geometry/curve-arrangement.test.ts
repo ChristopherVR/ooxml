@@ -75,6 +75,17 @@ test('outlines that lie on each other, touch or hold each other', () => {
 	expect(size(hole!)).toBeCloseTo(3.75);
 });
 
+test('a quadratic curve is the cubic one that runs the same way', () => {
+	const [[piece]] = curveContours('M 1 1 Q 2 5 4 1') as [[Parameters<typeof pointOn>[0]]];
+	for (const t of [0, 0.2, 0.5, 0.9, 1]) {
+		const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+		expect(
+			distanceBetween(pointOn(piece, t), { x: a + 2 * b + 4 * c, y: a + 5 * b + c }),
+		).toBeLessThan(1e-12);
+	}
+	expect(size(cut(shape('M 1 1 Q 2 5 4 1 Z')).area(any))).toBeCloseTo(4);
+});
+
 test('loose ends and links close nothing in', () => {
 	const faces = cut(
 		shape(rectangle(1, 1, 2, 2)),
