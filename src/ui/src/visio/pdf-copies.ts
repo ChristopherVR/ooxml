@@ -1,4 +1,12 @@
-import { dottedEnds } from 'ooxml-core/visio/ui';
+import type { VisioMatrix } from 'ooxml-core/visio';
+import {
+	composeVisioTransform,
+	dottedEnds,
+	invertVisioTransform,
+	moveVisioBox,
+	readVisioTransform,
+	VISIO_IDENTITY_TRANSFORM,
+} from 'ooxml-core/visio/ui';
 import { append, setAttributes, wideStroke } from './render-effects';
 
 /** Text in a standard font is widened by copies around it; more of it than this stays narrow. */
@@ -17,13 +25,57 @@ function plainLine(path: Element): void {
 }
 
 /**
+ * The shadows whose parts lie over each other, and which can be seen through. SVG makes a shadow clear
+ * as a whole; the writer makes each part so, and the parts would show in each other. It puts the
+ * outlines under a blur together itself, but not letters.
+ */
+const unevenShadows = (svg: Element): Element[] =>
+	[...svg.querySelectorAll('[data-shadow][opacity]')].filter(
+		(shadow) =>
+			amount(shadow, 'opacity') < 1 &&
+			shadow.querySelectorAll('path,rect,text,use,image').length > 1 &&
+			(!shadow.hasAttribute('filter') || shadow.querySelector('text,use')),
+	);
+
+/** Makes a shadow clear with an even mask over the whole page, which the writer has a group for. */
+function evenShadow(shadow: Element, page: Element, id: string): void {
+	let world: VisioMatrix = VISIO_IDENTITY_TRANSFORM;
+	for (let node = shadow.parentElement; node && node !== page; node = node.parentElement)
+		world = composeVisioTransform(readVisioTransform(node.getAttribute('transform')), world);
+	const back = invertVisioTransform(world);
+	const [, , across, down] = page.getAttribute('viewBox')!.split(' ').map(Number);
+	if (!back) return;
+	const [x, y, right, top] = moveVisioBox([0, 0, across!, down!], back);
+	const area = { x, y, width: right - x, height: top - y };
+	const units = 'userSpaceOnUse';
+	const defs = page.querySelector('defs')!;
+	const paint = append(defs, 'linearGradient', { id: `${id}-paint`, gradientUnits: units, x2: 1 });
+	for (const offset of [0, 1])
+		append(paint, 'stop', {
+			offset,
+			'stop-color': '#ffffff',
+			'stop-opacity': amount(shadow, 'opacity'),
+		});
+	const mask = append(defs, 'mask', { id, maskUnits: units, maskContentUnits: units, ...area });
+	append(mask, 'rect', { ...area, fill: `url(#${id}-paint)` });
+	const whole = append(shadow.parentElement!, 'g', { mask: `url(#${id})` });
+	shadow.before(whole);
+	whole.append(shadow);
+	shadow.removeAttribute('opacity');
+}
+
+/**
  * The page SVG shows what was drawn again by reference, for reflections and for text and pictures
  * in a shadow or the glow of a group (`render-copies.ts`, which also bounds that). The PDF writer reads no
  * references, so this writes the copies out: a reflection as it is, a glow as outlines of its colour,
  * which the writer blurs. A page without either is returned as it is.
  */
 export function withCopies(svg: Element): Element {
-	if (!svg.querySelector('[data-glow],[data-reflection],[data-cast],[data-inner]')) return svg;
+	if (
+		!svg.querySelector('[data-glow],[data-reflection],[data-cast],[data-inner]') &&
+		!unevenShadows(svg).length
+	)
+		return svg;
 	const page = svg.cloneNode(true) as Element;
 	const ids = new Map([...page.querySelectorAll('[id]')].map((node) => [node.id, node]));
 	// The writer covers the box of a picture and has no clips in a silhouette.
@@ -59,6 +111,8 @@ export function withCopies(svg: Element): Element {
 		if (blur) filterOf(cast).replaceChildren(blur);
 		else cast.removeAttribute('filter');
 	}
+	for (const [index, shadow] of unevenShadows(page).entries())
+		evenShadow(shadow, page, `visio-even-${index}`);
 	for (const halo of page.querySelectorAll('[data-glow]')) {
 		const color = colorOf(halo);
 		halo.querySelectorAll('path').forEach(plainLine);

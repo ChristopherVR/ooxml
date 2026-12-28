@@ -155,6 +155,48 @@ describe('an inner shadow', () => {
 	});
 });
 
+it('makes the shadow of a text with a background clear as a whole for a PDF', () => {
+	const shadowOf = (backgroundColor?: string, blur = 0) => {
+		const { model, page } = draw('text');
+		const [shape] = page.shapes.filter(({ name }) => name === 'text');
+		const shadow = { ...shape!.style.shadow!, opacity: 0.8, blur };
+		const changed = {
+			...shape!,
+			style: { ...shape!.style, shadow },
+			text: { ...shape!.text, ...(backgroundColor ? { backgroundColor } : {}) },
+		};
+		const pages = [{ ...model.pages[0]!, shapes: [changed] }];
+		const { svg } = exportPageSvg({ ...model, pages }, 0, { output: 'print' });
+		const root = withCopies(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement);
+		return { root, shadow: root.querySelector('[data-shadow]')! };
+	};
+	for (const blur of [0, 0.05]) {
+		const { root, shadow } = shadowOf('#00ffff', blur);
+		// The writer gives each part the opacity of its group, and the letters lie on the background.
+		expect(shadow.querySelectorAll('rect, text').length).toBeGreaterThan(1);
+		expect(shadow.getAttribute('opacity')).toBeNull();
+		const id = shadow.parentElement!.getAttribute('mask')!.slice(5, -1);
+		const mask = [...root.querySelectorAll('mask')].find((node) => node.id === id)!;
+		const [rect] = mask.children;
+		const paint = [...root.querySelectorAll('linearGradient')].find(
+			(node) => `url(#${node.id})` === rect!.getAttribute('fill'),
+		)!;
+		expect([...paint.children].map((stop) => stop.getAttribute('stop-opacity'))).toEqual([
+			'0.8',
+			'0.8',
+		]);
+		// All of the page, in the units of the shape.
+		const matrix = toPage(shadow.parentElement!.parentElement, 0);
+		expect(Number(rect!.getAttribute('width')) * Math.abs(matrix[0])).toBeCloseTo(
+			source.pages[0]!.width,
+			6,
+		);
+	}
+	const plain = shadowOf();
+	expect(plain.shadow.getAttribute('opacity')).toBe('0.8');
+	expect(plain.root.querySelector('mask')).toBeNull();
+});
+
 it('writes the text of a shadow in its colour for a PDF', () => {
 	const { svg } = exportPageSvg(draw('text').model, 0, { output: 'print' });
 	const page = withCopies(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement);
