@@ -1,9 +1,12 @@
 import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import { NS, parseXml } from '../xml/index';
-import { calloutInstanceMarkup, calloutMasterName } from './data-graphic-instance';
-import { importMarkup, type NativeDataGraphicKind } from './data-graphic-masters';
+import { calloutInstanceMarkup } from './data-graphic-instance';
+import { calloutDefinition, importMarkup } from './data-graphic-masters';
 import { VISIO_DATA_GRAPHIC_DEFAULT_POSITION } from './data-graphic-place';
-import type { VisioSetDataGraphicEdit } from './edit-data-graphic-commands';
+import type {
+	VisioDataGraphicItemSpec,
+	VisioSetDataGraphicEdit,
+} from './edit-data-graphic-commands';
 import { clearDataGraphic, makeDataGraphicGroup } from './edit-data-graphic-group';
 import { graphicCell, graphicMasters, graphicRow } from './edit-data-graphic-sheets';
 import { numeric } from './edit-geometry-cells';
@@ -35,6 +38,11 @@ export function graphicPageShapes(root: Element): Map<string, Element> {
 	}
 	return found;
 }
+
+/** The masters of callouts by the UniqueID of their design. */
+export type CalloutMasters = ReadonlyMap<string, string>;
+export const calloutKey = (item: VisioDataGraphicItemSpec): string =>
+	calloutDefinition(item.kind, item.design).uniqueId;
 
 interface FieldValue {
 	label: string;
@@ -143,7 +151,7 @@ function writeOwner(
 	owner: Element,
 	master: Element | undefined,
 	{ edit, graphicUid }: PageGraphic,
-	callouts: ReadonlyMap<NativeDataGraphicKind, string>,
+	callouts: CalloutMasters,
 	names: PageNames,
 ): void {
 	const cleared = clearDataGraphic(owner, master);
@@ -171,10 +179,11 @@ function writeOwner(
 				owner.namespaceURI!,
 				calloutInstanceMarkup({
 					id,
-					name: names.name(calloutMasterName(item.kind), id),
-					masterId: callouts.get(item.kind)!,
+					name: names.name(calloutDefinition(item.kind, item.design).name, id),
+					masterId: callouts.get(calloutKey(item))!,
 					ownerId: edit.shapeId,
 					kind: item.kind,
+					...(item.design ? { design: item.design } : {}),
 					field: item.field,
 					label,
 					value,
@@ -194,7 +203,7 @@ export async function writeDataGraphicPage(
 	bytes: Uint8Array,
 	pageId: string,
 	graphics: readonly PageGraphic[],
-	callouts: ReadonlyMap<NativeDataGraphicKind, string>,
+	callouts: CalloutMasters,
 	limits: VisioPackageLimits,
 	maxOutput: number,
 	deadline: number,
@@ -211,7 +220,7 @@ export async function writeDataGraphicPage(
 		check();
 		const owner = shapes.get(graphic.edit.shapeId)!;
 		writeOwner(owner, await masters(attribute(owner, 'Master')), graphic, callouts, names);
-		for (const { kind } of graphic.edit.items) usedMasters.add(callouts.get(kind)!);
+		for (const item of graphic.edit.items) usedMasters.add(callouts.get(calloutKey(item))!);
 	}
 	const dirty = new Map<string, Element>([[path, root]]);
 	if (usedMasters.size) {

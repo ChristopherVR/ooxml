@@ -186,6 +186,7 @@ export function visioDataGraphicEdits(
 				kind: options.kind as 'text' | 'bar' | 'icon',
 				field: options.field,
 				...(options.position ? { position: options.position } : {}),
+				...(options.design ? { design: options.design } : {}),
 				...(options.kind === 'text' ? {} : { min, max }),
 			};
 			edits.push(visioSetNativeGraphicEdit(page, shape.id, [...kept, item]));

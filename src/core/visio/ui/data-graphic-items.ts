@@ -9,6 +9,7 @@ import {
 import {
 	visioDataGraphicConfigs,
 	VISIO_DATA_GRAPHIC_DEFAULT_POSITION,
+	type VisioDataGraphicDesign,
 	type VisioDataGraphicPosition,
 } from './data-graphic-config';
 import { visioDataGraphicEdits, visioRemoveDataGraphicEdits } from './data-graphics';
@@ -24,6 +25,7 @@ export interface VisioDataGraphicItem {
 	kind: VisioDataGraphicKind;
 	field: string;
 	position?: VisioDataGraphicPosition;
+	design?: VisioDataGraphicDesign;
 	min?: number;
 	max?: number;
 }
@@ -83,6 +85,7 @@ export function visioSetDataGraphicItemEdits(
 						kind: item.kind,
 						field: item.field,
 						...(item.position ? { position: item.position } : {}),
+						...(item.design ? { design: item.design } : {}),
 						...(item.kind === 'text' ? {} : { min, max }),
 					},
 				]),

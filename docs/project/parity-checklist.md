@@ -2606,15 +2606,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       drive the pointer); the size-match outline is our drawing, not Visio's.
 
 - [ ] **P2** Data graphics on lines, pictures, containers and lists are still separate marked
-      shapes; stencil shapes and groups have Visio's own structure since 2026-12-29. A graphic that
-      a master holds can be shown, but not changed on the instance. The callout masters are this package's own minimal ones with Visio's names (Text callout, Data
-      bar 1, Status icons), not the DVCALL stencil's, so Visio's gallery of icon sets, data bar
-      styles and callout shapes is not offered; the `msvDGPosition` drag handle, the Data
-      Graphic layer and the document's last-applied graphic are not written; Visio's own Edit
-      Data Graphic dialog has not been driven on our file. Data Visualizer does not connect to
-      Visio's online template service. Closed 2026-10-31: Data Visualizer connector labels are
-      the connector's own text, and a refresh keeps the shape and connector IDs of rows that
-      remain and is one undo step.
+      shapes, in the first style of their kind; stencil shapes and groups have Visio's own
+      structure since 2026-12-29. A graphic that a master holds can be shown, but not changed on
+      the instance. Text callouts, bars and icon sets have three styles each, drawn here; the
+      other callouts of Visio's gallery (its DVCALL stencil) are not offered. The
+      `msvDGPosition` drag handle, the Data Graphic layer and the document's last-applied graphic
+      are not written; Visio's own Edit Data Graphic dialog has not been driven on our file. Data
+      Visualizer does not connect to Visio's online template service.
 
 - [ ] **P1** PDF export still needs a host font for text outside WinAnsi to be drawn as text;
       without one the page is a picture with an invisible, selectable text layer. OpenType fonts

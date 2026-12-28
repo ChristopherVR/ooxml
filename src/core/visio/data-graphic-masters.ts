@@ -1,5 +1,7 @@
 import { NS, parseXml } from '../xml/index';
 import { applyShapeCreationStyles } from './edit-shape-create';
+import { CALLOUT_DESIGN_ROW, type VisioDataGraphicDesign } from './data-graphic-design-names';
+import { calloutDesign, designGeometry } from './data-graphic-designs';
 import type { MasterSpec } from './edit-master-add';
 
 /** The callout kinds a native data graphic is made of. */
@@ -14,7 +16,7 @@ export interface NativeCalloutDefinition {
 }
 
 /**
- * The three callout masters this package authors. They carry the names and the `msvCallout*`
+ * The callout masters this package authors, one for each kind; `data-graphic-designs.ts` has more. They carry the names and the `msvCallout*`
  * cells Visio's own callouts use (`Prop.msvCalloutField` is the data the callout shows), but the
  * shapes are this package's own, much simpler than Microsoft's DVCALL stencil.
  */
@@ -35,6 +37,17 @@ export const NATIVE_CALLOUTS: Record<NativeDataGraphicKind, NativeCalloutDefinit
 		uniqueId: '{4F0C7A21-0003-0000-8E40-00608CF305B2}',
 	},
 };
+
+/** The callout master of a kind and design. */
+export function calloutDefinition(
+	kind: NativeDataGraphicKind,
+	design?: VisioDataGraphicDesign,
+): NativeCalloutDefinition {
+	const other = calloutDesign(kind, design);
+	return other
+		? { name: other.name, uniqueId: other.uniqueId, type: NATIVE_CALLOUTS[kind].type }
+		: NATIVE_CALLOUTS[kind];
+}
 
 export const esc = (text: string): string =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&apos;');
@@ -85,23 +98,27 @@ const PERCENT =
 	'MAX(0,MIN(1,(Prop.msvCalloutField-Prop.msvCalloutPropMin)/(Prop.msvCalloutPropMax-Prop.msvCalloutPropMin)))';
 
 /** The master's shape, by kind (shape ID 5, as Visio numbers the first shape of a master). */
-function shapeXml(kind: NativeDataGraphicKind): string {
+function shapeXml(kind: NativeDataGraphicKind, named?: VisioDataGraphicDesign): string {
+	const design = calloutDesign(kind, named);
 	const { type } = NATIVE_CALLOUTS[kind];
 	const user = (rows: string) =>
-		`<Section N='User'>${userRow('msvCalloutType', type, undefined, 'STR')}${userRow('visDGCalloutItem', 5)}${userRow('visDGStackHeight', 0)}${userRow('visVersion', 15)}${rows}</Section>`;
+		`<Section N='User'>${userRow('msvCalloutType', type, undefined, 'STR')}${userRow('visDGCalloutItem', 5)}${userRow('visDGStackHeight', 0)}${userRow('visVersion', 15)}${design ? userRow(CALLOUT_DESIGN_ROW, named!, undefined, 'STR') : ''}${rows}</Section>`;
+	const paint = (line: string | undefined, fill: string | undefined) =>
+		cell('LinePattern', line ? 1 : 0) +
+		(line ? cell('LineColor', line) : '') +
+		cell('FillPattern', fill ? 1 : 0) +
+		(fill ? cell('FillForegnd', fill) : '');
+	const geometry = design && designGeometry(design, SIZE[kind], kind === 'text' ? 0 : 0.75, false);
 	const head = `<Shape ID='5' Type='Shape'>`;
 	if (kind === 'text')
 		return (
 			head +
 			frame(1.25, 0.3) +
-			cell('LinePattern', 1) +
-			cell('LineColor', '#7f7f7f') +
-			cell('FillPattern', 1) +
-			cell('FillForegnd', '#ffffff') +
+			paint(design ? design.line : '#7f7f7f', design ? design.fill : '#ffffff') +
 			user(userRow('visDGDefaultPos', 0)) +
 			`<Section N='Property'>${REAL_PROPERTY('msvCalloutField', '0', '', 'Label', 0)}</Section>` +
 			`<Section N='Character'><Row IX='0'>${cell('Size', 0.1111111111111111, undefined, 'PT')}</Row></Section>` +
-			RECT('Width*1', 'Height*1') +
+			(geometry ?? RECT('Width*1', 'Height*1')) +
 			`<Section N='Field'><Row IX='0'>${cell('Value', 'Label: 0', 'Prop.msvCalloutField.SortKey&": "&Prop.msvCalloutField', 'STR')}${cell('Format', 'esc(0)', 'FIELDPICTURE(0)', 'STR')}${cell('Type', 0)}${cell('UICat', 0, 'No Formula')}${cell('UICod', 0, 'No Formula')}${cell('UIFmt', 0, 'No Formula')}${cell('Calendar', 0)}${cell('ObjectKind', 0)}</Row></Section>` +
 			`<Text><cp IX='0'/><pp IX='0'/><fld IX='0'>Label: 0</fld></Text></Shape>`
 		);
@@ -114,31 +131,33 @@ function shapeXml(kind: NativeDataGraphicKind): string {
 		return (
 			head +
 			frame(1.25, 0.16) +
-			cell('LinePattern', 1) +
-			cell('LineColor', '#7f7f7f') +
-			cell('FillPattern', 1) +
-			cell('FillForegnd', '#2e75b6') +
+			paint(design ? design.line : '#7f7f7f', design ? design.fill : '#2e75b6') +
 			user(userRow('visDGDefaultPos', 0) + percent) +
 			`<Section N='Property'>${properties}</Section>` +
 			// The frame is an outline; the bar is the second path, as wide as the share of the range.
-			RECT('Width*1', 'Height*1', 0, 1, 0) +
-			RECT('Width*User.PercentFilled', 'Height*1', 1, 0, 1) +
+			(geometry ??
+				RECT('Width*1', 'Height*1', 0, 1, 0) +
+					RECT('Width*User.PercentFilled', 'Height*1', 1, 0, 1)) +
 			`</Shape>`
 		);
 	return (
 		head +
 		frame(0.22, 0.22) +
-		cell('LinePattern', 0) +
-		cell('FillPattern', 1) +
-		cell(
-			'FillForegnd',
-			'#107c10',
-			'IF(User.PercentFilled>=0.6667,RGB(16,124,16),IF(User.PercentFilled>=0.3333,RGB(255,185,0),RGB(232,17,35)))',
-		) +
+		(design && !design.rated
+			? paint(design.line, design.fill)
+			: cell('LinePattern', 0) +
+				cell('FillPattern', 1) +
+				cell(
+					'FillForegnd',
+					'#107c10',
+					'IF(User.PercentFilled>=0.6667,RGB(16,124,16),IF(User.PercentFilled>=0.3333,RGB(255,185,0),RGB(232,17,35)))',
+				)) +
 		user(userRow('visDGDefaultPos', 0) + userRow('PercentFilled', 0.75, PERCENT)) +
 		`<Section N='Property'>${properties}</Section>` +
-		`<Section N='Geometry' IX='0'>${cell('NoFill', 0)}${cell('NoLine', 0)}${cell('NoShow', 0)}${cell('NoSnap', 0)}${cell('NoQuickDrag', 0, 'No Formula')}` +
-		`<Row T='Ellipse' IX='1'>${cell('X', 0.11, 'Width*0.5')}${cell('Y', 0.11, 'Height*0.5')}${cell('A', 0.22, 'Width*1')}${cell('B', 0.11, 'Height*0.5')}${cell('C', 0.11, 'Width*0.5')}${cell('D', 0.22, 'Height*1')}</Row></Section></Shape>`
+		(geometry ??
+			`<Section N='Geometry' IX='0'>${cell('NoFill', 0)}${cell('NoLine', 0)}${cell('NoShow', 0)}${cell('NoSnap', 0)}${cell('NoQuickDrag', 0, 'No Formula')}` +
+				`<Row T='Ellipse' IX='1'>${cell('X', 0.11, 'Width*0.5')}${cell('Y', 0.11, 'Height*0.5')}${cell('A', 0.22, 'Width*1')}${cell('B', 0.11, 'Height*0.5')}${cell('C', 0.11, 'Width*0.5')}${cell('D', 0.22, 'Height*1')}</Row></Section>`) +
+		`</Shape>`
 	);
 }
 
@@ -216,8 +235,11 @@ function contentsRoot(namespace: string, document: Document | Element, shapes: s
 }
 
 /** The spec that adds one callout master to a drawing. */
-export function calloutMasterSpec(kind: NativeDataGraphicKind): MasterSpec {
-	const definition = NATIVE_CALLOUTS[kind];
+export function calloutMasterSpec(
+	kind: NativeDataGraphicKind,
+	design?: VisioDataGraphicDesign,
+): MasterSpec {
+	const definition = calloutDefinition(kind, design);
 	return {
 		uniqueId: definition.uniqueId,
 		name: definition.name,
@@ -229,7 +251,7 @@ export function calloutMasterSpec(kind: NativeDataGraphicKind): MasterSpec {
 				relationshipId,
 			),
 		contents: (document) => {
-			const root = contentsRoot(document.namespaceURI!, document, shapeXml(kind));
+			const root = contentsRoot(document.namespaceURI!, document, shapeXml(kind, design));
 			const shape = root.getElementsByTagNameNS(root.namespaceURI, 'Shape')[0]!;
 			applyShapeCreationStyles(shape, document);
 			return root;
@@ -240,6 +262,7 @@ export function calloutMasterSpec(kind: NativeDataGraphicKind): MasterSpec {
 /** What a data graphic master remembers about one item. */
 export interface NativeMasterItem {
 	kind: NativeDataGraphicKind;
+	design?: VisioDataGraphicDesign;
 	field: string;
 	position: string;
 }
@@ -256,7 +279,7 @@ export function dataGraphicMasterSpec(
 ): MasterSpec {
 	const entries = items
 		.map((item, index) => {
-			const callout = NATIVE_CALLOUTS[item.kind];
+			const callout = calloutDefinition(item.kind, item.design);
 			return (
 				`<Shape ID='${6 + index}' NameU='${esc(callout.name)}' Name='${esc(callout.name)}' Type='Shape'>` +
 				`<Section N='User'>${userRow('msvCalloutType', callout.type, undefined, 'STR')}${userRow('visDGDefaultPos', item.position, item.position, 'PNT')}${userRow('visDGItemID', index + 1)}${userRow('visDGUseMaster', 254, `USE("${callout.name}")`)}${userRow('visDGField0', `{${item.field}}`, undefined, 'STR')}${userRow('visDGCalloutField', `{${item.field}}`, 'User.visDGField0', 'STR')}</Section></Shape>`

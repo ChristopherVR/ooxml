@@ -2,6 +2,7 @@ import { canEditDiagram } from './controller';
 import type { VisioPage } from 'ooxml-core/visio';
 import {
 	VISIO_DATA_GRAPHIC_FILL_ROW,
+	VISIO_DATA_GRAPHIC_POSITIONS,
 	visioColorRules,
 	visioAutoSpaceDataGraphicEdits,
 	visioDataGraphicConfigs,
@@ -9,31 +10,24 @@ import {
 	visioDataGraphicFields,
 	visioDataGraphicOwners,
 	visioPositionDataGraphicEdits,
-	VISIO_DATA_GRAPHIC_POSITIONS,
 	type VisioDataGraphicPosition,
 	visioLegendEdits,
 	visioRemoveDataGraphicEdits,
 	visioShapeDataRow,
-	type VisioDataGraphicKind,
 	visioSetDataGraphicItemEdits,
 	type VisioDataGraphicItem,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioDataCommand } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
-import { InsertDialog } from './viewer-insert-dialog';
+import { DataGraphicForm } from './data-graphic-form';
 import { ViewerDataSources } from './viewer-data-sources';
 import { ViewerDataLinks } from './viewer-data-links';
 import { ViewerShapeData } from './viewer-shape-data';
 import { ViewerGraphicFields } from './viewer-data-fields';
 import { ViewerAdvancedGraphics } from './viewer-data-advanced';
 import { ViewerDataVisualizer } from './viewer-data-visualizer';
-import {
-	GRAPHIC_KINDS as KINDS,
-	KIND_LABELS,
-	POSITION_LABELS,
-	kindLabel,
-} from './viewer-data-labels';
+import { GRAPHIC_KINDS as KINDS, kindLabel } from './viewer-data-labels';
 
 type Run = (action: () => Promise<void>, success: string) => void;
 const POSITION_PREFIX = 'graphic-position-';
@@ -45,7 +39,7 @@ const POSITION_PREFIX = 'graphic-position-';
  */
 export class ViewerData {
 	readonly sources: ViewerDataSources;
-	readonly graphics: InsertDialog;
+	readonly graphics: DataGraphicForm;
 	readonly links: ViewerDataLinks;
 	readonly shapeData: ViewerShapeData;
 	readonly fields: ViewerGraphicFields;
@@ -59,29 +53,7 @@ export class ViewerData {
 		private readonly announce: (message: string) => void,
 		private readonly run: Run,
 	) {
-		this.graphics = new InsertDialog(
-			root,
-			'data-graphics-dialog',
-			'Data Graphics',
-			[
-				{ name: 'field', label: 'Data field', choices: true },
-				{ name: 'kind', label: 'Display as', choices: true },
-				{ name: 'position', label: 'Position', choices: true },
-				{ name: 'min', label: 'Minimum (blank for automatic)', input: 'number' },
-				{ name: 'max', label: 'Maximum (blank for automatic)', input: 'number' },
-			],
-			['Apply', 'Cancel'],
-			(button) => this.#applyGraphic(button),
-		);
-		this.graphics.choices('kind', Object.values(KINDS), 'text', {
-			labels: KIND_LABELS,
-			none: false,
-		});
-		this.graphics.choices('position', [...VISIO_DATA_GRAPHIC_POSITIONS], '', {
-			labels: POSITION_LABELS,
-			none: true,
-			noneLabel: 'Default',
-		});
+		this.graphics = new DataGraphicForm(root, (button) => this.#applyGraphic(button));
 		this.links = new ViewerDataLinks(root, controller, announce, run);
 		this.sources = new ViewerDataSources(root, controller, announce, run, this.links);
 		this.links.onRefresh = () => void this.sources.refresh();
@@ -97,22 +69,9 @@ export class ViewerData {
 	#editItem(item: VisioDataGraphicItem | undefined): void {
 		const page = this.#page();
 		if (!page) return;
-		const fields = visioDataGraphicFields(page);
-		this.graphics.choices(
-			'field',
-			fields.map((field) => field.name),
-			item?.field ?? fields[0]!.name,
-			{ labels: fields.map((field) => field.label), none: false },
-		);
-		(this.graphics.fields.get('kind') as HTMLSelectElement).value = item?.kind ?? 'text';
-		(this.graphics.fields.get('position') as HTMLSelectElement).value = item?.position ?? '';
-		(this.graphics.fields.get('min') as HTMLInputElement).value = String(item?.min ?? '');
-		(this.graphics.fields.get('max') as HTMLInputElement).value = String(item?.max ?? '');
-		this.graphics.error.textContent = '';
 		this.#item = { replacing: item };
 		this.advanced.dialog.dialog.close();
-		this.graphics.dialog.show();
-		this.graphics.fields.get('field')!.focus();
+		this.graphics.open(page, item);
 	}
 	#editable(state: ViewerState): boolean {
 		return canEditDiagram(state) && !state.loading && !state.edit.busy;
@@ -168,24 +127,11 @@ export class ViewerData {
 			return this.#arrange(page, command);
 		if (command === 'legend') return this.#legend(page, 'vertical');
 		if (command === 'legend-horizontal') return this.#legend(page, 'horizontal');
-		const fields = visioDataGraphicFields(page);
-		if (!fields.length)
+		if (!visioDataGraphicFields(page).length)
 			return this.announce(
 				'Link or define Shape Data first; data graphics display Shape Data fields.',
 			);
-		this.graphics.choices(
-			'field',
-			fields.map((field) => field.name),
-			fields[0]!.name,
-			{ labels: fields.map((field) => field.label), none: false },
-		);
-		(this.graphics.fields.get('kind') as HTMLSelectElement).value = KINDS[command] ?? 'text';
-		for (const name of ['min', 'max'])
-			(this.graphics.fields.get(name) as HTMLInputElement).value = '';
-		(this.graphics.fields.get('position') as HTMLSelectElement).value = '';
-		this.graphics.error.textContent = '';
-		this.graphics.dialog.show();
-		this.graphics.fields.get('field')!.focus();
+		this.graphics.open(page, { kind: KINDS[command] ?? 'text' });
 	}
 	/** Data Graphics Position, Configure and Auto Space act on graphics this viewer generated. */
 	#arrange(page: VisioPage, command: VisioDataCommand): void {
@@ -195,19 +141,7 @@ export class ViewerData {
 			return this.announce('Select a shape with a text callout, data bar or icon set first.');
 		if (command === 'graphic-configure') {
 			const config = visioDataGraphicConfigs(page, owners[0]!)[0]!;
-			this.graphics.choices(
-				'field',
-				visioDataGraphicFields(page).map((field) => field.name),
-				config.field,
-				{ labels: visioDataGraphicFields(page).map((field) => field.label), none: false },
-			);
-			(this.graphics.fields.get('kind') as HTMLSelectElement).value = config.kind;
-			(this.graphics.fields.get('position') as HTMLSelectElement).value = config.position ?? '';
-			(this.graphics.fields.get('min') as HTMLInputElement).value = String(config.min ?? '');
-			(this.graphics.fields.get('max') as HTMLInputElement).value = String(config.max ?? '');
-			this.graphics.error.textContent = '';
-			this.graphics.dialog.show();
-			this.graphics.fields.get('field')!.focus();
+			this.graphics.open(page, config);
 			return;
 		}
 		const edits =
@@ -233,53 +167,22 @@ export class ViewerData {
 		}
 		const page = this.#page();
 		if (!page) return;
-		const number = (name: string) => {
-			const text = this.graphics.value(name).trim();
-			return text === '' ? undefined : Number(text);
-		};
-		const [min, max] = [number('min'), number('max')];
-		if ([min, max].some((value) => value !== undefined && !Number.isFinite(value)))
-			return void (this.graphics.error.textContent = 'Type numbers for the minimum and maximum.');
-		const kind = this.graphics.value('kind') as VisioDataGraphicKind;
-		const position = this.graphics.value('position') as VisioDataGraphicPosition | '';
-		if (this.#item) return this.#applyItem(page, kind, position, min, max);
-		const edits = visioDataGraphicEdits(page, this.#targets(page), {
-			kind,
-			...(position && kind !== 'color' ? { position } : {}),
-			field: this.graphics.value('field'),
-			...(min === undefined ? {} : { min }),
-			...(max === undefined ? {} : { max }),
-		});
-		if (!edits.length)
-			return void (this.graphics.error.textContent =
-				'No shapes have a usable value for this field.');
+		const item = this.graphics.read();
+		if (!item) return;
+		if (this.#item) return this.#applyItem(page, item);
+		const edits = visioDataGraphicEdits(page, this.#targets(page), item);
+		if (!edits.length) return this.graphics.refuse('No shapes have a usable value for this field.');
 		this.graphics.dialog.close();
-		this.run(() => this.controller.applyEdits(edits), `Applied ${kindLabel(kind)} data graphics.`);
+		this.run(
+			() => this.controller.applyEdits(edits),
+			`Applied ${kindLabel(item.kind)} data graphics.`,
+		);
 	}
 	/** The item form of Advanced Data Graphics: add the item, or change the one being edited. */
-	#applyItem(
-		page: VisioPage,
-		kind: VisioDataGraphicKind,
-		position: VisioDataGraphicPosition | '',
-		min: number | undefined,
-		max: number | undefined,
-	): void {
+	#applyItem(page: VisioPage, item: VisioDataGraphicItem): void {
 		const replacing = this.#item?.replacing;
-		const edits = visioSetDataGraphicItemEdits(
-			page,
-			this.#targets(page),
-			{
-				kind,
-				field: this.graphics.value('field'),
-				...(position && kind !== 'color' ? { position } : {}),
-				...(min === undefined ? {} : { min }),
-				...(max === undefined ? {} : { max }),
-			},
-			replacing,
-		);
-		if (!edits.length)
-			return void (this.graphics.error.textContent =
-				'No shapes have a usable value for this field.');
+		const edits = visioSetDataGraphicItemEdits(page, this.#targets(page), item, replacing);
+		if (!edits.length) return this.graphics.refuse('No shapes have a usable value for this field.');
 		this.graphics.dialog.close();
 		this.run(
 			async () => {

@@ -617,10 +617,18 @@ Edits of such a shape act on the shape: move, size, turn, flip, format, order, l
 ungroup, duplicate, copy, paste and delete are allowed and refused as without the graphic. Removing
 the graphic gives the page back as it was, where Visio leaves an empty group.
 
+**Styles of the callouts, 2026-12-29.** An item can have a style (`design`): text is framed, plain or
+underlined; a bar is a bar, five steps or a slider; an icon set is coloured circles, arrows or signal
+bars. Each style is a callout master of its own with formulas for what is seen
+(`User.PercentFilled` in `NoShow` and in the X of the slider), and `User.ooxmlCalloutDesign` names it.
+They are drawn here and are not copies of Microsoft's. In Visio 16 every path of the 15 callouts of
+the test drawing is shown or hidden as we saved it, also after `Cost` changes there, and the corners
+are at the same places. A step or signal bar is filled from half its share on.
+
 **Not done.** Lines, pictures, containers and lists still get the marked shapes, and a graphic that
 a master holds cannot be changed on an instance. With 400 shapes that have three callouts each on
 a page, sizing one shape takes about 5 seconds and a change to one value 2 seconds. The callout masters are ours: the
-gallery of Visio's data bar styles, icon sets and callout shapes (DVCALL) is not offered, and a
+rest of Visio's gallery of data bar styles, icon sets and callout shapes (DVCALL) is not offered, and a
 graphic Visio built from them reads back but is edited through the same three kinds. The
 `msvDGPosition` handle, the `Data Graphic` layer, `msvDGCalloutGap` on the page and
 `msvLastAppliedDataGraphic` are not written (the gap is a literal 0.05 in the formulas). Visio's

@@ -555,5 +555,368 @@
 				"share": 0.2
 			}
 		]
+	},
+	"designs": {
+		"items": [
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "1",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "plain",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "3",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "underline",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "slider",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "signal",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "4",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "underline",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "7",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "plain",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "slider",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "signal",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "11",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "box",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			}
+		],
+		"before": [
+			{
+				"owner": 1,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 1,
+				"callout": "Step bar",
+				"share": 0.7,
+				"hidden": "0000000001",
+				"right": 48.4
+			},
+			{
+				"owner": 1,
+				"callout": "Arrow icons",
+				"share": 0.7,
+				"hidden": "011",
+				"right": 0.88
+			},
+			{
+				"owner": 3,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 2.0
+			},
+			{
+				"owner": 3,
+				"callout": "Slider",
+				"share": 0.7,
+				"hidden": "00",
+				"right": 8.92
+			},
+			{
+				"owner": 3,
+				"callout": "Signal icons",
+				"share": 0.7,
+				"hidden": "00000001",
+				"right": 4.2328
+			},
+			{
+				"owner": 4,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 1.5
+			},
+			{
+				"owner": 4,
+				"callout": "Step bar",
+				"share": 0.3,
+				"hidden": "0000000111",
+				"right": 36.3
+			},
+			{
+				"owner": 4,
+				"callout": "Arrow icons",
+				"share": 0.3,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 7,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 7,
+				"callout": "Slider",
+				"share": 0.7,
+				"hidden": "00",
+				"right": 8.92
+			},
+			{
+				"owner": 7,
+				"callout": "Signal icons",
+				"share": 0.7,
+				"hidden": "00000001",
+				"right": 4.2328
+			},
+			{
+				"owner": 11,
+				"callout": "Text callout",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 11,
+				"callout": "Step bar",
+				"share": 0.7,
+				"hidden": "0000000001",
+				"right": 48.4
+			},
+			{
+				"owner": 11,
+				"callout": "Arrow icons",
+				"share": 0.7,
+				"hidden": "011",
+				"right": 0.88
+			}
+		],
+		"after": [
+			{
+				"owner": 1,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 1,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 48.4
+			},
+			{
+				"owner": 1,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 3,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 2.0
+			},
+			{
+				"owner": 3,
+				"callout": "Slider",
+				"share": 0.2,
+				"hidden": "00",
+				"right": 5.92
+			},
+			{
+				"owner": 3,
+				"callout": "Signal icons",
+				"share": 0.2,
+				"hidden": "00000111",
+				"right": 4.2328
+			},
+			{
+				"owner": 4,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 1.5
+			},
+			{
+				"owner": 4,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 36.3
+			},
+			{
+				"owner": 4,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 7,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 7,
+				"callout": "Slider",
+				"share": 0.2,
+				"hidden": "00",
+				"right": 5.92
+			},
+			{
+				"owner": 7,
+				"callout": "Signal icons",
+				"share": 0.2,
+				"hidden": "00000111",
+				"right": 4.2328
+			},
+			{
+				"owner": 11,
+				"callout": "Text callout",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 11,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 48.4
+			},
+			{
+				"owner": 11,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			}
+		]
 	}
 }

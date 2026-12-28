@@ -5,6 +5,8 @@ import {
 	userRow,
 	type NativeDataGraphicKind,
 } from './data-graphic-masters';
+import { CALLOUT_DESIGN_ROW, type VisioDataGraphicDesign } from './data-graphic-design-names';
+import { calloutDesign, designGeometry } from './data-graphic-designs';
 import {
 	VISIO_DATA_GRAPHIC_GAP as GAP,
 	VISIO_DATA_GRAPHIC_STACK_STEP,
@@ -21,6 +23,7 @@ export interface CalloutInstance {
 	masterId: string;
 	ownerId: string;
 	kind: NativeDataGraphicKind;
+	design?: VisioDataGraphicDesign;
 	/** The owner's Shape Data row the callout reads, and that row's label. */
 	field: string;
 	label: string;
@@ -64,6 +67,7 @@ const rectRows = (width: number, height: number) =>
  */
 export function calloutInstanceMarkup(input: CalloutInstance): string {
 	const { kind, owner } = input;
+	const design = calloutDesign(kind, input.design);
 	const size = calloutSize(kind, owner.width);
 	const center = visioDataGraphicCenter(
 		{ x: owner.width / 2, y: owner.height / 2, width: owner.width, height: owner.height },
@@ -90,6 +94,7 @@ export function calloutInstanceMarkup(input: CalloutInstance): string {
 			: `<Row N='msvCalloutPropMin'>${cell('Value', num(input.min))}</Row><Row N='msvCalloutPropMax'>${cell('Value', num(input.max))}</Row>`;
 	const user =
 		userRow('msvCalloutType', NATIVE_CALLOUTS[kind].type, undefined, 'STR') +
+		(design ? userRow(CALLOUT_DESIGN_ROW, input.design!, undefined, 'STR') : '') +
 		userRow('visDGDefaultPos', pos, pos, 'PNT') +
 		userRow('visDGStackHeight', num(stack)) +
 		userRow('visDGField0', `{${input.field}}`, undefined, 'STR') +
@@ -106,6 +111,7 @@ export function calloutInstanceMarkup(input: CalloutInstance): string {
 	} else {
 		geometry = `<Section N='Geometry' IX='0'><Row T='Ellipse' IX='1'>${cell('X', num(size.width / 2), 'Inh')}${cell('Y', num(size.height / 2), 'Inh')}${cell('A', num(size.width), 'Inh')}${cell('B', num(size.height / 2), 'Inh')}${cell('C', num(size.width / 2), 'Inh')}${cell('D', num(size.height), 'Inh')}</Row></Section>`;
 	}
+	if (design) geometry = designGeometry(design, size, share, true);
 	const color =
 		share >= 2 / 3 ? ICON_COLORS.high : share >= 1 / 3 ? ICON_COLORS.mid : ICON_COLORS.low;
 	return (
@@ -116,7 +122,7 @@ export function calloutInstanceMarkup(input: CalloutInstance): string {
 		cell('Height', num(size.height)) +
 		cell('LocPinX', num(size.width / 2), 'Inh') +
 		cell('LocPinY', num(size.height / 2), 'Inh') +
-		(kind === 'icon' ? cell('FillForegnd', color, 'Inh') : '') +
+		(kind === 'icon' && (!design || design.rated) ? cell('FillForegnd', color, 'Inh') : '') +
 		`<Section N='User'>${user}</Section>` +
 		`<Section N='Property'>${field}${range}</Section>` +
 		text +
@@ -124,7 +130,3 @@ export function calloutInstanceMarkup(input: CalloutInstance): string {
 		`</Shape>`
 	);
 }
-
-/** The callout master's name for a kind, and the owner's User cells that make it a data graphic. */
-export const calloutMasterName = (kind: NativeDataGraphicKind): string =>
-	NATIVE_CALLOUTS[kind].name;

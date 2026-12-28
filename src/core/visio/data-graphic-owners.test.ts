@@ -11,7 +11,9 @@ import type { VisioShape } from './model';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { visioDataGraphicItems } from './ui/data-graphic-items';
-import { visioDataGraphicEdits } from './ui/data-graphics';
+import { parseXml } from '../xml/index';
+import { children } from './sheet';
+import { visioDataGraphicEdits, visioPositionDataGraphicEdits } from './ui/data-graphics';
 import { visioDuplicateCommand } from './ui/shape-duplicate';
 import { visioChangeShapeRefusal } from './ui/shape-change';
 import { visioGlueableShape } from './ui/connection-points';
@@ -187,6 +189,86 @@ describe('data graphics on stencil shapes and groups', () => {
 		);
 		const bytes = await zip.generateAsync({ type: 'uint8array' });
 		await expect(run(bytes, on('3'))).rejects.toMatchObject({ code: 'UNSUPPORTED_DATA_GRAPHIC' });
+	});
+});
+
+describe('designs of callouts', () => {
+	const { items, before, after } = evidence.designs;
+	const drawn = async (bytes: Uint8Array, id: string) => {
+		const shape = await shapeOf(bytes, id);
+		return callouts(shape).map((child) => [place(child)[0], place(child)[3] ?? null]);
+	};
+	/** Which paths of each callout the saved cells hide, and the sum of the X values. */
+	const saved = async (bytes: Uint8Array) => {
+		const root = parseXml(await pageXml(bytes)).documentElement;
+		const all = (node: Element, tag: string) =>
+			Array.from(node.getElementsByTagNameNS(root.namespaceURI, tag));
+		const cellOf = (node: Element, name: string) =>
+			children(node, 'Cell').find((cell) => cell.getAttribute('N') === name);
+		return all(root, 'Shape')
+			.filter((shape) => shape.getAttribute('Master') && !shape.getAttribute('MasterShape'))
+			.map((shape) => {
+				const paths = children(shape, 'Section').filter(
+					(section) => section.getAttribute('N') === 'Geometry',
+				);
+				const rows = paths.flatMap((path) => children(path, 'Row'));
+				return {
+					name: (shape.getAttribute('NameU') ?? '').replace(/\.\d+$/, ''),
+					hidden: paths.map((path) => cellOf(path, 'NoShow')?.getAttribute('V') ?? '0').join(''),
+					right: rows.reduce(
+						(sum, row) => sum + Number(cellOf(row, 'X')?.getAttribute('V') ?? 0),
+						0,
+					),
+				};
+			});
+	};
+
+	it('shows and places the paths Visio does, before and after a change', async () => {
+		let bytes = await run(file('original'), ...(items as VisioEdit[]));
+		const compare = async (rows: typeof before, sizes: boolean) => {
+			for (const id of OWNERS) {
+				const wanted = rows.filter((row) => String(row.owner) === id);
+				expect(await drawn(bytes, id)).toEqual(wanted.map((row) => [row.callout, row.share]));
+			}
+			// The text callout with a frame is the first master, which has no paths of its own to hide.
+			const ours = (await saved(bytes)).filter(({ name }) => rows.some((r) => r.callout === name));
+			expect(ours.map(({ name, hidden }) => [name, hidden])).toEqual(
+				rows.map((row) => [row.callout, row.hidden]),
+			);
+			if (sizes)
+				for (const [index, row] of rows.entries())
+					expect(ours[index]!.right, row.callout).toBeCloseTo(row.right, 3);
+		};
+		await compare(before, true);
+		bytes = await run(bytes, ...OWNERS.map((id) => cost(id, '20')));
+		await compare(after, false);
+	});
+
+	it('keeps the design of an item that is moved, resized, copied or saved again', async () => {
+		const bytes = await run(file('original'), ...(items as VisioEdit[]));
+		const designs = async (source: Uint8Array, id: string) =>
+			visioDataGraphicItems(await page(source), id).map((item) => item.design);
+		expect(await designs(bytes, '3')).toEqual(['underline', 'slider', 'signal']);
+		const moved = visioPositionDataGraphicEdits(await page(bytes), ['3'], 'top');
+		expect(await designs(await run(bytes, ...moved), '3')).toEqual([
+			'underline',
+			'slider',
+			'signal',
+		]);
+		const copied = await run(bytes, {
+			type: 'duplicate-shapes',
+			pageId: '0',
+			copies: [{ shapeId: '3', newShapeId: '80' }],
+			offsetX: 1,
+			offsetY: 1,
+		});
+		expect(await designs(copied, '80')).toEqual(['underline', 'slider', 'signal']);
+	});
+
+	it('refuses a design of another kind', async () => {
+		await expect(
+			run(file('original'), on('1', [{ kind: 'bar', field: 'Cost', design: 'arrow' }])),
+		).rejects.toMatchObject({ code: 'INVALID_EDIT' });
 	});
 });
 

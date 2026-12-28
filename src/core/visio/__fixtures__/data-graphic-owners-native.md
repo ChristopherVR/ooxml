@@ -12,6 +12,9 @@ used).
   on all five shapes, saved again by Visio.
 - `ours` in the JSON: the callouts of our file as Visio reads them, and again after `Cost` became 20
   and the widths 1.8 in, both changed in Visio.
+- `designs` in the JSON: a drawing with each of our callout designs, read by Visio the same way: which
+  paths are not shown (`hidden`, a digit for each Geometry section) and the sum of the X values of
+  all corners (`right`).
 
 What the file Visio saved shows:
 

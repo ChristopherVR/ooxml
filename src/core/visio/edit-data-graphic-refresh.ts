@@ -1,3 +1,4 @@
+import { CALLOUT_DESIGN_ROW, isVisioDataGraphicDesign } from './data-graphic-design-names';
 import { NATIVE_CALLOUTS, type NativeDataGraphicKind } from './data-graphic-masters';
 import { visioDataGraphicPositionOf } from './data-graphic-place';
 import { editVsdxDataGraphics } from './edit-data-graphic';
@@ -48,9 +49,11 @@ export async function readDataGraphicItems(
 			return text === undefined || !Number.isFinite(Number(text)) ? undefined : Number(text);
 		};
 		const [min, max] = [range('msvCalloutPropMin'), range('msvCalloutPropMax')];
+		const design = user(CALLOUT_DESIGN_ROW);
 		items.push({
 			kind,
 			field,
+			...(isVisioDataGraphicDesign(kind, design) ? { design } : {}),
 			...(position ? { position } : {}),
 			...(kind === 'text' || min === undefined ? {} : { min }),
 			...(kind === 'text' || max === undefined ? {} : { max }),

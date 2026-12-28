@@ -365,3 +365,69 @@ it('changes the label of a row whose value is too long, or has too many lines, t
 	);
 	view.dispose();
 });
+
+it('offers the styles of each kind and keeps the one of an item', async () => {
+	const view = await setup();
+	await view.controller.applyEdits([
+		{
+			type: 'set-shape-data',
+			pageId: '1',
+			shapeId: '1',
+			row: 'Load',
+			data: { label: 'Load', prompt: '', type: 'number', format: '', value: '40' },
+		},
+	]);
+	view.selection();
+	view.data({ type: 'data', command: 'graphic-text' });
+	const design = view.q<HTMLSelectElement>('.data-graphics-dialog [name="design"]');
+	const names = () => [...design.options].map((option) => option.textContent);
+	expect(names()).toEqual(['Framed', 'Plain', 'Underlined']);
+	view.field('data-graphics-dialog', 'kind', 'color');
+	expect(design.closest('label')!.hidden).toBe(true);
+	view.field('data-graphics-dialog', 'kind', 'icon');
+	expect(design.closest('label')!.hidden).toBe(false);
+	expect(names()).toEqual(['Colored circles', 'Arrows', 'Signal bars']);
+	view.field('data-graphics-dialog', 'design', 'signal');
+	view.dialogButton('data-graphics-dialog', 'Apply');
+	await vi.waitFor(() => expect(view.shape().children).toHaveLength(1));
+	await view.done();
+	expect(view.edits.at(-1)![0]).toMatchObject({ items: [{ kind: 'icon', design: 'signal' }] });
+	view.data({ type: 'data', command: 'graphic-configure' });
+	expect(design.value).toBe('signal');
+	view.dialogButton('data-graphics-dialog', 'Cancel');
+	view.dispose();
+});
+
+it('words the Data Graphics dialog in every language', async () => {
+	const { DATA_GRAPHIC_STRINGS } = await import('./locales/data-graphic');
+	const german = Object.keys(DATA_GRAPHIC_STRINGS.de).sort();
+	for (const strings of Object.values(DATA_GRAPHIC_STRINGS)) {
+		expect(Object.keys(strings).sort()).toEqual(german);
+		expect(Object.values(strings).every(Boolean)).toBe(true);
+	}
+	const view = await setup();
+	view.root.querySelector<HTMLElement>('office-ui-ribbon')!.dataset.visioLocale = 'de';
+	await view.controller.applyEdits([
+		{
+			type: 'set-shape-data',
+			pageId: '1',
+			shapeId: '1',
+			row: 'Load',
+			data: { label: 'Load', prompt: '', type: 'number', format: '', value: '40' },
+		},
+	]);
+	view.selection();
+	view.data({ type: 'data', command: 'graphic-bar' });
+	const dialog = view.q('.data-graphics-dialog');
+	const english = new Set(german.filter((text) => DATA_GRAPHIC_STRINGS.de[text] !== text));
+	const shown = [
+		dialog.getAttribute('heading')!,
+		...[...dialog.querySelectorAll('[label], [aria-label]')].map(
+			(node) => node.getAttribute('label') ?? node.getAttribute('aria-label')!,
+		),
+		...[...dialog.querySelectorAll('option')].map((option) => option.textContent!),
+	];
+	expect(shown).toContain('Stufen');
+	expect(shown.filter((text) => english.has(text))).toEqual([]);
+	view.dispose();
+});

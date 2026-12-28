@@ -1,5 +1,10 @@
 import type { VisioPage } from '../model';
 import type { VisioEdit } from '../edit-commands';
+import {
+	VISIO_DATA_GRAPHIC_DESIGNS,
+	type VisioDataGraphicDesign,
+} from '../data-graphic-design-names';
+export { VISIO_DATA_GRAPHIC_DESIGNS, type VisioDataGraphicDesign };
 import { visioNextShapeId } from './shape-id';
 import { visioDataGraphicMarker as marker, type VisioDataGraphicKind } from './data-graphic-rules';
 import {
@@ -26,6 +31,8 @@ export interface VisioDataGraphicConfig {
 	kind: Exclude<VisioDataGraphicKind, 'color'>;
 	field: string;
 	position?: VisioDataGraphicPosition;
+	/** How the callout looks; graphics drawn as marked shapes have one look only. */
+	design?: VisioDataGraphicDesign;
 	min?: number;
 	max?: number;
 }

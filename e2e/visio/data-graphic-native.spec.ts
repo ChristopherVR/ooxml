@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { parseVsdx } from 'ooxml-core/visio';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
@@ -91,5 +92,57 @@ test('Data Graphics are a group of callouts that read the shape data and follow 
 	expect(removed.kind).toBe('shape');
 	expect(removed.children).toHaveLength(0);
 	await expect(viewer.locator('svg.paper')).not.toContainText('Status: Down');
+	expect(errors).toEqual([]);
+});
+
+test('A stencil shape and a group take callouts in a chosen style and keep them when moved', async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	const file = new URL(
+		'../../src/core/visio/__fixtures__/data-graphic-owners-original.vsdx',
+		import.meta.url,
+	);
+	await page.locator('#file').setInputFiles(fileURLToPath(file));
+	await expect(viewer.locator('svg.paper')).toContainText('Own text');
+	await viewer.getByRole('tab', { name: 'Data', exact: true }).click();
+	const graphics = viewer.locator('.data-graphics-dialog');
+	const status = viewer.locator('[data-status]');
+	const add = async (command: string, style: string, applied: RegExp) => {
+		await viewer.getByRole('button', { name: 'Data Graphics', exact: true }).click();
+		await viewer.locator(`office-ui-menu-item[command="${command}"]`).click();
+		await graphics.getByLabel('Style').selectOption({ label: style });
+		await graphics.locator('[label="Apply"] button').click();
+		await expect(status).toHaveText(applied);
+	};
+	const callouts = async (id: string) =>
+		viewer.evaluate(async (node, shapeId) => {
+			const { bytes } = (node as VisioViewerElement).exportVsdx();
+			return { bytes: Array.from(bytes), shapeId };
+		}, id);
+	const members = async (id: string) => {
+		const { bytes } = await callouts(id);
+		const shapes = (await parseVsdx(new Uint8Array(bytes))).pages[0]!.shapes;
+		return shapes
+			.find((shape) => shape.id === id)!
+			.children.filter((child) => child.masterId)
+			.map((child) => child.name.replace(/\.\d+$/, ''));
+	};
+	for (const id of ['4', '7']) {
+		await viewer.locator(`svg.paper [data-shape-id="${id}"]`).first().click();
+		await add('graphic-text', 'Underlined', /Applied text callout/i);
+		await add('graphic-bar', 'Steps', /Applied data bar/i);
+		await add('graphic-icon', 'Arrows', /Applied icon set/i);
+		expect(await members(id)).toEqual(['Underlined text', 'Step bar', 'Arrow icons']);
+	}
+	const bar = viewer.locator('svg.paper [data-shape-id="4"] [data-shape-id]').first();
+	const before = (await bar.boundingBox())!;
+	await viewer.locator('svg.paper [data-shape-id="4"]').first().click();
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(async () => (await bar.boundingBox())!.x).toBeGreaterThan(before.x);
 	expect(errors).toEqual([]);
 });

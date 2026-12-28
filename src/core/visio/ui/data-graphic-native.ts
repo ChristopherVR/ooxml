@@ -1,6 +1,7 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioDataGraphicItemSpec } from '../edit-data-graphic-commands';
+import { CALLOUT_DESIGN_ROW, isVisioDataGraphicDesign } from '../data-graphic-design-names';
 import { visioDataGraphicPositionOf, type VisioDataGraphicPosition } from '../data-graphic-place';
 import type { VisioDataGraphicConfig } from './data-graphic-config';
 import {
@@ -38,12 +39,14 @@ export function visioNativeGraphicItems(
 			const value = child.shapeData?.find((row) => row.name === name)?.value;
 			return typeof value === 'number' ? value : undefined;
 		};
+		const design = visioUserCell(child, CALLOUT_DESIGN_ROW);
 		const [min, max] = [range('msvCalloutPropMin'), range('msvCalloutPropMax')];
 		return [
 			{
 				kind,
 				field,
 				...(position ? { position } : {}),
+				...(isVisioDataGraphicDesign(kind, design) ? { design } : {}),
 				...(kind === 'text' || min === undefined ? {} : { min }),
 				...(kind === 'text' || max === undefined ? {} : { max }),
 			},
@@ -82,6 +85,7 @@ const nativeSpec = (config: VisioDataGraphicConfig): VisioDataGraphicItemSpec =>
 	kind: config.kind,
 	field: config.field,
 	...(config.position ? { position: config.position as VisioDataGraphicPosition } : {}),
+	...(config.design ? { design: config.design } : {}),
 	...(config.min === undefined ? {} : { min: config.min }),
 	...(config.max === undefined ? {} : { max: config.max }),
 });

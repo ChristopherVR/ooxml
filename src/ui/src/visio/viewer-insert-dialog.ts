@@ -25,8 +25,8 @@ export class InsertDialog {
 	constructor(
 		root: ShadowRoot,
 		className: string,
-		heading: string,
-		specs: readonly FieldSpec[],
+		private readonly heading: string,
+		private readonly specs: readonly FieldSpec[],
 		buttons: readonly string[],
 		press: (button: string) => void,
 	) {
@@ -77,6 +77,17 @@ export class InsertDialog {
 			this.dialog.append(button);
 		}
 		root.append(this.dialog);
+	}
+	/** Words the dialog in another language; what `press` gets stays the English name of a button. */
+	translate(text: (english: string) => string): void {
+		this.dialog.setAttribute('heading', text(this.heading));
+		for (const { name, label } of this.specs) {
+			const field = this.fields.get(name)!;
+			field.setAttribute('aria-label', text(label));
+			for (const node of field.parentElement!.childNodes)
+				if (node.nodeType === 3) node.nodeValue = text(label);
+		}
+		for (const [name, button] of this.buttons) button.setAttribute('label', text(name));
 	}
 	/** Shows `text` in a field. A one-line field leaves line breaks out; `value` still has them. */
 	fill(name: string, text: string): void {

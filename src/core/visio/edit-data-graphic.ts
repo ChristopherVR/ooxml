@@ -2,13 +2,13 @@ import type { EditVsdxResult } from './edit';
 import {
 	calloutMasterSpec,
 	dataGraphicMasterSpec,
-	type NativeDataGraphicKind,
 	type NativeMasterItem,
 } from './data-graphic-masters';
 import { VISIO_DATA_GRAPHIC_DEFAULT_POSITION, visioDataGraphicPoint } from './data-graphic-place';
 import type { VisioSetDataGraphicEdit } from './edit-data-graphic-commands';
 import { inheritsDataGraphic } from './edit-data-graphic-group';
 import {
+	calloutKey,
 	graphicPageShapes,
 	graphicField,
 	writeDataGraphicPage,
@@ -96,7 +96,7 @@ export async function editVsdxDataGraphics(
 	const { edits, known } = await step(() => prove(source, requested, limits, check, restoring));
 	let bytes = source;
 	const changed = new Set<string>();
-	const callouts = new Map<NativeDataGraphicKind, string>();
+	const callouts = new Map<string, string>();
 	const graphics = new Set<string>();
 	const add = async (spec: Parameters<typeof addMasterToDrawing>[1]): Promise<string> => {
 		const present = known.get(spec.uniqueId.toUpperCase());
@@ -113,15 +113,23 @@ export async function editVsdxDataGraphics(
 		check();
 		let graphicUid = '';
 		if (edit.items.length) {
-			for (const { kind } of edit.items)
-				if (!callouts.has(kind)) callouts.set(kind, await add(calloutMasterSpec(kind)));
+			for (const item of edit.items) {
+				const key = calloutKey(item);
+				if (!callouts.has(key))
+					callouts.set(key, await add(calloutMasterSpec(item.kind, item.design)));
+			}
 			const listed: NativeMasterItem[] = edit.items.map((item) => {
 				const point = visioDataGraphicPoint(
 					item.position ?? VISIO_DATA_GRAPHIC_DEFAULT_POSITION[item.kind],
 				);
-				return { kind: item.kind, field: item.field, position: `PNT(${point.x},${point.y})` };
+				return {
+					kind: item.kind,
+					...(item.design ? { design: item.design } : {}),
+					field: item.field,
+					position: `PNT(${point.x},${point.y})`,
+				};
 			});
-			graphicUid = `{${fnv(listed.map((item) => `${item.kind}:${item.field}:${item.position}`).join('|'))}-0000-0000-8E40-00608CF305B2}`;
+			graphicUid = `{${fnv(listed.map((item) => `${item.kind}:${item.field}:${item.position}${item.design ? `:${item.design}` : ''}`).join('|'))}-0000-0000-8E40-00608CF305B2}`;
 			if (!graphics.has(graphicUid)) {
 				await add(dataGraphicMasterSpec(graphicUid, 'Data Graphic', listed));
 				graphics.add(graphicUid);

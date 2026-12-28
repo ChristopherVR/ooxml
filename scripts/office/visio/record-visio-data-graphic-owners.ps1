@@ -41,6 +41,9 @@ try {
      owner=$shape.ID;graphic=$shape.DataGraphic.NameU;callout=$part.Master.NameU;text=$part.Characters.Text
      x=[Math]::Round($part.CellsU('PinX').ResultIU,4);y=[Math]::Round($part.CellsU('PinY').ResultIU,4)
      share=$(if($part.CellExistsU('User.PercentFilled',0)){[Math]::Round($part.CellsU('User.PercentFilled').ResultIU,4)})
+     fill=$(if($part.CellsU('FillPattern').ResultIU){$part.CellsU('FillForegnd').FormulaU})
+     hidden=(@(for($path=0;$path -lt $part.GeometryCount;$path++){[int]$part.CellsSRC(10+$path,0,2).ResultIU}) -join '')
+     right=[Math]::Round((@(for($path=0;$path -lt $part.GeometryCount;$path++){for($row=1;$row -lt $part.RowCount(10+$path);$row++){$part.CellsSRC(10+$path,$row,0).ResultIU}})|Measure-Object -Sum).Sum,4)
     }}}}
   }
   $before=@(& $read)

@@ -6169,6 +6169,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       such a shape does what it does without the graphic; removing the graphic gives the page XML
       it had (`data-graphic-owners.test.ts`, `data-graphic-owners-native.md`; ledger 2026-12-29).
 
+- [x] **P2** The Data Graphics dialog has a choice of styles, drawn here: framed, plain or underlined
+      text; a bar, five steps or a slider; coloured circles, arrows or signal bars. Visio 16 shows
+      and hides the same parts of all 15 callouts of a test drawing as our file says, before and
+      after the data change there, and its export looks like our page (`data-graphic-designs.ts`,
+      `designs` in `data-graphic-owners-native.json`; ledger 2026-12-29). The dialog is worded in
+      every language.
+
 - [x] **P1** PDF export writes vector paths, arrowheads, pictures and selectable text per page,
       with a per-page report of what degraded (`src/core/pdf/write/pdf-vector.ts`,
       `visio/viewer-pdf.ts`).
