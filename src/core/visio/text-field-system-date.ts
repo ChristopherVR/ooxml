@@ -5,13 +5,12 @@ const LONG_DATE = '{{dddd, MMMM d, yyyy}}';
 /** Validate using the existing English token formatter, including the actual weekday.
  * Do not infer this profile from the current locale or from month names alone. */
 function englishLongDateProfile(cached: string): boolean {
-	const match = /^[A-Za-z]+, [A-Za-z]+ ([1-9]|[12]\d|3[01]), (\d{4})$/.exec(cached);
+	const match = /^[A-Za-z]+, [A-Za-z]+ (\d+), (\d{4})$/.exec(cached);
 	if (!match) return false;
 	for (let month = 0; month < 12; month++) {
 		const candidate = new Date(0);
 		candidate.setUTCFullYear(Number(match[2]), month, Number(match[1]));
 		if (
-			candidate.getUTCMonth() === month &&
 			candidate.getTime() >= Date.UTC(1899, 11, 30) &&
 			formatVisioFieldValue({ kind: 'date', date: candidate }, LONG_DATE) === cached
 		)
@@ -40,17 +39,9 @@ export function systemDatePicture(date: Date, code: string, cached: string): str
 		return formatVisioFieldValue({ kind: 'date', date }, '{{yyyy-MM-dd}}');
 	}
 	if (code !== '211' && code !== '212') return undefined;
-	const match = /^(\d{4}-\d{2}-\d{2}) ([1-9]|1[0-2]):([0-5]\d)(?::([0-5]\d))? (AM|PM)$/.exec(
-		cached,
-	);
-	if (!match || (code === '212') !== (match[4] !== undefined)) return undefined;
-	const hour = (Number(match[2]) % 12) + (match[5] === 'PM' ? 12 : 0);
-	if (
-		visioIsoDateSerial(
-			`${match[1]}T${String(hour).padStart(2, '0')}:${match[3]}:${match[4] ?? '00'}`,
-		) === undefined
-	)
-		return undefined;
+	const match = /^(\d{4}-\d{2}-\d{2}) (?:[1-9]|1[0-2]):[0-5]\d(:[0-5]\d)? [AP]M$/.exec(cached);
+	if (!match || (code === '212') !== (match[2] !== undefined)) return undefined;
+	if (visioIsoDateSerial(match[1]!) === undefined) return undefined;
 	return formatVisioFieldValue(
 		{ kind: 'date', date },
 		code === '211' ? '{{yyyy-MM-dd h:mm tt}}' : '{{yyyy-MM-dd h:mm:ss tt}}',

@@ -33,6 +33,24 @@ function cachedValue(
 }
 
 /**
+ * Text of a date saved as a plain number: Visio's timelines keep the serial day without the unit
+ * DATE, and only the `{{...}}` picture says that it is a date. Visio rounds it to the second and
+ * shows nothing for days before 30 December 1899 or from 31 December 9999 on. Names (months,
+ * weekdays, am/pm) are only written for English text; undefined keeps the stored text.
+ */
+function plainDateText(value: number, picture: string, sheet: Sheet): string | undefined {
+	if (value < 0 || value >= 2_958_465) return '';
+	const languages = sectionRows(sheet, 'Character').map((row) => row.cells.get('LangID')?.value);
+	if (
+		/MMM|ddd|EEE|[tp]/i.test(picture) &&
+		(!languages.length || languages.some((id) => !id?.startsWith('en')))
+	)
+		return undefined;
+	const date = visioSerialDate(Math.round(value * 86_400) / 86_400)!;
+	return formatVisioFieldValue({ kind: 'date', date }, picture);
+}
+
+/**
  * Display text of one `<fld>`: context functions (page, document, clock) are evaluated, other
  * values come from the Field row's cached Value. Unsupported formats keep the stored text.
  */
@@ -56,23 +74,25 @@ export function textFieldDisplay(
 	const formula = value?.formula && value.formula !== 'Inh' ? value.formula : undefined;
 	const sourceKey = row ? textFieldSourceKey(row.cells) : undefined;
 	// Visio's General picture (FIELDPICTURE(0)) is the empty format an edit passes back.
-	const general = /^\s*FIELDPICTURE\s*\(\s*0\s*\)\s*$/i.test(format?.formula ?? '');
+	const internal = /^\s*FIELDPICTURE\s*\((?:\s*(\d+)\s*\)\s*$)?/i.exec(format?.formula ?? '');
+	const code = internal?.[1];
 	const result = {
 		cached,
 		...(formula ? { formula } : {}),
 		...(sourceKey !== undefined
-			? { index, format: general ? '' : (format?.value ?? ''), sourceKey }
+			? { index, format: code === '0' ? '' : (format?.value ?? ''), sourceKey }
 			: {}),
 	};
 	if (!row || !context) return { text: cached, ...result };
 	const picture = format?.value ?? '';
 	const evaluated = formula ? evaluateVisioTextField(formula, context) : undefined;
 	const source = evaluated ?? cachedValue(value?.value, value?.unit);
+	if (source?.kind === 'number' && source.unit === 'scalar' && picture.startsWith('{{'))
+		return { text: plainDateText(source.value, picture, sheet) ?? cached, ...result };
 	// Native inherited fields keep the master's <fld> placeholder while overriding the
 	// instance's cached Value. Native string pictures include normal/lower/upper case.
 	// Other internal pictures still require explicit support before replacing stored text.
-	if (format?.formula && /^\s*FIELDPICTURE\s*\(/i.test(format.formula)) {
-		const code = /^\s*FIELDPICTURE\s*\(\s*(\d+)\s*\)\s*$/i.exec(format.formula)?.[1];
+	if (internal) {
 		let text = cached;
 		if (source?.kind === 'string') {
 			if (code === '0' || code === '37') text = source.text;
