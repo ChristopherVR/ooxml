@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { DesignerOptions } from 'ooxml-core/pptx/designer';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { BODY_SLOT_ATTRIBUTE } from '../editor-chrome/chrome-state';
 import {
@@ -8,6 +8,9 @@ import {
 	type DesignerController,
 	type DesignerHost,
 } from './designer-controller';
+
+// The pane's code loads with its first opening, which takes a busy computer longer than a test waits.
+beforeAll(() => import('../../designer/designer-session'), 60_000);
 
 let controller: DesignerController | undefined;
 const root = document.createElement('div');
