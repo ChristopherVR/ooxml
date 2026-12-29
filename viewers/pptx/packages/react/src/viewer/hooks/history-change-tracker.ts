@@ -1,5 +1,5 @@
 import { slideMastersEdited } from 'ooxml-ui/pptx';
-import type { EditorHistoryController } from 'ooxml-ui/pptx';
+import type { EditorHistoryController, HistorySelection } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
 	PptxSection,
@@ -36,6 +36,8 @@ export interface RenderedDocument {
 }
 
 export interface HistoryChangeTrackerOptions {
+	/** What was selected before the change about to be recorded. */
+	selectionBefore?: () => HistorySelection | undefined;
 	history: EditorHistoryController<EditorHistorySnapshot>;
 	/** A recorded change: the deck differs from what was last loaded or saved. */
 	onDirty: () => void;
@@ -57,6 +59,7 @@ export interface HistoryChangeTrackerOptions {
 export class HistoryChangeTracker {
 	readonly #history: EditorHistoryController<EditorHistorySnapshot>;
 	readonly #onDirty: () => void;
+	readonly #selectionBefore: HistoryChangeTrackerOptions['selectionBefore'];
 	#baseline: EditorHistorySnapshot | null = null;
 	#serialized = '';
 	/**
@@ -74,6 +77,7 @@ export class HistoryChangeTracker {
 	constructor(options: HistoryChangeTrackerOptions) {
 		this.#history = options.history;
 		this.#onDirty = options.onDirty;
+		this.#selectionBefore = options.selectionBefore;
 	}
 
 	/** `document` was rendered before the last undo, redo or commit reached the screen. */
@@ -144,7 +148,7 @@ export class HistoryChangeTracker {
 		if (!quiet) {
 			this.#onDirty();
 		}
-		this.#history.record(previous, previous.actionLabel);
+		this.#history.record(previous, previous.actionLabel, this.#selectionBefore?.());
 	}
 
 	/**

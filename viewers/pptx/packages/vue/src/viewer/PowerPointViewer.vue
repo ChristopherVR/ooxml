@@ -878,6 +878,15 @@ const history = useEditorHistory(slides, templateElementsBySlideId, {
 	handoutMaster,
 	maxDepth: resolveHistoryDepth(viewerOptions.value),
 	activeSlideIndex,
+	// Undo and Redo show the slide of the step with what was selected there.
+	selection: {
+		read: () => ({
+			slide: activeSlideIndex.value,
+			ids: selectedElementIds.value,
+			primary: selectedElementIds.value[0] ?? null,
+		}),
+		show: ({ slide, ids }) => slideSelection.showSlideSelection(slide, [...ids]),
+	},
 	onChange: () => emit('change'),
 	// Undo and Redo of a theme pick put the theme back in the viewer and in the theme part.
 	theme: { theme: pptxTheme, themeColorMap, handler, loadedThemeName: deckThemeName, slideMasters },

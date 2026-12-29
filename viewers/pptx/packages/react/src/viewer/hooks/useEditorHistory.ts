@@ -3,9 +3,10 @@ import {
 	crossedHistoryTheme,
 	historyTheme,
 	pendingSlidesIntact,
+	restorableSelection,
 	restoreSlideMasters,
 } from 'ooxml-ui/pptx';
-import type { EditorHistoryController, HistoryTheme } from 'ooxml-ui/pptx';
+import type { EditorHistoryController, HistorySelection, HistoryTheme } from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
 	PptxHandoutMaster,
@@ -23,6 +24,7 @@ import { cloneHistorySnapshot, cloneSlide, cloneTemplateElementsBySlideId } from
 import { HistoryChangeTracker } from './history-change-tracker';
 import type { RenderedDocument } from './history-change-tracker';
 import { useController } from './useController';
+import { useHistorySelection } from './useHistorySelection';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { usePointerReleaseWakeup } from './usePointerReleaseWakeup';
 
@@ -100,6 +102,8 @@ export interface EditorHistoryInput {
 	setTemplateElementsBySlideId: (map: Record<string, PptxElement[]>) => void;
 	setSelectedElementId: (id: string | null) => void;
 	setSelectedElementIds: (ids: string[]) => void;
+	/** Go to a slide with a selection made for it, which the slide change then keeps. */
+	showSlideSelection?: (slide: number, elementId: string | null, ids: string[]) => void;
 	setEditTemplateMode: (mode: boolean) => void;
 	setHeaderFooter: (hf: PptxHeaderFooter) => void;
 }
@@ -232,7 +236,10 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		setActiveSlideIndex,
 		setTemplateElementsBySlideId,
 		setSelectedElementId,
+		selectedElementId,
+		selectedElementIds,
 		setSelectedElementIds,
+		showSlideSelection,
 	} = input;
 
 	// -- Refs ---------------------------------------------------------------
@@ -242,7 +249,24 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	 * binding. This hook keeps only React's change detection (below), which
 	 * decides WHEN a snapshot is recorded; the stack itself is shared.
 	 */
-	const [history] = useState(() => createEditorHistoryController<EditorHistorySnapshot>());
+	const historySelection = useHistorySelection({
+		activeSlideIndex,
+		selectedElementId,
+		selectedElementIds,
+		document: [
+			slides,
+			templateElementsBySlideId,
+			slideMasters,
+			theme,
+			sections,
+			notesMaster,
+			handoutMaster,
+			canvasSize,
+		],
+	});
+	const [history] = useState(() =>
+		createEditorHistoryController<EditorHistorySnapshot>({ selection: historySelection.read }),
+	);
 	const historyState = useController(history);
 	const trackingHeldRef = useRef(false);
 
@@ -307,7 +331,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	);
 
 	const applyHistorySnapshot = useCallback(
-		(snapshot: EditorHistorySnapshot) => {
+		(snapshot: EditorHistorySnapshot, selection?: HistorySelection) => {
 			const maxSlideIndex = Math.max(snapshot.slides.length - 1, 0);
 			setCanvasSize({
 				width: snapshot.width,
@@ -324,11 +348,22 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				setHandoutMaster?.(snapshot.auxiliaryMasters.handoutMaster);
 			}
 			setSlideMasters?.((masters) => restoreSlideMasters(masters, snapshot.slideMasters));
-			setSelectedElementIds([]);
-			setSelectedElementId(null);
+			// PowerPoint shows the slide the step was made on, with that selection.
+			const shown =
+				selection &&
+				restorableSelection(selection, snapshot.slides, snapshot.templateElementsBySlideId);
+			const ids = shown && shown.ids.length > 1 ? [...shown.ids] : [];
+			if (shown && showSlideSelection) {
+				showSlideSelection(shown.slide, shown.primary, ids);
+				return;
+			}
+			if (shown) setActiveSlideIndex(shown.slide);
+			setSelectedElementIds(ids);
+			setSelectedElementId(shown?.primary ?? null);
 		},
 		[
 			setActiveSlideIndex,
+			showSlideSelection,
 			setCanvasSize,
 			setHandoutMaster,
 			setNotesMaster,
@@ -369,7 +404,12 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	}, [nextEditNonce]);
 
 	const [tracker] = useState(
-		() => new HistoryChangeTracker({ history, onDirty: () => onDirtyRef.current?.() }),
+		() =>
+			new HistoryChangeTracker({
+				history,
+				onDirty: () => onDirtyRef.current?.(),
+				selectionBefore: historySelection.before,
+			}),
 	);
 	/** The document on screen: written as each render commits, read by Undo and Redo. */
 	const rendered: RenderedDocument = {
@@ -442,7 +482,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			}
 			const target = cloneHistorySnapshot(result.snapshot);
 			tracker.adopt(target, nextEditNonce());
-			applyHistorySnapshot(target);
+			applyHistorySnapshot(target, result.selection);
 			restoreTheme(currentSnapshot, target);
 			onDirtyRef.current?.();
 		},
@@ -475,6 +515,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			return;
 		}
 		tracker.examine(rendered);
+		historySelection.examined();
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is a new object each render; its parts are listed
 	}, [
 		activeSlideIndex,

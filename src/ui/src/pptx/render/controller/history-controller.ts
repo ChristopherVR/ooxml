@@ -24,6 +24,8 @@ import type { UndoRedoResult } from 'ooxml-core/pptx/editor/render/editor-histor
 import type { CollaborationHistory } from './collaboration-history';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
+import { createHistorySelections } from './history-selection';
+import type { HistorySelection } from './history-selection';
 
 /**
  * The labels' value while a room's history is held back in a master view: a translation key the
@@ -51,16 +53,26 @@ export interface EditorHistoryState {
 export interface EditorHistoryControllerOptions {
 	/** Maximum undo depth; defaults to {@link DEFAULT_EDITOR_HISTORY_DEPTH}. */
 	maxDepth?: number;
+	/** What is selected now. With it, undo and redo say what to select (`history-selection`). */
+	selection?: () => HistorySelection;
+}
+
+/** The step to restore, and what to select in it. */
+export interface HistoryStepResult<T> extends UndoRedoResult<T> {
+	readonly selection?: HistorySelection | undefined;
 }
 
 /** The shared undo/redo stack plus its observable state. */
 export interface EditorHistoryController<T> extends PptxController<EditorHistoryState> {
-	/** Push the pre-edit `snapshot` and clear the redo stack. */
-	record(snapshot: T, label?: string): void;
+	/**
+	 * Push the pre-edit `snapshot` and clear the redo stack. `selection` is for a binding that
+	 * records after the edit: what was selected before it.
+	 */
+	record(snapshot: T, label?: string, selection?: HistorySelection): void;
 	/** Step back: stores `current` for redo and returns the entry to restore. */
-	undo(current: T): UndoRedoResult<T> | undefined;
+	undo(current: T): HistoryStepResult<T> | undefined;
 	/** Step forward: stores `current` for undo and returns the entry to restore. */
-	redo(current: T): UndoRedoResult<T> | undefined;
+	redo(current: T): HistoryStepResult<T> | undefined;
 	/**
 	 * A command was picked and waits for its code. Undo takes it back: on its own when nothing was
 	 * edited since the pick, else along with the edit it reverts; {@link clear} takes it back too.
@@ -109,6 +121,7 @@ export function createEditorHistoryController<T>(
 ): EditorHistoryController<T> {
 	let maxDepth = clampDepth(options.maxDepth);
 	const stack = new EditorHistory<T>({ maxDepth });
+	const selections = createHistorySelections<T>(options.selection);
 	let revision = 0;
 
 	let room: CollaborationHistory | null = null;
@@ -152,12 +165,17 @@ export function createEditorHistoryController<T>(
 		}
 	};
 
-	const step = (result: UndoRedoResult<T> | undefined): UndoRedoResult<T> | undefined => {
-		if (result) {
-			revision += 1;
-			sync();
+	const step = (direction: 'undo' | 'redo', current: T): HistoryStepResult<T> | undefined => {
+		const result = stack[direction](current);
+		if (!result) {
+			return undefined;
 		}
-		return result;
+		const moved = selections.move(direction, result.snapshot, current);
+		// A master view has no slide to go back to.
+		const selection = masterView ? undefined : moved;
+		revision += 1;
+		sync();
+		return selection ? { ...result, selection } : result;
 	};
 
 	const stepRoom = (available: boolean, apply: () => void): undefined => {
@@ -172,12 +190,13 @@ export function createEditorHistoryController<T>(
 	return {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
-		record(snapshot, label = '') {
+		record(snapshot, label = '', selection) {
 			if (pending) pending.edited = true;
 			if (room) {
 				return;
 			}
 			stack.record(snapshot, label);
+			selections.record(snapshot, selection);
 			revision += 1;
 			sync();
 		},
@@ -190,14 +209,14 @@ export function createEditorHistoryController<T>(
 			if (room) {
 				return stepRoom(read().canUndo, () => room?.undo());
 			}
-			return step(stack.undo(current));
+			return step('undo', current);
 		},
 		redo(current) {
 			if (pending) pending.edited = true;
 			if (room) {
 				return stepRoom(read().canRedo, () => room?.redo());
 			}
-			return step(stack.redo(current));
+			return step('redo', current);
 		},
 		holdPending(cancel) {
 			const own = { cancel, edited: false };
@@ -242,7 +261,12 @@ export function createEditorHistoryController<T>(
 			stack.forget(reaches);
 			sync();
 		},
-		rewrite: (map) => stack.rewrite(map),
+		rewrite: (map) =>
+			stack.rewrite((snapshot) => {
+				const next = map(snapshot);
+				selections.carry(snapshot, next);
+				return next;
+			}),
 		setMaxDepth(next) {
 			maxDepth = clampDepth(next);
 			stack.setMaxDepth(maxDepth);

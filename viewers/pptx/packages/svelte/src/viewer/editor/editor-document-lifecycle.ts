@@ -7,8 +7,10 @@ import {
 	overlayMasterViewInlineSnapshot,
 	partitionTemplateElements,
 	restoreCrossedTheme,
+	restorableSelection,
 	writePresentation,
 } from 'ooxml-ui/pptx';
+import type { HistoryStepResult } from 'ooxml-ui/pptx';
 import type {
 	PptxAppProperties,
 	PptxCoreProperties,
@@ -168,11 +170,12 @@ export function applyRemoteEditorSlides(state: EditorState, slides: PptxSlide[])
  */
 export function restoreEditorSnapshot(
 	state: EditorState,
-	snapshot: EditorSnapshot | undefined,
+	step: HistoryStepResult<EditorSnapshot> | undefined,
 ): void {
-	if (!snapshot) {
+	if (!step) {
 		return;
 	}
+	const { snapshot, selection } = step;
 	restoreEditorTheme(state, historyTheme(state.theme, state.slideMasters), snapshot.theme);
 	const restored = createEditorSnapshot(snapshot);
 	state.slides = restored.slides;
@@ -192,7 +195,14 @@ export function restoreEditorSnapshot(
 		restored.customShows,
 	);
 	state.interactionActive = false;
-	state.selection.prune((id) => state.activeElements.some((element) => element.id === id));
+	if (selection) {
+		// PowerPoint shows the slide the step was made on, with that selection.
+		const shown = restorableSelection(selection, state.slides, state.templateElementsBySlideId);
+		state.showSlide(shown.slide);
+		state.selection.setAll(shown.ids);
+	} else {
+		state.selection.prune((id) => state.activeElements.some((element) => element.id === id));
+	}
 	state.commitChange();
 }
 

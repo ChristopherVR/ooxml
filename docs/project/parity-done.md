@@ -4365,6 +4365,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P3** Undo and Redo select the same things in all five PowerPoint bindings, as desktop
+      PowerPoint 16 does. Measured through its object model (bring to front, group, cut and paste,
+      with other objects or nothing selected before Undo and Redo, and from another slide): Undo
+      shows the slide the command ran on and selects what was selected when it ran; Redo selects
+      what the command left selected. In a master view and in a shared room the selection is left
+      as before (`render/controller/history-selection.ts`, `history-selection.test.ts`,
+      `e2e/pptx/undo-selection.spec.ts`).
 - [x] **P3** Dragging the Format pane's text colour box shows each shade on the words that were
       selected when the pane was opened, in all five PowerPoint bindings; the settled pick is one undo
       step from the runs as they were, and a drag that ends where it started leaves them alone

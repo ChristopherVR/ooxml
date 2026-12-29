@@ -28,6 +28,7 @@ import {
 	replaceElementsById,
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
+	restorableSelection,
 	createRoomLayoutArtwork,
 	duplicateSelection,
 	groupSlidesBySection,
@@ -47,6 +48,7 @@ import {
 	templateSchemeFromTheme,
 } from 'ooxml-ui/pptx';
 import type {
+	HistorySelection,
 	CollaborationHistory,
 	CompatibilityWarningToast,
 	LiveDeckStep,
@@ -143,7 +145,14 @@ export class EditorStateService {
 		}
 	})();
 	/** The shared undo/redo controller (one stack and one default depth for every binding). */
-	private readonly history = createEditorHistoryController<EditorSnapshot>();
+	private readonly history = createEditorHistoryController<EditorSnapshot>({
+		selection: () => {
+			const ids = this.selectedIds();
+			return { slide: this.slideView?.current() ?? 0, ids, primary: ids[0] ?? null };
+		},
+	});
+	/** The slide on screen, which Undo and Redo move with the selection. The viewer sets it. */
+	slideView: { current(): number; show(index: number): void } | undefined;
 	private readonly historyState = controllerSignal(this.history);
 	/**
 	 * Counts committed edits (recorded, undone or redone), never loads. The viewer component
@@ -813,7 +822,7 @@ export class EditorStateService {
 			restoreLoaderTheme(this.loader, current, result.snapshot);
 			this.restoreSnapshot(result.snapshot);
 			this.dirty.set(true);
-			this.selectedIds.set([]);
+			this.showSelection(result.selection);
 		}
 	}
 
@@ -824,8 +833,19 @@ export class EditorStateService {
 			restoreLoaderTheme(this.loader, current, result.snapshot);
 			this.restoreSnapshot(result.snapshot);
 			this.dirty.set(true);
-			this.selectedIds.set([]);
+			this.showSelection(result.selection);
 		}
+	}
+
+	/** Show the slide an undone or redone step was made on, with its selection. */
+	private showSelection(selection: HistorySelection | undefined): void {
+		const shown =
+			selection &&
+			restorableSelection(selection, this.slides(), this.templateElementsBySlideId());
+		if (shown) {
+			this.slideView?.show(shown.slide);
+		}
+		this.selectedIds.set(shown?.ids ?? []);
 	}
 
 	/**

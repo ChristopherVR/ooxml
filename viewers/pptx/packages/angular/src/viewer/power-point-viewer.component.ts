@@ -2896,6 +2896,10 @@ export class PowerPointViewerComponent
 
 	constructor() {
 		super();
+		this.editor.slideView = {
+			current: () => this.activeSlideIndex(),
+			show: (index) => this.activeSlideIndex.set(index),
+		};
 		// Follow the host's customization, allowExternalContent and googleFonts inputs.
 		this.customizationService.bindInput(this.customization);
 		this.customizationService.bindAllowExternalContent(this.allowExternalContent);

@@ -101,6 +101,8 @@ import { TableCellSelection } from './table-cell-selection.svelte';
 
 export interface EditorStateDeps {
 	getCurrent(): number;
+	/** Go to a slide with a selection made for it, which the slide change then keeps. */
+	showSlide?: (index: number) => void;
 	getHandler(): PptxHandler | null;
 	enterInlineEdit?: (id: string) => void;
 	/**
@@ -339,7 +341,11 @@ export class EditorState {
 	savePassword = $state<string | null>(null);
 
 	/** Undo/redo stack; the `canUndo` / `canRedo` getters below mirror it. */
-	readonly history = new EditorHistoryState();
+	readonly history = new EditorHistoryState(() => ({
+		slide: this.currentSlideIndex,
+		ids: this.selection.ids,
+		primary: this.selection.primary,
+	}));
 	readonly #deps: EditorStateDeps;
 	/** The one SmartArt layout switch, for the inspector and the ribbon. */
 	readonly smartArtLayout: SmartArtLayoutSwitch = createSmartArtLayoutSwitch({
@@ -480,6 +486,10 @@ export class EditorState {
 
 	get currentSlideIndex(): number {
 		return this.#deps.getCurrent();
+	}
+
+	showSlide(index: number): void {
+		this.#deps.showSlide?.(index);
 	}
 
 	/** The loaded core handler, or null before a deck is open. Used by the

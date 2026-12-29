@@ -17,10 +17,13 @@ export type {
 	RibbonDisplayState,
 } from './ribbon-display-controller';
 export { createEditorHistoryController, MASTER_UNDO_IN_ROOM } from './history-controller';
+export { restorableSelection } from './history-selection';
+export type { HistorySelection } from './history-selection';
 export type {
 	EditorHistoryController,
 	EditorHistoryControllerOptions,
 	EditorHistoryState,
+	HistoryStepResult,
 } from './history-controller';
 export {
 	bindCollaborationHistory,

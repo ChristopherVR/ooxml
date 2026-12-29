@@ -17,7 +17,7 @@ export interface SlideChangeSelection {
 	/** The slide the last {@link showSlideSelection} selected on, until the next slide change. */
 	slideSelectionRef: MutableRefObject<number | null>;
 	/** Go to `slideIndex` and select `elementId` there (nothing, for null), across the slide change. */
-	showSlideSelection: (slideIndex: number, elementId: string | null) => void;
+	showSlideSelection: (slideIndex: number, elementId: string | null, ids?: string[]) => void;
 }
 
 interface SlideChangeSelectionSetters {
@@ -33,12 +33,12 @@ export function useSlideChangeSelection({
 }: SlideChangeSelectionSetters): SlideChangeSelection {
 	const slideSelectionRef = useRef<number | null>(null);
 	const showSlideSelection = useCallback(
-		(slideIndex: number, elementId: string | null) => {
+		(slideIndex: number, elementId: string | null, ids: string[] = []) => {
 			slideSelectionRef.current = slideIndex;
 			setActiveSlideIndex(slideIndex);
 			setSelectedElementId(elementId);
 			// One element, as a plain click selects it: the ids array is for multi-selections.
-			setSelectedElementIds([]);
+			setSelectedElementIds(ids);
 		},
 		[setActiveSlideIndex, setSelectedElementId, setSelectedElementIds],
 	);

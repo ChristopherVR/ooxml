@@ -1022,6 +1022,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setTemplateElementsBySlideId: state.setTemplateElementsBySlideId,
 			setSelectedElementId: state.setSelectedElementId,
 			setSelectedElementIds: state.setSelectedElementIds,
+			showSlideSelection: state.showSlideSelection,
 			setEditTemplateMode: state.setEditTemplateMode,
 			setHeaderFooter: state.setHeaderFooter,
 		});

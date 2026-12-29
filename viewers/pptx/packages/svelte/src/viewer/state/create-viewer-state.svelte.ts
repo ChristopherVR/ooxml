@@ -147,6 +147,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		acceptSlides: (current, next) => loader.acceptSlides(current, next),
 		whenDeckLoaded: () => loader.whenDeckLoaded(),
 		getCurrent: () => viewer.current,
+		showSlide: (index) => viewer.goToWithSelection(index),
 		enterInlineEdit: (id) => editorUi.controller.enterInlineEdit(id),
 		getAuthorName: () => options.getAuthorName?.(),
 		getListConversionScope: () => options.getListConversionScope?.(),

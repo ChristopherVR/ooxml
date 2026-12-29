@@ -1,4 +1,6 @@
 import type {
+	HistorySelection,
+	HistoryStepResult,
 	EditorHistoryController,
 	ElementBoxPatch,
 	HistoryTheme,
@@ -18,6 +20,7 @@ import {
 	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
+	restorableSelection,
 	duplicateSelection,
 	notesSlideIndex,
 	historyTheme,
@@ -251,7 +254,13 @@ const NUDGE_COALESCE_MS = 800;
 export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 	const { store } = deps;
 	// The shared history controller owns the stack and its one default depth.
-	const history = createEditorHistoryController<EditorSnapshot>();
+	const history = createEditorHistoryController<EditorSnapshot>({
+		selection: () => {
+			const state = store.get();
+			const { currentSlide: slide, selectedElementId: primary, selectedElementIds: ids } = state;
+			return { slide, ids, primary };
+		},
+	});
 	let lastNudgeAt = 0;
 
 	const selectedElement = (state: ViewerState = store.get()): PptxElement | undefined =>
@@ -375,10 +384,13 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		store.set(replaceActiveElements(state, elements));
 	};
 
-	const restore = (next: EditorSnapshot | undefined): void => {
+	const restore = (next: EditorSnapshot | undefined, selection?: HistorySelection): void => {
 		if (!next) {
 			return;
 		}
+		// PowerPoint shows the slide the step was made on, with that selection.
+		const shown =
+			selection && restorableSelection(selection, next.slides, next.templateElementsBySlideId);
 		store.set({
 			slides: cloneSlides(next.slides),
 			sections: structuredClone(next.sections),
@@ -400,21 +412,25 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			// Undo or redo can shorten the deck under the slide on screen: undoing
 			// New Slide on the last slide removes the slide being shown, and the
 			// stage then pointed past the end of the deck and drew nothing.
-			currentSlide: clampSlideIndex(store.get().currentSlide, next.slides.length),
+			currentSlide: shown?.slide ?? clampSlideIndex(store.get().currentSlide, next.slides.length),
+			...(shown ? selectionState(shown.primary, [...shown.ids]) : {}),
 			interactionActive: false,
 		});
 		commitChange();
 	};
 	/** Undo or redo one step; a step that crosses a theme change puts that theme back too. */
-	const step = (move: (current: EditorSnapshot) => EditorSnapshot | undefined): void => {
+	const step = (
+		move: (current: EditorSnapshot) => HistoryStepResult<EditorSnapshot> | undefined,
+	): void => {
 		const current = snapshot();
-		const next = move(current);
+		const result = move(current);
+		const next = result?.snapshot;
 		// A nudge after Undo or Redo is a step of its own, not part of the one that was undone.
 		lastNudgeAt = 0;
 		if (next) {
 			restoreStoreTheme(store, deps.getHandler(), current.theme, next.theme);
 		}
-		restore(next);
+		restore(next, result?.selection);
 	};
 	const structured = createStructuredEditorOperations({
 		store,
@@ -732,10 +748,10 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		},
 
 		undo() {
-			step((current) => history.undo(current)?.snapshot);
+			step((current) => history.undo(current));
 		},
 		redo() {
-			step((current) => history.redo(current)?.snapshot);
+			step((current) => history.redo(current));
 		},
 		history,
 		canUndo: () => history.getSnapshot().canUndo,

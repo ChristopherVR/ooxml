@@ -1994,9 +1994,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
       a replaced idea can stay in the file after an autosave.
 - [ ] **P3** Convert to SmartArt (Home) uses the default palette and can overflow its box.
-- [ ] **P3** Undo and Redo clear the selection in the React and Angular PowerPoint viewers and keep
-      it in the Vue, Svelte and plain JavaScript ones. What PowerPoint selects after Undo has not
-      been measured.
 - [ ] **P3** Keep Slides Updated: in a shared session an audience window that is open keeps the
       slides it was opened with, and the Update Slides button is only visible while the slide show
       toolbar is.

@@ -1,11 +1,17 @@
 import {
 	createEditorHistoryController,
+	restorableSelection,
 	historyTheme,
 	restoreCrossedTheme,
 	restoreSlideMasters,
 	withHistoryMasterThemes,
 } from 'ooxml-ui/pptx';
-import type { CollaborationHistory, HistoryTheme } from 'ooxml-ui/pptx';
+import type {
+	CollaborationHistory,
+	HistorySelection,
+	HistoryStepResult,
+	HistoryTheme,
+} from 'ooxml-ui/pptx';
 import { cloneElement, cloneSlide } from 'pptx-viewer-core';
 import type {
 	PptxHandler,
@@ -159,6 +165,11 @@ export interface UseEditorHistoryOptions {
 	 * event. Deferred a tick so a listener reads the committed deck, not the one before it.
 	 */
 	onChange?: () => void;
+	/**
+	 * What is selected, and the way to show a slide with a selection: undo and redo return to the
+	 * slide of the step with what was selected there.
+	 */
+	selection?: { read(): HistorySelection; show(selection: HistorySelection): void };
 	/** The deck theme, recorded with every snapshot so a theme pick undoes like any other edit. */
 	theme?: EditorHistoryThemeSource;
 	/** The two masters outside `slides` that their own views edit. */
@@ -182,9 +193,10 @@ export function useEditorHistory(
 	// The shared history controller (one stack and one default depth for every
 	// binding). It performs no cloning, so we snapshot with `cloneSlide` /
 	// `cloneElement` before every record/undo/redo round-trip.
-	const stack = createEditorHistoryController<HistorySnapshot>(
-		options?.maxDepth === undefined ? {} : { maxDepth: options.maxDepth },
-	);
+	const stack = createEditorHistoryController<HistorySnapshot>({
+		...(options?.maxDepth === undefined ? {} : { maxDepth: options.maxDepth }),
+		...(options?.selection ? { selection: options.selection.read } : {}),
+	});
 	const state = useController(stack);
 
 	const cloneTemplateMap = (source: TemplateElementMap): TemplateElementMap => {
@@ -260,6 +272,14 @@ export function useEditorHistory(
 		}
 	};
 
+	const showSelection = (step: HistoryStepResult<HistorySnapshot>): void => {
+		if (step.selection) {
+			options?.selection?.show(
+				restorableSelection(step.selection, step.snapshot.slides, step.snapshot.template),
+			);
+		}
+	};
+
 	const canUndo = computed(() => state.value.canUndo);
 	const canRedo = computed(() => state.value.canRedo);
 	const undoLabel = computed(() => state.value.undoLabel);
@@ -290,6 +310,7 @@ export function useEditorHistory(
 		}
 		restore(result.snapshot);
 		restoreTheme(current, result.snapshot);
+		showSelection(result);
 		notifyChange();
 	};
 
@@ -301,6 +322,7 @@ export function useEditorHistory(
 		}
 		restore(result.snapshot);
 		restoreTheme(current, result.snapshot);
+		showSelection(result);
 		notifyChange();
 	};
 

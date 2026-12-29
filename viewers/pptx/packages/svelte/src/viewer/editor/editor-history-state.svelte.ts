@@ -1,5 +1,10 @@
 import { createEditorHistoryController } from 'ooxml-ui/pptx';
-import type { EditorHistoryController, EditorHistoryState as HistoryFlags } from 'ooxml-ui/pptx';
+import type {
+	EditorHistoryController,
+	EditorHistoryState as HistoryFlags,
+	HistorySelection,
+	HistoryStepResult,
+} from 'ooxml-ui/pptx';
 
 import { controllerState } from '../state/controller-state';
 import type { ControllerState } from '../state/controller-state';
@@ -12,9 +17,13 @@ import type { EditorSnapshot } from './editor-document-state';
  * re-sync after a mutation.
  */
 export class EditorHistoryState {
-	readonly controller: EditorHistoryController<EditorSnapshot> =
-		createEditorHistoryController<EditorSnapshot>();
-	readonly #state: ControllerState<HistoryFlags> = controllerState(this.controller);
+	readonly controller: EditorHistoryController<EditorSnapshot>;
+	readonly #state: ControllerState<HistoryFlags>;
+
+	constructor(selection: () => HistorySelection) {
+		this.controller = createEditorHistoryController<EditorSnapshot>({ selection });
+		this.#state = controllerState(this.controller);
+	}
 
 	get canUndo(): boolean {
 		return this.#state.current.canUndo;
@@ -61,11 +70,11 @@ export class EditorHistoryState {
 		this.controller.forget(reaches);
 	}
 
-	undo(current: EditorSnapshot): EditorSnapshot | undefined {
-		return this.controller.undo(current)?.snapshot;
+	undo(current: EditorSnapshot): HistoryStepResult<EditorSnapshot> | undefined {
+		return this.controller.undo(current);
 	}
 
-	redo(current: EditorSnapshot): EditorSnapshot | undefined {
-		return this.controller.redo(current)?.snapshot;
+	redo(current: EditorSnapshot): HistoryStepResult<EditorSnapshot> | undefined {
+		return this.controller.redo(current);
 	}
 }
