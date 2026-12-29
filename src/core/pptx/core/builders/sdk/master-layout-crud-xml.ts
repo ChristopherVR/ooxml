@@ -16,6 +16,7 @@ import { openPptxZip } from '../../utils/zip-open';
 import { escAttr } from '../../ppt/pptx/xml-utils';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxData } from '../../types/presentation';
+import { NOT_FOUND } from './master-layout-crud-lookup';
 import { nextMasterLayoutId } from './master-layout-ids';
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,22 @@ export async function reloadBytes(
 	const data = await handler.load(bytes);
 	handler.continueFrom(previous);
 	return { ok: true, handler, data };
+}
+
+/** Name the layout or master at `path` in the package `handler` saves, and reload it. */
+export async function renamePart(
+	handler: PptxHandler,
+	data: PptxData,
+	path: string,
+	name: string,
+): Promise<MasterLayoutCrudResult> {
+	const zip = await saveToZip(handler, data);
+	const xml = await zip.file(path)?.async('string');
+	if (!xml) {
+		return NOT_FOUND;
+	}
+	zip.file(path, withCSldName(xml, name));
+	return reload(handler, zip);
 }
 
 // ---------------------------------------------------------------------------
@@ -219,9 +236,12 @@ export async function removeMasterFromPresentation(zip: JSZip, masterPath: strin
 export function withCSldName(xml: string, name: string): string {
 	const escaped = escAttr(name);
 	if (/<p:cSld[^>]*\sname="/.test(xml)) {
-		return xml.replace(/(<p:cSld[^>]*\sname=")[^"]*(")/, `$1${escaped}$2`);
+		return xml.replace(
+			/(<p:cSld[^>]*\sname=")[^"]*(")/,
+			(_, open, close) => `${open}${escaped}${close}`,
+		);
 	}
-	return xml.replace(/<p:cSld(?=[\s>])/, `<p:cSld name="${escaped}"`);
+	return xml.replace(/<p:cSld(?=[\s>])/, () => `<p:cSld name="${escaped}"`);
 }
 
 // ---------------------------------------------------------------------------

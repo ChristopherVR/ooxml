@@ -24,9 +24,9 @@ import {
 	masterIndexFromPath,
 	relsPathFor,
 	reload,
-	reloadBytes,
 	removeContentTypeOverride,
 	removeLayoutFromMaster,
+	renamePart,
 	saveToZip,
 	withCSldName,
 } from './master-layout-crud-xml';
@@ -169,31 +169,21 @@ export async function deleteLayout(
 	return reload(handler, zip);
 }
 
-/** Rename a layout (`p:cSld/@name`) via the existing typed-model save path. */
+/**
+ * Rename a layout (`p:cSld/@name`). Written into the saved package, not through `handler`, which
+ * must keep the old name: an undo of the rename saves through it again.
+ */
 export async function renameLayout(
 	handler: PptxHandler,
 	data: PptxData,
 	layoutId: string,
 	name: string,
 ): Promise<MasterLayoutCrudResult> {
-	const owner = findLayoutOwner(data, layoutId);
-	if (!owner) {
+	if (!findLayoutOwner(data, layoutId)) {
 		return NOT_FOUND;
 	}
-	const slideMasters = (data.slideMasters ?? []).map((master) =>
-		master.path !== owner.master.path
-			? master
-			: {
-					...master,
-					layouts: master.layouts?.map((layout) =>
-						layout.path === layoutId ? { ...layout, name } : layout,
-					),
-				},
-	);
-	const bytes = await handler.save(data.slides, { slideMasters, keepUnusedPictures: true });
-	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
+	return renamePart(handler, data, layoutId, name);
 }
-
 /**
  * Add a new layout to a master. Delegates to {@link createLayout}; when no
  * `definition` is supplied a default title-only layout is generated, named

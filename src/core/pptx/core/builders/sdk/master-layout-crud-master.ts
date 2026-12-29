@@ -27,9 +27,9 @@ import {
 	newMasterXmlFromSource,
 	relsPathFor,
 	reload,
-	reloadBytes,
 	removeContentTypeOverride,
 	removeMasterFromPresentation,
+	renamePart,
 	saveToZip,
 	withCSldName,
 } from './master-layout-crud-xml';
@@ -138,24 +138,18 @@ export async function deleteSlideMaster(
 	return reload(handler, zip);
 }
 
-/** Rename a slide master (`p:cSld/@name`) via the existing typed-model save path. */
+/** Rename a slide master (`p:cSld/@name`) in the saved package, as `renameLayout` does. */
 export async function renameSlideMaster(
 	handler: PptxHandler,
 	data: PptxData,
 	masterId: string,
 	name: string,
 ): Promise<MasterLayoutCrudResult> {
-	const master = findMaster(data, masterId);
-	if (!master) {
+	if (!findMaster(data, masterId)) {
 		return NOT_FOUND;
 	}
-	const slideMasters = (data.slideMasters ?? []).map((m) =>
-		m.path === masterId ? { ...m, name } : m,
-	);
-	const bytes = await handler.save(data.slides, { slideMasters, keepUnusedPictures: true });
-	return reloadBytes(handler, bytes.buffer as ArrayBuffer);
+	return renamePart(handler, data, masterId, name.trim());
 }
-
 /**
  * Insert a brand-new slide master: PowerPoint's own eleven standard layouts
  * ({@link STANDARD_LAYOUTS}, the same set `PresentationBuilder` seeds a
