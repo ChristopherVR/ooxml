@@ -236,7 +236,9 @@ describe('SVG picture source crop', () => {
 			bitmap,
 		);
 		const svg = at((await handleExportSvg(deck)).svgs, 0);
-		expect(svg).toContain('x="2" y="1" width="5.999250093738283" height="5.999250093738283" patternUnits="userSpaceOnUse"');
+		expect(svg).toContain(
+			'x="2" y="1" width="5.999250093738283" height="5.999250093738283" patternUnits="userSpaceOnUse"',
+		);
 		expect(svg).toContain(`href="data:image/bmp;base64,${bitmap.toString('base64')}"`);
 	});
 
@@ -254,7 +256,9 @@ describe('SVG picture source crop', () => {
 			200,
 			100,
 		);
-		expect(svg).toContain('width="5.999250093738283" height="5.999250093738283" patternUnits="userSpaceOnUse"');
+		expect(svg).toContain(
+			'width="5.999250093738283" height="5.999250093738283" patternUnits="userSpaceOnUse"',
+		);
 		expect(svg).toContain(`href="${backgroundImage}"`);
 	});
 
