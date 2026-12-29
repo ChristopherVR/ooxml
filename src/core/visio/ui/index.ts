@@ -48,6 +48,7 @@ export {
 } from '../scene-3d';
 export {
 	drawingOrder,
+	memberScenes,
 	hasVisioSolids,
 	loadVisioSolids,
 	visioConvergence,

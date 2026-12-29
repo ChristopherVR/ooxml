@@ -62,7 +62,7 @@ export { listVisioStoredSheets } from './shape-sheet-list';
 export { traceVisioShapeSheet } from './shape-sheet-trace';
 export * as stencilEditor from './stencil-editor';
 export { convergingCells, solidBudget, solidNotices, solidParts } from './relief';
-export { sceneOrder } from './scene-order';
+export { sceneFloors, sceneOrder } from './scene-order';
 export { dashedLine, glowLines } from './ui/glow-ends';
 export { glowPlane } from './ui/turned-glow';
 export { singleEdges } from './ui/single-edges';

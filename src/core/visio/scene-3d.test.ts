@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shapeBevel, shapeRotation3d } from './bevel-3d';
 import type { VisioShape } from './model';
 import { placedProjection } from './scene-3d';
-import { sceneOrder } from './scene-order';
+import { sceneFloors, sceneOrder } from './scene-order';
 import { createProjection, extrudePaths } from './solid-3d';
 
 const cells = (values: Record<string, string>) =>
@@ -110,6 +110,60 @@ describe('turned groups', () => {
 		expect(sceneOrder([group, far], scene, 1).map((s) => s.id)).toEqual(['far', 'group']);
 		const many = Array.from({ length: 401 }, (_, i) => member(String(i), 0, lifted(401 - i)));
 		expect(sceneOrder(many, scene, 1)).toBe(many);
+	});
+	it('hides what of a solid is lower than the face of another one around it', () => {
+		const bevel = (type: number) => ({ type, width: 0.2, height: 0.1 });
+		const outer = (style: object) => ({
+			...member('outer', 0, { fill: '#808080', fillOpacity: 1, bevel: bevel(5), ...style }),
+			width: 2,
+			height: 2,
+			geometry: [{ path: 'M 0 0 L 2 0 L 2 2 L 0 2 Z', fill: true, stroke: true }],
+		});
+		const inner = (x: number, y: number, distance = 0) =>
+			({
+				...member('inner', x, { bevel: bevel(1), ...lifted(distance) }),
+				transform: [1, 0, 0, 1, x, y],
+			}) as unknown as VisioShape;
+		const drawn = (...members: object[]) => {
+			const order = sceneOrder(members as VisioShape[], scene, 1);
+			const floors = sceneFloors(order, scene, 1);
+			return order.map((shape) => [shape.id, floors.get(shape)]);
+		};
+		expect(drawn(outer({}), inner(0.5, 0.5))).toEqual([
+			['outer', undefined],
+			['inner', 0],
+		]);
+		// The face of a relaxed inset lies lower than its rim, so the inner one shows whatever comes first.
+		const relaxed = drawn(inner(0.5, 0.5), outer({ bevel: bevel(2) }));
+		expect(relaxed.map(([id]) => id)).toEqual(['outer', 'inner']);
+		expect(relaxed[1]![1]).toBeCloseTo(-0.0365, 5);
+		// One below that face is not seen at all.
+		expect(drawn(outer({}), inner(0.5, 0.5, -0.2)).map(([id]) => id)).toEqual(['inner', 'outer']);
+		// On the bevel, beside the solid, and in one that can be seen through nothing is hidden.
+		for (const [around, member] of [
+			[outer({}), inner(0.9, 0.5)],
+			[outer({}), inner(3, 0.5)],
+			[outer({ fillOpacity: 0.5 }), inner(0.5, 0.5)],
+			[outer({ fill: 'none' }), inner(0.5, 0.5)],
+		] as const)
+			expect(drawn(around, member).map(([, floor]) => floor)).toEqual([undefined, undefined]);
+		// Outlines of very many points are not compared.
+		const round = Array.from({ length: 40_000 }, (_, i) => {
+			const turn = (i / 40_000) * 2 * Math.PI;
+			return `${i ? 'L' : 'M'} ${1 + Math.cos(turn)} ${1 + Math.sin(turn)}`;
+		});
+		const costly = outer({}) as unknown as VisioShape;
+		costly.geometry = [{ path: `${round.join(' ')} Z`, fill: true, stroke: true }];
+		const crowd = Array.from({ length: 300 }, () => inner(0.6, 0.5));
+		expect(sceneFloors([costly, crowd[0]!], scene, 1).size).toBe(1);
+		expect(sceneFloors([costly, ...crowd], scene, 1).size).toBe(0);
+		// Seen from the right, its side shows past the right edge of a card.
+		const card = outer({ bevel: undefined });
+		expect([0.05, 0.5, 0.95].map((x) => drawn(card, inner(x, 0.5))[1]![1])).toEqual([
+			0,
+			0,
+			undefined,
+		]);
 	});
 	it('shows the inner sides of a solid only when asked', () => {
 		const square = ['M 0 0 L 2 0 L 2 2 L 0 2 Z'];

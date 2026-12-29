@@ -25,6 +25,7 @@ import {
 	ForeignVectorBudget,
 	childScene,
 	drawingOrder,
+	memberScenes,
 	solidRender,
 	type Scene,
 	readVisioTransform,
@@ -310,8 +311,10 @@ function drawShape(
 	const children = () => {
 		// The members of a group turned in 3-D are one scene with one camera.
 		const inner = childScene(shape, world, scene);
-		for (const child of drawingOrder(shape, inner))
-			drawShape(child, group, context, pageId, world, inner, flip);
+		const members = drawingOrder(shape, inner);
+		const sceneOf = memberScenes(members, inner);
+		for (const child of members)
+			drawShape(child, group, context, pageId, world, sceneOf(child), flip);
 	};
 	context.drawn.set(shape, { paths: [], shown });
 	const before = spentSoFar(context);
@@ -404,6 +407,9 @@ function drawOwn(
 	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
+	/** Remembers how an outline lies at the back of a solid. */
+	const withRear = (path: SVGPathElement, d: string) =>
+		solid?.rear ? note(path, { rear: () => projectPathData(d, solid.rear!) }) : path;
 	const pathData = (geometry: VisioShape['geometry'][number], index: number) =>
 		(solid && projectPathData(geometry.pattern?.path ?? geometry.path, solid.projection)) ||
 		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
@@ -431,6 +437,7 @@ function drawOwn(
 			context,
 		);
 		area.setAttribute('fill-rule', 'evenodd');
+		withRear(area, outline);
 		// Not an outline to mark a selection on: it also runs where the shape has no line.
 		if (context.interactive) area.dataset.geometry = 'area';
 		if (patternFill) {
@@ -459,6 +466,7 @@ function drawOwn(
 			!!geometry.pattern,
 		);
 		if (geometry.fill && !compound) path.setAttribute('fill-rule', 'evenodd');
+		withRear(path, geometry.pattern?.path ?? geometry.path);
 		if (context.interactive) {
 			path.dataset.geometry = '';
 			if (jumps) path.dataset.lineJumps = '';

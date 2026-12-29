@@ -7,7 +7,8 @@
  * `DistanceFromGround` lifts a shape towards the viewer before the turn, and a group's distance
  * adds to that of its members. Depth is not inherited: only a member with its own bevel is solid.
  * A solid covers and is covered by what lies farther and nearer, whatever the drawing order; flat
- * members keep theirs, and so does a solid whose front lies in the plane of a flat one.
+ * members keep theirs, and so does a solid whose front lies in the plane of a flat one. Of a solid that
+ * lies in the face of another member nothing lower than that is seen (`solids-in-groups-native.md`).
  *
  * A flip is no part of the turn: Visio mirrors the flat shape top to bottom, turns that in 3-D, and
  * then turns the picture by its `Angle`, with half a turn more for `FlipX`. The lamps of a turned
@@ -72,6 +73,10 @@ export interface SolidRender {
 	bounds: { x: number; y: number; width: number; height: number };
 	/** How far its back is behind its plane, in local units: 0 for a shape without a bevel or depth. */
 	behind: number;
+	/** The view of that back, whose outline casts the shadow and glows. */
+	rear?: Projection;
+	/** What of it is lower than this lies inside another member of its group, in local units. */
+	floor?: number;
 	/** Drawn as the member of a turned group, whose rotation replaces the shape's own. */
 	member: boolean;
 }
@@ -93,6 +98,8 @@ export interface Scene {
 	projection: Projection;
 	lamps: Lamps;
 	unit: number;
+	/** How high the face of another member lies that these are inside of (`scene-order.ts`). */
+	floor?: number;
 }
 
 /** Inches to a unit of a shape placed by `world`. */
@@ -105,6 +112,9 @@ export const isTurned = ({ style: { rotation3d } }: VisioShape): boolean =>
 export const startsScene = (shape: VisioShape): boolean =>
 	shape.kind === 'group' && (isTurned(shape) || !!shape.style.rotation3d?.perspective);
 const liftOf = (shape: VisioShape, unit: number) => (shape.style.rotation3d?.distance ?? 0) / unit;
+/** The floor of a scene as seen from a shape in it, which can be lifted itself. */
+const floorOf = (scene: Scene | undefined, shape: VisioShape) =>
+	scene?.floor === undefined ? {} : { floor: scene.floor - liftOf(shape, scene.unit) };
 
 /** The shape's own camera, turning about its centre, with the shape lifted from the ground. */
 function ownProjection(shape: VisioShape, unit: number, world: VisioMatrix): Projection {
@@ -128,6 +138,7 @@ export function childScene(
 			unit,
 			lamps: joinLamps(scene.lamps, lampsOf(shape.transform)),
 			projection: placedProjection(scene.projection, shape.transform, liftOf(shape, unit)),
+			...floorOf(scene, shape),
 		};
 	if (!startsScene(shape)) return undefined;
 	return { unit, lamps: lampsOf(world), projection: ownProjection(shape, unit, world) };
@@ -184,6 +195,8 @@ export function solidRender(
 		lamps: scene ? joinLamps(scene.lamps, lampsOf(shape.transform)) : lampsOf(world),
 		unit,
 		behind,
+		...(behind > 0 && { rear: placedProjection(projection, [1, 0, 0, 1, 0, 0], -behind) }),
+		...floorOf(scene, shape),
 		member: !!scene,
 		bounds: { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y },
 	};

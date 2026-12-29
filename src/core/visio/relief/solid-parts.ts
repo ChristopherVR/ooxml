@@ -160,8 +160,11 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	const sized = hasBevelSize(bevel);
 	const lit = isLitSolid(shape.style);
 	let low = sized ? -bevel.height / unit : 0;
-	const depth = (extrusion?.depth ?? 0) / unit;
-	const end = low - depth;
+	const floor = projection && eye.z > 0 ? (solid?.floor ?? -Infinity) : -Infinity;
+	/** Its walls end where they run into another solid. */
+	const end = Math.max(low - (extrusion?.depth ?? 0) / unit, Math.min(low, floor));
+	const depth = low - end;
+	const sunk = floor > low;
 	const { line } = body;
 	const width = line?.width ?? 0;
 	const { edges, reach } = body.area;
@@ -213,6 +216,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 					projection,
 					lamps,
 					deep: depth > 0,
+					...(own.plain && Number.isFinite(floor) && { floor }),
 				},
 				budget,
 			);
@@ -243,7 +247,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	// Each side and the tubes around it, and the back; or none of them.
 	const deep = !!projection && depth > 0 && room(budget, sides * (tube ? 2 : 1) + 1);
 	const rims =
-		tube && (deep || !(depth > 0 && projection))
+		tube && !sunk && (deep || !(depth > 0 && projection))
 			? sideEdges(bands, low, end, projection, isSeen)
 			: [];
 	/** Tubes along edges: over what they run along, for each is half in front of it. */

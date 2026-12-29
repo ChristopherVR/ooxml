@@ -29,6 +29,8 @@ export interface DrawnNote {
 	frame?: () => string;
 	/** Of a text: its lines as wide and as high as they are laid out, y down. */
 	block?: VisioBox;
+	/** The outline of the back of a solid, which casts its shadow and glows instead of the front. */
+	rear?: (() => string | undefined) | undefined;
 	/** The outline that clipped repeats of a pattern fill; empty for all but one of them. */
 	fills?: string;
 	/** Where the mask of a reflection lets it show. */
@@ -57,7 +59,8 @@ const LETTER = 12.5;
 const MAX_COPY_RING_NODES = 60;
 /** Longer path data, and all once a page has `MAX_CUTS` of what was cut, is clipped instead. */
 const MAX_CUT = 20_000;
-const NOT_DRAWN = 'title,desc,defs,[data-text-hit],[data-bevel],[data-geometry="mark"]';
+const NOT_DRAWN =
+	'title,desc,defs,[data-text-hit],[data-bevel],[data-solid],[data-geometry="mark"]';
 
 interface ReflectionEnd {
 	band: VisioBox;
@@ -120,10 +123,11 @@ export class Silhouette {
 		return end.clipped;
 	}
 	#outline(node: Element, spread: number, world: VisioMatrix): void {
-		const { fills, arrows = [] } = notes.get(node) ?? {};
+		const { fills, arrows = [], rear } = notes.get(node) ?? {};
 		const side = (name: string) => Number(node.getAttribute(name)) || 0;
 		const d =
 			fills ??
+			rear?.() ??
 			node.getAttribute('d') ??
 			visioBoxPath([side('x'), side('y'), side('x') + side('width'), side('y') + side('height')]);
 		if (!d) return;
