@@ -1,10 +1,8 @@
 import {
 	inchesPerUnit,
-	isTurned,
 	joinVisioBoxes,
 	moveVisioBox,
 	readVisioTransform,
-	turnMatrix,
 	visioConvergence,
 	visioSolidParts,
 	visioSolids,
@@ -14,8 +12,7 @@ import {
 	type SolidRender,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
-import { projectionMatrix, type Point2, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
-import { loadSolidPainter, pictureDecoder } from './chart-painter';
+import type { VisioMatrix, VisioShape } from 'ooxml-core/visio';
 import { append, effectGroup } from './render-effects';
 import { noted, repeat } from './render-silhouette';
 import type { RenderResources } from './render-resources';
@@ -66,24 +63,15 @@ function drawPaths(
 }
 /**
  * What a shape with a bevel, a light or a depth is drawn with (`solid-parts.ts`), or undefined for a
- * flat one. Until the code for it has loaded the shape is drawn flat and marked for the viewer.
+ * flat one. Loaded with the first drawing that needs 3-D painting.
  */
 export function drawSolid(
 	shape: VisioShape,
 	solid: SolidRender | undefined,
 	world: VisioMatrix,
-	outer: SVGElement,
 	context: { solids: SolidBudget; warnings: Set<string>; defs: SVGDefsElement },
 ): DrawnSolid | undefined {
 	const { solids: budget, warnings, defs } = context;
-	const pending =
-		!visioSolids() && (shape.style.bevel || shape.style.glow || solid)
-			? loadSolidPainter
-			: pictureDecoder(shape);
-	if (pending) {
-		(outer as SVGGElement).dataset.solidPending = '';
-		void pending().catch(() => undefined);
-	}
 	const parts = visioSolidParts(shape, solid, solid?.unit ?? inchesPerUnit(world), budget);
 	if (!parts) return undefined;
 	for (const notice of visioSolids()!.solidNotices(budget)) warnings.add(notice);
@@ -129,40 +117,6 @@ export function drawLayers(
 		drawPaths(group, frame, defs);
 	}
 	return group.childElementCount ? group : undefined;
-}
-
-/**
- * 3-D rotation: a parallel projection of the flat shape about its centre, as a matrix on a wrapper
- * group. A shape drawn through `solidRender` has its outline projected point by point instead, and
- * only its text and pictures take a matrix, see `flatContent`. Visio's own SVG export ignores the
- * rotation, its raster export draws it.
- */
-export function rotation3dWrapper(
-	shape: VisioShape,
-	solid: SolidRender | undefined,
-	world: VisioMatrix,
-	centre?: Point2,
-): SVGGElement | undefined {
-	if (!solid && !isTurned(shape)) return undefined;
-	const wrapper = svgElement('g');
-	wrapper.dataset.rotation3d = '';
-	if (!solid)
-		wrapper.setAttribute('transform', `matrix(${turnMatrix(shape, world, centre).join(' ')})`);
-	return wrapper;
-}
-/**
- * The container for text and pictures of a shape drawn from projected paths: the pinhole
- * projection of the shape's box fitted by one affine matrix (`projectionMatrix`), so the content
- * follows the perspective's overall foreshortening and shear. `converge` adds its convergence.
- */
-export function flatContent(shape: VisioShape, solid: SolidRender): SVGGElement {
-	const wrapper = svgElement('g');
-	wrapper.dataset.solidFlat = '';
-	wrapper.setAttribute(
-		'transform',
-		`matrix(${projectionMatrix(solid.projection, shape.width, shape.height).join(' ')})`,
-	);
-	return wrapper;
 }
 
 /**

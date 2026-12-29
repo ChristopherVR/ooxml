@@ -34,17 +34,37 @@ function once(load: () => Promise<void>): () => Promise<void> {
 export const loadVisioChartPainter = once(async () => {
 	painter = (await import('ooxml-core/chart')).renderChartSvg;
 });
-/** Loads what draws bevels, lights, depths and glows. */
-export const loadSolidPainter = once(loadVisioSolids);
+type SolidPainter = typeof import('./render-solid');
+let solids: SolidPainter | undefined;
+/** Load the SVG painter alongside the geometry and lights of the first 3-D drawing. */
+export const loadSolidPainter = once(async () => {
+	const [draw] = await Promise.all([import('./render-solid'), loadVisioSolids()]);
+	solids = draw;
+});
 
 const decoders = {
 	jpeg: once(() => visioSolids()!.loadSolidPictureDecoder('jpeg')),
 	gif: once(() => visioSolids()!.loadSolidPictureDecoder('gif')),
 };
 /** A beveled photograph needs the colours of its pixels before the shape can be drawn. */
-export function pictureDecoder(shape: VisioShape) {
+function pictureDecoder(shape: VisioShape) {
 	const kind = shape.image && visioSolids()?.solidPictureDecoder(shape);
 	return kind && decoders[kind];
+}
+
+/** Mark the flat placeholder for another paint when the painter or a picture decoder is ready. */
+export function solidPainter(
+	shape: VisioShape,
+	projected: boolean,
+	group: SVGElement,
+): SolidPainter | undefined {
+	if (!projected && !shape.style.bevel && !shape.style.glow) return undefined;
+	const pending = solids ? pictureDecoder(shape) : loadSolidPainter;
+	if (pending) {
+		group.setAttribute('data-solid-pending', '');
+		void pending().catch(() => undefined);
+	}
+	return solids;
 }
 
 /** The chart painter once it has loaded, else undefined (and the load is started). */
@@ -81,7 +101,7 @@ export const hasVisioCharts = (document: VisioDocument): boolean =>
 export function prepareVisioCharts(document: VisioDocument): Promise<void> | undefined {
 	const loads: Promise<void>[] = [];
 	if (!painter && hasVisioCharts(document)) loads.push(loadVisioChartPainter());
-	if (visioSolids()) {
+	if (solids) {
 		const pictures = preparePictures(document);
 		if (pictures) loads.push(pictures);
 	} else if (hasVisioSolids(document)) {

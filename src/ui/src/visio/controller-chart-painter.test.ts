@@ -44,6 +44,28 @@ it('a drawing without a chart opens without loading the chart painter', async ()
 	controller.destroy();
 });
 
+it('loads the 3-D painter only when needed, even if the geometry was already loaded', async () => {
+	const { loadVisioSolids } = await import('ooxml-core/visio/ui');
+	const { prepareVisioCharts } = await import('./chart-painter');
+	const { renderPage } = await import('./render-svg');
+	const model = structuredClone(demoDocument);
+	await loadVisioSolids();
+	expect(prepareVisioCharts(model)).toBeUndefined();
+	const page = model.pages[0]!;
+	page.shapes[0]!.style.bevel = { type: 5, width: 0.1, height: 0.1 };
+	const ready = prepareVisioCharts(model);
+	expect(ready).toBeDefined();
+	await ready;
+	expect(prepareVisioCharts(model)).toBeUndefined();
+	const { svg, dispose } = renderPage(model, page);
+	try {
+		expect(svg.querySelector('[data-bevel] image')).not.toBeNull();
+		expect(svg.querySelector('[data-solid-pending]')).toBeNull();
+	} finally {
+		dispose();
+	}
+});
+
 it('a drawing with a chart loads the painter before it shows, so the chart draws at once', async () => {
 	const document = await withChart();
 	const { ViewerController } = await import('./controller');

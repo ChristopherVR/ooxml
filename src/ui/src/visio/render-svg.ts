@@ -58,7 +58,8 @@ import type { ShadowContext } from './render-shadow-parts';
 import { applyFilter, renderShapeEffects } from './render-effects';
 import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
-import { converge, drawLayers, drawSolid, flatContent, rotation3dWrapper } from './render-solid';
+import { solidPainter } from './chart-painter';
+import { flatContent, rotation3dWrapper } from './render-turn';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
@@ -359,8 +360,9 @@ function drawOwn(
 			plane: flat.getAttribute('transform'),
 		});
 	}
-	const source = shape.image && picturePainter()?.unfilteredShape(shape);
-	const relief = drawSolid(source ?? shape, solid, world, group, context);
+	const source = (shape.image && picturePainter()?.unfilteredShape(shape)) ?? shape;
+	const painter = solidPainter(source, !!solid, group);
+	const relief = painter?.drawSolid(source, solid, world, context);
 	// In its light a solid has other colors.
 	const { style, geometry: sections } = relief ?? shape;
 	// A member keeps its own KeepTextFlat setting even under a group's camera. Pictures always turn.
@@ -545,7 +547,7 @@ function drawOwn(
 		}
 	}
 	let over: SVGGElement | undefined;
-	const layers = relief && drawLayers(relief, fill, stroke, context);
+	const layers = relief && painter?.drawLayers(relief, fill, stroke, context);
 	if (layers) {
 		layers.dataset.bevelType = String(style.bevel?.type ?? 0);
 		if (patternFill && !solid) clipBevel(layers, patternFill, relief?.matrix, context);
@@ -576,7 +578,12 @@ function drawOwn(
 		raster = renderImage(shape, resources, relief?.pictureLight);
 		if (raster) flat.append(raster);
 		if (relief?.pictureOverlay) {
-			const overlay = drawLayers({ layers: [relief.pictureOverlay] }, fill, stroke, context);
+			const overlay = painter?.drawLayers(
+				{ layers: [relief.pictureOverlay] },
+				fill,
+				stroke,
+				context,
+			);
 			if (overlay) flat.append(overlay);
 		}
 	}
@@ -610,7 +617,7 @@ function drawOwn(
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
 	if (solid && flat.hasChildNodes()) {
 		group.append(flat);
-		converge(shape, solid, flat, upright ? undefined : words, context);
+		painter?.converge(shape, solid, flat, upright ? undefined : words, context);
 	}
 	const back = relief?.backPicture;
 	if (over && !back?.underWalls) outer.append(over);
@@ -620,7 +627,7 @@ function drawOwn(
 			const rear = flatContent(shape, back.solid);
 			rear.append(raster);
 			outer.append(rear);
-			converge(shape, back.solid, rear, undefined, context);
+			painter?.converge(shape, back.solid, rear, undefined, context);
 		}
 	}
 	if (over && back?.underWalls) outer.append(over);

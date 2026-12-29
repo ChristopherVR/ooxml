@@ -59,28 +59,32 @@ describe('a picture with a blur, sharpening or noise reduction', () => {
 		expect(FakeWorker.all[0]!.terminated).toBe(true);
 	});
 
-	it('keeps the same flat lighting on an adjusted picture after its blur is ready for export', async () => {
-		await loadSolidPainter();
-		const model = drawing({ blur: 0.5 });
-		const shape = model.pages[0]!.shapes[0]!;
-		Object.assign(shape.style, {
-			fill: 'none',
-			linePattern: 0,
-			bevel: { type: 5, width: 0.1, height: 0.1, lighting: 7 },
-		});
-		const before = exportPageSvg(model);
-		const page = show(model);
-		await settle();
-		FakeWorker.all[0]!.answer();
-		await page.ready;
-		const after = exportPageSvg(model);
-		expect(after.svg).not.toContain('data-picture-filter=');
-		for (const result of [before, after]) {
-			expect(result.svg).toContain('visio-image-adjust');
-			expect(result.svg).not.toContain('data-bevel=');
-			expect(result.svg).toContain('without their beveled edges');
-		}
-	});
+	it.each(['image/png', 'image/jpeg'] as const)(
+		'keeps the same flat lighting on %s after its blur is ready for export',
+		async (mimeType) => {
+			await loadSolidPainter();
+			const model = drawing({ ...rasterFixture(mimeType), mimeType, blur: 0.5 });
+			const shape = model.pages[0]!.shapes[0]!;
+			Object.assign(shape.style, {
+				fill: 'none',
+				linePattern: 0,
+				bevel: { type: 5, width: 0.1, height: 0.1, lighting: 7 },
+			});
+			const before = exportPageSvg(model);
+			const page = show(model);
+			await settle();
+			FakeWorker.all[0]!.answer({ ...rasterFixture(mimeType, 200), mimeType });
+			await page.ready;
+			const after = exportPageSvg(model);
+			expect(after.svg).not.toContain('data-picture-filter=');
+			for (const result of [before, after]) {
+				expect(result.svg.includes('data-solid-pending')).toBe(false);
+				expect(result.svg).toContain('visio-image-adjust');
+				expect(result.svg).not.toContain('data-bevel=');
+				expect(result.svg).toContain('without their beveled edges');
+			}
+		},
+	);
 
 	it('works out one picture with the same cells once', async () => {
 		const page = show(drawing({ blur: 0.5 }, { blur: 0.5 }, { sharpen: 1 }));
