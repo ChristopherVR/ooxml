@@ -25,7 +25,8 @@ function labelBox(text: VisioText, flipX: boolean, flipY: boolean): VisioBox {
 	const run = text.runs[0];
 	if (!run || text.runs.length !== 1 || text.vertical || text.paragraphs?.[1]) return box;
 	const { paragraph, rtl, first, end } = paragraphFrame(text);
-	if (paragraph.bullet) return box;
+	// Check the entire run before trimming, so a trailing tab or line break cannot become a space.
+	if (paragraph.bullet || /[^\x20-\x7e]/u.test(run.text)) return box;
 	const letters = run.text.trimEnd();
 	const advance = designTextMeasurer.width(letters, run);
 	const room = end - first;

@@ -82,6 +82,19 @@ describe('turned groups', () => {
 		expect(projection.point(...middle)).toEqual({ x: middle[0], y: middle[1] });
 	});
 
+	it('keeps the text box when a tab, break or unmeasured space ends a label', async () => {
+		const file = new URL('./__fixtures__/scene-label-centre-native.vsdx', import.meta.url);
+		const { pages } = await parseVsdx(new Uint8Array(readFileSync(file)));
+		const group = pages[0]!.shapes.find((s) => s.nameU === 'RTL trailing')!;
+		const { text } = group.children[2]!;
+		const centre = () => sceneCentre(group, group.transform)!.x;
+		expect(centre()).toBeLessThan(group.width / 2);
+		for (const ending of ['\t', '\n', '\u2028', '\u00a0']) {
+			text.plainText = text.runs[0]!.text = 'ONE  ' + ending;
+			expect.soft(centre(), 'Character ' + ending.charCodeAt(0)).toBeCloseTo(group.width / 2);
+		}
+	});
+
 	it('sees a member through the camera of its group, lifted by its distance', () => {
 		const placed = placedProjection(scene, [1, 0, 0, 1, 2, 0]);
 		const direct = scene.point(2.5, 0.5);
