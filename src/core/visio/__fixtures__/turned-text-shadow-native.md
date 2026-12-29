@@ -11,10 +11,10 @@ text without a fill, the same text in a group, and in a group with a fill, then 
   no line. `flat-text-shadow-native.md` has the whole rule.
 - The shadow of a turned group turns the text even then.
 
-Pictures are treated like the text; their shadow was not measured.
+The shadow of a picture was not measured here.
 
-Visio's shadow narrows the other way with a perspective; ours has no perspective for text, as the text itself. In a group,
-Visio keeps the text flat with `KeepTextFlat`, which the renderer does not do yet.
+Visio's shadow narrows the other way with a perspective. The renderer uses one matrix for the shadow.
+The label itself can stay flat even in a turned group. See `scene-rotation-native.md`.
 
 `turned-text-shadow-native.vsdx` was made with Visio 16.0 (build 20625) and contains no third-party content.
 `turned-text-shadow-native.json` holds how wide the shadow is in Visio's PNG export, against the text without a rotation.

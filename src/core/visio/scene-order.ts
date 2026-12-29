@@ -63,24 +63,37 @@ export function sceneOrder(
 	if (!extents.some((extent) => extent.solid)) return children;
 	const eye = [scene.eye.x, scene.eye.y, scene.eye.z];
 	const pictures = extents.map(({ box }) => pictureOf(box, scene));
-	/** Whether member `i` has to be drawn after member `j`; only members that meet are related. */
-	const after = (i: number, j: number): boolean => {
+	/** Why member `i` comes after member `j`. Only members that meet are related. */
+	const after = (i: number, j: number): 'depth' | 'order' | undefined => {
 		const [p, q] = [pictures[i]!, pictures[j]!];
-		if (i === j || p[0] >= q[2] || q[0] >= p[2] || p[1] >= q[3] || q[1] >= p[3]) return false;
+		if (i === j || p[0] >= q[2] || q[0] >= p[2] || p[1] >= q[3] || q[1] >= p[3]) return;
 		const [a, b] = [extents[i]!, extents[j]!];
-		if (!a.solid && !b.solid) return i > j;
-		return covers(a.box, b.box, eye) && !covers(b.box, a.box, eye);
+		if (a.solid || b.solid) {
+			const above = covers(a.box, b.box, eye);
+			const below = covers(b.box, a.box, eye);
+			if (above !== below) return above ? 'depth' : undefined;
+		}
+		// A tie still needs an edge. Otherwise a third member can delay a board until after
+		// the shapes on its face, hiding them even though the fronts are in the same plane.
+		return i > j ? 'order' : undefined;
 	};
 	const over = extents.map((_, i) => extents.map((_other, j) => after(i, j)));
 	const waiting = over.map((row) => row.filter(Boolean).length);
+	const depth = over.map((row) => row.filter((reason) => reason === 'depth').length);
 	const left = new Set(children.keys());
 	const result: VisioShape[] = [];
 	while (left.size) {
-		// Shapes that cover each other in a circle fall back to the drawing order.
-		const next = [...left].find((i) => !waiting[i]) ?? [...left][0]!;
+		// In a cycle give depth precedence over drawing order. If depth itself cycles, use the first.
+		const remaining = [...left];
+		const next =
+			remaining.find((i) => !waiting[i]) ?? remaining.find((i) => !depth[i]) ?? remaining[0]!;
 		left.delete(next);
 		result.push(children[next]!);
-		for (const i of left) if (over[i]![next]) waiting[i]!--;
+		for (const i of left) {
+			const reason = over[i]![next];
+			if (reason) waiting[i]!--;
+			if (reason === 'depth') depth[i]!--;
+		}
 	}
 	return result;
 }

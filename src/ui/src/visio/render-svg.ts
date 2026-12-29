@@ -341,21 +341,22 @@ function drawOwn(
 	// A 3-D rotation turns the shape's own drawing (and its text, unless kept flat) as one unit.
 	const solid = solidRender(shape, world, scene);
 	const turned = rotation3dWrapper(shape, solid, world);
+	const group = turned ?? outer;
+	const flat = solid ? flatContent(shape, solid) : group;
 	if (turned) {
 		outer.append(turned);
 		Object.assign(context.drawn.get(shape)!, {
 			turned,
 			bounds: solid?.bounds,
-			plane: (solid ? flatContent(shape, solid) : turned).getAttribute('transform'),
+			plane: flat.getAttribute('transform'),
 		});
 	}
-	const group = turned ?? outer;
 	const relief = drawSolid(shape, solid, world, group, context);
 	// In its light a solid has other colors.
 	const { style, geometry: sections } = relief ?? shape;
-	// With projected outlines, text and pictures sit in a parallel-projected container.
-	const upright = !solid?.member && shape.style.rotation3d?.keepTextFlat;
-	const flat = solid && !upright ? flatContent(shape, solid) : group;
+	// A member keeps its own KeepTextFlat setting even under a group's camera. Pictures always turn.
+	const upright = shape.style.rotation3d?.keepTextFlat;
+	const textParent = upright ? outer : flat;
 	const lineStyle = context.static ? visioSvgStrokeStyle(style) : style;
 	// A paint-free text box needs its text bounds as a pointer target, including gaps between glyphs.
 	if (
@@ -376,7 +377,7 @@ function drawOwn(
 		hit.setAttribute('fill', 'transparent');
 		takePointer(hit, 'all');
 		hit.setAttribute('vector-effect', 'non-scaling-stroke');
-		flat.append(hit);
+		textParent.append(hit);
 	}
 	// The shadow goes right after this, beneath all the shape draws.
 	const last = group.lastElementChild;
@@ -553,7 +554,7 @@ function drawOwn(
 	let words: SVGGElement | undefined;
 	if (!shape.text.hidden && shape.text.plainText) {
 		drawing.text = words = renderText(shape.text, warnings, context.textBudget, flip);
-		(upright ? outer : flat).append(words);
+		textParent.append(words);
 	}
 	if (
 		shape.kind === 'foreign' &&
@@ -563,7 +564,7 @@ function drawOwn(
 		!shape.oleObject
 	)
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
-	if (solid && flat !== group) {
+	if (solid && flat.hasChildNodes()) {
 		group.append(flat);
 		converge(shape, solid, flat, upright ? undefined : words, context);
 	}

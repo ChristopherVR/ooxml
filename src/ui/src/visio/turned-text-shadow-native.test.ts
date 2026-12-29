@@ -19,6 +19,23 @@ const read = (name: string) =>
 const model = await read('turned');
 const flatModel = await read('flat');
 
+it('keeps both the flat words and their pointer target out of the turned group plane', () => {
+	const page = flatModel.pages[0]!;
+	const group = page.shapes.find(({ nameU }) => nameU === 'turned group, neither, beside fill')!;
+	const label = group.children.find((shape) => shape.text.plainText)!;
+	const { svg, dispose } = renderPage(flatModel, page);
+	try {
+		const box = svg.querySelector(`[data-shape-id="${label.id}"]`)!;
+		for (const selector of ['[data-text-hit]', 'text']) {
+			const part = box.querySelector(selector)!;
+			expect(part).not.toBeNull();
+			expect(part.closest('[data-rotation3d]')).toBeNull();
+		}
+	} finally {
+		dispose();
+	}
+});
+
 function toPage(node: Element): VisioMatrix {
 	const own = readVisioTransform(node.getAttribute('transform'));
 	const outer = node.parentElement;

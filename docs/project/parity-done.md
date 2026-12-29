@@ -5803,6 +5803,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P2** A member of a group turned in 3-D can keep its text flat. The label and its pointer
+      target keep their places and the group's shadow still turns. Pictures turn even with flat
+      captions, and angles past 180 degrees on all three axes keep their direction. Checked against
+      Visio 16 (`scene-rotation-native.md`, `e2e/visio/scene-rotation-native.spec.ts`,
+      `scene-3d.test.ts`, `turned-text-shadow-native.test.ts`).
+
 - [x] **P2** The line, fill or text style of a Visio instance goes before the cells of its master, as in
       Visio 16, for all 244 cells a style can hold (`style-inheritance.ts`,
       `instance-style-native.test.ts`), the `DisplayMode` of a group included. Formatting, locks, line

@@ -2271,8 +2271,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
       (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). The
       inner shadow of a theme (`innerShdw`) is not read. A PDF made where there is no canvas leaves out
-      inner shadows and the shadows of pictures. In a group turned in 3-D, a text with `KeepTextFlat` is
-      turned with the group, though Visio keeps it flat; its shadow is right.
+      inner shadows and the shadows of pictures. The shadow of text in perspective uses one matrix,
+      so it can narrow differently from the one in Visio.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
       behaviour). A line gradient with a direction is recorded from cells of the shape

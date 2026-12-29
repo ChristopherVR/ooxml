@@ -3152,6 +3152,20 @@ drawing that has such a shape.
   9 to 11 (`solid-sides-native.*`, recorded by `record-visio-solid-sides.ps1`) it is 4, and 9 in the worst. What still differs is in the
   [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
+## Turns past 180 degrees and flat labels, measured on Visio 16, 2026-12-29
+
+Visio can save 305 degrees on any of the three rotation axes. That puts the shape at -55 degrees.
+The renderer keeps the angle within a full turn. The field of view is separate and the projection
+still limits it to 120 degrees.
+
+In a group turned in 3-D the members share the group's camera. A member with its own 3-D settings
+can keep its label flat with `KeepTextFlat`. Its label and the area you can click stay in place,
+even when the group's shadow turns. The setting on the group does not pass to the members.
+Pictures turn with the shape even when their captions stay flat. The page and SVG export are
+checked against Visio's PNG export in `e2e/visio/scene-rotation-native.spec.ts`. Where the depth
+of overlapping members leaves their order undecided, their drawing order keeps marks in front
+of the surface they sit on (`scene-3d.test.ts`).
+
 ## What custom patterns can hold, measured on Visio 16, 2026-12-29
 
 Measured on Visio 16 PNG exports of a generated drawing (`__fixtures__/pattern-parts-native.*`, recorded by

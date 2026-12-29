@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shapeBevel, shapeRotation3d } from './bevel-3d';
 import type { VisioShape } from './model';
-import { placedProjection } from './scene-3d';
+import { parseVsdx } from './parser';
+import { childScene, placedProjection } from './scene-3d';
 import { sceneOrder } from './scene-order';
 import { createProjection, extrudePaths } from './solid-3d';
 
@@ -22,6 +24,22 @@ const member = (id: string, x: number, style: object, children: VisioShape[] = [
 const lifted = (distance: number) => ({ rotation3d: { ...turn, distance } });
 
 describe('3-D cells', () => {
+	it('wraps turns past 180 degrees on each axis without wrapping the field of view', () => {
+		const rotation = shapeRotation3d(
+			cells({
+				RotationXAngle: String(degrees(305)),
+				RotationYAngle: String(degrees(-305)),
+				RotationZAngle: String(degrees(415)),
+				Perspective: String(degrees(415)),
+			}),
+		)!;
+		expect(rotation.x).toBeCloseTo(degrees(305));
+		expect(rotation.y).toBeCloseTo(degrees(-305));
+		expect(rotation.z).toBeCloseTo(degrees(55));
+		expect(rotation.perspective).toBe(Math.PI);
+		expect(shapeRotation3d(cells({ RotationYAngle: String(2 * Math.PI) }))).toBeUndefined();
+	});
+
 	it('turns the light only when a lighting type is chosen', () => {
 		const bevel = (lighting: string) =>
 			shapeBevel(
@@ -91,6 +109,32 @@ describe('turned groups', () => {
 		const unseen = { ...member('unseen', 0, {}), geometry: [] };
 		const plain = [flat('raised', 0.6), flat('later', 0), unseen];
 		expect(sceneOrder(plain, scene, 1)).toBe(plain);
+	});
+	it('keeps all five bars over each board as in the Visio 16 export', async () => {
+		const file = new URL('./__fixtures__/scene-rotation-native.vsdx', import.meta.url);
+		const { pages } = await parseVsdx(new Uint8Array(readFileSync(file)));
+		const groups = pages[1]!.shapes.filter((shape) => shape.kind === 'group');
+		expect(groups).toHaveLength(3);
+		for (const group of groups) {
+			const { projection, unit } = childScene(group, group.transform, undefined)!;
+			const order = sceneOrder(group.children, projection, unit);
+			const board = order.find((shape) => shape.style.extrusion)!;
+			expect(board).toBeDefined();
+			const bars = order.filter((shape) => shape.style.fill === '#ffffff');
+			expect(bars).toHaveLength(5);
+			for (const bar of bars) expect(order.indexOf(bar)).toBeGreaterThan(order.indexOf(board));
+		}
+	});
+	it('puts the nearer block in front when a third shape ties with both fronts', () => {
+		const view = createProjection({ ...turn, x: degrees(45) }, { x: 1, y: 1 }, 1);
+		const style = { extrusion: { depth: 1, color: '#808080' } };
+		const left = member('left', 0, style);
+		const right = member('right', 1.1, style);
+		const bridge = { ...member('bridge', 0.9, { bevel: undefined }), width: 0.3 };
+		for (const hidden of [false, true]) {
+			const order = sceneOrder([right, { ...bridge, hidden }, left], view, 1);
+			expect(order.indexOf(left)).toBeLessThan(order.indexOf(right));
+		}
 	});
 	it('counts the distance and depth of nested groups and bounds the work', () => {
 		const inner = member('inner', 0, lifted(1));
