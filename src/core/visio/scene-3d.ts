@@ -14,7 +14,7 @@
  * shape or group stay where they are on the page, while those of a flat shape go with it.
  */
 import type { VisioMatrix, VisioShape } from './model';
-import { isLitSolid, visioRotation3dMatrix } from './bevel-3d';
+import { hasBevelSize, isLitSolid, visioRotation3dMatrix } from './bevel-3d';
 import { createProjection, type Point2, type Projection } from './solid-3d';
 
 /** Where a matrix puts a point. */
@@ -70,6 +70,8 @@ export interface SolidRender {
 	unit: number;
 	/** Where the projected shape, its extrusion and its contour can reach, in local units. */
 	bounds: { x: number; y: number; width: number; height: number };
+	/** How far its back is behind its plane, in local units: 0 for a shape without a bevel or depth. */
+	behind: number;
 	/** Drawn as the member of a turned group, whose rotation replaces the shape's own. */
 	member: boolean;
 }
@@ -155,7 +157,7 @@ export function solidRender(
 	world: VisioMatrix,
 	scene?: Scene,
 ): SolidRender | undefined {
-	const { rotation3d: rotation, extrusion } = shape.style;
+	const { rotation3d: rotation, extrusion, bevel } = shape.style;
 	const turned = isTurned(shape);
 	if (
 		!scene &&
@@ -168,11 +170,10 @@ export function solidRender(
 	const projection = scene
 		? placedProjection(scene.projection, shape.transform, liftOf(shape, unit))
 		: ownProjection(shape, unit, world);
-	const depth = (extrusion?.depth ?? 0) / unit;
-	const height = (shape.style.bevel?.height ?? 0) / unit;
+	const behind = ((hasBevelSize(bevel) ? bevel.height : 0) + (extrusion?.depth ?? 0)) / unit;
 	const margin = ((shape.style.contour?.size ?? 0) + shape.style.lineWidth) / unit;
 	const corners: Point2[] = [];
-	for (const z of depth + height > 0 ? [0, -height - depth] : [0])
+	for (const z of behind > 0 ? [0, -behind] : [0])
 		for (const x of [0, shape.width])
 			for (const y of [0, shape.height]) corners.push(projection.point(x, y, z));
 	const xs = corners.map((p) => p.x);
@@ -182,6 +183,7 @@ export function solidRender(
 		projection,
 		lamps: scene ? joinLamps(scene.lamps, lampsOf(shape.transform)) : lampsOf(world),
 		unit,
+		behind,
 		member: !!scene,
 		bounds: { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y },
 	};

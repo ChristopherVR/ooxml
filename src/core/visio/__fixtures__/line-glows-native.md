@@ -7,7 +7,8 @@ What Visio 16.0 (build 20625) paints around lines with every cap, dashes and arr
   move-to row.
 - Soft edges shrink and blur the dashes one by one, and the arrowheads with them.
 - The glow of a shape turned in 3-D lies in the plane of the shape: it is as narrow as its side is foreshortened, and with a
-  perspective it is wider where the shape is nearer.
+  perspective it is wider where the shape is nearer. That of a shape with a bevel or a depth lies in the plane of its
+  back (`solid-sides-native.md`).
 - How wide it is depends on more than that. In probes of 8, 18 and 36 pt at 0 to 75 degrees the glow reached either 0.50
   of its size with a softness of 0.22, or 0.34 with one of 0.17. An 8 pt glow changed from one to the other between 45 and 50
   degrees, one of 18 pt between 55 and 60, and one of 36 pt between 15 and 30. No rule was found for that, so the widths of a

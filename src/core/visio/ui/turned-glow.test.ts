@@ -7,9 +7,9 @@ import { visioPathBox } from './path-box';
 import { glowPlane } from './turned-glow';
 
 const size = { width: 2, height: 1 };
-const solid = (turn: Partial<Turn3d>): SolidRender => {
+const solid = (turn: Partial<Turn3d>, behind = 0): SolidRender => {
 	const full = { x: 0, y: 0, z: 0, perspective: 0, ...turn };
-	return { projection: createProjection(full, { x: 1, y: 0.5 }), unit: 1 } as SolidRender;
+	return { projection: createProjection(full, { x: 1, y: 0.5 }), unit: 1, behind } as SolidRender;
 };
 /** A path of a glow as the page has it. */
 const outline = (d: string, more: Record<string, string | number> = {}) => {
@@ -37,6 +37,25 @@ describe('the plane of a glow in 3-D', () => {
 		const plane = glowPlane(size, turned, [outline(path)], new Map())!;
 		const back = numbers(plane.paths[0]!.getAttribute('d')!);
 		[0, 0, 2, 0, 1.7, 0.9, -0.4, 1.3].forEach((value, i) => expect(back[i]).toBeCloseTo(value, 4));
+	});
+	it('is that of the back for a shape with a bevel or a depth', () => {
+		for (const perspective of [0, 0.8]) {
+			const deep = solid({ x: degrees(-30), y: degrees(20), perspective }, 0.4);
+			const { matrix, turn } = glowPlane(size, deep, [], new Map())!;
+			const area = outline('M 0 0 L 2 0 L 2 1 L 0 1 Z', { fill: '#f00', stroke: 'none' });
+			const drawn = numbers(turn([area], free())[0]!.getAttribute('d')!);
+			const [a, b, c, d, e, f] = matrix;
+			[
+				[0, 0],
+				[2, 0],
+				[2, 1],
+			].forEach(([x, y], i) => {
+				const back = deep.projection.point(x!, y!, -0.4);
+				const [px, py] = [drawn[2 * i]!, drawn[2 * i + 1]!];
+				expect(a * px + c * py + e).toBeCloseTo(back.x, 2);
+				expect(b * px + d * py + f).toBeCloseTo(back.y, 2);
+			});
+		}
 	});
 	it('leaves a glow without a perspective to its matrix', () => {
 		const plane = glowPlane(size, solid({ x: degrees(60) }), [], new Map())!;

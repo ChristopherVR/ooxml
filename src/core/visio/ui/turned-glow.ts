@@ -1,14 +1,17 @@
 import { invertAffine } from '../../geometry/affine-point';
 import { strokeOutline } from '../../geometry/stroke-outline';
 import type { VisioMatrix } from '../model';
-import { planeMatrix, type SolidRender } from '../scene-3d';
+import { placedProjection, planeMatrix, type SolidRender } from '../scene-3d';
 import { flattenPath, projectPathData, type Projection } from '../solid-3d';
 import { MAX_CUTS } from './effect-budget';
 import { dashesOf } from './glow-ends';
 import { moveVisioPath, type VisioBox } from './path-box';
 import { readVisioTransform } from './shape-box';
 
-/** The plane of a shape turned in 3-D, in which Visio 16 widens and blurs its glow. */
+/**
+ * The plane in which Visio 16 widens and blurs the glow of a shape turned in 3-D: that of the shape, and
+ * for one with a bevel or a depth the plane of its back.
+ */
 export interface GlowPlane<Arrows> {
 	/** From the plane to where the shape is drawn; with a perspective, as near its centre. */
 	matrix: VisioMatrix;
@@ -65,13 +68,14 @@ export function glowPlane<Arrows>(
 	paths: readonly SVGPathElement[],
 	arrows: ReadonlyMap<SVGPathElement, Arrows>,
 ): GlowPlane<Arrows> | undefined {
-	const { projection } = solid;
-	const matrix = planeMatrix(size, solid);
+	const { projection, behind } = solid;
+	const rear = behind ? placedProjection(projection, [1, 0, 0, 1, 0, 0], -behind) : projection;
+	const matrix = planeMatrix(size, { projection: rear });
 	const back = invertAffine(matrix);
 	if (!back) return undefined;
 	const [width, height] = [Math.abs(size.width) || 1, Math.abs(size.height) || 1];
-	const at = (x: number, y: number): Point => {
-		const point = projection.point(x, y);
+	const at = (x: number, y: number, own = projection): Point => {
+		const point = own.point(x, y);
 		return [point.x, point.y];
 	};
 	const corners = [at(0, 0), at(width, 0), at(width, height), at(0, height)] as const;
@@ -87,7 +91,7 @@ export function glowPlane<Arrows>(
 	if (!(miss < 1e-3 * Math.max(width, height))) return undefined;
 	/** Where a point of the plane has to be for `matrix` to show it where it is seen. */
 	const seen = (x: number, y: number) => {
-		const [px, py] = at(x, y);
+		const [px, py] = at(x, y, rear);
 		return { x: back[0] * px + back[2] * py + back[4], y: back[1] * px + back[3] * py + back[5] };
 	};
 	const moved = (path: string, point: Projection['point']) =>
