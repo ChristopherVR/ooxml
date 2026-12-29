@@ -1986,9 +1986,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       speaker; slides that Keep Slides Updated adds are not compared with what is said; phones have
       no command for it. It was tried with generated sound, not with a real microphone or a
       browser's own language pack.
-- [ ] **P3** Slide show: Svelte starts no show where full screen is refused; React's building blocks
-      do not ask about ink when a show ends; the ink question does not take the focus in Svelte, and
-      Tab leaves it in Vanilla.
+- [ ] **P3** Slide show: React's building blocks draw no ink in a show (they render no presentation
+      overlays), so a host that composes them has no pen and no question about ink at the end.
 - [ ] **P3** Designer: no icons, stock pictures or layout switching; no ideas for several selected
       slides, for slides with drawn shapes or while someone else is on the slide; it does not open
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of

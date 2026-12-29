@@ -1,3 +1,5 @@
+import { activateModalFocus } from 'ooxml-ui/pptx';
+
 import type { Translator } from '../i18n';
 import { appendDialogFooter } from '../ui/dialog-footer';
 import { mountPortal } from '../ui/portal';
@@ -28,17 +30,12 @@ export function promptKeepAnnotations(
 		});
 		const footer = doc.createElement('footer');
 		footer.className = 'pptxv-parity-footer';
+		let releaseFocus: (() => void) | undefined;
 		const finish = (choice: KeepAnnotationsChoice): void => {
-			doc.removeEventListener('keydown', onKeyDown);
+			releaseFocus?.();
 			backdrop.remove();
 			resolve(choice);
 		};
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') {
-				finish('discard');
-			}
-		};
-		doc.addEventListener('keydown', onKeyDown);
 		const actions = appendDialogFooter(
 			doc,
 			footer,
@@ -51,6 +48,7 @@ export function promptKeepAnnotations(
 		dialog.append(title, body, footer);
 		backdrop.append(dialog);
 		mountPortal(doc, t, backdrop);
+		releaseFocus = activateModalFocus(dialog, { onEscape: () => finish('discard') });
 		queueMicrotask(() => actions.focusAction('keep'));
 	});
 }

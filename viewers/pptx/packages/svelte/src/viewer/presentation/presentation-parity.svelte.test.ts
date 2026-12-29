@@ -76,12 +76,7 @@ describe('presentation parity state', () => {
 			expect(rehearse.summaryOpen).toBe(true);
 			expect(rehearse.times).toEqual(new Map([[0, 4300]]));
 			rehearse.discard();
-			// The next show is an ordinary one, also when the browser refused the one asked for.
-			rehearse.showChanged(true, 0);
-			expect(rehearse.active).toBe(false);
-			rehearse.showChanged(false, 0);
-			rehearse.request();
-			rehearse.showRefused();
+			// The next show is an ordinary one.
 			rehearse.showChanged(true, 0);
 			expect(rehearse.active).toBe(false);
 		} finally {

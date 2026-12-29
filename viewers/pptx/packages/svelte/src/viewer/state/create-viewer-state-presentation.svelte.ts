@@ -196,7 +196,6 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		isPresentModeEnabled: deps.isPresentModeEnabled,
 		presentation,
 		isPresenterView: deps.isPresenterView,
-		onShowRefused: () => parityUi.rehearse.showRefused(),
 		onEndShow: () =>
 			deps.isPresenterView() ? deps.endPresenterShow() : handlers.onFullscreenToggle(),
 		// F5 / the ribbon's "From Beginning": same two calls `ViewerChrome`'s

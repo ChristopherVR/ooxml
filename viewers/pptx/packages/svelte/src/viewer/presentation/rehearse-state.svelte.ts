@@ -53,10 +53,6 @@ export class RehearseState {
 		}
 		this.#isRequested = false;
 	}
-	/** The browser did not start the show. */
-	showRefused(): void {
-		this.#isRequested = false;
-	}
 	start(index: number): void {
 		this.controller.start(index);
 	}

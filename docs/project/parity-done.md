@@ -4365,6 +4365,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P3** A PowerPoint slide show starts in Svelte where the browser refuses full screen (it runs
+      in the window, as in the other bindings), and the question about ink at the end of a show takes
+      the focus and keeps Tab inside it in Svelte and Vanilla (`e2e/pptx/show-ink-question.spec.ts`,
+      all five bindings).
 - [x] **P3** A whole PowerPoint paragraph dragged to another place in the box being edited keeps the
       list editor working, in all five bindings and in a shared deck: the block Chromium adds
       without the editor's token takes the format of the paragraph before it, so paragraph formats

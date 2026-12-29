@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PenTool from '@lucide/svelte/icons/pen-tool';
+	import { activateModalFocus } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import DialogFooter from './DialogFooter.svelte';
@@ -12,11 +13,23 @@
 	}: { annotationCount: number; slideCount: number; onkeep: () => void; ondiscard: () => void } =
 		$props();
 	const t = useTranslator();
+
+	// Escape does nothing here: the same key ended the show, and held down it would discard the ink.
+	function modalFocus(node: HTMLElement): { destroy(): void } {
+		const release = activateModalFocus(node, { initialFocus: node, onEscape: () => undefined });
+		return { destroy: release };
+	}
 </script>
 
 <div class="backdrop">
 	<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-	<section role="alertdialog" tabindex="-1" aria-modal="true" aria-labelledby="keep-title">
+	<section
+		use:modalFocus
+		role="alertdialog"
+		tabindex="-1"
+		aria-modal="true"
+		aria-labelledby="keep-title"
+	>
 		<header>
 			<b><PenTool size={20} aria-hidden="true" /></b>
 			<div>

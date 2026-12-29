@@ -32,7 +32,6 @@ export interface ViewportHandlersDeps {
 	/** End the running show (Esc / `-`). */
 	onEndShow?(): void;
 	/** The full screen that a show needs did not come up. */
-	onShowRefused?(): void;
 	/** Select a pointer tool (Ctrl+L / Ctrl+P / Ctrl+A / Ctrl+E). */
 	setPointerTool?(tool: PresentationPointerTool): void;
 	/** Erase the show's ink annotations (E). */
@@ -159,6 +158,8 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 	// Partial wheel charge, so one trackpad flick is one slide step.
 	const wheelBuffer = createWheelStepBuffer();
 	const isShowRunning = () => deps.viewer.isFullscreen || deps.isPresenterView?.() === true;
+	// A show in the window, because full screen was refused: the browser has none to leave.
+	let windowedShow = false;
 	return {
 		onWheel(event: WheelEvent): void {
 			// Only a running show navigates on the wheel; the editor lets the
@@ -185,6 +186,11 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			if (deps.viewer.isFullscreen && !mayLeaveSlideShow()) {
 				return;
 			}
+			if (windowedShow && deps.viewer.isFullscreen) {
+				windowedShow = false;
+				deps.viewer.isFullscreen = false;
+				return;
+			}
 			// Escape pressed twice: the page has left full screen and is about to be told. Toggling
 			// again would start the show anew.
 			if (deps.viewer.isFullscreen && !isFullscreenActive()) {
@@ -196,7 +202,9 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			// raw active slide (wave-4 B1). "From Beginning" instead calls
 			// `presentation.firstSlide()` before reaching this toggle, so the active
 			// slide is already the show's first slide and this is a no-op there.
-			if (!deps.viewer.isFullscreen) {
+			const entering = !deps.viewer.isFullscreen;
+			if (entering) {
+				windowedShow = false;
 				const entry = deps.presentation.entryIndex(deps.viewer.current);
 				if (entry !== deps.viewer.current) {
 					deps.viewer.goTo(entry);
@@ -205,8 +213,10 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			const root = deps.getRootEl();
 			if (root) {
 				void toggleFullscreen(root).then(() => {
-					if (!isFullscreenActive()) {
-						deps.onShowRefused?.();
+					if (entering && !isFullscreenActive()) {
+						windowedShow = true;
+						deps.viewer.isFullscreen = true;
+						root.focus();
 					}
 					return undefined;
 				});
