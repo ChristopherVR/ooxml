@@ -387,6 +387,15 @@ function resolveSchemeColorXml(
 		: undefined;
 }
 
+/** A transparency stays with its colour when the theme changes what that colour is. */
+function followColor(
+	alpha: PptxTableCellStyle['backgroundAlpha'],
+	from: string | undefined,
+	to: string | undefined,
+): PptxTableCellStyle['backgroundAlpha'] {
+	return alpha && to && alpha.of === from ? { of: to, opacity: alpha.opacity } : alpha;
+}
+
 /**
  * Re-resolve colours in a single table cell style.
  */
@@ -406,6 +415,11 @@ function remapCellStyleColors(
 		remap,
 		newColorMap,
 	);
+	patched.backgroundAlpha = followColor(
+		patched.backgroundAlpha,
+		style.backgroundColor,
+		patched.backgroundColor,
+	);
 	patched.borderColor = remapColor(patched.borderColor, remap);
 	patched.borderTopColor = remapColor(patched.borderTopColor, remap);
 	patched.borderBottomColor = remapColor(patched.borderBottomColor, remap);
@@ -413,6 +427,16 @@ function remapCellStyleColors(
 	patched.borderRightColor = remapColor(patched.borderRightColor, remap);
 	patched.patternFillForeground = remapColor(patched.patternFillForeground, remap);
 	patched.patternFillBackground = remapColor(patched.patternFillBackground, remap);
+	patched.patternFillForegroundAlpha = followColor(
+		patched.patternFillForegroundAlpha,
+		style.patternFillForeground,
+		patched.patternFillForeground,
+	);
+	patched.patternFillBackgroundAlpha = followColor(
+		patched.patternFillBackgroundAlpha,
+		style.patternFillBackground,
+		patched.patternFillBackground,
+	);
 	patched.gradientFillStops = patched.gradientFillStops?.map((stop) => ({
 		...stop,
 		color:

@@ -51,6 +51,10 @@ const LINE_KEYS: ReadonlyArray<readonly [string, ReadonlyArray<keyof PptxTableCe
 const FILL_FIELDS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'fillMode',
 	'backgroundColor',
+	'backgroundAlpha',
+	'patternFillForegroundAlpha',
+	'patternFillBackgroundAlpha',
+	'backgroundImageFillOpacity',
 	'gradientFillStops',
 	'patternFillPreset',
 	'backgroundImageFillPath',

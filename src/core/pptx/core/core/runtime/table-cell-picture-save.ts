@@ -7,7 +7,7 @@
  * @module table-cell-picture-save
  */
 import type { ParsedTableStyleImage, PptxTableCellStyle, XmlObject } from '../../types';
-import { ensureXmlChildOrCreate } from '../../utils/xml-access';
+import { ensureXmlChildOrCreate, xmlChild } from '../../utils/xml-access';
 import type { PictureFillSaveContext } from './save-picture-fill';
 import { writeNewShapePictureFill } from './save-picture-fill';
 
@@ -24,7 +24,8 @@ export function cellPictureWriter(ctx: PictureFillSaveContext): CellPictureWrite
 		target: XmlObject,
 		data: string,
 		tile?: PptxTableCellStyle['backgroundImageFillTile'],
-	) =>
+		opacity?: number,
+	) => {
 		writeNewShapePictureFill(
 			target,
 			{
@@ -34,6 +35,11 @@ export function cellPictureWriter(ctx: PictureFillSaveContext): CellPictureWrite
 			},
 			ctx,
 		);
+		const blip = xmlChild(xmlChild(target, 'a:blipFill'), 'a:blip');
+		if (blip && opacity !== undefined) {
+			blip['a:alphaModFix'] = { '@_amt': String(Math.round(opacity * 100_000)) };
+		}
+	};
 	const writer = (xmlCell: XmlObject, style: PptxTableCellStyle | undefined) => {
 		if (style?.fillMode !== 'image') return;
 		if (style.backgroundImageFillPath || !style.backgroundImageFillData) return;
@@ -41,6 +47,7 @@ export function cellPictureWriter(ctx: PictureFillSaveContext): CellPictureWrite
 			ensureXmlChildOrCreate(xmlCell, 'a:tcPr'),
 			style.backgroundImageFillData,
 			style.backgroundImageFillTile,
+			style.backgroundImageFillOpacity,
 		);
 	};
 	return Object.assign(writer, {

@@ -8,6 +8,7 @@
  * @module converter/SvgExporter
  */
 
+import { cellColorWithAlpha } from '../core/utils/table-cell-opacity';
 import type {
 	ChartPptxElement,
 	PptxElement,
@@ -1649,12 +1650,15 @@ function cellFill(style: PptxTableCellStyle | undefined, ctx: RenderContext): st
 		const pattern = registerPattern(
 			ctx,
 			patternFillPreset,
-			patternFillForeground,
-			patternFillBackground,
+			patternFillForeground &&
+				cellColorWithAlpha(patternFillForeground, style.patternFillForegroundAlpha),
+			patternFillBackground &&
+				cellColorWithAlpha(patternFillBackground, style.patternFillBackgroundAlpha),
 		);
 		if (pattern) return pattern;
 	}
-	return style?.fillMode === 'none' ? 'none' : (style?.backgroundColor ?? 'none');
+	if (style?.fillMode === 'none' || !style?.backgroundColor) return 'none';
+	return cellColorWithAlpha(style.backgroundColor, style.backgroundAlpha);
 }
 
 /** The layer under every cell (`tableFill`, already resolved to explicit colours). */
@@ -1830,6 +1834,7 @@ function renderTable(
 				style: {
 					fillMode: 'image',
 					fillImageUrl: cell.style.backgroundImageFillData,
+					fillOpacity: cell.style.backgroundImageFillOpacity,
 					...(cell.style.backgroundImageFillTile && {
 						fillImageMode: 'tile',
 						fillImageLayout: cell.style.backgroundImageFillTile,

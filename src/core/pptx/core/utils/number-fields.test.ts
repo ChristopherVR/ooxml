@@ -192,6 +192,7 @@ const CELL: Numbers<PptxTableCellStyle> = {
 	textGlowRadius: true,
 	textGlowOpacity: true,
 	gradientFillAngle: true,
+	backgroundImageFillOpacity: true,
 };
 
 const MOTION: Numbers<PptxNativeAnimation> = {

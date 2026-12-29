@@ -15,6 +15,15 @@ import type { ParsedTableStyleEffect } from './table-style-edit';
 import type { TextSegment, TextStyle } from './text';
 
 /**
+ * The transparency of one fill colour. It applies only while the colour is still {@link of}, so
+ * picking another colour anywhere leaves the new one opaque, as PowerPoint does.
+ */
+export interface PptxTableCellAlpha {
+	of: string;
+	opacity: number;
+}
+
+/**
  * Per-cell visual style for a table cell.
  *
  * All fields are optional - unset values inherit from the table style.
@@ -59,6 +68,13 @@ export interface PptxTableCellStyle {
 	 */
 	colorRef?: PptxThemeColorRef | undefined;
 	backgroundColor?: string | undefined;
+	/** The `a:alpha` of {@link backgroundColor}. */
+	backgroundAlpha?: PptxTableCellAlpha | undefined;
+	/** The `a:alpha` of the pattern's colours. */
+	patternFillForegroundAlpha?: PptxTableCellAlpha | undefined;
+	patternFillBackgroundAlpha?: PptxTableCellAlpha | undefined;
+	/** The `a:alphaModFix` of a picture fill, 0 to 1. */
+	backgroundImageFillOpacity?: number | undefined;
 	/**
 	 * Raw XML colour-choice node preserved from cell `a:tcPr/a:solidFill` for
 	 * round-trip serialisation. Re-emitted verbatim when the resolved

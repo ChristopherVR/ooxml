@@ -23,6 +23,7 @@ export interface PptxTableDataParserContext {
 	emuPerPx: number;
 	ensureArray: (value: unknown) => unknown[];
 	parseColor: (colorNode: XmlObject | undefined, placeholderColor?: string) => string | undefined;
+	extractColorOpacity?: (colorNode: XmlObject | undefined) => number | undefined;
 	extractGradientFillCss?: (gradFill: XmlObject) => string | undefined;
 	extractGradientStops?: (
 		gradFill: XmlObject,

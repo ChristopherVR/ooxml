@@ -22,6 +22,7 @@ export type { AdoptedElements } from './core/carried/adopt';
 export type { HostTableStyles } from './core/carried/table-styles';
 export type { LeftOutReason } from './core/carried/detach';
 export * from './core/utils/picture-edits';
+export * from './core/utils/table-cell-opacity';
 export * from './core/utils/picture-raster-header';
 export * from '../drawingml/picture-natural-size';
 export * from '../drawingml/picture-density';

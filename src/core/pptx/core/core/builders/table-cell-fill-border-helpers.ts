@@ -9,6 +9,7 @@ export interface TableCellFillBorderContext {
 	emuPerPx: number;
 	ensureArray: (value: unknown) => unknown[];
 	parseColor: (colorNode: XmlObject | undefined, placeholderColor?: string) => string | undefined;
+	extractColorOpacity?: (colorNode: XmlObject | undefined) => number | undefined;
 	extractGradientFillCss?: (gradFill: XmlObject) => string | undefined;
 	extractGradientStops?: (
 		gradFill: XmlObject,
@@ -38,6 +39,15 @@ export interface TableCellFillBorderContext {
 	) => string | undefined;
 }
 
+function colorAlpha(
+	context: TableCellFillBorderContext,
+	node: XmlObject | undefined,
+	color: string | undefined,
+): PptxTableCellStyle['backgroundAlpha'] {
+	const opacity = context.extractColorOpacity?.(node);
+	return color && opacity !== undefined && opacity < 1 ? { of: color, opacity } : undefined;
+}
+
 /** Apply fill styles (solid, gradient, pattern) to a table cell style. */
 export function applyCellFillStyle(
 	cellProperties: XmlObject | undefined,
@@ -57,6 +67,13 @@ export function applyCellFillStyle(
 			if (imagePath) {
 				style.fillMode = 'image';
 				style.backgroundImageFillPath = imagePath;
+				const amount = Number.parseInt(
+					String((blip?.['a:alphaModFix'] as XmlObject | undefined)?.['@_amt'] ?? ''),
+					10,
+				);
+				if (amount >= 0 && amount < 100_000) {
+					style.backgroundImageFillOpacity = amount / 100_000;
+				}
 				const tile = readPictureTile(blipFill, context.emuPerPx);
 				if (Object.keys(tile).length > 0) {
 					style.backgroundImageFillTile = tile;
@@ -72,6 +89,10 @@ export function applyCellFillStyle(
 		if (fillColor) {
 			style.fillMode = 'solid';
 			style.backgroundColor = fillColor;
+			const alpha = colorAlpha(context, solidFillNode, fillColor);
+			if (alpha) {
+				style.backgroundAlpha = alpha;
+			}
 			const bgColorXml = extractColorChoiceXml(solidFillNode);
 			if (bgColorXml) {
 				style.backgroundColorXml = bgColorXml;
@@ -140,6 +161,14 @@ export function applyCellFillStyle(
 			style.patternFillPreset = preset;
 			style.patternFillForeground = fgColor;
 			style.patternFillBackground = bgColor;
+			const fgAlpha = colorAlpha(context, pattFill['a:fgClr'] as XmlObject | undefined, fgColor);
+			if (fgAlpha) {
+				style.patternFillForegroundAlpha = fgAlpha;
+			}
+			const bgAlpha = colorAlpha(context, pattFill['a:bgClr'] as XmlObject | undefined, bgColor);
+			if (bgAlpha) {
+				style.patternFillBackgroundAlpha = bgAlpha;
+			}
 			if (!style.backgroundColor) {
 				style.backgroundColor = fgColor || bgColor;
 			}

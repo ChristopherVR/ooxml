@@ -1,3 +1,4 @@
+import { cellColorOpacity } from '../../utils/table-cell-opacity';
 import { themeColorRefToSolidFill, themeColorRefToXml } from '../../color/theme-color-ref';
 import type { PptxTableCellParagraph, PptxTableCellStyle, XmlObject } from '../../types';
 import {
@@ -145,18 +146,16 @@ export function writeCellFill(
 			'@_prst': style.patternFillPreset,
 		};
 		if (style.patternFillForeground) {
-			pattXml['a:fgClr'] = {
-				'a:srgbClr': {
-					'@_val': style.patternFillForeground.replace('#', ''),
-				},
-			};
+			pattXml['a:fgClr'] = patternColor(
+				style.patternFillForeground,
+				style.patternFillForegroundAlpha,
+			);
 		}
 		if (style.patternFillBackground) {
-			pattXml['a:bgClr'] = {
-				'a:srgbClr': {
-					'@_val': style.patternFillBackground.replace('#', ''),
-				},
-			};
+			pattXml['a:bgClr'] = patternColor(
+				style.patternFillBackground,
+				style.patternFillBackgroundAlpha,
+			);
 		}
 		tcPr['a:pattFill'] = pattXml;
 	} else if (style.fillMode === 'none') {
@@ -190,6 +189,18 @@ export function writeCellFill(
 			style.backgroundColor,
 		);
 	}
+}
+
+function patternColor(color: string, alpha: PptxTableCellStyle['backgroundAlpha']): XmlObject {
+	const opacity = cellColorOpacity(color, alpha);
+	return {
+		'a:srgbClr': {
+			'@_val': color.replace('#', ''),
+			...(opacity !== undefined && {
+				'a:alpha': { '@_val': String(Math.round(opacity * 100_000)) },
+			}),
+		},
+	};
 }
 
 /** Whether the cell reader takes a width or a colour from a diagonal line. */
