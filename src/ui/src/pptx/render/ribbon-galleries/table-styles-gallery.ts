@@ -44,6 +44,7 @@ const CLEARED_CELL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'patternFillBackground',
 	'backgroundImageFillPath',
 	'backgroundImageFillData',
+	'backgroundImageFillTile',
 	'borderColor',
 	'borderTopWidth',
 	'borderBottomWidth',

@@ -300,3 +300,41 @@ it('draws the table background picture once over the whole table', () => {
 	expect(svg.match(/<image\b/gu)).toHaveLength(1);
 	expect(svg).toMatch(/<image\b[^>]*width="200"[^>]*height="200"/u);
 });
+
+it('tiles a repeating cell picture', () => {
+	const PNG =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+	const element = {
+		id: 'table',
+		type: 'table',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 100,
+		tableData: {
+			columnWidths: [1],
+			rows: [
+				{
+					height: 100,
+					cells: [
+						{
+							text: '',
+							style: {
+								fillMode: 'image',
+								backgroundImageFillData: PNG,
+								backgroundImageFillTile: { tileScaleX: 1, tileScaleY: 1 },
+							},
+						},
+					],
+				},
+			],
+		},
+	} as unknown as PptxElement;
+	const svg = SvgExporter.exportSlide(
+		{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [element] },
+		200,
+		100,
+		{ physicalTextSize: true, tileSize: () => ({ width: 96, height: 96 }) },
+	);
+	expect(svg).toContain('<pattern');
+});

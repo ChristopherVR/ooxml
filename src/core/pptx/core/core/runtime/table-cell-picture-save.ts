@@ -20,12 +20,28 @@ export interface CellPictureWriter {
 
 /** A writer for the cells of one table. Cells filled with the same picture share its relationship. */
 export function cellPictureWriter(ctx: PictureFillSaveContext): CellPictureWriter {
-	const write = (target: XmlObject, data: string) =>
-		writeNewShapePictureFill(target, { fillMode: 'image', fillImageUrl: data }, ctx);
+	const write = (
+		target: XmlObject,
+		data: string,
+		tile?: PptxTableCellStyle['backgroundImageFillTile'],
+	) =>
+		writeNewShapePictureFill(
+			target,
+			{
+				fillMode: 'image',
+				fillImageUrl: data,
+				...(tile && { fillImageMode: 'tile', fillImageLayout: tile }),
+			},
+			ctx,
+		);
 	const writer = (xmlCell: XmlObject, style: PptxTableCellStyle | undefined) => {
 		if (style?.fillMode !== 'image') return;
 		if (style.backgroundImageFillPath || !style.backgroundImageFillData) return;
-		write(ensureXmlChildOrCreate(xmlCell, 'a:tcPr'), style.backgroundImageFillData);
+		write(
+			ensureXmlChildOrCreate(xmlCell, 'a:tcPr'),
+			style.backgroundImageFillData,
+			style.backgroundImageFillTile,
+		);
 	};
 	return Object.assign(writer, {
 		background(tblPr: XmlObject, image: ParsedTableStyleImage | undefined) {

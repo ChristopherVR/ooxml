@@ -1,3 +1,4 @@
+import { TEXTURE_IDS, textureDataUrl } from 'ooxml-core/drawingml';
 import type { PptxElement, PptxTableCellStyle, PptxTableData } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -156,6 +157,7 @@ describe('Table Design > Shading', () => {
 			'standard',
 			'gradient-light',
 			'gradient-dark',
+			'textures',
 			'background-colours',
 		]);
 	});
@@ -364,6 +366,34 @@ describe('Table Design > Shading > Picture', () => {
 		const one = limit({ selectedTableCells: [{ row: 0, column: 0 }] });
 		expect(one).toBe(18 * 1024 * 1024 - 64);
 		expect(limit({})).toBeLessThan(one / 3);
+	});
+});
+
+describe('Table Design > Shading > Texture', () => {
+	it('tiles a texture of our own over the selected cells and marks it', () => {
+		const data = apply('texture-wood', ctx({ selectedTableCells: [{ row: 0, column: 0 }] }));
+		expect(style(data, 0, 0)).toMatchObject({
+			fillMode: 'image',
+			backgroundImageFillData: textureDataUrl('wood'),
+			backgroundImageFillTile: { tileScaleX: 1, tileScaleY: 1, tileAlignment: 'tl' },
+		});
+		expect(style(data, 0, 0).gradientFillStops).toBeUndefined();
+		expect(style(data, 0, 1)).toStrictEqual({});
+		const element = { ...table(), tableData: data } as PptxElement;
+		const section = buildRibbonGallery('tableShading', ctx({ element })).sections.find(
+			({ id }) => id === 'textures',
+		);
+		expect(section?.items.filter((item) => item.applied).map((item) => item.id)).toStrictEqual([
+			'texture-wood',
+		]);
+		expect(section?.items).toHaveLength(TEXTURE_IDS.length);
+	});
+
+	it('is replaced whole by a colour', () => {
+		const element = { ...table(), tableData: apply('texture-sand', ctx()) } as PptxElement;
+		const data = apply('standard-red', ctx({ element }));
+		expect(style(data, 0, 0).backgroundImageFillTile).toBeUndefined();
+		expect(style(data, 0, 0).backgroundImageFillData).toBeUndefined();
 	});
 });
 

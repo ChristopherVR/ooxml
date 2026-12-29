@@ -40,3 +40,17 @@ describe('table background picture', () => {
 		expect(cell.backgroundImage).toBeUndefined();
 	});
 });
+
+describe('a tiled cell picture', () => {
+	it('repeats at its own size instead of stretching over the cell', () => {
+		const style = {
+			fillMode: 'image',
+			backgroundImageFillData: PICTURE,
+			backgroundImageFillTile: { tileScaleX: 1, tileScaleY: 1, tileAlignment: 'tl' },
+		} as const;
+		const cell = css(data({ tableFill: undefined }), { text: '', style });
+		expect(cell.backgroundImage).toContain(PICTURE);
+		expect(cell.backgroundRepeat).toBe('repeat');
+		expect(cell.backgroundSize).toBe('auto');
+	});
+});

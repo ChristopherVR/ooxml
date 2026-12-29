@@ -315,6 +315,25 @@ describe('table cell picture fills on save', () => {
 		expect(loaded.tableData?.tableFill?.image?.path).toMatch(/^ppt\/media\//u);
 	});
 
+	it('writes a tiled picture with a:tile, as PowerPoint writes a texture', async () => {
+		const tiled = {
+			...picture,
+			backgroundImageFillTile: {
+				tileOffsetX: 0,
+				tileOffsetY: 0,
+				tileScaleX: 1,
+				tileScaleY: 1,
+				tileFlip: 'none',
+				tileAlignment: 'tl',
+			},
+		} as const;
+		const [a1] = await saveWith(shade(tiled));
+		expect(a1).toMatch(/<a:tile sx="100000" sy="100000" tx="0" ty="0" algn="tl" flip="none"/u);
+		expect(a1).not.toMatch(/a:stretch/u);
+		const [styleA] = await reload(shade(tiled));
+		expect(styleA?.backgroundImageFillTile).toStrictEqual(tiled.backgroundImageFillTile);
+	});
+
 	it('writes no fill for a picture that is not data', async () => {
 		const [a1] = await saveWith(
 			shade({ fillMode: 'image', backgroundImageFillData: 'https://example.test/a.png' }),

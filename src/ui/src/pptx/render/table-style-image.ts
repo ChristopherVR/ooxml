@@ -22,6 +22,8 @@
 import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
 
+import { getCachedNativeImageSize, probeNativeImageSize } from './image-native-size';
+import { getPictureTileCss } from './image-tiling';
 import { isSafeImageSrc } from './resource-src';
 
 /** Resolved CSS for a table cell's image fill. */
@@ -34,6 +36,29 @@ export interface CellImageFillCss {
 
 /** Whether a cell's picture address can be shown as it is, with no further resolution needed. */
 export const isDisplayableImageUrl = (url: string): boolean => isSafeImageSrc(url);
+
+/** `a:tile`: the picture repeats at its own size times the tile's scale. */
+function tiledCellCss(
+	tile: NonNullable<PptxTableCellStyle['backgroundImageFillTile']>,
+	style: PptxTableCellStyle,
+	backgroundImage: string,
+): CellImageFillCss {
+	const url = style.backgroundImageFillData ?? style.backgroundImageFillPath ?? '';
+	const native = getCachedNativeImageSize(url);
+	const { tileScaleX = 1, tileScaleY = 1 } = tile;
+	const unscaled = tileScaleX === 1 && tileScaleY === 1;
+	// A scaled or mirrored tile needs the picture's size, for the next drawing.
+	if (!native && (!unscaled || (tile.tileFlip && tile.tileFlip !== 'none'))) {
+		void probeNativeImageSize(url);
+	}
+	const css = getPictureTileCss(native ? tile : { ...tile, tileFlip: 'none' }, url, native);
+	return {
+		backgroundImage: String(css.backgroundImage ?? backgroundImage),
+		backgroundSize: !native && unscaled ? 'auto' : String(css.backgroundSize),
+		backgroundPosition: String(css.backgroundPosition ?? '0% 0%'),
+		backgroundRepeat: 'repeat',
+	};
+}
 
 /**
  * Resolve a cell's image fill to CSS background properties.
@@ -53,6 +78,9 @@ export function cellImageFillCss(style: PptxTableCellStyle): CellImageFillCss | 
 	);
 	if (!backgroundImage) {
 		return null;
+	}
+	if (style.backgroundImageFillTile) {
+		return tiledCellCss(style.backgroundImageFillTile, style, backgroundImage);
 	}
 	return {
 		backgroundImage,

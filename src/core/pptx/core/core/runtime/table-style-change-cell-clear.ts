@@ -55,6 +55,7 @@ const FILL_FIELDS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'patternFillPreset',
 	'backgroundImageFillPath',
 	'backgroundImageFillData',
+	'backgroundImageFillTile',
 ];
 
 /** Normalise a style GUID for comparison: trimmed, upper case, braced. */

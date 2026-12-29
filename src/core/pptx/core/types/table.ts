@@ -204,6 +204,8 @@ export interface PptxTableCellStyle {
 	 * this over {@link backgroundImageFillPath} when both are present.
 	 */
 	backgroundImageFillData?: string | undefined;
+	/** The `a:tile` of a picture fill that repeats; absent when it is stretched over the cell. */
+	backgroundImageFillTile?: Partial<import('./image').PptxImageLayout> | undefined;
 	/**
 	 * Cell 3D bevel + lighting from `a:tcPr/a:cell3D` (CT_Cell3D,
 	 * ECMA-376 §21.1.3.1). Rendered as a CSS bevel treatment.

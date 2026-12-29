@@ -4387,6 +4387,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       step from the runs as they were, and a drag that ends where it started leaves them alone
       (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
       `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [x] **P3** Table Design > Shading > Texture fills the selected cells with a tiled picture in all
+      five bindings: eight textures of our own, drawn by code (`ooxml-core/drawingml`,
+      `textures.ts`; PowerPoint's are Microsoft's pictures and are not copied). A pick is written as
+      PowerPoint 16 writes a texture (`a:blipFill` with `a:tile` at 100% from the top left, read
+      back from `Fill.PresetTextured`), and a cell picture with `a:tile`, from any file, is drawn
+      repeated on screen and in the SVG export instead of stretched. PowerPoint 16 build 20625 opens
+      and draws all eight from a file we saved (`textures.test.ts`,
+      `table-cell-shading-edit.test.ts`, `table-shading-gallery.test.ts`, `table-backdrop.test.ts`,
+      `svg-table-edges.test.ts`).
+
 - [x] **P3** Table Design > Shading > Table Background takes a picture. It is written as
       `a:tblPr/a:blipFill` stretched, as PowerPoint 16 writes it, and drawn once over the whole
       table in all five bindings and the SVG export. Measured 2026-12-29 in PowerPoint 16 build

@@ -2154,9 +2154,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       outline and no table style, and from the Insert tab it is always the 1 pt black pen and draws
       one table.
 
-- [ ] **P3** Table Design > Shading lacks PowerPoint's Texture entry: its textures are Microsoft's
-      pictures, so it needs a set of our own, and a tiled cell fill in the model (`a:tile` in a cell
-      is kept in the file and drawn stretched). Picture takes PNG, JPEG, GIF and BMP files; every
+- [ ] **P3** Table Design > Shading differs from PowerPoint in these ways. Picture takes PNG, JPEG,
+      GIF and BMP files; every
       filled cell holds the picture's data, so all cells together take 24 MB of it and a larger file
       is refused with a notice. More Gradients is the Inspector's gradient fill. PowerPoint's
       More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog.

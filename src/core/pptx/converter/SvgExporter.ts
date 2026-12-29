@@ -1827,7 +1827,14 @@ function renderTable(
 			const picture = svgPictureFill({
 				width: box.width,
 				height: box.height,
-				style: { fillMode: 'image', fillImageUrl: cell.style.backgroundImageFillData },
+				style: {
+					fillMode: 'image',
+					fillImageUrl: cell.style.backgroundImageFillData,
+					...(cell.style.backgroundImageFillTile && {
+						fillImageMode: 'tile',
+						fillImageLayout: cell.style.backgroundImageFillTile,
+					}),
+				},
 				outline: `M0 0H${box.width}V${box.height}H0Z`,
 				id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
 				define: (markup) => ctx.defs.push(markup),

@@ -3,6 +3,7 @@ import type { PptxTableCellStyle, StrokeDashType, XmlObject } from '../../types'
 import { extractColorChoiceXml } from '../../utils/color-xml-preservation';
 import { parseDrawingLineDash } from '../../utils/drawing-line-dash';
 import { xmlHasChild } from '../../utils/xml-access';
+import { readPictureTile } from '../runtime/picture-tile-parse';
 
 export interface TableCellFillBorderContext {
 	emuPerPx: number;
@@ -56,6 +57,10 @@ export function applyCellFillStyle(
 			if (imagePath) {
 				style.fillMode = 'image';
 				style.backgroundImageFillPath = imagePath;
+				const tile = readPictureTile(blipFill, context.emuPerPx);
+				if (Object.keys(tile).length > 0) {
+					style.backgroundImageFillTile = tile;
+				}
 				hasStyle = true;
 			}
 		}

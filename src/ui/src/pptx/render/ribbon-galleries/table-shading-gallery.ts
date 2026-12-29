@@ -10,8 +10,9 @@
  * standard, recent or custom colour is a plain sRGB fill; More Fill Colors and Eyedropper add
  * theirs to Recent Colors. No Fill writes an explicit `a:noFill`, so the cell no longer shows
  * the table style's fill. The gradient variations are in `table-shading-gradients.ts` and Table
- * Background in `table-background.ts`. Picture fills the cells with a picture file. PowerPoint's
- * Texture entry is not offered: its textures are Microsoft's pictures.
+ * Background in `table-background.ts`. Texture fills them with a tiled
+ * picture of our own (`table-shading-textures.ts`), since PowerPoint's textures are Microsoft's
+ * pictures, and Picture with a picture file.
  *
  * @module render/ribbon-galleries/table-shading-gallery
  */
@@ -33,6 +34,7 @@ import {
 } from './table-background';
 import { styleCells } from './table-layout-ops';
 import { shadingGradientFill, shadingGradientSections } from './table-shading-gradients';
+import { shadingTextureFill, shadingTextureSection } from './table-shading-textures';
 
 const NO_FILL = 'noFill';
 const PICTURE = 'picture';
@@ -63,6 +65,7 @@ const FILL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'patternFillBackground',
 	'backgroundImageFillPath',
 	'backgroundImageFillData',
+	'backgroundImageFillTile',
 ];
 
 /** The style of the first selected cell, or of the top-left cell when the frame is selected. */
@@ -123,6 +126,7 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 			sections: [
 				...colourGallerySections(ctx, current),
 				...shadingGradientSections(style, ctx),
+				shadingTextureSection(style),
 				tableBackgroundSection(ctx),
 			],
 			footer: [
@@ -172,6 +176,10 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 		const background = tableBackgroundFill(itemId, ctx, action);
 		if (background) {
 			return withTableBackground(element, background);
+		}
+		const texture = shadingTextureFill(itemId);
+		if (texture) {
+			return fillCells(element, cells, texture);
 		}
 		const gradient = shadingGradientFill(itemId, currentStyle(ctx), ctx);
 		if (gradient) {
