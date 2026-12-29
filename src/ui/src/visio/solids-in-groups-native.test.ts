@@ -24,6 +24,32 @@ describe('solids in 3-D groups, against the picture Visio 16 exports of them', a
 			return covers(path, a * x + c * y + e, b * x + d * y + f);
 		});
 
+	// Visio 16 exports of the same orange panels with 50% fill transparency or a clear material.
+	it.each([
+		['angle in angle', 0, 5.7, 5.559, [162, 119, 103]],
+		['inner first', 0, 9.733, 5.991, [163, 194, 238]],
+		['inner depth', 0, 5.433, 4.534, [124, 132, 76]],
+		['on a card', 0, 10.4, 4.391, [119, 79, 49]],
+		['angle in angle', 10, 5.7, 5.559, [163, 132, 118]],
+		['inner depth', 11, 5.433, 4.534, [92, 128, 70]],
+	] as const)('shows an insert through %s with material %i', (name, material, x, y, rgb) => {
+		const group = page.shapes.find((shape) => shape.name === name)!;
+		const children = group.children.map((shape) => {
+			if (!shape.name.endsWith(' outer')) return shape;
+			const { style } = shape;
+			const change = material ? { bevel: { ...style.bevel!, material } } : { fillOpacity: 0.5 };
+			return { ...shape, style: { ...style, ...change } };
+		});
+		const source = { ...page, shapes: [{ ...group, children }] };
+		const result = renderPage({ ...drawing, pages: [source] }, source);
+		const layer = result.svg.querySelector(':scope > g[transform]')!;
+		const panel = layer.querySelector(`[data-shape-id="${group.id}"]`)!;
+		const color = paintedAt(layer, panel, x, y);
+		result.dispose();
+		expect(panel.querySelectorAll('[data-shape-id]')).toHaveLength(2);
+		expect(Math.max(...color.map((c, i) => Math.abs(c - rgb[i]!)))).toBeLessThan(16);
+	});
+
 	it('clips the bevel only while the layer holding the card is visible', () => {
 		const group = page.shapes.find((shape) => shape.name === 'on a card')!;
 		const [card, panel] = group.children;

@@ -3269,8 +3269,9 @@ These checks use drawings and exports from Visio 16 in `src/core/visio/__fixture
 - **3-D groups.** Rotation wraps through a full turn on each axis (`rotation-angles-native.md`).
   The rotation gallery matches equivalent turns without changing the saved angle.
   An opaque face can hide the sides of an inset solid. Hiding that face on a layer reveals the sides.
-  Shadows and glows follow the back of the solid (`solids-in-groups-native.md`). Intersecting solids,
-  translucent faces and large groups still have [limits](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
+  Through a translucent panel, the sides of a neighbouring opaque insert take on the panel's colour.
+  Shadows and glows follow the back of the solid (`solids-in-groups-native.md`). Intersections,
+  complex layers and large groups still have [limits](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Capability inventory
 

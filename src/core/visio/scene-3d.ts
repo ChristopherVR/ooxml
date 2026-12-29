@@ -62,21 +62,27 @@ export function turnMatrix(shape: VisioShape, world: VisioMatrix, centre?: Point
 	return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
 }
 
-/** A shape drawn through the point-by-point projection (perspective and/or extrusion). */
-export interface SolidRender {
+/** The 3-D scene as seen in a group's or member's own coordinates. */
+export interface Scene {
 	projection: Projection;
 	/** Turns a direction in the shape into one in the light: `[a, b, c, d]` of a matrix. */
 	lamps: Lamps;
 	/** Inches per local unit, so a depth in inches becomes local units. */
 	unit: number;
+	/** What is lower than this lies inside another member of the group. */
+	floor?: number;
+	/** The same bevel is painted on both sides of a translucent panel. */
+	split?: true;
+}
+
+/** A shape drawn through the point-by-point projection (perspective and/or extrusion). */
+export interface SolidRender extends Scene {
 	/** Where the projected shape, its extrusion and its contour can reach, in local units. */
 	bounds: { x: number; y: number; width: number; height: number };
 	/** How far its back is behind its plane, in local units: 0 for a shape without a bevel or depth. */
 	behind: number;
 	/** The view of that back, whose outline casts the shadow and glows. */
 	rear?: Projection;
-	/** What of it is lower than this lies inside another member of its group, in local units. */
-	floor?: number;
 	/** Drawn as the member of a turned group, whose rotation replaces the shape's own. */
 	member: boolean;
 }
@@ -93,14 +99,6 @@ const joinLamps = ([a, b, c, d]: Lamps, [e, f, g, h]: Lamps): Lamps => [
 	a * g + c * h,
 	b * g + d * h,
 ];
-/** A group turned in 3-D, as seen from the frame of the shapes directly in it. */
-export interface Scene {
-	projection: Projection;
-	lamps: Lamps;
-	unit: number;
-	/** How high the face of another member lies that these are inside of (`scene-order.ts`). */
-	floor?: number;
-}
 
 /** Inches to a unit of a shape placed by `world`. */
 export const inchesPerUnit = (world: VisioMatrix) =>
@@ -204,6 +202,7 @@ export function solidRender(
 		behind,
 		...(behind > 0 && { rear: placedProjection(projection, [1, 0, 0, 1, 0, 0], -behind) }),
 		...floorOf(scene, shape),
+		...(scene?.split && { split: true }),
 		member: !!scene,
 		bounds: { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y },
 	};

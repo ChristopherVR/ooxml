@@ -11,8 +11,10 @@ import { bevelSurface, PROFILE_STEPS } from './relief/bevel-profiles';
 import { isClear } from './relief/light-rigs';
 
 type Range = readonly [low: number, high: number];
-/** The flat front of an opaque shape, in the frame of its group. */
+/** The flat front of a shape, in the frame of its group. */
 export interface Face {
+	/** The part behind the face still shows through its paint. */
+	translucent: boolean;
 	/** How high it lies, and how far down the shape reaches behind it. */
 	level: number;
 	bottom: number;
@@ -54,7 +56,7 @@ function gap(a: Point2, b: Point2, [left, right]: Range, [low, high]: Range): nu
 	);
 }
 
-/** The face of a member that hides what lies behind it; `unit` is how many inches one local unit measures. */
+/** The face of a member that covers what lies behind it; `unit` is how many inches one local unit measures. */
 export function faceOf(shape: VisioShape, unit: number): Face | undefined {
 	const { style, geometry, transform, children } = shape;
 	const { bevel, fillGradient } = style;
@@ -66,9 +68,9 @@ export function faceOf(shape: VisioShape, unit: number): Face | undefined {
 		filled[0]!.pattern?.fill ||
 		style.fill === 'none' ||
 		style.fillPattern ||
-		style.fillOpacity < 1 ||
+		style.fillOpacity <= 0 ||
 		fillGradient?.stops.some((stop) => stop.opacity < 1) ||
-		(bevel && (isClear(bevel.material) || bevel.material === WIRE_FRAME))
+		bevel?.material === WIRE_FRAME
 	)
 		return undefined;
 	const outlines = flattenPath(closedOutline(visioFillOutline(filled[0]!.path)));
@@ -109,6 +111,7 @@ export function faceOf(shape: VisioShape, unit: number): Face | undefined {
 	const top = style.rotation3d?.distance ?? 0;
 	const height = sized ? bevel.height : 0;
 	return {
+		translucent: style.fillOpacity < 1 || isClear(bevel?.material),
 		level: (top + (rise - 1) * height) / unit,
 		bottom: (top - height - (bevel ? (style.extrusion?.depth ?? 0) : 0)) / unit,
 		points: points.length,

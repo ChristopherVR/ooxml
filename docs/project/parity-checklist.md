@@ -2390,7 +2390,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** 3-D shapes in Visio: what still differs from Visio 16 (`solids-native.md` has what is drawn and how it was
       measured). A turned group orders whole members, so intersecting solids can hide the wrong faces. Groups above
       400 members keep their drawing order. Clipping inside an opaque face (`solids-in-groups-native.md`) skips
-      outlines that exceed the comparison budget. A translucent outer solid still fails to tint the inner one.
+      outlines that exceed the comparison budget. Translucent panels tint adjacent opaque inserts with a
+      filled bevel and no line. Pictures, overlapping layers and partly transparent inserts can still differ.
       A group's turn uses the saved text box for wrapped, bulleted, vertical or mixed-format labels
       and for fonts without measured advances, so a label at the edge can shift the group. A line without a
       fill that can be seen through is half as wide in Visio; the dashes of a beveled outline around a fill start elsewhere

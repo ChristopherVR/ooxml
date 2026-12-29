@@ -147,6 +147,7 @@ function keyOf(request: ReliefRequest, density: number): string {
 export function reliefPicture(
 	request: ReliefRequest,
 	budget: ReliefBudget & { short?: boolean },
+	split = false,
 ): ReliefPicture | undefined {
 	const { area, bevel, unit, projection, line, plain } = request;
 	const width = bevel.width / unit;
@@ -164,7 +165,9 @@ export function reliefPicture(
 		...(projection ? [turnedBox(box, height, projection)] : []),
 	];
 	// A turned shape is worked out twice: where its bevels are, and what is seen of them.
-	const scale = placesPerUnit(grids, unit, projection ? budget.each : budget.each / 2);
+	// Two passes through a translucent panel share one bevel's allowance. Other shapes
+	// keep their resolution when the panel changes transparency.
+	const scale = placesPerUnit(grids, unit, projection && !split ? budget.each : budget.each / 2);
 	const key = keyOf(request, scale);
 	const known = kept.get(key);
 	if (known) return known;

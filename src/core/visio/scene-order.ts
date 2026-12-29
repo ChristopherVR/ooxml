@@ -137,10 +137,11 @@ export function sceneMembers(
 	visible?: WeakMap<VisioShape, boolean>,
 ) {
 	const floors = new Map<VisioShape, number>();
+	const behind = new Map<VisioShape, { shape: VisioShape; level: number }>();
 	const count = children.length;
-	if (count < 2 || count > MAX_ORDERED) return { order: children, floors };
+	if (count < 2 || count > MAX_ORDERED) return { order: children, floors, behind };
 	const extents = children.map((child) => extentOf(child, unit, visible));
-	if (!extents.some((extent) => extent.solid)) return { order: children, floors };
+	if (!extents.some((extent) => extent.solid)) return { order: children, floors, behind };
 	const eye = [scene.eye.x, scene.eye.y, scene.eye.z];
 	const pictures = extents.map(({ box }) => pictureOf(box, scene));
 	const faces = facesOf(children, extents, scene, unit);
@@ -175,6 +176,7 @@ export function sceneMembers(
 	const left = new Set(children.keys());
 	const order: VisioShape[] = [];
 	const earlier: Face[] = [];
+	let panel: { shape: VisioShape; face: Face } | undefined;
 	while (left.size) {
 		// In a cycle give depth precedence over drawing order. If depth itself cycles, use the first.
 		const remaining = [...left];
@@ -183,6 +185,7 @@ export function sceneMembers(
 		left.delete(next);
 		const shape = children[next]!;
 		const member = extents[next]!;
+		const face = faces[next];
 		order.push(shape);
 		// A solid can only be clipped by a face that has already been drawn.
 		if (member.solid) {
@@ -190,14 +193,29 @@ export function sceneMembers(
 			for (const face of earlier)
 				if (face.level > floor && hides(face, member, scene.eye)) floor = face.level;
 			if (floor > -Infinity) floors.set(shape, floor);
+			// For neighbouring layers the insert can straddle a translucent panel without
+			// changing the order of any other shape. Only an opaque insert can cover its own back.
+			else if (
+				panel &&
+				face &&
+				!face.translucent &&
+				!shape.image &&
+				!shape.style.linePattern &&
+				hasBevelSize(shape.style.bevel) &&
+				member.low < panel.face.level &&
+				hides(panel.face, member, scene.eye)
+			)
+				behind.set(panel.shape, { shape, level: panel.face.level });
 		}
-		const face = faces[next];
-		if (face) earlier.push(face);
+		if (face && !face.translucent) earlier.push(face);
+		// A hidden leaf puts no paint between the panel and the insert.
+		if (member.shown || shape.children.length)
+			panel = face?.translucent && !shape.image && !floors.has(shape) ? { shape, face } : undefined;
 		for (const i of left) {
 			const reason = over[i]![next];
 			if (reason) waiting[i]!--;
 			if (reason === 'depth') depth[i]!--;
 		}
 	}
-	return { order, floors };
+	return { order, floors, behind };
 }

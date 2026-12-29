@@ -37,20 +37,39 @@ export const drawingOrder = (
 	scene: Scene | undefined,
 ): readonly VisioShape[] =>
 	(scene && draw?.sceneOrder(children, scene.projection, scene.unit)) || children;
-/** The scene for each of these members: what of them lies inside another one is not seen. */
-export function memberScenes(
+/** Draw the visible parts of a group's solids on each side of the faces that cover them. */
+export function drawSceneMembers(
 	{ children }: VisioShape,
 	scene: Scene | undefined,
-	visible?: WeakMap<VisioShape, boolean>,
+	visible: WeakMap<VisioShape, boolean> | undefined,
+	paint: (shape: VisioShape, view: Scene | undefined) => void,
+	paintBehind: (shape: VisioShape, view: Scene) => boolean,
 ) {
 	const members = scene && draw?.sceneMembers(children, scene.projection, scene.unit, visible);
-	const sceneOf = (member: VisioShape) => {
+	let insert: { shape: VisioShape; level: number } | undefined;
+	for (const member of members?.order ?? children) {
+		// Draw the full body behind the panel. Clip the front only if that first paint succeeded.
+		const below = members?.behind.get(member);
+		if (
+			below &&
+			scene &&
+			scene.floor === undefined &&
+			paintBehind(below.shape, { ...scene, split: true })
+		)
+			insert = below;
+		if (insert?.shape === member && scene) {
+			paint(member, { ...scene, floor: insert.level, split: true });
+			insert = undefined;
+			continue;
+		}
 		const floor = members?.floors.get(member);
-		return scene && floor !== undefined
-			? { ...scene, floor: Math.max(floor, scene.floor ?? floor) }
-			: scene;
-	};
-	return { order: members?.order ?? children, sceneOf };
+		paint(
+			member,
+			scene && floor !== undefined
+				? { ...scene, floor: Math.max(floor, scene.floor ?? floor) }
+				: scene,
+		);
+	}
 }
 
 const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;

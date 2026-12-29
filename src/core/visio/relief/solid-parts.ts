@@ -263,6 +263,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 					...(own.plain && Number.isFinite(floor) && { floor }),
 				},
 				budget,
+				solid?.split,
 			);
 		hidden = !!layer.picture?.whole;
 		if (body.picture && layer.picture) {

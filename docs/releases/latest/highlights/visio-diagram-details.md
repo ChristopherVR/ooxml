@@ -15,9 +15,10 @@ _The last shape has just a line break for its label. The stencil's placeholder s
 Labels with negative margins have more room to wrap. Shapes also pick up inherited formatting
 from their base style, even when a drawing still holds an old copy of the line colour or font.
 
-In a tilted group, an opaque panel hides the sides of a shape set into it. Turn off the panel's
-layer to see the sides again. The 3-D Rotation menu also recognises equivalent turns, so a saved
-angle of 315° matches a preset that uses −45°.
+In a tilted group, an opaque panel hides the sides of an insert. A translucent panel tints the
+sides behind it while the exposed face keeps its colour. Turn off the panel's layer to see the
+whole insert. The 3-D Rotation menu also recognises equivalent turns, so a saved angle of 315°
+matches a preset that uses −45°.
 
 ![Blue inserts at different depths in orange panels, with shadows and glows on the lower row](../assets/visio-panel-depth.webp)
 

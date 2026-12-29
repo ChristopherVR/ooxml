@@ -25,7 +25,7 @@ import {
 	castsWhole,
 	ForeignVectorBudget,
 	childScene,
-	memberScenes,
+	drawSceneMembers,
 	placedShadow,
 	solidRender,
 	type Scene,
@@ -317,9 +317,17 @@ function drawShape(
 	};
 	const children = () => {
 		if (!shape.children.length) return;
-		const { order, sceneOf } = memberScenes(shape, inner, context.visible);
-		for (const child of order)
-			drawShape(child, group, context, pageId, world, sceneOf(child), flip);
+		drawSceneMembers(
+			shape,
+			inner,
+			context.visible,
+			(child, view) => drawShape(child, group, context, pageId, world, view, flip),
+			(child, view) => {
+				const body = solidPainter(child, true, group)?.drawBehind(child, world, view, context);
+				if (body) group.append(body);
+				return !!body;
+			},
+		);
 	};
 	context.drawn.set(shape, { paths: [], shown });
 	const before = spentSoFar(context);

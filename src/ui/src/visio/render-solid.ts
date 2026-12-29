@@ -1,11 +1,14 @@
 import {
+	composeVisioTransform,
 	inchesPerUnit,
 	joinVisioBoxes,
 	moveVisioBox,
 	readVisioTransform,
+	solidRender,
 	visioConvergence,
 	visioSolidParts,
 	visioSolids,
+	type Scene,
 	type SolidBudget,
 	type SolidParts,
 	type SolidPath,
@@ -16,12 +19,18 @@ import type { VisioMatrix, VisioShape } from 'ooxml-core/visio';
 import { append, effectGroup } from './render-effects';
 import { noted, repeat } from './render-silhouette';
 import type { RenderResources } from './render-resources';
-import { svgElement, uniqueId } from './render-svg';
+import { matrix, svgElement, uniqueId } from './render-svg';
 
 /** The layers of a shape in 3-D, and the paint of its own paths in its light. */
 export interface DrawnSolid extends SolidParts {
 	/** The contour and the walls: under the shape, or over it when it is seen from behind. */
 	body?: SVGGElement;
+}
+
+interface SolidContext {
+	solids: SolidBudget;
+	warnings: Set<string>;
+	defs: SVGDefsElement;
 }
 
 function drawPaths(
@@ -69,7 +78,7 @@ export function drawSolid(
 	shape: VisioShape,
 	solid: SolidRender | undefined,
 	world: VisioMatrix,
-	context: { solids: SolidBudget; warnings: Set<string>; defs: SVGDefsElement },
+	context: SolidContext,
 ): DrawnSolid | undefined {
 	const { solids: budget, warnings, defs } = context;
 	const parts = visioSolidParts(shape, solid, solid?.unit ?? inchesPerUnit(world), budget);
@@ -85,6 +94,25 @@ export function drawSolid(
 		drawn.body = body;
 	}
 	return drawn;
+}
+
+/** Only the body seen through a translucent panel. Labels, interaction and effects stay on the shape. */
+export function drawBehind(
+	shape: VisioShape,
+	parent: VisioMatrix,
+	view: Scene,
+	context: SolidContext & { resources: RenderResources },
+): SVGGElement | undefined {
+	const world = composeVisioTransform(parent, shape.transform);
+	const parts = drawSolid(shape, solidRender(shape, world, view), world, context);
+	if (!parts?.hidden || !parts.layers[0]?.picture?.whole) return;
+	const layers = drawLayers(parts, 'none', 'none', context);
+	if (!layers) return;
+	const group = effectGroup('solid');
+	group.setAttribute('transform', matrix(shape.transform));
+	if (parts.body) group.append(parts.body);
+	group.append(layers);
+	return group;
 }
 
 /** The solids of a shape from its fill up, in the paint of the shape. */
