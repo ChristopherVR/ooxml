@@ -16,6 +16,11 @@ const pageXml = async (bytes: Uint8Array) =>
 	new TextDecoder().decode(
 		await (await VisioPackage.open(bytes)).readBytes('visio/pages/page1.xml'),
 	);
+async function changePage(change: (xml: string) => string) {
+	const zip = await JSZip.loadAsync(native);
+	zip.file('visio/pages/page1.xml', change(await pageXml(native)));
+	return zip.generateAsync({ type: 'uint8array' });
+}
 const editNote = async (data: Partial<VisioShapeDataFields>, bytes: Uint8Array = native) =>
 	(
 		await editVsdx(bytes, [
@@ -59,11 +64,8 @@ describe('cells saved with their value as text', () => {
 		["<Cell N='Value' V='' U='STR'>", 'rack 4\nroom 7'],
 		["<Cell N='Value' V='rack 5' U='STR'>", 'rack 5'],
 	])('chooses between the attribute and the text as Visio does: %s', async (start, value) => {
-		const xml = await pageXml(native);
-		const zip = await JSZip.loadAsync(native);
 		const saved = "<Cell N='Value' U='STR'>rack 4";
-		zip.file('visio/pages/page1.xml', xml.replaceAll(saved, `${start}rack 4`));
-		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const bytes = await changePage((xml) => xml.replaceAll(saved, `${start}rack 4`));
 		expect((await noteOf(bytes)).value).toBe(value);
 		// An edit elsewhere in the row does not change which one counts.
 		const edited = await editNote({ label: 'Place', value }, bytes);
@@ -87,5 +89,38 @@ describe('cells saved with their value as text', () => {
 		const edited = await editNote({ value: '', prompt: '' });
 		expect(await noteOf(edited)).toMatchObject({ value: '', prompt: '' });
 		expect((await pageXml(edited)).match(/rack 4(?:\n|&#10;)room 7/g)).toHaveLength(1);
+	});
+
+	it('clears a value even when every text cell starts with CDATA', async () => {
+		const bytes = await changePage((xml) =>
+			xml.replaceAll(/>([^<>]+)<\/Cell>/g, '><![CDATA[$1]]></Cell>'),
+		);
+		expect((await noteOf(bytes)).value).toBe('rack 4\nroom 7');
+		const edited = await editNote({ value: '', prompt: '' }, bytes);
+		expect(await noteOf(edited)).toMatchObject({ value: '', prompt: '' });
+	});
+
+	it('reads only direct text and keeps annotations when clearing it', async () => {
+		const bytes = await changePage((xml) =>
+			xml.replace(
+				'rack 4\nroom 7</Cell>',
+				'rack 4<!--keep--><?note keep?><x:note xmlns:x="urn:custom">private</x:note>\nroom 7</Cell>',
+			),
+		);
+		expect((await noteOf(bytes)).value).toBe('rack 4\nroom 7');
+		const edited = await editNote({ value: '', prompt: '' }, bytes);
+		expect((await noteOf(edited)).value).toBe('');
+		const xml = await pageXml(edited);
+		expect(xml).toContain('<!--keep-->');
+		expect(xml).toContain('<?note keep?>');
+		expect(xml).toContain('>private</x:note>');
+	});
+
+	it('does not move content of a foreign XML part that also calls its elements Cell', async () => {
+		const zip = await JSZip.loadAsync(native);
+		zip.file('custom.xml', '<Data xmlns="urn:custom"><Cell>kept</Cell></Data>');
+		const pkg = await VisioPackage.open(await zip.generateAsync({ type: 'uint8array' }));
+		const root = await pkg.readXml('custom.xml');
+		expect(root.textContent).toBe('kept');
 	});
 });

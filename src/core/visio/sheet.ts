@@ -89,9 +89,15 @@ export type Report = (code: string, message: string, context?: Partial<VisioDiag
  * breaks or tabs there (`cell-text-native.md`). White space around child elements is only layout.
  */
 export function cellText(cell: Element): string {
-	const text = cell.textContent ?? '';
-	const layout = () => Array.from(cell.childNodes).some(({ nodeType }) => nodeType === 1);
-	return text.trim() || !layout() ? text : '';
+	let text = '';
+	let nested = false;
+	for (const node of cell.childNodes) {
+		// The read-only XML tree keeps text and CDATA as strings.
+		if (typeof node === 'string') text += node;
+		else if (node.nodeType === 3 || node.nodeType === 4) text += node.nodeValue ?? '';
+		else if (node.nodeType === 1) nested = true;
+	}
+	return nested && !text.trim() ? '' : text;
 }
 function addCell(cells: Cells, cell: Element): void {
 	const saved = attribute(cell, 'V');
