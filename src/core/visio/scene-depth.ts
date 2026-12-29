@@ -56,11 +56,10 @@ function gap(a: Point2, b: Point2, [left, right]: Range, [low, high]: Range): nu
 
 /** The face of a member that hides what lies behind it; `unit` is how many inches one local unit measures. */
 export function faceOf(shape: VisioShape, unit: number): Face | undefined {
-	const { style, geometry, hidden, transform, children } = shape;
+	const { style, geometry, transform, children } = shape;
 	const { bevel, fillGradient } = style;
 	const filled = geometry.filter((section) => section.fill);
 	if (
-		hidden ||
 		// What is in a group can lie on both sides of another member.
 		children.length ||
 		filled.length !== 1 ||
@@ -77,28 +76,43 @@ export function faceOf(shape: VisioShape, unit: number): Face | undefined {
 	const points = outlines[0]!.points.map(({ x, y }) => apply(transform, x, y));
 	const sized = hasBevelSize(bevel);
 	const rise = sized ? bevelSurface(bevel.type).heights[PROFILE_STEPS]! : 1;
-	const margin = sized ? bevel.width / unit : 0;
-	const inside = (x: number, y: number) =>
-		points.reduce((odd, a, i) => {
-			const b = points[(i + 1) % points.length]!;
-			const crossed = a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x);
-			return crossed ? !odd : odd;
-		}, false);
-	const within = (least: number) => (x: Range, y: Range) =>
-		inside((x[0] + x[1]) / 2, (y[0] + y[1]) / 2) &&
+	const inset = sized ? bevel.width / unit : 0;
+	const within = (least: number) => (x: Range, y: Range) => {
+		const cx = (x[0] + x[1]) / 2;
+		const cy = (y[0] + y[1]) / 2;
 		// A box that touches an edge is inside, and one across it is not.
-		points.every(
-			(a, i) =>
-				gap(a, points[(i + 1) % points.length]!, smaller(x), smaller(y)) >
-				Math.max(0, least - 1e-6),
-		);
+		const xs = smaller(x);
+		const ys = smaller(y);
+		const margin = Math.max(0, least - 1e-6);
+		const left = xs[0] - margin,
+			right = xs[1] + margin;
+		const low = ys[0] - margin,
+			high = ys[1] + margin;
+		let inside = false;
+		for (let i = 0; i < points.length; i++) {
+			const a = points[i]!;
+			const b = points[(i + 1) % points.length]!;
+			if (a.y > cy !== b.y > cy && cx < a.x + ((cy - a.y) / (b.y - a.y)) * (b.x - a.x))
+				inside = !inside;
+			// Most edges of a detailed outline lie entirely beyond the box and its bevel.
+			if (
+				(a.x < left && b.x < left) ||
+				(a.x > right && b.x > right) ||
+				(a.y < low && b.y < low) ||
+				(a.y > high && b.y > high)
+			)
+				continue;
+			if (!(gap(a, b, xs, ys) > margin)) return false;
+		}
+		return inside;
+	};
 	const top = style.rotation3d?.distance ?? 0;
 	const height = sized ? bevel.height : 0;
 	return {
 		level: (top + (rise - 1) * height) / unit,
 		bottom: (top - height - (bevel ? (style.extrusion?.depth ?? 0) : 0)) / unit,
 		points: points.length,
-		holds: within(margin),
+		holds: within(inset),
 		spans: within(0),
 	};
 }

@@ -24,7 +24,6 @@ import {
 	castsWhole,
 	ForeignVectorBudget,
 	childScene,
-	drawingOrder,
 	memberScenes,
 	solidRender,
 	type Scene,
@@ -309,11 +308,11 @@ function drawShape(
 		if (shown) drawOwn(shape, group, context, world, scene, flip);
 	};
 	const children = () => {
+		if (!shape.children.length) return;
 		// The members of a group turned in 3-D are one scene with one camera.
 		const inner = childScene(shape, world, scene);
-		const members = drawingOrder(shape, inner);
-		const sceneOf = memberScenes(members, inner);
-		for (const child of members)
+		const { order, sceneOf } = memberScenes(shape, inner, context.visible);
+		for (const child of order)
 			drawShape(child, group, context, pageId, world, sceneOf(child), flip);
 	};
 	context.drawn.set(shape, { paths: [], shown });

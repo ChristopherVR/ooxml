@@ -24,6 +24,45 @@ describe('solids in 3-D groups, against the picture Visio 16 exports of them', a
 			return covers(path, a * x + c * y + e, b * x + d * y + f);
 		});
 
+	it('clips the bevel only while the layer holding the card is visible', () => {
+		const group = page.shapes.find((shape) => shape.name === 'on a card')!;
+		const [card, panel] = group.children;
+		const bevel = (visible: boolean, override?: boolean) => {
+			const layer = { id: '0', name: 'Card', visible, printable: true, locked: false };
+			const outer = {
+				...card!,
+				layerIds: [layer.id],
+				hidden: !visible,
+				visibility: {
+					guide: false,
+					noShow: false,
+					layerHidden: !visible,
+					layerPrintSummary: 'all-enabled' as const,
+				},
+			};
+			const source = {
+				...page,
+				layers: [layer],
+				shapes: [{ ...group, children: [outer, panel!] }],
+			};
+			const layerVisibilityOverrides =
+				override === undefined ? [] : [{ pageId: page.id, layerId: layer.id, visible: override }];
+			const result = renderPage({ ...drawing, pages: [source] }, source, {
+				layerVisibilityOverrides,
+			});
+			const shown = (id: string) => result.svg.querySelector(`[data-shape-id="${id}"]`);
+			expect(!!shown(card!.id)).toBe(override ?? visible);
+			const pixels = shown(panel!.id)!.querySelector('[data-bevel] image')!.getAttribute('href');
+			result.dispose();
+			return pixels;
+		};
+		const covered = bevel(true);
+		const uncovered = bevel(false);
+		expect(covered === uncovered).toBe(false);
+		expect(bevel(true, false) === uncovered).toBe(true);
+		expect(bevel(false, true) === covered).toBe(true);
+	});
+
 	it.each(Object.entries(native))('paints what Visio shows of %s', (name, places) => {
 		const { id } = page.shapes.find((shape) => shape.name === name)!;
 		const group = root.querySelector(`[data-shape-id="${id}"]`)!;
