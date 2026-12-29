@@ -1,6 +1,7 @@
 import {
 	classifyMediaType,
 	createDefaultChartElement,
+	createImageElementFromFile,
 	type TextBoxBounds,
 	insertTextBoxForEditing,
 	newFieldElement,
@@ -148,35 +149,13 @@ export function useElementInsertion(input: UseElementInsertionInput): UseElement
 		if (!file) {
 			return;
 		}
-		const reader = new FileReader();
-		reader.onload = () => {
-			const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-			if (!dataUrl) {
-				return;
-			}
-			// Size the picture to ~60% of the slide width, preserving aspect ratio.
-			const probe = new Image();
-			probe.onload = () => {
-				const maxW = Math.round(canvasSize.value.width * 0.6);
-				const ratio = probe.width / Math.max(1, probe.height);
-				const width = Math.min(maxW, probe.width || maxW);
-				const height = Math.max(1, Math.round(width / (ratio || 1)));
-				const el = {
-					id: createEditorId('image'),
-					type: 'image',
-					x: 0,
-					y: 0,
-					width,
-					height,
-					imageData: dataUrl,
-				} as unknown as PptxElement;
-				centreNewElement(el, width, height);
-				ops.addElement(el);
-				selectedElementIds.value = [el.id];
-			};
-			probe.src = dataUrl;
-		};
-		reader.readAsDataURL(file);
+		// PowerPoint's size: the pixels at the file's resolution, shrunk to fit the slide.
+		void createImageElementFromFile(file, canvasSize.value).then((picture) => {
+			if (!picture) return;
+			const el = { ...picture, id: createEditorId('image') };
+			ops.addElement(el);
+			selectedElementIds.value = [el.id];
+		});
 	}
 
 	// ── Media picker (Insert tab): audio / video ──

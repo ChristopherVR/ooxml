@@ -9,6 +9,7 @@ import {
 	type TextBoxBounds,
 	insertTextBoxForEditing,
 	isElementIdInteractive,
+	replacementPicturePatch,
 	shapeFillChange,
 	formatEditPatch,
 } from 'ooxml-ui/pptx';
@@ -28,7 +29,7 @@ import type {
 	SmartArtLayout,
 	SmartArtLayoutType,
 } from 'pptx-viewer-core';
-import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-viewer-core';
+import { isImageLikeElement, MIN_ELEMENT_SIZE } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
@@ -495,8 +496,13 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			if (replacement?.type !== 'image' || !replacement.imageData) {
 				return;
 			}
-			const patch = replacePicturePatch(replacement.imageData);
-			applyToSelected((el) => (isImageLikeElement(el) ? patch : {}));
+			const picture = ops.selectedElement(store.get());
+			if (!picture || !isImageLikeElement(picture)) {
+				return;
+			}
+			const patch = await replacementPicturePatch(picture, replacement.imageData);
+			// The selection may have moved while the picture was read.
+			applyToSelected((el) => (el.id === picture.id ? (patch as Partial<PptxElement>) : {}));
 		},
 		resetSelectedImage: () =>
 			applyToSelected((el) => (isImageLikeElement(el) ? imageResetPatch() : {})),

@@ -1,4 +1,4 @@
-import { createImageElement } from 'ooxml-core/pptx';
+import { createImageElement, naturalSizeAtDensity, pictureUrlDensity } from 'ooxml-core/pptx';
 import type { ImagePptxElement } from 'ooxml-core/pptx';
 
 import type { CanvasSize } from '../types';
@@ -36,8 +36,9 @@ function rasterizeSvgFallback(
 }
 
 /**
- * Decode a local image File/Blob into a centred element, fitting the slide
- * without upscaling. Dimensions are slide pixels; image bytes are preserved.
+ * Decode a local image File/Blob into a centred element at the size PowerPoint
+ * inserts it: the pixels at the resolution the file states, shrunk to fit the
+ * slide. Dimensions are slide pixels; image bytes are preserved.
  *
  * Resolves null for unsupported/unreadable images, invalid bounds, cancellation,
  * or unavailable browser APIs. Importing this module is safe outside a browser.
@@ -100,12 +101,15 @@ export function createImageElementFromFile(
 					image = new Image();
 					image.onerror = abort;
 					image.onload = () => {
-						const naturalWidth = image!.naturalWidth;
-						const naturalHeight = image!.naturalHeight;
-						if (!isPositiveFinite(naturalWidth) || !isPositiveFinite(naturalHeight)) {
+						const pixels = { width: image!.naturalWidth, height: image!.naturalHeight };
+						if (!isPositiveFinite(pixels.width) || !isPositiveFinite(pixels.height)) {
 							finish(null);
 							return;
 						}
+						const { width: naturalWidth, height: naturalHeight } = naturalSizeAtDensity(
+							pixels,
+							pictureUrlDensity(dataUrl),
+						);
 						const scale = Math.min(1, canvasWidth / naturalWidth, canvasHeight / naturalHeight);
 						const width = naturalWidth * scale;
 						const height = naturalHeight * scale;
@@ -114,7 +118,7 @@ export function createImageElementFromFile(
 							return;
 						}
 						const svgFallback = /^data:image\/svg\+xml\b/i.test(dataUrl)
-							? rasterizeSvgFallback(image!, naturalWidth, naturalHeight)
+							? rasterizeSvgFallback(image!, pixels.width, pixels.height)
 							: undefined;
 						finish(
 							createImageElement(dataUrl, {

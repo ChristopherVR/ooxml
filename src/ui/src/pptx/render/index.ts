@@ -1676,6 +1676,7 @@ export {
 } from './element-copy-source';
 export * from './element-insertion';
 export * from './image-file-insertion';
+export * from './picture-replacement';
 export * from './editor-image-paste';
 export { pasteNewerCopy } from './newer-copy';
 export { pasteFromSystemClipboard } from './system-clipboard-paste';

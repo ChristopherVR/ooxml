@@ -1,11 +1,15 @@
 import {
+	changedPictureFrame,
+	naturalSizeAtDensity,
 	pictureBorderPatch,
+	readPictureDensity,
 	readVectorOrTiffHeader,
 	removePictureBackgroundPatch,
 	replacePicturePatch,
 	resetPicturePatch,
 } from 'ooxml-core/pptx';
 import { defineSelect, type OfficeUiSelect } from '../../form/select';
+import { pictureFileSize } from '../render/picture-replacement';
 import { STROKE_DASH_OPTIONS } from '../render/stroke-dash-options';
 import {
 	commitPicture,
@@ -111,6 +115,9 @@ function changePicture(context: PictureDialogContext): void {
 							),
 						);
 					}
+					const size = await pictureFileSize(file, await pictureDataUrl(file));
+					signal.throwIfAborted();
+					if (size) Object.assign(patch, changedPictureFrame(picture, size));
 					if (commitPicture(context, patch)) dialog.close();
 					else dialog.fail();
 				} finally {
@@ -158,11 +165,10 @@ async function resetPicture(context: PictureDialogContext, resize: boolean): Pro
 			? await pictureSvgSource(context, picture)
 			: await pictureSource(context, picture, hasOriginal);
 		signal.throwIfAborted();
-		const size = svg
-			? await svgPictureSize(source)
-			: hasOriginal
-				? undefined
-				: await plainRasterSize(source);
+		// The pixels, at the resolution the file states, as PowerPoint sizes a picture.
+		const density = readPictureDensity(new Uint8Array(await source.arrayBuffer()));
+		const plain = svg || hasOriginal ? undefined : await plainRasterSize(source);
+		const size = svg ? await svgPictureSize(source) : plain && naturalSizeAtDensity(plain, density);
 		if (size) {
 			if (commitPicture(context, resetPicturePatch(picture, resize ? { size } : {})))
 				dialog.close();
@@ -174,7 +180,7 @@ async function resetPicture(context: PictureDialogContext, resize: boolean): Pro
 			const { source: validated, width, height } = await worker.open(source);
 			const patch = resetPicturePatch(picture, {
 				...(hasOriginal && { original: await pictureDataUrl(validated) }),
-				...(resize && { size: { width, height } }),
+				...(resize && { size: naturalSizeAtDensity({ width, height }, density) }),
 			});
 			if (commitPicture(context, patch)) dialog.close();
 			else dialog.fail();

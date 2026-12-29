@@ -29,6 +29,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
 	classifyMediaType,
+	createImageElementFromFile,
 	DEFAULT_INSERT_CHART_KIND,
 	isDialogAvailable,
 	resolveInsertSlideLayout,
@@ -52,7 +53,7 @@ import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
 import { RibbonInsertFieldsComponent } from './ribbon-insert-fields.component';
-import { imageDimensions, pickFile, readAsDataUrl } from './ribbon-insert-file-picker';
+import { pickFile, readAsDataUrl } from './ribbon-insert-file-picker';
 import { visibleFreeformTools } from './ribbon-insert-freeform';
 import { layoutOptionsFrom } from './ribbon-layout-options';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
@@ -250,24 +251,17 @@ export class RibbonInsertSectionComponent {
 	}
 
 	private async addImageFile(file: File): Promise<void> {
-		const dataUrl = await readAsDataUrl(file);
-		if (!dataUrl) {
+		const slideIndex = this.slideIndex();
+		// PowerPoint's size: the pixels at the file's resolution, shrunk to fit the slide.
+		const picture = await createImageElementFromFile(file, this.loader.canvasSize());
+		if (!picture) {
 			return;
 		}
-		const dims = await imageDimensions(dataUrl);
-		const maxW = 400;
-		const scale = dims.width > maxW ? maxW / dims.width : 1;
-		const element: PptxElement = {
-			type: 'image',
+		this.editor.addElement(slideIndex, {
+			...picture,
 			id: '',
 			name: file.name || this.translate.instant('pptx.elementType.image'),
-			x: 100,
-			y: 100,
-			width: Math.round(dims.width * scale),
-			height: Math.round(dims.height * scale),
-			imageData: dataUrl,
-		} as PptxElement;
-		this.editor.addElement(this.slideIndex(), element);
+		});
 	}
 
 	private async addMediaFile(file: File): Promise<void> {

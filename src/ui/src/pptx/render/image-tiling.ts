@@ -23,7 +23,7 @@ import { isTiledPicture, pictureTileAlignment } from 'ooxml-core/geometry';
  */
 import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxElement, PptxImageLayout } from 'ooxml-core/pptx';
-import { isImageLikeElement } from 'ooxml-core/pptx';
+import { isImageLikeElement, naturalSizeAtDensity, pictureUrlDensity } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
 import type { NativeImageSize } from './image-native-size';
@@ -172,6 +172,15 @@ export function getImageTilingStyle(
 	};
 }
 
+/** Whether the picture at `url` states a resolution of its own, which its tiles repeat at. */
+export function statesPictureDensity(url: string | undefined): boolean {
+	const { x, y } = pictureUrlDensity(url);
+	return differs(x) || differs(y);
+}
+
+/** Files at "96 dpi" state 3780 pixels per metre, which shows no difference on screen. */
+const differs = (density: number) => Math.abs(density - 96) > 0.05;
+
 /** The tile placement fields of a picture or of a shape's picture fill. */
 export type PictureTileFields = Pick<
 	PptxImageLayout,
@@ -207,13 +216,22 @@ export function getPictureTileCss(
 	)}`;
 
 	const flip = tile.tileFlip;
+	// A tile is a share of the picture at the resolution its file states, as PowerPoint sizes it.
+	const density = pictureUrlDensity(src);
+	const natural = nativeSize && naturalSizeAtDensity(nativeSize, density);
 	const mirror =
 		src && flip && flip !== 'none'
-			? buildMirrorTiledBackground(src, flip, scaleX, scaleY, nativeSize)
+			? buildMirrorTiledBackground(src, flip, scaleX, scaleY, natural)
 			: undefined;
-	const backgroundSize = nativeSize
-		? `${(nativeSize.width * scaleX) / 100}px ${(nativeSize.height * scaleY) / 100}px`
-		: unscaledAuto && tile.tileScaleX === undefined && tile.tileScaleY === undefined
+	// Until the pixels are counted, an evenly scaled picture can still repeat at its true size.
+	const address = cssPictureUrl(src);
+	const resampled =
+		!natural && address && density.x === density.y && scaleX === scaleY && differs(density.x)
+			? `image-set(${address} ${Math.round((density.x / 96 / (scaleX / 100)) * 1e6) / 1e6}x)`
+			: undefined;
+	const backgroundSize = natural
+		? `${(natural.width * scaleX) / 100}px ${(natural.height * scaleY) / 100}px`
+		: resampled || (unscaledAuto && tile.tileScaleX === undefined && tile.tileScaleY === undefined)
 			? 'auto'
 			: `${scaleX}% ${scaleY}%`;
 
@@ -222,7 +240,7 @@ export function getPictureTileCss(
 		backgroundSize: mirror ? mirror.backgroundSize : backgroundSize,
 		backgroundPosition,
 	};
-	const backgroundImage = mirror ? mirror.backgroundImage : cssPictureUrl(src);
+	const backgroundImage = mirror ? mirror.backgroundImage : (resampled ?? address);
 	if (backgroundImage) {
 		style.backgroundImage = backgroundImage;
 	}

@@ -14,7 +14,7 @@ import type { PptxImageProperties } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
 import { getCachedNativeImageSize, probeNativeImageSize } from './image-native-size';
-import { getPictureTileCss } from './image-tiling';
+import { getPictureTileCss, statesPictureDensity } from './image-tiling';
 import type { SlideBackgroundSize } from './slide-background';
 import { hasTileMetadata, roundDestinationLength } from './slide-background-destination';
 
@@ -42,12 +42,14 @@ export function slideBackgroundTile(
 	if (!usable(tileScaleX) || !usable(tileScaleY)) return undefined;
 	const native = getCachedNativeImageSize(url);
 	const mirrored = image.tileFlip !== undefined && image.tileFlip !== 'none';
-	// Only these two need the number; it serves the next drawing of the slide.
-	if (!native && (mirrored || tileScaleX !== tileScaleY)) void probeNativeImageSize(url);
+	// Only these need the number; it serves the next drawing of the slide.
+	if (!native && (mirrored || tileScaleX !== tileScaleY || statesPictureDensity(url))) {
+		void probeNativeImageSize(url);
+	}
 	const css = getPictureTileCss(native ? image : { ...image, tileFlip: 'none' }, url, native);
 	const size = native ? String(css.backgroundSize) : 'auto';
 	const picture =
-		native || tileScaleX === 1
+		native || tileScaleX === 1 || statesPictureDensity(url)
 			? String(css.backgroundImage)
 			: `image-set(${address} ${roundDestinationLength(1 / tileScaleX)}x)`;
 	const anchor = pictureTileAlignment(image.tileAlignment);

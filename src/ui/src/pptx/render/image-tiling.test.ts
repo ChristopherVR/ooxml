@@ -1,7 +1,13 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { buildMirrorTiledBackground, getImageTilingStyle, isImageTiled } from './image-tiling';
+import {
+	buildMirrorTiledBackground,
+	getImageTilingStyle,
+	getPictureTileCss,
+	isImageTiled,
+	statesPictureDensity,
+} from './image-tiling';
 
 /** `a:blipFill/a:tile`: scale, offset, alignment anchor and mirror flip. */
 const DATA_URI = 'data:image/png;base64,iVBORw0KGgo=';
@@ -148,5 +154,30 @@ describe('buildMirrorTiledBackground', () => {
 		const x = buildMirrorTiledBackground(DATA_URI, 'x', 50, 100, { width: 200, height: 40 });
 		// width: 200 * 0.5 * 2 = 200; height: 40 * 1.0 * 1 = 40 (y not mirrored).
 		expect(x?.backgroundSize).toBe('200px 40px');
+	});
+});
+
+describe('a tile of a picture that states its resolution', () => {
+	// 3780 pixels per metre is "96 dpi"; 11811 is 300.
+	const png = (perMetre: number) => {
+		const header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+		const size = [0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0, 0, 0, 0];
+		const be = [0, 0, perMetre >> 8, perMetre & 255];
+		const density = [0, 0, 0, 9, 112, 72, 89, 115, ...be, ...be, 1, 0, 0, 0, 0];
+		return `data:image/png;base64,${btoa(String.fromCharCode(...header, ...size, ...density))}`;
+	};
+
+	it('repeats at that size once the pixels are counted', () => {
+		const style = getPictureTileCss({ tileScaleX: 1 }, png(11811), { width: 600, height: 300 });
+		const [width, height] = String(style.backgroundSize).split(' ').map(parseFloat);
+		expect(width).toBeCloseTo(192, 1);
+		expect(height).toBeCloseTo(96, 1);
+	});
+
+	it('is resampled by the browser before that', () => {
+		const style = getPictureTileCss({ tileScaleX: 1, tileScaleY: 1 }, png(11811));
+		expect(style.backgroundImage).toMatch(/^image-set\(.+ 3\.1249\d*x\)$/u);
+		expect(statesPictureDensity(png(11811))).toBe(true);
+		expect(statesPictureDensity(png(3780))).toBe(false);
 	});
 });

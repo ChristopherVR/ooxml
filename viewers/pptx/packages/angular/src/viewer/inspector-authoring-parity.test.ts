@@ -1,5 +1,5 @@
 import type { PptxElement } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { toggleElementFlip } from './element-flip-controls.component';
 import { connectorStylePatch } from './element-misc-properties.component';
@@ -45,8 +45,28 @@ describe('angular inspector authoring parity', () => {
 		expect(patch.shapeStyle.strokeColor).toBe('#abcdef');
 	});
 
-	it('replaces archived image sources with the selected data URL', () => {
-		expect(replacementImagePatch('data:image/png;base64,new')).toStrictEqual({
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('replaces archived image sources, keeping the shape of the new picture', async () => {
+		vi.stubGlobal(
+			'Image',
+			class {
+				naturalWidth = 300;
+				naturalHeight = 100;
+				onload?: () => void;
+				set src(_value: string) {
+					queueMicrotask(() => this.onload?.());
+				}
+			},
+		);
+		const picture = { ...shape, type: 'image', width: 90, height: 60 } as PptxElement;
+		await expect(
+			replacementImagePatch(picture, 'data:image/png;base64,new'),
+		).resolves.toStrictEqual({
+			x: 0,
+			y: 15,
+			width: 90,
+			height: 30,
 			imageData: 'data:image/png;base64,new',
 			imageDataEdited: true,
 			imagePath: undefined,

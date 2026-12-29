@@ -1,10 +1,15 @@
-import { BUILDING_BLOCK_OK, buildingBlockFailure, classifyMediaType } from 'ooxml-ui/pptx';
+import {
+	BUILDING_BLOCK_OK,
+	buildingBlockFailure,
+	classifyMediaType,
+	createImageElementFromFile,
+} from 'ooxml-ui/pptx';
 import type { BuildingBlockResult } from 'ooxml-ui/pptx';
 /**
  * insert-file-handlers: Factory functions for image and media file-picking
  * handlers used by useInsertElements.
  */
-import type { PptxElement, PptxSlide, ImagePptxElement, MediaPptxElement } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide, MediaPptxElement } from 'pptx-viewer-core';
 
 import type { CanvasSize } from '../types';
 import { generateElementId } from '../utils/generate-id';
@@ -35,47 +40,10 @@ export function createFileHandlers(deps: FileHandlerDeps): FileHandlers {
 			return;
 		}
 		e.target.value = '';
-		const reader = new FileReader();
-		reader.onload = () => {
-			const dataUrl = reader.result as string;
-			if (!dataUrl) {
-				return;
-			}
-			const img = new Image();
-			img.onload = () => {
-				const MAX_W = 500,
-					MAX_H = 400;
-				let w = img.naturalWidth || 400,
-					h = img.naturalHeight || 300;
-				if (w > MAX_W || h > MAX_H) {
-					const scale = Math.min(MAX_W / w, MAX_H / h);
-					w = Math.round(w * scale);
-					h = Math.round(h * scale);
-				}
-				addElement({
-					id: generateElementId(),
-					type: 'image',
-					x: Math.round((canvasSize.width - w) / 2),
-					y: Math.round((canvasSize.height - h) / 2),
-					width: w,
-					height: h,
-					imageData: dataUrl,
-				} as ImagePptxElement);
-			};
-			img.onerror = () => {
-				addElement({
-					id: generateElementId(),
-					type: 'image',
-					x: 100,
-					y: 100,
-					width: 400,
-					height: 300,
-					imageData: dataUrl,
-				} as ImagePptxElement);
-			};
-			img.src = dataUrl;
-		};
-		reader.readAsDataURL(file);
+		// PowerPoint's size: the pixels at the file's resolution, shrunk to fit the slide.
+		void createImageElementFromFile(file, canvasSize).then((picture) => {
+			if (picture) addElement({ ...picture, id: generateElementId() });
+		});
 	};
 
 	/**

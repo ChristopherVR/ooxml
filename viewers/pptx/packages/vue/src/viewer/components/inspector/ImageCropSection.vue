@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { cropResetPatch, cropResetState, PICTURE_CROP_SECTIONS } from 'ooxml-ui/pptx';
+import {
+	cropResetPatch,
+	cropResetState,
+	PICTURE_CROP_SECTIONS,
+	replacementPicturePatch,
+} from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
-import { replacePicturePatch } from 'pptx-viewer-core';
+import { isImageLikeElement } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -13,7 +18,7 @@ import InspectorFields from './InspectorFields.vue';
  * button. Crop insets are top-level element fields (fractions 0..1).
  *
  * Replace Image reads the chosen file as a data-URL and emits the shared
- * `replacePicturePatch`, which also drops the paths of the old picture, so the swap happens entirely within the panel (no host wiring required).
+ * `replacementPicturePatch`, which also drops the paths of the old picture, so the swap happens entirely within the panel (no host wiring required).
  */
 const props = withDefaults(
 	defineProps<{
@@ -55,7 +60,12 @@ function onReplaceImage(event: Event): void {
 	const reader = new FileReader();
 	reader.onload = () => {
 		if (typeof reader.result === 'string') {
-			emit('update', replacePicturePatch(reader.result) as Partial<PptxElement>);
+			const picture = props.element;
+			if (!isImageLikeElement(picture)) return;
+			void replacementPicturePatch(picture, reader.result).then((patch) => {
+				// The selection may have moved while the picture was read.
+				if (props.element.id === picture.id) emit('update', patch as Partial<PptxElement>);
+			});
 		}
 	};
 	reader.readAsDataURL(file);

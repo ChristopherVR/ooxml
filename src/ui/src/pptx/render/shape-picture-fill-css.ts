@@ -16,7 +16,7 @@ import { cssPictureUrl } from 'ooxml-core/opc';
 import type { ShapeStyle } from 'ooxml-core/pptx';
 
 import { getCachedNativeImageSize, probeNativeImageSize } from '../../image-native-size';
-import { getPictureTileCss } from './image-tiling';
+import { getPictureTileCss, statesPictureDensity } from './image-tiling';
 
 /** The background properties of a picture fill. */
 export interface ShapePictureFillCss {
@@ -44,7 +44,7 @@ export function shapePictureFillCss(
 	if (style.fillImageMode === 'tile') {
 		const scaled = layout.tileScaleX !== undefined || layout.tileScaleY !== undefined;
 		const nativeSize = getCachedNativeImageSize(url);
-		if (scaled && !nativeSize) {
+		if (!nativeSize && (scaled || statesPictureDensity(url))) {
 			void probeNativeImageSize(url);
 		}
 		const tile = getPictureTileCss(layout, url, nativeSize, true);

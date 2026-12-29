@@ -1,5 +1,5 @@
 import type { CanvasSize, ShapePresetType } from 'ooxml-ui/pptx';
-import { newTableElement } from 'ooxml-ui/pptx';
+import { createImageElementFromFile, newTableElement } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import {
 	createConnectorElement,
@@ -80,27 +80,9 @@ export function buildInsertElement(
 	return el;
 }
 
-/** Load an image file's natural dimensions, capped to `maxWidth` (aspect kept). */
-function measureImage(
-	dataUrl: string,
-	maxWidth: number,
-): Promise<{ width: number; height: number }> {
-	return new Promise((resolve) => {
-		const probe = new Image();
-		probe.onload = () => {
-			const ratio = probe.width / Math.max(1, probe.height);
-			const width = Math.min(maxWidth, probe.width || maxWidth);
-			const height = Math.max(1, Math.round(width / (ratio || 1)));
-			resolve({ width, height });
-		};
-		probe.onerror = () => resolve({ width: maxWidth, height: Math.round(maxWidth * 0.6) });
-		probe.src = dataUrl;
-	});
-}
-
 /**
  * Open a native image file picker, read the chosen file as a data URL, size it
- * to ~60% of the slide width (aspect preserved), and return a centred image
+ * as PowerPoint sizes it (its file's resolution, shrunk to fit), and return a centred image
  * element. Resolves `null` when the user cancels or the file cannot be read.
  */
 export function pickImageElement(
@@ -125,30 +107,9 @@ export function pickImageElement(
 				resolve(null);
 				return;
 			}
-			const reader = new FileReader();
-			reader.onload = async () => {
-				const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-				if (!dataUrl) {
-					resolve(null);
-					return;
-				}
-				const maxW = Math.round(canvasSize.width * 0.6);
-				const { width, height } = await measureImage(dataUrl, maxW);
-				const el = {
-					id: createEditorId('image'),
-					type: 'image',
-					name: 'Image',
-					x: 0,
-					y: 0,
-					width,
-					height,
-					imageData: dataUrl,
-				} as unknown as PptxElement;
-				centerOnCanvas(el, canvasSize);
-				resolve(el);
-			};
-			reader.onerror = () => resolve(null);
-			reader.readAsDataURL(file);
+			void createImageElementFromFile(file, canvasSize).then((picture) => {
+				resolve(picture && { ...picture, id: createEditorId('image'), name: 'Image' });
+			});
 		});
 		input.click();
 	});

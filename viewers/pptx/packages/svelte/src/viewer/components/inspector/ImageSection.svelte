@@ -11,6 +11,7 @@
 		pictureDuotonePresetPatch,
 		PICTURE_CROP_SECTIONS,
 		PICTURE_LAYOUT_SECTIONS,
+		replacementPicturePatch,
 	} from 'ooxml-ui/pptx';
 	/**
 	 * ImageSection: the picture card of an `isImageLikeElement` element. Its
@@ -20,7 +21,7 @@
 	 * markup here, and `AltTextSection` draws the alt text after it.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
-	import { replacePicturePatch } from 'pptx-viewer-core';
+	import { isImageLikeElement } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
@@ -37,11 +38,18 @@
 		if (!file) {
 			return;
 		}
+		const picture = el;
+		if (!isImageLikeElement(picture)) {
+			return;
+		}
 		const reader = new FileReader();
-		reader.onload = () =>
-			editor.patchSelectedFormat(
-				replacePicturePatch(String(reader.result)) as Partial<PptxElement>,
-			);
+		reader.onload = async () => {
+			const patch = await replacementPicturePatch(picture, String(reader.result));
+			// The selection may have moved while the picture was read.
+			if (el.id === picture.id) {
+				editor.patchSelectedFormat(patch as Partial<PptxElement>);
+			}
+		};
 		reader.readAsDataURL(file);
 	}
 	function resetImage(): void {

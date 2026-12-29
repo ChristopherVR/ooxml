@@ -23,7 +23,7 @@ import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
 
 import { getCachedNativeImageSize, probeNativeImageSize } from './image-native-size';
-import { getPictureTileCss } from './image-tiling';
+import { getPictureTileCss, statesPictureDensity } from './image-tiling';
 import { isSafeImageSrc } from './resource-src';
 
 /** Resolved CSS for a table cell's image fill. */
@@ -48,7 +48,10 @@ function tiledCellCss(
 	const { tileScaleX = 1, tileScaleY = 1 } = tile;
 	const unscaled = tileScaleX === 1 && tileScaleY === 1;
 	// A scaled or mirrored tile needs the picture's size, for the next drawing.
-	if (!native && (!unscaled || (tile.tileFlip && tile.tileFlip !== 'none'))) {
+	if (
+		!native &&
+		(!unscaled || (tile.tileFlip && tile.tileFlip !== 'none') || statesPictureDensity(url))
+	) {
 		void probeNativeImageSize(url);
 	}
 	const css = getPictureTileCss(native ? tile : { ...tile, tileFlip: 'none' }, url, native);

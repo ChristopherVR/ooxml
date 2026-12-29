@@ -7,9 +7,14 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { cropResetPatch, cropResetState, PICTURE_CROP_SECTIONS } from 'ooxml-ui/pptx';
+import {
+	cropResetPatch,
+	cropResetState,
+	PICTURE_CROP_SECTIONS,
+	replacementPicturePatch,
+} from 'ooxml-ui/pptx';
 import type { PptxCropShape, PptxElement, PptxImageEffects } from 'pptx-viewer-core';
-import { isImageLikeElement, replacePicturePatch } from 'pptx-viewer-core';
+import { isImageLikeElement } from 'pptx-viewer-core';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
 
@@ -25,8 +30,12 @@ const CROP_SHAPES: readonly { value: PptxCropShape; label: string; glyph: string
 ];
 type ImageElement = PptxElement & { imageEffects?: PptxImageEffects };
 
-export function replacementImagePatch(dataUrl: string): Partial<PptxElement> {
-	return replacePicturePatch(dataUrl) as Partial<PptxElement>;
+export async function replacementImagePatch(
+	picture: PptxElement,
+	dataUrl: string,
+): Promise<Partial<PptxElement>> {
+	if (!isImageLikeElement(picture)) return {};
+	return (await replacementPicturePatch(picture, dataUrl)) as Partial<PptxElement>;
 }
 
 @Component({
@@ -137,7 +146,11 @@ export class ImageCropWashPanelComponent {
 		const reader = new FileReader();
 		reader.onload = () => {
 			if (typeof reader.result === 'string') {
-				this.patch.emit(replacementImagePatch(reader.result));
+				const picture = this.element();
+				void replacementImagePatch(picture, reader.result).then((patch) => {
+					// The selection may have moved while the picture was read.
+					if (this.element().id === picture.id) this.patch.emit(patch);
+				});
 			}
 		};
 		reader.readAsDataURL(file);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		createImageElementFromFile,
 		DEFAULT_INSERT_CHART_KIND,
 		FREEFORM_TOOL_IDS,
 		isDrawingToolVisible,
@@ -36,7 +37,6 @@
 		buildFieldInsertElement,
 		buildMediaInsertElement,
 		buildSmartArtInsertElement,
-		newImageElement,
 		newPresetShapeElement,
 		newTableElement,
 		resolveFieldDisplayText,
@@ -145,8 +145,6 @@
 		translate: t,
 	});
 
-	const MAX_IMAGE_EDGE = 400;
-
 	function closeEquationDialog(): void {
 		equationOpen = false;
 		editor.equationOps.close();
@@ -180,35 +178,18 @@
 		editor.insertElement(buildFieldInsertElement(fieldType, displayText, canvasSize));
 	}
 
-	function onImageFileChange(event: Event): void {
+	async function onImageFileChange(event: Event): Promise<void> {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) {
 			return;
 		}
-		const reader = new FileReader();
-		reader.onload = () => {
-			const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-			if (!dataUrl) {
-				return;
-			}
-			const probe = new Image();
-			probe.onload = () => {
-				const ratio = Math.min(
-					1,
-					MAX_IMAGE_EDGE / Math.max(probe.naturalWidth || 1, probe.naturalHeight || 1),
-				);
-				const w = Math.max(1, Math.round((probe.naturalWidth || MAX_IMAGE_EDGE) * ratio));
-				const h = Math.max(1, Math.round((probe.naturalHeight || MAX_IMAGE_EDGE) * ratio));
-				editor.insertElement(newImageElement(dataUrl, 120, 120, w, h));
-			};
-			probe.onerror = () => {
-				editor.insertElement(newImageElement(dataUrl, 120, 120, 300, 200));
-			};
-			probe.src = dataUrl;
-		};
-		reader.readAsDataURL(file);
+		// PowerPoint's size: the pixels at the file's resolution, shrunk to fit the slide.
+		const picture = await createImageElementFromFile(file, canvasSize);
+		if (picture) {
+			editor.insertElement({ ...picture, id: '', name: 'Image' });
+		}
 	}
 
 	async function onMediaFileChange(event: Event): Promise<void> {
