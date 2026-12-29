@@ -150,6 +150,8 @@ export type Light = (
 
 /** Steps of a table for the power of a cosine, which is worked out for every point. */
 const COSINES = 4096;
+/** The tables of the materials. */
+const powersOf = new Map<Material, Float64Array>();
 
 /** The light on a shape; `lamps` is how that is turned under them, and none for a flat shape. */
 export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps): Light {
@@ -173,10 +175,13 @@ export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps): Light {
 			return [a * x + b * y, c * x + d * y, lamp[2]!, ...rgb(lamp, 3), ...rgb(lamp, grey ? 4 : 6)];
 		}),
 	);
-	const powers = Float64Array.from(
-		{ length: COSINES + 2 },
-		(_, i) => shine * Math.min(1, i / COSINES) ** sharp,
-	);
+	let table = powersOf.get(material);
+	if (!table) {
+		table = new Float64Array(COSINES + 2);
+		for (const i of table.keys()) table[i] = shine * Math.min(1, i / COSINES) ** sharp;
+		powersOf.set(material, table);
+	}
+	const powers = table;
 	const channels = grey ? 1 : 3;
 	// Called for every point of a bevel.
 	return (nx, ny, nz, vx, vy, vz, lit) => {

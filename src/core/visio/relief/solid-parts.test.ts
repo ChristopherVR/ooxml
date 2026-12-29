@@ -5,6 +5,7 @@ import type { VisioShape, VisioStyle } from '../model';
 import { demoDocument } from '../ui/demo-document';
 import { solidBudget, solidNotices, solidParts, type SolidBudget } from '.';
 import { bevelSurface } from './bevel-profiles';
+import { shapeLight } from './light-rigs';
 
 const turned = { x: 0.6, y: 0.4, z: 0, perspective: 0, keepTextFlat: false };
 function shapeOf(style: Partial<VisioStyle>, path = 'M 0 0 L 1 0 L 1 1 L 0 1 Z'): VisioShape {
@@ -171,6 +172,12 @@ describe('the parts of a solid', () => {
 		const all = solidBudget([{ ...demoDocument.pages[0]!, shapes: flat }]);
 		expect(all.solids).toBeLessThan(10_000);
 		expect(all.each * all.solids).toBeLessThanOrEqual(all.places);
+	});
+	it('lights a shape without working out its highlights again', () => {
+		const from = performance.now();
+		for (let i = 0; i < 50_000; i++) shapeLight({ type: 5, width: 1, height: 1, material: 4 });
+		// Some seconds with a new table of the highlight each time.
+		expect(performance.now() - from).toBeLessThan(1500);
 	});
 	it('says what it had no room for, and spends no more than that', () => {
 		const deep = { extrusion: { depth: 0.3, color: '#ff0000' }, rotation3d: turned };
