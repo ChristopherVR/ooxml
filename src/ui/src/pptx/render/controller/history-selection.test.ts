@@ -17,8 +17,7 @@ const on = (slide: number, ...ids: string[]): HistorySelection => ({
 
 describe('the selection after undo and redo', () => {
 	let selection: HistorySelection;
-	const controller = () =>
-		createEditorHistoryController<Step>({ selection: () => selection });
+	const controller = () => createEditorHistoryController<Step>({ selection: () => selection });
 
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -27,11 +26,7 @@ describe('the selection after undo and redo', () => {
 	afterEach(() => vi.useRealTimers());
 
 	/** A command: record, change, select what it leaves selected. */
-	const run = (
-		history: ReturnType<typeof controller>,
-		name: string,
-		leaves: HistorySelection,
-	) => {
+	const run = (history: ReturnType<typeof controller>, name: string, leaves: HistorySelection) => {
 		history.record({ name });
 		selection = leaves;
 		vi.runAllTimers();

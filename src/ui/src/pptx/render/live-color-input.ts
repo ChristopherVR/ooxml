@@ -41,7 +41,13 @@ export function createLiveColorInput<T, P extends object>(
 		patch: (value, hex) => {
 			const patch = options.patch(value, hex);
 			// With an editor still open the format is drawn there, which only a settled pick may do.
-			if (!patch || !isElement(value) || !isText(patch) || !hasHeldCharacters(value.id) || isEditing()) {
+			if (
+				!patch ||
+				!isElement(value) ||
+				!isText(patch) ||
+				!hasHeldCharacters(value.id) ||
+				isEditing()
+			) {
 				return patch;
 			}
 			const held = liveTextFormatPatch(value, patch as Partial<PptxElement>);
@@ -50,7 +56,10 @@ export function createLiveColorInput<T, P extends object>(
 		lookup: (key) => options.lookup(key),
 		preview: (patch, key) => {
 			// A shade not cut to the held characters would colour the whole box.
-			if (!isText(patch) || !(isInlineListOpenFor(key) || (hasHeldCharacters(key) && isEditing()))) {
+			if (
+				!isText(patch) ||
+				!(isInlineListOpenFor(key) || (hasHeldCharacters(key) && isEditing()))
+			) {
 				options.preview(patch, key);
 			}
 		},

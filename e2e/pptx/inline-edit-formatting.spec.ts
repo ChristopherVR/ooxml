@@ -305,9 +305,7 @@ for (const list of [true, false]) {
 			await expect.poll(async () => (await runs(page, id, 'color')).length).toBe(1);
 		});
 
-		test('a colour dragged in the pane shows on the words that were selected', async ({
-			page,
-		}) => {
+		test('a colour dragged in the pane shows on the words that were selected', async ({ page }) => {
 			const id = await typeIntoBox(page, list);
 			const color = await openFontThenType(page, 'Item typed', ' more');
 			await selectLast(page, 5);
