@@ -83,6 +83,12 @@ export const cast = (
 ): SilhouettePart[] =>
 	parts.map((part) => ({ ...part, matrix: part.matrix ? compose(matrix, part.matrix) : matrix }));
 
+/** The color a filter paints with. */
+export const flood = (element: Element): Rgba | null => {
+	const color = parseColor(element.getAttribute('flood-color') ?? '#000000');
+	return color && { ...color, a: color.a * number(element.getAttribute('flood-opacity'), 1) };
+};
+
 /** The filter as a blur or a drop shadow, or `undefined` for anything else. */
 export function readShadowFilter(filter: Element | undefined): SvgShadowFilter | undefined {
 	if (filter?.localName !== 'filter') return undefined;
@@ -107,7 +113,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 	if (only?.localName === 'feDropShadow') {
 		let color: Rgba | null;
 		try {
-			color = parseColor(only.getAttribute('flood-color') ?? '#000000');
+			color = flood(only);
 		} catch {
 			return undefined;
 		}
@@ -118,7 +124,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 			dx: number(only.getAttribute('dx'), 2),
 			dy: number(only.getAttribute('dy'), 2),
 			...shadowMatrix(only),
-			color: { ...color, a: color.a * number(only.getAttribute('flood-opacity'), 1) },
+			color,
 		};
 	}
 	return undefined;
@@ -167,6 +173,8 @@ export interface CollectContext {
 	letters?: SvgLetters | undefined;
 	/** Set for the shapes of a marker. */
 	marking?: boolean;
+	/** Leaves out what only lies on the rest: the light of a bevel (`data-bevel`). */
+	bare?: boolean;
 }
 
 export const emptyCollected = (): Collected => ({
@@ -248,7 +256,12 @@ export function collect(
 ): boolean {
 	const { fonts, familyOf, resolve } = context;
 	const name = element.localName;
-	if (NOT_DRAWN.has(name) || element.getAttribute('display') === 'none') return true;
+	if (
+		NOT_DRAWN.has(name) ||
+		element.getAttribute('display') === 'none' ||
+		(context.bare && element.hasAttribute('data-bevel'))
+	)
+		return true;
 	// A masked copy (a reflection) fades out and casts nothing of its own.
 	if (depth && element.hasAttribute('mask')) return true;
 	if (depth > 64) return false;

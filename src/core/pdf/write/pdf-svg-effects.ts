@@ -22,13 +22,14 @@ import {
 	collect,
 	compose,
 	emptyCollected,
+	flood,
 	type Collected,
 	type CollectContext,
 	shadowMatrix,
 	type PartPaint,
 	type ShadowPlace,
 } from './pdf-svg-shadow';
-import { number, parseColor, PdfFallback, urlId, type Rgba } from './pdf-svg-style';
+import { number, PdfFallback, urlId, type Rgba } from './pdf-svg-style';
 import type { PdfSoftMask, PdfVectorPage } from './pdf-vector';
 
 const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
@@ -45,13 +46,6 @@ type ShapeEffect =
 
 const MAX_EFFECTS = 16;
 
-const flood = (element: Element | undefined): Rgba | undefined => {
-	const color = parseColor(element?.getAttribute('flood-color') ?? '#000000');
-	return color
-		? { ...color, a: color.a * number(element?.getAttribute('flood-opacity') ?? null, 1) }
-		: undefined;
-};
-
 /**
  * The effects of a filter `appendShapeEffectFilter` wrote, in order, or `undefined` for a filter
  * with any other chain of primitives.
@@ -65,13 +59,13 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 			.slice(at, at + count)
 			.map((node) => node.localName)
 			.join(' ');
-	const value = (at: number, name: string) => number(nodes[at]?.getAttribute(name) ?? null, 0);
+	const value = (at: number, name: string) => number(nodes[at]!.getAttribute(name));
 	let at = 0;
 	while (at < nodes.length) {
 		if (effects.length >= MAX_EFFECTS) return undefined;
 		const operator = nodes[at]!.getAttribute('operator');
 		if (names(at, 1) === 'feDropShadow') {
-			const color = flood(nodes[at]);
+			const color = flood(nodes[at]!);
 			if (!color) return undefined;
 			effects.push({
 				kind: 'outer',
@@ -85,7 +79,7 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 		} else if (
 			names(at, 6) === 'feOffset feGaussianBlur feComposite feFlood feComposite feComposite'
 		) {
-			const color = flood(nodes[at + 3]);
+			const color = flood(nodes[at + 3]!);
 			if (!color) return undefined;
 			effects.push({
 				kind: 'inner',
@@ -99,7 +93,7 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 			operator === 'dilate' &&
 			names(at, 5) === 'feMorphology feGaussianBlur feFlood feComposite feMerge'
 		) {
-			const color = flood(nodes[at + 2]);
+			const color = flood(nodes[at + 2]!);
 			if (!color) return undefined;
 			effects.push({
 				kind: 'glow',
@@ -123,7 +117,7 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 			at += 1;
 		} else return undefined;
 	}
-	return effects.length ? effects : undefined;
+	return effects[0] && effects;
 }
 
 /** What the element covers, or `undefined` when part of it cannot be read as an outline. */
@@ -153,7 +147,7 @@ function softened(
 	sigma: number,
 ): CoverageRaster | undefined {
 	// The spread is applied in whole pixels, so a pixel is a small part of it.
-	const detail = Math.min(sigma / 3, spread ? Math.abs(spread) / 8 : Infinity);
+	const detail = Math.min(sigma / 3, Math.abs(spread) / 8 || Infinity);
 	const raster = emptyRaster(parts, Math.max(0, spread) + 3 * sigma, detail);
 	if (!raster || !coverParts(raster, parts)) return undefined;
 	const { data, width, height } = raster;
@@ -196,9 +190,8 @@ export function paintShapeEffectChain(
 	context: CollectContext,
 	draw: () => void,
 ): boolean {
-	const collected = read(element, context);
-	if (!collected?.parts.length) return false;
-	const { parts } = collected;
+	const parts = read(element, { ...context, bare: true })?.parts;
+	if (!parts?.length) return false;
 	const picture = (raster: CoverageRaster | undefined, color: Rgba) => {
 		if (raster) drawSilhouettePicture(page, rasterPicture(raster, color), color.a * opacity);
 	};
