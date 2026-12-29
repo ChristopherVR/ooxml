@@ -137,10 +137,30 @@ describe('slides that others changed', () => {
 		await settled(store);
 		await vi.waitFor(() => expect(page.changed()).toBeDefined(), WAIT);
 		(doc.getArray('pptx:slides').get(2) as Y.Map<unknown>).set('hidden', true);
-		await Promise.resolve();
 		expect(doc.getMap('pptx:changes').get('c')).toMatchObject({ n: 'Ada' });
 		const written = vi.fn();
 		doc.on('update', written);
+		await vi.waitFor(() => expect(store.markRead.mock.calls.length).toBeGreaterThan(2), WAIT);
+		expect(written).not.toHaveBeenCalled();
+	});
+
+	it('writes nothing later for a change made while it was still reading', async () => {
+		const store = seenStore();
+		let answer!: () => void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		const read = store.read.getMockImplementation()!;
+		store.read.mockImplementation(async (keys) => {
+			await held;
+			return read(keys);
+		});
+		const doc = new Y.Doc();
+		join(store, doc, { name: 'Ada' });
+		await vi.waitFor(() => expect(store.read).toHaveBeenCalled(), WAIT);
+		(doc.getArray('pptx:slides').get(2) as Y.Map<unknown>).set('hidden', true);
+		expect(doc.getMap('pptx:changes').get('c')).toMatchObject({ n: 'Ada' });
+		const written = vi.fn();
+		doc.on('update', written);
+		answer();
 		await vi.waitFor(() => expect(store.markRead.mock.calls.length).toBeGreaterThan(2), WAIT);
 		expect(written).not.toHaveBeenCalled();
 	});

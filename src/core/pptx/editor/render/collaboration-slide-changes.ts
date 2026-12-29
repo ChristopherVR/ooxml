@@ -129,8 +129,14 @@ const slideIdOf = (value: unknown): string | undefined => {
 	return typeof id === 'string' ? id : undefined;
 };
 
-/** The fingerprint of each slide of the room, in its order; the first copy of an id counts. */
-export function fingerprintRoomSlides(doc: YDocLike): RoomSlideFingerprint[] {
+/**
+ * The fingerprint of each slide of the room (or of those in `only`), in its order; the first copy
+ * of an id counts.
+ */
+export function fingerprintRoomSlides(
+	doc: YDocLike,
+	only?: ReadonlySet<string>,
+): RoomSlideFingerprint[] {
 	const media = doc.getMap('pptx:media');
 	const seen = new Set<string>();
 	return doc
@@ -138,7 +144,7 @@ export function fingerprintRoomSlides(doc: YDocLike): RoomSlideFingerprint[] {
 		.toArray()
 		.flatMap((slide) => {
 			const id = slideIdOf(slide);
-			if (id === undefined || seen.has(id)) return [];
+			if (id === undefined || seen.has(id) || only?.has(id) === false) return [];
 			seen.add(id);
 			return [fingerprint(slide as YMapLike, id, media)];
 		});

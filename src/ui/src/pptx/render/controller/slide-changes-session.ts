@@ -229,9 +229,6 @@ export function createSlideChangesSession(
 						!unread.has(slide.id),
 				);
 				remember(own.flatMap(codesOf));
-				// Only what no note covers yet: most were noted as they were made.
-				const unnoted = own.filter((slide) => slideAuthor(doc, slide) === undefined);
-				if (current.canWrite) noteSlideAuthor(doc, unnoted, current.userName, AUTHOR_ORIGIN);
 			}
 			previous = new Map(next.map((slide) => [slide.id, combined(slide)]));
 			findUnread();
@@ -271,13 +268,14 @@ export function createSlideChangesSession(
 	};
 
 	/**
-	 * Names this person on the slides they just changed, in the same tick: a later write could
-	 * come after their right to edit was taken away.
+	 * Names this person on the slides they just changed, as part of the change itself. Nothing
+	 * writes the note later: by then their right to edit may have been taken away.
 	 */
 	const noteOwn = (next: SharedSlideRoom, ids: ReadonlySet<string>): void => {
-		if (disposed || room !== next || !established) return;
+		if (disposed || room !== next) return;
 		const doc = next.doc as YDocLike;
-		const changed = fingerprintRoomSlides(doc).filter(({ id }) => ids.has(id) && !unread.has(id));
+		const seen = new Set([...ids].filter((id) => !unread.has(id)));
+		const changed = fingerprintRoomSlides(doc, seen);
 		noteSlideAuthor(doc, changed, next.userName, AUTHOR_ORIGIN);
 	};
 
@@ -285,21 +283,15 @@ export function createSlideChangesSession(
 		room = next;
 		const doc = next.doc as YDocLike;
 		const array = doc.getArray(YDOC_SLIDES_KEY);
-		let mine: Set<string> | undefined;
+		// Filling an empty room with the deck is not a change to its slides.
+		let filled = array.toArray().length > 0;
 		const onSlides: YDeepObserver = (events, transaction) => {
 			if ((transaction as { local?: boolean } | undefined)?.local === false) {
 				for (const id of slideIdsOfEvents(doc, events)) touched.add(id);
-			} else if (next.canWrite) {
-				if (!mine) {
-					mine = new Set();
-					queueMicrotask(() => {
-						const ids = mine!;
-						mine = undefined;
-						noteOwn(next, ids);
-					});
-				}
-				for (const id of slideIdsOfEvents(doc, events)) mine.add(id);
+			} else if (next.canWrite && filled) {
+				noteOwn(next, new Set(slideIdsOfEvents(doc, events)));
 			}
+			filled = true;
 			schedule();
 		};
 		array.observeDeep(onSlides);
