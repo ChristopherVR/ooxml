@@ -1,4 +1,4 @@
-import { TEXTURE_IDS, textureDataUrl } from 'ooxml-core/drawingml';
+import { TEXTURE_IDS, textureDataUrl } from 'ooxml-core/pptx';
 import type { PptxElement, PptxTableCellStyle, PptxTableData } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 

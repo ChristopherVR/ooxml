@@ -1,12 +1,16 @@
 /**
- * Table Design > Shading > Texture: fill textures of our own (`ooxml-core/drawingml`), since
+ * Table Design > Shading > Texture: fill textures of our own (`drawingml/textures`), since
  * PowerPoint's are Microsoft's pictures. A pick is written as PowerPoint writes a texture: the
  * picture with an `a:tile` at 100% from the top left.
  *
  * @module render/ribbon-galleries/table-shading-textures
  */
-import { TEXTURE_IDS, textureDataUrl, type TextureId } from 'ooxml-core/drawingml';
-import type { PptxTableCellStyle } from 'ooxml-core/pptx';
+import {
+	TEXTURE_IDS,
+	textureDataUrl,
+	type PptxTableCellStyle,
+	type TextureId,
+} from 'ooxml-core/pptx';
 
 import type { RibbonGallerySection } from './gallery-types';
 

@@ -4412,7 +4412,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       picture (`table-draw.test.ts`).
 
 - [x] **P3** Table Design > Shading > Texture fills the selected cells with a tiled picture in all
-      five bindings: eight textures of our own, drawn by code (`ooxml-core/drawingml`,
+      five bindings: eight textures of our own, drawn by code (`ooxml-core/pptx`,
       `textures.ts`; PowerPoint's are Microsoft's pictures and are not copied). A pick is written as
       PowerPoint 16 writes a texture (`a:blipFill` with `a:tile` at 100% from the top left, read
       back from `Fill.PresetTextured`), and a cell picture with `a:tile`, from any file, is drawn
