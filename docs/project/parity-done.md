@@ -5801,6 +5801,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       lines. The baselines in the SVG and PDF exports of 35 of the texts were compared by hand (within 0.1 pt) and
       have no test of their own.
 
+- [x] **P2** The font of a bullet counts in the height of its line. A line with a bullet is as high as Visio
+      16 makes it, up to 11% more than before: a built-in bullet counts in its own font, and a Chinese,
+      Japanese or Korean character that somebody typed as the bullet in the font that draws it. Evidence:
+      `visio/bullet-line-height-native.test.ts` (18 texts) and `visio/bullet-own-character-native.test.ts` (12 texts) against
+      drawings from Visio 16 of 2026-12-29. Symbols that the font of the text lacks are in the checklist.
+
 - [x] **P2** Visio text in its place. Bullets and the text after them stand where Visio 16 puts them, with
       the bullet's own font, size and colour, and `DefaultTabStop` spaces the tabs; `Char.FontScale`
       condenses and expands letters, with the lines broken for it; letters stay readable in flipped shapes and
