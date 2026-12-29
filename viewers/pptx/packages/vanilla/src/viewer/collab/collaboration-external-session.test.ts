@@ -843,6 +843,8 @@ describe('host-owned Vanilla collaboration', () => {
 			expect(shared.backgroundImagePath).toBe(room.slide.backgroundImagePath);
 			expect(shared.elements.find(({ id }) => id === packagePicture?.id)).toEqual(packagePicture);
 
+			// Who changed the slide is noted after the change itself, once that code has loaded.
+			await expect.poll(() => room.doc.getMap('pptx:changes').size, { timeout: 10_000 }).toBe(1);
 			const published = Y.encodeStateAsUpdate(room.doc);
 			const saved = await viewer.getContent();
 			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(published);
