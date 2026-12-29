@@ -12,7 +12,10 @@ export class PatternLimit extends Error {
 	}
 }
 /** What the custom patterns of one shape may still take. */
-export interface PatternBudget extends Omit<VisioPatternUse, 'omitted' | 'plain'> {
+export interface PatternBudget extends Pick<
+	VisioPatternUse,
+	'work' | 'paints' | 'stops' | 'characters'
+> {
 	/** Path commands drawn. */
 	nodes: number;
 	/** The size of the page as SVG, as its export estimates it (`visioShapeSvgBytes`). */

@@ -196,6 +196,36 @@ const rectangleLine = (index: number) =>
 	`<Section N="Geometry" IX="${index}">${cell('NoFill', 1)}<Row IX="1" T="MoveTo">${cell('X', 0)}${cell('Y', index / 10)}</Row><Row IX="2" T="LineTo">${cell('X', 1)}${cell('Y', index / 10)}</Row></Section>`;
 
 describe('custom patterns on several pages', () => {
+	it('keeps local patterns on both pages when a reference reaches a group too large to search', async () => {
+		const line = (id: number, formula: string, members = '') =>
+			shape(
+				String(id),
+				box(1) + cell('LineWeight', 0.2) + cell('LinePattern', 254, formula) + rectangle + members,
+				members ? 'Type="Group"' : '',
+			);
+		const local = line(1, `IF(1,${use('dots')},${use('dots')})`);
+		const group = line(
+			10,
+			use('dots'),
+			`<Shapes>${many(5000, (i) => shape(String(10 + i), '<Text>x</Text>'))}</Shapes>`,
+		);
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${local}${line(2, 'Pages[Page 2]!Sheet.10!LinePattern')}</Shapes>`,
+				},
+				{ id: '1', contents: `<Shapes>${local}${group}</Shapes>` },
+			],
+			masters: patternMasters([{ name: 'dots', flags: 1 }]),
+		});
+		const whole = await parseVsdx(bytes);
+		for (const page of whole.pages)
+			expect(page.shapes[0]!.geometry[0]!.pattern?.line).toBeDefined();
+		expect(whole.pages[0]!.shapes[1]!.geometry[0]!.pattern).toBeUndefined();
+		expect(patternNotices(whole).map(({ shapeId }) => shapeId)).toEqual(['2']);
+	});
+
 	const document = (counts: readonly number[], size: number, theme = '') =>
 		fixture({
 			pages: counts.map((count, index) => ({

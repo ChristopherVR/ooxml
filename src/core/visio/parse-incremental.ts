@@ -49,6 +49,13 @@ export function mergeVisioPages(
 	options: { maxShapes?: number; maxGeometryCommands?: number } = {},
 ): VisioDocument | undefined {
 	if (previous.format !== 'vsdx' || partial.format !== 'vsdx') return undefined;
+	// A changed page can supply a pattern to an unchanged one or ask another page for it.
+	// The edit may also have removed the last reference.
+	if (
+		previous.pages.some((page) => page.patternUse?.crossPage) ||
+		partial.pages.some((page) => page.patternUse?.crossPage)
+	)
+		return undefined;
 	const wanted = new Set(pageIds);
 	const fresh = new Map(partial.pages.map((page) => [page.id, page]));
 	if (fresh.size !== wanted.size || ![...wanted].every((id) => fresh.has(id))) return undefined;

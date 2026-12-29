@@ -2377,9 +2377,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       fill shows no gaps; pictures of a pattern do not take the light of a bevel; the glow of a fill
       pattern with gaps surrounds the whole shape where Visio's follows the visible parts; repeats that carry a
       gradient of their own can show a hairline between them; a shape whose repeats would make its page too large to
-      export keeps the plain line and fill, with a notice; stencil previews show the plain line and fill; a formula that
-      takes its master from another page, or needs a function that is not evaluated here, is reported and shows the plain
-      line or fill; at a sharp corner the repeats of a stretched or
+      export keeps the plain line and fill, with a notice. Stencil previews show the plain line and fill.
+      An ambiguous page name, a cycle or an unsupported function in a pattern formula leaves the plain
+      line or fill with a notice. At a sharp corner the repeats of a stretched or
       tiled pattern can overlap in another order; a stretched pattern does not start again at an arc line
       jump as Visio's does; along a `PolylineTo` row Visio draws no tiled pattern and runs a bent one past the
       end of the line, which was seen but not understood. Patterns cannot be created, edited or picked in the editor.

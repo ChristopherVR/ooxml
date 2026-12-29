@@ -358,7 +358,9 @@ export async function parseVsdxWithSheets(
 		pageIds = new Set<string>();
 	const comments: VisioComment[] = [];
 	const only = options.pages ? new Set(options.pages) : undefined;
-	const pageNodes = pagesPart ? children(await visioXml(pkg, pagesPart, 'Pages'), 'Page') : [];
+	const pageList = pagesPart ? await visioXml(pkg, pagesPart, 'Pages') : undefined;
+	const pageNodes = children(pageList, 'Page');
+	const pageContents = new Map<string, Element>();
 	const foreground = pageNodes.filter((page) => !yes(attribute(page, 'Background')));
 	const fieldProperties = await readVisioFieldProperties(pkg);
 	const now = visioWallClock(new Date());
@@ -373,6 +375,7 @@ export async function parseVsdxWithSheets(
 		if (only && !only.has(id)) continue;
 		const part = await indexedPart(pkg, pagesPart!, page, 'page');
 		const root = await visioXml(pkg, part, 'PageContents');
+		pageContents.set(id, root);
 		editCells += editCellCount(root, editFormulas);
 		const localReport: Report = (code, message, extra) =>
 			report(code, message, { part, pageId: id, ...extra });
@@ -451,18 +454,6 @@ export async function parseVsdxWithSheets(
 			}
 		};
 		visit(shapes);
-		// While the shapes are here as they are written: a pattern can be that of another shape.
-		if (context.patterned.size && !sheetOf) {
-			const load = await loadOnDemand().catch(() => undefined);
-			load?.namePatterns(
-				shapes,
-				context.patterned,
-				rawShapes,
-				sheet,
-				() => readSheet(child(documentRoot, 'DocumentSheet')),
-				context,
-			);
-		}
 		const connectors = connections(root, localReport);
 		const pageModes: Pick<VisioPage, 'drawingSizeType' | 'drawingResizeType'> = {};
 		for (const [name, key] of [
@@ -596,8 +587,11 @@ export async function parseVsdxWithSheets(
 			: undefined;
 	if (patterned.length) {
 		const load = await loadOnDemand().catch(() => undefined);
-		if (load) load.drawCustomPatterns(patterned, pages, masterRecords, context);
-		else
+		if (load) {
+			// A pattern can name a shape on a later page. Only consult parts already read.
+			load.namePatterns(patterned, pageList!, pageContents, documentRoot, context);
+			load.drawCustomPatterns(patterned, pages, masterRecords, context);
+		} else
 			for (const { report: onPage } of patterned)
 				onPage(
 					'unsupported-custom-pattern',

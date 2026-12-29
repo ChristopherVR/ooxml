@@ -160,9 +160,10 @@ export function readSheet(node: Element | undefined): Sheet {
 	}
 	return { cells, sections };
 }
-function readShapesFromContainer(container: Element): RawShape[] {
+/** Read all the shapes in a container, or just the outer shapes needed for a cell lookup. */
+export function readShapeElements(nodes: Iterable<ChildNode>): RawShape[] {
 	const shapes: RawShape[] = [];
-	for (const cur of container.childNodes) {
+	for (const cur of nodes) {
 		if (!isVisioElement(cur) || cur.localName !== 'Shape') continue;
 		const cells: Cells = new Map();
 		const sections = new Map<string, Section>();
@@ -195,7 +196,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 			attributes: metadataAttributes(cur),
 			...(text ? { text } : {}),
 			...(data ? { data } : {}),
-			children: childShapesContainer ? readShapesFromContainer(childShapesContainer) : [],
+			children: childShapesContainer ? readShapeElements(childShapesContainer.childNodes) : [],
 			foreign: !!foreignData,
 			...(foreignData ? { foreignData } : {}),
 			deleted: yes(attribute(cur, 'Del')),
@@ -205,7 +206,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 }
 export function readShapes(node: Element | undefined): RawShape[] {
 	const container = child(node, 'Shapes');
-	return container ? readShapesFromContainer(container) : [];
+	return container ? readShapeElements(container.childNodes) : [];
 }
 export function mergeCells(base: Cells, local: Cells): Cells {
 	const result = new Map(base);

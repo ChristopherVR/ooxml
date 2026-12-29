@@ -3175,6 +3175,17 @@ as discs with gaps. Lines with arrowheads are cut back but have no head. Custom 
 with a shape in 3-D (`custom-pattern-picture.ts`, `custom-pattern-gradient.ts`, `custom-pattern-cut.ts`,
 `render-pattern.ts`). A metafile inside a pattern and the bevel of a custom line are not drawn, both with a notice.
 
+## Patterns shared by pages, measured on Visio 16, 2026-12-29
+
+A custom line, fill or line end can take its master from a shape or a page cell on another page
+of the drawing. The viewer follows a reference such as `Pages[Ink]!Sheet.2!LinePattern` even
+when the source comes later. A local reference in that formula stays on the source page.
+The lookup uses the saved cells, with limits of 32 steps per pattern and 5,000 shape sheets per
+page. An ambiguous name, a cycle or a missing shape leaves the plain stroke or fill and a notice.
+The editor reads the whole drawing again when a partial refresh could miss a dependency.
+`pattern-pages-native.test.ts` covers both page orders, using the lines recorded in
+`__fixtures__/pattern-pages-native.*`.
+
 ## Rounded corners and outlines, measured on Visio 16, 2026-12-29
 
 Every corner of an outline is rounded, whatever its angle and also at curves (`rounded-corners.ts`); the rules for

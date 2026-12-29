@@ -74,6 +74,8 @@ export interface VisioPatternUse {
 	output: number;
 	/** A pattern was left out: it is too much for one shape or page, or for the drawing as a whole. */
 	omitted?: 'page' | 'drawing';
+	/** A pattern needs cells on another page. An edit there can change this page too. */
+	crossPage?: boolean;
 }
 export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];

@@ -81,6 +81,7 @@ export interface PatternedPage {
 	page: VisioPage;
 	cells: ReadonlyMap<VisioGeometry[], Cells>;
 	report: Report;
+	crossPage?: boolean;
 }
 
 /**
@@ -162,9 +163,10 @@ function patternDrawer(
 		return found;
 	};
 
-	return ({ page, cells: patterned, report }) => {
+	return ({ page, cells: patterned, report, crossPage }) => {
 		const plain = plainBytes(page, patterned.size);
 		const use: VisioPatternUse = { ...NOTHING, plain };
+		if (crossPage) use.crossPage = true;
 		page.patternUse = use;
 		const take = (key: (typeof LIMITS)[number], amount: number) => {
 			use[key] += amount;

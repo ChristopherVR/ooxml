@@ -5803,6 +5803,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P2** A custom line, fill or line end can get its pattern from a shape or a page cell on another
+      page. The lookup follows the page named in each formula, including forward references. A partial
+      read falls back to a whole read on merge when pages share patterns. Measured for straight and
+      curved lines against the Visio 16 PNG export (`pattern-pages-native.md`, `pattern-pages-native.test.ts`).
+
 - [x] **P2** A member of a group turned in 3-D can keep its text flat. The label and its pointer
       target keep their places and the group's shadow still turns. Pictures turn even with flat
       captions, and angles past 180 degrees on all three axes keep their direction. Checked against
