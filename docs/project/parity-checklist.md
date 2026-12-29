@@ -2187,6 +2187,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Process's does not; the engine tells them apart by the rule on the items' length, a reading
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
       list, can still give very small words.
+
 - [ ] **P2** SmartArt text boxes and panels (`src/core/diagram/engine/label-paint.ts`, wired into
       both the per-point engine and the legacy family interpreter via `applySmartArtRoleColors`,
       with `themeLightColor` resolved through the slide master's `p:clrMap` `bg1` slot):
