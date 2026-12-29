@@ -10,6 +10,9 @@ import { hasVisioSolids, loadVisioSolids, visioSolids } from 'ooxml-core/visio/u
 
 type Painter = typeof renderChartSvg;
 
+/** What was drawn before its painter had loaded. */
+export const PENDING_PAINT = '[data-chart-pending],[data-solid-pending]';
+
 let painter: Painter | undefined;
 const listeners = new Set<() => void>();
 

@@ -31,7 +31,7 @@ import {
 	buildAllMenuContent,
 	type RibbonMenusBuiltEvent,
 } from './ribbon-menu-content';
-import { onVisioChartPainter } from './chart-painter';
+import { onVisioChartPainter, PENDING_PAINT } from './chart-painter';
 import { wireInlineGalleries } from './ribbon-inline-galleries';
 import { syncRibbonAddIns, type RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { commandRow } from './ribbon-parts';
@@ -436,11 +436,7 @@ export class VisioViewerElement extends BaseElement {
 	/** While connected: charts and 3-D shapes drawn before their painters loaded, drawn again. */
 	#stopChartPainter: (() => void) | undefined;
 	#chartPainterLoaded = () => {
-		if (
-			this.#disposed ||
-			!this.#viewport.querySelector('[data-chart-pending],[data-solid-pending]')
-		)
-			return;
+		if (this.#disposed || !this.#viewport.querySelector(PENDING_PAINT)) return;
 		this.#canvas.invalidate();
 		this.#render(this.controller.state);
 	};
