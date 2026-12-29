@@ -94,9 +94,8 @@ export function visioRemoveDataGraphicEdits(
 
 /**
  * Apply one data graphic to top-level shapes that have the field. Text callouts, data bars and
- * icons are separate marked shapes. Local 2D owners provide native pin formulas so their
- * graphics follow translations. Stencil/group graphics retain fixed positions. Color by Value
- * changes the shape's own fill and remembers the old one.
+ * icons are callouts of the shape's own data graphic. Lines, pictures and containers get separate
+ * marked shapes instead, which stay where they are when the owner moves. Color by Value changes the shape's own fill and remembers the old one.
  */
 export function visioDataGraphicEdits(
 	page: VisioPage,
@@ -106,7 +105,7 @@ export function visioDataGraphicEdits(
 	const targets = page.shapes.filter(
 		(shape) => shapeIds.includes(shape.id) && !marker(shape) && field(shape, options.field),
 	);
-	// Local shapes get a native data graphic; the others keep the marked-shape drawing.
+	// Shapes and groups get a native data graphic; the others keep the marked-shape drawing.
 	const native = new Set(
 		options.kind === 'color'
 			? []
@@ -187,6 +186,7 @@ export function visioDataGraphicEdits(
 				kind: options.kind as 'text' | 'bar' | 'icon',
 				field: options.field,
 				...(options.position ? { position: options.position } : {}),
+				...(options.design ? { design: options.design } : {}),
 				...(options.kind === 'text' ? {} : { min, max }),
 			};
 			edits.push(visioSetNativeGraphicEdit(page, shape.id, [...kept, item]));

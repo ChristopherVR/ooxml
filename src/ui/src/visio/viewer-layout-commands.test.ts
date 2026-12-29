@@ -168,7 +168,16 @@ it('pastes clipboard text as a text box from Paste Special', async () => {
 	view.commands.render(view.controller.state);
 	expect(view.button('paste-special').disabled).toBe(false);
 	view.commands.run({ type: 'paste-special' });
-	const dialog = view.root.querySelector<HTMLElement & { open: boolean }>('.paste-special-dialog')!;
+	// The dialog loads when it is first opened, and not for a viewer that was closed meanwhile.
+	view.commands.layoutCommands.close();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(view.root.querySelector('.paste-special-dialog')).toBeNull();
+	view.commands.run({ type: 'paste-special' });
+	const dialog = await vi.waitFor(() => {
+		const found = view.root.querySelector<HTMLElement & { open: boolean }>('.paste-special-dialog');
+		expect(found?.open).toBe(true);
+		return found!;
+	});
 	expect(dialog.querySelector<HTMLInputElement>('[value="picture"]')!.disabled).toBe(true);
 	dialog.querySelector<HTMLInputElement>('[value="text"]')!.checked = true;
 	dialogButton(view, 'paste-special-dialog-ok');

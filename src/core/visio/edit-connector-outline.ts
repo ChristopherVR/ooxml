@@ -8,14 +8,24 @@ import type { VisioEdit } from './edit-commands';
 import { loadOnDemand } from './load-on-demand';
 import type { VisioMatrix } from './model';
 import type { VisioPackage } from './package';
+import type { Sheet } from './sheet';
 import type { MasterTemplate } from './edit-text-instance';
 
 // A straight connector glued to a whole shape ends on what the shape draws, and so does any line
 // beside the middle of a side without connection points. The code that reads that is loaded only for
 // a drawing with such a connector.
 
-/** The drawn paths of a shape and its members, for a shape that lies at `transform` on the page. */
-export type OutlineReader = (shape: Element, transform: VisioMatrix) => VisioOutline[];
+/** Told, by its code, what of a shape cannot be read. */
+export type ShapeProblem = (code: string) => void;
+/** Reads the shapes of one page with what their masters and styles give them. */
+export interface PageOutlines {
+	/** The drawn paths of a shape and its members, for a shape that lies at `transform` on the page. */
+	drawn(shape: Element, transform: VisioMatrix): VisioOutline[];
+	/** All shown paths of a shape at the top of the page, with or without a line or a fill. */
+	every(shape: Element, problem: ShapeProblem): VisioOutline[];
+	/** The cells of a shape and of its master together, its style references and its text. */
+	effective(shape: Element): { sheet: Sheet; styles: Map<string, string>; text?: Element };
+}
 type DrawnEnd = (
 	shape: Element,
 	transform: VisioMatrix,
@@ -68,5 +78,7 @@ export async function registerOutlines(
 	if (!pages.length) return;
 	const { outlineReaders, visioOutlineEnd } = await loadOnDemand();
 	for (const [root, read] of await outlineReaders(pkg, pages, template, check))
-		ends.set(root, (shape, transform, line) => visioOutlineEnd(read(shape, transform), ...line));
+		ends.set(root, (shape, transform, line) =>
+			visioOutlineEnd(read.drawn(shape, transform), ...line),
+		);
 }

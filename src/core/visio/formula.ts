@@ -47,6 +47,8 @@ export interface VisioFormulaLimits {
 	shapeCategories?: readonly string[];
 	/** The plain text of a `TheText` reference, for the text functions; unknown when undefined. */
 	textOf?: (reference: VisioFormulaReference) => string | undefined;
+	/** How a cell that holds text, a colour or TRUE reads as text; undefined for a number. */
+	cellText?: (reference: VisioFormulaReference) => string | undefined;
 	onStep?: () => void;
 	/**
 	 * A bare number added to or subtracted from a length is inches, the unit ShapeSheet formulas
@@ -64,7 +66,7 @@ export interface VisioFormulaLimits {
 	};
 }
 export type VisioFormulaAst =
-	| { kind: 'number'; value: number; unit: VisioFormulaUnit }
+	| { kind: 'number'; value: number; unit: VisioFormulaUnit; percent?: true }
 	| { kind: 'string'; value: string; omitted?: false }
 	| { kind: 'string'; value: ''; omitted: true }
 	| { kind: 'reference'; reference: VisioFormulaReference }
@@ -242,7 +244,8 @@ export function parseVisioFormula(
 				whitespace();
 				const nextCode = offset < len ? source.charCodeAt(offset) : -1;
 				let unit: VisioFormulaUnit = 'scalar',
-					scale = 1;
+					scale = 1,
+					percent = false;
 				if ((nextCode >= 65 && nextCode <= 90) || (nextCode >= 97 && nextCode <= 122)) {
 					UNIT_SUFFIX_RE.lastIndex = offset;
 					const suffix = UNIT_SUFFIX_RE.exec(source);
@@ -256,11 +259,12 @@ export function parseVisioFormula(
 				} else if (nextCode === 37) {
 					// '%' percentage literal, as stencil style sheets write transparency: `0%`.
 					scale = 0.01;
+					percent = true;
 					offset++;
 				}
 				const value = Number(number[0]) * scale;
 				if (!Number.isFinite(value)) return formulaFailure('value', 'Non-finite literal');
-				left = node({ kind: 'number', value, unit });
+				left = node({ kind: 'number', value, unit, ...(percent && { percent }) });
 			} else {
 				let page: string | undefined, sheet: 'page' | 'doc' | undefined;
 				if (limits.qualified) {

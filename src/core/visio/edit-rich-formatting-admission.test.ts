@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
-import { cell, fixture, shape, rectangle, section } from './test-fixtures';
+import { cell, fixture, shape, rectangle, section, textRow } from './test-fixtures';
 import { visioFormattingShape, visioTextFormattingState } from './ui/formatting';
 
 const command = { type: 'format-text' as const, pageId: '0', shapeId: '1' };
@@ -73,7 +73,7 @@ describe('rich formatting admission', () => {
 	it.each([
 		['duplicate', section('Character', '<Row IX="0"/><Row IX="0"/>'), '<cp IX="0"/>A'],
 		['noncanonical', section('Character', '<Row IX="01"/>'), '<cp IX="0"/>A'],
-		['deleted', section('Character', '<Row IX="1" Del="1"/>'), '<cp IX="0"/>A'],
+		['deleted', section('Character', '<Row IX="0" Del="1"/>'), '<cp IX="0"/>A'],
 		['named', section('Character', '<Row IX="0" N="named"/>'), 'A'],
 		['missing', '', '<cp/>A'],
 		['dangling', '', '<cp IX="1"/>A'],
@@ -243,7 +243,7 @@ describe('rich formatting admission', () => {
 			) +
 			'</StyleSheet><StyleSheet ID="3" TextStyle="6"/></StyleSheets>';
 		const bytes = await source(
-			section('Character', row(0, cell('Style', 0)) + row(1, cell('Size', 0.2))),
+			section('Character', row(0, cell('Size', 0.2)) + textRow('Character', 1)),
 			undefined,
 			document,
 			'TextStyle="3"',
@@ -252,8 +252,8 @@ describe('rich formatting admission', () => {
 		expect(
 			(await read(saved.bytes)).text.runs.map((run) => [run.bold, run.italic, run.color]),
 		).toEqual([
-			[true, false, '#123456'],
 			[true, true, '#123456'],
+			[true, false, '#123456'],
 		]);
 	});
 	it.each([
@@ -271,7 +271,7 @@ describe('rich formatting admission', () => {
 				section('Character', row(0, cell('Style', cache, 'Inh'))) +
 				'</StyleSheet></StyleSheets>';
 			const bytes = await source(
-				section('Character', row(0, cell('Style', 0)) + row(1, cell('Size', 0.2))),
+				section('Character', row(0, cell('Size', 0.2)) + textRow('Character', 1)),
 				undefined,
 				document,
 				'TextStyle="6"',

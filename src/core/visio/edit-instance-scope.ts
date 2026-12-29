@@ -1,3 +1,4 @@
+import { isDataGraphicCallout } from './edit-data-graphic-owner';
 import {
 	instanceSheet,
 	instanceTarget,
@@ -178,7 +179,8 @@ export async function groupScope(
 		instance,
 		rootTemplate ?? instance.ownerDocument!.createElementNS(instance.namespaceURI, 'Shape'),
 	);
-	const pending = members(instance);
+	// The callouts of a data graphic follow the shape by formula and are written again for it.
+	const pending = members(instance).filter((member) => !isDataGraphicCallout(member));
 	while (pending.length) {
 		const node = pending.shift()!;
 		if (sheets.length >= MAX_MEMBERS) fail(code, 'The stencil shape has too many parts to change.');

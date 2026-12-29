@@ -332,7 +332,9 @@ export class ViewerTextFeatures {
 			if (target instanceof HTMLTextAreaElement && target.matches(EDITOR)) this.#editor = target;
 		};
 		const pointer = (event: Event) => {
-			if (event.target !== this.#editor) this.#editor = undefined;
+			// The box in front of the editor shows the same text.
+			const target = event.target as Element | null;
+			if (!target?.closest?.('.inline-text')) this.#editor = undefined;
 		};
 		this.root.addEventListener('focusin', focus);
 		this.viewport.addEventListener('pointerdown', pointer, true);

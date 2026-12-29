@@ -1,4 +1,8 @@
-import type { VisioDataGraphicItem, VisioDataGraphicKind } from 'ooxml-core/visio/ui';
+import type {
+	VisioDataGraphicDesign,
+	VisioDataGraphicItem,
+	VisioDataGraphicKind,
+} from 'ooxml-core/visio/ui';
 
 /** Display type of a data graphic by the command (or dialog value) that makes it. */
 export const GRAPHIC_KINDS: Record<string, VisioDataGraphicKind> = {
@@ -8,6 +12,18 @@ export const GRAPHIC_KINDS: Record<string, VisioDataGraphicKind> = {
 	'graphic-color': 'color',
 };
 export const KIND_LABELS = ['Text Callout', 'Data Bar', 'Icon Set', 'Color by Value'];
+/** How the designs of the callouts are called. */
+export const DESIGN_LABELS: Readonly<Record<VisioDataGraphicDesign, string>> = {
+	box: 'Framed',
+	plain: 'Plain',
+	underline: 'Underlined',
+	bar: 'Bar',
+	steps: 'Steps',
+	slider: 'Slider',
+	circle: 'Colored circles',
+	arrow: 'Arrows',
+	signal: 'Signal bars',
+};
 export const POSITION_LABELS = [
 	'Top left',
 	'Top center',

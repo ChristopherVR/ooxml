@@ -19,34 +19,26 @@ import {
 } from './data-graphics';
 
 /**
- * Two shapes linked to a two-row table. Stencil instances keep the marked-shape drawing of a data
- * graphic; local shapes (`stencil` false) get the native one, tested in `data-graphic-native.test.ts`.
+ * Two shapes linked to a two-row table. Containers keep the marked-shape drawing of a data graphic,
+ * which older drawings have on other shapes too; local shapes (`marked` false) get the native one,
+ * tested in `data-graphic-native.test.ts` and `data-graphic-owners.test.ts`.
  */
 export async function linked(
-	stencil = true,
+	marked = true,
 ): Promise<{ bytes: Uint8Array; document: VisioDocument }> {
 	let bytes = (
 		await editVsdx(
 			await createVsdx(),
-			stencil
-				? [
-						{
-							type: 'drop-stencil-master',
-							pageId: '0',
-							shapeId: '1',
-							master: 'rectangle',
-							x: 2,
-							y: 5,
-						},
-						{
-							type: 'drop-stencil-master',
-							pageId: '0',
-							shapeId: '2',
-							master: 'rectangle',
-							x: 5,
-							y: 5,
-						},
-					]
+			marked
+				? [2, 5].map((x, index) => ({
+						type: 'insert-container' as const,
+						pageId: '0',
+						shapeId: String(index + 1),
+						memberIds: [],
+						style: 'classic' as const,
+						heading: '',
+						box: { x, y: 5, width: 1.5, height: 1 },
+					}))
 				: [
 						{
 							type: 'create-rectangle',
@@ -318,7 +310,7 @@ describe('data graphics', () => {
 			visioRemoveDataGraphicEdits(relegend.document.pages[0]!, ['1', '2', 'legend']),
 		);
 		expect(restored.document.pages[0]!.shapes.map((shape) => shape.id)).toEqual(['1', '2']);
-		expect(restored.document.pages[0]!.shapes[0]!.style.fill).toBe(original);
+		expect(restored.document.pages[0]!.shapes[0]!.style.fill).toBe(original.toLowerCase());
 		expect(
 			restored.document.pages[0]!.shapes[0]!.shapeData!.some(
 				(row) => row.name === VISIO_DATA_GRAPHIC_FILL_ROW,

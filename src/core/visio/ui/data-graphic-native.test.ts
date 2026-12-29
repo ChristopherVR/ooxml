@@ -6,6 +6,7 @@ import type { VisioEdit } from '../edit-commands';
 import { visioDataGraphicItems, visioSetDataGraphicItemEdits } from './data-graphic-items';
 import {
 	visioAutoSpaceDataGraphicEdits,
+	VISIO_DATA_GRAPHIC_ROW,
 	visioDataGraphicConfigs,
 	visioDataGraphicEdits,
 	visioDataGraphicOwners,
@@ -184,11 +185,32 @@ describe('native data graphics in the item model', () => {
 		expect(shape.children).toHaveLength(1);
 	});
 
-	it('keeps drawing marked shapes for an instance of a stencil master', async () => {
+	it('puts the graphic of a stencil shape on the shape, unless it has marked shapes', async () => {
 		const bytes = await start(true);
 		const edits = visioDataGraphicEdits(await page(bytes), ['1'], { kind: 'text', field: 'Load' });
-		expect(edits.map((edit) => edit.type)).not.toContain('set-data-graphic');
-		const after = await run(bytes, edits);
-		expect(visioDataGraphicParts(await page(after)).get('1')).toHaveLength(1);
+		expect(edits.map((edit) => edit.type)).toEqual(['set-data-graphic']);
+		const mark = { ...data('text', '1'), type: 'string' as const, prompt: 'Load', invisible: true };
+		const marked = await run(bytes, [
+			{
+				type: 'create-text-box',
+				pageId: '0',
+				shapeId: '9',
+				x: 3,
+				y: 3,
+				width: 1,
+				height: 0.3,
+				text: '60',
+			},
+			{
+				type: 'set-shape-data',
+				pageId: '0',
+				shapeId: '9',
+				row: VISIO_DATA_GRAPHIC_ROW,
+				data: mark,
+			},
+		]);
+		expect(visioDataGraphicParts(await page(marked)).get('1')).toHaveLength(1);
+		const more = visioDataGraphicEdits(await page(marked), ['1'], { kind: 'icon', field: 'Load' });
+		expect(more.map((edit) => edit.type)).not.toContain('set-data-graphic');
 	});
 });

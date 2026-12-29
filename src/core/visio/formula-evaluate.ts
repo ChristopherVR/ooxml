@@ -1,5 +1,6 @@
 import { directRgbArgument, explicitRgbReaders, supported, traverse } from './formula-analyze';
 import { evaluateBound } from './formula-bound';
+import { comparedTextNumber } from './formula-number-text';
 import { binaryOperator as binary, evaluatedShapeFrame } from './formula-operators';
 import {
 	finiteFormulaValue as finite,
@@ -75,6 +76,19 @@ export function evaluateVisioFormula(
 	let steps = 0;
 	let repeatedTextUnits = 0;
 	const shapeFrame = (sheet: VisioFormulaAst) => evaluatedShapeFrame(sheet, resolve);
+	const textContext = (depth: number) => ({
+		number: (child: VisioFormulaAst) => evaluate(child, depth + 1),
+		...(limits.textOf ? { textOf: limits.textOf } : {}),
+		...(limits.cellText ? { cellText: limits.cellText } : {}),
+		tick: () => {
+			if (++steps > maxSteps) formulaFailure('limit', 'Formula evaluation limit');
+		},
+		reserveRepeatedText: (units: number) => {
+			if (units > MAX_REPEATED_TEXT_UNITS - repeatedTextUnits)
+				formulaFailure('limit', 'Formula repeated text limit');
+			repeatedTextUnits += units;
+		},
+	});
 	const evaluate = (node: VisioFormulaAst, depth = 0): VisioFormulaValue => {
 		if (++steps > maxSteps || depth > maxDepth)
 			return formulaFailure('limit', 'Formula evaluation limit');
@@ -91,8 +105,21 @@ export function evaluateVisioFormula(
 			});
 		}
 		if (node.kind === 'binary') {
-			let left = evaluate(node.left, depth + 1),
-				right = evaluate(node.right, depth + 1);
+			const comparison = /^[=<>!]/.test(node.operator);
+			const side = (item: VisioFormulaAst): VisioFormulaValue => {
+				const text = !comparison
+					? undefined
+					: item.kind === 'reference'
+						? limits.cellText?.(item.reference)
+						: isFormulaTextValue(item)
+							? evaluateFormulaText(item, textContext(depth), 1)
+							: undefined;
+				return text !== undefined
+					? { value: comparedTextNumber(text), unit: 'scalar' }
+					: evaluate(item, depth + 1);
+			};
+			let left = side(node.left),
+				right = side(node.right);
 			if (limits.bareLengths && (node.operator === '+' || node.operator === '-')) {
 				if (left.unit === 'length' && right.unit === 'scalar' && node.right.kind === 'number')
 					right = { ...right, unit: 'length' };
@@ -150,24 +177,12 @@ export function evaluateVisioFormula(
 				return formulaFailure('context', `${name} requires a valid document context`);
 			return { value, unit: 'scalar' };
 		}
-		const textContext = {
-			number: (child: VisioFormulaAst) => evaluate(child, depth + 1),
-			...(limits.textOf ? { textOf: limits.textOf } : {}),
-			tick: () => {
-				if (++steps > maxSteps) formulaFailure('limit', 'Formula evaluation limit');
-			},
-			reserveRepeatedText: (units: number) => {
-				if (units > MAX_REPEATED_TEXT_UNITS - repeatedTextUnits)
-					formulaFailure('limit', 'Formula repeated text limit');
-				repeatedTextUnits += units;
-			},
-		};
 		if (name === 'HASCATEGORY') {
 			arity(1);
 			const argument = node.args[0]!;
 			if (!limits.shapeCategories || !isFormulaTextValue(argument))
 				return formulaFailure('unsupported', 'HASCATEGORY requires a proven local list and text');
-			const category = evaluateFormulaText(argument, textContext, 1);
+			const category = evaluateFormulaText(argument, textContext(depth), 1);
 			if (
 				!category ||
 				category.length > 1024 ||
@@ -177,17 +192,17 @@ export function evaluateVisioFormula(
 			)
 				return formulaFailure('unsupported', 'HASCATEGORY requires one unpadded ASCII category');
 			for (const entry of limits.shapeCategories) {
-				textContext.tick();
+				textContext(depth).tick();
 				if (entry === category) return { value: 1, unit: 'scalar' };
 			}
 			return { value: 0, unit: 'scalar' };
 		}
 		if (textNumberFunctions.has(name))
-			return evaluateTextNumberFunction(name, node.args, textContext);
+			return evaluateTextNumberFunction(name, node.args, textContext(depth));
 		if (name === 'INDIRECT') {
 			// INDIRECT(address): the value of the cell a text address names, read from this shape.
 			arity(1);
-			const target = parseVisioFormula(evaluateFormulaText(node.args[0]!, textContext, 1));
+			const target = parseVisioFormula(evaluateFormulaText(node.args[0]!, textContext(depth), 1));
 			if (target.kind !== 'reference')
 				return formulaFailure('value', 'INDIRECT needs a cell address');
 			return finite(resolve(target.reference));
@@ -200,7 +215,7 @@ export function evaluateVisioFormula(
 			const first = node.args[0]!;
 			try {
 				if (first.kind === 'reference' || first.kind === 'number') return arg(0);
-				const target = parseVisioFormula(evaluateFormulaText(first, textContext, 1));
+				const target = parseVisioFormula(evaluateFormulaText(first, textContext(depth), 1));
 				if (target.kind !== 'reference')
 					return formulaFailure('value', 'EVALCELL needs a cell address');
 				return finite(resolve(target.reference));
@@ -251,7 +266,9 @@ export function evaluateVisioFormula(
 			}
 			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
-			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
+			let date = isFormulaTextValue(first)
+				? evaluateFormulaText(first, textContext(depth), 1)
+				: arg(0);
 			if (dateLocale !== undefined) {
 				const localized =
 					name === 'DAYOFYEAR' && typeof date === 'string'
@@ -392,7 +409,7 @@ export function evaluateVisioFormula(
 			// INT(INDEX(n, "a;b;c")): the whole number a list lookup's text reads as.
 			const inner = node.args[0]!;
 			if (inner.kind === 'call' && textResultFunctions.has(inner.name)) {
-				const read = Number(evaluateFormulaText(inner, textContext, 1).trim());
+				const read = Number(evaluateFormulaText(inner, textContext(depth), 1).trim());
 				if (!Number.isFinite(read))
 					return formulaFailure('value', 'INT of text that is not a number');
 				return finite({ value: Math.floor(read), unit: 'scalar' });

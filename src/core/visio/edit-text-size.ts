@@ -9,7 +9,7 @@ import {
 	storedSheetsOf,
 } from './edit-instance-checks';
 import { registerVisioRecalculationContext } from './edit-recalculate-context';
-import { recalculateInstanceCaches } from './edit-instance-recalculate';
+import { cacheText, recalculateInstanceCaches } from './edit-instance-recalculate';
 import { instanceSheet, writeInstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
@@ -39,7 +39,6 @@ interface Result {
 const MEASURED = /\bTEXT(WIDTH|HEIGHT)\s*\(/i;
 /** Cells whose change moves the outline that glued connectors end on. */
 const OUTLINE = /^(width|height|pinx|piny|locpinx|locpiny|connections\.)/;
-const format = (value: number) => String(Object.is(value, -0) ? 0 : value);
 
 function findShape(shapes: readonly VisioShape[], id: string): VisioShape | undefined {
 	const pending = [...shapes];
@@ -197,9 +196,9 @@ async function resizeToText(
 			for (const write of writes) {
 				const own = write.cell.local;
 				if (own && executableCellFormula(attribute(own, 'F'))) {
-					own.setAttribute('V', format(write.value));
+					own.setAttribute('V', cacheText(write));
 					own.removeAttribute('E');
-				} else writeInstanceCell(sheet, write.cell, format(write.value), { formula: 'Inh' });
+				} else writeInstanceCell(sheet, write.cell, cacheText(write), { formula: 'Inh' });
 			}
 			const touched = new Set([target.pageId]);
 			const connectors = writes.some((write) => write.cell.names.some((name) => OUTLINE.test(name)))

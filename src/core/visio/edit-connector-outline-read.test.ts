@@ -26,7 +26,7 @@ it('looks for an outline by the own style of an instance before the cells of its
 	const readers = await outlineReaders(pkg, [['0', root]], masterTemplate(pkg), () => {});
 	const drawn = children(children(root, 'Shapes')[0]!, 'Shape').map((node) => [
 		attribute(node, 'ID'),
-		readers.get(root)!(node, [1, 0, 0, 1, 0, 0]).length,
+		readers.get(root)!.drawn(node, [1, 0, 0, 1, 0, 0]).length,
 	]);
 	expect(drawn).toEqual([
 		['1', 1],

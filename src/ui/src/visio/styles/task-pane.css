@@ -153,6 +153,27 @@ office-ui-status-bar.status .zoom-controls {
 	font-variant-ligatures: none;
 	min-height: 0;
 }
+/* Text with several formats is shown and typed in a box in front of the plain field. */
+.inline-text.formatted {
+	z-index: 4;
+	white-space: break-spaces;
+	overflow-wrap: anywhere;
+	cursor: text;
+}
+.inline-text.formatted .bullet {
+	display: inline-block;
+	text-indent: 0;
+	user-select: none;
+}
+.inline-text.formatted .bullet::before {
+	content: attr(data-bullet);
+}
+.inline-text.behind-formatted {
+	opacity: 0;
+	pointer-events: none;
+	/* Its lines are not laid out a second time. */
+	content-visibility: hidden;
+}
 .paper [data-editing-text] :is(text, .letter-lines) {
 	visibility: hidden;
 }

@@ -74,11 +74,21 @@ it('recalculates the shapes that read the cell', async () => {
 	expect(page).toContain('<Cell N="Value" V="10" F="ThePage!User.Rate*2"/>');
 });
 
+it('follows the named values of the page and what the shapes read of them', async () => {
+	const { bytes } = await editVsdx(await source('ThePage!User.Twice+1'), [set('User.Own', '3')]);
+	const zip = await JSZip.loadAsync(bytes);
+	expect(await zip.file('visio/pages/pages.xml')!.async('string')).toContain(
+		'<Cell N="Value" V="6" F="User.Own*2"/>',
+	);
+	expect(await zip.file('visio/pages/page1.xml')!.async('string')).toContain(
+		'V="7" F="ThePage!User.Twice+1"',
+	);
+});
+
 it('refuses a cell whose reader would keep its old result', async () => {
 	expect(await refusal(set('User.Rate', '"fast"'))).toMatch(/A formula reads this cell/);
 	// The index of the page knows the cell by its short name only.
 	expect(await refusal(set('User.Rate', '5'), 'ThePage!User.Rate.Value*2')).toMatch(/reads this/);
-	expect(await refusal(set('User.Own', '3'))).not.toBe('accepted');
 });
 
 it.each([

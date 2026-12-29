@@ -2614,19 +2614,15 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Ctrl and Alt during a resize are not verified against Visio's gestures (COM cannot
       drive the pointer); the size-match outline is our drawing, not Visio's.
 
-- [ ] **P1** Data graphics still fall back to separate marked shapes for an instance of a stencil
-      master (so every Data Visualizer shape) and for ordinary groups: Visio's own structure there
-      is a group holding an inheriting copy of the shape plus the callouts, not written yet: MS-VSDX
-      says how a member inherits (`MasterShape`), but not which cells, Shape Data, text and glue
-      Visio leaves on the group and which it moves to the copy, so that needs a recording. The
-      callout masters are this package's own minimal ones with Visio's names (Text callout, Data
-      bar 1, Status icons), not the DVCALL stencil's, so Visio's gallery of icon sets, data bar
-      styles and callout shapes is not offered; the `msvDGPosition` drag handle, the Data
-      Graphic layer and the document's last-applied graphic are not written; Visio's own Edit
-      Data Graphic dialog has not been driven on our file. Data Visualizer does not connect to
-      Visio's online template service. Closed 2026-10-31: Data Visualizer connector labels are
-      the connector's own text, and a refresh keeps the shape and connector IDs of rows that
-      remain and is one undo step.
+- [ ] **P2** Data graphics on lines, pictures, containers and lists are still separate marked
+      shapes, in the first style of their kind; stencil shapes and groups have Visio's own
+      structure since 2026-12-29. A graphic that a master holds can be shown, but not changed on
+      the instance, and a shape whose graphic was made in Visio takes none of ours until that one is
+      removed there. Text callouts, bars and icon sets have three styles each, drawn here; the
+      other callouts of Visio's gallery (its DVCALL stencil) are not offered. The
+      `msvDGPosition` drag handle, the Data Graphic layer and the document's last-applied graphic
+      are not written; Visio's own Edit Data Graphic dialog has not been driven on our file. Data
+      Visualizer does not connect to Visio's online template service.
 
 - [ ] **P1** PDF export still needs a host font for text outside WinAnsi to be drawn as text;
       without one the page is a picture with an invisible, selectable text layer. OpenType fonts
@@ -2635,26 +2631,42 @@ installed Visio 16 build is used to check that saved files open without repair.
       edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). Fonts whose
       licence forbids embedding are refused and reported. XPS remains open.
 
-- [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
-      `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell
-      (`edit-sheet-cell-text.ts`, `shape-sheet.test.ts`). It does not change formulas
-      that build text or colours, other events, cells of the document, formulas of the page, the size,
-      scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
+- [ ] **P2** The ShapeSheet window does not store formulas that need `TINT`, `HSL`, a theme function
+      or a number with a unit or a percentage inside text (Visio writes the unit in its own language),
+      a `%` in a `FORMAT` picture, nor the events
+      `EventXFMod`, `TheText` and `TheData`, whose steps would have to run on each edit. It refuses the
+      size, scale and layers of the page (Page Setup and Layer Properties do), the size of a group whose
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
-      placement and geometry of connectors and containers, or a formula that reads another sheet; it
-      adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
-      has no Code, Controls, Behavior or Operations commands. Protect Document (Developer) stops selection of the shapes locked against it and changes
-      to background pages and masters in the viewer; there are no commands that change styles for it
-      to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
+      placement and geometry of connectors and containers, and a formula that reads another sheet.
+      Rows of the geometry, text and layer sections are not added, a connection point is deleted with
+      its tool, and a handle or scratch row only when it is the last. Tracing looks inside the sheet
+      shown. Style sheets and masters are shown and not changed, with the cells they store only. The
+      Developer tab has no Code, Controls or Add-Ins groups. Protect Document (Developer)
+      stops selection of the shapes locked against it and changes to background pages and masters in
+      the viewer; there are no commands that change styles for it to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).
+
+- [ ] **P2** Operations (Developer) refuse a shape with a picture, one with a spline outline
+      (`NURBSTo` and `SplineStart` rows; Visio saves the curves it draws, Beziers too, as `NURBSTo`
+      and takes them in all eight operations), and outlines that are too complex or too close to each
+      other to be sure of the result; Offset also refuses a curve that meets another line at a corner
+      and a distance that leaves no room for an edge. Offset beside an ellipse is
+      within 0.001 inch of Visio's line, and a single arc that Trim cuts off is no 1-D shape. Update
+      Alignment Box, Reverse Ends and Fit Curve are not offered. Of the Behavior dialog the viewer
+      itself follows printing, resizing in a group and the display of group data; handles, the
+      alignment box, group selection, snapping and dropping into groups are only saved for Visio. Its
+      double-click and placement pages and the 1-D or 2-D choice are not offered.
 
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and
       Ctrl+U format the selected characters, and alignment, indents and bullets the paragraphs they
       are in (`edit-formatting-range.test.ts`); with no selected characters a character command
-      formats the text typed next (`viewer-inline-text.test.ts`). The editor itself is still a plain
-      text area, so different formatting inside one text shows once the edit ends. Text that a
-      numbered row of a style formats, or a stencil part whose formatting comes from another part,
-      is refused (typed text is then saved without its format, and says so).
+      formats the text typed next (`viewer-inline-text.test.ts`). The editor shows the formats
+      (`e2e/visio/formatted-text-editing.spec.ts`, Chromium): not the character scale, and a text of
+      more than 10,000 formats is edited plain. Pasting takes the text without its formats. Not checked
+      in Firefox, with a screen reader or with a real input method; in WebKit the arrow keys in
+      vertical text are not. A stencil part
+      whose formatting comes from another part is refused (typed text is then saved without its format,
+      and says so), and so is an edit that would move a row whose number a formula reads.
 
 ### Ribbon
 

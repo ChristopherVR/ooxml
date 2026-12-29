@@ -93,16 +93,27 @@ describe('FORMAT', () => {
 		expect(number(len('0.##', '2'))).toBe(1);
 		expect(number(len('0.##', '2.5'))).toBe(3);
 		expect(number(len('#,##0', '1234567'))).toBe(9);
-		expect(number(len('0%', '0.256'))).toBe(3);
 		expect(number(len('000', '7'))).toBe(3);
 		expect(number(len('0.00', '-1.005'))).toBe(5);
 		expect(number('STRSAME(FORMAT(1234.5,"#,##0.00"),"1,234.50")')).toBe(1);
-		expect(number('STRSAME(FORMAT(0.256,"0.0%"),"25.6%")')).toBe(1);
 		expect(number('STRSAME(FORMAT(-2.5,"0"),"-3")')).toBe(1);
 	});
 	it('refuses pictures and values outside the subset', () => {
-		for (const picture of ['yyyy', '0.00E+00', '0;-0', 'x0', '#.##', ',0', '0,', '0#'])
+		for (const picture of [
+			'yyyy',
+			'0.00E+00',
+			'0;-0',
+			'x0',
+			'#.##',
+			',0',
+			'0,',
+			'0#',
+			'0%',
+			'0.0%',
+		])
 			expect(() => run(`LEN(FORMAT(1,"${picture}"))`), picture).toThrow(/FORMAT picture/);
+		// Visio keeps the unit of a percentage: this one is "25.00".
+		expect(() => run('LEN(FORMAT(25%,"0.00"))')).toThrow(/unit of its own/);
 		expect(() => run('LEN(FORMAT(Width,"0"))')).toThrow(/plain number/);
 		expect(() => run('LEN(FORMAT(1))')).toThrow(/argument count/);
 		expect(() => run('FORMAT(1,"0")')).toThrow(/does not return a number/);

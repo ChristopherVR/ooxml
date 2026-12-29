@@ -1,3 +1,4 @@
+import { isDataGraphicCallout } from './edit-data-graphic-owner';
 import { isGroupInstance } from './edit-instance-scope';
 import {
 	dropReplacedParts,
@@ -26,7 +27,7 @@ export interface FormattingInstance {
 	member?: boolean;
 }
 
-const ROW_ZERO_SECTIONS = ['Character', 'Paragraph', 'Tabs'];
+const TEXT_SECTIONS = ['Character', 'Paragraph', 'Tabs'];
 const sectionKey = (section: Element) =>
 	`${attribute(section, 'N') ?? ''}:${attribute(section, 'IX') ?? '0'}`;
 const rowKey = (row: Element) => attribute(row, 'IX') ?? attribute(row, 'N') ?? '0';
@@ -119,7 +120,7 @@ export async function formattingInstances(
 				'The stencil shape holds a part that does not come from its master.',
 			);
 		result.push(formattingView({ instance: node, template: base }, true));
-		queue.push(...members(node));
+		queue.push(...members(node).filter((member) => !isDataGraphicCallout(member)));
 	}
 	return result;
 }
@@ -171,15 +172,14 @@ function formattingView(
 		}
 		overlayCells(base, section);
 		for (const row of children(section, 'Row')) {
-			const rows = children(base, 'Row');
-			let previous = rows.find((item) => rowKey(item) === rowKey(row));
+			let previous = children(base, 'Row').find((item) => rowKey(item) === rowKey(row));
+			// Visio marks the rows of the master it needs no longer once the text has fewer runs.
+			if (TEXT_SECTIONS.includes(attribute(section, 'N') ?? '') && row.hasAttribute('Del')) {
+				if (previous) base.removeChild(previous);
+				continue;
+			}
 			if (!previous) {
-				// A new text row starts from row zero of the sheet it inherits, as the reader merges it.
-				const zero = ROW_ZERO_SECTIONS.includes(attribute(section, 'N') ?? '')
-					? rows.find((item) => rowKey(item) === '0')
-					: undefined;
-				previous = (zero?.cloneNode(true) ??
-					view.ownerDocument!.createElementNS(view.namespaceURI, 'Row')) as Element;
+				previous = view.ownerDocument!.createElementNS(view.namespaceURI, 'Row');
 				for (const name of ['T', 'N', 'IX']) {
 					const value = attribute(row, name);
 					if (value !== undefined) previous.setAttribute(name, value);

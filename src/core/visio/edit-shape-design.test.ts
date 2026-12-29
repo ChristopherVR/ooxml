@@ -245,3 +245,90 @@ describe('set-shape-special', () => {
 			expect(() => snapshotShapeDesignEdit(special('1', bad) as never)).toThrow();
 	});
 });
+
+describe('set-shape-behavior', () => {
+	const behave = (shapeId: string, behavior: Record<string, number>): VisioEdit => ({
+		type: 'set-shape-behavior',
+		pageId: '0',
+		shapeId,
+		behavior,
+	});
+	const own = async (bytes: Uint8Array, id: string) => {
+		const xml = await page(bytes);
+		const start = xml.indexOf(`<Shape ID="${id}"`);
+		const sheet = xml.slice(start, xml.slice(start + 1).search(/<(?:Shapes|\/Shape)>/) + start + 1);
+		return Object.fromEntries(
+			[...sheet.matchAll(/<Cell N="((?:No[A-Z]|NonP|Is[A-Z]|\w+Mode)\w*)" V="(\d)"\/>/g)].map(
+				([, name, value]) => [name, value],
+			),
+		);
+	};
+
+	it('saves the cells and values Visio saves', async () => {
+		const { bytes } = await editVsdx(await source(), [
+			behave('1', {
+				noObjHandles: 1,
+				noCtlHandles: 1,
+				noAlignBox: 1,
+				nonPrinting: 1,
+				isDropSource: 1,
+				resizeMode: 1,
+			}),
+			behave('4', {
+				selectMode: 0,
+				displayMode: 1,
+				isDropTarget: 1,
+				isSnapTarget: 0,
+				isTextEditTarget: 0,
+				resizeMode: 2,
+			}),
+			behave('3', { noAlignBox: 1 }),
+		]);
+		expect(await own(bytes, '1')).toEqual({
+			NoObjHandles: '1',
+			NoCtlHandles: '1',
+			NoAlignBox: '1',
+			NonPrinting: '1',
+			IsDropSource: '1',
+			ResizeMode: '1',
+		});
+		expect(await own(bytes, '4')).toEqual({
+			SelectMode: '0',
+			DisplayMode: '1',
+			IsDropTarget: '1',
+			IsSnapTarget: '0',
+			IsTextEditTarget: '0',
+			ResizeMode: '2',
+		});
+		expect(await own(bytes, '3')).toEqual({ NoAlignBox: '1' });
+		const [pump, , group] = await shapes(bytes);
+		expect(pump!.visibility?.nonPrinting).toBe(true);
+		expect(group!.groupDisplayMode).toBe(1);
+		// What a shape has already, or has by default, is not written.
+		const again = await editVsdx(bytes, [
+			behave('4', { selectMode: 0 }),
+			behave('1', { noObjHandles: 1 }),
+		]);
+		expect(again.changedParts).toEqual([]);
+		const plain = await editVsdx(await source(), [
+			behave('4', { selectMode: 1, displayMode: 2, isSnapTarget: 1 }),
+		]);
+		expect(plain.changedParts).toEqual([]);
+	});
+
+	it('refuses what is no setting, a group setting of a shape, and a guarded cell', async () => {
+		expect(await refusal(behave('1', { selectMode: 0 }))).toBe('EDIT_TARGET_NOT_FOUND');
+		expect(await refusal(behave('1', { resizeMode: 3 }))).toBe('INVALID_EDIT');
+		expect(await refusal(behave('1', { nonPrinting: 0.5 }))).toBe('INVALID_EDIT');
+		expect(await refusal(behave('1', { constructor: 1 }))).toBe('INVALID_EDIT');
+		const guarded = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', box + c('NonPrinting', 0, 'GUARD(0)'))}</Shapes>`,
+				},
+			],
+		});
+		expect(await refusal(behave('1', { nonPrinting: 1 }), guarded)).toBe('EDIT_PROTECTED_CELL');
+	});
+});

@@ -59,12 +59,13 @@ export function strSameExInvariant(a: string, b: string, flags: number): boolean
 }
 
 /**
- * FORMAT(number, picture) for numeric pictures made of `0`, `#`, `.`, `,` and a trailing `%`
- * (for example `0.00`, `#,##0.0`, `0%`). Section lists, dates, exponents and literals are refused.
+ * FORMAT(number, picture) for numeric pictures made of `0`, `#`, `.` and `,` (for example `0.00`,
+ * `#,##0.0`). Section lists, dates, exponents and literals are refused, and so is `%`: Visio 16
+ * neither multiplies for it nor writes it (`FORMAT(0.256,"0.0%")` is `0.3`).
  */
 export function formatNumberPicture(value: VisioFormulaValue, picture: string): string {
 	if (value.unit !== 'scalar') return formulaFailure('unit', 'FORMAT requires a plain number');
-	const match = /^([#,0]*)(?:\.([0#]*))?(%?)$/.exec(picture);
+	const match = /^([#,0]*)(?:\.([0#]*))?$/.exec(picture);
 	const integerPicture = match?.[1] ?? '';
 	if (
 		!match ||
@@ -77,22 +78,21 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 	)
 		return formulaFailure('unsupported', `FORMAT picture "${picture}"`);
 	const fractionPicture = match[2] ?? '',
-		percent = match[3] === '%',
 		grouped = integerPicture.includes(',');
 	const minInteger = (integerPicture.match(/0/g) ?? []).length;
 	const minFraction = (fractionPicture.match(/0/g) ?? []).length;
 	const maxFraction = fractionPicture.length;
-	const scaled = percent ? value.value * 100 : value.value;
 	// Half away from zero on the decimal digits, as a spreadsheet picture does.
 	const factor = 10 ** maxFraction;
-	const rounded = (Math.sign(scaled) * Math.round(Math.abs(scaled) * factor + 1e-9)) / factor;
+	const rounded =
+		(Math.sign(value.value) * Math.round(Math.abs(value.value) * factor + 1e-9)) / factor;
 	const [digits = '', decimals = ''] = Math.abs(rounded).toFixed(maxFraction).split('.');
 	let whole = digits.replace(/^0+/, '').padStart(minInteger, '0');
 	if (grouped) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 	let fraction = decimals;
 	while (fraction.length > minFraction && fraction.endsWith('0')) fraction = fraction.slice(0, -1);
 	const negative = rounded < 0;
-	return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}${percent ? '%' : ''}`;
+	return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
 // These literal length-unit spellings were checked against FORMATEX in Visio 16.

@@ -1,5 +1,6 @@
 import { isVisioLayerName, type VisioAssignLayersEdit } from '../edit-layer-commands';
 import type { VisioLayer, VisioPage } from '../model';
+import { topShapeById } from './page-shape-index';
 
 export interface VisioLayerAssignRow {
 	layer: VisioLayer;
@@ -21,7 +22,7 @@ export function visioLayerAssignState(
 	if (!shapeIds.length) return { ok: false, reason: 'Select one or more shapes.' };
 	if (shapeIds.length > 1000 || new Set(shapeIds).size !== shapeIds.length)
 		return { ok: false, reason: 'Select at most 1000 distinct shapes.' };
-	const shapes = shapeIds.map((id) => page.shapes.find((shape) => shape.id === id));
+	const shapes = shapeIds.map((id) => topShapeById(page, id));
 	if (shapes.some((shape) => !shape)) return { ok: false, reason: 'Select top-level shapes.' };
 	if (shapes.some((shape) => shape!.kind === 'group' || shape!.children.length))
 		return { ok: false, reason: 'Groups cannot be assigned to layers here.' };

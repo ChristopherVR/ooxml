@@ -7,18 +7,25 @@ import { parseVsdxWithSheets } from './parser';
 import { related, visioXml } from './parts';
 import { rowReferenceNames } from './row-reference-names';
 import { child, readSheet, type Cell, type Cells, type Sheet } from './sheet';
+import { storedSheetElement } from './shape-sheet-list';
 import {
 	OTHER_CELLS,
+	VISIO_EVENT_CELLS,
 	VISIO_CELL_PLACES,
 	VISIO_CELL_SECTIONS,
 	VISIO_SECTION_TITLES,
 } from './shape-sheet-names';
 
-/** Whose sheet to read: a shape on a page, the page itself or the document. */
+/**
+ * Whose sheet to read: a shape on a page, the page itself, the document, a style sheet, or the
+ * page or a shape of a master. Of a style and a master only the cells they store are shown.
+ */
 export type VisioShapeSheetTarget =
 	| { pageId: string; shapeId: string }
 	| { pageId: string }
-	| { document: true };
+	| { document: true }
+	| { styleId: string }
+	| { masterId: string; shapeId?: string };
 
 export interface VisioShapeSheetCell {
 	/** The cell's name in its row or section. */
@@ -75,7 +82,12 @@ function shown(cell: Cell, reference: string, relative: boolean, digits: number)
 	return rounded(Number(value), digits);
 }
 
-function sheetSections(effective: Sheet, own: Sheet | undefined): VisioShapeSheetSection[] {
+function sheetSections(
+	effective: Sheet,
+	own: Sheet | undefined,
+	/** Show the events a shape can have although nobody has set them, as Visio does. */
+	events = false,
+): VisioShapeSheetSection[] {
 	let budget = MAX_CELLS;
 	const cellsOf = (
 		cells: Cells,
@@ -104,6 +116,14 @@ function sheetSections(effective: Sheet, own: Sheet | undefined): VisioShapeShee
 		const list = top.get(title);
 		if (list) list.push(cell);
 		else top.set(title, [cell]);
+	}
+	if (events) {
+		const list = top.get('Events') ?? [];
+		const known = new Set(list.map((cell) => cell.name));
+		for (const name of VISIO_EVENT_CELLS)
+			if (!known.has(name))
+				list.push({ name, reference: name, formula: '', value: '0', inherited: true });
+		top.set('Events', list);
 	}
 	const order = (cell: VisioShapeSheetCell) => VISIO_CELL_PLACES.get(cell.name)?.[1] ?? 0;
 	const sections: VisioShapeSheetSection[] = VISIO_CELL_SECTIONS.flatMap((title) => {
@@ -157,13 +177,18 @@ export async function readVisioShapeSheet(
 		const sheet = readSheet(root ? child(root, 'DocumentSheet') : undefined);
 		return { sections: sheetSections(sheet, sheet) };
 	}
+	if ('styleId' in target || 'masterId' in target) {
+		const pkg = await VisioPackage.openReadOnly(input);
+		const sheet = readSheet(await storedSheetElement(pkg, target));
+		return { sections: sheetSections(sheet, sheet) };
+	}
 	let found: VisioShapeSheetSection[] | undefined;
 	const shapeId = 'shapeId' in target ? target.shapeId : undefined;
 	await parseVsdxWithSheets(
 		input,
 		{ pages: [target.pageId] },
 		(id, effective, own) => {
-			if (id === shapeId) found ??= sheetSections(effective, own);
+			if (id === shapeId) found ??= sheetSections(effective, own, shapeId !== undefined);
 		},
 		{ shapeId },
 	);

@@ -3,10 +3,17 @@ import {
 	visioDateCacheText,
 	visioIsoDateSerial,
 } from './date-cache';
-import { createVisioCellEvaluator } from './edit-recalculate-values';
+import { createVisioPlainCells, type VisioPlainCells } from './edit-recalculate-plain';
+import { createVisioCellEvaluator, reportStaleFormula } from './edit-recalculate-values';
 import { children, attribute } from './sheet';
 import { fail } from './package-common';
-import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
+import {
+	analyzeVisioFormula,
+	visioFormulaCachedValue,
+	VisioFormulaError,
+	type VisioFormulaValue,
+} from './formula';
+import { savedPlainValue } from './formula-plain';
 import { plainShapeText } from './edit-recalculate-text';
 import { VisioPackageError } from './package-common';
 import { namesOtherSheet, visioRecalculationContext } from './edit-recalculate-context';
@@ -86,18 +93,39 @@ export function recalculateVisioCells(
 			seeds.push(id);
 	const affected = dependentCells(cells, seeds, options);
 	const unproven = new Set<string>();
-	const evaluate = createVisioCellEvaluator(cells, {
+	let plain: VisioPlainCells | undefined;
+	const settings: VisioRecalculationOptions = {
 		follow: true,
 		affected,
 		unproven,
 		textOf: (pageId, shapeId) => plainShapeText(roots.get(pageId), shapeId),
+		cellText: (id) => plain?.text(id),
 		...options,
-	});
+	};
+	const evaluate = createVisioCellEvaluator(cells, settings);
+	plain = createVisioPlainCells(cells, evaluate, context, settings);
 	const values = new Map<string, VisioFormulaValue>();
+	/** New text and colours by cell. */
+	const plains = new Map<string, string>();
 	const dateCaches = new Map<string, string>();
 	for (const id of affected) {
 		// The edited text is an input, not a cell with a formula or a cache.
 		if (!cells.has(id) && id.endsWith('\0thetext')) continue;
+		const held = cells.get(id);
+		if (held?.formula && !held.unsafe && savedPlainValue(held.node)) {
+			try {
+				plains.set(id, plain.value(id)!.value);
+			} catch (error) {
+				if (!(error instanceof VisioFormulaError)) throw error;
+				if (!settings.follow)
+					fail(
+						'EDIT_UNSUPPORTED_DEPENDENCY',
+						`Affected formula cannot be evaluated: ${error.message}`,
+					);
+				reportStaleFormula(held, settings);
+			}
+			continue;
+		}
 		// A cell whose formula cannot run keeps its cache; evaluating it only reports it.
 		if (cells.get(id)?.keepCache && (options.follow ?? true)) {
 			try {
@@ -161,6 +189,19 @@ export function recalculateVisioCells(
 				);
 		}
 	const pages = new Set<string>();
+	for (const [id, value] of plains) {
+		const item = cells.get(id)!;
+		if (attribute(item.node, 'V') === value) continue;
+		// The text on the drawing holds what its fields show, which is not written again.
+		if (/^Field\./i.test(item.cell))
+			fail(
+				'UNSUPPORTED_GEOMETRY_EDIT',
+				'Affected text fields need native display-cache regeneration.',
+			);
+		item.node!.setAttribute('V', value);
+		if (item.stored) context?.dirtySheets.add(item.stored);
+		else pages.add(item.pageId);
+	}
 	for (const id of affected) {
 		const item = cells.get(id);
 		if (item?.node && item.formula && values.has(id)) {

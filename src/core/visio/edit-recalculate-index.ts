@@ -184,7 +184,7 @@ export function indexCells(
 				// size and the other cells of those sheets are only read (see edit-page-size.ts).
 				const recalculated =
 					sheet.stored !== undefined &&
-					options.follow === true &&
+					(options.follow === true || options.storedValues === true) &&
 					options.scope === 'affected' &&
 					/^(user|prop|scratch)\./i.test(cell);
 				// Native dynamic glue is re-evaluated by Visio; the editor reads and writes its caches.

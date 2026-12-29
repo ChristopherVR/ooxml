@@ -296,7 +296,7 @@ describe('formatting admission', () => {
 		for (const extra of [
 			section('Character', '<Row IX="0"/><Row IX="0"/>'),
 			section('Character', '<Row IX="0" Del="1"/>'),
-			section('Character', '<Row IX="1" Del="1"/>'),
+			section('Character', '<Row IX="1"/><Row IX="1" Del="1"/>'),
 		])
 			await expect(editVsdx(await source(extra), [{ ...formatText, bold: true }])).rejects.toThrow(
 				/format|fields/i,

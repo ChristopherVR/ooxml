@@ -6173,6 +6173,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       resize, copy, delete and formatting work on such a shape (`data-graphic-masters.ts`,
       `edit-data-graphic*.ts`; ledger 2026-10-31, wave 6).
 
+- [x] **P1** Data graphics of stencil shapes, groups and instances of group masters are Visio data
+      graphics too, not separate marked shapes. Recorded from Visio 16: the shape stays an instance
+      with its own cells, text and data, and becomes a group of the callouts; there is no copy of
+      the shape in it. On five kinds of owner Visio 16 reads all 15 of our callouts as callouts of
+      the graphic, at our places and with our values, before and after data and widths change
+      there. Moving, sizing, turning, formatting, gluing, grouping, copying, pasting and deleting
+      such a shape does what it does without the graphic; removing the graphic gives the page XML
+      it had (`data-graphic-owners.test.ts`, `data-graphic-owners-native.md`; ledger 2026-12-29).
+
+- [x] **P2** The Data Graphics dialog has a choice of styles, drawn here: framed, plain or underlined
+      text; a bar, five steps or a slider; coloured circles, arrows or signal bars. Visio 16 shows
+      and hides the same parts of all 15 callouts of a test drawing as our file says, before and
+      after the data change there, and its export looks like our page (`data-graphic-designs.ts`,
+      `designs` in `data-graphic-owners-native.json`; ledger 2026-12-29). The dialog is worded in
+      every language.
+
 - [x] **P1** PDF export writes vector paths, arrowheads, pictures and selectable text per page,
       with a per-page report of what degraded (`src/core/pdf/write/pdf-vector.ts`,
       `visio/viewer-pdf.ts`).
@@ -6634,6 +6650,49 @@ An item here works within the scope it describes. It is not a claim of Office pa
       tenths, within 0.045 of Visio 16's PNG on average) with `line-glows-native.vsdx`, recorded by
       `record-visio-line-glows.ps1`; `solid-sides-native.test.ts` (8 glows and 14 soft edges in 3-D);
       `turned-glow.test.ts`, `pdf-blur-mask.test.ts` and `pdf-svg-effects.test.ts`.
+
+- [x] **P1** Formatting a part of a Visio text opens in Visio with the same letters formatted. The rows
+      were saved with only the changed cells and out of order, so Visio showed another letter bold, black
+      and 12 pt. Characters, paragraphs and tabs are now saved as Visio saves them, also after typing
+      over a stencil text of several formats and after Change Shape, and files of other programs with such
+      rows show the letters that Visio shows (`incomplete-text-format` tells of letters that Visio piles
+      up). Evidence: `src/core/visio/partial-formats.test.ts`, `__fixtures__/partial-formats-native.md`,
+      `scripts/office/visio/record-visio-partial-formats.ps1`: Visio 16 reads the same formats in all 17
+      texts edited here and in Visio, and exports the same pixels.
+
+- [x] **P2** The text of a Visio shape shows its fonts, sizes, colours, styles, alignment, bullets and
+      tabs while it is edited, in place of a plain text area, and a format chosen on the ribbon shows at
+      once. Selecting, undo, copy, cut and paste, composed text and vertical text work, and a text of
+      400 paragraphs takes a letter in about 11 ms (median of 30, was 76 ms before the last change of
+      this work). What is shown is what is saved, by the same rules (`visioDraftShape`). Evidence:
+      `e2e/visio/formatted-text-editing.spec.ts` (Chromium), `src/ui/src/visio/formatted-text.test.ts`.
+
+- [x] **P2** The ShapeSheet window takes formulas that build text or colours, the double-click and drop
+      events, formulas in the named values of the page and the drawing, and new rows in seven sections;
+      it traces the cells a cell reads and is read by, and shows style sheets and masters. Evidence:
+      `src/core/visio/sheet-values.test.ts`, `__fixtures__/sheet-values-native.md`,
+      `scripts/office/visio/record-visio-sheet-values.ps1`: after 46 edits, made here and in Visio 16,
+      104 of 104 formulas, results and errors are the same in Visio, also after it changes the width of
+      the shapes. Before, such a shape could not even be resized here.
+
+- [x] **P2** A formula of an ordinary Visio shape that reads its connection points, handles or scratch
+      cells (`Connections.X1`, `Controls.Row_1`, `Scratch.A1`) follows a resize; it kept its old
+      result, without a warning, or refused the edit. A master with two named handles no longer stops
+      every edit of its page. Evidence: `src/core/visio/formula-cell-names.test.ts`.
+
+- [x] **P2** Developer > Operations has Union, Combine, Fragment, Intersect, Subtract, Join, Trim and
+      Offset, with circles, ellipses, arcs, Beziers, rounded corners, turned and flipped shapes and
+      groups. Evidence: `src/core/visio/edit-operation.test.ts`,
+      `src/core/visio/__fixtures__/operations-native.md`,
+      `scripts/office/visio/record-visio-operations.ps1`: on 25 pages 197 of the 200 results have the
+      outlines that Visio 16 makes, counting those that Visio empties and we refuse; two are offsets of
+      ellipses within 0.001 inch, one is hidden geometry that we do not offset. Visio resizes our
+      results to the same outlines as its own.
+
+- [x] **P2** Developer > Behavior shows and changes eleven settings of a shape or group. Evidence:
+      `src/core/visio/edit-shape-design.test.ts`, `scripts/office/visio/record-visio-behavior.ps1`:
+      Visio 16 reads every value set here on a stencil shape, a group and a shape in a group, and what
+      we show where nothing is set is what Visio holds.
 
 ## Review history
 

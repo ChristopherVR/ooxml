@@ -1,6 +1,7 @@
 import { proofingLanguages } from './languages';
 import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure, VisioFormulaError } from './formula';
+import { hasHiddenUnit, visioLetterCase, visioNumberText } from './formula-number-text';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
 import {
 	formatNumberPicture,
@@ -53,14 +54,15 @@ export interface VisioTextContext {
 	number(node: VisioFormulaAst): VisioFormulaValue;
 	/** The plain text of a `TheText` reference, or undefined when it cannot be known. */
 	textOf?(reference: VisioFormulaReference): string | undefined;
+	/** How a cell that holds text, a colour or TRUE reads as text; undefined for a number. */
+	cellText?(reference: VisioFormulaReference): string | undefined;
 	/** Count one evaluation step. */
 	tick(): void;
+	/** The longest text that may be joined; a million UTF-16 units unless set. */
+	maxText?: number;
 	/** Reserve UTF-16 output that repeats a text, before allocating it. */
 	reserveRepeatedText(units: number): void;
 }
-
-/** What SUBSTITUTE may add to a text before it counts as repeating one. */
-const FREE_GROWTH = 4096;
 
 const unsupported = (message: string): never => formulaFailure('unsupported', message);
 
@@ -137,6 +139,17 @@ function substituteOccurrence(context: VisioTextContext, node: VisioFormulaAst):
 export const isTheText = (node: VisioFormulaAst): boolean =>
 	node.kind === 'reference' && node.reference.cell.toLowerCase() === 'thetext';
 
+/** What Visio saves as TRUE or FALSE, and joins to a text so. */
+export const isBooleanFormula = (node: VisioFormulaAst): boolean =>
+	(node.kind === 'binary' && /^[=<>!]/.test(node.operator)) ||
+	(node.kind === 'call' && /^(NOT|AND|OR|STRSAME|STRSAMEEX)$/.test(node.name)) ||
+	(node.kind === 'reference' &&
+		node.reference.shapeId === undefined &&
+		/^(true|false)$/i.test(node.reference.cell));
+
+/** Cells that join each other's text double it with every step, so a text has a longest length. */
+const MAX_TEXT = 1 << 20;
+
 /** The text of an argument: a literal, a text function, `&`, or a plain number written out. */
 export function evaluateFormulaText(
 	node: VisioFormulaAst,
@@ -145,16 +158,38 @@ export function evaluateFormulaText(
 ): string {
 	context.tick();
 	if (depth > 64) return formulaFailure('limit', 'Formula evaluation limit');
+	const bounded = (length: number, before = 0): void => {
+		if (length > (context.maxText ?? MAX_TEXT) && length > before)
+			formulaFailure('limit', 'Formula text limit');
+	};
 	const text = (child: VisioFormulaAst | undefined, name: string) => {
 		if (!child) return formulaFailure('arity', `Invalid ${name} argument count`);
 		return evaluateFormulaText(child, context, depth + 1);
 	};
 	if (node.kind === 'string') return node.value;
-	if (node.kind === 'binary' && node.operator === '&')
-		return text(node.left, '&') + text(node.right, '&');
+	if (node.kind === 'binary' && node.operator === '&') {
+		const left = text(node.left, '&'),
+			right = text(node.right, '&');
+		bounded(left.length + right.length);
+		return left + right;
+	}
 	if (node.kind === 'reference' && isTheText(node)) {
 		const read = context.textOf?.(node.reference);
 		return read === undefined ? unsupported('Text read from a cell') : read;
+	}
+	const joined = (value: VisioFormulaValue) =>
+		value.unit !== 'scalar'
+			? unsupported('Text from a number with a unit')
+			: isBooleanFormula(node)
+				? value.value
+					? 'TRUE'
+					: 'FALSE'
+				: hasHiddenUnit(node)
+					? unsupported('Text from a number with a unit of its own')
+					: visioNumberText(value.value);
+	if (node.kind === 'reference') {
+		const read = context.cellText?.(node.reference);
+		if (read !== undefined) return read;
 	}
 	if (node.kind !== 'call') {
 		// A number is written the way Visio writes it in a joined string: plain, no unit.
@@ -165,20 +200,21 @@ export function evaluateFormulaText(
 			if (node.kind === 'reference') return unsupported('Text read from a cell');
 			throw error;
 		}
-		if (value.unit !== 'scalar') return unsupported('Text from a number with a unit');
-		return String(value.value);
+		return joined(value);
 	}
 	const { name, args } = node;
 	const arity = (min: number, max = min) => {
 		if (args.length < min || args.length > max)
 			return formulaFailure('arity', `Invalid ${name} argument count`);
 	};
-	if (!textResultFunctions.has(name)) {
-		// A numeric call (a number joined into a string, INT(...) and so on).
-		const value = context.number(node);
-		if (value.unit !== 'scalar') return unsupported('Text from a number with a unit');
-		return String(value.value);
+	if (name === 'IF' && args.length === 3) {
+		const condition = context.number(args[0]!);
+		if (condition.unit !== 'scalar') return formulaFailure('unit', 'IF condition must be scalar');
+		return text(args[condition.value ? 1 : 2], name);
 	}
+	if (name === 'GUARD' && args.length === 1) return text(args[0], name);
+	// A numeric call (a number joined into a string, INT(...) and so on).
+	if (!textResultFunctions.has(name)) return joined(context.number(node));
 	if (name === 'SHAPETEXT') {
 		// SHAPETEXT(TheText) or SHAPETEXT(Sheet.N!TheText): the plain text of a shape.
 		arity(1);
@@ -207,8 +243,7 @@ export function evaluateFormulaText(
 	}
 	if (name === 'UPPER' || name === 'LOWER') {
 		arity(1);
-		const source = text(args[0], name);
-		return name === 'UPPER' ? source.toUpperCase() : source.toLowerCase();
+		return visioLetterCase(text(args[0], name), name === 'UPPER');
 	}
 	if (name === 'TRIM') {
 		arity(1);
@@ -243,12 +278,14 @@ export function evaluateFormulaText(
 		if (find === '') return source;
 		if (ignoreCase && (/\P{ASCII}/u.test(find) || /\P{ASCII}/u.test(source)))
 			return unsupported('SUBSTITUTE with locale-dependent case conversion');
-		const joined = (parts: string[]) => {
-			const growth = (parts.length - 1) * (replacement.length - find.length);
-			if (growth > FREE_GROWTH) context.reserveRepeatedText(source.length + growth);
-			return parts.join(replacement);
-		};
-		if (instance === undefined && !ignoreCase) return joined(source.split(find));
+		if (instance === undefined && !ignoreCase) {
+			const pieces = source.split(find);
+			bounded(
+				source.length + (pieces.length - 1) * (replacement.length - find.length),
+				source.length,
+			);
+			return pieces.join(replacement);
+		}
 		const haystack = ignoreCase ? source.toLowerCase() : source,
 			needle = ignoreCase ? find.toLowerCase() : find;
 		if (instance !== undefined) {
@@ -261,13 +298,15 @@ export function evaluateFormulaText(
 			return source.slice(0, at) + replacement + source.slice(at + find.length);
 		}
 		const parts: string[] = [];
-		let start = 0;
+		let start = 0,
+			length = source.length;
 		for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, start)) {
-			parts.push(source.slice(start, at));
+			parts.push(source.slice(start, at), replacement);
+			bounded((length += replacement.length - find.length), source.length);
 			start = at + find.length;
 		}
 		parts.push(source.slice(start));
-		return joined(parts);
+		return parts.join('');
 	}
 	if (name === 'REPLACE') {
 		arity(4);
@@ -302,6 +341,7 @@ export function evaluateFormulaText(
 	if (name === 'FORMAT') {
 		// FORMAT(number, picture): numeric pictures only (formula-extra-functions.ts).
 		arity(2);
+		if (hasHiddenUnit(args[0]!)) return unsupported('FORMAT of a number with a unit of its own');
 		return formatNumberPicture(context.number(args[0]!), text(args[1], name));
 	}
 	if (name === 'FORMATEX') {
@@ -312,6 +352,7 @@ export function evaluateFormulaText(
 			return node.value;
 		};
 		if (isFormulaTextValue(args[0]!)) return unsupported('FORMATEX with text expression');
+		if (hasHiddenUnit(args[0]!)) return unsupported('FORMATEX of a number with a unit of its own');
 		return formatNumericPictureEx(
 			context.number(args[0]!),
 			text(args[1], name),

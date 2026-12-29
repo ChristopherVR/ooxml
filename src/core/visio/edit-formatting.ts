@@ -1,10 +1,11 @@
 import type { VisioPackage } from './package';
 import type { VisioFormatEdit } from './edit-formatting-commands';
 import { afterSections, attribute, children } from './sheet';
+import { shapesOf } from './edit-master-add';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
-import { splitFormattingRange, type FormattedTextRange } from './edit-formatting-range';
+import type { FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
 import { assertNoStaleParts, holdsPartsTogether, StalePartError } from './edit-formatting-siblings';
@@ -18,7 +19,7 @@ import { masterTemplate } from './edit-text-scope';
 import { formulaTakesValue } from './edit-geometry-admission';
 import type { VisioSettingWrite } from './edit-setting-formula';
 import { loadOnDemand } from './load-on-demand';
-import { isDataGraphicOwner } from './edit-data-graphic-owner';
+import { isDataGraphicCallout, isDataGraphicOwner } from './edit-data-graphic-owner';
 import {
 	assertEditableFormattingCell,
 	assertShapeLocks,
@@ -43,8 +44,9 @@ function targetShape(root: Element, shapeId: string): Element {
 		shape.hasAttribute('Master') ||
 		shape.hasAttribute('MasterShape') ||
 		shape.hasAttribute('Del') ||
-		// A shape with a data graphic is a group of callouts, formatted as the shape it was.
-		(!isDataGraphicOwner(shape) &&
+		// A shape with a data graphic is a group of callouts, formatted as the shape it was. A
+		// group that has one is still a group.
+		(!(isDataGraphicOwner(shape) && shapesOf(shape).every(isDataGraphicCallout)) &&
 			(children(shape, 'Shapes').length ||
 				!['Shape', undefined].includes(attribute(shape, 'Type')))) ||
 		children(shape, 'ForeignData').length ||
@@ -166,11 +168,12 @@ async function formatTarget(
 	let rows: Map<string, FormattingRowContext> | undefined;
 	let part: FormattedTextRange | undefined;
 	if (edit.type === 'format-text') {
-		part = splitFormattingRange(shape, document, edit, [
-			...(formatsCharacters(edit) ? (['Character'] as const) : []),
-			...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
-			...(edit.tabStops ? (['Tabs'] as const) : []),
-		]);
+		if (edit.range)
+			part = (await loadOnDemand()).splitFormattingRange(shape, document, edit, [
+				...(formatsCharacters(edit) ? (['Character'] as const) : []),
+				...(formatsParagraphs(edit) ? (['Paragraph'] as const) : []),
+				...(edit.tabStops ? (['Tabs'] as const) : []),
+			]);
 		const plan = textFormattingWrites(shape, document, edit, check, part?.rows);
 		writes = plan.writes;
 		rows = plan.rows;
@@ -332,9 +335,9 @@ async function formatTarget(
 	if (instance) {
 		commitInstanceFormatting(
 			instance,
-			part ? new Set([...part.names(instance, changed.keys()), ...changed.keys()]) : changed.keys(),
+			[...changed.keys()].filter((name) => !part?.made(name)),
 		);
-		if (part?.rows.size) part.commitText(instance);
+		if (part?.rows.size) part.commit(instance);
 	}
 	return true;
 }

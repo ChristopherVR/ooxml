@@ -1,3 +1,4 @@
+import type { VisioDocumentCellEdit } from './edit-sheet-row-commands';
 import { fail } from './package-common';
 
 /** Give one ShapeSheet cell of a shape a constant with its unit, or a formula. */
@@ -37,6 +38,11 @@ export const snapshotPageCellEdit = (edit: VisioPageCellEdit): VisioPageCellEdit
 	type: 'set-page-cell',
 	...typed(edit),
 });
+
+export const snapshotDocumentCellEdit = (edit: VisioDocumentCellEdit): VisioDocumentCellEdit => {
+	const { cell, formula } = typed({ ...edit, pageId: '0' });
+	return { type: 'set-document-cell', cell, formula };
+};
 
 function typed(edit: { pageId: string; cell: string; formula: string }) {
 	if (typeof edit.pageId !== 'string' || !edit.pageId || edit.pageId.length > 256)

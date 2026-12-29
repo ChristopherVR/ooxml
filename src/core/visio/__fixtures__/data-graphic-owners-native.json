@@ -1,0 +1,922 @@
+{
+	"visio": "16.0",
+	"owners": [
+		{
+			"before": {
+				"id": "1",
+				"type": "Shape",
+				"master": null,
+				"cells": [
+					"PinX=1.5",
+					"PinY=7.5",
+					"Width=2",
+					"Height=1",
+					"LocPinX=1 Width*0.5",
+					"LocPinY=0.5 Height*0.5",
+					"Angle=0",
+					"FlipX=0",
+					"FlipY=0",
+					"ResizeMode=0",
+					"ObjType=1"
+				],
+				"user": [],
+				"text": null,
+				"members": []
+			},
+			"after": {
+				"id": "1",
+				"type": "Group",
+				"master": null,
+				"cells": [
+					"PinX=1.5",
+					"PinY=7.5",
+					"Width=2",
+					"Height=1",
+					"LocPinX=1 Width*0.5",
+					"LocPinY=0.5 Height*0.5",
+					"Angle=0",
+					"FlipX=0",
+					"FlipY=0",
+					"ResizeMode=0",
+					"EventDblClick=0 OPENTEXTWIN()",
+					"ObjType=1",
+					"DisplayMode=1",
+					"IsSnapTarget=0",
+					"LockGroup=1"
+				],
+				"user": [
+					"visDGDefaultPos",
+					"msvLayoutIncludeSubshapes",
+					"visDGDisplayFormat"
+				],
+				"text": null,
+				"members": [
+					{
+						"type": "Group",
+						"ownMaster": true,
+						"masterShape": null
+					}
+				]
+			}
+		},
+		{
+			"before": {
+				"id": "3",
+				"type": "Shape",
+				"master": "2",
+				"cells": [
+					"PinX=4",
+					"PinY=7.5",
+					"ObjType=1"
+				],
+				"user": [],
+				"text": null,
+				"members": []
+			},
+			"after": {
+				"id": "3",
+				"type": "Group",
+				"master": "2",
+				"cells": [
+					"PinX=4",
+					"PinY=7.5",
+					"EventDblClick=0 OPENTEXTWIN()",
+					"ObjType=1",
+					"DisplayMode=1",
+					"IsSnapTarget=0",
+					"LockGroup=1"
+				],
+				"user": [
+					"visDGDefaultPos",
+					"msvLayoutIncludeSubshapes",
+					"visDGDisplayFormat"
+				],
+				"text": null,
+				"members": [
+					{
+						"type": "Group",
+						"ownMaster": true,
+						"masterShape": null
+					}
+				]
+			}
+		},
+		{
+			"before": {
+				"id": "4",
+				"type": "Shape",
+				"master": "2",
+				"cells": [
+					"PinX=4",
+					"PinY=5.5",
+					"Width=1.5",
+					"LocPinX=0.75 Inh",
+					"FillForegnd=#ffdcc8"
+				],
+				"user": [],
+				"text": "Own text\n",
+				"members": []
+			},
+			"after": {
+				"id": "4",
+				"type": "Group",
+				"master": "2",
+				"cells": [
+					"PinX=4",
+					"PinY=5.5",
+					"Width=1.5",
+					"LocPinX=0.75 Inh",
+					"FillForegnd=#ffdcc8",
+					"DisplayMode=1",
+					"IsSnapTarget=0",
+					"LockGroup=1",
+					"EventDblClick=0 OPENTEXTWIN()"
+				],
+				"user": [
+					"visDGDefaultPos",
+					"msvLayoutIncludeSubshapes",
+					"visDGDisplayFormat"
+				],
+				"text": "Own text\n",
+				"members": [
+					{
+						"type": "Group",
+						"ownMaster": true,
+						"masterShape": null
+					}
+				]
+			}
+		},
+		{
+			"before": {
+				"id": "7",
+				"type": "Group",
+				"master": null,
+				"cells": [
+					"PinX=1.5",
+					"PinY=5",
+					"Width=2",
+					"Height=1",
+					"LocPinX=1 Width*0.5",
+					"LocPinY=0.5 Height*0.5",
+					"Angle=0",
+					"FlipX=0",
+					"FlipY=0",
+					"ResizeMode=0",
+					"QuickStyleVariation=2"
+				],
+				"user": [],
+				"text": null,
+				"members": [
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": null
+					},
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": null
+					}
+				]
+			},
+			"after": {
+				"id": "7",
+				"type": "Group",
+				"master": null,
+				"cells": [
+					"PinX=1.5",
+					"PinY=5",
+					"Width=2",
+					"Height=1",
+					"LocPinX=1 Width*0.5",
+					"LocPinY=0.5 Height*0.5",
+					"Angle=0",
+					"FlipX=0",
+					"FlipY=0",
+					"ResizeMode=0",
+					"QuickStyleVariation=2"
+				],
+				"user": [
+					"visDGDefaultPos",
+					"msvLayoutIncludeSubshapes",
+					"visDGDisplayFormat"
+				],
+				"text": null,
+				"members": [
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": null
+					},
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": null
+					},
+					{
+						"type": "Group",
+						"ownMaster": true,
+						"masterShape": null
+					}
+				]
+			}
+		},
+		{
+			"before": {
+				"id": "11",
+				"type": "Group",
+				"master": "4",
+				"cells": [
+					"PinX=4",
+					"PinY=3"
+				],
+				"user": [],
+				"text": null,
+				"members": [
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": "6"
+					},
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": "7"
+					}
+				]
+			},
+			"after": {
+				"id": "11",
+				"type": "Group",
+				"master": "4",
+				"cells": [
+					"PinX=4",
+					"PinY=3"
+				],
+				"user": [
+					"visDGDefaultPos",
+					"msvLayoutIncludeSubshapes",
+					"visDGDisplayFormat"
+				],
+				"text": null,
+				"members": [
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": "6"
+					},
+					{
+						"type": "Shape",
+						"ownMaster": false,
+						"masterShape": "7"
+					},
+					{
+						"type": "Group",
+						"ownMaster": true,
+						"masterShape": null
+					}
+				]
+			}
+		}
+	],
+	"ours": {
+		"before": [
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 70",
+				"x": 1.0,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 1.0,
+				"y": -0.48,
+				"share": 0.7
+			},
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 2.16,
+				"y": 1.16,
+				"share": 0.7
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 70",
+				"x": 1.0,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 1.0,
+				"y": -0.48,
+				"share": 0.7
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 2.16,
+				"y": 1.16,
+				"share": 0.7
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 30",
+				"x": 0.75,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.75,
+				"y": -0.48,
+				"share": 0.3
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.66,
+				"y": 1.16,
+				"share": 0.3
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 70",
+				"x": 1.0,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 1.0,
+				"y": -0.48,
+				"share": 0.7
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 2.16,
+				"y": 1.16,
+				"share": 0.7
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 70",
+				"x": 1.0,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 1.0,
+				"y": -0.48,
+				"share": 0.7
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 2.16,
+				"y": 1.16,
+				"share": 0.7
+			}
+		],
+		"after": [
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 20",
+				"x": 0.9,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.9,
+				"y": -0.48,
+				"share": 0.2
+			},
+			{
+				"owner": 1,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.96,
+				"y": 1.16,
+				"share": 0.2
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 20",
+				"x": 0.9,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.9,
+				"y": -0.48,
+				"share": 0.2
+			},
+			{
+				"owner": 3,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.96,
+				"y": 1.16,
+				"share": 0.2
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 20",
+				"x": 0.9,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.9,
+				"y": -0.48,
+				"share": 0.2
+			},
+			{
+				"owner": 4,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.96,
+				"y": 1.16,
+				"share": 0.2
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 20",
+				"x": 0.9,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.9,
+				"y": -0.48,
+				"share": 0.2
+			},
+			{
+				"owner": 7,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.96,
+				"y": 1.16,
+				"share": 0.2
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Text callout",
+				"text": "Cost: 20",
+				"x": 0.9,
+				"y": -0.2,
+				"share": null
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Data bar 1",
+				"text": "",
+				"x": 0.9,
+				"y": -0.48,
+				"share": 0.2
+			},
+			{
+				"owner": 11,
+				"graphic": "Data Graphic",
+				"callout": "Status icons",
+				"text": "",
+				"x": 1.96,
+				"y": 1.16,
+				"share": 0.2
+			}
+		]
+	},
+	"designs": {
+		"items": [
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "1",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "plain",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "3",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "underline",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "slider",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "signal",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "4",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "underline",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "7",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "plain",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "slider",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "signal",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			},
+			{
+				"type": "set-data-graphic",
+				"pageId": "0",
+				"shapeId": "11",
+				"items": [
+					{
+						"kind": "text",
+						"field": "Cost",
+						"design": "box",
+						"position": "bottom"
+					},
+					{
+						"kind": "bar",
+						"field": "Cost",
+						"design": "steps",
+						"position": "bottom",
+						"min": 0,
+						"max": 100
+					},
+					{
+						"kind": "icon",
+						"field": "Cost",
+						"design": "arrow",
+						"position": "top-right",
+						"min": 0,
+						"max": 100
+					}
+				]
+			}
+		],
+		"before": [
+			{
+				"owner": 1,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 1,
+				"callout": "Step bar",
+				"share": 0.7,
+				"hidden": "0000000001",
+				"right": 48.4
+			},
+			{
+				"owner": 1,
+				"callout": "Arrow icons",
+				"share": 0.7,
+				"hidden": "011",
+				"right": 0.88
+			},
+			{
+				"owner": 3,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 2.0
+			},
+			{
+				"owner": 3,
+				"callout": "Slider",
+				"share": 0.7,
+				"hidden": "00",
+				"right": 8.92
+			},
+			{
+				"owner": 3,
+				"callout": "Signal icons",
+				"share": 0.7,
+				"hidden": "00000001",
+				"right": 4.2328
+			},
+			{
+				"owner": 4,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 1.5
+			},
+			{
+				"owner": 4,
+				"callout": "Step bar",
+				"share": 0.3,
+				"hidden": "0000000111",
+				"right": 36.3
+			},
+			{
+				"owner": 4,
+				"callout": "Arrow icons",
+				"share": 0.3,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 7,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 7,
+				"callout": "Slider",
+				"share": 0.7,
+				"hidden": "00",
+				"right": 8.92
+			},
+			{
+				"owner": 7,
+				"callout": "Signal icons",
+				"share": 0.7,
+				"hidden": "00000001",
+				"right": 4.2328
+			},
+			{
+				"owner": 11,
+				"callout": "Text callout",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 11,
+				"callout": "Step bar",
+				"share": 0.7,
+				"hidden": "0000000001",
+				"right": 48.4
+			},
+			{
+				"owner": 11,
+				"callout": "Arrow icons",
+				"share": 0.7,
+				"hidden": "011",
+				"right": 0.88
+			}
+		],
+		"after": [
+			{
+				"owner": 1,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 1,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 48.4
+			},
+			{
+				"owner": 1,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 3,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 2.0
+			},
+			{
+				"owner": 3,
+				"callout": "Slider",
+				"share": 0.2,
+				"hidden": "00",
+				"right": 5.92
+			},
+			{
+				"owner": 3,
+				"callout": "Signal icons",
+				"share": 0.2,
+				"hidden": "00000111",
+				"right": 4.2328
+			},
+			{
+				"owner": 4,
+				"callout": "Underlined text",
+				"share": null,
+				"hidden": "0",
+				"right": 1.5
+			},
+			{
+				"owner": 4,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 36.3
+			},
+			{
+				"owner": 4,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			},
+			{
+				"owner": 7,
+				"callout": "Plain text",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 7,
+				"callout": "Slider",
+				"share": 0.2,
+				"hidden": "00",
+				"right": 5.92
+			},
+			{
+				"owner": 7,
+				"callout": "Signal icons",
+				"share": 0.2,
+				"hidden": "00000111",
+				"right": 4.2328
+			},
+			{
+				"owner": 11,
+				"callout": "Text callout",
+				"share": null,
+				"hidden": "0",
+				"right": 4.0
+			},
+			{
+				"owner": 11,
+				"callout": "Step bar",
+				"share": 0.2,
+				"hidden": "0000001111",
+				"right": 48.4
+			},
+			{
+				"owner": 11,
+				"callout": "Arrow icons",
+				"share": 0.2,
+				"hidden": "110",
+				"right": 0.88
+			}
+		]
+	}
+}

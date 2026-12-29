@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from '../edit';
 import { parseVsdx } from '../parser';
-import { cell, fixture, rectangle, shape } from '../test-fixtures';
+import { cell, fixture, rectangle, shape, textRow } from '../test-fixtures';
 import { visioChangeCaseCommand, visioChangeCaseShape } from './change-case';
 
 const characters =
 	'<Section N="Character"><Row IX="0">' +
 	cell('Style', 0) +
-	'</Row><Row IX="1">' +
-	cell('Style', 2) +
-	'</Row></Section>';
-const rich = '<cp IX="0"/><pp IX="0"/>hello <cp IX="1"/>rich WOrld\n<cp IX="0"/>second line\n';
+	'</Row>' +
+	textRow('Character', 1, { Style: 2 }) +
+	textRow('Character', 2) +
+	'</Section>';
+const rich = '<cp IX="0"/><pp IX="0"/>hello <cp IX="1"/>rich WOrld\n<cp IX="2"/>second line\n';
 const source = (text = rich) =>
 	fixture({
 		pages: [

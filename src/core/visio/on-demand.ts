@@ -24,25 +24,41 @@ export {
 	settleSettingWrites,
 	visioSettingWrites,
 } from './edit-setting-formula';
+export { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
+export { insertVisioTextField } from './edit-text-field';
+export { splitFormattingRange } from './edit-formatting-range';
+export { saveTextRows, textRowsTarget } from './edit-text-rows';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
-export { setVisioPageCell } from './edit-page-cell';
+export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './edit-page-cell';
+export { applySheetRowEdit } from './edit-sheet-row';
 export { deleteVisioPage } from './edit-page-delete';
 export { setVisioPageDecoration } from './edit-page-decoration';
-export { applyShapeName, applyShapeProtection, applyShapeSpecial } from './edit-shape-design-write';
+export {
+	applyShapeBehavior,
+	applyShapeName,
+	applyShapeProtection,
+	applyShapeSpecial,
+} from './edit-shape-design-write';
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
 export { editVsdxLayers } from './edit-layers';
+export { editVsdxLayerProperties } from './edit-layer-properties';
+export { editVsdxComments } from './edit-comments';
 export { editInRuns } from './edit-delete-runs';
 export { editVsdxPageTheme } from './edit-page-theme';
 export { editVsdxData } from './edit-data';
 export { editVsdxDataGraphics } from './edit-data-graphic';
-export { readDataGraphicItems, refreshDataGraphics } from './edit-data-graphic-refresh';
+export { detachDataGraphics, stripDataGraphics } from './edit-data-graphic-guard';
+export { refreshDataGraphics } from './edit-data-graphic-refresh';
 export { editVsdxObject } from './edit-chart-object';
 export { editVsdxSubprocess } from './edit-subprocess';
+export { editVsdxOperation } from './edit-operation';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { namePatterns } from './custom-pattern-name';
 export { readVisioShapeSheet } from './shape-sheet';
+export { listVisioStoredSheets } from './shape-sheet-list';
+export { traceVisioShapeSheet } from './shape-sheet-trace';
 export * as stencilEditor from './stencil-editor';
 export { convergingCells, solidBudget, solidNotices, solidParts } from './relief';
 export { sceneOrder } from './scene-order';

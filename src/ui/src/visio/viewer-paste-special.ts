@@ -1,137 +1,44 @@
-import { canEditDiagram } from './controller';
-import {
-	inspectVisioRasterImage,
-	VISIO_CLIPBOARD_MAGIC,
-	VISIO_PICTURE_MAX_BYTES,
-} from 'ooxml-core/visio';
-import {
-	editErrorMessage,
-	isEditCancellation,
-	visioPasteTextCommand,
-	visioPictureInsertCommand,
-} from 'ooxml-core/visio/ui';
-import type { ViewerController, ViewerState } from './controller';
+import { editErrorMessage, loadModule } from 'ooxml-core/visio/ui';
+import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
+import type { PasteSpecialDialog } from './paste-special-dialog';
 import type { RibbonCommand } from './ribbon-parts';
-import { choice, fieldset, ViewerDialog } from './viewer-dialog';
 
-type Format = 'shapes' | 'text' | 'picture';
-const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
-
-/**
- * Home > Clipboard > Paste Special: paste the clipboard as Visio shapes (the viewer's own shape
- * clipboard), as unformatted text in a new text box, or as a picture (PNG, JPEG or GIF through
- * the picture insertion edit). Reading the clipboard needs the browser's permission.
- */
+/** Home > Clipboard > Paste Special. The dialog loads when it is first opened. */
 export class ViewerPasteSpecial {
-	readonly dialog: ViewerDialog;
-	#inputs = new Map<Format, HTMLInputElement>();
+	#dialog: PasteSpecialDialog | undefined;
+	/** Counts closings: a dialog still loading then does not open. */
+	#closed = 0;
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 		private readonly pasteShapes: () => Promise<void>,
-	) {
-		const doc = root.ownerDocument;
-		this.dialog = new ViewerDialog(
-			root,
-			'paste-special-dialog',
-			'Paste Special',
-			['OK', 'Cancel'],
-			(b) => (b === 'OK' ? void this.#apply() : this.dialog.close()),
-		);
-		const rows = (
-			[
-				['shapes', 'Visio shapes'],
-				['text', 'Unformatted text'],
-				['picture', 'Picture (PNG, JPEG or GIF)'],
-			] as const
-		).map(([format, label]) => {
-			const item = choice(doc, 'radio', 'paste-as', format, label);
-			this.#inputs.set(format, item.input);
-			return item.row;
-		});
-		this.dialog.body.append(fieldset(doc, 'As', ...rows));
-	}
-	get #clipboard(): Clipboard | undefined {
-		return this.root.ownerDocument.defaultView?.navigator.clipboard;
-	}
+	) {}
 	#reason(state: ViewerState): string | undefined {
 		if (!canEditDiagram(state)) return 'Open a .vsdx file to paste.';
 		if (state.loading || state.edit.busy) return 'Wait for the current edit to finish.';
 		if (!state.document?.pages[state.pageIndex]) return 'Open a page first.';
-		if (typeof this.#clipboard?.readText !== 'function')
+		if (typeof this.root.ownerDocument.defaultView?.navigator.clipboard?.readText !== 'function')
 			return 'This browser does not let the page read the clipboard.';
 		return undefined;
 	}
-	open(): void {
-		const reason = this.#reason(this.controller.state);
-		if (reason) {
-			this.announce(`Paste Special: ${reason}`);
-			return;
-		}
-		const picture = this.#inputs.get('picture')!;
-		const canRead = typeof this.#clipboard?.read === 'function';
-		picture.disabled = !canRead;
-		picture.toggleAttribute('data-unavailable', !canRead);
-		picture.parentElement!.title = canRead
-			? ''
-			: 'This browser cannot read pictures from the clipboard.';
-		this.#inputs.get('shapes')!.checked = true;
-		this.dialog.show();
-		this.#inputs.get('shapes')!.focus();
-	}
-	async #apply(): Promise<void> {
-		const format = [...this.#inputs].find(([, input]) => input.checked)?.[0] ?? 'shapes';
-		const clipboard = this.#clipboard;
-		if (!clipboard) return;
-		this.dialog.busy(true);
-		try {
-			if (format === 'shapes') await this.pasteShapes();
-			else if (format === 'text') await this.#text(await clipboard.readText());
-			else await this.#picture(clipboard);
-			this.dialog.close();
-		} catch (error) {
-			if (!isEditCancellation(error) && this.dialog.open)
-				this.dialog.error.textContent =
-					error instanceof DOMException && error.name === 'NotAllowedError'
-						? 'The browser did not allow reading the clipboard.'
-						: editErrorMessage(error);
-		} finally {
-			this.dialog.busy(false);
-		}
-	}
-	async #text(text: string): Promise<void> {
-		if (text.startsWith(VISIO_CLIPBOARD_MAGIC))
-			throw new Error('The clipboard holds Visio shapes: choose Visio shapes to paste them.');
-		const state = this.controller.state;
-		const page = state.document?.pages[state.pageIndex];
-		const command = page && visioPasteTextCommand(page, text);
-		if (!page || !command) throw new Error('The clipboard has no text to paste (or too much).');
-		const token = this.controller.captureCreationToken(page.id);
-		await this.controller.applyCreationEdits([command], token);
-		this.announce('Pasted the clipboard text as a text box.');
-	}
-	async #picture(clipboard: Clipboard): Promise<void> {
-		const items = await clipboard.read();
-		let blob: Blob | undefined;
-		for (const item of items) {
-			const type = item.types.find((candidate) => PICTURE_TYPES.includes(candidate));
-			if (type) {
-				blob = await item.getType(type);
-				break;
+	async open(): Promise<void> {
+		let reason = this.#reason(this.controller.state);
+		const closed = this.#closed;
+		if (!reason && !this.#dialog)
+			try {
+				const { PasteSpecialDialog: Dialog } = await loadModule(
+					() => import('./paste-special-dialog'),
+				);
+				if (closed !== this.#closed || this.controller.destroyed) return;
+				this.#dialog ??= new Dialog(this.root, this.controller, this.announce, this.pasteShapes);
+				// The drawing can have changed or gone while the dialog was loading.
+				reason = this.#reason(this.controller.state);
+			} catch (error) {
+				reason = editErrorMessage(error);
 			}
-		}
-		if (!blob) throw new Error('The clipboard holds no PNG, JPEG or GIF picture.');
-		if (blob.size > VISIO_PICTURE_MAX_BYTES)
-			throw new Error('The clipboard picture is larger than the 8 MB picture limit.');
-		const bytes = new Uint8Array(await blob.arrayBuffer());
-		const state = this.controller.state;
-		const page = state.document?.pages[state.pageIndex];
-		if (!page) throw new Error('Open a page first.');
-		const command = visioPictureInsertCommand(page, inspectVisioRasterImage(bytes), bytes);
-		const token = this.controller.captureCreationToken(page.id);
-		await this.controller.applyCreationEdits([command], token);
-		this.announce('Pasted the clipboard picture.');
+		if (reason) this.announce(`Paste Special: ${reason}`);
+		else this.#dialog!.show();
 	}
 	render(state: ViewerState): void {
 		const reason = this.#reason(state);
@@ -142,6 +49,10 @@ export class ViewerPasteSpecial {
 				? `Paste Special...: ${reason}`
 				: 'Paste Special...: paste as Visio shapes, unformatted text or a picture.';
 		}
-		if (this.dialog.open && reason && !state.edit.busy) this.dialog.close();
+		if (reason && !state.edit.busy && this.#dialog?.dialog.open) this.#dialog.dialog.close();
+	}
+	close(): void {
+		this.#closed++;
+		if (this.#dialog?.dialog.open) this.#dialog.dialog.close();
 	}
 }

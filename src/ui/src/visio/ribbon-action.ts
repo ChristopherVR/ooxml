@@ -8,6 +8,7 @@ import type {
 	VisioChangeShapeTarget,
 	VisioContainerStyle,
 	VisioConnectorRoute,
+	VisioOperation,
 	VisioShapeFormatEdit,
 } from 'ooxml-core/visio';
 import type {
@@ -95,8 +96,8 @@ export type VisioReviewCommand =
 	| 'subprocess-selection';
 /** Developer > Show ShapeSheet: whose sheet the window opens on. */
 export type VisioShapeSheetKind = 'shape' | 'page' | 'document';
-/** Developer > Shape Name and Protection. */
-export type VisioShapeDesignKind = 'name' | 'protection' | 'document';
+/** Developer > Shape Name, Protection, Behavior and Operations. */
+export type VisioShapeDesignKind = 'name' | 'protection' | 'document' | 'behavior' | VisioOperation;
 /** Insert > Diagram Parts: a container or callout in one of its styles. */
 export type VisioDiagramPartAction =
 	| { type: 'diagram-part'; part: 'container'; style: VisioContainerStyle }

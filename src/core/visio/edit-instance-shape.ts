@@ -1,6 +1,10 @@
 import { executableCellFormula } from './cell-formula';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
-import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
+import {
+	assertOverridable,
+	cacheText,
+	recalculateInstanceCaches,
+} from './edit-instance-recalculate';
 import { instanceSheet, writeInstanceCell, type InstanceCell } from './edit-instance-sheet';
 import { isStructureSheet } from './edit-shape-order';
 import type { MasterTemplate } from './edit-text-instance';
@@ -252,9 +256,9 @@ export function placeInstance(target: StencilInstance, x: number, y: number, che
 		check();
 		const own = write.cell.local;
 		if (own && executableCellFormula(attribute(own, 'F'))) {
-			own.setAttribute('V', format(write.value));
+			own.setAttribute('V', cacheText(write));
 			own.removeAttribute('E');
-		} else writeInstanceCell(sheet, write.cell, format(write.value), { formula: 'Inh' });
+		} else writeInstanceCell(sheet, write.cell, cacheText(write), { formula: 'Inh' });
 	}
 }
 

@@ -2,23 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioTextRangesEdit } from './edit';
 import { parseVsdx } from './parser';
 import { VisioPackage } from './package';
-import { cell, fixture, shape, rectangle } from './test-fixtures';
+import { cell, fixture, shape, rectangle, textRow } from './test-fixtures';
 import { snapshotEdits } from './ui/edit-commands';
 import { snapshotTextRanges } from './edit-text-range-commands';
 
 const chars =
 	'<Section N="Character"><Row IX="0">' +
 	cell('Style', 0) +
-	'</Row><Row IX="1">' +
-	cell('Style', 2) +
-	'</Row></Section>';
+	'</Row>' +
+	textRow('Character', 1, { Style: 2 }) +
+	textRow('Character', 2) +
+	'</Section>';
 const paras =
 	'<Section N="Paragraph"><Row IX="0">' +
 	cell('HorzAlign', 0) +
-	'</Row><Row IX="1">' +
-	cell('HorzAlign', 2) +
-	'</Row></Section>';
-const rich = '<cp IX="0"/><pp IX="0"/><tp IX="0"/>ab<cp IX="1"/>CD\n<cp IX="0"/><pp IX="1"/>EF\n';
+	'</Row>' +
+	textRow('Paragraph', 1, { HorzAlign: 2 }) +
+	'</Section>';
+const rich = '<cp IX="0"/><pp IX="0"/><tp IX="0"/>ab<cp IX="1"/>CD\n<cp IX="2"/><pp IX="1"/>EF\n';
 const source = (text = rich, extra = '', attributes = '') =>
 	fixture({
 		pages: [
@@ -89,7 +90,7 @@ describe('source-preserving text range edits', () => {
 	});
 	it('preserves unmatched CDATA, marker attributes and opaque payload', async () => {
 		const bytes = await source(
-			'<cp IX="0" custom="keep"/><pp IX="0"/><tp IX="0"/><![CDATA[ab]]><cp IX="1"/>CD\n<cp IX="0"/><pp IX="1"/>EF\n',
+			'<cp IX="0" custom="keep"/><pp IX="0"/><tp IX="0"/><![CDATA[ab]]><cp IX="1"/>CD\n<cp IX="2"/><pp IX="1"/>EF\n',
 			'<Unknown payload="keep"/>',
 		);
 		const saved = await editVsdx(bytes, [edit([{ start: 2, end: 3, text: 'X' }])]);

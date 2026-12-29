@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { parseVsdx } from 'ooxml-core/visio';
+import { visioDataGraphicItems } from 'ooxml-core/visio/ui';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
 import { createVsdxFixture } from './fixture.mjs';
 import { openDemo } from './demo-page';
@@ -163,11 +164,13 @@ test('Data Graphic Fields and Advanced Data Graphics edit the items of a shape',
 		);
 		return (await parseVsdx(new Uint8Array(bytes))).pages[0]!;
 	};
-	const graphics = async () =>
-		(await saved()).shapes
-			.flatMap((shape) => shape.shapeData?.filter((row) => row.name === '_ooxmlDataGraphic') ?? [])
-			.map((row) => `${row.label}:${row.prompt}`)
+	const graphics = async () => {
+		const drawing = await saved();
+		return drawing.shapes
+			.flatMap((shape) => visioDataGraphicItems(drawing, shape.id))
+			.map((item) => `${item.kind}:${item.field}`)
 			.sort();
+	};
 
 	// Data Graphic Fields: the pane lists the selected shape's fields; a check shows it as text.
 	await viewer.locator(`${ribbon}[data-check="data-graphic-fields"]`).click();
@@ -186,7 +189,7 @@ test('Data Graphic Fields and Advanced Data Graphics edit the items of a shape',
 	await viewer.locator(`${ribbon}[command="advanced-data-graphics"] button`).click();
 	const dialog = viewer.locator('.data-graphic-items-dialog');
 	const list = dialog.locator('select[name="items"] option');
-	await expect(list).toHaveText(['Text Callout: Description']);
+	await expect(list).toHaveText(['Text Callout: Description (bottom)']);
 	await dialog.locator('[label="New Item"] button').click();
 	const form = viewer.locator('.data-graphics-dialog');
 	await form.locator('[name="field"]').selectOption('ProcessStepID');
@@ -194,20 +197,24 @@ test('Data Graphic Fields and Advanced Data Graphics edit the items of a shape',
 	await form.locator('[name="position"]').selectOption('top');
 	await form.locator('[label="Apply"] button').click();
 	await expect(viewer.locator('[data-status]')).toHaveText(/Added the item/);
-	await expect(list).toHaveText(['Text Callout: Description', 'Data Bar: Process Step ID (top)']);
-	await expect
-		.poll(graphics)
-		.toEqual(['bar:ProcessStepID', 'bar:ProcessStepID', 'text:Description']);
+	await expect(list).toHaveText([
+		'Text Callout: Description (bottom)',
+		'Data Bar: Process Step ID (top)',
+	]);
+	await expect.poll(graphics).toEqual(['bar:ProcessStepID', 'text:Description']);
 	await page.screenshot({ path: test.info().outputPath('advanced-data-graphics.png') });
 	await dialog.locator('select[name="items"]').selectOption('1');
 	await dialog.locator('[label="Edit Item"] button').click();
 	await form.locator('[name="kind"]').selectOption('icon');
 	await form.locator('[label="Apply"] button').click();
 	await expect(viewer.locator('[data-status]')).toHaveText(/Changed the data graphic item/);
-	await expect(list).toHaveText(['Text Callout: Description', 'Icon Set: Process Step ID (top)']);
+	await expect(list).toHaveText([
+		'Text Callout: Description (bottom)',
+		'Icon Set: Process Step ID (top)',
+	]);
 	await dialog.locator('select[name="items"]').selectOption('1');
 	await dialog.locator('[label="Delete Item"] button').click();
-	await expect(list).toHaveText(['Text Callout: Description']);
+	await expect(list).toHaveText(['Text Callout: Description (bottom)']);
 	await dialog.locator('[label="Close"] button').click();
 	await expect.poll(graphics).toEqual(['text:Description']);
 	expect(errors).toEqual([]);

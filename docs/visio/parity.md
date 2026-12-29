@@ -50,17 +50,28 @@ of a shape, group or picture, also of a shape inside a group, can be typed over 
 its unit, or with a formula over the same shape's cells. Text is typed in quotes, as in Visio: user-defined
 values and prompts, Shape Data labels, prompts, formats and text values, action menus and
 control tips. A fill, line, shadow or character colour takes `RGB(r,g,b)` or an index of the colour
-table. `EventDblClick` takes `OPENTEXTWIN()` or `DEFAULTEVENT()`, and an action takes
-`SETF(GetRef(cell),value)` steps on cells of the shape. A text or colour cell that another cell or
-a text field reads is refused, because that reader would keep its old result
-(`shape-sheet.test.ts`). Formulas that build text or colours, other events and commands, the type of a
-Shape Data row, date values, guarded cells and the placement and geometry of connectors
-and containers are read only, as is the document. The text and flags of a hyperlink can be typed; an
+table. Formulas may give text or a colour (`IF(Width>2 in,"big","small")`, `User.Note&" soon"`,
+`IF(User.Late,RGB(255,0,0),RGB(0,0,0))`) and follow the shape from then on; how numbers and text
+turn into each other was recorded from Visio 16 (`__fixtures__/sheet-values-native.md`). A number with
+a unit or a percentage inside text, a `FORMAT` picture with `%`, `TINT` and `HSL` are refused. `EventDblClick` takes `OPENTEXTWIN()` or
+`DEFAULTEVENT()`, and `EventDblClick`, `EventDrop`, `EventMultiDrop` and an action take
+`SETF(GetRef(cell),value)` steps on cells of the shape. A change that a text field or a formula which
+cannot be worked out reads is refused, because that reader would keep its old result
+(`shape-sheet.test.ts`, `sheet-values.test.ts`). `EventXFMod`, `TheText`, `TheData` and other
+commands, the type of a Shape Data row, date values, guarded cells and the placement and geometry of
+connectors and containers are read only.
+**Add row** adds a row, with a name or the number Visio gives it, to the user-defined cells, Shape Data,
+scratch cells, actions, hyperlinks, handles and connection points; **Delete row** removes one of the
+shape's own rows when no formula reads it (`edit-sheet-row.test.ts`). **Trace cell** lists and marks
+the cells of the sheet that a cell reads and those that read it. **Styles and masters** opens the
+sheets of the drawing's styles, and of the page and shapes of its masters, read only. The text and flags of a hyperlink can be typed; an
 address this editor does not open stays text.
 A shape in a group keeps its placement, size and geometry, which are changed on the drawing.
-Cells of the page take a value, not a formula: the grid, layout, print and shadow cells, user-defined
+Cells of the page take a value, and its user-defined cells, Shape Data and scratch cells also a
+formula: the grid, layout, print and shadow cells, user-defined
 cells, Shape Data, actions, scratch cells and hyperlinks. Shapes that read a number of the page are
-recalculated; a cell that a formula of the page, a master or a text field reads is refused. The size and scale of the
+recalculated, as are the named values of the page; a cell that another formula of the page, a master or a text field reads is
+refused. The document's own cells take the same. The size and scale of the
 page are changed in Page Setup and its layers in Layer Properties
 (`edit-page-cell.test.ts`, `edit-sheet-member.test.ts`).
 The width and height of a group are refused when its shapes keep a size of their
@@ -68,7 +79,6 @@ own: resize the group on the drawing. The `Lock` cells of the Protection section
 do not stop a typed change, because in Visio locking
 ["does not protect against changes made in the ShapeSheet window"](https://learn.microsoft.com/en-us/office/client-developer/visio/protection-section);
 a guarded cell is refused.
-Adding sections or rows, formula tracing and style or master sheets remain open.
 
 ## Shape Name and Protection
 
@@ -86,12 +96,31 @@ reason. The editing commands here follow the locks on size, position, rotation, 
 deletion. **From selection** takes effect once **Developer > Protect Document** covers shapes
 (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
 
+**Developer > Behavior** shows the settings of
+[Visio's Behavior dialog](https://support.microsoft.com/en-us/visio/behavior-dialog-box) that have a
+cell of their own: handles, alignment box, printing, resizing in a group, and for a group its
+selection, data display, text, snapping and dropping. Only changed settings are written, and a guarded
+one is refused. This viewer follows printing, resizing in a group and the display of group data; the
+others are saved for Visio. The double-click and placement pages are not offered.
+
 **Protect Document** stores the four settings Visio keeps with the drawing. With **Shapes**, a shape
 protected from selection cannot be selected with the pointer, the keyboard, Select All or the host's
 `selectShape`. With **Backgrounds**, commands that change or delete a background page are refused;
 with **Master shapes**, so is Edit Master. **Styles** is stored for Visio, as there are no commands
 here that change a style. The setting has no password and encrypts nothing: anyone can turn it off,
 and `editVsdx` and the automation tools do not follow it (`edit-document-protection.test.ts`).
+
+## Operations
+
+**Developer > Operations** makes new shapes from the outlines of the selected ones: Union, Combine,
+Fragment, Intersect, Subtract, Join, Trim and Offset. As in Visio, the result has the look of the
+shape selected first, each member of a group counts as a shape of its own, and
+outlines set to have no fill do not take part in Union, Intersect and Subtract. Results were compared with Visio 16 on 25 pages
+(`edit-operation.test.ts`, `__fixtures__/operations-native.md`). Different on purpose: where Visio
+would leave nothing, the shapes stay and the reason is shown; an offset that has no room is refused;
+geometry that is not shown is not offset. Pictures and spline outlines (`NURBSTo`, which is how Visio saves
+Bezier curves, and `SplineStart`) are refused, and so are outlines too complex or too close to
+each other to be sure of the result. A curve that meets another line at a corner cannot be offset.
 
 ## Edit Master in grouped shapes
 
@@ -598,16 +627,38 @@ callout's field to `South`, the bar's and the icon's `Prop.msvCalloutField` to 1
 `PercentFilled` to 0.2 and the icon's fill to red, and the exported page reads `Region: South`.
 So the callouts follow the data in Visio itself, not only in our viewer.
 
-**Not done.** An instance of a stencil master (every Data Visualizer shape) and an ordinary
-group still get the marked shapes: Visio makes a group holding an inheriting copy there, and the
-member and pose-formula rules of the group edits refuse it. The callout masters are ours: the
-gallery of Visio's data bar styles, icon sets and callout shapes (DVCALL) is not offered, and a
+**Stencil shapes and groups, 2026-12-29.** They have the same structure now. We had assumed that
+Visio puts a copy of the shape in the group; a recording of five kinds of owner shows that it does
+not (`scripts/office/visio/record-visio-data-graphic-owners.ps1`,
+`__fixtures__/data-graphic-owners-native.md`). The shape keeps its `Master`, cells, text and Shape
+Data, and the callouts become its members. A shape becomes a `Group` with `DisplayMode` 1,
+`IsSnapTarget` 0, `LockGroup` 1 and an `OPENTEXTWIN()` double-click; a group and an instance of a
+group master get no cells. A callout reads the row of the shape or of its master. Opened in Visio
+16, all 15 callouts of our file are callouts of the graphic `Data Graphic`, at the places and with
+the values we wrote, and they follow when `Cost` and `Width` change there. Visio drops the cells of
+a callout that are the same as in its master when it saves, so the items are read with the master.
+Edits of such a shape act on the shape: move, size, turn, flip, format, order, layers, glue, group,
+ungroup, duplicate, copy, paste and delete are allowed and refused as without the graphic. Removing
+the graphic gives the page back as it was, where Visio leaves an empty group.
+
+**Styles of the callouts, 2026-12-29.** An item can have a style (`design`): text is framed, plain or
+underlined; a bar is a bar, five steps or a slider; an icon set is coloured circles, arrows or signal
+bars. Each style is a callout master of its own with formulas for what is seen
+(`User.PercentFilled` in `NoShow` and in the X of the slider), and `User.ooxmlCalloutDesign` names it.
+They are drawn here and are not copies of Microsoft's. In Visio 16 every path of the 15 callouts of
+the test drawing is shown or hidden as we saved it, also after `Cost` changes there, and the corners
+are at the same places. A step or signal bar is filled from half its share on.
+
+**Not done.** Lines, pictures, containers and lists still get the marked shapes, and a graphic that
+a master holds cannot be changed on an instance. With 400 shapes that have three callouts each on
+a page, sizing one shape takes about 5 seconds and a change to one value 2 seconds. The callout masters are ours: the
+rest of Visio's gallery of data bar styles, icon sets and callout shapes (DVCALL) is not offered, and a
 graphic Visio built from them reads back but is edited through the same three kinds. The
 `msvDGPosition` handle, the `Data Graphic` layer, `msvDGCalloutGap` on the page and
 `msvLastAppliedDataGraphic` are not written (the gap is a literal 0.05 in the formulas). Visio's
 Edit Data Graphic dialog was not opened on our file (COM cannot drive a dialog); a bar and an
 icon callout are drawn here, but their look was checked in the viewer, not compared pixel by
-pixel with Visio's. Grouping an owner, ungrouping it and change-shape on it are not supported.
+pixel with Visio's.
 
 ## Tab stop cells, checked against Visio 16, 2026-10-31
 
@@ -655,7 +706,8 @@ matched the expected terms. The strings still need a native review.
   runs those deletions after the rest of the batch in a transaction of their own, still one call for
   the caller. (Update 2026-12-29: other batches that delete a group or a stencil shape among other edits
   run in the order given, `edit-delete-runs.ts`.)
-- **Still open: data graphic masters.** Data graphics stay separate marked shapes. Findings for
+- **Still open: data graphic masters.** (Update 2026-12-29: written; see the entry of 2026-10-31
+  above. A stencil shape gets no copy of itself in the group, as was thought here.) Data graphics stay separate marked shapes. Findings for
   whoever continues: `Shape.DataGraphic = master` through Visio 16's `InvisibleApp` imports the
   graphic's masters into the document but does not bind it to the shape (reading `DataGraphic` back
   is empty and the page gets no callouts), so applying one could not be captured through COM here.
@@ -2518,7 +2570,8 @@ in (`viewer-text-dialog-range.test.ts`). With no text selected, Bold, Italic,
 Underline, Strikethrough, font, size and colour on the ribbon (and Ctrl+B, Ctrl+I
 and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
 point, moving it drops them, and they are saved with the text as one undo step
-(`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
+(`viewer-inline-text.test.ts`). The text is edited in its own formats since 2026-12-29
+(`e2e/visio/formatted-text-editing.spec.ts`); the character scale shows once the edit ends. The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough, overline and the bullet font are drawn but not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by

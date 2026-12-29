@@ -6,17 +6,15 @@ import { textRangeBoundary } from './edit-text-range-commands';
 import { fail } from './package-common';
 import { decodeVisioPlainText } from './plain-text';
 import { afterSections, attribute, children } from './sheet';
+import {
+	completeTextRow,
+	OTHER_SHEET,
+	TEXT_ROW_MARKER,
+	type TextRowSection as Section,
+} from './text-row-cells';
+import { replaceText } from './text-row-order';
 
-type Section = 'Character' | 'Paragraph' | 'Tabs';
-const MARKER: Record<Section, 'cp' | 'pp' | 'tp'> = {
-	Character: 'cp',
-	Paragraph: 'pp',
-	Tabs: 'tp',
-};
 const refuse = (message: string): never => fail('UNSUPPORTED_TEXT_RANGE', message);
-const removeAll = (node: Element) => {
-	while (node.firstChild) node.removeChild(node.firstChild);
-};
 
 /** The rows that format only the chosen text, made ready for the formatting writer. */
 export interface FormattedTextRange {
@@ -24,10 +22,10 @@ export interface FormattedTextRange {
 	rows: ReadonlyMap<Section, ReadonlySet<string>>;
 	/** Take the markers and rows back when the text already had the formatting. */
 	discard(): void;
-	/** Save the markers and the copied rows on a stencil instance; `changed` is still to be saved. */
-	names(instance: FormattingInstance, changed: Iterable<string>): string[];
-	/** The marked text, for the instance. */
-	commitText(instance: FormattingInstance): void;
+	/** Whether a changed cell (`Section.row.Cell`) is in a row made for the range. */
+	made(name: string): boolean;
+	/** Save the marked text and the rows made for it on a stencil instance. */
+	commit(instance: FormattingInstance): void;
 }
 
 interface Token {
@@ -78,7 +76,7 @@ function usedOutside(
 /**
  * Give the text between two offsets rows of its own: each row in effect there is copied to a new
  * one, and the `cp`, `pp` or `tp` markers point the range at the copies and what follows back at the
- * row it had. Text fields stay whole.
+ * row it had. Text fields stay whole. `saveTextRows` numbers the rows afterwards.
  */
 function splitSection(
 	shape: Element,
@@ -86,10 +84,11 @@ function splitSection(
 	section: Section,
 	start: number,
 	end: number,
-	sources: Map<string, string>,
+	made: Set<string>,
+	undo: (() => void)[],
 ): Set<string> {
 	const text = children(shape, 'Text')[0]!;
-	const marker = MARKER[section];
+	const marker = TEXT_ROW_MARKER[section];
 	const { tokens } = tokensOf(text);
 	for (const token of tokens)
 		if (
@@ -99,8 +98,6 @@ function splitSection(
 		)
 			refuse('Text fields are atomic: select a whole field to format it.');
 	const all = effectiveFormattingRows(shape, document, section);
-	const bare = shape.cloneNode(false) as Element;
-	const base = effectiveFormattingRows(bare, document, section);
 	const local = formattingRows(shape, section);
 	let next = [...all.keys()].reduce((highest, index) => Math.max(highest, Number(index)), 0);
 	const copies = new Map<string, string>();
@@ -111,9 +108,6 @@ function splitSection(
 			copies.set(index, index);
 			return index;
 		}
-		// Rows that a style numbers itself would lend a copy the cells of another row.
-		if (index !== '0' && base.has(index))
-			refuse('This text is formatted by a numbered row of its style.');
 		const id = String(++next);
 		const doc = shape.ownerDocument!;
 		let parent = children(shape, 'Section').find((node) => attribute(node, 'N') === section);
@@ -121,13 +115,23 @@ function splitSection(
 			parent = doc.createElementNS(shape.namespaceURI, 'Section');
 			parent.setAttribute('N', section);
 			shape.insertBefore(parent, afterSections(shape));
+			const added = parent;
+			undo.push(() => shape.removeChild(added));
 		}
-		const row = (local.get(index)?.cloneNode(true) ??
-			doc.createElementNS(shape.namespaceURI, 'Row')) as Element;
+		const owner = parent;
+		for (const row of children(owner, 'Row')) {
+			if (attribute(row, 'IX') !== id) continue;
+			const after = row.nextSibling;
+			owner.removeChild(row);
+			undo.push(() => owner.insertBefore(row, after));
+		}
+		const row = doc.createElementNS(shape.namespaceURI, 'Row');
 		row.setAttribute('IX', id);
-		parent.appendChild(row);
+		for (const cell of completeTextRow(shape, section, all, index)) row.appendChild(cell);
+		owner.appendChild(row);
+		undo.push(() => owner.removeChild(row));
 		copies.set(index, id);
-		sources.set(`${section}.${id}`, index);
+		made.add(`${section}.${id}`);
 		return id;
 	};
 	const make = (index: string): Element => {
@@ -178,8 +182,8 @@ function splitSection(
 			output.push(rest);
 		}
 	}
-	removeAll(text);
-	for (const node of output) text.appendChild(node);
+	replaceText(text, output);
+	undo.push(() => shape.replaceChild(text, children(shape, 'Text')[0]!));
 	return new Set(copies.values());
 }
 
@@ -197,8 +201,7 @@ export function splitFormattingRange(
 		effectiveFormattingRows(shape, document, 'Character'),
 		effectiveFormattingRows(shape, document, 'Paragraph'),
 	);
-	const text = children(shape, 'Text')[0]!;
-	const { tokens, stored } = tokensOf(text);
+	const { tokens, stored } = tokensOf(children(shape, 'Text')[0]!);
 	const logical = decodeVisioPlainText(stored);
 	if (logical !== range.expectedText)
 		fail('EDIT_STALE_TEXT', 'Original text no longer matches the formatting command.');
@@ -218,9 +221,9 @@ export function splitFormattingRange(
 		)
 	)
 		refuse('Paragraph and tab markers inside a paragraph cannot be edited.');
-	const saved = shape.cloneNode(true) as Element;
+	const undo: (() => void)[] = [];
 	const rows = new Map<Section, ReadonlySet<string>>();
-	const sources = new Map<string, string>();
+	const made = new Set<string>();
 	for (const section of sections) {
 		let from = start;
 		let to = end;
@@ -232,39 +235,31 @@ export function splitFormattingRange(
 		// The stored terminator goes with the last character.
 		if (to >= logical.length) to = stored.length;
 		if (from > 0 || to < stored.length)
-			rows.set(section, splitSection(shape, document, section, from, to, sources));
+			rows.set(section, splitSection(shape, document, section, from, to, made, undo));
 	}
 	return {
 		rows,
 		discard() {
-			removeAll(shape);
-			for (const node of Array.from(saved.childNodes)) shape.appendChild(node);
+			for (const step of undo.reverse()) step();
 		},
-		names(instance, changed) {
-			const written = new Set([...changed].map((name) => name.split('.').slice(0, 2).join('.')));
-			const result: string[] = [];
-			for (const [path, source] of sources) {
-				const [section, index] = path.split('.') as [Section, string];
-				const cells = (sheet: Element, row: string) =>
-					children(formattingRows(sheet, section).get(row), 'Cell');
-				// A new row starts from the master's row zero, so a copy of it adds the local cells only.
-				const own = cells(instance.instance, '0').filter((cell) => attribute(cell, 'F') !== 'Inh');
-				const all = cells(shape, index);
-				const from = source === '0' && (own.length || written.has(path)) ? own : all;
-				if (!from.length && !written.has(path))
-					refuse('The formatting of this text comes from a style and cannot be split.');
-				for (const cell of from) {
-					const name = attribute(cell, 'N')!;
-					const copied = all.find((item) => attribute(item, 'N') === name);
-					if (/\bSheet\.\d+!/i.test(attribute(copied, 'F') ?? ''))
-						refuse('This text takes its formatting from another part of the stencil shape.');
-					result.push(`${path}.${name}`);
+		made: (name) => made.has(name.split('.').slice(0, 2).join('.')),
+		commit({ instance }) {
+			const copy = children(shape, 'Text')[0]!.cloneNode(true);
+			for (const path of made) {
+				const [name, index] = path.split('.') as [Section, string];
+				const row = formattingRows(shape, name).get(index)!.cloneNode(true) as Element;
+				if (children(row, 'Cell').some((cell) => OTHER_SHEET.test(attribute(cell, 'F') ?? '')))
+					refuse('This text takes its formatting from another part of the stencil shape.');
+				let section = children(instance, 'Section').find((node) => attribute(node, 'N') === name);
+				if (!section) {
+					section = instance.ownerDocument!.createElementNS(instance.namespaceURI, 'Section');
+					section.setAttribute('N', name);
+					instance.insertBefore(section, afterSections(instance));
 				}
+				for (const old of children(section, 'Row'))
+					if (attribute(old, 'IX') === index) section.removeChild(old);
+				section.appendChild(row);
 			}
-			return result;
-		},
-		commitText({ instance }) {
-			const copy = text.cloneNode(true);
 			const old = children(instance, 'Text')[0];
 			if (!old && children(instance, 'Section').some((node) => attribute(node, 'N') === 'Field'))
 				refuse('This stencil shape overrides its master text fields.');

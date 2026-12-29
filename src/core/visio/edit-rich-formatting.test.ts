@@ -105,7 +105,7 @@ describe('rich source-backed formatting', () => {
 					await beforeZip.file(path)!.async('uint8array'),
 				);
 	});
-	it('uses corresponding inherited rows before default rows and never inherits a local sibling', async () => {
+	it('uses the inherited row of the same number and never row zero or a local sibling', async () => {
 		const document =
 			fonts +
 			'<StyleSheets><StyleSheet ID="0">' +
@@ -124,7 +124,7 @@ describe('rich source-backed formatting', () => {
 		);
 		const saved = await editVsdx(bytes, [{ ...command, bold: true }]);
 		const xmlText = await xml(saved.bytes);
-		for (const bits of [17, 5, 9]) expect(xmlText).toContain(`N="Style" V="${bits}"`);
+		for (const bits of [17, 5, 1]) expect(xmlText).toContain(`N="Style" V="${bits}"`);
 		expect(
 			(await read(saved.bytes)).text.runs.map((run) => [run.bold, run.italic, run.underline]),
 		).toEqual([

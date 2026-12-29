@@ -59,8 +59,8 @@ const AFTER_TEXT = ['Data1', 'Data2', 'Data3', 'ForeignData', 'Shapes'];
 
 /**
  * Replace all text of a stencil (master) instance, as typing in one does. Recorded from Visio 16:
- * the instance gains a plain local `Text` and nothing else, even over formatted master text (the
- * first run's format applies, with a marker only when that is not row zero); when the master text
+ * the instance gains a plain local `Text` with the format of the first run (over master text of
+ * several formats `saveTextRows` deletes the other rows, see `partial-formats-native.md`); when the master text
  * holds fields, each inherited Field row is marked deleted locally. Master formulas that size the
  * shape from its text are recalculated by Visio when it opens the file; the saved size is kept
  * until then.

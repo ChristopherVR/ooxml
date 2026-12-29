@@ -2,6 +2,7 @@ import type { VisioDocument, VisioMaster, VisioPage, VisioShape } from '../model
 import type { VisioChangeShapeEdit, VisioChangeShapeTarget } from '../edit-change-shape-commands';
 import { visioShows } from '../visibility';
 import { visioStencilInstanceShape } from './formatting';
+import { topShapeById } from './page-shape-index';
 
 const selected = (
 	page: VisioPage | undefined,
@@ -9,7 +10,7 @@ const selected = (
 ): VisioShape | string => {
 	if (!page) return 'Open a drawing page.';
 	if (selection.length !== 1) return 'Select exactly one shape.';
-	const shape = page.shapes.find((candidate) => candidate.id === selection[0]!.id);
+	const shape = topShapeById(page, selection[0]!.id);
 	if (!shape) return 'Select a top-level shape on this page; shapes inside groups cannot change.';
 	if (!visioShows(shape)) return 'The selected shape is hidden.';
 	return shape;

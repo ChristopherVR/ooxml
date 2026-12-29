@@ -6,7 +6,12 @@ import {
 	assertNoPageDependents,
 	storedSheetsOf,
 } from './edit-instance-checks';
-import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
+import {
+	assertOverridable,
+	cacheText,
+	recalculateInstanceCaches,
+	type InstanceCacheWrite,
+} from './edit-instance-recalculate';
 import { instanceScope, singleScope, type InstanceScope } from './edit-instance-scope';
 import {
 	effectiveNode,
@@ -16,7 +21,9 @@ import {
 	type InstanceSheet,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
+import type { PlainSheetCell } from './edit-sheet-cell-text';
 import { visioFormulaCachedValue, type VisioFormulaValue } from './formula';
+import type { VisioPlainValue } from './formula-plain';
 import { fail } from './package-common';
 import { attribute, children } from './sheet';
 
@@ -70,10 +77,15 @@ export interface SheetCellWrite {
 	value: number;
 	/** The formula to store with the value; absent stores a plain value (no F attribute). */
 	formula?: string;
-	/** The unit the value was given in, which the cell keeps to show it. */
-	unit?: string;
+	/** The unit the cell takes with the value; one that is `undefined` takes away what it has. */
+	unit?: string | undefined;
+	/** The value has a unit that is not saved with it, so no text can show it. */
+	hidden?: boolean;
+	/** Text, a colour or a command, stored instead of `value`. */
+	plain?: PlainSheetCell;
 }
 
+const DATA = new Set(['User', 'Property', 'Actions', 'ActionTag', 'Hyperlink', 'Scratch']);
 const LENGTH =
 	/^(width|height|(loc)?pin[xy]|geometry\d+\.[a-f]?[xy]?\d+|controls\..+|connections\..+)$/;
 /** Whether an untagged number in the cell named `reference` is a length. */
@@ -99,6 +111,18 @@ export function readScopeCell(
 		: value;
 }
 
+/** Store the value on the sheet itself, over what it inherits. */
+export function writePlainSheetCell(
+	sheet: InstanceSheet,
+	cell: InstanceCell,
+	plain: PlainSheetCell,
+): void {
+	const node = writeInstanceCell(sheet, cell, plain.value);
+	if (plain.unit) node.setAttribute('U', plain.unit);
+	else node.removeAttribute('U');
+	if (plain.formula) node.setAttribute('F', plain.formula);
+}
+
 /**
  * Write cells of a shape the way Visio saves them (local values on the instance), recalculate the
  * caches that follow them, refuse what depends on them elsewhere on the page, and let glued
@@ -117,9 +141,33 @@ export function commitSheetCells(
 	const sheet = scope.top ?? scope.root;
 	const topId = scope.top ? (attribute(sheet.instance, 'ID') ?? shapeId) : shapeId;
 	for (const write of writes)
-		assertOverridable(write.cell, write.cell.names[0] ?? 'The cell', write.formula);
-	const overrides = new Map(writes.map((write) => [write.cell, write.value] as const));
-	const { writes: caches } = recalculateInstanceCaches(scope, overrides, check);
+		assertOverridable(
+			write.cell,
+			write.cell.names[0] ?? 'The cell',
+			write.plain?.formula ?? write.formula,
+		);
+	const overrides = new Map<InstanceCell, number>();
+	const plains = new Map<InstanceCell, VisioPlainValue>();
+	const units = new Map<InstanceCell, string | undefined>();
+	for (const write of writes) {
+		const { cell, plain, value } = write;
+		if (plain?.kind) plains.set(cell, { kind: plain.kind, value: plain.value });
+		else {
+			overrides.set(cell, plain ? Number(plain.value) : value);
+			if ('unit' in write && DATA.has(cell.section?.name ?? ''))
+				units.set(cell, write.hidden ? '?' : write.unit);
+		}
+	}
+	const { writes: caches } = recalculateInstanceCaches(
+		scope,
+		overrides,
+		check,
+		undefined,
+		undefined,
+		false,
+		plains,
+		units,
+	);
 	const changed = new Map<string, Set<string>>();
 	const touch = (owner: typeof sheet, names: readonly string[]) => {
 		const id = attribute(owner.instance, 'ID') ?? '';
@@ -127,29 +175,39 @@ export function commitSheetCells(
 		for (const name of names) set.add(name.toLowerCase());
 		changed.set(id, set);
 	};
-	for (const write of writes) touch(scope.owner(write.cell), write.cell.names);
+	for (const write of writes)
+		touch(write.plain ? scope.root : scope.owner(write.cell), write.cell.names);
 	for (const cache of caches) touch(cache.sheet, cache.cell.names);
 	// The page sheet of this page and the document sheet may read the shape too.
 	assertNoPageDependents(root, sheet.instance, changed, check, storedSheetsOf(roots, pageId));
 	assertNoCrossPageReaders(roots, pageId, changed, check);
 	for (const write of writes) {
+		if (write.plain) {
+			writePlainSheetCell(scope.root, write.cell, write.plain);
+			continue;
+		}
 		const created = !write.cell.local;
 		const node = writeInstanceCell(scope.owner(write.cell), write.cell, format(write.value));
 		// Visio leaves the unit off a cell it creates on the instance.
 		if (created) node.removeAttribute('U');
 		if (write.unit) node.setAttribute('U', write.unit);
+		else if ('unit' in write) node.removeAttribute('U');
 		if (write.formula) node.setAttribute('F', write.formula);
 	}
 	for (const cache of caches) {
 		check();
 		const own = cache.cell.local;
 		if (own && executableCellFormula(attribute(own, 'F'))) {
-			own.setAttribute('V', format(cache.value));
+			own.setAttribute('V', cacheText(cache));
 			own.removeAttribute('E');
 		} else
 			// Unlike a resize, a moved handle leaves the unit tag of a refreshed cache as the master has it.
-			writeInstanceCell(cache.sheet, cache.cell, format(cache.value), { formula: 'Inh' });
+			writeInstanceCell(cache.sheet, cache.cell, cacheText(cache), { formula: 'Inh' });
 	}
+	const drawn = ({ cell, plain }: Pick<InstanceCacheWrite, 'cell' | 'plain'>) =>
+		plain === undefined && !DATA.has(cell.section?.name ?? '');
+	// Words, colours and data move nothing.
+	if (writes.every(({ plain }) => plain) && !caches.some(drawn)) return [pageId];
 	// Lines glued inside a group stay with it unless its size, or a cell of theirs, has changed.
 	const internal = internalConnectors(root, scope).ids;
 	const sized = ['width', 'height'].some((name) => changed.get(topId)?.has(name));

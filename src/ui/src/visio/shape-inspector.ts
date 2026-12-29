@@ -1,4 +1,5 @@
 import type { VisioDocument, VisioShape } from 'ooxml-core/visio';
+import { visioSelectionIsOnPage } from 'ooxml-core/visio/ui';
 import type { ViewerState } from './controller';
 
 /**
@@ -33,6 +34,16 @@ export function selectedShape(
 		for (const child of shape.children) stack.push(child);
 	}
 	return undefined;
+}
+/** The selected shape when it is the only one, on the page shown. */
+export function onlySelectedShape(state: ViewerState): VisioShape | undefined {
+	const page = state.document?.pages[state.pageIndex];
+	return page &&
+		state.selectedShapes.length === 1 &&
+		state.selectedShape &&
+		visioSelectionIsOnPage(state.selectedShape, page.id)
+		? selectedShape(state.document, state.selectedShape, state.pageIndex)
+		: undefined;
 }
 export function safeExternalHref(value: string): string | undefined {
 	if (

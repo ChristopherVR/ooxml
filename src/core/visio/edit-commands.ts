@@ -47,6 +47,7 @@ import { snapshotChangeShape, type VisioChangeShapeEdit } from './edit-change-sh
 export type { VisioChangeShapeEdit, VisioChangeShapeTarget } from './edit-change-shape-commands';
 import { isVisioGroupEdit, snapshotGroupEdit, type VisioGroupEdit } from './edit-group-commands';
 import {
+	isVisioDrawingEdit,
 	isVisioPageSetupEdit,
 	snapshotPageSetupEdit,
 	type VisioPageSetupEdits,
@@ -72,6 +73,11 @@ import {
 	snapshotShapeDesignEdit,
 	type VisioShapeDesignEdit,
 } from './edit-shape-design';
+import {
+	isVisioShapeRowEdit,
+	snapshotSheetRowEdit,
+	type VisioShapeRowEdit,
+} from './edit-sheet-row-commands';
 export type { VisioControlEdit, VisioActionEdit, VisioSheetCellEdit, VisioShapeDesignEdit };
 export type {
 	VisioShapeDataEdit,
@@ -108,6 +114,8 @@ export type {
 } from './edit-comment-commands';
 import { snapshotSubprocessEdit, type VisioSubprocessEdit } from './edit-subprocess-commands';
 export type { VisioSubprocessEdit, VisioSubprocessSelection } from './edit-subprocess-commands';
+import { snapshotOperationEdit, type VisioOperationEdit } from './edit-operation-commands';
+export type { VisioOperation, VisioOperationEdit } from './edit-operation-commands';
 import {
 	isVisioDiagramPartEdit,
 	snapshotDiagramPartEdit,
@@ -331,10 +339,12 @@ export type VisioEdit =
 	| VisioPageThemeEdit
 	| VisioCommentEdit
 	| VisioSubprocessEdit
+	| VisioOperationEdit
 	| VisioDiagramPartEdit
 	| VisioShapeDataEdit
 	| VisioControlEdit
 	| VisioSheetCellEdit
+	| VisioShapeRowEdit
 	| VisioShapeDesignEdit
 	| VisioActionEdit
 	| VisioDataEdit
@@ -443,8 +453,8 @@ export function snapshotVisioEdits(
 		return value;
 	};
 	return Array.from(edits, (edit) => {
-		// Snap & Glue and Protect Document belong to the drawing, not to a page.
-		if (edit?.type === 'set-snap-glue' || edit?.type === 'set-document-protection')
+		// Snap & Glue, Protect Document and the document's ShapeSheet belong to no page.
+		if (edit && isVisioDrawingEdit(edit) && isVisioPageSetupEdit(edit))
 			return snapshotPageSetupEdit(edit);
 		// Check Diagram's rule sets and issues belong to the drawing.
 		if (edit && isVisioValidationEdit(edit)) return snapshotValidationEdit(edit);
@@ -471,10 +481,12 @@ export function snapshotVisioEdits(
 		if (isVisioPageSetupEdit(edit)) return snapshotPageSetupEdit(edit);
 		if (isVisioCommentEdit(edit)) return snapshotCommentEdit(edit);
 		if (edit.type === 'create-subprocess') return snapshotSubprocessEdit(edit);
+		if (edit.type === 'shape-operation') return snapshotOperationEdit(edit);
 		if (isVisioDiagramPartEdit(edit)) return snapshotDiagramPartEdit(edit);
 		if (edit.type === 'set-shape-data') return snapshotShapeDataEdit(edit);
 		if (isVisioControlEdit(edit)) return snapshotControlEdit(edit);
 		if (isVisioSheetCellEdit(edit)) return snapshotSheetCellEdit(edit);
+		if (isVisioShapeRowEdit(edit)) return snapshotSheetRowEdit(edit);
 		if (isVisioShapeDesignEdit(edit)) return snapshotShapeDesignEdit(edit);
 		if (isVisioActionEdit(edit)) return snapshotActionEdit(edit);
 		if (isVisioDataEdit(edit)) return snapshotDataEdit(edit);

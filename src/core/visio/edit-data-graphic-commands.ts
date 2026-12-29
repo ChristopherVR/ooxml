@@ -1,3 +1,4 @@
+import { isVisioDataGraphicDesign, type VisioDataGraphicDesign } from './data-graphic-design-names';
 import type { NativeDataGraphicKind } from './data-graphic-masters';
 import { VISIO_DATA_GRAPHIC_POSITIONS, type VisioDataGraphicPosition } from './data-graphic-place';
 import { fail } from './package-common';
@@ -8,6 +9,8 @@ export interface VisioDataGraphicItemSpec {
 	/** The owner's Shape Data row (its name, not its label) the callout reads. */
 	field: string;
 	position?: VisioDataGraphicPosition;
+	/** How the callout looks, one of its kind's (`VISIO_DATA_GRAPHIC_DESIGNS`). */
+	design?: VisioDataGraphicDesign;
 	/** The range of a bar or an icon set; the owner's values decide it when absent. */
 	min?: number;
 	max?: number;
@@ -17,8 +20,8 @@ export interface VisioDataGraphicItemSpec {
  * Make a shape's data graphic exactly these callouts: Visio's structure for it (the shape
  * becomes a group, each callout an instance of a callout master that reads the shape's Shape
  * Data by formula, the graphic a hidden data graphic master named by the shape's
- * `User.visDGDisplayFormat`). An empty list removes the graphic. The shape must be a local
- * shape; an instance of a stencil master is refused.
+ * `User.visDGDisplayFormat`). An empty list removes the graphic. An instance of a stencil master
+ * keeps its master, and a group its members; a member that belongs to a master is refused.
  */
 export interface VisioSetDataGraphicEdit {
 	type: 'set-data-graphic';
@@ -51,6 +54,8 @@ export function snapshotDataGraphicEdit(edit: VisioSetDataGraphicEdit): VisioSet
 				fail('INVALID_EDIT', 'A data graphic item reads a Shape Data row by name.');
 			if (item.position !== undefined && !VISIO_DATA_GRAPHIC_POSITIONS.includes(item.position))
 				fail('INVALID_EDIT', 'Unknown data graphic position.');
+			if (item.design !== undefined && !isVisioDataGraphicDesign(item.kind, item.design))
+				fail('INVALID_EDIT', 'Unknown data graphic design.');
 			for (const value of [item.min, item.max])
 				if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value)))
 					fail('INVALID_EDIT', 'A data graphic range must be finite numbers.');
@@ -58,19 +63,10 @@ export function snapshotDataGraphicEdit(edit: VisioSetDataGraphicEdit): VisioSet
 				kind: item.kind,
 				field: item.field,
 				...(item.position ? { position: item.position } : {}),
+				...(item.design ? { design: item.design } : {}),
 				...(item.min === undefined ? {} : { min: item.min }),
 				...(item.max === undefined ? {} : { max: item.max }),
 			};
 		}),
 	};
 }
-
-/** Edit types that can change what a callout shows. */
-export const changesDataGraphicValues = (type: string): boolean =>
-	type === 'set-shape-data' ||
-	type === 'resize-shape' ||
-	type === 'import-data-recordset' ||
-	type === 'link-data-rows' ||
-	type === 'unlink-data-rows' ||
-	type === 'refresh-data-recordset' ||
-	type === 'delete-data-recordset';

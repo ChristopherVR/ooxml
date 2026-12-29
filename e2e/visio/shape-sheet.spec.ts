@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
 import { openDemo } from './demo-page';
@@ -88,4 +89,60 @@ test('A part that fails to load says so in the interface language and loads on t
 	await show.click();
 	await expect(viewer.locator('.shape-sheet-pane input[data-cell="Width"]')).toBeVisible();
 	expect(asked.length).toBeGreaterThan(before);
+});
+
+test('Rows can be added, traced and deleted, by keyboard alone', async ({ page }) => {
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await page.addInitScript(() =>
+		localStorage.setItem('ooxml-visio-options', JSON.stringify({ 'tab-developer': true })),
+	);
+	await openDemo(page);
+	await page.locator('#file').setInputFiles({
+		name: 'cells.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: readFileSync(
+			new URL('../../src/core/visio/__fixtures__/sheet-values-original.vsdx', import.meta.url),
+		),
+	});
+	const viewer = page.locator('visio-viewer');
+	await expect(page.locator('#file-name')).toHaveText('cells.vsdx');
+	await viewer.evaluate((element) => {
+		const { controller } = element as VisioViewerElement;
+		controller.selectShape({ id: '2', name: 'Shape 2' });
+	});
+	await viewer.getByRole('tab', { name: 'Developer', exact: true }).click();
+	await viewer.locator('[data-menu="shape-sheet"] button').first().click();
+	const pane = viewer.locator('.shape-sheet-pane');
+	await pane.getByLabel('Name of the new row').fill('Paint');
+	await page.keyboard.press('Enter');
+	const paint = pane.locator('input[data-cell="User.Paint"]');
+	await expect(paint).toBeFocused();
+	await paint.fill('IF(Width>2 in,RGB(255,200,0),RGB(0,200,255))');
+	await page.keyboard.press('Enter');
+	await expect(viewer.locator('.shape-sheet-pane [aria-busy]')).toHaveCount(0);
+	await expect(paint).toHaveJSProperty('defaultValue', await paint.inputValue());
+	const fill = pane.locator('input[data-cell="FillForegnd"]');
+	await fill.fill('User.Paint');
+	await page.keyboard.press('Enter');
+	const color = () =>
+		viewer.evaluate(
+			(element) =>
+				(element as VisioViewerElement).document!.pages[0]!.shapes.find(({ id }) => id === '2')!
+					.style.fill,
+		);
+	await expect.poll(color).toBe('#ffc800');
+	await pane.locator('input[data-cell="Width"]').fill('1.5 in');
+	await page.keyboard.press('Enter');
+	await expect.poll(color).toBe('#00c8ff');
+
+	await paint.focus();
+	await pane.getByRole('button', { name: 'Trace cell' }).press('Enter');
+	await expect(pane.locator('.shape-sheet-trace')).toContainText('User.Paint reads: Width');
+	await expect(pane.locator('.shape-sheet-trace')).toContainText('by: FillForegnd');
+	await expect(fill).toHaveAttribute('data-trace', 'reader');
+	await page.screenshot({ path: test.info().outputPath('trace.png') });
+	// The fill reads the row, so it stays.
+	await pane.getByRole('button', { name: 'Delete row' }).press('Enter');
+	await expect(pane.locator('.shape-sheet-message')).toHaveText(/A formula reads this row/);
+	await expect(paint).toBeVisible();
 });

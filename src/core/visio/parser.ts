@@ -233,7 +233,7 @@ export async function parseVsdxWithSheets(
 		for (const args of level.reports) report(...args);
 	} else level = await readDocumentLevel(pkg, documentPart, options, checkTime, report);
 	const { documentRoot, styles, readPrintSettings, masters, masterRecords } = level;
-	const resources: Resources = { ...level.resources };
+	const resources: Resources = { ...level.resources, masterTextRows: new WeakMap() };
 	delete resources.pageCells;
 	delete resources.fieldContext;
 	let geometryCount = 0,

@@ -12,11 +12,11 @@ import {
 } from './edit-instance-sheet';
 import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import type {
+	VisioShapeBehaviorEdit,
 	VisioShapeNameEdit,
 	VisioShapeProtectionEdit,
 	VisioShapeSpecialEdit,
 } from './edit-shape-design';
-import { commitPlainSheetCell } from './edit-sheet-cell-text';
 import { commitSheetCells } from './edit-sheet-cells';
 import { memberScope } from './edit-sheet-member';
 import { effectiveShapeCell } from './edit-style-admission';
@@ -24,6 +24,7 @@ import type { MasterTemplate } from './edit-text-instance';
 import { textTarget, type TextTarget } from './edit-text-target';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
+import { VISIO_BEHAVIOR_CELLS, VISIO_BEHAVIORS, VISIO_GROUP_BEHAVIORS } from './shape-behavior';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 
 /** The master shape behind the target; a group of a many-shape master has none of its own. */
@@ -44,13 +45,19 @@ async function masterShape(
 const named = (shape: Element | undefined, name: string) =>
 	shape && children(shape, 'Cell').find((cell) => attribute(cell, 'N') === name);
 
-/** Whether the cell locks: any number but 0. An error or text cannot be read as a lock. */
-function isSet(node: Element | undefined, name: string): boolean {
-	if (!node) return false;
+/** The number of the cell. An error or text cannot be read as one. */
+function numberIn(node: Element | undefined, name: string, unset: number): number {
+	if (!node) return unset;
 	const value = Number(attribute(node, 'V') || '0');
 	if (node.hasAttribute('E') || !Number.isFinite(value))
 		fail('EDIT_PROTECTED_CELL', `${name} has no usable value.`);
-	return value !== 0;
+	return value;
+}
+/** A cell that holds a choice or a yes or no, what it should hold, and what it holds if nothing sets it. */
+interface Setting {
+	name: string;
+	value: number;
+	unset: number;
 }
 
 /**
@@ -65,18 +72,77 @@ export async function applyShapeProtection(
 	template: MasterTemplate,
 	check: () => void,
 ): Promise<readonly string[]> {
+	const settings = VISIO_LOCKS.flatMap((lock): Setting[] => {
+		const wanted = edit.locks[lock];
+		return wanted === undefined
+			? []
+			: [{ name: VISIO_LOCK_CELLS[lock], value: wanted ? 1 : 0, unset: 0 }];
+	});
+	// Any number but 0 locks.
+	return applySettings(
+		roots,
+		document,
+		edit,
+		settings,
+		(now, wanted) => !!now === !!wanted,
+		template,
+		check,
+	);
+}
+
+/**
+ * Write the settings of the Behavior dialog onto the shape itself, under the same rules as locks.
+ * Returns the pages that changed.
+ */
+export async function applyShapeBehavior(
+	roots: ReadonlyMap<string, Element>,
+	document: Element,
+	edit: VisioShapeBehaviorEdit,
+	template: MasterTemplate,
+	check: () => void,
+): Promise<readonly string[]> {
+	const root = roots.get(edit.pageId);
+	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
+	if (VISIO_GROUP_BEHAVIORS.some((name) => edit.behavior[name] !== undefined)) {
+		const target = textTarget(root, edit.shapeId, check);
+		const type =
+			attribute(target.node, 'Type') ?? attribute(await masterShape(template, target), 'Type');
+		if (type !== 'Group') fail('EDIT_TARGET_NOT_FOUND', 'Only a group has this setting.');
+	}
+	const settings = VISIO_BEHAVIORS.flatMap((behavior): Setting[] => {
+		const value = edit.behavior[behavior];
+		const [name, unset] = VISIO_BEHAVIOR_CELLS[behavior];
+		return value === undefined ? [] : [{ name, value, unset }];
+	});
+	return applySettings(
+		roots,
+		document,
+		edit,
+		settings,
+		(now, wanted) => now === wanted,
+		template,
+		check,
+	);
+}
+
+async function applySettings(
+	roots: ReadonlyMap<string, Element>,
+	document: Element,
+	edit: { pageId: string; shapeId: string },
+	settings: readonly Setting[],
+	same: (now: number, wanted: number) => boolean,
+	template: MasterTemplate,
+	check: () => void,
+): Promise<readonly string[]> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const target = textTarget(root, edit.shapeId, check);
 	const base = await masterShape(template, target);
-	const writes: { cell: InstanceCell; name: string; value: 0 | 1 }[] = [];
-	for (const lock of VISIO_LOCKS) {
-		const wanted = edit.locks[lock];
-		if (wanted === undefined) continue;
-		const name = VISIO_LOCK_CELLS[lock];
+	const writes: { cell: InstanceCell; name: string; value: number; now: number }[] = [];
+	for (const { name, value, unset } of settings) {
 		const local = named(target.node, name);
 		let inherited = named(base, name);
-		// Visio takes locks from the fill style alone: that of the shape, else that of its master.
+		// Visio takes these from the fill style alone: that of the shape, else that of its master.
 		if (!local && !inherited)
 			inherited = effectiveShapeCell(
 				base && !target.node.hasAttribute('FillStyle') ? base : target.node,
@@ -91,11 +157,12 @@ export async function applyShapeProtection(
 			...(local ? { local } : {}),
 			...(inherited ? { inherited } : {}),
 		};
-		if (isSet(effectiveNode(cell), name) === wanted) continue;
+		const now = numberIn(effectiveNode(cell), name, unset);
+		if (same(now, value)) continue;
 		assertOverridable(cell, name);
 		if (effectiveFormula(cell))
 			fail('EDIT_PROTECTED_CELL', `${name} is worked out by a formula and cannot be set here.`);
-		writes.push({ cell, name, value: wanted ? 1 : 0 });
+		writes.push({ cell, name, value, now });
 	}
 	if (!writes.length) return [];
 	let top = target.node;
@@ -113,9 +180,9 @@ export async function applyShapeProtection(
 		}),
 	);
 	if (isRead) {
-		// What reads the lock (a check mark of a menu, a handle that hides) is recalculated with it.
-		for (const { cell, value } of writes)
-			if (!cell.local) writeInstanceCell({ instance: target.node }, cell, String(1 - value));
+		// What reads the cell (a check mark of a menu, a handle that hides) is recalculated with it.
+		for (const { cell, now } of writes)
+			if (!cell.local) writeInstanceCell({ instance: target.node }, cell, String(now));
 		const scope = await memberScope(root, edit.shapeId, template, check);
 		return commitSheetCells(
 			roots,
@@ -268,7 +335,14 @@ export async function applyShapeSpecial(
 		if (value === current) continue;
 		if (name === 'Copyright' && current)
 			fail('EDIT_PROTECTED_CELL', 'The copyright of a shape cannot be changed once it is set.');
-		commitPlainSheetCell(roots, edit.pageId, scope, cell, { value }, check);
+		commitSheetCells(
+			roots,
+			edit.pageId,
+			edit.shapeId,
+			scope,
+			[{ cell, value: 0, plain: { value, kind: 'text' } }],
+			check,
+		);
 		changed = true;
 	}
 	return changed;

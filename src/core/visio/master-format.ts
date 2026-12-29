@@ -3,7 +3,11 @@ import { executableCellFormula } from './cell-formula';
 import { assertPartsFollow } from './edit-instance-checks';
 import { masterScope } from './edit-instance-scope';
 import type { InstanceCell } from './edit-instance-sheet';
-import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
+import {
+	assertOverridable,
+	cacheText,
+	recalculateInstanceCaches,
+} from './edit-instance-recalculate';
 import { assertShapeLocks } from './edit-style-admission';
 import { MASTER_TEXT_ALIGNMENTS, type VisioMasterFormat } from './master-format-snapshot';
 import { fail } from './package-common';
@@ -90,8 +94,9 @@ function resize(
 			cell.removeAttribute('F');
 		}
 	}
-	for (const { cell, value } of writes) {
-		cell.local!.setAttribute('V', String(value));
+	for (const write of writes) {
+		const { cell } = write;
+		cell.local!.setAttribute('V', cacheText(write));
 		cell.local!.removeAttribute('E');
 	}
 	return changes;

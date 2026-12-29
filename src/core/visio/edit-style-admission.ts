@@ -198,16 +198,19 @@ export function assertShapeLocks(
 	document: Element,
 	locks: readonly string[],
 ): void {
-	const inheritedShape = shape.cloneNode(true) as Element;
-	for (const cell of children(inheritedShape, 'Cell'))
-		if (locks.includes(attribute(cell, 'N') ?? '')) inheritedShape.removeChild(cell);
+	const targets = [shape];
+	const cells = children(shape, 'Cell');
+	const unlocked = cells.filter((cell) => !locks.includes(attribute(cell, 'N') ?? ''));
+	if (unlocked.length < cells.length) {
+		// The shape without its own locks: only its cells and styles are read.
+		const inherited = shape.cloneNode(false) as Element;
+		for (const cell of unlocked) inherited.appendChild(cell.cloneNode(true));
+		targets.push(inherited);
+	}
 	for (const lock of locks)
-		for (const [target, category] of [
+		for (const target of targets) {
 			// Visio takes locks from the fill style alone (`instance-style-native.md`).
-			[shape, 'FillStyle'],
-			[inheritedShape, 'FillStyle'],
-		] as const) {
-			const cell = effectiveShapeCell(target, document, lock, category);
+			const cell = effectiveShapeCell(target, document, lock, 'FillStyle');
 			if (!cell) continue;
 			if (cell.hasAttribute('E'))
 				fail('EDIT_PROTECTED_CELL', 'Formatting protection has an error.');

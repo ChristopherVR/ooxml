@@ -9,11 +9,10 @@ import {
 	editErrorMessage,
 	isEditCancellation,
 	visioOrgFollowData,
-	visioSelectionIsOnPage,
 	visioShapeDataText,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
-import { selectedShape } from './shape-inspector';
+import { onlySelectedShape } from './shape-inspector';
 import { InsertDialog } from './viewer-insert-dialog';
 
 const TYPE_LABELS: Record<VisioShapeDataType, string> = {
@@ -35,7 +34,7 @@ export class ViewerShapeData {
 	readonly form: InsertDialog;
 	#target: { pageId: string; shapeId: string; generation: number } | undefined;
 	constructor(
-		private readonly root: ShadowRoot,
+		root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 	) {
@@ -61,28 +60,17 @@ export class ViewerShapeData {
 			none: false,
 		});
 	}
-	#shape(state: ViewerState): VisioShape | undefined {
-		const page = state.document?.pages[state.pageIndex];
-		if (
-			!page ||
-			state.selectedShapes.length !== 1 ||
-			!state.selectedShape ||
-			!visioSelectionIsOnPage(state.selectedShape, page.id)
-		)
-			return undefined;
-		return selectedShape(state.document, state.selectedShape, state.pageIndex);
-	}
 	#editable(state: ViewerState): boolean {
 		return canEditDiagram(state) && !state.loading && !state.edit.busy;
 	}
 	#rows(): VisioShape['shapeData'] {
 		const state = this.controller.state;
-		const shape = this.#shape(state);
+		const shape = onlySelectedShape(state);
 		return (shape?.shapeData ?? []).filter((row) => !internal(row.name));
 	}
 	open(): void {
 		const state = this.controller.state;
-		const shape = this.#shape(state);
+		const shape = onlySelectedShape(state);
 		const page = state.document?.pages[state.pageIndex];
 		if (!this.#editable(state) || !shape || !page) {
 			this.announce('Select one shape on an editable drawing to define its Shape Data.');
@@ -108,7 +96,7 @@ export class ViewerShapeData {
 	}
 	#fill(): void {
 		const name = this.form.value('row');
-		const shape = this.#shape(this.controller.state);
+		const shape = onlySelectedShape(this.controller.state);
 		const row = this.#rows()!.find((item) => item.name === name);
 		const set = (field: string, value: string) => this.form.fill(field, value);
 		this.form.error.textContent = '';
@@ -140,7 +128,7 @@ export class ViewerShapeData {
 			existing ||
 			visioShapeDataRowName(
 				label,
-				(this.#shape(this.controller.state)?.shapeData ?? []).map((item) => item.name),
+				(onlySelectedShape(this.controller.state)?.shapeData ?? []).map((item) => item.name),
 			);
 		const data =
 			button === 'Delete'
@@ -167,17 +155,8 @@ export class ViewerShapeData {
 		}
 	}
 	render(state: ViewerState): void {
-		const shape = this.#editable(state) ? this.#shape(state) : undefined;
-		for (const button of this.root.querySelectorAll<HTMLButtonElement>(
-			'[data-define-shape-data]',
-		)) {
-			button.disabled = !shape;
-			button.title = shape
-				? "Add, change or delete this shape's Shape Data."
-				: 'Select one shape on an editable drawing to define Shape Data.';
-		}
 		if (!this.form.dialog.open) return;
-		const current = this.#shape(state);
+		const current = onlySelectedShape(state);
 		if (!canEditDiagram(state) || state.loading || current?.id !== this.#target?.shapeId)
 			this.form.dialog.close();
 		else if (this.#target) this.#target.generation = this.controller.documentGeneration;

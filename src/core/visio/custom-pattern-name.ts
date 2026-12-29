@@ -190,6 +190,7 @@ export function namePatterns(
 		evaluateFormulaText(node, {
 			number,
 			tick: context.checkTime,
+			maxText: MAX_TEXT,
 			reserveRepeatedText: () => formulaFailure('unsupported', 'Repeated text in a name'),
 		});
 	const follow = (from: Found | undefined, steps: number): string | undefined => {

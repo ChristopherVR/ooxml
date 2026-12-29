@@ -14,6 +14,7 @@ import { setVisioPageLayout } from './edit-page-layout';
 import { setVisioPageAltText } from './edit-page-alt-text';
 import { setVisioDocumentProtection } from './edit-document-protection';
 import { setVisioSnapGlue } from './edit-snap-glue';
+import { isVisioSheetRowEdit } from './edit-sheet-row-commands';
 import { loadOnDemand } from './load-on-demand';
 import { createVisioPagePart, type VisioPageParts } from './edit-page-create';
 import { relationshipsPartFor } from '../opc/relationships';
@@ -106,6 +107,16 @@ export async function editVsdxPages(
 		if (command.type === 'set-page-cell') {
 			const { setVisioPageCell } = await loadOnDemand();
 			await setVisioPageCell(pkg, pagesPart, pages, pagePaths, dirty, command, check);
+			continue;
+		}
+		if (command.type === 'set-document-cell' || isVisioSheetRowEdit(command)) {
+			const state = { pkg, pagesPart, pages, pagePaths, dirty, check };
+			const document = async () =>
+				dirty.get(documentPart) ?? copy(await visioXml(pkg, documentPart, 'VisioDocument'));
+			const { editVisioStoredRow, setVisioDocumentCell } = await loadOnDemand();
+			if (command.type === 'set-document-cell')
+				await setVisioDocumentCell(state, documentPart, await document(), command);
+			else await editVisioStoredRow(state, documentPart, await document(), command);
 			continue;
 		}
 		if (command.type === 'set-page-properties') {
@@ -209,6 +220,8 @@ export async function editVsdxPages(
 				command.type !== 'set-page-setup' &&
 				command.type !== 'set-page-layout' &&
 				command.type !== 'set-page-cell' &&
+				command.type !== 'set-document-cell' &&
+				!isVisioSheetRowEdit(command) &&
 				command.type !== 'set-page-alt-text' &&
 				command.type !== 'set-snap-glue' &&
 				command.type !== 'set-document-protection',

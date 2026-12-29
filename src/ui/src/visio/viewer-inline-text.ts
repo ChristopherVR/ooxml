@@ -1,4 +1,5 @@
 import { markEditedText } from './edited-text';
+import { hasOwnFormats } from './formatted-text-look';
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
@@ -19,6 +20,10 @@ import type { ViewerController, ViewerState } from './controller';
 import { canvasMayTakeFocus, KeptText, TYPED_TEXT_KEPT } from './kept-text';
 import type { TextEditOutcome } from './text-edit-outcome';
 import { TypedTextFormat, type TypedPatch } from './typed-text-format';
+import type { FormattedTextBox } from './viewer-formatted-text';
+
+/** The box for text with several formats, once it was needed. */
+let FormattedText: typeof FormattedTextBox | undefined;
 
 export const TYPED_FORMAT_MESSAGE = 'The text you type next takes this format.';
 export const TYPED_FORMAT_REFUSED = 'The text was saved without the format chosen while typing.';
@@ -60,13 +65,19 @@ interface Session {
  * you typed); Enter starts a new line. Ribbon commands leave the editor open, and the draft
  * survives other edits to the same drawing. Character and paragraph commands format the selected
  * text, and a character command at the insertion point the text typed next. The editor is a plain
- * textarea (`#edit-text`), so Insert Symbol, Field and Spelling work on it, and it shows all of
- * the text in one style until the edit ends.
+ * textarea (`#edit-text`), so Insert Symbol, Field and Spelling work on it. It shows text of one style
+ * itself; text with several formats is shown and typed in a box in front of it
+ * (`viewer-formatted-text.ts`), which is loaded for the first such text.
  */
 export class ViewerInlineText {
 	readonly input: HTMLTextAreaElement;
 	#session: Session | undefined;
 	#format: TypedTextFormat;
+	#selected: () => void = () => {};
+	/** In front of the textarea while the text has several formats. */
+	#formatted: FormattedTextBox | undefined;
+	/** A character is being composed in the textarea, which stays until that is done. */
+	#composing = false;
 	#request = 0;
 	#inflight: Promise<TextEditOutcome> | undefined;
 	/**
@@ -93,6 +104,11 @@ export class ViewerInlineText {
 	/** The browser's spell checker underlines mistakes while editing (Options > Proofing). */
 	set spellcheck(value: boolean) {
 		this.input.spellcheck = value;
+		if (this.#formatted) this.#formatted.box.spellcheck = value;
+	}
+	/** What shows the text now. */
+	get #view(): HTMLElement {
+		return this.#formatted?.box ?? this.input;
 	}
 	/** Whether the editor grows with text taller than the shape (Options > Advanced). */
 	autoSize = true;
@@ -229,10 +245,22 @@ export class ViewerInlineText {
 			() => {
 				this.#format.follow();
 				caret = input.selectionStart;
+				this.#showFormats();
 				this.#layout();
 			},
 			options,
 		);
+		for (const name of ['compositionstart', 'compositionend'])
+			input.addEventListener(
+				name,
+				() => {
+					this.#composing = name === 'compositionstart';
+					if (this.#composing) return;
+					this.#showFormats();
+					this.#layout();
+				},
+				options,
+			);
 		/** Where the insertion point was last seen; typing moves it without changing its format. */
 		let caret = -1;
 		const selection = () => {
@@ -250,34 +278,15 @@ export class ViewerInlineText {
 		};
 		for (const name of ['select', 'mouseup', 'keyup'])
 			input.addEventListener(name, selection, options);
-		input.addEventListener(
-			'keydown',
-			(event) => {
-				// The canvas shortcuts (Delete, arrows, tools) must not act while typing.
-				event.stopPropagation();
-				if (event.isComposing) return;
-				if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
-					event.preventDefault();
-					void this.commit(true);
-				} else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
-					const property = FORMAT_KEYS[event.key.toLowerCase()];
-					if (!property || !this.onFormat) return;
-					event.preventDefault();
-					this.onFormat(property);
-				} else if (event.key === 'F7' && event.shiftKey && this.onThesaurus) {
-					event.preventDefault();
-					this.onThesaurus();
-				}
-			},
-			options,
-		);
+		this.#selected = selection;
+		input.addEventListener('keydown', (event) => this.#key(event), options);
 		// A click inside the editor stays in it; a click elsewhere on the canvas saves, as in Visio.
 		for (const name of ['pointerdown', 'click', 'dblclick', 'contextmenu'])
 			input.addEventListener(name, (event) => event.stopPropagation(), options);
 		this.viewport.addEventListener(
 			'pointerdown',
 			(event) => {
-				if (this.#session && event.target !== input) void this.commit(false);
+				if (this.#session && !this.#holds(event.target)) void this.commit(false);
 			},
 			{ ...options, capture: true },
 		);
@@ -292,6 +301,78 @@ export class ViewerInlineText {
 			input.remove();
 		};
 	}
+	#holds(target: EventTarget | null): boolean {
+		return target === this.input || !!this.#formatted?.box.contains(target as Node | null);
+	}
+	#key(event: KeyboardEvent): void {
+		// The canvas shortcuts (Delete, arrows, tools) must not act while typing.
+		event.stopPropagation();
+		if (event.isComposing) return;
+		if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+			event.preventDefault();
+			void this.commit(true);
+		} else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+			const property = FORMAT_KEYS[event.key.toLowerCase()];
+			if (!property || !this.onFormat) return;
+			event.preventDefault();
+			this.onFormat(property);
+		} else if (event.key === 'F7' && event.shiftKey && this.onThesaurus) {
+			event.preventDefault();
+			this.onThesaurus();
+		}
+	}
+	/**
+	 * Show the text as typed so far in its formats. A text of one format stays in the textarea; once a
+	 * text had several, it stays in the box until the edit ends.
+	 */
+	#showFormats(): void {
+		const session = this.#session;
+		if (!session || this.#composing) return;
+		const { state } = this.controller;
+		const page = state.document?.pages.find((item) => item.id === session.pageId);
+		const stored = page && visioTextShape(page, session.shapeId);
+		if (!stored) return;
+		const { value } = this.input;
+		// Asking for the draft of a long text costs more than looking whether it can have formats.
+		if (!this.#formatted && !this.#format.waiting && !hasOwnFormats(stored.text)) return;
+		const { text } = this.#draftShape(stored, value, this.#format.spans);
+		if (!this.#formatted) {
+			if (!hasOwnFormats(text)) return;
+			if (!FormattedText) return void this.#loadFormatted(session);
+			const focused = (this.input.getRootNode() as ShadowRoot).activeElement === this.input;
+			this.#formatted = new FormattedText({
+				source: this.input,
+				spans: () => this.#format.spans,
+				restored: (spans) => {
+					this.#format.replace(spans);
+					this.#showFormats();
+					this.#layout();
+					this.onCaret?.();
+				},
+				key: (event) => this.#key(event),
+				selected: () => this.#selected(),
+			});
+			this.#style(stored, state.zoom || 1);
+			this.#formatted.show(text, this.#scale(stored, state.zoom || 1));
+			this.#formatted.open(this.viewport, focused);
+			return;
+		}
+		this.#formatted.show(text, this.#scale(stored, state.zoom || 1));
+	}
+	async #loadFormatted(session: Session): Promise<void> {
+		try {
+			({ FormattedTextBox: FormattedText } = await import('./viewer-formatted-text'));
+		} catch {
+			return; // Offline before it was ever loaded: the textarea does the work.
+		}
+		if (this.#session !== session) return;
+		this.#showFormats();
+		this.#layout();
+	}
+	/** Pixels to an inch, more than the zoom where text would be too small to type in. */
+	#scale({ text }: VisioShape, zoom: number): number {
+		return Math.max(96 * zoom, 8 / (text.fontSize || 12 / 72));
+	}
 	/**
 	 * Start editing the one selected shape's text. `typed` replaces the text with a typed character,
 	 * as typing on a selected shape does in Visio. Text kept for the shape (`#restore`) comes back
@@ -305,6 +386,7 @@ export class ViewerInlineText {
 			this.input.focus();
 			return true;
 		}
+		this.#composing = false;
 		if (!page || !selected || state.selectedShapes.length !== 1) {
 			this.announce('Select one shape to edit its text.');
 			return false;
@@ -346,6 +428,8 @@ export class ViewerInlineText {
 		const end = this.input.value.length;
 		this.input.setSelectionRange(end, end);
 		if (kept) this.#format.replace(kept.spans);
+		this.#showFormats();
+		this.#layout();
 		this.onCaret?.();
 		return true;
 	}
@@ -553,10 +637,12 @@ export class ViewerInlineText {
 		if (!this.input.isConnected) {
 			const { selectionStart, selectionEnd } = this.input;
 			this.viewport.append(this.input);
+			this.#formatted?.open(this.viewport, false);
 			this.viewport.dataset.textEditing = '';
-			this.input.focus({ preventScroll: true });
 			this.input.setSelectionRange(selectionStart, selectionEnd);
+			this.input.focus({ preventScroll: true });
 		}
+		this.#showFormats();
 		this.#layout();
 	}
 	/** Remember a typed draft that is being dropped so the next commit can hand its text back. */
@@ -569,6 +655,8 @@ export class ViewerInlineText {
 		this.#session = undefined;
 		markEditedText(session?.group, false);
 		delete this.viewport.dataset.textEditing;
+		this.#formatted?.close();
+		this.#formatted = undefined;
 		this.input.hidden = true;
 		this.input.remove();
 		if (!session || this.controller.destroyed) return;
@@ -581,7 +669,7 @@ export class ViewerInlineText {
 		const style = this.input.style;
 		style.fontFamily = text?.fontFamily ? visioFontStack(text.fontFamily) : '';
 		const inches = text?.fontSize || 12 / 72;
-		const size = Math.max(8, inches * 96 * zoom);
+		const size = inches * this.#scale(shape, zoom);
 		style.fontSize = `${size}px`;
 		// The height of the drawing's own lines, scaled as the text is where that has a minimum size.
 		// Lines that lie on top of each other are not edited so.
@@ -615,7 +703,9 @@ export class ViewerInlineText {
 		const height = Math.max(24, rect?.height ?? 48);
 		const left = (rect ? rect.left - box.left : 16) + this.viewport.scrollLeft;
 		const top = (rect ? rect.top - box.top : 16) + this.viewport.scrollTop;
-		const style = this.input.style;
+		const view = this.#view;
+		const style = view.style;
+		if (view !== this.input) style.cssText = this.input.style.cssText;
 		// The lines of vertical text follow each other from the right of the box to its left.
 		const vertical = !!style.writingMode;
 		style.left = `${left}px`;
@@ -627,12 +717,13 @@ export class ViewerInlineText {
 		if (!this.autoSize) {
 			// Keep the shape's own frame and let longer text scroll inside it.
 			style[vertical ? 'overflowX' : 'overflowY'] = 'auto';
+			if (view !== this.input) this.input.style.cssText = style.cssText;
 			return;
 		}
 		// Measure the text alone (no padding, no height), then pad it to the shape's alignment.
 		const [size, room] = vertical ? (['width', width] as const) : (['height', height] as const);
 		style[size] = '0px';
-		const content = vertical ? this.input.scrollWidth : this.input.scrollHeight;
+		const content = vertical ? view.scrollWidth : view.scrollHeight;
 		const free = Math.max(0, room - content);
 		style[size] = `${Math.max(room, content)}px`;
 		const align = this.input.dataset.verticalAlign;
@@ -645,5 +736,7 @@ export class ViewerInlineText {
 		const above = align === 'top' ? 0 : align === 'bottom' ? extra : extra / 2;
 		if (vertical) style.left = `${left - (extra - above)}px`;
 		else style.top = `${top - above}px`;
+		// The textarea stays where the text is: the Mini Toolbar and dialogs stand beside it.
+		if (view !== this.input) this.input.style.cssText = style.cssText;
 	}
 }

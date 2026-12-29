@@ -63,6 +63,7 @@ describe('reading a ShapeSheet', () => {
 		expect(sheet.sections.map((section) => [section.title, section.number])).toEqual([
 			['Shape Transform', undefined],
 			['Line Format', undefined],
+			['Events', undefined],
 			['User-defined Cells', undefined],
 			['Geometry', 1],
 		]);
@@ -232,7 +233,7 @@ describe('editing a ShapeSheet cell', () => {
 		expect(await code('Prop.Cost', '7 in')).toBe('INVALID_FORMULA');
 		expect(await code('Prop.Owner', '"Bo"', field)).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
 		expect(await code('Prop.Owner.Type', '2')).toBe('UNSUPPORTED_SHEET_CELL');
-		expect(await code('FillForegnd', 'RGB(300,0,0)')).toBe('UNSUPPORTED_FORMULA');
+		expect(await code('FillForegnd', 'RGB(1 in,0,0)')).toBe('UNSUPPORTED_FORMULA');
 		expect(await code('FillForegnd', 'THEMEVAL()')).toBe('UNSUPPORTED_FORMULA');
 		expect(await code('EventDblClick', 'RUNMACRO("Go")')).toBe('UNSUPPORTED_SHEET_CELL');
 		expect(await code('Actions.0.Action', 'SETF(GetRef(Nope),1)')).toBe('INVALID_FORMULA');

@@ -479,6 +479,8 @@ export type {
 	VisioCommentDeleteEdit,
 	VisioSubprocessEdit,
 	VisioSubprocessSelection,
+	VisioOperation,
+	VisioOperationEdit,
 } from './edit';
 export { isVisioLayerName, VISIO_LAYER_NAME_LIMIT } from './edit-layer-commands';
 export {
@@ -509,14 +511,23 @@ export type {
 } from './shape-sections-types';
 export type { VisioControlEdit } from './edit-control';
 export type { VisioPageCellEdit, VisioSheetCellEdit } from './edit-sheet-cell';
+export type {
+	VisioDeleteSheetRowEdit,
+	VisioDocumentCellEdit,
+	VisioInsertSheetRowEdit,
+	VisioSheetRowSection,
+} from './edit-sheet-row-commands';
+export { VISIO_SHEET_ROW_SECTIONS } from './edit-sheet-row-commands';
 export {
 	VISIO_SHAPE_NAME_LIMIT,
 	type VisioShapeDesignEdit,
 	type VisioShapeNameEdit,
+	type VisioShapeBehaviorEdit,
 	type VisioShapeProtectionEdit,
 	type VisioShapeSpecialEdit,
 } from './edit-shape-design';
 export type { VisioShapeLock } from './shape-locks';
+export { VISIO_BEHAVIOR_CELLS, VISIO_GROUP_BEHAVIORS, type VisioBehavior } from './shape-behavior';
 export type {
 	VisioShapeSheet,
 	VisioShapeSheetCell,
@@ -528,6 +539,16 @@ export type {
 export const readVisioShapeSheet: typeof import('./shape-sheet').readVisioShapeSheet = async (
 	...args
 ) => (await loadOnDemand()).readVisioShapeSheet(...args);
+export type { VisioMasterSheets, VisioStoredSheet, VisioStoredSheets } from './shape-sheet-list';
+export type { VisioShapeSheetTrace } from './shape-sheet-trace';
+/** The style sheets and masters whose ShapeSheets `readVisioShapeSheet` can show. */
+export const listVisioStoredSheets: typeof import('./shape-sheet-list').listVisioStoredSheets =
+	async (...args) => (await loadOnDemand()).listVisioStoredSheets(...args);
+/** What one cell reads and what reads it, within the sheet shown. */
+export const traceVisioShapeSheet = async (
+	...args: Parameters<typeof import('./shape-sheet-trace').traceVisioShapeSheet>
+): Promise<import('./shape-sheet-trace').VisioShapeSheetTrace> =>
+	(await loadOnDemand()).traceVisioShapeSheet(...args);
 export type { VisioActionEdit } from './edit-action';
 export { rewriteControlFormula } from './control-formula';
 export { visioTabStarts, VISIO_DEFAULT_TAB_SPACING, type VisioTabSegment } from './tab-stops';

@@ -48,7 +48,6 @@ import {
 } from './edit-group-resize-instances';
 import { attribute } from './sheet';
 import { replaceScopedTextRanges } from './edit-text-ranges';
-import { insertVisioTextField } from './edit-text-field';
 import {
 	snapshotVisioEdits,
 	isVisioPageEdit,
@@ -84,7 +83,6 @@ import { groupVisioShapes, ungroupVisioShape } from './edit-group';
 import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
 import { isVisioValidationEdit } from './edit-validation-commands';
 import { isVisioCommentEdit, type VisioCommentEdit } from './edit-comment-commands';
-import { editVsdxComments } from './edit-comments';
 import { isVisioDiagramPartEdit } from './edit-diagram-parts-commands';
 import { applyContainerEdit, isVisioContainerEdit } from './edit-container-options';
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
@@ -93,19 +91,22 @@ import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
 import { loadCffMasters } from './cff-masters';
 import { relateCffMasters, stampCffMasters, unstampCffMasters } from './edit-swimlane-stamp';
 import { ensureCffMasters } from './cff-author';
-import { changesDataGraphicValues, isVisioDataGraphicEdit } from './edit-data-graphic-commands';
-import { bytesMayHaveDataGraphic, stripDataGraphics } from './edit-data-graphic-guard';
+import { isVisioDataGraphicEdit } from './edit-data-graphic-commands';
+import {
+	bytesMayHaveDataGraphic,
+	changesDataGraphicValues,
+	reachesDataGraphics,
+} from './edit-data-graphic-reach';
 import { setVisioContainerMembers } from './edit-container-members';
 import { reconcileVisioContainers } from './edit-container-fit';
 import { applyShapeDataEdit } from './edit-shape-data';
 import { applyControlEdit, isVisioControlEdit } from './edit-control';
 import { isVisioSheetCellEdit } from './edit-sheet-cell';
+import { isVisioShapeRowEdit } from './edit-sheet-row-commands';
 import { isVisioShapeDesignEdit } from './edit-shape-design';
 import { applyActionEdit, isVisioActionEdit } from './edit-action';
 import { isVisioDataEdit } from './edit-data-commands';
-import { editVsdxLayerProperties } from './edit-layer-properties';
 import { bringsMaster, isVisioMasterDrop } from './edit-master-drop-commands';
-import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
 import { referencedShapeIds } from './edit-shape-references';
@@ -160,6 +161,8 @@ export type {
 	VisioCommentDeleteEdit,
 	VisioSubprocessEdit,
 	VisioSubprocessSelection,
+	VisioOperation,
+	VisioOperationEdit,
 	VisioShapeDataEdit,
 	VisioShapeDataFields,
 	VisioShapeDataType,
@@ -389,33 +392,39 @@ async function editVisioPrepared(
 	options: EditVsdxOptions,
 	clock: Parameters<typeof editVsdxTransaction>[3] & object,
 	preopened?: VisioPackage,
+	/** The data graphics these edits concern are off already. */
+	stripped = false,
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
 	// Resizing, deleting or copying a shape with a data graphic: the graphic is off while the edit
 	// runs and written again for the shape afterwards.
 	// Each step below opens packages of its own and keeps none of them.
 	const step = <T>(run: () => Promise<T>) => operationStep(options.limits, run);
-	const guarded = await step(() =>
-		stripDataGraphics(
-			input,
-			edits,
-			limits,
-			positive(options.maxOutputBytes ?? limits.maxInputBytes),
-			Date.now() + limits.maxRuntimeMs,
-			preopened,
-		),
-	);
+	const graphics =
+		!stripped && (await reachesDataGraphics(edits, preopened)) ? await loadOnDemand() : undefined;
+	const guarded =
+		graphics &&
+		(await step(() =>
+			graphics.stripDataGraphics(
+				input,
+				edits,
+				limits,
+				positive(options.maxOutputBytes ?? limits.maxInputBytes),
+				Date.now() + limits.maxRuntimeMs,
+			),
+		));
 	if (guarded) {
-		const done = await editVisioPrepared(guarded.bytes, edits, options, clock);
+		const done = await editVisioPrepared(guarded.bytes, edits, options, clock, undefined, true);
 		const restored = guarded.restore.length
-			? await step(async () =>
-					(await loadOnDemand()).editVsdxDataGraphics(
+			? await step(() =>
+					graphics.editVsdxDataGraphics(
 						done.bytes,
 						guarded.restore,
 						limits,
 						positive(options.maxOutputBytes ?? limits.maxInputBytes),
 						Date.now() + limits.maxRuntimeMs,
 						() => undefined,
+						true,
 					),
 				)
 			: done;
@@ -464,12 +473,13 @@ async function editVisioPrepared(
 	// Data graphic callouts follow the Shape Data they show.
 	if (clock.noDataGraphics || !edits.some((edit) => changesDataGraphicValues(edit.type)))
 		return grown;
-	return step(async () =>
-		(await loadOnDemand()).refreshDataGraphics(
+	const { refreshDataGraphics } = await loadOnDemand();
+	return step(() =>
+		refreshDataGraphics(
 			grown,
 			edits.some((edit) => isVisioDataEdit(edit))
 				? 'all'
-				: new Set(edits.flatMap((edit) => ('pageId' in edit ? [edit.pageId] : []))),
+				: new Set(edits.flatMap((edit) => ('pageId' in edit && edit.pageId ? [edit.pageId] : []))),
 			limits,
 			positive(options.maxOutputBytes ?? limits.maxInputBytes),
 			Date.now() + limits.maxRuntimeMs,
@@ -529,6 +539,12 @@ async function runTransaction(
 			fail('EDIT_MIXED_SUBPROCESS_TRANSACTION', 'A subprocess requires its own transaction.');
 		return (await loadOnDemand()).editVsdxSubprocess(original, subprocess, options);
 	}
+	const operation = allCommands.find((command) => command.type === 'shape-operation');
+	if (operation) {
+		if (allCommands.length !== 1)
+			fail('EDIT_MIXED_OPERATION_TRANSACTION', 'An operation requires its own transaction.');
+		return (await loadOnDemand()).editVsdxOperation(original, operation, options);
+	}
 	const masterEdit = allCommands.find(isVisioDocumentMasterEdit);
 	if (masterEdit) {
 		if (allCommands.length !== 1)
@@ -583,8 +599,9 @@ async function runTransaction(
 	}
 	if (allCommands.some(isVisioDataGraphicEdit)) {
 		// The graphic is written first, as a transaction of its own; the other edits follow it.
-		const graphic = await operationStep(options.limits, async () =>
-			(await loadOnDemand()).editVsdxDataGraphics(
+		const { editVsdxDataGraphics } = await loadOnDemand();
+		const graphic = await operationStep(options.limits, () =>
+			editVsdxDataGraphics(
 				original,
 				allCommands.filter(isVisioDataGraphicEdit),
 				limits,
@@ -611,15 +628,18 @@ async function runTransaction(
 	);
 	const metadataXmlNodes = pkg.xmlNodeCount;
 	const pagePaths = new Set(pages.values());
-	const builtIn = await changeStencilShapeToBuiltIn(
-		original,
-		pkg,
-		pages,
-		allCommands,
-		{ limits, maxOutput, deadline, check },
-		(bytes, edits) => editVsdx(bytes, edits, options),
-	);
-	if (builtIn) return builtIn;
+	if (allCommands.some((command) => command.type === 'change-shape' && 'shape' in command)) {
+		const { changeStencilShapeToBuiltIn } = await loadOnDemand();
+		const builtIn = await changeStencilShapeToBuiltIn(
+			original,
+			pkg,
+			pages,
+			allCommands,
+			{ limits, maxOutput, deadline, check },
+			(bytes, edits) => editVsdx(bytes, edits, options),
+		);
+		if (builtIn) return builtIn;
+	}
 	if (allCommands.some(isVisioValidationEdit)) {
 		const validation = allCommands.filter(isVisioValidationEdit);
 		if (validation.length !== allCommands.length)
@@ -632,7 +652,16 @@ async function runTransaction(
 		if (!allCommands.every(isVisioCommentEdit))
 			fail('EDIT_MIXED_COMMENT_TRANSACTION', 'Comment edits require their own transaction.');
 		const comments = allCommands as VisioCommentEdit[];
-		return editVsdxComments(pkg, parts, pages, comments, limits, maxOutput, deadline, check);
+		return (await loadOnDemand()).editVsdxComments(
+			pkg,
+			parts,
+			pages,
+			comments,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
 	}
 	if (commands.length === allCommands.length) clock.autoSize = await autoSizePageIds(pkg, commands);
 	const picture = allCommands.find((command) => command.type === 'insert-picture');
@@ -690,7 +719,7 @@ async function runTransaction(
 	if (layerFlags.length) {
 		if (layerFlags.length !== allCommands.length)
 			fail('EDIT_MIXED_LAYER_TRANSACTION', 'Layer properties require their own transaction.');
-		return editVsdxLayerProperties(
+		return (await loadOnDemand()).editVsdxLayerProperties(
 			pkg,
 			parts,
 			pages,
@@ -780,6 +809,7 @@ async function runTransaction(
 			command.type !== 'set-shape-data' &&
 			!isVisioControlEdit(command) &&
 			!isVisioSheetCellEdit(command) &&
+			!isVisioShapeRowEdit(command) &&
 			!isVisioShapeDesignEdit(command) &&
 			!isVisioActionEdit(command) &&
 			!isVisioGroupEdit(command) &&
@@ -810,6 +840,7 @@ async function runTransaction(
 				command.type === 'set-shape-data' ||
 				isVisioControlEdit(command) ||
 				isVisioSheetCellEdit(command) ||
+				isVisioShapeRowEdit(command) ||
 				isVisioShapeDesignEdit(command) ||
 				isVisioActionEdit(command) ||
 				command.type === 'reorder-shape' ||
@@ -1006,6 +1037,22 @@ async function runTransaction(
 			dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 	const formulaDiagnostics: { code: string; message: string }[] = [];
 	// A shape that sizes itself from its text follows it after the transaction.
+	/** Read before a command changes a text, and told afterwards to save its formats as Visio does. */
+	const textRows = async (
+		target: { pageId: string; shapeId: string },
+		root: Element,
+		/** The master the shape is about to change to. */
+		masterId?: string,
+	) => {
+		const { saveTextRows, textRowsTarget } = await loadOnDemand();
+		const template = masterTemplate(pkg);
+		const found = await textRowsTarget(root, target.shapeId, template, check);
+		if (!found) return () => {};
+		const { shape, template: from } = found;
+		const next =
+			masterId !== undefined && from ? { shape, from, template: await template(masterId) } : found;
+		return () => saveTextRows(next, document!, roots, check);
+	};
 	const noteTextSize = async (target: { pageId: string; shapeId: string }, root: Element) => {
 		if (await measuresOwnText(root, target.shapeId, masterTemplate(pkg), check))
 			clock.textSizes.push({ pageId: target.pageId, shapeId: target.shapeId });
@@ -1029,6 +1076,13 @@ async function runTransaction(
 			root = (sourceRoot.ownerDocument!.cloneNode(true) as Document).documentElement;
 			roots.set(command.pageId, root);
 		}
+		const saveRows =
+			command.type === 'replace-plain-text' ||
+			command.type === 'replace-text-ranges' ||
+			command.type === 'insert-text-field' ||
+			command.type === 'format-text'
+				? await textRows(command, root)
+				: undefined;
 		if (command.type === 'replace-plain-text' || command.type === 'replace-text-ranges') {
 			if (
 				await (command.type === 'replace-plain-text'
@@ -1051,12 +1105,15 @@ async function runTransaction(
 							formulaDiagnostics,
 						))
 			) {
+				saveRows?.();
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (command.type === 'insert-text-field' || command.type === 'update-text-field') {
+			const { insertVisioTextField } = await loadOnDemand();
 			if (await insertVisioTextField(pkg, pagePaths, roots, document!, command, check)) {
+				saveRows?.();
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
@@ -1072,6 +1129,7 @@ async function runTransaction(
 				(name, kept) => (kept ? formatKept : formatSettled).add(name),
 			);
 			if (changed) {
+				saveRows?.();
 				dirty.set(path, root);
 				// A font the drawing did not list yet was added to its FaceNames.
 				if (takeAddedFaceNames(document!)) dirty.set(documentPath!, document!);
@@ -1102,22 +1160,24 @@ async function runTransaction(
 			const { applySheetCellEdit } = await loadOnDemand();
 			for (const pageId of await applySheetCellEdit(roots, command, masterTemplate(pkg), check))
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
+		} else if (isVisioShapeRowEdit(command)) {
+			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
+			const { applySheetRowEdit } = await loadOnDemand();
+			await applySheetRowEdit(roots, command, masterTemplate(pkg), check);
+			dirty.set(path, root);
 		} else if (isVisioShapeDesignEdit(command)) {
 			await assertMemberLayersUnlocked(pkg, root, command.pageId, command.shapeId);
-			const { applyShapeName, applyShapeProtection, applyShapeSpecial } = await loadOnDemand();
+			const { applyShapeBehavior, applyShapeName, applyShapeProtection, applyShapeSpecial } =
+				await loadOnDemand();
 			if (command.type === 'set-shape-name') {
 				if (applyShapeName(roots, command, check)) dirty.set(path, root);
 			} else if (command.type === 'set-shape-special') {
 				if (await applyShapeSpecial(roots, command, masterTemplate(pkg), check))
 					dirty.set(path, root);
 			} else
-				for (const pageId of await applyShapeProtection(
-					roots,
-					document!,
-					command,
-					masterTemplate(pkg),
-					check,
-				))
+				for (const pageId of command.type === 'set-shape-behavior'
+					? await applyShapeBehavior(roots, document!, command, masterTemplate(pkg), check)
+					: await applyShapeProtection(roots, document!, command, masterTemplate(pkg), check))
 					dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (command.type === 'reorder-shape') {
 			const views = await instanceOrderViews(
@@ -1133,6 +1193,7 @@ async function runTransaction(
 				orderChanged = true;
 			}
 		} else if (command.type === 'change-shape') {
+			const keepRows = 'masterId' in command && (await textRows(command, root, command.masterId));
 			if (
 				'masterId' in command
 					? await (
@@ -1151,6 +1212,7 @@ async function runTransaction(
 			) {
 				dirty.set(path, root);
 				outlineChanged = true;
+				if (keepRows) keepRows();
 			}
 		} else if (isVisioGroupEdit(command)) {
 			if (command.type === 'group-shapes')
@@ -1234,6 +1296,7 @@ async function runTransaction(
 			!isVisioObjectEdit(command) &&
 			command.type !== 'set-page-theme' &&
 			command.type !== 'create-subprocess' &&
+			command.type !== 'shape-operation' &&
 			!isVisioCommentEdit(command) &&
 			!isVisioDataEdit(command) &&
 			command.type !== 'assign-layers' &&
