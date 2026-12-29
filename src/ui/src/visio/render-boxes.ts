@@ -17,6 +17,8 @@ export interface Drawn extends MeasuredShape {
 	text?: SVGElement;
 	/** Its picture, metafile or chart, drawn flat for the shadow. */
 	pictures?: () => SVGElement[];
+	/** A fully covered picture frame after perspective projection. */
+	pictureShadow?: string;
 	glow?: Halo;
 	/** The filter that softens its edges, for the shadow too. */
 	soft?: SVGFilterElement;

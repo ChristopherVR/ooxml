@@ -3,6 +3,7 @@ import { decodeInspectedPng, type DecodedRaster } from '../../drawingml/raster-d
 import { rasterImageInfo, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { hasBevelSize, WIRE_FRAME } from '../bevel-3d';
 import type { VisioShape } from '../model';
+import { polygonData, type Projection } from '../solid-3d';
 import { hasVisioPictureFilter } from '../ui/picture-filter';
 import { visioPictureTone } from '../ui/picture-tone';
 import { closedOutline, visioFillOutline } from '../fill-outline';
@@ -105,10 +106,11 @@ export function pictureBody(shape: VisioShape, budget: SolidBudget): Body | unde
 		plain: true,
 		picture: 'opaque',
 	};
-	if (shape.style.bevel?.material === WIRE_FRAME) return body;
-	if (hasVisioPictureFilter(image)) return undefined;
+	// The walls of a picture with depth and the wire frame need only its outline.
+	if (!hasBevelSize(shape.style.bevel) || shape.style.bevel.material === WIRE_FRAME) return body;
+	if (budget.solids <= 0 || hasVisioPictureFilter(image)) return body;
 	const raster = decode(bytes, budget.pictures);
-	if (!raster) return undefined;
+	if (!raster) return body;
 	if (!ids.has(bytes)) ids.set(bytes, ++last);
 	const tone = visioPictureTone(image);
 	const levels = Float64Array.from({ length: 256 }, (_, v) => {
@@ -129,4 +131,26 @@ export function pictureBody(shape: VisioShape, budget: SolidBudget): Body | unde
 	};
 	const paintKey = JSON.stringify([ids.get(bytes), x, y, width, height, tone]);
 	return { ...body, fillAt, paintKey, picture: alpha ? 'alpha' : 'opaque' };
+}
+
+/** When every pixel covers its frame, the shadow can follow all four corners in perspective. */
+export function pictureShadow(
+	shape: VisioShape,
+	projection: Projection,
+	body: Body,
+): string | undefined {
+	if (!shape.image || shape.pictureClip || !body.fillAt || body.picture !== 'opaque')
+		return undefined;
+	const { width: w, height: h } = shape;
+	const { x = 0, y = 0, width = w, height = h } = shape.image;
+	if (x > 0 || y > 0 || x + width < w || y + height < h) return undefined;
+	return polygonData(
+		[
+			projection.point(0, 0),
+			projection.point(w, 0),
+			projection.point(w, h),
+			projection.point(0, h),
+		],
+		true,
+	);
 }

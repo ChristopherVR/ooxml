@@ -5,7 +5,7 @@
  */
 import type { VisioGeometry, VisioMatrix, VisioShape, VisioStyle } from '../model';
 import { polygonData, type Point2 } from '../solid-3d';
-import type { SolidRender } from '../scene-3d';
+import { placedProjection, type SolidRender } from '../scene-3d';
 import type { WallBudget } from '../extrusion-walls';
 import { hasBevelSize, isLitSolid, WIRE_FRAME } from '../bevel-3d';
 import { isClear, newLit, shapeLight, type Light, type Lit } from './light-rigs';
@@ -15,7 +15,7 @@ import { bodyOf, shrunk, withoutLineEnds, type Body } from './solid-body';
 import { sideEdges, type SideEdges } from './solid-edges';
 import { evenShade, litColor, litGeometry, litStyle } from './solid-paint';
 import { basePaths, perspectivePaths, type SolidPath } from './solid-paths';
-import { pictureBody, type PictureBudget } from './solid-picture';
+import { pictureBody, pictureShadow, type PictureBudget } from './solid-picture';
 
 /** One solid of a shape: from the bottom up its fill and line, its bevel, and its edges. */
 export interface SolidLayer {
@@ -33,6 +33,10 @@ export interface SolidParts {
 	paintedPicture?: ReliefPicture | 'wire';
 	/** Only the light on the edges, over the original picture at full resolution. */
 	pictureOverlay?: SolidLayer;
+	/** An opaque picture can cast its exact outline instead of an affine copy in perspective. */
+	pictureShadow?: string | undefined;
+	/** A picture on the back of a deep shape. Without a fill both walls show over it. */
+	backPicture?: { solid: SolidRender; underWalls: boolean };
 	/** The paths of the shape are not seen: a layer or the back shows it. */
 	hidden: boolean;
 	/** The size the paths of the shape have on its solid. */
@@ -124,10 +128,15 @@ export function solidParts(
 	// Without room for all of them the line is drawn flat, with its ends.
 	if (!parts.hidden && solids.length > 1) parts.layers = [];
 	// Visio bevels a picture over its frame. Its clear pixels show the line and fill underneath.
-	if (shape.image && hasBevelSize(bevel)) {
-		const picture = budget.solids > 0 && pictureBody(shape, budget);
-		if (picture) drawBody(view, picture, parts, false);
-		if (!parts.paintedPicture && !parts.pictureOverlay) budget.flatPicture = true;
+	const sized = hasBevelSize(bevel);
+	const walls = projection && style.extrusion && !parts.layers.length;
+	if (shape.image && (sized || walls)) {
+		const picture = (budget.solids > 0 || walls) && pictureBody(shape, budget);
+		if (picture && (picture.fillAt || walls)) {
+			drawBody(view, picture, parts, false);
+			if (projection?.perspective) parts.pictureShadow = pictureShadow(shape, projection, picture);
+		}
+		if (sized && !parts.paintedPicture && !parts.pictureOverlay) budget.flatPicture = true;
 		else if (parts.paintedPicture && style.fill === 'none' && !style.linePattern)
 			parts.hidden = true;
 	}
@@ -223,13 +232,19 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 		return true;
 	}
 
+	/** The inner side of a wall shows only through what is in front of it. */
+	const isDrawn = (band: Band): boolean =>
+		!!body.picture || body.opacity < 1 || isClear(bevel!.material) || !isInner(band);
+	const sides = depth > 0 && projection ? bands.filter(isDrawn).length : 0;
+	// Reserve the sides, tubes and back first. Without them the bevel must show its own back.
+	const deep = !!projection && depth > 0 && room(budget, sides * (tube ? 2 : 1) + 1);
 	/** Whether the parts show the solid without the paths of the shape. */
 	let hidden = false;
 	const hatched = lit && !sized && !!projection && !!shape.style.fillPattern && !body.stroke;
 	if (sized || hatched) {
 		const { stroke: _, ...own } = body;
 		// The bevel of a line with gaps is not drawn.
-		if (!line?.dashed && beveled(budget))
+		if (!line?.dashed && (!body.picture || body.fillAt) && beveled(budget))
 			layer.picture = reliefPicture(
 				{
 					...own,
@@ -239,7 +254,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 					contour: tube ? { color: contour!.color, width: tube } : undefined,
 					projection,
 					lamps,
-					deep: depth > 0,
+					deep: deep || !!parts.backPicture,
 				},
 				budget,
 			);
@@ -270,12 +285,6 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 		hidden = layer.base.length > 0;
 	}
 
-	/** The inner side of a wall shows only through what is in front of it. */
-	const isDrawn = (band: Band): boolean =>
-		body.opacity < 1 || isClear(bevel!.material) || !isInner(band);
-	const sides = depth > 0 && projection ? bands.filter(isDrawn).length : 0;
-	// Each side and the tubes around it, and the back; or none of them.
-	const deep = !!projection && depth > 0 && room(budget, sides * (tube ? 2 : 1) + 1);
 	const rims =
 		tube && (deep || !(depth > 0 && projection))
 			? sideEdges(bands, low, end, projection, isSeen)
@@ -325,14 +334,25 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 			if (rim)
 				add(parts.walls, [rim.front, rim.start, rim.stop, rim.back, ...rim.beside], rim.scale);
 		}
-		if (parts.away) {
+		if (parts.away && solid) {
 			const { width: w, height: h } = shape;
 			const back = lightOn(view, w / 2, h / 2, end, [0, 0, -1]);
-			for (const path of basePaths(body, bands, shape.style, at, end)) {
-				const color = path.fill === 'fill' ? body.fill : shape.style.lineColor;
-				const opacity = path.opacity * back.cover;
-				parts.walls.push({ ...path, fill: litColor(color, back), opacity });
+			if (shape.image && !isEnd) {
+				parts.pictureLight = back;
+				parts.backPicture = {
+					solid: {
+						...solid,
+						projection: placedProjection(solid.projection, [1, 0, 0, 1, 0, 0], end),
+					},
+					underWalls: !!body.picture,
+				};
 			}
+			if (!body.picture)
+				for (const path of basePaths(body, bands, shape.style, at, end)) {
+					const color = path.fill === 'fill' ? body.fill : shape.style.lineColor;
+					const opacity = path.opacity * back.cover;
+					parts.walls.push({ ...path, fill: litColor(color, back), opacity });
+				}
 			hidden = true;
 		}
 	}

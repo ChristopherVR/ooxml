@@ -26,6 +26,7 @@ import {
 	ForeignVectorBudget,
 	childScene,
 	drawingOrder,
+	placedShadow,
 	solidRender,
 	type Scene,
 	readVisioTransform,
@@ -353,6 +354,8 @@ function drawOwn(
 		Object.assign(context.drawn.get(shape)!, {
 			turned,
 			bounds: solid?.bounds,
+			shadow:
+				solid && shape.style.shadow && placedShadow(world, shape.style.shadow, { shape, solid }),
 			plane: flat.getAttribute('transform'),
 		});
 	}
@@ -569,7 +572,7 @@ function drawOwn(
 		const { x, y, width, height } = painted;
 		layers.dataset.bevelPicture = '';
 		note(layers, { frame: () => visioBoxPath([x, y, x + width, y + height]) });
-	} else if (!wire) {
+	} else if (!wire && !relief?.backPicture) {
 		raster = renderImage(shape, resources, relief?.pictureLight);
 		if (raster) flat.append(raster);
 		if (relief?.pictureOverlay) {
@@ -581,14 +584,16 @@ function drawOwn(
 	if (chart) flat.append(note(chart, { frame: () => pictureFrame(shape) }));
 	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
-	if ((shape.image && !wire) || chart || vector)
+	if (relief?.pictureShadow) drawing.pictureShadow = relief.pictureShadow;
+	const copyPicture = shape.image && !wire && !drawing.pictureShadow;
+	if (copyPicture || chart || vector)
 		drawing.pictures = () => {
 			// Visio casts the shadow of the picture without its bevel. Keep the source only if needed.
-			if (shape.image && !raster) {
+			if (copyPicture && !raster) {
 				raster = renderImage(shape, resources);
 				if (raster) defs.append(raster);
 			}
-			return [shape.image && raster, chart, vector].filter((picture) => !!picture);
+			return [copyPicture ? raster : undefined, chart, vector].filter((picture) => !!picture);
 		};
 	let words: SVGGElement | undefined;
 	if (!shape.text.hidden && shape.text.plainText) {
@@ -607,7 +612,18 @@ function drawOwn(
 		group.append(flat);
 		converge(shape, solid, flat, upright ? undefined : words, context);
 	}
-	if (over) outer.append(over);
+	const back = relief?.backPicture;
+	if (over && !back?.underWalls) outer.append(over);
+	if (back) {
+		raster = renderImage(shape, resources, relief.pictureLight);
+		if (raster) {
+			const rear = flatContent(shape, back.solid);
+			rear.append(raster);
+			outer.append(rear);
+			converge(shape, back.solid, rear, undefined, context);
+		}
+	}
+	if (over && back?.underWalls) outer.append(over);
 	const shadow = castsWhole(shape) ? undefined : renderShadow(shape, world, context);
 	if (!shadow) return;
 	const { text } = drawing;

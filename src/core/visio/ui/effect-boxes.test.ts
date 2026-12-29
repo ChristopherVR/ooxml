@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VisioMatrix, VisioShape } from '../model';
+import { solidRender } from '../scene-3d';
 import { demoDocument } from './demo-document';
 import { bluntLineEnds } from './glow-ends';
 import {
@@ -85,6 +86,28 @@ describe('what a shadow needs', () => {
 		expect(turned[1] * x + turned[3] * y).toBeCloseTo(-0.25, 9);
 		expect(blur).toBeCloseTo(0.2, 9);
 		expect(placedShadow([1, 0, 0, 0, 0, 0], shadow)).toBeUndefined();
+	});
+	it('allows for the projected offset of a shadow in the group effect box', () => {
+		const shape = square('1', 0);
+		const world: VisioMatrix = [0, 2, -2, 0, 0, 0];
+		const cast = { ...shadow, blur: 0 };
+		shape.style.shadow = cast;
+		shape.style.bevel = { type: 5, width: 0.2, height: 0.2 };
+		shape.style.extrusion = { depth: 0.3, color: '#444444' };
+		shape.style.rotation3d = { x: Math.PI / 2, y: 0, z: 0, perspective: 0, keepTextFlat: false };
+		const solid = solidRender(shape, world)!;
+		const at = placedShadow(world, cast, { shape, solid })!;
+		// The quarter turn maps the whole half inch of depth onto the page's y axis.
+		expect(at.offsetX).toBeCloseTo(0.5);
+		expect(at.offsetY).toBeCloseTo(0.5);
+		const { painted, outline } = drawnBoxes(
+			shape,
+			world,
+			drawn([shape, { bounds: solid.bounds, shadow: at }]),
+		);
+		expect(painted![3]).toBeCloseTo(outline![3] + 0.5);
+		const inner = { ...cast, inner: true } as const;
+		expect(placedShadow(world, inner, { shape, solid })).toEqual(placedShadow(world, inner));
 	});
 	it('keeps the hatch of a shadow, with the opacity it has on average', () => {
 		const style = (front: number, back: number) =>

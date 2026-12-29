@@ -2403,6 +2403,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** A picture with blur, sharpening or noise reduction, an animated GIF or a picture the
       bounded decoder cannot read keeps its flat colours and lighting without the bevel, with a notice.
       A large picture on a turned bevel can lose fine detail at the resolution of that bevel.
+      In perspective the shadow offset is measured at the centre. A clear or clipped picture
+      casts a flat copy fitted to the turn, so its corners can fall a few pixels off.
 
 - [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16
       (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where

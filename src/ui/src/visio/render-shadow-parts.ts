@@ -248,6 +248,16 @@ export function silhouettes(
 	// With a turn of the whole copy, pictures get it below.
 	const plane = turn ? undefined : planeOf(shape, context, inGroup);
 	const at = plane ? composeVisioTransform(place, readVisioTransform(plane)) : place;
+	if (drawn.pictureShadow && !overspent(context, 1)) {
+		const path = svgElement('path');
+		setAttributes(path, {
+			d: drawn.pictureShadow,
+			fill: color,
+			opacity: shape.image?.opacity ?? 1,
+		});
+		result.push(path);
+		reaches(part, visioPathBox(drawn.pictureShadow, place));
+	}
 	for (const picture of drawn.pictures?.() ?? []) {
 		result.push(...inPlane(repeated(picture, context), plane));
 		reaches(part, visioPathBox(noted(picture)?.frame?.() ?? '', at));

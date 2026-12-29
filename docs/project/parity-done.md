@@ -5810,6 +5810,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`picture-light-native.md`, `picture-cells.test.ts`, `relief/solid-parts.test.ts`,
       `render-picture-tone.test.ts`, `e2e/visio/picture-light-native.spec.ts`).
 
+- [x] **P2** A shadow turns with the shape and falls behind its bevel and depth. A deep picture
+      shows its reversed image on the back, with both walls visible when the frame has no fill.
+      Checked on 40 shapes against Visio 16 at 144 dpi (`solid-shadow-native.md`,
+      `e2e/visio/solid-shadow-native.spec.ts`, `ui/effect-boxes.test.ts`, `relief/solid-parts.test.ts`).
+
 - [x] **P2** A custom line, fill or line end can get its pattern from a shape or a page cell on another
       page. The lookup follows the page named in each formula, including forward references. A partial
       read falls back to a whole read on merge when pages share patterns. Measured for straight and

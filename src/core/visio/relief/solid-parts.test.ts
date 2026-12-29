@@ -163,6 +163,61 @@ describe('pictures on a bevel', () => {
 		expect(parts.paintedPicture).toBeUndefined();
 	});
 
+	it('only casts a solid quadrilateral when every pixel of the projected picture is covered', () => {
+		const shape = picture();
+		shape.style.rotation3d = { ...turned, perspective: 1 };
+		expect(draw(shape)!.pictureShadow).toBeUndefined();
+		shape.image!.bytes = encodePng(2, 1, Uint8Array.of(64, 128, 0, 0, 0, 255));
+		expect(draw(shape)!.pictureShadow).toBeTruthy();
+		shape.image!.width = 0.75;
+		expect(draw(shape)!.pictureShadow).toBeUndefined();
+		shape.image!.x = -0.25;
+		shape.image!.width = 1.25;
+		expect(draw(shape)!.pictureShadow).toBeTruthy();
+		shape.pictureClip = 'M 0 0 L 1 0 L 0 1 Z';
+		expect(draw(shape)!.pictureShadow).toBeUndefined();
+	});
+
+	it('places the back at depth even when the bevel has no pixels to sample', () => {
+		const shape = picture();
+		shape.style.rotation3d = { ...turned, x: 2.4 };
+		shape.style.extrusion = { depth: 0.35, color: '#444444' };
+		shape.image!.blur = 0.5;
+		const all = budget();
+		const drawn = draw(shape, all)!;
+		expect(drawn.paintedPicture).toBeUndefined();
+		expect(drawn.backPicture?.underWalls).toBe(true);
+		const { projection, behind } = solidRender(shape, [...IDENTITY])!;
+		expect(drawn.backPicture!.solid.projection.point(0, 0)).toEqual(
+			projection.point(0, 0, -behind),
+		);
+		expect(drawn.walls.length).toBeGreaterThan(0);
+		expect(solidNotices(all).join()).toContain('without their beveled edges');
+		delete shape.image!.blur;
+		shape.style.bevel = { type: 0, width: 0, height: 0 };
+		expect(draw(shape, all)!.backPicture?.underWalls).toBe(true);
+		expect(all.pictures.read.size).toBe(0);
+		shape.style.fill = '#040405';
+		expect(draw(shape)!.backPicture?.underWalls).toBe(false);
+		const limited = budget();
+		limited.paths = 0;
+		expect(draw(shape, limited)!.backPicture).toBeUndefined();
+		expect(limited.shortPaths).toBe(true);
+	});
+
+	it('retains the centre of a reversed bevel if the walls do not fit', () => {
+		const shape = picture();
+		shape.style.rotation3d = { ...turned, x: 2.4, y: 0 };
+		shape.style.extrusion = { depth: 0.35, color: '#444444' };
+		const limited = budget();
+		limited.paths = 4;
+		const parts = draw(shape, limited)!;
+		expect(limited.shortPaths).toBe(true);
+		expect(parts.backPicture).toBeUndefined();
+		const { width, height, alpha } = pixels(parts.layers[0]!.picture!.href);
+		expect(alpha![Math.floor(height / 2) * width + Math.floor(width / 2)]).toBeGreaterThan(0);
+	});
+
 	it('needs no image data to draw the wire frame, even with no light or bevel size', () => {
 		const all = budget();
 		const shape = picture();

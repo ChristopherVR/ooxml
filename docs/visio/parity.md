@@ -3167,6 +3167,12 @@ of input per page, counting a small source as at least 32,768 pixels and 16 KiB.
 Unsupported pictures keep their flat lighting with a notice. A wire frame needs no pixels.
 See `picture-light-native.md` for the three reference pages and tests.
 
+On a tilted shape the shadow starts behind the full height of the bevel and the depth of the
+walls. Its offset turns with the shape. The centre sets the offset in perspective. A picture
+viewed from behind shows its colours reversed on the back face. Without a fill both side walls
+can show. The test in `e2e/visio/solid-shadow-native.spec.ts` compares the SVG with 40 shadows
+in Visio's PNG within three pixels at 144 dpi (`solid-shadow-native.md`).
+
 ## Turns past 180 degrees and flat labels, measured on Visio 16, 2026-12-29
 
 Visio can save 305 degrees on any of the three rotation axes. That puts the shape at -55 degrees.

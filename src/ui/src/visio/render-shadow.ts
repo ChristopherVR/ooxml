@@ -154,7 +154,7 @@ function castShadow(
 	inTurned = false,
 ): { group: SVGGElement; box?: VisioBox | undefined } | undefined {
 	if (shadow.opacity <= 0) return undefined;
-	const at = placedShadow(world, shadow);
+	const at = context.drawn.get(shape)?.shadow ?? placedShadow(world, shadow);
 	const back = invertVisioTransform(world);
 	if (!at || !back) return undefined;
 	const color = safeColor(shadow.color, '#000000');
@@ -216,7 +216,7 @@ function castShadow(
 		group,
 		box:
 			onPage &&
-			padVisioBox(moveVisioBox(onPage, [1, 0, 0, 1, shadow.offsetX, shadow.offsetY]), shadow.blur),
+			padVisioBox(moveVisioBox(onPage, [1, 0, 0, 1, at.offsetX, at.offsetY]), shadow.blur),
 	};
 }
 const NO_BLUR = { x: 0, y: 0, blur: 0 };

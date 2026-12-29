@@ -18,6 +18,8 @@ export interface MeasuredShape {
 	shown: boolean;
 	/** Where a projected outline can reach. */
 	bounds?: SolidRender['bounds'] | undefined;
+	/** Where the shadow falls after projecting its offset behind the shape. */
+	shadow?: ReturnType<typeof placedShadow>;
 	/** How far the arrowheads reach beyond the outline. */
 	reach?: number;
 	boxes?: DrawnBoxes;
@@ -68,14 +70,16 @@ export function drawnBoxes(
 	const { glow, shadow, reflection } = style;
 	if (painted && drawn.shown) {
 		if (glow) painted = padVisioBox(painted, glow.size);
-		if (shadow && !shadow.inner)
+		if (shadow && !shadow.inner) {
+			const { offsetX, offsetY } = drawn.shadow ?? shadow;
 			painted = joinVisioBoxes(
 				painted,
 				moveVisioBox(
 					padVisioBox(moveVisioBox(painted, onPage(shadow, outline ?? painted)), shadow.blur),
-					[1, 0, 0, 1, shadow.offsetX, shadow.offsetY],
+					[1, 0, 0, 1, offsetX, offsetY],
 				),
 			);
+		}
 		if (reflection && outline) {
 			// As far below the outline as it reaches above.
 			const low = 2 * outline[1] - outline[3] - reflection.distance - reflection.blur * 3;
@@ -112,16 +116,32 @@ export function shadowHatch(
 	return { tile: fillPatternTile(pixels), even };
 }
 
-/** Where a shadow falls in the shape's own inches: offsets are page inches (Y up). */
-export function placedShadow(world: VisioMatrix, shadow: VisioShadow) {
+/** Where a shadow falls, in the shape's own units and in page inches (Y up). */
+export function placedShadow(
+	world: VisioMatrix,
+	shadow: VisioShadow,
+	turned?: { shape: VisioShape; solid: SolidRender },
+) {
 	const [a, b, c, d] = world;
 	const det = a * d - b * c;
 	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;
-	return {
-		x: (d * shadow.offsetX - c * shadow.offsetY) / det,
-		y: (-b * shadow.offsetX + a * shadow.offsetY) / det,
-		blur: shadow.blur / Math.sqrt(Math.abs(det)),
-	};
+	let { offsetX, offsetY } = shadow;
+	let x = (d * offsetX - c * offsetY) / det;
+	let y = (-b * offsetX + a * offsetY) / det;
+	if (turned && !shadow.inner) {
+		// Visio moves a copy behind the bevel and the walls before turning it. The paths have
+		// already turned, so move them by the difference between the two projected centres.
+		const { projection, behind } = turned.solid;
+		const cx = turned.shape.width / 2,
+			cy = turned.shape.height / 2;
+		const face = projection.point(cx, cy);
+		const back = projection.point(cx + x, cy + y, -behind);
+		x = back.x - face.x;
+		y = back.y - face.y;
+		offsetX = a * x + c * y;
+		offsetY = b * x + d * y;
+	}
+	return { x, y, offsetX, offsetY, blur: shadow.blur / Math.sqrt(Math.abs(det)) };
 }
 
 /**
