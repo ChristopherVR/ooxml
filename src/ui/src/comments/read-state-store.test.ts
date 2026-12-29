@@ -117,6 +117,23 @@ describe('createCommentReadStore', () => {
 		expect(await store.read(['a'])).toEqual([]);
 	});
 
+	it.each([
+		['the store', createCommentReadStore],
+		['the suite store', createSuiteStore],
+	])('tells other windows what was read, through %s', async (_, create) => {
+		const heard = vi.fn();
+		const stop = create(name).subscribe!(heard);
+		// The suite's store downloads before it listens.
+		await create(name).read([]);
+		await create(name).markRead(['a', 'b']);
+		await vi.waitFor(() => expect(heard).toHaveBeenCalledWith(['a', 'b']));
+		stop();
+		heard.mockClear();
+		await create(name).markRead(['c']);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(heard).not.toHaveBeenCalled();
+	});
+
 	it('is what the suite opens per profile', async () => {
 		await createSuiteStore(`${name}-one`).markRead(['a']);
 		expect(await createSuiteStore(`${name}-one`).read(['a'])).toEqual(['a']);

@@ -19,5 +19,19 @@ export function createCommentReadStore(name: string): CommentReadStore {
 		read: async (keys) => (await load()).read(keys),
 		markRead: async (keys) => (await load()).markRead(keys),
 		clear: async () => (await load()).clear(),
+		subscribe(onRead) {
+			let stop: (() => void) | undefined;
+			let stopped = false;
+			load()
+				.then((kept) => {
+					if (!stopped) stop = kept.subscribe?.(onRead);
+				})
+				// Without it, other tabs are seen when the document opens again.
+				.catch(() => {});
+			return () => {
+				stopped = true;
+				stop?.();
+			};
+		},
 	};
 }

@@ -61,10 +61,16 @@ function deleteOldest(
 	};
 }
 
+/** Tells the other windows and tabs of this site, and this one's other viewers, what was read. */
+function channelOf(name: string): BroadcastChannel | undefined {
+	return typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(`${name}:read`);
+}
+
 /**
  * Keeps the comments a person has read on this device, in the IndexedDB database `name`: for each
- * the key of `commentReadKey` and the day it was last seen, nothing else. Without IndexedDB
- * it lasts until the page closes. `now` is for tests.
+ * record the key of the comment (`read-state-key.ts`) and the day it was last seen, nothing else.
+ * Without IndexedDB it lasts until the page closes. What one window reads, the others of this site
+ * hear of at once. `now` is for tests.
  */
 export function createCommentReadStore(
 	name: string,
@@ -126,6 +132,18 @@ export function createCommentReadStore(
 			if (keys.length === 0) return;
 			const db = await database();
 			await (db ? write(db, keys) : memory.markRead(keys));
+			const channel = channelOf(name);
+			channel?.postMessage([...keys]);
+			channel?.close();
+		},
+		subscribe(onRead) {
+			const channel = channelOf(name);
+			if (channel) {
+				channel.onmessage = ({ data }: MessageEvent<unknown>) => {
+					if (Array.isArray(data)) onRead(data.filter((key) => typeof key === 'string'));
+				};
+			}
+			return () => channel?.close();
 		},
 		async clear() {
 			await memory.clear();

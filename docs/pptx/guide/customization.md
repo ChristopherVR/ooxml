@@ -834,9 +834,11 @@ of the Web: the message bar is red and has no Enable Content. The other fields a
 ## Unread comments
 
 Comments and replies by other people are marked as new until the person at the screen has read them:
-in the comments pane, on the slide and on its thumbnail. Review > Mark All as Read clears the marks of
-the whole presentation. This is never written into the file or into a shared session. It is kept on
-the device, as short hashes; `comments.readState` changes that:
+in the comments pane, on the slide and on its thumbnail; one edited after they read it is new again.
+Review > Mark All as Read clears the marks of the whole presentation. This is never written into the
+file or into a shared session. It is kept on the device, as short hashes, and other tabs of the site
+follow at once; `comments.readState` changes that (a provider's `subscribe` reports what was read on
+other devices):
 
 ```ts
 customization = {

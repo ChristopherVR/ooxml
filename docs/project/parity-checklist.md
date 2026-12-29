@@ -2223,9 +2223,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as `a:tcPr` `anchor`
       and `anchorCtr` on the selected table cells, in all five bindings;
       `ribbon-galleries/align-text-gallery.ts`.)
-- [ ] **P2** Review: unread slide changes and Show Changes. PowerPoint's own Mark All as Read clears
-      the highlights on slides others changed; ours covers comments only. An edited comment is not
-      marked unread again, and other open tabs do not update live.
+- [ ] **P2** Review: unread slide changes and Show Changes. PowerPoint highlights the slides others
+      changed and its Mark All as Read clears those too; ours covers comments only. It needs a record
+      of what each slide held when the user last saw it (or which changes of a shared session were
+      made by others), a cue on the thumbnails and a list of the changes, in all five bindings.
 
 ## Visio
 

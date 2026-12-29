@@ -175,19 +175,40 @@ describe('what is unread', () => {
 		expect(provider.subscribe).not.toHaveBeenCalled();
 	});
 
-	it('keeps a comment read when it is edited or resolved', async () => {
+	it('marks a comment as new again when it is edited, not when it is resolved', async () => {
 		const { controller, set, unread, view } = start({ current: 1 });
 		controller.sync();
 		await settle();
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(unread()).toBe(2);
-		const edited = { ...comment('d', 'Dan'), text: 'edited', resolved: true };
-		set({ slides: view.slides.map((s) => (s.id === 's2' ? { ...s, comments: [edited] } : s)) });
-		await settle();
+		const becomes = async (change: Partial<PptxComment>) => {
+			const edited = { ...comment('d', 'Dan'), ...change };
+			set({ slides: view.slides.map((s) => (s.id === 's2' ? { ...s, comments: [edited] } : s)) });
+			await settle();
+			return edited;
+		};
+		set({ current: 2 });
+		await becomes({ resolved: true });
+		expect(unread()).toBe(2);
+		const edited = await becomes({ text: 'edited' });
+		expect(unread()).toBe(3);
+		expect(controller.getSnapshot().isNew(edited)).toBe(true);
+		// Back to the words that were read, and it is read.
+		await becomes({});
 		expect(unread()).toBe(2);
 	});
-});
 
+	it('keeps a comment read that was recorded before the words were', async () => {
+		const provider = hostStore([commentReadKey(comment('d', 'Dan'))!]);
+		const slides: CommentReadSlide[] = [
+			{ id: 's1', comments: [{ ...comment('d', 'Dan'), text: 'since edited' }] },
+		];
+		const { controller, unread } = start({ slides, current: 0, provider });
+		controller.sync();
+		await settle();
+		expect(unread()).toBe(0);
+	});
+});
 describe('when a comment becomes read', () => {
 	it('is after its slide was shown for a second, and it stays marked until the user leaves', async () => {
 		const { controller, provider, set, unread } = start({ current: 0 });
@@ -197,7 +218,7 @@ describe('when a comment becomes read', () => {
 		expect(unread()).toBe(3);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(unread()).toBe(1);
-		expect(provider.known.size).toBe(2);
+		expect(provider.known.size).toBe(4);
 		expect(controller.getSnapshot().isNew(bob)).toBe(true);
 		expect(controller.getSnapshot().unreadBySlide).toEqual([0, 1, 0]);
 		set({ current: 2 });
@@ -260,7 +281,7 @@ describe('Mark All as Read', () => {
 		await settle();
 		expect(unread()).toBe(0);
 		expect(controller.getSnapshot().isNewThread(bob)).toBe(false);
-		expect(provider.known.size).toBe(3);
+		expect(provider.known.size).toBe(6);
 		expect(announce).toHaveBeenCalledExactlyOnceWith('pptx.comments.allMarkedRead');
 		expect(slides).toEqual(before);
 	});
@@ -324,7 +345,7 @@ describe('settings', () => {
 		controller.sync();
 		await settle();
 		await vi.advanceTimersByTimeAsync(1000);
-		expect(provider.known.size).toBe(2);
+		expect(provider.known.size).toBe(4);
 		set({ options: { ...view.options, rememberReadComments: false } });
 		await settle();
 		expect(provider.known.size).toBe(0);
@@ -334,7 +355,7 @@ describe('settings', () => {
 		expect(provider.known.size).toBe(0);
 		set({ options: { ...view.options, rememberReadComments: true } });
 		await settle();
-		expect(provider.known.size).toBe(3);
+		expect(provider.known.size).toBe(6);
 	});
 
 	it('goes on for the session when the store fails, and asks again later', async () => {

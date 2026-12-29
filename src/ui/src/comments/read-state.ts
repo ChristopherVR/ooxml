@@ -12,8 +12,8 @@ export interface ReadableComment {
 
 /** A comment older than this is never unread, and a record not seen for this long is dropped. */
 export const COMMENT_READ_DAYS = 180;
-/** The most comments remembered as read; the ones seen longest ago go first. */
-export const COMMENT_READ_LIMIT = 10_000;
+/** The most records kept, two for each comment read; the ones seen longest ago go first. */
+export const COMMENT_READ_LIMIT = 20_000;
 
 const DAY = 86_400_000;
 

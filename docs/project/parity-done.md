@@ -4798,6 +4798,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the shared elements carry the strokes, so an undo writes them again. Tests:
       `delete-ink.test.ts`, `ink-locks.test.ts`.
 
+- [x] **P2** Review: an edited comment is unread again, and what one tab reads the others show as
+      read at once (PowerPoint, all five bindings, which share the code). Beside the key of author
+      and time, a read comment is now recorded with a hash of the words read; one read before that
+      stays read. Editing a comment counts as reading it. The device's store announces what was read
+      to the other tabs of the site (`BroadcastChannel`, no network request; `PRIVACY.md`). Our own
+      rule, since PowerPoint's is not documented. Tests: `comment-read-controller.test.ts`,
+      `comment-read-keys.test.ts`, `read-state-store.test.ts`,
+      `e2e/pptx/comment-read-state.spec.ts`.
+
 - [x] **P2** Review > Mark All as Read and unread comments (PowerPoint, all five bindings): comments
       and replies by other people are marked as new in the pane, on the slide and on its thumbnail
       until they were read. Viewing a slide for one second reads its comments; File > Options >

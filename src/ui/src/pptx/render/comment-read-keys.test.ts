@@ -3,14 +3,18 @@ import { PptxHandler, PresentationBuilder } from 'ooxml-core/pptx';
 import type { PptxComment, PptxSlide } from 'ooxml-core/pptx';
 import { expect, it } from 'vitest';
 
-import { commentReadKey } from '../../comments/read-state-key';
+import { commentReadKey, commentVersionKeys } from '../../comments/read-state-key';
 
 const flatten = (comments: readonly PptxComment[] = []): PptxComment[] =>
 	comments.flatMap((comment) => [comment, ...flatten(comment.replies)]);
 /** Author and key of every comment, in the order the slide lists them. */
 const keys = (slides: readonly PptxSlide[]) =>
 	flatten(slides[0]?.comments)
-		.map((comment) => `${comment.author} ${commentReadKey(comment)}`)
+		.map((comment) => {
+			const key = commentReadKey(comment)!;
+			// The words are remembered too, so a file must hand them back as it got them.
+			return `${comment.author} ${key} ${commentVersionKeys(key, comment.text).version}`;
+		})
 		.sort();
 
 async function reopen(bytes: Uint8Array) {

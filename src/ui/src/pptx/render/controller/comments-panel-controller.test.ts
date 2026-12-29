@@ -147,9 +147,8 @@ describe('comments panel controller', () => {
 	it('reports each comment and reply written here before it is committed', () => {
 		const wrote = vi.fn<(comment: PptxComment) => void>();
 		const { controller, commit } = setup({ wrote });
-		wrote.mockImplementation(() =>
-			expect(commit).toHaveBeenCalledTimes(wrote.mock.calls.length - 1),
-		);
+		const commitsBefore: number[] = [];
+		wrote.mockImplementation(() => commitsBefore.push(commit.mock.calls.length));
 		controller.setDraft('s1', 'Mine');
 		const id = controller.add(0);
 		controller.startReply('c1');
@@ -159,6 +158,9 @@ describe('comments panel controller', () => {
 		controller.startEdit('s1', 'c1');
 		controller.setEditDraft('c1', 'Edited');
 		controller.saveEdit(0, 'c1');
-		expect(wrote.mock.calls.map(([comment]) => comment.id)).toStrictEqual([id, reply]);
+		expect(wrote.mock.calls.map(([comment]) => comment.id)).toStrictEqual([id, reply, 'c1']);
+		expect(wrote.mock.lastCall?.[0].text).toBe('Edited');
+		// The third commit is that of Resolve, which writes no comment.
+		expect(commitsBefore).toStrictEqual([0, 1, 3]);
 	});
 });

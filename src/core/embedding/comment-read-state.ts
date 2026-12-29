@@ -3,9 +3,11 @@
  * editors keep it on the device; a host with accounts can keep it on its own server instead, so it
  * follows the person between devices. The editors make no network request for it themselves.
  *
- * A comment is known by a key: a short hash of its author's name and of when it was written. The
- * same comment has the same key in every copy of a file, under any file name and for every person.
- * A key holds no text, but it is not a secret: whoever knows the author and the time can work it out.
+ * A comment is known by keys: short hashes of its author's name and of when it was written, and of
+ * those with the words that were read, so that an edited comment is unread again. The same comment
+ * has the same keys in every copy of a file, under any file name and for every person. A key holds
+ * no text, but it is not a secret: whoever knows the author and the time (and, for the words, can
+ * guess them) can work it out. Treat the keys as opaque.
  */
 export interface CommentReadStateProvider {
 	/** The ones of `keys` this person has read. Called when a document opens and as comments arrive. */

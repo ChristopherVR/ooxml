@@ -148,6 +148,11 @@ test('a comment is new for the other person in a session, not for its author', a
 		const open = indexedDB.open.bind(indexedDB);
 		indexedDB.open = (name, version) =>
 			open(name === 'ooxml-comment-read' ? `${name}-bob` : name, version);
+		window.BroadcastChannel = class extends BroadcastChannel {
+			constructor(name: string) {
+				super(name === 'ooxml-comment-read:read' ? `${name}-bob` : name);
+			}
+		};
 	});
 	const room = `unread-${info.project.name}-${Date.now()}`;
 	const join = async (page: Page, params: Record<string, string>) => {
@@ -180,4 +185,18 @@ test('a comment is new for the other person in a session, not for its author', a
 	} finally {
 		await context.close();
 	}
+});
+
+test('what one tab has read, another of the same person shows as read at once', async ({
+	context,
+	page,
+}, info) => {
+	const deck = await writeCommentReadDeck(info.outputPath('comments.pptx'));
+	await openDeck(page, deck);
+	const second = await context.newPage();
+	await openDeck(second, deck);
+
+	await markAll(second).click();
+	await expect(markAll(page)).toBeDisabled();
+	await expect(unreadSlides(page)).toHaveCount(0);
 });

@@ -261,7 +261,12 @@ export function createCommentsPanelController(
 			if (!slide || text.length === 0) {
 				return false;
 			}
-			const next = apply(slideIndex, (comments) => editCommentInList(comments, commentId, text));
+			const next = apply(
+				slideIndex,
+				(comments) => editCommentInList(comments, commentId, text),
+				// Whoever edits a comment has read what it says now.
+				(comments) => findCommentInThread(comments, commentId),
+			);
 			if (!next) {
 				return false;
 			}

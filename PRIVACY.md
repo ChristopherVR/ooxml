@@ -981,12 +981,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   user adds under File > Options > Custom fonts, and the files a host passes in `fonts` in any
   product, are kept for the session only, in the page's font set.
 - **PowerPoint read comments:** which comments of other people were already read, so that only new
-  ones are marked as unread. For each comment IndexedDB keeps a short code and the day it was last
-  seen (`ooxml-comment-read`, store `read`; in the suite one database per profile,
-  `ooxml-suite-comment-read-<profile id>`). The code is a hash of the author's name and of when the
-  comment was written. No name, comment text, file name or document is kept, but the code is not
-  anonymous: someone who knows an author and an exact time can work it out. At most 10,000 comments
-  are kept, and one not seen for 180 days is dropped. It is on by default. File > Options >
+  ones are marked as unread. For each comment IndexedDB keeps two short codes and the day each was
+  last seen (`ooxml-comment-read`, store `read`; in the suite one database per profile,
+  `ooxml-suite-comment-read-<profile id>`). The codes are hashes of the author's name and of when the
+  comment was written, one of them with the words that were read, so that an edited comment is marked
+  again. No name, comment text, file name or document is kept, but a code is not anonymous: someone
+  who knows an author and an exact time, and can guess the words, can work it out. At most 20,000
+  codes are kept, and one not seen for 180 days is dropped. Other tabs of the same site are told
+  which codes were added (`BroadcastChannel`; no network request). It is on by default. File > Options >
   Advanced > Comments has a switch that turns remembering off and deletes what was kept, and File >
   Account > Storage & Privacy clears it with the other local data. If the browser blocks IndexedDB,
   it lasts until the page closes. Nothing is written into the presentation, shared with others in a
