@@ -24,3 +24,22 @@ The group keeps its original size. From left to right in each row the examples s
 green panel against the PNG. Using the saved group size put 24 of the 30 panels more
 than 3 pixels away, up to 65.4 pixels. Measuring the drawing puts all 30 within 2.4 pixels.
 The test also checks the centre of the group's own label and toggles the hidden layer.
+
+## Labels at the edge of a group
+
+![Eighteen groups with the last panel replaced by a label](scene-label-centre-native.png)
+
+The same script with `-Labels` turns each group through 180 degrees around the Z axis.
+Each pixel added to the outer edge of a label moves the red and green panels by one pixel.
+The six rows show
+
+1. A horizontal flip on the label's shape, the group or both. Two flips cancel.
+2. A vertical flip on the shape or group, then a horizontal flip on an outer group with no turn.
+3. A left, right or first-line indent of 0.3 inches.
+4. Left and right alignment in a right-to-left paragraph, then distributed alignment.
+5. Spaces alone, trailing spaces and the flipped group's own label.
+6. Leading spaces in a flipped group, trailing spaces in a right-to-left paragraph and a
+   single distributed letter, which Visio centres.
+
+Before accounting for text placement, 34 of the 36 panel bounds missed the PNG by more
+than 3 pixels, up to 117.5 pixels for spaces alone. All 36 now agree within 2.6 pixels.

@@ -308,7 +308,7 @@ function drawShape(
 	// A flip in a flipped group cancels out.
 	const flip = { x: parentFlip.x !== !!shape.flipX, y: parentFlip.y !== !!shape.flipY };
 	// Only the outer turned group sets a camera. Its drawing, members and glow use it together.
-	const centre = scene ? undefined : visioSolids()?.sceneCentre(shape, world);
+	const centre = scene ? undefined : visioSolids()?.sceneCentre(shape, world, flip);
 	const inner = childScene(shape, world, scene, centre);
 	const own = () => {
 		if (shown) drawOwn(shape, group, context, world, scene, flip, centre);

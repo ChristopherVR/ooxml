@@ -7,7 +7,7 @@ import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
 
 /** Where the baseline of a line is: three quarters of the line's height below its top. */
-const BASELINE = 0.75;
+export const BASELINE = 0.75;
 
 /**
  * One line of a laid-out text block, in inches. `start` and `end` are the edges it lies between,
@@ -110,6 +110,21 @@ const paragraphsOf = (text: VisioText): readonly VisioParagraph[] =>
 				},
 			];
 
+/** Paragraph edges from the side where the line starts. Only the indents mirror in RTL. */
+export function paragraphFrame(text: VisioText, paragraph = paragraphsOf(text)[0]!) {
+	const rtl = paragraph.direction === 'rtl';
+	const { left, right } = text.margins;
+	const [margin, endMargin] = rtl ? [right, left] : [left, right];
+	// Neither edge leaves the box, and a box narrower than its margins has no room, not less.
+	const end = Math.max(
+		margin,
+		Math.min(text.width, text.width - endMargin - paragraph.indentRight),
+	);
+	const rest = Math.max(0, margin + paragraph.indentLeft);
+	const first = Math.max(0, rest + paragraph.indentFirst);
+	return { paragraph, rtl, margin, end, rest, first };
+}
+
 /** The runs of a text, or its default format where it has none. */
 const runsOf = (text: VisioText): readonly VisioTextRun[] =>
 	text.runs.length
@@ -189,16 +204,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 	for (const [position, paragraph] of paragraphsOf(text).entries()) {
 		if (position > 0) y += after + paragraph.spaceBefore;
 		after = paragraph.spaceAfter;
-		// Right-to-left paragraphs mirror their indents, but the margins stay where they are.
-		const rtl = paragraph.direction === 'rtl';
-		const { left, right } = text.margins;
-		const [margin, endMargin] = rtl ? [right, left] : [left, right];
-		// Neither edge leaves the box, and a box narrower than its margins has no room, not less.
-		const end = Math.max(
-			margin,
-			Math.min(text.width, text.width - endMargin - paragraph.indentRight),
-		);
-		const rest = Math.max(0, margin + paragraph.indentLeft);
+		const { rtl, margin, end, rest, first: indent } = paragraphFrame(text, paragraph);
 		const first = runs.at(paragraph.start);
 		const bullet =
 			paragraph.bullet &&
@@ -210,9 +216,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 					paragraph.bullet,
 			);
 		const gap = bullet ? bulletGap(paragraph, hooks.measure(bullet.text, bullet), spacing) : 0;
-		const starts = [Math.max(0, rest + paragraph.indentFirst) + gap, rest].map((at) =>
-			Math.min(at, end),
-		);
+		const starts = [indent + gap, rest].map((at) => Math.min(at, end));
 		// The left indent is a tab stop too: that is how a hanging indent works.
 		const tabs = [
 			...(paragraph.tabs ?? []),

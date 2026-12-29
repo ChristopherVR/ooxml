@@ -2388,7 +2388,7 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** 3-D shapes in Visio: what still differs from Visio 16 (`solids-native.md` has what is drawn and how it was
       measured). Solids that pass through each other or share a face: a turned group's members are ordered whole, not
       face by face, and one of more than 400 members keeps its drawing order. Visio hides the side of a solid behind a flat
-      card it stands on. A group's turn uses the saved text box for wrapped, vertical or mixed-format labels
+      card it stands on. A group's turn uses the saved text box for wrapped, bulleted, vertical or mixed-format labels
       and for fonts without measured advances, so a label at the edge can shift the group. A line without a
       fill that can be seen through is half as wide in Visio; the dashes of a beveled outline around a fill start elsewhere
       and take no light of their own; the edges of a wire frame without a contour size have the fill's color here; and an

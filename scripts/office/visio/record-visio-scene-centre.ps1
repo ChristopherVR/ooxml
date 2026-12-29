@@ -1,11 +1,12 @@
 # Compare the centres of 3-D groups. All drawings are original. Only the PNG export is measured.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+param([Parameter(Mandatory = $true)][string]$OutputDirectory, [switch]$Labels)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'visio-native-pixels.ps1')
 $directory = [IO.Path]::GetFullPath($OutputDirectory)
 $null = New-Item -ItemType Directory -Force -Path $directory
 $base = Join-Path $directory 'scene-centre-native'
+if ($Labels) { $base = Join-Path $directory 'scene-label-centre-native' }
 
 function Set-Cells($Shape, [hashtable]$Cells) {
 	foreach ($key in $Cells.Keys) { $Shape.CellsU($key).FormulaForceU = [string]$Cells[$key] }
@@ -26,12 +27,13 @@ try {
 	$document.Creator = ''
 	$document.Company = ''
 	$page = $document.Pages.Item(1)
-	Set-Cells $page.PageSheet @{ PageWidth = '12 in'; PageHeight = '11.25 in' }
+	$height = if ($Labels) { 13.5 } else { 11.25 }
+	Set-Cells $page.PageSheet @{ PageWidth = '12 in'; PageHeight = "$height in" }
 	$page.Layers.Add('Hidden') | Out-Null
 	$page.Layers.Item(1).CellsC(4).FormulaU = '0'
 	$page.Layers.Item(1).CellsC(5).FormulaU = '0'
 	# This keeps the exported area the size of the page.
-	Set-Cells ($page.DrawRectangle(0, 0, 12, 11.25)) @{ FillForegnd = 1; LinePattern = 0 }
+	Set-Cells ($page.DrawRectangle(0, 0, 12, $height)) @{ FillForegnd = 1; LinePattern = 0 }
 	$cases = @(
 		'Three', 'Hidden', 'Empty',
 		'Nested', 'Parallel', 'Moved',
@@ -39,10 +41,20 @@ try {
 		'Label', 'Group label', 'Vertical',
 		'Outline', 'Perspective label', 'Flipped'
 	)
+	if ($Labels) {
+		$cases = @(
+			'Child X', 'Group X', 'Both X',
+			'Child Y', 'Group Y', 'Outer X',
+			'Indent left', 'Indent right', 'Indent first',
+			'RTL left', 'RTL right', 'Distributed',
+			'Blank', 'Trailing', 'Own X',
+			'Leading X', 'RTL trailing', 'Distributed letter'
+		)
+	}
 	for ($i = 0; $i -lt $cases.Length; $i++) {
 		$case = $cases[$i]
 		$x = 0.3 + 4 * ($i % 3)
-		$y = 9.65 - 2.25 * [math]::Floor($i / 3)
+		$y = $height - 1.6 - 2.25 * [math]::Floor($i / 3)
 		$a = New-Panel $page $x $y 'RGB(220,65,30)' "Red $case"
 		$b = New-Panel $page ($x + 1.05) $y 'RGB(15,130,105)' "Green $case"
 		$c = New-Panel $page ($x + 2.55) $y 'RGB(30,80,240)' "Blue $case"
@@ -62,6 +74,47 @@ try {
 		$group = $panels.Group()
 		$group.NameU = $case
 		# Change the members after grouping, leaving the saved group size unchanged.
+		if ($Labels) {
+			$c.Text = 'ONE'
+			Set-Cells $c @{ FillPattern = 0; 'Para.HorzAlign' = 0 }
+			Set-Cells $group @{ RotationZAngle = '180 deg' }
+			switch ($case) {
+				{ $_ -in @('Child X', 'Both X') } { Set-Cells $c @{ FlipX = 1 } }
+				{ $_ -in @('Group X', 'Both X', 'Own X', 'Leading X') } { Set-Cells $group @{ FlipX = 1 } }
+				'Child Y' { Set-Cells $c @{ PinY = '0.85 in'; VerticalAlign = 0; FlipY = 1 } }
+				'Group Y' {
+					Set-Cells $c @{ PinY = '0.05 in'; VerticalAlign = 2 }
+					Set-Cells $group @{ FlipY = 1 }
+				}
+				'Outer X' {
+					$empty = New-Panel $page $x $y 1 'Empty'
+					Set-Cells $empty @{ FillPattern = 0 }
+					$outer = $page.CreateSelection(0)
+					$outer.Select($group, 2)
+					$outer.Select($empty, 2)
+					$hostGroup = $outer.Group()
+					$group.NameU = 'Inner'
+					$hostGroup.NameU = $case
+					Set-Cells $hostGroup @{ FlipX = 1 }
+				}
+				'Indent left' { Set-Cells $c @{ 'Para.IndLeft' = '0.3 in' } }
+				'Indent right' { Set-Cells $c @{ 'Para.IndRight' = '0.3 in'; 'Para.HorzAlign' = 2 } }
+				'Indent first' { Set-Cells $c @{ 'Para.IndFirst' = '0.3 in' } }
+				{ $_ -in @('RTL left', 'RTL trailing') } { Set-Cells $c @{ 'Para.Flags' = 1 } }
+				'RTL right' { Set-Cells $c @{ 'Para.Flags' = 1; 'Para.HorzAlign' = 2 } }
+				{ $_ -in @('Distributed', 'Distributed letter') } { Set-Cells $c @{ 'Para.HorzAlign' = 4 } }
+				'Blank' { $c.Text = '   ' }
+				{ $_ -in @('Trailing', 'RTL trailing') } { $c.Text = 'ONE   ' }
+				'Leading X' { $c.Text = '   ONE' }
+				'Distributed letter' { $c.Text = 'A' }
+				'Own X' {
+					$c.Text = ''
+					$group.Text = 'ONE'
+					Set-Cells $group @{ 'Para.HorzAlign' = 0; TxtWidth = '0.85 in'; TxtPinX = '2.975 in' }
+				}
+			}
+			continue
+		}
 		$turn = @{ RotationXAngle = '60 deg'; Perspective = '65 deg' }
 		switch ($case) {
 			'Hidden' { Set-Cells $c @{ 'Geometry1.NoShow' = 1 } }

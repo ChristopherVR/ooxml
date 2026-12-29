@@ -6822,8 +6822,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P2** Visio groups turned in 3-D use the centre of the drawing, including a group's own label and
       nested members. An empty member or hidden geometry no longer shifts the whole group. A transparent
-      fill or a member hidden by its layer still counts. The 30 panel bounds in `scene-centre-native.test.ts`
-      agree within 2.4 pixels with Visio 16's 144 dpi PNG, previously up to 65.4 pixels apart
+      fill or a member hidden by its layer still counts. A label follows the flips of enclosing groups,
+      paragraph indents and alignment. Spaces alone add no ink. The 66 panel bounds in
+      `scene-centre-native.test.ts` agree within 2.6 pixels with Visio 16's 144 dpi PNG exports
       (`src/core/visio/__fixtures__/scene-centre-native.md`, `record-visio-scene-centre.ps1`).
 
 - [x] **P2** Custom patterns of Visio with pictures, round gradients and arrowheads, and on shapes in 3-D. The picture of a
