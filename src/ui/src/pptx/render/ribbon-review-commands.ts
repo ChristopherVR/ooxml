@@ -104,6 +104,8 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 	const showChanges: Partial<RibbonCommandView> = state.slideChanges
 		? { title: label('pptx.review.showChangesTitle', 'List the slides that others changed') }
 		: {
+				// Shown only in a shared session: another wide button collapses the tab's groups.
+				hidden: true,
 				disabled: true,
 				title: label(
 					'pptx.review.showChangesOffHint',
