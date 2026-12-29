@@ -1302,6 +1302,7 @@ Arrange-Steuerelement-IDs.
 | `review.comments.showComments`                    | Kommentare anzeigen                                                                             |
 | `review.compare.compare`                          | Vergleichen                                                                                     |
 | `review.compare.markAllRead`                      | Alle als gelesen markieren                                                                      |
+| `review.compare.showChanges`                      | Änderungen anzeigen                                                                             |
 | `review.protect.readOnly`                         | Schreibgeschützt                                                                                |
 | `review.protect.restrictPermission`               | Berechtigung einschränken                                                                       |
 | `review.ink.hideInk`                              | Freihand ausblenden                                                                             |

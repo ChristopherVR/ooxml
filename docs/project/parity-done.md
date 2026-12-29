@@ -4859,6 +4859,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the shared elements carry the strokes, so an undo writes them again. Tests:
       `delete-ink.test.ts`, `ink-locks.test.ts`.
 
+- [x] **P2** Review: unread slide changes and Show Changes (PowerPoint, all five bindings). In a
+      shared session a slide others changed since you saw it has a mark on its thumbnail, Review >
+      Show Changes lists those slides with what changed (objects, notes, settings or a new slide) and
+      who, showing a slide for a second or Mark All as Read clears them, and a change made while you
+      were away is marked when you rejoin. What was seen stays on the device as hashes
+      (`PRIVACY.md`, `slideChanges`), and the only addition to the room is the optional
+      `pptx:changes` map (`docs/shared/collab.md`). Follows PowerPoint's public description of its
+      thumbnail marks; what it does not yet do is in the parity checklist. Tests:
+      `collaboration-slide-changes.test.ts`, `slide-changes-controller.test.ts`, one per binding,
+      `e2e/pptx/slide-changes.spec.ts` (all five bindings).
+
 - [x] **P2** Review: an edited comment is unread again, and what one tab reads the others show as
       read at once (PowerPoint, all five bindings, which share the code). Beside the key of author
       and time, a read comment is now recorded with a hash of the words read; one read before that

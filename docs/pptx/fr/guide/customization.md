@@ -1268,6 +1268,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `review.comments.showComments`                    | Afficher les commentaires                                                                  |
 | `review.compare.compare`                          | Comparer                                                                                   |
 | `review.compare.markAllRead`                      | Tout marquer comme lu                                                                      |
+| `review.compare.showChanges`                      | Afficher les modifications                                                                 |
 | `review.protect.readOnly`                         | Lecture seule                                                                              |
 | `review.protect.restrictPermission`               | Restreindre les autorisations                                                              |
 | `review.ink.hideInk`                              | Masquer l'encre                                                                            |

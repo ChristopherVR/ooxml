@@ -1064,6 +1064,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `review.comments.showComments`                    | Mostrar comentarios                                                               |
 | `review.compare.compare`                          | Comparar                                                                          |
 | `review.compare.markAllRead`                      | Marcar todo como leído                                                            |
+| `review.compare.showChanges`                      | Mostrar cambios                                                                   |
 | `review.protect.readOnly`                         | Solo lectura                                                                      |
 | `review.protect.restrictPermission`               | Restringir permisos                                                               |
 | `review.ink.hideInk`                              | Ocultar entrada de lápiz                                                          |

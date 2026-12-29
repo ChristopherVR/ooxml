@@ -1066,6 +1066,7 @@ const portal: ViewerCustomization = {
 | `review.comments.showComments`                    | Show Comments                                                                 |
 | `review.compare.compare`                          | Compare                                                                       |
 | `review.compare.markAllRead`                      | Mark all read                                                                 |
+| `review.compare.showChanges`                      | Show Changes                                                                  |
 | `review.protect.readOnly`                         | Read-only                                                                     |
 | `review.protect.restrictPermission`               | Restrict Permission                                                           |
 | `review.ink.hideInk`                              | Hide Ink                                                                      |

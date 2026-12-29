@@ -861,6 +861,12 @@ customization = {
 };
 ```
 
+In a shared session the slides others changed since you saw them have a mark on their thumbnail,
+Review > Show Changes lists them, and Mark All as Read clears those too. `slideChanges` takes the same
+`enabled` and `provider` as `comments.readState`; `enabled: false` also stops your name from being
+written into the room beside the slides you change. Deleted and moved slides are not listed, and
+changed objects are not outlined on the slide.
+
 A person's own comments are never new. They are recognised by the name you pass (`authorName`, the
 collaboration `userName`) or the one set in Options, so pass one where people have accounts.
 
@@ -1485,6 +1491,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `review.comments.showComments`                    | Show Comments                                                                 |
 | `review.compare.compare`                          | Compare                                                                       |
 | `review.compare.markAllRead`                      | Mark all read                                                                 |
+| `review.compare.showChanges`                      | Show Changes                                                                  |
 | `review.protect.readOnly`                         | Read-only                                                                     |
 | `review.protect.restrictPermission`               | Restrict Permission                                                           |
 | `review.ink.hideInk`                              | Hide Ink                                                                      |
@@ -1729,85 +1736,85 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 
 ### Settings (`options.hiddenSettings`, `options.locked`, `options.defaults`)
 
-| Id                                           | Type    | Built-in default | Label                                                            |
-| -------------------------------------------- | ------- | ---------------- | ---------------------------------------------------------------- |
-| `general.displayOptimization`                | string  | `'appearance'`   | When using multiple displays                                     |
-| `general.showMiniToolbar`                    | boolean | `true`           | Show Mini Toolbar on selection                                   |
-| `general.enableLivePreview`                  | boolean | `true`           | Enable Live Preview                                              |
-| `general.collapseRibbonAutomatically`        | boolean | `false`          | Collapse the ribbon automatically                                |
-| `general.collapseSearchByDefault`            | boolean | `false`          | Collapse the search box by default                               |
-| `general.screenTipStyle`                     | string  | `'descriptions'` | ScreenTip style                                                  |
-| `general.userName`                           | string  | `''`             | User name                                                        |
-| `general.userInitials`                       | string  | `''`             | Initials                                                         |
-| `general.showStartScreen`                    | boolean | `true`           | Show the Start screen when this application starts               |
-| `general.enableCustomFontUpload`             | boolean | `false`          | Let me add font files to this session                            |
-| `proofing.autoCorrectTwoInitialCapitals`     | boolean | `true`           | Correct TWo INitial CApitals                                     |
-| `proofing.autoCorrectCapitalizeFirstLetter`  | boolean | `true`           | Capitalize first letter of sentences                             |
-| `proofing.autoCorrectCapitalizeDayNames`     | boolean | `true`           | Capitalize names of days                                         |
-| `proofing.autoCorrectSmartQuotes`            | boolean | `true`           | Replace straight quotes with smart quotes                        |
-| `proofing.autoCorrectHyphensToDash`          | boolean | `true`           | Replace hyphens (--) with dash                                   |
-| `proofing.autoCorrectFractions`              | boolean | `true`           | Replace fractions (1/2) with fraction characters (½)             |
-| `proofing.autoCorrectOrdinals`               | boolean | `true`           | Replace ordinals (1st) with superscript                          |
-| `proofing.ignoreUppercase`                   | boolean | `true`           | Ignore words in UPPERCASE                                        |
-| `proofing.ignoreWordsWithNumbers`            | boolean | `true`           | Ignore words that contain numbers                                |
-| `proofing.ignoreInternetAddresses`           | boolean | `true`           | Ignore Internet and file addresses                               |
-| `proofing.flagRepeatedWords`                 | boolean | `true`           | Flag repeated words                                              |
-| `proofing.checkSpellingAsYouType`            | boolean | `false`          | Check spelling as you type                                       |
-| `proofing.hideSpellingErrors`                | boolean | `false`          | Hide spelling errors                                             |
-| `save.autoSave`                              | boolean | `true`           | Save changes automatically (AutoSave)                            |
-| `save.autoRecoverIntervalMinutes`            | number  | `2`              | Save AutoRecover information every                               |
-| `save.keepLastAutoRecoveredVersion`          | boolean | `true`           | Keep the last AutoRecovered version if I close without saving    |
-| `save.defaultExportFormat`                   | string  | `'pptx'`         | Save files in this format                                        |
-| `save.cacheRetentionDays`                    | number  | `14`             | Days to keep files in the local document cache                   |
-| `save.clearCacheOnClose`                     | boolean | `false`          | Delete files from the local document cache when they are closed  |
-| `accessibility.subtitleLanguage`             | string  | `'auto'`         | (not shown in the dialog)                                        |
-| `accessibility.showAccessibilityStatus`      | boolean | `true`           | Show accessibility status in the status bar                      |
-| `accessibility.feedbackWithSound`            | boolean | `false`          | Provide feedback with sound                                      |
-| `accessibility.soundScheme`                  | string  | `'modern'`       | Sound Scheme                                                     |
-| `accessibility.showShortcutKeysInScreenTips` | boolean | `true`           | Show shortcut keys in ScreenTips                                 |
-| `accessibility.reducedMotion`                | boolean | `false`          | Reduced motion                                                   |
-| `advanced.autoSelectEntireWord`              | boolean | `true`           | When selecting, automatically select entire word                 |
-| `advanced.allowTextDragAndDrop`              | boolean | `true`           | Allow text to be dragged and dropped                             |
-| `advanced.maximumUndoSteps`                  | number  | `100`            | Maximum number of undos                                          |
-| `advanced.useSmartCutAndPaste`               | boolean | `true`           | Use smart cut and paste                                          |
-| `advanced.showPasteOptionsButton`            | boolean | `true`           | Show Paste Options button when content is pasted                 |
-| `advanced.imageDefaultResolution`            | string  | `'highFidelity'` | Default resolution                                               |
-| `advanced.doNotCompressImages`               | boolean | `false`          | Do not compress images in file                                   |
-| `advanced.chartPropertiesFollowDataPoint`    | boolean | `true`           | Properties follow chart data point                               |
-| `advanced.recentPresentationsCount`          | number  | `50`             | Show this number of Recent Presentations                         |
-| `advanced.showVerticalRuler`                 | boolean | `false`          | Show rulers                                                      |
-| `advanced.showGrid`                          | boolean | `false`          | Show grid                                                        |
-| `advanced.snapToGrid`                        | boolean | `false`          | Snap to grid                                                     |
-| `advanced.disableHardwareAcceleration`       | boolean | `false`          | Disable hardware graphics acceleration                           |
-| `advanced.disable3DRendering`                | boolean | `false`          | Disable 3D rendering (for performance)                           |
-| `advanced.pixelateMosaicAnimation`           | boolean | `false`          | Show a mosaic effect for Pixelate transitions                    |
-| `advanced.openDocumentsView`                 | string  | `'savedView'`    | Open all documents using this view                               |
-| `advanced.slideShowShowMenuOnRightClick`     | boolean | `true`           | Show menu on right mouse click                                   |
-| `advanced.slideShowShowPopupToolbar`         | boolean | `true`           | Show popup toolbar                                               |
-| `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`           | Prompt to keep ink annotations when exiting                      |
-| `advanced.slideShowEndWithBlackSlide`        | boolean | `true`           | End with black slide                                             |
-| `advanced.slideShowKeepUpdated`              | boolean | `true`           | Keep Slides Updated                                              |
-| `advanced.printInBackground`                 | boolean | `true`           | Print in background                                              |
-| `advanced.printHighQuality`                  | boolean | `false`          | High quality                                                     |
-| `advanced.printUseMostRecentSettings`        | boolean | `true`           | Use the most recently used print settings                        |
-| `advanced.printWhat`                         | string  | `'slides'`       | Print what                                                       |
-| `advanced.printColorMode`                    | string  | `'color'`        | Color/grayscale                                                  |
-| `advanced.printHiddenSlides`                 | boolean | `false`          | Print hidden slides                                              |
-| `advanced.printScaleToFit`                   | boolean | `false`          | Scale to fit paper                                               |
-| `advanced.printFrameSlides`                  | boolean | `false`          | Frame slides                                                     |
-| `advanced.pdfIncludeHiddenSlides`            | boolean | `false`          | Include hidden slides                                            |
-| `advanced.pdfSlidesAsPictures`               | boolean | `false`          | Save slides as pictures                                          |
-| `advanced.showUnreadComments`                | boolean | `true`           | Show which comments are unread                                   |
-| `advanced.commentReadTrigger`                | string  | `'slide'`        | Mark a comment as read                                           |
-| `advanced.rememberReadComments`              | boolean | `true`           | Remember on this device which comments I have read               |
-| `ribbon.tabLayout`                           | string  | `''`             | (not shown in the dialog)                                        |
-| `quickAccess.visible`                        | boolean | `true`           | Show Quick Access Toolbar                                        |
-| `quickAccess.position`                       | string  | `'above'`        | Toolbar Position                                                 |
-| `quickAccess.showCommandLabels`              | boolean | `false`          | Always show command labels                                       |
-| `trust.openInProtectedView`                  | boolean | `false`          | Open presentations in Protected View                             |
-| `trust.allowExternalContent`                 | boolean | `false`          | Allow external content (remote images and media)                 |
-| `trust.allowFontDownloads`                   | boolean | `true`           | Download fonts that are not installed or embedded (Google Fonts) |
-| `trust.confirmExternalHyperlinks`            | boolean | `true`           | Confirm before opening external hyperlinks                       |
+| Id                                           | Type    | Built-in default | Label                                                                |
+| -------------------------------------------- | ------- | ---------------- | -------------------------------------------------------------------- |
+| `general.displayOptimization`                | string  | `'appearance'`   | When using multiple displays                                         |
+| `general.showMiniToolbar`                    | boolean | `true`           | Show Mini Toolbar on selection                                       |
+| `general.enableLivePreview`                  | boolean | `true`           | Enable Live Preview                                                  |
+| `general.collapseRibbonAutomatically`        | boolean | `false`          | Collapse the ribbon automatically                                    |
+| `general.collapseSearchByDefault`            | boolean | `false`          | Collapse the search box by default                                   |
+| `general.screenTipStyle`                     | string  | `'descriptions'` | ScreenTip style                                                      |
+| `general.userName`                           | string  | `''`             | User name                                                            |
+| `general.userInitials`                       | string  | `''`             | Initials                                                             |
+| `general.showStartScreen`                    | boolean | `true`           | Show the Start screen when this application starts                   |
+| `general.enableCustomFontUpload`             | boolean | `false`          | Let me add font files to this session                                |
+| `proofing.autoCorrectTwoInitialCapitals`     | boolean | `true`           | Correct TWo INitial CApitals                                         |
+| `proofing.autoCorrectCapitalizeFirstLetter`  | boolean | `true`           | Capitalize first letter of sentences                                 |
+| `proofing.autoCorrectCapitalizeDayNames`     | boolean | `true`           | Capitalize names of days                                             |
+| `proofing.autoCorrectSmartQuotes`            | boolean | `true`           | Replace straight quotes with smart quotes                            |
+| `proofing.autoCorrectHyphensToDash`          | boolean | `true`           | Replace hyphens (--) with dash                                       |
+| `proofing.autoCorrectFractions`              | boolean | `true`           | Replace fractions (1/2) with fraction characters (½)                 |
+| `proofing.autoCorrectOrdinals`               | boolean | `true`           | Replace ordinals (1st) with superscript                              |
+| `proofing.ignoreUppercase`                   | boolean | `true`           | Ignore words in UPPERCASE                                            |
+| `proofing.ignoreWordsWithNumbers`            | boolean | `true`           | Ignore words that contain numbers                                    |
+| `proofing.ignoreInternetAddresses`           | boolean | `true`           | Ignore Internet and file addresses                                   |
+| `proofing.flagRepeatedWords`                 | boolean | `true`           | Flag repeated words                                                  |
+| `proofing.checkSpellingAsYouType`            | boolean | `false`          | Check spelling as you type                                           |
+| `proofing.hideSpellingErrors`                | boolean | `false`          | Hide spelling errors                                                 |
+| `save.autoSave`                              | boolean | `true`           | Save changes automatically (AutoSave)                                |
+| `save.autoRecoverIntervalMinutes`            | number  | `2`              | Save AutoRecover information every                                   |
+| `save.keepLastAutoRecoveredVersion`          | boolean | `true`           | Keep the last AutoRecovered version if I close without saving        |
+| `save.defaultExportFormat`                   | string  | `'pptx'`         | Save files in this format                                            |
+| `save.cacheRetentionDays`                    | number  | `14`             | Days to keep files in the local document cache                       |
+| `save.clearCacheOnClose`                     | boolean | `false`          | Delete files from the local document cache when they are closed      |
+| `accessibility.subtitleLanguage`             | string  | `'auto'`         | (not shown in the dialog)                                            |
+| `accessibility.showAccessibilityStatus`      | boolean | `true`           | Show accessibility status in the status bar                          |
+| `accessibility.feedbackWithSound`            | boolean | `false`          | Provide feedback with sound                                          |
+| `accessibility.soundScheme`                  | string  | `'modern'`       | Sound Scheme                                                         |
+| `accessibility.showShortcutKeysInScreenTips` | boolean | `true`           | Show shortcut keys in ScreenTips                                     |
+| `accessibility.reducedMotion`                | boolean | `false`          | Reduced motion                                                       |
+| `advanced.autoSelectEntireWord`              | boolean | `true`           | When selecting, automatically select entire word                     |
+| `advanced.allowTextDragAndDrop`              | boolean | `true`           | Allow text to be dragged and dropped                                 |
+| `advanced.maximumUndoSteps`                  | number  | `100`            | Maximum number of undos                                              |
+| `advanced.useSmartCutAndPaste`               | boolean | `true`           | Use smart cut and paste                                              |
+| `advanced.showPasteOptionsButton`            | boolean | `true`           | Show Paste Options button when content is pasted                     |
+| `advanced.imageDefaultResolution`            | string  | `'highFidelity'` | Default resolution                                                   |
+| `advanced.doNotCompressImages`               | boolean | `false`          | Do not compress images in file                                       |
+| `advanced.chartPropertiesFollowDataPoint`    | boolean | `true`           | Properties follow chart data point                                   |
+| `advanced.recentPresentationsCount`          | number  | `50`             | Show this number of Recent Presentations                             |
+| `advanced.showVerticalRuler`                 | boolean | `false`          | Show rulers                                                          |
+| `advanced.showGrid`                          | boolean | `false`          | Show grid                                                            |
+| `advanced.snapToGrid`                        | boolean | `false`          | Snap to grid                                                         |
+| `advanced.disableHardwareAcceleration`       | boolean | `false`          | Disable hardware graphics acceleration                               |
+| `advanced.disable3DRendering`                | boolean | `false`          | Disable 3D rendering (for performance)                               |
+| `advanced.pixelateMosaicAnimation`           | boolean | `false`          | Show a mosaic effect for Pixelate transitions                        |
+| `advanced.openDocumentsView`                 | string  | `'savedView'`    | Open all documents using this view                                   |
+| `advanced.slideShowShowMenuOnRightClick`     | boolean | `true`           | Show menu on right mouse click                                       |
+| `advanced.slideShowShowPopupToolbar`         | boolean | `true`           | Show popup toolbar                                                   |
+| `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`           | Prompt to keep ink annotations when exiting                          |
+| `advanced.slideShowEndWithBlackSlide`        | boolean | `true`           | End with black slide                                                 |
+| `advanced.slideShowKeepUpdated`              | boolean | `true`           | Keep Slides Updated                                                  |
+| `advanced.printInBackground`                 | boolean | `true`           | Print in background                                                  |
+| `advanced.printHighQuality`                  | boolean | `false`          | High quality                                                         |
+| `advanced.printUseMostRecentSettings`        | boolean | `true`           | Use the most recently used print settings                            |
+| `advanced.printWhat`                         | string  | `'slides'`       | Print what                                                           |
+| `advanced.printColorMode`                    | string  | `'color'`        | Color/grayscale                                                      |
+| `advanced.printHiddenSlides`                 | boolean | `false`          | Print hidden slides                                                  |
+| `advanced.printScaleToFit`                   | boolean | `false`          | Scale to fit paper                                                   |
+| `advanced.printFrameSlides`                  | boolean | `false`          | Frame slides                                                         |
+| `advanced.pdfIncludeHiddenSlides`            | boolean | `false`          | Include hidden slides                                                |
+| `advanced.pdfSlidesAsPictures`               | boolean | `false`          | Save slides as pictures                                              |
+| `advanced.showUnreadComments`                | boolean | `true`           | Show which comments are unread                                       |
+| `advanced.commentReadTrigger`                | string  | `'slide'`        | Mark a comment as read                                               |
+| `advanced.rememberReadComments`              | boolean | `true`           | Remember on this device which comments and slide changes I have seen |
+| `ribbon.tabLayout`                           | string  | `''`             | (not shown in the dialog)                                            |
+| `quickAccess.visible`                        | boolean | `true`           | Show Quick Access Toolbar                                            |
+| `quickAccess.position`                       | string  | `'above'`        | Toolbar Position                                                     |
+| `quickAccess.showCommandLabels`              | boolean | `false`          | Always show command labels                                           |
+| `trust.openInProtectedView`                  | boolean | `false`          | Open presentations in Protected View                                 |
+| `trust.allowExternalContent`                 | boolean | `false`          | Allow external content (remote images and media)                     |
+| `trust.allowFontDownloads`                   | boolean | `true`           | Download fonts that are not installed or embedded (Google Fonts)     |
+| `trust.confirmExternalHyperlinks`            | boolean | `true`           | Confirm before opening external hyperlinks                           |
 
 ### File tab pages (`backstage.hiddenPages`)
 

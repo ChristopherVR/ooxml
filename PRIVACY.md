@@ -995,6 +995,18 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   session or sent anywhere. A host can turn it off (`comments.readState.enabled: false`) or keep it
   itself (`comments.readState.provider`): the provider then receives the codes, and nothing is
   stored on the device.
+- **PowerPoint slides changed by others:** in a shared session only, which slides were already seen,
+  so that slides others changed since are marked. The same store and limits as read comments hold,
+  per slide, a few short codes: hashes of the room's address and name, the slide's id and what the
+  slide held (its objects, notes and settings). No slide content, file name or name of a person is
+  kept, and nothing is sent anywhere; as with comments, someone who knows the room and can guess a
+  slide's content can work a code out. It is on by default. The "remember what I have read" switch of
+  File > Options > Advanced > Comments covers it too, and File > Account > Storage & Privacy clears
+  it. So that Show Changes can say who changed a slide, a participant who may edit also writes the
+  display name they joined with, and a hash of the changed slide, into the shared room (map
+  `pptx:changes`), where everybody in the session can read it; nothing is written into the
+  presentation. A host turns marks, storage and that name off with `slideChanges.enabled: false`,
+  or keeps the codes itself with `slideChanges.provider`.
 - **VBA macros:** nothing. A running macro's state stays in its Worker and ends with it.
 - **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
   position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and

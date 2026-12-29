@@ -2203,10 +2203,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as `a:tcPr` `anchor`
       and `anchorCtr` on the selected table cells, in all five bindings;
       `ribbon-galleries/align-text-gallery.ts`.)
-- [ ] **P2** Review: unread slide changes and Show Changes. PowerPoint highlights the slides others
-      changed and its Mark All as Read clears those too; ours covers comments only. It needs a record
-      of what each slide held when the user last saw it (or which changes of a shared session were
-      made by others), a cue on the thumbnails and a list of the changes, in all five bindings.
+- [ ] **P3** Review: the rest of PowerPoint's view of others' changes (the marks on thumbnails, Show
+      Changes and Mark All as Read are done). PowerPoint outlines the changed objects on the slide
+      with who and when, and says on reopening who changed the presentation; we do neither. Show
+      Changes does not list deleted or moved slides. Slides are marked only in a shared session, not
+      for a file somebody else saved. A person's own changes made on another device are marked, and
+      a room filled anew with the same deck can mark slides that did not change.
 
 ## Visio
 
