@@ -221,6 +221,8 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				selectedIds: state.selectedElementIds,
 				updateSlides: deps.updatePictureSlides,
 				loadImage: (path) => deps.getHandler?.()?.getImageData(path) ?? Promise.resolve(undefined),
+				loadPart: (path) =>
+					deps.getHandler?.()?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined),
 			},
 			chartFormatTarget: chartFormatTargetOf(state),
 		});

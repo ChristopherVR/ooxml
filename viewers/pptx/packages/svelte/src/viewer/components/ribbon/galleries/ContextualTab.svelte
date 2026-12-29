@@ -46,6 +46,8 @@
 		slides: editor.slides,
 		patch: (id, patch) => editor.applyElementPatch(id, patch),
 		loadImage: (path) => editor.getHandler()?.getImageData(path) ?? Promise.resolve(undefined),
+		loadPart: (path) =>
+			editor.getHandler()?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined),
 		updateSlides: (update) => editor.commitSlides(update(editor.slides)),
 		altText:
 			chromeUi && ((section) => chromeUi.formatPane.requestFormatPane(section, { focus: true })),

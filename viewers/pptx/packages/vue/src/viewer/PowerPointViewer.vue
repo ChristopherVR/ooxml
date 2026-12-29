@@ -2613,6 +2613,8 @@ const ribbonProps = computed(() => ({
 		editable: canEditEffective.value,
 		slides: slides.value,
 		loadImage: (path: string) => handler.value?.getImageData(path) ?? Promise.resolve(undefined),
+		loadPart: (path: string) =>
+			handler.value?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined),
 		patch: ops.updateElement,
 		updateSlides: (update: (current: PptxSlide[]) => PptxSlide[]) => {
 			if (commitDeck(update(slides.value))) autosave.isDirty.value = true;

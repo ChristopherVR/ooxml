@@ -367,6 +367,11 @@ export interface PptxImageProperties {
 	imagePath?: string | undefined;
 	/** New raster payload for an existing picture. Save rebinds its blip without overwriting shared media. */
 	imageDataEdited?: boolean | undefined;
+	/**
+	 * The new file of an edited picture when a browser cannot draw it (EMF, WMF, TIFF): save keeps
+	 * these bytes, and `imageData` is only a drawing of them. Cleared with the raster.
+	 */
+	imageSourceData?: string | undefined;
 	/** Editable source of a baked background removal, when available as a supported raster. */
 	originalPicturePath?: string | undefined;
 	originalPictureData?: string | undefined;

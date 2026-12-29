@@ -108,6 +108,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	imageData: 'scalar',
 	imagePath: 'scalar',
 	imageDataEdited: 'scalar',
+	imageSourceData: 'asset',
 	originalPictureData: 'asset',
 	originalPicturePath: 'scalar',
 	svgData: 'scalar',

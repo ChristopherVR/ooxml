@@ -57,6 +57,28 @@ describe('picture commands round-trip', () => {
 		expect(archive.file(/ppt\/media\/[^/]+\.png$/u)).toHaveLength(2);
 	});
 
+	it.each([
+		['image/x-emf', 'emf'],
+		['image/x-wmf', 'wmf'],
+		['image/tiff', 'tiff'],
+	])('keeps the file of a chosen %s picture, not the drawing shown of it', async (type, ext) => {
+		const { editor, slides, picture } = await loadDeck();
+		const source = `data:${type};base64,AQIDBAUG`;
+		Object.assign(picture, replacePicturePatch(REPLACEMENT), { imageSourceData: source });
+		const bytes = await editor.save(slides);
+		const archive = await JSZip.loadAsync(bytes);
+		const [part] = archive.file(new RegExp(`^ppt/media/[^/]+\\.${ext}$`, 'u'));
+		expect(await part?.async('base64')).toBe('AQIDBAUG');
+		const types = await archive.file('[Content_Types].xml')!.async('string');
+		expect(types).toContain(`Extension="${ext}"`);
+		const { slides: reloaded } = await new PptxHandler().load(bytes);
+		expect(pictureAt(reloaded[0]).imagePath).toBe(part?.name);
+		// Another picture in its place drops the file again.
+		Object.assign(picture, replacePicturePatch(REPLACEMENT));
+		const next = await JSZip.loadAsync(await editor.save(slides));
+		expect(next.file(new RegExp(`\\.${ext}$`, 'u'))).toHaveLength(0);
+	});
+
 	it('omits detached compressed media from the saved deck and preserves it for undo', async () => {
 		const { editor, slides, picture } = await loadDeck();
 		const slide = slides[0]!;

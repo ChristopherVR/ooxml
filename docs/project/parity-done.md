@@ -5732,6 +5732,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Confirmed against native PowerPoint 16.0.20625 via `Slides.InsertFromFile` (2026-12-26).
       Evidence: `import-slide-package.test.ts`.
 
+- [x] **P1** Picture Format takes EMF, WMF and TIFF pictures (2026-12-29). Change Picture keeps
+      the chosen file in the package, as PowerPoint 16 does when it inserts one (COM: the saved
+      deck holds the `.tiff`, `.emf` and `.wmf` parts), and shows a drawing of it
+      (`imageSourceData`, `picture-own-format.ts`). Reset Picture & Size uses an EMF's frame, a
+      placeable WMF's box and a TIFF's resolution (`drawingml/picture-natural-size.ts`). Compress
+      and Remove Background work on a TIFF; Remove Background stays off for EMF, WMF and SVG, and
+      Compress for SVG, as `CommandBars.GetEnabledMso` reports for PowerPoint 16. In all five
+      bindings (`e2e/pptx/picture-format-commands.spec.ts`).
+
 - [x] **P2** SmartArt Format's Change Shape, Larger, Smaller, Width and Height work on a diagram
       that has no drawing shapes yet (inserted or converted here): the layout engine lays out the
       shapes a save would write, and the edit is saved with them, in all five bindings

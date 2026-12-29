@@ -15,6 +15,8 @@ export interface PictureRibbonState {
 	altText?: ((section: 'picture' | 'altText') => void) | undefined;
 	selectionPane?: (() => void) | undefined;
 	loadImage?: ((path: string) => Promise<string | undefined>) | undefined;
+	/** The bytes of a package part, for what a drawing of it does not tell (EMF, WMF, TIFF). */
+	loadPart?: ((path: string) => Promise<ArrayBuffer | undefined>) | undefined;
 	/** The active slide scopes multi-object edits even when slides reuse shape IDs. */
 	slideIndex?: number | undefined;
 	slides?: readonly PptxSlide[] | undefined;
@@ -31,9 +33,18 @@ export function canEditPicture(element: PptxImageLikeElement): boolean {
 	return canInteractWithElement(element, 'select') && !('liveFeed' in element && element.liveFeed);
 }
 
-const RASTER_PATH = /\.(?:png|jpe?g|gif|bmp|webp)$/iu;
+const RASTER_PATH = /\.(?:png|jpe?g|gif|bmp|webp|tiff?)$/iu;
+const VECTOR_PATH = /\.(?:emf|wmf)$/iu;
 
-/** @param measureOnly The command needs the picture's size only, so an SVG will do too. */
+/** An EMF or WMF picture: the slide shows a drawing of it, and it has no pixels of its own. */
+export function isVectorPicture(picture: PptxImageLikeElement): boolean {
+	if (picture.svgData || picture.svgPath) return false;
+	if (picture.imageSourceData)
+		return /^data:image\/(?:x-)?(?:emf|wmf)[;,]/iu.test(picture.imageSourceData);
+	return !picture.imageDataEdited && VECTOR_PATH.test(picture.imagePath ?? '');
+}
+
+/** @param measureOnly The command needs the picture's size only, so a vector picture will do too. */
 export function canProcessPictureRaster(
 	picture: PptxImageLikeElement,
 	measureOnly = false,
@@ -44,6 +55,7 @@ export function canProcessPictureRaster(
 			? picture.svgData.startsWith('blob:') || Boolean(pictureSvgDataMime(picture.svgData))
 			: /^(?![a-z][a-z\d+.-]*:|\/\/).*\.svg$/iu.test(picture.svgPath!);
 	}
+	if (isVectorPicture(picture)) return measureOnly;
 	const mime = pictureRasterDataMime(picture.imageData);
 	if (picture.imageDataEdited) return true;
 	if (

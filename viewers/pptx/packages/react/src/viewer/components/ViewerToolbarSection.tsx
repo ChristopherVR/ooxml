@@ -68,6 +68,7 @@ export interface ViewerToolbarSectionProps {
 	onImportSlides?: import('ooxml-ui/pptx').ImportReusedSlides;
 	canEdit: boolean;
 	loadPicture?: (path: string) => Promise<string | undefined>;
+	loadPicturePart?: (path: string) => Promise<ArrayBuffer | undefined>;
 	state: {
 		isDirty: boolean;
 		isSlidesPaneOpen: boolean;
@@ -605,6 +606,7 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 					editable: canEdit,
 					slides: s.slides,
 					loadImage: props.loadPicture,
+					loadPart: props.loadPicturePart,
 					patch: ops.updateElementById,
 					updateSlides: (update) => {
 						ops.updateSlides(update);

@@ -50,6 +50,7 @@ describe('angular inspector authoring parity', () => {
 			imageData: 'data:image/png;base64,new',
 			imageDataEdited: true,
 			imagePath: undefined,
+			imageSourceData: undefined,
 			originalPictureData: undefined,
 			originalPicturePath: undefined,
 			svgData: undefined,

@@ -38,6 +38,7 @@ export interface BuildToolbarPropsInput {
 	state: ViewerState;
 	selectedElement: PptxElement | null;
 	loadPicture?: (path: string) => Promise<string | undefined>;
+	loadPicturePart?: (path: string) => Promise<ArrayBuffer | undefined>;
 	activeSlide: PptxSlide | undefined;
 	/** Index of `activeSlide` in the deck, for per-slide ribbon commands. */
 	activeSlideIndex: number;
@@ -158,6 +159,7 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 			editable: canEdit,
 			slides: s.slides,
 			loadImage: input.loadPicture,
+			loadPart: input.loadPicturePart,
 			patch: ops.updateElementById,
 			updateSlides: (update) => {
 				ops.updateSlides(update);

@@ -3,7 +3,13 @@ import type { PptxElement, PptxImageLikeElement, PptxSlide } from 'ooxml-core/pp
 import { defineCheckbox, type OfficeUiCheckbox } from '../../form/checkbox';
 import { defineSelect, type OfficeUiSelect } from '../../form/select';
 import { canInteractWithElement } from '../render/element-locks';
-import { commitPicture, pictureDialog, pictureField, pictureSource } from './picture-dialog-frame';
+import {
+	commitPicture,
+	pictureDialog,
+	pictureField,
+	pictureOwnBytes,
+	pictureSource,
+} from './picture-dialog-frame';
 import { stillPicture } from './picture-plain-raster';
 import type { PictureDialogContext } from './picture-ribbon';
 import { canEditPicture, canProcessPictureRaster } from './picture-ribbon-state';
@@ -148,7 +154,9 @@ export function compressPictures(context: PictureDialogContext): void {
 						},
 					});
 					if (result.kind !== 'compressed') throw new Error('Picture compression failed');
-					if (!result.deletedCrop && result.image.size >= source.size) continue;
+					// A TIFF is shown as a PNG of it: what it takes in the file is what counts.
+					const size = (await pictureOwnBytes(context, entry))?.byteLength ?? source.size;
+					if (!result.deletedCrop && result.image.size >= size) continue;
 					if (updatedBytes + result.image.size > MAX_BATCH_OUTPUT_BYTES) {
 						skipped++;
 						continue;
@@ -159,7 +167,7 @@ export function compressPictures(context: PictureDialogContext): void {
 						...(result.deletedCrop && clearPictureCrop()),
 					});
 					updatedBytes += result.image.size;
-					saved += source.size - result.image.size;
+					saved += Math.max(0, size - result.image.size);
 				} catch {
 					skipped++;
 				}

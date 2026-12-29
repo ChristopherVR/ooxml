@@ -7,7 +7,7 @@ import { insertDialogText } from '../../dialog/insert-dialog-frame';
 import { canInteractWithElement } from '../render/element-locks';
 import { quarterTurnPatch } from '../render/ribbon-drawing-arrange';
 import { definePptxRibbonCommand } from './office-aliases';
-import { canEditPicture, canProcessPictureRaster } from './picture-ribbon-state';
+import { canEditPicture, canProcessPictureRaster, isVectorPicture } from './picture-ribbon-state';
 import type { PictureRibbonState, PictureStripGroup } from './picture-ribbon-state';
 import css from './picture-ribbon.css?raw';
 
@@ -180,16 +180,18 @@ export function definePptxPictureRibbon(registry: CustomElementRegistry): void {
 			}
 			if (
 				(action === 'removeBackground' || action === 'compress' || action === 'resetSize') &&
-				(!canProcessPictureRaster(
-					picture,
-					action === 'resetSize' && !picture.imageEffects?.backgroundRemoval,
-				) ||
+				// Compress leaves a vector picture as it is; it can still do the others of the deck.
+				((!(action === 'compress' && isVectorPicture(picture)) &&
+					!canProcessPictureRaster(
+						picture,
+						action === 'resetSize' && !picture.imageEffects?.backgroundRemoval,
+					)) ||
 					typeof Worker !== 'function' ||
 					typeof OffscreenCanvas !== 'function')
 			) {
 				return this.label(
 					'pptx.pictureFormat.rasterOnly',
-					'Requires a local PNG, JPEG, GIF, WebP or BMP picture and browser support for picture processing.',
+					'Requires a local PNG, JPEG, GIF, TIFF, WebP or BMP picture and browser support for picture processing.',
 				);
 			}
 			if (

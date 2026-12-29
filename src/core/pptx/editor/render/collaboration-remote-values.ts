@@ -162,13 +162,12 @@ export function sanitizeRemoteElement(
 	}
 	const elementId = safeIdToken(element.id);
 	element.id = elementId;
-	const originalPicture = element.originalPictureData;
-	if (
-		typeof originalPicture === 'string' &&
-		originalPicture.length > (MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32
-	) {
-		delete element.originalPictureData;
-		rejected.push({ elementId, field: 'originalPictureData' });
+	for (const field of ['originalPictureData', 'imageSourceData']) {
+		const picture = element[field];
+		if (typeof picture === 'string' && picture.length > (MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32) {
+			delete element[field];
+			rejected.push({ elementId, field });
+		}
 	}
 	const refuse = (field: string): void => void rejected.push({ elementId, field });
 	// What is in it is checked where it is used: by the guard of a shared save, and part by part.

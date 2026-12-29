@@ -343,7 +343,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		shape: XmlObject | undefined,
 		ctx: SaveSlideContext,
 	): XmlObject | undefined {
-		const parsedImage = this.parseDataUrlToBytes(el.imageData!);
+		const parsedImage = this.parseDataUrlToBytes(
+			(el.imageDataEdited && el.imageSourceData) || el.imageData!,
+		);
 		if (parsedImage) {
 			if (el.imageDataEdited) {
 				const relationshipId = this.embedEditedPictureBytes(parsedImage, ctx);

@@ -367,7 +367,7 @@ export interface RibbonSelectionState {
 	galleryContext?: RibbonGalleryContext;
 	picture?: Pick<
 		PictureRibbonState,
-		'slides' | 'updateSlides' | 'loadImage' | 'selectedIds' | 'slideIndex'
+		'slides' | 'updateSlides' | 'loadImage' | 'loadPart' | 'selectedIds' | 'slideIndex'
 	>;
 	/** Chart Format > Current Selection: the selected chart's current element. */
 	chartFormatTarget?: string;

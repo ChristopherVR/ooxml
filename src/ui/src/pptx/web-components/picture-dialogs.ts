@@ -1,5 +1,6 @@
 import {
 	pictureBorderPatch,
+	readVectorOrTiffHeader,
 	removePictureBackgroundPatch,
 	replacePicturePatch,
 	resetPicturePatch,
@@ -10,6 +11,7 @@ import {
 	commitPicture,
 	pictureDialog,
 	pictureField,
+	pictureOwnBytes,
 	pictureSource,
 	pictureSvgSource,
 } from './picture-dialog-frame';
@@ -56,7 +58,7 @@ function changePicture(context: PictureDialogContext): void {
 	const input = host.ownerDocument.createElement('input');
 	input.type = 'file';
 	input.accept =
-		'image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg';
+		'image/png,image/jpeg,image/gif,image/tiff,image/webp,image/bmp,image/svg+xml,image/x-emf,image/x-wmf,.png,.jpg,.jpeg,.gif,.tif,.tiff,.webp,.bmp,.svg,.emf,.wmf';
 	const dialog = pictureDialog(
 		context,
 		text('pptx.pictureFormat.changePicture', 'Change Picture'),
@@ -78,13 +80,18 @@ function changePicture(context: PictureDialogContext): void {
 					const patch = replacePicturePatch(data);
 					// Removing the background needs the pixels, so that shows the PNG.
 					if ('svg' in usable && usable.svg && !removal) patch.svgData = usable.svg;
+					// A vector picture has no background to remove; a TIFF's is removed from its pixels.
+					const vector = 'vector' in usable && usable.vector === true;
+					const removes = removal && !vector;
+					if ('source' in usable && !removes) patch.imageSourceData = usable.source;
 					if (picture.imageEffects) {
 						patch.imageEffects = { ...picture.imageEffects };
 						delete patch.imageEffects.artisticPrerenderedEffect;
 						delete patch.imageEffects.prerenderedCorrections;
 						delete patch.imageEffects.originalImageRelId;
+						if (vector) delete patch.imageEffects.backgroundRemoval;
 					}
-					if (removal) {
+					if (removes) {
 						const result = await worker.send({
 							kind: 'remove',
 							marks: {
@@ -117,7 +124,10 @@ function changePicture(context: PictureDialogContext): void {
 	dialog.body.prepend(
 		pictureField(
 			input,
-			text('pptx.pictureFormat.choosePicture', 'Choose a PNG, JPEG, GIF, WebP, BMP or SVG picture'),
+			text(
+				'pptx.pictureFormat.choosePicture',
+				'Choose a PNG, JPEG, GIF, TIFF, WebP, BMP, SVG, EMF or WMF picture',
+			),
 		),
 	);
 	dialog.show();
@@ -134,6 +144,16 @@ async function resetPicture(context: PictureDialogContext, resize: boolean): Pro
 	try {
 		const hasOriginal = Boolean(picture.imageEffects?.backgroundRemoval);
 		const svg = !hasOriginal && Boolean(picture.svgData || picture.svgPath);
+		// An EMF, WMF or TIFF has a size of its own, which the drawing of it does not keep.
+		const own = resize && !hasOriginal && !svg && (await pictureOwnBytes(context, picture));
+		const header = own ? readVectorOrTiffHeader(own) : undefined;
+		signal.throwIfAborted();
+		if (header?.width && header.height) {
+			const size = { width: header.width, height: header.height };
+			if (commitPicture(context, resetPicturePatch(picture, { size }))) dialog.close();
+			else dialog.fail();
+			return;
+		}
 		const source = svg
 			? await pictureSvgSource(context, picture)
 			: await pictureSource(context, picture, hasOriginal);

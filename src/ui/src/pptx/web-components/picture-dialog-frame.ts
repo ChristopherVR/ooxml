@@ -101,8 +101,26 @@ export async function pictureSource(
 	const packagePart =
 		path &&
 		!/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(path) &&
-		/\.(?:png|jpe?g|gif|bmp|webp)$/iu.test(path);
+		/\.(?:png|jpe?g|gif|bmp|webp|tiff?|emf|wmf)$/iu.test(path);
 	const source = available || (packagePart && (await context.state()?.loadImage?.(path)));
 	if (!source) throw new Error('Picture source is unavailable');
 	return localPictureBlob(source, context.signal);
+}
+
+/**
+ * The bytes of an EMF, WMF or TIFF picture, which the slide shows a drawing of: of the one chosen
+ * here, or of its package part. `undefined` for another picture, or without the part.
+ */
+export async function pictureOwnBytes(
+	context: PictureDialogContext,
+	picture: PptxImageLikeElement,
+): Promise<ArrayBuffer | undefined> {
+	if (picture.imageSourceData) {
+		const data = picture.imageSourceData;
+		const binary = atob(data.slice(data.indexOf(',') + 1));
+		return Uint8Array.from(binary, (char) => char.charCodeAt(0)).buffer;
+	}
+	const path = picture.imagePath;
+	if (picture.imageDataEdited || !path || !/\.(?:emf|wmf|tiff?)$/iu.test(path)) return undefined;
+	return context.state()?.loadPart?.(path);
 }

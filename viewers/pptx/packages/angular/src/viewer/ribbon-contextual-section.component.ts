@@ -132,6 +132,8 @@ export class RibbonContextualSectionComponent {
 			patch: (id, patch) => this.editor.updateElement(slideIndex, id, patch),
 			loadImage: (path) =>
 				this.loader?.getHandler()?.getImageData(path) ?? Promise.resolve(undefined),
+			loadPart: (path) =>
+				this.loader?.getHandler()?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined),
 			updateSlides: (update) => this.editor.applyReplacement(update([...this.editor.slides()])),
 			altText: this.inspector
 				? (section) => this.inspector?.formatPane.requestFormatPane(section, { focus: true })

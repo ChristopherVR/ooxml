@@ -28,6 +28,7 @@ export const YDOC_ASSETS_KEY = 'pptx:assets';
  */
 export const ASSET_ELEMENT_FIELDS: ReadonlySet<string> = new Set([
 	'originalPictureData',
+	'imageSourceData',
 	'mediaData',
 	'posterFrameData',
 	'oleEmbeddedData',
@@ -38,6 +39,7 @@ export const ASSET_ELEMENT_FIELDS: ReadonlySet<string> = new Set([
 
 const ASSET_REF_KEYS: Readonly<Record<string, string>> = {
 	originalPictureData: '_opdRef',
+	imageSourceData: '_isdRef',
 	mediaData: '_mdRef',
 	posterFrameData: '_pfdRef',
 	oleEmbeddedData: '_oedRef',

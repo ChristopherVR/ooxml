@@ -15,11 +15,12 @@ export const translations = {
 	'pptx.pictureFormat.unavailable': 'Sélectionnez une image modifiable.',
 	'pptx.pictureFormat.processing': 'Traitement de l’image…',
 	'pptx.pictureFormat.rasterOnly':
-		'Une image PNG, JPEG, GIF, WebP ou BMP locale et un navigateur prenant en charge le traitement d’images sont nécessaires.',
+		'Une image PNG, JPEG, GIF, TIFF, WebP ou BMP locale et un navigateur prenant en charge le traitement d’images sont nécessaires.',
 	'pptx.pictureFormat.originalUnavailable': 'L’image d’origine est indisponible.',
 	'pptx.pictureFormat.failed': 'L’image n’a pas pu être traitée.',
 	'pptx.pictureFormat.chooseRaster': 'Choisir un fichier PNG ou JPEG',
-	'pptx.pictureFormat.choosePicture': 'Choisir une image PNG, JPEG, GIF, WebP, BMP ou SVG',
+	'pptx.pictureFormat.choosePicture':
+		'Choisir une image PNG, JPEG, GIF, TIFF, WebP, BMP, SVG, EMF ou WMF',
 	'pptx.pictureFormat.animatedPicture': 'Supprimer l’arrière-plan figerait cette image animée.',
 	'pptx.pictureFormat.borderColor': 'Couleur',
 	'pptx.pictureFormat.borderWeight': 'Épaisseur (pt)',

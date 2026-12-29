@@ -14,11 +14,11 @@ export const translations = {
 	'pptx.pictureFormat.unavailable': '请选择可编辑的图片。',
 	'pptx.pictureFormat.processing': '正在处理图片…',
 	'pptx.pictureFormat.rasterOnly':
-		'需要本地 PNG、JPEG、GIF、WebP 或 BMP 图片以及支持图片处理的浏览器。',
+		'需要本地 PNG、JPEG、GIF、TIFF、WebP 或 BMP 图片以及支持图片处理的浏览器。',
 	'pptx.pictureFormat.originalUnavailable': '原始图片不可用。',
 	'pptx.pictureFormat.failed': '无法处理此图片。',
 	'pptx.pictureFormat.chooseRaster': '选择 PNG 或 JPEG',
-	'pptx.pictureFormat.choosePicture': '选择 PNG、JPEG、GIF、WebP、BMP 或 SVG 图片',
+	'pptx.pictureFormat.choosePicture': '选择 PNG、JPEG、GIF、TIFF、WebP、BMP、SVG、EMF 或 WMF 图片',
 	'pptx.pictureFormat.animatedPicture': '删除背景会使此动态图片静止。',
 	'pptx.pictureFormat.borderColor': '颜色',
 	'pptx.pictureFormat.borderWeight': '粗细（磅）',

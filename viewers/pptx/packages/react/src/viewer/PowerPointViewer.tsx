@@ -2020,6 +2020,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											loadPicture={(path) =>
 												handlerRef.current?.getImageData(path) ?? Promise.resolve(undefined)
 											}
+											loadPicturePart={(path) =>
+												handlerRef.current?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined)
+											}
 											mode={mode}
 											onNewPresentation={beginNewPresentation}
 											onOpenNewPresentation={handleNewPresentation}

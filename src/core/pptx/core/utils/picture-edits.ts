@@ -15,6 +15,7 @@ export function replacePicturePatch(imageData: string): Partial<PptxImageLikeEle
 		svgPath: undefined,
 		originalPicturePath: undefined,
 		originalPictureData: undefined,
+		imageSourceData: undefined,
 	};
 }
 

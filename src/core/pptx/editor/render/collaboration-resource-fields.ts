@@ -13,6 +13,7 @@ import { PICTURE_MAP_ENTRY } from '../../core/utils/resource-fields';
 export const ELEMENT_RESOURCES: Readonly<Record<string, ResourceRule>> = {
 	imageData: { kind: 'image', web: true },
 	originalPictureData: { kind: 'image' },
+	imageSourceData: { kind: 'image' },
 	originalPicturePath: { kind: 'image', path: true },
 	svgData: { kind: 'image' },
 	posterImage: { kind: 'image', web: true, path: true },

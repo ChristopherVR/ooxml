@@ -1,6 +1,7 @@
 import { MAX_PICTURE_EDIT_BYTES, readPlainRasterHeader } from 'ooxml-core/pptx';
 
 import { rasterizeSvg } from '../../picture-svg';
+import { ownFormatPicture } from './picture-own-format';
 import { pictureDataUrl } from './picture-worker-client';
 
 /** The pixel size of a GIF, BMP or WebP picture; `undefined` for another format. */
@@ -37,17 +38,20 @@ export async function stillPicture(source: Blob, signal: AbortSignal): Promise<B
 /**
  * A chosen picture as Change Picture can use it. A PNG or JPEG is returned as it is, for the
  * picture worker to check. A GIF stays one (`data`), so it keeps moving, unless its pixels are
- * needed. An SVG comes with a PNG of it (`svg` is its data URL). Every other picture becomes a PNG,
- * which each version of Office shows.
+ * needed. An SVG comes with a PNG of it (`svg` is its data URL), and an EMF, WMF or TIFF with a
+ * drawing of it (`source` is the file, which the package keeps, as PowerPoint does). Every other
+ * picture becomes a PNG, which each version of Office shows.
  */
 export async function usablePicture(
 	file: Blob,
 	needsPixels: boolean,
 	signal: AbortSignal,
-): Promise<{ png: Blob; svg?: string } | { data: string }> {
+): Promise<{ png: Blob; svg?: string; source?: string; vector?: boolean } | { data: string }> {
 	if (file.size > MAX_PICTURE_EDIT_BYTES) throw new Error('Picture exceeds the byte limit');
 	const header = readPlainRasterHeader(await file.arrayBuffer());
 	if (!header) {
+		const own = await ownFormatPicture(file, signal);
+		if (own) return own;
 		if (!(await looksLikeSvg(file))) return { png: file };
 		const { png } = await rasterizeSvg(new Uint8Array(await file.arrayBuffer()));
 		signal.throwIfAborted();

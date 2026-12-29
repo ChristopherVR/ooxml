@@ -310,6 +310,8 @@ export function useViewerBuildingBlocks(
 	});
 	const toolbarProps = buildToolbarProps({
 		loadPicture: (path) => handlerRef.current?.getImageData(path) ?? Promise.resolve(undefined),
+		loadPicturePart: (path) =>
+			handlerRef.current?.getMediaArrayBuffer(path) ?? Promise.resolve(undefined),
 		mode,
 		canEdit,
 		state,

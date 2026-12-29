@@ -2137,19 +2137,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       files. The custom style of a table stays behind, with a notice. Paste Special does not take
       elements from another window while something was copied in this one.
 
-- [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
-      Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
-      Picture Layout converts the selected pictures into one of the built-in picture SmartArt
-      layouts in the shared SmartArt picker, saved with the built-in layout definition and the
-      pictures in its placeholders (`picture-layout.ts`, `picture-layout-dialog.ts`, lazy with the
-      layout library, 2026-11-27). Change Picture also takes GIF (kept, so
-      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame) and
-      SVG (saved beside a PNG of it), and Reset Picture & Size measures them
-      (`drawingml/plain-raster-header.ts`, `picture-plain-raster.ts`). Compress and Remove
-      Background take still GIF, WebP and BMP pictures too. Open: EMF, WMF and TIFF for all of
-      them, SVG for Compress and Remove Background, and an animated GIF or WebP, which both leave
-      alone so that it keeps moving; Picture Layout has no live hover preview on the slide and
-      picks the layout in a dialog rather than a ribbon dropdown.
+- [ ] **P2** Picture Format: Compress leaves an EMF or WMF as it is (what PowerPoint does to one
+      is not measured, and cropped areas of a vector picture are not deleted), and leaves an
+      animated GIF or WebP alone so that it keeps moving. Compress of a TIFF writes a PNG or JPEG.
+      Reset Picture & Size uses the resolution a TIFF declares but not that of a PNG or JPEG, which
+      PowerPoint 16 does (300 by 200 pixels at 150 per inch becomes 144 by 96 pt, ours 225 by
+      150 pt). Picture Layout has no live hover preview on the slide and picks the layout in a
+      dialog rather than a ribbon dropdown.
 
 - [ ] **P3** Table drawing and effects still missing: a table's reflection in Firefox,
       which has no `-webkit-box-reflect` (inner and perspective shadows are now offered in Table

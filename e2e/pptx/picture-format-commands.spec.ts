@@ -53,6 +53,79 @@ test('Change Picture takes an SVG, and Compress a still GIF', async ({ page }) =
 	await dialog(page).getByRole('button', { name: 'OK' }).click();
 });
 
+/** A baseline little-endian TIFF of one grey channel at 150 pixels per inch. */
+function tiff(width: number, height: number): Buffer {
+	const pixels = width * height;
+	const bytes = Buffer.alloc(8 + 2 + 11 * 12 + 4 + 8 + pixels);
+	bytes.write('II*\0', 'binary');
+	bytes.writeUInt32LE(8, 4);
+	bytes.writeUInt16LE(11, 8);
+	const rational = 8 + 2 + 11 * 12 + 4;
+	const strip = rational + 8;
+	const entries = [
+		[256, 3, width],
+		[257, 3, height],
+		[258, 3, 8],
+		[259, 3, 1],
+		[262, 3, 1],
+		[273, 4, strip],
+		[278, 3, height],
+		[279, 4, pixels],
+		[282, 5, rational],
+		[283, 5, rational],
+		[296, 3, 2],
+	] as const;
+	entries.forEach(([tag, type, value], index) => {
+		const at = 10 + index * 12;
+		bytes.writeUInt16LE(tag, at);
+		bytes.writeUInt16LE(type, at + 2);
+		bytes.writeUInt32LE(1, at + 4);
+		if (type === 3) bytes.writeUInt16LE(value, at + 8);
+		else bytes.writeUInt32LE(value, at + 8);
+	});
+	bytes.writeUInt32LE(150, rational);
+	bytes.writeUInt32LE(1, rational + 4);
+	bytes.fill(128, strip);
+	return bytes;
+}
+
+/** A placeable WMF of one rectangle, 3 by 1.5 inches. */
+function wmf(): Buffer {
+	const words = [0xcdd7, 0x9ac6, 0, 0, 0, 1440, 720, 480, 0, 0, 0];
+	words[10] = words.slice(0, 10).reduce((sum, word) => sum ^ word, 0);
+	const records = [[0x020b, 0, 0], [0x020c, 720, 1440], [0x041b, 600, 1200, 120, 240], [0]];
+	const size = 9 + records.reduce((sum, record) => sum + record.length + 2, 0);
+	words.push(1, 9, 0x300, size, 0, 0, 7, 0, 0);
+	for (const [type, ...values] of records) words.push(values.length + 3, 0, type!, ...values);
+	const bytes = Buffer.alloc(words.length * 2);
+	words.forEach((word, index) => bytes.writeUInt16LE(word, index * 2));
+	return bytes;
+}
+
+test('Change Picture takes a TIFF and a WMF, sized and offered as PowerPoint does', async ({
+	page,
+}) => {
+	const picture = await pictureFormat(page);
+	const ratio = async () => {
+		const box = await picture.boundingBox();
+		return box ? box.width / box.height : 0;
+	};
+	await changePicture(page, 'grey.tiff', 'image/tiff', tiff(300, 100));
+	await expect(picture.locator('img').first()).toHaveAttribute('src', /^data:image\/png/);
+	await expect(control(page, 'adjust.removeBackground')).toBeEnabled();
+	await control(page, 'adjust.resetSize').click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect.poll(ratio).toBeCloseTo(3, 1);
+
+	await changePicture(page, 'box.wmf', 'image/x-wmf', wmf());
+	await expect(picture.locator('img').first()).toHaveAttribute('src', /^data:image\/png/);
+	await expect(control(page, 'adjust.removeBackground')).toBeDisabled();
+	await expect(control(page, 'adjust.compress')).toBeEnabled();
+	await control(page, 'adjust.resetSize').click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect.poll(ratio).toBeCloseTo(2, 1);
+});
+
 test('picture commands replace the source, compress it and edit the outline', async ({ page }) => {
 	const picture = await pictureFormat(page);
 	await expect(control(page, 'pictureStyles.layout')).toBeEnabled();

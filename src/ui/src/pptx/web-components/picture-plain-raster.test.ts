@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { canProcessPictureRaster } from './picture-ribbon-state';
+import { canProcessPictureRaster, isVectorPicture } from './picture-ribbon-state';
 import {
 	AnimatedPictureError,
 	stillPicture,
@@ -10,7 +10,13 @@ import {
 
 const rasterizeSvg = vi.hoisted(() => vi.fn());
 vi.mock('../../picture-svg', () => ({ rasterizeSvg }));
+const convertMetafileToDataUrl = vi.hoisted(() => vi.fn());
+vi.mock('ooxml-core/pptx', async (original) => ({
+	...(await original<typeof import('ooxml-core/pptx')>()),
+	convertMetafileToDataUrl,
+}));
 vi.mock('./picture-worker-client', () => ({
+	localPictureBlob: async () => new Blob(['png'], { type: 'image/png' }),
 	pictureDataUrl: async (blob: Blob) => `data:${blob.type}`,
 }));
 
@@ -87,6 +93,18 @@ describe('usablePicture', () => {
 		await expect(stillPicture(picture(frame, frame), signal)).rejects.toThrow(AnimatedPictureError);
 	});
 
+	it('takes an EMF with a drawing of it, and keeps the file', async () => {
+		const emf = new Uint8Array(108);
+		const view = new DataView(emf.buffer);
+		view.setUint32(0, 1, true);
+		view.setUint32(40, 0x464d4520, true);
+		convertMetafileToDataUrl.mockResolvedValue('data:image/png;base64,AAAA');
+		const usable = await usablePicture(new Blob([emf]), false, signal);
+		expect(usable).toMatchObject({ vector: true, source: 'data:image/x-emf' });
+		convertMetafileToDataUrl.mockResolvedValue(null);
+		await expect(usablePicture(new Blob([emf]), false, signal)).rejects.toThrow(/process/u);
+	});
+
 	it('leaves other files to the picture worker', async () => {
 		const file = new Blob([new Uint8Array(40)]);
 		expect(await usablePicture(file, false, signal)).toEqual({ png: file });
@@ -101,9 +119,25 @@ describe('canProcessPictureRaster', () => {
 		for (const picture of [loaded, chosen]) {
 			expect(canProcessPictureRaster(picture)).toBe(true);
 		}
-		expect(canProcessPictureRaster({ ...base, imagePath: 'ppt/media/image1.emf' }, true)).toBe(
-			false,
-		);
+	});
+
+	it('only measures an EMF or WMF, and processes a TIFF', () => {
+		const base = { id: 'p', type: 'picture' as const, x: 0, y: 0, width: 1, height: 1 };
+		const chosen = { ...base, imageDataEdited: true, imageData: 'data:image/png;base64,AAAA' };
+		for (const picture of [
+			{ ...base, imagePath: 'ppt/media/image1.emf' },
+			{ ...chosen, imageSourceData: 'data:image/x-wmf;base64,AAAA' },
+		]) {
+			expect(isVectorPicture(picture)).toBe(true);
+			expect(canProcessPictureRaster(picture)).toBe(false);
+			expect(canProcessPictureRaster(picture, true)).toBe(true);
+		}
+		for (const picture of [
+			{ ...base, imagePath: 'ppt/media/image1.tiff' },
+			{ ...chosen, imageSourceData: 'data:image/tiff;base64,AAAA' },
+		]) {
+			expect(canProcessPictureRaster(picture)).toBe(true);
+		}
 	});
 
 	it('only measures an SVG, and only one of the file or chosen here', () => {
