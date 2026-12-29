@@ -1988,6 +1988,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       browser's own language pack.
 - [ ] **P3** Slide show: React's building blocks draw no ink in a show (they render no presentation
       overlays), so a host that composes them has no pen and no question about ink at the end.
+- [ ] **P3** Slide show: Escape on the question about ink discards the ink in the Vue, Angular and
+      plain JavaScript PowerPoint viewers and does nothing in the React and Svelte ones; desktop
+      PowerPoint has not been measured.
+- [ ] **P3** PowerPoint Undo and Redo leave the selection as it was in a master view and in a shared
+      room; desktop PowerPoint has not been measured in a master view.
 - [ ] **P3** Designer: no icons, stock pictures or layout switching; no ideas for several selected
       slides, for slides with drawn shapes or while someone else is on the slide; it does not open
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
