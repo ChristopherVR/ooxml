@@ -8,7 +8,7 @@ import { polygonData, type Point2 } from '../solid-3d';
 import type { SolidRender } from '../scene-3d';
 import type { WallBudget } from '../extrusion-walls';
 import { hasBevelSize, isLitSolid } from '../bevel-3d';
-import { newLit, shapeLight, WIRE_FRAME, type Light, type Lit } from './light-rigs';
+import { isClear, newLit, shapeLight, WIRE_FRAME, type Light, type Lit } from './light-rigs';
 import { reliefBands, type Band, type ReliefBudget } from './relief-field';
 import { reliefPicture, type ReliefPicture } from './relief-image';
 import { bodyOf, shrunk, withoutLineEnds, type Body } from './solid-body';
@@ -237,7 +237,8 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	}
 
 	/** The inner side of a wall shows only through what is in front of it. */
-	const isDrawn = (band: Band): boolean => body.opacity < 1 || !isInner(band);
+	const isDrawn = (band: Band): boolean =>
+		body.opacity < 1 || isClear(bevel!.material) || !isInner(band);
 	const sides = depth > 0 && projection ? bands.filter(isDrawn).length : 0;
 	// Each side and the tubes around it, and the back; or none of them.
 	const deep = !!projection && depth > 0 && room(budget, sides * (tube ? 2 : 1) + 1);
@@ -251,12 +252,13 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 		if (d) list.push({ d, fill: contour!.color, opacity: 1, stroke: tube * scale, hollow: true });
 	};
 	if (deep && extrusion) {
+		const sideView = { ...view, light: shapeLight(bevel!, lamps, true) };
 		const walls = bands.flatMap((band, i) => {
 			if (!isDrawn(band)) return [];
 			const [p, q] = [band.start(0), band.stop(0)];
 			const inner = isInner(band);
 			const [x, y, z] = [(p.x + q.x) / 2, (p.y + q.y) / 2, (low + end) / 2];
-			const own = lightOn(view, x, y, z, [-band.edge.x, -band.edge.y, 0]);
+			const own = lightOn(sideView, x, y, z, [-band.edge.x, -band.edge.y, 0]);
 			const corners = [
 				[p, low],
 				[q, low],
@@ -273,7 +275,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 							places,
 							corners.map(([c, level]) => {
 								const facing = [-band.edge.x, -band.edge.y, 0] as const;
-								return litColor(extrusion.color, lightOn(view, c.x, c.y, level, facing));
+								return litColor(extrusion.color, lightOn(sideView, c.x, c.y, level, facing));
 							}),
 						)
 					: undefined,

@@ -11,7 +11,7 @@ import { encodeBase64 } from '../../digest/base64';
 import { encodePng } from '../../drawingml/raster-encode';
 import { shrunk } from './solid-body';
 import { bevelSurface, PROFILE_STEPS } from './bevel-profiles';
-import { newLit, shapeLight } from './light-rigs';
+import { isClear, newLit, shapeLight } from './light-rigs';
 import { paintTurned, turnedBox } from './relief-turned';
 import {
 	OUTSIDE,
@@ -236,12 +236,7 @@ export function reliefPicture(
 	};
 	let picture: { canvas: Canvas; box: Box } | undefined;
 	const whole =
-		plain &&
-		(!!projection ||
-			!!drawn ||
-			request.opacity < 1 ||
-			bevel.material === 10 ||
-			bevel.material === 11);
+		plain && (!!projection || !!drawn || request.opacity < 1 || isClear(bevel.material));
 	if (projection) picture = paintTurned(relief, bands, surface, projection, budget, whole);
 	else {
 		const canvas = newCanvas(field.columns, field.rows);

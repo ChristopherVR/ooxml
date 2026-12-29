@@ -65,3 +65,7 @@ test('custom patterns with pictures and gradients have them too, also in 3-D', a
 }) => {
 	expect(await compare(browser, 'pattern-parts-native', ['[data-bevel] image'])).toEqual([]);
 });
+
+test('the walls of every material have the colors of that picture', async ({ browser }) => {
+	expect(await compare(browser, 'solid-sides-native', ['[data-solid]', '[data-glow]'])).toEqual([]);
+});

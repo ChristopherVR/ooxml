@@ -33,7 +33,7 @@ const moved = ([a, b, c, d, e, f]: VisioMatrix, x: number, y: number) =>
 /** The color a flat paint or a linear gradient over places of the drawing has there. */
 function paintAt(svg: Element, paint: string, x: number, y: number): Rgb | undefined {
 	if (!paint.startsWith('url(')) return /^#[\da-f]{6}$/i.test(paint) ? hex(paint) : undefined;
-	const gradient = svg.querySelector(paint.slice(4, -1))!;
+	const gradient = svg.closest('svg')!.querySelector(paint.slice(4, -1))!;
 	const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((name) =>
 		Number(gradient.getAttribute(name)),
 	) as [number, number, number, number];
@@ -47,7 +47,7 @@ function paintAt(svg: Element, paint: string, x: number, y: number): Rgb | undef
 
 /**
  * The color that the paths and pictures in `group` give a white page at a place of `svg`'s own
- * coordinates, drawn over each other without the soft edges of a browser.
+ * coordinates, drawn over each other without the soft edges of a browser and without a glow.
  */
 export function paintedAt(svg: Element, group: Element, x: number, y: number): Rgb {
 	let color: Rgb = [255, 255, 255];
@@ -55,7 +55,11 @@ export function paintedAt(svg: Element, group: Element, x: number, y: number): R
 		color = color.map((v, i) => v + (paint[i]! - v) * opacity) as Rgb;
 	};
 	for (const node of group.querySelectorAll('path, image')) {
-		if (node.closest('defs, [opacity="0"], [data-geometry="mark"], [visibility="hidden"]'))
+		if (
+			node.closest(
+				'defs, [data-glow], [opacity="0"], [data-geometry="mark"], [visibility="hidden"]',
+			)
+		)
 			continue;
 		const inverse = invertVisioTransform(placedIn(svg, node));
 		if (!inverse) continue;

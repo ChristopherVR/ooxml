@@ -111,23 +111,79 @@ interface Material {
 	lost?: number;
 	/** How much covers what lies behind, facing the viewer and seen from the side. */
 	cover?: readonly [number, number];
+	/** How the walls of a depth differ. Where the front takes on its own color, they get white. */
+	side?: Side;
+}
+interface Side extends Omit<Partial<Material>, 'side'> {
+	/** The white they take on when seen from the side, as in `edge`. */
+	pale?: readonly [number, number];
+	/** How much of the light brings out their color, and how much of it is white. */
+	tint?: number;
+	chalk?: number;
 }
 const PLAIN: Material = { sharp: 40, shine: 1 };
-/** The materials 1 to 11, fitted to domes in grey and black in the lights 1 and 5. */
+/**
+ * The materials 1 to 11, fitted to domes in grey and black in the lights 1 and 5, and the walls to drums
+ * in three colors, turned eight ways.
+ */
 const MATERIALS: readonly Material[] = [
 	{ sharp: 1, shine: 0 },
 	{ sharp: 7.6, shine: 0.29 },
 	{ sharp: 11.3, shine: 0.56 },
-	{ sharp: 11.4, shine: 0.48, dark: [0.83, 3.7], edge: [0.73, 3.7], metal: 0.85 },
+	{
+		sharp: 11.4,
+		shine: 0.48,
+		dark: [0.83, 3.7],
+		edge: [0.73, 3.7],
+		metal: 0.85,
+		side: { sharp: 12, shine: 1.4, dark: [0.86, 3.65], pale: [0.91, 3.9], metal: 0 },
+	},
 	{ sharp: 40, shine: 1, dark: [0.91, 1.9] },
-	{ sharp: 40, shine: 1, dark: [1.17, 4.4], edge: [1.42, 4.9] },
+	{
+		sharp: 40,
+		shine: 1,
+		dark: [1.17, 4.4],
+		edge: [1.42, 4.9],
+		side: { dark: [0.95, 3.8], pale: [0.97, 3.9] },
+	},
 	{ sharp: 40, shine: 0.45, flat: 1, dark: [1, 3.9] },
 	// The wire frame: nothing but a thin black outline, see `WIRE_FRAME`.
 	{ sharp: 1, shine: 0, cover: [0, 0] },
-	{ sharp: 2.2, shine: 0.28, dark: [0.66, 1.2], edge: [0.74, 1.45], lost: 4 },
-	{ sharp: 2.3, shine: 0.48, dark: [0.19, 0.5], edge: [0.34, 1.1], cover: [0.7, 0] },
-	{ sharp: 19, shine: 1.97, dark: [0.29, 4.2], cover: [0.1, 1] },
+	{
+		sharp: 2.4,
+		shine: 0.3,
+		dark: [1, 2],
+		edge: [1, 2],
+		lost: 2,
+		side: {
+			sharp: 6.2,
+			shine: 0.31,
+			dark: [0.95, 1.7],
+			pale: [0.96, 2],
+			lost: 4.2,
+			tint: 0.52,
+			chalk: 0.565,
+		},
+	},
+	{
+		sharp: 2.3,
+		shine: 0.48,
+		dark: [0.19, 0.5],
+		edge: [0.34, 1.1],
+		cover: [0.7, 0],
+		side: { sharp: 4.4, shine: 0.53, dark: [0.35, 0.57], pale: [0.6, 1.55], chalk: 0.095 },
+	},
+	{
+		sharp: 19,
+		shine: 1.97,
+		dark: [0.29, 4.2],
+		cover: [0.1, 1],
+		side: { sharp: 15, shine: 1.04, dark: [0, 1] },
+	},
 ];
+/** The clear materials, through which the walls behind a shape are seen. */
+export const isClear = (material: number | undefined): boolean =>
+	material === 10 || material === 11;
 export const WIRE_FRAME = 8;
 
 export interface Lit {
@@ -152,12 +208,23 @@ export type Light = (
 const COSINES = 4096;
 /** The tables of the materials. */
 const powersOf = new Map<Material, Float64Array>();
+/** The materials of walls that have one of their own. */
+const SIDES = new Map(
+	MATERIALS.flatMap((front): [Material, Material & Side][] =>
+		front.side ? [[front, { ...front, edge: [0, 1], ...front.side }]] : [],
+	),
+);
 
-/** The light on a shape; `lamps` is how that is turned under them, and none for a flat shape. */
-export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps): Light {
+/**
+ * The light on a shape; `lamps` is how that is turned under them, and none for a flat shape. `walls` is
+ * for the sides of its depth. Those that face away show their outer side, through what is in front.
+ */
+export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps, walls = false): Light {
 	const [even, ...rig] = RIGS[(bevel.lighting ?? 1) - 1] ?? RIGS[0]!;
-	const material = MATERIALS[(bevel.material ?? 0) - 1] ?? PLAIN;
+	const front = MATERIALS[(bevel.material ?? 0) - 1] ?? PLAIN;
+	const material: Material & Side = (walls && SIDES.get(front)) || front;
 	const { sharp, shine, flat, dark, edge, metal = 0, cover, lost } = material;
+	const { pale, tint = 1, chalk = 0 } = material;
 	const grey = even!.length === 1;
 	const [cos, sin] = [Math.cos(bevel.lightingAngle ?? 0), Math.sin(bevel.lightingAngle ?? 0)];
 	const rgb = (values: readonly number[], at: number): [number, number, number] =>
@@ -205,14 +272,19 @@ export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps): Light {
 			if (lost) power *= Math.max(0, Math.min(1, facing * lost));
 			if (power > 1e-3) for (let c = 0; c < channels; c++) plus[c]! += power * all[i + 6 + c]!;
 		}
-		const aside = 1 - Math.max(0, Math.min(1, nx * vx + ny * vy + nz * vz));
+		const aside = 1 - Math.min(1, Math.abs(nx * vx + ny * vy + nz * vz));
 		const shade = dark ? Math.max(0, 1 - dark[0] * aside ** dark[1]) : 1;
 		const rim = edge ? edge[0] * aside ** edge[1] : 0;
+		const white = pale ? pale[0] * aside ** pale[1] : 0;
 		for (let c = 0; c < 3; c++) {
 			if (c >= channels) {
 				times[c] = times[0]!;
 				plus[c] = plus[0]!;
-			} else times[c] = times[c]! * shade + rim + metal * plus[c]!;
+			} else {
+				const own = times[c]! * shade;
+				times[c] = own * tint + rim + metal * plus[c]!;
+				plus[c] = plus[c]! + own * chalk + white;
+			}
 		}
 		lit.cover = cover ? cover[0] + (cover[1] - cover[0]) * aside : 1;
 	};
