@@ -1,6 +1,12 @@
 import { pdfDataPictureResource, pdfPictureResource, type PdfImageResource } from '../../pdf/write';
 import { decodeBase64 } from '../../digest';
 import { decodeLegacyRaster } from '../../drawingml/legacy-raster';
+import {
+	keepPictureDensity,
+	pictureUrlDensity,
+	readPictureDensity,
+	type PixelDensity,
+} from '../../drawingml/picture-density';
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
@@ -57,10 +63,11 @@ export function presentationPictures(
 	const backgrounds = new Map<string, string>();
 	const effectPictures = new Map<string, Map<string, string>>();
 	let resourceId = 0;
-	function register(resource: PdfImageResource): string {
+	function register(resource: PdfImageResource, density: PixelDensity): string {
 		// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
 		const href = `data:image/x-ooxml-pdf-resource,${++resourceId}`;
 		images.set(href, resource);
+		keepPictureDensity(href, density);
 		return href;
 	}
 	async function metafile(bytes: Uint8Array, size: { width: number; height: number }) {
@@ -74,7 +81,7 @@ export function presentationPictures(
 			nextId: () => ++resourceId,
 		});
 		if (!prepared) return undefined;
-		if ('image' in prepared) return register(prepared.image);
+		if ('image' in prepared) return register(prepared.image, readPictureDensity(bytes));
 		// The slide SVG names the drawing; `inlineMetafiles` puts it in place of the picture.
 		const href = `data:image/x-ooxml-pdf-metafile,${++resourceId}`;
 		metafiles.drawings.set(href, prepared.svg);
@@ -91,7 +98,7 @@ export function presentationPictures(
 			try {
 				const decoded = decodeBase64(current.slice(current.indexOf(',') + 1));
 				const resource = decoded && (await decodePptxPictureBytes(decoded));
-				if (resource) return register(resource);
+				if (resource) return register(resource, readPictureDensity(decoded));
 			} catch {
 				// Fall through to path loader.
 			}
@@ -106,7 +113,7 @@ export function presentationPictures(
 				const bytes = await load(part);
 				const array = bytes && new Uint8Array(bytes);
 				const resource = array && (await decodePptxPictureBytes(array));
-				if (resource) paths.set(path, register(resource));
+				if (resource) paths.set(path, register(resource, readPictureDensity(array)));
 				else if (array) paths.set(path, await metafile(array, size));
 			} catch {
 				// An unreadable or unsafe picture becomes an omission like a missing part.
@@ -130,7 +137,7 @@ export function presentationPictures(
 			original.data.length !== original.width * original.height * 3
 		)
 			return undefined;
-		const converted = register(applyBakedEffects(original, spec));
+		const converted = register(applyBakedEffects(original, spec), pictureUrlDensity(href));
 		variants.set(key, converted);
 		effectPictures.set(href, variants);
 		return converted;
@@ -188,8 +195,9 @@ export function presentationPictures(
 			if (!response.ok) return url;
 			const blob = await response.blob();
 			if (blob.size > RASTER_IMAGE_LIMITS.maxImageBytes) return url;
-			const resource = await decodePptxPictureBytes(new Uint8Array(await blob.arrayBuffer()));
-			return resource ? register(resource) : url;
+			const bytes = new Uint8Array(await blob.arrayBuffer());
+			const resource = await decodePptxPictureBytes(bytes);
+			return resource ? register(resource, readPictureDensity(bytes)) : url;
 		} catch {
 			// A revoked object URL is reported by the PDF painter as an omitted picture.
 			return url;

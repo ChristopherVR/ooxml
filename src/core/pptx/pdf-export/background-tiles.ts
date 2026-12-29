@@ -1,3 +1,4 @@
+import { naturalSizeAtDensity, pictureUrlDensity } from '../../drawingml/picture-density';
 import { isTiledPicture, pictureTileAlignment } from '../../geometry/picture-tile';
 import { IDENTITY, pdfDataPictureResource, type PdfImageResource } from '../../pdf/write';
 import type { ImageItem } from '../../pdf/write/pdf-scene-model';
@@ -20,8 +21,9 @@ export function backgroundTiles(
 	if (!href || !props || !isTiledPicture(props)) return undefined;
 	const image = images.get(href) ?? pdfDataPictureResource(href);
 	if (!image) return undefined;
-	const tileWidth = image.width * (props.tileScaleX ?? 1);
-	const tileHeight = image.height * (props.tileScaleY ?? 1);
+	const natural = naturalSizeAtDensity(image, pictureUrlDensity(href));
+	const tileWidth = natural.width * (props.tileScaleX ?? 1);
+	const tileHeight = natural.height * (props.tileScaleY ?? 1);
 	const anchor = pictureTileAlignment(props.tileAlignment);
 	const originX = (width - tileWidth) * anchor.x + (props.tileOffsetX ?? 0);
 	const originY = (height - tileHeight) * anchor.y + (props.tileOffsetY ?? 0);

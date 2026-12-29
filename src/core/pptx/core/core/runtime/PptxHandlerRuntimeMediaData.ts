@@ -9,6 +9,7 @@ import { requiresBase64DataUrl } from './PptxHandlerRuntimeMediaParsingUtils';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeMediaTimingParsing';
 import { decodeTiffToPngBlob } from './tiff-to-png';
 import { pictureUrl } from '../../../../opc/picture-url';
+import { rememberPictureDensity } from '../../../../drawingml/picture-density';
 import { inlinePictureTarget } from '../../utils/inline-picture-target';
 
 // Re-exported for backward compatibility: existing callers/tests import this
@@ -44,6 +45,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		);
 		if (url.startsWith('blob:')) {
 			this.blobUrlCache.add(url);
+			rememberPictureDensity(url, new Uint8Array(bytes));
 		}
 		return url;
 	}

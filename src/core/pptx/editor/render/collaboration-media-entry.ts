@@ -3,6 +3,7 @@
  * its bytes are shown from.
  */
 
+import { rememberPictureDensity } from '../../../drawingml/picture-density';
 import { decodeBase64, encodeBase64 } from '../../../digest/base64';
 import { mayUseOriginBlobUrl } from '../../../opc/picture-url';
 import { normalizeMimeType } from '../../../opc/safe-resource-url';
@@ -69,7 +70,9 @@ export function localUrlFor(bytes: Uint8Array, type: string, preferDataUrl = fal
 		typeof globalThis.Blob === 'function' &&
 		(mayUseOriginBlobUrl(type) || isPlayable(type))
 	) {
-		return url.createObjectURL(new Blob([bytes.slice()], { type }));
+		const local = url.createObjectURL(new Blob([bytes.slice()], { type }));
+		rememberPictureDensity(local, bytes);
+		return local;
 	}
 	return `data:${type};base64,${encodeBase64(bytes)}`;
 }

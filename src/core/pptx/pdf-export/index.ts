@@ -17,6 +17,7 @@ import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { PptxData, PptxElement, PptxImageLayout, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
+import { naturalSizeAtDensity, pictureUrlDensity } from '../../drawingml/picture-density';
 import { isTiledPicture } from '../../geometry/picture-tile';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
@@ -175,10 +176,11 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		const image = images.get(href) ?? pdfDataPictureResource(href);
 		if (image) {
 			images.set(href, image);
-			const width = image.width * (tile.tileScaleX ?? 1);
-			const height = image.height * (tile.tileScaleY ?? 1);
+			const natural = naturalSizeAtDensity(image, pictureUrlDensity(href));
+			const width = natural.width * (tile.tileScaleX ?? 1);
+			const height = natural.height * (tile.tileScaleY ?? 1);
 			// The numbers of a PDF pattern have four decimals.
-			if (Math.min(width, height) > 0.05 && Number.isFinite(width * height)) return image;
+			if (Math.min(width, height) > 0.05 && Number.isFinite(width * height)) return natural;
 		}
 		notes.add('A tiled picture is stretched.');
 		return undefined;

@@ -1,4 +1,5 @@
 import { decodeBase64 } from '../../digest/base64';
+import { naturalSizeAtDensity, readPictureDensity } from '../../drawingml/picture-density';
 import { inspectBmp } from '../../drawingml/bmp-inspection';
 import { inspectRasterImage, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { isTiledPicture, pictureTileGeometry } from '../../geometry/picture-tile';
@@ -10,7 +11,7 @@ import { svgAttributes as attrs } from './svg-xml';
 
 type Frame = PptxImageProperties & { width: number; height: number };
 
-/** The size in pixels of a picture that repeats, or `undefined` for one that cannot. */
+/** The size at 96 pixels to the inch of a picture that repeats, or `undefined` for one that cannot. */
 export type SvgTileSize = (
 	href: string,
 	tile: PptxImageProperties,
@@ -30,10 +31,11 @@ function embeddedRasterSize(href: string): { width: number; height: number } | u
 			if (bytes[0] !== 0x42 || bytes[1] !== 0x4d) return undefined;
 			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			const [width, height] = inspectBmp(view, RASTER_IMAGE_LIMITS);
-			return { width, height };
+			return naturalSizeAtDensity({ width, height }, readPictureDensity(bytes));
 		}
 		const { pixelWidth, pixelHeight } = inspectRasterImage(bytes);
-		return { width: pixelWidth, height: pixelHeight };
+		const pixels = { width: pixelWidth, height: pixelHeight };
+		return naturalSizeAtDensity(pixels, readPictureDensity(bytes));
 	} catch {
 		return undefined;
 	}
