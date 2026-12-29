@@ -3,8 +3,7 @@ import { decodePng } from '../../drawingml/raster-decode';
 import { solidRender, type SolidRender } from '../scene-3d';
 import type { VisioShape, VisioStyle } from '../model';
 import { demoDocument } from '../ui/demo-document';
-import { visioSolidBudget } from '../ui/solids';
-import { solidParts, type SolidBudget } from '.';
+import { solidBudget, solidNotices, solidParts, type SolidBudget } from '.';
 import { bevelSurface } from './bevel-profiles';
 
 const turned = { x: 0.6, y: 0.4, z: 0, perspective: 0, keepTextFlat: false };
@@ -26,7 +25,7 @@ function shapeOf(style: Partial<VisioStyle>, path = 'M 0 0 L 1 0 L 1 1 L 0 1 Z')
 	});
 }
 const budget = (): SolidBudget =>
-	visioSolidBudget([{ ...demoDocument.pages[0]!, shapes: [shapeOf({})] }]);
+	solidBudget([{ ...demoDocument.pages[0]!, shapes: [shapeOf({})] }]);
 const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
 const draw = (shape: VisioShape, left = budget()) => {
 	const solid: SolidRender | undefined = solidRender(shape, [...IDENTITY], undefined);
@@ -118,12 +117,69 @@ describe('the parts of a solid', () => {
 		line.geometry = [{ ...line.geometry[0]!, fill: false }];
 		expect(draw(line)!.style.lineCap).toBe('butt');
 	});
+	it('gives each of many turned solids its bevel, and the same one again', () => {
+		const deep = {
+			bevel: { type: 5, width: 1 / 12, height: 1 / 12 },
+			extrusion: { depth: 0.2, color: '#ff0000' },
+			rotation3d: { ...turned, x: 0.5, y: 0.3 },
+		};
+		for (const [count, line] of [
+			[40, {}],
+			[24, { linePattern: 1, lineWidth: 0.05, lineOpacity: 0.5 }],
+		] as const) {
+			const shapes = Array.from({ length: count }, (_, i) => {
+				const [w, h] = [1.5 + 0.003 * i, 1];
+				const path = `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
+				return Object.assign(shapeOf({ ...deep, ...line }, path), { width: w, height: h });
+			});
+			const render = () => {
+				const all = solidBudget([{ ...demoDocument.pages[0]!, shapes }]);
+				const drawn = shapes.map((shape) => draw(shape, all)!.layers.map((l) => l.picture?.href));
+				expect(all.short).toBeUndefined();
+				return drawn;
+			};
+			const first = render();
+			expect(first.flat().every(Boolean)).toBe(true);
+			expect(render()).toEqual(first);
+		}
+	});
+	it('ends the walls at the face when there is no room for the bevel', () => {
+		const deep = { extrusion: { depth: 0.3, color: '#ff0000' }, rotation3d: turned };
+		const none = { ...budget(), solids: 0 };
+		const shape = shapeOf(deep);
+		const { walls, layers } = draw(shape, none)!;
+		expect(none.short).toBe(true);
+		expect(layers[0]!.picture).toBeUndefined();
+		const { projection } = solidRender(shape, [...IDENTITY], undefined)!;
+		const ends = walls.flatMap(({ d }) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)]);
+		const met = [
+			[0, 0],
+			[1, 0],
+			[1, 1],
+			[0, 1],
+		].filter(([x, y]) => {
+			const corner = projection.point(x!, y!, 0);
+			return ends.some(
+				([, px, py]) => Math.hypot(Number(px) - corner.x, Number(py) - corner.y) < 1e-3,
+			);
+		});
+		// Two walls are seen, and three corners of the face are theirs.
+		expect(met).toHaveLength(3);
+	});
+	it('stops at a number of bevels', () => {
+		const flat = Array.from({ length: 20_000 }, () => shapeOf({}));
+		const all = solidBudget([{ ...demoDocument.pages[0]!, shapes: flat }]);
+		expect(all.solids).toBeLessThan(10_000);
+		expect(all.each * all.solids).toBeLessThanOrEqual(all.places);
+	});
 	it('says what it had no room for, and spends no more than that', () => {
 		const deep = { extrusion: { depth: 0.3, color: '#ff0000' }, rotation3d: turned };
 		const small = { ...budget(), places: 10, each: 10, paths: 1 };
 		const parts = draw(shapeOf(deep), small)!;
 		expect(small.short).toBe(true);
 		expect(small.shortPaths).toBe(true);
+		expect(solidNotices(small)).toHaveLength(2);
+		expect(solidNotices(budget())).toEqual([]);
 		expect(parts.walls).toEqual([]);
 		expect(parts.layers.every(({ picture }) => !picture)).toBe(true);
 		// Far more corners than can be a bevel are given up at once.

@@ -12,7 +12,7 @@ import { encodePng } from '../../drawingml/raster-encode';
 import { shrunk } from './solid-body';
 import { bevelSurface, PROFILE_STEPS } from './bevel-profiles';
 import { newLit, shapeLight } from './light-rigs';
-import { paintTurned } from './relief-turned';
+import { paintTurned, turnedBox } from './relief-turned';
 import {
 	OUTSIDE,
 	reliefBands,
@@ -36,8 +36,8 @@ import {
 	type ReliefRequest,
 } from './relief-paint';
 
-/** Pixels to an inch at the least and at the most. */
-const DENSITY = [72, 240] as const;
+/** Pixels to an inch at the least and at the most. A coarse bevel is better than none. */
+const DENSITY = [24, 240] as const;
 
 export interface ReliefPicture extends Box {
 	href: string;
@@ -57,11 +57,16 @@ function boxOf(bands: readonly Band[]): Box {
 		}
 	return { x: left, y: bottom, width: right - left, height: top - bottom };
 }
-/** Places to a unit of a picture. */
-export function placesPerUnit(box: Box, unit: number, { each }: ReliefBudget): number {
-	const area = Math.max(1e-9, box.width * box.height * unit * unit);
-	const [low, high] = DENSITY;
-	return Math.max(low, Math.min(high, Math.sqrt(each / area) / FINER)) * unit * FINER;
+/** Places to a unit for the grids of a solid over some boxes: `share` of them all together at most. */
+function placesPerUnit(boxes: readonly Box[], unit: number, share: number): number {
+	const [low, high] = DENSITY.map((density) => density * unit * FINER) as [number, number];
+	const area = boxes.reduce((sum, { width, height }) => sum + width * height, 0);
+	// Whole rows and columns, and one around a turned box.
+	const cost = (scale: number) =>
+		boxes.reduce((sum, { width, height }) => sum + (width * scale + 2) * (height * scale + 2), 0);
+	let scale = Math.min(high, Math.sqrt(share / area) || high);
+	while (scale > low && cost(scale) > share) scale *= 0.97;
+	return Math.max(low, scale);
 }
 
 function paintFlat(relief: Relief, canvas: Canvas, whole: boolean): void {
@@ -153,7 +158,13 @@ export function reliefPicture(
 	const bands = reliefBands(area.edges, before, Math.min(area.reach, reach));
 	const box = boxOf(bands);
 	if (!(box.width > 0 && box.height > 0)) return undefined;
-	const scale = placesPerUnit(box, unit, budget);
+	const grids = [
+		box,
+		...(line?.outer ? [box] : []),
+		...(projection ? [turnedBox(box, height, projection)] : []),
+	];
+	// A turned shape is worked out twice: where its bevels are, and what is seen of them.
+	const scale = placesPerUnit(grids, unit, projection ? budget.each : budget.each / 2);
 	const key = keyOf(request, scale);
 	const known = kept.get(key);
 	if (known) return known;

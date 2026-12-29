@@ -41,6 +41,8 @@ export interface SolidParts {
 export interface SolidBudget extends ReliefBudget {
 	walls: WallBudget;
 	paths: number;
+	/** Bevels, which take some time each however small they are. */
+	solids: number;
 	/** What had to be left out. */
 	short?: boolean;
 	shortPaths?: boolean;
@@ -143,6 +145,13 @@ function room(budget: SolidBudget, count: number): boolean {
 	return true;
 }
 
+/** Counts a bevel about to be worked out. */
+function beveled(budget: SolidBudget): boolean {
+	if (--budget.solids >= 0) return true;
+	budget.short = true;
+	return false;
+}
+
 /** Adds one solid to the parts, and tells whether they show all of it. */
 function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): boolean {
 	const { shape, solid, unit, budget, eye } = view;
@@ -150,7 +159,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	const { projection, lamps } = solid ?? {};
 	const sized = hasBevelSize(bevel);
 	const lit = isLitSolid(shape.style);
-	const low = sized ? -bevel.height / unit : 0;
+	let low = sized ? -bevel.height / unit : 0;
 	const depth = (extrusion?.depth ?? 0) / unit;
 	const end = low - depth;
 	const { line } = body;
@@ -193,7 +202,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	if (sized || hatched) {
 		const { stroke: _, ...own } = body;
 		// The bevel of a line with gaps is not drawn.
-		if (!line?.dashed)
+		if (!line?.dashed && beveled(budget))
 			layer.picture = reliefPicture(
 				{
 					...own,
@@ -208,6 +217,8 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 				budget,
 			);
 		hidden = !!layer.picture?.whole;
+		// Without its bevel the flat face is where that would have ended, and the walls reach up to it.
+		if (!layer.picture) low = 0;
 	}
 	if (line?.outer && !projection && !hidden) {
 		const { cx, cy, kx, ky } = shrunk(

@@ -80,19 +80,8 @@ export function drawSolid(
 		void loadSolidPainter().catch(() => undefined);
 	}
 	const parts = visioSolidParts(shape, solid, solid?.unit ?? inchesPerUnit(world), budget);
-	if (budget.shortPaths)
-		warnings.add(
-			'The depth or contour of some 3-D shapes was omitted because it exceeds the safe drawing limit.',
-		);
-	if (budget.short)
-		warnings.add(
-			'The bevel of some 3-D shapes was omitted because it exceeds the safe drawing limit.',
-		);
-	if (budget.walls.short)
-		warnings.add(
-			'The inner walls of holes in some 3-D shapes may be missing because they exceed the safe drawing limit.',
-		);
 	if (!parts) return undefined;
+	for (const notice of visioSolids()!.solidNotices(budget)) warnings.add(notice);
 	const drawn: DrawnSolid = parts;
 	const { contour, walls, away } = parts;
 	if (contour.length || walls.length) {

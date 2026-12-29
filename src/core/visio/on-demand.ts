@@ -29,7 +29,7 @@ export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';
 export * as stencilEditor from './stencil-editor';
-export { convergingCells, solidParts } from './relief';
+export { convergingCells, solidBudget, solidNotices, solidParts } from './relief';
 export { sceneOrder } from './scene-order';
 export { dashedLine, glowLines } from './ui/glow-ends';
 export { glowPlane } from './ui/turned-glow';

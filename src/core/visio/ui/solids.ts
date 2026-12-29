@@ -15,6 +15,8 @@ type Draw = Pick<
 	| 'layPattern'
 	| 'sceneOrder'
 	| 'singleEdges'
+	| 'solidBudget'
+	| 'solidNotices'
 	| 'solidParts'
 >;
 let draw: Draw | undefined;
@@ -33,8 +35,6 @@ export const drawingOrder = (
 	(scene && draw?.sceneOrder(children, scene.projection, scene.unit)) || children;
 
 const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;
-const countSolids = (shapes: readonly VisioShape[]): number =>
-	shapes.reduce((sum, shape) => sum + Number(isSolid(shape)) + countSolids(shape.children), 0);
 const needsSolids = (shape: VisioShape): boolean =>
 	isSolid(shape) ||
 	!!shape.style.rotation3d ||
@@ -44,19 +44,9 @@ const needsSolids = (shape: VisioShape): boolean =>
 export const hasVisioSolids = (document: VisioDocument): boolean =>
 	document.pages.some((page) => page.shapes.some(needsSolids));
 
-/** The points worked out for the bevels of a page, four to a pixel: some seconds the first time. */
-const MAX_PLACES = 16_000_000;
-/** What the solids of the pages drawn together may cost. */
-export const visioSolidBudget = (pages: readonly VisioPage[]): SolidBudget => ({
-	places: MAX_PLACES,
-	// Bevels of a turned shape take twice as many as they have, and none more than a share of it.
-	each:
-		MAX_PLACES / Math.max(24, 2 * pages.reduce((sum, page) => sum + countSolids(page.shapes), 0)),
-	visits: 4 * MAX_PLACES,
-	// Fewer than the other nodes of a page.
-	paths: 50_000,
-	walls: { pairs: 250_000_000 },
-});
+/** What the solids of the pages drawn together may cost (`solidBudget`); nothing before they load. */
+export const visioSolidBudget = (pages: readonly VisioPage[]): SolidBudget =>
+	draw?.solidBudget(pages) ?? ({} as SolidBudget);
 /** The parts of a shape in 3-D (`solidParts`); undefined for a flat one, or before they load. */
 export function visioSolidParts(
 	shape: VisioShape,

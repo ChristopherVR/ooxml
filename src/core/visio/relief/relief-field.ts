@@ -37,7 +37,7 @@ export interface Box {
 /** What the reliefs of a page may still cost: places of the grids, and visits to them. */
 export interface ReliefBudget {
 	places: number;
-	/** The most places for one grid. Bevels are coarser on a page with many of them. */
+	/** The most places for all grids of one solid. Bevels are coarser on a page with many of them. */
 	each: number;
 	visits: number;
 }

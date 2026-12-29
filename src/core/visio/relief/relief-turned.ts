@@ -1,15 +1,7 @@
 import type { Projection } from '../solid-3d';
 import { between, type BevelSurface } from './bevel-profiles';
 import { newLit } from './light-rigs';
-import {
-	FACE,
-	facingAt,
-	OUTSIDE,
-	type Band,
-	type Box,
-	type ReliefBudget,
-	type ReliefField,
-} from './relief-field';
+import { FACE, facingAt, OUTSIDE, type Band, type Box, type ReliefBudget } from './relief-field';
 import {
 	addPlace,
 	addRim,
@@ -56,7 +48,12 @@ export function paintTurned(
 	const scale = field.scale;
 	const lift = (t: number) => relief.rise(t) - height;
 	const radius = (request.contour?.width ?? 0) / 2;
-	const box = turnedBox(field, height, projection);
+	const [across, along] = [field.columns / scale, field.rows / scale];
+	const box = turnedBox(
+		{ x: field.x, y: field.y, width: across, height: along },
+		height,
+		projection,
+	);
 	const [columns, rows] = [Math.ceil(box.width * scale), Math.ceil(box.height * scale)];
 	const places = columns * rows;
 	if (!(places > 0 && places <= budget.places)) return undefined;
@@ -243,13 +240,13 @@ function span(corners: readonly Seen[], row: number, last: number): [number, num
 	return [Math.max(0, Math.ceil(left - 1e-6)), Math.min(last, Math.floor(right + 1e-6))];
 }
 
-/** Where the solid can reach in the picture. */
-function turnedBox(
-	{ x: x0, y: y0, columns, rows, scale }: ReliefField,
+/** Where a solid over `box` can reach in the picture. */
+export function turnedBox(
+	{ x: x0, y: y0, width, height: up }: Box,
 	height: number,
 	projection: Projection,
 ): Box {
-	const [x1, y1] = [x0 + columns / scale, y0 + rows / scale];
+	const [x1, y1] = [x0 + width, y0 + up];
 	const corners = [x0, x1].flatMap((x) =>
 		[y0, y1].flatMap((y) => [0, -height].map((z) => projection.point(x, y, z))),
 	);
