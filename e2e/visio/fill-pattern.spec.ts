@@ -18,12 +18,10 @@ for (const sample of [
 	{ name: 'radial-alpha', directory: process.env.VISIO_NATIVE_RADIAL_FILLS_ALPHA_DIR },
 ]) {
 	const directory = sample.directory;
-	// Saved gradients use the native PNG benchmark in gradient-raster.spec.ts.
-	// Classic radial SVG compatibility remains measured without a native-paint claim.
-	// Rectangular native-SVG seams are not an oracle for the native raster engine.
-	const fullPage = sample.name.startsWith('radial');
-	const firstPattern = fullPage ? 36 : 2,
-		patternCount = fullPage ? 5 : 23;
+	// Visio exports classic radial gradients to SVG with larger radii than it paints on the page.
+	const radial = sample.name.startsWith('radial');
+	const firstPattern = radial ? 36 : 2,
+		patternCount = radial ? 5 : 23;
 	for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
 		test(`${framework}: ${sample.name} native fills match live and exported SVG`, async ({
 			page,
@@ -37,11 +35,14 @@ for (const sample of [
 			await expect(page.locator('#file-name')).toHaveText('fill-patterns.vsdx');
 			const references = await Promise.all(
 				Array.from({ length: patternCount }, (_, index) =>
-					readFile(join(directory!, `pattern-${index + firstPattern}.svg`), 'utf8'),
+					readFile(
+						join(directory!, `pattern-${index + firstPattern}.${radial ? 'png' : 'svg'}`),
+						radial ? 'base64' : 'utf8',
+					),
 				),
 			);
 			const { results, groupDepths } = await page.evaluate(
-				async ({ references, firstPattern, fullPage }) => {
+				async ({ references, firstPattern, radial }) => {
 					const load = (path: string) => import(/* @vite-ignore */ path);
 					const { exportPageSvg, renderPage } = await load('/test-api.js');
 					const model = (
@@ -54,31 +55,39 @@ for (const sample of [
 								shape.kind === 'group' ? 1 + groupDepth(shape.children) : 0,
 							),
 						);
-					const raster = async (source: string) => {
-						const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
-						try {
-							const image = new Image();
-							image.src = url;
-							await image.decode();
-							const canvas = document.createElement('canvas');
-							canvas.width = 576;
-							canvas.height = 432;
-							const context = canvas.getContext('2d')!;
-							context.fillStyle = 'white';
-							context.fillRect(0, 0, 576, 432);
-							context.drawImage(image, 0, 0, 576, 432);
-							return (
-								fullPage
-									? context.getImageData(0, 0, 576, 432)
-									: context.getImageData(156, 156, 96, 96)
-							).data;
-						} finally {
-							URL.revokeObjectURL(url);
-						}
+					const raster = async (source: string, ppi?: number) => {
+						const capture = radial && ppi === undefined;
+						const image = new Image();
+						image.src = capture
+							? 'data:image/png;base64,' + source
+							: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
+						await image.decode();
+						// The recorder draws a 2 by 1 inch tile centred on a 4 by 3 inch page.
+						// Page.Export may crop the PNG to the drawing.
+						const cropped = capture && image.width === 2 * image.height;
+						const dpi = capture ? (cropped ? image.height : image.height / 3) : (ppi ?? 144);
+						if (
+							!Number.isInteger(dpi) ||
+							dpi < 3 ||
+							(capture && !cropped && image.width !== dpi * 4)
+						)
+							throw new Error('Expected a 2 by 1 inch tile or a 4 by 3 inch page.');
+						const canvas = document.createElement('canvas');
+						canvas.width = dpi * 4;
+						canvas.height = dpi * 3;
+						const context = canvas.getContext('2d')!;
+						context.fillStyle = 'white';
+						context.fillRect(0, 0, canvas.width, canvas.height);
+						if (cropped) context.drawImage(image, dpi, dpi);
+						else context.drawImage(image, 0, 0, canvas.width, canvas.height);
+						const pixels = radial
+							? context.getImageData(0, 0, canvas.width, canvas.height)
+							: context.getImageData(156, 156, 96, 96);
+						return { dpi, data: pixels.data };
 					};
 					const differences = [];
 					for (let index = 0; index < model.pages.length; index++) {
-						const expected = await raster(references[index]!);
+						const { data: expected, dpi } = await raster(references[index]!);
 						const live = renderPage(model, model.pages[index]);
 						const copy = live.svg.cloneNode(true) as SVGSVGElement;
 						for (const image of copy.querySelectorAll('image')) {
@@ -94,14 +103,33 @@ for (const sample of [
 							new XMLSerializer().serializeToString(copy),
 							exportPageSvg(model, index).svg,
 						];
+						let livePage: Uint8ClampedArray | undefined;
 						for (const source of sources) {
-							const actual = await raster(source);
+							const { data: actual } = await raster(source, dpi);
+							if (livePage && actual.some((value, byte) => value !== livePage![byte]))
+								throw new Error(
+									`Live and exported pages differ for pattern ${index + firstPattern}.`,
+								);
+							livePage = actual;
 							let maximum = 0,
 								count = 0;
 							for (let byte = 0; byte < expected.length; byte++) {
 								const difference = Math.abs(actual[byte]! - expected[byte]!);
+								if (!difference) continue;
+								if (radial) {
+									const pixel = Math.floor(byte / 4);
+									const x = pixel % (4 * dpi),
+										y = Math.floor(pixel / (4 * dpi));
+									// Allow rounding inside the gradient only. Keep white margins exact.
+									if (x < dpi || x >= 3 * dpi || y < dpi || y >= 2 * dpi)
+										throw new Error(
+											`Unexpected paint at (${x},${y}) for pattern ${index + firstPattern}.`,
+										);
+									// Visio antialiases the outer row and column of the tile.
+									if (x === dpi || x === 3 * dpi - 1 || y === dpi || y === 2 * dpi - 1) continue;
+								}
 								maximum = Math.max(maximum, difference);
-								if (difference) count++;
+								count++;
 							}
 							differences.push({ pattern: index + firstPattern, maximum, count });
 						}
@@ -112,24 +140,22 @@ for (const sample of [
 						groupDepths: model.pages.map((page) => groupDepth(page.shapes)),
 					};
 				},
-				{ references, firstPattern, fullPage },
+				{ references, firstPattern, radial },
 			);
 			if (sample.name.startsWith('group')) expect(groupDepths).toEqual(Array(23).fill(2));
 			expect(results).toHaveLength(patternCount * 2);
-			if (results.some((result) => result.maximum))
-				await test.info().attach('native-hatch-differences', {
+			// Visio and Chromium differ by up to four channel levels on the PNG interiors.
+			const tolerance = radial ? 4 : 0;
+			if (results.some((result) => result.maximum > tolerance))
+				await test.info().attach('native-fill-differences', {
 					body: JSON.stringify(results, null, 2),
 					contentType: 'application/json',
 				});
-			expect(
-				Math.max(...results.map((result) => result.maximum)),
-				`${results.reduce((sum, result) => sum + result.count, 0)} differing channels across ${patternCount * 2} renders`,
-			).toBe(0);
 			for (const result of results)
 				expect(
 					result.maximum,
 					`pattern ${result.pattern}: ${result.count} differing channels`,
-				).toBe(0);
+				).toBeLessThanOrEqual(tolerance);
 		});
 	}
 }
