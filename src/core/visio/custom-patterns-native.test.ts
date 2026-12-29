@@ -253,6 +253,19 @@ describe('pictures, gradients and arrowheads in custom patterns against the Visi
 		expect(off.filter((value) => value > 24)).toEqual([]);
 		expect(off.reduce((sum, value) => sum + value, 0) / off.length).toBeLessThan(6);
 	});
+	it.each(Object.entries(parts.cuts))('%s cuts its lines back as far', (name, ends) => {
+		const layers = layersOf(shapes.find((own) => own.name === name)!);
+		const painted = (y: number) => {
+			const places = Array.from({ length: 1300 }, (_, i) => 0.05 + i / 1000).filter(
+				(x) => colorAt(layers, x, y)[1] < 128,
+			);
+			return [places[0]!, places.at(-1)!];
+		};
+		// A head takes four to twenty times as much.
+		[...painted(0.7), ...painted(0.3)].forEach((end, i) =>
+			expect(Math.abs(end - ends[i]!)).toBeLessThan(0.02),
+		);
+	});
 	it('has nothing to say about what it draws as Visio does', () => {
 		const about = model.diagnostics.filter(({ code }) => code.includes('custom-pattern'));
 		expect(about.map(({ message }) => message)).toEqual([]);

@@ -27,6 +27,24 @@ describe('a flat drawing seen with a perspective', () => {
 		}
 		expect(area).toBeCloseTo(8, 3);
 	});
+	it('lets the triangles reach over each other for what cannot add them up', () => {
+		const projection = createProjection(turn, { x: 1.5, y: 1 });
+		const [exact, lapped] = [false, true].map((lap) =>
+			convergingCells(projection, [0, 0, 3, 2], 2, lap)!,
+		);
+		expect(lapped!.length).toBe(exact!.length);
+		for (const [i, { clip, matrix }] of lapped!.entries()) {
+			expect(matrix).toEqual(exact![i]!.matrix);
+			const [inner, outer] = [corners(exact![i]!.clip), corners(clip)];
+			for (const [j, a] of inner.entries()) {
+				const [b, c] = [inner[(j + 1) % 3]!, outer[j]!];
+				const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+				// Counter-clockwise: how far outside of the side its new corner lies, in local units.
+				const out = ((c[0] - a[0]) * dy - (c[1] - a[1]) * dx) / Math.hypot(dx, dy);
+				expect(out).toBeCloseTo(1 / 768, 4);
+			}
+		}
+	});
 	it('needs no triangles without a perspective, or without an area', () => {
 		const flat = createProjection({ ...turn, perspective: 0 }, { x: 1, y: 1 });
 		expect(convergingCells(flat, [0, 0, 2, 2], 1, false)).toBeUndefined();

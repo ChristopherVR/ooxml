@@ -5,7 +5,7 @@ import type { VisioShape, VisioStyle } from '../model';
 import { demoDocument } from '../ui/demo-document';
 import { solidBudget, solidNotices, solidParts, type SolidBudget } from '.';
 import { bevelSurface } from './bevel-profiles';
-import { shapeLight } from './light-rigs';
+import { newLit, shapeLight } from './light-rigs';
 
 const turned = { x: 0.6, y: 0.4, z: 0, perspective: 0, keepTextFlat: false };
 function shapeOf(style: Partial<VisioStyle>, path = 'M 0 0 L 1 0 L 1 1 L 0 1 Z'): VisioShape {
@@ -62,6 +62,32 @@ describe('the parts of a solid', () => {
 		expect(plain.style.fill).toBe('#858585');
 		expect(lit.style.fill).not.toBe(plain.style.fill);
 		expect(lit.layers[0]!.picture).toBeUndefined();
+	});
+	it('reflects no lamp in material 9 that is behind the surface', () => {
+		const lights = [1, 5, 9].map((material) =>
+			shapeLight({ type: 5, width: 1, height: 1, material }),
+		);
+		const around = Array.from({ length: 200 }, (_, i) => {
+			const [z, angle] = [1 - (2 * i + 1) / 200, i * 2.4];
+			const flat = Math.sqrt(1 - z * z);
+			return [flat * Math.cos(angle), flat * Math.sin(angle), z] as const;
+		});
+		const seen = around.flatMap((normal) =>
+			around
+				.filter((view) => normal.reduce((sum, n, i) => sum + n * view[i]!, 0) > 0)
+				.map((view) =>
+					lights.map((light) => {
+						const lit = newLit();
+						light(...normal, ...view, lit);
+						return lit;
+					}),
+				),
+		);
+		// The first material shows no more than the even light where no lamp is in front.
+		const dark = Math.min(...seen.map(([matt]) => matt!.times[1]));
+		const behind = seen.filter(([matt]) => matt!.times[1] === dark);
+		expect(Math.max(...behind.map(([, glossy]) => glossy!.plus[1]))).toBeGreaterThan(0.3);
+		expect(Math.max(...behind.map(([, , own]) => own!.plus[1]))).toBe(0);
 	});
 	it('puts only what differs from the face in the picture of a flat solid', () => {
 		const { picture } = draw(shapeOf({}))!.layers[0]!;

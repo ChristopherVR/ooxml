@@ -191,12 +191,26 @@ try {
 			}
 			$colors[$name] = [object[]]$places
 		}
+		# From where to where the lines with arrowheads are painted, in inches from the left of the pattern.
+		$cuts = foreach ($name in @($boxes.Keys) -like 'head *') {
+			$x, $y = $boxes[$name][0, 1]
+			$ends = foreach ($rule in 0.7, 0.3) {
+				$row = [int][math]::Floor(($pageHeight - $y - $rule) * $dpi)
+				$painted = foreach ($column in [int][math]::Ceiling(($x + 0.05) * $dpi)..[int][math]::Floor(($x + 1.35) * $dpi)) {
+					$own = $bitmap.GetPixel($column, $row)
+					if ($own.G -lt 128) { ($column + 0.5) / $dpi - $x }
+				}
+				$range = $painted | Measure-Object -Minimum -Maximum
+				[math]::Round($range.Minimum, 3), [math]::Round($range.Maximum, 3)
+			}
+			"`t`t`"$name`": [" + ($ends -join ', ') + ']'
+		}
 	}
 	finally { $bitmap.Dispose() }
 	$rows = foreach ($name in $colors.Keys) {
 		"`t`t`"$name`": [" + ((@($colors[$name]) | ForEach-Object { '[' + ($_ -join ', ') + ']' }) -join ', ') + ']'
 	}
-	$text = "{`n`t`"producer`": `"Microsoft Visio $($app.Version) build $($app.Build)`",`n`t`"colors`": {`n" + ($rows -join ",`n") + "`n`t}`n}`n"
+	$text = "{`n`t`"producer`": `"Microsoft Visio $($app.Version) build $($app.Build)`",`n`t`"colors`": {`n" + ($rows -join ",`n") + "`n`t},`n`t`"cuts`": {`n" + ($cuts -join ",`n") + "`n`t}`n}`n"
 	[System.IO.File]::WriteAllText("$base.json", $text, (New-Object System.Text.UTF8Encoding $false))
 }
 finally {
