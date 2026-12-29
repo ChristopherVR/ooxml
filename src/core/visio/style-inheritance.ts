@@ -76,6 +76,30 @@ export function masterSheet(
 	};
 }
 
+/**
+ * A style without the cells it only repeats from the one it is based on (`F="Inh"`). Visio takes those
+ * from there, and the value saved beside them can be an old one (`inherited-style-values-native.md`).
+ */
+function followed(parent: Sheet, own: Sheet): Sheet {
+	const rest = (cells: Cells, base: Cells | undefined): Cells =>
+		new Map([...cells].filter(([name, cell]) => cell.formula !== 'Inh' || !base?.has(name)));
+	return {
+		cells: rest(own.cells, parent.cells),
+		sections: new Map(
+			[...own.sections].map(([key, section]) => {
+				const base = parent.sections.get(key);
+				const rows = new Map(
+					[...section.rows].map(([index, row]) => [
+						index,
+						{ ...row, cells: rest(row.cells, base?.rows.get(index)?.cells) },
+					]),
+				);
+				return [key, { ...section, cells: rest(section.cells, base?.cells), rows }];
+			}),
+		),
+	};
+}
+
 export interface StyleContext {
 	styles: Map<string, StyleRecord>;
 	styleCache: Map<string, Sheet>;
@@ -120,7 +144,7 @@ export function styleSheet(
 		context.styleCache.set(key, inherited);
 		return inherited;
 	}
-	const full = mergeSheets(inherited, style.sheet);
+	const full = mergeSheets(inherited, followed(inherited, style.sheet));
 	const passed = (name: string) =>
 		STYLE_CELLS[category].test(name) || (category === 'FillStyle' && OTHER_CELLS.test(name));
 	const result = {
