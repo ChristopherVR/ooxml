@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { VisioDocument } from 'ooxml-core/visio';
-import { editSelection } from './ribbon';
+import { editSelection, ribbonGroup } from './ribbon';
 export async function rotateGroup(
 	page: Page,
 	viewer: Locator,
@@ -13,19 +13,21 @@ export async function rotateGroup(
 	await shape.focus();
 	await shape.press('Enter');
 	await expect(shape).toHaveAttribute('data-selected', 'true');
-	await expect(
-		viewer.locator('[data-ribbon-tab]:not([data-contextual]) [command="flip-horizontal"]'),
-	).toHaveAttribute('disabled', '');
 	if (mode === 'control') {
 		await editSelection(viewer, { type: 'rotate-shape', angle });
 	} else if (mode === 'menu') {
+		await ribbonGroup(viewer, 'Arrange');
 		const position = viewer.locator(
 			'[data-ribbon-tab]:not([data-contextual]) [data-menu="position"]',
 		);
 		await position.getByRole('button', { name: 'Position', exact: true }).click();
 		const nested = position.locator('[data-menu="rotate"]');
 		await nested.getByRole('menuitem', { name: 'Rotate Shapes', exact: true }).hover();
-		await nested.locator(`[command="rotate-${direction === 'Left' ? 'left' : 'right'}"]`).click();
+		// The submenu creates its items only when opened.
+		await expect(
+			nested.getByRole('menuitem', { name: 'Flip Horizontal', exact: true }),
+		).toBeDisabled();
+		await nested.getByRole('menuitem', { name: `Rotate ${direction} 90°`, exact: true }).click();
 	} else {
 		const handle = viewer.locator(`[data-rotation-handle="${id}"]`);
 		await expect(handle).toBeVisible();
