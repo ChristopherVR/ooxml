@@ -1,6 +1,7 @@
 /**
  * The layouts Home > Convert to SmartArt offers: the built-in ones this engine draws well with a
- * plain bullet list and with a two-level one. The others are left out rather than drawn wrongly;
+ * plain bullet list and with a two-level one, and that look like PowerPoint's. The others are left out
+ * rather than drawn wrongly;
  * `text-layout-drawing.test.ts` measures both lists, so a fix to the engine fails it until the
  * layout is taken off this one. They stay in SmartArt Design > Layouts and in opened files.
  *
@@ -8,32 +9,39 @@
  */
 import { listBuiltinSmartArtLayouts, type BuiltinSmartArtLayoutEntry } from './index';
 
-const NOT_OFFERED: ReadonlySet<string> = new Set([
+/**
+ * These pass the measure but do not look like PowerPoint's drawing (compared 2026-12-29): the words
+ * are hidden or clipped, or the items wrap into other rows and columns.
+ */
+export const UNLIKE_POWERPOINT: ReadonlySet<string> = new Set([
+	'Circle Process',
+	'Descending Process',
+	'Diverging Arrows',
+	'Meet The Team',
+	'Meet The Team Oval',
+	'Picture Lineup',
+]);
+
+/** These lose, cover, cut off or shrink an item. */
+const NOT_DRAWN_WELL: ReadonlySet<string> = new Set([
 	'Accented Picture',
 	'Alternating Picture Circles',
 	'Arrow Ribbon',
 	'Balance',
 	'Basic Radial',
 	'Captioned Pictures',
-	'Circle Accent Timeline',
-	'Circle Process',
 	'Circle Relationship',
 	'Circular Picture Callout',
 	'Continuous Arrow Process',
-	'Converging Arrows',
 	'Converging Radial',
 	'Counterbalance Arrows',
 	'Cycle Matrix',
-	'Descending Process',
-	'Diverging Arrows',
 	'Diverging Radial',
 	'Gear',
 	'Hexagon Radial',
 	'Horizontal Labeled Hierarchy',
 	'Icon Circle Label List',
 	'Increasing Arrows Process',
-	'Meet The Team',
-	'Meet The Team Oval',
 	'Name and Title Organization Chart',
 	'Nested Target',
 	'Numbered Linear Arrow Process',
@@ -43,7 +51,6 @@ const NOT_OFFERED: ReadonlySet<string> = new Set([
 	'Picture Accent Blocks',
 	'Picture Frame',
 	'Picture Grid',
-	'Picture Lineup',
 	'Picture Organization Chart',
 	'Plus and Minus',
 	'Radial Cluster',
@@ -54,12 +61,10 @@ const NOT_OFFERED: ReadonlySet<string> = new Set([
 	'Reverse List',
 	'Snapshot Picture List',
 	'Spiral Picture',
-	'Tabbed Arc',
 	'Table List',
 	'Theme Picture Alternating Accent',
 	'Theme Picture Grid',
 	'Titled Matrix',
-	'Vertical Action List',
 	'Vertical Box List',
 	'Vertical Bracket List',
 	'Vertical Chevron List',
@@ -68,5 +73,7 @@ const NOT_OFFERED: ReadonlySet<string> = new Set([
 
 /** The built-in layouts offered for text, in the catalogue's order. */
 export function listTextSmartArtLayouts(): BuiltinSmartArtLayoutEntry[] {
-	return listBuiltinSmartArtLayouts().filter(({ title }) => !NOT_OFFERED.has(title.trim()));
+	return listBuiltinSmartArtLayouts().filter(
+		({ title }) => !NOT_DRAWN_WELL.has(title.trim()) && !UNLIKE_POWERPOINT.has(title.trim()),
+	);
 }

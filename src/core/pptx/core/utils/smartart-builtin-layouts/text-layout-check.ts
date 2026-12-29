@@ -44,7 +44,7 @@ function painted(shape: PptxSmartArtDrawingShape): Box | undefined {
 	const type = shape.shapeType ?? '';
 	const share = /triangle/iu.test(type)
 		? 0.3
-		: /ellipse|arc|tear|donut|chord/iu.test(type)
+		: /ellipse|arc|tear|donut|chord/iu.test(type) || (shape.rotation ?? 0) % 90 !== 0
 			? 0.15
 			: 0;
 	return {

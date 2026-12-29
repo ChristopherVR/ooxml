@@ -6,7 +6,7 @@ import type { PptxSmartArtData, SmartArtPptxElement } from '../../types';
 import { relayoutSmartArt } from '../smartart-relayout';
 import { listBuiltinSmartArtLayouts } from './index';
 import { diagramFaults } from './text-layout-check';
-import { listTextSmartArtLayouts } from './text-layout-offer';
+import { listTextSmartArtLayouts, UNLIKE_POWERPOINT } from './text-layout-offer';
 import { textSmartArtData } from './text-layout';
 
 const FRAME = { width: 640, height: 360 };
@@ -37,8 +37,10 @@ const faultsOf = (data: PptxSmartArtData, paragraphs: Paragraphs): string[] =>
 
 describe('layouts offered by Convert to SmartArt', () => {
 	it('are exactly the ones that draw flat and two-level text well', () => {
-		const good = listBuiltinSmartArtLayouts().filter(({ id }) =>
-			Object.values(TEXTS).every((text) => faultsOf(laidOut(text, id), text).length === 0),
+		const good = listBuiltinSmartArtLayouts().filter(
+			({ id, title }) =>
+				!UNLIKE_POWERPOINT.has(title.trim()) &&
+				Object.values(TEXTS).every((text) => faultsOf(laidOut(text, id), text).length === 0),
 		);
 		expect(listTextSmartArtLayouts().map(({ title }) => title)).toEqual(
 			good.map(({ title }) => title),
