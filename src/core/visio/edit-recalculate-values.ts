@@ -129,6 +129,7 @@ export function createVisioCellEvaluator(
 			);
 		const savedError = attribute(item.node, 'E');
 		if (savedError !== undefined) {
+			const code = savedCellErrors.get(savedError);
 			// Only a stable, fully scoped dependency can supply a saved ShapeSheet error.
 			// Do not recalculate, erase, or bypass the guard on an affected error cell.
 			if (
@@ -137,16 +138,9 @@ export function createVisioCellEvaluator(
 				!item.keepCache &&
 				!item.opaque &&
 				!item.crossUnresolved &&
-				savedCellErrors.has(savedError)
+				code
 			)
-				throw new VisioFormulaError(
-					savedError === '#N/A'
-						? 'na'
-						: savedError === '#VALUE!'
-							? 'saved-value-error'
-							: 'saved-cell-error',
-					'Saved ShapeSheet cell error',
-				);
+				throw new VisioFormulaError(code, 'Saved ShapeSheet cell error');
 			fail('EDIT_FORMULA_ERROR', 'Affected ShapeSheet cell has an error cache.');
 		}
 		active.add(id);

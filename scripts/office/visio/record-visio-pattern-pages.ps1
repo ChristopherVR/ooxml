@@ -33,8 +33,9 @@ try {
 	$document = $app.Documents.Add('')
 	$page = $document.Pages.Item(1)
 	$page.NameU = 'Lines'
-	Set-Cells $page.PageSheet @{ PageWidth = '7 in'; PageHeight = '5 in' }
-	Set-Cells ($page.DrawRectangle(0, 0, 7, 5)) @{ FillForegnd = 1; LinePattern = 0 }
+	$height = if ($Fallbacks) { 10 } else { 5 }
+	Set-Cells $page.PageSheet @{ PageWidth = '7 in'; PageHeight = "$height in" }
+	Set-Cells ($page.DrawRectangle(0, 0, 7, $height)) @{ FillForegnd = 1; LinePattern = 0 }
 	$ink = $document.Pages.Add()
 	$ink.NameU = 'Ink'
 	if ($Fallbacks) {
@@ -82,11 +83,17 @@ try {
 				"IFERROR($failed,$other)",
 				"IFERROR(1/0,$other)",
 				('USE(IFERROR(Pages[Ink]!ThePage!User.' + $name + ',"Missing"))'),
-				"USE(IFERROR($failed,Pages[Ink]!ThePage!User.$name))"
+				"USE(IFERROR($failed,Pages[Ink]!ThePage!User.$name))",
+				"IFERROR(IF(1/0,1,1),$other)",
+				"USE(IFERROR(CHAR(0),Pages[Ink]!ThePage!User.$name))",
+				"IFERROR(USE(CHAR(0)),$other)",
+				"IFERROR($failed+1,$other)",
+				"IFERROR($failed+254,$other)",
+				"IFERROR(1/$failed,$other)"
 			)
 		}
 		for ($index = 0; $index -lt $choices.Count; $index++) {
-			$y = if ($Fallbacks) { 4.55 - $index * 0.82 } else { 4.6 - $index * 0.94 }
+			$y = if ($Fallbacks) { $height - 0.45 - $index * 0.82 } else { 4.6 - $index * 0.94 }
 			$line = $page.DrawLine($x, $y, ($x + 3), $y)
 			$line.NameU = "$name $index"
 			if ($Fallbacks -and $straight) {

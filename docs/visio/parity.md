@@ -3223,9 +3223,11 @@ The editor reads the whole drawing again when a partial refresh could miss a dep
 `__fixtures__/pattern-pages-native.*`.
 
 When a pattern cell saves 254, the viewer can follow a default pattern in `THEMEVAL`.
-`IFERROR` can choose the pattern itself or its name in `USE` when a referenced cell saves an
-error or a numeric expression fails. A missing master does not trigger the fallback.
-`__fixtures__/pattern-fallbacks-native.*` records both cases on a line with two bends and
+`IFERROR` can choose the pattern itself or its name in `USE` when a condition or name
+calculation fails. A direct test of a cell sees its saved error. Arithmetic reads the saved
+value, so adding 1 to a cell with `E="#DIV/0!"` and `V="0"` gives a solid line, while dividing
+by that zero selects the fallback. A missing master does not trigger the fallback.
+`__fixtures__/pattern-fallbacks-native.*` records these cases on a line with two bends and
 on two joined arcs in Visio 16.
 
 ## Rounded corners and outlines, measured on Visio 16, 2026-12-29

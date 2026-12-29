@@ -78,7 +78,7 @@ function hasArgument(node: VisioFormulaAst | undefined): node is VisioFormulaAst
 
 const DECIMAL_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u;
 
-function numericTextOption(value: string): number | undefined {
+export function numericTextOption(value: string): number | undefined {
 	const normalized = value.trim().toLowerCase();
 	if (normalized === 'true') return 1;
 	if (normalized === 'false') return 0;

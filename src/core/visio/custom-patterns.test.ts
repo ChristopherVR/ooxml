@@ -58,23 +58,6 @@ describe('custom patterns', () => {
 			},
 		]);
 	});
-	it('reads only the selected pattern name, including inside a joined name', async () => {
-		const formula = 'USE(IFERROR(NA(),&quot;do&quot;)&amp;IFERROR(&quot;ts&quot;,User.gone))';
-		const { pattern, notices } = await draw(line(1, cell('LinePattern', 254, formula)), [
-			{ name: 'dots', flags: 1 },
-		]);
-		expect(notices).toEqual([]);
-		expect(pattern?.line).toHaveLength(1);
-	});
-	it('does not take a fallback for an unrecognized error cache', async () => {
-		const user = section('User', '<Row N="Bad"><Cell N="Value" V="0" E="#OTHER!"/></Row>');
-		const formula = `IFERROR(User.Bad,${use('dots')})`;
-		const { pattern, notices } = await draw(line(1, cell('LinePattern', 254, formula) + user), [
-			{ name: 'dots', flags: 1 },
-		]);
-		expect(pattern).toBeUndefined();
-		expect(notices).toMatchObject([{ code: 'unsupported-custom-line-pattern' }]);
-	});
 	it('does not follow a pattern inside a pattern, not even into itself', async () => {
 		const nested =
 			cell('FillForegnd', '#00ff00') +

@@ -5826,8 +5826,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Visio 16 (`scene-rotation-native.md`, `e2e/visio/scene-rotation-native.spec.ts`,
       `scene-3d.test.ts`, `turned-text-shadow-native.test.ts`).
 
-- [x] **P2** Custom lines follow the default pattern in `THEMEVAL`. A saved cell error or a numeric
-      error in `IFERROR` can select a pattern or its name from another page. Checked on a line with
+- [x] **P2** Custom lines follow the default pattern in `THEMEVAL`. A saved cell error or a failed
+      condition or name in `IFERROR` can select a pattern from another page. Checked on a line with
       two bends and on two joined arcs against the Visio 16 PNG export (`pattern-fallbacks-native.md`,
       `pattern-pages-native.test.ts`).
 

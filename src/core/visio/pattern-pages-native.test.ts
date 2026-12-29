@@ -32,8 +32,17 @@ it.each([
 		expect(paint.style.lineColor).toBe('#d2232d');
 		expect(paint.path.match(/M/g)).toHaveLength(repeats);
 		// THEMEVAL and IFERROR, with the pattern itself or its name in another sheet.
-		for (const i of [1, 2, 3, 4, 5])
+		for (const i of [1, 2, 3, 4, 5, 6, 7, 8, 11])
 			expect(pattern(display!, `${name} ${i}`), `row ${i}`).toEqual(direct);
+		// The saved #DIV/0! has V=0 in arithmetic. Even 0+254 supplies no master.
+		for (const [i, value] of [
+			[9, 1],
+			[10, 254],
+		] as const) {
+			const control = display!.shapes.find((shape) => shape.nameU === `${name} ${i}`)!;
+			expect(control.style.linePattern).toBe(value);
+			expect(control.geometry[0]!.pattern).toBeUndefined();
+		}
 		expect(pattern(source!, `${name} return`)?.line?.[0]?.path).toEqual(
 			pattern(source!, `${name} source`)!.line![0]!.path,
 		);

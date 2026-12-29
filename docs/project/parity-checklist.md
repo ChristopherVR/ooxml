@@ -2379,8 +2379,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       gradient of their own can show a hairline between them; a shape whose repeats would make its page too large to
       export keeps the plain line and fill, with a notice. Stencil previews show the plain line and fill.
       An ambiguous page name, a cycle or an unsupported function in a pattern formula leaves the plain
-      line or fill with a notice. A theme lookup inside the text passed to `USE` can still lose the
-      pattern. At a sharp corner the repeats of a stretched or
+      line or fill with a notice. A theme lookup inside the text passed to `USE` or a condition
+      that reads nonnumeric text can still lose the pattern. At a sharp corner the repeats of a stretched or
       tiled pattern can overlap in another order; a stretched pattern does not start again at an arc line
       jump as Visio's does; along a `PolylineTo` row Visio draws no tiled pattern and runs a bent one past the
       end of the line, which was seen but not understood. Patterns cannot be created, edited or picked in the editor.
