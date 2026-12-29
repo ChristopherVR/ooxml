@@ -228,7 +228,11 @@ export function shapeContour(
 /** Whether a bevel the model does not draw is saved: a bottom bevel (no visible effect in front). */
 export const hasUndrawnBevel = (cells: Cells): boolean => saved(cells, 'BevelBottomType') > 0;
 export function shapeRotation3d(cells: Cells): VisioRotation3d | undefined {
-	const angle = (name: string) => Math.max(-Math.PI, Math.min(Math.PI, saved(cells, name)));
+	// Files hold angles up to a whole turn (`rotation-angles-native.md`).
+	const angle = (name: string) => {
+		const turn = saved(cells, name) % (2 * Math.PI);
+		return Math.abs(turn) > Math.PI ? turn - Math.sign(turn) * 2 * Math.PI : turn;
+	};
 	const x = angle('RotationXAngle'),
 		y = angle('RotationYAngle'),
 		z = angle('RotationZAngle');
