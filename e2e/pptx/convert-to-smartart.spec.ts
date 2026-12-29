@@ -83,3 +83,41 @@ test('the shapes of a converted diagram can be made larger', async ({ page }) =>
 	await larger.click();
 	await expect.poll(async () => Number(await width.inputValue())).toBeGreaterThan(before);
 });
+
+test('a text box becomes Vertical Action List with its words once, inside the diagram', async ({
+	page,
+}) => {
+	await loadDeck(page, fixture('sample-deck.pptx'));
+	await selectRibbonTab(page, 'Home');
+	const text = page.locator('[data-pptx-viewport] [data-pptx-element="true"]').filter({
+		hasText: /\w/u,
+	});
+	const original = await text.first().innerText();
+	const words = (original.match(/\w+/u) ?? [''])[0];
+	const times = original.split(words).length - 1;
+	await selectElement(page, elementWithText(page, words).first());
+	await convert(page).click();
+	await page
+		.locator('office-ui-smartart-picker')
+		.getByRole('option', { name: 'Vertical Action List', exact: true })
+		.click();
+	await page.locator('office-ui-dialog-footer').getByRole('button', { name: 'OK' }).click();
+	await expect(diagram(page)).toBeVisible();
+	const frame = (await diagram(page).boundingBox())!;
+	const nodes = diagram(page).locator('[data-smartart-node-id]');
+	await expect(nodes.first()).toBeAttached();
+	for (const node of await nodes.all()) {
+		const box = (await node.boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(frame.x - 4);
+		expect(box.y).toBeGreaterThanOrEqual(frame.y - 4);
+		expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 4);
+		expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height + 4);
+	}
+	// The shapes' titles name the words again for screen readers; these are the drawn ones.
+	const shown = await diagram(page).evaluate((element) => {
+		const drawn = element.cloneNode(true) as Element;
+		for (const title of drawn.querySelectorAll('title')) title.remove();
+		return drawn.textContent ?? '';
+	});
+	expect(shown.split(words).length - 1).toBe(times);
+});
