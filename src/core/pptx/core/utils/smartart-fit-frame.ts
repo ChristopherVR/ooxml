@@ -1,7 +1,8 @@
 /**
  * PowerPoint keeps the drawing of its built-in layouts inside the diagram's frame. The engine can
  * let a shape reach past a small or narrow one (a picture placeholder sized by the width of a short
- * row), so a drawing of a built-in layout that does is scaled down into the frame as a whole.
+ * row), so a new drawing that does is scaled down into the frame as a whole. Every layout path
+ * ends here (`smartart-relayout.ts`): Convert to SmartArt, an edit, a new layout pick and a save.
  *
  * @module smartart-fit-frame
  */

@@ -17,6 +17,7 @@ import { smartArtElementsToDrawingShapes } from '../core/runtime/smartart-fabric
 import type { PptxSmartArtData, PptxSmartArtDrawingShape } from '../types';
 import { computeSmartArtElementsWithoutCache, decomposeSmartArt } from './smartart-decompose';
 import { applySmartArtQuickStyle3d } from './smartart-quick-style-3d';
+import { fitSmartArtShapesToFrame } from './smartart-fit-frame';
 import { reflowSmartArtPictures } from './smartart-picture-reflow';
 
 /**
@@ -45,7 +46,7 @@ export function relayoutSmartArt(
 	themeColorMap?: Record<string, string>,
 ): PptxSmartArtDrawingShape[] {
 	const pictures = reflowSmartArtPictures(smartArtData, containerWidth, containerHeight);
-	if (pictures) return applySmartArtQuickStyle3d(pictures, smartArtData);
+	if (pictures) return finishedDrawing(pictures, smartArtData, containerWidth, containerHeight);
 	if (!smartArtData.nodes || smartArtData.nodes.length === 0) {
 		return [];
 	}
@@ -57,9 +58,33 @@ export function relayoutSmartArt(
 	if (!elements || elements.length === 0) {
 		return smartArtData.drawingShapes ?? [];
 	}
-	return applySmartArtQuickStyle3d(smartArtElementsToDrawingShapes(elements), smartArtData);
+	return finishedDrawing(
+		smartArtElementsToDrawingShapes(elements),
+		smartArtData,
+		containerWidth,
+		containerHeight,
+	);
 }
 
+/** The ids of the layouts that come with Office; a definition of its own keeps its own places. */
+const BUILTIN_LAYOUT_ID = /^urn:(?:microsoft\.com\/office\/officeart|diagrams\.loki3\.com)\//u;
+
+/**
+ * A new drawing inside its frame, as PowerPoint keeps it, with the quick style's per-label 3D.
+ * Every path that lays a diagram out again ends here, so an edit, a new layout and a save agree.
+ */
+function finishedDrawing(
+	shapes: PptxSmartArtDrawingShape[],
+	smartArtData: PptxSmartArtData,
+	width: number,
+	height: number,
+): PptxSmartArtDrawingShape[] {
+	const builtin = BUILTIN_LAYOUT_ID.test(smartArtData.layoutDefinition?.uniqueId ?? '');
+	return applySmartArtQuickStyle3d(
+		builtin ? fitSmartArtShapesToFrame(shapes, width, height) : shapes,
+		smartArtData,
+	);
+}
 /**
  * The drawing shapes the save pipeline caches for a SmartArt whose cached
  * drawing was dropped (a structural edit) or never existed (SDK-created):
@@ -74,7 +99,7 @@ export function regenerateSmartArtDrawingShapes(
 	lightColor?: string,
 ): PptxSmartArtDrawingShape[] {
 	const pictures = reflowSmartArtPictures(smartArtData, containerWidth, containerHeight);
-	if (pictures) return applySmartArtQuickStyle3d(pictures, smartArtData);
+	if (pictures) return finishedDrawing(pictures, smartArtData, containerWidth, containerHeight);
 	const elements = decomposeSmartArt(
 		lightColor ? { ...smartArtData, themeLightColor: lightColor } : smartArtData,
 		{
@@ -84,5 +109,10 @@ export function regenerateSmartArtDrawingShapes(
 			height: Math.max(containerHeight, 1),
 		},
 	);
-	return applySmartArtQuickStyle3d(smartArtElementsToDrawingShapes(elements), smartArtData);
+	return finishedDrawing(
+		smartArtElementsToDrawingShapes(elements),
+		smartArtData,
+		containerWidth,
+		containerHeight,
+	);
 }

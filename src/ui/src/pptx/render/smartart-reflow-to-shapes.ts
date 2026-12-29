@@ -22,6 +22,7 @@ import {
 	applySmartArtQuickStyle3d,
 	projectSmartArtNodeText,
 	reflowSmartArtPictures,
+	fitSmartArtShapesToFrame,
 	relayoutSmartArt,
 } from 'ooxml-core/pptx';
 
@@ -228,7 +229,8 @@ export function rebuildDrawingShapesIfCleared(
 	// engine below knows nothing of picture fills and would drop every image.
 	const pictures = reflowSmartArtPictures(smartArtData, box.width, box.height);
 	if (pictures) {
-		return { ...smartArtData, drawingShapes: applySmartArtQuickStyle3d(pictures, smartArtData) };
+		const fitted = fitSmartArtShapesToFrame(pictures, box.width, box.height);
+		return { ...smartArtData, drawingShapes: applySmartArtQuickStyle3d(fitted, smartArtData) };
 	}
 
 	// A diagram with a layout definition is laid out by the engine that writes the saved drawing.

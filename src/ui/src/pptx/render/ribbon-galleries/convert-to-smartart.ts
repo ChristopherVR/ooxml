@@ -4,7 +4,7 @@
  *
  * @module render/ribbon-galleries/convert-to-smartart
  */
-import { fitSmartArtShapesToFrame, hasTextProperties } from 'ooxml-core/pptx';
+import { hasTextProperties } from 'ooxml-core/pptx';
 import type { PptxElement, SmartArtPptxElement, TextStyle, XmlObject } from 'ooxml-core/pptx';
 
 import { generateElementId } from '../element-clipboard';
@@ -92,11 +92,10 @@ export function convertTextToSmartArt(
 	);
 	// Draws the shapes when no pick did.
 	const smartArtData = applySmartArtDataPatch(diagram.smartArtData!, {}, { width, height }, id);
-	const drawingShapes = fitSmartArtShapesToFrame(smartArtData.drawingShapes ?? [], width, height);
 	return {
 		kind: 'replaceElement',
 		elementId: element.id,
-		elements: [{ ...diagram, smartArtData: { ...smartArtData, drawingShapes } }],
+		elements: [{ ...diagram, smartArtData }],
 	};
 }
 
