@@ -6,6 +6,7 @@ import type {
 	VisioGradientPaint,
 } from 'ooxml-core/visio';
 import {
+	composeVisioTransform,
 	visioArrowReach,
 	visioFillPatternTransform,
 	visioRenderedGradientStops,
@@ -14,6 +15,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import { safeColor, svgElement, matrix, uniqueId } from './render-svg';
 import { setAttributes } from './render-effects';
+import { toneFilter } from './render-image';
 import type { RenderResources } from './render-resources';
 export function fillPaint(
 	style: Pick<VisioStyle, 'fill' | 'fillPattern' | 'fillGradient'>,
@@ -31,7 +33,10 @@ export function fillPaint(
 		pattern.setAttribute('width', String(paint.width));
 		pattern.setAttribute('height', String(paint.height));
 		pattern.setAttribute('viewBox', '0 0 64 64');
-		const transform = visioFillPatternTransform(world, pageHeight);
+		if (paint.place) pattern.setAttribute('preserveAspectRatio', 'none');
+		const transform = paint.place
+			? composeVisioTransform(paint.place, [1, 0, 0, -1, 0, paint.height])
+			: visioFillPatternTransform(world, pageHeight);
 		if (transform) pattern.setAttribute('patternTransform', matrix(transform));
 		const node = svgElement(resources.portable ? 'use' : 'image');
 		const url = resources.imageUrl(paint);
@@ -39,8 +44,13 @@ export function fillPaint(
 		else node.setAttribute('href', url);
 		node.setAttribute('width', '64');
 		node.setAttribute('height', '64');
-		node.setAttribute('image-rendering', 'optimizeSpeed');
+		if (!paint.place) node.setAttribute('image-rendering', 'optimizeSpeed');
 		node.setAttribute('preserveAspectRatio', 'none');
+		const filter = paint.place && toneFilter(paint);
+		if (filter) {
+			defs.append(filter);
+			node.setAttribute('filter', `url(#${filter.id})`);
+		}
 		// Flip the native top-down tile back into local y-up shape coordinates.
 		pattern.append(node);
 		defs.append(pattern);

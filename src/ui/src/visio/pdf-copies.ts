@@ -1,10 +1,10 @@
 import type { VisioMatrix } from 'ooxml-core/visio';
 import {
 	composeVisioTransform,
-	dottedEnds,
 	invertVisioTransform,
 	moveVisioBox,
 	readVisioTransform,
+	visioSolids,
 	VISIO_IDENTITY_TRANSFORM,
 } from 'ooxml-core/visio/ui';
 import { append, setAttributes, wideStroke } from './render-effects';
@@ -14,14 +14,30 @@ const MAX_WIDE_TEXT = 64;
 
 const amount = (element: Element, name: string) => Number(element.getAttribute(name)) || 0;
 
-/** The writer blurs whole lines with flat ends. */
-function plainLine(path: Element): void {
-	const dash = path.getAttribute('stroke-dasharray')?.split(' ').map(Number);
-	const phase = amount(path, 'stroke-dashoffset');
+/** Lines whose dashes the writer would not see in what it blurs. */
+export const BLURRED_DASHES = '[filter] path[stroke-dasharray],path[filter][stroke-dasharray]';
+
+/** Cuts a line into its dashes, apart from the fill and the arrowheads of the path. */
+function cutDashes(path: Element): void {
+	const d = visioSolids()?.dashedLine(path);
+	if (d === undefined) return;
+	const line = path.cloneNode() as Element;
+	setAttributes(line, { d, fill: 'none' });
+	for (const name of ['stroke-dasharray', 'stroke-dashoffset', 'marker-start', 'marker-end', 'id'])
+		line.removeAttribute(name);
+	path.setAttribute('stroke', 'none');
 	path.removeAttribute('stroke-dasharray');
-	path.removeAttribute('stroke-dashoffset');
-	const open = path.getAttribute('fill') === 'none';
-	path.setAttribute('d', dottedEnds(path.getAttribute('d') ?? '', open ? dash : undefined, phase));
+	path.after(line);
+	if (!path.hasAttribute('filter')) return;
+	// Both parts are blurred together.
+	const whole = line.ownerDocument.createElementNS(line.namespaceURI, 'g');
+	path.before(whole);
+	for (const name of ['filter', 'transform']) {
+		const value = path.getAttribute(name);
+		if (value) whole.setAttribute(name, value);
+		for (const part of [path, line]) part.removeAttribute(name);
+	}
+	whole.append(path, line);
 }
 
 /**
@@ -72,7 +88,9 @@ function evenShadow(shadow: Element, page: Element, id: string): void {
  */
 export function withCopies(svg: Element): Element {
 	if (
-		!svg.querySelector('[data-glow],[data-reflection],[data-cast],[data-inner]') &&
+		!svg.querySelector(
+			'[data-glow],[data-reflection],[data-cast],[data-inner],[data-converging],' + BLURRED_DASHES,
+		) &&
 		!unevenShadows(svg).length
 	)
 		return svg;
@@ -90,6 +108,7 @@ export function withCopies(svg: Element): Element {
 		const id = use.getAttributeNS('http://www.w3.org/1999/xlink', 'href')?.slice(1) ?? '';
 		if (/^visio-(drawn|outline)-/.test(id)) use.replaceWith(ids.get(id)!.cloneNode(true));
 	}
+	for (const path of page.querySelectorAll(BLURRED_DASHES)) cutDashes(path);
 	const filterOf = (node: Element) => ids.get(node.getAttribute('filter')!.slice(5, -1))!;
 	const colorOf = (node: Element) =>
 		filterOf(node).querySelector('feFlood')?.getAttribute('flood-color');
@@ -115,7 +134,6 @@ export function withCopies(svg: Element): Element {
 		evenShadow(shadow, page, `visio-even-${index}`);
 	for (const halo of page.querySelectorAll('[data-glow]')) {
 		const color = colorOf(halo);
-		halo.querySelectorAll('path').forEach(plainLine);
 		// The glow of one shape has its colour already.
 		if (!color) continue;
 		for (const node of halo.querySelectorAll('path,rect,text,tspan'))

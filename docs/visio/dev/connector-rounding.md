@@ -1,4 +1,8 @@
-# Corner rounding of straight lines
+# Corner rounding
+
+> Since 2026-12-29 every outline is rounded, not only the ones admitted below: the rules measured for other
+> angles, curves, several parts and closed outlines are in `src/core/visio/__fixtures__/outlines-native.md`, and the code is
+> `src/core/visio/rounded-corners.ts`. The order of the corners described here is part of those rules.
 
 ## Primary semantics
 
@@ -30,18 +34,18 @@ neighbors have left on both sides.
 
 ## Admission and preservation
 
-Each visible Geometry section is considered independently. It must contain only
-MoveTo/RelMoveTo and LineTo/RelLineTo rows with finite valid cached coordinates.
-A section with one MoveTo can be closed; in one with several, each part is rounded
-as an open line, as in Visio, and only the first line of the section gives half its
-length as an incoming one. Points less than 8e-7 inches apart close an outline. Collinear, reversed and repeated vertices are
+Each visible Geometry section is considered independently and needs finite valid
+cached coordinates. Corners at arcs, ellipses, polylines and NURBS are rounded too
+(`outlines-native.md` next to the fixtures). In a section with several parts each
+part is rounded as an open line, as in Visio, and only the first line of the section
+gives half its length as an incoming one. Points less than 8e-7 inches apart close an
+outline. Collinear, reversed and repeated vertices are
 preserved and stay sharp. Every other corner consumes its allocated tangent
 distance along each adjacent source segment. Short segments reduce the radius
 instead of discarding all rounding. Subprecision radii and serialized tangent
 collapse are declined.
 
-Unsupported sections retain their original path and rounding diagnostic. Sections
-with curves are not rewritten.
+Sections with invalid coordinates retain their original path and a diagnostic.
 NoFill/NoLine/NoShow behavior, source transforms, endpoint cells, master inheritance,
 and relative-coordinate normalization remain on the existing paths. Each extra
 arc is charged against the package geometry-command limit. Work and memory are

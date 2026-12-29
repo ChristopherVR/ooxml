@@ -45,7 +45,6 @@ test('perspective, extrusion and contour are drawn from the Effects menu and the
 
 	// A perspective preset is projected point by point: no matrix, a polyline outline.
 	await menuItem(viewer, ['3-D Rotation', 'Perspective Left']);
-	await expect(shape.locator('[data-rotation3d]')).toHaveAttribute('data-solid3d', '');
 	await expect(shape.locator('[data-rotation3d]')).not.toHaveAttribute('transform', /.+/);
 	await expect(shape.locator('[data-rotation3d] [data-geometry]').first()).toHaveAttribute(
 		'd',

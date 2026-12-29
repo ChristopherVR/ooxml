@@ -4,7 +4,7 @@ import { appendShapeReflection } from '../../drawingml/shape-reflection';
 import { appendSvg, createSvg } from '../../drawingml/svg-elements';
 import type { DrawingEffect, DrawingReflection } from '../../drawingml/effect-model';
 import { buildXml } from '../../xml/index';
-import { buildVectorPdf, parseSvgMarkup, PdfVectorPage } from './index';
+import { buildVectorPdf, parseSvgMarkup, PdfVectorPage, type PdfImageResource } from './index';
 import { drawSvgSubtree } from './pdf-svg';
 import { readFadeMask, readShapeEffects } from './pdf-svg-effects';
 
@@ -28,10 +28,10 @@ function shape(
 	return buildXml(svg);
 }
 
-async function draw(markup: string) {
+async function draw(markup: string, images = new Map<string, PdfImageResource>()) {
 	const page = new PdfVectorPage(200, 200);
 	page.concat([1, 0, 0, -1, 0, 200]);
-	const notes = drawSvgSubtree(page, (await parseSvgMarkup(markup))!, new Map());
+	const notes = drawSvgSubtree(page, (await parseSvgMarkup(markup))!, images);
 	return { page, notes, content: page.content };
 }
 
@@ -55,6 +55,67 @@ describe('shape effects in the SVG converter', () => {
 		const pdf = text(buildVectorPdf([page]));
 		expect(pdf).toContain('/SMask << /S /Luminosity');
 		expect(pdf).toMatch(/\/Type \/Page [^\n]*\/Resources \d+ 0 R/);
+	});
+
+	it('softens a bevel as the outline under it, also where that is hidden', async () => {
+		const image = '<g data-bevel=""><image width="80" height="40" href="light"/></g>';
+		const pixel = {
+			width: 1,
+			height: 1,
+			data: new Uint8Array(3),
+			alpha: { data: new Uint8Array(1) },
+		};
+		const light = new Map<string, PdfImageResource>([['light', pixel]]);
+		const soft = shape([{ kind: 'softEdge', radiusEmu: 9525 * 10 }]);
+		const mask = async (markup: string) => {
+			const { page, notes } = await draw(markup, light);
+			expect(notes).not.toContain('filterDropped');
+			return page.groups.get('Gr0')!.mask;
+		};
+		const plain = await mask(soft);
+		const path = /<path[^>]*?\/>/.exec(soft)![0];
+		expect(await mask(soft.replace(path, path + image))).toEqual(plain);
+		const hidden = path.replace('<path', '<path visibility="hidden"');
+		expect(await mask(soft.replace(path, hidden + image))).toEqual(plain);
+		// Any other picture may be of any shape.
+		const other = image.replace(' data-bevel=""', '');
+		expect((await draw(soft.replace(path, path + other), light)).notes).toContain('filterDropped');
+	});
+
+	it('keeps the arrowheads and caps of a line with soft edges', async () => {
+		const line = { d: 'M 0 20 H80', fill: 'none', stroke: '#4472c4', 'stroke-width': '10' };
+		const mask = async (paint: Record<string, string>, marker = '') => {
+			const markup = shape([{ kind: 'softEdge', radiusEmu: 9525 }], undefined, {
+				...line,
+				...paint,
+			});
+			const { page } = await draw(markup.replace('</defs>', `${marker}</defs>`));
+			const { image, x, y, width, height } = page.groups.get('Gr0')!.mask as unknown as {
+				image: { width: number; height: number; data: Uint8Array };
+				[side: string]: unknown;
+			} & Record<'x' | 'y' | 'width' | 'height', number>;
+			return (atX: number, atY: number) => {
+				const column = Math.floor(((atX - x) / width) * image.width),
+					row = Math.floor(((atY - y) / height) * image.height);
+				return column >= 0 && row >= 0 && column < image.width && row < image.height
+					? image.data[row * image.width + column]! > 128
+					: false;
+			};
+		};
+		const plain = await mask({});
+		expect([plain(40, 20), plain(82, 20), plain(76, 32)]).toEqual([true, false, false]);
+		expect((await mask({ 'stroke-linecap': 'square' }))(82, 20)).toBe(true);
+		// A marker may name itself: its own shapes carry none.
+		const arrow =
+			'<marker id="arrow" viewBox="0 0 30 30" markerWidth="30" markerHeight="30">' +
+			'<path d="M 0 0 L -30 -20 L -30 20 Z" fill="#4472c4" marker-end="url(#arrow)"/></marker>';
+		const headed = await mask({ 'marker-end': 'url(#arrow)' }, arrow);
+		expect([headed(40, 20), headed(56, 32), headed(56, 8), headed(24, 32)]).toEqual([
+			true,
+			true,
+			true,
+			false,
+		]);
 	});
 
 	it('draws glow under the shape and an inner shadow over it', async () => {
@@ -160,6 +221,24 @@ describe('shape effects in the SVG converter', () => {
 		).toEqual(['filterDropped']);
 	});
 
+	it('draws the lit picture of a bevel, and says so where there is none', async () => {
+		const path = '<path d="M0 0H9V9Z" fill="#336699"/>';
+		const page = (body: string) => draw(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
+		const lit = await page(`<g data-bevel="">${path}</g>`);
+		expect(lit.notes).toEqual([]);
+		expect(lit.content).toBe((await page(path)).content);
+		const bare = await page('<g data-bevel=""/>');
+		const filtered = await page(`<g data-bevel="circle">${path}</g>`);
+		for (const { notes } of [bare, filtered]) expect(notes).toEqual(['bevelDropped']);
+	});
+	it('leaves out a hidden path, but not what is shown in a hidden group', async () => {
+		const path = (more: string) => `<path ${more} d="M0 0H9V9Z" fill="#336699"/>`;
+		const page = async (body: string) =>
+			(await draw(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`)).content;
+		const shown = await page(path(''));
+		expect(await page(path('') + path('visibility="hidden"'))).toBe(shown);
+		expect(await page(`<g visibility="hidden">${path('visibility="visible"')}</g>`)).toContain('f');
+	});
 	it('reads soft edges whose silhouette is first made opaque', async () => {
 		const svg = (await parseSvgMarkup(
 			'<svg xmlns="http://www.w3.org/2000/svg"><filter><feComponentTransfer><feFuncA type="linear" slope="2"/></feComponentTransfer><feMorphology operator="erode" radius="2"/><feGaussianBlur stdDeviation="1"/><feComposite operator="in"/></filter></svg>',

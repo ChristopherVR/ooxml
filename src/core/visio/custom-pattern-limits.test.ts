@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { encodePng } from '../drawingml/raster-encode';
 import { mergeVisioPages, parseVsdxPages } from './parse-incremental';
 import { getSubstituteFontFamily } from '../text';
 import { PATTERN_BUDGET } from './custom-pattern-use';
@@ -16,7 +17,16 @@ import {
 	patternNotices,
 	use,
 } from './pattern-test-fixtures';
-import { cell, fixture, rectangle, shape } from './test-fixtures';
+import {
+	cell,
+	fixture,
+	rectangle,
+	relation,
+	relations,
+	row,
+	section,
+	shape,
+} from './test-fixtures';
 import { generatedTheme, themeRelationship } from './theme-fixtures';
 import { assertViewableDocument } from './ui/scene-validation';
 
@@ -366,3 +376,86 @@ describe('custom patterns on several pages', () => {
 });
 const RELATIONS =
 	'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/pages" Target="pages/pages.xml"/><Relationship Id="rId2" Type="http://schemas.microsoft.com/visio/2010/relationships/masters" Target="masters/masters.xml"/></Relationships>';
+
+describe('limits of pictures and round gradients in custom patterns', () => {
+	const kind = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+	const addPicture =
+		(side: number): NonNullable<Parameters<typeof draw>[3]> =>
+		(zip) => {
+			zip.file('visio/media/image1.png', encodePng(side, side, new Uint8Array(3 * side * side)));
+			zip.file(
+				'visio/masters/_rels/master1.xml.rels',
+				relations(
+					relation('rId1', 'image', '../media/image1.png').replace(
+						/Type="[^"]*"/,
+						`Type="${kind}"`,
+					),
+				),
+			);
+		};
+	const picture = (size: number) =>
+		shape(
+			'5',
+			box(size) +
+				cell('LinePattern', 0) +
+				'<ForeignData ForeignType="Bitmap" CompressionType="PNG"><Rel r:id="rId1"/></ForeignData>',
+			'Type="Foreign"',
+		);
+	const master = (size: number, flags = 4) => [{ name: 'it', flags, shapes: picture(size) }];
+
+	it('leaves the patterns out whose pictures a drawing has no room for', async () => {
+		const read = (count: number) =>
+			draw(
+				many(count, (id) => filled(id, 'it', 1)),
+				master(0.5),
+				'',
+				addPicture(1800),
+			);
+		const { model, notices } = await read(100);
+		expect(patterned(model.pages[0]!)).toBe(0);
+		expect(notices).toMatchObject([{ message: `Custom patterns are not drawn: ${NO_ROOM}.` }]);
+		expect(() => assertViewableDocument(model)).not.toThrow();
+		const few = await read(20);
+		expect([patterned(few.model.pages[0]!), few.notices]).toEqual([20, []]);
+	});
+	it('repeats no specks, and gives only so many repeats a place of their own', async () => {
+		const speck = await draw(filled(1, 'it', 100), master(0.001), '', addPicture(2));
+		expect(speck.pattern).toBeUndefined();
+		expect(speck.notices[0]!.message).toContain(TOO_OFTEN);
+		const far = shape(
+			'1',
+			box(10) +
+				cell('FillPattern', 254, use('it')) +
+				cell('RotationXAngle', 0.5) +
+				cell('Perspective', 1) +
+				rectangle,
+		);
+		const { pattern, notices } = await draw(far, master(0.1), '', addPicture(2));
+		expect(pattern!.fill).toHaveLength(1);
+		expect(notices[0]!.message).toContain('approximately');
+		const line = await draw(manyPieces(10, 'it'), master(0.02, 81), '', addPicture(2));
+		expect(line.pattern).toBeUndefined();
+		expect(line.notices[0]!.message).toContain(TOO_OFTEN);
+	});
+	it.each([0, 1e-9, 0.002])(
+		'gives up on round gradients of a shape %j inches wide',
+		async (size) => {
+			const at = (x: number, y: number, index: number) =>
+				row(index, index > 1 ? 'LineTo' : 'MoveTo', cell('X', x) + cell('Y', y));
+			const round = shape(
+				'5',
+				box(size) +
+					cell('FillPattern', 40) +
+					cell('FillForegnd', '#ff0000') +
+					cell('FillBkgnd', '#ffc800') +
+					section('Geometry', at(0, 0, 1) + at(9, 0, 2) + at(9, 9, 3) + at(0, 9, 4) + at(0, 0, 5)),
+			);
+			const started = performance.now();
+			const { pattern } = await draw(filled(1, 'it'), [
+				{ name: 'it', flags: 4, shapes: round + shape('6', box(1) + ink + rectangle) },
+			]);
+			expect(performance.now() - started).toBeLessThan(2000);
+			expect(pattern!.fill!.length).toBeLessThan(10);
+		},
+	);
+});

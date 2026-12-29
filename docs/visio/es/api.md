@@ -26,9 +26,10 @@ viewer.destroy(); // idempotente; los comandos posteriores se rechazan
 Importar el módulo es seguro para SSR; el montaje y el registro del elemento
 solo ocurren en el navegador. `ViewerController` no depende del DOM, de modo que otro renderizador puede suscribirse
 al mismo estado y a los mismos eventos. `renderPage` es el puerto del renderizador SVG, y solo dibuja un
-gráfico incrustado una vez cargado el motor de gráficos (hasta entonces, el marco etiquetado del gráfico), así que quien
+gráfico incrustado una vez cargado el motor de gráficos (hasta entonces, el marco etiquetado del gráfico), y la luz de las formas 3D cuando ha cargado su código
+(hasta entonces son planas), así que quien
 invoque el renderizador debe esperar antes a `prepareVisioCharts(document)`. El visor lo hace
-automáticamente, y un dibujo sin gráficos nunca carga el motor. Consulte la
+automáticamente, y solo carga lo que el dibujo necesita. Consulte la
 [arquitectura](/es/architecture) para ver la responsabilidad de cada módulo.
 
 Las imágenes con desenfoque, nitidez o reducción de ruido se dibujan primero sin ellos y se sustituyen cuando un worker las tiene listas. El resultado de `renderPage` incluye entonces una promesa `ready`. `exportPageSvg` y `exportSvg()` no pueden esperar: contienen las imágenes ya calculadas de una página que las muestra y, si no, las originales con un aviso en `diagnostics`. Para exportar una página que no se muestra, dibújela, espere a `ready`, expórtela y llame después a `dispose()`.

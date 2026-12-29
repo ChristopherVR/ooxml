@@ -155,7 +155,7 @@ describe('custom patterns', () => {
 		expect(await origin(cell('NoFill', 1))).toEqual(['0.15', '0.25']);
 		expect(await origin(cell('NoShow', 1))).toEqual(['0.20', '0.30']);
 	});
-	it('keeps the plain paint where a master only holds a picture, and nothing where it is empty', async () => {
+	it('draws the picture of a master over its whole region, and nothing where it is empty', async () => {
 		const image = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 		const picture = shape(
 			'5',
@@ -165,7 +165,7 @@ describe('custom patterns', () => {
 			'Type="Foreign"',
 		);
 		const filled = shape('1', box(1) + cell('FillPattern', 254, use('it')) + rectangle);
-		const only = await draw(filled, [{ name: 'it', flags: 4, shapes: picture }], '', (zip) => {
+		const addPicture: Parameters<typeof draw>[3] = (zip) => {
 			zip.file('visio/media/image1.bmp', bmpPicture());
 			zip.file(
 				'visio/masters/_rels/master1.xml.rels',
@@ -176,11 +176,28 @@ describe('custom patterns', () => {
 					),
 				),
 			);
+		};
+		const only = await draw(filled, [{ name: 'it', flags: 4, shapes: picture }], '', addPicture);
+		const [paint, ...more] = only.pattern!.fill!;
+		expect([more, only.notices]).toEqual([[], []]);
+		// One paint for all repeats, however many there are.
+		expect(paint!.style.fillPattern).toMatchObject({
+			width: 0.4,
+			height: 0.4,
+			mimeType: 'image/png',
+			place: [1, 0, 0, 1, 0, 0],
 		});
-		expect(only.pattern).toBeUndefined();
-		expect(only.notices[0]!.message).toBe(
-			'A custom fill pattern is not drawn: its master only holds a picture; the foreground color is shown.',
-		);
+		expect(paint!.path).toBe('M0 0L1.2 0L1.2 1.2L0 1.2Z');
+		const about = (cells: string) =>
+			draw(
+				shape('1', box(1) + cell('FillPattern', 254, use('it')) + cells + rectangle),
+				[{ name: 'it', flags: 4, shapes: picture }],
+				'',
+				addPicture,
+			);
+		// With a perspective each repeat needs a place of its own.
+		const far = await about(cell('RotationXAngle', 0.5) + cell('Perspective', 1));
+		expect(far.pattern!.fill).toHaveLength(9);
 		const blank = shape(
 			'5',
 			box(0.4) + cell('LinePattern', 0) + cell('FillPattern', 0) + rectangle,
@@ -191,13 +208,64 @@ describe('custom patterns', () => {
 		expect(bare.pattern).toBeUndefined();
 		expect(bare.notices[0]!.message).toContain('its master is empty');
 	});
-	it('leaves a shape turned in 3-D as it was, with a notice', async () => {
-		const { pattern, notices } = await draw(
-			line(1, cell('LinePattern', 254, use('dots')) + cell('RotationXAngle', 0.5)),
-			[{ name: 'dots', flags: 1 }],
+	it('draws a line on a turned shape, and says that its bevel is left out', async () => {
+		const drawn = (cells: string) =>
+			draw(line(1, cell('LinePattern', 254, use('dots')) + cells), [{ name: 'dots', flags: 1 }]);
+		const turned = await drawn(cell('RotationXAngle', 0.5));
+		expect([turned.pattern!.line!.length, turned.notices]).toEqual([1, []]);
+		const beveled = await drawn(
+			cell('BevelTopType', 3) + cell('BevelTopWidth', 0.1) + cell('BevelTopHeight', 0.1),
 		);
-		expect(pattern).toBeUndefined();
-		expect(notices[0]!.message).toContain('3-D rotation');
+		expect(beveled.pattern!.line).toHaveLength(1);
+		expect(beveled.notices.map(({ message }) => message)).toEqual([
+			'The bevel and the depth of a custom line are not drawn.',
+		]);
+	});
+	it('repeats a round gradient only on a flat shape', async () => {
+		const round = shape(
+			'5',
+			box(0.4) +
+				cell('FillPattern', 40) +
+				cell('FillForegnd', '#ff0000') +
+				cell('FillBkgnd', '#ffc800') +
+				rectangle,
+		);
+		const drawn = async (cells: string) => {
+			const { pattern } = await draw(
+				shape('1', box(1) + cell('FillPattern', 254, use('it')) + cells + rectangle),
+				[{ name: 'it', flags: 4, shapes: round }],
+			);
+			return pattern!.fill!.map(({ style }) => style.fillGradient!);
+		};
+		const flat = await drawn('');
+		expect(flat.length).toBeGreaterThan(4);
+		expect(flat.every(({ stops }) => stops.at(-1)!.opacity === 0)).toBe(true);
+		for (const cells of [cell('RotationXAngle', 0.5), cell('BevelLightingType', 5)]) {
+			const [one, ...more] = await drawn(cells);
+			expect(more).toEqual([]);
+			expect(one!.stops.at(-1)!.opacity).toBe(1);
+		}
+	});
+	it('starts no repeat before the box of a fill', async () => {
+		const wide = shape('5', box(0.6) + ink + rectangle) + shape('6', box(0.1) + ink + rectangle);
+		const { pattern } = await draw(
+			shape('1', box(1) + cell('FillPattern', 254, use('it')) + rectangle),
+			[
+				{
+					name: 'it',
+					flags: 4,
+					sheet: cell('PageWidth', 0.4) + cell('PageHeight', 0.4),
+					shapes: wide,
+				},
+			],
+		);
+		const starts = pattern!.fill!.flatMap(({ path }) =>
+			[...path.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) =>
+				Math.min(Number(x), Number(y)),
+			),
+		);
+		expect(starts).toHaveLength(18);
+		expect(Math.min(...starts)).toBe(0);
 	});
 	it.each(['', 0, 1, 2])('leaves out the geometry of a group (DisplayMode %j)', async (mode) => {
 		// Visio 16 paints only the members, for a line, a fill and a line end alike.
@@ -218,7 +286,7 @@ describe('custom patterns', () => {
 		);
 		expect(pattern!.fill!.map(({ style }) => style.fill)).toEqual(['#ff0000']);
 	});
-	it('leaves the members of a group turned in 3-D as they were, with a notice', async () => {
+	it('draws the members of a group turned in 3-D', async () => {
 		const member = shape('2', box(1) + cell('FillPattern', 254, use('dots')) + rectangle);
 		const group = (cells: string) =>
 			shape('1', box(1) + cells + rectangle + `<Shapes>${member}</Shapes>`, 'Type="Group"');
@@ -228,11 +296,7 @@ describe('custom patterns', () => {
 		};
 		expect((await read('')).pattern).toBeDefined();
 		const turned = await read(cell('RotationXAngle', 0.5));
-		expect(turned.pattern).toBeUndefined();
-		expect(turned.notices[0]).toMatchObject({
-			shapeId: '2',
-			message: expect.stringContaining('3-D rotation'),
-		});
+		expect([turned.pattern!.fill!.length, turned.notices]).toEqual([1, []]);
 	});
 	it('keeps the pattern of an edited shape', async () => {
 		const { bytes, pattern } = await draw(

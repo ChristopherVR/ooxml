@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
+import { loadVisioSolids } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
+import { glowCoverage } from './glow-coverage.fixtures';
 import { withCopies } from './pdf-copies';
 import { renderPage } from './render-svg';
 import { exportDocumentPdfDetailed } from './viewer-pdf';
@@ -12,6 +14,7 @@ const fixtures = resolve(process.cwd(), '../core/visio/__fixtures__');
 const read = (name: string) => parseVsdx(new Uint8Array(readFileSync(resolve(fixtures, name))));
 const source = await read('group-effects-native.vsdx');
 const themed = await read('group-effects-theme-native.vsdx');
+await loadVisioSolids();
 const OMITTED = /glows and reflections were omitted/;
 
 afterEach(() => document.body.replaceChildren());
@@ -462,14 +465,11 @@ describe('the page for the PDF writer', () => {
 		}
 		expect(glow.querySelector('image')).toBeNull();
 	});
-	it('cuts a dashed line, which the writer would blur as a whole', () => {
+	it('leaves the gaps of a dashed line free of its glow', () => {
 		const after = withCopies(page('more', 'dashed line, glow'));
-		expect(after.querySelectorAll('[data-glow] [stroke-dasharray]')).toHaveLength(0);
-		const starts = [...after.querySelectorAll('[data-glow] path[fill="none"]')].map(
-			(path) => path.getAttribute('d')!.match(/M/g)!.length,
-		);
-		// Two dashes, each with a dot on both ends.
-		expect(starts).toEqual([6]);
+		const glow = after.querySelector('[data-glow]')!;
+		const opacity = glowCoverage(glow, after, glow.parentElement!);
+		expect([0.3, 0.79, 1.3].map((x) => opacity(x, 0) > 0.5)).toEqual([true, false, true]);
 	});
 	it('gives two pages ids of their own and a page the same ones each time', () => {
 		const file = (name: string) => exportPageSvg(only('mixed', name).model, 0).svg;

@@ -25,7 +25,6 @@ import {
 	shapeExtrusion,
 	shapeRotation3d,
 } from './bevel-3d';
-import { isUndrawnBevelMaterial } from './bevel-shading';
 import { themeSolid } from './theme-solid';
 import { rootThemeSelected, type ThemeResources } from './theme-resolve';
 import { textBackground } from './text-background';
@@ -218,15 +217,10 @@ export function shapeStyle(
 	const extrusion = shapeExtrusion(cells, !!bevel, solidColor);
 	const contour = shapeContour(cells, !!bevel, themedSolid, solidColor);
 	const rotation3d = shapeRotation3d(cells);
-	if ((bevel && (bevel.width > 0 || bevel.height > 0)) || rotation3d || extrusion || contour)
+	if (bevel || rotation3d)
 		report(
 			'approximated-3d',
-			"Bevel, 3-D rotation, perspective, extrusion and contour are approximations: a shaded height profile, a projection and flat-shaded side faces, not Visio's renderer.",
-		);
-	if (bevel && isUndrawnBevelMaterial(bevel.material ?? 0))
-		report(
-			'unsupported-bevel',
-			'Bevel material 8 (an opaque white surface in Visio 16) is drawn as the default material.',
+			"3-D shapes are drawn with bevels, lights and materials measured on pictures of Visio, not with Visio's renderer: highlights can differ a little.",
 		);
 	if (hasUndrawnBevel(cells))
 		report(

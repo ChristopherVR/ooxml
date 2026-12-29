@@ -6,6 +6,7 @@ export type NurbsControl = NurbsPoint & { weight: number };
 type Point = NurbsPoint;
 const bounded = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1e9;
 const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
+const fmt = (p: Point) => `${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 /** Knots closer than this share of the parameter range are one knot. */
 const KNOT_ROUNDING = 1e-9;
 /** Validate and expand Visio's compact n+1 knot sequence before shared bounded sampling. */
@@ -17,7 +18,12 @@ export function normalizedNurbs(
 	consume: () => void,
 	kind = 'NURBSTo',
 	consumeWork: (units: number) => void = () => {},
+	from?: NurbsPoint,
 ): string | undefined {
+	const straight = () => {
+		consume();
+		return `L ${fmt(controls.at(-1)!)}`;
+	};
 	const invalid = (message: string) => {
 		report('invalid-geometry', `${message}; its geometry section was omitted.`);
 		return undefined;
@@ -32,6 +38,9 @@ export function normalizedNurbs(
 		return invalid(
 			'NURBS requires degree 1 to 25 and 2 to 256 control points, more than its degree',
 		);
+	// Of a curve that these numbers cannot describe, Visio 16 draws a straight line to its end.
+	const line = kind === 'NURBSTo' && controls.every((p) => validPoint(p) && bounded(p.weight));
+	if (line && controls.some(({ weight }) => weight <= 0)) return straight();
 	if (controls.some((p) => !validPoint(p) || !bounded(p.weight) || p.weight < 1e-9))
 		return invalid('NURBS supports bounded coordinates and positive weights from 1e-9 to 1e9');
 	// Visio writes a knot with 16 digits in its cells and 14 in the formula beside them, so equal knots
@@ -47,6 +56,14 @@ export function normalizedNurbs(
 		);
 	}
 	if (
+		line &&
+		compactKnots.length === controls.length + 1 &&
+		compactKnots.every(bounded) &&
+		(compactKnots.some((knot, i) => i > 0 && knot < compactKnots[i - 1]!) ||
+			compactKnots[0] === compactKnots.at(-1))
+	)
+		return straight();
+	if (
 		compactKnots.length !== controls.length + 1 ||
 		compactKnots.some((k, i) => !bounded(k) || (i > 0 && k < compactKnots[i - 1]!)) ||
 		compactKnots[0] === compactKnots.at(-1)
@@ -61,6 +78,7 @@ export function normalizedNurbs(
 	let repeats = 1;
 	for (let i = initial; i < knots.length; i++) {
 		repeats = knots[i] === knots[i - 1] ? repeats + 1 : 1;
+		if (repeats > degree && line) return straight();
 		if (repeats > degree || (i === knots.length - 1 && repeats > 1))
 			return invalid('Invalid NURBS internal or last-knot multiplicity');
 	}
@@ -71,9 +89,12 @@ export function normalizedNurbs(
 		// knot sequence periodically across period = lastKnot - firstKnot (shifted to 0).
 		const count = controls.length;
 		const base = knots[0]!;
+		// Visio 16 starts it at the first knot, where the last `degree` controls count.
+		const first = count - degree;
 		const period = lastKnot - base;
-		evalControls = [...controls, ...Array.from({ length: degree }, (_, i) => controls[i % count]!)];
-		evalKnots = Array.from({ length: count + 2 * degree + 1 }, (_, i) => {
+		evalControls = Array.from({ length: count + degree }, (_, i) => controls[(first + i) % count]!);
+		evalKnots = Array.from({ length: count + 2 * degree + 1 }, (_, at) => {
+			const i = first + at;
 			const cycles = Math.floor(i / count);
 			return cycles * period + (knots[i % count]! - base);
 		});
@@ -82,7 +103,15 @@ export function normalizedNurbs(
 		for (let i = 0; i < degree; i++) knots.push(lastKnot);
 		evalKnots = knots;
 	}
-	const points = flattenNurbs(evalControls, evalKnots, degree, consume, consumeWork, periodic);
+	const points = flattenNurbs(
+		evalControls,
+		evalKnots,
+		degree,
+		consume,
+		consumeWork,
+		periodic,
+		from,
+	);
 	if (!points) {
 		report(
 			'geometry-limit',
@@ -94,8 +123,7 @@ export function normalizedNurbs(
 		'geometry-approximation',
 		`${kind} was approximated by line segments with ${CURVE_TOLERANCE}-inch control-hull flatness; floating-point curve parity is not certified.`,
 	);
-	const fmt = (p: Point) => `${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
-	if (periodic) {
+	if (periodic && !from) {
 		const [first, ...rest] = points;
 		return `M ${fmt(first!)} ${rest.map((p) => `L ${fmt(p)}`).join(' ')} Z`;
 	}

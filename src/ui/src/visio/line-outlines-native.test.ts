@@ -3,15 +3,18 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { parseVsdx, type VisioStyle } from 'ooxml-core/visio';
+import { loadVisioSolids } from 'ooxml-core/visio/ui';
 import { cssNumbers } from '../../../core/test-support/css-calc';
 import { estimatePageSvgBytes, exportPageSvg } from './export-svg';
 import { withCopies } from './pdf-copies';
+import { glowCoverage } from './glow-coverage.fixtures';
 import { renderPage, type RenderOptions } from './render-svg';
 
 const file = resolve(process.cwd(), '../core/visio/__fixtures__/line-outlines-native.vsdx');
 let drawing: Awaited<ReturnType<typeof parseVsdx>>;
 beforeAll(async () => {
 	drawing = await parseVsdx(new Uint8Array(readFileSync(file)));
+	await loadVisioSolids();
 });
 
 /** The page with one case of the recording, whose look may differ from the recorded one. */
@@ -193,12 +196,20 @@ describe('the glow of a dashed line', () => {
 	it('starts its dashes in a PDF where the line has them', () => {
 		const { svg } = exportPageSvg(one('dashes', 'box without fill', { glow }), 0);
 		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-		const [line] = paths(withCopies(root).querySelector('[data-glow]')!);
-		expect(value(line!, 'stroke-dashoffset')).toBeNull();
-		// Down from the top left, one line width below the corner.
-		const [x, y] = value(line!, 'd')!
-			.match(/-?[\d.]+/g)!
-			.map(Number);
-		expect([x, y]).toEqual([expect.closeTo(0), expect.closeTo(0.68)]);
+		const page = withCopies(root);
+		const halo = page.querySelector('[data-glow]')!;
+		const opacity = glowCoverage(halo, page, halo.parentElement!);
+		// Down the left side, a gap, around the right side, a gap, and back to the start.
+		const places = [
+			[0, 0.4],
+			[0.46, 0],
+			[1, 0.3],
+			[0.85, 0.8],
+			[0.3, 0.8],
+		] as const;
+		expect(places.map(([x, y]) => opacity(x, y) > 0.5)).toEqual([true, false, true, false, true]);
+		// One line width late: the first gap runs from 0.16 to 0.76.
+		expect(opacity(0.22, 0)).toBeGreaterThan(0.5);
+		expect(opacity(0.22, 0)).toBeCloseTo(opacity(0.7, 0), 0);
 	});
 });

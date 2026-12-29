@@ -30,7 +30,8 @@ import type { MasterRecord } from './master-list';
 import type { VisioGeometry, VisioPage, VisioPatternUse, VisioShape } from './model';
 import type { ShapeContext } from './shapes';
 import type { Cells, Report } from './sheet';
-import { startsScene } from './scene-3d';
+import { isTurned, startsScene } from './scene-3d';
+import { hasBevelSize, isLitSolid } from './bevel-3d';
 import { VisioGradientStopCounter } from './native-gradient-stops';
 import { visioCompoundBudget } from './ui/compound-line';
 import { visioShapeSvgBytes } from './ui/svg-estimate';
@@ -154,8 +155,8 @@ function patternDrawer(
 			// shape counts as missing (recorded for fills).
 			if (cell === 'FillPattern' && master && !master.record.shapes.length)
 				found.source = 'its master is empty';
-			if (source?.pictures && !source.items.length)
-				found.source = 'its master only holds a picture';
+			if (source?.pictures && !source.picture && !source.items.length)
+				found.source = 'its master only holds a metafile or an object';
 			known.set(key, found);
 		}
 		return found;
@@ -193,15 +194,27 @@ function patternDrawer(
 		const room = plain > EXPORT_BYTES ? PAGE_OUTPUT : Math.min(PAGE_OUTPUT, EXPORT_BYTES - plain);
 		let output = room;
 		let jumps: ReturnType<typeof visioLineJumpPaths> | undefined;
+		const pictures = new Set<Uint8Array>();
+		/** An export writes each picture once. */
+		const roomForPicture = ({ picture }: PatternSource): boolean => {
+			if (!picture || pictures.has(picture.image.bytes)) return true;
+			const size = Math.ceil((picture.image.bytes.byteLength * 4) / 3) + 512;
+			if (size > output) return false;
+			output -= size;
+			pictures.add(picture.image.bytes);
+			return true;
+		};
 		const pending = [...page.shapes];
-		/** Members of a group turned in 3-D, which are projected with it. */
-		const projected = new Set<VisioShape>();
+		/** Members of a group turned in 3-D, which are projected with it, and whether they converge. */
+		const projected = new Map<VisioShape, boolean>();
 		while (pending.length) {
 			const shape = pending.pop()!;
-			const scene = projected.has(shape) || startsScene(shape);
+			const own = !!shape.style.rotation3d?.perspective;
+			const member = projected.get(shape);
+			const scene = member ?? (startsScene(shape) ? own : undefined);
 			for (const child of shape.children) {
 				pending.push(child);
-				if (scene) projected.add(child);
+				if (scene !== undefined) projected.set(child, scene);
 			}
 			const cells = patterned.get(shape.geometry);
 			if (!cells) continue;
@@ -213,17 +226,23 @@ function patternDrawer(
 			};
 			for (const cell of CUSTOM_PATTERN_CELLS) {
 				if (!isCustomPattern(cells, cell)) continue;
-				const source =
-					shape.style.rotation3d || projected.has(shape)
-						? 'it is not projected with a 3-D rotation'
-						: sourceOf(cells, cell);
+				const source = sourceOf(cells, cell);
 				if (typeof source === 'string') fail(cell, source);
-				else sources[cell] = source;
+				else if (roomForPicture(source)) sources[cell] = source;
+				else {
+					use.omitted ??= 'page';
+					fail(cell, TOO_LARGE);
+				}
 			}
 			const about = (message: string) =>
 				report('approximated-custom-pattern', message, { shapeId: shape.id });
 			if (Object.values(sources).some((source) => source.pictures))
-				about('Pictures in a custom pattern are not drawn.');
+				about('Metafiles and objects in a custom pattern are not drawn.');
+			const lit = isLitSolid(shape.style);
+			const solid = lit || isTurned(shape) || own || member !== undefined;
+			const line = sources.LinePattern || sources.BeginArrow || sources.EndArrow;
+			if (lit && line && (hasBevelSize(shape.style.bevel) || shape.style.extrusion?.depth))
+				about('The bevel and the depth of a custom line are not drawn.');
 			const given: PatternBudget = {
 				...SHAPE_BUDGET,
 				output,
@@ -248,6 +267,7 @@ function patternDrawer(
 					fail(cell, shared ? NO_ROOM : large ? TOO_LARGE : TOO_OFTEN);
 				},
 				() => about('A custom pattern holds a gradient that is only drawn approximately.'),
+				solid ? { apart: member ?? own } : undefined,
 			);
 			({ output } = left);
 			for (const key of LIMITS) take(key, given[key] - left[key]);

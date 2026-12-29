@@ -2,7 +2,7 @@ import { splineGeometry } from './spline-geometry';
 import type { PolylineBudget } from './polyline-budget';
 import { geometryRow } from './complex-geometry';
 import { clipInfiniteLine, type InfiniteLineFrame } from './infinite-line';
-import { roundedLinePath, type RectanglePoint } from './rounded-geometry';
+import { roundCorners } from './rounded-corners';
 import type { VisioGeometry, VisioGeometryEnd, VisioMatrix } from './model';
 import { number, type Cells, type Report, type Sheet } from './sheet';
 
@@ -131,20 +131,6 @@ const SEGMENT_ROWS = new Set([
 	'RelQuadBezTo',
 	'RelCubBezTo',
 ]);
-/** A section of straight lines with its corners rounded, each part of it as an outline of its own. */
-function roundedParts(
-	parts: readonly RectanglePoint[][] | undefined,
-	rounding: number,
-): { path: string; extraCommands: number } | undefined {
-	let extraCommands = 0;
-	const paths = parts?.map((points, index) => {
-		const rounded = roundedLinePath(points, rounding, point, parts.length > 1 ? index : undefined);
-		extraCommands += rounded?.extraCommands ?? 0;
-		return rounded?.path ?? points.map((at, i) => `${i ? 'L' : 'M'} ${point(...at)}`).join(' ');
-	});
-	return paths && extraCommands ? { path: paths.join(' '), extraCommands } : undefined;
-}
-
 /** Converts the supported cached Geometry rows into inert SVG path data. */
 export function geometryPaths(
 	sheet: Sheet,
@@ -168,19 +154,15 @@ export function geometryPaths(
 		)
 			continue;
 		const commands: string[] = [];
-		const lines: string[] = [];
+		/** The last infinite line, and how what follows it is filled. */
+		let infinite: { alone: string; stroke: string; fill: string } | undefined;
 		const rows = [...section.rows.values()]
 			.filter((row) => !row.deleted)
 			.sort((a, b) => Number(a.index) - Number(b.index));
-		// The vertices of a section of straight lines only, from each move-to on.
-		let lineParts: RectanglePoint[][] | undefined =
-			rows.length >= 3 &&
-			rows.every(
-				(row, i) =>
-					/^(?:Rel)?MoveTo$/.test(row.type) || (i > 0 && /^(?:Rel)?LineTo$/.test(row.type)),
-			)
-				? []
-				: undefined;
+		/** Whether each coordinate was read, and none is a default. */
+		let certain = rounding > 0;
+		/** The commands that are the points of a curve. */
+		const curves = new Set<number>();
 		let currentX = 0,
 			currentY = 0,
 			currentValid = false,
@@ -230,6 +212,7 @@ export function geometryPaths(
 						consumeWork,
 					);
 					if (spline) {
+						curves.add(commands.length);
 						commands.push(spline.path);
 						drawn('curve', true);
 						currentX = spline.endX;
@@ -248,17 +231,19 @@ export function geometryPaths(
 				yScale = relative ? height : 1;
 			const cell = (name: string, fallback = 0) =>
 				number(row.cells, name, fallback, (code, message, context) => {
-					// A defaulted coordinate must not turn an invalid path into a proven rounded path.
-					lineParts = undefined;
+					// A defaulted coordinate must not turn an invalid path into a rounded one.
+					certain = false;
 					report(code, message, context);
 				});
-			if (!row.cells.has('X') || !row.cells.has('Y')) lineParts = undefined;
+			if (!row.cells.has('X') || !row.cells.has('Y')) certain = false;
 			const x = cell('X') * xScale,
 				y = cell('Y') * yScale;
-			if (row.type.endsWith('MoveTo')) lineParts?.push([]);
-			lineParts?.at(-1)?.push([x, y]);
-			const emitted = commands.length;
-			switch (row.type) {
+			let nextX = x,
+				nextY = y;
+			let emitted = commands.length;
+			// Its bow belongs to another chord than the one from the far end of an infinite line.
+			const bent = !(rows[rowIndex - 1]?.type === 'InfiniteLine' && row.type.includes('ArcTo'));
+			switch (bent ? row.type : 'LineTo') {
 				case 'MoveTo':
 				case 'RelMoveTo':
 					commands.push(`M ${point(x, y)}`);
@@ -331,8 +316,23 @@ export function geometryPaths(
 						break;
 					}
 					const segment = clipInfiniteLine(x, y, ax, ay, frame);
-					if (segment)
-						lines.push(`M ${point(segment[0], segment[1])} L ${point(segment[2], segment[3])}`);
+					// Visio 16 forgets the rows before an infinite line. Those after it go on from the end
+					// that lies away from its second point, and their fill starts at its first point.
+					commands.length = 0;
+					curves.clear();
+					firstEnd = lastEnd = infinite = undefined;
+					firstExplicit = lastExplicit = false;
+					if (segment) {
+						const [backX, backY, frontX, frontY] = segment;
+						infinite = {
+							alone: `M ${point(backX, backY)} L ${point(frontX, frontY)}`,
+							stroke: `M ${point(frontX, frontY)} L ${point(backX, backY)}`,
+							fill: `M ${point(x, y)} L ${point(backX, backY)}`,
+						};
+						commands.push(`M ${point(backX, backY)}`);
+					} else commands.push(`M ${point(x, y)}`);
+					// The bow of an arc after it is still measured from the row before.
+					[nextX, nextY] = [currentX, currentY];
 					break;
 				}
 				case 'Ellipse': {
@@ -364,8 +364,16 @@ export function geometryPaths(
 						consume,
 						consumeWork,
 						polylines,
+						!['MoveTo', 'RelMoveTo', undefined].includes(rows[rowIndex - 1]?.type),
 					);
 					if (suffix) {
+						if (row.type === 'NURBSTo') {
+							const own = suffix.match(/^M (\S+) (\S+)|(\S+) (\S+)$/)!;
+							// A closed curve ends where it starts, and not at the point of the row.
+							[nextX, nextY] = [Number(own[1] ?? own[3]), Number(own[2] ?? own[4])];
+							if (own[1]) emitted = commands.length -= 1;
+						}
+						if (row.type === 'NURBSTo') curves.add(commands.length);
 						commands.push(suffix);
 						drawn(row.type === 'NURBSTo' ? 'curve' : 'polyline', true);
 					} else supported = false;
@@ -387,34 +395,36 @@ export function geometryPaths(
 				Number.isFinite(number(row.cells, 'Y', NaN)) &&
 				Number.isFinite(x) &&
 				Number.isFinite(y);
-			currentX = x;
-			currentY = y;
+			currentX = nextX;
+			currentY = nextY;
 		}
+		// Nothing goes on from an infinite line.
+		if (commands.length === 1 && rows.at(-1)!.type === 'InfiniteLine') commands.length = 0;
 		if (!supported) continue;
-		const rounded = rounding > 0 ? roundedParts(lineParts, rounding) : undefined;
-		if (rounded) {
-			// Charge the extra commands beyond the already charged source rows.
-			for (let i = 0; i < rounded.extraCommands; i++) consume();
-		} else if (rounding > 0 && commands.length)
+		const rounded =
+			certain && commands.length ? roundCorners(commands, rounding, point, curves) : undefined;
+		// Charge the extra commands beyond the already charged source rows.
+		if (rounded) for (let i = 0; i < rounded.added; i++) consume();
+		else if (rounding > 0 && commands.length)
 			report(
 				'unsupported-corner-rounding',
-				'Corner rounding requires straight lines with a corner between them and representable tangent arcs; this geometry was left unchanged.',
+				'Corner rounding needs valid saved coordinates; this geometry was left unchanged.',
 			);
-		// Infinite lines are open strokes that never fill, so each is a separate path.
-		if (lines.length) {
-			const stroke = !number(section.cells, 'NoLine', 0, report);
-			for (const path of lines) geometry.push({ path, fill: false, stroke });
+		const stroke = !number(section.cells, 'NoLine', 0, report),
+			fill = !number(section.cells, 'NoFill', 0, report);
+		const path = rounded?.path ?? commands.join(' ');
+		const ends =
+			firstEnd && lastEnd && (firstExplicit || lastExplicit)
+				? { ends: [firstEnd, lastEnd] as const }
+				: {};
+		if (infinite) {
+			// Without rows after it, an infinite line is an open stroke that never fills.
+			const rest = path.replace(/^M \S+ \S+/, '');
+			if (rest && fill) geometry.push({ path: infinite.fill + rest, fill, stroke: false });
+			geometry.push({ path: rest ? infinite.stroke + rest : infinite.alone, fill: false, stroke });
 		}
 		// SVG implicitly closes filled paths; leave strokes open unless the source returns to its origin.
-		if (commands.length)
-			geometry.push({
-				path: rounded?.path ?? commands.join(' '),
-				fill: !number(section.cells, 'NoFill', 0, report),
-				stroke: !number(section.cells, 'NoLine', 0, report),
-				...(firstEnd && lastEnd && (firstExplicit || lastExplicit)
-					? { ends: [firstEnd, lastEnd] as const }
-					: {}),
-			});
+		else if (commands.length) geometry.push({ path, fill, stroke, ...ends });
 	}
 	return geometry;
 }

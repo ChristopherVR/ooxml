@@ -28,7 +28,7 @@ fonctionnent que dans le navigateur. `ViewerController` n'utilise pas le DOM, si
 au même état et aux mêmes événements. `renderPage` est le port du moteur de rendu SVG. Consultez
 l'[architecture](/fr/architecture) pour la répartition des modules.
 
-Un graphique incorporé n’est dessiné qu’après le chargement du moteur de graphiques ; jusque-là, seul son cadre légendé apparaît. En cas d’appel direct au moteur de rendu, attendez `prepareVisioCharts(document)`. La visionneuse s’en charge et ne charge pas le moteur si le dessin ne contient aucun graphique.
+Un graphique incorporé n’est dessiné qu’après le chargement du moteur de graphiques ; jusque-là, seul son cadre légendé apparaît. De même, les formes 3D restent plates tant que le code de leur éclairage n’est pas chargé. En cas d’appel direct au moteur de rendu, attendez `prepareVisioCharts(document)`. La visionneuse s’en charge et ne charge l’un et l’autre que si le dessin en a besoin.
 
 Les images avec un flou, une netteté ou une réduction du bruit sont d’abord dessinées telles quelles, puis remplacées dès qu’un worker les a calculées. Le résultat de `renderPage` comporte alors une promesse `ready`. `exportPageSvg` et `exportSvg()` ne peuvent pas attendre : ils contiennent les images calculées d’une page qui les affiche déjà, sinon les images d’origine avec une remarque dans `diagnostics`. Pour exporter une page qui n’est pas affichée, dessinez-la, attendez `ready`, exportez-la, puis appelez `dispose()`.
 

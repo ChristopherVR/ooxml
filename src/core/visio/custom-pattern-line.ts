@@ -37,7 +37,9 @@ export function linePatternPaints(
 ): VisioPatternPaint[] {
 	const mode = source.flags & MODE;
 	const { width, half } = source;
-	if (!(scale > 0)) return [];
+	const rigid = mode === TILE || mode === ANNOTATE;
+	// Visio paints nothing for a picture that would have to be bent or stretched.
+	if (!(scale > 0) || (source.picture && !rigid)) return [];
 	const places: Placement[] = [];
 	let overlapping = false;
 	const corners = mode === STRETCH ? 'join' : mode === 0 ? 'trim' : 'pass';
@@ -48,7 +50,6 @@ export function linePatternPaints(
 		// Paid before they are made: a later stretch may still be too much for the shape.
 		spend(budget, 'work', count);
 		const step = strip.length / count;
-		const rigid = mode === TILE || mode === ANNOTATE;
 		if (rigid && step < width * scale * 0.999) overlapping = true;
 		for (let i = 0; i < count; i++)
 			places.push(

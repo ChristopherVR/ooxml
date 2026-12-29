@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
 import { geometryPaths } from './geometry';
 import { readSheet } from './sheet';
+import { roundCorners } from './rounded-corners';
 import { parseVsdx } from './index';
 import { cell, fixture, rectangle, row, section, shape, xml } from './test-fixtures';
 
@@ -118,22 +119,6 @@ describe('bounded cached rectangle rounding', () => {
 			if (radius === 1e-12) expect(result.warnings).toContain('unsupported-corner-rounding');
 		},
 	);
-	it('leaves a corner on a repeated vertex sharp and rounds the others', () => {
-		const [a, b, c, d] = ccw as [Point, Point, Point, Point];
-		const { paths, warnings } = parse(section('Geometry', rows([a, b, b, c, d, a])), 0.3);
-		expect(paths[0]!.path).toContain('L 4 0 L 4 0 L 4 1.7 A 0.3 0.3');
-		expect(paths[0]!.path.match(/A 0.3 0.3 /g)).toHaveLength(3);
-		expect(warnings).toEqual([]);
-	});
-	it('does not round curves', () => {
-		const source = section(
-			'Geometry',
-			rows([ccw[0]!, ccw[1]!]) + row(3, 'ArcTo', cell('X', 4) + cell('Y', 2) + cell('A', 0.5)),
-		);
-		const result = parse(source, 0.3);
-		expect(result.paths).toEqual(parse(source, 0).paths);
-		expect(result.warnings).toContain('unsupported-corner-rounding');
-	});
 	it('preserves fill/stroke switches and skips hidden/deleted sections', () => {
 		const result = parse(
 			section('Geometry', cell('NoFill', 1) + cell('NoLine', 1) + rows([...ccw, ccw[0]!])) +
@@ -144,19 +129,6 @@ describe('bounded cached rectangle rounding', () => {
 		expect(result.paths).toHaveLength(1);
 		expect(result.paths[0]).toMatchObject({ fill: false, stroke: false });
 		expect(result.warnings).toEqual([]);
-	});
-	it('can round one section while warning and preserving another unsupported section', () => {
-		const source =
-			rect() +
-			section(
-				'Geometry',
-				rows([ccw[0]!, ccw[1]!]) + row(3, 'ArcTo', cell('X', 4) + cell('Y', 2) + cell('A', 0.5)),
-				1,
-			);
-		const result = parse(source, 0.3);
-		expect(result.paths[0]!.path).toContain('A 0.3 0.3');
-		expect(result.paths[1]).toEqual(parse(source, 0).paths[1]);
-		expect(result.warnings).toContain('unsupported-corner-rounding');
 	});
 	it('ignores deleted geometry rows when validating the rectangle', () => {
 		const source = section(
@@ -224,5 +196,39 @@ describe('bounded cached rectangle rounding', () => {
 		await expect(parseVsdx(bytes, { maxGeometryCommands: 9 })).rejects.toMatchObject({
 			code: 'GEOMETRY_LIMIT',
 		});
+	});
+});
+
+describe('rounding of outlines that are made to be slow', () => {
+	const format = (x: number, y: number) => `${Number(x.toFixed(9))} ${Number(y.toFixed(9))}`;
+	const round = (commands: readonly string[], radius: number, curves: Iterable<number> = []) => {
+		const started = performance.now();
+		const result = roundCorners(commands, radius, format, new Set(curves));
+		expect(performance.now() - started).toBeLessThan(5000);
+		expect(result?.path ?? '').not.toMatch(/NaN|Infinity/);
+		return result;
+	};
+	it('takes time that grows with the number of its curves', () => {
+		// No radius fits, so each corner is tried three times.
+		const arcs = Array.from(
+			{ length: 20_000 },
+			(_, i) => `A 0.6 0.7 30 0 ${i % 2} ${i + 1} ${i % 3}`,
+		);
+		expect(round(['M 0 0', ...arcs], 5)).toBeDefined();
+		expect(round(['M 0 0', ...arcs], 0.01)!.added).toBeGreaterThan(10_000);
+	});
+	it('reads long sampled curves and polylines', () => {
+		const long = Array.from({ length: 100_000 }, (_, i) => `L ${i} ${(i * i) % 97}`).join(' ');
+		expect(round(['M 0 0', long, 'L 5 -900', 'L 0 0'], 0.5, [1])!.added).toBeGreaterThan(1);
+		expect(round(['M 0 0', long], 0.5)!.added).toBeGreaterThan(90_000);
+	});
+	it.each([1e-12, 1e-9, 1e9, 1e300, NaN, Infinity])('bears a radius of %d', (radius) => {
+		round(['M 0 0', 'L 1 0', 'A 1 1 0 0 1 2 1', 'C 2 1 2 1 2 1', 'Q 3 3 0 0'], radius);
+	});
+	it('bears pieces without a length or a direction', () => {
+		round(['M 0 0', 'A 0 0 0 0 0 1 1', 'A 1 1 0 0 0 1 1', 'L 1 1', 'C 1 1 1 1 1 1', 'L 0 0'], 0.2);
+		round(['M 0 0'], 0.2);
+		round(['M 0 0', 'M 0 0', 'M 1 1 A 1 1 0 0 1 2 2 A 1 1 0 0 1 1 1 Z', 'L 1 5'], 0.2);
+		expect(round(['M 0 0', 'L 1e10 0', 'L 1 1'], 0.2)).toBeUndefined();
 	});
 });

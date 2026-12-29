@@ -250,6 +250,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 							...image(source.fillPattern),
 							width: source.fillPattern.width,
 							height: source.fillPattern.height,
+							...(source.fillPattern.place && { place: matrix(source.fillPattern.place) }),
 						},
 					}
 				: {}),

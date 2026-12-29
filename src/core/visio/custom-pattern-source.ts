@@ -2,6 +2,8 @@ import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/a
 import { parsePath, type PathSegment } from '../geometry/absolute-svg-path';
 import { keepHeap } from './custom-pattern-budget';
 import type { CustomPatternCell } from './custom-pattern-cells';
+import { cutBack } from './custom-pattern-cut';
+import { patternPicture, type PatternPicture } from './custom-pattern-picture';
 import { visioFillOutline } from './fill-outline';
 import { createLayerBudget } from './layers';
 import type { MasterRecord } from './master-list';
@@ -38,7 +40,9 @@ export interface PatternSource {
 	items: PatternItem[];
 	/** Path commands of one repeat. */
 	nodes: number;
-	/** The master holds a picture, which is not drawn. */
+	/** The lowest picture of the master, which Visio then paints alone. */
+	picture?: PatternPicture;
+	/** The master holds a metafile or an object, which is not drawn. */
 	pictures: boolean;
 }
 
@@ -163,7 +167,9 @@ export function readPatternSource(
 	}
 	const visit = (shape: VisioShape, matrix: AffineMatrix) => {
 		if (shape.hidden) return;
-		if (shape.image || shape.foreignVector || shape.embeddedObject) source.pictures = true;
+		const picture = shape.foreignVector ? undefined : patternPicture(shape);
+		if (picture) source.picture ??= picture;
+		else if (shape.image || shape.foreignVector || shape.embeddedObject) source.pictures = true;
 		// Visio paints only the members of a group in a pattern, never the geometry of the group itself.
 		if (shape.kind !== 'group') addItems(source, shape, matrix, sheets.get(shape.id));
 		for (const member of shape.children) visit(member, composeAffine(matrix, member.transform));
@@ -200,7 +206,7 @@ function addItems(
 		const fill = !whole && filled.includes(geometry);
 		// Visio draws nothing for a line inside a pattern that has a custom pattern itself.
 		const stroke = geometry.stroke && style.linePattern !== 0 && style.linePattern !== 254;
-		if (fill || stroke) add(geometry.path, { fill, stroke });
+		if (fill || stroke) add(stroke ? cutBack(geometry, style) : geometry.path, { fill, stroke });
 	}
 }
 

@@ -93,6 +93,8 @@ export function classicGradient(
 	parts: readonly Outline[],
 	pageScale: number,
 	recolor: (stop: { color: string; opacity: number }) => { color: string; opacity: number },
+	/** The shape is drawn in 3-D. */
+	solid = false,
 ): GradientPart[] | undefined {
 	const { style, cells } = item;
 	const source = legacyFillGradient(
@@ -104,12 +106,20 @@ export function classicGradient(
 	if (!source) return undefined;
 	const stops = source.stops.map((stop) => ({ offset: stop.offset, ...recolor(stop) }));
 	const average = eased(stops, 16)[8] ?? stops[0]!;
+	if (source.type === 'radial') {
+		const size = [item.width * pageScale, item.height * pageScale] as const;
+		return (
+			roundTiles(parts, source, size, stops, solid) ?? [
+				{ parts, color: average, approximate: true },
+			]
+		);
+	}
 	if (source.type !== 'linear') {
 		if (parts.length > MAX_FITTED) return [{ parts, color: average, approximate: true }];
 		// The whole curve would be hundreds of stops to each repeat.
 		const { interpolation, ...rest } = source;
 		const gradient = { ...rest, stops: interpolation ? eased(stops, 4) : stops };
-		return parts.map((part) => ({ parts: [part], gradient, approximate: true }));
+		return parts.map((part) => ({ parts: [part], gradient }));
 	}
 	const { interpolation: _, ...plain } = source;
 	const split = (some: readonly Outline[], depth: number): GradientPart[] => {
@@ -123,8 +133,72 @@ export function classicGradient(
 	return split(parts, 5);
 }
 
+/**
+ * A round gradient (36 to 40) is a disc that repeats in rows and columns with nothing in between. Its
+ * colors end at the far sides of the item, and the disc goes on to the far corner. On a shape in 3-D there
+ * is one disc, and all around it has its last color.
+ */
+function roundTiles(
+	parts: readonly Outline[],
+	{ center, radius }: Extract<VisioFillGradient, { type: 'radial' }>,
+	[width, height]: readonly [number, number],
+	stops: Stops,
+	solid: boolean,
+): GradientPart[] | undefined {
+	const [x, y] = [center[0] * width, center[1] * height];
+	const [rx, ry] = [radius * width * Math.SQRT2, radius * height * Math.SQRT2];
+	if (solid) {
+		const [across, up] = [radius * width, radius * height];
+		const gradient = {
+			type: 'radial' as const,
+			coordinateSpace: 'local' as const,
+			center: [x, y] as const,
+			radius: across,
+			...(up === across ? {} : { radiusY: up }),
+			stops,
+		};
+		return [{ parts, gradient }];
+	}
+	const edge = { ...stops.at(-1)!, offset: 0.9995 };
+	const disc: Stops = [
+		...stops.map((stop) => ({ ...stop, offset: stop.offset * Math.SQRT1_2 })),
+		edge,
+		// Not at once: a PDF would go on with the color before.
+		{ ...edge, offset: 1, opacity: 0 },
+	];
+	/** The parts in each disc's own box. */
+	const tiles = new Map<string, { center: readonly [number, number]; parts: Outline[] }>();
+	let count = 0;
+	for (const part of parts) {
+		const [left, bottom, right, top] = part.box;
+		const [i0, i1] = [left, right].map((at) => Math.round((at - x) / (2 * rx))) as [number, number];
+		const [j0, j1] = [bottom, top].map((at) => Math.round((at - y) / (2 * ry))) as [number, number];
+		count += (i1 - i0 + 1) * (j1 - j0 + 1);
+		if (!(count <= 4 * MAX_FITTED)) return undefined;
+		for (let i = i0; i <= i1; i++)
+			for (let j = j0; j <= j1; j++) {
+				const key = `${i} ${j}`;
+				const tile = tiles.get(key) ?? { center: [x + 2 * i * rx, y + 2 * j * ry], parts: [] };
+				tile.parts.push(part);
+				tiles.set(key, tile);
+			}
+	}
+	if (tiles.size > MAX_FITTED) return undefined;
+	return [...tiles.values()].map((tile) => ({
+		parts: tile.parts,
+		gradient: {
+			type: 'radial',
+			coordinateSpace: 'local',
+			center: tile.center,
+			radius: rx,
+			...(ry === rx ? {} : { radiusY: ry }),
+			stops: disc,
+		},
+	}));
+}
+
 /** The most repeats with a gradient each; more are drawn in one colour. */
-const MAX_FITTED = 700;
+export const MAX_FITTED = 700;
 
 /** A gradient with stops of its own is fitted to the outline of each repeat. */
 export function fittedGradient(

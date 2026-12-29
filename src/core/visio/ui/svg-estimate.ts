@@ -29,10 +29,11 @@ function pathCopies({ style, geometry }: VisioShape): number {
 	const halo = glow ? 2 : 0;
 	copies += halo;
 	if (shadow) copies += 2 + halo;
-	if (bevel) copies++;
+	// The area of a solid, and both edges of its line.
+	if (bevel) copies += 4;
 	if (contour) copies += 2;
-	// Every edge is a side of its own, and a contour draws those again.
-	if (extrusion) copies += contour ? 8 : 4;
+	// Every edge is a side of its own, and a contour draws those again. The back is another area.
+	if (extrusion) copies += contour ? 10 : 6;
 	return copies;
 }
 
@@ -64,7 +65,10 @@ export function visioOutlineSvgBytes(
 		for (const stop of gradient.stops) stops += 256 + stop.color.length * 6;
 		bytes += instances * (1024 + stops) + sampled * (256 + 7 * 6);
 	}
-	if (style.fillPattern) bytes += 1536 + 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3);
+	// A picture of a custom pattern is written once (`visioPatternShapes`).
+	if (style.fillPattern)
+		bytes +=
+			1536 + (style.fillPattern.place ? 0 : 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3));
 	return bytes;
 }
 
@@ -90,6 +94,8 @@ export function visioShapeSvgBytes(
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
 	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter, copies);
+	// The picture of its bevel, by experience: how well one packs is not known before it is drawn.
+	if (style.bevel) bytes += 8192;
 	// Its filter, and the references to its text and picture.
 	if (style.shadow) bytes += 2048;
 	if (style.lineCompound && style.linePattern)

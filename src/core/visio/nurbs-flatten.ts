@@ -23,7 +23,10 @@ function distance(p: NurbsPoint, a: NurbsPoint, b: NurbsPoint): number {
 	const t = squared ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / squared)) : 0;
 	return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
-/** Private numeric kernel. Inputs must already satisfy normalizedNurbs validation. */
+/**
+ * Private numeric kernel. Inputs must already satisfy normalizedNurbs validation. A periodic curve that
+ * goes on from the point `from` starts there, bent as Visio 16 bends it, and does not close itself.
+ */
 export function flattenNurbs(
 	controls: readonly NurbsControl[],
 	sourceKnots: readonly number[],
@@ -31,6 +34,7 @@ export function flattenNurbs(
 	consume: () => void,
 	consumeWork: (units: number) => void,
 	periodic = false,
+	from?: NurbsPoint,
 ): NurbsPoint[] | undefined {
 	let work = 0;
 	const charge = (units: number) => {
@@ -126,7 +130,12 @@ export function flattenNurbs(
 					)
 						throw failure;
 					startPoint = first;
-					output.push(first);
+					if (!from) output.push(first);
+					// Visio moves the first point of a cubic Bezier. A curve of another kind it draws as lines.
+					else if (degree === 3 && controls.every(({ weight }) => weight === controls[0]!.weight)) {
+						const weight = segment[0]![2];
+						segment[0] = [from.x * weight, from.y * weight, weight];
+					}
 				}
 				subdivide(segment, 0);
 			}

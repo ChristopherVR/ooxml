@@ -9,8 +9,8 @@
  * f / (f - z) with f = 6.36 in / tan(fov / 2), a distance independent of the shape's size that was
  * measured at 30, 60 and 100 degrees (Visio clamps the field of view at 120 degrees). Extrusion
  * (`BevelDepthSize`) runs away from the viewer behind the shape, so its side faces are the quads
- * between the front outline and the back outline. Side faces take the default light's brightness for
- * their direction; highlights, other lights and materials are not reproduced on them.
+ * between the front outline and the back outline. `extrudePaths` gives those in the default light;
+ * what is drawn takes them from `relief/solid-parts.ts`, in the light and the material of the shape.
  */
 import { wallsAround, type WallBudget } from './extrusion-walls';
 import { parsePath } from '../geometry/absolute-svg-path';
@@ -40,6 +40,8 @@ export interface Projection {
 	point(x: number, y: number, z?: number): Point2;
 	/** Distance towards the viewer of the same point; larger is nearer. */
 	depth(x: number, y: number, z?: number): number;
+	/** How much larger the same point is drawn than one at the centre; 1 without perspective. */
+	scale(x: number, y: number, z?: number): number;
 	/** Where the viewer is in the shape's own frame (very far away without perspective). */
 	eye: Point3;
 	/** Whether nearer parts are drawn larger, which no matrix can do. */
@@ -59,14 +61,17 @@ export function createProjection(turn: Turn3d, centre: Point2, unit = 1): Projec
 		const z1 = x * sa + z * ca;
 		return { x: x1, y: y * cb - z1 * sb, z: y * sb + z1 * cb };
 	};
+	const nearness = (z: number) =>
+		camera === undefined ? 1 : camera / Math.max(camera - z, camera * 0.05);
 	return {
 		point(x, y, z = 0) {
 			const t = turned(x - centre.x, y - centre.y, z);
-			const scale = camera === undefined ? 1 : camera / Math.max(camera - t.z, camera * 0.05);
+			const scale = nearness(t.z);
 			const [px, py] = [t.x * scale, t.y * scale];
 			return { x: centre.x + cc * px - sc * py, y: centre.y + sc * px + cc * py };
 		},
 		depth: (x, y, z = 0) => turned(x - centre.x, y - centre.y, z).z,
+		scale: (x, y, z = 0) => nearness(turned(x - centre.x, y - centre.y, z).z),
 		eye: {
 			x: centre.x + distance * sa * cb,
 			y: centre.y + distance * sb,

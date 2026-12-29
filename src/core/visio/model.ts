@@ -124,6 +124,8 @@ export interface VisioFillPattern extends VisioImage {
 	width: number;
 	height: number;
 	bytes: Uint8Array;
+	/** From the lower left of a tile to the shape, for a picture inside a custom pattern. */
+	place?: VisioMatrix;
 }
 /** A shape shadow. Offsets are page inches with Y up; blur is a radius in inches. */
 export interface VisioShadow {

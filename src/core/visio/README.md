@@ -30,7 +30,7 @@ Files sit flat in the area, grouped by prefix (tests next to the code):
 | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `package*`, `parts`, `xml-*`, `memory-budget`, `heap-limit`                                                    | Bounded ZIP and XML reading, part resolution, the memory budget.                                                      |
 | `parser`, `load`, `parse-incremental`, `legacy`, `shapes`, `sheet`, `style*`                                   | The scene: pages, shapes, masters, inheritance, styles; the VSD preview.                                              |
-| `geometry`, `nurbs*`, `spline-geometry`, `complex-geometry`, `rounded-geometry`, `infinite-line`               | Geometry rows to SVG paths, bounded curve approximation, corner rounding.                                             |
+| `geometry`, `nurbs*`, `spline-geometry`, `complex-geometry`, `rounded-corners`, `infinite-line`                | Geometry rows to SVG paths, bounded curve approximation, corner rounding.                                             |
 | `theme*`, `line-*`, `fill-pattern*`, `*-gradient*`, `source-paint`, `effects`, `shadow`, `bevel-*`, `solid-3d` | Paint: theme resolution, line patterns and caps, gradients, effects, 3-D.                                             |
 | `text*`, `paragraphs`, `tab-stops`, `plain-text`, `webfont-runs`                                               | Text runs, paragraphs, fields, measuring.                                                                             |
 | `layers`, `visibility`, `shape-metadata`, `data-*`, `comments`, `print-*`, `page-*`                            | Layers, visibility, Shape Data and hyperlinks, data record sets, comments, print and page settings.                   |
@@ -46,7 +46,7 @@ Files sit flat in the area, grouped by prefix (tests next to the code):
 What the scene resolves, in brief (the ledger has the full table):
 
 - Pages with background chains; groups, rotation, flips and pins; master cells, sections and rows with child inheritance and deletion; style chains and document defaults.
-- Move/line rows, relative Beziers, arcs, ellipses, literal `POLYLINE`, bounded positive-weight NURBS and cached spline sequences (with approximation diagnostics), and saved corner radius on axis-aligned rectangles and orthogonal line chains ([connector rounding evidence](../../../docs/visio/dev/connector-rounding.md)).
+- Move/line rows, relative Beziers, arcs, ellipses, literal `POLYLINE`, bounded positive-weight NURBS and cached spline sequences (with approximation diagnostics), and saved corner radius on any outline ([connector rounding evidence](../../../docs/visio/dev/connector-rounding.md)).
 - Cached and themed colours, fills, line widths, caps and patterns, Quick Style selectors, DrawingML theme colours and variants, linear gradients with up to 32 stops, arrowheads.
 - Text runs, fonts, paragraphs, bullets, margins and text backdrops; layer membership, visibility and colour (`layer-paint-native.md` in `__fixtures__`); Shape Data and inert hyperlink metadata; embedded PNG, GIF and JPEG with validated signatures.
 

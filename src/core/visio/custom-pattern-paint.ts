@@ -2,8 +2,9 @@ import { cachedFillPattern } from './fill-pattern';
 import type { VisioPatternPaint, VisioStyle } from './model';
 import { spend, type PatternBudget } from './custom-pattern-budget';
 import { outlines, type Outline, type Placement } from './custom-pattern-outline';
+import { picturePaint } from './custom-pattern-picture';
 import type { PatternItem, PatternSource } from './custom-pattern-source';
-import { classicGradient, fittedGradient } from './custom-pattern-gradient';
+import { classicGradient, fittedGradient, MAX_FITTED } from './custom-pattern-gradient';
 import { paintedStops } from './custom-pattern-use';
 import { number } from './sheet';
 import { visioOutlineSvgBytes } from './ui/svg-estimate';
@@ -22,6 +23,8 @@ export interface PatternInks {
 	pen: number;
 	/** Drawing inches to page inches, which sizes the classic gradients of a pattern. */
 	pageScale: number;
+	/** The shape is drawn in 3-D, with a perspective that calls for repeats of their own. */
+	solid?: { apart: boolean } | undefined;
 	/** Called when an item cannot be drawn as Visio does. */
 	approximate: () => void;
 }
@@ -65,7 +68,13 @@ function itemPaints(
 		const classic =
 			index >= 25 && index <= 40 && number(item.cells, 'FillGradientEnabled', 0) !== 1;
 		const painted = classic
-			? classicGradient(item, parts, inks.pageScale, (stop) => recolor(stop, inks, true))
+			? classicGradient(
+					item,
+					parts,
+					inks.pageScale,
+					(stop) => recolor(stop, inks, true),
+					!!inks.solid,
+				)
 			: fittedGradient(item, own, parts);
 		return (painted ?? [{ parts }]).map(({ parts: some, gradient, color, approximate }) => {
 			if (approximate) inks.approximate();
@@ -103,12 +112,27 @@ export function patternPaints(
 	/** Repeats that overlap are painted one after the other. */
 	overlapping = false,
 ): VisioPatternPaint[] {
-	if (!places.length || !source.items.length) return [];
+	if (!places.length) return [];
+	if (source.picture) {
+		// At its own size in the lower left of the region, and none of the other parts. A pattern that
+		// bends or stretches with the line paints nothing at all.
+		const { width, height } = source.picture;
+		return places.flatMap((place) => {
+			if (!('matrix' in place)) return [];
+			return picturePaints(source.picture!, place.matrix, [width, height], budget);
+		});
+	}
+	if (!source.items.length) return [];
 	const moved = places.filter((place) => 'matrix' in place).length;
 	spend(budget, 'nodes', moved * source.nodes);
 	const parts = source.items.map((item) => outlines(item, places, budget));
 	const paints: VisioPatternPaint[] = [];
-	const add = (item: PatternItem, some: readonly Outline[]) => {
+	const add = (item: PatternItem, some: readonly Outline[]): void => {
+		const { fillGradient, fillPattern } = item.style;
+		if (inks.solid?.apart && item.fill && (fillGradient ?? fillPattern) && some.length > 1) {
+			if (some.length <= MAX_FITTED) return some.forEach((one) => add(item, [one]));
+			inks.approximate();
+		}
 		for (const paint of itemPaints(item, some, inks)) {
 			charge(paint, budget);
 			paints.push(paint);
@@ -119,6 +143,13 @@ export function patternPaints(
 			for (const [index, item] of source.items.entries()) add(item, [parts[index]![i]!]);
 	else for (const [index, item] of source.items.entries()) add(item, parts[index]!);
 	return paints;
+}
+
+/** The paint of a picture, which stands for the whole pattern. */
+export function picturePaints(...given: Parameters<typeof picturePaint>): VisioPatternPaint[] {
+	const paint = picturePaint(...given);
+	charge(paint, given[3]);
+	return [paint];
 }
 
 /** Counts one outline towards every limit of the page and the drawing. */

@@ -16,6 +16,7 @@ import { parsePath, type PathSegment } from './pdf-path';
 import { readClip } from './pdf-svg-clip';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
+import { lineEnds, placedMarkers } from './pdf-svg-line';
 import { basicShapePath } from './pdf-svg-shapes';
 import {
 	hrefOf,
@@ -82,6 +83,12 @@ export const cast = (
 ): SilhouettePart[] =>
 	parts.map((part) => ({ ...part, matrix: part.matrix ? compose(matrix, part.matrix) : matrix }));
 
+/** The color a filter paints with. */
+export const flood = (element: Element): Rgba | null => {
+	const color = parseColor(element.getAttribute('flood-color') ?? '#000000');
+	return color && { ...color, a: color.a * number(element.getAttribute('flood-opacity'), 1) };
+};
+
 /** The filter as a blur or a drop shadow, or `undefined` for anything else. */
 export function readShadowFilter(filter: Element | undefined): SvgShadowFilter | undefined {
 	if (filter?.localName !== 'filter') return undefined;
@@ -106,7 +113,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 	if (only?.localName === 'feDropShadow') {
 		let color: Rgba | null;
 		try {
-			color = parseColor(only.getAttribute('flood-color') ?? '#000000');
+			color = flood(only);
 		} catch {
 			return undefined;
 		}
@@ -117,7 +124,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 			dx: number(only.getAttribute('dx'), 2),
 			dy: number(only.getAttribute('dy'), 2),
 			...shadowMatrix(only),
-			color: { ...color, a: color.a * number(only.getAttribute('flood-opacity'), 1) },
+			color,
 		};
 	}
 	return undefined;
@@ -139,10 +146,10 @@ interface StandardTextRun {
 }
 
 /** How a part is painted; `other` is a paint a raster cannot sample (a pattern, a picture). */
-export type PartPaint = Rgba | GradientPaint | 'other' | undefined;
+export type PartPaint = Rgba | GradientPaint | 'other' | null | undefined;
 
 const isPaintGradient = (paint: PartPaint): boolean =>
-	typeof paint === 'object' && 'shading' in paint;
+	!!paint && paint !== 'other' && 'shading' in paint;
 
 export interface Collected {
 	parts: SilhouettePart[];
@@ -164,6 +171,10 @@ export interface CollectContext {
 	opaque?: ((picture: Element) => boolean) | undefined;
 	/** Reads text along a path, which is straight without it. */
 	letters?: SvgLetters | undefined;
+	/** Set for the shapes of a marker. */
+	marking?: boolean;
+	/** Leaves out what only lies on the rest: the light of a bevel (`data-bevel`). */
+	bare?: boolean;
 }
 
 export const emptyCollected = (): Collected => ({
@@ -245,7 +256,12 @@ export function collect(
 ): boolean {
 	const { fonts, familyOf, resolve } = context;
 	const name = element.localName;
-	if (NOT_DRAWN.has(name) || element.getAttribute('display') === 'none') return true;
+	if (
+		NOT_DRAWN.has(name) ||
+		element.getAttribute('display') === 'none' ||
+		(context.bare && element.hasAttribute('data-bevel'))
+	)
+		return true;
 	// A masked copy (a reflection) fades out and casts nothing of its own.
 	if (depth && element.hasAttribute('mask')) return true;
 	if (depth > 64) return false;
@@ -273,14 +289,18 @@ export function collect(
 			outline(parsePath(`M${x} ${y}h${width}v${height}h${-width!}Z`) ?? [])
 		);
 	}
-	if (name === 'g' || name === 'svg') {
-		for (const child of childElements(element)) {
-			const transforms = parseTransform(child.getAttribute('transform'));
-			const childMatrix = transforms.reduce<readonly number[]>(compose, matrix);
-			if (!collect(child, childMatrix, into, own, context, depth + 1)) return false;
-		}
-		return true;
-	}
+	const contents = (parent: Element, start: readonly number[], more = context) =>
+		childElements(parent).every((child) =>
+			collect(
+				child,
+				parseTransform(child.getAttribute('transform')).reduce(compose, start),
+				into,
+				own,
+				more,
+				depth + 1,
+			),
+		);
+	if (name === 'g' || name === 'svg') return contents(element, matrix);
 	if (name === 'text') {
 		const recorder = new SvgTextRecorder();
 		const byId = resolve ?? (() => undefined);
@@ -291,18 +311,16 @@ export function collect(
 		)
 			drawSvgText(recorder, element, own, fonts, familyOf);
 		const value = element.getAttribute('fill') ?? '#000000';
-		const color = urlId(value) ? null : parseColor(value);
-		if (color) into.colors.push({ ...color, a: color.a * own });
+		const known = urlId(value) ? null : parseColor(value);
+		const color = known && { ...known, a: known.a * own };
+		if (color) into.colors.push(color);
 		// The outlines of a font embedded whole are not read, so its text has nothing to blur.
 		if (recorder.embedded.some((run) => run.font.whole)) return false;
 		for (const run of recorder.embedded) {
 			const segments = runOutlines(run.font, run.size, run.x, run.y, run.text, run.spacing);
 			if (!segments.length) continue;
 			into.parts.push(letterPart(element, segments, compose(matrix, run.place)));
-			into.paints.push({
-				fill: color ? { ...color, a: color.a * own } : 'other',
-				stroke: undefined,
-			});
+			into.paints.push({ fill: color ?? 'other', stroke: undefined });
 		}
 		for (const run of recorder.standard)
 			into.standardText.push({ ...run, matrix: compose(matrix, run.place) });
@@ -330,27 +348,28 @@ export function collect(
 		return color && { ...color, a: color.a * own };
 	};
 	const fill = name === 'line' ? null : paint(even ?? element.getAttribute('fill') ?? '#000000');
-	const stroke = paint(element.getAttribute('stroke'));
 	const width = number(element.getAttribute('stroke-width'), 1);
-	const part: SilhouettePart = { segments, matrix };
+	const stroke = width > 0 ? paint(element.getAttribute('stroke')) : null;
+	const part: SilhouettePart = { segments, matrix, cap: lineEnds(element).cap };
 	if (fill) part.fill = element.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero';
-	if (stroke && width > 0) part.stroke = width;
-	if (!part.fill && !part.stroke) return true;
-	into.parts.push(part);
-	into.paints.push({
-		fill: (part.fill && fill) || undefined,
-		stroke: (part.stroke && stroke) || undefined,
-	});
-	for (const used of [part.fill ? fill : null, part.stroke ? stroke : null])
+	if (stroke) part.stroke = width;
+	if (fill || stroke) {
+		into.parts.push(part);
+		into.paints.push({ fill, stroke });
+	}
+	for (const used of [fill, stroke])
 		if (used && used !== 'other' && !('shading' in used)) into.colors.push(used);
-	return true;
+	// The shapes of a marker carry none themselves, so that it cannot hold itself.
+	const markers = resolve && !context.marking ? placedMarkers(element, segments, resolve) : [];
+	return markers.every(({ marker, matrix: place }) =>
+		contents(marker, compose(matrix, place), { ...context, marking: true }),
+	);
 }
 
 /** The silhouette of letters: hollow ones (`data-letters`) are only their outline. */
 function letterPart(text: Element, segments: PathSegment[], matrix: readonly number[]) {
 	const part: SilhouettePart = { segments, matrix };
-	const own = text.hasAttribute('data-letters');
-	const outline = own && !!parseColor(text.getAttribute('stroke'));
+	const outline = text.hasAttribute('data-letters') && parseColor(text.getAttribute('stroke'));
 	if (outline) part.stroke = number(text.getAttribute('stroke-width'), 1);
 	if (!outline || number(text.getAttribute('fill-opacity'), 1) > 0) part.fill = 'nonzero';
 	return part;

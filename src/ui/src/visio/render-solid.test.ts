@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
+import { loadSolidPainter } from './chart-painter';
 import { renderPage } from './render-svg';
 import { shadeColor, type VisioShape } from 'ooxml-core/visio';
 
+beforeAll(loadSolidPainter);
 afterEach(() => document.body.replaceChildren());
 
 it('shades a colour below and above its own value', () => {
@@ -32,7 +34,6 @@ it('projects perspective, draws the extrusion and contour, and keeps the outline
 	const document = ui.controller.state.document!;
 	const rendered = renderPage(document, document.pages[0]!);
 	const turned = rendered.svg.querySelector('[data-rotation3d]')!;
-	expect(turned.hasAttribute('data-solid3d')).toBe(true);
 	// Perspective cannot be a matrix: the outline is a projected polyline in the shape's own group.
 	expect(turned.hasAttribute('transform')).toBe(false);
 	const outline = turned.querySelector('[data-geometry]')!;
@@ -40,12 +41,13 @@ it('projects perspective, draws the extrusion and contour, and keeps the outline
 	expect(turned.querySelector('[data-solid] > [data-contour]')).not.toBeNull();
 	expect(turned.querySelector('[data-solid] > [data-extrusion]')).not.toBeNull();
 	expect(turned.querySelector('[data-extrusion]')!.getAttribute('pointer-events')).toBe('none');
-	const fills = [...turned.querySelectorAll('[data-extrusion] path')].map((p) =>
-		p.getAttribute('fill'),
-	);
+	const [side, tube, ...more] = turned.querySelectorAll('[data-extrusion] path');
 	// Turned about the upright axis only, the box shows one side: the top recedes behind the front.
-	expect(fills).toHaveLength(1);
-	expect(fills.every((fill) => /^#[0-9a-f]{6}$/.test(fill!))).toBe(true);
+	expect(more).toEqual([]);
+	expect(side!.getAttribute('fill')).toMatch(/^(#[0-9a-f]{6}|url\(#visio-shade-\d+\))$/);
+	// The contour runs along its edges.
+	expect(tube!.getAttribute('fill')).toBe('none');
+	expect(tube!.getAttribute('stroke')).toBe('#008000');
 	// The layers sit under the shape's own paths.
 	expect(
 		turned.querySelector('[data-solid]')!.compareDocumentPosition(outline) &

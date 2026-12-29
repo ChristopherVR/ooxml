@@ -40,6 +40,18 @@ describe('blurredSilhouette', () => {
 		expect(Math.max(mask.resource.width, mask.resource.height)).toBeLessThanOrEqual(385);
 	});
 
+	it('ends lines flat, round or square', () => {
+		const line = parsePath('M 0 50 L 100 50')!;
+		const drawn = (more: object) =>
+			blurredSilhouette([{ segments: line, stroke: 20, ...more }], 0.5, black)!;
+		const seen = (mask: ReturnType<typeof drawn>, x: number, y: number) =>
+			alphaAt(mask, x, y) > 0.5;
+		// Beyond the end of the line, and at the corner of a square there.
+		expect([0, 1, 2].map((cap) => seen(drawn({ cap }), 105, 50))).toEqual([false, true, true]);
+		expect([0, 1, 2].map((cap) => seen(drawn({ cap }), 108, 58))).toEqual([false, false, true]);
+		expect(seen(drawn({ cap: 2 }), 112, 50)).toBe(false);
+	});
+
 	it('honours the fill rule, strokes and the part matrix', () => {
 		const ring = parsePath('M 0 0 L 100 0 L 100 100 L 0 100 Z M 25 25 L 75 25 L 75 75 L 25 75 Z')!;
 		const evenOdd = blurredSilhouette([{ segments: ring, fill: 'evenodd' }], 1, black)!;

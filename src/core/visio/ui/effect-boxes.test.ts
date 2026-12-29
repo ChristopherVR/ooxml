@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { VisioMatrix, VisioShape } from '../model';
 import { demoDocument } from './demo-document';
-import { dottedEnds } from './dashed-path';
+import { bluntLineEnds } from './glow-ends';
 import {
-	bluntLineEnds,
 	castsWhole,
 	COPY_RING,
 	drawnBoxes,
@@ -125,10 +124,12 @@ it('finds both ends of every open part of a line', () => {
 	expect(bluntLineEnds('M 0 0 L 2 0', 0.5, 0.25).squares.match(/M/g)).toHaveLength(2);
 });
 
-it('puts a dot on every open end of a line, dashes included', () => {
-	expect(dottedEnds('M 0 0 L 2 0').match(/M/g)).toHaveLength(3);
-	expect(dottedEnds('M 0 0 L 2 0 L 2 2 Z')).toBe('M 0 0 L 2 0 L 2 2 Z');
-	expect(dottedEnds('M 0 0 L 3 0', [1, 1]).match(/M/g)).toHaveLength(6);
+it('finds both ends of every dash', () => {
+	const { line, edges } = bluntLineEnds('M 0 0 L 3 0', 0.5, 0, [1, 1]);
+	expect(line).toBe('M 0 0 L 1 0 M 2 0 L 3 0');
+	expect(edges.match(/M/g)).toHaveLength(4);
+	// Too many to cut are one line.
+	expect(bluntLineEnds('M 0 0 L 30 0', 0.5, 0, [1e-4, 1e-4]).line).toBe('M 0 0 L 30 0');
 });
 
 it('puts copies of a picture around it, and closer in', () => {

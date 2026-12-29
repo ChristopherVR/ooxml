@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { roundedLinePath, type RectanglePoint as Point } from './rounded-geometry';
+import { roundCorners } from './rounded-corners';
+
+type Point = readonly [number, number];
 import { geometryPaths } from './geometry';
 import { readSheet } from './sheet';
 import { parseXml } from '../xml/index';
@@ -101,6 +103,14 @@ const cases: { name: string; points: Point[]; radii: number[] }[] = [
 		radii: [0.1, 0.1, 0.25, 0.25],
 	},
 ];
+/** An outline of straight lines through the points, rounded. */
+const roundedLines = (points: readonly (readonly [number, number])[], radius: number) =>
+	roundCorners(
+		points.map((point, i) => `${i ? 'L' : 'M'} ${point[0]} ${point[1]}`),
+		radius,
+		serialize,
+		new Set(),
+	);
 const serialize = (x: number, y: number) => `${Number(x.toFixed(9))} ${Number(y.toFixed(9))}`;
 
 describe('native-observed ordered connector clamping', () => {
@@ -112,7 +122,7 @@ describe('native-observed ordered connector clamping', () => {
 			[-1, -1],
 		]) {
 			const transformed = points.map(([x, y]) => [x * sx! + 3, y * sy! - 7] as const);
-			const rounded = roundedLinePath(transformed, 0.25, serialize)!;
+			const rounded = roundedLines(transformed, 0.25)!;
 			const arcs = [
 				...rounded.path.matchAll(/A ([\d.]+) ([\d.]+) 0 0 ([01]) ([\d.-]+) ([\d.-]+)/g),
 			];
@@ -120,7 +130,7 @@ describe('native-observed ordered connector clamping', () => {
 			expect(arcs.map((arc) => Number(arc[2]))).toEqual(radii);
 			expect(rounded.path.startsWith(`M ${serialize(...transformed[0]!)} `)).toBe(true);
 			expect(rounded.path.endsWith(`L ${serialize(...transformed.at(-1)!)}`)).toBe(true);
-			expect(rounded.extraCommands).toBe(radii.length);
+			expect(rounded.added).toBe(radii.length);
 		}
 	});
 	it('normalizes relative coordinates, charges arcs and preserves section paint', () => {
@@ -174,16 +184,11 @@ describe('native-observed ordered connector clamping', () => {
 		).toThrow('budget');
 	});
 	it('declines a clamped arc below serialization precision', () => {
-		expect(
-			roundedLinePath(
-				[
-					[0, 0],
-					[1e-10, 0],
-					[1e-10, 1],
-				],
-				0.25,
-				serialize,
-			),
-		).toBeUndefined();
+		const tiny = [
+			[0, 0],
+			[1e-10, 0],
+			[1e-10, 1],
+		] as const;
+		expect(roundedLines(tiny, 0.25)!.added).toBe(0);
 	});
 });

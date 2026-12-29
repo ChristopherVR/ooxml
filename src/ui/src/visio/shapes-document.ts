@@ -4,6 +4,7 @@ import {
 	visioMasterDropSize,
 	visioMasterPreviewBox,
 } from 'ooxml-core/visio/ui';
+import { onVisioChartPainter, PENDING_PAINT } from './chart-painter';
 import { renderPage } from './render-svg';
 import { setScreenPixel } from './screen-pixel';
 import type { Master } from './stencil-catalog';
@@ -56,6 +57,17 @@ export function documentMaster(
  * the master, without its text, as Visio's stencil icons are. Nothing when it cannot be drawn.
  */
 export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
+	const svg = drawMaster(master);
+	if (!svg?.querySelector(PENDING_PAINT)) return svg;
+	// A chart or a bevel is drawn again once the code for it has loaded.
+	const stop = onVisioChartPainter(() => {
+		svg.replaceChildren(...(drawMaster(master)?.childNodes ?? []));
+		if (!svg.querySelector(PENDING_PAINT)) stop();
+	});
+	return svg;
+}
+
+function drawMaster(master: VisioMaster): SVGSVGElement | undefined {
 	if (!master.shapes.length) return undefined;
 	const page = {
 		id: `master-${master.id}`,

@@ -17,9 +17,6 @@ it('rounds the corners of straight lines at any angle as Visio does', async () =
 		for (const [i, radius] of found.entries())
 			expect(Math.abs(radius - expected[i]!), `${name} ${i}`).toBeLessThan(0.0015);
 	}
-	expect(
-		diagnostics
-			.filter(({ code }) => code === 'unsupported-corner-rounding')
-			.map(({ shapeId }) => pages[0]!.shapes.find(({ id }) => id === shapeId)!.nameU),
-	).toEqual(['repeated point']);
+	// Visio leaves the corner on a repeated point sharp as well, so there is nothing to report.
+	expect(diagnostics.filter(({ code }) => code === 'unsupported-corner-rounding')).toEqual([]);
 });

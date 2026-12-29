@@ -4,17 +4,18 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { parseVsdx } from 'ooxml-core/visio';
 import native from '../../../core/visio/__fixtures__/hole-effects-native.json';
+import { prepareVisioCharts } from './chart-painter';
 import { renderPage } from './render-svg';
 import { covers, coversIn } from './svg-coverage.fixtures';
+import { paintedAt } from './svg-paint.fixtures';
 import { exportDocumentPdf } from './viewer-pdf';
 
 const fixture = resolve(process.cwd(), '../core/visio/__fixtures__/hole-effects-native.vsdx');
-const EFFECTS = ['shadow', 'glow', 'bevel', 'contour', 'extrusion'].map(
-	(name) => `[data-${name}] path`,
-);
+const EFFECTS = ['shadow', 'glow', 'contour', 'extrusion'].map((name) => `[data-${name}] path`);
 
 describe('effects around a hole, as Visio 16 paints them', async () => {
 	const model = await parseVsdx(new Uint8Array(readFileSync(fixture)));
+	await prepareVisioCharts(model);
 	const page = model.pages[0]!;
 	const draw = (name: string, run: (group: Element, svg: Element) => void) => {
 		const shape = page.shapes.find((item) => item.nameU === name)!;
@@ -26,9 +27,12 @@ describe('effects around a hole, as Visio 16 paints them', async () => {
 		draw(name, (group, svg) => {
 			const painted = [...group.querySelectorAll(EFFECTS.join())];
 			const tiles = [...group.querySelectorAll('[clip-path]')];
-			expect(painted.length + tiles.length).toBeGreaterThan(0);
+			// A bevel is a picture over the shape.
+			const relief = group.querySelector('[data-bevel] image');
+			expect(painted.length + tiles.length + Number(!!relief)).toBeGreaterThan(0);
 			for (const [x, y, expected] of points as [number, number, boolean][]) {
 				const shown =
+					(relief && paintedAt(group, group, x, y).some((value) => value < 250)) ||
 					painted.some((path) => coversIn(group, path, x, y)) ||
 					tiles.some((tile) => {
 						const clip = svg.querySelector(tile.getAttribute('clip-path')!.slice(4, -1))!;
