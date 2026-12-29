@@ -408,8 +408,12 @@ describe('an embedded file that is edited, brought back and deleted', () => {
 		const files = async (slides: PptxSlide[]) => {
 			author.edit(slides);
 			const count = slides[0]!.elements.length;
-			await settled(() => expect(joiner.slides[0]?.elements).toHaveLength(count));
-			await new Promise((resolve) => setTimeout(resolve, 300));
+			// The slide can arrive before its embedded files, especially on a busy worker.
+			await settled(() => {
+				expect(joiner.slides[0]?.elements).toHaveLength(count);
+				expect(joiner.parts('b').size).toBeGreaterThanOrEqual(count);
+				expect(joiner.missing()).toStrictEqual([]);
+			});
 			const { zip, lost } = await joiner.save();
 			expect(lost).toStrictEqual([]);
 			return zip.file(/^ppt\/embeddings\//u).length;
