@@ -62,7 +62,8 @@ describe('addSlide then undo', () => {
 		expect(store.get().currentSlide).toBe(2);
 		ops.redo();
 		expect(store.get().slides).toHaveLength(4);
-		expect(store.get().currentSlide).toBe(2);
+		// Redo shows what the command left shown, as desktop PowerPoint does.
+		expect(store.get().currentSlide).toBe(3);
 	});
 });
 

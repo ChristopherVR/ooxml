@@ -86,7 +86,8 @@ it('changes and shows those words', () => {
 	const color = section.el.querySelector<HTMLInputElement>('input[type="color"]')!;
 	color.value = '#ff0000';
 	color.dispatchEvent(new Event('input'));
-	expect(runs(current())).toHaveLength(1);
+	// The drag shows the shade on those words.
+	expect(runs(current())[1]).toEqual(['words', 24, '#ff0000']);
 	color.dispatchEvent(new Event('change'));
 	expect(runs(current())).toEqual([
 		['two ', 24, undefined],

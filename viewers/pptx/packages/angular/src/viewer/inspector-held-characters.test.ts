@@ -95,7 +95,8 @@ it('changes and shows those words', () => {
 	input.dispatchEvent(new Event('change'));
 	panel.onBoldToggle();
 	panel.textColorInput.input('#ff0000');
-	expect(runs(current())[1]).toEqual(['words', 40, undefined]);
+	// The drag shows the shade on those words.
+	expect(runs(current())[1]).toEqual(['words', 40, '#ff0000']);
 	panel.textColorInput.change('#ff0000');
 	expect(runs(current())).toEqual([
 		['two ', 24, undefined],

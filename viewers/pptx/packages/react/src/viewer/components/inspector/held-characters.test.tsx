@@ -65,7 +65,8 @@ it('changes and shows those words, one undo step a change', () => {
 	act(goToPane);
 	act(() => api!.format({ fontSize: 40 }));
 	fire(colorInput('text'), 'input', '#ff0000');
-	expect(runs(api!.element('a'))[1]).toEqual(['words', 40, undefined]);
+	// The drag shows the shade on those words.
+	expect(runs(api!.element('a'))[1]).toEqual(['words', 40, '#ff0000']);
 	fire(colorInput('text'), 'change', '#ff0000');
 	expect(runs(api!.element('a'))).toEqual([
 		['two ', 24, undefined],
