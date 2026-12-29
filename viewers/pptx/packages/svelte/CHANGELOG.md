@@ -6,6 +6,53 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.28.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.28.0) - 2026-12-29
+
+### Features
+
+- **visio:** Work out the operations on outlines of shapes ([800d364](https://github.com/ChristopherVR/ooxml/commit/800d364f7cd416965107252de2084e9a314f8c64))
+- **pptx:** Take a picture as the table background ([92c7620](https://github.com/ChristopherVR/ooxml/commit/92c76203edadf4ba3cfb7b47723446a898ed56a8))
+- **pptx:** Add Table Design Shading textures with tiled cell fills ([f3fa717](https://github.com/ChristopherVR/ooxml/commit/f3fa717c8548dc1738b547a611153424e58338ae))
+- **pptx:** Keep the links of words converted to SmartArt ([7d073ad](https://github.com/ChristopherVR/ooxml/commit/7d073ad2c7cbc4ceef9db48d389ba3153b71b28c))
+- **pptx:** Resize and reshape SmartArt that has no drawing yet ([fdb0c57](https://github.com/ChristopherVR/ooxml/commit/fdb0c57c02c6a2daaa58cb83646701eb29e0b991))
+- **pptx:** Take EMF, WMF and TIFF pictures in Picture Format ([01342ee](https://github.com/ChristopherVR/ooxml/commit/01342ee651578576ca781e4660f62e7ae9d7f557))
+- **pptx:** Undo master and layout commands in every binding ([8c99607](https://github.com/ChristopherVR/ooxml/commit/8c9960795eeec9aa39bbf39acb15a099da20b65c))
+- **pptx:** Fingerprint the slides of a shared room ([61086d6](https://github.com/ChristopherVR/ooxml/commit/61086d670e0daadd7f829a2df2f658cc7443aaf1))
+- **pptx:** Mark slides others changed and add Show Changes ([7c24f25](https://github.com/ChristopherVR/ooxml/commit/7c24f256b44c65dabaa3365e34579dd4f9922731))
+- **pptx:** Offer four more layouts in Convert to SmartArt ([7e310ea](https://github.com/ChristopherVR/ooxml/commit/7e310ea9c810943a333bd29261727a817d96c8f0))
+
+### Bug Fixes
+
+- **docx:** Keep RTF bitmaps in Word and email imports ([a6cea66](https://github.com/ChristopherVR/ooxml/commit/a6cea662d3f062c3d05913347812d1d3b0771f97))
+- **visio:** Take quadratic curves in the operations ([c9f1aaa](https://github.com/ChristopherVR/ooxml/commit/c9f1aaa3caf112d63b5fdc350a26f4ad30b6595d))
+- **pptx:** Select what desktop PowerPoint selects after undo and redo ([8e3f3fd](https://github.com/ChristopherVR/ooxml/commit/8e3f3fdbdef569dc01e327aee7998502e3566f44))
+- **pptx:** Run a refused full screen show and hold the ink question ([95b3e04](https://github.com/ChristopherVR/ooxml/commit/95b3e04d481e65642872d3577708e38cec045c68))
+- **pptx:** Make delete all ink follow locks, groups and rooms ([ae0653e](https://github.com/ChristopherVR/ooxml/commit/ae0653e25891e9db53fefb33ea86c95ee90d2830))
+- **pptx:** Write PowerPoint's own table cell gradient variations ([11ae347](https://github.com/ChristopherVR/ooxml/commit/11ae347df66ba1235d5bb4f893e254fa6ad3d935))
+- **pptx:** Leave a table's outer edges under the Eraser, as PowerPoint ([40b4776](https://github.com/ChristopherVR/ooxml/commit/40b4776ee41b2967c1431e051091a45cc2e6e1cd))
+- **pptx:** Draw converted SmartArt like PowerPoint and inside its box ([546d710](https://github.com/ChristopherVR/ooxml/commit/546d710b63a51b7ffe05020c10cc3a2088df0c8a))
+- **pptx:** Keep the source handler when renaming a master or layout ([7a820d6](https://github.com/ChristopherVR/ooxml/commit/7a820d603538a556c987a28e3f1014c8eee8428d))
+- **pptx:** Save a shared session while a picture has not arrived ([0ae4310](https://github.com/ChristopherVR/ooxml/commit/0ae43105be0ef5af6361eb521d4b76608a94f496))
+- **pptx:** Use one Korean word for a copy ([fb9532b](https://github.com/ChristopherVR/ooxml/commit/fb9532b6dec1b261e47c3c022fa63bd4e064cd15))
+- **pptx:** Keep a diagram laid out again inside its frame ([9b6f45e](https://github.com/ChristopherVR/ooxml/commit/9b6f45ec3269988f23556e2daff20f43cd560590))
+- **pptx:** Write a SmartArt backdrop's words once ([6c7e3cd](https://github.com/ChristopherVR/ooxml/commit/6c7e3cd7520cc5ea9331c651118754a5b7f05b84))
+- **drawingml:** Read picture resolution the way PowerPoint does ([2611730](https://github.com/ChristopherVR/ooxml/commit/261173041173d2609db76b42fa511b4829998e81))
+- **pptx:** Size tiles and replaced pictures by file resolution ([b09596a](https://github.com/ChristopherVR/ooxml/commit/b09596ae7a065bb92746d3ad47beacb3754420cb))
+- **ui:** Use picture resolution on insert, change and reset ([ad3b898](https://github.com/ChristopherVR/ooxml/commit/ad3b898b2f70849619c48a48fc240a5813c48a66))
+- **pptx:** Keep the transparency of table cell fills ([ca966e4](https://github.com/ChristopherVR/ooxml/commit/ca966e4474ac9a571ebd03ee3dceb6bf2b081682))
+- **pptx:** Write the slide author note with the change itself ([b84ad7b](https://github.com/ChristopherVR/ooxml/commit/b84ad7b3c24cf35507e1f1e57dc2121de646d918))
+
+### Performance
+
+- **drawingml:** Keep the fill textures out of the shared entry ([a370df6](https://github.com/ChristopherVR/ooxml/commit/a370df655e256ba39e990d856f55e7b0ebc69d42))
+
+### Testing
+
+- **pptx:** Wait for embedded files before saving a shared deck ([a3373bd](https://github.com/ChristopherVR/ooxml/commit/a3373bd2b901952394aab3b99c80efddbe90aed0))
+- **pptx:** Expect dragged shades and the redone slide in bindings ([98070f8](https://github.com/ChristopherVR/ooxml/commit/98070f84656fc70a1154f32f839c0c6172d65fd5))
+- **pptx:** Compare link targets exactly ([e520fe1](https://github.com/ChristopherVR/ooxml/commit/e520fe1c5e4379f1f608bb33bb34c7a116f3c91c))
+- **pptx:** Format the crop export expectations ([c7f6387](https://github.com/ChristopherVR/ooxml/commit/c7f6387353a8915cabd3bdaeaff739870ed054bb))
+
 ## [5.27.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.27.0) - 2026-12-28
 
 ### Features

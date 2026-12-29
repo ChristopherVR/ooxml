@@ -6,6 +6,74 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.0) - 2026-12-29
+
+### Features
+
+- **visio:** Paint 3-D shapes in the light of Visio 16 ([f6a55d0](https://github.com/ChristopherVR/ooxml/commit/f6a55d0c347cd5c12bb64266f8c23697fbe3189c))
+- **visio:** Paint pictures and round gradients in custom patterns ([7c2f283](https://github.com/ChristopherVR/ooxml/commit/7c2f2839dae9f86098a525f59bddc5ec10371f17))
+- **visio:** Round the corners of every outline ([6425c4d](https://github.com/ChristopherVR/ooxml/commit/6425c4d1251afc64a375fc01a34e155ac8dc0baa))
+- **visio:** Show the formats of a text while it is edited ([20f1869](https://github.com/ChristopherVR/ooxml/commit/20f1869ed200ba8f19dcbe0fb4493f5f750c6905))
+- **visio:** Add rows, tracing and style sheets to the shapesheet window ([66f1778](https://github.com/ChristopherVR/ooxml/commit/66f1778a2040a307b44fb7d64bc818585c2b98ce))
+- **visio:** Offer three styles of each data graphic callout ([9dcf851](https://github.com/ChristopherVR/ooxml/commit/9dcf851c4ff958707337b647f1ccf7504b51dd9c))
+- **visio:** Add operations and behavior to the developer tab ([e9ee561](https://github.com/ChristopherVR/ooxml/commit/e9ee561ee56c0a2d67e057485a82d9d1d65aedf2))
+- **pptx:** Take a picture as the table background ([92c7620](https://github.com/ChristopherVR/ooxml/commit/92c76203edadf4ba3cfb7b47723446a898ed56a8))
+- **pptx:** Add Table Design Shading textures with tiled cell fills ([f3fa717](https://github.com/ChristopherVR/ooxml/commit/f3fa717c8548dc1738b547a611153424e58338ae))
+- **pptx:** Keep the links of words converted to SmartArt ([7d073ad](https://github.com/ChristopherVR/ooxml/commit/7d073ad2c7cbc4ceef9db48d389ba3153b71b28c))
+- **pptx:** Resize and reshape SmartArt that has no drawing yet ([fdb0c57](https://github.com/ChristopherVR/ooxml/commit/fdb0c57c02c6a2daaa58cb83646701eb29e0b991))
+- **pptx:** Take EMF, WMF and TIFF pictures in Picture Format ([01342ee](https://github.com/ChristopherVR/ooxml/commit/01342ee651578576ca781e4660f62e7ae9d7f557))
+- **pptx:** Undo master and layout commands in every binding ([8c99607](https://github.com/ChristopherVR/ooxml/commit/8c9960795eeec9aa39bbf39acb15a099da20b65c))
+- **pptx:** Mark slides others changed and add Show Changes ([7c24f25](https://github.com/ChristopherVR/ooxml/commit/7c24f256b44c65dabaa3365e34579dd4f9922731))
+
+### Bug Fixes
+
+- **visio:** Turn the shadow of a text in 3-D with it ([fd24c29](https://github.com/ChristopherVR/ooxml/commit/fd24c2988f0579c3c28f9640a95673dde2246a13))
+- **visio:** Cast the shadow of flat text as Visio 16 does ([4a0be9d](https://github.com/ChristopherVR/ooxml/commit/4a0be9d10e245bce3a9653db15697005a92fd5dc))
+- **visio:** Shape glows of dashes and 3-D shapes as Visio does ([f4819de](https://github.com/ChristopherVR/ooxml/commit/f4819de8a476378152e7053a5008c4e762c93a53))
+- **visio:** Give each of many turned bevels its share ([3099781](https://github.com/ChristopherVR/ooxml/commit/3099781d4b13b40041765b61bbf4fefd1ee61387))
+- **visio:** Light the walls of 3-D shapes in their material ([507c1ed](https://github.com/ChristopherVR/ooxml/commit/507c1edcb11450e9b3359d13bec97516a9891606))
+- **visio:** Put the glow of a turned solid around its back ([75f0157](https://github.com/ChristopherVR/ooxml/commit/75f0157832d3afa5a970ff62ef28df3f60b3c684))
+- **visio:** Leave the edges of a turned solid sharp ([a181ff7](https://github.com/ChristopherVR/ooxml/commit/a181ff74e5311795662ea6479e008bb1d9441d10))
+- **pdf:** Soften the edges of a shape with a bevel ([96601c0](https://github.com/ChristopherVR/ooxml/commit/96601c00a1b1113abe5167139925a604647add3f))
+- **visio:** Draw the bevel of a master in the Shapes window ([48ecc21](https://github.com/ChristopherVR/ooxml/commit/48ecc21dbe1eb7c1644d909af31817649a461af9))
+- **visio:** Delete words and lines in the formatted editor ([c672584](https://github.com/ChristopherVR/ooxml/commit/c672584b850784d4fd92db6ea36974b1d3a04b65))
+- **pptx:** Show a dragged pane colour on the selected words ([499785d](https://github.com/ChristopherVR/ooxml/commit/499785ddfaede6a89f8a2dcb73ee8c11edff7be2))
+- **pptx:** Select what desktop PowerPoint selects after undo and redo ([8e3f3fd](https://github.com/ChristopherVR/ooxml/commit/8e3f3fdbdef569dc01e327aee7998502e3566f44))
+- **pptx:** Keep list editing working after a paragraph is dragged ([207d9f3](https://github.com/ChristopherVR/ooxml/commit/207d9f32f91cc074d2e541f351cbf302c25271dc))
+- **pptx:** Mark edited comments unread and sync read state across tabs ([a7a4e18](https://github.com/ChristopherVR/ooxml/commit/a7a4e18360ba150268938485749d97d9370c8c64))
+- **pptx:** Make the Wide cell margin preset 0.15 inch as PowerPoint does ([20027a1](https://github.com/ChristopherVR/ooxml/commit/20027a1ff4c10ea9d00023df8efd93b062e32aa5))
+- **pptx:** Write PowerPoint's own table cell gradient variations ([11ae347](https://github.com/ChristopherVR/ooxml/commit/11ae347df66ba1235d5bb4f893e254fa6ad3d935))
+- **pptx:** Draw converted SmartArt like PowerPoint and inside its box ([546d710](https://github.com/ChristopherVR/ooxml/commit/546d710b63a51b7ffe05020c10cc3a2088df0c8a))
+- **pptx:** Save a shared session while a picture has not arrived ([0ae4310](https://github.com/ChristopherVR/ooxml/commit/0ae43105be0ef5af6361eb521d4b76608a94f496))
+- **pptx:** Keep a quick click out of what redo selects ([257cd43](https://github.com/ChristopherVR/ooxml/commit/257cd436909639baeb760dec76933f9e7137ee3e))
+- **pptx:** Keep a diagram laid out again inside its frame ([9b6f45e](https://github.com/ChristopherVR/ooxml/commit/9b6f45ec3269988f23556e2daff20f43cd560590))
+- **ui:** Use picture resolution on insert, change and reset ([ad3b898](https://github.com/ChristopherVR/ooxml/commit/ad3b898b2f70849619c48a48fc240a5813c48a66))
+- **ui:** Show the table background through see-through cells ([1b16790](https://github.com/ChristopherVR/ooxml/commit/1b16790e2196cd69fbff0ac302aeb6a647be831b))
+- **pptx:** Show Show Changes only in a shared session ([ea00ead](https://github.com/ChristopherVR/ooxml/commit/ea00ead8fa71b398982451de1a8be07982c27a00))
+- **pptx:** Note who changed a slide while they may still write ([69cea09](https://github.com/ChristopherVR/ooxml/commit/69cea094cee17fbcf37f9c1af6bfe38ed1276e95))
+- **pptx:** Write the slide author note with the change itself ([b84ad7b](https://github.com/ChristopherVR/ooxml/commit/b84ad7b3c24cf35507e1f1e57dc2121de646d918))
+
+### Performance
+
+- **visio:** Load Refresh All later and keep the old size limit ([5857bd8](https://github.com/ChristopherVR/ooxml/commit/5857bd8bc9508768815caa945dab0d91ddcec251))
+- **visio:** Load dialogs and rare edits when they are used ([43f2ec1](https://github.com/ChristopherVR/ooxml/commit/43f2ec1b8f776dd22fe557a774cb6b12e8759dca))
+- **visio:** Load comment edits and three dialogs when they are used ([08888ca](https://github.com/ChristopherVR/ooxml/commit/08888cae671828fa7a615876bb470e629e07b0de))
+- **drawingml:** Keep the fill textures out of the shared entry ([a370df6](https://github.com/ChristopherVR/ooxml/commit/a370df655e256ba39e990d856f55e7b0ebc69d42))
+
+### Documentation
+
+- **visio:** Correct what is open for rounded corners ([40513ab](https://github.com/ChristopherVR/ooxml/commit/40513ab366a5bdbef5afbf1bfe04cc5571f16aa5))
+
+### Testing
+
+- **visio:** Check the turned shadow of a text in the PDF as well ([f501abe](https://github.com/ChristopherVR/ooxml/commit/f501abea2f7649978ce80d842eae47e40dc24b93))
+- **visio:** Name the skipped line glows by one anchored pattern ([d2779b0](https://github.com/ChristopherVR/ooxml/commit/d2779b04b152c759f12ed62d92ff6d585e79de2f))
+- **pptx:** Load the designer before its tests wait for it ([caee955](https://github.com/ChristopherVR/ooxml/commit/caee955c12ec70cb5f1e4b570f8de865d001e8f9))
+
+### Styling
+
+- **pptx:** Format the parity fix files ([582ccff](https://github.com/ChristopherVR/ooxml/commit/582ccff72bff7f5d35394cf8e8cd590e352ee91a))
+
 ## [3.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.7.0) - 2026-12-28
 
 ### Features

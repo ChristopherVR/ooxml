@@ -6,6 +6,105 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.8.0) - 2026-12-29
+
+### Features
+
+- **email:** Print BMP and TIFF pictures in message PDFs ([6b9e529](https://github.com/ChristopherVR/ooxml/commit/6b9e52911efd80240c5dfe547801018e94fb8432))
+- **visio:** Put connectors where Visio puts them ([7f04de9](https://github.com/ChristopherVR/ooxml/commit/7f04de9f50ebfc95a5419466cf280a439bb70965))
+- **visio:** Move lines of routable masters with several paths ([b260cc9](https://github.com/ChristopherVR/ooxml/commit/b260cc9effade1332418f20d56cd1584d49be496))
+- **visio:** Lay lists out and fill them as Visio does ([b8fed03](https://github.com/ChristopherVR/ooxml/commit/b8fed0366a23abcbceabdaf557ecfa98972e8652))
+- **visio:** Paint 3-D shapes in the light of Visio 16 ([f6a55d0](https://github.com/ChristopherVR/ooxml/commit/f6a55d0c347cd5c12bb64266f8c23697fbe3189c))
+- **visio:** Paint pictures and round gradients in custom patterns ([7c2f283](https://github.com/ChristopherVR/ooxml/commit/7c2f2839dae9f86098a525f59bddc5ec10371f17))
+- **visio:** Round the corners of every outline ([6425c4d](https://github.com/ChristopherVR/ooxml/commit/6425c4d1251afc64a375fc01a34e155ac8dc0baa))
+- **visio:** Work out text and colour formulas, add rows and cells ([9d78632](https://github.com/ChristopherVR/ooxml/commit/9d78632014db76ae60dabb2845b1103170fc6bf6))
+- **visio:** Add rows, tracing and style sheets to the shapesheet window ([66f1778](https://github.com/ChristopherVR/ooxml/commit/66f1778a2040a307b44fb7d64bc818585c2b98ce))
+- **visio:** Keep data graphics of stencil shapes and groups in Visio form ([0861b8e](https://github.com/ChristopherVR/ooxml/commit/0861b8e5cbe4ac7fe1d032007d5fb3c9726967e0))
+- **visio:** Offer three styles of each data graphic callout ([9dcf851](https://github.com/ChristopherVR/ooxml/commit/9dcf851c4ff958707337b647f1ccf7504b51dd9c))
+- **visio:** Work out the operations on outlines of shapes ([800d364](https://github.com/ChristopherVR/ooxml/commit/800d364f7cd416965107252de2084e9a314f8c64))
+- **visio:** Add operations and behavior to the developer tab ([e9ee561](https://github.com/ChristopherVR/ooxml/commit/e9ee561ee56c0a2d67e057485a82d9d1d65aedf2))
+- **pptx:** Take a picture as the table background ([92c7620](https://github.com/ChristopherVR/ooxml/commit/92c76203edadf4ba3cfb7b47723446a898ed56a8))
+- **pptx:** Add Table Design Shading textures with tiled cell fills ([f3fa717](https://github.com/ChristopherVR/ooxml/commit/f3fa717c8548dc1738b547a611153424e58338ae))
+- **pptx:** Keep the links of words converted to SmartArt ([7d073ad](https://github.com/ChristopherVR/ooxml/commit/7d073ad2c7cbc4ceef9db48d389ba3153b71b28c))
+- **pptx:** Resize and reshape SmartArt that has no drawing yet ([fdb0c57](https://github.com/ChristopherVR/ooxml/commit/fdb0c57c02c6a2daaa58cb83646701eb29e0b991))
+- **pptx:** Take EMF, WMF and TIFF pictures in Picture Format ([01342ee](https://github.com/ChristopherVR/ooxml/commit/01342ee651578576ca781e4660f62e7ae9d7f557))
+- **pptx:** Fingerprint the slides of a shared room ([61086d6](https://github.com/ChristopherVR/ooxml/commit/61086d670e0daadd7f829a2df2f658cc7443aaf1))
+- **pptx:** Offer four more layouts in Convert to SmartArt ([7e310ea](https://github.com/ChristopherVR/ooxml/commit/7e310ea9c810943a333bd29261727a817d96c8f0))
+
+### Bug Fixes
+
+- **visio:** Find the master of a custom pattern as Visio does ([857ca30](https://github.com/ChristopherVR/ooxml/commit/857ca305c8fe91cfd22652f9cdd06d5c190178b3))
+- **visio:** Turn the shadow of a text in 3-D with it ([fd24c29](https://github.com/ChristopherVR/ooxml/commit/fd24c2988f0579c3c28f9640a95673dde2246a13))
+- **visio:** Round the corners of straight lines at any angle ([031248e](https://github.com/ChristopherVR/ooxml/commit/031248e169c06c4031bd91a5b23eec84e11f5a6c))
+- **visio:** Limit the name of a custom pattern, follow more formulas ([41ef93e](https://github.com/ChristopherVR/ooxml/commit/41ef93edaf8c20b358f52f443733d0227e567c1c))
+- **visio:** Cast the shadow of flat text as Visio 16 does ([4a0be9d](https://github.com/ChristopherVR/ooxml/commit/4a0be9d10e245bce3a9653db15697005a92fd5dc))
+- **docx:** Keep RTF bitmaps in Word and email imports ([a6cea66](https://github.com/ChristopherVR/ooxml/commit/a6cea662d3f062c3d05913347812d1d3b0771f97))
+- **visio:** Move shapes on level connectors of metric drawings ([1bccd15](https://github.com/ChristopherVR/ooxml/commit/1bccd152d16b347408326efc4754f63f9046374b))
+- **visio:** Glue the line of an assistant to its side ([4127b94](https://github.com/ChristopherVR/ooxml/commit/4127b94cd8348a2e56058490561af506b64d11de))
+- **visio:** Bound the search for a free connector lane ([72e5068](https://github.com/ChristopherVR/ooxml/commit/72e5068e1d43d9146fbbf3d774b1f5359709cc1b))
+- **visio:** Turn and jog connectors by the page style as Visio does ([d64cf3e](https://github.com/ChristopherVR/ooxml/commit/d64cf3e39ef41b10603d3f9c2cbf461c4ad859df))
+- **visio:** Move shapes on lines that run slightly down or left ([2fa527e](https://github.com/ChristopherVR/ooxml/commit/2fa527e3ccbe759ca43cec110b475b37f02dc266))
+- **visio:** Load the routing code for a line without its own ends ([fd76377](https://github.com/ChristopherVR/ooxml/commit/fd7637776bf2aa32dc6f889f89c622a2b1b5a0a3))
+- **pdf:** Keep line ends and arrowheads in blurred shapes ([f41579b](https://github.com/ChristopherVR/ooxml/commit/f41579b2172e96539f72fc0ed943097682214025))
+- **visio:** Shape glows of dashes and 3-D shapes as Visio does ([f4819de](https://github.com/ChristopherVR/ooxml/commit/f4819de8a476378152e7053a5008c4e762c93a53))
+- **visio:** Keep the round dashes of an outline around a bevel ([8f51e66](https://github.com/ChristopherVR/ooxml/commit/8f51e66802a18e59c5ed1c2b9e5d703a26f47288))
+- **visio:** Give each of many turned bevels its share ([3099781](https://github.com/ChristopherVR/ooxml/commit/3099781d4b13b40041765b61bbf4fefd1ee61387))
+- **visio:** Light the walls of 3-D shapes in their material ([507c1ed](https://github.com/ChristopherVR/ooxml/commit/507c1edcb11450e9b3359d13bec97516a9891606))
+- **visio:** Put the glow of a turned solid around its back ([75f0157](https://github.com/ChristopherVR/ooxml/commit/75f0157832d3afa5a970ff62ef28df3f60b3c684))
+- **pdf:** Soften the edges of a shape with a bevel ([96601c0](https://github.com/ChristopherVR/ooxml/commit/96601c00a1b1113abe5167139925a604647add3f))
+- **visio:** Save the formats of a part of a text as Visio reads them ([c3a9ea2](https://github.com/ChristopherVR/ooxml/commit/c3a9ea2a3b1b5be744f8e6cdc32116e5e0653779))
+- **visio:** Follow handles, points and scratch cells in formulas ([d67457b](https://github.com/ChristopherVR/ooxml/commit/d67457bd85bf0db3a4fdb950ebfc21a904eacc28))
+- **visio:** Read numbers in compared text in one pass ([5fb958d](https://github.com/ChristopherVR/ooxml/commit/5fb958d903ab6de53f5f23dbe70bb17aaf81e0fa))
+- **visio:** Join numbers, units and colours to text as Visio does ([880675f](https://github.com/ChristopherVR/ooxml/commit/880675fc294014800ba4cf3931dd51c535d3d3d5))
+- **visio:** Leave a data graphic made in Visio alone ([eae68ce](https://github.com/ChristopherVR/ooxml/commit/eae68ce5d5cd58f92af27978517ea2493f766ec0))
+- **visio:** Read the markers of a master text once ([5e9d3fa](https://github.com/ChristopherVR/ooxml/commit/5e9d3fa1f216eed94d2659a28ea78cb55ef33768))
+- **visio:** Make no slivers where outlines nearly touch ([1da80c8](https://github.com/ChristopherVR/ooxml/commit/1da80c8eb80661e24136318bb420258e34ced14b))
+- **visio:** Take quadratic curves in the operations ([c9f1aaa](https://github.com/ChristopherVR/ooxml/commit/c9f1aaa3caf112d63b5fdc350a26f4ad30b6595d))
+- **visio:** Pass the relaxed typecheck with edits without a page ([47f4448](https://github.com/ChristopherVR/ooxml/commit/47f44483c9f0761b609478b352e732052c9a933c))
+- **pptx:** Make delete all ink follow locks, groups and rooms ([ae0653e](https://github.com/ChristopherVR/ooxml/commit/ae0653e25891e9db53fefb33ea86c95ee90d2830))
+- **pptx:** Mark edited comments unread and sync read state across tabs ([a7a4e18](https://github.com/ChristopherVR/ooxml/commit/a7a4e18360ba150268938485749d97d9370c8c64))
+- **pptx:** Write PowerPoint's own table cell gradient variations ([11ae347](https://github.com/ChristopherVR/ooxml/commit/11ae347df66ba1235d5bb4f893e254fa6ad3d935))
+- **pptx:** Leave a table's outer edges under the Eraser, as PowerPoint ([40b4776](https://github.com/ChristopherVR/ooxml/commit/40b4776ee41b2967c1431e051091a45cc2e6e1cd))
+- **pptx:** Draw converted SmartArt like PowerPoint and inside its box ([546d710](https://github.com/ChristopherVR/ooxml/commit/546d710b63a51b7ffe05020c10cc3a2088df0c8a))
+- **pptx:** Keep the source handler when renaming a master or layout ([7a820d6](https://github.com/ChristopherVR/ooxml/commit/7a820d603538a556c987a28e3f1014c8eee8428d))
+- **pptx:** Save a shared session while a picture has not arrived ([0ae4310](https://github.com/ChristopherVR/ooxml/commit/0ae43105be0ef5af6361eb521d4b76608a94f496))
+- **visio:** Count the font of a bullet in the height of its line ([32c88ed](https://github.com/ChristopherVR/ooxml/commit/32c88ed4c84b6880a2bfa7449751741c7b0c95c2))
+- **visio:** Count an Asian bullet of the user's own in its font ([bf5aca9](https://github.com/ChristopherVR/ooxml/commit/bf5aca97dbc8828a0af013d6d899dd4b3295bd63))
+- **pptx:** Keep a diagram laid out again inside its frame ([9b6f45e](https://github.com/ChristopherVR/ooxml/commit/9b6f45ec3269988f23556e2daff20f43cd560590))
+- **pptx:** Write a SmartArt backdrop's words once ([6c7e3cd](https://github.com/ChristopherVR/ooxml/commit/6c7e3cd7520cc5ea9331c651118754a5b7f05b84))
+- **drawingml:** Read picture resolution the way PowerPoint does ([2611730](https://github.com/ChristopherVR/ooxml/commit/261173041173d2609db76b42fa511b4829998e81))
+- **pptx:** Size tiles and replaced pictures by file resolution ([b09596a](https://github.com/ChristopherVR/ooxml/commit/b09596ae7a065bb92746d3ad47beacb3754420cb))
+- **pptx:** Keep the transparency of table cell fills ([ca966e4](https://github.com/ChristopherVR/ooxml/commit/ca966e4474ac9a571ebd03ee3dceb6bf2b081682))
+- **pptx:** Resolve the light collab entry from source ([3b2d4a6](https://github.com/ChristopherVR/ooxml/commit/3b2d4a6999eb9b1763f5b7b9786efb1fa8cf50cc))
+- **pptx:** Write the slide author note with the change itself ([b84ad7b](https://github.com/ChristopherVR/ooxml/commit/b84ad7b3c24cf35507e1f1e57dc2121de646d918))
+
+### Performance
+
+- **visio:** Prove resizes of several groups in one pass ([4b808b7](https://github.com/ChristopherVR/ooxml/commit/4b808b77cfd4c7e898e2ff6223932be7f2c34f36))
+- **visio:** Load the code that routes connectors with a connector ([08ce8b0](https://github.com/ChristopherVR/ooxml/commit/08ce8b0fd2d5e8a0b1dbac5a927ff99b8f11dad8))
+- **visio:** Load the walk of a connector with the routing code ([f04e9b5](https://github.com/ChristopherVR/ooxml/commit/f04e9b5131416dad710d7e9b701e50d1d0bb0bef))
+- **visio:** Load the order of turned groups on demand ([5f9af11](https://github.com/ChristopherVR/ooxml/commit/5f9af11cc912d1b7b5885636bb6f3a425b011237))
+- **visio:** Work out the highlight of a material once ([809d333](https://github.com/ChristopherVR/ooxml/commit/809d3333f0ff74670c6f6f0bfcf6b66aea96d46d))
+- **visio:** Load dialogs and rare edits when they are used ([43f2ec1](https://github.com/ChristopherVR/ooxml/commit/43f2ec1b8f776dd22fe557a774cb6b12e8759dca))
+- **visio:** Format part of a long text without walking it again ([4b920d1](https://github.com/ChristopherVR/ooxml/commit/4b920d185a81f305c32b37cc4f53b8cb89e9db6b))
+- **visio:** Load comment edits and three dialogs when they are used ([08888ca](https://github.com/ChristopherVR/ooxml/commit/08888cae671828fa7a615876bb470e629e07b0de))
+- **email:** Read RTF messages without the bitmap decoder ([b565736](https://github.com/ChristopherVR/ooxml/commit/b565736936332290ed17e527ef64a105b9ad2d33))
+- **visio:** Load layer property and hyperlink edits on first use ([67c1a42](https://github.com/ChristopherVR/ooxml/commit/67c1a42d5bf423981b5850c23cc32fe3f8d85aa7))
+- **drawingml:** Keep the fill textures out of the shared entry ([a370df6](https://github.com/ChristopherVR/ooxml/commit/a370df655e256ba39e990d856f55e7b0ebc69d42))
+
+### Documentation
+
+- Sync translations with English and fix broken references ([7c92b48](https://github.com/ChristopherVR/ooxml/commit/7c92b486fe359a7297247c84321911de89ddcd10))
+
+### Testing
+
+- **visio:** Check the turned shadow of a text in the PDF as well ([f501abe](https://github.com/ChristopherVR/ooxml/commit/f501abea2f7649978ce80d842eae47e40dc24b93))
+- **pptx:** Wait for embedded files before saving a shared deck ([a3373bd](https://github.com/ChristopherVR/ooxml/commit/a3373bd2b901952394aab3b99c80efddbe90aed0))
+- **visio:** Check line cuts, material 9 and lapping triangles ([0a1594a](https://github.com/ChristopherVR/ooxml/commit/0a1594ae7a7c999d528db8fe5c51c34b914d2003))
+- **visio:** List the new behavior exports ([f18617e](https://github.com/ChristopherVR/ooxml/commit/f18617ecc7f6cc21e79470e504781e302d2906d6))
+- **pptx:** Compare link targets exactly ([e520fe1](https://github.com/ChristopherVR/ooxml/commit/e520fe1c5e4379f1f608bb33bb34c7a116f3c91c))
+- **pptx:** Format the crop export expectations ([c7f6387](https://github.com/ChristopherVR/ooxml/commit/c7f6387353a8915cabd3bdaeaff739870ed054bb))
+
 ## [3.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.7.0) - 2026-12-28
 
 ### Features
