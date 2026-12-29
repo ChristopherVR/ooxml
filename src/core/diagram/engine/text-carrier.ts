@@ -43,7 +43,19 @@ export function foldTextCarriers(collected: readonly RenderedEngineNode[]): Rend
 		}
 	}
 	const kept = collected.filter((entry) => !folded.has(entry));
+	// A spacer shape (`sp`) behind another shape of its point is a backdrop: PowerPoint writes the
+	// words once ("Vertical Action List").
+	const written = new Set(
+		kept.map(
+			({ node, rendered }) =>
+				node.alg.type === 'tx' && !node.shape?.hideGeom && rendered.text && sourceIdsOf(node)[0],
+		),
+	);
 	for (const { node, rendered, textNode } of kept) {
+		if (node.alg.type === 'sp' && written.has(sourceIdsOf(node)[0]!)) {
+			rendered.text = '';
+			rendered.nodeId = undefined;
+		}
 		const frame = labelFrame(textNode ?? node, textNode !== undefined);
 		if (frame) rendered.textFrame = frame;
 		if (textNode) {
