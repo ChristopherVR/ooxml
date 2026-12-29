@@ -84,8 +84,18 @@ export interface RawShape extends Sheet {
 	deleted: boolean;
 }
 export type Report = (code: string, message: string, context?: Partial<VisioDiagnostic>) => void;
+/**
+ * The text in a cell, which is its value where `V` is empty or missing: Visio saves a value with line
+ * breaks or tabs there (`cell-text-native.md`). White space around child elements is only layout.
+ */
+export function cellText(cell: Element): string {
+	const text = cell.textContent ?? '';
+	const layout = () => Array.from(cell.childNodes).some(({ nodeType }) => nodeType === 1);
+	return text.trim() || !layout() ? text : '';
+}
 function addCell(cells: Cells, cell: Element): void {
-	const value = attribute(cell, 'V');
+	const saved = attribute(cell, 'V');
+	const value = saved || cellText(cell) || saved;
 	const formula = attribute(cell, 'F');
 	const unit = attribute(cell, 'U');
 	const error = attribute(cell, 'E');
