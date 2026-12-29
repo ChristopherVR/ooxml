@@ -1,6 +1,7 @@
 import type {
 	DeckSaveIntent,
 	HistoryTheme,
+	MasterPackage,
 	TableStyleSaveOptions,
 	TemplateElementMap,
 } from 'ooxml-ui/pptx';
@@ -47,6 +48,8 @@ export interface EditorSnapshot {
 	tagCollections: PptxTagCollection[];
 	/** The theme's schemes, name and masters' theme parts, so Undo takes a theme change back too. */
 	theme?: HistoryTheme | undefined;
+	/** The package the masters are in: a Slide Master view command replaces it. */
+	masterPackage?: MasterPackage | undefined;
 }
 
 export function createEditorSnapshot(snapshot: EditorSnapshot): EditorSnapshot {

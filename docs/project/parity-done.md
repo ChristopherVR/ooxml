@@ -5414,6 +5414,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `table-cell-paragraphs.test.ts`, each binding's Format pane test). Not measured against Office:
       what PowerPoint's own pane shows for a cell that inherits its spacing (ours shows 0).
 
+- [x] Slide Master edits are undo steps in all five bindings, one step per drag, and an undone edit
+      that was saved is written back, with the background's theme reference (`master-history.ts`,
+      `master-part-background-cache.ts`). Inserting, duplicating, renaming and deleting a master or
+      layout are undo steps too: Undo brings back the earlier package, masters and layout list, and
+      Redo the new ones (`master-package-history.ts`; `master-package-history.test.ts` saves and
+      reopens after all eight commands, and each binding's master command test undoes a delete).
+      Undo and Redo in a shared session stay open in the checklist.
+
 ### Ribbon
 
 - [x] **P1** Insert > Object in Word, Excel and PowerPoint: Create New (worksheet, presentation,

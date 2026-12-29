@@ -37,6 +37,7 @@ export function cloneHistorySnapshot(snapshot: EditorHistorySnapshot): EditorHis
 		...(snapshot.theme ? { theme: structuredClone(snapshot.theme) } : {}),
 		...(snapshot.auxiliaryMasters ? { auxiliaryMasters: snapshot.auxiliaryMasters } : {}),
 		...(snapshot.slideMasters ? { slideMasters: snapshot.slideMasters } : {}),
+		...(snapshot.masterPackage ? { masterPackage: snapshot.masterPackage } : {}),
 		...(snapshot.sections ? { sections: structuredClone(snapshot.sections) } : {}),
 	};
 }

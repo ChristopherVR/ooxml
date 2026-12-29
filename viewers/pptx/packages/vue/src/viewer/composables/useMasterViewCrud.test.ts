@@ -211,10 +211,13 @@ describe('useMasterViewCrud', () => {
 		expect(applyMasterViewCrudActionMock).not.toHaveBeenCalled();
 	});
 
-	it('leaves no undo or redo step that puts a slide back on a deleted layout', async () => {
+	it('makes a deleted layout an undo step that takes its package back', async () => {
 		const masterPath = 'ppt/slideMasters/slideMaster1.xml';
 		const home = 'ppt/slideLayouts/slideLayout1.xml';
 		const spare = 'ppt/slideLayouts/slideLayout2.xml';
+		const before = {} as PptxHandler;
+		const after = {} as PptxHandler;
+		const handler = shallowRef<PptxHandler | null>(before);
 		const masterRef = shallowRef<PptxSlideMaster[]>([
 			master(masterPath, {
 				layouts: [
@@ -231,9 +234,16 @@ describe('useMasterViewCrud', () => {
 		mount(
 			defineComponent({
 				setup() {
-					history = useEditorHistory(slides);
+					history = useEditorHistory(slides, undefined, {
+						theme: {
+							theme: shallowRef(undefined),
+							themeColorMap: shallowRef(undefined),
+							handler,
+							slideMasters: masterRef,
+						},
+					});
 					crud = useMasterViewCrud({
-						handler: shallowRef<PptxHandler | null>({} as PptxHandler),
+						handler,
 						slideMasters: masterRef,
 						layoutOptions: shallowRef<PptxLayoutOption[]>([]),
 						deckData: () => baseData(masterRef.value, slides.value),
@@ -242,50 +252,28 @@ describe('useMasterViewCrud', () => {
 						onSelectLayout: vi.fn(),
 						markDirty: vi.fn(),
 						pushHistory: history.pushHistory,
-						forgetHistory: history.forgetHistory,
 					});
 					return () => h('div');
 				},
 			}),
 		);
-		const undoStack = history as unknown as EditorHistoryResult;
-		const edit = (label: string, patch: Partial<PptxSlide>) => {
-			undoStack.pushHistory(label);
-			slides.value = [{ ...slides.value[0]!, ...patch }];
-		};
-		const layoutsInUse = () => slides.value.map((slide) => slide.layoutPath);
-		// The spare layout is in an undo step (before 'two') and, once 'four' is undone, in the
-		// redo step, but no slide uses it now.
-		edit('one', { layoutPath: spare });
-		edit('two', { layoutPath: home });
-		edit('three', { backgroundColor: '#FF0000' });
-		edit('four', { layoutPath: spare });
-		undoStack.undo();
-		expect(layoutsInUse()).toStrictEqual([home]);
+		const stack = history as unknown as EditorHistoryResult;
 		applyMasterViewCrudActionMock.mockResolvedValue({
 			ok: true,
-			handler: {} as PptxHandler,
+			handler: after,
 			data: baseData([master(masterPath, { layouts: [{ path: home, name: 'Title Slide' }] })]),
 			target: { tab: 'slides', masterIndex: 0, layoutIndex: null },
 		} satisfies MasterViewCrudApplySuccess);
+		const paths = () => masterRef.value[0]?.layouts?.map((layout) => layout.path);
 
 		await (crud as unknown as UseMasterViewCrudResult).run('deleteLayout');
+		expect(paths()).toStrictEqual([home]);
 
-		// Left: the command's own step and the one before 'three'; the command emptied the redo stack.
-		expect(undoStack.canUndo.value).toBeTruthy();
-		expect(undoStack.canRedo.value).toBeFalsy();
-		const reached: (string | undefined)[] = [];
-		let undos = 0;
-		while (undoStack.canUndo.value) {
-			undoStack.undo();
-			undos += 1;
-			reached.push(...layoutsInUse());
-		}
-		while (undoStack.canRedo.value) {
-			undoStack.redo();
-			reached.push(...layoutsInUse());
-		}
-		expect(reached).not.toContain(spare);
-		expect(undos).toBe(2);
+		stack.undo();
+		expect(paths()).toStrictEqual([home, spare]);
+		expect(handler.value).toBe(before);
+		stack.redo();
+		expect(paths()).toStrictEqual([home]);
+		expect(handler.value).toBe(after);
 	});
 });

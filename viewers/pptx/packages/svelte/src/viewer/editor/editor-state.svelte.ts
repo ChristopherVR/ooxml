@@ -23,6 +23,7 @@ import {
 	createTableViewOptions,
 	describeFontEmbedding,
 	type TextBoxBounds,
+	historyPackage,
 	insertTextBoxForEditing,
 	isElementIdInteractive,
 	mergeHostFontFamilies,
@@ -705,7 +706,7 @@ export class EditorState {
 
 	/** A deep clone of the whole editable document (one undo entry, or save input). */
 	snapshot(): EditorSnapshot {
-		return createEditorSnapshot(this);
+		return { ...createEditorSnapshot(this), masterPackage: historyPackage(this.getHandler()) };
 	}
 
 	/**

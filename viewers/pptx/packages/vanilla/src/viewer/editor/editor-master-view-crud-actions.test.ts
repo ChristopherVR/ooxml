@@ -47,13 +47,22 @@ function harness(overrides: Partial<ViewerState> = {}): {
 	});
 	const setHandler = vi.fn();
 	const handler = { getImageData: vi.fn() } as unknown as PptxHandler;
-	const ops = createEditorOps({ store, getHandler: () => handler, onHistoryChange: vi.fn() });
+	let current = handler;
+	setHandler.mockImplementation((next: PptxHandler) => {
+		current = next;
+	});
+	const ops = createEditorOps({
+		store,
+		getHandler: () => current,
+		setHandler,
+		onHistoryChange: vi.fn(),
+	});
 	const actions = createMasterViewCrudActions({
 		doc: document,
 		getTranslator: () => createTranslator(),
 		store,
 		ops,
-		getHandler: () => handler,
+		getHandler: () => current,
 		setHandler,
 	});
 	return { store, setHandler, handler, run: actions.runMasterViewCrudAction, ops };
@@ -215,67 +224,32 @@ describe('vanilla master-view CRUD action wiring', () => {
 		await running;
 	});
 
-	it('leaves no undo or redo step that brings a deleted layout back', async () => {
-		const home = 'layout-1';
-		const spare = 'layout-2';
+	it('makes a deleted layout an undo step that takes its package back', async () => {
 		const master = { path: 'master-1', name: 'Corporate', elements: [] };
-		const { run, store, ops } = harness({
-			slideMasters: [
-				{
-					...master,
-					layouts: [
-						{ path: home, name: 'Title', elements: [] },
-						{ path: spare, name: 'Blank', elements: [] },
-					],
-				},
-			],
-			slides: [{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [], layoutPath: home }],
+		const home = { path: 'layout-1', name: 'Title', elements: [] };
+		const spare = { path: 'layout-2', name: 'Blank', elements: [] };
+		const { run, store, ops, setHandler, handler } = harness({
+			slideMasters: [{ ...master, layouts: [home, spare] }],
 			masterViewTarget: { masterIndex: 0, layoutIndex: 1 },
 		});
-		const edit = (label: string, patch: Partial<PptxSlide>) => {
-			ops.pushHistory(label);
-			store.set({ slides: [{ ...store.get().slides[0]!, ...patch }] });
-			ops.commitChange();
-		};
-		const reachesSpare = () =>
-			store.get().slides.some((slide) => slide.layoutPath === spare) ||
-			store
-				.get()
-				.slideMasters.some((entry) =>
-					(entry.layouts ?? []).some((layout) => layout.path === spare),
-				);
-		// The spare layout is in an undo step (before 'two') and, once 'four' is undone, in the
-		// redo step, but no slide uses it now.
-		edit('one', { layoutPath: spare });
-		edit('two', { layoutPath: home });
-		edit('three', { backgroundColor: '#FF0000' });
-		edit('four', { layoutPath: spare });
-		ops.undo();
-		expect(store.get().slides[0]?.layoutPath).toBe(home);
+		const rebuilt = { getImageData: vi.fn() } as unknown as PptxHandler;
 		stubActionList('deleteLayout');
 		applyMasterViewCrudAction.mockResolvedValue({
 			ok: true,
-			handler: { getImageData: vi.fn() } as unknown as PptxHandler,
-			data: {
-				slideMasters: [{ ...master, layouts: [{ path: home, name: 'Title', elements: [] }] }],
-			},
+			handler: rebuilt,
+			data: { slideMasters: [{ ...master, layouts: [home] }] },
 			target: { tab: 'slides', masterIndex: 0, layoutIndex: null },
 		});
+		const paths = () => store.get().slideMasters[0]?.layouts?.map((layout) => layout.path);
 
 		await run('deleteLayout');
+		expect(paths()).toStrictEqual([home.path]);
 
-		expect(reachesSpare()).toBeFalsy();
-		const reached: boolean[] = [];
-		for (let step = 0; step < 6; step++) {
-			ops.undo();
-			reached.push(reachesSpare());
-		}
-		for (let step = 0; step < 6; step++) {
-			ops.redo();
-			reached.push(reachesSpare());
-		}
-		expect(reached).not.toContain(true);
-		// Every step here also restores the masters, and they all still hold the spare layout.
-		expect([ops.canUndo(), ops.canRedo()]).toStrictEqual([false, false]);
+		ops.undo();
+		expect(paths()).toStrictEqual([home.path, spare.path]);
+		expect(setHandler).toHaveBeenLastCalledWith(handler, true);
+		ops.redo();
+		expect(paths()).toStrictEqual([home.path]);
+		expect(setHandler).toHaveBeenLastCalledWith(rebuilt, true);
 	});
 });

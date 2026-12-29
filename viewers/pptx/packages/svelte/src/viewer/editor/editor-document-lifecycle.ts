@@ -9,6 +9,9 @@ import {
 	restoreCrossedTheme,
 	restorableSelection,
 	writePresentation,
+	clampMasterViewTarget,
+	crossedMasterPackage,
+	historyPackage,
 } from 'ooxml-ui/pptx';
 import type { HistoryStepResult } from 'ooxml-ui/pptx';
 import type {
@@ -176,11 +179,21 @@ export function restoreEditorSnapshot(
 		return;
 	}
 	const { snapshot, selection } = step;
+	// Across a Slide Master view command: its package comes back, before the theme.
+	const current = { masterPackage: historyPackage(state.getHandler()) };
+	const crossed = crossedMasterPackage(current, snapshot);
+	if (crossed) {
+		state.adoptHandler(crossed.handler, true);
+	}
 	restoreEditorTheme(state, historyTheme(state.theme, state.slideMasters), snapshot.theme);
 	const restored = createEditorSnapshot(snapshot);
 	state.slides = restored.slides;
 	state.templateElementsBySlideId = restored.templateElementsBySlideId;
 	state.slideMasters = restored.slideMasters;
+	// An undo can take away the selected master or layout.
+	if (state.masterViewTarget) {
+		state.masterViewTarget = clampMasterViewTarget(state.slideMasters, state.masterViewTarget);
+	}
 	// A step from before the view gave the deck its default master keeps that master.
 	state.notesMaster = restored.notesMaster ?? state.notesMaster;
 	state.handoutMaster = restored.handoutMaster ?? state.handoutMaster;

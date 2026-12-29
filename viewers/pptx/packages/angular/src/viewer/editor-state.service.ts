@@ -55,9 +55,9 @@ import type {
 	LiveDeckUpdate,
 	PastedElement,
 	PasteSpecialFormat,
+	MasterViewCrudActionId,
 	ProgressiveAssets,
 	ProgressiveRewrite,
-	SlideMasterHistoryStep,
 	SlideTemplateId,
 	SlidePasteRequest,
 } from 'ooxml-ui/pptx';
@@ -290,7 +290,9 @@ export class EditorStateService {
 	 */
 	absorbArrival(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole: boolean): void {
 		const copies = cloneTemplateElementsBySlideId(assets.templates);
-		const parts = whole && this.loader ? recordLoaderTheme(this.loader) : undefined;
+		// Without the package: the arrival leaves it as it is, and a handler cannot be cloned.
+		const recorded = whole && this.loader ? recordLoaderTheme(this.loader) : undefined;
+		const { masterPackage: _package, ...parts } = recorded ?? {};
 		this.history.rewrite((snapshot) => ({
 			...snapshot,
 			...structuredClone(parts),
@@ -847,12 +849,9 @@ export class EditorStateService {
 		this.selectedIds.set(shown?.ids ?? []);
 	}
 
-	/**
-	 * Drop the undo and redo steps that would bring back a state `reaches` matches, with the steps
-	 * behind them: a Slide Master view command removed a layout the package cannot get back.
-	 */
-	forgetHistory(reaches: (step: SlideMasterHistoryStep) => boolean): void {
-		this.history.forget(reaches);
+	/** The undo step of a Slide Master view command, recorded before its result is adopted. */
+	recordMasterCommand(id: MasterViewCrudActionId): void {
+		this.history.record(this.captureSnapshot(), this.t(`pptx.masterView.${id}`));
 	}
 
 	/** A picked command waits for its code; Undo takes it back. Returns what ends the wait. */

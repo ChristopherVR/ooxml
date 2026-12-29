@@ -7,7 +7,7 @@
  * deck is the deck as loaded), and `loader.slides` is left alone because the viewer re-seeds
  * itself from it (undo history cleared, the deck marked saved, back to the first slide).
  */
-import { applyMasterViewCrudAction, forgetStepsUsingRemovedParts } from 'ooxml-ui/pptx';
+import { applyMasterViewCrudAction } from 'ooxml-ui/pptx';
 import type {
 	MasterViewCrudActionId,
 	MasterViewCrudActionOptions,
@@ -63,8 +63,8 @@ export async function runMasterViewCrud(
 		request.options,
 	);
 	if (result.ok) {
+		editor.recordMasterCommand(request.id);
 		loader.adoptMasterViewData(result.handler, result.data, true);
-		forgetStepsUsingRemovedParts((reaches) => editor.forgetHistory(reaches), deck, result.data);
 		editor.dirty.set(true);
 	}
 	return result;

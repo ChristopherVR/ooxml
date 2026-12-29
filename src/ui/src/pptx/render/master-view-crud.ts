@@ -205,11 +205,10 @@ function targetForMaster(data: PptxData, masterPath: string | undefined): Master
  * deck as it was loaded) and adopts only `result.handler` and the masters
  * from `result.data`. It keeps its own slides: the reloaded ones carry no
  * loaded pictures, and nothing the command changes lives on them. And it
- * keeps the previous handler undisposed, since the slides on screen and the
- * undo stack still show that handler's pictures (disposing it revokes their
- * Blob URLs). Then the binding forgets the undo and redo steps that would
- * bring back a part the command removed (`forgetStepsUsingRemovedParts` in
- * `./master-view-crud-history`).
+ * keeps the previous handler undisposed: the slides on screen still show its
+ * pictures (disposing it revokes their Blob URLs), and it holds the old package,
+ * which the command's undo step records and takes back
+ * (`./master-package-history`).
  */
 export async function applyMasterViewCrudAction(
 	handler: PptxHandler,

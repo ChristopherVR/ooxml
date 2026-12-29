@@ -259,6 +259,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	const ops = createEditorOps({
 		store,
 		getHandler: deps.getHandler,
+		setHandler: deps.setHandler,
 		isSharedSession: deps.isSharedSession,
 		whenDeckLoaded: deps.whenDeckLoaded,
 		getRoomSlidesForSave: deps.getRoomSlidesForSave,

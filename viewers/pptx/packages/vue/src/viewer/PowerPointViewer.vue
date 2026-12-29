@@ -876,6 +876,7 @@ const history = useEditorHistory(slides, templateElementsBySlideId, {
 	sections,
 	notesMaster,
 	handoutMaster,
+	layoutOptions: deck.layoutOptions,
 	maxDepth: resolveHistoryDepth(viewerOptions.value),
 	activeSlideIndex,
 	// Undo and Redo show the slide of the step with what was selected there.
@@ -1807,7 +1808,6 @@ const masterViewCrud = useMasterViewCrud({
 		autosave.isDirty.value = true;
 	},
 	pushHistory: history.pushHistory,
-	forgetHistory: history.forgetHistory,
 });
 
 // -- Sections (group the slide rail) -----------------------------------

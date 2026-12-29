@@ -1,16 +1,10 @@
 import {
 	applyMasterViewCrudAction,
-	forgetStepsUsingRemovedParts,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	promptNameDialog,
 } from 'ooxml-ui/pptx';
-import type {
-	MasterViewCrudAction,
-	MasterViewCrudActionId,
-	MasterViewTarget,
-	SlideMasterHistoryStep,
-} from 'ooxml-ui/pptx';
+import type { MasterViewCrudAction, MasterViewCrudActionId, MasterViewTarget } from 'ooxml-ui/pptx';
 /**
  * useMasterViewCrud: the Slide Master view sidebar's
  * Insert/Duplicate/Delete/Rename Layout and Slide Master commands.
@@ -44,10 +38,8 @@ export interface UseMasterViewCrudInput {
 	onSelectMaster: (index: number) => void;
 	onSelectLayout: (masterIndex: number, layoutIndex: number) => void;
 	markDirty: () => void;
-	/** Snapshot `slides` onto the undo stack before adopting the CRUD result. */
-	pushHistory: () => void;
-	/** Drop the undo and redo steps that would bring back a part a command removed. */
-	forgetHistory: (reaches: (step: SlideMasterHistoryStep) => boolean) => void;
+	/** Snapshot the deck and its package onto the undo stack before adopting the CRUD result. */
+	pushHistory: (label?: string) => void;
 }
 
 export interface UseMasterViewCrudResult {
@@ -97,7 +89,6 @@ export function useMasterViewCrud(input: UseMasterViewCrudInput): UseMasterViewC
 			name = next;
 		}
 
-		input.pushHistory();
 		const deck = input.deckData();
 		const result = await applyMasterViewCrudAction(
 			handler,
@@ -111,11 +102,11 @@ export function useMasterViewCrud(input: UseMasterViewCrudInput): UseMasterViewC
 			return;
 		}
 
+		input.pushHistory(t(`pptx.masterView.${id}`));
 		input.handler.value = result.handler;
 		input.slideMasters.value = result.data.slideMasters ?? [];
 		// Or Home > Layout keeps offering a deleted layout and misses an inserted one.
 		input.layoutOptions.value = result.data.layoutOptions ?? [];
-		forgetStepsUsingRemovedParts(input.forgetHistory, deck, result.data);
 		if (result.target.layoutIndex === null) {
 			input.onSelectMaster(result.target.masterIndex);
 		} else {

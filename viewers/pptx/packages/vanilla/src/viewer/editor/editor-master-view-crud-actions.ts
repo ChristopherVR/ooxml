@@ -2,7 +2,6 @@ import {
 	applyImagePathPatches,
 	applyMasterViewCrudAction,
 	collectImagePaths,
-	forgetStepsUsingRemovedParts,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	alertNoticeDialog,
@@ -47,7 +46,7 @@ export interface MasterViewCrudActionsDeps {
 	/** Live getter, not a snapshot: a `setLocale` switch must reach the next call. */
 	getTranslator(): Translator;
 	store: Store<ViewerState>;
-	ops: Pick<EditorOps, 'pushHistory' | 'commitChange' | 'history'>;
+	ops: Pick<EditorOps, 'pushHistory' | 'commitChange'>;
 	getHandler(): PptxHandler | null;
 	/**
 	 * Adopt the fresh handler `applyMasterViewCrudAction` returns on success; `keepPrevious` leaves
@@ -186,9 +185,9 @@ export function createMasterViewCrudActions(
 				return;
 			}
 
-			ops.pushHistory();
-			// Keep the previous handler alive: the slides on screen and the undo stack still show its
-			// pictures, and disposing it revokes their Blob URLs.
+			ops.pushHistory(t(`pptx.masterView.${id}`));
+			// Keep the previous handler alive: the slides on screen show its pictures (disposing it
+			// revokes their Blob URLs), and an undo saves through it again.
 			deps.setHandler(result.handler, true);
 			const slideMasters = await resolveSlideMasterImages(
 				result.handler,
@@ -203,8 +202,6 @@ export function createMasterViewCrudActions(
 				selectedElementId: null,
 				selectedElementIds: [],
 			});
-			// A step restores the masters too, so a delete leaves no undo step here.
-			forgetStepsUsingRemovedParts((reaches) => ops.history.forget(reaches), data, result.data);
 			ops.commitChange();
 		},
 	};

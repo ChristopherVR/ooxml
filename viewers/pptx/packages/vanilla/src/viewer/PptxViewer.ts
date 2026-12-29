@@ -940,12 +940,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			},
 			notify,
 			commit: (result) => {
-				this.loading.setHandler(result.handler, true);
 				const mediaDataUrls = this.store.get().mediaDataUrls;
 				for (const [path, url] of result.mediaUrls) {
 					mediaDataUrls.set(path, url);
 				}
 				this.editor.commitSlides(result.slides, result.insertAt);
+				// After the commit: its undo step keeps the package the paste replaces.
+				this.loading.setHandler(result.handler, true);
 				this.store.set({
 					templateElementsBySlideId: result.templateElementsBySlideId,
 					slideMasters: result.data.slideMasters ?? [],

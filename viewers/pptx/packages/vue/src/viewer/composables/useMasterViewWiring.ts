@@ -1,5 +1,6 @@
 import {
 	buildInlineTextCommitPatch,
+	clampMasterViewTarget,
 	deleteMasterViewElements,
 	ensureMasterViewPart,
 	masterViewBackgroundColor,
@@ -34,7 +35,7 @@ import type {
 	PptxSlideMaster,
 } from 'pptx-viewer-core';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
-import { computed, watchEffect } from 'vue';
+import { computed, watch, watchEffect } from 'vue';
 
 import type { CanvasSize } from '../types';
 import type { UseMasterViewStateResult } from './useMasterViewState';
@@ -115,6 +116,16 @@ export function useMasterViewWiring(
 		const handoutMaster = options.handoutMaster.value;
 		applyWrite(handoutMaster ? { handoutMaster: { ...handoutMaster, slidesPerPage } } : null);
 	}
+
+	// An undo can take away the selected master or layout.
+	watch(options.slideMasters, (masters) => {
+		const selected = clampMasterViewTarget(masters, {
+			masterIndex: state.activeMasterIndex.value,
+			layoutIndex: state.activeLayoutIndex.value,
+		});
+		state.activeMasterIndex.value = selected.masterIndex;
+		state.activeLayoutIndex.value = selected.layoutIndex;
+	});
 
 	/** The document + target the shared master-view rules operate on. */
 	function masterViewDocument(): MasterViewDocument {

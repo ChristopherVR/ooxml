@@ -35,6 +35,7 @@ import type {
 import type { DeckVersion } from 'ooxml-core/pptx/editor/live';
 
 import { keepCaptions } from '../render/show-updates';
+import type { MasterPackage } from '../render/master-package-history';
 import { historyTheme, type HistoryTheme } from '../render/theme-history';
 
 interface PixelSize {
@@ -89,6 +90,8 @@ export interface LiveDeckStep {
 	theme?: HistoryTheme | undefined;
 	themeColorMap?: Record<string, string> | undefined;
 	slideMasters?: readonly PptxSlideMaster[] | undefined;
+	/** The package of a Slide Master view command; a version brings another, so it is dropped. */
+	masterPackage?: MasterPackage | undefined;
 	notesMaster?: PptxNotesMaster | undefined;
 	handoutMaster?: PptxHandoutMaster | undefined;
 	headerFooter?: PptxHeaderFooter | undefined;
@@ -251,6 +254,7 @@ export function versionFields(
 				slides,
 				templates: rewrite.templates(step.templates, true),
 			};
+			if ('masterPackage' in step) result.masterPackage = undefined;
 			if (step.activeSlideIndex !== undefined)
 				result.activeSlideIndex = slideAt(step.slides, step.activeSlideIndex, slides);
 			if ('theme' in step)

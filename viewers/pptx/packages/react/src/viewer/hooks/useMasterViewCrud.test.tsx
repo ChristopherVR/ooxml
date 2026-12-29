@@ -1,3 +1,4 @@
+import { historyPackage } from 'ooxml-ui/pptx';
 import type { MasterViewTarget } from 'ooxml-ui/pptx';
 // @vitest-environment happy-dom
 import type { PptxHandler, PptxSlide, PptxSlideMaster } from 'pptx-viewer-core';
@@ -69,7 +70,7 @@ function Harness({
 		setActiveMasterIndex,
 		setActiveLayoutIndex,
 		markDirty,
-		forgetHistory: vi.fn(),
+		recordCommand: vi.fn(),
 		pushToast,
 	});
 
@@ -89,6 +90,7 @@ interface HistoryHarnessHandle {
 	history: EditorHistoryResult;
 	crud: UseMasterViewCrudResult;
 	setTarget: (target: MasterViewTarget) => void;
+	handler: () => PptxHandler;
 }
 
 function noop<T>(): React.Dispatch<React.SetStateAction<T>> {
@@ -129,6 +131,13 @@ function HistoryHarness({
 		error: null,
 		hasActivePointerInteraction: useCallback(() => false, []),
 		pointerCommitNonce: 0,
+		slideMasters,
+		setSlideMasters,
+		getMasterPackage: () => historyPackage(handlerRef.current),
+		onRestoreMasterPackage: (crossed) => {
+			handlerRef.current = crossed.handler;
+			setSlideMasters(crossed.slideMasters);
+		},
 		setSlides,
 		setCanvasSize,
 		setActiveSlideIndex,
@@ -148,10 +157,10 @@ function HistoryHarness({
 		setActiveMasterIndex: noop<number>(),
 		setActiveLayoutIndex: noop<number | null>(),
 		markDirty: history.markDirty,
-		forgetHistory: history.forgetHistory,
+		recordCommand: history.recordMasterCommand,
 		pushToast: vi.fn(),
 	});
-	onReady({ slides, slideMasters, history, crud, setTarget });
+	onReady({ slides, slideMasters, history, crud, setTarget, handler: () => handlerRef.current });
 	return <div />;
 }
 
@@ -257,12 +266,11 @@ describe('useMasterViewCrud', () => {
 		}
 	});
 
-	it('leaves no undo or redo step that puts a slide back on a deleted layout', async () => {
+	it('makes a deleted layout an undo step that takes its package back', async () => {
 		const { handler, data } = await PptxHandlerCtor.create({ initialSlideCount: 1 });
 		try {
 			const layouts = data.slideMasters![0].layouts!;
-			const home = data.slides[0].layoutPath!;
-			const spare = layouts.find((layout) => layout.path !== home)!;
+			const spare = layouts.find((layout) => layout.path !== data.slides[0].layoutPath)!;
 			let handle: HistoryHarnessHandle | null = null;
 			act(() => {
 				root.render(
@@ -276,20 +284,7 @@ describe('useMasterViewCrud', () => {
 				);
 			});
 			const state = () => handle!;
-			const edit = (label: string, patch: Partial<PptxSlide>) =>
-				act(() => {
-					state().history.commitSlides([{ ...state().slides[0], ...patch }], label);
-				});
-			const layoutsInUse = () => state().slides.map((slide) => slide.layoutPath);
-
-			// The spare layout is in an undo step (before 'two') and, once 'four' is undone, in the
-			// redo step, but no slide uses it now.
-			edit('one', { layoutPath: spare.path });
-			edit('two', { layoutPath: home });
-			edit('three', { backgroundColor: '#FF0000' });
-			edit('four', { layoutPath: spare.path });
-			act(() => state().history.handleUndo());
-			expect(layoutsInUse()).toStrictEqual([home]);
+			const paths = () => state().slideMasters[0].layouts!.map((layout) => layout.path);
 			act(() =>
 				state().setTarget({ tab: 'slides', masterIndex: 0, layoutIndex: layouts.indexOf(spare) }),
 			);
@@ -297,18 +292,16 @@ describe('useMasterViewCrud', () => {
 			await act(async () => {
 				await state().crud.handleCrudAction('deleteLayout');
 			});
+			const rebuilt = state().handler();
+			expect(rebuilt).not.toBe(handler);
+			expect(paths()).not.toContain(spare.path);
 
-			expect(state().slideMasters[0].layouts!.map((layout) => layout.path)).not.toContain(
-				spare.path,
-			);
-			expect(state().history).toMatchObject({ canUndo: true, canRedo: false });
 			act(() => state().history.handleUndo());
-			expect(layoutsInUse()).toStrictEqual([home]);
-			expect(state().slides[0].backgroundColor).not.toBe('#FF0000');
-			expect(state().history).toMatchObject({ canUndo: false, canRedo: true });
+			expect(paths()).toContain(spare.path);
+			expect(state().handler()).toBe(handler);
 			act(() => state().history.handleRedo());
-			expect(layoutsInUse()).toStrictEqual([home]);
-			expect(state().history).toMatchObject({ canUndo: true, canRedo: false });
+			expect(paths()).not.toContain(spare.path);
+			expect(state().handler()).toBe(rebuilt);
 		} finally {
 			handler.dispose();
 		}

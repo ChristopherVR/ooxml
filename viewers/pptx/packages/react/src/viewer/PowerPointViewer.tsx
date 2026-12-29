@@ -85,6 +85,8 @@ import {
 	writeStoredViewerPrefs,
 	installTouchPress,
 	readSlideShowOption,
+	historyPackage,
+	clampMasterViewTarget,
 } from 'ooxml-ui/pptx';
 import type { DocumentSaveReason, HistoryTheme } from 'ooxml-ui/pptx';
 import { installSvgIdScope } from 'ooxml-ui/pptx';
@@ -989,6 +991,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// Undo and redo of a theme step put the theme part back through the theme handlers, which
 		// are built further down (`useViewerIntegration`).
 		const restoreHistoryThemeRef = useRef<((theme: HistoryTheme) => void) | undefined>(undefined);
+		// A function of the handler now, not of this render: a step is recorded after it changes.
+		const masterPackageNow = () => historyPackage(handlerRef.current, state.layoutOptions);
 		const history = useEditorHistory({
 			slides,
 			slidesRef: state.slidesRef,
@@ -1010,6 +1014,19 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onDirty: markDocumentDirty,
 			theme: state.theme,
 			slideMasters: state.slideMasters,
+			getMasterPackage: masterPackageNow,
+			onRestoreMasterPackage: (crossed) => {
+				handlerRef.current = crossed.handler;
+				actionSoundHandlerRef.current = crossed.handler;
+				state.setSlideMasters(crossed.slideMasters);
+				state.setLayoutOptions(crossed.layoutOptions ?? []);
+				const selected = clampMasterViewTarget(crossed.slideMasters, {
+					masterIndex: state.activeMasterIndex,
+					layoutIndex: state.activeLayoutIndex,
+				});
+				state.setActiveMasterIndex(selected.masterIndex);
+				state.setActiveLayoutIndex(selected.layoutIndex);
+			},
 			onRestoreTheme: (recorded) => restoreHistoryThemeRef.current?.(recorded),
 			notesMaster: state.notesMaster,
 			handoutMaster: state.handoutMaster,
@@ -1503,7 +1520,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			notify: compatToastsState.notify,
 			commit: (result: import('ooxml-ui/pptx').SlidePackageClipboardPaste) => {
 				const pastedMasters = result.data.slideMasters ?? [];
-				history.commitSlides(result.slides, undefined, undefined, pastedMasters);
+				const pasted = historyPackage(result.handler, result.data.layoutOptions ?? []);
+				history.commitSlides(result.slides, undefined, undefined, pastedMasters, pasted);
 				handlerRef.current = result.handler;
 				actionSoundHandlerRef.current = result.handler;
 				state.setTemplateElementsBySlideId(result.templateElementsBySlideId);
@@ -1821,7 +1839,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setActiveMasterIndex: state.setActiveMasterIndex,
 			setActiveLayoutIndex: state.setActiveLayoutIndex,
 			markDirty: history.markDirty,
-			forgetHistory: history.forgetHistory,
+			recordCommand: history.recordMasterCommand,
 			pushToast: (toast) => compatToastsState.setToasts((prev) => [...prev, toast]),
 		});
 

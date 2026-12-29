@@ -8,13 +8,15 @@
  * the theme the slides show. A step across a theme applied by path points the masters back.
  */
 import {
+	crossedMasterPackage,
+	historyPackage,
 	historyTheme,
 	loadedThemeName,
 	restoreCrossedTheme,
 	restoreSlideMasters,
 	withHistoryMasterThemes,
 } from 'ooxml-ui/pptx';
-import type { HistoryTheme } from 'ooxml-ui/pptx';
+import type { HistoryTheme, MasterPackage } from 'ooxml-ui/pptx';
 import type { PptxHandoutMaster, PptxNotesMaster, PptxSlideMaster } from 'pptx-viewer-core';
 
 import type { LoadContentService } from './load-content.service';
@@ -28,6 +30,8 @@ export interface RecordedTheme {
 	handoutMaster?: PptxHandoutMaster;
 	/** For the shapes and backgrounds of Slide Master view. */
 	slideMasters?: PptxSlideMaster[];
+	/** The package those masters are in: a Slide Master view command replaces it. */
+	masterPackage?: MasterPackage;
 }
 
 /** What an undo step records of the loader's theme. */
@@ -37,7 +41,12 @@ export function recordLoaderTheme(loader: LoadContentService | null): RecordedTh
 	const notesMaster = loader?.notesMaster();
 	const handoutMaster = loader?.handoutMaster();
 	const slideMasters = loader?.slideMasters();
+	const masterPackage = historyPackage(
+		loader?.getHandler?.(),
+		loader?.parsedData?.()?.layoutOptions,
+	);
 	return {
+		...(masterPackage ? { masterPackage } : {}),
 		...(theme ? { theme } : {}),
 		...(notesMaster ? { notesMaster } : {}),
 		...(handoutMaster ? { handoutMaster } : {}),
@@ -58,10 +67,16 @@ export function restoreLoaderTheme(
 	// A step from before the view gave the deck its default master keeps that master.
 	loader.notesMaster.set(target.notesMaster ?? loader.notesMaster());
 	loader.handoutMaster.set(target.handoutMaster ?? loader.handoutMaster());
-	const edited = loader.slideMasters();
-	const undone = restoreSlideMasters(edited, target.slideMasters);
-	if (undone !== edited) {
-		loader.slideMasters.set(undone);
+	// Across a Slide Master view command: its package comes back, before the theme.
+	const crossed = crossedMasterPackage(current, target);
+	if (crossed) {
+		loader.restoreMasterPackage(crossed.handler, crossed.slideMasters, crossed.layoutOptions);
+	} else {
+		const edited = loader.slideMasters();
+		const undone = restoreSlideMasters(edited, target.slideMasters);
+		if (undone !== edited) {
+			loader.slideMasters.set(undone);
+		}
 	}
 	const theme = restoreCrossedTheme(
 		loader.theme(),

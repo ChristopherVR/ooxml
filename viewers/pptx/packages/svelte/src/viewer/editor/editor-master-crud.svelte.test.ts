@@ -164,59 +164,42 @@ describe('svelte master-view CRUD wiring', () => {
 		expect(editor.dirty).toBeFalsy();
 	});
 
-	it('leaves no undo or redo step that brings a deleted layout back', async () => {
-		const { run, editor } = harness();
-		const home = 'layout-1';
-		const spare = 'layout-2';
-		editor.slideMasters = [
-			{
-				...MASTER,
-				layouts: [...(MASTER.layouts ?? []), { path: spare, name: 'Blank', elements: [] }],
+	it('makes a deleted layout an undo step that takes its package back', async () => {
+		const before = { getImageData: vi.fn() } as unknown as PptxHandler;
+		const after = { getImageData: vi.fn() } as unknown as PptxHandler;
+		let current = before;
+		const editor = new EditorState({
+			getCurrent: () => 0,
+			getHandler: () => current,
+			setHandler: (next: PptxHandler) => {
+				current = next;
 			},
-		];
-		editor.slides = [
-			{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [], layoutPath: home } as PptxSlide,
-		];
-		const edit = (label: string, patch: Partial<PptxSlide>) => {
-			editor.pushHistory(label);
-			editor.slides = [{ ...editor.slides[0]!, ...patch }];
-			editor.commitChange();
-		};
-		const reachesSpare = () =>
-			editor.slides.some((slide) => slide.layoutPath === spare) ||
-			editor.slideMasters.some((master) =>
-				(master.layouts ?? []).some((layout) => layout.path === spare),
-			);
-		// The spare layout is in an undo step (before 'two') and, once 'four' is undone, in the
-		// redo step, but no slide uses it now.
-		edit('one', { layoutPath: spare });
-		edit('two', { layoutPath: home });
-		edit('three', { backgroundColor: '#FF0000' });
-		edit('four', { layoutPath: spare });
-		editor.undo();
-		expect(editor.slides[0]?.layoutPath).toBe(home);
+		});
+		editor.editable = true;
+		const spare = { path: 'layout-2', name: 'Blank', elements: [] };
+		editor.slideMasters = [{ ...MASTER, layouts: [...(MASTER.layouts ?? []), spare] }];
+		editor.masterOps.enter(0, null);
 		stubActionList('deleteLayout');
 		applyMasterViewCrudAction.mockResolvedValue({
 			ok: true,
-			handler: { getImageData: vi.fn() } as unknown as PptxHandler,
+			handler: after,
 			data: { slides: [], slideMasters: [MASTER] },
 			target: { tab: 'slides', masterIndex: 0, layoutIndex: null },
 		});
+		const paths = () => editor.slideMasters[0]?.layouts?.map((layout) => layout.path);
 
-		await expect(run('deleteLayout')).resolves.toBeTruthy();
+		await editor.masterCrud.run('deleteLayout', {
+			promptName: () => null,
+			notify: vi.fn(),
+			translate: (key) => key,
+		});
+		expect(paths()).toStrictEqual(['layout-1']);
 
-		expect(reachesSpare()).toBeFalsy();
-		const reached: boolean[] = [];
-		for (let step = 0; step < 6; step++) {
-			editor.undo();
-			reached.push(reachesSpare());
-		}
-		for (let step = 0; step < 6; step++) {
-			editor.redo();
-			reached.push(reachesSpare());
-		}
-		expect(reached).not.toContain(true);
-		// Every step here also restores the masters, and they all still hold the spare layout.
-		expect([editor.canUndo, editor.canRedo]).toStrictEqual([false, false]);
+		editor.undo();
+		expect(paths()).toStrictEqual(['layout-1', 'layout-2']);
+		expect(current).toBe(before);
+		editor.redo();
+		expect(paths()).toStrictEqual(['layout-1']);
+		expect(current).toBe(after);
 	});
 });

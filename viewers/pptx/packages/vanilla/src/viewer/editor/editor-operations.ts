@@ -4,6 +4,7 @@ import type {
 	EditorHistoryController,
 	ElementBoxPatch,
 	HistoryTheme,
+	MasterPackage,
 	ProgressiveAssets,
 	ProgressiveRewrite,
 	TableCellEditEnd,
@@ -21,6 +22,9 @@ import {
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
 	restorableSelection,
+	clampMasterViewTarget,
+	crossedMasterPackage,
+	historyPackage,
 	duplicateSelection,
 	notesSlideIndex,
 	historyTheme,
@@ -80,6 +84,8 @@ import {
 export interface EditorOpsDeps {
 	store: Store<ViewerState>;
 	getHandler(): PptxHandler | null;
+	/** Put another package in place; `keepPrevious` leaves the one it replaces undisposed. */
+	setHandler?(handler: PptxHandler, keepPrevious?: boolean): void;
 	/** Whether the deck is open in a shared session (`PptxHandlerSaveOptions.sharedSession`). */
 	isSharedSession?: (() => boolean) | undefined;
 	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
@@ -195,6 +201,8 @@ export interface EditorOps {
 
 export interface EditorSnapshot {
 	slides: PptxSlide[];
+	/** The package the masters are in: a Slide Master view command replaces it. */
+	masterPackage?: MasterPackage | undefined;
 	sections: PptxSection[];
 	coreProperties?: PptxCoreProperties;
 	appProperties?: PptxAppProperties;
@@ -334,6 +342,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 					? prev.customShows
 					: structuredClone(state.customShows),
 			theme: storeHistoryTheme(state),
+			masterPackage: historyPackage(deps.getHandler()),
 		};
 		lastSnapshotSource = state;
 		lastSnapshot = snap;
@@ -391,6 +400,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		// PowerPoint shows the slide the step was made on, with that selection.
 		const shown =
 			selection && restorableSelection(selection, next.slides, next.templateElementsBySlideId);
+		const { masterViewTarget } = store.get();
 		store.set({
 			slides: cloneSlides(next.slides),
 			sections: structuredClone(next.sections),
@@ -413,6 +423,9 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			// New Slide on the last slide removes the slide being shown, and the
 			// stage then pointed past the end of the deck and drew nothing.
 			currentSlide: shown?.slide ?? clampSlideIndex(store.get().currentSlide, next.slides.length),
+			// An undo can take away the selected master or layout.
+			masterViewTarget:
+				masterViewTarget && clampMasterViewTarget(next.slideMasters, masterViewTarget),
 			...(shown ? selectionState(shown.primary, [...shown.ids]) : {}),
 			interactionActive: false,
 		});
@@ -428,6 +441,11 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		// A nudge after Undo or Redo is a step of its own, not part of the one that was undone.
 		lastNudgeAt = 0;
 		if (next) {
+			// Across a Slide Master view command: its package comes back, before the theme.
+			const crossed = crossedMasterPackage(current, next);
+			if (crossed) {
+				deps.setHandler?.(crossed.handler, true);
+			}
 			restoreStoreTheme(store, deps.getHandler(), current.theme, next.theme);
 		}
 		restore(next, result?.selection);

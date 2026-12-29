@@ -1,12 +1,18 @@
 import {
 	createEditorHistoryController,
 	crossedHistoryTheme,
+	crossedMasterPackage,
 	historyTheme,
 	pendingSlidesIntact,
 	restorableSelection,
 	restoreSlideMasters,
 } from 'ooxml-ui/pptx';
-import type { EditorHistoryController, HistorySelection, HistoryTheme } from 'ooxml-ui/pptx';
+import type {
+	EditorHistoryController,
+	HistorySelection,
+	HistoryTheme,
+	MasterPackage,
+} from 'ooxml-ui/pptx';
 import type {
 	PptxElement,
 	PptxHandoutMaster,
@@ -84,6 +90,10 @@ export interface EditorHistoryInput {
 	slideMasters?: readonly PptxSlideMaster[] | undefined;
 	/** With it, the shapes and backgrounds edited in Slide Master view are undo steps too. */
 	setSlideMasters?: (update: (masters: PptxSlideMaster[]) => PptxSlideMaster[]) => void;
+	/** The package the deck saves through now; with it, a Slide Master view command undoes. */
+	getMasterPackage?: () => MasterPackage | undefined;
+	/** Take back the package, masters and layout list of an undo or redo across such a command. */
+	onRestoreMasterPackage?: (crossed: NonNullable<ReturnType<typeof crossedMasterPackage>>) => void;
 	/**
 	 * Put a recorded theme back (an undo or redo crossing a theme change). The slides come back
 	 * with the snapshot; the theme has to be written to the handler's theme part too, which this
@@ -130,6 +140,16 @@ export interface EditorHistoryResult {
 		label?: string,
 		beforeSlides?: PptxSlide[],
 		nextSlideMasters?: readonly PptxSlideMaster[],
+		nextMasterPackage?: MasterPackage,
+	) => void;
+	/**
+	 * Record the undo step of a Slide Master view command, before its result is adopted: the
+	 * masters and the package it is about to put in place.
+	 */
+	recordMasterCommand: (
+		slideMasters: readonly PptxSlideMaster[],
+		masterPackage: MasterPackage | undefined,
+		label: string,
 	) => void;
 	/**
 	 * Record the undo step of `commitSlides` for a caller that installs `slides` itself. Steps
@@ -140,6 +160,7 @@ export interface EditorHistoryResult {
 		label?: string,
 		beforeSlides?: PptxSlide[],
 		nextSlideMasters?: readonly PptxSlideMaster[],
+		nextMasterPackage?: MasterPackage,
 	) => void;
 	canUndo: boolean;
 	canRedo: boolean;
@@ -148,11 +169,6 @@ export interface EditorHistoryResult {
 	handleUndo: () => void;
 	handleRedo: () => void;
 	resetHistory: () => void;
-	/**
-	 * Drop the undo and redo steps that would bring back a state `reaches` matches, with the steps
-	 * behind them: a Slide Master view command removed a layout the package cannot get back.
-	 */
-	forgetHistory: (reaches: (snapshot: EditorHistorySnapshot) => boolean) => void;
 	/**
 	 * Slides of a deck that opened early arrived: bring every undo state up to date with `map`
 	 * and run `install`, which puts the same change on screen. Neither a step nor an edit.
@@ -226,6 +242,8 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		theme,
 		slideMasters,
 		onRestoreTheme,
+		getMasterPackage,
+		onRestoreMasterPackage,
 		notesMaster,
 		handoutMaster,
 		setNotesMaster,
@@ -301,6 +319,10 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 	}, [history, maxHistoryEntries]);
 	useEffect(() => history.setMasterView(masterViewOpen), [history, masterViewOpen]);
 
+	// Kept in a ref: a new getter each render must not count as a changed document.
+	const getMasterPackageRef = useRef(getMasterPackage);
+	getMasterPackageRef.current = getMasterPackage;
+
 	const buildHistorySnapshot = useCallback(
 		(actionLabel?: string): EditorHistorySnapshot => {
 			const recordedTheme = historyTheme(theme, slideMasters);
@@ -314,6 +336,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 				...(recordedTheme ? { theme: recordedTheme } : {}),
 				auxiliaryMasters: { notesMaster, handoutMaster },
 				...(slideMasters ? { slideMasters } : {}),
+				masterPackage: getMasterPackageRef.current?.(),
 				...(actionLabel ? { actionLabel } : {}),
 			};
 		},
@@ -431,6 +454,10 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		renderedRef.current = { document: rendered, untracked };
 	});
 
+	const restorePackageRef = useRef(onRestoreMasterPackage);
+	useEffect(() => {
+		restorePackageRef.current = onRestoreMasterPackage;
+	}, [onRestoreMasterPackage]);
 	const onRestoreThemeRef = useRef(onRestoreTheme);
 	useEffect(() => {
 		onRestoreThemeRef.current = onRestoreTheme;
@@ -483,6 +510,11 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			const target = cloneHistorySnapshot(result.snapshot);
 			tracker.adopt(target, nextEditNonce());
 			applyHistorySnapshot(target, result.selection);
+			// Before the theme, which is written into the parts of the package now in place.
+			const crossedPackage = crossedMasterPackage(currentSnapshot, target);
+			if (crossedPackage) {
+				restorePackageRef.current?.(crossedPackage);
+			}
 			restoreTheme(currentSnapshot, target);
 			onDirtyRef.current?.();
 		},
@@ -593,6 +625,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		label?: string,
 		beforeSlides = slides,
 		nextSlideMasters?: readonly PptxSlideMaster[],
+		nextMasterPackage?: MasterPackage,
 	): void => {
 		// It reached a slide that has not parsed yet: `setSlides` refuses it, so it is no step.
 		if (!pendingSlidesIntact(nextSlides)) {
@@ -606,6 +639,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 			slides: nextSlides.map(cloneSlide),
 			...(afterTheme ? { theme: afterTheme } : {}),
 			...(nextSlideMasters ? { slideMasters: nextSlideMasters } : {}),
+			...(nextMasterPackage ? { masterPackage: nextMasterPackage } : {}),
 		};
 		tracker.commit(before, after, label, nextEditNonce());
 	};
@@ -615,13 +649,30 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		label?: string,
 		beforeSlides = slides,
 		nextSlideMasters?: readonly PptxSlideMaster[],
+		nextMasterPackage?: MasterPackage,
 	): void => {
-		recordSlidesCommit(nextSlides, label, beforeSlides, nextSlideMasters);
+		recordSlidesCommit(nextSlides, label, beforeSlides, nextSlideMasters, nextMasterPackage);
 		setSlides(nextSlides);
 		if (!pendingSlidesIntact(nextSlides)) {
 			return;
 		}
 		onDirtyRef.current?.();
+	};
+
+	const recordMasterCommand: EditorHistoryResult['recordMasterCommand'] = (
+		nextSlideMasters,
+		masterPackage,
+		label,
+	) => {
+		const before = buildHistorySnapshot();
+		const afterTheme = historyTheme(theme, nextSlideMasters);
+		const after: EditorHistorySnapshot = {
+			...before,
+			slideMasters: nextSlideMasters,
+			masterPackage,
+			...(afterTheme ? { theme: afterTheme } : {}),
+		};
+		tracker.commit(before, after, label, nextEditNonce());
 	};
 
 	const holdTracking = useCallback((held: boolean) => {
@@ -639,6 +690,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		getEditNonce,
 		commitSlides,
 		recordSlidesCommit,
+		recordMasterCommand,
 		holdTracking,
 		canUndo: historyState.canUndo,
 		canRedo: historyState.canRedo,
@@ -647,7 +699,6 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		handleUndo,
 		handleRedo,
 		resetHistory,
-		forgetHistory: history.forget,
 		holdPending: history.holdPending,
 		attachCollaboration: history.attachCollaboration,
 		markDirty,

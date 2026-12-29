@@ -1,6 +1,5 @@
 import {
 	applyMasterViewCrudAction,
-	forgetStepsUsingRemovedParts,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 } from 'ooxml-ui/pptx';
@@ -93,9 +92,9 @@ export class EditorMasterCrudController {
 			return false;
 		}
 
-		this.editor.pushHistory();
-		// Keep the previous handler alive: the slides on screen and the undo stack still show its
-		// pictures, and disposing it revokes their Blob URLs.
+		this.editor.pushHistory(prompts.translate(`pptx.masterView.${id}`));
+		// Keep the previous handler alive: the slides on screen show its pictures (disposing it
+		// revokes their Blob URLs), and an undo saves through it again.
 		this.editor.adoptHandler(result.handler, true);
 		this.editor.slideMasters = result.data.slideMasters ?? [];
 		this.editor.masterViewTarget = {
@@ -104,12 +103,6 @@ export class EditorMasterCrudController {
 			layoutIndex: result.target.layoutIndex,
 		};
 		this.editor.selection.clear();
-		// A step restores the masters too, so a delete leaves no undo step here.
-		forgetStepsUsingRemovedParts(
-			(reaches) => this.editor.history.forget(reaches),
-			data,
-			result.data,
-		);
 		this.editor.commitChange();
 		return true;
 	}

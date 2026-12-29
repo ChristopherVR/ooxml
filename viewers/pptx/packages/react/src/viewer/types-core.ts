@@ -201,6 +201,8 @@ export interface EditorHistorySnapshot {
 	auxiliaryMasters?: HistoryAuxiliaryMasters;
 	/** The slide masters at that point, for the shapes and backgrounds of Slide Master view. */
 	slideMasters?: readonly import('pptx-viewer-core').PptxSlideMaster[];
+	/** The package those masters are in: a Slide Master view command replaces it. */
+	masterPackage?: import('ooxml-ui/pptx').MasterPackage | undefined;
 	actionLabel?: string;
 }
 

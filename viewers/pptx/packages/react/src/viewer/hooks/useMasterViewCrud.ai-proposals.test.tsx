@@ -78,7 +78,7 @@ function Harness({
 		setActiveMasterIndex: noop,
 		setActiveLayoutIndex: noop,
 		markDirty: history.markDirty,
-		forgetHistory: history.forgetHistory,
+		recordCommand: history.recordMasterCommand,
 		pushToast: vi.fn(),
 	});
 	const bridge = useAiBridge({

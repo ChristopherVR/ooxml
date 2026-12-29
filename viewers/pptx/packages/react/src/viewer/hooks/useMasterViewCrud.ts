@@ -3,11 +3,11 @@ import type {
 	MasterViewCrudAction,
 	MasterViewCrudActionId,
 	MasterViewTarget,
-	SlideMasterHistoryStep,
+	MasterPackage,
 } from 'ooxml-ui/pptx';
 import {
 	applyMasterViewCrudAction,
-	forgetStepsUsingRemovedParts,
+	historyPackage,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	promptNameDialog,
@@ -47,8 +47,12 @@ export interface UseMasterViewCrudInput {
 	setActiveMasterIndex: React.Dispatch<React.SetStateAction<number>>;
 	setActiveLayoutIndex: React.Dispatch<React.SetStateAction<number | null>>;
 	markDirty: () => void;
-	/** Drops the undo and redo steps that would bring back a part a command removed. */
-	forgetHistory: (reaches: (step: SlideMasterHistoryStep) => boolean) => void;
+	/** Records the command's undo step, before its result is adopted. */
+	recordCommand: (
+		slideMasters: readonly PptxSlideMaster[],
+		masterPackage: MasterPackage | undefined,
+		label: string,
+	) => void;
 	/** Surfaces a failure reason through the existing compat-toast stack. */
 	pushToast: (toast: CompatibilityWarningToast) => void;
 }
@@ -71,7 +75,7 @@ export function useMasterViewCrud(input: UseMasterViewCrudInput): UseMasterViewC
 		setActiveMasterIndex,
 		setActiveLayoutIndex,
 		markDirty,
-		forgetHistory,
+		recordCommand,
 		pushToast,
 	} = input;
 	const { t } = useTranslation();
@@ -136,13 +140,17 @@ export function useMasterViewCrud(input: UseMasterViewCrudInput): UseMasterViewC
 			// The slides stay as they are: the reloaded ones carry no loaded
 			// pictures (each shows as a placeholder), and they hold nothing the
 			// command changed. The previous handler stays alive: the slides on
-			// screen and the undo stack still show its pictures.
+			// screen show its pictures, and an undo saves through it again.
+			recordCommand(
+				result.data.slideMasters ?? [],
+				historyPackage(result.handler, result.data.layoutOptions ?? []),
+				t(`pptx.masterView.${id}`),
+			);
 			handlerRef.current = result.handler;
 			setSlideMasters(result.data.slideMasters ?? []);
 			setLayoutOptions(result.data.layoutOptions ?? []);
 			setActiveMasterIndex(result.target.masterIndex);
 			setActiveLayoutIndex(result.target.layoutIndex);
-			forgetStepsUsingRemovedParts(forgetHistory, data, result.data);
 			markDirty();
 		},
 		[
@@ -157,7 +165,7 @@ export function useMasterViewCrud(input: UseMasterViewCrudInput): UseMasterViewC
 			setLayoutOptions,
 			setActiveMasterIndex,
 			setActiveLayoutIndex,
-			forgetHistory,
+			recordCommand,
 			markDirty,
 		],
 	);

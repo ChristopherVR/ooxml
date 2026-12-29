@@ -41,6 +41,7 @@ import {
 	endAudienceDisplay,
 	INSPECTOR_PANEL_DEFAULT_WIDTH,
 	ensureMasterViewPart,
+	clampMasterViewTarget,
 	masterViewCrudActions,
 	masterViewCrudFailureKey,
 	observeElementHeight,
@@ -2907,6 +2908,18 @@ export class PowerPointViewerComponent
 		this.customizationService.bindDeckLoading(this.loader.deckLoading);
 
 		// Surface the encrypted-file notice dialog alongside the inline fallback.
+		// An undo can take away the selected master or layout.
+		effect(() => {
+			const masters = this.loader.slideMasters();
+			untracked(() => {
+				const selected = clampMasterViewTarget(masters, {
+					masterIndex: this.activeMasterIndex(),
+					layoutIndex: this.activeLayoutIndex(),
+				});
+				this.activeMasterIndex.set(selected.masterIndex);
+				this.activeLayoutIndex.set(selected.layoutIndex);
+			});
+		});
 		effect(() => {
 			this.layoutSwitch.slideIndex.set(this.canEdit() ? this.activeSlideIndex() : undefined);
 		});

@@ -1,6 +1,8 @@
 import {
 	createEditorHistoryController,
 	restorableSelection,
+	crossedMasterPackage,
+	historyPackage,
 	historyTheme,
 	restoreCrossedTheme,
 	restoreSlideMasters,
@@ -11,11 +13,13 @@ import type {
 	HistorySelection,
 	HistoryStepResult,
 	HistoryTheme,
+	MasterPackage,
 } from 'ooxml-ui/pptx';
 import { cloneElement, cloneSlide } from 'pptx-viewer-core';
 import type {
 	PptxHandler,
 	PptxHandoutMaster,
+	PptxLayoutOption,
 	PptxNotesMaster,
 	PptxSection,
 	PptxSlide,
@@ -82,11 +86,6 @@ export interface EditorHistoryResult {
 	redo: () => void;
 	/** Drop all undo/redo history (e.g. when new content is loaded). */
 	clearHistory: () => void;
-	/**
-	 * Drop the undo and redo steps that would bring back a state `reaches` matches, with the steps
-	 * behind them: a Slide Master view command removed a layout the package cannot get back.
-	 */
-	forgetHistory: (reaches: (snapshot: HistorySnapshot) => boolean) => void;
 	/** Map every undo and redo state in place, with no step of its own. */
 	rewriteHistory: (map: (snapshot: HistorySnapshot) => HistorySnapshot) => void;
 	/**
@@ -123,6 +122,8 @@ export interface HistorySnapshot {
 	handoutMaster?: PptxHandoutMaster | undefined;
 	/** The slide masters, for the shapes and backgrounds of Slide Master view. */
 	slideMasters?: readonly PptxSlideMaster[] | undefined;
+	/** The package those masters are in: a Slide Master view command replaces it. */
+	masterPackage?: MasterPackage | undefined;
 }
 
 /**
@@ -175,6 +176,8 @@ export interface UseEditorHistoryOptions {
 	/** The two masters outside `slides` that their own views edit. */
 	notesMaster?: Ref<PptxNotesMaster | undefined>;
 	handoutMaster?: Ref<PptxHandoutMaster | undefined>;
+	/** The Home > Layout list, which a Slide Master view command rebuilds with the package. */
+	layoutOptions?: Ref<PptxLayoutOption[]>;
 }
 
 /**
@@ -225,6 +228,7 @@ export function useEditorHistory(
 			notesMaster: options?.notesMaster?.value,
 			handoutMaster: options?.handoutMaster?.value,
 			slideMasters: themeSource?.slideMasters?.value,
+			masterPackage: historyPackage(themeSource?.handler.value, options?.layoutOptions?.value),
 			...(theme ? { theme } : {}),
 			...(themeColorMap ? { themeColorMap: { ...themeColorMap } } : {}),
 		};
@@ -250,6 +254,19 @@ export function useEditorHistory(
 			if (masters && restored !== masters.value) {
 				masters.value = [...restored!];
 			}
+		}
+	};
+
+	/** Moving across a Slide Master view command takes its package back, before the theme. */
+	const restorePackage = (current: HistorySnapshot, snap: HistorySnapshot): void => {
+		const crossed = crossedMasterPackage(current, snap);
+		if (!crossed || !themeSource?.slideMasters) {
+			return;
+		}
+		themeSource.handler.value = crossed.handler;
+		themeSource.slideMasters.value = crossed.slideMasters;
+		if (options?.layoutOptions && crossed.layoutOptions) {
+			options.layoutOptions.value = crossed.layoutOptions;
 		}
 	};
 
@@ -309,6 +326,7 @@ export function useEditorHistory(
 			return;
 		}
 		restore(result.snapshot);
+		restorePackage(current, result.snapshot);
 		restoreTheme(current, result.snapshot);
 		showSelection(result);
 		notifyChange();
@@ -321,6 +339,7 @@ export function useEditorHistory(
 			return;
 		}
 		restore(result.snapshot);
+		restorePackage(current, result.snapshot);
 		restoreTheme(current, result.snapshot);
 		showSelection(result);
 		notifyChange();
@@ -328,10 +347,6 @@ export function useEditorHistory(
 
 	const clearHistory = (): void => {
 		stack.clear();
-	};
-
-	const forgetHistory = (reaches: (snapshot: HistorySnapshot) => boolean): void => {
-		stack.forget(reaches);
 	};
 
 	const setMaxDepth = (depth: number): void => {
@@ -347,7 +362,6 @@ export function useEditorHistory(
 		undo,
 		redo,
 		clearHistory,
-		forgetHistory,
 		rewriteHistory: stack.rewrite,
 		setMaxDepth,
 		holdPending: stack.holdPending,

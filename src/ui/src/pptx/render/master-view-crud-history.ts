@@ -12,6 +12,9 @@
  * calls {@link forgetStepsUsingRemovedParts}, which forgets the steps that would
  * bring back what it removed (`EditorHistoryController.forget`).
  *
+ * @deprecated A command is now an undo step (`./master-package-history`), so
+ * nothing needs forgetting. Kept for hosts that imported these functions.
+ *
  * @module render/master-view-crud-history
  */
 import type { PptxData, PptxSlide, PptxSlideMaster } from 'ooxml-core/pptx';

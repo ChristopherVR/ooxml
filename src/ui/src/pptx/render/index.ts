@@ -1794,6 +1794,7 @@ export * from './master-view-pages';
 export * from './master-view-crud';
 // The undo and redo steps a Delete Layout or Delete Slide Master leaves behind.
 export * from './master-view-crud-history';
+export * from './master-package-history';
 export {
 	restoreSlideMasters,
 	slideMastersEdited,

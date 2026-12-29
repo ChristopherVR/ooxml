@@ -1964,12 +1964,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       to the other people in a shared session; the Notes and Handout Master tabs have no Page
       Setup, Placeholders, Theme or Fonts groups.
 
-- [ ] **P2** Slide Master edits (a shape moved, changed or deleted, a background) are on the undo list
-      in all five bindings, one step per drag; an undone edit that was saved is written back, with
-      the background's theme reference (`master-history.ts`, `master-part-background-cache.ts`).
-      Inserting, renaming or deleting a master or layout is not an undo step. In a shared session
-      Undo and Redo are off in every master view, with the reason on the buttons: master edits are
-      not shared, so they cannot be undone there.
+- [ ] **P2** In a shared session Undo and Redo are off in every master view, with the reason on
+      the buttons: master edits are not shared, so they cannot be undone there.
 
 - [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the

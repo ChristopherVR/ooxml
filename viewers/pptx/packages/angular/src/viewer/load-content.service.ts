@@ -917,6 +917,20 @@ export class LoadContentService {
 		this.parsedData.set(data);
 	}
 
+	/** An undo or redo across a Slide Master view command: save through that package again. */
+	restoreMasterPackage(
+		handler: PptxHandler,
+		slideMasters: PptxSlideMaster[],
+		layoutOptions?: PptxData['layoutOptions'],
+	): void {
+		this.handler = handler;
+		this.slideMasters.set(slideMasters);
+		const data = this.parsedData();
+		if (data) {
+			this.parsedData.set({ ...data, slideMasters, ...(layoutOptions ? { layoutOptions } : {}) });
+		}
+	}
+
 	/** Replace the table styles, also for the next save. */
 	changeTableStyles(styles: ParsedTableStyleMap): void {
 		const next = applyTableStyleMapChange(

@@ -61,6 +61,7 @@ const toStep = (snapshot: EditorHistorySnapshot): LiveDeckStep => ({
 	...(snapshot.sections && { sections: snapshot.sections }),
 	...(snapshot.theme && { theme: snapshot.theme }),
 	...(snapshot.slideMasters && { slideMasters: snapshot.slideMasters }),
+	...(snapshot.masterPackage && { masterPackage: snapshot.masterPackage }),
 	...snapshot.auxiliaryMasters,
 });
 
@@ -70,6 +71,7 @@ function fromStep(snapshot: EditorHistorySnapshot, step: LiveDeckStep): EditorHi
 		...snapshot,
 		...canvasSize,
 		slides: slides as EditorHistorySnapshot['slides'],
+		masterPackage: step.masterPackage,
 		templateElementsBySlideId: templates as Record<string, PptxElement[]>,
 		activeSlideIndex: step.activeSlideIndex ?? snapshot.activeSlideIndex,
 		...(step.sections && { sections: step.sections }),
