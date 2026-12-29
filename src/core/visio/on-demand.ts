@@ -5,6 +5,17 @@ export { editVsdxDocumentMaster } from './edit-document-master';
 export { editVsdxMasterDrops } from './edit-master-drop';
 export { editVsdxMasterInstance } from './edit-master-instance';
 export { visioOutlineEnd } from './connector-outline';
+export { spaceVisioRoute, visioConnectorSpacing } from './connector-spacing';
+export { visioWalkPath, visioWalkRoute } from './connector-route-walk';
+export { spacedEnds } from './edit-stencil-connector-layout';
+export {
+	visioPassShapes,
+	visioStraightWay,
+	visioWalkWays,
+	visioWayAround,
+} from './connector-route-ways';
+export { writeStencilConnector } from './edit-stencil-connector-write';
+export { layoutRoutedStencilLine } from './edit-stencil-routed-line';
 export { outlineReaders } from './edit-connector-outline-read';
 export { shapeOutlines } from './ui/connector-outlines';
 export { visioFormulaWriter } from './edit-formula-writer';

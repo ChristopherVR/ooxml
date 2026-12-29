@@ -1,3 +1,5 @@
+import { connectRows, hasConnectionPoints } from './edit-connector';
+import { attribute } from './sheet';
 import type { VisioOutline } from './connector-outline';
 import type { VisioRoutePoint } from './connector-route';
 import type { VisioDrawnEnd } from './edit-stencil-connector-layout';
@@ -8,8 +10,9 @@ import type { VisioMatrix } from './model';
 import type { VisioPackage } from './package';
 import type { MasterTemplate } from './edit-text-instance';
 
-// A straight connector glued to a whole shape ends on what the shape draws. The code that reads
-// that is loaded only for a drawing with such a connector.
+// A straight connector glued to a whole shape ends on what the shape draws, and so does any line
+// beside the middle of a side without connection points. The code that reads that is loaded only for
+// a drawing with such a connector.
 
 /** The drawn paths of a shape and its members, for a shape that lies at `transform` on the page. */
 export type OutlineReader = (shape: Element, transform: VisioMatrix) => VisioOutline[];
@@ -32,7 +35,19 @@ const drawsStraight = (command: VisioEdit): boolean =>
 	command.type === 'paste-shapes' ||
 	(command.type === 'set-connector-route' && command.route === 'straight');
 
-/** Prepare the pages on which this edit may lay a straight stencil connector out. */
+/** Whether a page has, or gets, a connector glued to a whole shape without connection points. */
+function spreads(pageId: string, root: Element, commands: readonly VisioEdit[]): boolean {
+	const targets = new Set(connectRows(root).map((row) => attribute(row, 'ToSheet') ?? ''));
+	for (const command of commands) {
+		if (!('pageId' in command) || command.pageId !== pageId) continue;
+		if (command.type === 'glue-connector') targets.add(command.target);
+		if (command.type === 'create-line')
+			for (const id of [command.connect?.begin, command.connect?.end]) if (id) targets.add(id);
+	}
+	return [...targets].some((id) => !hasConnectionPoints(root, id));
+}
+
+/** Prepare the pages on which this edit may lay such a connector out. */
 export async function registerOutlines(
 	pkg: VisioPackage,
 	roots: ReadonlyMap<string, Element>,
@@ -47,7 +62,8 @@ export async function registerOutlines(
 			) ||
 			Array.from(root.getElementsByTagName('Shape')).some(
 				(shape) => isStencilConnector(shape) && stencilConnectorRoute(shape) === 'straight',
-			),
+			) ||
+			spreads(pageId, root, commands),
 	);
 	if (!pages.length) return;
 	const { outlineReaders, visioOutlineEnd } = await loadOnDemand();

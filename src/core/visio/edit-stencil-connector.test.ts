@@ -11,7 +11,8 @@ import {
 	visioConnectorRouteOf,
 	visioGlueableShape,
 } from './ui/connection-points';
-import { visioConnectorMovePreviews } from './ui/connector-preview';
+import { connectorRoutePoints } from './line-jumps';
+import { loadConnectorPreviews, visioConnectorMovePreviews } from './ui/connector-preview';
 
 const PAGE = 'visio/pages/page1.xml';
 const c = (name: string, value: string | number, formula = '') =>
@@ -334,12 +335,112 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		expect(visioConnectorRouteOf(line!)).toBe('right-angle');
 		expect(visioConnectorEndHandles(line!)).toBeDefined();
 		// Dragging shape 2 three inches down previews the bend the core then saves.
+		await loadConnectorPreviews();
 		const [preview] = visioConnectorMovePreviews(model, new Set(['2']), { x: 0, y: -3 });
 		expect(preview).toMatchObject({ connectorId: '3', route: 'right-angle' });
 		expect(preview!.points.map((point) => [point.x, model.height - point.y])).toEqual([
 			[2, 5.625],
 			[2, 3],
 			[5.5, 3],
+		]);
+	});
+
+	it('keeps the box of a level connector that a metric drawing makes 0.2 in or 5 mm', async () => {
+		// Visio 16 writes the constant of the drawing's units (times its scale), here 0.2 in.
+		const metric = LEVEL.replace('V="0.25" F="GUARD(0.25DL)"', 'V="0.2" F="GUARD(0.2DL)"');
+		const moved = await edited(await source({ connector: metric }), move('2', 7, 6));
+		expect(await connector(moved)).toContain(
+			c('Width', 4, 'GUARD(EndX-BeginX)') + c('Height', 0.2, 'GUARD(0.2DL)'),
+		);
+		// A constant that is no size stays refused.
+		const wrong = LEVEL.replace('GUARD(0.25DL)', 'GUARD(0.25DL+1DL)');
+		expect(await refused(await source({ connector: wrong }), [move('2', 7, 6)])).toMatchObject({
+			code: 'UNSUPPORTED_GEOMETRY_EDIT',
+		});
+	});
+
+	// Visio 16 gives a run whose ends are 0.1 in apart across it this box, with the sign of that
+	// difference, in an inch drawing (0.25 in) and in a metric one (0.2 in or 5 mm).
+	it.each([
+		['0.25', '0.25DL'],
+		['0.2', '0.2DL'],
+		['0.1968503937007874', '0.19685039370079DL'],
+	])('keeps a box of %s in with the sign of the way it runs', async (value, constant) => {
+		const flat = (sign: string) => `V="${sign}${value}" F="GUARD(${sign}${constant})"`;
+		const size = Number(value);
+		const start = await source({
+			connector: LEVEL.replace('V="0.25" F="GUARD(0.25DL)"', flat('-')),
+		});
+		for (const [y, sign] of [
+			[5.95, '-'],
+			[6.05, ''],
+			[6, ''],
+		] as const) {
+			const moved = await edited(start, move('2', 7, y));
+			const saved = await connector(moved);
+			expect(saved).toContain(`<Cell N="Height" ${flat(sign)}/>`);
+			expect(saved).toContain(c('LocPinY', (sign ? -size : size) / 2, 'Inh'));
+			const line = (await parseVsdx(moved)).pages[0]!.shapes.find(({ id }) => id === '3')!;
+			const points = connectorRoutePoints(line)!;
+			expect(points[0]!.y).toBeCloseTo(6, 9);
+			expect(points.at(-1)!.y).toBeCloseTo(y, 9);
+			// It can be moved again.
+			await edited(moved, move('2', 7, 6));
+		}
+		// Upright, to the left and to the right.
+		for (const [x, sign] of [
+			[1.95, '-'],
+			[2.05, ''],
+		] as const)
+			expect(await connector(await edited(start, move('2', x, 3)))).toContain(
+				`<Cell N="Width" ${flat(sign)}/>`,
+			);
+	});
+
+	it('goes over another side when the first line of the pair is there already, in page order', async () => {
+		const flat = BOX.replace(
+			/<Section N="Connection">.*?<\/Section>/,
+			`<Section N="Connection">${row(0, 'Connection', c('X', 0) + c('Y', 0.375, 'Height*0.5'))}</Section>`,
+		);
+		const again = (id: string) => shape(id, LEVEL, 'Type="Shape" Master="4"');
+		const glued = (id: string) =>
+			`<Connect FromSheet="${id}" FromCell="EndX" FromPart="12" ToSheet="2" ToCell="PinX" ToPart="3"/><Connect FromSheet="${id}" FromCell="BeginX" FromPart="9" ToSheet="1" ToCell="PinX" ToPart="3"/>`;
+		const bytes = await fixture({
+			masters: [
+				{ id: '2', shapes: shape('5', flat, 'Type="Shape"') },
+				{ id: '4', shapes: shape('5', DYNAMIC(), 'Type="Shape"') },
+			],
+			pages: [
+				{
+					id: '0',
+					// Visio saves the records of the last connector first.
+					contents: `<Shapes>${box('1', 2, 6)}${box('2', 6, 6)}${again('3')}${again('4')}${again('5')}</Shapes><Connects>${['5', '4', '3'].map(glued).join('')}</Connects>`,
+				},
+			],
+		});
+		const model = (await parseVsdx(await edited(bytes, move('2', 7, 6)))).pages[0]!;
+		const levels = ['3', '4', '5'].map((id) => {
+			const item = model.shapes.find((candidate) => candidate.id === id)!;
+			return connectorRoutePoints(item)!.map(({ x, y }) => [x, y]);
+		});
+		// "points, level" in connector-lanes-native.json: straight, over the top, under the bottom.
+		expect(levels).toEqual([
+			[
+				[2.5, 6],
+				[6.5, 6],
+			],
+			[
+				[2, 6.375],
+				[2, 6.5625],
+				[7, 6.5625],
+				[7, 6.375],
+			],
+			[
+				[2, 5.625],
+				[2, 5.4375],
+				[7, 5.4375],
+				[7, 5.625],
+			],
 		]);
 	});
 
@@ -350,6 +451,54 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		expect(preview!.points.map(({ x, y }) => [x, model.height - y])).toEqual([
 			[2.5, 6.125],
 			[5.5, 6.125],
+		]);
+	});
+
+	it('drops a connector around the placeable shapes in its way', async () => {
+		// "free: corner, second leg of both" and "free: level, two boxes" in connector-lanes-native.json.
+		const obstacle = (id: string, x: number, y: number) =>
+			shape(
+				id,
+				c('PinX', x) +
+					c('PinY', y) +
+					c('Width', 2) +
+					c('Height', 2) +
+					c('LocPinX', 1, 'Inh') +
+					c('LocPinY', 1, 'Inh') +
+					c('ObjType', 1),
+				'Type="Shape" Master="2"',
+			);
+		const drop = async (shapes: string, begin: object, end: object) => {
+			const bytes = await edited(await source({ page: shapes, connector: '', connects: '' }), {
+				type: 'insert-master-instance',
+				pageId: '0',
+				shapeId: '8',
+				masterId: '4',
+				x: 7,
+				y: 5,
+				begin,
+				end,
+			} as VisioEdit);
+			const item = (await parseVsdx(bytes)).pages[0]!.shapes.find(({ id }) => id === '8')!;
+			return connectorRoutePoints(item)!.map((at) => [+at.x.toFixed(4), +at.y.toFixed(4)]);
+		};
+		expect(
+			await drop(obstacle('1', 7, 9) + obstacle('2', 12, 6), { x: 2, y: 2 }, { x: 12, y: 9 }),
+		).toEqual([
+			[2, 2],
+			[2, 7.8125],
+			[11.8125, 7.8125],
+			[11.8125, 9],
+			[12, 9],
+		]);
+		expect(
+			await drop(obstacle('1', 6, 5) + obstacle('2', 10, 5), { x: 2, y: 5 }, { x: 14, y: 5 }),
+		).toEqual([
+			[2, 5],
+			[4.8125, 5],
+			[4.8125, 6.1875],
+			[14, 6.1875],
+			[14, 5],
 		]);
 	});
 

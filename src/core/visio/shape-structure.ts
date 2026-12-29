@@ -124,9 +124,11 @@ export function visioShapeStructure(sheet: Sheet): VisioShapeStructure | undefin
 		const editable = editableList((name) => unquote(rows.get(name)));
 		const options = editable ? containerOptions(rows) : undefined;
 		const direction = Number(unquote(rows.get('msvSDListDirection')));
+		const loose = dependsOn(relationships, VISIO_RELATIONSHIP_MEMBERS);
 		return {
 			type,
 			memberIds: [...new Set(dependsOn(relationships, VISIO_RELATIONSHIP_LIST_MEMBERS))],
+			...(loose.length ? { looseMemberIds: [...new Set(loose)] } : {}),
 			direction: Number.isInteger(direction) ? direction : 0,
 			...(editable ? { editable: true } : {}),
 			...(options ? { options } : {}),

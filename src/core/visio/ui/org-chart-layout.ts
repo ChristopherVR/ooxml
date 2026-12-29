@@ -1,7 +1,7 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import { visioShapePageBounds } from './diagram-parts';
-import { visioIsOrgAssistant, visioOrgHierarchy } from './org-chart';
+import { ORG_POINT, visioIsOrgAssistant, visioOrgHierarchy } from './org-chart';
 import { visioPageEditToDrawing } from './page-edit';
 
 /** Page inches between neighbours of a level, and between levels. */
@@ -218,6 +218,26 @@ export function layoutOrgPage(page: VisioPage, extra: readonly OrgNewNode[] = []
 				y: pin.pinY + dy,
 			}),
 		);
+	}
+	// Assistants all go to the right of their managers' lines, which then enter them on the left.
+	for (const shape of positions) {
+		if (!visioIsOrgAssistant(shape) || !placed.has(shape.id)) continue;
+		const manager = boxes.get(lines.find((line) => line.to === shape.id)?.from ?? '');
+		const box = boxes.get(shape.id)!;
+		if (!manager || box.minX + box.maxX >= manager.minX + manager.maxX) continue;
+		const row = page.connectors.find(
+			(item) =>
+				item.toShapeId === shape.id && item.fromCell === 'EndX' && !/^Pin/i.test(item.toCell),
+		);
+		if (row)
+			moves.push({
+				type: 'glue-connector',
+				pageId: page.id,
+				shapeId: row.fromShapeId,
+				endpoint: 'end',
+				target: shape.id,
+				point: ORG_POINT.left,
+			});
 	}
 	const centres = new Map<string, OrgPoint>();
 	for (const item of extra) {

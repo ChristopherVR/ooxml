@@ -2,6 +2,10 @@ import type { VisioConnectionPoint, VisioMatrix, VisioShape } from './model';
 import { number, sectionRows, type Report, type Sheet } from './sheet';
 
 const MAX_POINTS = 1024;
+type Connections = Pick<
+	VisioShape,
+	'connectionPoints' | 'lineEnds' | 'connectorRoute' | 'connectorStyle' | 'placeable'
+>;
 
 /** Connection points, local line ends, connector route and placement of a normalized shape sheet. */
 export function shapeConnections(
@@ -11,7 +15,7 @@ export function shapeConnections(
 	transform: VisioMatrix,
 	oneD: boolean,
 	report: Report,
-): Pick<VisioShape, 'connectionPoints' | 'lineEnds' | 'connectorRoute' | 'placeable'> {
+): Connections {
 	const own = new Set(sectionRows(local, 'Connection').map((row) => row.index));
 	const points: VisioConnectionPoint[] = [];
 	for (const row of sectionRows(sheet, 'Connection')) {
@@ -26,8 +30,7 @@ export function shapeConnections(
 		}
 		points.push({ index, x, y, inherited: inheritedSheet && !own.has(row.index) });
 	}
-	const result: Pick<VisioShape, 'connectionPoints' | 'lineEnds' | 'connectorRoute' | 'placeable'> =
-		{};
+	const result: Connections = {};
 	if (points.length) result.connectionPoints = points.sort((a, b) => a.index - b.index);
 	if (oneD && sheet.cells.has('BeginX') && sheet.cells.has('EndX')) {
 		const [a, b, c, d, e, f] = transform;
@@ -55,5 +58,7 @@ export function shapeConnections(
 				: number(sheet.cells, 'ShapeRouteStyle', 0) === 16
 					? 'straight'
 					: 'right-angle';
+	const style = number(sheet.cells, 'ShapeRouteStyle', 0);
+	if (oneD && style > 0) result.connectorStyle = style;
 	return result;
 }

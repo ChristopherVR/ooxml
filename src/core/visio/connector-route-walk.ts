@@ -7,53 +7,29 @@ import {
 import { VISIO_ROUTE_CLEARANCE, routeCrossings } from './connector-route-avoid';
 import { alignedVisioCurve } from './connector-curve-aligned';
 import { cornerCurve, flattenCornerCurve } from './connector-curve-spans';
-
-/** One end of a connector for walking glue: a glued shape (its sides) or a fixed point. */
-export interface VisioWalkEnd {
-	/** A fixed end: an unglued point or a connection point. */
-	point?: VisioRoutePoint;
-	/** A dynamically glued shape: its side midpoints with outward normals, bounds and corners. */
-	shape?: {
-		sites: readonly { point: VisioRoutePoint; normal: VisioRoutePoint }[];
-		bounds: VisioRouteBox;
-		center: VisioRoutePoint;
-		corners: readonly VisioRoutePoint[];
-		/** The shape has no connection points, so a glued end floats along its side. */
-		floating?: boolean;
-		/** Where a straight connector from a point ends on what the shape draws; its box when not known. */
-		drawnEnd?: (from: VisioRoutePoint) => VisioRoutePoint | undefined;
-	};
-}
+import {
+	bounds,
+	center,
+	facingPath,
+	simplePath,
+	visioJog,
+	walkSide,
+	type VisioWalkEnd,
+} from './connector-route-sides';
 
 const EPSILON = 1e-9;
 /** Below this gap Visio stops leaving a shape towards the other one across the gap. */
 const CHANNEL = 2 * VISIO_ROUTE_CLEARANCE;
-/** A jog between two sides that face each other turns this share of the way across, at most a clearance. */
-const JOG = 0.3125;
-
-const bounds = (end: VisioWalkEnd): VisioRouteBox =>
-	end.shape?.bounds ?? {
-		minX: end.point!.x,
-		maxX: end.point!.x,
-		minY: end.point!.y,
-		maxY: end.point!.y,
-	};
-const center = (end: VisioWalkEnd): VisioRoutePoint => end.shape?.center ?? end.point!;
-/** The side midpoint whose normal points most nearly along (x, y), or the fixed point. */
-function side(end: VisioWalkEnd, x: number, y: number): VisioRoutePoint {
-	if (!end.shape) return end.point!;
-	let best = end.shape.sites[0]!;
-	for (const site of end.shape.sites)
-		if (site.normal.x * x + site.normal.y * y > best.normal.x * x + best.normal.y * y) best = site;
-	return best.point;
-}
 
 /**
  * The right-angle path Visio's walking glue draws between two ends when nothing is in the way,
  * from positions recorded in Visio 16 (`scripts/office/visio/record-visio-instance-connector.ps1`):
  *
  * - sides that face each other with the begin shape's middle inside the other's extent connect
- *   straight across, or with one jog close to the begin side when they are not level;
+ *   straight across, or with one jog close to the begin side when they are not level; an end on a
+ *   side without connection points slides along it so that the line is straight, if the style
+ *   lets it; in the other styles any two sides that share a part connect, and in the flowchart
+ *   styles any two with a space between them;
  * - shapes that overlap in height, or sit closer in height than two clearances while well apart
  *   sideways, are left sideways and entered from below or above;
  * - otherwise the path leaves the begin shape up or down and enters the end shape from the side.
@@ -63,6 +39,8 @@ function side(end: VisioWalkEnd, x: number, y: number): VisioRoutePoint {
 export function visioWalkPath(
 	begin: VisioWalkEnd,
 	end: VisioWalkEnd,
+	/** The routing style in effect. */
+	style = 0,
 ): VisioRoutePoint[] | undefined {
 	const a = bounds(begin),
 		b = bounds(end);
@@ -73,41 +51,28 @@ export function visioWalkPath(
 	if (gapX < -EPSILON && gapY < -EPSILON) return undefined;
 	const sx = to.x >= from.x ? 1 : -1,
 		sy = to.y >= from.y ? 1 : -1;
-	const inside = (value: number, min: number, max: number) =>
-		value >= min - EPSILON && value <= max + EPSILON;
-	const jog = (p: VisioRoutePoint, q: VisioRoutePoint, horizontal: boolean): VisioRoutePoint[] => {
-		const across = horizontal ? q.x - p.x : q.y - p.y;
-		const turn = Math.sign(across) * Math.min(VISIO_ROUTE_CLEARANCE, Math.abs(across) * JOG);
-		return horizontal
-			? [p, { x: p.x + turn, y: p.y }, { x: p.x + turn, y: q.y }, q]
-			: [p, { x: p.x, y: p.y + turn }, { x: q.x, y: p.y + turn }, q];
-	};
-	let path: VisioRoutePoint[];
-	if (gapX >= -EPSILON && inside(from.y, b.minY, b.maxY)) {
-		const p = side(begin, sx, 0),
-			q = side(end, -sx, 0);
-		// Two floating ends meet on a straight line through the middle of the shared extent
-		// (Visio 16.0, shapes without connection points; evidence/native-edit-families-full-2026-10-29.json).
-		if (begin.shape?.floating && end.shape?.floating) {
-			const y = (Math.max(a.minY, b.minY) + Math.min(a.maxY, b.maxY)) / 2;
-			path = [
-				{ x: p.x, y },
-				{ x: q.x, y },
-			];
-		} else path = jog(p, q, true);
-	} else if (gapY >= -EPSILON && inside(from.x, b.minX, b.maxX))
-		path = jog(side(begin, 0, sy), side(end, 0, -sy), false);
+	let path: VisioRoutePoint[], level: VisioRoutePoint[] | undefined, simple: typeof level;
+	const out = begin.leaves,
+		into = end.leaves;
+	const facing =
+		out && into && Math.abs(out.x + into.x) < EPSILON && Math.abs(out.y + into.y) < EPSILON;
+	// Two connection points on sides that face each other.
+	if (facing && out.x * (to.x - from.x) > EPSILON) path = visioJog(from, to, true);
+	else if (facing && out.y * (to.y - from.y) > EPSILON) path = visioJog(from, to, false);
+	else if (gapX >= -EPSILON && (level = facingPath(begin, end, sx, 0, gapX, style))) path = level;
+	else if (gapY >= -EPSILON && (level = facingPath(begin, end, 0, sy, gapY, style))) path = level;
+	else if ((simple = simplePath(begin, end, sx, sy, gapX, gapY, style))) path = simple;
 	else if (gapY < -EPSILON || (gapY < CHANNEL && gapX >= CHANNEL)) {
-		const p = side(begin, sx, 0);
-		const q = side(end, 0, p.y <= to.y ? -1 : 1);
+		const p = walkSide(begin, sx, 0);
+		const q = walkSide(end, 0, p.y <= to.y ? -1 : 1);
 		path = [p, { x: q.x, y: p.y }, q];
 	} else {
-		const p = side(begin, 0, sy);
-		const q = side(end, -sx, 0);
+		const p = walkSide(begin, 0, sy);
+		const q = walkSide(end, -sx, 0);
 		path = [p, { x: p.x, y: q.y }, q];
 	}
-	const simple = simplifyVisioRoute(path);
-	return simple.length >= 2 ? simple : undefined;
+	path = simplifyVisioRoute(path);
+	return path.length >= 2 ? path : undefined;
 }
 
 /** Where the line from a shape's centre towards `target` leaves the shape's box. */
@@ -146,6 +111,8 @@ export function visioWalkRoute(
 	end: VisioWalkEnd,
 	route: 'right-angle' | 'straight' | 'curved',
 	obstacles: readonly VisioRouteBox[] = [],
+	/** The routing style in effect for a right-angle line. */
+	style = 0,
 ): VisioRoutePoint[] | undefined {
 	if (route === 'straight') {
 		const p = begin.shape ? straightEnd(begin.shape, center(end)) : begin.point!;
@@ -156,7 +123,7 @@ export function visioWalkRoute(
 		const aligned = alignedVisioCurve(begin, end);
 		if (aligned && !routeCrossings(aligned, obstacles)) return aligned;
 	}
-	const path = visioWalkPath(begin, end);
+	const path = visioWalkPath(begin, end, style);
 	if (!path || routeCrossings(path, obstacles)) return undefined;
 	if (route === 'right-angle') return path;
 	// Native single-corner curves have five controls. Restrict this to axis-aligned

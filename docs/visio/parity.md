@@ -10,9 +10,14 @@ Visio spaces by the cell value in drawing units; its own masters write `0.25IN*D
 its members. Dropping a shape in or out updates the ordered relationships and the reverse
 links. Lock Container prevents membership changes. After a drag, drop into or removal from a list the items snap back into the list's
 direction, alignment, spacing and margin cells, the order in the list relationships follows
-the drop, glued connectors follow and the list grows or fits as `msvSDContainerResize` says,
-in the same undo step. A locked or turned list, or a member that is turned, a container, locked or
-driven by formulas, is not reflowed: only the order and membership change. Category-restricted lists and swimlane or phase lists stay outside the
+the drop, glued connectors follow and the frame closes up around the items, whatever
+`msvSDContainerResize` says, in the same undo step: Visio 16 does that for lists in all four directions and
+three alignments, for turned items (they take the room of the box around them) and for a list that is
+flipped or turned by half a turn (`edit-list-layout.test.ts`). A shape whose categories the list does not
+take as an item becomes a member of its container when the container's own rules let it, moves with
+the list and is not laid out; category names are compared with their case. A locked list, one turned by another
+angle, or a member that is a container, locked or driven by formulas, is not reflowed: only the order and
+membership change, and a locked list keeps those too. Swimlane and phase lists stay outside the
 ordinary list editor.
 
 Visio 16 opened the three-rectangle examples in `edit-ordered-list.test.ts`.
@@ -499,8 +504,8 @@ horizontal position preserved.
   and `User.msvReplaceClass = "visOrgChart"`, so the type is switched by the org chart
   add-in's replace, not by a formula, and the add-in is not run by an invisible COM
   application (`Addons` lists Organization Chart, but no command to Subordinate or Delete is
-  reachable without the UI). Nothing observed shows whether Visio reverts a Manager Belt or
-  what it does for a shape glued under a Position Belt, so neither is implemented.
+  reachable without the UI). In a chart its own wizard built, neither a Manager Belt nor a
+  Position Belt changes when subordinates leave or are glued (seen on 2026-12-29), so nothing changes here.
 
 ## Tab stop alignment and the Tabs editor, checked against Visio 16, 2026-10-31
 
@@ -777,22 +782,21 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
 
 ## Parallel connector spacing
 
-Page Setup > Layout and Routing stores Separate (LineAdjustFrom) and the horizontal and
-vertical line spacings (LineToLineX and LineToLineY, in drawing inches). The next draw or
-reroute uses them. Select **All lines** to separate connectors sharing the same shape.
-The right-angle default separates unrelated lines.
+Page Setup > Layout and Routing stores Separate (LineAdjustFrom) and the horizontal and vertical
+line spacings (LineToLineX and LineToLineY, in drawing inches). The next draw or reroute uses them. It also
+reads Overlap (LineAdjustTo), the routing style, the avenue size and the block size that Visio saved for the
+page; the dialog does not offer those.
 
-Whole-shape glue can slide along a page-aligned side without crossing a corner or obstacle.
-A single run needs room at both ends. Each leg of an elbow can move independently. Free
-ends, fixed glue, turned shapes and targets with explicit connection points stay put.
-The router tries up to six spacings in either direction and leaves a run in place if
-there is no room. It does not redistribute existing lines on insertion. This approximates
-Visio's placement. Other routing defaults and LineAdjustTo remain open.
+Right-angle connectors of a stencil then lie where Visio 16 puts them. Whole-shape glue slides along the
+facing sides, also of a turned shape. A second line to the same connection points goes over another side.
+Bends that would lie on each other get lanes, and a line with free ends passes the placeable shapes in its
+way. Lines that are there already stay, where Visio moves some of them; the other open parts are in the
+[checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` checks the saved paths and glue after drawing three parallel
-lines, compares drag previews to move results, and covers elbows, vertical lines and all four
-policies. `viewer-page-setup.test.ts` checks undo and redo. The Layout and Routing browser
-test saves and reopens the settings.
+`connector-lanes.test.ts` replays 541 of 549 drawings recorded in Visio 16
+(`record-visio-connector-lanes.ps1`). `edit-connector-spacing.test.ts` checks the saved paths and glue
+after drawing parallel lines and compares drag previews to move results. `viewer-page-setup.test.ts`
+checks undo and redo. The Layout and Routing browser test saves and reopens the settings.
 
 ## Glue through groups and stencil members, 2026-10-31
 
@@ -1016,16 +1020,16 @@ test saves and reopens the settings.
 - **Change Position Type (2026-12-23, tests not run).** The Org Chart tab turns the selected position
   into one of the four Belt types in its place, in the same way, as Microsoft documents
   [the command](https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio).
-  A change to or from an assistant glues its line again: to the whole shape for an assistant, to the
-  Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
+  A change to or from an assistant glues its line again: to the manager's Bottom point and
+  the assistant's side that faces it, to the Bottom and Top points otherwise. A line drawn from the subordinate up to its manager is glued
   again as well. A position whose master is made of other parts, or that is protected against
   replacement, is refused with that reason and nothing changes.
-- **Not verified.** Whether Visio also turns a Manager Belt back into a Position Belt when its
-  last subordinate goes: its org chart add-in (ORGCHART.DLL) does not run under COM, so the
-  rule cannot be observed from a file check. Nothing reverts here. Read through COM instead:
-  an Executive Belt dropped from ORGCH_M.VSTX and glued to a Position Belt through
+- **Read through COM.** An Executive Belt dropped from ORGCH_M.VSTX and glued to a Position Belt through
   `Shape.CellsSRC(7, row, 0)` keeps both names and records the glue as FromCell BeginX ToCell
   `Connections.Bottom.X` and FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
+- **Seen in Visio (2026-12-29).** With the add-in running in a chart its wizard built, a Manager Belt
+  that loses its last subordinate stays one, and a Position Belt that gains one by a glued line
+  stays one, as here.
 - **Glue.** Reporting lines now glue to the Bottom (Connection row 3) of the manager and the
   Top (row 0) of the subordinate, written as `PAR(PNT(Sheet.N!Connections.X4,...))` with
   ToCell `Connections.X4` / `Connections.X1`, where Visio names the rows
@@ -1033,7 +1037,8 @@ test saves and reopens the settings.
   Bottom, Float) and give them no IX; the engine now numbers such rows by position
   (`edit-stencil-connector.ts`), which glue to those rows needs. A moved position keeps its
   line on the same points (the existing follow-and-reroute, covered by a test). An assistant's
-  line still glues to the whole shape, since it enters the assistant's side.
+  line enters its Left point, or its Right one when it stands to the left of its manager, as in a chart
+  Visio's Organization Chart Wizard built (2026-12-29).
 - **Resize.** A Belt master instance can be resized. Instance recalculation keeps the saved
   value of a cell that measures the shape's own text (`TEXTHEIGHT(TheText,TxtWidth)`) and the
   text size pass that follows the edit measures it, as for other text-sized shapes; a data cell

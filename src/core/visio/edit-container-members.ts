@@ -60,10 +60,17 @@ const isFlowchartPart = (shape: Element): boolean =>
 	!!categoryCell(shape, 'msvShapeCategories')?.some((name) =>
 		['CFF Container', 'CFF List', 'Swimlane', 'Phase'].includes(name),
 	);
-/** Whether a container's or list's category rules let `shape` become a member. */
-export function categoryVerdict(container: Element, shape: Element): CategoryVerdict {
-	const list = isOrdinaryList(container);
-	if (!list && isFlowchartPart(container)) return 'admitted';
+/**
+ * Whether a container's or list's category rules let `shape` become a member. A list can also take
+ * a shape as a member of its container (`asItem` false), which other cells of it decide.
+ */
+export function categoryVerdict(
+	container: Element,
+	shape: Element,
+	asItem = true,
+): CategoryVerdict {
+	const list = asItem && isOrdinaryList(container);
+	if (!isOrdinaryList(container) && isFlowchartPart(container)) return 'admitted';
 	const kind = list ? 'msvSDList' : 'msvSDContainer';
 	const required = categoryCell(container, `${kind}RequiredCategories`);
 	const excluded = categoryCell(container, `${kind}ExcludedCategories`);
@@ -175,6 +182,16 @@ export function listMembersOf(shape: Element): string[] {
 }
 const backReferences = (shape: Element, kind: number) =>
 	dependsOn(attribute(cells(shape).get('Relationships'), 'F'), kind);
+/** Shapes that belong to a list as to a container, beside its items: they are not laid out. */
+export const looseMembersOf = (list: Element): string[] =>
+	isOrdinaryList(list) ? backReferences(list, VISIO_RELATIONSHIP_MEMBERS) : [];
+/** Visio writes such a shape like a container's member: kind 1 on the list, kind 4 on the shape. */
+export function setLooseMember(list: Element, shape: Element, belongs: boolean): void {
+	const id = shapeIdOf(shape);
+	const others = looseMembersOf(list).filter((other) => other !== id);
+	setRelation(list, VISIO_RELATIONSHIP_MEMBERS, belongs ? [...others, id] : others);
+	setMembership(shape, shapeIdOf(list), belongs);
+}
 export const canJoinList = (shape: Element, id: string): boolean =>
 	!backReferences(shape, VISIO_RELATIONSHIP_LIST_MEMBER_OF).some((other) => other !== id);
 /** Record a list's members: the list names them in order, each member points back with kind 5. */
@@ -190,9 +207,12 @@ export function writeListMembers(root: Element, list: Element, memberIds: readon
 				backReferences(old, VISIO_RELATIONSHIP_LIST_MEMBER_OF).filter((other) => other !== id),
 			);
 	}
+	const loose = new Set(looseMembersOf(list));
 	for (const memberId of memberIds) {
 		const member = shapes.get(memberId);
 		if (!member) continue;
+		// An item is no longer a member of the list's container as well.
+		if (loose.has(memberId)) setLooseMember(list, member, false);
 		setRelation(member, VISIO_RELATIONSHIP_LIST_MEMBER_OF, [
 			...backReferences(member, VISIO_RELATIONSHIP_LIST_MEMBER_OF).filter((other) => other !== id),
 			id,
@@ -214,14 +234,16 @@ export function containerClosure(root: Element, container: Element): Set<string>
 	const shapes = new Map(topLevelShapes(root).map((shape) => [shapeIdOf(shape), shape]));
 	const seen = new Set<string>();
 	const queue = [container];
-	while (queue.length && seen.size < 5000)
-		for (const memberId of containerMembersOf(queue.pop()!)) {
+	while (queue.length && seen.size < 5000) {
+		const next = queue.pop()!;
+		for (const memberId of [...containerMembersOf(next), ...looseMembersOf(next)]) {
 			const member = shapes.get(memberId);
 			if (!seen.has(memberId)) {
 				seen.add(memberId);
 				if (member && isContainerSheet(member)) queue.push(member);
 			}
 		}
+	}
 	return seen;
 }
 

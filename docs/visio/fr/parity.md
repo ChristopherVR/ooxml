@@ -100,8 +100,8 @@ position horizontale conservée.
   et `User.msvReplaceClass = "visOrgChart"`, de sorte que le type est changé par le remplacement du complément
   d'organigramme, et non par une formule, et le complément n'est pas exécuté par une application COM
   invisible (`Addons` liste Organization Chart, mais aucune commande Subordinate ou Delete n'est
-  accessible sans l'interface). Rien de ce qui a été observé n'indique si Visio rétablit un Manager Belt ni
-  ce qu'il fait pour une forme collée sous un Position Belt ; ni l'un ni l'autre n'est donc implémenté.
+  accessible sans l'interface). Dans un organigramme créé par son propre assistant, ni un Manager Belt ni
+  un Position Belt ne change quand des subordonnés partent ou sont collés (vu le 2026-12-29) ; rien ne change donc ici.
 
 ## Alignement des taquets de tabulation et l'éditeur Tabulations, vérifié par rapport à Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -378,22 +378,23 @@ et non par rendu. Les chaînes de/es/fr/zh-CN n'ont pas été relues.
 
 ## Espacement des connecteurs parallèles {#parallel-connector-spacing}
 
-Mise en page > Layout and Routing enregistre Separate (LineAdjustFrom) ainsi que les espacements de ligne horizontal et
-vertical (LineToLineX et LineToLineY, en pouces du dessin). Le prochain tracé ou
-rerouteage les utilise. Sélectionnez **All lines** pour séparer les connecteurs qui partagent la même forme.
-La valeur par défaut à angle droit sépare les lignes sans rapport.
+Mise en page > Layout and Routing enregistre Separate (LineAdjustFrom) ainsi que
+les espacements de ligne horizontal et vertical (LineToLineX et LineToLineY, en pouces du dessin). Le
+prochain tracé ou reroutage les utilise. Overlap (LineAdjustTo), le style de routage,
+l'avenue et le bloc enregistrés par Visio pour la page sont lus aussi ; la boîte de dialogue ne les propose pas.
 
-La liaison à une forme entière peut glisser le long d'un côté aligné sur la page sans franchir un coin ni
-un obstacle. Un tronçon unique a besoin de place aux deux extrémités. Chaque segment d'un coude peut se déplacer
-indépendamment. Les extrémités libres, la liaison fixe, les formes pivotées et les cibles avec points de connexion explicites ne bougent pas.
-Le routeur essaie jusqu'à six espacements dans chaque sens et laisse un tronçon en place s'il
-n'y a pas de place. Il ne redistribue pas les lignes existantes lors de l'insertion. Cela approxime le placement de
-Visio. Les autres valeurs par défaut de routage et LineAdjustTo restent ouvertes.
+Les connecteurs à angle droit d'un stencil se placent alors là où Visio 16 les met. La liaison à une forme
+entière glisse le long des côtés en regard, aussi pour une forme pivotée. Une deuxième ligne vers les mêmes
+points de connexion passe par un autre côté. Les coudes qui se superposeraient reçoivent leurs propres
+voies, et une ligne aux extrémités libres contourne les formes plaçables sur son chemin. Les lignes déjà
+présentes restent en place, alors que Visio en déplace certaines ; les autres points ouverts sont dans la
+[liste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` vérifie les chemins et les liaisons enregistrés après le tracé de trois lignes
-parallèles, compare les aperçus de glissement aux résultats du déplacement et couvre les coudes, les lignes verticales et les quatre
-politiques. `viewer-page-setup.test.ts` vérifie l'annulation et le rétablissement. Le test navigateur de Layout and Routing
-enregistre et rouvre les paramètres.
+`connector-lanes.test.ts` rejoue 541 des 549 dessins enregistrés dans Visio 16.
+`edit-connector-spacing.test.ts` vérifie les chemins et les liaisons enregistrés après le tracé de lignes
+parallèles et compare les aperçus de glissement aux résultats du déplacement. `viewer-page-setup.test.ts`
+vérifie l'annulation et le rétablissement. Le test navigateur de Layout and Routing enregistre et rouvre
+les paramètres.
 
 ## Liaison à travers les groupes et les membres de stencil, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
@@ -589,10 +590,7 @@ enregistre et rouvre les paramètres.
   connexion), l'arbre est disposé avec le nouvel identifiant, et l'ancienne forme est supprimée en dernier, le tout dans
   une seule étape d'annulation. L'identifiant de forme de la position change. Un collègue est toujours un Position Belt (le
   collègue d'un assistant un Assistant Belt) et un assistant ne promeut jamais son responsable.
-- **Non vérifié.** Si Visio ramène aussi un Manager Belt en Position Belt lorsque son
-  dernier subordonné s'en va : son complément d'organigramme (ORGCHART.DLL) ne s'exécute pas sous COM, si bien que la
-  règle ne peut pas être observée par une vérification de fichier. Rien n'est rétabli ici. Lu par COM à la place :
-  un Executive Belt déposé depuis ORGCH_M.VSTX et collé à un Position Belt par
+- **Lu par COM.** Un Executive Belt déposé depuis ORGCH_M.VSTX et collé à un Position Belt par
   `Shape.CellsSRC(7, row, 0)` conserve les deux noms et enregistre la liaison comme FromCell BeginX ToCell
   `Connections.Bottom.X` et FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
 - **Liaison.** Les lignes hiérarchiques se collent désormais au Bottom (ligne Connection 3) du responsable et au
@@ -601,8 +599,11 @@ enregistre et rouvre les paramètres.
   (`Connections.Bottom.X`). Les masters Belt nomment leurs lignes Connection (Top, Left, Right,
   Bottom, Float) et ne leur donnent aucun IX ; le moteur numérote désormais ces lignes par position
   (`edit-stencil-connector.ts`), ce dont la liaison à ces lignes a besoin. Une position déplacée garde sa
-  ligne sur les mêmes points (le suivi et réacheminement existant, couvert par un test). La ligne d'un
-  assistant se colle toujours à la forme entière, puisqu'elle entre par le côté de l'assistant.
+  ligne sur les mêmes points (le suivi et réacheminement existant, couvert par un test).
+- **Vu dans Visio (2026-12-29).** Dans un organigramme créé par l'assistant de Visio, son complément étant
+  actif, un Manager Belt qui perd son dernier subordonné en reste un, et un Position Belt qui en gagne un par
+  une ligne collée aussi, comme ici. La ligne d'un assistant finit à son point Left, ou à Right quand il est
+  à gauche de son responsable.
 - **Redimensionnement.** Une instance de master Belt peut être redimensionnée. Le recalcul d'instance conserve la valeur
   enregistrée d'une cellule qui mesure le texte propre de la forme (`TEXTHEIGHT(TheText,TxtWidth)`) et la
   passe de taille du texte qui suit la modification la mesure, comme pour les autres formes dimensionnées par leur texte ; une cellule de données

@@ -2337,17 +2337,18 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** List items snap into place after a drag: members follow the list's
       direction, alignment, spacing and margin (`edit-list-reflow.ts`, `edit-ordered-list.test.ts`)
-      in the same undo step, glued connectors follow, and the list grows or fits as its resize
-      setting says. Locked or turned lists, and lists whose members are turned, nested containers,
-      or refused by the move rules (locks, formulas), only change order and membership. Lists and
+      in the same undo step, glued connectors follow, and the frame closes up around the items. Lists
+      turned by anything but half a turn, and lists whose members are nested containers
+      or refused by the move rules (locks, formulas), only change order and membership; through COM, Visio
+      16 loses the items of such a turned list. Lists and
       containers with required or excluded categories are edited like any other, and a shape joins
       only when its own or its master's categories meet them
       ([Microsoft's description](https://techcommunity.microsoft.com/blog/microsoft_365blog/custom-containers-lists-and-callouts-in-visio-2010/237586);
       `container-categories.test.ts`). Shapes that are members
-      already stay. Open: a shape a list keeps out as an item could still become a container member
-      of it in Visio, and here it joins neither way; categories that differ only in case are
-      refused, since the comparison is not documented; a locked list without `msvSDListNoReorder`
-      keeps its order here.
+      already stay. Open: how far inside a list a shape must be dropped to join it, where a drag puts
+      it, and whether a drag reorders a locked list without `msvSDListNoReorder` (Visio's COM call refuses
+      that, so the order is kept here): only the pointer shows those. Where a list goes when its last item leaves
+      was not recorded either.
 
 - [ ] **P1** Visio Insert > Object now embeds a local macro-free DOCX, XLSX or PPTX as an icon. The
       suite saves edits back to a direct attachment in the same drawing revision. Missing or
@@ -2539,7 +2540,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"
-      and "Separator (vertical)" masters that are not copied here), as are phases, title bar and
+      and "Separator (vertical)" masters of its own stencil, which such a drawing does not hold and which are
+      not copied here), as are phases, title bar and
       phase headings of a vertical chart Visio built (no Visio-made vertical chart to confirm the
       list layout). Hiding the phase headings or title bar was confirmed against Visio's formula
       cascade only, not its ribbon command, and measured-text caches (`visHeadingHeight` of a
@@ -2547,13 +2549,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       a chart the editor built is unverified: its Direction command opens a dialog that hangs an
       automated Visio.
 
-- [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn back
-      into a Position Belt, and a shape glued under a Position Belt does not promote it (neither
-      could be observed through COM, where Visio's org chart add-in does not run; the Belt masters
-      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, no Compare/Update
+- [ ] **P2** Org chart remainders: whether dropping a shape on a Position Belt with the pointer promotes
+      it was not seen (gluing a line does not, as here), Layout uses distances of its own and puts every
+      assistant to the right (Visio 16 starts them 0.3125 in from the line and puts a second one on the left),
+      no import from a directory, no Compare/Update
       and, of the Organization Chart Wizard's options, only the choice of columns (asked for when the
-      headings are not known), an assistant's line still glues to the
-      whole shape (it enters the assistant's side), the masters' theme-driven colours and line
+      headings are not known), the masters' theme-driven colours and line
       patterns are reported as warnings, and formatting leaves what the Belt masters compute by
       formula: a command that asks only for the font colour, style or size of a position changes
       nothing and says so (`org-chart-belt.test.ts`), one that also changes something else passes
@@ -2589,21 +2590,40 @@ installed Visio 16 build is used to check that saved files open without repair.
       stays here (`edit-limits-native.json`), and a selection resize of stencil
       instances is proved by the caller after the fact, not measured against Visio.
 
-- [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
-      explicit connection points, moving existing lines when a new one is routed onto them,
-      LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
-      around complex obstacles. Exact placement against Visio's router is unmeasured. Microsoft's
-      pages name the settings but not the placement, so each part needs a recording in Visio (a
-      shape at a quarter turn already slides like an unturned one). A straight connector ends on the
-      square corner beside a curve of a rounded shape, or of an outline with a `PolylineTo` (up to 0.23
-      inches off), since those corners are not drawn round here.
+- [ ] **P1** Connector spacing remainders. New and rerouted connectors of a stencil take Visio's places
+      (done: 541 of 549 recorded cases), but lines that are there already stay: Visio also moves some of them
+      when a line arrives, and the recordings gave no rule for which. Not modelled, each recorded once or
+      twice: shapes with connection points turned by about 0.6 to 1.2 rad, whose lines slide as if there
+      were none; the begin of an elbow for lines 0.6 in apart; which places lines on the side of an oval
+      take first; stacked obstacles 0.2 in apart and an obstacle within the clearance of an end; a free
+      begin with a glued end and shapes on the level legs of both corners; a blocked jog; a very narrow
+      avenue (0.1 in); elbows glued to whole shapes in the flowchart and tree page styles. Recorded and
+      different here: the ends of an elbow between shapes that almost face each other, which Visio slides along
+      the side by up to about 0.1 in; in the styles 2 to 6 and 9 to 13 a second line between a shape with
+      connection points and one without; in the flowchart, tree and network styles shapes that are past each
+      other and less than about 0.3 in apart, shapes above each other that share less than a fifth of their
+      width, and most lines from a connection point to a whole shape that lies past it; a free end more than
+      half a shape to the side of a whole shape. A level
+      free line with nothing in its way lies straight here and 0.1875 in to the side when automation draws
+      it in Visio. Connectors that are no stencil instance keep the path of the general router before they
+      are spaced. A straight connector ends on the square corner beside a curve of a rounded
+      shape, or of an outline with a `PolylineTo` (up to 0.23 inches off), since those corners are not drawn round here.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in
       `edit-stencil-line.test.ts`). Custom connector masters still
-      block moves when they are routable (ObjType 2) with more than one path, when a path holds
-      constants that would stay behind, when their formulas cannot be evaluated here, or when their box is not
-      computed from their ends. They cannot be switched to the curved route.
+      block moves when they are not routable (ObjType 0) and a path holds constants that would stay behind
+      or their box is not computed from their ends, when they are routable (ObjType 2) and guard an angle, a flip
+      or a pin of their own (Visio then draws the line away from its ends), when their formulas cannot be
+      evaluated here, when they draw more than 400 rows, or when they are groups, as Visio's Relationship
+      is. Only routable masters can be switched to the curved route, and not when another path reads the first
+      one (Visio cuts those references off).
+
+- [ ] **P1** Routes between fixed connection points run along the side of a shape where Visio goes 0.1875 in
+      (half the avenue) around it. In 316 recorded pairs of boxes, 6 of the first 96 are equal here. Visio's path
+      has the fewest bends over the lines at that distance from both boxes in 290 of the 304 pairs with
+      room for them, but which of several such paths it takes is not known: the best rule tried
+      explains 87 of the 127 pairs with a choice.
 
 - [ ] **P2** Ctrl and Alt during a resize are not verified against Visio's gestures (COM cannot
       drive the pointer); the size-match outline is our drawing, not Visio's.

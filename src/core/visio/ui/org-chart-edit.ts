@@ -3,7 +3,9 @@ import type { VisioPage, VisioShape } from '../model';
 import { visioShapePageBounds } from './diagram-parts';
 import { layoutOrgPage } from './org-chart-layout';
 import {
+	ORG_POINT,
 	visioIsOrgAssistant,
+	visioOrgAssistantPoint,
 	visioOrgDataEdits,
 	visioOrgHierarchy,
 	visioOrgText,
@@ -89,9 +91,6 @@ export function visioOrgDropPosition(
 	};
 }
 
-/** Rows of the Belt masters' Connection section (Top, Left, Right, Bottom, Float). */
-export const ORG_POINT = { top: 0, bottom: 3 } as const;
-
 /**
  * A reporting line as Visio draws one: an instance of the Organization Chart stencil's Dynamic
  * connector, dropped between the two positions and then glued to both, so it follows them. The
@@ -104,8 +103,8 @@ export function visioOrgReportingLine(
 	manager: string,
 	subordinate: string,
 	between: { x: number; y: number },
-	/** An assistant's line enters its side, so it stays glued to the whole shape. */
-	assistant = false,
+	/** The point it enters: an assistant's line enters its side (`visioOrgAssistantPoint`). */
+	enters: number = ORG_POINT.top,
 ): { drop: VisioEdit; glue: VisioEdit[] } {
 	return {
 		drop: {
@@ -118,15 +117,15 @@ export function visioOrgReportingLine(
 			y: between.y,
 		},
 		glue: [
-			// Visio's org chart glues the line to the manager's Bottom and the subordinate's Top
-			// connection points, so the line keeps those points when a position moves.
+			// Visio's org chart glues the line to connection points, so the line keeps those when a
+			// position moves.
 			{
 				type: 'glue-connector',
 				pageId,
 				shapeId: lineId,
 				endpoint: 'begin',
 				target: manager,
-				...(assistant ? {} : { point: ORG_POINT.bottom }),
+				point: ORG_POINT.bottom,
 			},
 			{
 				type: 'glue-connector',
@@ -134,7 +133,7 @@ export function visioOrgReportingLine(
 				shapeId: lineId,
 				endpoint: 'end',
 				target: subordinate,
-				...(assistant ? {} : { point: ORG_POINT.top }),
+				point: enters,
 			},
 		],
 	};
@@ -206,7 +205,9 @@ export function visioOrgAddPosition(
 			x: (managerBox.minX + managerBox.maxX + centre.x * 2) / 4,
 			y: (managerBox.minY + centre.y) / 2,
 		},
-		assistant,
+		assistant
+			? visioOrgAssistantPoint(centre.x, (managerBox.minX + managerBox.maxX) / 2)
+			: undefined,
 	);
 	const pageId = page.id;
 	return {
@@ -268,9 +269,9 @@ function linesAbove(
 
 /**
  * Org Chart > Change Position Type: the selected position becomes another kind of position, as one
- * undo step. It stays the shape it is and nothing moves. The line above an assistant joins whole
- * shapes, and that above any other position its connection points (`visioOrgReportingLine`), so a
- * change to or from an assistant glues it again.
+ * undo step. It stays the shape it is and nothing moves. The line above an assistant enters its side,
+ * and that above any other position its top (`visioOrgReportingLine`), so a change to or from an
+ * assistant glues it again.
  * https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio
  */
 export function visioOrgChangeType(
@@ -289,13 +290,21 @@ export function visioOrgChangeType(
 		shapeId: line,
 		endpoint,
 		target,
-		...(assistant ? {} : { point }),
+		point,
 	});
+	const middle = (shape: VisioShape) => {
+		const box = drawingBox(page, shape);
+		return (box.minX + box.maxX) / 2;
+	};
+	const enters = (above: string) => {
+		const manager = assistant && positions.find((shape) => shape.id === above);
+		return manager ? visioOrgAssistantPoint(middle(old), middle(manager)) : ORG_POINT.top;
+	};
 	return [
 		becomes(page.id, shapeId, master),
 		...lines.flatMap(({ line, end, above }) => [
 			glue(line, end === 'end' ? 'begin' : 'end', above, ORG_POINT.bottom),
-			glue(line, end, shapeId, ORG_POINT.top),
+			glue(line, end, shapeId, enters(above)),
 		]),
 	];
 }
@@ -332,7 +341,9 @@ export function visioOrgDeletePosition(page: VisioPage, shapeId: string): VisioE
 						x: (a.minX + a.maxX + b.minX + b.maxX) / 4,
 						y: (a.minY + b.maxY) / 2,
 					},
-					visioIsOrgAssistant(child),
+					visioIsOrgAssistant(child)
+						? visioOrgAssistantPoint(b.minX + b.maxX, a.minX + a.maxX)
+						: undefined,
 				);
 			})
 		: [];

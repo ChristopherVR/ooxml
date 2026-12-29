@@ -6,7 +6,6 @@ import {
 	pointSite,
 	routeBox,
 	routeVertices,
-	slidingEnds,
 	type ConnectorSite,
 } from '../edit-connector-layout';
 import {
@@ -14,15 +13,10 @@ import {
 	isWholeShapeGlueCell,
 	type VisioGlueBox,
 } from '../edit-connector-glue';
-import { visioWalkRoute } from '../connector-route-walk';
-import { walkShape, type VisioDrawnEnd } from '../edit-stencil-connector-layout';
+import { walkPoint, walkShape, type VisioDrawnEnd } from '../edit-stencil-connector-layout';
 import { loadOnDemand } from '../load-on-demand';
 import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
-import {
-	spaceVisioRoute,
-	visioConnectorSpacing,
-	type VisioSpacedRoute,
-} from '../connector-spacing';
+import type { VisioSpacedRoute } from '../connector-spacing';
 import { connectorCurveSpans } from '../connector-curve-spans';
 import { connectorsFromShape, connectorsToShape, pageShapeIndex } from './page-shape-index';
 
@@ -46,9 +40,12 @@ function drawnRoutes(page: VisioPage): Map<string, VisioSpacedRoute> {
 	return routes;
 }
 
-type Drawn = Pick<Awaited<ReturnType<typeof loadOnDemand>>, 'shapeOutlines' | 'visioOutlineEnd'>;
-let drawn: Drawn | undefined;
-/** Finds the ends of straight connectors. Until it is loaded they are shown on the boxes. */
+let drawn: Awaited<ReturnType<typeof loadOnDemand>> | undefined;
+/**
+ * Finds the ways of connectors as Visio draws them, their ends on what a shape draws and their places
+ * beside each other. Until it is loaded, with the first preview, they take a general way between the
+ * boxes.
+ */
 export const loadConnectorPreviews = async (): Promise<void> => {
 	drawn ??= await loadOnDemand();
 };
@@ -86,14 +83,9 @@ export function visioConnectorMovePreviews(
 		}
 	}
 	if (!candidateIds.size) return [];
-	const spacing = visioConnectorSpacing(
-		page.layout?.lineAdjustFrom,
-		page.layout?.lineToLineX,
-		page.layout?.lineToLineY,
-	);
-	const scale = page.drawingToPageScale ?? 1;
-	spacing.lineToLineX *= scale;
-	spacing.lineToLineY *= scale;
+	if (!drawn) loadConnectorPreviews().catch(() => {});
+	const code = drawn;
+	const spacing = code?.visioConnectorSpacing(page.layout, page.drawingToPageScale ?? 1);
 	let routes: Map<string, VisioSpacedRoute> | undefined;
 	const box = (shape: VisioShape): VisioGlueBox => {
 		const [a, b, c, d, e, f] = shape.transform;
@@ -111,13 +103,10 @@ export function visioConnectorMovePreviews(
 	const drawnEnd =
 		(shape: VisioShape): VisioDrawnEnd =>
 		(...line) => {
-			if (!drawn) {
-				loadConnectorPreviews().catch(() => {});
-				return;
-			}
-			const outlines = drawn.shapeOutlines(shape, box(shape).transform);
+			if (!code) return undefined;
+			const outlines = code.shapeOutlines(shape, box(shape).transform);
 			for (const { path } of outlines) outlineWork += path.length;
-			return outlineWork > MAX_OUTLINE_WORK ? undefined : drawn.visioOutlineEnd(outlines, ...line);
+			return outlineWork > MAX_OUTLINE_WORK ? undefined : code.visioOutlineEnd(outlines, ...line);
 		};
 	// Compute candidate obstacles lazily at most once per call.
 	let obstacleEntries: { id: string; box: ReturnType<typeof routeBox> }[] | undefined;
@@ -179,7 +168,7 @@ export function visioConnectorMovePreviews(
 			const target = row && isWholeShapeGlueCell(row.toCell) ? byId.get(row.toShapeId) : undefined;
 			return target
 				? walkShape(box(target), !target.connectionPoints?.length, drawnEnd(target))
-				: { point: found[0]!.point };
+				: walkPoint(found[0]!);
 		};
 		// A stencil connector (Visio's Dynamic connector) is right-angle unless its cells say otherwise.
 		const stencil = connector.masterId !== undefined;
@@ -190,20 +179,31 @@ export function visioConnectorMovePreviews(
 		try {
 			const chosen = chooseSites(begin, end);
 			// As the core lays a stencil connector out: Visio's side choice, else the router.
-			let points =
-				(stencil
-					? visioWalkRoute(walk('BeginX', begin), walk('EndX', end), route, obstacles)
-					: undefined) ?? routeVertices(route, chosen, obstacles);
-			if (route === 'right-angle' && spacing.separate !== 'none') {
-				routes ??= drawnRoutes(page);
-				routes.delete(connector.id);
-				points = spaceVisioRoute(
+			const from = walk('BeginX', begin),
+				to = walk('EndX', end);
+			const style = connector.connectorStyle ?? spacing?.style ?? 0;
+			const walked = stencil
+				? ((route === 'right-angle' ? code?.visioStraightWay(style, from, to) : undefined) ??
+					code?.visioWalkRoute(from, to, route, obstacles, style) ??
+					(route === 'right-angle' ? code?.visioWayAround(from, to, obstacles, style) : undefined))
+				: undefined;
+			let points = walked ?? routeVertices(route, chosen, obstacles);
+			if (route === 'right-angle' && code && spacing) {
+				if (!routes) {
+					routes = drawnRoutes(page);
+					// The lines that follow get their places in order, as in the saved move.
+					for (const id of candidateIds) routes.delete(id);
+				}
+				points = code.spaceVisioRoute(
 					points,
-					glued,
+					{
+						targets: glued,
+						style,
+						...code.spacedEnds(from, to, !!walked, style),
+					},
 					[...routes.values()],
 					spacing,
 					obstacles,
-					slidingEnds(chosen),
 				);
 				// Later moved connectors must see earlier ones in their new positions.
 				routes.set(connector.id, { points, targets: glued });

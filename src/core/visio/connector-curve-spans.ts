@@ -35,23 +35,29 @@ export function connectorCurveSpans(points: readonly VisioRoutePoint[]): VisioRo
 	];
 }
 
-/** The point at a fraction of the length of a nonempty polyline. */
+/** The point at a fraction of the length of a nonempty polyline, and the way the line runs there. */
 export function connectorPolylinePoint(
 	points: readonly VisioRoutePoint[],
 	fraction: number,
-): VisioRoutePoint {
+): VisioRoutePoint & { direction: VisioRoutePoint } {
+	let direction = { x: 0, y: 0 };
 	const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y));
 	let remaining = lengths.reduce((sum, length) => sum + length, 0) * fraction;
 	for (const [i, length] of lengths.entries()) {
+		const from = points[i]!,
+			to = points[i + 1]!;
+		if (length > 0) direction = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 		if (remaining <= length && length > 0)
-			return mix(points[i]!, points[i + 1]!, remaining / length);
+			return { ...mix(from, to, remaining / length), direction };
 		remaining -= length;
 	}
-	return points.at(-1)!;
+	return { ...points.at(-1)!, direction };
 }
 
-export const connectorPolylineMiddle = (points: readonly VisioRoutePoint[]) =>
-	connectorPolylinePoint(points, 0.5);
+export const connectorPolylineMiddle = (points: readonly VisioRoutePoint[]): VisioRoutePoint => {
+	const { x, y } = connectorPolylinePoint(points, 0.5);
+	return { x, y };
+};
 
 /** Sample the native corner geometry for text placement and conservative collision checks. */
 export function flattenCornerCurve(
@@ -61,6 +67,21 @@ export function flattenCornerCurve(
 	const flattened = flattenNurbs(
 		points.map((p) => ({ ...p, weight: 1 })),
 		[0, 0, 0, 0, internal, last, last, last, last],
+		3,
+		() => {},
+		() => {},
+	);
+	return flattened ? [points[0]!, ...flattened] : undefined;
+}
+
+/** A saved curve (four or five control points) as a polyline. */
+export function connectorCurveLine(
+	points: readonly VisioRoutePoint[],
+): readonly VisioRoutePoint[] | undefined {
+	if (points.length === 5) return flattenCornerCurve(points);
+	const flattened = flattenNurbs(
+		points.map((p) => ({ ...p, weight: 1 })),
+		[0, 0, 0, 0, 1, 1, 1, 1],
 		3,
 		() => {},
 		() => {},

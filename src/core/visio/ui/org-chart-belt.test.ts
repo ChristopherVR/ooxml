@@ -4,6 +4,7 @@ import { editVsdx, parseVsdx, type VisioEdit, type VisioPage } from '../index';
 import { FORMATTING_COMPUTED } from '../edit-formatting-commands';
 import { visioOrgHierarchy } from './org-chart';
 import { visioOrgAddPosition, visioOrgChangeType } from './org-chart-edit';
+import { visioOrgReLayout } from './org-chart-layout';
 import { createTemplateVsdx } from './templates';
 let templateBytes: Promise<Uint8Array> | undefined;
 const template = () => (templateBytes ??= createTemplateVsdx('organization-chart'));
@@ -389,7 +390,17 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		const assistant = await apply(bytes, visioOrgChangeType(before, T(4), 'Assistant Belt')!);
 		const page = await pageOf(assistant);
 		expect(visioOrgHierarchy(page).parentOf(T(4))).toBe(T(1));
-		for (const cell of Object.values(cellsOf(page, line))) expect(cell).toMatch(/ Pin[XY]$/);
+		// It stands to the left of its manager's line, which enters it on the right.
+		expect(centre(page, T(4)).x).toBeLessThan(centre(page, T(1)).x);
+		expect(cellsOf(page, line)).toEqual({
+			BeginX: `${T(1)} Connections.X4`,
+			EndX: `${T(4)} Connections.X3`,
+		});
+		// Layout puts it to the right, and the line enters it on the left then.
+		const tidy = await apply(assistant, visioOrgReLayout(page)!);
+		const right = await pageOf(tidy);
+		expect(centre(right, T(4)).x).toBeGreaterThan(centre(right, T(1)).x);
+		expect(cellsOf(right, line).EndX).toBe(`${T(4)} Connections.X2`);
 		const after = await pageOf(
 			await apply(assistant, visioOrgChangeType(page, T(4), 'Position Belt')!),
 		);
@@ -414,8 +425,8 @@ describe('org chart Belt masters and reporting-line glue', () => {
 		);
 		const page = await pageOf(assistant);
 		expect(cellsOf(page, line)).toMatchObject({
-			BeginX: expect.stringMatching(new RegExp(`^${T(4)} Pin`)),
-			EndX: expect.stringMatching(new RegExp(`^${T(1)} Pin`)),
+			BeginX: `${T(4)} Connections.X3`,
+			EndX: `${T(1)} Connections.X4`,
 		});
 		const after = await pageOf(
 			await apply(assistant, visioOrgChangeType(page, T(4), 'Position Belt')!),
@@ -424,6 +435,30 @@ describe('org chart Belt masters and reporting-line glue', () => {
 			BeginX: `${T(4)} Connections.X1`,
 			EndX: `${T(1)} Connections.X4`,
 		});
+	});
+
+	it('draws the line of an assistant as Visio 16 does: down from the manager, then into its side', async () => {
+		// In a chart its Organization Chart Wizard built: glued to Bottom and, by way of Float, to Left;
+		// to Right for an assistant its Re-layout put on the other side. See docs/project/parity-done.md.
+		const bytes = await template();
+		const plan = visioOrgAddPosition(await pageOf(bytes), T(1), 'assistant')!;
+		const after = await apply(bytes, plan.edits);
+		const page = await pageOf(after);
+		expect(cellsOf(page, lineOf(page, plan.newId))).toEqual({
+			BeginX: `${T(1)} Connections.X4`,
+			EndX: `${plan.newId} Connections.X2`,
+		});
+		const { begin, end } = lineEnds(page, await pageXml(after), plan.newId);
+		const [manager, at] = [centre(page, T(1)), centre(page, plan.newId)];
+		expect([begin.x, begin.y]).toEqual([
+			expect.closeTo(manager.x, 5),
+			expect.closeTo(manager.y - manager.height / 2, 5),
+		]);
+		expect(end.y).toBeCloseTo(at.y, 5);
+		expect(end.x).toBeLessThan(at.x);
+		const line = page.shapes.find((shape) => shape.id === lineOf(page, plan.newId))!;
+		// One bend: level with the assistant, under the manager.
+		expect(line.geometry.flatMap(({ path }) => path.match(/[ML]/g) ?? [])).toHaveLength(3);
 	});
 
 	it('leaves the lines to the subordinates of a position that becomes an assistant', async () => {

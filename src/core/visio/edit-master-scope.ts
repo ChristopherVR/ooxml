@@ -301,19 +301,19 @@ export async function assertVisioMasterIndependence(
 				attribute(row, 'ToSheet') === target,
 		);
 	}
-	const directAffected = (pageId: string, shapeId: string, cell: string) =>
-		commands.some(
-			(command) =>
-				command.pageId === pageId &&
-				command.shapeId === shapeId &&
-				(command.type === 'delete-shape' ||
-					changed.some(
-						(target) =>
-							target.pageId === pageId &&
-							target.shapeId === shapeId &&
-							target.cell.toLowerCase() === cell.toLowerCase(),
-					)),
-		);
+	/** The cells the commands write on each shape, by lower-case name; `*` for a shape that goes. */
+	const written = new Map<string, Set<string>>();
+	const write = (pageId: string, shapeId: string, cell: string) => {
+		const id = `${pageId}\0${shapeId}`;
+		written.set(id, (written.get(id) ?? new Set()).add(cell.toLowerCase()));
+	};
+	for (const { type, pageId, shapeId } of commands)
+		if (type === 'delete-shape') write(pageId, shapeId, '*');
+	for (const { pageId, shapeId, cell } of changed) write(pageId, shapeId, cell);
+	const directAffected = (pageId: string, shapeId: string, cell: string) => {
+		const cells = written.get(`${pageId}\0${shapeId}`);
+		return !!cells && (cells.has('*') || cells.has(cell.toLowerCase()));
+	};
 	const active = new Set<string>(),
 		done = new Set<string>();
 	const pageInputs = new Map<string, Binding>();

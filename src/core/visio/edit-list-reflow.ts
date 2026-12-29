@@ -18,10 +18,12 @@ import {
 } from './edit-container-members';
 
 const EPSILON = 1e-6;
-const unrotated = (shape: Element) =>
-	numeric(cells(shape).get('Angle'), 0) === 0 &&
-	numeric(cells(shape).get('FlipX'), 0) === 0 &&
-	numeric(cells(shape).get('FlipY'), 0) === 0;
+/**
+ * Whether a list's frame lies along the page: Visio lays out a list that is flipped or turned by half
+ * a turn like any other, by the page's directions. One turned otherwise loses its items there.
+ */
+export const isLevelList = (list: Element): boolean =>
+	Math.abs(Math.sin(numeric(cells(list).get('Angle'), 0))) < EPSILON;
 const finite = (text: string | undefined, fallback: number): number => {
 	const value = text === undefined || text === '' ? NaN : Number(text);
 	return Number.isFinite(value) ? value : fallback;
@@ -33,15 +35,16 @@ const finite = (text: string | undefined, fallback: number): number => {
  * right to left, 2 top to bottom, 3 bottom to top) picks the start corner and the main axis,
  * `msvSDListSpacing` is the constant gap, `msvSDListAlignment` (0, 1, 2 = left/top, centre/middle,
  * right/bottom) lines the items up across, and `msvSDContainerMargin` (plus the heading band on
- * top) keeps them inside the frame. Undefined when the list cannot be reflowed by proof: locked,
- * turned, a direction outside 0 to 3, a member that is missing, turned, has no known bounds or is
- * itself a container (its own members would stay behind).
+ * top) keeps them inside the frame. A turned item takes the room of the box around it, as in Visio
+ * (`list-layout-native.json`). Undefined when the list cannot be reflowed by proof: locked, turned
+ * other than by half a turn, a direction outside 0 to 3, a member that is missing, has no known
+ * bounds or is itself a container (its own members would stay behind).
  */
 export function planListReflow(
 	root: Element,
 	list: Element,
 ): { shapeId: string; dx: number; dy: number }[] | undefined {
-	if (isLockedContainer(list) || !unrotated(list)) return undefined;
+	if (isLockedContainer(list) || !isLevelList(list)) return undefined;
 	const direction = Number(userValue(list, 'msvSDListDirection'));
 	if (![0, 1, 2, 3].includes(direction)) return undefined;
 	const gap = finite(userValue(list, 'msvSDListSpacing'), VISIO_LIST_SPACING);
@@ -57,7 +60,7 @@ export function planListReflow(
 	for (const id of containerMembersOf(list)) {
 		const shape = shapes.get(id);
 		const box = shape && boundsOf([shape]);
-		if (!shape || !box || !unrotated(shape) || isContainerSheet(shape)) return undefined;
+		if (!shape || !box || isContainerSheet(shape)) return undefined;
 		members.push({ id, box });
 	}
 	const horizontal = direction < 2;

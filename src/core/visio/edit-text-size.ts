@@ -1,7 +1,8 @@
 import { writeLikeCopy } from '../xml/line-endings';
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
-import { rerouteConnector } from './edit-connector-reroute';
+import { rerouteConnectors } from './edit-connector-reroute';
+import { copyConnectorSpacing } from './edit-connector-spacing';
 import {
 	assertNoCrossPageReaders,
 	assertNoPageDependents,
@@ -144,6 +145,7 @@ async function resizeToText(
 		const copy = copies
 			? (root.ownerDocument!.cloneNode(true) as Document).documentElement
 			: writeLikeCopy(root);
+		if (copy !== root) copyConnectorSpacing(root, copy);
 		// The masters of stencil shapes are known by element: those of the copy are its own.
 		if (copies) await registerStencilShapes(new Map([[target.pageId, copy]]), template, check);
 		try {
@@ -208,9 +210,8 @@ async function resizeToText(
 				// the pages with measured text; open the other DOMs when that proof is required.
 				for (const [pageId, pagePath] of pages) await readRoot(pageId, pagePath);
 				const trial = new Map(roots).set(target.pageId, copy);
-				for (const connector of connectors)
-					for (const page of rerouteConnector(trial, target.pageId, connector, check))
-						touched.add(page);
+				for (const page of rerouteConnectors(trial, target.pageId, connectors, check))
+					touched.add(page);
 			}
 			roots.set(target.pageId, copy);
 			for (const page of touched) dirty.add(page);

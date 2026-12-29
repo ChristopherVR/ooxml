@@ -2,7 +2,6 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { sameLineCoordinate } from './edit-line-move';
-import type { VisioSlidingEnds } from './connector-spacing';
 import { groupConnector } from './edit-group-rotation';
 import { recalculateVisioCells, type VisioCellKey } from './edit-recalculate';
 import type { VisioConnectorRoute } from './edit-connector-commands';
@@ -55,16 +54,6 @@ export interface ConnectorSite {
 	point: VisioGluePoint;
 	normal?: VisioGluePoint;
 	box?: VisioRouteBox;
-	/** Dynamic glue on a page-aligned box can slide along that side during spacing. */
-	canSlide?: boolean;
-}
-export function slidingEnds(sites: Record<End, ConnectorSite>): VisioSlidingEnds {
-	const result: VisioSlidingEnds = {};
-	for (const end of ENDS) {
-		const site = sites[end];
-		if (site.canSlide && site.box) result[end] = site.box;
-	}
-	return result;
 }
 const normalize = (x: number, y: number): VisioGluePoint => {
 	const length = Math.hypot(x, y) || 1;
@@ -107,7 +96,6 @@ export function dynamicSites(box: VisioGlueBox, floating = false): ConnectorSite
 		point,
 		normal: turned ? VISIO_GLUE_DIRECTIONS[side]! : sideNormal(box, side),
 		box: bounds,
-		canSlide: floating && !turned,
 	}));
 }
 /** A connection point site: it leaves along the normal of the side nearest the point. */

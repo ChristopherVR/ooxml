@@ -92,8 +92,8 @@ Visio 16 通过 COM 重新打开了导出的图纸，OLE 对象完好无损，�
   和 `User.msvReplaceClass = "visOrgChart"`，因此类型是由组织结构图
   加载项的替换操作切换的，而不是由公式切换，且无界面的 COM
   应用程序不会运行该加载项（`Addons` 列出了 Organization Chart，但不借助界面就无法
-  触达 Subordinate 或 Delete 命令）。目前没有任何观察结果表明 Visio 是否会还原 Manager Belt，
-  也不知道它对粘合在 Position Belt 之下的形状会如何处理，因此两者都未实现。
+  触达 Subordinate 或 Delete 命令）。在 Visio 自己的向导生成的图表中，
+  下属离开或被粘合时，Manager Belt 和 Position Belt 都不会改变（2026-12-29 观察到），因此此处也不做更改。
 
 ## 制表位对齐与“制表位”编辑器，已对照 Visio 16 检查，2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -360,20 +360,17 @@ Format Picture 在一个对话框中设置全部七项调整。
 ## 平行连接线间距 {#parallel-connector-spacing}
 
 “页面设置”>Layout and Routing 保存 Separate（LineAdjustFrom）以及水平和
-垂直的线间距（LineToLineX 和 LineToLineY，以图纸英寸计）。下一次绘制或
-重新路由会使用它们。选择 **All lines** 可分开共享同一形状的连接线。
-直角默认值会分开不相关的线。
+垂直的线间距（LineToLineX 和 LineToLineY，以图纸英寸计）。下一次绘制或重新路由会使用它们，
+还会读取 Visio 为页面保存的 Overlap（LineAdjustTo）、路由样式、通道大小和块大小；对话框不提供这些设置。
 
-整形状粘合可以沿与页面对齐的一侧滑动，而不越过拐角或
-障碍物。单段走线需要两端都有空间。折线的每一段可以独立移动。
-自由端、固定粘合、旋转的形状以及带有显式连接点的目标保持不动。
-路由器在每个方向上最多尝试六种间距，如果没有空间，则让走线留在原处。
-插入时它不会重新分布现有的线。这近似于 Visio 的放置方式。其他路由默认值和 LineAdjustTo 仍未完成。
+模具中的直角连接线随后位于 Visio 16 放置它们的位置。整形状粘合沿相对的两侧滑动，旋转的形状也是如此。
+连到相同连接点的第二条线会绕过另一侧。会重叠的折弯各有自己的通道，
+两端自由的线会绕过路径上可放置的形状。已有的线保持不动，而 Visio 会移动其中一些；其余未完成的部分见
+[清单](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)。
 
-`edit-connector-spacing.test.ts` 在绘制三条平行线后检查保存的路径和粘合，
-将拖动预览与移动结果进行比较，并涵盖折线、垂直线和全部四种
-策略。`viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器
-测试会保存并重新打开这些设置。
+`connector-lanes.test.ts` 重放在 Visio 16 中记录的 549 个绘图中的 541 个。
+`edit-connector-spacing.test.ts` 在绘制平行线后检查保存的路径和粘合，并将拖动预览与移动结果进行比较。
+`viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器测试会保存并重新打开这些设置。
 
 ## 通过组和模具成员粘合，2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
@@ -568,10 +565,7 @@ Format Picture 在一个对话框中设置全部七项调整。
   点），树以新的 id 重新布局，旧形状最后删除，全部在
   一个撤销步骤中完成。该职位的形状 id 会改变。同事总是 Position Belt（助理的同事则是
   Assistant Belt），助理绝不会使其经理晋升。
-- **未验证。** 当最后一名下属离开时，Visio 是否也会把 Manager Belt 变回
-  Position Belt：它的组织结构图加载项（ORGCHART.DLL）无法在 COM 下运行，
-  因此无法通过文件检查观察该规则。此处不做任何还原。改为通过 COM 读取：
-  从 ORGCH_M.VSTX 放置的 Executive Belt 经
+- **通过 COM 读取。** 从 ORGCH_M.VSTX 放置的 Executive Belt 经
   `Shape.CellsSRC(7, row, 0)` 粘合到 Position Belt 后，两者名称保持不变，并将粘合记录为 FromCell BeginX ToCell
   `Connections.Bottom.X` 以及 FromCell EndX ToCell `Connections.Top.X`（ShapeRouteStyle 3）。
 - **粘合。** 汇报线现在粘合到经理的 Bottom（Connection 行 3）和
@@ -580,8 +574,10 @@ Format Picture 在一个对话框中设置全部七项调整。
   （`Connections.Bottom.X`）。Belt 母版为其 Connection 行命名（Top、Left、Right、
   Bottom、Float）并且不给它们 IX；引擎现在按位置为这类行编号
   （`edit-stencil-connector.ts`），粘合到这些行需要这样做。被移动的职位使其
-  线条保持在相同的点上（现有的跟随并重新布线，由测试覆盖）。助理的
-  线条仍然粘合到整个形状，因为它从助理的一侧进入。
+  线条保持在相同的点上（现有的跟随并重新布线，由测试覆盖）。
+- **在 Visio 中的观察（2026-12-29）。** 在 Visio 组织结构图向导生成、加载项正在运行的图表中，失去最后一名下属的
+  Manager Belt 保持不变，通过粘合线条获得下属的 Position Belt 也保持不变，与此处一致。助理的线条连接到其
+  Left 点；当助理位于经理左侧时连接到 Right 点。
 - **调整大小。** Belt 母版实例可以调整大小。实例重新计算会保留度量形状自身文本的单元格（`TEXTHEIGHT(TheText,TxtWidth)`）的
   已保存值，并且编辑之后的文本大小处理会像其他按文本调整大小的形状一样对其进行度量；由
   此类值得出的数据单元格会保留其缓存。需要三条单位规则：LineWeight 和

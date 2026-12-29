@@ -50,6 +50,16 @@ export const visioIsOrgPosition = (shape: VisioShape | undefined): boolean =>
 export const visioIsOrgAssistant = (shape: VisioShape | undefined): boolean =>
 	!!shape && /^Assistant Belt(\.\d+)?$/i.test(shape.name);
 
+/** Rows of the Belt masters' Connection section (Top, Left, Right, Bottom, Float). */
+export const ORG_POINT = { top: 0, left: 1, right: 2, bottom: 3 } as const;
+
+/**
+ * The point where the line of an assistant enters: on the side that faces its manager's line, as the
+ * organization chart of Visio 16 glues it.
+ */
+export const visioOrgAssistantPoint = (assistantX: number, managerX: number): number =>
+	assistantX < managerX ? ORG_POINT.right : ORG_POINT.left;
+
 /** The org chart position a selected shape is, when it is one. */
 export function visioOrgPosition(page: VisioPage, shapeId: string): VisioShape | undefined {
 	const shape = page.shapes.find((item) => item.id === shapeId);

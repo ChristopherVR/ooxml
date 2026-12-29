@@ -20,8 +20,8 @@ describe('container and list category rules', () => {
 		['', 'Spare;Retired', 'Pumps', 'admitted'],
 		['', 'Spare;Retired', 'Pumps;Spare', 'excluded'],
 		['Pumps', 'Spare', 'Pumps;Spare', 'excluded'],
-		['Pumps', '', 'pumps', undefined],
-		['', 'Spare', 'SPARE', undefined],
+		['Pumps', '', 'pumps', 'not-required'],
+		['', 'Spare', 'SPARE', 'admitted'],
 	])('required %j, excluded %j, shape %j: %s', (required, excluded, own, expected) => {
 		expect(verdict(required, excluded, own)).toBe(expected);
 	});

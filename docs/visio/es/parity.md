@@ -101,8 +101,8 @@ posición horizontal conservada.
   y `User.msvReplaceClass = "visOrgChart"`, de modo que el tipo lo cambia el reemplazo del complemento de
   organigramas, no una fórmula, y el complemento no se ejecuta en una aplicación COM invisible
   (`Addons` lista Organization Chart, pero ningún comando para Subordinate o Delete es
-  accesible sin la interfaz). Nada de lo observado indica si Visio revierte un Manager Belt ni
-  qué hace con una forma pegada bajo un Position Belt, así que no se implementa ninguna de las dos cosas.
+  accesible sin la interfaz). En un organigrama creado por su propio asistente, ni un Manager Belt ni
+  un Position Belt cambian cuando se van o se pegan subordinados (visto el 2026-12-29), así que aquí tampoco cambia nada.
 
 ## Alineación de tabulaciones y el editor de Tabulaciones, revisado frente a Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -379,22 +379,23 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
 
 ## Separación de conectores paralelos {#parallel-connector-spacing}
 
-Configurar página > Layout and Routing guarda Separate (LineAdjustFrom) y las separaciones de línea horizontal y
-vertical (LineToLineX y LineToLineY, en pulgadas del dibujo). El siguiente dibujo o
-reenrutado las usa. Seleccione **All lines** para separar los conectores que comparten la misma forma.
-El valor predeterminado en ángulo recto separa las líneas no relacionadas.
+Configurar página > Layout and Routing guarda Separate (LineAdjustFrom) y las
+separaciones de línea horizontal y vertical (LineToLineX y LineToLineY, en pulgadas del dibujo). El
+siguiente dibujo o reenrutado las usa. También se leen Overlap (LineAdjustTo), el estilo de
+enrutado, la avenida y el bloque que Visio guardó para la página; el cuadro no los ofrece.
 
-El pegado a una forma completa puede deslizarse por un lado alineado con la página sin cruzar una esquina ni
-un obstáculo. Un tramo único necesita espacio en ambos extremos. Cada tramo de un codo puede moverse de forma
-independiente. Los extremos libres, el pegado fijo, las formas giradas y los destinos con puntos de conexión explícitos se quedan donde están.
-El enrutador prueba hasta seis separaciones en cualquier dirección y deja un tramo en su sitio si
-no hay espacio. No redistribuye las líneas existentes al insertar. Esto aproxima la colocación de
-Visio. Otros valores predeterminados de enrutado y LineAdjustTo siguen abiertos.
+Los conectores en ángulo recto de una plantilla quedan entonces donde los pone Visio 16. El pegado a una
+forma completa se desliza por los lados enfrentados, también en una forma girada. Una segunda línea a los
+mismos puntos de conexión pasa por otro lado. Los codos que coincidirían reciben carriles propios, y una
+línea con extremos libres rodea las formas colocables de su camino. Las líneas que ya están se quedan,
+mientras que Visio mueve algunas; las demás partes abiertas están en la
+[lista](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar tres líneas
-paralelas, compara las vistas previas de arrastre con los resultados del movimiento y cubre codos, líneas verticales y las cuatro
-políticas. `viewer-page-setup.test.ts` comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing
-guarda y vuelve a abrir los ajustes.
+`connector-lanes.test.ts` reproduce 541 de 549 dibujos grabados en Visio 16.
+`edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar líneas paralelas y
+compara las vistas previas de arrastre con los resultados del movimiento. `viewer-page-setup.test.ts`
+comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing guarda y vuelve a abrir los
+ajustes.
 
 ## Pegado a través de grupos y miembros de plantilla, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
@@ -589,10 +590,7 @@ guarda y vuelve a abrir los ajustes.
   el árbol se dispone con el nuevo id y la forma antigua se elimina al final, todo en
   un solo paso de deshacer. El id de forma de la posición cambia. Un compañero es siempre un Position Belt (el
   compañero de un asistente es un Assistant Belt) y un asistente nunca asciende a su jefe.
-- **No verificado.** Si Visio también convierte un Manager Belt de vuelta en Position Belt cuando se va su
-  último subordinado: su complemento de organigramas (ORGCHART.DLL) no se ejecuta bajo COM, así que la
-  regla no se puede observar con una revisión de archivo. Aquí no se revierte nada. Leído mediante COM en su lugar:
-  un Executive Belt soltado desde ORGCH_M.VSTX y pegado a un Position Belt mediante
+- **Leído mediante COM.** Un Executive Belt soltado desde ORGCH_M.VSTX y pegado a un Position Belt mediante
   `Shape.CellsSRC(7, row, 0)` conserva ambos nombres y registra el pegado como FromCell BeginX ToCell
   `Connections.Bottom.X` y FromCell EndX ToCell `Connections.Top.X` (ShapeRouteStyle 3).
 - **Pegado.** Las líneas de dependencia ahora se pegan al Bottom (fila Connection 3) del jefe y al
@@ -601,8 +599,11 @@ guarda y vuelve a abrir los ajustes.
   (`Connections.Bottom.X`). Los maestros Belt nombran sus filas Connection (Top, Left, Right,
   Bottom, Float) y no les dan IX; el motor ahora numera esas filas por posición
   (`edit-stencil-connector.ts`), que es lo que necesita el pegado a esas filas. Una posición movida conserva su
-  línea en los mismos puntos (el seguimiento y redirección existentes, cubiertos por una prueba). La
-  línea de un asistente sigue pegándose a toda la forma, ya que entra por el lado del asistente.
+  línea en los mismos puntos (el seguimiento y redirección existentes, cubiertos por una prueba).
+- **Visto en Visio (2026-12-29).** En un organigrama creado por el asistente de Visio, con su complemento en
+  marcha, un Manager Belt que pierde a su último subordinado sigue siéndolo, y un Position Belt que gana uno
+  por una línea pegada también, como aquí. La línea de un asistente termina en su punto Left, o en Right
+  cuando está a la izquierda de su jefe.
 - **Cambio de tamaño.** Una instancia de maestro Belt puede redimensionarse. El recálculo de instancia conserva el
   valor guardado de una celda que mide el propio texto de la forma (`TEXTHEIGHT(TheText,TxtWidth)`) y
   la pasada de tamaño de texto que sigue a la edición la mide, como para otras formas dimensionadas por texto; una celda de datos

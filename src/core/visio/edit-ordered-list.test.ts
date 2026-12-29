@@ -88,7 +88,8 @@ it('reorders on drag, detaches on exit, rejoins on drop and honours membership l
 	expect(await move(7.5)).toMatchObject({ memberIds: ['3', '1', '2'] });
 	expect(await move(2)).toMatchObject({ memberIds: ['3', '2'] });
 	expect(await relation(bytes, '1')).toBeUndefined();
-	expect(await move(5.5)).toMatchObject({ memberIds: ['3', '2', '1'] });
+	// The list has closed up around the two items left.
+	expect(await move(6.55)).toMatchObject({ memberIds: ['3', '2', '1'] });
 	const locked = await editVsdx(bytes, [
 		{ type: 'set-container-options', shapeId: '4', pageId, locked: true },
 	]);

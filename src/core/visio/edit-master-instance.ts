@@ -19,6 +19,8 @@ import { serializeEditedXml } from './edit-text';
 import type { EditVsdxResult } from './edit';
 import type { VisioMasterInstanceEdit } from './edit-master-instance-commands';
 import { dropStencilConnector } from './edit-stencil-connector-drop';
+import { registerStencilShapes } from './edit-stencil-connector';
+import { masterTemplate } from './edit-text-scope';
 import {
 	cacheMasterInstanceSize,
 	masterInstanceLayers,
@@ -127,8 +129,11 @@ export async function editVsdxMasterInstance(
 	const shape = createShape(root, claim(edit.shapeId));
 	shape.setAttribute('Type', type);
 	shape.setAttribute('Master', edit.masterId);
-	if (oneD) dropStencilConnector(shape, base, edit);
-	else {
+	if (oneD) {
+		// Shapes from the stencil are in the way of the line as drawn ones are.
+		await registerStencilShapes(new Map([[edit.pageId, root]]), masterTemplate(pkg), check);
+		dropStencilConnector(shape, base, edit, root);
+	} else {
 		setCell(shape, 'PinX', edit.x);
 		setCell(shape, 'PinY', edit.y);
 	}

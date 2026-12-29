@@ -19,6 +19,7 @@ import {
 	editRoutedConnector,
 	isRoutedConnector,
 	rerouteConnector,
+	rerouteConnectors,
 } from './edit-connector-reroute';
 import { isVisioConnectorEdit } from './edit-connector-commands';
 import { attribute, children } from './sheet';
@@ -92,7 +93,6 @@ export function applyGeometryEdit(
 	);
 	const reroute = (pages: readonly string[]): readonly string[] => {
 		if (!pages.length) return pages;
-		const result = new Set(pages);
 		let movedSubtree: Set<string> | undefined;
 		const inMovedGroup = (id: string | undefined): boolean => {
 			if (!id) return false;
@@ -110,21 +110,19 @@ export function applyGeometryEdit(
 			}
 			return movedSubtree.has(id);
 		};
-		for (const connector of glue.connectors) {
-			// A line in the group that is glued to nothing, or only to siblings on a move,
-			// keeps its place in the group's frame.
-			if (
-				groupConnector(connector.shape) &&
-				((!connector.ends.begin && !connector.ends.end) ||
-					(edit.type === 'move-shape' &&
-						inMovedGroup(attribute(connector.shape, 'ID')) &&
-						(!connector.ends.begin || inMovedGroup(connector.ends.begin.target)) &&
-						(!connector.ends.end || inMovedGroup(connector.ends.end.target))))
-			)
-				continue;
-			for (const page of rerouteConnector(roots, edit.pageId, connector, check)) result.add(page);
-		}
-		return [...result];
+		// A line in the group that is glued to nothing, or only to siblings on a move,
+		// keeps its place in the group's frame.
+		const followers = glue.connectors.filter(
+			(connector) =>
+				!groupConnector(connector.shape) ||
+				((connector.ends.begin || connector.ends.end) &&
+					(edit.type !== 'move-shape' ||
+						!inMovedGroup(attribute(connector.shape, 'ID')) ||
+						(connector.ends.begin && !inMovedGroup(connector.ends.begin.target)) ||
+						(connector.ends.end && !inMovedGroup(connector.ends.end.target)))),
+		);
+		const changed = rerouteConnectors(roots, edit.pageId, followers, check);
+		return [...new Set([...pages, ...changed])];
 	};
 	if (edit.type === 'resize-shape' && edit.anchor)
 		return reroute(

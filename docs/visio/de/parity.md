@@ -104,9 +104,9 @@ horizontale Position erhalten blieb.
   und `User.msvReplaceClass = "visOrgChart"`; der Typ wird also durch das Ersetzen des
   Organigramm-Add-ins umgeschaltet, nicht durch eine Formel, und das Add-in wird von einer unsichtbaren
   COM-Anwendung nicht ausgeführt (`Addons` listet Organization Chart, aber ohne die Oberfläche ist kein
-  Befehl zum Untergeordneten oder zum Löschen erreichbar). Nichts Beobachtetes zeigt, ob Visio einen
-  Manager Belt zurücksetzt oder was es bei einem unter einem Position Belt verklebten Shape tut;
-  daher ist keines von beidem umgesetzt.
+  Befehl zum Untergeordneten oder zum Löschen erreichbar). In einem Diagramm, das der
+  Assistent von Visio gebaut hat, ändert sich weder ein Manager Belt noch ein Position Belt, wenn
+  Untergebene gehen oder verklebt werden (gesehen am 2026-12-29); daher ändert sich auch hier nichts.
 
 ## Tabulatorausrichtung und der Tabulatoren-Editor, geprüft gegen Visio 16, 2026-10-31 {#tab-stop-alignment-and-the-tabs-editor-checked-against-visio-16-2026-10-31}
 
@@ -418,22 +418,23 @@ nicht durchgesehen.
 
 ## Abstand paralleler Verbinder {#parallel-connector-spacing}
 
-Seite einrichten > Layout und Routing speichert Separate (LineAdjustFrom) sowie die horizontalen und
-vertikalen Linienabstände (LineToLineX und LineToLineY, in Zeichnungszoll). Das nächste Zeichnen oder
-Neurouten verwendet sie. Wählen Sie **All lines**, um Verbinder zu trennen, die dasselbe Shape teilen.
-Die rechtwinklige Voreinstellung trennt nicht zusammengehörige Linien.
+Seite einrichten > Layout und Routing speichert Separate (LineAdjustFrom) sowie die
+horizontalen und vertikalen Linienabstände (LineToLineX und LineToLineY, in Zeichnungszoll). Das nächste
+Zeichnen oder Neurouten verwendet sie. Overlap (LineAdjustTo), Routingstil, Gassenbreite und Blockgröße,
+die Visio für die Seite gespeichert hat, werden gelesen; der Dialog bietet sie nicht an.
 
-Eine Klebeverbindung an einem ganzen Shape kann an einer seitenparallelen Seite entlanggleiten, ohne eine Ecke oder
-ein Hindernis zu kreuzen. Ein einzelner Abschnitt braucht an beiden Enden Platz. Jedes Teilstück eines Winkels kann sich
-unabhängig bewegen. Freie Enden, feste Klebeverbindungen, gedrehte Shapes und Ziele mit expliziten Verbindungspunkten bleiben stehen.
-Der Router probiert bis zu sechs Abstände in jede Richtung und lässt einen Abschnitt an Ort und Stelle, wenn
-kein Platz ist. Er verteilt vorhandene Linien beim Einfügen nicht neu. Das nähert die Platzierung von
-Visio an. Andere Routing-Voreinstellungen und LineAdjustTo bleiben offen.
+Rechtwinklige Verbinder einer Schablone liegen dann dort, wo Visio 16 sie hinlegt. Eine Klebeverbindung an
+einem ganzen Shape gleitet an den zugewandten Seiten entlang, auch bei einem gedrehten Shape. Eine zweite
+Linie zu denselben Verbindungspunkten geht über eine andere Seite. Knicke, die aufeinander lägen, bekommen
+eigene Bahnen, und eine Linie mit freien Enden umgeht die platzierbaren Shapes auf ihrem Weg. Schon
+vorhandene Linien bleiben liegen, während Visio einige davon verschiebt; die übrigen offenen Teile stehen in der
+[Checkliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
-`edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen von drei parallelen
-Linien, vergleicht Ziehvorschauen mit den Verschiebeergebnissen und deckt Winkel, senkrechte Linien und alle vier
-Richtlinien ab. `viewer-page-setup.test.ts` prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing
-speichert die Einstellungen und öffnet sie erneut.
+`connector-lanes.test.ts` spielt 541 von 549 in Visio 16 aufgezeichneten Zeichnungen nach.
+`edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen
+paralleler Linien und vergleicht Ziehvorschauen mit den Verschiebeergebnissen. `viewer-page-setup.test.ts`
+prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing speichert die Einstellungen und
+öffnet sie erneut.
 
 ## Klebeverbindungen durch Gruppen und Schablonenmitglieder, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
@@ -652,10 +653,7 @@ speichert die Einstellungen und öffnet sie erneut.
   gelöscht, alles in einem Rückgängig-Schritt. Die Shape-ID der Position ändert sich. Ein Kollege ist
   immer ein Position Belt (der Kollege eines Assistenten ein Assistant Belt), und ein Assistent befördert
   seinen Vorgesetzten nie.
-- **Nicht geprüft.** Ob Visio einen Manager Belt auch wieder in einen Position Belt zurückverwandelt,
-  wenn sein letzter Untergebener geht: Sein Organigramm-Add-in (ORGCHART.DLL) läuft unter COM nicht, die
-  Regel lässt sich also nicht aus einer Dateiprüfung beobachten. Hier wird nichts zurückgesetzt.
-  Stattdessen über COM gelesen: Ein aus ORGCH_M.VSTX abgelegter Executive Belt, über
+- **Über COM gelesen.** Ein aus ORGCH_M.VSTX abgelegter Executive Belt, über
   `Shape.CellsSRC(7, row, 0)` an einen Position Belt geklebt, behält beide Namen und zeichnet die
   Klebung als FromCell BeginX ToCell `Connections.Bottom.X` und FromCell EndX ToCell
   `Connections.Top.X` auf (ShapeRouteStyle 3).
@@ -665,8 +663,11 @@ speichert die Einstellungen und öffnet sie erneut.
   Belt-Master benennen ihre Verbindungszeilen (Top, Left, Right, Bottom, Float) und geben ihnen kein IX;
   die Engine nummeriert solche Zeilen jetzt nach Position (`edit-stencil-connector.ts`), was die
   Klebung an diese Zeilen braucht. Eine verschobene Position behält ihre Linie an denselben Punkten (das
-  vorhandene Folgen und Neurouten, durch einen Test abgedeckt). Die Linie eines Assistenten klebt
-  weiterhin am ganzen Shape, da sie an der Seite des Assistenten eintritt.
+  vorhandene Folgen und Neurouten, durch einen Test abgedeckt).
+- **In Visio gesehen (2026-12-29).** In einem Diagramm, das der Organigramm-Assistent von Visio gebaut hat und
+  dessen Add-in lief, bleibt ein Manager Belt ohne Untergebene einer, und ein Position Belt, der durch eine
+  geklebte Linie einen Untergebenen bekommt, bleibt einer, wie hier. Die Linie eines Assistenten endet an
+  seinem Punkt Left, oder an Right, wenn er links von seinem Vorgesetzten steht.
 - **Größenänderung.** Die Größe einer Belt-Master-Instanz lässt sich ändern. Die Neuberechnung der
   Instanz behält den gespeicherten Wert einer Zelle, die den eigenen Text des Shapes misst
   (`TEXTHEIGHT(TheText,TxtWidth)`), und der Textgrößendurchlauf nach der Bearbeitung misst ihn wie bei

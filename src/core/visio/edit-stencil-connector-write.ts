@@ -2,6 +2,7 @@ import type { VisioConnectorRoute } from './edit-connector-commands';
 import { matchesConnectorTransform, type ConnectorTransformCell } from './connector-transform';
 import type { VisioRoutePoint } from './connector-route';
 import {
+	connectorCurveLine,
 	connectorCurveMiddle,
 	connectorPolylineMiddle,
 	cornerCurveKnots,
@@ -9,11 +10,15 @@ import {
 import {
 	effectiveCells,
 	effectiveNumber,
+	flatConnectorSize,
+	hasFurtherPaths,
 	hasTextPositionControl,
+	isFirstPath,
 	proveStencilConnector,
 } from './edit-stencil-connector';
+import { followStencilPaths } from './edit-stencil-paths';
 import { fail } from './package-common';
-import { movedStencilLabel } from './edit-stencil-path';
+import { stencilLabelPlace, stencilLabelPoint } from './edit-stencil-path';
 import { attribute, children } from './sheet';
 
 /** Visio gives a connector that runs level or plumb a quarter-inch box across its run. */
@@ -73,18 +78,20 @@ function put(
 }
 
 function section(shape: Element, name: string, index?: string): Element {
-	let node = children(shape, 'Section').find((item) => attribute(item, 'N') === name);
+	let node = children(shape, 'Section').find(
+		(item) => attribute(item, 'N') === name && (name !== 'Geometry' || isFirstPath(item)),
+	);
 	if (!node) {
 		node = create(shape, 'Section');
 		node.setAttribute('N', name);
 		if (index !== undefined) node.setAttribute('IX', index);
-		// Visio's order on the instance: Control before Geometry, both before Text.
+		// Visio's order on the instance: Control, the route, further paths, Text.
 		const before = Array.from(shape.childNodes).find((child) => {
 			if (child.nodeType !== 1) return false;
 			const element = child as Element;
 			if (element.localName === 'Cell') return false;
 			if (element.localName !== 'Section') return true;
-			return name === 'Control' && attribute(element, 'N') === 'Geometry';
+			return attribute(element, 'N') === 'Geometry';
 		});
 		shape.insertBefore(node, before ?? null);
 	}
@@ -99,8 +106,9 @@ const drop = (shape: Element, node: Element) => {
  * it, recorded with `scripts/office/visio/record-visio-instance-connector.ps1`:
  *
  * - the ends keep their glue formulas and take the new values;
- * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` across
- *   a run whose ends are level or plumb, with the path drawn through the middle of that box;
+ * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` (see
+ *   `flatConnectorSize`) across a run whose ends are about level or plumb, negative for an end
+ *   below or to the left, with the path drawn through the middle of that box;
  * - the pin, the local pin and the text pin are refreshed caches of the master's formulas (`Inh`);
  * - Geometry rows override only the master's row cells that differ, rows past the master's are
  *   added and unused master rows are marked deleted;
@@ -110,6 +118,7 @@ export function writeStencilConnector(
 	shape: Element,
 	route: VisioConnectorRoute,
 	vertices: readonly VisioRoutePoint[],
+	check: () => void = () => {},
 ): void {
 	const template = proveStencilConnector(shape);
 	const effective = effectiveCells(shape);
@@ -130,18 +139,22 @@ export function writeStencilConnector(
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'The ends of a connector cannot be in the same place.');
 	const dx = end.x - begin.x,
 		dy = end.y - begin.y;
+	// A connector that has such a box says how large it is in this drawing.
+	const localCells = cellsOf(shape);
+	const known = [localCells.get('Height'), localCells.get('Width')].find(flatConnectorSize);
+	const flat = flatConnectorSize(known) ?? FLAT,
+		flatFormula = ((known && attribute(known, 'F')) ?? 'GUARD(0.25DL)').replace('-', '');
+	const flatCell = (across: number): [number, string] =>
+		across < -EPSILON ? [-flat, flatFormula.replace('(', '(-')] : [flat, flatFormula];
 	// Recorded: an extent under a quarter inch takes the quarter-inch box, not only a zero one.
-	const flatX = Math.abs(dx) < FLAT - EPSILON,
-		flatY = Math.abs(dy) < FLAT - EPSILON;
-	const width = flatX ? FLAT : dx,
-		height = flatY ? FLAT : dy;
-	const label =
-		route === 'curved' || hasTextPositionControl(template)
-			? undefined
-			: movedStencilLabel(shape, vertices);
+	const flatX = Math.abs(dx) < flat - EPSILON,
+		flatY = Math.abs(dy) < flat - EPSILON;
+	const width = flatX ? flatCell(dx)[0] : dx,
+		height = flatY ? flatCell(dy)[0] : dy;
+	const controlled = hasTextPositionControl(template);
+	const place = controlled ? undefined : stencilLabelPlace(shape);
 	// Keep equivalent local formulas when refreshing their values. A flat route must still
 	// switch the affected extent to Visio's minimum box and back on the next bend.
-	const localCells = cellsOf(shape);
 	const formula = (name: ConnectorTransformCell, fallback = 'Inh') => {
 		const source = attribute(localCells.get(name), 'F');
 		return source && matchesConnectorTransform(name, source) ? source : fallback;
@@ -153,14 +166,14 @@ export function writeStencilConnector(
 		undefined,
 		'Width',
 		width,
-		flatX ? 'GUARD(0.25DL)' : formula('Width', 'GUARD(EndX-BeginX)'),
+		flatX ? flatCell(dx)[1] : formula('Width', 'GUARD(EndX-BeginX)'),
 	);
 	put(
 		shape,
 		undefined,
 		'Height',
 		height,
-		flatY ? 'GUARD(0.25DL)' : formula('Height', 'GUARD(EndY-BeginY)'),
+		flatY ? flatCell(dy)[1] : formula('Height', 'GUARD(EndY-BeginY)'),
 	);
 	put(shape, template, 'LocPinX', width / 2, formula('LocPinX'));
 	put(shape, template, 'LocPinY', height / 2, formula('LocPinY'));
@@ -211,18 +224,20 @@ export function writeStencilConnector(
 			]
 		: polylineRows(local);
 	writeStencilRows(shape, template, rows);
-	const middle = label
-		? at(label)
-		: curved
-			? connectorCurveMiddle(local)
-			: connectorPolylineMiddle(local);
-	if (!hasTextPositionControl(template)) {
-		// A master formula can evaluate differently at the new size even if its stored value
-		// happens to match the label's coordinate. Keep an explicitly positioned label local.
-		placeStencilLabel(shape, label ? undefined : template, middle);
-		return;
-	}
-	writeTextPosition(shape, template, middle);
+	const line = place && (curved ? connectorCurveLine(local) : local);
+	const middle =
+		place && line
+			? stencilLabelPoint(line, place)
+			: curved
+				? connectorCurveMiddle(local)
+				: connectorPolylineMiddle(local);
+	const guarded = effectiveCells(template).get('TxtPinX')?.getAttribute('F')?.startsWith('GUARD(');
+	if (controlled) writeTextPosition(shape, template, middle);
+	// A master formula can evaluate differently at the new size even if its stored value
+	// happens to match the label's coordinate. Keep an explicitly positioned label local.
+	else if (!guarded) placeStencilLabel(shape, place ? undefined : template, middle);
+	if (guarded || hasFurtherPaths(template))
+		followStencilPaths(shape, template, route === 'curved', check);
 }
 
 /** One geometry row: its type and its cells (a value, or formula text, and a formula). */
@@ -256,9 +271,7 @@ export function writeStencilRows(
 	template: Element,
 	rows: readonly StencilPathRow[],
 ): void {
-	const masterGeometry = children(template, 'Section').find(
-		(item) => attribute(item, 'N') === 'Geometry',
-	)!;
+	const masterGeometry = children(template, 'Section').find(isFirstPath)!;
 	const masterRows = children(masterGeometry, 'Row');
 	const geometry = section(shape, 'Geometry', '0');
 	for (const row of children(geometry, 'Row')) geometry.removeChild(row);

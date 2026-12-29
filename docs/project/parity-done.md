@@ -6542,6 +6542,58 @@ An item here works within the scope it describes. It is not a claim of Office pa
       formulas back and scales the picture with the frame in its own resize. A flipped picture with a
       local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
+- [x] **P1** Right-angle connectors of a Visio drawing take the places Visio gives them: lines between the
+      same shapes spread along the facing sides (turned shapes too, at any angle, and on the outline an oval
+      draws) or go over another side when their connection point is taken; bends get lanes by the routing
+      style of the page or connector (all 22), Separate and Overlap (`LineAdjustFrom`, `LineAdjustTo`), line
+      spacing, avenue and block size; a connector with free ends passes the shapes in its way, also when it
+      is dropped. Connectors that move with a shape are placed in page order. Before, two of these settings
+      were not read, ends on turned shapes and connection points stayed on each other, and a level connector
+      of a metric drawing (its box is 0.2 in or 5 mm, not 0.25 in) stopped its shapes from being moved.
+      A line between two whole shapes jogs from middle to middle in the page styles that spread no lines and
+      takes one straight line through the shared part of the sides in the others; in the styles 4, 6, 9, 11
+      and 13 (6 is the flowchart template's) it turns near its begin while the shapes above each other share
+      enough of their sides, and near its end otherwise; the space between lines is halved when a side is
+      full. The box across a level or plumb run keeps the sign Visio gives it (`GUARD(-0.25DL)`), so a line
+      that runs slightly down or to the left no longer stops its shapes either.
+      Evidence: 549 drawings recorded in Visio 16
+      (`scripts/office/visio/record-visio-connector-lanes.ps1`), 541 of them equal within 0.001 in
+      (`src/core/visio/connector-lanes.test.ts`); 34 connectors on 11 pages Visio drew, moved there and here:
+      32 end in the same place, one on an oval takes another of the free places and one differs by 0.001 in.
+      What stays open is in the checklist.
+
+- [x] **P1** Connectors of a routable custom master (ObjType 2) that draws more than its route, holds
+      constants in its path or guards its text pin can be moved, rerouted and switched to the curved route.
+      The route goes into the first path, the others follow by their formulas or stay with their
+      constants, and a label keeps its place along the line and its distance from it, on curves too.
+      Before, 12 of the 15 recorded masters blocked every move of their shapes, and one more the
+      curved route. Evidence: Visio 16 (`scripts/office/visio/record-visio-routable-masters.ps1`), 13 of 15
+      masters equal over six moves and one curve, cells within 0.00001 in and labels within 0.001 in
+      (`src/core/visio/edit-stencil-routable.test.ts`), with one curve
+      refused and, for the master glued to connection points, the route itself not compared. What stays open is
+      in the checklist.
+
+- [x] **P1** A list closes up around its items as Visio's does, also when `msvSDContainerResize` is 0 or 1; turned
+      items take the room of the box around them; a flipped list or one turned by half a turn is laid out by
+      the page's directions. A shape that is refused as an item becomes a member of the list's container when the
+      `msvSDContainer...Categories` cells let it (`DEPENDSON` kind 1 on the list, 4 on the shape). Category names
+      are compared with their case. A locked list keeps its order with or without `msvSDListNoReorder`.
+      Before, a list never shrank unless set to, one turned item stopped the layout, such a shape joined
+      neither way and names that differ in case were refused. Evidence: Visio 16
+      (`scripts/office/visio/record-visio-list-layout.ps1`): 38 layouts, each with three items placed and one
+      moved to the end, 11 category rules and 3 locks, all equal within 0.00001 in
+      (`src/core/visio/edit-list-layout.test.ts`). COM calls, not a drag, were recorded.
+
+- [x] **P2** The line of an org chart assistant is glued to the manager's Bottom point and to the side of the assistant
+      that faces the line: Left for one to the right of its manager, Right for one to the left. Adding, importing,
+      deleting and changing positions do so, and Layout glues it again when it moves an assistant to the other
+      side. Before, both ends were glued to the whole shapes. A Manager Belt that loses its last subordinate
+      stays one, and a Position Belt that gains some by glued lines stays one, here and in Visio. Evidence: charts
+      of 7 and 12 people built on 2026-12-29 by Visio 16's Organization Chart Wizard through its documented
+      command line (`/S-INIT`, `/S-ARGSTR`, `/S-RUN`), edited through COM while its add-in ran
+      (`User.HasSubordinates` followed) and laid out by it. The wizard built nothing in later runs, so there is
+      no recording script (`src/core/visio/ui/org-chart-belt.test.ts`).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

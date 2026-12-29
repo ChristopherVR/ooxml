@@ -2,7 +2,7 @@ import { executableCellFormula } from './cell-formula';
 import type { VisioGeometryEdit } from './edit-commands';
 import { glueParticipants } from './edit-connector';
 import { registerStencilShape } from './edit-stencil-connector';
-import { rerouteConnector } from './edit-connector-reroute';
+import { rerouteConnectors } from './edit-connector-reroute';
 import {
 	assertOverridable,
 	recalculateInstanceCaches,
@@ -145,19 +145,17 @@ export function followConnectors(
 	kept?: ReadonlySet<string>,
 ): string[] {
 	const root = roots.get(pageId)!;
-	const pages = new Set<string>();
 	try {
-		for (const connector of glueParticipants(root, shapeId, true, kept).connectors)
-			for (const page of rerouteConnector(roots, pageId, connector, check)) pages.add(page);
+		const { connectors } = glueParticipants(root, shapeId, true, kept);
+		return [...rerouteConnectors(roots, pageId, connectors, check)];
 	} catch (error) {
 		if (!(error instanceof VisioPackageError) || error.code !== 'UNSUPPORTED_GEOMETRY_EDIT')
 			throw error;
-		fail(
+		return fail(
 			'UNSUPPORTED_INSTANCE_EDIT',
 			`A connector glued to this stencil shape cannot follow it. ${error.message}`,
 		);
 	}
-	return [...pages];
 }
 
 const format = (value: number) => String(Object.is(value, -0) ? 0 : value);

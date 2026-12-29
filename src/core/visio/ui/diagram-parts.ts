@@ -223,7 +223,8 @@ export function visioWithContainerMembers(page: VisioPage, ids: readonly string[
 	for (let index = 0; index < result.length && result.length <= 1000; index++) {
 		const structure = topLevel(page, result[index]!)?.structure;
 		if (structure?.type !== 'container' && structure?.type !== 'list') continue;
-		for (const member of structure.memberIds)
+		const loose = structure.type === 'list' ? structure.looseMemberIds : undefined;
+		for (const member of loose ? [...structure.memberIds, ...loose] : structure.memberIds)
 			if (!seen.has(member) && topLevel(page, member)) {
 				seen.add(member);
 				result.push(member);

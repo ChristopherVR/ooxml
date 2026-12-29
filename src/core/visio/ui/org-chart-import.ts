@@ -10,7 +10,7 @@ import {
 	type VisioOrgMaster,
 } from './org-chart-edit';
 import { planOrgLayout } from './org-chart-layout';
-import { visioOrgDataEdits, visioOrgText } from './org-chart';
+import { visioOrgAssistantPoint, visioOrgDataEdits, visioOrgText } from './org-chart';
 
 /** One row of an org chart import: a person and who they report to. */
 export interface VisioOrgPerson {
@@ -201,7 +201,7 @@ export function visioOrgImportEdits(
 			ids.positions[node.parent!]!,
 			ids.positions[node.index]!,
 			{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-			!!node.person.assistant,
+			node.person.assistant ? visioOrgAssistantPoint(b.x, a.x) : undefined,
 		);
 	});
 	const grows = pageWidth > page.width || pageHeight > page.height;
