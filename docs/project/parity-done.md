@@ -5792,6 +5792,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       from the clipboard); the measured rules head `src/core/drawingml/picture-density.ts`, with
       `picture-density.test.ts`, `picture-edits.test.ts` and
       `e2e/pptx/picture-resolution.spec.ts` in all five bindings.
+- [x] **P3** A see-through table cell fill from a file (solid, pattern, gradient or picture) is
+      drawn over the table background in place of the style's band fill, in the editor, SVG and
+      PDF, and a saved pattern or copied picture keeps its transparency. Evidence: PowerPoint 16
+      slide export of `e2e/pptx/fixtures/see-through-table-fills.pptx` (saved by PowerPoint),
+      whose colours `e2e/pptx/table-see-through-fills.spec.ts` checks in all five bindings;
+      `svg-table-see-through.test.ts` and `table-cell-layers.test.ts`.
 
 ## Visio
 

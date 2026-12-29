@@ -2149,8 +2149,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       GIF and BMP files; every
       filled cell holds the picture's data, so all cells together take 24 MB of it and a larger file
       is refused with a notice. More Gradients is the Inspector's gradient fill. PowerPoint's
-      More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog. A see-through cell fill from a file is drawn
-      opaque, so it hides the table background picture that PowerPoint shows through it.
+      More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog. A see-through picture fill in
+      a cell is drawn opaque in Firefox, which has no CSS cross-fade, and so is a tiled one before
+      its pixel size is known.
 
 - [ ] **P2** Convert to SmartArt leaves out 51 of the 176 built-in layouts, because this engine
       draws them unlike PowerPoint (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures
