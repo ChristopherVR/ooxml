@@ -2381,8 +2381,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** 3-D shapes in Visio: what still differs from Visio 16 (`solids-native.md` has what is drawn and how it was
       measured). Solids that pass through each other or share a face: a turned group's members are ordered whole, not
-      face by face, and one of more than 400 members keeps its drawing order. Visio hides the side of a solid behind a flat
-      card it stands on, and turned one group with a hidden member about the center of the visible ones. A line without a
+      face by face, and one of more than 400 members keeps its drawing order; what lies in the face of another member is right
+      (`solids-in-groups-native.md`), but for one that can be seen through. Visio turned one group with a hidden
+      member about the center of the visible ones. A line without a
       fill that can be seen through is half as wide in Visio; the dashes of a beveled outline around a fill start elsewhere
       and take no light of their own; the edges of a wire frame without a contour size have the fill's color here; and an
       arrowhead seen from behind has a faint line over it in Visio. Highlights on narrow bevels can be a few pixels off. The walls

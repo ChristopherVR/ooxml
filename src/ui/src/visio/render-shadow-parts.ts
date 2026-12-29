@@ -170,7 +170,7 @@ export function silhouettes(
 			: color;
 	let result: SVGElement[] = [];
 	for (const source of sources) {
-		const d = source.getAttribute('d') ?? '';
+		const d = noted(source)?.rear?.() ?? source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
 		if (inGroup && overspent(context, 1 + d.length / 256)) break;
 		const repeat = lines?.has(source);

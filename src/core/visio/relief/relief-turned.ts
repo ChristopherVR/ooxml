@@ -48,6 +48,7 @@ export function paintTurned(
 	const scale = field.scale;
 	const lift = (t: number) => relief.rise(t) - height;
 	const radius = (request.contour?.width ?? 0) / 2;
+	const floor = (request.floor ?? -Infinity) - 1e-6 * height;
 	const [across, along] = [field.columns / scale, field.rows / scale];
 	const box = turnedBox(
 		{ x: field.x, y: field.y, width: across, height: along },
@@ -101,6 +102,7 @@ export function paintTurned(
 				const x = (u * ax + v * bx + w * cx) / sum;
 				const y = (u * ay + v * by + w * cy) / sum;
 				const z = (u * az + v * bz + w * cz) / sum;
+				if (z < floor) continue;
 				const t = (u * at0 + v * bt + w * ct) / sum;
 				if (paint(x, y, z, t, (u * as + v * bs + w * cs) / sum, at)) nearest[at] = near;
 			}

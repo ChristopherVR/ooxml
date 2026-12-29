@@ -13,6 +13,7 @@ type Draw = Pick<
 	| 'dashedLine'
 	| 'glowPlane'
 	| 'layPattern'
+	| 'sceneFloors'
 	| 'sceneOrder'
 	| 'singleEdges'
 	| 'solidBudget'
@@ -33,6 +34,19 @@ export const drawingOrder = (
 	scene: Scene | undefined,
 ): readonly VisioShape[] =>
 	(scene && draw?.sceneOrder(children, scene.projection, scene.unit)) || children;
+/** The scene for each of these members: what of them lies inside another one is not seen. */
+export function memberScenes(
+	order: readonly VisioShape[],
+	scene: Scene | undefined,
+): (member: VisioShape) => Scene | undefined {
+	const floors = scene && draw?.sceneFloors(order, scene.projection, scene.unit);
+	return (member) => {
+		const floor = floors?.get(member);
+		return scene && floor !== undefined
+			? { ...scene, floor: Math.max(floor, scene.floor ?? floor) }
+			: scene;
+	};
+}
 
 const isSolid = ({ style: { bevel } }: VisioShape): boolean => !!bevel;
 const needsSolids = (shape: VisioShape): boolean =>

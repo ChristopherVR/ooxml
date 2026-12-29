@@ -46,6 +46,8 @@ export interface ReliefRequest {
 	lamps?: Lamps | undefined;
 	/** Whether the shape has walls behind its bevel, so that its back is not seen here. */
 	deep?: boolean;
+	/** What is lower than this lies inside another solid. */
+	floor?: number | undefined;
 }
 export type Rgb = [number, number, number];
 /** Writes the color and the cover of a place, which is `t` inside the outer edge, to `out`. */
