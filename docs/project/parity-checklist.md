@@ -2418,9 +2418,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       card it stands on, and turned one group with a hidden member about the center of the visible ones. A line without a
       fill that can be seen through is half as wide in Visio; the dashes of a beveled outline around a fill start elsewhere
       and take no light of their own; the edges of a wire frame without a contour size have the fill's color here; and an
-      arrowhead seen from behind has a faint line over it in Visio. Highlights on narrow bevels can be a few pixels off. The
-      triangles that a text or a picture in a perspective is shown in make small letters slightly uneven in Chromium. A page works out 16 million points of bevels and draws 50,000 paths of
-      solids and converging text; past that a bevel, a depth or the convergence is left out, with a notice. The oblique
+      arrowhead seen from behind has a faint line over it in Visio. Highlights on narrow bevels can be a few pixels off. The walls
+      of the clear material 10 are up to 26 of 255 off, and clear shapes seen from behind were not measured. The
+      triangles that a text or a picture in a perspective is shown in make small letters slightly uneven in Chromium. A page works out 16 million points of bevels, coarser ones the more there are, for
+      8,000 bevels at most, and draws 50,000 paths of solids and converging text; past that a bevel, a depth or the convergence is left out, with a notice. The oblique
       gallery presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel is read and
       reported (Visio 16 shows no change on the front), and the shipped Visio themes carry no `a:bevelT`, so the themed
       bevel path has no real-file evidence. Firefox and Safari were not compared.

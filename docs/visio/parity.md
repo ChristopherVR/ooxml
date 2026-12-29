@@ -3078,7 +3078,8 @@ section and the ones above it differ, this one holds. The code is `src/core/visi
 drawing that has such a shape.
 
 - **Light.** Each of the fifteen lights is an even part and two to five lamps with a colour, a direction and a
-  highlight, fitted to balls and turned plates. The materials weigh those parts; 8 draws edges only. The colour of
+  highlight, fitted to balls and turned plates. The materials weigh those parts, on the walls of a
+  depth in another way than on its face, and the clear ones show the walls behind them; 8 draws edges only. The colour of
   every place is worked out from the slope of the bevel there and drawn as a picture over the flat shape, or as
   paths where a side is even. No SVG filter is left, so every browser draws the same.
 - **Shape.** The bevels are solids with the cross sections of Visio: corners are mitred, a turned bevel is seen from
@@ -3088,7 +3089,10 @@ drawing that has such a shape.
   pictures are shown in up to 300 triangles, each in its place within 1/500 inch; they stay one text for a search, a
   screen reader and the clipboard.
 - **PDF** export has the light, the depth and the converging text; the page stays vectors, with pictures for bevels.
-- Of the recorded shapes the mean difference is 1 of 255, and 6 in the worst. What still differs is in the
+- **Limits.** All bevels of a page share 16 million points: the more there are the coarser they get, down to 24 pixels to an
+  inch, and past 8,000 the rest are flat, with a notice.
+- Of the recorded shapes the mean difference is 1 of 255, and 6 in the worst; for the walls of the materials 4, 6 and
+  9 to 11 (`solid-sides-native.*`, recorded by `record-visio-solid-sides.ps1`) it is 4, and 9 in the worst. What still differs is in the
   [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## What custom patterns can hold, measured on Visio 16, 2026-12-29
@@ -3111,7 +3115,8 @@ for outlines whose saved coordinates cannot be read.
 ## Glows of lines and of shapes in 3-D, measured on Visio 16, 2026-12-29
 
 The glow of a line has the ends of the line, and of each dash (`glow-ends.ts`); that of a shape in 3-D is widened and
-blurred in the plane of the shape and projected with it (`turned-glow.ts`). The PDF writer blurs lines with their caps and
+blurred in the plane of the shape, or of its back if it has a bevel or a depth, and projected with it (`turned-glow.ts`).
+Soft edges are left out on a turned shape with a bevel or a depth, as in Visio (`solid-sides-native.md`). The PDF writer blurs lines with their caps and
 arrowheads, and gets their dashes cut (`pdf-copies.ts`). Measured on PNG exports, see `__fixtures__/line-glows-native.md`,
 recorded by `record-visio-line-glows.ps1`. The effects of a page cut a million characters of outlines at most; after
 that dashes glow with round ends and a perspective does not change the width of a glow.

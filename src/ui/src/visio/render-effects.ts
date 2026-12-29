@@ -212,7 +212,8 @@ export function renderShapeEffects(
 	budget: EffectBudget,
 	solid?: SolidRender,
 ): { glow?: Halo; geometryFilter?: SVGFilterElement } {
-	const { softEdges } = shape.style;
+	// Visio 16 leaves out the soft edges of a solid that is seen by a camera.
+	const softEdges = solid?.behind ? 0 : shape.style.softEdges;
 	const glow = glowsWhole(shape) ? undefined : shape.style.glow;
 	if (!paths.length || !(glow || softEdges)) return {};
 	const unit = scale(world);

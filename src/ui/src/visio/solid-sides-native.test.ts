@@ -50,4 +50,11 @@ describe('the sides and the effects of solids, against the picture Visio 16 expo
 			0.08,
 		);
 	});
+
+	it.each(Object.entries(native.soft))(
+		'softens an edge only where Visio does: %s',
+		(name, share) => {
+			expect(!!shapeOf(name).querySelector('[filter]')).toBe(share > 0.05);
+		},
+	);
 });

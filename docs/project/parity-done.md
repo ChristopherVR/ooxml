@@ -6530,14 +6530,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       local pin away from the middle also stays in place, for Crop to Square and Reset Crop.
 
 - [x] **P1** 3-D shapes in Visio have the light of Visio 16, not an approximation of it: the shine on bevels, balls and
-      faces, the colors of the fifteen lights on every side, the eleven materials with the wire frame, mitred corners, bevels
+      faces, the colors of the fifteen lights on every side, the eleven materials on faces and on the walls of a depth, the wire frame, the walls seen through the clear ones, mitred corners, bevels
       that narrow with a side, beveled lines, arrowheads and thick outlines, the outline of a turned shape in its place, contours
       around flat and deep shapes and along the edges, the closed back, and sides whose color runs with a perspective. Text and
       pictures converge with the perspective. PDF export has all of it. A depth without `BevelTopType` stays flat in Visio
       too, unless a light or a material is set; the checklist said otherwise. Evidence:
       `src/ui/src/visio/solids-native.test.ts` and `e2e/visio/solids-native.spec.ts` with `solids-native.vsdx`,
-      recorded from Visio 16 by `record-visio-solids.ps1` (80 shapes, 6 by 6 places each: 1 of 255 off on average, 6
-      in the worst shape); `src/core/visio/relief/solid-parts.test.ts`, `converge.test.ts`.
+      recorded from Visio 16 by `record-visio-solids.ps1` (80 shapes, 6 by 6 places each); the materials 4, 6 and 9 to 11 with
+      a colored depth in six turns and lights in `solid-sides-native.test.ts` with `solid-sides-native.vsdx`, recorded by
+      `record-visio-solid-sides.ps1` (30 plates: 4 of 255 off on average, 9 in the worst; before, single walls were up to 129 off);
+      `src/core/visio/relief/solid-parts.test.ts`, `converge.test.ts`.
 
 - [x] **P2** Custom patterns of Visio with pictures, round gradients and arrowheads, and on shapes in 3-D. The picture of a
       pattern is drawn where and as large as in Visio 16, in fills, tiled lines and line ends (before: left out);
@@ -6561,10 +6563,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P3** The glow and the soft edges of Visio lines keep dashes, caps and arrowheads, on the page and in a PDF (before:
       a glow was round at every dash and in a PDF ran on over the gaps, soft edges left arrowheads out there, and
-      arrowheads at a stray move-to row were missing), and the glow of a shape in 3-D lies in the plane of the shape.
+      arrowheads at a stray move-to row were missing), and the glow of a shape in 3-D lies in the plane of the shape, or of its back if
+      it has a bevel or a depth. Soft edges are left out on turned solids, as in Visio.
       Evidence: `line-glows-native.test.ts` in `ooxml-ui` (32 shapes; the opacity on a grid of 0.06 in, recorded in
       tenths, within 0.045 of Visio 16's PNG on average) with `line-glows-native.vsdx`, recorded by
-      `record-visio-line-glows.ps1`; `turned-glow.test.ts`, `pdf-blur-mask.test.ts` and `pdf-svg-effects.test.ts`.
+      `record-visio-line-glows.ps1`; `solid-sides-native.test.ts` (8 glows and 14 soft edges in 3-D);
+      `turned-glow.test.ts`, `pdf-blur-mask.test.ts` and `pdf-svg-effects.test.ts`.
 
 ## Review history
 
