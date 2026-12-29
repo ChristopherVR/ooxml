@@ -2,7 +2,7 @@
 // with the first of them. It imports nothing but its table, so it cuts no shared code into pieces.
 import { VISIO_FONT_MEASURES } from '../text/font-metrics/visio-font-measures.generated';
 import { VISIO_LINE_MEASURES } from '../text/font-metrics/visio-line-measures.generated';
-import type { VisioLetterLines, VisioParagraph, VisioTextRun } from './model';
+import type { VisioLetterLines, VisioTextRun } from './model';
 
 type Measures = readonly number[];
 const FACES = new Map<string, Measures>();
@@ -30,6 +30,10 @@ const MISSING_FONT = 'calibri';
 const JAPANESE = /^(ms (p|ui )?gothic|yu gothic)/;
 const EAST_ASIAN = /^(ms (p|ui )?gothic|yu gothic|malgun|n?simsun$|microsoft (yahei|jhenghei))/;
 
+/** What a run is measured by, and what it gets to know. */
+export type VisioMeasuredRun = Pick<VisioTextRun, 'text' | 'fontFamily' | 'bold' | 'italic'> &
+	Partial<VisioTextRun>;
+
 /**
  * Sets what is known of the fonts of a text's runs. Visio draws text in Calibri when its font is not
  * installed (`missing-font-position-native.md`), so a font that is not in the table gets the numbers of
@@ -41,9 +45,9 @@ const EAST_ASIAN = /^(ms (p|ui )?gothic|yu gothic|malgun|n?simsun$|microsoft (ya
  * `lined` tells which runs get to know where their lines, or their letters in vertical text, are.
  */
 export function setFontMeasures(
-	runs: readonly VisioTextRun[],
+	runs: readonly VisioMeasuredRun[],
 	eastAsian: (text: string) => boolean,
-	lined: (run: VisioTextRun) => boolean = () => false,
+	lined: (run: VisioMeasuredRun) => boolean = () => false,
 ): void {
 	for (const run of runs) {
 		const named = run.fontFamily.trim().toLowerCase();
@@ -82,18 +86,4 @@ export function setFontMeasures(
 			run.positionShift = run.position === 'superscript' ? rise : -drop;
 		}
 	}
-}
-
-/**
- * Sets what is known of the font Visio draws a bullet with. A built-in one has a font of its own, and
- * a character of the user's own that of the text.
- */
-export function setBulletMeasure(
-	bullet: NonNullable<VisioParagraph['bullet']>,
-	eastAsian: (text: string) => boolean,
-): void {
-	const { text, fontFamily } = bullet.glyph ?? bullet;
-	const named = FACES.get(fontFamily.trim().toLowerCase());
-	// An Asian character in a font that is not known of stays unknown, as in a run.
-	if (named || !eastAsian(text)) bullet.ascent = (named ?? FACES.get(MISSING_FONT)!)[0]!;
 }

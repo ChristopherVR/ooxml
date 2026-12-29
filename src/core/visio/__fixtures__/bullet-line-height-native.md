@@ -17,3 +17,10 @@ size of the bullet, not its font.
 `bullet-line-height-native.json` holds the lower edge of the letter H on each line, in font sizes from the top of the shape,
 measured in its PNG export at 300 dpi. 12 fonts were compared with all seven built-in bullets, all within 0.5% of this rule.
 Only output was measured; no Visio binary was inspected.
+
+`bullet-own-character-native.vsdx` (`scripts/office/visio/record-visio-bullet-lines.ps1`) has twelve bullets of the user's
+own, and its `.json` the height of their lines at 100% spacing, in font sizes, measured the same way. Such a bullet counts
+in the font that draws it, as a letter of the text does: a Chinese, Japanese or Korean character beside Arial is in MS
+Gothic, Malgun Gothic or the text's own Asian font, which makes the line up to 11% higher, and a bold text has a bold
+bullet. As in the text itself, a symbol that the font lacks still counts in that font here: beside Arial a line with a
+reference mark (U+203B) is 8% higher in Visio, and stars, ticks and arrows make up to 1.5%.

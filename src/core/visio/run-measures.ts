@@ -1,11 +1,21 @@
 import { isEastAsianChar } from '../text/east-asian';
 import { PAGE_NAME } from './background-fields';
 import { loadModule } from './load-module';
-import type { VisioLetterLines, VisioShape, VisioText, VisioTextRun } from './model';
+import type { VisioMeasuredRun } from './font-measures';
+import type {
+	VisioLetterLines,
+	VisioParagraph,
+	VisioShape,
+	VisioText,
+	VisioTextRun,
+} from './model';
 
 /** Whether a text has Chinese, Japanese or Korean characters. */
 export const eastAsian = (text: string): boolean =>
 	/[\u1100-\uffff]/.test(text) && [...text].some(isEastAsianChar);
+
+/** What of a bullet is looked at for its fonts, however long a file makes it. */
+export const measuredBullet = (text: string): string => text.slice(0, 64);
 
 export const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
@@ -23,7 +33,7 @@ const shareOf = (char: string) =>
 					: 'ascent';
 
 /** The `ascent` of each font that `text` of a run is drawn in, or that of the run without text. */
-export function fontShares(run: VisioTextRun, text = ''): Iterable<number | undefined> {
+export function fontShares(run: Partial<VisioTextRun>, text = ''): Iterable<number | undefined> {
 	if (run.hanAscent === undefined) return [run.ascent];
 	const keys = new Set<ReturnType<typeof shareOf>>();
 	for (const char of text) keys.add(shareOf(char));
@@ -66,7 +76,7 @@ export function laidOutPieces(run: VisioTextRun): VisioTextRun[] {
 }
 
 /** Whether a run has a line under, over or through its letters. */
-export const hasLetterLine = (run: VisioTextRun): boolean =>
+export const hasLetterLine = (run: Partial<VisioTextRun>): boolean =>
 	!!(
 		run.underline ||
 		run.doubleUnderline ||
@@ -119,6 +129,33 @@ const needsMeasures = ({ runs, vertical, paragraphs }: VisioText): boolean =>
 	);
 
 /**
+ * The bullets of a text, each with a run that is measured like it. A built-in one has a font of its
+ * own; a character of the user's own is drawn like the first character of its paragraph.
+ */
+function* bulletRuns({
+	runs,
+	paragraphs = [],
+}: VisioText): Iterable<[NonNullable<VisioParagraph['bullet']>, VisioMeasuredRun]> {
+	let index = 0,
+		end = runs[0]?.text.length ?? 0;
+	for (const { start, bullet } of paragraphs) {
+		while (index < runs.length - 1 && end <= start) end += runs[++index]!.text.length;
+		if (!bullet) continue;
+		const own = bullet.glyph ? undefined : runs[index];
+		const asian = own?.asianFontFamily;
+		yield [
+			bullet,
+			{
+				...(bullet.glyph ?? { text: measuredBullet(bullet.text), fontFamily: bullet.fontFamily }),
+				bold: !!own?.bold,
+				italic: !!own?.italic,
+				...(asian ? { asianFontFamily: asian } : {}),
+			},
+		];
+	}
+}
+
+/**
  * Gives the runs of such texts what Visio lays their lines out with (`VisioTextRun.ascent` and the
  * fields after it). The table loads with the first drawing that needs it; where it cannot, the lines
  * are as high as those in one font and the result is false.
@@ -150,8 +187,11 @@ export async function measureRunFonts(
 			(part) => renamed || eastAsian(part),
 			text.vertical ? () => true : hasLetterLine,
 		);
-		for (const { bullet } of text.paragraphs ?? [])
-			if (bullet) load.setBulletMeasure(bullet, eastAsian);
+		for (const [bullet, run] of bulletRuns(text)) {
+			load.setFontMeasures([run], eastAsian);
+			const [ascent] = fontShares(run, run.text);
+			if (ascent !== undefined) bullet.ascent = ascent;
+		}
 	}
 	return true;
 }

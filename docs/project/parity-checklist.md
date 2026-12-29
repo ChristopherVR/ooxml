@@ -2410,8 +2410,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       fonts of Windows and Office listed in `visio-font-measures.generated.ts`: with any other font Visio's
       line is up to 18% higher; so it is by up to 13% where a symbol (such as U+203B, U+2163, U+25C6 or
       U+25A0) comes from the Asian font because the font of the text lacks it, by up to 3% where it, an
-      emoji or a Thai letter comes from another font, and by 1 to 4% beside a bullet, whose font does
-      not count here unless it is larger than the text; Chinese, Japanese and Korean letters count with the font Visio picks, but
+      emoji or a Thai letter comes from another font, as a bullet of the user's own does too; Chinese, Japanese and Korean letters count with the font Visio picks, but
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
       SimHei, DengXian, MingLiU, Batang, none of which was at hand to record) counts as one that is not installed; superscript and subscript in
       a font that is installed but not listed have the size and offsets of Calibri; the lines under, over

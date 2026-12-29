@@ -32,7 +32,7 @@ import { characterExtras } from './text-character';
 import { textFieldDisplay } from './text-field-display';
 import type { VisioFieldContext } from './text-fields';
 import { PAGE_NAME } from './background-fields';
-import { eastAsian } from './run-measures';
+import { eastAsian, measuredBullet } from './run-measures';
 import { textRowParts, type MasterTextRows, type TextRowMarker } from './text-row-order';
 import { reportIncompleteRow, textParagraphs, type ParagraphMarker } from './paragraphs';
 import { VISIO_DEFAULT_TAB_SPACING } from './tab-stops';
@@ -357,6 +357,9 @@ export function shapeText(
 	let textOffset = 0,
 		terminalDirectText = false;
 	const used = new Set<Cells>();
+	const asianBullet = sectionRows(sheet, 'Paragraph').some((row) =>
+		eastAsian(measuredBullet(row.cells.get('BulletStr')?.value ?? '')),
+	);
 	const append = (text: string, direct = false, pageName = false) => {
 		terminalDirectText = direct;
 		if (text) {
@@ -370,7 +373,7 @@ export function shapeText(
 			consume(text.length);
 			// A page name can become another page's (`background-fields.ts`), with other letters.
 			const asian =
-				pageName || eastAsian(text)
+				pageName || asianBullet || eastAsian(text)
 					? literalFont(currentCells.get('AsianFont')?.value, resources)
 					: undefined;
 			runs.push({
