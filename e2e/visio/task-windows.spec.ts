@@ -37,7 +37,7 @@ test('Pan & Zoom outlines the visible area and pans the drawing window', async (
 	const start = await scroll();
 	await page.mouse.click(thumb.x + thumb.width - 4, thumb.y + thumb.height - 4);
 	await expect.poll(async () => (await scroll()).top).toBeGreaterThan(start.top);
-	await expect.poll(async () => (await frame.boundingBox())!.y).toBeGreaterThan(before.y);
+	await expect.poll(async () => (await frame.boundingBox())?.y ?? NaN).toBeGreaterThan(before.y);
 	await window.getByRole('button', { name: 'Close Pan & Zoom' }).click();
 	await expect(window).toBeHidden();
 });
@@ -65,7 +65,9 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await slider.press('ArrowRight');
 		await expect(status).toHaveText('201%');
 		await expect(slider).toHaveAttribute('aria-valuetext', '201%');
-		await expect.poll(async () => (await paper.boundingBox())!.width).toBeGreaterThan(before);
+		await expect
+			.poll(async () => (await paper.boundingBox())?.width ?? NaN)
+			.toBeGreaterThan(before);
 
 		await zoomPreset(viewer, 100);
 		await expect(slider).toHaveValue('100');

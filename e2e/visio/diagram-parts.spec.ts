@@ -132,7 +132,7 @@ test('More Shapes, containers and callouts edit the page as single undoable step
 	await page.mouse.up();
 	await expect(status).toHaveText('Shapes moved.');
 	await expect
-		.poll(async () => (await rectangle.boundingBox())!.x - memberBefore.x)
+		.poll(async () => ((await rectangle.boundingBox())?.x ?? NaN) - memberBefore.x)
 		.toBeGreaterThan(30);
 
 	// A callout attaches to one shape with a leader that is glued to it.
@@ -202,7 +202,7 @@ test('a shape dropped into a container joins it and then moves with it', async (
 	await page.mouse.up();
 	await expect(status).toHaveText('Shapes moved.');
 	await expect
-		.poll(async () => (await member.boundingBox())!.x - memberBefore.x)
+		.poll(async () => ((await member.boundingBox())?.x ?? NaN) - memberBefore.x)
 		.toBeGreaterThan(30);
 	expect(errors).toEqual([]);
 });

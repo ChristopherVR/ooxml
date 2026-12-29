@@ -140,9 +140,12 @@ test('A stencil shape and a group take callouts in a chosen style and keep them 
 		expect(await members(id)).toEqual(['Underlined text', 'Step bar', 'Arrow icons']);
 	}
 	const bar = viewer.locator('svg.paper [data-shape-id="4"] [data-shape-id]').first();
-	const before = (await bar.boundingBox())!;
+	// The page may be drawn again between finding the bar and measuring it.
+	const left = async () => (await bar.boundingBox())?.x ?? NaN;
+	let before = NaN;
+	await expect.poll(async () => (before = await left())).toBeGreaterThan(0);
 	await viewer.locator('svg.paper [data-shape-id="4"]').first().click();
 	await page.keyboard.press('ArrowRight');
-	await expect.poll(async () => (await bar.boundingBox())!.x).toBeGreaterThan(before.x);
+	await expect.poll(left).toBeGreaterThan(before);
 	expect(errors).toEqual([]);
 });
