@@ -44,6 +44,7 @@ import {
 	tableBackdropCss,
 } from './table-style';
 import { insetPaddingForBorders } from './table-cell-border-inset';
+import { isTranslucentCellFill, layerCellFill } from './table-cell-layers';
 import { DEFAULT_LINE_HEIGHT } from './text-line-height';
 
 /** Where a cell sits in its table, which is what the band cascade keys on. */
@@ -99,7 +100,8 @@ export function tableCellCss(
 		position.columnCount,
 		context,
 	);
-	const css: TableCellCss = { ...base, ...band, ...cellStyleToCss(cell?.style) };
+	const own = cellStyleToCss(cell?.style);
+	const css: TableCellCss = { ...base, ...band, ...own };
 	// A cell's own `a:noFill` overrides the table style's fill: the cell shows what lies under
 	// the table rather than its band or emphasis colour.
 	if (cell?.style?.fillMode === 'none') {
@@ -113,6 +115,12 @@ export function tableCellCss(
 			const { rowIndex, cellIndex } = position;
 			Object.assign(css, tableBackdropCss(tableData, rowIndex, cellIndex, context));
 		}
+	}
+	// A see-through fill of its own replaces the band fill too, over the same background.
+	if (isTranslucentCellFill(cell?.style)) {
+		const { rowIndex, cellIndex } = position;
+		const under = tableData && tableBackdropCss(tableData, rowIndex, cellIndex, context);
+		layerCellFill(css, own, under);
 	}
 	// The floor: without it an unstyled cell inherits whatever `color` the host
 	// page cascades onto the viewer, which on the dark chrome is near-white and

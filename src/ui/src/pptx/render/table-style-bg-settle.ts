@@ -50,6 +50,15 @@ let resizeObserver: ResizeObserver | undefined;
 const observedElements = new WeakSet<Element>();
 let scheduled = false;
 
+/** `own` as the last of `layers`, keeping the boxes the upper ones already have. */
+function underUpperLayers(current: string, own: string, layers: number, fallback: string): string {
+	const list = current.split(', ');
+	const upper = Array.from({ length: layers - 1 }, (_, index) =>
+		list.length === layers ? list[index]! : fallback,
+	);
+	return [...upper, own].join(', ');
+}
+
 /** Re-place every marked cell under `root`; returns how many were placed. */
 export function settleTableBackgrounds(root: ParentNode = document): number {
 	const pending: Array<{ cell: HTMLElement; size: string; position: string }> = [];
@@ -82,7 +91,7 @@ export function settleTableBackgrounds(root: ParentNode = document): number {
 		}
 		// Layers above the table gradient (a translucent tint) are recorded by the marker.
 		const layers = Number.parseInt(cell.style.getPropertyValue(TABLE_BG_SPAN_VAR), 10) || 1;
-		const { size, position } = tableBackgroundSlice(
+		const slice = tableBackgroundSlice(
 			{
 				left: cell.offsetLeft,
 				top: cell.offsetTop,
@@ -90,9 +99,12 @@ export function settleTableBackgrounds(root: ParentNode = document): number {
 				height: cell.offsetHeight,
 			},
 			dims,
-			layers,
 		);
-		pending.push({ cell, size, position });
+		pending.push({
+			cell,
+			size: underUpperLayers(cell.style.backgroundSize, slice.size, layers, 'auto'),
+			position: underUpperLayers(cell.style.backgroundPosition, slice.position, layers, '0 0'),
+		});
 	}
 	// Phase 2: apply style writes together in one batch.
 	for (let i = 0; i < pending.length; i++) {

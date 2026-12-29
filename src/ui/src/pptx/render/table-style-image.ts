@@ -82,14 +82,31 @@ export function cellImageFillCss(style: PptxTableCellStyle): CellImageFillCss | 
 	if (!backgroundImage) {
 		return null;
 	}
-	if (style.backgroundImageFillTile) {
-		return tiledCellCss(style.backgroundImageFillTile, style, backgroundImage);
+	const css = style.backgroundImageFillTile
+		? tiledCellCss(style.backgroundImageFillTile, style, backgroundImage)
+		: {
+				backgroundImage,
+				// `a:stretch` over the whole cell, which is what the writers save and the SVG export draws.
+				backgroundSize: '100% 100%',
+				backgroundPosition: 'center',
+				backgroundRepeat: 'no-repeat',
+			};
+	const opacity = style.backgroundImageFillOpacity;
+	// A tile without its pixel size has no size of its own to keep through the fade.
+	if (opacity !== undefined && opacity < 1 && css.backgroundSize !== 'auto') {
+		css.backgroundImage = fadedImage(css.backgroundImage, opacity);
 	}
-	return {
-		backgroundImage,
-		// `a:stretch` over the whole cell, which is what the writers save and the SVG export draws.
-		backgroundSize: '100% 100%',
-		backgroundPosition: 'center',
-		backgroundRepeat: 'no-repeat',
-	};
+	return css;
+}
+
+const CLEAR_PIXEL =
+	'url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")';
+
+/** `image` at `opacity`. Firefox has no cross-fade, and draws it opaque. */
+function fadedImage(image: string, opacity: number): string {
+	const faded = `-webkit-cross-fade(${CLEAR_PIXEL}, ${image}, ${Math.round(opacity * 100)}%)`;
+	const probes = typeof globalThis.CSS?.supports === 'function';
+	return !image.startsWith('url(') || (probes && !CSS.supports('background-image', faded))
+		? image
+		: faded;
 }

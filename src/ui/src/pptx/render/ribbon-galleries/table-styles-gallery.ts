@@ -28,6 +28,10 @@ const TILE = { width: 60, height: 44 };
 /** The `a:tcPr` fill / border keys a style pick clears (text formatting stays). */
 const CLEARED_CELL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'backgroundColor',
+	'backgroundAlpha',
+	'patternFillForegroundAlpha',
+	'patternFillBackgroundAlpha',
+	'backgroundImageFillOpacity',
 	'backgroundColorXml',
 	'backgroundColorRef',
 	'fillMode',

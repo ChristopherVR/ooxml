@@ -19,6 +19,7 @@
  * Scheme-colour band resolution uses the optional {@link TableStyleContext}
  * passed to {@link getTableCellBandStyle}.
  */
+import { cellColorOpacity, cellColorWithAlpha } from 'ooxml-core/pptx';
 import { cssPaint } from 'ooxml-core/color';
 import { cssDrawingUrl } from 'ooxml-core/opc';
 import type {
@@ -284,13 +285,18 @@ export function cellPatternFillCss(style: PptxTableCellStyle): CellPatternFillCs
 	if (style.fillMode !== 'pattern' || !style.patternFillPreset) {
 		return null;
 	}
-	const fg = normalizeHexColor(style.patternFillForeground, '#000000');
-	const bg = normalizeHexColor(style.patternFillBackground, '#ffffff');
+	const color = (value: string | undefined, alpha: typeof style.backgroundAlpha, or: string) =>
+		cellColorOpacity(value, alpha) === undefined
+			? normalizeHexColor(value, or)
+			: cellColorWithAlpha(value!, alpha);
+	const fg = color(style.patternFillForeground, style.patternFillForegroundAlpha, '#000000');
+	const bg = color(style.patternFillBackground, style.patternFillBackgroundAlpha, '#ffffff');
 	const svgMarkup = getPatternSvg(style.patternFillPreset, fg, bg);
 	if (svgMarkup) {
 		return {
 			backgroundImage: cssDrawingUrl(svgMarkup),
-			backgroundColor: bg,
+			// A see-through background colour is in the tile already.
+			...(!bg.startsWith('rgba') && { backgroundColor: bg }),
 		};
 	}
 	// Unknown preset - fall back to solid background colour.
@@ -529,7 +535,7 @@ export function cellStyleToCss(style?: PptxTableCellStyle): TableCellCss {
 			}
 		}
 	} else if (style.backgroundColor) {
-		css.backgroundColor = style.backgroundColor;
+		css.backgroundColor = cellColorWithAlpha(style.backgroundColor, style.backgroundAlpha);
 	}
 
 	const align = cssTextAlign(style.align);

@@ -49,6 +49,10 @@ const MAX_PICTURE_DATA = 24 * 1024 * 1024;
 /** The fill keys a Shading pick replaces, so a gradient, pattern or picture does not win. */
 const FILL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'backgroundColor',
+	'backgroundAlpha',
+	'patternFillForegroundAlpha',
+	'patternFillBackgroundAlpha',
+	'backgroundImageFillOpacity',
 	'backgroundColorXml',
 	'backgroundColorRef',
 	'fillMode',
