@@ -20,6 +20,14 @@ Visio 16 finds the master of all but five:
   function such as `MAX`, the line is solid. `TheDoc!User.Pick` is `"blue"` there, `TheDoc!User.Use` is `USE("blue")`.
 - Where the local name of one master is the universal name of another, the local name counts.
 
+The last 23 formulas in `custom-pattern-formulas-native.json` were recorded with red and blue
+line masters on new shapes in Visio 16. Each expected colour is the most frequent nonwhite colour
+on the line in the 96 dpi PNG export. `ISERR` detects division by zero and an invalid character,
+while `ISERRNA` detects `NA()`. These tests also work when the error occurs in an `IF` condition.
+The `SUBSTITUTE` formulas remove the expected suffix to reveal the name of a master. A Boolean
+joined to a name contributes `TRUE` or `FALSE` even inside `IFERROR`. Adding zero makes the
+same value contribute `1` or `0`.
+
 The renderer read `USE("name")` only and drew a solid line or a flat fill for the others.
 
 ![Visio 16, the renderer before the fix and after it](custom-pattern-names-native.png)

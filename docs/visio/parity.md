@@ -3230,6 +3230,11 @@ by that zero selects the fallback. A missing master does not trigger the fallbac
 `__fixtures__/pattern-fallbacks-native.*` records these cases on a line with two bends and
 on two joined arcs in Visio 16.
 
+`ISERR` and `ISERRNA` distinguish a calculation error from `#N/A` even inside a condition.
+When joined to a pattern name, a Boolean result or a cell marked `BOOL` supplies `TRUE` or
+`FALSE`. Arithmetic uses 1 or 0. The colour checks in `custom-pattern-formulas-native.json`
+cover both uses.
+
 ## Rounded corners and outlines, measured on Visio 16, 2026-12-29
 
 Every corner of an outline is rounded, whatever its angle and also at curves (`rounded-corners.ts`); the rules for

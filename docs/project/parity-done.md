@@ -5829,7 +5829,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Custom lines follow the default pattern in `THEMEVAL`. A saved cell error or a failed
       condition or name in `IFERROR` can select a pattern from another page. Checked on a line with
       two bends and on two joined arcs against the Visio 16 PNG export (`pattern-fallbacks-native.md`,
-      `pattern-pages-native.test.ts`).
+      `pattern-pages-native.test.ts`). Nested error tests and Boolean results in names match the
+      line colours recorded in `custom-pattern-formulas-native.json`.
 
 - [x] **P2** The line, fill or text style of a Visio instance goes before the cells of its master, as in
       Visio 16, for all 244 cells a style can hold (`style-inheritance.ts`,

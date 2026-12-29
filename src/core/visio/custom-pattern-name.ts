@@ -13,10 +13,12 @@ import {
 	visioFormulaCachedValue,
 	VisioFormulaError,
 	type VisioFormulaAst,
+	type VisioFormulaReference,
 } from './formula';
 import { supported } from './formula-analyze';
 import {
 	evaluateFormulaText,
+	isBooleanFormula,
 	isFormulaTextValue,
 	numericTextOption,
 } from './formula-text-functions';
@@ -30,6 +32,24 @@ const MAX_STEPS = 32;
 /** The longest name, and the text of cells it may be made of, in characters. */
 const MAX_NAME = 1024;
 const MAX_TEXT = 4096;
+
+// TRUE and FALSE are literals parsed as references. Keep them that way so a joined
+// name sees the word, while arithmetic can read its numeric value.
+const logical = (value: boolean): VisioFormulaAst => ({
+	kind: 'reference',
+	reference: { cell: value ? 'TRUE' : 'FALSE' },
+});
+
+function booleanLiteral(reference: VisioFormulaReference): boolean | undefined {
+	if (
+		reference.shapeId !== undefined ||
+		reference.sheet !== undefined ||
+		reference.page !== undefined
+	)
+		return undefined;
+	const name = reference.cell.toUpperCase();
+	return name === 'TRUE' || name === 'FALSE' ? name === 'TRUE' : undefined;
+}
 
 function savedError(error: string | undefined): string | undefined {
 	if (error === undefined) return undefined;
@@ -87,27 +107,10 @@ function nameOnPage(
 			if (branch !== node) return filled(branch, from);
 			if (!supported.has(node.name) && node.name !== 'RGB')
 				return formulaFailure('unsupported', 'Unsupported call in a pattern name');
-			// Only a direct test reads E. In arithmetic Visio reads V, even on a failed cell.
-			const [first] = node.args;
-			if (
-				first?.kind === 'reference' &&
-				node.args.length === 1 &&
-				['ISERR', 'ISERRNA', 'ISERRVALUE'].includes(node.name)
-			) {
-				const code = savedError(find(first.reference, from)?.cell.error);
-				if (code)
-					return {
-						kind: 'number',
-						...evaluateVisioFormula(node, () => formulaFailure(code, 'Saved cell error')),
-					};
-				filled(first, from);
-				return { kind: 'number', value: 0, unit: 'scalar' };
-			}
 			return { ...node, args: node.args.map((argument) => filled(argument, from)) };
 		}
 		if (node.kind !== 'reference') return node;
-		if (/^(true|false)$/i.test(node.reference.cell) && node.reference.shapeId === undefined)
-			return { kind: 'number', value: /^t/i.test(node.reference.cell) ? 1 : 0, unit: 'scalar' };
+		if (booleanLiteral(node.reference) !== undefined) return node;
 		const cell = find(node.reference, from)?.cell;
 		if (cell?.value === undefined)
 			return formulaFailure('reference', 'The cell has no saved value');
@@ -120,6 +123,8 @@ function nameOnPage(
 		}
 		try {
 			const value = visioFormulaCachedValue(cell.value, cell.unit);
+			if (cell.unit === 'BOOL' && (value.value === 0 || value.value === 1))
+				return logical(value.value === 1);
 			// Visio saves a length in inches without its unit.
 			if (!cell.unit) value.unit = cellUnit(node.reference.cell, false);
 			return { kind: 'number', ...value };
@@ -135,7 +140,11 @@ function nameOnPage(
 			if (value === undefined) return formulaFailure('unsupported', 'Unknown number in text');
 			return { value, unit: 'scalar' as const };
 		}
-		return evaluateVisioFormula(node, () => formulaFailure('reference', 'Not a saved value'));
+		return evaluateVisioFormula(node, (reference) => {
+			const value = booleanLiteral(reference);
+			if (value === undefined) return formulaFailure('reference', 'Not a saved value');
+			return { value: Number(value), unit: 'scalar' };
+		});
 	};
 	const textOf = (node: VisioFormulaAst): string =>
 		evaluateFormulaText(node, {
@@ -155,9 +164,9 @@ function nameOnPage(
 			return { ...node, args: [{ kind: 'string', value: textOf(filled(name, from)) }] };
 		}
 		const value = filled(node, from);
-		return isFormulaTextValue(value)
-			? { kind: 'string', value: textOf(value) }
-			: { kind: 'number', ...number(value) };
+		if (isFormulaTextValue(value)) return { kind: 'string', value: textOf(value) };
+		const result = number(value);
+		return isBooleanFormula(value) ? logical(!!result.value) : { kind: 'number', ...result };
 	};
 	// A wrapper can pass on a pattern or the text that USE reads.
 	const selected = (node: VisioFormulaAst, from: Found, pattern = false): VisioFormulaAst => {
@@ -181,19 +190,30 @@ function nameOnPage(
 			Number(from.cell.value) === 254
 		)
 			return selected(fallback, from, true);
-		const test = name === 'ISERROR' && args.length === 1;
-		if (!test && (name !== 'IFERROR' || args.length !== 2)) return node;
+		const test = ['ISERROR', 'ISERR', 'ISERRNA', 'ISERRVALUE'].includes(name);
+		if (!test && name !== 'IFERROR') return node;
+		if (args.length !== (test ? 1 : 2)) return formulaFailure('arity', 'Invalid guard arguments');
+		if (name === 'ISERRVALUE' && first.kind !== 'reference')
+			return formulaFailure('unsupported', 'ISERRVALUE requires a direct cell reference');
 		let result: VisioFormulaAst | undefined;
+		let code: string | undefined;
 		try {
 			const primary = selected(first, from, !test && pattern);
 			if (primary.kind !== 'reference') result = checked(primary, from);
-			else if (!savedError(find(primary.reference, from)?.cell.error))
-				result = test ? filled(primary, from) : primary;
+			else {
+				// A direct test reads E. In arithmetic Visio reads V, even on a failed cell.
+				if (booleanLiteral(primary.reference) === undefined)
+					code = savedError(find(primary.reference, from)?.cell.error);
+				if (!code) result = test ? filled(primary, from) : primary;
+			}
 		} catch (error) {
 			if (!(error instanceof VisioFormulaError && (error.code === 'value' || error.code === 'na')))
 				throw error;
+			code = error.code;
 		}
-		if (test) return { kind: 'number', value: result ? 0 : 1, unit: 'scalar' };
+		if (name === 'ISERRVALUE') return logical(code === 'saved-value-error');
+		if (name === 'ISERRNA') return logical(code === 'na');
+		if (test) return logical(code !== undefined && (name === 'ISERROR' || code !== 'na'));
 		return result ?? selected(fallback!, from, pattern);
 	};
 	const follow = (from: Found | undefined, steps: number): string | undefined => {
