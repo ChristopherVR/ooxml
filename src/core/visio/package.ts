@@ -12,6 +12,7 @@ import {
 	type VisioPackageRelationship,
 } from './package-common';
 import { inspectZipHeaders } from '../opc/zip-headers';
+import { mayHoldCellText, moveCellText } from './cell-text';
 import { inspectXml } from './xml-validation';
 import { operationMemory, type VisioMemoryBudget } from './memory-budget';
 export {
@@ -318,6 +319,7 @@ export class VisioPackage {
 			// comments, so preserve them in the full tree when the source has any.
 			const parse = xml.includes('<!--') ? parseXml : this.parsePartXml;
 			const root = parse(xml, { label: 'VSDX' }).documentElement;
+			if (parse === parseXml && mayHoldCellText(xml)) moveCellText(root);
 			this.check();
 			return root;
 		} catch (error) {
