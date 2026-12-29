@@ -1,6 +1,7 @@
 import {
 	visioGlowKey,
 	visioReflectionKey,
+	visioRotationKey,
 	visioShapeEffectValues,
 	visioShapeFormattingState,
 } from 'ooxml-core/visio/ui';
@@ -89,18 +90,9 @@ export function renderShapeStyleControls(
 	check(bevelItemId('none'), bevel === '0');
 	for (const preset of VISIO_BEVEL_PRESETS)
 		check(bevelItemId(preset.id), bevel === String(preset.type));
-	const turn = (shape: VisioShape) => {
-		const r = shape.style.rotation3d;
-		return r
-			? [r.x, r.y, r.z, r.perspective].map((v) => Math.round((v * 180) / Math.PI)).join()
-			: '0,0,0,0';
-	};
-	const rotation = common(shapes.map(turn));
+	const rotation = common(shapes.map(visioRotationKey));
 	for (const preset of VISIO_ROTATION_PRESETS)
-		check(
-			rotationItemId(preset.id),
-			rotation === [preset.x, preset.y, preset.z, preset.perspective].join(),
-		);
+		check(rotationItemId(preset.id), rotation === preset.id);
 	check('glow-none', glow === 'none');
 	for (const size of VISIO_GLOW_SIZES)
 		for (let accent = 1; accent <= 6; accent++)

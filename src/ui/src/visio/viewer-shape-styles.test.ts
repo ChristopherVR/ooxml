@@ -97,6 +97,31 @@ it('draws a Bevel and a 3-D Rotation preset and checks it, flat text staying put
 	ui.controller.destroy();
 });
 
+it('recognizes equivalent turns and fractional angles in the 3-D gallery', async () => {
+	const ui = await setup();
+	try {
+		const radians = (degrees: number) => (degrees * Math.PI) / 180;
+		ui.shape().style.rotation3d = {
+			x: radians(315),
+			y: radians(-325),
+			z: 0,
+			perspective: 0,
+			keepTextFlat: false,
+		};
+		ui.selection();
+		const checked = (id: string) => ui.button('rotation-3d-' + id).getAttribute('checked');
+		expect.soft(checked('isometric-right-up')).toBe('true');
+		expect(ui.shape().style.rotation3d?.x).toBeCloseTo(radians(315));
+		ui.press('rotation-3d-isometric-top-up');
+		await ui.done();
+		expect(checked('isometric-top-up')).toBe('true');
+		expect(checked('isometric-right-up')).toBe('false');
+	} finally {
+		ui.dispose();
+		ui.controller.destroy();
+	}
+});
+
 it('disables styles for drawn shapes on a layer', async () => {
 	const ui = await setup();
 	ui.selection();

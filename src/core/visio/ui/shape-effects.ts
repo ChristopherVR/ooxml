@@ -1,4 +1,5 @@
 import type { VisioShape } from '../model';
+import { VISIO_ROTATION_PRESETS } from '../rotation-presets';
 import {
 	VISIO_REFLECTION_PRESETS,
 	type VisioGlowEffect,
@@ -52,6 +53,26 @@ export function visioReflectionKey(shape: VisioShape): string {
 				near(preset.transparency, reflection.transparency) &&
 				near(preset.distance, reflection.distance) &&
 				near(preset.blur, reflection.blur),
+		)?.id ?? 'custom'
+	);
+}
+
+/** Gallery angles use hundredths of a degree. Only the three axes wrap, never the field of view. */
+export function visioRotationKey(shape: VisioShape): string {
+	const turn = shape.style.rotation3d;
+	if (!turn) return 'off';
+	const axis = (radians: number) => {
+		const degrees = ((radians * 180) / Math.PI) % 360;
+		return round(Math.abs(degrees) > 180 ? degrees - Math.sign(degrees) * 360 : degrees);
+	};
+	const x = axis(turn.x),
+		y = axis(turn.y),
+		z = axis(turn.z);
+	const perspective = round((turn.perspective * 180) / Math.PI);
+	return (
+		VISIO_ROTATION_PRESETS.find(
+			(preset) =>
+				preset.x === x && preset.y === y && preset.z === z && preset.perspective === perspective,
 		)?.id ?? 'custom'
 	);
 }
