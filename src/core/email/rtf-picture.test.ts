@@ -59,6 +59,14 @@ describe('pictures in an RTF body', () => {
 		expect(page.images[0]).toMatchObject({ width: 72, height: 36 });
 	});
 
+	it('describes a bitmap whose pixels are missing in the PDF', async () => {
+		const header = '28000000e8030000e803000001001800' + '0'.repeat(48);
+		const { html } = read(`{\\pict\\dibitmap0 ${header}00000000}\\par`);
+		const { page, result } = await printHtml(html!);
+		expect(page.images).toHaveLength(0);
+		expect(result.report.omitted.map(({ kind }) => kind)).toEqual(['picture']);
+	});
+
 	it('puts a note where a damaged picture is', () => {
 		for (const picture of [
 			'\\dibitmap0 0102',

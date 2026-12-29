@@ -11,6 +11,7 @@ import type { RtfBookmarks } from './rtf-bookmarks';
 import type { RtfFormatChange, RtfFormatChanges } from './rtf-format-changes';
 import type { RtfRevisionState } from './rtf-revisions';
 import { RtfRow } from './rtf-row';
+import { isReadableBmp } from './rtf-bitmap-check';
 import { rtfPictureData } from './rtf-picture-data';
 import { control, type RtfControl, type RtfGroup } from './rtf-syntax';
 import { shapeRtfTable, type RtfRowShape } from './rtf-table-shape';
@@ -159,7 +160,7 @@ export function rtfPicture(
 ): TextRun | undefined {
 	const type = group.items.find((item) => item.kind === 'control' && PICTURE_TYPES.has(item.word));
 	if (type?.kind !== 'control') return;
-	const data = rtfPictureData(group, limit);
+	const data = rtfPictureData(group, limit, isReadableBmp);
 	if (!data) return;
 	const size = (key: string) => {
 		const goal = control(group, `pic${key}goal`);
