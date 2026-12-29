@@ -32,6 +32,7 @@ import {
 	type RawShape,
 	type Report,
 	type Sheet,
+	sectionRows,
 } from './sheet';
 
 const combinedStyleCache = new WeakMap<ShapeContext, Map<string, Sheet>>();
@@ -142,7 +143,9 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		...mergeSheets(masterSheet(base, local.attributes, context.styles), local),
 		attributes: new Map([...base.attributes, ...local.attributes]),
 		...((local.text ?? base.text) ? { text: local.text ?? base.text } : {}),
-		...(local.text && base.text ? { masterText: base.text } : {}),
+		...(base.text && (local.text || sectionRows(local, 'Field').length)
+			? { masterText: base.text }
+			: {}),
 		...(base.data || local.data ? { data: { ...base.data, ...local.data } } : {}),
 		children: inherited,
 		foreign: local.foreign || base.foreign,

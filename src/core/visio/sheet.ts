@@ -68,7 +68,10 @@ export interface RawShape extends Sheet {
 	id: string;
 	attributes: Map<string, string>;
 	text?: Element;
-	/** The text of the master, when `text` is one of the shape itself. */
+	/**
+	 * The text of the master, when the shape has its own text or its own fields for the text of the
+	 * master. Then it is `text` as well.
+	 */
 	masterText?: Element;
 	/** The Data1, Data2 and Data3 texts by their number. */
 	data?: Readonly<Record<string, string>>;
@@ -224,12 +227,14 @@ export function readShapes(node: Element | undefined): RawShape[] {
 	const container = child(node, 'Shapes');
 	return container ? readShapeElements(container.childNodes) : [];
 }
-export function mergeCells(base: Cells, local: Cells): Cells {
+export function mergeCells(base: Cells, local: Cells, field = false): Cells {
 	const result = new Map(base);
 	for (const [key, value] of local) {
 		if (value.formula === 'Inh' && value.value === undefined && value.error === undefined) continue;
 		const from = base.get(key);
-		const unit = value.unit ?? from?.unit;
+		// Visio writes the unit of a field's own value also when it is the master's: without, it has none.
+		const unitless = field && key === 'Value' && value.value !== undefined;
+		const unit = value.unit ?? (unitless ? undefined : from?.unit);
 		const formula = value.formula === 'Inh' ? (from?.inheritedFormula ?? from?.formula) : undefined;
 		result.set(key, {
 			...value,
@@ -271,7 +276,11 @@ export function mergeSheets(base: Sheet, local: Sheet): Sheet {
 				...row,
 				...(row.name === undefined && old?.name !== undefined ? { name: old.name } : {}),
 				type: row.type || old?.type || '',
-				cells: mergeCells(old?.cells ?? newTextRow(section.name, index), row.cells),
+				cells: mergeCells(
+					old?.cells ?? newTextRow(section.name, index),
+					row.cells,
+					section.name === 'Field',
+				),
 			});
 		}
 		sections.set(key, {

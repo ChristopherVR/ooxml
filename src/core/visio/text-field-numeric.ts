@@ -1,6 +1,26 @@
 import { formatVisioFieldValue, type VisioFieldValue } from './text-fields';
 import { fractionalFieldNumber } from './text-field-fraction';
 
+type Dimension = Extract<VisioFieldValue, { kind: 'number' }>['unit'];
+/** Display units by their name in U: dimension, size in inches or radians, and Visio's label. */
+const UNITS: Record<string, readonly [Dimension, number, string]> = {
+	NUM: ['scalar', 1, ''],
+	BOOL: ['scalar', 1, ''],
+	PER: ['scalar', 0.01, '%'],
+	IN: ['length', 1, ' in.'],
+	IN_F: ['length', 1, ' in.'],
+	MM: ['length', 1 / 25.4, ' mm.'],
+	CM: ['length', 1 / 2.54, ' cm.'],
+	M: ['length', 1 / 0.0254, ' m'],
+	FT: ['length', 12, ' ft.'],
+	PT: ['length', 1 / 72, ' pt.'],
+	DEG: ['angle', Math.PI / 180, ' deg.'],
+	RAD: ['angle', 1, ' rad.'],
+	AC: ['scalar', 6_272_640, ' acres'],
+};
+export const fieldUnit = (name = 'NUM') =>
+	Object.hasOwn(UNITS, name.toUpperCase()) ? UNITS[name.toUpperCase()] : undefined;
+
 /** Native FIELDPICTURE numeric formats use the Value cell's display unit. */
 export function numericFieldPicture(
 	value: VisioFieldValue,
@@ -15,23 +35,13 @@ export function numericFieldPicture(
 		!Number.isInteger(code)
 	)
 		return undefined;
-	const unit = displayUnit?.toUpperCase() ?? 'NUM';
-	const units: Record<string, [typeof value.unit, number, string]> = {
-		NUM: ['scalar', 1, ''],
-		IN: ['length', 1, ' in.'],
-		MM: ['length', 25.4, ' mm.'],
-		CM: ['length', 2.54, ' cm.'],
-		FT: ['length', 1 / 12, ' ft.'],
-		DEG: ['angle', 180 / Math.PI, ' deg.'],
-		RAD: ['angle', 1, ' rad.'],
-	};
-	const definition = Object.hasOwn(units, unit) ? units[unit] : undefined;
+	const definition = fieldUnit(displayUnit);
 	// Page-dependent units, compound feet/inches, dates and locale pictures remain cached.
 	if (!definition || definition[0] !== value.unit) return undefined;
 	const general = code < 2;
 	const decimals = general ? 4 : Math.floor((code - 2) / 2);
 	const picture = general ? '0.####' : decimals ? `0.${'0'.repeat(decimals)}` : '0';
-	const displayed = value.value * definition[1];
+	const displayed = value.value / definition[1];
 	if (!Number.isFinite(displayed)) return undefined;
 	if (code >= 15) {
 		const fraction = fractionalFieldNumber(displayed, code < 17 ? 9 : 99);

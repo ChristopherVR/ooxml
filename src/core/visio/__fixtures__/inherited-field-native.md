@@ -12,9 +12,9 @@ including the empty string, without reformatting numeric-looking strings.
 This also occurs in native data graphic callouts. The fixture contains only
 synthetic shapes; no built-in stencil content was copied.
 
-The regression verifies parsing, unrelated page rename and reopen, and honest
-fallback for an unimplemented internal picture. Numeric, date and other internal
-field pictures are outside this acceptance case.
+The regression verifies parsing, unrelated page rename and reopen, and an unknown internal picture:
+with `FIELDPICTURE(999)` in the master Visio 16.0 (build 20625) shows the same four values, never
+the `Abc` of the master. Numbers and units are covered by `own-field-value-native.md`.
 
 References: [FIELDPICTURE](https://learn.microsoft.com/en-us/office/client-developer/visio/fieldpicture-function)
 and [AddCustomFieldU](https://learn.microsoft.com/en-us/office/vba/api/visio.characters.addcustomfieldu).

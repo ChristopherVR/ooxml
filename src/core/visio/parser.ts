@@ -387,10 +387,12 @@ export async function parseVsdxWithSheets(
 		const themeSchemes = visioPageThemeSchemes(resources.themes, resources.pageCells);
 		comments.push(...readVisioAnnotations(sheet, id));
 		const pageNumber = foreground.indexOf(page) + 1;
+		const lengthUnit = sheet.cells.get('DrawingScale')?.unit;
 		resources.fieldContext = {
 			pageName: attribute(page, 'Name') ?? attribute(page, 'NameU') ?? `Page ${id}`,
 			...(pageNumber ? { pageNumber } : {}),
 			pageCount: foreground.length,
+			...(lengthUnit ? { lengthUnit } : {}),
 			properties: fieldProperties,
 			now,
 		};
