@@ -82,7 +82,6 @@ function setup(
 					onSelectLayout,
 					markDirty,
 					pushHistory,
-					forgetHistory: vi.fn(),
 				});
 				return () => h('div');
 			},
