@@ -8,6 +8,7 @@ import {
 
 import { resolveParagraphBullet } from './bullet-list';
 import { isBulletMarkerSegment } from './bullet-toggle';
+import { adoptInlineListBlocks } from './inline-list-adopt';
 import { settleInlineListDeletions } from './inline-list-deletion';
 import { readInlineListProvenance, recordInlineListProvenance } from './inline-list-provenance';
 import { readInlineListRuns } from './inline-list-run-reader';
@@ -34,6 +35,7 @@ export function readInlineListSnapshot(
 		return fallback('unknown-session');
 	}
 	settleInlineListDeletions(session, root);
+	adoptInlineListBlocks(session, root);
 	const blocks = Array.from(root.childNodes).filter(
 		(node) => node.nodeType === 1 || (node.nodeType === 3 && Boolean(node.nodeValue)),
 	);

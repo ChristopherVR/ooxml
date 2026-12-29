@@ -198,6 +198,42 @@ describe('connected native inline editor', () => {
 		expect(editors[0].onCancel).not.toHaveBeenCalled();
 	});
 
+	it('keeps the edit when a dragged paragraph adds a block of the browser', () => {
+		const { docs, editors } = peers('First\nLast', [
+			{ text: 'First', style: {} },
+			{ text: '\n', style: {}, isParagraphBreak: true },
+			{ text: 'Last', style: {} },
+		]);
+		const { root } = editors[0];
+		const [first, last] = root.children;
+		const step = (inputType: string, range: Range, mutate: () => void) => {
+			const before = new InputEvent('beforeinput', { bubbles: true, inputType });
+			Object.defineProperty(before, 'getTargetRanges', { value: () => [range.cloneRange()] });
+			root.dispatchEvent(before);
+			mutate();
+			root.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }));
+		};
+		// Chromium's drag of the first paragraph to the end of the last: a deletion, then a drop.
+		const taken = document.createRange();
+		taken.setStart(first!.querySelector('span')!.firstChild!, 0);
+		taken.setEnd(last!, 0);
+		step('deleteByDrag', taken, () => first!.remove());
+		const at = document.createRange();
+		at.setStart(last!.querySelector('span')!.firstChild!, 4);
+		step('insertFromDrop', at, () => {
+			const moved = document.createElement('span');
+			moved.textContent = 'First';
+			last!.append(moved);
+			const added = document.createElement('div');
+			added.innerHTML = '<span><br></span>';
+			root.append(added);
+		});
+		expect(editors[0].onCancel).not.toHaveBeenCalled();
+		for (const doc of docs) {
+			expect(readSlidesFromYDoc(doc)[0]!.elements[0]).toMatchObject({ text: 'LastFirst\n' });
+		}
+	});
+
 	it('tracks an explicit space trim before the following native Enter', () => {
 		const { editors } = peers();
 		type(editors[0].root, 5, ' ');

@@ -233,3 +233,22 @@ describe('the paragraph a deletion in a list editor leaves', () => {
 		expect(paragraphs(controller)[0]).toMatchObject({ bullet: '•', level: 0, after: 20 });
 	});
 });
+
+// What Chromium leaves when a paragraph is dragged to the end of another one.
+describe('a block the browser made', () => {
+	it('takes the format of the paragraph before it', () => {
+		const { root, controller, blocks } = mount('One', 'Two', 'Three');
+		blocks[2]!.append(blocks[0]!.firstChild!);
+		blocks[0]!.remove();
+		const added = document.createElement('div');
+		added.innerHTML = '<span><br></span>';
+		root.append(added);
+		expect(paragraphs(controller).map(({ text, level }) => [text, level])).toEqual([
+			['Two', 1],
+			['Three', 2],
+			// The dragged run, now part of that paragraph.
+			['One', undefined],
+			['', 2],
+		]);
+	});
+});

@@ -2073,21 +2073,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Ribbon
 
-- [ ] **P3** While a PowerPoint text box is being edited, an indent, spacing or alignment given to
-      one paragraph is drawn at once (the open editor becomes the one that draws paragraphs,
-      `inline-list-seed.ts`), the ribbon and the Format pane show the format of the caret's or the
-      selected paragraphs and nothing where they disagree (`live-paragraph-state.ts`), an indent
-      step moves each paragraph from its own indent (`paragraph-indent-step.ts`), and a paragraph
-      started with Enter takes the level, indent, spacing and alignment of the one it was opened
-      from (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a
-      later one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
-      paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). A click
-      into the Format pane ends the text edit; its paragraph fields keep the edited paragraphs and
-      its character fields the selected words (`held-paragraphs.ts`, `live-character-state.ts`).
-      Open: dragging a whole paragraph to another place in the same box adds a block
-      the list editor does not know: from reading the code, paragraph formats then stop being drawn
-      until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
-
 - [ ] **P1** PowerPoint Insert still lacks stock 3D assets, desktop OLE activation and link-to-file
       (a page does not know a file's path; it needs a host that supplies one). EMF pictures inside
       an object's preview are drawn as gray frames.

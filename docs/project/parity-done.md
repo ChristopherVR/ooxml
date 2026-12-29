@@ -4365,6 +4365,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P3** A whole PowerPoint paragraph dragged to another place in the box being edited keeps the
+      list editor working, in all five bindings and in a shared deck: the block Chromium adds
+      without the editor's token takes the format of the paragraph before it, so paragraph formats
+      stay drawn and a shared edit is not cancelled (`render/inline-list-adopt.ts`,
+      `inline-list-deletion.test.ts`, `collaboration-inline-editor.test.ts`,
+      `e2e/pptx/inline-paragraph-drag.spec.ts`).
 - [x] **P3** Undo and Redo select the same things in all five PowerPoint bindings, as desktop
       PowerPoint 16 does. Measured through its object model (bring to front, group, cut and paste,
       with other objects or nothing selected before Undo and Redo, and from another slide): Undo
