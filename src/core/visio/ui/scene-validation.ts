@@ -439,6 +439,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 				}
 				finite(paragraph.bullet.fontSize, 'bullet size', 0, MAX_BULLET_SIZE);
 				finite(paragraph.bullet.offset, 'bullet offset');
+				finite(paragraph.bullet.ascent ?? 0, 'font measure', -1, 1);
 			}
 		}
 		if (shape.foreignVector !== undefined) {

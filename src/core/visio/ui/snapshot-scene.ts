@@ -285,7 +285,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 		...(source.bullet
 			? {
 					bullet: {
-						...fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset']),
+						...fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset', 'ascent']),
 						...(source.bullet.glyph
 							? { glyph: fields(source.bullet.glyph, ['text', 'fontFamily']) }
 							: {}),

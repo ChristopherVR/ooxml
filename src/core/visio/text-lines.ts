@@ -37,6 +37,8 @@ export interface VisioLineBreaking {
 	rtl?: boolean;
 	/** The run the paragraph mark belongs to: its size counts on the last line. */
 	mark: VisioTextRun;
+	/** The bullet, which counts on the first line where its font is known. */
+	bullet?: VisioTextRun | undefined;
 	/** Called before each line and each styled fragment is made, to bound them. */
 	line?(): void;
 	fragment?(): void;
@@ -83,6 +85,7 @@ export function breakVisioLines(
 		start = () => 0,
 		rtl = false,
 		mark,
+		bullet,
 		line: onLine,
 		fragment,
 	}: VisioLineBreaking,
@@ -101,6 +104,7 @@ export function breakVisioLines(
 		}
 		line.size = Math.max(line.size, size);
 	};
+	if (bullet?.ascent !== undefined) count(bullet);
 	// The text since the last tab, and where that tab leaves it: see `visioTabPlace`.
 	let stop: VisioTabStop | undefined,
 		edge = 0,

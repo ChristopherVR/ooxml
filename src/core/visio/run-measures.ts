@@ -104,10 +104,11 @@ const sameFace = (a: VisioTextRun, b: VisioTextRun): boolean =>
 
 /**
  * Whether how a text is drawn depends on more of its fonts than their advances: it mixes fonts, a
- * paragraph mark in another font than the text included, it has raised or lowered characters or
- * lines at its letters, or it is vertical.
+ * paragraph mark in another font than the text included, it has a bullet, raised or lowered characters
+ * or lines at its letters, or it is vertical.
  */
-const needsMeasures = ({ runs, vertical }: VisioText): boolean =>
+const needsMeasures = ({ runs, vertical, paragraphs }: VisioText): boolean =>
+	paragraphs?.some(({ bullet }) => bullet) ||
 	runs.some(
 		(run) =>
 			vertical ||
@@ -126,7 +127,7 @@ export async function measureRunFonts(
 	sheets: readonly { shapes: readonly VisioShape[]; isBackground?: boolean }[],
 	check: () => void,
 ): Promise<boolean> {
-	const texts: { runs: VisioTextRun[]; renamed: boolean; vertical: boolean }[] = [];
+	const texts: { text: VisioText; renamed: boolean }[] = [];
 	for (const { shapes: top, isBackground } of sheets) {
 		const pending = [top];
 		for (let shapes = pending.pop(); shapes; shapes = pending.pop())
@@ -135,21 +136,22 @@ export async function measureRunFonts(
 				// The name of the page in front takes the place of this one (`background-fields.ts`).
 				const renamed =
 					!!isBackground && !!text.fields?.some(({ formula }) => PAGE_NAME.test(formula ?? ''));
-				if (renamed || needsMeasures(text))
-					texts.push({ runs: text.runs, renamed, vertical: !!text.vertical });
+				if (renamed || needsMeasures(text)) texts.push({ text, renamed });
 				if (children.length) pending.push(children);
 			}
 	}
 	if (!texts.length) return true;
 	const load = await loadModule(() => import('./font-measures')).catch(() => undefined);
 	if (!load) return false;
-	for (const { runs, renamed, vertical } of texts) {
+	for (const { text, renamed } of texts) {
 		check();
 		load.setFontMeasures(
-			runs,
-			(text) => renamed || eastAsian(text),
-			vertical ? () => true : hasLetterLine,
+			text.runs,
+			(part) => renamed || eastAsian(part),
+			text.vertical ? () => true : hasLetterLine,
 		);
+		for (const { bullet } of text.paragraphs ?? [])
+			if (bullet) load.setBulletMeasure(bullet, eastAsian);
 	}
 	return true;
 }

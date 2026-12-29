@@ -319,6 +319,8 @@ export interface VisioParagraph {
 		 * Unlike a character of the user's own, it is never bold or italic.
 		 */
 		glyph?: { text: string; fontFamily: string };
+		/** As `VisioTextRun.ascent`, for the font Visio draws the bullet with. */
+		ascent?: number;
 	};
 	/** Tab stops of the Tabs row in effect, sorted by position; absent when the row has none. */
 	tabs?: VisioTabStop[];

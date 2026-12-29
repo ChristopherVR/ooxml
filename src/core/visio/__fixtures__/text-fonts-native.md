@@ -8,8 +8,7 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   the size itself. The baseline stays at three quarters of the height, and exact spacing stays exact.
 - What counts on the line: the fonts of its text, that of a space at its end, of a line break and of
   the paragraph mark, a bold or italic face with other numbers, and the font of raised or lowered
-  letters at full size. The font of a bullet counts in Visio too (Arial with the default bullet is 1.3%
-  higher), which is not done here.
+  letters at full size. The font of a bullet counts too (`bullet-line-height-native.md`).
 - Each Chinese, Japanese or Korean letter counts with the font it is drawn in. In a run whose own font
   is for such letters that is the font of the run. Else Hangul is in Malgun Gothic, and
   `Char.AsianFont` has the others: a Japanese font all of them, a Chinese or Korean one only the

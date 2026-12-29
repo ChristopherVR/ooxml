@@ -2,7 +2,7 @@
 // with the first of them. It imports nothing but its table, so it cuts no shared code into pieces.
 import { VISIO_FONT_MEASURES } from '../text/font-metrics/visio-font-measures.generated';
 import { VISIO_LINE_MEASURES } from '../text/font-metrics/visio-line-measures.generated';
-import type { VisioLetterLines, VisioTextRun } from './model';
+import type { VisioLetterLines, VisioParagraph, VisioTextRun } from './model';
 
 type Measures = readonly number[];
 const FACES = new Map<string, Measures>();
@@ -82,4 +82,18 @@ export function setFontMeasures(
 			run.positionShift = run.position === 'superscript' ? rise : -drop;
 		}
 	}
+}
+
+/**
+ * Sets what is known of the font Visio draws a bullet with. A built-in one has a font of its own, and
+ * a character of the user's own that of the text.
+ */
+export function setBulletMeasure(
+	bullet: NonNullable<VisioParagraph['bullet']>,
+	eastAsian: (text: string) => boolean,
+): void {
+	const { text, fontFamily } = bullet.glyph ?? bullet;
+	const named = FACES.get(fontFamily.trim().toLowerCase());
+	// An Asian character in a font that is not known of stays unknown, as in a run.
+	if (named || !eastAsian(text)) bullet.ascent = (named ?? FACES.get(MISSING_FONT)!)[0]!;
 }
