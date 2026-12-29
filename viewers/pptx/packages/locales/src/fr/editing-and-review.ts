@@ -328,6 +328,8 @@ export const translations = {
 		"Le classeur de données intégré de ce graphique n'a pas pu être lu, ses données n'ont donc pas pu être enregistrées.",
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'Seule une partie des modifications de données de ce graphique a pu être enregistrée dans son classeur intégré.',
+	'pptx.compatibility.savePictureMissing':
+		"Certaines images ne vous sont pas parvenues et sont vides dans cette copie. Enregistrez de nouveau à leur arrivée, ou demandez à la personne qui a le fichier d'origine de participer.",
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		"Une image n'a pas pu être enregistrée dans son format d'origine et a été ignorée.",
 	'pptx.compatibility.saveMediaPayloadUnsupported':

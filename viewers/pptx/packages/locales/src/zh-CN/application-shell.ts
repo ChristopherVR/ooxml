@@ -214,6 +214,8 @@ export const translations = {
 		'无法读取该图表的嵌入数据工作簿，因此无法保存其数据。',
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'仅该图表的部分数据更改可以保存到其嵌入式工作簿中。',
+	'pptx.compatibility.savePictureMissing':
+		'部分图片尚未传到您这里，在此副本中显示为空白。请在图片到达后重新保存，或请持有原始文件的人加入。',
 	'pptx.compatibility.saveImagePayloadUnsupported': '一张图像无法以其原始格式保存并被跳过。',
 	'pptx.compatibility.saveMediaPayloadUnsupported':
 		'某个音频或视频剪辑无法以其原始格式保存并被跳过。',

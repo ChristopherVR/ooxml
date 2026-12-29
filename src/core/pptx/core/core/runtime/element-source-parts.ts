@@ -8,6 +8,7 @@ import {
 import { xmlChild } from '../../utils/xml-access';
 import { findAllOleObjNodes, olePayloadId } from '../../utils/ole-alternate-content';
 import { embeddedClipId } from './media-p14-extension-resolve';
+import { standInForMissingPicture } from './missing-pictures';
 import { childByLocalName } from './image-a14-xml';
 import { embeddedSvgBlip, pictureBlipFill } from './picture-source-edit';
 import { isOleRelationshipType, olePartPath } from './save-shape-xml-ole';
@@ -58,7 +59,9 @@ export function embeddedImagePath(
 				return;
 			}
 		}
-		throw new Error(`Cannot save '${element.id}': missing local image part '${path}'.`);
+		if (!standInForMissingPicture(zip, element, path)) {
+			throw new Error(`Cannot save '${element.id}': missing local image part '${path}'.`);
+		}
 	}
 	return path;
 }

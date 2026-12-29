@@ -116,6 +116,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	CHART_EMBEDDED_WORKBOOK_UNREADABLE: 'pptx.compatibility.chartEmbeddedWorkbookUnreadable',
 	CHART_EMBEDDED_WORKBOOK_PARTIAL_WRITEBACK:
 		'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback',
+	SAVE_PICTURE_MISSING: 'pptx.compatibility.savePictureMissing',
 	SAVE_IMAGE_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveImagePayloadUnsupported',
 	SAVE_MEDIA_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveMediaPayloadUnsupported',
 	SAVE_CARRIED_PART_LEFT_OUT: 'pptx.compatibility.saveCarriedPartLeftOut',

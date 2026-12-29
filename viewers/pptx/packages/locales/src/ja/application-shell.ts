@@ -229,6 +229,8 @@ export const translations = {
 		'このグラフの埋め込みデータ ブックを読み取れなかったため、データを保存できませんでした。',
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'このグラフのデータ変更の一部しか埋め込みブックに保存できませんでした。',
+	'pptx.compatibility.savePictureMissing':
+		'一部の画像がまだ届いていないため、このコピーでは空白になっています。届いてからもう一度保存するか、元のファイルを持っている人に参加を依頼してください。',
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		'1 つの画像を元の形式で保存できなかったため、スキップしました。',
 	'pptx.compatibility.saveMediaPayloadUnsupported':

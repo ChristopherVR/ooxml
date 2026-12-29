@@ -1914,10 +1914,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       of a shared session at once can leave two narrations on it. Nobody has listened to a recorded
       file in PowerPoint, nor to a sound of Insert > Audio > Record Audio (an ordinary embedded WAV
       file, up to ten minutes long).
-- [ ] **P2** Somebody who joins a browser-to-browser session without the file cannot save the
-      presentation while a picture of it has not reached them: saving stops with "missing local
-      image part" instead of keeping the rest and saying which picture is missing.
-
 - [ ] **P2** Start changes stay refused, with the reason in the Start field, for On Click and
       for the first effect of a triggered (interactive) sequence, for interactive sequences with
       more than one group or without the click group, wrapper, effect nesting, for nested

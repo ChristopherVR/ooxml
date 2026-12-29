@@ -228,6 +228,8 @@ export const translations = {
 		'이 차트의 포함된 데이터 통합 문서를 읽을 수 없어 데이터를 저장할 수 없습니다.',
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'이 차트의 데이터 변경 내용 중 일부만 포함된 통합 문서에 저장할 수 있었습니다.',
+	'pptx.compatibility.savePictureMissing':
+		'일부 그림이 아직 도착하지 않아 이 사본에는 빈 그림으로 들어 있습니다. 그림이 도착한 후 다시 저장하거나 원본 파일이 있는 사람에게 참가를 요청하세요.',
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		'이미지 하나를 원래 형식으로 저장할 수 없어 건너뛰었습니다.',
 	'pptx.compatibility.saveMediaPayloadUnsupported':

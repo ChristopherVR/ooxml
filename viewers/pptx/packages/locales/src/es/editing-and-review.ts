@@ -327,6 +327,8 @@ export const translations = {
 		'No se pudo leer el libro de datos incrustado de este gráfico, por lo que sus datos no se pudieron guardar.',
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'Solo se pudieron guardar algunos de los cambios de datos de este gráfico en su libro incrustado.',
+	'pptx.compatibility.savePictureMissing':
+		'Algunas imágenes no le han llegado y aparecen en blanco en esta copia. Vuelva a guardar cuando lleguen o pida a quien tenga el archivo original que se una.',
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		'No se pudo guardar una imagen en su formato original y se omitió.',
 	'pptx.compatibility.saveMediaPayloadUnsupported':

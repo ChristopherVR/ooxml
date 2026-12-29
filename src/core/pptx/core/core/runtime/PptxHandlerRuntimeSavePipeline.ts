@@ -29,6 +29,12 @@ import {
 } from './element-part-binding';
 import { inheritedElementParts } from './inherited-element-parts';
 import { masterPartElementsChanged } from './master-part-element-signature';
+import {
+	beginStandInPictures,
+	removeStandInPictures,
+	standInForMissingPictures,
+	standInPictureWarnings,
+} from './missing-pictures';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
 import { isRefusedPart, keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
@@ -190,6 +196,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.saveFixedDate = validFixedDate(options?.fixedDate);
 		this.saveReproducible = Boolean(this.saveFixedDate || options?.ids);
 		this.saveSharedSession = options?.sharedSession === true;
+		beginStandInPictures(this.zip, this.saveSharedSession, options?.replacesSharedFile === true);
 		// Every writer of this save reads its clock and id source from the package
 		// (`saveEnvironmentOf(this.zip)`); `fixedDate` is shorthand for all three.
 		const minorFont = this.resolveThemeTypeface('+mn-lt');
@@ -335,6 +342,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			saveConstants.slideImageRelationshipType,
 			shared,
 		);
+		standInForMissingPictures(this.zip, slides);
 		await shared?.parts?.placeSounds(this.zip, slides);
 		for (const warning of shared?.parts?.warnings ?? [])
 			this.compatibilityService.reportWarning(warning);
@@ -367,6 +375,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.processSlideForSave(slide, saveSession, saveConstants, slidePaths);
 		}
 		fingerprints.clear();
+		for (const warning of standInPictureWarnings(this.zip, slides)) {
+			this.compatibilityService.reportWarning(warning);
+		}
 		this.compatibilityService.endSave();
 		// The layout/master parts patched above are flushed further down; from
 		// here on the copies written this save are what those parts hold.
@@ -725,6 +736,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			date: saveEnvironmentOf(this.zip).zipDate,
 			level: 3,
 		});
+		removeStandInPictures(this.zip);
 		const result = wrap ? await wrap(bytes) : bytes;
 		commit?.();
 		return result;

@@ -4520,6 +4520,8 @@ export const translationsEn: Record<string, string> = {
 		"This chart's embedded data workbook could not be read, so its data could not be saved.",
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		"Only some of this chart's data changes could be saved to its embedded workbook.",
+	'pptx.compatibility.savePictureMissing':
+		'Some pictures had not reached you and are blank in this copy. Save again once they arrive, or ask whoever has the original file to join.',
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		'One image could not be saved in its original format and was skipped.',
 	'pptx.compatibility.saveMediaPayloadUnsupported':

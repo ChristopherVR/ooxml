@@ -325,6 +325,8 @@ export const translations = {
 		'Die eingebettete Datenarbeitsmappe dieses Diagramms konnte nicht gelesen werden, sodass die Daten nicht gespeichert werden konnten.',
 	'pptx.compatibility.chartEmbeddedWorkbookPartialWriteback':
 		'Nur ein Teil der Datenänderungen dieses Diagramms konnte in seiner eingebetteten Arbeitsmappe gespeichert werden.',
+	'pptx.compatibility.savePictureMissing':
+		'Einige Bilder sind noch nicht bei Ihnen angekommen und sind in dieser Kopie leer. Speichern Sie erneut, sobald sie da sind, oder bitten Sie die Person mit der Originaldatei, teilzunehmen.',
 	'pptx.compatibility.saveImagePayloadUnsupported':
 		'Ein Bild konnte nicht in seinem Originalformat gespeichert werden und wurde übersprungen.',
 	'pptx.compatibility.saveMediaPayloadUnsupported':

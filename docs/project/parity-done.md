@@ -5422,6 +5422,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       reopens after all eight commands, and each binding's master command test undoes a delete).
       Undo and Redo in a shared session stay open in the checklist.
 
+- [x] Somebody who joins a browser-to-browser session without the file can save the presentation
+      while a picture of it has not reached them: the rest is kept, the saved file holds a blank
+      picture in its place, and a notice names each such picture and its slide in all five bindings.
+      A save after the picture arrives writes it. The write-back over the shared file still stops
+      with "missing local image part", so it never replaces a picture with a blank, and so does a
+      missing part outside a shared session (`missing-pictures.ts`, `missing-pictures.test.ts`,
+      `compatibility-warning-toasts.test.ts`).
+
 ### Ribbon
 
 - [x] **P1** Insert > Object in Word, Excel and PowerPoint: Create New (worksheet, presentation,

@@ -111,6 +111,19 @@ describe('objects of a shared deck whose data did not arrive', () => {
 	const lost = (code: string, place?: object) =>
 		({ code, severity: 'warning', message: JSON.stringify(place), place }) as never;
 
+	it('says which picture had not arrived when it was saved', () => {
+		const [toast] = compatibilityWarningToasts([
+			lost('SAVE_PICTURE_MISSING', { slide: 2, name: 'Picture 3' }),
+		]);
+
+		expect(toast).toMatchObject({
+			messageKey: 'pptx.compatibility.savePictureMissing',
+			details: [
+				{ key: 'pptx.compatibility.objectOnSlide', params: { number: '2', name: 'Picture 3' } },
+			],
+		});
+	});
+
 	it('names each of them under one message', () => {
 		const code = 'SAVE_SHARED_PART_LEFT_OUT';
 		const toasts = compatibilityWarningToasts([
