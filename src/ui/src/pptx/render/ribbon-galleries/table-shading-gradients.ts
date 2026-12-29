@@ -121,15 +121,15 @@ function baseColour(
 function variationStops({ tag, node, slot }: BaseColour, variation: Variation): Stops {
 	const { transform, values, satMod } = VARIATIONS[variation];
 	return values.map((value, index) => {
-		const next: XmlObject = {
-			...node,
-			[transform]: { '@_val': String(value) },
-			'a:satMod': { '@_val': String(satMod) },
-		};
+		const next: XmlObject = { ...node };
+		next[transform] = { '@_val': String(value) };
+		next['a:satMod'] = { '@_val': String(satMod) };
+		const originalColorXml: XmlObject = {};
+		originalColorXml[tag] = next;
 		return {
 			color: applyDrawingColorTransforms(slot, next).toLowerCase(),
 			position: POSITIONS[index] ?? 0,
-			originalColorXml: { [tag]: next },
+			originalColorXml,
 		};
 	});
 }

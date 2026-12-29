@@ -1,9 +1,9 @@
 /**
- * A table style's own background (`a:tblBg`) is one surface under the whole
- * table: a gradient on it runs once from the top edge to the bottom edge, not
- * once per cell. Cells are painted individually here, so each cell that still
- * shows the table background gradient gets a `background-size` and
- * `background-position` that map its box onto its slice of the table.
+ * A table's background (a table style's `a:tblBg`, or the table's own `a:tblPr` fill) is one
+ * surface under the whole table: a gradient on it runs once from the top edge to the bottom edge,
+ * and a picture is stretched over the table once, not once per cell. Cells are painted
+ * individually here, so each cell that still shows the table background gets a `background-size`
+ * and `background-position` that map its box onto its slice of the table.
  */
 import type { PptxTableData } from 'ooxml-core/pptx';
 
@@ -60,12 +60,14 @@ export function spanTableBackground(
 	rowIndex: number,
 	cellIndex: number,
 ): void {
-	const background = css.background;
+	// A picture is painted as `background-image`, a gradient through the `background` shorthand.
+	const picture = Boolean(tableBackgroundCss?.startsWith('url('));
+	const background = picture ? css.backgroundImage : css.background;
 	if (
 		!tableBackgroundCss ||
 		typeof background !== 'string' ||
 		!background.endsWith(tableBackgroundCss) ||
-		!tableBackgroundCss.includes('gradient(')
+		!(picture || tableBackgroundCss.includes('gradient('))
 	) {
 		return;
 	}

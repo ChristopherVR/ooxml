@@ -26,6 +26,7 @@ import type { RibbonGalleryModule } from './gallery-module';
 import type { RibbonGalleryContext } from './gallery-types';
 import {
 	TABLE_BACKGROUND_FOOTER,
+	TABLE_BACKGROUND_PICTURE_ID,
 	tableBackgroundFill,
 	tableBackgroundSection,
 	withTableBackground,
@@ -78,10 +79,10 @@ function currentStyle(ctx: RibbonGalleryContext): PptxTableCellStyle | undefined
 }
 
 /** The largest picture file the selected cells (every cell, without a selection) can take. */
-function maxPictureBytes(ctx: RibbonGalleryContext): number {
+function maxPictureBytes(ctx: RibbonGalleryContext, copies?: number): number {
 	const rows = ctx.element?.type === 'table' ? (ctx.element.tableData?.rows ?? []) : [];
 	const all = rows.reduce((count, row) => count + row.cells.length, 0);
-	const cells = Math.max(1, ctx.selectedTableCells?.length || all);
+	const cells = copies ?? Math.max(1, ctx.selectedTableCells?.length || all);
 	// Base64 is four characters for three bytes.
 	return Math.floor((MAX_PICTURE_DATA / cells) * 0.75) - 64;
 }
@@ -138,6 +139,13 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 					input: 'picture',
 					maxBytes: maxPictureBytes(ctx),
 				},
+				{
+					id: TABLE_BACKGROUND_PICTURE_ID,
+					labelKey: 'pptx.gallery.tableDesign.shading.backgroundPicture',
+					label: 'Table Background Picture...',
+					input: 'picture',
+					maxBytes: maxPictureBytes(ctx, 1),
+				},
 				...TABLE_BACKGROUND_FOOTER,
 			],
 		};
@@ -150,6 +158,11 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 		const cells = ctx.selectedTableCells ?? [];
 		if (itemId === NO_FILL) {
 			return fillCells(element, cells, { fillMode: 'none' });
+		}
+		if (itemId === TABLE_BACKGROUND_PICTURE_ID) {
+			const longest = Math.ceil((maxPictureBytes(ctx, 1) * 4) / 3) + 64;
+			if (!action || action.length > longest || !PICTURE_DATA.test(action)) return null;
+			return withTableBackground(element, { schemeColor: '', image: { data: action } });
 		}
 		if (itemId === PICTURE) {
 			const longest = Math.ceil((maxPictureBytes(ctx) * 4) / 3) + 64;

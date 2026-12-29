@@ -10,7 +10,7 @@
 import { encodeBase64 } from '../../../digest/base64';
 import { equalByteSlices } from '../../../opc/byte-equality';
 import { decodeTiffToPngBlob } from '../core/runtime/tiff-to-png';
-import type { PptxElement } from '../types';
+import type { ParsedTableStyleFill, PptxElement } from '../types';
 import { fetchUrlToBytes, parseDataUrlToBytes } from '../utils/data-url-utils';
 import { convertMetafilePreview } from '../utils/metafile-convert';
 import { sharedFileSize } from '../utils/shared-file-size';
@@ -119,6 +119,9 @@ export async function inlineShown(element: PptxElement, parts: ShownParts): Prom
 		const owner = value as Fields;
 		for (const [key, child] of Object.entries(owner)) {
 			if (isMarkupField(key) || key === 'children') continue;
+			// A table background picture names its part `path`, unlike every other picture.
+			const image = key === 'tableFill' ? (child as ParsedTableStyleFill)?.image : undefined;
+			if (image?.path && !image.data) await fill(image as Fields, 'data', image.path);
 			if (typeof child !== 'string') {
 				await visit(child);
 				continue;

@@ -62,6 +62,7 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.gallery.tableDesign.shading.picture': 'Picture...',
 	'pptx.gallery.tableDesign.shading.background': 'Table Background',
 	'pptx.gallery.tableDesign.shading.moreBackground': 'More Table Background Colors...',
+	'pptx.gallery.tableDesign.shading.backgroundPicture': 'Table Background Picture...',
 	'pptx.gallery.tableDesign.shading.noBackground': 'No Table Background',
 	'pptx.gallery.pictureRefused':
 		'This picture cannot be used. Choose a PNG, JPEG, GIF or BMP file of up to {{size}} MB, or fill fewer cells.',

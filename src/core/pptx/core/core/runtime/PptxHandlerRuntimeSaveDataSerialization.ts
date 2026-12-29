@@ -232,7 +232,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// PptxTableDataParser into tableFill/tableEffects but otherwise
 			// never re-emitted, so an in-memory edit to either field was
 			// silently dropped on save.
-			writeTablePropertiesOwnFillAndEffects((tbl as XmlObject)['a:tblPr'] as XmlObject, tableData);
+			const tblPr = (tbl as XmlObject)['a:tblPr'] as XmlObject;
+			writeCellPicture?.background(tblPr, tableData.tableFill?.image);
+			writeTablePropertiesOwnFillAndEffects(tblPr, tableData);
 
 			// â”€â”€ Detect structural changes (row/column count mismatch) â”€â”€
 			const xmlRows = this.ensureArray(tbl['a:tr']);

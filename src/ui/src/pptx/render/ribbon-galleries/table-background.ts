@@ -2,7 +2,7 @@
  * Table Design > Shading > Table Background: the fill of the table itself (`a:tblPr`), under every
  * cell. It shows where neither the cell nor the table style has a fill of its own. The gallery
  * offers the theme colours with their lighter and darker steps, kept as theme colours, the Standard
- * Colors and a colour of the user's own.
+ * Colors, a colour of the user's own and a picture file, stretched over the whole table.
  *
  * @module render/ribbon-galleries/table-background
  */
@@ -27,6 +27,7 @@ import type {
 
 const PREFIX = 'background-';
 const NONE = `${PREFIX}none`;
+export const TABLE_BACKGROUND_PICTURE_ID = `${PREFIX}picture`;
 /** The table fill counts in thousandths of a percent, a theme colour reference in fractions. */
 const PERCENT = 100_000;
 

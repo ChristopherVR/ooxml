@@ -65,6 +65,7 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.shading.background': 'Tabellenhintergrund',
 	'pptx.gallery.tableDesign.shading.moreBackground':
 		'Weitere Farben für den Tabellenhintergrund...',
+	'pptx.gallery.tableDesign.shading.backgroundPicture': 'Bild als Tabellenhintergrund...',
 	'pptx.gallery.tableDesign.shading.noBackground': 'Kein Tabellenhintergrund',
 	'pptx.gallery.pictureRefused':
 		'Dieses Bild kann nicht verwendet werden. Wählen Sie eine PNG-, JPEG-, GIF- oder BMP-Datei mit höchstens {{size}} MB, oder füllen Sie weniger Zellen.',

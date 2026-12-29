@@ -54,9 +54,9 @@ const TBL_PR_ORDER: readonly string[] = [
  * call that only touched cell text (and so never populated these fields)
  * coexist with one that explicitly edited them.
  *
- * An `image` (`a:blipFill`) fill is a write-side no-op, same limitation as
- * `writeTableStyleSectionFill`: synthesising a new relationship without
- * access to the archive's rels/parts is out of scope here.
+ * An `image` (`a:blipFill`) fill is left alone here: a picture the file came with keeps its
+ * authored `a:blipFill`, and a new one is embedded by `cellPictureWriter` before this runs, since
+ * only that has access to the archive's parts.
  *
  * An `effectDag`-shaped `tableEffects` entry (the opaque `a:effectDag`
  * pass-through captured by `parseTableEffectChain`) is also left as a

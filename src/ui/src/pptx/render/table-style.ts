@@ -721,6 +721,32 @@ export function getCellDiagonalBorders(
 	return getDiagonalBorders(style, styleDiagonals);
 }
 
+/** The one-surface paint of a table background: a picture or a gradient. */
+function backdropCss(css: TableCellCss): string | undefined {
+	const paint = css.backgroundImage ?? css.background;
+	return typeof paint === 'string' ? paint : undefined;
+}
+
+/**
+ * What lies under the cells of a table: the table style's background and the table's own
+ * (`a:tblPr`). A cell with `a:noFill` shows it, as in PowerPoint.
+ */
+export function tableBackdropCss(
+	tableData: PptxTableData,
+	rowIndex: number,
+	cellIndex: number,
+	styleCtx?: TableStyleContext,
+): TableCellCss | undefined {
+	const css: TableCellCss = {};
+	const below = styleEntryFor(tableData, styleCtx)?.tableBackground?.fill;
+	for (const fill of [below, tableData.tableFill]) {
+		if (fill && !fill.noFill) applyStyleFill(fill, styleCtx?.colorScheme, css, '');
+	}
+	if (Object.keys(css).length === 0) return undefined;
+	spanTableBackground(css, backdropCss(css), tableData, rowIndex, cellIndex);
+	return css;
+}
+
 /**
  * Banding / header / total-row / first-last-column emphasis for a cell.
  *
@@ -793,9 +819,7 @@ export function getTableCellBandStyle(
 	if (styleEntry?.tableBackground?.fill) {
 		if (paintFill(styleEntry.tableBackground.fill)) {
 			applied = true;
-			if (typeof style.background === 'string') {
-				tableBackgroundCss = style.background;
-			}
+			tableBackgroundCss = backdropCss(style);
 		}
 	}
 
@@ -803,6 +827,7 @@ export function getTableCellBandStyle(
 	if (tableData.tableFill) {
 		if (paintFill(tableData.tableFill)) {
 			applied = true;
+			tableBackgroundCss = backdropCss(style) ?? tableBackgroundCss;
 		}
 	}
 

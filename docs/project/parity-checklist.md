@@ -2158,9 +2158,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pictures, so it needs a set of our own, and a tiled cell fill in the model (`a:tile` in a cell
       is kept in the file and drawn stretched). Picture takes PNG, JPEG, GIF and BMP files; every
       filled cell holds the picture's data, so all cells together take 24 MB of it and a larger file
-      is refused with a notice. Table Background has no picture (`a:tblPr` pictures are read, not
-      written). What PowerPoint shows of it under a table style that fills its cells is not
-      measured: here the style's fill covers it. More Gradients is the Inspector's gradient fill. PowerPoint's
+      is refused with a notice. More Gradients is the Inspector's gradient fill. PowerPoint's
       More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog.
 
 - [ ] **P2** Convert to SmartArt leaves out 55 of the 176 built-in layouts, because the layout

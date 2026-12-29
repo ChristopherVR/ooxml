@@ -1,27 +1,36 @@
 /**
  * The `a:tcPr/a:blipFill` of a table cell filled with a picture in the editor (Table Design >
- * Shading > Picture). A picture the file came with has `backgroundImageFillPath` and keeps its
- * authored fill; only a picture given as data is written here.
+ * Shading > Picture), and the `a:tblPr/a:blipFill` of a table background picture. A picture the
+ * file came with has an archive path and keeps its authored fill; only a picture given as data is
+ * written here.
  *
  * @module table-cell-picture-save
  */
-import type { PptxTableCellStyle, XmlObject } from '../../types';
+import type { ParsedTableStyleImage, PptxTableCellStyle, XmlObject } from '../../types';
 import { ensureXmlChildOrCreate } from '../../utils/xml-access';
 import type { PictureFillSaveContext } from './save-picture-fill';
 import { writeNewShapePictureFill } from './save-picture-fill';
 
 /** Brings the picture fill of one cell up to date, before its other properties are written. */
-export type CellPictureWriter = (xmlCell: XmlObject, style: PptxTableCellStyle | undefined) => void;
+export interface CellPictureWriter {
+	(xmlCell: XmlObject, style: PptxTableCellStyle | undefined): void;
+	/** The same for the table's own background on its `a:tblPr`. */
+	background(tblPr: XmlObject, image: ParsedTableStyleImage | undefined): void;
+}
 
 /** A writer for the cells of one table. Cells filled with the same picture share its relationship. */
 export function cellPictureWriter(ctx: PictureFillSaveContext): CellPictureWriter {
-	return (xmlCell, style) => {
+	const write = (target: XmlObject, data: string) =>
+		writeNewShapePictureFill(target, { fillMode: 'image', fillImageUrl: data }, ctx);
+	const writer = (xmlCell: XmlObject, style: PptxTableCellStyle | undefined) => {
 		if (style?.fillMode !== 'image') return;
 		if (style.backgroundImageFillPath || !style.backgroundImageFillData) return;
-		writeNewShapePictureFill(
-			ensureXmlChildOrCreate(xmlCell, 'a:tcPr'),
-			{ fillMode: 'image', fillImageUrl: style.backgroundImageFillData },
-			ctx,
-		);
+		write(ensureXmlChildOrCreate(xmlCell, 'a:tcPr'), style.backgroundImageFillData);
 	};
+	return Object.assign(writer, {
+		background(tblPr: XmlObject, image: ParsedTableStyleImage | undefined) {
+			if (!image?.data || image.path) return;
+			write(tblPr, image.data);
+		},
+	});
 }

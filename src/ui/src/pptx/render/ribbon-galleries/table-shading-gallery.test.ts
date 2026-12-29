@@ -126,6 +126,14 @@ describe('Table Design > Shading', () => {
 				maxBytes: 4.5 * 1024 * 1024 - 64,
 			},
 			{
+				id: 'background-picture',
+				labelKey: 'pptx.gallery.tableDesign.shading.backgroundPicture',
+				label: 'Table Background Picture...',
+				input: 'picture',
+				// One copy of the picture, whatever the number of cells.
+				maxBytes: 18 * 1024 * 1024 - 64,
+			},
+			{
 				id: 'background-moreColors',
 				labelKey: 'pptx.gallery.tableDesign.shading.moreBackground',
 				label: 'More Table Background Colors...',
@@ -408,6 +416,17 @@ describe('Table Design > Shading > Table Background', () => {
 		// Ten theme colours over five steps, and the ten Standard Colors.
 		expect(section?.items).toHaveLength(70);
 		expect(section?.columns).toBe(10);
+	});
+
+	it('takes a picture of the whole table', () => {
+		const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+		const result = applyRibbonGalleryItem('tableShading', 'background-picture', ctx(), PNG);
+		expect(result).toMatchObject({
+			patch: { tableData: { tableFill: { schemeColor: '', image: { data: PNG } } } },
+		});
+		expect(
+			applyRibbonGalleryItem('tableShading', 'background-picture', ctx(), 'https://a.test/b.png'),
+		).toBeNull();
 	});
 
 	it('marks the colour the table has', () => {

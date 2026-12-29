@@ -62,6 +62,7 @@ export const translations = {
 	'pptx.gallery.tableDesign.shading.picture': '図...',
 	'pptx.gallery.tableDesign.shading.background': '表の背景',
 	'pptx.gallery.tableDesign.shading.moreBackground': 'その他の表の背景色...',
+	'pptx.gallery.tableDesign.shading.backgroundPicture': '表の背景の図...',
 	'pptx.gallery.tableDesign.shading.noBackground': '表の背景なし',
 	'pptx.gallery.pictureRefused':
 		'この図は使用できません。{{size}} MB 以下の PNG、JPEG、GIF、BMP ファイルを選ぶか、塗りつぶすセルを減らしてください。',

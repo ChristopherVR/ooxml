@@ -1784,6 +1784,20 @@ function renderTable(
 	const backdrop = tableBackdrop(tableData.tableFill, ctx);
 	if (backdrop !== 'none')
 		add(`<rect${attrs({ width: el.width, height: at(tops, rows.length), fill: backdrop })} />`);
+	const backdropPicture = tableData.tableFill?.image?.data;
+	if (backdropPicture) {
+		const size = { width: el.width, height: at(tops, rows.length) };
+		const picture = svgPictureFill({
+			...size,
+			style: { fillMode: 'image', fillImageUrl: backdropPicture },
+			outline: `M0 0H${size.width}V${size.height}H0Z`,
+			id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
+			define: (markup) => ctx.defs.push(markup),
+			tileSize: defaults.tileSize,
+		});
+		if (picture) add(picture);
+		else defaults.onUnpainted?.('A picture fill was left out.');
+	}
 	/** Drawn after every fill, so that a neighbour's fill does not cover half a line. */
 	const edges = new SvgTableEdges();
 	const diagonals: string[] = [];

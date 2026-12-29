@@ -295,6 +295,26 @@ describe('table cell picture fills on save', () => {
 		expect(rels.split('/image"')).toHaveLength(2);
 	});
 
+	it('writes the table background picture on a:tblPr and reads it back', async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(buffer(await deck()));
+		const table = data.slides[0]?.elements.find((element) => element.type === 'table');
+		if (table?.type !== 'table' || !table.tableData) throw new Error('no table');
+		table.tableData.tableFill = { schemeColor: '', image: { data: PNG } };
+		for (const slide of data.slides) slide.isDirty = true;
+		const saved = await handler.save(data.slides);
+		const zip = await JSZip.loadAsync(saved);
+		const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+		expect(xml).toMatch(
+			/<a:tblPr[^>]*><a:blipFill[^>]*><a:blip r:embed="[^"]+"[\s\S]*?<a:stretch>/u,
+		);
+		expect(media(zip)).toHaveLength(media(await JSZip.loadAsync(await deck())).length + 1);
+		const again = await new PptxHandler().load(buffer(saved));
+		const loaded = again.slides[0]?.elements.find((element) => element.type === 'table');
+		if (loaded?.type !== 'table') throw new Error('no table');
+		expect(loaded.tableData?.tableFill?.image?.path).toMatch(/^ppt\/media\//u);
+	});
+
 	it('writes no fill for a picture that is not data', async () => {
 		const [a1] = await saveWith(
 			shade({ fillMode: 'image', backgroundImageFillData: 'https://example.test/a.png' }),

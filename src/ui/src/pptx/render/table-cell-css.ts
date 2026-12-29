@@ -41,6 +41,7 @@ import {
 	cssFontWeightNumber,
 	getTableCellBandStyle,
 	recordTableCellBold,
+	tableBackdropCss,
 } from './table-style';
 import { insetPaddingForBorders } from './table-cell-border-inset';
 import { DEFAULT_LINE_HEIGHT } from './text-line-height';
@@ -104,7 +105,14 @@ export function tableCellCss(
 	if (cell?.style?.fillMode === 'none') {
 		delete css.background;
 		delete css.backgroundImage;
+		delete css.backgroundSize;
+		delete css.backgroundPosition;
+		delete css.backgroundRepeat;
 		css.backgroundColor = 'transparent';
+		if (tableData) {
+			const { rowIndex, cellIndex } = position;
+			Object.assign(css, tableBackdropCss(tableData, rowIndex, cellIndex, context));
+		}
 	}
 	// The floor: without it an unstyled cell inherits whatever `color` the host
 	// page cascades onto the viewer, which on the dark chrome is near-white and

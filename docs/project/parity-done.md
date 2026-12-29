@@ -4387,6 +4387,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       step from the runs as they were, and a drag that ends where it started leaves them alone
       (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
       `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [x] **P3** Table Design > Shading > Table Background takes a picture. It is written as
+      `a:tblPr/a:blipFill` stretched, as PowerPoint 16 writes it, and drawn once over the whole
+      table in all five bindings and the SVG export. Measured 2026-12-29 in PowerPoint 16 build
+      20625 (`Table.Background.Fill.UserPicture` and a slide export): a table style that fills its
+      cells covers the picture, a cell with `a:noFill` shows the part of the table-wide picture
+      under it (also under a filling style), and so does a see-through cell fill. A cell without a
+      fill of its own now shows the table background here too, not the slide. PowerPoint opens and
+      draws a saved file of ours the same way (`table-cell-shading-edit.test.ts`,
+      `table-backdrop.test.ts`, `svg-table-edges.test.ts`). A see-through cell fill is still drawn
+      opaque here.
+
 - [x] **P3** Table Design > Shading > Gradient: the Light and Dark Variations are PowerPoint's.
       Measured 2026-12-29 by picking its tiles in PowerPoint 16 build 20625 and reading the saved
       file: stops at 0, 50 and 100 percent of the colour (keeping `lumMod`/`lumOff`, sRGB or theme)

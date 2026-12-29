@@ -39,6 +39,20 @@ function makeTable(id: string, backgroundImageFillPath?: string): TablePptxEleme
 	};
 }
 
+describe('resolveTableCellImageUrls > table background', () => {
+	it('resolves the picture of a:tblPr', async () => {
+		const table = makeTable('background');
+		table.tableData!.tableFill = { schemeColor: '', image: { path: 'ppt/media/back.png' } };
+		const slides = [{ id: 's', slideNumber: 1, elements: [table] }] as never;
+		const result = await resolveTableCellImageUrls(slides, async () => 'data:image/png;base64,AA');
+		const patched = result[0]!.elements[0] as TablePptxElement;
+		expect(patched.tableData?.tableFill?.image).toEqual({
+			path: 'ppt/media/back.png',
+			data: 'data:image/png;base64,AA',
+		});
+	});
+});
+
 describe('resolveTableCellImageUrls', () => {
 	it('returns the same slides reference when nothing needs resolving', async () => {
 		const slides = [{ id: 'slide-1', elements: [makeTable('t1')] }] as PptxSlide[];

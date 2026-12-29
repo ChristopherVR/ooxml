@@ -175,7 +175,16 @@ export async function inlineSlidePictures(
 						: row,
 				),
 			);
-			return { ...element, tableData: { ...element.tableData, rows } };
+			const { tableFill } = element.tableData;
+			const background = tableFill?.image && (await field(tableFill.image, 'data'));
+			return {
+				...element,
+				tableData: {
+					...element.tableData,
+					rows,
+					...(background && { tableFill: { ...tableFill, image: background } }),
+				},
+			};
 		}
 		return element;
 	};

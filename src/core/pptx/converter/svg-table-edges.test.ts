@@ -275,3 +275,28 @@ it('mirrors the outline of a table style in a right-to-left table', () => {
 		expect.stringMatching(/^200,0,200,100 #111111/u),
 	]);
 });
+it('draws the table background picture once over the whole table', () => {
+	const PNG =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+	const element = {
+		id: 'table',
+		type: 'table',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 200,
+		tableData: {
+			columnWidths: [0.5, 0.5],
+			tableFill: { schemeColor: '', image: { data: PNG } },
+			rows: [0, 1].map(() => ({ height: 100, cells: [{ text: '' }, { text: '' }] })),
+		},
+	} as unknown as PptxElement;
+	const svg = SvgExporter.exportSlide(
+		{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [element] },
+		200,
+		200,
+		{ physicalTextSize: true },
+	);
+	expect(svg.match(/<image\b/gu)).toHaveLength(1);
+	expect(svg).toMatch(/<image\b[^>]*width="200"[^>]*height="200"/u);
+});

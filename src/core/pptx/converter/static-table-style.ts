@@ -48,6 +48,7 @@ function explicitFill(fill: ParsedTableStyleFill, resolve: ResolveColor): Parsed
 	const color = resolve(fill.color, fill.schemeColor, fill.tint, fill.shade, fill);
 	return {
 		schemeColor: '',
+		...(fill.image && { image: fill.image }),
 		...(color && {
 			color: fill.gradient || fill.pattern ? color : translucent(color, fill.alpha, undefined),
 		}),
@@ -165,7 +166,7 @@ export function withStaticTableStyles(
 			// Only a style of the file has it resolved.
 			(fillRef && resolveTableBackgroundFillRef(fillRef, context.theme?.formatScheme, colorMap));
 		const backdrop = [table.tableFill, behind].find((fill) => fill && !fill.noFill);
-		if (backdrop?.image) unsupported();
+		if (backdrop?.image && !backdrop.image.data) unsupported();
 		if (table.bandedRows) {
 			part('band1H', entry.band1HFill, entry.band1HText);
 			part('band2H', entry.band2HFill, entry.band2HText);

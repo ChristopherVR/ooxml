@@ -218,6 +218,11 @@ export function collectTableCellImagePaths(slides: PptxSlide[]): {
 		for (const el of elements) {
 			if (el.type === 'table') {
 				const rows = (el as TablePptxElement).tableData?.rows ?? [];
+				const background = (el as TablePptxElement).tableData?.tableFill?.image;
+				if (background?.path && !background.data && !isExternalUrl(background.path)) {
+					paths.add(background.path);
+					refs.push({ element: el, rowIndex: -1, cellIndex: -1, path: background.path });
+				}
 				rows.forEach((row, rowIndex) => {
 					row.cells.forEach((cell, cellIndex) => {
 						const path = cell.style?.backgroundImageFillPath;
@@ -279,6 +284,12 @@ export function applyTableCellImagePatches(
 		if (!tableData) {
 			return el;
 		}
+		const background = cellPatches.find((p) => p.rowIndex < 0);
+		const image = tableData.tableFill?.image;
+		const tableFill =
+			background && image
+				? { ...tableData.tableFill!, image: { ...image, data: background.url } }
+				: tableData.tableFill;
 		const newRows = tableData.rows.map((row, rowIndex) => {
 			const rowPatches = cellPatches.filter((p) => p.rowIndex === rowIndex);
 			if (rowPatches.length === 0) {
@@ -296,7 +307,10 @@ export function applyTableCellImagePatches(
 			});
 			return { ...row, cells: newCells };
 		});
-		return { ...table, tableData: { ...tableData, rows: newRows } };
+		return {
+			...table,
+			tableData: { ...tableData, rows: newRows, ...(tableFill && { tableFill }) },
+		};
 	});
 }
 

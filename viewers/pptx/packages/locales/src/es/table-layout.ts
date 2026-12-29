@@ -63,6 +63,7 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableDesign.shading.picture': 'Imagen...',
 	'pptx.gallery.tableDesign.shading.background': 'Fondo de tabla',
 	'pptx.gallery.tableDesign.shading.moreBackground': 'Más colores de fondo de tabla...',
+	'pptx.gallery.tableDesign.shading.backgroundPicture': 'Imagen de fondo de tabla...',
 	'pptx.gallery.tableDesign.shading.noBackground': 'Sin fondo de tabla',
 	'pptx.gallery.pictureRefused':
 		'No se puede usar esta imagen. Elija un archivo PNG, JPEG, GIF o BMP de hasta {{size}} MB, o rellene menos celdas.',

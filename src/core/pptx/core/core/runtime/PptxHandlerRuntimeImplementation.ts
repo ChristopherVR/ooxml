@@ -107,8 +107,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				this.colorStyleCodec.extractGradientFocalPoint(gradFill),
 			extractGradientFillToRect: (gradFill) =>
 				this.colorStyleCodec.extractGradientFillToRect(gradFill),
-			extractGradientTileRect: (gradFill) =>
-				this.colorStyleCodec.extractGradientTileRect(gradFill),
+			extractGradientTileRect: (gradFill) => this.colorStyleCodec.extractGradientTileRect(gradFill),
 			resolveCellImagePath: (rEmbed, rLink, slidePath) =>
 				this.resolveTableCellImagePath(rEmbed, rLink, slidePath),
 			resolveDefaultCellFontSize: (slidePath) => this.resolveTableCellDefaultFontSize(slidePath),
