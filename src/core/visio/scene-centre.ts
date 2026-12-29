@@ -1,6 +1,7 @@
 import { composeAffine, IDENTITY_AFFINE } from '../geometry/affine';
 import type { VisioMatrix, VisioShape, VisioText } from './model';
 import { inchesPerUnit, startsScene } from './scene-3d';
+import { scenePathPaint } from './scene-order';
 import type { Point2 } from './solid-3d';
 import { BASELINE, paragraphFrame } from './text-block';
 import { designTextMeasurer } from './text-extent';
@@ -82,11 +83,11 @@ export function sceneCentre(
 		const { style, text } = shape;
 		if (shape.groupDisplayMode !== 0) {
 			for (const part of shape.geometry) {
-				const stroke = part.stroke && style.linePattern !== 0;
-				if (!stroke && !(part.fill && style.fill !== 'none')) continue;
+				const paint = scenePathPaint(part, style);
+				if (!paint) continue;
 				const own = visioPathBox(part.path, m);
 				// In the 180 degree control Visio shifts the other members by a full line weight.
-				if (own) add(stroke ? padVisioBox(own, style.lineWidth / unit) : own);
+				if (own) add(paint === 'stroke' ? padVisioBox(own, style.lineWidth / unit) : own);
 			}
 			if (shape.kind === 'foreign') add(moveVisioBox([0, 0, shape.width, shape.height], m));
 			if (!text.hidden && text.plainText.trim())

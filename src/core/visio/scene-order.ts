@@ -2,7 +2,7 @@
  * Which members of a group turned in 3-D cover which (`scene-3d.ts` has the rules). Loaded on demand:
  * few drawings have such a group.
  */
-import type { VisioShape } from './model';
+import type { VisioGeometry, VisioShape, VisioStyle } from './model';
 import { apply } from './scene-3d';
 import type { Projection } from './solid-3d';
 
@@ -10,6 +10,12 @@ import type { Projection } from './solid-3d';
 type Extent = [x: [number, number], y: [number, number], z: [number, number]];
 /** Ordering compares pairs of members; a group with more of them keeps its drawing order. */
 const MAX_ORDERED = 400;
+
+/** Which paint sets a path's outer edge, if the path contributes to the scene. */
+export function scenePathPaint(part: VisioGeometry, style: VisioStyle) {
+	if (part.stroke && style.linePattern !== 0) return 'stroke';
+	return part.fill && style.fill !== 'none' ? 'fill' : undefined;
+}
 
 function extentOf(shape: VisioShape, unit: number, lift = 0): { box: Extent; solid: boolean } {
 	const { rotation3d, extrusion, bevel } = shape.style;
@@ -19,8 +25,10 @@ function extentOf(shape: VisioShape, unit: number, lift = 0): { box: Extent; sol
 	);
 	const range = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
 	const z: [number, number] = [top - (extrusion?.depth ?? 0) / unit, top];
-	// Without geometry to show there is nothing solid to see.
-	let solid = !!bevel && !shape.hidden && shape.geometry.length > 0;
+	// A picture can show a bevel yet keep drawing order when its frame has no fill or line.
+	// A painted frame or the other member's solid still decides depth (scene-order-native.md).
+	let solid =
+		!!bevel && !shape.hidden && shape.geometry.some((part) => scenePathPaint(part, shape.style));
 	for (const child of shape.children) {
 		const inner = extentOf(child, unit, top);
 		z[0] = Math.min(z[0], inner.box[2][0]);

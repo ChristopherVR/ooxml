@@ -6832,6 +6832,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `scene-centre-native.test.ts` agree within 2.6 pixels with Visio 16's 144 dpi PNG exports
       (`src/core/visio/__fixtures__/scene-centre-native.md`, `record-visio-scene-centre.ps1`).
 
+- [x] **P2** In a turned group a beveled picture without a painted frame keeps its drawing order
+      against a flat panel. Adding a frame fill or line lets depth decide. The front member in
+      `scene-3d.test.ts` matches all twelve Visio 16 tiles, up from eight
+      (`src/core/visio/__fixtures__/scene-order-native.md`, `record-visio-scene-order.ps1`).
+
 - [x] **P2** Custom patterns of Visio with pictures, round gradients and arrowheads, and on shapes in 3-D. The picture of a
       pattern is drawn where and as large as in Visio 16, in fills, tiled lines and line ends (before: left out);
       the round gradients 36 to 40 repeat as discs with gaps between them (before: one gradient in each repeat); lines with

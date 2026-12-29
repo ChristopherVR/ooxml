@@ -3187,13 +3187,18 @@ checked against Visio's PNG export in `e2e/visio/scene-rotation-native.spec.ts`.
 of overlapping members leaves their order undecided, their drawing order keeps marks in front
 of the surface they sit on (`scene-3d.test.ts`).
 
+A beveled picture and a flat panel keep their drawing order if the picture frame has
+neither fill nor line. Adding a fill or line to the frame, or a bevel to the panel, lets
+depth decide which covers the other. This holds in both drawing orders across the twelve
+groups in `scene-order-native.vsdx`.
+
 The camera turns the group around the centre of its drawing. Moving a member or hiding
 its geometry can change that centre even when the group's saved width and height stay the
 same. A transparent fill or a hidden layer keeps its place in the drawing. The renderer
 measures the paths of nested members after their 2-D transforms and estimates short labels
 from the letters' advance widths. Paragraph indents, direction and group flips affect where
 the letters fall. Spaces can move the letters, but a label of spaces alone adds no ink.
-For wrapped, bulleted, vertical or mixed-format text and fonts without those measurements,
+For wrapped, tabbed, bulleted, vertical or mixed-format text and fonts without those measurements,
 the text box stands in for the label. The 66 coloured panels in `scene-centre-native.test.ts`
 were within 2.6 pixels of the Visio 16 PNG exports at 144 dpi.
 

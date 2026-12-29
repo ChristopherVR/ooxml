@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodePng } from '../drawingml/raster-decode';
 import { shapeBevel, shapeRotation3d } from './bevel-3d';
 import type { VisioShape } from './model';
 import { parseVsdx } from './parser';
@@ -127,6 +128,27 @@ describe('turned groups', () => {
 		}
 		const above = createProjection({ ...turn, y: degrees(50) }, { x: 1, y: 1 }, 1);
 		expect(sceneOrder(both, above, 1).map((s) => s.id)).toEqual(['card', 'box']);
+	});
+	it('orders a blue picture and an orange panel as Visio does with and without a frame', async () => {
+		const file = (extension: string) =>
+			new Uint8Array(
+				readFileSync(new URL('./__fixtures__/scene-order-native.' + extension, import.meta.url)),
+			);
+		const { pages } = await parseVsdx(file('vsdx'));
+		const { width, height, rgb } = decodePng(file('png'))!;
+		const groups = pages[0]!.shapes.filter((shape) => shape.kind === 'group');
+		expect(groups).toHaveLength(12);
+		for (const [index, group] of groups.entries()) {
+			const { projection, unit } = childScene(group, group.transform, undefined)!;
+			const order = sceneOrder(group.children, projection, unit);
+			// Both cover the middle of the tile. Blue there means the picture is on top.
+			const x = (((index % 6) + 0.5) * width) / 6;
+			const y = (index < 6 ? 0.25 : 0.75) * height;
+			const at = (y * width + x) * 3;
+			const blue = rgb[at + 2]! - rgb[at]!;
+			expect(Math.abs(blue)).toBeGreaterThan(100);
+			expect.soft(!!order.at(-1)!.image, group.nameU).toBe(blue > 0);
+		}
 	});
 	it('leaves flat members in their order beside a solid', () => {
 		const flat = (id: string, distance: number) =>

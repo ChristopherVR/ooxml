@@ -10,7 +10,8 @@ set to stay flat keep their original position and width, even inside a group.
 
 If a panel moves or its outline and fill are removed after grouping, the viewer now turns
 the group around the centre of the remaining drawing. This keeps the panels and their
-labels together, even when a group is flipped or a label is indented.
+labels together, even when a group is flipped or a label is indented. Beveled pictures
+without a filled or outlined frame keep their place in the drawing order beside flat panels.
 
 ![Three tilted bar charts with level month labels](../assets/visio-turned-labels.webp)
 
