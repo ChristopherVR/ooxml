@@ -7,7 +7,7 @@ import {
 	type VisioTextBlock,
 	type VisioTextRun,
 } from 'ooxml-core/visio';
-import { visioVerticalFrame } from 'ooxml-core/visio/ui';
+import { visioLineMargin, visioVerticalFrame } from 'ooxml-core/visio/ui';
 import { displayableBullet } from './bullet-glyph';
 import {
 	measureBrowserText,
@@ -145,7 +145,7 @@ export function layoutParagraphs(
 				...(line.afterBreak ? { afterBreak: true } : {}),
 				tabs: {
 					stops: line.tabs,
-					origin: text.margins[rtl ? 'right' : 'left'] - start,
+					origin: visioLineMargin(text.margins, rtl ? 'right' : 'left') - start,
 					spacing: text.defaultTabStop ?? VISIO_DEFAULT_TAB_SPACING,
 				},
 				...(line.bullet ? { bullet: line.bullet } : {}),

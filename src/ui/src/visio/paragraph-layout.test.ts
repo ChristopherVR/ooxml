@@ -15,6 +15,25 @@ const paragraph: VisioParagraph = {
 	direction: 'ltr',
 };
 describe('paragraph layout', () => {
+	it.each(['ltr', 'rtl'] as const)(
+		'aligns %s tabs to the expanded box with a negative left margin',
+		(direction) => {
+			const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+			text.plainText = 'm\tmm\tmmm';
+			text.runs = [];
+			text.width = 1;
+			text.defaultTabStop = 0.5;
+			text.margins = { left: -0.3, right: 0, top: 0, bottom: 0 };
+			text.paragraphs = [
+				{ ...paragraph, direction, end: text.plainText.length, indentLeft: 0, indentFirst: 0 },
+			];
+			const { lines } = layoutParagraphs(text, (s) => s.length * 0.05);
+			expect(lines).toHaveLength(1);
+			expect(lines[0]!.tabs!.origin).toBeCloseTo(0);
+			expect(lines[0]!.width).toBeCloseTo(1.15);
+		},
+	);
+
 	it('applies first-line indentation, paragraph spacing and exact line height', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
 		text.plainText = 'hello world';

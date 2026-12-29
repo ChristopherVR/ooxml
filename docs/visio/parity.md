@@ -3178,6 +3178,23 @@ arrowheads, and gets their dashes cut (`pdf-copies.ts`). Measured on PNG exports
 recorded by `record-visio-line-glows.ps1`. The effects of a page cut a million characters of outlines at most; after
 that dashes glow with round ends and a perspective does not change the width of a glow.
 
+## Shape data, styles, labels and 3-D groups, measured on Visio 16, 2026-12-30
+
+These checks use drawings and exports from Visio 16 in `src/core/visio/__fixtures__/`.
+
+- **Calculated labels.** Shape Data can contain tabs and line breaks stored directly inside a cell.
+  A nonempty `V` attribute takes precedence. Editing a part moves the text into `V` so a cleared value
+  stays empty on reopening. Comments and child elements survive the move (`cell-text-native.md`).
+- **Styles.** An inherited cell in a style follows its base style, including character and paragraph
+  rows. A shape or master instance keeps its own saved result (`inherited-style-values-native.md`).
+- **Labels.** Negative margins extend the available space to the right. Line breaks, tab stops and
+  `TEXTWIDTH` use that space. In right-to-left text the indents change sides, but their limits still
+  come from the named margins (`negative-margins-native.md`).
+- **3-D groups.** Rotation wraps through a full turn on each axis (`rotation-angles-native.md`).
+  An opaque face can hide the sides of an inset solid. Hiding that face on a layer reveals the sides.
+  Shadows and glows follow the back of the solid (`solids-in-groups-native.md`). Intersecting solids,
+  translucent faces and large groups still have [limits](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
+
 ## Capability inventory
 
 Full Microsoft Visio parity is a target, not a current claim. Snapshot: first written 2026-10-09 and updated through 2026-10-28 (Stencils and callouts 2026-10-15, Editing and history 2026-10-28; Collaboration and comments re-verified 2026-10-22). Rows not named were not re-checked after 2026-10-09.
