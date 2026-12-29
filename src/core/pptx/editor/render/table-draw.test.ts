@@ -138,12 +138,32 @@ describe('eraseTableStroke', () => {
 		expect(cellOf(next, 1, 0).vMerge).toBe(true);
 	});
 
-	it('removes the line of an outer edge', () => {
+	it('leaves the outer edges, by a stroke or a click', () => {
 		const element = table();
-		const next = eraseTableStroke(element, vertical(0, 0, 1), grid(element));
-		expect(cellOf(next, 0, 0).style).toMatchObject({ borderLeftWidth: 0 });
-		expect(cellOf(next, 1, 0).style).toMatchObject({ borderLeftWidth: 0 });
+		for (const stroke of [
+			vertical(0, 0, 1),
+			vertical(1, 0, 1),
+			horizontal(0, 0, 1),
+			{ x0: 0.25, y0: 0.995, x1: 0.25, y1: 0.995 },
+		]) {
+			expect(eraseTableStroke(element, stroke, grid(element))).toBe(element);
+		}
+	});
+
+	it('removes only the line where the two cells do not form a rectangle', () => {
+		const element = table();
+		element.tableData = mergeCells(
+			[
+				{ row: 0, col: 0 },
+				{ row: 1, col: 0 },
+			],
+			element.tableData!,
+		);
+		const next = eraseTableStroke(element, vertical(0.5, 0, 0.45), grid(element));
+		expect(cellOf(next, 0, 0).style).toMatchObject({ borderRightWidth: 0 });
+		expect(cellOf(next, 0, 1).style).toMatchObject({ borderLeftWidth: 0 });
 		expect(cellOf(next, 0, 0).gridSpan ?? 1).toBe(1);
+		expect(cellOf(next, 1, 1).style).not.toHaveProperty('borderLeftWidth');
 	});
 
 	it('undoes a drawn line', () => {

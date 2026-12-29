@@ -3,7 +3,7 @@
  *
  * A line across cells splits them, a line along an edge gives that edge the pen's border, and a
  * line from corner to corner of one cell is its diagonal border. Erasing the edge between two
- * cells merges them when together they form a rectangle; any other erased edge loses its line.
+ * cells merges them when together they form a rectangle; any other erased inner edge loses its line.
  *
  * Positions are fractions of the table's width and height in the direction of its logical columns,
  * so the caller owns the pixels, the zoom and right-to-left mirroring.
@@ -198,7 +198,10 @@ export function drawTableStroke(
 	return withData(element, grown, splitAt(next, crossed(spanning), axis, band + 1, line));
 }
 
-/** Erase the edges a stroke runs along; a click erases the nearest one. */
+/**
+ * Erase the edges a stroke runs along; a click erases the nearest one. The table's outer edges
+ * stay, as PowerPoint 16's Eraser leaves them.
+ */
 export function eraseTableStroke(
 	element: TablePptxElement,
 	stroke: TableStroke,
@@ -213,7 +216,7 @@ export function eraseTableStroke(
 	if (!line) return element;
 	const { axis } = line;
 	const index = lineAt(line.at, grid, axis);
-	if (index < 0) return element;
+	if (index <= 0 || index >= edges(grid, axis).length - 1) return element;
 	const bands = coveredBands(line, grid);
 	const sides = SIDES[axis];
 	let next = data;

@@ -2148,11 +2148,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Table drawing and effects still missing: a table's reflection in Firefox,
       which has no `-webkit-box-reflect` (inner and perspective shadows are now offered in Table
       Design > Effects and drawn on the table frame in `table-effects-gallery.ts` and
-      `table-style-shadow.ts`). Erasing an edge whose two cells do not form a rectangle
-      only removes its line; what PowerPoint does there is not measured. How PowerPoint styles a
-      table made with Draw Table (`render/drawn-table.ts`) is not measured: ours has the pen's
-      outline and no table style, and from the Insert tab it is always the 1 pt black pen and draws
-      one table.
+      `table-style-shadow.ts`). A table made with Draw Table outlines itself in literal black,
+      where PowerPoint 16 writes the theme's `tx1` (they differ only in a theme with other text
+      colours). From the Insert tab the tool draws one table with the 1 pt black pen. Whether a
+      drag of PowerPoint's Eraser removes several edges is not established (a synthetic drag
+      removed none); ours removes each edge the drag runs along.
 
 - [ ] **P3** Table Design > Shading differs from PowerPoint in these ways. Picture takes PNG, JPEG,
       GIF and BMP files; every

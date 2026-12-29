@@ -4387,6 +4387,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       step from the runs as they were, and a drag that ends where it started leaves them alone
       (`render/live-color-input.ts`, `held-characters.test.ts`, "a colour dragged in the pane" in
       `e2e/pptx/inline-edit-formatting.spec.ts`).
+- [x] **P3** Draw Table and Eraser behave as measured in PowerPoint 16 build 20625 (2026-12-29,
+      the two tools driven by the mouse, the saved XML read back). A click on an inner edge merges
+      the two cells when they form a rectangle and otherwise only takes that edge's line away
+      (`a:noFill` on both sides); a click on an outer edge changes nothing, which the Eraser here now
+      does too in all five bindings. Draw Table makes one cell without a table style, outlined with
+      the 1 pt solid pen, which `render/drawn-table.ts` does with "No Style, No Grid", the same
+      picture (`table-draw.test.ts`).
+
 - [x] **P3** Table Design > Shading > Texture fills the selected cells with a tiled picture in all
       five bindings: eight textures of our own, drawn by code (`ooxml-core/drawingml`,
       `textures.ts`; PowerPoint's are Microsoft's pictures and are not copied). A pick is written as
