@@ -840,8 +840,7 @@ export class EditorStateService {
 	/** Show the slide an undone or redone step was made on, with its selection. */
 	private showSelection(selection: HistorySelection | undefined): void {
 		const shown =
-			selection &&
-			restorableSelection(selection, this.slides(), this.templateElementsBySlideId());
+			selection && restorableSelection(selection, this.slides(), this.templateElementsBySlideId());
 		if (shown) {
 			this.slideView?.show(shown.slide);
 		}
