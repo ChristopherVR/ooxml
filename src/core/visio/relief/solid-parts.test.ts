@@ -1,11 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodePng } from '../../drawingml/raster-decode';
+import { encodePng } from '../../drawingml/raster-encode';
 import { solidRender, type SolidRender } from '../scene-3d';
+import { parseVsdx } from '../parser';
 import type { VisioShape, VisioStyle } from '../model';
 import { demoDocument } from '../ui/demo-document';
 import { solidBudget, solidNotices, solidParts, type SolidBudget } from '.';
 import { bevelSurface } from './bevel-profiles';
 import { newLit, shapeLight } from './light-rigs';
+import { litColor } from './solid-paint';
+import { loadSolidPictureDecoder } from './solid-picture';
 
 const turned = { x: 0.6, y: 0.4, z: 0, perspective: 0, keepTextFlat: false };
 function shapeOf(style: Partial<VisioStyle>, path = 'M 0 0 L 1 0 L 1 1 L 0 1 Z'): VisioShape {
@@ -34,6 +39,141 @@ const draw = (shape: VisioShape, left = budget()) => {
 };
 const pixels = (href: string) =>
 	decodePng(Uint8Array.from(atob(href.split(',')[1]!), (c) => c.charCodeAt(0)))!;
+
+describe('pictures on a bevel', () => {
+	it('lights the front and back of grey pictures and tiles alike under all fifteen lights', async () => {
+		const fixture = (ext: string) =>
+			new Uint8Array(
+				readFileSync(new URL(`../__fixtures__/picture-light-native${ext}`, import.meta.url)),
+			);
+		const page = (await parseVsdx(fixture('.vsdx'))).pages[1]!;
+		const { width, height, rgb } = decodePng(fixture('-faces.png'))!;
+		const shapes = page.shapes.slice(1);
+		expect(shapes).toHaveLength(60);
+		for (const shape of shapes) {
+			const parts = draw(shape)!;
+			const colour = shape.image ? litColor('#808080', parts.pictureLight!) : parts.style.fill;
+			const [a, b, c, d, x, y] = shape.transform;
+			const column = Math.floor(
+				((x + (a * shape.width + c * shape.height) / 2) * width) / page.width,
+			);
+			const row = Math.floor(
+				(1 - (y + (b * shape.width + d * shape.height) / 2) / page.height) * height,
+			);
+			const at = (row * width + column) * 3;
+			expect(colour.toLowerCase(), shape.name).toBe(
+				'#' + Buffer.from(rgb.slice(at, at + 3)).toString('hex'),
+			);
+		}
+	});
+
+	const picture = () => {
+		const shape = shapeOf({ fill: 'none', bevel: { type: 5, width: 0.1, height: 0.1 } });
+		shape.image = {
+			bytes: encodePng(2, 1, Uint8Array.of(64, 128, 0, 0, 0, 255), Uint8Array.of(128, 255)),
+			pixelWidth: 2,
+			pixelHeight: 1,
+			mimeType: 'image/png',
+		};
+		return shape;
+	};
+
+	it('keeps a picture separate from its frame and shows the frame through its clear places', () => {
+		const shape = picture();
+		Object.assign(shape.style, { linePattern: 1, lineWidth: 0.1, lineColor: '#ff0000' });
+		const parts = draw(shape)!;
+		expect(parts.layers).toHaveLength(2);
+		const [frame, own] = parts.layers;
+		expect(frame!.picture!.width).toBeGreaterThan(own!.picture!.width);
+		const { width, height, alpha } = pixels(own!.picture!.href);
+		const middle = Math.floor(height / 2) * width;
+		expect(alpha![middle + Math.floor(width / 4)]).toBe(128);
+		expect(alpha![middle + Math.floor(width * 0.75)]).toBe(255);
+	});
+
+	it('shares the read but distinguishes the source, crop, clip and adjustments in the paint', () => {
+		const shape = picture();
+		const all = budget();
+		const paint = () => {
+			const parts = draw(shape, all)!;
+			return (parts.pictureOverlay ?? parts.layers[0])!.picture!.href;
+		};
+		const first = paint();
+		const left = all.pictures.pixels;
+		expect(paint()).toBe(first);
+		shape.image!.gamma = 2;
+		expect(paint()).not.toBe(first);
+		delete shape.image!.gamma;
+		shape.image!.x = 0.25;
+		expect(paint()).not.toBe(first);
+		delete shape.image!.x;
+		shape.pictureClip = 'M 0 0 L 1 0 L 0 1 Z';
+		expect(paint()).not.toBe(first);
+		delete shape.pictureClip;
+		expect(all.pictures.pixels).toBe(left);
+		shape.image!.bytes = encodePng(2, 1, Uint8Array.of(4, 18, 0, 0, 0, 55));
+		expect(paint()).not.toBe(first);
+		expect(all.pictures.pixels).toBeLessThan(left);
+	});
+
+	it('keeps the flat lit picture if a source or bevel is too large or cannot be sampled', () => {
+		for (const reason of ['pixels', 'bytes', 'places', 'unsupported', 'blur']) {
+			const all = budget();
+			const shape = picture();
+			if (reason === 'places') all.places = 0;
+			if (reason === 'blur') shape.image!.blur = 0.2;
+			if (reason === 'unsupported') shape.image!.bytes = new Uint8Array(15);
+			if (reason === 'pixels' || reason === 'bytes') all.pictures[reason] = 1;
+			const parts = draw(shape, all)!;
+			expect(parts.paintedPicture).toBeUndefined();
+			expect(parts.pictureLight).toBeDefined();
+			expect(solidNotices(all).join()).toContain('without their beveled edges');
+		}
+	});
+
+	it('keeps the source behind just the edge light on an opaque still GIF', async () => {
+		await loadSolidPictureDecoder('gif');
+		const shape = picture();
+		// A one-pixel GIF with a comment and its LZW stream split over one-byte sub-blocks.
+		const gif = Buffer.from('R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=', 'base64');
+		shape.image = {
+			mimeType: 'image/gif',
+			bytes: Uint8Array.of(
+				...gif.subarray(0, 19),
+				33,
+				254,
+				1,
+				44,
+				1,
+				59,
+				0,
+				...gif.subarray(19, 30),
+				1,
+				68,
+				1,
+				1,
+				0,
+				59,
+			),
+			pixelWidth: 1,
+			pixelHeight: 1,
+		};
+		const parts = draw(shape)!;
+		expect(parts.pictureOverlay?.picture?.whole).toBe(false);
+		expect(parts.paintedPicture).toBeUndefined();
+	});
+
+	it('needs no image data to draw the wire frame, even with no light or bevel size', () => {
+		const all = budget();
+		const shape = picture();
+		shape.style.bevel = { type: 0, width: 0, height: 0, material: 8 };
+		expect(draw(shape, all)!.layers[0]!.frame[0]!.hollow).toBe(true);
+		expect(all.pictures.read.size).toBe(0);
+		delete shape.image;
+		shape.style.fill = '#889900';
+		expect(draw(shape)!.layers[0]!.frame[0]!.hollow).toBe(true);
+	});
+});
 
 describe('the cross sections of bevels', () => {
 	it.each(Array.from({ length: 12 }, (_, i) => i + 1))('%i is as high as it says', (type) => {

@@ -15,9 +15,10 @@ import {
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
 import { projectionMatrix, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
-import { loadSolidPainter } from './chart-painter';
+import { loadSolidPainter, pictureDecoder } from './chart-painter';
 import { append, effectGroup } from './render-effects';
 import { noted, repeat } from './render-silhouette';
+import type { RenderResources } from './render-resources';
 import { svgElement, uniqueId } from './render-svg';
 
 /** The layers of a shape in 3-D, and the paint of its own paths in its light. */
@@ -75,9 +76,13 @@ export function drawSolid(
 	context: { solids: SolidBudget; warnings: Set<string>; defs: SVGDefsElement },
 ): DrawnSolid | undefined {
 	const { solids: budget, warnings, defs } = context;
-	if ((shape.style.bevel || shape.style.glow || solid) && !visioSolids()) {
+	const pending =
+		!visioSolids() && (shape.style.bevel || shape.style.glow || solid)
+			? loadSolidPainter
+			: pictureDecoder(shape);
+	if (pending) {
 		(outer as SVGGElement).dataset.solidPending = '';
-		void loadSolidPainter().catch(() => undefined);
+		void pending().catch(() => undefined);
 	}
 	const parts = visioSolidParts(shape, solid, solid?.unit ?? inchesPerUnit(world), budget);
 	if (!parts) return undefined;
@@ -96,24 +101,29 @@ export function drawSolid(
 
 /** The solids of a shape from its fill up, in the paint of the shape. */
 export function drawLayers(
-	{ layers }: DrawnSolid,
+	{ layers }: Pick<DrawnSolid, 'layers'>,
 	fill: string,
 	line: string,
-	{ defs, static: portable }: { defs: SVGDefsElement; static: boolean },
+	{ defs, resources }: { defs: SVGDefsElement; resources: RenderResources },
 ): SVGGElement | undefined {
 	const group = effectGroup('bevel');
 	for (const { base, picture, frame } of layers) {
 		drawPaths(group, base, defs, { fill, line });
 		if (picture) {
 			const { x, y, width, height, href } = picture;
-			const image = append(group, 'image', {
+			const image = append(group, resources.portable ? 'use' : 'image', {
 				width,
 				height,
 				preserveAspectRatio: 'none',
 				// The rows of a picture run downwards, and the shape counts upwards.
 				transform: `matrix(1 0 0 -1 ${x} ${y + height})`,
 			});
-			if (portable) image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', href);
+			if (resources.portable)
+				image.setAttributeNS(
+					'http://www.w3.org/1999/xlink',
+					'xlink:href',
+					resources.bevelUrl(href),
+				);
 			else image.setAttribute('href', href);
 		}
 		drawPaths(group, frame, defs);

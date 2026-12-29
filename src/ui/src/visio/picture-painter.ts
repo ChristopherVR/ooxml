@@ -27,6 +27,11 @@ const XLINK = 'http://www.w3.org/1999/xlink';
 /** What a drawing may hold as one picture (`RASTER_IMAGE_LIMITS`), which the export checks too. */
 const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 
+// A synchronous export can borrow filtered pixels. Its bevel must still make the same decision
+// about filters as the live page and an export made before the pixels were ready.
+const originals = new WeakMap<VisioShape, VisioShape>();
+export const unfilteredShape = (shape: VisioShape): VisioShape => originals.get(shape) ?? shape;
+
 function withPixels(image: VisioImage, pixels: FilteredPixels): VisioImage {
 	const { blur: _b, sharpen: _s, denoise: _d, sourceMimeType: _m, ...plain } = image;
 	const { smaller: _, ...shown } = pixels;
@@ -126,11 +131,13 @@ export function paintedScene(
 	if (!taken.size) return model;
 	const swap = (shape: VisioShape): VisioShape => {
 		const result = shape.image && taken.get(ready.get(shape.image)!);
-		return {
+		const copy = {
 			...shape,
 			...(result && { image: withPixels(shape.image!, result) }),
 			children: shape.children.map(swap),
 		};
+		if (result) originals.set(copy, shape);
+		return copy;
 	};
 	const painted = {
 		...model,

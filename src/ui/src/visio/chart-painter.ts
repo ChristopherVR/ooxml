@@ -37,6 +37,16 @@ export const loadVisioChartPainter = once(async () => {
 /** Loads what draws bevels, lights, depths and glows. */
 export const loadSolidPainter = once(loadVisioSolids);
 
+const decoders = {
+	jpeg: once(() => visioSolids()!.loadSolidPictureDecoder('jpeg')),
+	gif: once(() => visioSolids()!.loadSolidPictureDecoder('gif')),
+};
+/** A beveled photograph needs the colours of its pixels before the shape can be drawn. */
+export function pictureDecoder(shape: VisioShape) {
+	const kind = shape.image && visioSolids()?.solidPictureDecoder(shape);
+	return kind && decoders[kind];
+}
+
 /** The chart painter once it has loaded, else undefined (and the load is started). */
 export function visioChartPainter(): Painter | undefined {
 	if (!painter) void loadVisioChartPainter().catch(() => undefined);
@@ -51,7 +61,6 @@ export const visioChartPainterReady = (): boolean => painter !== undefined;
  * all have already. The returned function stops listening.
  */
 export function onVisioChartPainter(listener: () => void): () => void {
-	if (painter && visioSolids()) return () => {};
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 }
@@ -70,10 +79,25 @@ export const hasVisioCharts = (document: VisioDocument): boolean =>
  * for this first.
  */
 export function prepareVisioCharts(document: VisioDocument): Promise<void> | undefined {
-	const loads = [
-		...(painter || !hasVisioCharts(document) ? [] : [loadVisioChartPainter]),
-		...(visioSolids() || !hasVisioSolids(document) ? [] : [loadSolidPainter]),
-	];
-	if (!loads.length) return undefined;
-	return Promise.all(loads.map((load) => load())).then(() => undefined);
+	const loads: Promise<void>[] = [];
+	if (!painter && hasVisioCharts(document)) loads.push(loadVisioChartPainter());
+	if (visioSolids()) {
+		const pictures = preparePictures(document);
+		if (pictures) loads.push(pictures);
+	} else if (hasVisioSolids(document)) {
+		loads.push(loadSolidPainter().then(() => preparePictures(document)));
+	}
+	return loads.length ? Promise.all(loads).then(() => undefined) : undefined;
+}
+
+function preparePictures(document: VisioDocument): Promise<void> | undefined {
+	const loads = new Set<() => Promise<void>>();
+	const visit = (shape: VisioShape) => {
+		const load = pictureDecoder(shape);
+		if (load) loads.add(load);
+		shape.children.forEach(visit);
+	};
+	for (const page of document.pages) page.shapes.forEach(visit);
+	if (loads.size) return Promise.all([...loads].map((load) => load())).then(() => undefined);
+	return undefined;
 }

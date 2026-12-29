@@ -16,6 +16,8 @@ type Draw = Pick<
 	| 'sceneOrder'
 	| 'singleEdges'
 	| 'solidBudget'
+	| 'loadSolidPictureDecoder'
+	| 'solidPictureDecoder'
 	| 'solidNotices'
 	| 'solidParts'
 >;

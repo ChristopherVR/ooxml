@@ -29,7 +29,9 @@ export interface ReliefRequest {
 	/** The color of the area, or what stands for all of them. */
 	fill: string;
 	opacity: number;
-	/** The colors of a gradient or a hatch, with how much they cover. */
+	/** A partly transparent picture needs the complete surface to keep its alpha. */
+	picture?: 'opaque' | 'alpha';
+	/** The colors of a gradient, hatch or picture, with how much they cover. */
 	fillAt?: ((x: number, y: number) => readonly number[]) | undefined;
 	/** Tells one gradient or paint from another. */
 	paintKey?: string | undefined;

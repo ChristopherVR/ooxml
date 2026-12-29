@@ -3,6 +3,7 @@ import { demoDocument } from 'ooxml-core/visio/ui';
 import type { VisioImage } from 'ooxml-core/visio';
 import type { PdfImageResource } from 'ooxml-core/pdf/write';
 import { exportPageSvg } from './export-svg';
+import { loadSolidPainter } from './chart-painter';
 import { bakePictureTones } from './pdf-picture-tone';
 import { rasterFixture } from './__fixtures__/raster-fixtures.mjs';
 
@@ -22,10 +23,11 @@ vi.mock('../export/pdf-image', () => ({
 }));
 
 const raster = rasterFixture();
-function exported(...pictures: Partial<VisioImage>[]): Element {
+function exported(...pictures: (Partial<VisioImage> & { lighting?: number })[]): Element {
 	const model = structuredClone(demoDocument);
 	const page = model.pages[0]!;
-	pictures.forEach((over, index) => {
+	pictures.forEach(({ lighting, ...over }, index) => {
+		if (lighting) page.shapes[index]!.style.bevel = { type: 0, width: 0, height: 0, lighting };
 		page.shapes[index]!.image = {
 			...raster,
 			x: 0,
@@ -71,6 +73,42 @@ describe('brightness, contrast and gamma of a picture', () => {
 
 	it('has no filter for a neutral picture', () => {
 		expect(steps(exported({}))).toEqual([]);
+	});
+
+	it('embeds a repeated raised picture only once and keeps the full source under a flat bevel', async () => {
+		await loadSolidPainter();
+		const model = structuredClone(demoDocument);
+		const page = model.pages[0]!;
+		const first = page.shapes[0]!;
+		first.image = raster;
+		Object.assign(first.style, {
+			fill: 'none',
+			linePattern: 0,
+			bevel: { type: 5, width: 0.1, height: 0.1 },
+		});
+		page.shapes = [first, { ...first, id: 'duplicate', transform: [1, 0, 0, 1, 0, 2] }];
+		const exported = () =>
+			new DOMParser().parseFromString(exportPageSvg(model).svg, 'image/svg+xml');
+		const front = exported();
+		expect(front.querySelectorAll('symbol image')).toHaveLength(2);
+		expect(front.querySelectorAll('[data-bevel] use')).toHaveLength(2);
+		expect(front.querySelectorAll('use[filter]')).toHaveLength(2);
+		first.style.rotation3d = { x: 0.5, y: 0, z: 0, perspective: 0, keepTextFlat: false };
+		const turned = exported();
+		expect(turned.querySelectorAll('symbol image')).toHaveLength(1);
+		expect(turned.querySelectorAll('[data-bevel] use')).toHaveLength(2);
+		expect(turned.querySelectorAll('use[filter]')).toHaveLength(0);
+	});
+
+	it('keeps the three channels of a coloured light separate in PDF, with gamma first', async () => {
+		await loadSolidPainter();
+		const svg = exported({ lighting: 7 }, { gamma: 2, lighting: 7 });
+		const images = new Map<string, PdfImageResource>();
+		await bakePictureTones(document, svg, images);
+		const [plain, adjusted] = [...images.values()];
+		// At gamma 2 a grey of 64 becomes 128 before the light falls on it. Alpha stays 128.
+		expect(Array.from(plain!.data.slice(8, 12))).toEqual([112, 109, 98, 128]);
+		expect(adjusted!.data.slice(4, 8)).toEqual(plain!.data.slice(8, 12));
 	});
 
 	it('gives each such picture of a PDF its own colours', async () => {

@@ -3,10 +3,14 @@ import type { SolidBudget } from './solid-parts';
 
 /** The solids of shapes at most: an arrowhead is one of its own. */
 const countSolids = (shapes: readonly VisioShape[]): number =>
-	shapes.reduce((sum, { style: { bevel, startArrow, endArrow }, children }) => {
-		const own = bevel ? 1 + Number(!!startArrow) + Number(!!endArrow) : 0;
-		return sum + own + countSolids(children);
-	}, 0);
+	shapes.reduce(
+		(sum, { style: { bevel, startArrow, endArrow, fill, linePattern }, image, children }) => {
+			const frame = image && (fill !== 'none' || linePattern);
+			const own = bevel ? 1 + Number(!!startArrow) + Number(!!endArrow) + Number(!!frame) : 0;
+			return sum + own + countSolids(children);
+		},
+		0,
+	);
 
 /** The points worked out for the bevels of a page, four to a pixel: some seconds the first time. */
 const MAX_PLACES = 16_000_000;
@@ -14,6 +18,7 @@ const MAX_PLACES = 16_000_000;
 const MAX_SOLIDS = 8_000;
 /** What the solids of the pages drawn together may cost. */
 export const solidBudget = (pages: readonly VisioPage[]): SolidBudget => ({
+	pictures: { bytes: 16 * 1024 * 1024, pixels: 4_000_000, read: new Map() },
 	solids: MAX_SOLIDS,
 	places: MAX_PLACES,
 	// The same share for all, so that a page looks the same whatever was drawn before.
@@ -33,7 +38,8 @@ export const solidBudget = (pages: readonly VisioPage[]): SolidBudget => ({
 });
 
 /** What to say about the solids that were too much for a budget. */
-export const solidNotices = ({ short, shortPaths, walls }: SolidBudget): string[] => [
+export const solidNotices = ({ short, shortPaths, walls, flatPicture }: SolidBudget): string[] => [
+	...(flatPicture ? ['Some pictures are shown without their beveled edges.'] : []),
 	...(shortPaths
 		? [
 				'The depth or contour of some 3-D shapes was omitted because it exceeds the safe drawing limit.',

@@ -4,6 +4,7 @@ import type { VisioDocument } from 'ooxml-core/visio';
 import { VISIO_PICTURE_FILTER_NOTE as FILTER_NOTE } from 'ooxml-core/visio/ui';
 import { exportPageSvg, writePageSvg } from './export-svg';
 import { loadPicturePainter } from './picture-filter';
+import { loadSolidPainter } from './chart-painter';
 import { filterHold } from './picture-filter-store';
 import {
 	created,
@@ -56,6 +57,29 @@ describe('a picture with a blur, sharpening or noise reduction', () => {
 		expect(hrefs(page.svg)).toEqual(['blob:2', 'blob:2']);
 		expect(warnings).toEqual([]);
 		expect(FakeWorker.all[0]!.terminated).toBe(true);
+	});
+
+	it('keeps the same flat lighting on an adjusted picture after its blur is ready for export', async () => {
+		await loadSolidPainter();
+		const model = drawing({ blur: 0.5 });
+		const shape = model.pages[0]!.shapes[0]!;
+		Object.assign(shape.style, {
+			fill: 'none',
+			linePattern: 0,
+			bevel: { type: 5, width: 0.1, height: 0.1, lighting: 7 },
+		});
+		const before = exportPageSvg(model);
+		const page = show(model);
+		await settle();
+		FakeWorker.all[0]!.answer();
+		await page.ready;
+		const after = exportPageSvg(model);
+		expect(after.svg).not.toContain('data-picture-filter=');
+		for (const result of [before, after]) {
+			expect(result.svg).toContain('visio-image-adjust');
+			expect(result.svg).not.toContain('data-bevel=');
+			expect(result.svg).toContain('without their beveled edges');
+		}
 	});
 
 	it('works out one picture with the same cells once', async () => {

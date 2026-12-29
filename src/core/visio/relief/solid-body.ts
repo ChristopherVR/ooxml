@@ -28,6 +28,8 @@ export interface Body {
 	fillAt?: ReliefRequest['fillAt'];
 	/** Tells the paint of one solid from that of another. */
 	paintKey?: string;
+	/** The surface of the picture itself, over its frame. */
+	picture?: NonNullable<ReliefRequest['picture']>;
 	/** Whether the area is one or more lines. */
 	stroke?: true;
 }

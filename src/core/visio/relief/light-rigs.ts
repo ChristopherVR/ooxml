@@ -94,6 +94,45 @@ const RIGS: readonly (readonly Lamp[])[] = [
 	],
 ];
 
+/**
+ * Diffuse light on the flat front and back, in 128ths. The same levels hold on pictures and
+ * solid fills as they turn. Visio 16, measured on grey ramps (`picture-light-native.md`).
+ * The lamps above still give the highlights, and both parts of the light on a slope.
+ */
+type Level = number | readonly [number, number, number];
+const FACES: readonly [Level, Level][] = [
+	[133, 99],
+	[122, 57],
+	[124, 54],
+	[107, 35],
+	[110, 16],
+	[128, 128],
+	[
+		[112, 109, 98],
+		[20, 18, 16],
+	],
+	[
+		[108, 101, 85],
+		[33, 29, 21],
+	],
+	[
+		[110, 89, 69],
+		[16, 15, 8],
+	],
+	[
+		[128, 127, 134],
+		[23, 23, 24],
+	],
+	[
+		[86, 96, 112],
+		[21, 26, 30],
+	],
+	[128, 128],
+	[126, 32],
+	[128, 128],
+	[128, 192],
+];
+
 /** How a `BevelMaterialType` answers the light. Numbers not given are 0. */
 interface Material {
 	/** How sharp and how strong the lamps are reflected. */
@@ -184,7 +223,6 @@ const MATERIALS: readonly Material[] = [
 /** The clear materials, through which the walls behind a shape are seen. */
 export const isClear = (material: number | undefined): boolean =>
 	material === 10 || material === 11;
-export const WIRE_FRAME = 8;
 
 export interface Lit {
 	/** What the color of the surface is multiplied with, and what is added to it (1 is white). */
@@ -222,6 +260,10 @@ const SIDES = new Map(
 export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps, walls = false): Light {
 	const [even, ...rig] = RIGS[(bevel.lighting ?? 1) - 1] ?? RIGS[0]!;
 	const front = MATERIALS[(bevel.material ?? 0) - 1] ?? PLAIN;
+	const faces =
+		!walls && (front === PLAIN || bevel.material === 1)
+			? FACES[(bevel.lighting ?? 1) - 1]
+			: undefined;
 	const material: Material & Side = (walls && SIDES.get(front)) || front;
 	const { sharp, shine, flat, dark, edge, metal = 0, cover, lost } = material;
 	const { pale, tint = 1, chalk = 0 } = material;
@@ -253,13 +295,19 @@ export function shapeLight(bevel: Partial<VisioBevel>, lamps?: Lamps, walls = fa
 	// Called for every point of a bevel.
 	return (nx, ny, nz, vx, vy, vz, lit) => {
 		const { times, plus } = lit;
+		const face = nx === 0 && ny === 0 ? faces?.[nz > 0 ? 0 : 1] : undefined;
 		for (let c = 0; c < channels; c++) {
-			times[c] = flat ? 1 : base[c]!;
+			times[c] =
+				face !== undefined
+					? (typeof face === 'number' ? face : face[c]!) / 128
+					: flat
+						? 1
+						: base[c]!;
 			plus[c] = 0;
 		}
 		for (let i = 0; i < all.length; i += 9) {
 			const facing = nx * all[i]! + ny * all[i + 1]! + nz * all[i + 2]!;
-			if (facing > 0 && !flat)
+			if (facing > 0 && !flat && face === undefined)
 				for (let c = 0; c < channels; c++) times[c]! += facing * all[i + 3 + c]!;
 			// The lamp in the mirror of the surface, against the viewer.
 			const cosine =

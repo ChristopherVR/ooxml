@@ -31,6 +31,8 @@ export interface VisioBevel {
 /** Whether a bevel is more than what makes a shape a solid. */
 export const hasBevelSize = (bevel: VisioBevel | undefined): bevel is VisioBevel =>
 	!!bevel && bevel.type > 0 && bevel.width > 0 && bevel.height > 0;
+/** A wire frame replaces the surface even without a bevel or a light. */
+export const WIRE_FRAME = 8;
 /** Whether Visio puts a shape in the light, which also changes the color of its flat parts. */
 export const isLitSolid = ({
 	bevel,
@@ -38,7 +40,9 @@ export const isLitSolid = ({
 }: {
 	bevel?: VisioBevel;
 	extrusion?: VisioExtrusion;
-}): boolean => !!bevel && (!!bevel.lighting || !!extrusion || hasBevelSize(bevel));
+}): boolean =>
+	!!bevel &&
+	(!!bevel.lighting || !!extrusion || bevel.material === WIRE_FRAME || hasBevelSize(bevel));
 /** Extrusion (Format Shape > 3-D Format > Depth): `BevelDepthSize` in inches and its colour. */
 export interface VisioExtrusion {
 	depth: number;

@@ -2398,6 +2398,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       reported (Visio 16 shows no change on the front), and the shipped Visio themes carry no `a:bevelT`, so the themed
       bevel path has no real-file evidence. Firefox and Safari were not compared.
 
+- [ ] **P2** A picture with blur, sharpening or noise reduction, an animated GIF or a picture the
+      bounded decoder cannot read keeps its flat colours and lighting without the bevel, with a notice.
+      A large picture on a turned bevel can lose fine detail at the resolution of that bevel.
+
 - [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16
       (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where
       a font is drawn in another than Visio's (a missing one on a system with neither Calibri nor Carlito),

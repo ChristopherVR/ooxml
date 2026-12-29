@@ -16,19 +16,24 @@ export function jpegScansTooOften(bytes: Uint8Array, pixels: number): boolean {
 	return false;
 }
 
+/** Load the decoder in advance for callers that paint synchronously. */
+export async function loadJpegDecoder(): Promise<typeof import('jpeg-js')> {
+	const imported = await import('jpeg-js');
+	return ('default' in imported ? imported.default : imported) as typeof import('jpeg-js');
+}
+
 /** Decode a bounded, inspected JPEG into interleaved RGB samples. */
-export async function decodeInspectedJpeg(
+export function decodeLoadedJpeg(
+	decoder: typeof import('jpeg-js'),
 	bytes: Uint8Array,
 	info: Pick<RasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
 	colorTransform?: boolean,
 	/** Of how many such JPEGs the picture is made; all of them together are held to the limit. */
 	parts = 1,
-): Promise<DecodedRaster> {
+): DecodedRaster {
 	const { pixelWidth: width, pixelHeight: height } = info;
 	if (jpegScansTooOften(bytes, width * height * parts))
 		throw new RasterImageError('image-limit', 'JPEG has too many scans for its size.');
-	const imported = await import('jpeg-js');
-	const decoder = ('default' in imported ? imported.default : imported) as typeof import('jpeg-js');
 	const image = decoder.decode(bytes, {
 		useTArray: true,
 		formatAsRGBA: false,
@@ -40,4 +45,13 @@ export async function decodeInspectedJpeg(
 	if (image.width !== width || image.height !== height || image.data.length !== width * height * 3)
 		throw new RasterImageError('invalid-image', 'JPEG dimensions do not match its frame header.');
 	return { width, height, rgb: image.data };
+}
+
+export async function decodeInspectedJpeg(
+	bytes: Uint8Array,
+	info: Pick<RasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
+	colorTransform?: boolean,
+	parts = 1,
+): Promise<DecodedRaster> {
+	return decodeLoadedJpeg(await loadJpegDecoder(), bytes, info, colorTransform, parts);
 }

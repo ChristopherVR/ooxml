@@ -7,14 +7,15 @@ import type { VisioGeometry, VisioMatrix, VisioShape, VisioStyle } from '../mode
 import { polygonData, type Point2 } from '../solid-3d';
 import type { SolidRender } from '../scene-3d';
 import type { WallBudget } from '../extrusion-walls';
-import { hasBevelSize, isLitSolid } from '../bevel-3d';
-import { isClear, newLit, shapeLight, WIRE_FRAME, type Light, type Lit } from './light-rigs';
+import { hasBevelSize, isLitSolid, WIRE_FRAME } from '../bevel-3d';
+import { isClear, newLit, shapeLight, type Light, type Lit } from './light-rigs';
 import { reliefBands, type Band, type ReliefBudget } from './relief-field';
 import { reliefPicture, type ReliefPicture } from './relief-image';
 import { bodyOf, shrunk, withoutLineEnds, type Body } from './solid-body';
 import { sideEdges, type SideEdges } from './solid-edges';
 import { evenShade, litColor, litGeometry, litStyle } from './solid-paint';
 import { basePaths, perspectivePaths, type SolidPath } from './solid-paths';
+import { pictureBody, type PictureBudget } from './solid-picture';
 
 /** One solid of a shape: from the bottom up its fill and line, its bevel, and its edges. */
 export interface SolidLayer {
@@ -26,6 +27,12 @@ export interface SolidParts {
 	/** The paint of the paths of the shape, and its geometry with that of its custom patterns. */
 	style: VisioStyle;
 	geometry: readonly VisioGeometry[];
+	/** The light on a picture, applied after the picture's own colour adjustments. */
+	pictureLight?: Lit;
+	/** The picture and its bevel are one surface, already projected. */
+	paintedPicture?: ReliefPicture | 'wire';
+	/** Only the light on the edges, over the original picture at full resolution. */
+	pictureOverlay?: SolidLayer;
 	/** The paths of the shape are not seen: a layer or the back shows it. */
 	hidden: boolean;
 	/** The size the paths of the shape have on its solid. */
@@ -39,6 +46,8 @@ export interface SolidParts {
 }
 /** What the solids of a page may still cost. */
 export interface SolidBudget extends ReliefBudget {
+	pictures: PictureBudget;
+	flatPicture?: boolean;
 	walls: WallBudget;
 	paths: number;
 	/** Bevels, which take some time each however small they are. */
@@ -82,11 +91,20 @@ export function solidParts(
 	const view: View = { shape, solid, unit, budget, light, eye };
 	const face = lightOn(view, shape.width / 2, shape.height / 2, 0, [0, 0, parts.away ? -1 : 1]);
 	if (lit) {
+		if (shape.image) parts.pictureLight = face;
 		parts.style = litStyle(style, face);
 		parts.style.fillOpacity *= face.cover;
 		parts.geometry = geometry.map((section) => litGeometry(section, face));
 	}
-	if (!geometry.length) return parts;
+	if (shape.image && bevel.material === WIRE_FRAME) {
+		const picture = pictureBody(shape, budget);
+		if (picture && drawBody(view, picture, parts, false)) {
+			parts.hidden = true;
+			parts.paintedPicture = 'wire';
+		} else delete parts.pictureLight;
+		return parts;
+	}
+	if (!geometry.length && !shape.image) return parts;
 	const solids = hasBevelSize(bevel) || projection ? withoutLineEnds(shape) : [shape];
 	const drawn = solids.map((own, index) => {
 		const body = bodyOf(own, budget.walls, !!projection);
@@ -105,6 +123,14 @@ export function solidParts(
 	parts.hidden = drawn.every(Boolean);
 	// Without room for all of them the line is drawn flat, with its ends.
 	if (!parts.hidden && solids.length > 1) parts.layers = [];
+	// Visio bevels a picture over its frame. Its clear pixels show the line and fill underneath.
+	if (shape.image && hasBevelSize(bevel)) {
+		const picture = budget.solids > 0 && pictureBody(shape, budget);
+		if (picture) drawBody(view, picture, parts, false);
+		if (!parts.paintedPicture && !parts.pictureOverlay) budget.flatPicture = true;
+		else if (parts.paintedPicture && style.fill === 'none' && !style.linePattern)
+			parts.hidden = true;
+	}
 	return parts;
 }
 
@@ -160,14 +186,15 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	const sized = hasBevelSize(bevel);
 	const lit = isLitSolid(shape.style);
 	let low = sized ? -bevel.height / unit : 0;
-	const depth = (extrusion?.depth ?? 0) / unit;
+	const overFrame = body.picture && parts.layers.length > 0;
+	const depth = overFrame ? 0 : (extrusion?.depth ?? 0) / unit;
 	const end = low - depth;
 	const { line } = body;
 	const width = line?.width ?? 0;
 	const { edges, reach } = body.area;
 	const bands = reliefBands(edges, width / 2, Math.min(reach, bevel!.width / unit));
 	const at = (p: Point2, z: number): Point2 => projection?.point(p.x, p.y, z) ?? p;
-	const tube = contour && (sized || depth > 0) ? contour.size / unit : 0;
+	const tube = !overFrame && contour && (sized || depth > 0) ? contour.size / unit : 0;
 	/** Whether only the inner side of a wall can be seen. */
 	const isInner = ({ edge, start }: Band): boolean => {
 		const p = start(0);
@@ -208,7 +235,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 					...own,
 					bevel: sized ? bevel : { ...bevel!, ...NARROW },
 					unit,
-					faceLit: !shape.style.fillPattern || !!projection,
+					faceLit: !!body.picture || !shape.style.fillPattern || !!projection,
 					contour: tube ? { color: contour!.color, width: tube } : undefined,
 					projection,
 					lamps,
@@ -217,6 +244,13 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 				budget,
 			);
 		hidden = !!layer.picture?.whole;
+		if (body.picture && layer.picture) {
+			if (layer.picture.whole) parts.paintedPicture = layer.picture;
+			else {
+				parts.layers.pop();
+				parts.pictureOverlay = layer;
+			}
+		}
 		// Without its bevel the flat face is where that would have ended, and the walls reach up to it.
 		if (!layer.picture) low = 0;
 	}

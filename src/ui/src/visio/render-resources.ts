@@ -9,6 +9,7 @@ const MAX_EMBEDDED_BYTES = 16 * 1024 * 1024;
 /** One reference per shared core image resource, with explicit per-render disposal. */
 export class RenderResources {
 	#images = new Map<Uint8Array, Map<string, string>>();
+	#bevels = new Map<string, string>();
 	#markers = new Map<string, string>();
 	#gradients = new Map<string, string>();
 	#hatches = new Map<string, ReturnType<typeof shadowHatch>>();
@@ -61,25 +62,7 @@ export class RenderResources {
 			if (this.definitions) {
 				// Check before base64 allocation. Shared byte arrays are encoded only once.
 				const size = 4 * Math.ceil(image.bytes.byteLength / 3);
-				if (this.#embeddedBytes + size > MAX_EMBEDDED_BYTES)
-					throw new Error('Embedded raster resources exceed the safe SVG export limit.');
-				this.#embeddedBytes += size;
-				const symbol = svgElement('symbol');
-				symbol.id = uniqueId('visio-export-image');
-				symbol.setAttribute('viewBox', '0 0 1 1');
-				symbol.setAttribute('preserveAspectRatio', 'none');
-				const node = svgElement('image');
-				node.setAttribute('width', '1');
-				node.setAttribute('height', '1');
-				node.setAttribute('preserveAspectRatio', 'none');
-				node.setAttributeNS(
-					'http://www.w3.org/1999/xlink',
-					'xlink:href',
-					`data:${image.mimeType};base64,${base64(image.bytes)}`,
-				);
-				symbol.append(node);
-				this.definitions.append(symbol);
-				url = `#${symbol.id}`;
+				url = this.#embed(size, () => `data:${image.mimeType};base64,${base64(image.bytes)}`);
 			} else {
 				// An SVG picture gets an opaque-origin data: URL, so opening it in a tab runs nothing here.
 				url = pictureUrl(image.bytes, image.mimeType);
@@ -87,6 +70,32 @@ export class RenderResources {
 			types.set(image.mimeType, url);
 		}
 		return url;
+	}
+	/** An exported page can use the same shaded surface many times. */
+	bevelUrl(href: string): string {
+		let url = this.#bevels.get(href);
+		if (!url) {
+			url = this.#embed(href.length, () => href);
+			this.#bevels.set(href, url);
+		}
+		return url;
+	}
+	#embed(size: number, source: () => string): string {
+		if (!this.definitions || this.#embeddedBytes + size > MAX_EMBEDDED_BYTES)
+			throw new Error('Embedded raster resources exceed the safe SVG export limit.');
+		this.#embeddedBytes += size;
+		const symbol = svgElement('symbol');
+		symbol.id = uniqueId('visio-export-image');
+		symbol.setAttribute('viewBox', '0 0 1 1');
+		symbol.setAttribute('preserveAspectRatio', 'none');
+		const node = svgElement('image');
+		node.setAttribute('width', '1');
+		node.setAttribute('height', '1');
+		node.setAttribute('preserveAspectRatio', 'none');
+		node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', source());
+		symbol.append(node);
+		this.definitions.append(symbol);
+		return `#${symbol.id}`;
 	}
 	dispose(): void {
 		if (this.disposed) return;
@@ -96,6 +105,7 @@ export class RenderResources {
 			for (const types of this.#images.values())
 				for (const url of types.values()) URL.revokeObjectURL(url);
 		this.#images.clear();
+		this.#bevels.clear();
 		this.#markers.clear();
 		this.#gradients.clear();
 		this.#hatches.clear();

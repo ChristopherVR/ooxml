@@ -6,17 +6,26 @@ import { TONE_FILTER } from './render-image';
 const MAX_PIXELS = 64_000_000;
 const LEAST_PIXELS = 100_000;
 
-/** What the filter of `render-image.ts` makes of each channel value from 0 to 255. */
-function toneTable(filter: Element): Uint8Array {
-	const steps = Array.from(filter.children, (step) => {
-		const func = step.children[0]!;
+/** The component transfers that render-image.ts puts on each channel, in order. */
+type Step = [exponent: number] | [slope: number, intercept: number];
+function transfers(filter: Element, channel: number): Step[] {
+	return Array.from(filter.children, (step): Step => {
+		const func = step.children[channel]!;
 		const value = (name: string) => Number(func.getAttribute(name));
 		return func.getAttribute('type') === 'gamma'
-			? (v: number) => v ** value('exponent')
-			: (v: number) => Math.max(0, Math.min(1, value('slope') * v + value('intercept')));
+			? [value('exponent')]
+			: [value('slope'), value('intercept')];
 	});
+}
+
+function toneTable(steps: Step[]): Uint8Array {
 	return Uint8Array.from({ length: 256 }, (_, i) =>
-		steps.reduce((level, step) => Math.round(255 * step(level / 255)), i),
+		steps.reduce((level, [factor, offset]) => {
+			const v = level / 255;
+			return Math.round(
+				255 * (offset === undefined ? v ** factor : Math.max(0, Math.min(1, factor * v + offset))),
+			);
+		}, i),
 	);
 }
 
@@ -24,7 +33,7 @@ const urlId = (value: string | null) => /^url\(#(.+)\)$/.exec(value ?? '')?.[1];
 const XLINK = 'http://www.w3.org/1999/xlink';
 
 /**
- * A PDF has no filter for the brightness, contrast and gamma of a picture, so each such picture of
+ * A PDF has no filter for the light, brightness, contrast and gamma of a picture, so each such picture of
  * an exported page gets its own copy with those colours, added to `images`.
  */
 export async function bakePictureTones(
@@ -44,13 +53,16 @@ export async function bakePictureTones(
 		const symbol = byId.get(picture.getAttributeNS(XLINK, 'href')?.slice(1) ?? '');
 		const source = symbol?.querySelector('image')?.getAttributeNS(XLINK, 'href');
 		if (!filter || !symbol || !source) continue;
-		const table = toneTable(filter);
-		const key = `${symbol.id} ${table.join()}`;
+		// A coloured light changes each channel differently.
+		const channels = [0, 1, 2].map((channel) => transfers(filter, channel));
+		const key = `${symbol.id} ${JSON.stringify(channels)}`;
 		if (!baked.has(key)) {
 			let href: string | undefined;
 			if (pixels < MAX_PIXELS) {
+				const tables = channels.map(toneTable);
 				const image = await decodePdfImage(doc, source, undefined, (rgba) => {
-					for (let i = 0; i < rgba.length; i++) if (i % 4 !== 3) rgba[i] = table[rgba[i]!]!;
+					for (let i = 0; i < rgba.length; i += 4)
+						for (let c = 0; c < 3; c++) rgba[i + c] = tables[c]![rgba[i + c]!]!;
 				});
 				if (image) {
 					href = `visio-picture-tone:${baked.size}`;

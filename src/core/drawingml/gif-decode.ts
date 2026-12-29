@@ -24,29 +24,24 @@ export interface DecodedGif {
 	rgba: Uint8Array;
 }
 
-/** Concatenate a run of GIF data sub-blocks starting at `pos`. */
-function readSubBlocks(data: Uint8Array, pos: number): { bytes: Uint8Array; next: number } {
-	const parts: Uint8Array[] = [];
-	let total = 0;
-	let cursor = pos;
-	while (cursor < data.length) {
-		const len = data[cursor]!;
-		cursor += 1;
-		if (len === 0) {
-			break;
-		}
-		const part = data.subarray(cursor, cursor + len);
-		parts.push(part);
-		total += part.length;
-		cursor += len;
-	}
-	const bytes = new Uint8Array(total);
+/** Skip a sequence of length-prefixed blocks and their terminator, without retaining the blocks. */
+function afterBlocks(data: Uint8Array, pos: number): number {
+	while (data[pos]) pos += 1 + data[pos]!;
+	return Math.min(pos + 1, data.length);
+}
+
+/** The first frame's LZW stream. Even one-byte blocks need just one buffer. */
+function readSubBlocks(data: Uint8Array, pos: number): Uint8Array {
+	const end = afterBlocks(data, pos);
+	const bytes = new Uint8Array(Math.max(0, end - pos));
 	let offset = 0;
-	for (const part of parts) {
-		bytes.set(part, offset);
-		offset += part.length;
+	while (pos < end) {
+		const length = data[pos++]!;
+		if (!length) break;
+		const stop = Math.min(end, pos + length);
+		while (pos < stop) bytes[offset++] = data[pos++]!;
 	}
-	return { bytes, next: cursor };
+	return bytes.subarray(0, offset);
 }
 
 /** Whether a GIF has more than one frame. Its structure must have been inspected before. */
@@ -62,8 +57,7 @@ export function isAnimatedGif(data: Uint8Array): boolean {
 			// The descriptor, its colour table and the LZW code size.
 			pos += 11 + table(data[pos + 9]!);
 		} else return false;
-		while (data[pos]) pos += data[pos]! + 1;
-		pos++;
+		pos = afterBlocks(data, pos);
 	}
 	return false;
 }
@@ -186,7 +180,7 @@ export function decodeGifFirstFrame(data: Uint8Array): DecodedGif | undefined {
 			if (label === 0xf9 && data[pos + 2] === 4 && (data[pos + 3]! & 0x01) !== 0) {
 				transparentIndex = data[pos + 6]!;
 			}
-			pos = readSubBlocks(data, pos + 2).next;
+			pos = afterBlocks(data, pos + 2);
 		} else if (marker === 0x2c) {
 			if (pos + 10 > data.length) {
 				return undefined;
@@ -210,7 +204,7 @@ export function decodeGifFirstFrame(data: Uint8Array): DecodedGif | undefined {
 			if (minCodeSize < 1 || minCodeSize > 11) {
 				return undefined;
 			}
-			const { bytes } = readSubBlocks(data, pos + 1);
+			const bytes = readSubBlocks(data, pos + 1);
 			const indices = lzwDecode(bytes, minCodeSize, frameW * frameH);
 			const rowOrder = flags & 0x40 ? interlacedRows(frameH) : undefined;
 			const rgba = new Uint8Array(width * height * 4);

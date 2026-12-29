@@ -57,7 +57,8 @@ const LETTER = 12.5;
 const MAX_COPY_RING_NODES = 60;
 /** Longer path data, and all once a page has `MAX_CUTS` of what was cut, is clipped instead. */
 const MAX_CUT = 20_000;
-const NOT_DRAWN = 'title,desc,defs,[data-text-hit],[data-bevel],[data-geometry="mark"]';
+const NOT_DRAWN =
+	'title,desc,defs,[data-text-hit],[data-picture-hit],[data-bevel]:not([data-bevel-picture]),[data-geometry="mark"]';
 
 interface ReflectionEnd {
 	band: VisioBox;

@@ -16,7 +16,7 @@ import {
 import { visioDrawsArrowheads, visioLineJumpPaths } from 'ooxml-core/visio';
 import { arrowPaint, fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
-import { paintFilters } from './picture-filter';
+import { paintFilters, picturePainter } from './picture-filter';
 import { renderEmbeddedChart } from './render-embedded-chart';
 import { pictureFrame } from './render-picture-clip';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
@@ -42,6 +42,7 @@ import {
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
 	visioFillOutline,
+	visioBoxPath,
 	visioPathBox,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
@@ -351,7 +352,8 @@ function drawOwn(
 			plane: flat.getAttribute('transform'),
 		});
 	}
-	const relief = drawSolid(shape, solid, world, group, context);
+	const source = shape.image && picturePainter()?.unfilteredShape(shape);
+	const relief = drawSolid(source ?? shape, solid, world, group, context);
 	// In its light a solid has other colors.
 	const { style, geometry: sections } = relief ?? shape;
 	// A member keeps its own KeepTextFlat setting even under a group's camera. Pictures always turn.
@@ -378,6 +380,18 @@ function drawOwn(
 		takePointer(hit, 'all');
 		hit.setAttribute('vector-effect', 'non-scaling-stroke');
 		textParent.append(hit);
+	}
+	// A picture without visible geometry is still selectable after its image becomes a surface.
+	if (context.interactive && relief?.paintedPicture) {
+		const hit = svgElement('path');
+		const frame = pictureFrame(shape);
+		hit.dataset.pictureHit = '';
+		hit.setAttribute('d', (solid && projectPathData(frame, solid.projection)) || frame);
+		hit.setAttribute('fill-rule', 'evenodd');
+		hit.setAttribute('fill', 'none');
+		hit.setAttribute('stroke-width', '0');
+		takePointer(hit, 'all');
+		group.append(hit);
 	}
 	// The shadow goes right after this, beneath all the shape draws.
 	const last = group.lastElementChild;
@@ -544,13 +558,34 @@ function drawOwn(
 			[...paths.filter((path) => path.dataset.geometry !== 'mark'), ...(layers ? [layers] : [])],
 			effects.geometryFilter,
 		);
-	const raster = renderImage(shape, resources);
-	if (raster) flat.append(raster);
+	let raster: SVGGElement | undefined;
+	const painted = relief?.paintedPicture;
+	const wire = painted === 'wire';
+	if (layers && painted && !wire) {
+		const { x, y, width, height } = painted;
+		layers.dataset.bevelPicture = '';
+		note(layers, { frame: () => visioBoxPath([x, y, x + width, y + height]) });
+	} else if (!wire) {
+		raster = renderImage(shape, resources, relief?.pictureLight);
+		if (raster) flat.append(raster);
+		if (relief?.pictureOverlay) {
+			const overlay = drawLayers({ layers: [relief.pictureOverlay] }, fill, stroke, context);
+			if (overlay) flat.append(overlay);
+		}
+	}
 	const chart = renderEmbeddedChart(shape);
 	if (chart) flat.append(note(chart, { frame: () => pictureFrame(shape) }));
 	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
-	drawing.pictures = [shape.image && raster, chart, vector].filter((picture) => !!picture);
+	if ((shape.image && !wire) || chart || vector)
+		drawing.pictures = () => {
+			// Visio casts the shadow of the picture without its bevel. Keep the source only if needed.
+			if (shape.image && !raster) {
+				raster = renderImage(shape, resources);
+				if (raster) defs.append(raster);
+			}
+			return [shape.image && raster, chart, vector].filter((picture) => !!picture);
+		};
 	let words: SVGGElement | undefined;
 	if (!shape.text.hidden && shape.text.plainText) {
 		drawing.text = words = renderText(shape.text, warnings, context.textBudget, flip);

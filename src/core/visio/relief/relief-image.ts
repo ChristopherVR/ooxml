@@ -236,7 +236,12 @@ export function reliefPicture(
 	};
 	let picture: { canvas: Canvas; box: Box } | undefined;
 	const whole =
-		plain && (!!projection || !!drawn || request.opacity < 1 || isClear(bevel.material));
+		plain &&
+		(request.picture === 'alpha' ||
+			!!projection ||
+			!!drawn ||
+			request.opacity < 1 ||
+			isClear(bevel.material));
 	if (projection) picture = paintTurned(relief, bands, surface, projection, budget, whole);
 	else {
 		const canvas = newCanvas(field.columns, field.rows);

@@ -15,8 +15,8 @@ export interface Drawn extends MeasuredShape {
 	/** The arrowheads on each of its paths. */
 	arrows?: ReadonlyMap<SVGPathElement, readonly ArrowGlyph[]>;
 	text?: SVGElement;
-	/** Its picture, metafile or chart. */
-	pictures?: SVGElement[];
+	/** Its picture, metafile or chart, drawn flat for the shadow. */
+	pictures?: () => SVGElement[];
 	glow?: Halo;
 	/** The filter that softens its edges, for the shadow too. */
 	soft?: SVGFilterElement;

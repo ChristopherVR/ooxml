@@ -1,5 +1,5 @@
 import type { VisioImage, VisioShape } from 'ooxml-core/visio';
-import { hasVisioPictureFilter, visioPictureTone } from 'ooxml-core/visio/ui';
+import { hasVisioPictureFilter, visioPictureTone, type SolidParts } from 'ooxml-core/visio/ui';
 import type { RenderResources } from './render-resources';
 import { clipPicture } from './render-picture-clip';
 import { picturePainter } from './picture-filter';
@@ -8,25 +8,33 @@ import { svgElement, uniqueId } from './render-svg';
 /** The PDF export finds these filters by the start of their id. */
 export const TONE_FILTER = 'visio-image-adjust';
 
-/** The brightness, contrast and gamma of a picture as an SVG filter. */
-export function toneFilter(image: VisioImage): SVGFilterElement | undefined {
+/** Visio lights a picture after brightness, contrast and gamma, in sRGB. */
+export function toneFilter(
+	image: VisioImage,
+	light?: SolidParts['pictureLight'],
+): SVGFilterElement | undefined {
 	const tone = visioPictureTone(image);
-	if (!tone) return undefined;
-	const { slope, intercept, exponent } = tone;
+	if (!tone && !light) return undefined;
 	const filter = svgElement('filter') as SVGFilterElement;
 	filter.id = uniqueId(TONE_FILTER);
 	filter.setAttribute('color-interpolation-filters', 'sRGB');
-	const transfer = (attributes: Record<string, string | number>) => {
+	const transfer = (attributes: (index: number) => Record<string, string | number>) => {
 		const step = svgElement('feComponentTransfer');
-		for (const channel of ['feFuncR', 'feFuncG', 'feFuncB'] as const) {
+		for (const [i, channel] of (['feFuncR', 'feFuncG', 'feFuncB'] as const).entries()) {
 			const func = svgElement(channel);
-			for (const [name, value] of Object.entries(attributes)) func.setAttribute(name, `${value}`);
+			for (const [name, value] of Object.entries(attributes(i)))
+				func.setAttribute(name, `${value}`);
 			step.append(func);
 		}
 		filter.append(step);
 	};
-	if (slope !== 1 || intercept !== 0) transfer({ type: 'linear', slope, intercept });
-	if (exponent !== 1) transfer({ type: 'gamma', amplitude: 1, exponent, offset: 0 });
+	if (tone) {
+		const { slope, intercept, exponent } = tone;
+		if (slope !== 1 || intercept !== 0) transfer(() => ({ type: 'linear', slope, intercept }));
+		if (exponent !== 1) transfer(() => ({ type: 'gamma', amplitude: 1, exponent, offset: 0 }));
+	}
+	if (light)
+		transfer((i) => ({ type: 'linear', slope: light.times[i]!, intercept: light.plus[i]! }));
 	return filter;
 }
 
@@ -65,6 +73,7 @@ function fileIcon(shape: VisioShape): SVGGElement | undefined {
 export function renderImage(
 	shape: VisioShape,
 	resources: RenderResources,
+	light?: SolidParts['pictureLight'],
 ): SVGGElement | undefined {
 	if (!shape.image) return fileIcon(shape);
 	let { image } = shape;
@@ -83,9 +92,9 @@ export function renderImage(
 	node.setAttribute('height', String(height));
 	node.setAttribute('transform', `translate(${x} ${y + height}) scale(1 -1)`);
 	node.setAttribute('preserveAspectRatio', 'none');
-	node.setAttribute('opacity', String(image.opacity ?? 1));
+	node.setAttribute('opacity', String((image.opacity ?? 1) * (light?.cover ?? 1)));
 	if (hasVisioPictureFilter(image)) resources.unpainted.push([image, node]);
-	const filter = toneFilter(image);
+	const filter = toneFilter(image, light);
 	if (filter) node.setAttribute('filter', `url(#${filter.id})`);
 	return clipPicture(shape, node, 'visio-image-clip', ...(filter ? [filter] : []));
 }

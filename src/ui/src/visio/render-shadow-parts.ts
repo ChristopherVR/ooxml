@@ -141,7 +141,7 @@ export function silhouettes(
 	const part: Part = { nodes: [] };
 	const drawn = context.drawn.get(shape);
 	if (!drawn) return part;
-	const { paths: sources, line: lines, turned, glow, arrows, pictures = [] } = drawn;
+	const { paths: sources, line: lines, turned, glow, arrows } = drawn;
 	const { defs, resources, pageHeight } = context;
 	const turn = inGroup && turned?.getAttribute('transform');
 	const place = turn ? composeVisioTransform(world, readVisioTransform(turn)) : world;
@@ -248,7 +248,7 @@ export function silhouettes(
 	// With a turn of the whole copy, pictures get it below.
 	const plane = turn ? undefined : planeOf(shape, context, inGroup);
 	const at = plane ? composeVisioTransform(place, readVisioTransform(plane)) : place;
-	for (const picture of pictures) {
+	for (const picture of drawn.pictures?.() ?? []) {
 		result.push(...inPlane(repeated(picture, context), plane));
 		reaches(part, visioPathBox(noted(picture)?.frame?.() ?? '', at));
 	}

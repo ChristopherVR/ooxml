@@ -5803,6 +5803,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P2** Pictures and filled shapes share the front and back colours of every Visio light.
+      Raised pictures keep their colours on the bevel, a transparent corner shows the frame,
+      and wire frames show their edges even without a bevel. Full contrast splits the channel
+      levels at the brightness threshold. Checked against three Visio 16 PNG exports
+      (`picture-light-native.md`, `picture-cells.test.ts`, `relief/solid-parts.test.ts`,
+      `render-picture-tone.test.ts`, `e2e/visio/picture-light-native.spec.ts`).
+
 - [x] **P2** A custom line, fill or line end can get its pattern from a shape or a page cell on another
       page. The lookup follows the page named in each formula, including forward references. A partial
       read falls back to a whole read on merge when pages share patterns. Measured for straight and

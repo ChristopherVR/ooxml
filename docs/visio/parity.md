@@ -3152,6 +3152,21 @@ drawing that has such a shape.
   9 to 11 (`solid-sides-native.*`, recorded by `record-visio-solid-sides.ps1`) it is 4, and 9 in the worst. What still differs is in the
   [checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
+## Pictures in 3-D, measured on Visio 16, 2026-12-29
+
+A picture takes the light after brightness, contrast and gamma. Each channel takes its own
+multiplier and highlight. The viewer and SVG use colour transfers and the PDF applies them to
+the pixels. On a flat front or back the diffuse part matches Visio's 15 lights on mid-grey
+tiles and pictures. At maximum contrast the first white channel level is
+`ceil(256 * (1 - brightness))`, so at 3% brightness 248 is black and 249 white.
+
+The picture and its frame have separate bevels. A clear pixel lets the frame show through.
+An opaque picture facing the viewer keeps its resolution under the light on the edges.
+PNG, JPEG and still GIF pictures share a limit of four million decoded pixels and 16 MiB
+of input per page, counting a small source as at least 32,768 pixels and 16 KiB.
+Unsupported pictures keep their flat lighting with a notice. A wire frame needs no pixels.
+See `picture-light-native.md` for the three reference pages and tests.
+
 ## Turns past 180 degrees and flat labels, measured on Visio 16, 2026-12-29
 
 Visio can save 305 degrees on any of the three rotation axes. That puts the shape at -55 degrees.

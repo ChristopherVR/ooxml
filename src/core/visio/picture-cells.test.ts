@@ -54,6 +54,29 @@ async function painted(image: VisioImage) {
 }
 
 describe('the Image Properties cells of a picture', () => {
+	it('splits all 256 channel levels at Visio’s brightness threshold for full contrast', async () => {
+		const read = (ext: string) =>
+			new Uint8Array(
+				readFileSync(new URL(`./__fixtures__/picture-light-native${ext}`, import.meta.url)),
+			);
+		const pictures = (await parseVsdx(read('.vsdx'))).pages[2]!.shapes;
+		const { width, height, rgb } = decodePng(read('-levels.png'))!;
+		expect(pictures).toHaveLength(8);
+		for (const [i, shape] of pictures.entries()) {
+			const pixel = await painted(shape.image!);
+			const at = (v: number) => {
+				const x = Math.floor((((i % 4) + ((v % 16) + 0.5) / 16) * width) / 4);
+				const y = Math.floor(((Math.floor(i / 4) + (Math.floor(v / 16) + 0.5) / 16) * height) / 2);
+				return rgb[(y * width + x) * 3];
+			};
+			const levels = Array.from({ length: 256 }, (_, v) => v);
+			expect(
+				levels.filter((v) => pixel(16 * (v % 16) + 8, 16 * Math.floor(v / 16) + 8) !== at(v)),
+				shape.name,
+			).toEqual([]);
+		}
+	});
+
 	it('gives the colours Visio 16 gives', async () => {
 		const { image } = await images();
 		for (const { name, ramp, patches, see } of native.cases) {
