@@ -4,6 +4,7 @@ import { shapeBevel, shapeRotation3d } from './bevel-3d';
 import type { VisioShape } from './model';
 import { parseVsdx } from './parser';
 import { childScene, placedProjection } from './scene-3d';
+import { sceneCentre } from './scene-centre';
 import { sceneOrder } from './scene-order';
 import { createProjection, extrudePaths } from './solid-3d';
 
@@ -65,6 +66,21 @@ describe('3-D cells', () => {
 
 describe('turned groups', () => {
 	const scene = createProjection({ ...turn, x: degrees(50) }, { x: 1, y: 1 }, 1);
+
+	it('uses the group box only when there is nothing to measure', async () => {
+		const file = new URL('./__fixtures__/scene-centre-native.vsdx', import.meta.url);
+		const { pages } = await parseVsdx(new Uint8Array(readFileSync(file)));
+		const group = pages[0]!.shapes.find((s) => s.nameU === 'Group label')!;
+		group.groupDisplayMode = 0;
+		// The label belongs to the group. Its two painted members cover only 1.9 of the 3.4 in.
+		const centre = () => sceneCentre(group, group.transform);
+		expect(centre()?.x).toBeCloseTo(0.95);
+		for (const panel of group.children) panel.geometry = [];
+		expect(centre()).toBeUndefined();
+		const { projection } = childScene(group, group.transform, undefined, centre())!;
+		const middle = [group.width / 2, group.height / 2] as const;
+		expect(projection.point(...middle)).toEqual({ x: middle[0], y: middle[1] });
+	});
 
 	it('sees a member through the camera of its group, lifted by its distance', () => {
 		const placed = placedProjection(scene, [1, 0, 0, 1, 2, 0]);

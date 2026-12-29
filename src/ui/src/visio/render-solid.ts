@@ -14,7 +14,7 @@ import {
 	type SolidRender,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
-import { projectionMatrix, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
+import { projectionMatrix, type Point2, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
 import { loadSolidPainter, pictureDecoder } from './chart-painter';
 import { append, effectGroup } from './render-effects';
 import { noted, repeat } from './render-silhouette';
@@ -141,11 +141,13 @@ export function rotation3dWrapper(
 	shape: VisioShape,
 	solid: SolidRender | undefined,
 	world: VisioMatrix,
+	centre?: Point2,
 ): SVGGElement | undefined {
 	if (!solid && !isTurned(shape)) return undefined;
 	const wrapper = svgElement('g');
 	wrapper.dataset.rotation3d = '';
-	if (!solid) wrapper.setAttribute('transform', `matrix(${turnMatrix(shape, world).join(' ')})`);
+	if (!solid)
+		wrapper.setAttribute('transform', `matrix(${turnMatrix(shape, world, centre).join(' ')})`);
 	return wrapper;
 }
 /**

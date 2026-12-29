@@ -13,6 +13,7 @@ type Draw = Pick<
 	| 'dashedLine'
 	| 'glowPlane'
 	| 'layPattern'
+	| 'sceneCentre'
 	| 'sceneOrder'
 	| 'singleEdges'
 	| 'solidBudget'

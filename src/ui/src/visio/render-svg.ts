@@ -2,6 +2,7 @@ import {
 	getVisioPageLayers,
 	projectPathData,
 	resolveVisioPageVisibility,
+	type Point2,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -32,6 +33,7 @@ import {
 	type SolidBudget,
 	visioCompoundBudget,
 	visioSolidBudget,
+	visioSolids,
 	type VisioCompoundBudget,
 } from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
@@ -305,12 +307,13 @@ function drawShape(
 	const world = composeVisioTransform(parentTransform, shape.transform);
 	// A flip in a flipped group cancels out.
 	const flip = { x: parentFlip.x !== !!shape.flipX, y: parentFlip.y !== !!shape.flipY };
+	// Only the outer turned group sets a camera. Its drawing, members and glow use it together.
+	const centre = scene ? undefined : visioSolids()?.sceneCentre(shape, world);
+	const inner = childScene(shape, world, scene, centre);
 	const own = () => {
-		if (shown) drawOwn(shape, group, context, world, scene, flip);
+		if (shown) drawOwn(shape, group, context, world, scene, flip, centre);
 	};
 	const children = () => {
-		// The members of a group turned in 3-D are one scene with one camera.
-		const inner = childScene(shape, world, scene);
 		for (const child of drawingOrder(shape, inner))
 			drawShape(child, group, context, pageId, world, inner, flip);
 	};
@@ -323,7 +326,7 @@ function drawShape(
 	if (mode === 1) children();
 	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
 	const whole = shown && mode !== 0;
-	if (whole) renderGroupGlow(shape, group, world, context, childScene(shape, world, scene));
+	if (whole) renderGroupGlow(shape, group, world, context, inner);
 	// A group that casts the shadow of all it draws lies on it as a whole.
 	const shadow = title && castsWhole(shape) ? renderShadow(shape, world, context) : undefined;
 	if (shadow && shape.style.shadow!.inner) group.append(shadow);
@@ -337,11 +340,12 @@ function drawOwn(
 	world: VisioMatrix,
 	scene: Scene | undefined,
 	flip: TextFlip,
+	centre?: Point2,
 ): void {
 	const { warnings, defs, resources } = context;
 	// A 3-D rotation turns the shape's own drawing (and its text, unless kept flat) as one unit.
-	const solid = solidRender(shape, world, scene);
-	const turned = rotation3dWrapper(shape, solid, world);
+	const solid = solidRender(shape, world, scene, centre);
+	const turned = rotation3dWrapper(shape, solid, world, centre);
 	const group = turned ?? outer;
 	const flat = solid ? flatContent(shape, solid) : group;
 	if (turned) {

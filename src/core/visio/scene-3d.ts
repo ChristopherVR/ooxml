@@ -2,7 +2,7 @@
  * Groups turned by 3-D Rotation, DOM-free.
  *
  * Visio 16 draws a turned group as one scene, measured on its raster export: every member is
- * projected about the group's centre with the group's camera, and a member's own rotation (or that
+ * projected about the centre of its drawing (`scene-centre.ts`), and a member's own rotation (or that
  * of a group inside it) is ignored. `Perspective` on the group is enough to make it a scene.
  * `DistanceFromGround` lifts a shape towards the viewer before the turn, and a group's distance
  * adds to that of its members. Depth is not inherited: only a member with its own bevel is solid.
@@ -54,10 +54,10 @@ function turnOf(shape: VisioShape, world: VisioMatrix) {
 	const mirrored = world[0] * world[3] < world[1] * world[2];
 	return mirrored ? { ...turn, y: -turn.y, z: -turn.z } : turn;
 }
-/** The rotation about the shape's centre as a matrix over its local y-up coordinates. */
-export function turnMatrix(shape: VisioShape, world: VisioMatrix): VisioMatrix {
+/** A group's own drawing turns about the same point as its members. */
+export function turnMatrix(shape: VisioShape, world: VisioMatrix, centre?: Point2): VisioMatrix {
 	const [a, b, c, d] = visioRotation3dMatrix(turnOf(shape, world));
-	const [cx, cy] = [shape.width / 2, shape.height / 2];
+	const [cx, cy] = [centre?.x ?? shape.width / 2, centre?.y ?? shape.height / 2];
 	return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
 }
 
@@ -107,10 +107,15 @@ export const startsScene = (shape: VisioShape): boolean =>
 const liftOf = (shape: VisioShape, unit: number) => (shape.style.rotation3d?.distance ?? 0) / unit;
 
 /** The shape's own camera, turning about its centre, with the shape lifted from the ground. */
-function ownProjection(shape: VisioShape, unit: number, world: VisioMatrix): Projection {
+function ownProjection(
+	shape: VisioShape,
+	unit: number,
+	world: VisioMatrix,
+	centre?: Point2,
+): Projection {
 	const projection = createProjection(
 		turnOf(shape, world),
-		{ x: shape.width / 2, y: shape.height / 2 },
+		centre ?? { x: shape.width / 2, y: shape.height / 2 },
 		unit,
 	);
 	return placedProjection(projection, [1, 0, 0, 1, 0, 0], liftOf(shape, unit));
@@ -120,6 +125,7 @@ export function childScene(
 	shape: VisioShape,
 	world: VisioMatrix,
 	scene: Scene | undefined,
+	centre?: Point2,
 ): Scene | undefined {
 	if (shape.kind !== 'group') return undefined;
 	const unit = scene?.unit ?? inchesPerUnit(world);
@@ -130,7 +136,7 @@ export function childScene(
 			projection: placedProjection(scene.projection, shape.transform, liftOf(shape, unit)),
 		};
 	if (!startsScene(shape)) return undefined;
-	return { unit, lamps: lampsOf(world), projection: ownProjection(shape, unit, world) };
+	return { unit, lamps: lampsOf(world), projection: ownProjection(shape, unit, world, centre) };
 }
 /** How a turned group flattens its own plane, as a matrix; with a perspective, as near its centre. */
 export function planeMatrix(
@@ -156,6 +162,7 @@ export function solidRender(
 	shape: VisioShape,
 	world: VisioMatrix,
 	scene?: Scene,
+	centre?: Point2,
 ): SolidRender | undefined {
 	const { rotation3d: rotation, extrusion, bevel } = shape.style;
 	const turned = isTurned(shape);
@@ -169,7 +176,7 @@ export function solidRender(
 	const unit = scene?.unit ?? inchesPerUnit(world);
 	const projection = scene
 		? placedProjection(scene.projection, shape.transform, liftOf(shape, unit))
-		: ownProjection(shape, unit, world);
+		: ownProjection(shape, unit, world, centre);
 	const behind = ((hasBevelSize(bevel) ? bevel.height : 0) + (extrusion?.depth ?? 0)) / unit;
 	const margin = ((shape.style.contour?.size ?? 0) + shape.style.lineWidth) / unit;
 	const corners: Point2[] = [];

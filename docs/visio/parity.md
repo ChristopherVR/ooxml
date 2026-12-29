@@ -3181,6 +3181,14 @@ checked against Visio's PNG export in `e2e/visio/scene-rotation-native.spec.ts`.
 of overlapping members leaves their order undecided, their drawing order keeps marks in front
 of the surface they sit on (`scene-3d.test.ts`).
 
+The camera turns the group around the centre of its drawing. Moving a member or hiding
+its geometry can change that centre even when the group's saved width and height stay the
+same. A transparent fill or a hidden layer keeps its place in the drawing. The renderer
+measures the paths of nested members after their 2-D transforms and estimates short labels
+from the letters' advance widths. For wrapped, vertical or mixed-format text and fonts without
+those measurements, the text box stands in for the label. The 30 coloured panels measured in
+`scene-centre-native.test.ts` were within 2.4 pixels of the Visio 16 PNG export at 144 dpi.
+
 ## What custom patterns can hold, measured on Visio 16, 2026-12-29
 
 Measured on Visio 16 PNG exports of a generated drawing (`__fixtures__/pattern-parts-native.*`, recorded by

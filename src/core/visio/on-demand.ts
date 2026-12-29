@@ -64,6 +64,7 @@ export * as stencilEditor from './stencil-editor';
 export { convergingCells, solidBudget, solidNotices, solidParts } from './relief';
 export { loadSolidPictureDecoder, solidPictureDecoder } from './relief/solid-picture';
 export { sceneOrder } from './scene-order';
+export { sceneCentre } from './scene-centre';
 export { dashedLine, glowLines } from './ui/glow-ends';
 export { glowPlane } from './ui/turned-glow';
 export { singleEdges } from './ui/single-edges';
