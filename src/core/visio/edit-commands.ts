@@ -136,10 +136,13 @@ export type {
 	VisioSwimlaneOptionsEdit,
 	VisioSwimlaneDirection,
 } from './edit-swimlane-commands';
-import { snapshotAssignLayers, type VisioAssignLayersEdit } from './edit-layer-commands';
-export type { VisioAssignLayersEdit } from './edit-layer-commands';
-import { snapshotLayerProperties, type VisioLayerPropertiesEdit } from './edit-layer-properties';
-export type { VisioLayerPropertiesEdit } from './edit-layer-properties';
+import {
+	snapshotAssignLayers,
+	snapshotLayerProperties,
+	type VisioAssignLayersEdit,
+	type VisioLayerPropertiesEdit,
+} from './edit-layer-commands';
+export type { VisioAssignLayersEdit, VisioLayerPropertiesEdit } from './edit-layer-commands';
 import {
 	snapshotMasterInstance,
 	type VisioMasterInstanceEdit,

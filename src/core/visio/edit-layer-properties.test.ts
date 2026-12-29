@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 import { snapshotEdits } from './ui/edit-commands';
-import type { VisioLayerPropertiesEdit } from './edit-layer-properties';
+import type { VisioLayerPropertiesEdit } from './edit-layer-commands';
 import { cell, fixture, shape } from './test-fixtures';
 
 const PAGES = 'visio/pages/pages.xml';

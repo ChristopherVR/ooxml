@@ -6,75 +6,11 @@ import { executableCellFormula } from './cell-formula';
 import { replaceableCell } from './edit-geometry-admission';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
+import { LAYER_FLAGS, type VisioLayerPropertiesEdit } from './edit-layer-commands';
 import type { EditVsdxResult } from './edit';
-
-/**
- * Home > Editing > Layers > Layer Properties: set a page layer's Visible, Print, Lock, Snap or Glue flag, its
- * color or the transparency of that color. These are the corresponding cells of the layer's row in the page's
- * Layer section. Omitted properties are left as they are.
- */
-export interface VisioLayerPropertiesEdit {
-	type: 'set-layer-properties';
-	pageId: string;
-	/** The page layer ID (Layer row IX). */
-	layerId: string;
-	visible?: boolean;
-	print?: boolean;
-	lock?: boolean;
-	snap?: boolean;
-	glue?: boolean;
-	/** The color its shapes are painted in, as `#rrggbb`; null gives each shape its own colors. */
-	color?: string | null;
-	/** How far that color lets through what is behind it, from 0 to 1. */
-	colorTransparency?: number;
-}
-
-const FLAGS = [
-	['visible', 'Visible'],
-	['print', 'Print'],
-	['lock', 'Lock'],
-	['snap', 'Snap'],
-	['glue', 'Glue'],
-] as const;
 
 /** What Visio saves for a layer without a color. */
 const NO_COLOR = '255';
-
-/** Copy and validate the command; page admission stays with the transaction. */
-export function snapshotLayerProperties(edit: VisioLayerPropertiesEdit): VisioLayerPropertiesEdit {
-	if (typeof edit.pageId !== 'string' || !edit.pageId || edit.pageId.length > 256)
-		fail('INVALID_EDIT', 'Invalid edit target.');
-	if (typeof edit.layerId !== 'string' || !/^(0|[1-9]\d{0,9})$/.test(edit.layerId))
-		fail('INVALID_EDIT', 'Layer IDs must be canonical unsigned integers.');
-	const result: VisioLayerPropertiesEdit = {
-		type: 'set-layer-properties',
-		pageId: edit.pageId,
-		layerId: edit.layerId,
-	};
-	for (const [key] of FLAGS) {
-		const value = edit[key];
-		if (value === undefined) continue;
-		if (typeof value !== 'boolean') fail('INVALID_EDIT', 'Layer flags are true or false.');
-		result[key] = value;
-	}
-	const { color, colorTransparency } = edit;
-	if (color !== undefined) {
-		if (color !== null && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)))
-			fail('INVALID_EDIT', 'A layer color is #rrggbb, or null for none.');
-		result.color = color && color.toLowerCase();
-	}
-	if (colorTransparency !== undefined) {
-		if (
-			typeof colorTransparency !== 'number' ||
-			!(colorTransparency >= 0 && colorTransparency <= 1)
-		)
-			fail('INVALID_EDIT', 'The transparency of a layer color is a fraction from 0 to 1.');
-		result.colorTransparency = colorTransparency;
-	}
-	if (Object.keys(result).length === 3)
-		fail('INVALID_EDIT', 'A layer edit needs at least one property.');
-	return result;
-}
 
 /**
  * Writes the Color or ColorTrans of a layer. Visio puts the new value in the place of any formula
@@ -139,7 +75,7 @@ export async function editVsdxLayerProperties(
 		if (rows.length !== 1 || rows[0]!.hasAttribute('Del'))
 			fail('EDIT_TARGET_NOT_FOUND', 'The layer does not belong to this page.');
 		const row = rows[0]!;
-		for (const [key, name] of FLAGS) {
+		for (const [key, name] of LAYER_FLAGS) {
 			const value = edit[key];
 			if (value === undefined) continue;
 			const cells = children(row, 'Cell').filter((cell) => attribute(cell, 'N') === name);

@@ -44,6 +44,7 @@ export { replaceInstanceMaster } from './edit-instance-replace';
 export { editVsdxLayers } from './edit-layers';
 export { editVsdxLayerProperties } from './edit-layer-properties';
 export { editVsdxComments } from './edit-comments';
+export { applyMetadataEdit } from './edit-metadata';
 export { editInRuns } from './edit-delete-runs';
 export { editVsdxPageTheme } from './edit-page-theme';
 export { editVsdxData } from './edit-data';

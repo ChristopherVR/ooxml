@@ -25,8 +25,7 @@ import { isVisioShapeRowEdit, snapshotSheetRowEdit } from '../edit-sheet-row-com
 import { isVisioShapeDesignEdit, snapshotShapeDesignEdit } from '../edit-shape-design';
 import { isVisioActionEdit, snapshotActionEdit } from '../edit-action';
 import { isVisioDataEdit, snapshotDataEdit } from '../edit-data-commands';
-import { snapshotAssignLayers } from '../edit-layer-commands';
-import { snapshotLayerProperties } from '../edit-layer-properties';
+import { snapshotAssignLayers, snapshotLayerProperties } from '../edit-layer-commands';
 import { snapshotMasterInstance } from '../edit-master-instance-commands';
 import { snapshotStencilMasterDrop } from '../edit-master-drop-commands';
 import { isVisioDataGraphicEdit, snapshotDataGraphicEdit } from '../edit-data-graphic-commands';

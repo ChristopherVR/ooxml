@@ -74,7 +74,6 @@ import { pasteVisioShapes } from './edit-paste';
 import { deleteVisioShapes, type VisioShapeDelete } from './edit-delete';
 import { changeVisioShape } from './edit-change-shape';
 import { isVisioMetadataEdit } from './edit-metadata-commands';
-import { applyMetadataEdit } from './edit-metadata';
 import { applyShapeAltText } from './edit-alt-text-scope';
 import { editVsdxPicture } from './edit-picture';
 import { isVisioObjectEdit } from './edit-chart-object-commands';
@@ -1140,7 +1139,7 @@ async function runTransaction(
 			if (
 				command.type === 'set-shape-alt-text'
 					? await applyShapeAltText(pkg, pagePaths, roots, command, check)
-					: applyMetadataEdit(roots, command, check)
+					: (await loadOnDemand()).applyMetadataEdit(roots, command, check)
 			) {
 				dirty.set(path, root);
 				metadataChanged = true;
