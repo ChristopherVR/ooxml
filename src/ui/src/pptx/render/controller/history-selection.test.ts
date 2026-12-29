@@ -23,7 +23,10 @@ describe('the selection after undo and redo', () => {
 		vi.useFakeTimers();
 		selection = on(0);
 	});
-	afterEach(() => vi.useRealTimers());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
 
 	/** A command: record, change, select what it leaves selected. */
 	const run = (history: ReturnType<typeof controller>, name: string, leaves: HistorySelection) => {
@@ -38,6 +41,31 @@ describe('the selection after undo and redo', () => {
 		run(history, 'group', on(0, 'group'));
 		selection = on(1, 'c');
 		expect(history.undo({ name: 'grouped' })?.selection).toEqual(on(0, 'a', 'b'));
+	});
+
+	it.each(['pointerdown', 'keydown'])(
+		'is read before a %s that a busy page takes ahead of the timer',
+		(type) => {
+			const page = new EventTarget();
+			vi.stubGlobal('window', page);
+			const history = controller();
+			selection = on(0, 'a');
+			history.record({ name: 'cut' });
+			selection = on(0);
+			page.dispatchEvent(new Event(type));
+			selection = on(0, 'b');
+			vi.runAllTimers();
+			history.undo({ name: 'cut' });
+			expect(history.redo({ name: 'back' })?.selection).toEqual(on(0));
+		},
+	);
+
+	it('waits for no more input once the command is done', () => {
+		const page = new EventTarget();
+		vi.stubGlobal('window', page);
+		const removed = vi.spyOn(page, 'removeEventListener');
+		run(controller(), 'cut', on(0));
+		expect(removed.mock.calls.map(([type]) => type)).toEqual(['pointerdown', 'keydown']);
 	});
 
 	it('is what the command left selected on redo, also when nothing', () => {

@@ -34,6 +34,24 @@ export interface HistorySelections<T> {
 	carry(from: T, to: T): void;
 }
 
+const INPUTS = ['pointerdown', 'keydown'] as const;
+
+/**
+ * Runs `task` once the command that runs now is done. A command selects what it made in the same
+ * turn, after its step is recorded. A busy page can take a click or a key before a timer that is
+ * due, and that may select something else, so the next of them ends the wait too.
+ */
+function afterCommand(task: () => void): void {
+	const page = typeof window === 'undefined' ? undefined : window;
+	const end = (): void => {
+		clearTimeout(timer);
+		for (const type of INPUTS) page?.removeEventListener(type, end, true);
+		task();
+	};
+	const timer = setTimeout(end, 0);
+	for (const type of INPUTS) page?.addEventListener(type, end, true);
+}
+
 export function createHistorySelections<T>(
 	read: (() => HistorySelection) | undefined,
 ): HistorySelections<T> {
@@ -56,8 +74,7 @@ export function createHistorySelections<T>(
 			const step: StepSelection = { before: before ?? read() };
 			steps.set(key(snapshot), step);
 			open = step;
-			// A command selects what it made in the same turn, after the step is recorded.
-			setTimeout(() => close(step), 0);
+			afterCommand(() => close(step));
 		},
 		move(direction, restored, current) {
 			close(open);
