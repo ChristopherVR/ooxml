@@ -24,6 +24,7 @@ export type { LeftOutReason } from './core/carried/detach';
 export * from './core/utils/picture-edits';
 export * from './core/utils/picture-raster-header';
 export * from '../drawingml/picture-natural-size';
+export * from '../drawingml/picture-density';
 export * from '../drawingml/textures';
 export * from '../drawingml/plain-raster-header';
 export { canEditRasterDimensions } from '../drawingml/jpeg-header';
