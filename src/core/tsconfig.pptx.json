@@ -13,6 +13,7 @@
 			"#section-binding": ["./docx/section-binding.ts"],
 			"#live-runtime": ["./embedding/live-runtime.ts"],
 			"ooxml-core/collab": ["./collab/index.ts"],
+			"ooxml-core/collab/light": ["./collab/light/index.ts"],
 			"ooxml-core/digest": ["./digest/index.ts"],
 			"ooxml-core/diagram/builtin": ["./diagram/builtin/index.ts"],
 			"ooxml-core/math": ["./math/index.ts"],

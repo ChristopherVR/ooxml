@@ -132,6 +132,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./collab/index.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/collab\/light$/,
+				replacement: fileURLToPath(new URL('./collab/light/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/digest$/,
 				replacement: fileURLToPath(new URL('./digest/index.ts', import.meta.url)),
 			},
