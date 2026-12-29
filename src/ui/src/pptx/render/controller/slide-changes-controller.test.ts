@@ -130,6 +130,21 @@ describe('slides that others changed', () => {
 		);
 	});
 
+	it('says who made a change at once, while they may still write', async () => {
+		const store = seenStore();
+		const doc = new Y.Doc();
+		const page = join(store, doc, { name: 'Ada' });
+		await settled(store);
+		await vi.waitFor(() => expect(page.changed()).toBeDefined(), WAIT);
+		(doc.getArray('pptx:slides').get(2) as Y.Map<unknown>).set('hidden', true);
+		await Promise.resolve();
+		expect(doc.getMap('pptx:changes').get('c')).toMatchObject({ n: 'Ada' });
+		const written = vi.fn();
+		doc.on('update', written);
+		await vi.waitFor(() => expect(store.markRead.mock.calls.length).toBeGreaterThan(2), WAIT);
+		expect(written).not.toHaveBeenCalled();
+	});
+
 	it('writes nothing into the room for a viewer of it', async () => {
 		const store = seenStore();
 		const doc = new Y.Doc();

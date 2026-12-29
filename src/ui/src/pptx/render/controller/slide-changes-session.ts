@@ -229,7 +229,9 @@ export function createSlideChangesSession(
 						!unread.has(slide.id),
 				);
 				remember(own.flatMap(codesOf));
-				if (current.canWrite) noteSlideAuthor(doc, own, current.userName, AUTHOR_ORIGIN);
+				// Only what no note covers yet: most were noted as they were made.
+				const unnoted = own.filter((slide) => slideAuthor(doc, slide) === undefined);
+				if (current.canWrite) noteSlideAuthor(doc, unnoted, current.userName, AUTHOR_ORIGIN);
 			}
 			previous = new Map(next.map((slide) => [slide.id, combined(slide)]));
 			findUnread();
@@ -268,13 +270,35 @@ export function createSlideChangesSession(
 		publish(undefined);
 	};
 
+	/**
+	 * Names this person on the slides they just changed, in the same tick: a later write could
+	 * come after their right to edit was taken away.
+	 */
+	const noteOwn = (next: SharedSlideRoom, ids: ReadonlySet<string>): void => {
+		if (disposed || room !== next || !established) return;
+		const doc = next.doc as YDocLike;
+		const changed = fingerprintRoomSlides(doc).filter(({ id }) => ids.has(id) && !unread.has(id));
+		noteSlideAuthor(doc, changed, next.userName, AUTHOR_ORIGIN);
+	};
+
 	const enter = (next: SharedSlideRoom): void => {
 		room = next;
 		const doc = next.doc as YDocLike;
 		const array = doc.getArray(YDOC_SLIDES_KEY);
+		let mine: Set<string> | undefined;
 		const onSlides: YDeepObserver = (events, transaction) => {
 			if ((transaction as { local?: boolean } | undefined)?.local === false) {
 				for (const id of slideIdsOfEvents(doc, events)) touched.add(id);
+			} else if (next.canWrite) {
+				if (!mine) {
+					mine = new Set();
+					queueMicrotask(() => {
+						const ids = mine!;
+						mine = undefined;
+						noteOwn(next, ids);
+					});
+				}
+				for (const id of slideIdsOfEvents(doc, events)) mine.add(id);
 			}
 			schedule();
 		};
