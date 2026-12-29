@@ -388,7 +388,7 @@ test.describe('Home drawing and arrange', () => {
 		await expect.poll(count).toBe(before + 1);
 		await page.keyboard.press('Control+z');
 		await expect.poll(count).toBe(before);
-		await selectSubtitle(page);
+		// Undo selects the subtitle again; a click on it now would open its text for typing.
 		await page.keyboard.press('Delete');
 		await expect.poll(count).toBe(before - 1);
 		await page.keyboard.press('Control+z');

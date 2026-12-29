@@ -151,6 +151,15 @@ async function expectCurrentLayout(page: Page, name: string): Promise<void> {
 	await closeLayoutMenu(page);
 }
 
+/** Whether the Layout menu has a layout with this name. */
+async function expectLayoutOffered(page: Page, name: string, offered: boolean): Promise<void> {
+	const entries = await openLayoutMenu(page);
+	await expect(entries.filter({ has: page.getByText(name, { exact: true }) })).toHaveCount(
+		offered ? 1 : 0,
+	);
+	await closeLayoutMenu(page);
+}
+
 /** The package problems a saved deck has in its slide master and layout parts and the links to them. */
 async function masterAndLayoutProblems(bytes: Uint8Array): Promise<string[]> {
 	return (await validatePptxIntegrity(bytes)).filter((problem) =>
@@ -253,11 +262,9 @@ test.describe('slide master view CRUD', () => {
 		await expect.poll(broken).toBe(0);
 	});
 
-	test('leaves no undo or redo step that puts a slide back on a deleted layout', async ({
-		page,
-	}) => {
+	test('undo brings a deleted layout back before it puts a slide on it', async ({ page }) => {
 		// Delete Layout only checks the slides as they are now. A slide on the layout in an older
-		// undo step, or in an undone redo step, went back onto it, and the next save wrote a slide
+		// undo step went back onto it while it stayed deleted, and the next save wrote a slide
 		// relationship to a part the package no longer has.
 		const { home, spare } = await readLayoutPair(SAMPLE_DECK);
 		await openDeck(page, SAMPLE_DECK);
@@ -273,20 +280,22 @@ test.describe('slide master view CRUD', () => {
 		await expect(railEntries(page)).toHaveCount(before - 1);
 		await closeMasterView(page);
 		// Home > Layout follows the masters: the deleted layout is no longer offered.
-		const offered = await openLayoutMenu(page);
-		await expect(offered.filter({ has: page.getByText(spare, { exact: true }) })).toHaveCount(0);
-		await closeLayoutMenu(page);
+		await expectLayoutOffered(page, spare, false);
 
-		// How many steps are left differs by binding (some also restore the masters, so a delete
-		// leaves none); none of them may reach the deleted layout.
-		for (let step = 0; step < 6 && (await undoButton(page).isEnabled()); step++) {
-			await undoButton(page).click();
-			await expectCurrentLayout(page, home);
-		}
-		for (let step = 0; step < 6 && (await redoButton(page).isEnabled()); step++) {
-			await redoButton(page).click();
-			await expectCurrentLayout(page, home);
-		}
+		// Undo takes the deletion back first, then the slide goes to the layout it had.
+		await undoButton(page).click();
+		await expectLayoutOffered(page, spare, true);
+		await expectCurrentLayout(page, home);
+		await undoButton(page).click();
+		await expectCurrentLayout(page, spare);
+		const undone = await downloadBytes(await savePptxViaBackstage(page));
+		expect(await masterAndLayoutProblems(undone)).toStrictEqual([]);
+
+		await redoButton(page).click();
+		await expectCurrentLayout(page, home);
+		await redoButton(page).click();
+		await expectLayoutOffered(page, spare, false);
+		await expectCurrentLayout(page, home);
 		const saved = await downloadBytes(await savePptxViaBackstage(page));
 		expect(await masterAndLayoutProblems(saved)).toStrictEqual([]);
 	});
