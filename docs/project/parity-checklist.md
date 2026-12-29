@@ -1989,10 +1989,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       slides, for slides with drawn shapes or while someone else is on the slide; it does not open
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
       a replaced idea can stay in the file after an autosave.
-- [ ] **P3** SmartArt: an edit or a new layout pick lays a diagram out again without the fit that
-      Convert to SmartArt makes, so in a small or narrow frame some built-in layouts (Picture Accent
-      Process, Vertical Bullet List, Meet The Team Card Vertical and others) draw a shape past it,
-      which PowerPoint does not (compared at 200 x 40 to 960 x 540pt, 2026-12-29).
 - [ ] **P3** Keep Slides Updated: in a shared session an audience window that is open keeps the
       slides it was opened with, and the Update Slides button is only visible while the slide show
       toolbar is.
@@ -2153,38 +2149,40 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       More Colors dialog (Standard and Custom tabs, transparency) is the browser's colour dialog. A see-through cell fill from a file is drawn
       opaque, so it hides the table background picture that PowerPoint shows through it.
 
-- [ ] **P2** Convert to SmartArt leaves out 55 of the 176 built-in layouts, because the layout
-      engine loses, covers, cuts off or shrinks an item of a plain or a two-level list in them
-      (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures every layout and fails when
-      the list is out of date, last measured 2026-12-23). They can still be picked in SmartArt
-      Design > Layouts, where they draw with those faults. `engine-first-allowlist.ts` is still to
-      be measured again after the engine changes of 2026-12-23. By what is wrong:
+- [ ] **P2** Convert to SmartArt leaves out 51 of the 176 built-in layouts, because this engine
+      draws them unlike PowerPoint (`text-layout-offer.ts`; `text-layout-drawing.test.ts` measures
+      every layout and fails when the list is out of date, last measured 2026-12-29 with a plain and
+      a two-level list in a 640 by 360 pixel frame). They can still be picked in SmartArt Design >
+      Layouts, where they draw with those faults. `engine-first-allowlist.ts` is still to be
+      measured again after the engine changes of 2026-12-23. By what is wrong:
 
       - Capped by the definition itself, so Office leaves items out too (21; they stay excluded):
         Arrow Ribbon, Balance, Basic Radial, Circle Relationship, Converging Radial, Counterbalance
         Arrows, Diverging Radial, Gear, Hexagon Radial, Nested Target, Opposing Arrows, Opposing
         Ideas, Phased Process, Plus and Minus, Radial Cluster, Radial Cycle, Radial Picture List,
         Radial Venn, Reverse List, Table List, Titled Matrix.
-      - Words too small in Office's own drawing as well (9): Alternating Picture Circles, Meet The
-        Team, Meet The Team Oval, Picture Frame, Picture Grid, Snapshot Picture List, Spiral
-        Picture, Theme Picture Alternating Accent, Theme Picture Grid.
-      - Turned text boxes that reach past the frame, in Office as well (3): Converging Arrows,
-        Diverging Arrows, Tabbed Arc.
-      - Drawn past the frame (6): Circle Accent Timeline, Circle Process, Descending Process, Icon
-        Circle Label List, Name and Title Organization Chart, Picture Lineup.
+      - Words too small in the measure (7): Alternating Picture Circles, Picture Frame, Picture
+        Grid, Snapshot Picture List, Spiral Picture, Theme Picture Alternating Accent, Theme Picture
+        Grid.
       - An item under another shape (7): Accented Picture, Continuous Arrow Process, Cycle Matrix,
-        Increasing Arrows Process, Picture Organization Chart, Vertical Box List, Vertical Chevron
+        Increasing Arrows Process (words the measure takes for covered; ours are also centred where
+        Office's are left aligned), Picture Organization Chart, Vertical Box List, Vertical Chevron
         List.
-      - Words too small or cut off (6): Captioned Pictures, Circular Picture Callout, Numbered
-        Linear Arrow Process, Picture Accent Blocks, Vertical Bracket List, Vertical Circle List.
-      - An item left out or drawn twice (3): Horizontal Labeled Hierarchy, Radial List, Vertical
-        Action List.
+      - Words too small or cut off (7): Captioned Pictures, Circular Picture Callout, Icon Circle
+        Label List, Numbered Linear Arrow Process (also without its numbers), Picture Accent
+        Blocks, Vertical Bracket List, Vertical Circle List.
+      - Organization charts and hierarchies laid out unlike Office's (2): Horizontal Labeled
+        Hierarchy, Name and Title Organization Chart.
+      - An item left out or drawn twice (1): Radial List.
+      - Passes the measure but looks unlike Office (6): Circle Process (rings cover words),
+        Descending Process (words hidden), Diverging Arrows (words past the top arrow), Meet The
+        Team and Meet The Team Oval (items wrap where Office keeps one row), Picture Lineup
+        (narrower, words wrap).
 
       Vertical Chevron List's literal spacer shrinks with its items in Office while Basic Chevron
       Process's does not; the engine tells them apart by the rule on the items' length, a reading
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
       list, can still give very small words.
-
 - [ ] **P2** SmartArt text boxes and panels (`src/core/diagram/engine/label-paint.ts`, wired into
       both the per-point engine and the legacy family interpreter via `applySmartArtRoleColors`,
       with `themeLightColor` resolved through the slide master's `p:clrMap` `bg1` slot):

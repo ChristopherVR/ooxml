@@ -105,6 +105,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/pptx/core/services/animation-timing-build-surgical.test.ts`,
       `src/core/pptx/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts`.
 
+- [x] **P3** SmartArt: a diagram of a built-in layout stays inside its frame when an edit, a new
+      layout pick or a save lays it out again, by the same fit Convert to SmartArt makes (all of
+      them end in `smartart-relayout.ts`, and the live reflow of the picture layouts fits too).
+      A layout definition of a file's own keeps its places. Evidence: every built-in layout in 267
+      by 53, 130 by 400 and 640 by 360 pixel frames (`frame-fit-drawing.test.ts`).
+
+- [x] **P3** Convert to SmartArt offers 125 of the 176 built-in layouts: Circle Accent Timeline,
+      Converging Arrows, Tabbed Arc and Vertical Action List now draw every item of a plain and a
+      two-level list (Vertical Action List no longer writes each word twice). Compared with
+      PowerPoint 16.0 (`Slide.Export` of its own `AddSmartArt` diagrams beside our SVG export);
+      their word sizes are not the same as PowerPoint's. Evidence: `text-layout-drawing.test.ts`,
+      `e2e/pptx/convert-to-smartart.spec.ts`.
 - [x] **P3** Convert to SmartArt draws the new diagram as PowerPoint does by default, "Colored
       Fill - Accent 1" with "Simple Fill" (`colors/accent1_2`, `quickstyle/simple1`, measured with
       PowerPoint 16.0 `ConvertTextToSmartArt`) in the deck's colours, saves those definitions, and
