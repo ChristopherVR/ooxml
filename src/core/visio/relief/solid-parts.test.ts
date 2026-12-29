@@ -111,6 +111,13 @@ describe('the parts of a solid', () => {
 		expect(hidden).toBe(true);
 		for (const layer of layers) expect(layer.picture).toBeDefined();
 	});
+	it('ends a line flat that is a solid, and leaves the dashes of an outline their caps', () => {
+		const dashed = { linePattern: 2, lineWidth: 0.05, lineCap: 'round' } as const;
+		expect(draw(shapeOf(dashed))!.style.lineCap).toBe('round');
+		const line = shapeOf({ ...dashed, linePattern: 1, fill: 'none' }, 'M 0 0.5 L 1 0.5');
+		line.geometry = [{ ...line.geometry[0]!, fill: false }];
+		expect(draw(line)!.style.lineCap).toBe('butt');
+	});
 	it('says what it had no room for, and spends no more than that', () => {
 		const deep = { extrusion: { depth: 0.3, color: '#ff0000' }, rotation3d: turned };
 		const small = { ...budget(), places: 10, each: 10, paths: 1 };

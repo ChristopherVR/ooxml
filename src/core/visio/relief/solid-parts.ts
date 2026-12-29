@@ -82,13 +82,14 @@ export function solidParts(
 	if (lit) {
 		parts.style = litStyle(style, face);
 		parts.style.fillOpacity *= face.cover;
-		if (hasBevelSize(bevel)) parts.style.lineCap = 'butt';
 		parts.geometry = geometry.map((section) => litGeometry(section, face));
 	}
 	if (!geometry.length) return parts;
 	const solids = hasBevelSize(bevel) || projection ? withoutLineEnds(shape) : [shape];
 	const drawn = solids.map((own, index) => {
 		const body = bodyOf(own, budget.walls, !!projection);
+		// A line that is a solid of its own ends flat, and so does its glow.
+		if (body?.stroke && hasBevelSize(bevel)) parts.style.lineCap = 'butt';
 		if (body) return drawBody({ ...view, shape: own }, body, parts, index > 0);
 		// A line has a solid unless it has too many pieces.
 		if (
