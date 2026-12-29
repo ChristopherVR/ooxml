@@ -1875,8 +1875,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The CLI tests cover BMP scaling, offsets and truncated input. PowerPoint 16 PNG and headless
       Chromium SVG rasterizations matched solid interior probes on scaled, offset, mirrored PNG test
       slides, with and without a source crop.
-- [ ] **P3** A tiled picture takes 96 pixels to the inch in PowerPoint PDFs, where PowerPoint uses
-      the resolution the file states.
+- [ ] **P3** A JPEG that Exif turns on its side or upside down: PowerPoint's Insert Picture turns
+      the shape and leaves the pixels as stored, while the viewers insert it unturned and let the
+      browser turn the pixels, so PowerPoint shows a saved one unturned. Whether the viewers turn
+      one that PowerPoint saved twice is not checked.
+- [ ] **P3** Change Picture keeps a BMP or WebP as a PNG without its resolution, so a later Reset
+      Picture & Size takes it at 96 pixels to the inch. PowerPoint's From a File dialog itself is
+      not measured (the rules were measured with Change Picture from the clipboard).
 - [ ] **P3** In a right-to-left paragraph PowerPoint keeps a sign at the end of an English run at
       its right; the viewers, SVG and PDF put it at the left.
 - [ ] **P3** Arabic letters on curved WordArt are not joined in PDFs made from the page's drawing.
@@ -2128,9 +2133,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Picture Format: Compress leaves an EMF or WMF as it is (what PowerPoint does to one
       is not measured, and cropped areas of a vector picture are not deleted), and leaves an
       animated GIF or WebP alone so that it keeps moving. Compress of a TIFF writes a PNG or JPEG.
-      Reset Picture & Size uses the resolution a TIFF declares but not that of a PNG or JPEG, which
-      PowerPoint 16 does (300 by 200 pixels at 150 per inch becomes 144 by 96 pt, ours 225 by
-      150 pt). Picture Layout has no live hover preview on the slide and picks the layout in a
+      Picture Layout has no live hover preview on the slide and picks the layout in a
       dialog rather than a ribbon dropdown.
 
 - [ ] **P3** Table drawing and effects still missing: a table's reflection in Firefox,

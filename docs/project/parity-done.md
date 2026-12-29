@@ -5785,6 +5785,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       shapes a save would write, and the edit is saved with them, in all five bindings
       (`smartart-editable-drawing.ts`, `smartart-editable-drawing.test.ts`,
       `contextual-ribbon.test.ts`).
+- [x] **P2** Pictures are sized by the resolution their file states (PNG `pHYs`, BMP, JPEG JFIF,
+      Exif and Photoshop) in Insert Picture, Change Picture, Reset Picture & Size and tiled fills
+      (editor, SVG, PDF), and Change Picture keeps the frame the way PowerPoint does. Evidence:
+      PowerPoint 16 over COM (AddPicture, ScaleWidth and ScaleHeight, slide exports, Change Picture
+      from the clipboard); the measured rules head `src/core/drawingml/picture-density.ts`, with
+      `picture-density.test.ts`, `picture-edits.test.ts` and
+      `e2e/pptx/picture-resolution.spec.ts` in all five bindings.
 
 ## Visio
 
