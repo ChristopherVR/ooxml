@@ -108,6 +108,20 @@ describe('TEXTWIDTH and TEXTHEIGHT', () => {
 		expect(visioTextExtents(text('Process', {}, [bullet])).height(1)).toBeUndefined();
 	});
 
+	it('includes both signed margins in TEXTWIDTH', () => {
+		const label = text('Process');
+		for (const [left, right] of [
+			[-0.2, 0.1],
+			[0.1, -0.2],
+		] as const) {
+			label.margins = { ...label.margins, left, right };
+			expect(visioTextExtents(label).width()! * 72).toBeCloseTo(39.859 - 7.2, 1);
+		}
+		label.margins.left = -1;
+		label.margins.right = 0;
+		expect(visioTextExtents(label).width()! * 72).toBeCloseTo(72 - 39.859, 1);
+	});
+
 	it('measures and wraps a right-to-left paragraph as a left-to-right one (Visio 16)', () => {
 		// scripts/office/visio/record-visio-text-shaping.ps1: with Para.Flags 1, TEXTWIDTH and TEXTHEIGHT of the
 		// same text, indents and wrap widths are exactly those of the left-to-right paragraph.

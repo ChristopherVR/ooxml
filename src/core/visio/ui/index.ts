@@ -48,6 +48,7 @@ export {
 } from '../scene-3d';
 export {
 	drawingOrder,
+	memberScenes,
 	hasVisioSolids,
 	loadVisioSolids,
 	visioConvergence,
@@ -141,6 +142,7 @@ export * from './text-draft';
 export * from './text-range-format';
 export * from './text-dialog';
 export * from './text-block';
+export { visioLineMargin } from '../paragraph-insets';
 export * from './text-field-catalog';
 export * from './sample-drawing';
 export * from './master-drop';

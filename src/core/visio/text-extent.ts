@@ -1,5 +1,6 @@
 import { designTextWidthEm } from '../text/font-metrics/advance-width';
 import type { VisioText, VisioTextRun } from './model';
+import { visioParagraphInsets } from './paragraph-insets';
 import { layoutVisioText } from './text-block';
 import { visioCasedPieces } from './text-case';
 
@@ -147,15 +148,15 @@ export function visioTextExtents(text: VisioText): VisioTextExtents {
 		width: (maximum = Infinity) =>
 			decided(() => {
 				const { lines } = layout(maximum);
-				let widest = 0;
+				let widest = -Infinity;
 				for (const line of lines) {
-					const { direction, indentRight } = line.paragraph;
-					const margin = direction === 'rtl' ? text.margins.left : text.margins.right;
+					const { endInset } = visioParagraphInsets(text.margins, line.paragraph, maximum);
 					const mark = measured(' ', line.mark).width;
 					const reach = line.start + line.width + (line.last ? line.hanging : 0) + mark;
-					widest = Math.max(widest, reach + Math.max(0, margin + indentRight));
+					widest = Math.max(widest, reach + endInset);
 				}
-				return widest;
+				// Visio returns a length even when negative margins exceed the widest line.
+				return lines.length ? Math.abs(widest) : 0;
 			}),
 		height: (width) =>
 			Number.isFinite(width) && width > text.margins.left + text.margins.right

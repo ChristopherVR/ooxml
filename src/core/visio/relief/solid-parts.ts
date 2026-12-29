@@ -196,8 +196,13 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	const lit = isLitSolid(shape.style);
 	let low = sized ? -bevel.height / unit : 0;
 	const overFrame = body.picture && parts.layers.length > 0;
-	const depth = overFrame ? 0 : (extrusion?.depth ?? 0) / unit;
-	const end = low - depth;
+	const floor = projection && eye.z > 0 ? (solid?.floor ?? -Infinity) : -Infinity;
+	// A picture shares the walls of its frame. Walls stop at an enclosing face.
+	const end = overFrame
+		? low
+		: Math.max(low - (extrusion?.depth ?? 0) / unit, Math.min(low, floor));
+	const depth = low - end;
+	const sunk = floor > low;
 	const { line } = body;
 	const width = line?.width ?? 0;
 	const { edges, reach } = body.area;
@@ -255,6 +260,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 					projection,
 					lamps,
 					deep: deep || !!parts.backPicture,
+					...(own.plain && Number.isFinite(floor) && { floor }),
 				},
 				budget,
 			);
@@ -286,7 +292,7 @@ function drawBody(view: View, body: Body, parts: SolidParts, isEnd: boolean): bo
 	}
 
 	const rims =
-		tube && (deep || !(depth > 0 && projection))
+		tube && !sunk && (deep || !(depth > 0 && projection))
 			? sideEdges(bands, low, end, projection, isSeen)
 			: [];
 	/** Tubes along edges: over what they run along, for each is half in front of it. */

@@ -232,7 +232,7 @@ export function shapeContour(
 /** Whether a bevel the model does not draw is saved: a bottom bevel (no visible effect in front). */
 export const hasUndrawnBevel = (cells: Cells): boolean => saved(cells, 'BevelBottomType') > 0;
 export function shapeRotation3d(cells: Cells): VisioRotation3d | undefined {
-	// Visio saves turns such as 305 degrees, which it draws like -55 degrees.
+	// Visio saves turns such as 305 degrees, which it draws like -55 degrees (see `rotation-angles-native.md`).
 	const angle = (name: string) => saved(cells, name) % (2 * Math.PI);
 	const x = angle('RotationXAngle'),
 		y = angle('RotationYAngle'),

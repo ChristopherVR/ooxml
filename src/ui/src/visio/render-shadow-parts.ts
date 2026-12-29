@@ -1,4 +1,9 @@
-import { visioArrowPlacement, type VisioMatrix, type VisioShape } from 'ooxml-core/visio';
+import {
+	visioArrowPlacement,
+	type VisioMatrix,
+	type VisioShadow,
+	type VisioShape,
+} from 'ooxml-core/visio';
 import {
 	composeVisioTransform,
 	joinVisioBoxes,
@@ -135,7 +140,7 @@ export function silhouettes(
 	color: string,
 	context: ShadowContext,
 	inGroup: boolean,
-	inner = false,
+	ownShadow?: VisioShadow,
 ): Part {
 	const { style } = shape;
 	const part: Part = { nodes: [] };
@@ -170,7 +175,10 @@ export function silhouettes(
 			: color;
 	let result: SVGElement[] = [];
 	for (const source of sources) {
-		const d = source.getAttribute('d') ?? '';
+		// placedShadow already moves a shape's own shadow behind its face. A member
+		// contributing to a group's shadow still needs the outline of its back.
+		const rear = ownShadow ? undefined : noted(source)?.rear?.();
+		const d = rear ?? source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
 		if (inGroup && overspent(context, 1 + d.length / 256)) break;
 		const repeat = lines?.has(source);
@@ -240,7 +248,7 @@ export function silhouettes(
 		}
 	}
 	// The glow casts a shadow with the shape.
-	if (glow && !inner && !glowsWhole(shape)) {
+	if (glow && !ownShadow?.inner && !glowsWhole(shape)) {
 		const halo = inGroup ? memberGlow(context, drawn, color) : [glow.draw(color)];
 		result.unshift(...halo);
 		if (halo.length && part.box) part.box = padVisioBox(part.box, style.glow?.size ?? 0);

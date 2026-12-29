@@ -47,10 +47,11 @@ function groupSilhouettes(
 	context: ShadowContext,
 	member: boolean,
 	turned: boolean,
+	ownShadow?: VisioShadow,
 ): Part {
 	// Each member is visited for its shadow and for itself, so the visits double with every level.
 	if (overspent(context, 1)) return { nodes: [] };
-	const whole = silhouettes(shape, world, color, context, true);
+	const whole = silhouettes(shape, world, color, context, true, ownShadow);
 	const members: SVGElement[] = [];
 	for (const child of shape.children) {
 		// Only what was drawn: hidden members have no entry.
@@ -163,9 +164,9 @@ function castShadow(
 	const whole = castsWhole(shape);
 	const turned = inTurned || (whole && isTurned(shape));
 	const parts = whole
-		? [groupSilhouettes(shape, world, color, context, inGroup, turned)]
+		? [groupSilhouettes(shape, world, color, context, inGroup, turned, shadow)]
 		: [
-				silhouettes(shape, world, color, context, inGroup, inner),
+				silhouettes(shape, world, color, context, inGroup, shadow),
 				...(castsText(shape) ? [castText(shape, world, context, inGroup, turned)] : []),
 			];
 	const group = effectGroup('shadow');

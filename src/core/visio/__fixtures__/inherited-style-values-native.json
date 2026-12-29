@@ -1,0 +1,7 @@
+{
+	"Child": { "lineColor": "#4677bf", "lineWidth": 0.083333, "linePattern": 1, "rounded": true, "fill": "#e2f0d9", "leftMargin": 0.4, "verticalAlign": "top", "color": "#c00000", "size": 0.25, "bold": true, "align": "left" },
+	"Grandchild": { "lineColor": "#4677bf", "lineWidth": 0.041667, "linePattern": 1, "rounded": true, "fill": "#e2f0d9", "leftMargin": 0.4, "verticalAlign": "top", "color": "#c00000", "size": 0.25, "bold": true, "align": "left" },
+	"own cells": { "lineColor": "#000000", "lineWidth": 0.01, "linePattern": 1, "rounded": true, "fill": "#ff00ff", "leftMargin": 0, "verticalAlign": "top", "color": "#000000", "size": 0.111111, "bold": false, "align": "left" },
+	"instance": { "lineColor": "#000000", "lineWidth": 0.01, "linePattern": 1, "rounded": true, "fill": "#ff00ff", "leftMargin": 0.4, "verticalAlign": "top", "color": "#c00000", "size": 0.25, "bold": true, "align": "left" },
+	"instance sized": { "lineColor": "#4677bf", "lineWidth": 0.083333, "linePattern": 1, "rounded": true, "fill": "#ffe699", "leftMargin": 0.4, "verticalAlign": "top", "color": "#c00000", "size": 0.25, "bold": true, "align": "left" }
+}

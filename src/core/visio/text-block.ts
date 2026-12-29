@@ -1,4 +1,5 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
+import { visioParagraphInsets } from './paragraph-insets';
 import { laidOutPieces } from './run-measures';
 import type { VisioTabStop } from './shape-sections-types';
 import { VISIO_DEFAULT_TAB_SPACING, visioTabStop } from './tab-stops';
@@ -112,17 +113,20 @@ const paragraphsOf = (text: VisioText): readonly VisioParagraph[] =>
 
 /** Paragraph edges from the side where the line starts. Only the indents mirror in RTL. */
 export function paragraphFrame(text: VisioText, paragraph = paragraphsOf(text)[0]!) {
-	const rtl = paragraph.direction === 'rtl';
-	const { left, right } = text.margins;
-	const [margin, endMargin] = rtl ? [right, left] : [left, right];
-	// Neither edge leaves the box, and a box narrower than its margins has no room, not less.
-	const end = Math.max(
-		margin,
-		Math.min(text.width, text.width - endMargin - paragraph.indentRight),
+	const { origin, indent, first, endInset } = visioParagraphInsets(
+		text.margins,
+		paragraph,
+		text.width,
 	);
-	const rest = Math.max(0, margin + paragraph.indentLeft);
-	const first = Math.max(0, rest + paragraph.indentFirst);
-	return { paragraph, rtl, margin, end, rest, first };
+	return {
+		paragraph,
+		rtl: paragraph.direction === 'rtl',
+		origin,
+		indent,
+		rest: origin + indent,
+		first: origin + first,
+		end: text.width - endInset,
+	};
 }
 
 /** The runs of a text, or its default format where it has none. */
@@ -191,9 +195,8 @@ function runSlicer(runs: readonly VisioTextRun[]) {
  * most that one of them has above the baseline and the most that one has below it stand in for that
  * size (`font-measures.ts`), and the font of a bullet counts like any other. A line with a font this is
  * not known of is as high as in one font, and so is every line of vertical text.
- * Space before the first paragraph and after the last one is not used, and an indent never moves
- * text out of the block. A bullet stands where its first line would start, and the text after it at
- * the next stop.
+ * Space before the first paragraph and after the last one is not used. A bullet stands where
+ * its first line would start, and the text after it at the next stop.
  */
 export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): VisioTextBlock {
 	const runs = runSlicer(withInitialCaps(runsOf(text), text.fields));
@@ -204,7 +207,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 	for (const [position, paragraph] of paragraphsOf(text).entries()) {
 		if (position > 0) y += after + paragraph.spaceBefore;
 		after = paragraph.spaceAfter;
-		const { rtl, margin, end, rest, first: indent } = paragraphFrame(text, paragraph);
+		const { rtl, origin, indent, end, rest, first: startOfText } = paragraphFrame(text, paragraph);
 		const first = runs.at(paragraph.start);
 		const bullet =
 			paragraph.bullet &&
@@ -216,12 +219,11 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 					paragraph.bullet,
 			);
 		const gap = bullet ? bulletGap(paragraph, hooks.measure(bullet.text, bullet), spacing) : 0;
-		const starts = [indent + gap, rest].map((at) => Math.min(at, end));
+		const starts = [Math.min(startOfText + gap, Math.max(rest, end)), rest];
 		// The left indent is a tab stop too: that is how a hanging indent works.
-		const tabs = [
-			...(paragraph.tabs ?? []),
-			{ position: rest - margin, align: 'left' as const },
-		].sort((a, b) => a.position - b.position);
+		const tabs = [...(paragraph.tabs ?? []), { position: indent, align: 'left' as const }].sort(
+			(a, b) => a.position - b.position,
+		);
 		const start = (index: number) => starts[Math.min(index, 1)]!;
 		// Hanging spaces would move a line off the edge it is anchored to.
 		const trims = rtl || paragraph.horizontalAlign !== 'left';
@@ -230,8 +232,8 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		const content = runs.slice(paragraph.start, paragraph.end);
 		const broken = breakVisioLines(content.flatMap(laidOutPieces), {
 			...hooks,
-			room: (index) => end - start(index),
-			start: (index) => start(index) - margin,
+			room: (index) => Math.max(0, end - start(index)),
+			start: (index) => start(index) - origin,
 			tabs,
 			tabSpacing: spacing,
 			rtl,
@@ -256,7 +258,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 				index,
 				last: index === broken.length - 1,
 				start: start(index),
-				end,
+				end: Math.max(start(index), end),
 				top: y,
 				height,
 				baseline: y + height * BASELINE,
