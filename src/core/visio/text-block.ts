@@ -169,6 +169,10 @@ function runSlicer(runs: readonly VisioTextRun[]) {
 	};
 }
 
+/** An indent from a margin: a negative one goes no further than the edge of the box. */
+const indented = (indent: number, margin: number): number =>
+	indent < 0 ? Math.max(indent, -margin) : indent;
+
 /**
  * Lays a text block out as Visio 16 does (`scripts/office/visio/record-visio-text-lines.ps1`). A
  * line is as high as its paragraph's line spacing says, of its own largest font size, paragraph
@@ -193,12 +197,16 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		const rtl = paragraph.direction === 'rtl';
 		const { left, right } = text.margins;
 		const [margin, endMargin] = rtl ? [right, left] : [left, right];
-		// Neither edge leaves the box, and a box narrower than its margins has no room, not less.
-		const end = Math.max(
-			margin,
-			Math.min(text.width, text.width - endMargin - paragraph.indentRight),
-		);
-		const rest = Math.max(0, margin + paragraph.indentLeft);
+		// A negative margin makes the room between them wider, to the right (`negative-margins-native.md`).
+		const from = Math.max(0, left);
+		const beyond = Math.min(0, left);
+		// Counted from the side the paragraph starts at. The width can be without end.
+		const origin = rtl ? right + beyond : from;
+		const limit = text.width - (rtl ? from : right + beyond);
+		// No negative indent leaves the box, and a box narrower than its margins has no room, not less.
+		const end = Math.max(origin, limit - indented(paragraph.indentRight, endMargin));
+		const indent = indented(paragraph.indentLeft, margin);
+		const rest = origin + indent;
 		const first = runs.at(paragraph.start);
 		const bullet =
 			paragraph.bullet &&
@@ -210,14 +218,14 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 					paragraph.bullet,
 			);
 		const gap = bullet ? bulletGap(paragraph, hooks.measure(bullet.text, bullet), spacing) : 0;
-		const starts = [Math.max(0, rest + paragraph.indentFirst) + gap, rest].map((at) =>
-			Math.min(at, end),
-		);
+		const { indentFirst } = paragraph;
+		const hanging =
+			indentFirst < 0 ? Math.max(indent + indentFirst, -margin) : indent + indentFirst;
+		const starts = [origin + hanging + gap, rest].map((at) => Math.min(at, end));
 		// The left indent is a tab stop too: that is how a hanging indent works.
-		const tabs = [
-			...(paragraph.tabs ?? []),
-			{ position: rest - margin, align: 'left' as const },
-		].sort((a, b) => a.position - b.position);
+		const tabs = [...(paragraph.tabs ?? []), { position: indent, align: 'left' as const }].sort(
+			(a, b) => a.position - b.position,
+		);
 		const start = (index: number) => starts[Math.min(index, 1)]!;
 		// Hanging spaces would move a line off the edge it is anchored to.
 		const trims = rtl || paragraph.horizontalAlign !== 'left';
@@ -227,7 +235,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		const broken = breakVisioLines(content.flatMap(laidOutPieces), {
 			...hooks,
 			room: (index) => end - start(index),
-			start: (index) => start(index) - margin,
+			start: (index) => start(index) - origin,
 			tabs,
 			tabSpacing: spacing,
 			rtl,
