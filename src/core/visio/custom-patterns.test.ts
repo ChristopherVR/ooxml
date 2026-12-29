@@ -22,6 +22,27 @@ describe('custom patterns', () => {
 		['has no name', 'USE()', 'its formula does not name one master'],
 		['reads a cell that is not there', 'USE(User.gone)', 'its formula does not name one master'],
 		['refers to itself', 'SETATREF(LinePattern)', 'its formula does not name one master'],
+		['guards a missing master', `IFERROR(${use('Gone')},${use('dots')})`, 'its master is missing'],
+		[
+			'guards a missing reference',
+			`IFERROR(User.gone,${use('dots')})`,
+			'its formula does not name one master',
+		],
+		[
+			'guards an unsupported call',
+			`IFERROR(UNKNOWN(),${use('dots')})`,
+			'its formula does not name one master',
+		],
+		[
+			'guards a cycle',
+			`IFERROR(LinePattern,${use('dots')})`,
+			'its formula does not name one master',
+		],
+		[
+			'does arithmetic on a pattern',
+			`IFERROR(${use('dots')}+0,${use('dots')})`,
+			'its formula does not name one master',
+		],
 		['is absent', '', 'its formula does not name one master'],
 	])('shows a solid line and says why where the formula %s', async (_, formula, reason) => {
 		const { shape: drawn, notices } = await draw(line(1, cell('LinePattern', 254, formula)), [
@@ -36,6 +57,23 @@ describe('custom patterns', () => {
 				shapeId: '1',
 			},
 		]);
+	});
+	it('reads only the selected pattern name, including inside a joined name', async () => {
+		const formula = 'USE(IFERROR(NA(),&quot;do&quot;)&amp;IFERROR(&quot;ts&quot;,User.gone))';
+		const { pattern, notices } = await draw(line(1, cell('LinePattern', 254, formula)), [
+			{ name: 'dots', flags: 1 },
+		]);
+		expect(notices).toEqual([]);
+		expect(pattern?.line).toHaveLength(1);
+	});
+	it('does not take a fallback for an unrecognized error cache', async () => {
+		const user = section('User', '<Row N="Bad"><Cell N="Value" V="0" E="#OTHER!"/></Row>');
+		const formula = `IFERROR(User.Bad,${use('dots')})`;
+		const { pattern, notices } = await draw(line(1, cell('LinePattern', 254, formula) + user), [
+			{ name: 'dots', flags: 1 },
+		]);
+		expect(pattern).toBeUndefined();
+		expect(notices).toMatchObject([{ code: 'unsupported-custom-line-pattern' }]);
 	});
 	it('does not follow a pattern inside a pattern, not even into itself', async () => {
 		const nested =

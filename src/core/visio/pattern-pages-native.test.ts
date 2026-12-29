@@ -15,6 +15,31 @@ const [lines, ink] = drawing.pages as [VisioPage, VisioPage];
 const pattern = (page: VisioPage, name: string) =>
 	page.shapes.find((shape) => shape.nameU === name)!.geometry[0]!.pattern;
 
+const fallbacks = await parseVsdx(
+	new Uint8Array(
+		readFileSync(new URL('./__fixtures__/pattern-fallbacks-native.vsdx', import.meta.url)),
+	),
+);
+it.each([
+	['Peak', 11],
+	['Crest', 6],
+] as const)(
+	'draws %s with %i repeats when a formula uses another page as a fallback',
+	(name, repeats) => {
+		const [display, source] = fallbacks.pages;
+		const direct = pattern(display!, `${name} 0`)!;
+		const paint = direct.line![0]!;
+		expect(paint.style.lineColor).toBe('#d2232d');
+		expect(paint.path.match(/M/g)).toHaveLength(repeats);
+		// THEMEVAL and IFERROR, with the pattern itself or its name in another sheet.
+		for (const i of [1, 2, 3, 4, 5])
+			expect(pattern(display!, `${name} ${i}`), `row ${i}`).toEqual(direct);
+		expect(pattern(source!, `${name} return`)?.line?.[0]?.path).toEqual(
+			pattern(source!, `${name} source`)!.line![0]!.path,
+		);
+	},
+);
+
 it.each(['Peak', 'Crest'])(
 	'follows %s across pages in both directions as in the Visio 16 PNG',
 	(name) => {

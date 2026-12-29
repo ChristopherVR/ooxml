@@ -9,6 +9,7 @@ import {
 	type VisioFormulaValue,
 } from './formula';
 import { VisioFormulaError } from './formula';
+import { savedCellErrors } from './formula-saved-errors';
 import type { VisioCellIndex } from './edit-cell-index';
 import { referenceKey } from './edit-recalculate-context';
 import { inheritedInput } from './edit-recalculate-inherited';
@@ -23,9 +24,6 @@ import {
 
 const isUnsupportedFormula = (error: unknown): boolean =>
 	error instanceof VisioFormulaError && error.code === 'unsupported';
-
-// Exact error cache spellings specified by MS-VSDX Cell_Type.
-const savedCellErrors = new Set(['#DIM!', '#DIV/0!', '#VALUE!', '#REF!', '#NUM!', '#N/A']);
 
 /** Prove the indexed cell belongs to an ordinary local top-level shape. */
 function ordinaryLocalShape(cells: VisioCellIndex, item: IndexedCell) {

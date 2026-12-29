@@ -3201,6 +3201,12 @@ The editor reads the whole drawing again when a partial refresh could miss a dep
 `pattern-pages-native.test.ts` covers both page orders, using the lines recorded in
 `__fixtures__/pattern-pages-native.*`.
 
+When a pattern cell saves 254, the viewer can follow a default pattern in `THEMEVAL`.
+`IFERROR` can choose the pattern itself or its name in `USE` when a referenced cell saves an
+error or a numeric expression fails. A missing master does not trigger the fallback.
+`__fixtures__/pattern-fallbacks-native.*` records both cases on a line with two bends and
+on two joined arcs in Visio 16.
+
 ## Rounded corners and outlines, measured on Visio 16, 2026-12-29
 
 Every corner of an outline is rounded, whatever its angle and also at curves (`rounded-corners.ts`); the rules for

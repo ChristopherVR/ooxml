@@ -14,7 +14,8 @@ import {
 	VisioFormulaError,
 	type VisioFormulaAst,
 } from './formula';
-import { evaluateFormulaText } from './formula-text-functions';
+import { evaluateFormulaText, isFormulaTextValue } from './formula-text-functions';
+import { savedCellErrors } from './formula-saved-errors';
 import type { ShapeContext } from './shapes';
 import { patternSheets, TooManySheets, type Found } from './custom-pattern-sheets';
 import type { PatternedPage } from './custom-patterns';
@@ -28,8 +29,8 @@ const MAX_TEXT = 4096;
 /**
  * Gives the patterns whose cell does not name a master itself the name Visio 16 finds for them
  * (`custom-pattern-names-native.md`): the cell may refer to another cell, also with `SETATREF`, choose
- * with `IF`, or take the name from cells. Their formulas become a plain `USE("name")`. Cells it
- * cannot follow stay as they are.
+ * with `IF`, use a fallback, or take the name from cells. Their formulas become a plain `USE("name")`.
+ * Cells it cannot follow stay as they are.
  */
 export function namePatterns(
 	uses: readonly PatternedPage[],
@@ -71,8 +72,11 @@ function nameOnPage(
 		if (node.kind === 'unary') return { ...node, operand: filled(node.operand, from) };
 		if (node.kind === 'binary')
 			return { ...node, left: filled(node.left, from), right: filled(node.right, from) };
-		if (node.kind === 'call')
+		if (node.kind === 'call') {
+			const branch = selected(node, from);
+			if (branch !== node) return filled(branch, from);
 			return { ...node, args: node.args.map((argument) => filled(argument, from)) };
+		}
 		if (node.kind !== 'reference') return node;
 		if (/^(true|false)$/i.test(node.reference.cell) && node.reference.shapeId === undefined)
 			return { kind: 'number', value: /^t/i.test(node.reference.cell) ? 1 : 0, unit: 'scalar' };
@@ -91,7 +95,7 @@ function nameOnPage(
 		return { kind: 'number', ...value };
 	};
 	const number = (node: VisioFormulaAst) =>
-		evaluateVisioFormula(node, () => formulaFailure('value', 'Not a saved value'));
+		evaluateVisioFormula(node, () => formulaFailure('reference', 'Not a saved value'));
 	const textOf = (node: VisioFormulaAst): string =>
 		evaluateFormulaText(node, {
 			number,
@@ -99,6 +103,40 @@ function nameOnPage(
 			maxText: MAX_TEXT,
 			reserveRepeatedText: () => formulaFailure('unsupported', 'Repeated text in a name'),
 		});
+	// A wrapper can pass on a pattern or the text that USE reads. For IFERROR only a saved
+	// error or one the evaluator can prove selects the fallback, never a missing master.
+	const selected = (node: VisioFormulaAst, from: Found): VisioFormulaAst => {
+		if (node.kind !== 'call') return node;
+		const { name, args } = node;
+		const [first, fallback] = args;
+		if (!first) return node;
+		if (
+			['GUARD', 'THEMEGUARD', 'SETATREFEXPR'].includes(name) ||
+			(name === 'SETATREF' && first.kind === 'reference')
+		)
+			return selected(first, from);
+		if (name === 'IF' && args.length === 3)
+			return selected(args[number(filled(first, from)).value ? 1 : 2]!, from);
+		if (name !== 'IFERROR' || !fallback || args.length !== 2) return node;
+		const primary = selected(first, from);
+		if (primary.kind === 'reference') {
+			const error = find(primary.reference, from)?.cell.error;
+			if (error === undefined) return primary;
+			if (!savedCellErrors.has(error))
+				return formulaFailure('unsupported', 'Unknown saved cell error');
+			return selected(fallback, from);
+		}
+		if (
+			isFormulaTextValue(primary) ||
+			(primary.kind === 'call' && ['USE', 'THEMEVAL'].includes(primary.name))
+		)
+			return primary;
+		// Return the substituted argument so nested guards never reread the same cells.
+		const value = filled(primary, from);
+		return number({ kind: 'call', name: 'ISERROR', args: [value] }).value
+			? selected(fallback, from)
+			: value;
+	};
 	const follow = (from: Found | undefined, steps: number): string | undefined => {
 		const { formula, inheritedFormula } = from?.cell ?? {};
 		const source = formula === 'Inh' ? inheritedFormula : formula;
@@ -106,20 +144,16 @@ function nameOnPage(
 			? nameIn(parseVisioFormula(source, { qualified: true }), from!, steps + 1)
 			: undefined;
 	};
-	const nameIn = (node: VisioFormulaAst, from: Found, steps: number): string | undefined => {
+	const nameIn = (source: VisioFormulaAst, from: Found, steps: number): string | undefined => {
+		const node = selected(source, from);
 		if (node.kind === 'reference') return follow(find(node.reference, from), steps);
 		if (node.kind !== 'call') return undefined;
 		const [first, ...rest] = node.args;
 		if (!first) return undefined;
 		if (node.name === 'USE') return textOf(filled(first, from));
-		// With an error in the first argument of IFERROR nothing is found.
-		if (['GUARD', 'THEMEGUARD', 'SETATREFEXPR', 'IFERROR'].includes(node.name))
-			return nameIn(first, from, steps);
-		// It has the value of the cell that a new value would be written to.
-		if (node.name === 'SETATREF')
-			return first.kind === 'reference' ? nameIn(first, from, steps) : undefined;
-		if (node.name === 'IF' && rest.length === 2)
-			return nameIn(rest[number(filled(first, from)).value ? 0 : 1]!, from, steps);
+		// A cached 254 names a document master. In THEMEVAL that can only come from the default.
+		if (node.name === 'THEMEVAL' && rest.length === 1 && Number(from.cell.value) === 254)
+			return nameIn(rest[0]!, from, steps);
 		return undefined;
 	};
 	for (const { id, cells, names } of unnamed)

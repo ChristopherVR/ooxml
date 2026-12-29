@@ -1,11 +1,12 @@
 # Pattern names and line styles taken from shapes and cells on other pages of a drawing.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+param([Parameter(Mandatory = $true)][string]$OutputDirectory, [switch]$Fallbacks)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'visio-native-pixels.ps1')
 $directory = [IO.Path]::GetFullPath($OutputDirectory)
 $null = New-Item -ItemType Directory -Force -Path $directory
-$base = Join-Path $directory 'pattern-pages-native'
+$file = if ($Fallbacks) { 'pattern-fallbacks-native' } else { 'pattern-pages-native' }
+$base = Join-Path $directory $file
 
 function Set-Cells($Shape, [hashtable]$Cells) {
 	foreach ($key in $Cells.Keys) { $Shape.CellsU($key).FormulaForceU = [string]$Cells[$key] }
@@ -36,17 +37,24 @@ try {
 	Set-Cells ($page.DrawRectangle(0, 0, 7, 5)) @{ FillForegnd = 1; LinePattern = 0 }
 	$ink = $document.Pages.Add()
 	$ink.NameU = 'Ink'
+	if ($Fallbacks) {
+		$ink.PageSheet.AddNamedRow(242, 'Unavailable', 0) | Out-Null
+		$ink.PageSheet.CellsU('User.Unavailable').FormulaU = '1/0'
+	}
 	$red = 'RGB(210,35,45)'
 	$blue = 'RGB(32,98,185)'
 	foreach ($name in @('Peak', 'Crest')) {
 		$straight = $name -eq 'Peak'
 		$master = $document.Masters.Add()
 		$master.NameU = $name
-		$master.PatternFlags = if ($straight) { 1 } else { 113 }
+		$master.PatternFlags = if ($straight) { 1 } elseif ($Fallbacks) { 65 } else { 113 }
 		$tile = $master.Open()
 		$part = $tile.DrawRectangle(0, 0, 0.5, 0.25)
 		if ($straight) {
 			Set-Outline $part @(@(138, 0, 0), @(139, 0.25, 0.25), @(139, 0.5, 0)) 1
+			Set-Cells $part @{ LineColor = $red; LineWeight = '1.4 pt'; FillPattern = 0 }
+		} elseif ($Fallbacks) {
+			Set-Outline $part @(@(138, 0, 0), @(140, 0.5, 0, -0.25)) 1
 			Set-Cells $part @{ LineColor = $red; LineWeight = '1.4 pt'; FillPattern = 0 }
 		} else {
 			Set-Outline $part @(@(138, 0.16, 0.125), @(140, 0.34, 0.125, -0.09), @(139, 0.16, 0.125)) 0
@@ -66,12 +74,28 @@ try {
 		Set-Cells $copy @{ LinePattern = "Sheet.$($source.ID)!LinePattern"; LineWeight = $width }
 		$other = "Pages[Ink]!Sheet.$($copy.ID)!LinePattern"
 		$choices = @($use, $other, "GUARD($other)", "SETATREF($other)", "USE(Pages[Ink]!ThePage!User.$name)")
-		foreach ($index in 0..4) {
-			$y = 4.6 - $index * 0.94
+		if ($Fallbacks) {
+			$failed = 'Pages[Ink]!ThePage!User.Unavailable'
+			$choices = @(
+				$use,
+				('GUARD(THEMEVAL("LinePattern",' + $other + '))'),
+				"IFERROR($failed,$other)",
+				"IFERROR(1/0,$other)",
+				('USE(IFERROR(Pages[Ink]!ThePage!User.' + $name + ',"Missing"))'),
+				"USE(IFERROR($failed,Pages[Ink]!ThePage!User.$name))"
+			)
+		}
+		for ($index = 0; $index -lt $choices.Count; $index++) {
+			$y = if ($Fallbacks) { 4.55 - $index * 0.82 } else { 4.6 - $index * 0.94 }
 			$line = $page.DrawLine($x, $y, ($x + 3), $y)
 			$line.NameU = "$name $index"
-			if (!$straight) { Set-Outline $line @(@(138, 0, 0), @(140, 3, 0, 0.35)) 1 }
-			Set-Cells $line @{ LinePattern = $choices[$index]; LineWeight = $width; LineColor = $blue }
+			if ($Fallbacks -and $straight) {
+				Set-Outline $line @(@(138, 0, 0), @(139, 1.4, 0.2), @(139, 2, -0.14), @(139, 3, 0)) 1
+			} elseif ($Fallbacks) {
+				Set-Outline $line @(@(138, 0, 0), @(140, 1.5, 0, -0.15), @(140, 3, 0, 0.15)) 1
+			} elseif (!$straight) { Set-Outline $line @(@(138, 0, 0), @(140, 3, 0, 0.35)) 1 }
+			$color = if ($Fallbacks -and !$straight) { 0 } else { $blue }
+			Set-Cells $line @{ LinePattern = $choices[$index]; LineWeight = $width; LineColor = $color }
 		}
 		$back = $ink.DrawLine($x, 2, ($x + 3), 2)
 		$back.NameU = "$name return"
