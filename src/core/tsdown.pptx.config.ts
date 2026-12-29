@@ -54,6 +54,8 @@ export default defineConfig({
 			'pptx/editor/render/collaboration-load-origin.ts',
 		'pptx/editor/render/collaboration-overlay': 'pptx/editor/render/collaboration-overlay.ts',
 		'pptx/editor/render/collaboration-reconcile': 'pptx/editor/render/collaboration-reconcile.ts',
+		'pptx/editor/render/collaboration-slide-changes':
+			'pptx/editor/render/collaboration-slide-changes.ts',
 		'pptx/editor/render/collaboration-sync': 'pptx/editor/render/collaboration-sync.ts',
 		'pptx/editor/render/collaboration-text-codec': 'pptx/editor/render/collaboration-text-codec.ts',
 		'pptx/editor/render/collaboration-text-lease': 'pptx/editor/render/collaboration-text-lease.ts',
