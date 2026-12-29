@@ -1,6 +1,11 @@
-import type { PptxUiRibbonSectionElement } from 'ooxml-ui/pptx';
+import {
+	type PptxUiRibbonSectionElement,
+	registerSharedSlideRoom,
+	writeSlidesToYDoc,
+} from 'ooxml-ui/pptx';
 import type { PptxComment, PptxElement } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { BuildingBlocksViewer } from '../building-blocks/blocks-viewer';
 import { PptxViewer } from './PptxViewer';
@@ -26,7 +31,12 @@ const ink = { id: 'i', type: 'ink', x: 0, y: 0, width: 9, height: 9, inkPaths: [
 const base = { rId: 'r', slideNumber: 1, elements: [] };
 
 /** A viewer on slide 2, with two threads on slide 1. */
-function mount(enabled = true, editable = true, authorName: string | undefined = 'Ada') {
+function mount(
+	enabled = true,
+	editable = true,
+	authorName: string | undefined = 'Ada',
+	seen = vi.fn(async () => {}),
+) {
 	const host = document.createElement('main');
 	document.body.append(host);
 	const markRead = vi.fn(async () => {});
@@ -35,6 +45,7 @@ function mount(enabled = true, editable = true, authorName: string | undefined =
 		...(authorName ? { authorName } : {}),
 		customization: {
 			comments: { readState: { enabled, provider: { read: async () => [], markRead } } },
+			slideChanges: { provider: { read: async () => [], markRead: seen } },
 		},
 	});
 	viewer.store.set({
@@ -158,5 +169,40 @@ describe('what the user has not read', () => {
 			)!
 			.runMenuRow('review.ink.deleteAll');
 		expect(viewer.store.get().slides[0]!.elements).toStrictEqual([]);
+	});
+});
+
+describe('slides that others changed', () => {
+	it('marks the thumbnail until Mark All as Read, and lists it in Show Changes', async () => {
+		const cleanups: (() => void)[] = [];
+		const seen = vi.fn(async () => {});
+		const { host, viewer, markAll } = mount(true, false, 'Ada', seen);
+		const doc = new Y.Doc();
+		writeSlidesToYDoc(viewer.store.get().slides, doc as never, {
+			createMap: () => new Y.Map() as never,
+			createArray: () => new Y.Array() as never,
+			createText: () => new Y.Text() as never,
+		});
+		cleanups.push(registerSharedSlideRoom(doc, { roomId: 'room', userName: 'Ada' }));
+		await vi.waitFor(() => expect(seen).toHaveBeenCalled(), LOADED);
+		// Somebody else changes the first slide.
+		const other = new Y.Doc();
+		Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+		(other.getArray('pptx:slides').get(0) as Y.Map<unknown>).set('backgroundColor', '#000000');
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(other), 'remote');
+		await vi.waitFor(
+			() => expect(host.querySelector('[data-pptx-slide-unread="changes"]')).not.toBeNull(),
+			LOADED,
+		);
+		const show = host.querySelector('[data-ribbon-control="review.compare.showChanges"]')!;
+		show.shadowRoot!.querySelector('button')!.click();
+		await vi.waitFor(
+			() => expect(host.querySelector('[data-pptx-slide-change="0"]')).not.toBeNull(),
+			LOADED,
+		);
+		markAll().shadowRoot!.querySelector('button')!.click();
+		expect(host.querySelector('[data-pptx-slide-unread]')).toBeNull();
+		expect(host.querySelector('[data-pptx-slide-change]')).toBeNull();
+		cleanups.forEach((cleanup) => cleanup());
 	});
 });

@@ -150,9 +150,9 @@ export const translations = {
 	'pptx.options.commentReadTrigger.slide': '查看其所在幻灯片时',
 	'pptx.options.commentReadTrigger.comment': '选择该批注时',
 	'pptx.options.commentReadTrigger.manual': '仅在使用“全部标记为已读”时',
-	'pptx.options.advanced.rememberReadComments': '在此设备上记住我已读的批注',
+	'pptx.options.advanced.rememberReadComments': '在此设备上记住我看过的批注和幻灯片更改',
 	'pptx.options.advanced.rememberReadCommentsInfo':
-		'保存由每条批注的作者和时间生成的代码，以及上次看到它的日期。不保存姓名、文本或文件名。关闭此选项会删除已保存的内容。',
+		'保存由每条批注的作者和时间以及共享幻灯片的内容生成的代码，以及上次看到它们的日期。不保存姓名、文本或文件名。关闭此选项会删除已保存的内容。',
 	'pptx.options.advanced.pdf': '另存为 PDF',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': '包括隐藏的幻灯片',
 	'pptx.options.advanced.pdfSlidesAsPictures': '将幻灯片另存为图片',

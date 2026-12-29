@@ -35,8 +35,8 @@ import {
 	HIDDEN_SLIDE_SLASH_GRADIENT,
 	hiddenSlideCue,
 	UNREAD_LABEL_CLASS,
-	UNREAD_SLIDE_LABEL_KEY,
 	unreadSlideCue,
+	type UnreadSlideCue,
 	openSlidesPaneLayoutGallery,
 	sectionAddAfterSlideIndex,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
@@ -44,7 +44,6 @@ import {
 import type {
 	CanvasSize,
 	HiddenSlideCue,
-	UnreadCue,
 	SectionContextMenuCommandId,
 	SlidesPaneLayoutGalleryRequest,
 } from 'ooxml-ui/pptx';
@@ -609,12 +608,11 @@ export class SlidesPanelComponent {
 
 	private readonly read = injectCommentRead();
 	readonly unreadLabelClass = UNREAD_LABEL_CLASS;
-	readonly unreadLabelKey = UNREAD_SLIDE_LABEL_KEY;
 	readonly describedBy = describedBy;
 
 	/** The dot on a card whose slide has comments the user has not read. */
-	unreadCue(index: number): UnreadCue {
-		return unreadSlideCue(this.read().unreadBySlide[index], 'rail', index);
+	unreadCue(index: number): UnreadSlideCue {
+		return unreadSlideCue(this.read(), 'rail', index);
 	}
 
 	/**

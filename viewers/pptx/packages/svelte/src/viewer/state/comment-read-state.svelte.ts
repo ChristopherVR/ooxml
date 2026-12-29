@@ -12,7 +12,7 @@ export interface CommentReadRootInput {
 	vm: Pick<ViewerStateBag, 'editor' | 'viewerMode' | 'parityUi' | 'optionsState'>;
 	customization: () => ResolvedCustomization;
 	root: () => HTMLElement | undefined;
-	translate: (key: string) => string;
+	translate: (key: string, params?: Record<string, string | number>) => string;
 }
 
 /**

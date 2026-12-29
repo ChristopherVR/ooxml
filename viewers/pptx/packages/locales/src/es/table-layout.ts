@@ -122,4 +122,23 @@ export const translations: Record<string, string> = {
 	'pptx.comments.slideUnread': 'La diapositiva tiene comentarios sin leer',
 	'pptx.comments.allMarkedRead': 'Todos los comentarios están marcados como leídos',
 	'pptx.comments.newArrived': 'Se agregaron comentarios nuevos',
+	'pptx.review.showChanges': 'Mostrar cambios',
+	'pptx.review.showChangesTitle': 'Enumerar las diapositivas que otros cambiaron',
+	'pptx.review.showChangesOffHint':
+		'Los cambios de otros se enumeran mientras comparte la presentación',
+	'pptx.slideChanges.title': 'Cambios de otros',
+	'pptx.slideChanges.none': 'No hay cambios sin leer',
+	'pptx.slideChanges.slide': 'Diapositiva {{number}}',
+	'pptx.slideChanges.newSlide': 'Diapositiva nueva',
+	'pptx.slideChanges.objects': 'Texto u objetos cambiados',
+	'pptx.slideChanges.notes': 'Notas cambiadas',
+	'pptx.slideChanges.settings': 'Configuración de diapositiva cambiada',
+	'pptx.slideChanges.by': 'Cambiado por {{name}}',
+	'pptx.slideChanges.note': 'No se enumeran las diapositivas eliminadas ni movidas.',
+	'pptx.slideChanges.slideUnread': 'La diapositiva tiene cambios sin leer',
+	'pptx.slideChanges.slideUnreadAndComments': 'La diapositiva tiene cambios y comentarios sin leer',
+	'pptx.slideChanges.allMarkedRead': 'Todos los cambios están marcados como leídos',
+	'pptx.slideChanges.markAllReadTitle':
+		'Marcar como leídos todos los comentarios y cambios de diapositivas',
+	'pptx.slideChanges.nothingUnread': 'No hay nada sin leer',
 };

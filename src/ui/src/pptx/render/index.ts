@@ -1585,6 +1585,7 @@ export * from './comment-mentions';
 // titles); each binding renders these inside its slide stage.
 export * from './comment-markers';
 export * from './comment-read-cues';
+export { registerSharedSlideRoom } from './shared-slide-rooms';
 // Touch-gesture state machine: pinch-to-zoom (two-finger distance ratio),
 // single-finger horizontal swipe, and long-press recognition driven purely by
 // DOM `TouchEvent`-shaped objects. Each binding owns the listener attach/detach

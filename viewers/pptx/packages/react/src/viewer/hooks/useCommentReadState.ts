@@ -41,7 +41,7 @@ export function useCommentReadState(input: UseCommentReadStateInput): CommentRea
 			customization: () => latest.current.customization,
 			options: () => latest.current.options,
 			root: () => latest.current.state.containerRef.current,
-			translate: (key) => latest.current.t(key),
+			translate: (key, params) => latest.current.t(key, params ?? {}),
 		}),
 	);
 	useEffect(() => controller.sync());

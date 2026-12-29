@@ -18,7 +18,7 @@ export interface CommentReadStateDeps {
 	customization(): ResolvedCustomization;
 	/** Undefined until the viewer has made its options. */
 	options(): ViewerOptions | undefined;
-	translate(key: string): string;
+	translate(key: string, params?: Record<string, string | number>): string;
 }
 
 /** Views that lie over the slide. The open one is in the DOM only, not in the store. */

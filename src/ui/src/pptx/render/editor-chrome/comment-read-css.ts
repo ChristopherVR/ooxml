@@ -48,6 +48,12 @@ export const EDITOR_COMMENT_READ_CSS = `
     bottom: 4px;
     inset-inline-start: 6px;
   }
+  /* Changes by others: a dot in the thumbnail's margin, level with the preview. */
+  [${UNREAD_SLIDE_ATTRIBUTE}='changes']::after {
+    top: calc(50% - 5px);
+    bottom: auto;
+    inset-inline-start: 1px;
+  }
   @media (forced-colors: active) {
     button[${UNREAD_COMMENT_ATTRIBUTE}]::after,
     [${UNREAD_SLIDE_ATTRIBUTE}]::after {

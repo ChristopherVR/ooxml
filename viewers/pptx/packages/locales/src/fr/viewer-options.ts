@@ -180,9 +180,9 @@ export const translations = {
 	'pptx.options.commentReadTrigger.comment': 'Quand je le sélectionne',
 	'pptx.options.commentReadTrigger.manual': 'Uniquement avec Marquer tout comme lu',
 	'pptx.options.advanced.rememberReadComments':
-		'Mémoriser sur cet appareil les commentaires que j’ai lus',
+		'Mémoriser sur cet appareil les commentaires et modifications de diapositives que j’ai vus',
 	'pptx.options.advanced.rememberReadCommentsInfo':
-		'Conserve un code calculé à partir de l’auteur et de l’heure de chaque commentaire, ainsi que le jour où il a été vu pour la dernière fois. Aucun nom, texte ou nom de fichier n’est conservé. Désactiver cette option supprime les données conservées.',
+		'Conserve des codes calculés à partir de l’auteur et de l’heure de chaque commentaire et du contenu des diapositives partagées, ainsi que le jour où ils ont été vus pour la dernière fois. Aucun nom, texte ou nom de fichier n’est conservé. Désactiver cette option supprime les données conservées.',
 	'pptx.options.advanced.pdf': 'Enregistrer au format PDF',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': 'Inclure les diapositives masquées',
 	'pptx.options.advanced.pdfSlidesAsPictures': 'Enregistrer les diapositives comme images',

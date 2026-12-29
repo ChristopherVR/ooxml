@@ -114,7 +114,7 @@
 		"package/ooxml-ui/pptx": 1505280,
 		"package/ooxml-ui/pptx/ai": 33792,
 		"package/ooxml-ui/pptx/dom": 1513472,
-		"package/ooxml-ui/pptx/i18n": 75776,
+		"package/ooxml-ui/pptx/i18n": 78848,
 		"package/ooxml-ui/pptx/loader": 3072,
 		"package/ooxml-ui/pptx/onedrive": 2048,
 		"package/ooxml-ui/pptx/theme": 12288,

@@ -54,8 +54,10 @@ export const createDefaultSession: CollabSessionFactory = async (transport, conf
 /** Attach factories and a presence lease, never a transport, to a host's doc. */
 export async function createExternalSession(
 	session: ExternalCollaborationSession,
+	named?: CollaborationConfig,
 ): Promise<CollabYSession> {
-	const config = { roomId: '', serverUrl: '', userName: '', externalSession: session };
+	// The room and the name are what mark the slides others changed.
+	const config = { roomId: '', serverUrl: '', userName: '', ...named, externalSession: session };
 	// A borrowed session has no transport.
 	return openCollaborationYSession(config, 'websocket', collabModules);
 }

@@ -30,6 +30,8 @@ export interface ReviewRibbonState {
 	 * host has read state off, which leaves Mark All as Read disabled with that reason.
 	 */
 	commentReadState?: { unread: number; showBadge: boolean };
+	/** The slides others changed, in a shared session; undefined outside one. */
+	slideChanges?: { count: number };
 	/**
 	 * Whether there is ink that can be deleted, and the rows the host hid (`inkToDelete`). Omitted
 	 * by a binding that does not run the delete commands, which leaves Hide Ink without its menu.
@@ -69,23 +71,45 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 					),
 				};
 	const readState = state.commentReadState;
-	const markAllRead: Partial<RibbonCommandView> = !readState
-		? {
-				disabled: true,
-				title: label('pptx.review.readStateOffHint', 'Unread comments are not marked here'),
-			}
-		: readState.unread === 0
+	// In a shared session the command also covers the slides others changed, and says so.
+	const changed = state.slideChanges?.count ?? 0;
+	const unread = (readState?.unread ?? 0) + changed;
+	const markAllRead: Partial<RibbonCommandView> =
+		!readState && !state.slideChanges
 			? {
 					disabled: true,
-					title: label('pptx.review.allCommentsReadHint', 'There are no unread comments'),
+					title: label('pptx.review.readStateOffHint', 'Unread comments are not marked here'),
 				}
-			: {
-					title: `${label(
-						'pptx.review.markAllReadTitle',
-						'Mark every comment in this presentation as read',
-					)} (${readState.unread})`,
-					...(readState.showBadge ? { badge: readState.unread } : {}),
-				};
+			: unread === 0
+				? {
+						disabled: true,
+						title: state.slideChanges
+							? label('pptx.slideChanges.nothingUnread', 'There is nothing unread')
+							: label('pptx.review.allCommentsReadHint', 'There are no unread comments'),
+					}
+				: {
+						title: `${
+							state.slideChanges
+								? label(
+										'pptx.slideChanges.markAllReadTitle',
+										'Mark every comment and slide change as read',
+									)
+								: label(
+										'pptx.review.markAllReadTitle',
+										'Mark every comment in this presentation as read',
+									)
+						} (${unread})`,
+						...(changed > 0 || readState?.showBadge ? { badge: unread } : {}),
+					};
+	const showChanges: Partial<RibbonCommandView> = state.slideChanges
+		? { title: label('pptx.review.showChangesTitle', 'List the slides that others changed') }
+		: {
+				disabled: true,
+				title: label(
+					'pptx.review.showChangesOffHint',
+					'Changes by others are listed while you share the presentation',
+				),
+			};
 	const inkRow = (id: InkDeleteCommandId, key: string, fallback: string, present: boolean) => ({
 		id,
 		label: label(key, fallback),
@@ -160,6 +184,13 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 				'Mark All as Read',
 				'copy',
 				markAllRead,
+			),
+			command(
+				'review.compare.showChanges',
+				'pptx.review.showChanges',
+				'Show Changes',
+				'list',
+				showChanges,
 			),
 			command('review.compare.compare', 'pptx.ribbon.compare', 'Compare', 'compare', {
 				disabled: !state.editable || !state.canCompare,

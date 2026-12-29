@@ -20,6 +20,8 @@ export const UNREAD_LABEL_CLASS = 'pptx-unread-label';
 export const NEW_COMMENT_LABEL_KEY = 'pptx.comments.new';
 export const UNREAD_COMMENT_LABEL_KEY = 'pptx.comments.unread';
 export const UNREAD_SLIDE_LABEL_KEY = 'pptx.comments.slideUnread';
+export const CHANGED_SLIDE_LABEL_KEY = 'pptx.slideChanges.slideUnread';
+export const CHANGED_AND_UNREAD_SLIDE_LABEL_KEY = 'pptx.slideChanges.slideUnreadAndComments';
 
 /** What a binding needs to mark one element. Without a cue every value omits its attribute. */
 export interface UnreadCue {
@@ -53,11 +55,35 @@ export function unreadCommentCue(
 	return cue(isNew, `pptx-comment-unread-${surface}-${position}`);
 }
 
-/** The cue of a slide's thumbnail, from its number of unread comments. */
+/** The cue of a slide's thumbnail, and the text it is read out with. */
+export interface UnreadSlideCue extends Omit<UnreadCue, 'marker'> {
+	/** `changes` while others changed the slide, which draws it as PowerPoint does. */
+	readonly marker: 'true' | 'changes' | undefined;
+	readonly labelKey: string;
+}
+
+/**
+ * The cue of a slide's thumbnail: for its unread comments, its unread changes or both. Give it the
+ * viewer's `CommentReadState`.
+ */
 export function unreadSlideCue(
-	unreadCount: number | undefined,
+	read: {
+		readonly unreadBySlide: readonly number[];
+		readonly slideChanges?: { readonly changed: readonly boolean[] } | undefined;
+	},
 	surface: string,
 	slideIndex: number,
-): UnreadCue {
-	return cue(!!unreadCount, `pptx-slide-unread-${surface}-${slideIndex}`);
+): UnreadSlideCue {
+	const comments = !!read.unreadBySlide[slideIndex];
+	const changed = !!read.slideChanges?.changed[slideIndex];
+	const base = cue(comments || changed, `pptx-slide-unread-${surface}-${slideIndex}`);
+	return {
+		...base,
+		marker: changed ? 'changes' : base.marker,
+		labelKey: !changed
+			? UNREAD_SLIDE_LABEL_KEY
+			: comments
+				? CHANGED_AND_UNREAD_SLIDE_LABEL_KEY
+				: CHANGED_SLIDE_LABEL_KEY,
+	};
 }

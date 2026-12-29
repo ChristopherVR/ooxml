@@ -292,6 +292,12 @@ export interface ViewerCustomization {
 		readState?: import('ooxml-core/embedding').CommentReadStateOptions;
 	};
 	/**
+	 * The marks on slides that others changed in a shared session, and Review > Show Changes.
+	 * `{ enabled: false }` turns them off: nothing is marked or stored, and no name is written into
+	 * the room. `provider` keeps what was seen instead of this device; it gets opaque keys.
+	 */
+	slideChanges?: import('ooxml-core/embedding').CommentReadStateOptions;
+	/**
 	 * Design > Design Ideas: off, or with ideas from the host's own service. The built-in ideas are
 	 * made on the device; a provider gets the text of the slide while the pane is open.
 	 */

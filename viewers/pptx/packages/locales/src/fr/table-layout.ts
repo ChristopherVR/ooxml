@@ -125,4 +125,24 @@ export const translations: Record<string, string> = {
 	'pptx.comments.slideUnread': 'La diapositive contient des commentaires non lus',
 	'pptx.comments.allMarkedRead': 'Tous les commentaires sont marqués comme lus',
 	'pptx.comments.newArrived': 'De nouveaux commentaires ont été ajoutés',
+	'pptx.review.showChanges': 'Afficher les modifications',
+	'pptx.review.showChangesTitle': 'Répertorier les diapositives modifiées par d’autres',
+	'pptx.review.showChangesOffHint':
+		'Les modifications des autres sont répertoriées pendant le partage de la présentation',
+	'pptx.slideChanges.title': 'Modifications des autres',
+	'pptx.slideChanges.none': 'Il n’y a aucune modification non lue',
+	'pptx.slideChanges.slide': 'Diapositive {{number}}',
+	'pptx.slideChanges.newSlide': 'Nouvelle diapositive',
+	'pptx.slideChanges.objects': 'Texte ou objets modifiés',
+	'pptx.slideChanges.notes': 'Notes modifiées',
+	'pptx.slideChanges.settings': 'Paramètres de la diapositive modifiés',
+	'pptx.slideChanges.by': 'Modifié par {{name}}',
+	'pptx.slideChanges.note': 'Les diapositives supprimées ou déplacées ne sont pas répertoriées.',
+	'pptx.slideChanges.slideUnread': 'La diapositive contient des modifications non lues',
+	'pptx.slideChanges.slideUnreadAndComments':
+		'La diapositive contient des modifications et des commentaires non lus',
+	'pptx.slideChanges.allMarkedRead': 'Toutes les modifications sont marquées comme lues',
+	'pptx.slideChanges.markAllReadTitle':
+		'Marquer comme lus tous les commentaires et toutes les modifications de diapositives',
+	'pptx.slideChanges.nothingUnread': 'Il n’y a rien de non lu',
 };

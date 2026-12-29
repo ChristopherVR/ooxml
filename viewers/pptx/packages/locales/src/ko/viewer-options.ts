@@ -157,9 +157,9 @@ export const translations = {
 	'pptx.options.commentReadTrigger.slide': '메모가 있는 슬라이드를 볼 때',
 	'pptx.options.commentReadTrigger.comment': '메모를 선택할 때',
 	'pptx.options.commentReadTrigger.manual': '모두 읽은 상태로 표시를 사용할 때만',
-	'pptx.options.advanced.rememberReadComments': '읽은 메모를 이 장치에 기억',
+	'pptx.options.advanced.rememberReadComments': '본 메모와 슬라이드 변경 내용을 이 장치에 기억',
 	'pptx.options.advanced.rememberReadCommentsInfo':
-		'각 메모의 작성자와 시간으로 만든 코드와 마지막으로 본 날짜를 보관합니다. 이름, 텍스트, 파일 이름은 보관하지 않습니다. 이 옵션을 끄면 보관된 내용이 삭제됩니다.',
+		'각 메모의 작성자와 시간, 공유 슬라이드의 내용으로 만든 코드와 마지막으로 본 날짜를 보관합니다. 이름, 텍스트, 파일 이름은 보관하지 않습니다. 이 옵션을 끄면 보관된 내용이 삭제됩니다.',
 	'pptx.options.advanced.pdf': 'PDF로 저장',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': '숨겨진 슬라이드 포함',
 	'pptx.options.advanced.pdfSlidesAsPictures': '슬라이드를 그림으로 저장',

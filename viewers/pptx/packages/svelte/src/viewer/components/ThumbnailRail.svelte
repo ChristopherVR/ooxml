@@ -21,7 +21,6 @@
 		hiddenSlideCue,
 		describedBy,
 		UNREAD_LABEL_CLASS,
-		UNREAD_SLIDE_LABEL_KEY,
 		unreadSlideCue,
 		sectionAddAfterSlideIndex,
 		SLIDE_VIRTUALIZATION_THRESHOLD,
@@ -278,7 +277,7 @@
 		announces after the unchanged "Go to slide {{n}}" name.
 	-->
 	{@const cue = hiddenSlideCue(slide.hidden, 'rail', index)}
-	{@const unread = unreadSlideCue(read.current.unreadBySlide[index], 'rail', index)}
+	{@const unread = unreadSlideCue(read.current, 'rail', index)}
 	<button
 		type="button"
 		class="pptx-svelte-thumb"
@@ -304,7 +303,7 @@
 		ondrop={editable ? (event) => onDrop(index, event) : undefined}
 	>
 		{#if unread.unread}
-			<span id={unread.labelId} class={UNREAD_LABEL_CLASS}>{t(UNREAD_SLIDE_LABEL_KEY)}</span>
+			<span id={unread.labelId} class={UNREAD_LABEL_CLASS}>{t(unread.labelKey)}</span>
 		{/if}
 		<span
 			class="pptx-svelte-thumb-number"

@@ -21,7 +21,7 @@ export interface UseCommentReadStateInput {
 	customization: () => ResolvedCustomization;
 	options: () => ViewerOptions;
 	root: () => HTMLElement | null;
-	translate: (key: string) => string;
+	translate: (key: string, params?: Record<string, string | number>) => string;
 }
 
 const COMMENT_READ_KEY: InjectionKey<CommentReadController> = Symbol('pptx-vue-comment-read');

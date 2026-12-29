@@ -196,6 +196,7 @@ export async function mountEditor(
 			...(authorFor ? { authorName: authorFor } : {}),
 			customization: {
 				comments: { readState: { provider: commentReadState(currentProfile().id) } },
+				slideChanges: { provider: commentReadState(currentProfile().id) },
 			},
 			showToolbar: ribbonShown(prefs),
 			ribbonDisplay: prefs.ribbonDisplay,

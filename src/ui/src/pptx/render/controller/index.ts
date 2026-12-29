@@ -172,6 +172,7 @@ export type {
 	OleContentState,
 } from './ole-content-controller';
 export { createViewerCommentRead } from './comment-read-viewer';
+export type { SlideChange, SlideChangesState } from './slide-changes-controller';
 export type { ViewerCommentReadDeps } from './comment-read-viewer';
 export type {
 	CommentReadController,

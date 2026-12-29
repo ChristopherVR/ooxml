@@ -126,4 +126,23 @@ export const translations: Record<string, string> = {
 	'pptx.comments.slideUnread': 'Folie enthält ungelesene Kommentare',
 	'pptx.comments.allMarkedRead': 'Alle Kommentare sind als gelesen markiert',
 	'pptx.comments.newArrived': 'Neue Kommentare wurden hinzugefügt',
+	'pptx.review.showChanges': 'Änderungen anzeigen',
+	'pptx.review.showChangesTitle': 'Von anderen geänderte Folien auflisten',
+	'pptx.review.showChangesOffHint':
+		'Änderungen anderer werden aufgelistet, während Sie die Präsentation freigeben',
+	'pptx.slideChanges.title': 'Änderungen anderer',
+	'pptx.slideChanges.none': 'Es gibt keine ungelesenen Änderungen',
+	'pptx.slideChanges.slide': 'Folie {{number}}',
+	'pptx.slideChanges.newSlide': 'Neue Folie',
+	'pptx.slideChanges.objects': 'Text oder Objekte geändert',
+	'pptx.slideChanges.notes': 'Notizen geändert',
+	'pptx.slideChanges.settings': 'Folieneinstellungen geändert',
+	'pptx.slideChanges.by': 'Geändert von {{name}}',
+	'pptx.slideChanges.note': 'Gelöschte und verschobene Folien werden nicht aufgelistet.',
+	'pptx.slideChanges.slideUnread': 'Folie enthält ungelesene Änderungen',
+	'pptx.slideChanges.slideUnreadAndComments': 'Folie enthält ungelesene Änderungen und Kommentare',
+	'pptx.slideChanges.allMarkedRead': 'Alle Änderungen sind als gelesen markiert',
+	'pptx.slideChanges.markAllReadTitle':
+		'Alle Kommentare und Folienänderungen als gelesen markieren',
+	'pptx.slideChanges.nothingUnread': 'Es gibt nichts Ungelesenes',
 };

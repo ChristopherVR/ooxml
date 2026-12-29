@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCommentReadState } from '../hooks/useCommentReadState';
-import { CommentReadContext, useUnreadOnSlide } from './comment-read-context';
+import { CommentReadContext, useUnreadSlideCue } from './comment-read-context';
 import { fixedCommentRead } from './comment-read.test-support';
 import { InspectorCommentRow } from './inspector/InspectorCommentRow';
 import { SlideItem } from './slides-pane/SlideItem';
@@ -76,6 +76,34 @@ describe('what the user has not read', () => {
 		).toBeFalsy();
 	});
 
+	it('marks the thumbnail of a slide others changed, with its own words', () => {
+		const slide = { id: 's', rId: 's', slideNumber: 1, elements: [] } as PptxSlide;
+		const { el } = render(
+			<SlideItem
+				slide={slide}
+				templateElements={[]}
+				slideIndex={0}
+				isActive={false}
+				canvasSize={{ width: 960, height: 540 }}
+				canEdit
+				onSelectSlide={noop}
+				onSlideContextMenu={noop}
+				onOpenSlideCtxMenu={noop}
+				onDragStart={noop}
+				onDragOver={noop}
+				onDrop={noop}
+				slideRef={noop}
+			/>,
+			fixedCommentRead({
+				unreadBySlide: [],
+				slideChanges: { count: 1, changed: [true], entries: [] },
+			}),
+		);
+		const row = el.querySelector('[data-pptx-slide-unread="changes"]')!;
+		const id = row.getAttribute('aria-describedby')!;
+		expect(document.getElementById(id)?.textContent).toBe('pptx.slideChanges.slideUnread');
+	});
+
 	it('describes the thumbnail of a slide with unread comments', () => {
 		const slide = { id: 's', rId: 's', slideNumber: 1, elements: [], hidden: true } as PptxSlide;
 		const { el } = render(
@@ -108,7 +136,7 @@ describe('what the user has not read', () => {
 	it('keeps working in Strict Mode, which mounts twice', async () => {
 		const slides = [{ id: 's', comments: [comment('c')] }] as PptxSlide[];
 		const provider = { read: async () => [], markRead: async () => {} };
-		const Count = () => <b>{useUnreadOnSlide(0)}</b>;
+		const Count = () => <b>{Number(useUnreadSlideCue(0).unread)}</b>;
 		function Viewer() {
 			const read = useCommentReadState({
 				state: {

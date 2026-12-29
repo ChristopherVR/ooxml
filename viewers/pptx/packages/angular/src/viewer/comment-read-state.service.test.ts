@@ -6,9 +6,12 @@ import {
 	DEFAULT_VIEWER_OPTIONS,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	registerPptxWebControls,
+	registerSharedSlideRoom,
+	writeSlidesToYDoc,
 } from 'ooxml-ui/pptx';
 import type { PptxComment, PptxSlide } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { CommentReadStateService } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
@@ -43,7 +46,7 @@ class TestViewerComponent {
 	editable = false;
 }
 
-function mount({ enabled = true, editable = false } = {}) {
+function mount({ enabled = true, editable = false, seen = vi.fn(async () => {}) } = {}) {
 	const slides = signal([
 		{ id: 's1', elements: [ink], comments: [comment('mine', 'Ada'), comment('bob', 'Bob')] },
 	] as unknown as PptxSlide[]);
@@ -51,6 +54,7 @@ function mount({ enabled = true, editable = false } = {}) {
 	const customization = {
 		...EMPTY_RESOLVED_CUSTOMIZATION,
 		commentReadState: { enabled, provider },
+		slideChanges: { enabled: true, provider: { read: async () => [], markRead: seen } },
 	};
 	const editor = {
 		slides,
@@ -125,5 +129,36 @@ describe('what the user has not read', () => {
 		const { element, slides } = mount({ editable: true });
 		element.querySelector('pptx-ui-ribbon-section')!.runMenuRow('review.ink.deleteAll');
 		expect(slides()[0]!.elements).toStrictEqual([]);
+	});
+});
+
+describe('slides that others changed', () => {
+	it('tells the thumbnails and the ribbon until Mark All as Read', async () => {
+		const seen = vi.fn(async () => {});
+		const { fixture, slides, read, markAll } = mount({ seen });
+		const cleanups: (() => void)[] = [];
+		const doc = new Y.Doc();
+		writeSlidesToYDoc(slides(), doc as never, {
+			createMap: () => new Y.Map() as never,
+			createArray: () => new Y.Array() as never,
+			createText: () => new Y.Text() as never,
+		});
+		cleanups.push(registerSharedSlideRoom(doc, { roomId: 'room', userName: 'Ada' }));
+		await vi.waitFor(() => expect(seen).toHaveBeenCalled(), LOADED);
+		// Somebody else changes the first slide.
+		const other = new Y.Doc();
+		Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+		(other.getArray('pptx:slides').get(0) as Y.Map<unknown>).set('backgroundColor', '#000000');
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(other), 'remote');
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(read.state().slideChanges?.changed).toStrictEqual([true]);
+		}, LOADED);
+		fixture.detectChanges();
+		expect(markAll().getAttribute('badge')).toBe('2');
+		markAll().shadowRoot!.querySelector('button')!.click();
+		fixture.detectChanges();
+		expect(read.state().slideChanges?.changed).toStrictEqual([false]);
+		cleanups.forEach((cleanup) => cleanup());
 	});
 });

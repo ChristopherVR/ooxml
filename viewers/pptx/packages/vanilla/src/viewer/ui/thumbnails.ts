@@ -10,8 +10,8 @@ import {
 	editorThumbnailStep,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
 	UNREAD_SLIDE_ATTRIBUTE,
-	UNREAD_SLIDE_LABEL_KEY,
 	unreadSlideCue,
+	COMMENT_READ_OFF,
 } from 'ooxml-ui/pptx';
 import type { CanvasSize, CommentReadController } from 'ooxml-ui/pptx';
 import { showUnreadCue } from 'ooxml-ui/pptx/dom';
@@ -192,8 +192,9 @@ export function createThumbnailRail(
 	};
 
 	const showUnread = (btn: HTMLElement, index: number): void => {
-		const cue = unreadSlideCue(commentRead?.getSnapshot().unreadBySlide[index], 'rail', index);
-		showUnreadCue(doc, btn, UNREAD_SLIDE_ATTRIBUTE, cue, t(UNREAD_SLIDE_LABEL_KEY));
+		const read = commentRead?.getSnapshot() ?? COMMENT_READ_OFF;
+		const cue = unreadSlideCue(read, 'rail', index);
+		showUnreadCue(doc, btn, UNREAD_SLIDE_ATTRIBUTE, cue, t(cue.labelKey));
 	};
 	const stopUnread = commentRead?.subscribe(() => buttons.forEach(showUnread));
 

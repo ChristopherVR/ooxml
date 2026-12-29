@@ -12,7 +12,7 @@ export function showUnreadCue(
 	doc: Document,
 	el: HTMLElement,
 	attribute: string,
-	cue: UnreadCue,
+	cue: Omit<UnreadCue, 'marker'> & { readonly marker: string | undefined },
 	label: string,
 ): void {
 	const old = [...el.children].find((child) => child.classList.contains(UNREAD_LABEL_CLASS));
@@ -22,7 +22,7 @@ export function showUnreadCue(
 	old?.remove();
 	el.toggleAttribute(attribute, cue.unread);
 	if (cue.labelId) {
-		el.setAttribute(attribute, 'true');
+		el.setAttribute(attribute, cue.marker ?? 'true');
 		const text = createEl(doc, 'span', UNREAD_LABEL_CLASS);
 		text.id = cue.labelId;
 		text.textContent = label;

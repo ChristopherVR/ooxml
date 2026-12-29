@@ -48,7 +48,7 @@ export class CommentReadStateService {
 		customization: () => this.customization(),
 		options: () => this.options.options(),
 		root: () => this.element.nativeElement,
-		translate: (key) => this.translate.instant(key) as string,
+		translate: (key, params) => this.translate.instant(key, params) as string,
 	});
 	/** The controller's snapshot as a signal. */
 	readonly state: Signal<CommentReadState> = controllerSignal(this.controller);

@@ -3864,7 +3864,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.options.commentReadTrigger.comment': 'When I select it',
 	'pptx.options.commentReadTrigger.manual': 'Only with Mark All as Read',
 	'pptx.options.advanced.rememberReadComments':
-		'Remember on this device which comments I have read',
+		'Remember on this device which comments and slide changes I have seen',
 	'pptx.options.advanced.rememberReadCommentsInfo':
 		"Keeps a code made from each comment's author and time, and the day it was last seen. No names, text or file names are kept. Turning this off deletes what was kept.",
 	'pptx.options.advanced.pdf': 'Save as PDF',

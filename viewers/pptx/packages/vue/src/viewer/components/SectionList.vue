@@ -19,7 +19,7 @@
  * operations back: `toggle-collapse`, `rename`, `move-up`, `move-down`,
  * `delete`, `add-section` (after a slide index), and `select` (a slide).
  */
-import { UNREAD_LABEL_CLASS, UNREAD_SLIDE_LABEL_KEY, unreadSlideCue } from 'ooxml-ui/pptx';
+import { UNREAD_LABEL_CLASS, unreadSlideCue } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import type { ComponentPublicInstance, CSSProperties } from 'vue';
 import { computed, nextTick, ref } from 'vue';
@@ -70,7 +70,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const read = useCommentRead();
-const unreadCue = (index: number) => unreadSlideCue(read.value.unreadBySlide[index], 'rail', index);
+const unreadCue = (index: number) => unreadSlideCue(read.value, 'rail', index);
 
 /** Fixed thumbnail width (px); height derives from the canvas aspect ratio. */
 const TILE_WIDTH = 168;
@@ -305,7 +305,7 @@ function slideLabel(slide: PptxSlide, index: number): string {
 							v-if="unreadCue(group.slideIndexes[si]).unread"
 							:id="unreadCue(group.slideIndexes[si]).labelId"
 							:class="UNREAD_LABEL_CLASS"
-							>{{ t(UNREAD_SLIDE_LABEL_KEY) }}</span
+							>{{ t(unreadCue(group.slideIndexes[si]).labelKey) }}</span
 						>
 						<span
 							class="pptx-vue-section-thumb-num w-[18px] flex-shrink-0 text-right text-[10px] text-muted-foreground"

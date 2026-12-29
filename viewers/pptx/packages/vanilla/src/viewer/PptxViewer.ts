@@ -592,7 +592,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 					authorName: options.authorName,
 					customization: () => this.customization.getResolved(),
 					options: () => this.optionsController?.getOptions(),
-					translate: (key) => this.t(key),
+					translate: (key, params) => this.t(key, params),
 				})
 			: undefined;
 		this.renderer = createRenderController({

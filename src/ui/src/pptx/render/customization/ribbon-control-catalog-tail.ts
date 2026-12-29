@@ -106,7 +106,10 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 				showComments: 'Show Comments',
 			},
 		},
-		compare: { label: 'Compare', controls: { compare: 'Compare', markAllRead: 'Mark all read' } },
+		compare: {
+			label: 'Compare',
+			controls: { compare: 'Compare', markAllRead: 'Mark all read', showChanges: 'Show Changes' },
+		},
 		protect: {
 			label: 'Protect',
 			controls: { readOnly: 'Read-only', restrictPermission: 'Restrict Permission' },

@@ -3,11 +3,14 @@ import {
 	DEFAULT_VIEWER_OPTIONS,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	registerPptxWebControls,
+	registerSharedSlideRoom,
+	writeSlidesToYDoc,
 } from 'ooxml-ui/pptx';
 import type { ReviewCommentsHost } from 'ooxml-ui/pptx';
 import type { PptxComment, PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
+import * as Y from 'yjs';
 
 import CommentMarkersOverlay from '../components/CommentMarkersOverlay.vue';
 import CommentsPanel from '../components/CommentsPanel.vue';
@@ -33,7 +36,7 @@ const comment = (id: string, author: string, replies?: PptxComment[]): PptxComme
 const ink = { id: 'i', type: 'ink', x: 0, y: 0, width: 9, height: 9, inkPaths: ['M 0 0 L 9 9'] };
 
 /** The parts that show the read state, under one viewer whose current slide has two threads. */
-function mountViewer(enabled = true, canEdit = true) {
+function mountViewer(enabled = true, canEdit = true, seen = vi.fn(async () => {})) {
 	const slides = ref<PptxSlide[]>([
 		{
 			id: 's1',
@@ -70,6 +73,7 @@ function mountViewer(enabled = true, canEdit = true) {
 				customization: () => ({
 					...EMPTY_RESOLVED_CUSTOMIZATION,
 					commentReadState: { enabled, provider: { read: async () => [], markRead } },
+					slideChanges: { enabled: true, provider: { read: async () => [], markRead: seen } },
 				}),
 				options: () => DEFAULT_VIEWER_OPTIONS,
 				root: () => root.value,
@@ -151,5 +155,36 @@ describe('what the user has not read', () => {
 		const { element, slides } = mountViewer();
 		element.querySelector('pptx-ui-ribbon-section')!.runMenuRow('review.ink.deleteAll');
 		expect(slides.value[0]!.elements).toStrictEqual([]);
+	});
+});
+
+describe('slides that others changed', () => {
+	it('marks both thumbnail lists until Mark All as Read', async () => {
+		const seen = vi.fn(async () => {});
+		const { element, slides, markAll } = mountViewer(true, false, seen);
+		const doc = new Y.Doc();
+		writeSlidesToYDoc(slides.value, doc as never, {
+			createMap: () => new Y.Map() as never,
+			createArray: () => new Y.Array() as never,
+			createText: () => new Y.Text() as never,
+		});
+		cleanups.push(registerSharedSlideRoom(doc, { roomId: 'room', userName: 'Ada' }));
+		await vi.waitFor(() => expect(seen).toHaveBeenCalled(), LOADED);
+		// Somebody else changes the first slide.
+		const other = new Y.Doc();
+		Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+		(other.getArray('pptx:slides').get(0) as Y.Map<unknown>).set('backgroundColor', '#000000');
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(other), 'remote');
+		await vi.waitFor(
+			() => expect(element.querySelectorAll('[data-pptx-slide-unread="changes"]')).toHaveLength(2),
+			LOADED,
+		);
+		const row = element.querySelector('[data-pptx-slide-unread="changes"]')!;
+		expect(row.getAttribute('aria-describedby')!.split(' ').map(text)).toContain(
+			'Slide has unread changes and comments',
+		);
+		markAll().shadowRoot!.querySelector('button')!.click();
+		await nextTick();
+		expect(element.querySelector('[data-pptx-slide-unread]')).toBeNull();
 	});
 });

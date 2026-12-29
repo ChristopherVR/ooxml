@@ -108,7 +108,8 @@ describe('clearAllLocalViewerData', () => {
 		const provider = { read: async () => [], markRead: async () => {}, clear: vi.fn() };
 		await clearAllLocalViewerData(undefined, provider);
 		expect(provider.clear).toHaveBeenCalledOnce();
-		await expect(indexedDB.databases()).resolves.toHaveLength(1);
+		// The device's store goes too: it also holds which shared slides were seen.
+		await expect(indexedDB.databases()).resolves.toHaveLength(0);
 		await clearAllLocalViewerData();
 		await expect(indexedDB.databases()).resolves.toHaveLength(0);
 		vi.unstubAllGlobals();

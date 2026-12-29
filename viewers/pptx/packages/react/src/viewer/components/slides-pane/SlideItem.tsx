@@ -6,8 +6,6 @@ import {
 	HIDDEN_SLIDE_SLASH_GRADIENT,
 	hiddenSlideCue,
 	UNREAD_LABEL_CLASS,
-	UNREAD_SLIDE_LABEL_KEY,
-	unreadSlideCue,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React, { useCallback } from 'react';
@@ -18,7 +16,7 @@ import type { CanvasSize } from '../../types';
 import { cn } from '../../utils';
 import type { TableStyleContext } from '../../utils/table-band-style';
 import type { FieldSubstitutionContext } from '../../utils/text-field-substitution';
-import { useUnreadOnSlide } from '../comment-read-context';
+import { useUnreadSlideCue } from '../comment-read-context';
 import { LazyThumbnail } from './LazyThumbnail';
 import { formatTimingMs } from './utils';
 
@@ -93,7 +91,7 @@ function SlideItemInner({
 	// the number) and one assistive tech can hear (the description). Both are
 	// bound rather than styled so the mark is identical in all five bindings.
 	const cue = hiddenSlideCue(slide.hidden, 'rail', slideIndex);
-	const unread = unreadSlideCue(useUnreadOnSlide(slideIndex), 'rail', slideIndex);
+	const unread = useUnreadSlideCue(slideIndex);
 
 	const handleContextMenu = useCallback(
 		(e: React.MouseEvent) => {
@@ -140,7 +138,7 @@ function SlideItemInner({
 		>
 			{unread.unread && (
 				<span id={unread.labelId} className={UNREAD_LABEL_CLASS}>
-					{t(UNREAD_SLIDE_LABEL_KEY)}
+					{t(unread.labelKey)}
 				</span>
 			)}
 			{/* Slide number + presence dots: left of thumbnail */}

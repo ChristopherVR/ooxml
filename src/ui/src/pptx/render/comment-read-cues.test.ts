@@ -17,8 +17,25 @@ describe('unread cues', () => {
 			marker: 'true',
 			labelId: 'pptx-comment-unread-pane-1-2',
 		});
-		expect(unreadSlideCue(undefined, 'rail', 3).unread).toBe(false);
-		expect(unreadSlideCue(2, 'rail', 3).labelId).toBe('pptx-slide-unread-rail-3');
+		expect(unreadSlideCue({ unreadBySlide: [] }, 'rail', 3).unread).toBe(false);
+		const comments = unreadSlideCue({ unreadBySlide: [0, 0, 0, 2] }, 'rail', 3);
+		expect(comments).toMatchObject({
+			labelId: 'pptx-slide-unread-rail-3',
+			marker: 'true',
+			labelKey: 'pptx.comments.slideUnread',
+		});
+	});
+
+	it('mark a slide others changed, with or without unread comments', () => {
+		const changed = { changed: [true, true] };
+		expect(unreadSlideCue({ unreadBySlide: [], slideChanges: changed }, 'rail', 0)).toMatchObject({
+			unread: true,
+			marker: 'changes',
+			labelKey: 'pptx.slideChanges.slideUnread',
+		});
+		expect(
+			unreadSlideCue({ unreadBySlide: [0, 1], slideChanges: changed }, 'rail', 1).labelKey,
+		).toBe('pptx.slideChanges.slideUnreadAndComments');
 	});
 
 	it('tell apart two comments with the same id, as two authors can have in a file', () => {

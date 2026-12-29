@@ -26,7 +26,10 @@ describe('the read state of a viewer', () => {
 			currentSlide: () => 0,
 			viewing: () => false,
 			author: () => 'Ada',
-			customization: () => ({ commentReadState: { enabled, provider } }),
+			customization: () => ({
+				commentReadState: { enabled, provider },
+				slideChanges: { enabled: false },
+			}),
 			options: () => DEFAULT_VIEWER_OPTIONS,
 			root: () => root,
 			translate: (key) => `[${key}]`,

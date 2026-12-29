@@ -207,6 +207,7 @@ const SECTION_DEFINITIONS = [
 			'tags',
 			'shortcuts',
 			'review',
+			'slideChanges',
 			'file',
 			'properties',
 			'format',

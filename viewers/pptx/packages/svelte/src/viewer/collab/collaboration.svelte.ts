@@ -76,7 +76,7 @@ export class CollaborationController {
 		this.#session = createCollaborationSessionController({
 			openSession: async (config, transport) =>
 				config.externalSession
-					? createExternalSession(config.externalSession)
+					? createExternalSession(config.externalSession, config)
 					: toSharedSession(await this.#makeSession(transport, config)),
 			gate: this.#document.gate,
 			onBegin: (config) => this.#document.begin(config),

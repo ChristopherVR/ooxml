@@ -1,5 +1,5 @@
-import { COMMENT_READ_OFF } from 'ooxml-ui/pptx';
-import type { CommentReadController, CommentReadState } from 'ooxml-ui/pptx';
+import { COMMENT_READ_OFF, unreadSlideCue } from 'ooxml-ui/pptx';
+import type { CommentReadController, CommentReadState, UnreadSlideCue } from 'ooxml-ui/pptx';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import { useController } from '../hooks/useController';
@@ -14,9 +14,13 @@ export function useCommentRead(): CommentReadState {
 	return useController(useContext(CommentReadContext) ?? OFF);
 }
 
-/** The unread comments of one slide: a thumbnail renders again only when its own number changes. */
-export function useUnreadOnSlide(slideIndex: number): number {
+/** The cue of one thumbnail: it renders again only when what is unread on its slide changes. */
+export function useUnreadSlideCue(slideIndex: number): UnreadSlideCue {
 	const { subscribe, getSnapshot } = useContext(CommentReadContext) ?? OFF;
-	const read = () => getSnapshot().unreadBySlide[slideIndex] ?? 0;
-	return useSyncExternalStore(subscribe, read, read);
+	const read = () => {
+		const { unreadBySlide, slideChanges } = getSnapshot();
+		return (unreadBySlide[slideIndex] ? 1 : 0) + (slideChanges?.changed[slideIndex] ? 2 : 0);
+	};
+	useSyncExternalStore(subscribe, read, read);
+	return unreadSlideCue(getSnapshot(), 'rail', slideIndex);
 }

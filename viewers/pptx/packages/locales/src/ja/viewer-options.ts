@@ -165,9 +165,10 @@ export const translations = {
 	'pptx.options.commentReadTrigger.slide': 'コメントのあるスライドを表示したとき',
 	'pptx.options.commentReadTrigger.comment': 'コメントを選択したとき',
 	'pptx.options.commentReadTrigger.manual': '[すべて既読にする] を使ったときのみ',
-	'pptx.options.advanced.rememberReadComments': '読んだコメントをこのデバイスに記憶する',
+	'pptx.options.advanced.rememberReadComments':
+		'表示したコメントとスライドの変更をこのデバイスに記憶する',
 	'pptx.options.advanced.rememberReadCommentsInfo':
-		'各コメントの作成者と日時から作成したコードと、最後に表示した日を保存します。名前、本文、ファイル名は保存しません。オフにすると、保存した内容は削除されます。',
+		'各コメントの作成者と日時、および共有スライドの内容から作成したコードと、最後に表示した日を保存します。名前、本文、ファイル名は保存しません。オフにすると、保存した内容は削除されます。',
 	'pptx.options.advanced.pdf': 'PDF として保存',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': '非表示スライドを含める',
 	'pptx.options.advanced.pdfSlidesAsPictures': 'スライドを画像として保存する',

@@ -91,6 +91,8 @@ export async function clearAllLocalViewerData(
 	await clearAutosaveSnapshots(storage);
 	clearStoredViewerPrefs();
 	await clearCommentReadState(commentReadState);
+	// The device's store also holds which slides of shared presentations were seen.
+	if (commentReadState) await clearCommentReadState(undefined);
 }
 
 /** Persist an updated profile via the shared viewer-prefs store. */

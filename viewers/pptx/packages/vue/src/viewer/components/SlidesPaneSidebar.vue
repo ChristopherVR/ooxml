@@ -14,7 +14,6 @@ import {
 	editorThumbnailStep,
 	EDITOR_THUMBNAIL_WIDTH,
 	UNREAD_LABEL_CLASS,
-	UNREAD_SLIDE_LABEL_KEY,
 	unreadSlideCue,
 } from 'ooxml-ui/pptx';
 /**
@@ -76,7 +75,7 @@ const { t } = useI18n();
  */
 const hiddenCue = hiddenSlideCue;
 const read = useCommentRead();
-const unreadCue = (index: number) => unreadSlideCue(read.value.unreadBySlide[index], 'rail', index);
+const unreadCue = (index: number) => unreadSlideCue(read.value, 'rail', index);
 const hiddenLabelKey = HIDDEN_SLIDE_LABEL_KEY;
 const slashGradient = HIDDEN_SLIDE_SLASH_GRADIENT;
 
@@ -267,7 +266,7 @@ const {
 								v-if="unreadCue(index).unread"
 								:id="unreadCue(index).labelId"
 								:class="UNREAD_LABEL_CLASS"
-								>{{ t(UNREAD_SLIDE_LABEL_KEY) }}</span
+								>{{ t(unreadCue(index).labelKey) }}</span
 							>
 							<div
 								data-pptx-chrome="slide-number"

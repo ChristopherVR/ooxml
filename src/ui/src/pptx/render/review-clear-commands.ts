@@ -12,16 +12,17 @@ import { inkToDelete, isInkDeleteCommand, runInkDeleteCommand } from './ink-dele
 import type { ReviewCommentsHost } from './review-comment-commands';
 import type { ReviewRibbonState } from './ribbon-review-commands';
 
-type InkHost = Pick<ReviewCommentsHost, 'currentSlide' | 'deck'> | undefined;
+type InkHost = Pick<ReviewCommentsHost, 'currentSlide' | 'deck' | 'goToSlide'> | undefined;
 
 /** The part of `ReviewRibbonState` these commands need, from the snapshot of the read state. */
 export function reviewClearState(
 	{ read, host }: { readonly read: CommentReadState; readonly host: InkHost },
 	customization: Pick<ResolvedCustomization, 'hiddenRibbonControls'>,
-): Pick<ReviewRibbonState, 'commentReadState' | 'ink'> {
+): Pick<ReviewRibbonState, 'commentReadState' | 'slideChanges' | 'ink'> {
 	const slides: readonly PptxSlide[] | undefined = host?.deck?.slides();
 	return {
 		...(read.ribbon ? { commentReadState: read.ribbon } : {}),
+		...(read.slideChanges ? { slideChanges: { count: read.slideChanges.count } } : {}),
 		...(host && slides ? { ink: inkToDelete(slides, host.currentSlide(), customization) } : {}),
 	};
 }
@@ -38,13 +39,17 @@ export function runReviewClearCommand(
 		editable,
 	}: {
 		/** The viewer's controller; undefined where a shell has none. */
-		readonly read: Pick<CommentReadController, 'markAllRead'> | undefined;
+		readonly read: Pick<CommentReadController, 'markAllRead' | 'showChanges'> | undefined;
 		readonly host: InkHost;
 		readonly editable: boolean;
 	},
 ): boolean {
 	if (id === 'review.compare.markAllRead') {
 		read?.markAllRead();
+		return true;
+	}
+	if (id === 'review.compare.showChanges') {
+		if (host) read?.showChanges?.((index) => host.goToSlide(index));
 		return true;
 	}
 	if (!isInkDeleteCommand(id)) return false;

@@ -23,12 +23,15 @@ import { clearCommentReadState } from '../../../comments/read-state-database';
 import type { ViewerAdvancedOptions } from '../options/viewer-options';
 import type { CommentReadSession } from './comment-read-session';
 import { createControllerStore, type PptxController } from './controller';
+import type { SlideChangesState } from './slide-changes-controller';
 
 export type CommentReadSlide = Pick<PptxSlide, 'id' | 'comments'>;
 
 export interface CommentReadState {
 	/** For `ReviewRibbonState.commentReadState`; undefined while the host has read state off. */
 	readonly ribbon: { unread: number; showBadge: boolean } | undefined;
+	/** The slides others changed; undefined outside a shared session. */
+	readonly slideChanges?: SlideChangesState | undefined;
 	/** The unread comments of each slide, for its thumbnail; empty when the user hides the cues. */
 	readonly unreadBySlide: readonly number[];
 	/** Whether to mark this comment or reply, on its own, as new. */
@@ -68,8 +71,10 @@ export interface CommentReadController extends PptxController<CommentReadState> 
 	select(commentId: string): void;
 	/** A comment was written here, so it is read. `CommentsPanelControllerDeps.wrote` takes it. */
 	wrote(comment: PptxComment): void;
-	/** Review > Mark All as Read, for the whole presentation. */
+	/** Review > Mark All as Read, for the whole presentation: comments and slide changes. */
 	markAllRead(): void;
+	/** Review > Show Changes. `goToSlide` is run for the slide the user picks. */
+	showChanges?(goToSlide: (slideIndex: number) => void): void;
 	/** Stops it. A later `sync` starts it again, as when a framework mounts a component twice. */
 	dispose(): void;
 }

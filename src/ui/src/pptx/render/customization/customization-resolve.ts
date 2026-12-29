@@ -115,6 +115,8 @@ export interface ResolvedCustomization {
 	activeContent: import('ooxml-core/embedding').ActiveContentCustomization;
 	/** Whether, and where, the comments a person has read are remembered. */
 	commentReadState: import('ooxml-core/embedding').ResolvedCommentReadState;
+	/** Whether the slides others changed in a shared session are marked, and where that is kept. */
+	slideChanges: import('ooxml-core/embedding').ResolvedCommentReadState;
 	/** The host's Designer options, as given; a disabled one has its command hidden. */
 	designer: import('ooxml-core/pptx/designer').DesignerOptions;
 	/** The host's coach options, as given; a disabled one has its command hidden. */
@@ -254,6 +256,7 @@ export function resolveCustomization(
 		coach: c.coach ?? {},
 		captionsAllowed,
 		commentReadState: resolveCommentReadState(c.comments?.readState, !features.has('comments')),
+		slideChanges: resolveCommentReadState(c.slideChanges),
 	};
 }
 

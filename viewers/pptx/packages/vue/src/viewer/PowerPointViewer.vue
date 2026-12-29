@@ -1606,7 +1606,7 @@ const commentRead = useCommentReadState({
 	customization: () => customization.resolved.value,
 	options: () => viewerOptions.value,
 	root: () => viewerRootRef.value,
-	translate: (key) => t(key),
+	translate: (key, params) => t(key, params ?? {}),
 });
 const comments = useCommentsWiring({
 	activeSlide,
