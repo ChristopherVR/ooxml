@@ -43,6 +43,17 @@ describe('3-D cells', () => {
 		expect(shapeRotation3d(cells({ DistanceFromGround: '1e9' }))?.distance).toBe(100);
 		expect(shapeRotation3d(cells({ Perspective: '0' }))).toBeUndefined();
 	});
+	it('goes on around the circle past half a turn', () => {
+		const angle = (value: number) => shapeRotation3d(cells({ RotationXAngle: String(value) }))?.x;
+		expect(angle(degrees(200))).toBeCloseTo(degrees(-160), 12);
+		expect(angle(degrees(-200))).toBeCloseTo(degrees(160), 12);
+		expect(angle(degrees(400))).toBeCloseTo(degrees(40), 12);
+		expect(angle(degrees(180))).toBe(Math.PI);
+		expect(angle(degrees(-180))).toBe(-Math.PI);
+		expect(angle(degrees(360))).toBeUndefined();
+		// A file holds this for a shape that was turned all the way around.
+		expect(angle(6.283182689185708)).toBeCloseTo(0, 5);
+	});
 });
 
 describe('turned groups', () => {
