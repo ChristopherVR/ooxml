@@ -5732,6 +5732,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Confirmed against native PowerPoint 16.0.20625 via `Slides.InsertFromFile` (2026-12-26).
       Evidence: `import-slide-package.test.ts`.
 
+- [x] **P2** SmartArt Format's Change Shape, Larger, Smaller, Width and Height work on a diagram
+      that has no drawing shapes yet (inserted or converted here): the layout engine lays out the
+      shapes a save would write, and the edit is saved with them, in all five bindings
+      (`smartart-editable-drawing.ts`, `smartart-editable-drawing.test.ts`,
+      `contextual-ribbon.test.ts`).
+
 ## Visio
 
 ### File format and model

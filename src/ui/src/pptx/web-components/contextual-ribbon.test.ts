@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { MediaPptxElement, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import './contextual-ribbon-controls';
 import { registerPptxWebControls } from './index';
+import { trackSmartArtCanvasSelection } from './smartart-canvas-selection';
 
 beforeAll(registerPptxWebControls);
 afterEach(() => document.body.replaceChildren());
@@ -129,6 +130,53 @@ it('shows disabled shape commands when the SmartArt data part is missing', async
 		expect(larger?.hasAttribute('disabled')).toBe(true);
 		expect(larger?.getAttribute('title')).toBe('The selected node has no editable drawing shape.');
 	});
+});
+
+it('changes the shapes of a diagram that has no drawing yet', async () => {
+	const nodes = [
+		{ id: 'a', text: 'Alpha' },
+		{ id: 'b', text: 'Beta' },
+	];
+	const editor = document.createElement('div');
+	editor.setAttribute('data-pptx-editor-chrome', '');
+	editor.innerHTML =
+		'<div data-pptx-viewport><div data-pptx-element="true" data-element-id="diagram">' +
+		'<span data-smartart-node-id="a"></span></div></div>';
+	const strip = document.createElement('pptx-ui-contextual-ribbon');
+	strip.group = 'smartArtFormat.shapes';
+	const patch = vi.fn();
+	const element = {
+		id: 'diagram',
+		type: 'smartArt' as const,
+		x: 0,
+		y: 0,
+		width: 400,
+		height: 200,
+		smartArtData: { nodes },
+	};
+	strip.state = { element, editable: true, translate: (key) => key, patch };
+	editor.append(strip);
+	document.body.append(editor);
+	const tracking = new AbortController();
+	trackSmartArtCanvasSelection(strip, tracking.signal);
+	await vi.waitFor(() => expect(strip.querySelector('[data-ribbon-control]')).not.toBeNull());
+	editor
+		.querySelector('span')!
+		.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+	const larger = await vi.waitFor(() => {
+		const control = strip.querySelector<HTMLElement>(
+			'[data-ribbon-control="smartArtFormat.shapes.larger"]',
+		)!;
+		expect(control.hasAttribute('disabled')).toBe(false);
+		return control;
+	});
+	larger.shadowRoot!.querySelector('button')!.click();
+	const data = patch.mock.calls[0]?.[1].smartArtData;
+	expect(data.drawingDirty).toBe(true);
+	const [first, second] = data.drawingShapes;
+	expect(first.width).toBeCloseTo(second.width * 1.15, 3);
+	tracking.abort();
+	editor.remove();
 });
 
 it('enables SmartArt Format shape styles even when cached drawingShapes are absent', async () => {

@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit';
 import { findDiagramShapeIndex, patchDiagramShape, setDiagramNodeStyle } from 'ooxml-core/diagram';
 import type { DiagramNodeStylePatch } from 'ooxml-core/diagram';
+import { editableSmartArtShapes } from 'ooxml-core/pptx';
 import type { PptxSmartArtDrawingShape, SmartArtPptxElement } from 'ooxml-core/pptx';
 import {
 	smartArtShapeGallery,
@@ -21,7 +22,12 @@ export function renderSmartArtControls(
 	const { text, patch, command, number, toggle, color } = fields;
 	const data = element.smartArtData;
 	const nodes = ctx.nodeIds.flatMap((id) => data?.nodes.find((item) => item.id === id) ?? []);
-	const shapes = data?.drawingShapes ?? [];
+	// The geometry commands lay out a diagram that has no drawing yet; the rest read what it has.
+	const geometry = ctx.group === 'smartArtFormat.shapes' || ctx.group === 'smartArtFormat.size';
+	const shapes =
+		data && geometry
+			? editableSmartArtShapes(data, element.width, element.height)
+			: (data?.drawingShapes ?? []);
 	const targetShapes = nodes.map(
 		(node) => shapes[findDiagramShapeIndex(shapes, data?.nodes ?? [], node.id)],
 	);
@@ -39,7 +45,7 @@ export function renderSmartArtControls(
 				);
 	const updateShape = (update: (shape: PptxSmartArtDrawingShape) => PptxSmartArtDrawingShape) => {
 		if (!data || shapeRequired) return;
-		let drawingShapes = data.drawingShapes;
+		let drawingShapes: PptxSmartArtDrawingShape[] | undefined = shapes;
 		for (const { id } of nodes)
 			drawingShapes = patchDiagramShape(drawingShapes, data.nodes, id, update);
 		patch({ smartArtData: { ...data, drawingShapes, drawingDirty: true } });

@@ -53,3 +53,33 @@ test('a text box becomes a chosen SmartArt layout, undoes in one step and reopen
 	await expect(diagram(page)).toBeVisible();
 	await expect(diagram(page)).toContainText(words);
 });
+
+test('the shapes of a converted diagram can be made larger', async ({ page }) => {
+	await loadDeck(page, fixture('sample-deck.pptx'));
+	await selectRibbonTab(page, 'Home');
+	const text = page.locator('[data-pptx-viewport] [data-pptx-element="true"]').filter({
+		hasText: /\w/u,
+	});
+	const words = ((await text.first().innerText()).match(/\w+/u) ?? [''])[0];
+	await selectElement(page, elementWithText(page, words).first());
+	await convert(page).click();
+	await page
+		.locator('office-ui-smartart-picker')
+		.getByRole('option', { name: 'Vertical Bullet List', exact: true })
+		.click();
+	await page.locator('office-ui-dialog-footer').getByRole('button', { name: 'OK' }).click();
+	const node = page.locator('[data-pptx-viewport] [data-smartart-node-id]').first();
+	await expect(node).toBeAttached();
+	const box = (await node.boundingBox())!;
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	await page.locator('[data-ribbon-contextual-tab="smartArtFormat"]').first().click();
+	const larger = page
+		.locator('[data-ribbon-control="smartArtFormat.shapes.larger"]')
+		.getByRole('button');
+	await expect(larger).toBeEnabled();
+	// The canvas fits the drawing to its shapes, so read the size from the ribbon.
+	const width = page.locator('[data-ribbon-control="smartArtFormat.size.width"] input').first();
+	const before = Number(await width.inputValue());
+	await larger.click();
+	await expect.poll(async () => Number(await width.inputValue())).toBeGreaterThan(before);
+});

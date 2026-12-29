@@ -2104,10 +2104,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (function commands), commands placed on built-in Office tabs, identity and SSO, content
       add-ins, and full XSD and JSON Schema validation (see `docs/suite/office-addins-plan.md`).
 
-- [ ] **P2** SmartArt Format's shape-geometry commands (Change Shape, Larger, Smaller) are
-      disabled, with a reason, for diagrams without editable drawing shapes (Shape Styles and
-      WordArt Styles now apply directly to `DiagramNode.style` without requiring a cached drawing
-      part; `contextual-smartart-ribbon.ts`, `smartart-format-gallery.ts`).
+- [ ] **P3** SmartArt Format's shape-geometry commands (Change Shape, Larger, Smaller, Width,
+      Height) stay disabled for a diagram of a file that has no drawing part (a save has nowhere to
+      keep an edited shape), and for a node whose shape cannot be told from another's (empty or
+      repeated words where the layout draws more shapes than nodes). The edits are kept in the
+      drawing part only, so a later change of the diagram's text or layout drops them. The canvas
+      fits a drawing to the bounds of its shapes, so a shape grown past the others rescales the
+      picture instead of reaching out of the frame.
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`). The rich notes editors, the presenter's notes and printed
