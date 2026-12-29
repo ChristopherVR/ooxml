@@ -8,7 +8,6 @@ import { svgElement, uniqueId } from './render-svg';
 /** The PDF export finds these filters by the start of their id. */
 export const TONE_FILTER = 'visio-image-adjust';
 
-/** Brightness, contrast and gamma of a picture as colour transfers per channel. */
 /** The brightness, contrast and gamma of a picture as an SVG filter. */
 export function toneFilter(image: VisioImage): SVGFilterElement | undefined {
 	const tone = visioPictureTone(image);
