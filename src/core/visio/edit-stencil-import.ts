@@ -12,7 +12,8 @@ const MAX_STYLE_DEPTH = 8;
 
 /**
  * Brings the style sheets a stencil master uses into the drawing. A style the drawing has by name
- * is reused; any other is copied with a new ID, with the styles it is based on. Style 0 stays 0.
+ * is reused; any other is copied with a new ID, with the styles it is based on. Style 0 stays 0,
+ * unless it formats: drawings made here before 2026-12-31 have Normal there, not the empty No Style.
  */
 export function mapStencilStyles(stencilDocument: Element, document: Element, touch: () => void) {
 	const fonts = new Map(
@@ -51,14 +52,18 @@ export function mapStencilStyles(stencilDocument: Element, document: Element, to
 	const sheets = (root: Element) => children(child(root, 'StyleSheets'), 'StyleSheet');
 	const source = new Map(sheets(stencilDocument).map((sheet) => [attribute(sheet, 'ID'), sheet]));
 	const nameOf = (sheet: Element) => attribute(sheet, 'NameU') ?? attribute(sheet, 'Name');
+	const rootNames = new Set([undefined, 'No Style']);
+	for (const sheet of sheets(document))
+		if (attribute(sheet, 'ID') === '0') rootNames.add(nameOf(sheet));
 	const done = new Map<string, string>();
 	const map = (id: string | undefined, depth = 0): string | undefined => {
 		if (id === undefined) return undefined;
 		const known = done.get(id);
 		if (known !== undefined) return known;
 		const sheet = source.get(id);
-		if (id === '0' || !sheet || depth > MAX_STYLE_DEPTH) return '0';
+		if (!sheet || depth > MAX_STYLE_DEPTH) return '0';
 		const name = nameOf(sheet);
+		if (id === '0' && rootNames.has(name)) return '0';
 		const existing = sheets(document).find((candidate) => nameOf(candidate) === name);
 		if (existing) {
 			done.set(id, attribute(existing, 'ID') ?? '0');
@@ -70,7 +75,7 @@ export function mapStencilStyles(stencilDocument: Element, document: Element, to
 		// has one, a style that leads back to it ends at style 0.
 		done.set(id, '0');
 		for (const based of STYLE_ATTRIBUTES) {
-			const mapped = map(attribute(sheet, based), depth + 1);
+			const mapped = map(attribute(sheet, based), depth + 1) ?? (id === '0' ? '0' : undefined);
 			if (mapped !== undefined) clone.setAttribute(based, mapped);
 		}
 		const ids = sheets(document).map((candidate) => Number(attribute(candidate, 'ID')));

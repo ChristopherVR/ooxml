@@ -57,9 +57,10 @@ export function pageSelectedTheme(
 /**
  * Give the root style of a drawing made here before 2026-12-27 the selectors it lacks: 65534, which
  * follows the page. Without them Visio keeps every shape out of the page's theme. Visio's own root
- * style, No Style, names no theme on purpose and is left alone.
+ * style, No Style, names no theme on purpose and is left alone. The pages use that root style too, so
+ * each one names what it does not select: a page told to follow the page stalls Visio's SVG export.
  */
-function letShapesFollow(document: Element): boolean {
+function letShapesFollow(document: Element, pagesRoot: Element): boolean {
 	const root = children(child(document, 'StyleSheets'), 'StyleSheet').find(
 		(style) => attribute(style, 'ID') === '0',
 	);
@@ -67,6 +68,15 @@ function letShapesFollow(document: Element): boolean {
 	const present = new Set(children(root, 'Cell').map((cell) => attribute(cell, 'N')));
 	const missing = THEME_CELLS.filter((name) => !present.has(name));
 	for (const name of missing) setCell(root, name, 65534);
+	for (const page of children(pagesRoot, 'Page')) {
+		let sheet = child(page, 'PageSheet');
+		if (!sheet) {
+			sheet = page.ownerDocument!.createElementNS(page.namespaceURI, 'PageSheet');
+			page.insertBefore(sheet, page.firstChild);
+		}
+		const own = new Set(children(sheet, 'Cell').map((cell) => attribute(cell, 'N')));
+		for (const name of THEME_CELLS) if (!own.has(name)) setCell(sheet, name, 0);
+	}
 	return missing.length > 0;
 }
 
@@ -122,7 +132,7 @@ export async function editVsdxPageTheme(
 		const source = visioBuiltInTheme((edit.theme ?? edit[part!])!);
 		await ensureBuiltInThemePart(pkg, parts, documentPath, themes, source, dirty, created, check);
 		const document = copy(await visioXml(pkg, documentPath, 'VisioDocument'));
-		if (letShapesFollow(document)) dirty.set(documentPath, document);
+		if (letShapesFollow(document, pagesRoot)) dirty.set(documentPath, document);
 		for (const name of part ? [PART_CELLS[part]] : SCHEME_CELLS)
 			setCell(sheet, name, source.schemeId);
 		// Fonts, effects and connectors change nothing else: they are read from the theme parts

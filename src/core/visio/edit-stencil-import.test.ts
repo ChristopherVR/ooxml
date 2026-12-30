@@ -37,10 +37,11 @@ const valve = (id: string) =>
 
 /** A stencil package: a drawing package whose main part has the stencil content type. */
 const stencil = (
+	root = '<StyleSheet ID="0" NameU="No Style"/>',
 	styles = '<StyleSheet ID="3" NameU="Thick Line" LineStyle="0"><Cell N="LineWeight" V="0.05"/></StyleSheet>',
 ) =>
 	fixture({
-		document: `<StyleSheets><StyleSheet ID="0" NameU="No Style"/>${styles}</StyleSheets>`,
+		document: `<StyleSheets>${root}${styles}</StyleSheets>`,
 		masters: [
 			{
 				id: '7',
@@ -116,8 +117,8 @@ describe('dropping a master of an opened stencil', () => {
 	});
 
 	/** ID and LineStyle of each style of a new drawing the master is dropped into, by name. */
-	async function stylesAfterDrop(styles: string) {
-		const bytes = await stencil(styles);
+	async function stylesAfterDrop(styles: string, root?: string) {
+		const bytes = await stencil(root, styles);
 		const master = (await readVisioStencil(bytes)).masters[0]!;
 		const blank = await createVsdx();
 		const saved = await editVsdx(blank, [
@@ -157,6 +158,29 @@ describe('dropping a master of an opened stencil', () => {
 			{ type: 'format-shape', pageId: '0', shapeId: shape.id, fillColor: '#ff0000' },
 		]);
 		expect((await parseVsdx(filled.bytes)).pages[0]!.shapes[0]!.style.fill).toMatch(/#ff0000/i);
+	});
+
+	it('takes the root style of an earlier stencil of ours for the Normal of the drawing', async () => {
+		// Those have Normal at ID 0, where a drawing now has the empty No Style.
+		const { saved, styles } = await stylesAfterDrop(
+			'<StyleSheet ID="3" NameU="Thick Line" LineStyle="0"/>',
+			'<StyleSheet ID="0" NameU="Normal"><Cell N="LineWeight" V="0.0104"/></StyleSheet>',
+		);
+		const normal = styles.get('Normal')!;
+		expect([...styles.keys()]).toEqual(['No Style', 'Normal', 'Thick Line']);
+		expect(normal.id).not.toBe('0');
+		expect(styles.get('Thick Line')!.line).toBe(normal.id);
+		expect((await parseVsdx(saved)).pages[0]!.shapes).toHaveLength(1);
+	});
+
+	it('brings a root style that the drawing has by no name along, based on its own', async () => {
+		const { styles } = await stylesAfterDrop(
+			'<StyleSheet ID="3" NameU="Thick Line" LineStyle="0"/>',
+			'<StyleSheet ID="0" NameU="House style"><Cell N="LineWeight" V="0.02"/></StyleSheet>',
+		);
+		const house = styles.get('House style')!;
+		expect(house).toMatchObject({ line: '0' });
+		expect(styles.get('Thick Line')!.line).toBe(house.id);
 	});
 
 	it('ends styles that are based on each other at style 0', async () => {

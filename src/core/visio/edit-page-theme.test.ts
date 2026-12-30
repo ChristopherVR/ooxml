@@ -15,6 +15,7 @@ import { parseXml } from '../xml/index';
 import { copySnapshotScene } from './ui/snapshot-scene';
 import { assertViewableDocument } from './ui/scene-validation';
 import { attribute, child, children } from './sheet';
+import { THEME_CELLS } from './theme-indices';
 
 const page = '0';
 async function drawing(): Promise<Uint8Array> {
@@ -289,7 +290,11 @@ describe('page theme edits', () => {
 
 	it('makes a drawing of an earlier version follow the theme that is picked again', async () => {
 		// Those had no selectors in the root style, and a theme part Visio takes no notice of.
-		const themed = await editVsdx(await drawing(), [
+		// The second page keeps no theme and, as an earlier version left it, no selectors.
+		const paged = await editVsdx(await drawing(), [
+			{ type: 'insert-page', pageId: '5', afterPageId: page, name: 'Two' },
+		]);
+		const themed = await editVsdx(paged.bytes, [
 			{ type: 'set-page-theme', pageId: page, theme: 'harbor' },
 		]);
 		const zip = await JSZip.loadAsync(themed.bytes);
@@ -319,6 +324,16 @@ describe('page theme edits', () => {
 		expect(await saved.file('visio/theme/theme1.xml')!.async('string')).toBe(part);
 		const now = await saved.file('visio/document.xml')!.async('string');
 		expect(now.match(selector)).toHaveLength(7);
+		// Only shapes follow: a page that did so itself would stall Visio's SVG export.
+		const pages = children(
+			parseXml(await saved.file('visio/pages/pages.xml')!.async('string'))
+				.documentElement as unknown as Element,
+			'Page',
+		);
+		expect(pages).toHaveLength(2);
+		const other = children(child(pages[1]!, 'PageSheet'), 'Cell');
+		const selected = new Map(other.map((cell) => [attribute(cell, 'N'), attribute(cell, 'V')]));
+		for (const name of THEME_CELLS) expect(selected.get(name), name).toBe('0');
 		// Visio's own root style names no theme on purpose.
 		const native = await JSZip.loadAsync(old);
 		const own = (await native.file('visio/document.xml')!.async('string')).replaceAll(
