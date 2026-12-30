@@ -828,7 +828,7 @@ for (const order of ['first', 'last']) {
 		await expect(errors.getByRole('listitem')).toHaveCount(1);
 	});
 }
-test('Home explains an unsupported legacy Word file without hiding a valid import', async ({
+test('Home lets users cancel a legacy Word copy without hiding the next valid import', async ({
 	page,
 }) => {
 	const legacy = await readFile(
@@ -845,17 +845,41 @@ test('Home explains an unsupported legacy Word file without hiding a valid impor
 			{ name: 'Legacy report.DOC', mimeType: 'application/msword', buffer: legacy },
 			workbook,
 		]);
-	const errors = page.getByRole('region', { name: 'Office errors' });
-	await expect(errors.getByRole('listitem')).toHaveText(
-		'Office Home cannot open Word 97-2003 .doc files. Keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros.',
-	);
+	const dialog = page.getByRole('dialog', { name: 'Convert Word file' });
+	await expect(dialog).toContainText('Legacy report.docx');
+	await expect(dialog).toContainText('Revision marks');
+	await expect(page.locator('docx-editor')).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 	await expect(page.getByRole('tab', { name: /Legacy report/u })).toHaveCount(0);
 	await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
 	await expect(page.locator('button.file-name').filter({ hasText: workbook.name })).toBeVisible();
-	await expect(
-		page.locator('button.file-name').filter({ hasText: 'Legacy report.DOC' }),
-	).toHaveCount(0);
+	await expect(page.locator('button.file-name').filter({ hasText: 'Legacy report' })).toHaveCount(
+		0,
+	);
+});
+
+test('Home explains a malformed legacy Word file and continues importing valid files', async ({
+	page,
+}) => {
+	const workbook = await excelWorkbook();
+	await openHome(page);
+	await page
+		.locator('#file-input')
+		.setInputFiles([
+			{ name: 'Broken.doc', mimeType: 'application/msword', buffer: Buffer.from('Private data') },
+			workbook,
+		]);
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Office could not convert this DOC file. Check its format and keep the original.',
+	);
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('tab', { name: /Broken/u })).toHaveCount(0);
+	await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+	await expect(page.locator('button.file-name').filter({ hasText: workbook.name })).toBeVisible();
+	await expect(page.locator('button.file-name').filter({ hasText: 'Broken' })).toHaveCount(0);
 });
 
 test('Home identifies an unsupported file dropped before claiming a storage failure', async ({
