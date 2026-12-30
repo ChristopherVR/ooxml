@@ -102,7 +102,11 @@ export async function setPresentationRunText(
 	}
 }
 
-export {
-	createPresentationFromOutline,
-	type PresentationOutlineSlide,
-} from './presentation-outline';
+export type { PresentationOutlineSlide } from './presentation-outline';
+
+/** Opening an existing deck needs no outline builder. Load it on the first draft. */
+export const createPresentationFromOutline: typeof import('./presentation-outline').createPresentationFromOutline =
+	async (...args) => {
+		const { createPresentationFromOutline: create } = await import('./presentation-outline');
+		return create(...args);
+	};

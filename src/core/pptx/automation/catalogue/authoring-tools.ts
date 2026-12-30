@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { presentationSlides } from '../../../automation/outline-input';
 import { createTool, index } from '../../../automation/tools/define';
-import { createPresentationFromOutline } from '../../core/utils/presentation-outline';
+import { createPresentationFromOutline } from '../../core/utils/suite-text';
 import { reviewSlideLayout } from '../../core/utils/slide-review';
 import { deckTool } from './deck-tool';
 

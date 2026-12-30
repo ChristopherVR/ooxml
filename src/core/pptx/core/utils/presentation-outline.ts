@@ -1,3 +1,4 @@
+import { PresentationBuilder } from '../builders/sdk/PresentationBuilder';
 import type { SlideBuilder } from '../builders/sdk/SlideBuilder';
 import type { TextStyleInput } from '../builders/sdk/types';
 import { textHeight } from '../../designer/text';
@@ -185,7 +186,6 @@ export async function createPresentationFromOutline(
 ): Promise<Uint8Array> {
 	if (!Array.isArray(slides) || !slides.length || slides.length > 200)
 		throw new Error('A presentation outline has 1 to 200 slides');
-	const { PresentationBuilder } = await import('../builders/sdk/PresentationBuilder');
 	const { handler, data, createSlide } = await PresentationBuilder.create({
 		...(options.title ? { title: options.title } : {}),
 	});
