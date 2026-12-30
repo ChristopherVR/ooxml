@@ -28,6 +28,37 @@ function hostPage(readOnly: boolean) {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+it.each([false, true])(
+	'blocks edits to the temporary page during a load (surface only: %s)',
+	async (surfaceOnly) => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.surfaceOnly = surfaceOnly;
+		document.body.append(editor);
+		const frame = editor.shadowRoot!.querySelector('.dve-frame')!;
+		const reading = editor.load(await documentBytes());
+		expect(frame.hasAttribute('inert')).toBe(true);
+		await reading;
+		expect(frame.hasAttribute('inert')).toBe(false);
+		expect(frame.querySelector('.ProseMirror')!.textContent).toContain('A preview');
+
+		const failed = editor.load(new Uint8Array([0, 1]));
+		expect(frame.hasAttribute('inert')).toBe(true);
+		await expect(failed).rejects.toThrow();
+		expect(frame.hasAttribute('inert')).toBe(false);
+		expect(frame.querySelector('.ProseMirror')!.textContent).toContain('A preview');
+	},
+);
+
+it('protects a page mounted while the file is loading', async () => {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	const reading = editor.load(await documentBytes());
+	document.body.append(editor);
+	const frame = editor.shadowRoot!.querySelector('.dve-frame')!;
+	expect(frame.hasAttribute('inert')).toBe(true);
+	await reading;
+	expect(frame.hasAttribute('inert')).toBe(false);
+});
+
 it.each<[DocumentView, boolean]>([
 	['print', true],
 	['print', false],

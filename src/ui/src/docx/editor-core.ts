@@ -102,6 +102,7 @@ export type LoadedDocument = Awaited<ReturnType<typeof loadDocument>>;
 
 /** DOM pieces created by the shell once the element connects. */
 export interface ShellParts {
+	frame?: HTMLElement;
 	vbaNotices?: HTMLElement;
 	toolbar?: HTMLElement;
 	canvas?: HTMLElement;
@@ -184,7 +185,16 @@ export class EditorCore {
 		revision: 0,
 		model: this.model,
 	};
-	loading = false;
+	private readingDocument = false;
+	get loading(): boolean {
+		return this.readingDocument;
+	}
+	set loading(value: boolean) {
+		this.readingDocument = value;
+		// The editable view is replaced after parsing and font preparation. Keep
+		// its controls out of reach until then, leaving the password prompt beside it usable.
+		this.shell.frame?.toggleAttribute('inert', value);
+	}
 	mailings?: MailingsController;
 	mailMergeDataSource?: MailMergeDataSource | undefined;
 	emailProvider?: MailMergeEmailProvider | false | undefined;

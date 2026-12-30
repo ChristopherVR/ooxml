@@ -225,6 +225,8 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	style.textContent = editorStyleText;
 	const frame = document.createElement('section');
 	frame.className = 'dve-frame';
+	shell.frame = frame;
+	frame.toggleAttribute('inert', core.loading);
 	const toolbar = core.surfaceOnly ? undefined : createRibbon(core.locale);
 	if (toolbar)
 		on(toolbar, 'ribbon-action', (event) =>
