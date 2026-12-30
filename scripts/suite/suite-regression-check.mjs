@@ -247,10 +247,12 @@ try {
 	await expect(visitor.locator('#start-screen')).not.toBeVisible();
 	await visitor.locator('[data-create=docx]').click();
 	await expect(visitor.locator('docx-editor')).toBeVisible();
+	// The editor connects before the session is ready and has its own address.
+	await expect(visitor).toHaveURL(/#\/file\//u);
 	const fileUrl = visitor.url();
-	assert.match(fileUrl, /#\/file\//u);
 	await visitor.reload();
 	await expect(visitor.locator('docx-editor')).toBeVisible();
+	await expect(visitor.locator('.document-loading')).toHaveCount(0);
 	await expect(visitor).toHaveURL(fileUrl);
 	await expect(visitor.locator('#start-screen')).toBeHidden();
 	await visitor.locator('#tabs [data-home]').click();

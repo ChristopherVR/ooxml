@@ -9,6 +9,32 @@ async function starter(page: Page, id: string) {
 	await page.waitForURL(/#\/file\//u);
 }
 
+test('the document fills its host before and after the opening status disappears', async ({
+	page,
+}) => {
+	await openHome(page);
+	// A locator can miss the first layout when the editor opens from a warm cache.
+	const offsets = await page.locator('#editors').evaluateHandle((editors) => {
+		const measured: { opening?: number; ready?: number } = {};
+		const observer = new MutationObserver(() => {
+			const editor = editors.querySelector('.document-host > docx-editor');
+			const host = editor?.parentElement;
+			if (!editor || !host || !host.getBoundingClientRect().height) return;
+			const top = editor.getBoundingClientRect().top - host.getBoundingClientRect().top;
+			if (host.querySelector(':scope > .document-loading[role=status]')) measured.opening ??= top;
+			else {
+				measured.ready = top;
+				observer.disconnect();
+			}
+		});
+		observer.observe(editors, { childList: true, subtree: true });
+		return measured;
+	});
+	await page.locator('#quick-create [data-create=docx]').click();
+	await page.waitForURL(/#\/file\//u);
+	expect(await offsets.jsonValue()).toEqual({ opening: 0, ready: 0 });
+});
+
 test('an older Home tab sees new project members and chooses a fresh starter name', async ({
 	page,
 	context,

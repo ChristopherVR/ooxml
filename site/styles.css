@@ -1016,9 +1016,13 @@ body[data-layout='office'] #actions-more {
 	min-height: 0;
 }
 .document-loading {
+	/* Editors measure their viewport before this status is removed. Leave the host's
+	   full height available from the first frame, including for embedded documents. */
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
 	display: grid;
 	place-items: center;
-	height: 100%;
 	color: var(--muted);
 	font-size: 13px;
 }
