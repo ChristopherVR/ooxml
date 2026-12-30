@@ -4743,6 +4743,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       gallery. The existing layout IDs, relationships, and slide assignments do not change.
       This does not add a gallery editing command.
 
+- [x] **P2** Undo removes a pasted chart from the layout after saving, even on a blank layout or
+      after the gallery reads the layout again. Redo restores it once. A save that merely omits
+      inherited shapes keeps the chart. `template-paste-history.test.ts` checks the layout XML,
+      unique shape IDs, separate chart parts and reopened slides. `template-paste-relationships.test.ts`
+      covers omitted artwork and duplicate slides. `e2e/pptx/template-paste-history.spec.ts` checks
+      the saved layout after paste, Undo and Redo in all five viewers. Desktop PowerPoint 16.0
+      build 20625 opened all 24 decks and reopened their saved copies (2026-12-30). With and
+      without a logo and a layout reread, the original, paste, two undo saves and two redo saves
+      had 0, 1, 0, 0, 1, 1 layout charts. The slide chart and any logo survived all 48 checks.
+
 - [x] **P2** A raster picture copied from a slide into a layout or master gets an image
       relationship on the receiving part and continues to share the original embedded media.
 

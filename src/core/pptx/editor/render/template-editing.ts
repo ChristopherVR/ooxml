@@ -1,3 +1,4 @@
+import { removedTemplateShapes, withRemovedTemplateShapes } from '../../core/utils/slide-part-mark';
 import { isSharedSlide } from '../../core/utils/shared-model';
 import { markSlideOrigin } from '../../index';
 import type { PptxElement, PptxSlide } from '../../index';
@@ -99,4 +100,38 @@ export function buildSaveSlides(
 			? markSlideOrigin({ ...slide, elements: [...(template ?? []), ...own] }, slide)
 			: slide;
 	});
+}
+
+type TemplateStore = Readonly<Record<string, readonly PptxElement[]>>;
+interface TemplateSnapshot {
+	readonly slides: readonly PptxSlide[];
+	readonly templateElementsBySlideId?: TemplateStore;
+}
+
+/**
+ * Carry the identities removed by an undo or redo to the next save. An ordinary save can omit
+ * inherited artwork, even all of it, so the writer cannot infer this from an empty list. Only
+ * additions made in this session on this same part can be removed by these ids.
+ */
+export function restoreTemplateHistory<T extends TemplateSnapshot>(
+	current: T,
+	recorded: T,
+	before: TemplateStore = current.templateElementsBySlideId ?? {},
+	after: TemplateStore = recorded.templateElementsBySlideId ?? {},
+): T {
+	const previous = new Map(current.slides.map((slide) => [slide.id, slide]));
+	let changed = false;
+	const slides = recorded.slides.map((slide) => {
+		const from = previous.get(slide.id);
+		if (!from || from.layoutPath !== slide.layoutPath) return slide;
+		const removed = new Set(removedTemplateShapes(from));
+		for (const element of before[slide.id] ?? from.elements)
+			if (isTemplateElement(element)) removed.add(element.id);
+		if (removed.size === 0) return slide;
+		for (const element of after[slide.id] ?? slide.elements) removed.delete(element.id);
+		if (removed.size === 0) return slide;
+		changed = true;
+		return withRemovedTemplateShapes(slide, [...removed]);
+	});
+	return changed ? { ...recorded, slides } : recorded;
 }

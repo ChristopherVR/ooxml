@@ -1,4 +1,4 @@
-import { createEditorHistoryController } from 'ooxml-ui/pptx';
+import { createEditorHistoryController, restoreTemplateHistory } from 'ooxml-ui/pptx';
 import type {
 	EditorHistoryController,
 	EditorHistoryState as HistoryFlags,
@@ -21,7 +21,10 @@ export class EditorHistoryState {
 	readonly #state: ControllerState<HistoryFlags>;
 
 	constructor(selection: () => HistorySelection) {
-		this.controller = createEditorHistoryController<EditorSnapshot>({ selection });
+		this.controller = createEditorHistoryController<EditorSnapshot>({
+			restore: restoreTemplateHistory,
+			selection,
+		});
 		this.#state = controllerState(this.controller);
 	}
 

@@ -1,4 +1,6 @@
 import type { PptxElement, PptxSlide } from '../../index';
+import { cloneSlide } from '../../core/utils/clone-utils';
+import { removedTemplateShapes } from '../../core/utils/slide-part-mark';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +8,7 @@ import {
 	findTemplateElement,
 	isElementIdInteractive,
 	partitionTemplateElements,
+	restoreTemplateHistory,
 	setTemplateElements,
 	slideWithTemplateElements,
 	visibleTemplateElements,
@@ -70,5 +73,36 @@ describe('template editing helpers', () => {
 		expect(visibleTemplateElements({ showMasterShapes: true }, template)).toBe(template);
 		expect(visibleTemplateElements({ showMasterShapes: undefined }, template)).toBe(template);
 		expect(visibleTemplateElements(undefined, template)).toBe(template);
+	});
+});
+
+describe('template history during save', () => {
+	const snapshot = (...ids: string[]) => partitionTemplateElements([slide(ids.map(element))]);
+
+	it('carries two unsaved undo steps through a viewer clone and clears the restored id on redo', () => {
+		const both = snapshot('layout-a', 'layout-b');
+		const one = snapshot('layout-a');
+		const empty = snapshot();
+		const first = restoreTemplateHistory(both, one);
+		const restored = restoreTemplateHistory(
+			{ ...first, slides: first.slides.map(cloneSlide) },
+			empty,
+		);
+		const marked = restored.slides[0]!;
+		expect(removedTemplateShapes(marked)).toEqual(['layout-b', 'layout-a']);
+		expect(removedTemplateShapes(restoreTemplateHistory(restored, one).slides[0]!)).toEqual([
+			'layout-b',
+		]);
+		expect(removedTemplateShapes(empty.slides[0]!)).toBeUndefined();
+		expect(JSON.stringify(marked)).not.toContain('layout-a');
+	});
+
+	it('never treats switching layouts or removing a slide as a deletion from the old layout', () => {
+		const state = snapshot('layout-a');
+		const other = snapshot();
+		other.slides[0]!.layoutPath = 'ppt/slideLayouts/slideLayout2.xml';
+		expect(restoreTemplateHistory(state, other)).toBe(other);
+		other.slides = [];
+		expect(restoreTemplateHistory(state, other)).toBe(other);
 	});
 });

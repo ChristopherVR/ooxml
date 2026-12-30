@@ -1120,6 +1120,7 @@ const slideOps = useSlideOperations({
 });
 
 const clipboard = useElementClipboard({
+	editTemplateMode,
 	getSlideElements: () => activeSlide.value?.elements ?? [],
 	addElements: (elements) => ops.addElements(elements),
 	removeElements: (ids) => ops.removeElements(ids),

@@ -33,7 +33,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 */
 	public async getLayoutPreview(layoutPath: string): Promise<PptxLayoutPreview | null> {
 		const cached = this.layoutPreviewCache.get(layoutPath);
-		if (cached) {
+		// A save that changed the layout evicts its artwork, including any pasted shapes.
+		if (cached && cached.elements === this.layoutCache.get(layoutPath)) {
 			return cached;
 		}
 

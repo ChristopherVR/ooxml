@@ -28,6 +28,7 @@ import {
 	replaceElementsById,
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
+	restoreTemplateHistory,
 	restorableSelection,
 	createRoomLayoutArtwork,
 	duplicateSelection,
@@ -146,6 +147,7 @@ export class EditorStateService {
 	})();
 	/** The shared undo/redo controller (one stack and one default depth for every binding). */
 	private readonly history = createEditorHistoryController<EditorSnapshot>({
+		restore: restoreTemplateHistory,
 		selection: () => {
 			const ids = this.selectedIds();
 			return { slide: this.slideView?.current() ?? 0, ids, primary: ids[0] ?? null };

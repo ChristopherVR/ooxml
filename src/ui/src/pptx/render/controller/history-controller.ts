@@ -50,7 +50,9 @@ export interface EditorHistoryState {
 }
 
 /** Options for {@link createEditorHistoryController}. */
-export interface EditorHistoryControllerOptions {
+export interface EditorHistoryControllerOptions<T = unknown> {
+	/** Record changes that only a transition between two complete snapshots can identify. */
+	restore?: (current: T, recorded: T) => T;
 	/** Maximum undo depth; defaults to {@link DEFAULT_EDITOR_HISTORY_DEPTH}. */
 	maxDepth?: number;
 	/** What is selected now. With it, undo and redo say what to select (`history-selection`). */
@@ -117,7 +119,7 @@ function clampDepth(depth: number | undefined): number {
 
 /** Build a history controller over the core `EditorHistory` stack. */
 export function createEditorHistoryController<T>(
-	options: EditorHistoryControllerOptions = {},
+	options: EditorHistoryControllerOptions<T> = {},
 ): EditorHistoryController<T> {
 	let maxDepth = clampDepth(options.maxDepth);
 	const stack = new EditorHistory<T>({ maxDepth });
@@ -175,7 +177,8 @@ export function createEditorHistoryController<T>(
 		const selection = masterView ? undefined : moved;
 		revision += 1;
 		sync();
-		return selection ? { ...result, selection } : result;
+		const snapshot = options.restore?.(current, result.snapshot) ?? result.snapshot;
+		return { ...result, snapshot, ...(selection && { selection }) };
 	};
 
 	const stepRoom = (available: boolean, apply: () => void): undefined => {

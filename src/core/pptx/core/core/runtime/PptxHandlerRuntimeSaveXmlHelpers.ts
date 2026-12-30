@@ -235,6 +235,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return this.ensureTemplateShapeAttached(tree, el, shape, part);
 		const tag = this.getTreeBucketKeyForElementType(el.type);
 		added.attach(shape, { part, id: el.id, slide: hostSlideId, tree, tag });
+		this.layoutCache.delete(part);
 		return shape;
 	}
 
@@ -254,6 +255,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (at < 0) continue;
 			noteRemovedTemplateShape(this, part, tag, at);
 			tree[tag] = siblings.filter((sibling) => sibling !== node);
+			this.layoutCache.delete(part);
 			this.dirtyTemplatePaths.add(part);
 		}
 	}

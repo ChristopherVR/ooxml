@@ -34,6 +34,8 @@ import { computed, shallowRef } from 'vue';
 export interface UseElementClipboardOptions {
 	/** What is on the active slide (slide content only, not template). */
 	getSlideElements: () => readonly PptxElement[];
+	/** The layer selected when the user pastes on the active slide. */
+	editTemplateMode?: Readonly<Ref<boolean>>;
 	/** Add elements to the active slide and select them, as one undo step. */
 	addElements: (elements: readonly PptxElement[]) => void;
 	/** Remove elements from the active slide and the selection, as one undo step. */
@@ -149,7 +151,9 @@ export function useElementClipboard(
 
 	function pasteElement(done?: (pasted: PastedElement[]) => void): void {
 		void pasteClipboard((elements) => {
-			const { inserted, pasted } = pasteCopies(elements, 'keep-source-formatting');
+			const { inserted, pasted } = pasteCopies(elements, 'keep-source-formatting', {
+				intoTemplate: options.editTemplateMode?.value ?? false,
+			});
 			options.addElements(inserted);
 			done?.(pasted);
 		}, 'keep-source-formatting');

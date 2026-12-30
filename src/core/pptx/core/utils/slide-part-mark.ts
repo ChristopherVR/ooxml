@@ -7,7 +7,19 @@ import type { PptxSlide } from '../types';
  */
 const PART: unique symbol = Symbol.for('ooxml-core.pptx.slidePart') as never;
 
-type MarkedSlide = PptxSlide & { [PART]?: string };
+// Like a part mark, a removal belongs to this editor session alone. A room or JSON document
+// cannot request deletion of a shape that another editor added to a layout.
+const REMOVED: unique symbol = Symbol.for('ooxml-core.pptx.removedTemplateShapes') as never;
+type MarkedSlide = PptxSlide & { [PART]?: string; [REMOVED]?: readonly string[] };
+
+export function removedTemplateShapes(slide: PptxSlide): readonly string[] | undefined {
+	return (slide as MarkedSlide)[REMOVED];
+}
+
+export function withRemovedTemplateShapes(slide: PptxSlide, ids: readonly string[]): PptxSlide {
+	const marked: MarkedSlide = { ...slide, isDirty: true, [REMOVED]: ids };
+	return marked;
+}
 
 export function slidePartMark(slide: PptxSlide): string | undefined {
 	return (slide as MarkedSlide)[PART];
@@ -24,12 +36,19 @@ export function markSlidePart(slide: PptxSlide, part: string): void {
  */
 export function withSlidePartOf<T extends PptxSlide>(copy: T, slide: PptxSlide): T {
 	const part = slidePartMark(slide);
-	return part === undefined ? copy : { ...copy, [PART]: part };
+	const removed = removedTemplateShapes(slide);
+	if (part === undefined && !removed) return copy;
+	return {
+		...copy,
+		...(part !== undefined && { [PART]: part }),
+		...(removed && { [REMOVED]: removed }),
+	};
 }
 
 /** `slide`, a copy, is no longer the slide of any part. */
 export function unmarkSlidePart<T extends PptxSlide>(slide: T): T {
 	delete (slide as MarkedSlide)[PART];
+	delete (slide as MarkedSlide)[REMOVED];
 	return slide;
 }
 

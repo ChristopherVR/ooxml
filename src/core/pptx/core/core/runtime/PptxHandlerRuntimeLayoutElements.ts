@@ -266,6 +266,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.currentSlideClrMapOverride = prevClrMapOverride;
 
 			// A promoted inherited element must still resolve its original relationships.
+			this.addedTemplateShapes.identify(layoutPath, elements);
 			recordRelationshipSource(elements, layoutPath, true);
 			const allElements = [...masterElements, ...elements];
 

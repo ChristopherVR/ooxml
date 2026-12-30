@@ -235,9 +235,32 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	// -- CRUD --------------------------------------------------------------
 
+	/** Route copies by their new ids. The first paste on a blank layout creates its store. */
+	const appendCopies = (copies: PptxElement[]): boolean => {
+		const slide = activeSlide.value;
+		if (!slide || !copies.length) {
+			return false;
+		}
+		const inherited = templateMap ? copies.filter(({ id }) => isTemplateElementId(id)) : [];
+		const own = inherited.length ? copies.filter(({ id }) => !isTemplateElementId(id)) : copies;
+		if (own.length && !commitElements((elements) => [...elements, ...own])) {
+			return false;
+		}
+		if (templateMap && inherited.length) {
+			if (!own.length) {
+				pushHistory();
+			}
+			const previous = templateMap.value[slide.id] ?? [];
+			templateMap.value = setTemplateElements(templateMap.value, slide.id, [
+				...previous,
+				...inherited,
+			]);
+		}
+		return true;
+	};
 	const addElements = (added: readonly PptxElement[]): void => {
 		const cloned = added.map(cloneElement);
-		if (cloned.length > 0 && commitElements((elements) => [...elements, ...cloned])) {
+		if (appendCopies(cloned)) {
 			selectedElementIds.value = cloned.map(({ id }) => id);
 		}
 	};
@@ -329,19 +352,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		}
 		const inherited = templateMap?.value[slide.id] ?? [];
 		const { copies, ids } = duplicateSelection([...inherited, ...slide.elements], elementIds);
-		if (copies.length === 0) {
+		if (!appendCopies(copies)) {
 			return [];
-		}
-		// A copy goes where its original is: its id says so.
-		const isInherited = (copy: PptxElement): boolean =>
-			templateMap !== undefined && isTemplateElementId(copy.id);
-		pushHistory();
-		if (copies.some(isInherited)) {
-			commitTemplateElements((elements) => [...elements, ...copies.filter(isInherited)], false);
-		}
-		if (!copies.every(isInherited)) {
-			const own = copies.filter((copy) => !isInherited(copy));
-			commitElements((elements) => [...elements, ...own], false);
 		}
 		selectedElementIds.value = ids;
 		return ids;

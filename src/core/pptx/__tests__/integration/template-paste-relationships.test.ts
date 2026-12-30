@@ -2,59 +2,19 @@
  * What is pasted among a slide's inherited shapes is written into the layout or master, and its
  * relationships with it: they are never left as ids of the slide it was copied from.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
 import { findSharedOwnedParts } from '../../../opc/part-ownership';
-import {
-	parseRelationships,
-	relationshipsPartFor,
-	resolvePartPath,
-} from '../../../opc/relationships';
+import { resolvePartPath } from '../../../opc/relationships';
 import { duplicateSlide } from '../../core/builders/sdk/slide-operations';
-import { PptxHandler } from '../../core/PptxHandler';
-import type { PptxElement, PptxSlide } from '../../core/types';
-
-const CHARTS = new Uint8Array(
-	readFileSync(fileURLToPath(new URL('../fixtures/e2e/chart-data-fidelity.pptx', import.meta.url))),
-);
-
-const LOGO =
-	'<p:sp><p:nvSpPr><p:cNvPr id="900" name="Logo"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
-	'<a:xfrm><a:off x="0" y="0"/><a:ext cx="952500" cy="952500"/></a:xfrm>' +
-	'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:sp>';
-
-const relationshipsOf = async (zip: JSZip, part: string) =>
-	parseRelationships(await zip.file(relationshipsPartFor(part))?.async('string'));
-
-/** The chart deck with a shape of its own on every layout, which slides then inherit. */
-async function withLayoutArtwork(): Promise<Uint8Array> {
-	const zip = await JSZip.loadAsync(CHARTS);
-	for (const path of Object.keys(zip.files)) {
-		if (!/^ppt\/slideLayouts\/[^/]+\.xml$/u.test(path)) continue;
-		const xml = await zip.file(path)!.async('string');
-		zip.file(path, xml.replace('</p:spTree>', `${LOGO}</p:spTree>`));
-	}
-	return zip.generateAsync({ type: 'uint8array' });
-}
-
-async function open(bytes: Uint8Array = CHARTS) {
-	const handler = new PptxHandler();
-	const data = await handler.load(bytes.slice().buffer as ArrayBuffer);
-	const slide = data.slides.find(({ elements }) => elements.some(({ type }) => type === 'chart'))!;
-	return { handler, data, slide, layout: slide.layoutPath! };
-}
-
-function pasteInherited(slide: PptxSlide, element: PptxElement, id: string): PptxElement {
-	const copy = { ...structuredClone(element), id } as PptxElement;
-	delete copy.shapeId;
-	slide.elements.push(copy);
-	slide.isDirty = true;
-	return copy;
-}
+import type { PptxElement } from '../../core/types';
+import {
+	open,
+	pasteInherited,
+	relationshipsOf,
+	withLayoutArtwork,
+} from './template-paste-fixtures';
 
 describe('relationships of shapes pasted into a layout or master from a slide', () => {
 	it.each(['layout', 'master'] as const)(

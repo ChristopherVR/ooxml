@@ -1,5 +1,6 @@
 import {
 	createEditorHistoryController,
+	restoreTemplateHistory,
 	restorableSelection,
 	crossedMasterPackage,
 	historyPackage,
@@ -197,6 +198,8 @@ export function useEditorHistory(
 	// binding). It performs no cloning, so we snapshot with `cloneSlide` /
 	// `cloneElement` before every record/undo/redo round-trip.
 	const stack = createEditorHistoryController<HistorySnapshot>({
+		restore: (current, recorded) =>
+			restoreTemplateHistory(current, recorded, current.template, recorded.template),
 		...(options?.maxDepth === undefined ? {} : { maxDepth: options.maxDepth }),
 		...(options?.selection ? { selection: options.selection.read } : {}),
 	});

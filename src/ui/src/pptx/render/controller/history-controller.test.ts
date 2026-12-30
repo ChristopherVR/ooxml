@@ -51,6 +51,15 @@ describe('createEditorHistoryController', () => {
 		expect(history.getSnapshot().undoLabel).toBeUndefined();
 	});
 
+	it('restores from the current and recorded values without changing the opposite stack', () => {
+		const history = createEditorHistoryController<number>({
+			restore: (current, recorded) => current - recorded,
+		});
+		history.record(2, 'Paste');
+		expect(history.undo(5)?.snapshot).toBe(3);
+		expect(history.redo(3)?.snapshot).toBe(-2);
+	});
+
 	it('trims to a smaller maximum without dropping the newest entries', () => {
 		const history = createEditorHistoryController<number>({ maxDepth: 5 });
 		for (let i = 0; i < 5; i++) {

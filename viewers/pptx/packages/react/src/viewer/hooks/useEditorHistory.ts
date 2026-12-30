@@ -1,5 +1,6 @@
 import {
 	createEditorHistoryController,
+	restoreTemplateHistory,
 	crossedHistoryTheme,
 	crossedMasterPackage,
 	historyTheme,
@@ -283,7 +284,10 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		],
 	});
 	const [history] = useState(() =>
-		createEditorHistoryController<EditorHistorySnapshot>({ selection: historySelection.read }),
+		createEditorHistoryController<EditorHistorySnapshot>({
+			restore: restoreTemplateHistory,
+			selection: historySelection.read,
+		}),
 	);
 	const historyState = useController(history);
 	const trackingHeldRef = useRef(false);

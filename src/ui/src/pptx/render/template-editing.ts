@@ -6,6 +6,7 @@ export {
 	visibleTemplateElements,
 	slideWithTemplateElements,
 	partitionTemplateElements,
+	restoreTemplateHistory,
 	buildSaveSlides,
 } from 'ooxml-core/pptx/editor/render/template-editing';
 export type {

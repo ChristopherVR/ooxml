@@ -1621,18 +1621,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Rebind all other cross-template relationships, including linked and owned parts.
       Now also for what is pasted or edited among a slide's inherited shapes: the layout or master
       it is written into gets the relationships (pictures, linked pictures, links, media) and its
-      own copy of a chart, diagram or object, also when it was copied inside that same part. A
-      pasted shape is found by its element across saves, so undo and redo after a save land on it
-      and undoing the paste takes it out again (`added-template-shapes.ts`,
-      `inherited-element-parts.test.ts`, `template-paste-relationships.test.ts`). A pasted connector
-      loses the ends
-      that name shapes outside the paste. Open: undoing a paste after a save keeps the shape in
-      the layout when the layout has no other shape of its own, or when its shapes were read again
-      meanwhile (paste, save, open the layout gallery or change a layout, undo, save); a paste
-      that was undone, saved, redone and saved again comes back in front of the shapes pasted
-      after it, and shapes of different kinds pasted between two saves are stacked by kind; an undo
-      after a save can leave an unused chart part in the file;
-      a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
+      own copy of a chart, diagram or object, also when it was copied inside that same part.
+      A pasted connector loses the ends that name shapes outside the paste. Undo and redo now
+      remove and restore a chart on an empty or re-read layout. A paste undone, saved, redone
+      and saved again can still come back in front of shapes pasted after it. Shapes of different
+      kinds pasted between two saves are stacked by kind. Undo after a save can leave an unused
+      chart part in the file. Still open are changes of layout between paste and undo, and shapes
+      pasted in Slide Master view with a `layout-` or `master-` id.
 
 - [ ] **P2** A file saved while the deck is shared keeps the pictures, sounds and videos of deleted
       objects and slides: a room names its media by part, so a colleague who opens that file needs

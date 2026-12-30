@@ -10,14 +10,13 @@
  */
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
+import { removedTemplateShapes } from '../../utils/slide-part-mark';
 import { remapShapeIdReferences, visitXmlObjects } from '../../utils/shape-ids';
 import { giveFreeShapeIds } from './inherited-element-parts';
 
 interface AddedShape {
 	readonly part: string;
 	readonly id: string;
-	/** Every node the shape has had there: one of these is at home, any other is a copy. */
-	readonly nodes: WeakSet<XmlObject>;
 	/** Shape ids of the copied markup and what they became in the part. */
 	readonly renamed: Map<string, string>;
 	/** The node in the part, or undefined while the addition is undone. */
@@ -66,9 +65,12 @@ export interface AddedShapeTarget {
 
 export class AddedTemplateShapes {
 	private readonly shapes = new Map<string, AddedShape>();
+	/** Includes older nodes that can come back through undo. */
+	private owners = new WeakMap<XmlObject, AddedShape>();
 
 	reset(): void {
 		this.shapes.clear();
+		this.owners = new WeakMap();
 	}
 
 	private find(part: string, id: string): AddedShape | undefined {
@@ -82,7 +84,17 @@ export class AddedTemplateShapes {
 	/** Whether `element`'s markup never was in `part`: it still is what the shape was copied from. */
 	isCopy(part: string, element: PptxElement): boolean {
 		const raw = element.rawXml as XmlObject | undefined;
-		return raw !== undefined && !this.find(part, element.id)?.nodes.has(raw);
+		if (!raw) return false;
+		const added = this.find(part, element.id);
+		return !added || this.owners.get(raw) !== added;
+	}
+
+	/** Keep the editor's stable ids when a preview or a layout switch reads these nodes again. */
+	identify(part: string, elements: readonly PptxElement[]): void {
+		for (const element of elements) {
+			const owner = element.rawXml && this.owners.get(element.rawXml);
+			if (owner?.part === part && owner.node === element.rawXml) element.id = owner.id;
+		}
 	}
 
 	/** Put the written `shape` in the part, in the place of the node the shape had there. */
@@ -93,7 +105,6 @@ export class AddedTemplateShapes {
 			added = {
 				part,
 				id,
-				nodes: new WeakSet(),
 				renamed: new Map(),
 				node: undefined,
 				tag,
@@ -103,7 +114,7 @@ export class AddedTemplateShapes {
 			this.shapes.set(`${part}\n${id}`, added);
 		}
 		added.slide = slide;
-		const known = added.nodes.has(shape);
+		const known = this.owners.get(shape) === added;
 		const siblings = nodesOf(tree, tag);
 		if (!siblings.includes(shape)) {
 			const at = added.node ? siblings.indexOf(added.node) : -1;
@@ -119,14 +130,14 @@ export class AddedTemplateShapes {
 			}
 			siblings.splice(at >= 0 ? at : siblings.length, 0, shape);
 		}
-		added.nodes.add(shape);
+		this.owners.set(shape, added);
 		added.node = shape;
 		added.tag = tag;
 	}
 
 	/**
-	 * Inherited shapes were handed out again. A list built from those does not name the shapes
-	 * added here by their own id, so a missing one says nothing any more.
+	 * A fresh list of inherited artwork may be partial. Only explicit history removals are
+	 * reliable after this point.
 	 */
 	keepAll(): void {
 		for (const added of this.shapes.values()) added.removable = false;
@@ -134,8 +145,9 @@ export class AddedTemplateShapes {
 
 	/**
 	 * The added shapes whose addition was undone (or that were deleted) since the last save, taken
-	 * off the record. Only certain ones: the slide is still there, on the same part, listing other
-	 * inherited shapes, and no slide shows the shape under any id.
+	 * off the record. An explicit history removal also works on an empty or re-read layout.
+	 * Otherwise require the original list with other inherited shapes. The owning slide must
+	 * still use this part, and no slide may still show the shape.
 	 */
 	takeUndone(
 		slides: readonly PptxSlide[],
@@ -144,14 +156,18 @@ export class AddedTemplateShapes {
 		const undone: Array<{ part: string; id: string; tag: string; node: XmlObject }> = [];
 		for (const added of this.shapes.values()) {
 			const { part, id, node, tag } = added;
-			if (!node || !added.removable) continue;
+			if (!node) continue;
 			const slide = slides.find((candidate) => candidate.id === added.slide);
 			if (!slide || partOf(slide, id) !== part) continue;
-			const listsInherited = slide.elements.some(
-				(element) =>
-					isTemplateElementId(element.id) && !this.has(partOf(slide, element.id) ?? '', element.id),
-			);
-			if (!listsInherited) continue;
+			const explicit = removedTemplateShapes(slide)?.includes(id);
+			const listsInherited =
+				added.removable &&
+				slide.elements.some(
+					(element) =>
+						isTemplateElementId(element.id) &&
+						!this.has(partOf(slide, element.id) ?? '', element.id),
+				);
+			if (!explicit && !listsInherited) continue;
 			if (slides.some(({ elements }) => elements.some((el) => el.id === id || el.rawXml === node)))
 				continue;
 			added.node = undefined;

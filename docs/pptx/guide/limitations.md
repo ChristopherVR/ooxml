@@ -91,6 +91,13 @@ Slides render as HTML/CSS rather than Canvas, giving sharp text at any zoom, nat
 
 Reflections, soft edges and path gradients are also approximations, but hold up well against real PowerPoint; see [Visual Effect Fidelity](/guide/visual-effects) for the technique and the COM-measured evidence behind each one.
 
+### Pasting into a layout
+
+Copy a chart from a slide, turn on **View > Templates** and paste it onto the layout. Undo and
+Redo still work after you save, even on a blank layout or after opening the layout gallery. A
+save after Undo can leave an unused chart part in the file. Several pasted objects can change
+stacking order, especially when you mix shapes and charts.
+
 ### Known rendering and editing gaps
 
 First found by a September 2026 audit against real PowerPoint and re-checked against the code on 2026-10-30; these are still open:

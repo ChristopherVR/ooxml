@@ -21,6 +21,7 @@ import {
 	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
 	createEditorHistoryController,
+	restoreTemplateHistory,
 	restorableSelection,
 	clampMasterViewTarget,
 	crossedMasterPackage,
@@ -263,6 +264,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 	const { store } = deps;
 	// The shared history controller owns the stack and its one default depth.
 	const history = createEditorHistoryController<EditorSnapshot>({
+		restore: restoreTemplateHistory,
 		selection: () => {
 			const state = store.get();
 			const { currentSlide: slide, selectedElementId: primary, selectedElementIds: ids } = state;
