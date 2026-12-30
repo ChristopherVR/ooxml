@@ -144,16 +144,25 @@ test('shared chunks are named by hash, entries and checked chunks by name', () =
 	);
 });
 
-test('the automation bundle is imported through a chunk of its own', () => {
+test('automation and large editor imports each defer their own dependency list once', () => {
 	const plugin = deferredImports();
-	const code = "const automation = () => import('ooxml-core/automation');";
-	const { code: out } = plugin.transform(code, '/r/ai-operations.js');
-	assert.equal(
-		out,
-		"const automation = () => import('suite-deferred:ooxml-core/automation').then((deferred) => deferred.load());",
-	);
-	const id = plugin.resolveId('suite-deferred:ooxml-core/automation');
-	assert.equal(plugin.load(id), "export const load = () => import('ooxml-core/automation');");
+	for (const entry of [
+		'ooxml-core/automation',
+		'ooxml-ui/docx/editor',
+		'ooxml-ui/xlsx',
+		'pptx-vanilla-viewer',
+	]) {
+		const code = `const load = () => import('${entry}');`;
+		const { code: out } = plugin.transform(code, '/r/entry.js');
+		assert.equal(
+			out,
+			`const load = () => import('suite-deferred:${entry}').then((deferred) => deferred.load());`,
+		);
+		const id = plugin.resolveId('suite-deferred:' + entry);
+		const chunk = plugin.load(id);
+		assert.equal(chunk, 'export ' + code);
+		assert.equal(plugin.transform(chunk, id), undefined);
+	}
 	assert.equal(plugin.transform("import('ooxml-core/docx')", '/r/a.js'), undefined);
 });
 

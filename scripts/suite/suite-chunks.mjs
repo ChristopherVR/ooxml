@@ -11,9 +11,8 @@
  *   hundreds of them. The chunks the app imports keep their names (`main-`, `teams-`,
  *   `xlsx-locale-fr-`), and so do the shared ones the checks look for, so the request checks and the
  *   service worker can still tell them apart.
- * - The assistant's automation bundle, which the chat page and the model providers import on the
- *   first tool call, is imported through a small chunk of its own that holds its list. The call
- *   waits for that chunk first, which is short next to the model's reply.
+ * - Automation and the large editor entry points each keep their dependency list in a small
+ *   separate chunk. Opening a drawing no longer downloads the lists for all the other editors.
  * - A list names only what is not loaded yet when the import runs (`withoutLoadedChunks`).
  */
 /** Shared chunks the request checks (`suite-requests-check.mjs`) look for by name. */
@@ -30,7 +29,12 @@ export function chunkFileNames(chunk) {
 }
 
 /** Specifiers whose dynamic imports go through a chunk that only imports them. */
-const DEFERRED = ['ooxml-core/automation'];
+const DEFERRED = [
+	'ooxml-core/automation',
+	'ooxml-ui/docx/editor',
+	'ooxml-ui/xlsx',
+	'pptx-vanilla-viewer',
+];
 const PREFIX = 'suite-deferred:';
 
 /** The Vite plugin that defers the dependency lists of the DEFERRED imports. */
