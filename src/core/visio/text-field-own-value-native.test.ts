@@ -69,6 +69,24 @@ describe('fields with a value of their own and the text of the master', () => {
 		expect(formatVisioValue({ value: '1', unit: 'BOOL' })).toBe('TRUE');
 		expect(formatVisioValue({ value: '2010-10-12T00:00:00', unit: 'DATE' })).toBe('10/12/2010');
 	});
+	it.each([
+		// As Visio on a PC with the settings of Austria.
+		['2.0000EUR', 'esc(0)', 'de-AT', '€ 2,00'],
+		['1234.5670EUR', 'esc(3)', 'de-AT', '€ 1.234,57'],
+		['-5.5000EUR', '@', 'de-AT', '-€ 5,50'],
+		['1234.5670USD', 'esc(0)', 'de-AT', '1.234,57 USD'],
+		['2.0000JPY', 'esc(0)', 'de-AT', '2 JPY'],
+		['2.0000EUR', '0.00', 'de-AT', '2,00'],
+		['2.0000EUR', '0.00 u', 'de-AT', '2,00 €'],
+		['2.0000USD', '0.00 u', 'de-AT', '2,00 usd'],
+		['2.0000USD', '0.00 U', 'de-AT', '2,00 USD'],
+		['2.0000EUR', '<,$>U #,##0.00', 'de-AT', '€ 2,00'],
+		['2.0000USD', '<,$>U #,##0.00', 'de-AT', 'USD 2,00'],
+		['2.0000EUR', 'esc(0)', 'en-US', '2.00 EUR'],
+		['1234.5000USD', 'esc(0)', 'en-US', '$1,234.50'],
+	])('writes the amount %s with %s for %s', (value, picture, locale, text) => {
+		expect(formatVisioValue({ value, unit: 'CY' }, picture, { locale })).toBe(text);
+	});
 	it('writes numbers and short dates in the language of the reader', async () => {
 		const text = (value: string, unit: string, picture: string, locale: string) =>
 			formatVisioValue({ value, unit }, picture, { locale });

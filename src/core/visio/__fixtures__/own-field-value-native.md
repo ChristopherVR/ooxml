@@ -14,6 +14,10 @@ of the stencil shape. Dimension lines of floor plans are saved like that.
   `<,FEET/INCH>` to convert, `@+` and `@-` for capital and small letters.
 - `FIELDPICTURE` codes: 0 and 1 up to four decimals, 2 to 9 none to three, 10 feet and inches, 11 radians, 12 degrees, 13
   and 14 feet and inches with a fraction, 15 to 18 fractions. The odd codes from 1 to 9, and 16 and 18, write the unit.
+- An amount of money names its currency, `V='2.0000EUR' U='CY'`. Under a code Visio writes the currency of the PC with its
+  sign (`€ 2,00`) and any other with its code (`1.234,57 USD`), with the decimals of the currency. A number format such as
+  `0.00` shows the number only, `u` adds the sign or the code, and `<,$>U` puts it in front. The renderer takes the
+  currency of the PC from the region of the `locale`.
 - A text under a number format shows nothing. Under a code it is shown, and a number with a unit in it is formatted.
 
 The decimal and thousands signs, short dates and the point in `mm.` follow the settings of the PC in Visio, not the

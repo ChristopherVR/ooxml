@@ -132,11 +132,16 @@ export function visioDateText(serial: number, picture: string): string {
  */
 export function localizeVisioNumber(text: string, locale = 'en-US'): string {
 	if (locale === 'en-US') return text;
-	const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(1234567.5);
-	const sign = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+	const sign = (type: string, options: Intl.NumberFormatOptions) =>
+		new Intl.NumberFormat(locale, options)
+			.formatToParts(1234567.5)
+			.find((part) => part.type === type)?.value ?? '';
+	const decimal = sign('decimal', {});
+	// Windows separates thousands as amounts of money do, which matters for Austria.
+	const group = sign('group', { style: 'currency', currency: 'EUR' });
 	return text
 		.replace(/(?<=\p{L})\./gu, '')
-		.replace(/[.,]/g, (mark) => sign(mark === '.' ? 'decimal' : 'group'));
+		.replace(/[.,]/g, (mark) => (mark === '.' ? decimal : group));
 }
 
 /** A number with its unit by a picture or a FIELDPICTURE code, in US English. */
@@ -189,6 +194,46 @@ function writeNumber(
 	);
 }
 
+/** The currency of a region, for the ones that are common; the euro has a list of its own. */
+const CURRENCIES: Record<string, string> = {
+	...{ US: 'USD', GB: 'GBP', CH: 'CHF', LI: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', IS: 'ISK' },
+	...{ PL: 'PLN', CZ: 'CZK', HU: 'HUF', RO: 'RON', TR: 'TRY', UA: 'UAH', RU: 'RUB', IL: 'ILS' },
+	...{ CA: 'CAD', AU: 'AUD', NZ: 'NZD', JP: 'JPY', CN: 'CNY', HK: 'HKD', TW: 'TWD', KR: 'KRW' },
+	...{ IN: 'INR', SG: 'SGD', ZA: 'ZAR', BR: 'BRL', MX: 'MXN' },
+};
+const EURO = 'AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK';
+
+/**
+ * An amount of money, whose value names its currency (`2.0000EUR`). Visio writes the currency of the
+ * PC with its sign and any other with its code. Here the region of `locale` decides; undefined is a
+ * picture without a currency, for which the amount is a plain number.
+ */
+function writeCurrency(value: string, picture: string, code: number, locale: string) {
+	const region = new Intl.Locale(locale).maximize().region ?? '';
+	const local = EURO.includes(region) ? 'EUR' : CURRENCIES[region];
+	const amount = Number.parseFloat(value) || 0;
+	const currency = /[A-Z]{3}$/.exec(value)?.[0] ?? local ?? 'USD';
+	const money = new Intl.NumberFormat(locale, { style: 'currency', currency });
+	if (code >= 0 || picture === '@') {
+		if (currency === local) return money.format(amount).replace(/\s/g, ' ');
+		const decimals = money.resolvedOptions().maximumFractionDigits ?? 2;
+		const digits = writeVisioNumber(amount, decimals ? `#,##0.${'0'.repeat(decimals)}` : '#,##0')!;
+		return `${localizeVisioNumber(digits, locale)} ${currency}`;
+	}
+	const [, before, front, after, space, label] =
+		/^(?:<,\$>(u) ([#0,]+(?:\.0*#*)?)|([#0,]+(?:\.0*#*)?)( *)(u))$/i.exec(picture) ?? [];
+	const digits = writeVisioNumber(amount, front ?? after ?? '');
+	if (digits === undefined) return undefined;
+	const sign =
+		currency === local
+			? money.formatToParts(amount).find((part) => part.type === 'currency')!.value
+			: (before ?? label) === 'u'
+				? currency.toLowerCase()
+				: currency;
+	const number = localizeVisioNumber(digits, locale);
+	return before ? `${sign} ${number}` : number + space + sign;
+}
+
 export interface VisioValueOptions {
 	/** The unit of the page's drawing scale, for lengths in drawing units. Default inches. */
 	lengthUnit?: string | undefined;
@@ -218,7 +263,8 @@ export function formatVisioValue(
 		if (unit === 'STR') return '';
 		if (date !== undefined) return visioDateText(serial, date);
 		if (!(code < 20)) return undefined;
-		if (locale === 'en-US')
+		const inRange = visioDateText(serial, 'd');
+		if (!inRange || locale === 'en-US')
 			return visioDateText(serial, serial % 1 ? 'M/d/yyyy h:mm:ss tt' : 'M/d/yyyy');
 		return new Intl.DateTimeFormat(locale, {
 			timeZone: 'UTC',
@@ -239,6 +285,10 @@ export function formatVisioValue(
 		} else if (picture === '@+') return saved.toUpperCase();
 		else if (picture === '@-') return saved.toLowerCase();
 		else return code >= 0 || picture.includes('@') ? saved : '';
+	}
+	if (unit === 'CY' || picture.startsWith('<,$>')) {
+		const money = writeCurrency(saved, picture, code, locale);
+		if (money !== undefined) return money;
 	}
 	const text = writeNumber({ value: saved, unit }, picture, code, lengthUnit, plain);
 	return text === undefined ? undefined : localizeVisioNumber(text, locale);
