@@ -106,11 +106,13 @@ export async function createDocxFromOutline(
 
 /**
  * A new workbook with one sheet per entry, each filled from its rows starting at A1. Formulas go
- * through the same policy as edits (`options.formulas`, restricted by default).
+ * through the same policy as edits (`options.formulas`, restricted by default). By default strings
+ * behave as typed into Excel. Set `preserveTypes` to store non-formula strings as text, including
+ * identifiers with leading zeroes, dates used as labels and words such as TRUE.
  */
 export async function createXlsxFromSheets(
 	sheets: readonly XlsxOutlineSheet[],
-	options: XlsxFormulaOptions = {},
+	options: XlsxFormulaOptions & { preserveTypes?: boolean } = {},
 ): Promise<Uint8Array> {
 	if (!Array.isArray(sheets) || !sheets.length || sheets.length > 50)
 		throw new Error('A workbook needs 1 to 50 sheets');
@@ -140,10 +142,14 @@ export async function createXlsxFromSheets(
 						throw new Error(
 							`${sheet.name}!${formatAddress({ row: r, col: c })}: the formula was refused because ${refused}`,
 						);
-					session.setCellInput(index, r, c, input);
+					if (options.preserveTypes && !input.startsWith('=')) {
+						session.setCellValue(index, r, c, value);
+					} else session.setCellInput(index, r, c, input);
 				});
 			}),
 		);
 	});
+	// Adding a sheet selects it. Open on the first sheet shown in the draft.
+	workbook.activeSheet = 0;
 	return saveXlsx(workbook);
 }

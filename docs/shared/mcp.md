@@ -49,8 +49,9 @@ configured MCP connection. It grants no additional access.
   1 to 3), paragraph, bulleted list, numbered list or table. Tables take rectangular arrays of
   strings, up to 200 rows and 20 columns. The first row is a repeating header.
 - `xlsx_create` accepts `sheets` for empty sheets or `data` for up to 50 named sheets with rows
-  from A1. Keep numbers numeric and use `null` for blanks. The workbook can hold up to 100,000
-  filled cells through this operation. The same formula restrictions apply as for edits.
+  from A1. The workbook opens on the first sheet in `data`. Pass identifiers such as `"001237"` as strings,
+  quantities as numbers and blanks as `null`. Strings starting with `=` are formulas. This operation accepts
+  up to 100,000 filled cells and applies the same formula restrictions as edits.
 - `create_presentation` builds a widescreen deck from up to 200 slides. A slide has a title and
   optional bullets, speaker notes and one editable table or chart. A table takes up to 10 rows
   and six columns. A line, bar or column chart takes up to 24 categories and six series with

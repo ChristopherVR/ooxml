@@ -3,7 +3,7 @@ import { inspectDocx, setDocxRunText } from '../docx';
 import { validateDocumentDraft } from '../outline-input';
 import { editVsdx } from '../../visio/edit';
 import { inspectVisio } from '../visio';
-import { readXlsxRange } from '../xlsx';
+import { inspectXlsx, readXlsxRange } from '../xlsx';
 import { findAutomationTool } from './index';
 
 function create(name: string, input: unknown) {
@@ -61,6 +61,22 @@ test('a populated workbook uses the same formula policy and calculation engine a
 	await expect(
 		create('xlsx_create', { data: [{ name: 'Orders', rows: [['=WEBSERVICE(A1)']] }] }),
 	).rejects.toThrow(/A1.*refused/);
+});
+
+test('a workbook draft keeps identifiers and labels as text and opens on the first sheet', async () => {
+	const labels = ['001237', '1/2', '10%', 'TRUE', '12.30', 12.3, false, 0];
+	const data = [
+		{ name: 'Summary', rows: [['Total', '=Orders!F1+Orders!H1']] },
+		{ name: 'Orders', rows: [labels] },
+	];
+	const bytes = await create('xlsx_create', { data });
+	expect((await inspectXlsx(bytes)).activeSheet).toBe(0);
+	const { cells } = await readXlsxRange(bytes, 1, 'A1:H1');
+	expect(cells.map((cell) => cell.value)).toEqual(labels);
+	expect((await readXlsxRange(bytes, 0, 'B1')).cells[0]).toMatchObject({
+		formula: 'Orders!F1+Orders!H1',
+		value: 12.3,
+	});
 });
 
 test('a Visio process retains connector endpoints when a step moves', async () => {

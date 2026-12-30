@@ -272,7 +272,7 @@ export async function buildFile(item) {
 	} = await automation();
 	validateDocumentDraft(item);
 	if (item.type === 'docx') return createDocxFromOutline(item.blocks);
-	if (item.type === 'xlsx') return createXlsxFromSheets(item.sheets);
+	if (item.type === 'xlsx') return createXlsxFromSheets(item.sheets, { preserveTypes: true });
 	if (item.type === 'vsdx') return createVisioFromSteps(item.steps);
 	const { createPresentationFromOutline } = await engines();
 	return createPresentationFromOutline(item.slides, { title: item.name });

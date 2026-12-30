@@ -37,6 +37,15 @@ test('a Word outline rejects unknown blocks and empty lists', async () => {
 	);
 });
 
+test('typed drafts preserve literal codes without changing the default cell input parser', async () => {
+	const data = [{ name: 'Orders', rows: [['00042', '=1+1']] }];
+	for (const preserveTypes of [false, true]) {
+		const bytes = await createXlsxFromSheets(data, preserveTypes ? { preserveTypes } : {});
+		const { cells } = await readXlsxRange(bytes, 0, 'A1:B1');
+		expect(cells.map((cell) => cell.value)).toEqual([preserveTypes ? '00042' : 42, 2]);
+	}
+});
+
 test('a workbook outline fills each sheet from A1 and keeps formulas', async () => {
 	const bytes = await createXlsxFromSheets([
 		{

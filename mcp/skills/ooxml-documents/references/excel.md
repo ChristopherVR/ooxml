@@ -2,7 +2,7 @@
 
 Start with `xlsx_inspect`. Use the zero-based sheet index and an A1 range. For a sparse sheet, `xlsx_read_filled_cells` counts omissions. For a named table, use `xlsx_read_table`. Check values, formulas and displayed formats before reusing data. Blank cells and zeroes can have different meanings.
 
-For a new workbook use `xlsx_create` with data. Keep numbers numeric, leave blanks as null and use local formulas for calculated rows.
+For a new workbook use `xlsx_create` with data. Write identifiers such as `001237` as strings, use numbers for quantities, leave blanks as null and use local formulas for calculated rows. Put the sheet readers should see first at the start of the list.
 
 ```json
 {

@@ -27,7 +27,7 @@ const guides: Record<AutomationFormat, Guide> = {
 		review:
 			'Start with `xlsx_inspect` for sheet indexes and used ranges. Read the relevant area with `xlsx_read_range` or a named table with `xlsx_read_table`. Keep displayed values distinct from stored numbers and formulas.',
 		create:
-			'Use `xlsx_create` with data. Give each sheet a name and rows starting at A1. Label units in headers, keep numeric inputs as numbers and calculate totals with local formulas.',
+			'Use `xlsx_create` with data. Give each sheet a name and rows starting at A1. Label units in headers, write identifiers as strings, keep quantities numeric and calculate totals with local formulas.',
 		edit: 'Use `xlsx_propose_edits` to preview the diff and downstream effects. Report anything truncated or not compared. After the user approves, pass the unchanged proposal to `xlsx_apply_proposal`. If the source changed, obtain a fresh review.',
 		check:
 			'Read affected ranges again with `xlsx_read_range`. Check references, recalculated results and units against the source, including dependent totals.',

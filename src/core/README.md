@@ -152,6 +152,8 @@ const result = await readXlsxRange(bytes, 0, 'A2:C2');
 console.log(result);
 ```
 
+For identifiers such as `"001237"`, pass `{ preserveTypes: true }` as the second argument to `createXlsxFromSheets`. This keeps strings as text except for formulas starting with `=`. The workspace assistant and `xlsx_create` use this option for new workbooks.
+
 - **Draft files.** Use `createDocxFromOutline` for headings, lists and tables, `createXlsxFromSheets` for typed cells and formulas, and `createPresentationFromOutline` from `ooxml-core/pptx` for editable slides with charts and speaker notes. Use `createVisioFromSteps` for a linear process diagram with connected shapes.
 - **Review changes.** Use `createLiveToolHost` with a `review` callback to inspect proposed changes to open editors. Return `false` to discard an edit. Set `allowEdits` to a function returning `false` to disable writes.
 - **Connect an agent.** The [MCP servers](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) expose file tools, guided workflows and a read-only mode. Use [the document skill](https://github.com/ChristopherVR/ooxml/blob/main/mcp/skills/ooxml-documents/SKILL.md) for cross-file checks.

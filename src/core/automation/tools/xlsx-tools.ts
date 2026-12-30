@@ -179,7 +179,7 @@ export function createXlsxTools(options: XlsxFormulaOptions = {}): readonly Auto
 		createTool({
 			name: 'xlsx_create',
 			description:
-				'Create an Excel workbook with empty sheets (names) or data (named sheets with rows from A1, up to 100000 filled cells in all). Use numbers for quantities, null for blanks and strings starting with = for formulas.' +
+				'Create an Excel workbook with empty sheets (names) or data (named sheets with rows from A1, up to 100000 filled cells in all). Use numbers for quantities, strings for identifiers, null for blanks and strings starting with = for formulas.' +
 				note,
 			format,
 			extensions: ['.xlsx'],
@@ -187,7 +187,7 @@ export function createXlsxTools(options: XlsxFormulaOptions = {}): readonly Auto
 			run: async ({ sheets, data }) => {
 				if (!data) return createXlsx(sheets ?? []);
 				if (sheets) throw new Error('Give sheets or data, not both');
-				return createXlsxFromSheets(data, options);
+				return createXlsxFromSheets(data, { ...options, preserveTypes: true });
 			},
 		}),
 		editTool({

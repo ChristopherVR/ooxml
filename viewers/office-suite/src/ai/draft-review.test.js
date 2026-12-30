@@ -45,6 +45,16 @@ test('drafts expose real heading, table and run targets in the assistant view', 
 	]);
 });
 
+test('opening a workbook keeps the identifiers and labels shown on its draft card', async () => {
+	const row = ['001237', '1/2', '10%', 'TRUE', 12.3, false, 0];
+	const item = { type: 'xlsx', sheets: [{ name: 'Orders', rows: [row] }] };
+	const content = await inspect({ kind: item.type, bytes: await buildFile(item) });
+	assert.deepEqual(
+		content.sheets[0].cells.map((cell) => cell.value),
+		row,
+	);
+});
+
 test('cached chart values and table cells can be reconciled without including speaker notes', async () => {
 	const content = await inspect({ kind: 'pptx', bytes: await buildFile(deck) });
 	assert.doesNotMatch(JSON.stringify(content), /private notes/);
