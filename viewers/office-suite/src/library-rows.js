@@ -2,6 +2,7 @@ import { $, badge, escape, highlighted, task } from './ui.js';
 import { icon } from './icons.js';
 import { cloudProviderLabel } from './cloud-files.js';
 import { fileSize, libraryResults } from './library-model.js';
+import { currentProfile } from './profile-state.js';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -20,7 +21,7 @@ function fileRow(file, saved, selected, term, match) {
 		? `<small class="match-location">${escape(match.location)}</small><span class="match-excerpt">${highlighted(match.excerpt, term)}</span>`
 		: `<small class="file-details">${day.format(file.modified)} · ${fileSize(file.size)}</small>`;
 	return `<tr>
-		<td><input data-select="${id}" type="checkbox" aria-label="Select ${name}" ${selected ? 'checked' : ''}/></td>
+		<td><input data-select="${id}" type="checkbox" autocomplete="off" aria-label="Select ${name}" ${selected ? 'checked' : ''}/></td>
 		<td><button class="file-name" data-open="${id}" data-kind="${escape(file.kind)}" title="${name}">${badge(file.kind)}
 			<span><strong>${highlighted(file.name, term)}</strong>${sub}</span>
 		</button>${otherHits}</td>
@@ -34,6 +35,45 @@ function fileRow(file, saved, selected, term, match) {
 			<button data-file-menu="${id}" aria-label="File actions: ${name}" title="File actions" aria-haspopup="menu">${icon('more')}</button>
 		</td>
 	</tr>`;
+}
+
+/** Save the two choices separately so a second window never overwrites an unrelated change. */
+function mountFileView(sort, sortChanged) {
+	const profile = currentProfile().id;
+	const key = (field) => `ooxml-suite-file-${field}-${profile}`;
+	const table = $('file-table');
+	const layouts = document.querySelectorAll('[data-layout-choice]');
+	function remember(field, value) {
+		try {
+			localStorage.setItem(key(field), value);
+		} catch {
+			// A full or disabled preference store should still allow changing this view.
+		}
+	}
+	function layout(value) {
+		table.dataset.layout = value;
+		for (const option of layouts)
+			option.setAttribute('aria-pressed', String(option.dataset.layoutChoice === value));
+	}
+	try {
+		const order = localStorage.getItem(key('sort'));
+		if ([...sort.options].some((option) => option.value === order)) sort.value = order;
+		if (localStorage.getItem(key('layout')) === 'grid') layout('grid');
+	} catch {
+		// Fall back to the choices in the page.
+	}
+	for (const button of layouts) {
+		const value = button.dataset.layoutChoice;
+		button.innerHTML = icon(value === 'list' ? 'list' : 'tiles');
+		button.onclick = () => {
+			layout(value);
+			remember('layout', value);
+		};
+	}
+	sort.onchange = () => {
+		remember('sort', sort.value);
+		sortChanged();
+	};
 }
 
 /** Selection is always a subset of visible files, even as content matches arrive. */
@@ -122,15 +162,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 		selectAll(false);
 		(list.querySelector('[data-select]') ?? $('empty-title')).focus();
 	};
-	for (const button of document.querySelectorAll('[data-layout-choice]')) {
-		button.innerHTML = icon(button.dataset.layoutChoice === 'list' ? 'list' : 'tiles');
-		button.onclick = () => {
-			$('file-table').dataset.layout = button.dataset.layoutChoice;
-			for (const option of button.parentElement.children)
-				option.setAttribute('aria-pressed', String(option === button));
-		};
-	}
-	sort.onchange = () => paint(state);
+	mountFileView(sort, () => paint(state));
 
 	function paint(next) {
 		if (!next) return;

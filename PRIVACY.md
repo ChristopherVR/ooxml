@@ -1117,6 +1117,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   contents. Removing a project leaves its files in the library. A local project bookmark stores
   the project's ID in the URL fragment. The link works in the same workspace on this device.
   It does not grant access to another user or include the project name, file list or search terms.
+  Each profile remembers the file layout (`ooxml-suite-file-layout-<profile id>`) and sort
+  order (`ooxml-suite-file-sort-<profile id>`) in localStorage. These preferences contain
+  only the chosen view and ordering. They never include file names, selections or queries.
   The browser also keeps profiles, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`),
   Settings (`ooxml-suite-settings`, including the start screen and separate Word and PowerPoint
   thumbnail preferences) and AI preferences in localStorage. AI keys stay in session storage

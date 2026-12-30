@@ -41,6 +41,7 @@
 				><input
 					id="search"
 					type="search"
+					autocomplete="off"
 					placeholder="Search files"
 					aria-label="Search files"
 				/><kbd>/</kbd></label
@@ -262,7 +263,7 @@
 									<div class="file-tools">
 										<label class="sort-control">
 											<span class="sr-only">Sort files</span>
-											<select id="file-sort">
+											<select id="file-sort" autocomplete="off">
 												<option value="recent">Newest first</option>
 												<option value="oldest">Oldest first</option>
 												<option value="name">Name A to Z</option>
@@ -288,7 +289,8 @@
 								</div>
 								<div class="search-options" id="search-options" hidden>
 									<label
-										><input id="search-content" type="checkbox" />Search inside saved files</label
+										><input id="search-content" type="checkbox" autocomplete="off" />Search inside
+										saved files</label
 									>
 									<span id="content-progress" role="status"></span>
 									<button class="text-link" id="clear-search">Clear search</button>
@@ -314,6 +316,7 @@
 													<input
 														type="checkbox"
 														id="select-files"
+														autocomplete="off"
 														aria-label="Select all shown files"
 													/>
 												</th>

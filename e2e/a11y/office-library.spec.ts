@@ -253,6 +253,47 @@ test('renaming a document preserves unsaved edits even when the first prompt is 
 	await expect(renamed).toBeVisible();
 });
 
+test('file layout and order survive separate changes in two windows without saving the search or selection', async ({
+	page,
+	context,
+}) => {
+	await openHome(page);
+	await create(page, 'docx');
+	await home(page);
+	const other = await context.newPage();
+	await openHome(other);
+	await page.getByRole('button', { name: 'Grid view' }).click();
+	await other.getByLabel('Sort files').selectOption('size');
+	await page.locator('#search').fill('Document');
+	await page.getByRole('checkbox', { name: 'Select Document 1.docx' }).check();
+	await page.reload();
+	await expect(page.locator('#files strong')).toHaveText('Document 1.docx');
+	await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	);
+	await expect(page.locator('#file-table')).toHaveAttribute('data-layout', 'grid');
+	await expect(page.getByLabel('Sort files')).toHaveValue('size');
+	await expect(page.locator('#search')).toHaveValue('');
+	await expect(page.getByRole('checkbox', { name: 'Select Document 1.docx' })).not.toBeChecked();
+
+	await page.evaluate(() => {
+		Storage.prototype.setItem = () => {
+			throw new DOMException('Storage full', 'QuotaExceededError');
+		};
+	});
+	await page.getByRole('button', { name: 'List view' }).click();
+	await page.getByLabel('Sort files').selectOption('name');
+	await expect(page.locator('#file-table')).toHaveAttribute('data-layout', 'list');
+	await expect(page.getByLabel('Sort files')).toHaveValue('name');
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	);
+	await expect(page.getByLabel('Sort files')).toHaveValue('size');
+});
+
 test('new and keyboard-selected tabs stay in view on a crowded phone strip', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 840 });
 	await openHome(page);

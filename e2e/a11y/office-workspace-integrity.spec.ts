@@ -57,6 +57,9 @@ test('editing one profile keeps a workspace created and selected in another wind
 	]);
 	await expect(other.locator('#profile-toggle')).toHaveAccessibleName('Account manager for Studio');
 	await starter(other, 'meeting-notes');
+	await other.locator('#tabs [data-home]').click();
+	await other.getByRole('button', { name: 'Grid view' }).click();
+	await other.getByLabel('Sort files').selectOption('reverse');
 	await page.locator('#profile-toggle').click();
 	await page.getByRole('button', { name: 'View my profile' }).click();
 	await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('Personal');
@@ -68,10 +71,24 @@ test('editing one profile keeps a workspace created and selected in another wind
 	await page.reload();
 	await expect(page.locator('#profile-toggle')).toHaveAccessibleName('Account manager for Studio');
 	await expect(page.locator('#files strong')).toHaveText('Meeting notes.docx');
+	await expect(page.locator('#file-table')).toHaveAttribute('data-layout', 'grid');
+	await expect(page.getByLabel('Sort files')).toHaveValue('reverse');
+	await page.locator('#search').fill('Private meeting details');
+	await page.locator('#search-content').check();
 	await page.locator('#profile-toggle').click();
 	await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
 	await expect(page.locator('[data-switch-profile]')).toHaveCount(2);
 	await expect(page.locator('[data-switch-profile=default]')).toContainText('Personal');
+	await page.locator('[data-switch-profile=default]').click();
+	await expect(page.locator('#profile-toggle')).toHaveAccessibleName(
+		'Account manager for Personal',
+	);
+	await expect(page.locator('#search')).toHaveValue('');
+	await expect(page.locator('#search-content')).not.toBeChecked();
+	await starter(page, 'project-brief');
+	await page.locator('#tabs [data-home]').click();
+	await expect(page.locator('#file-table')).toHaveAttribute('data-layout', 'list');
+	await expect(page.getByLabel('Sort files')).toHaveValue('recent');
 });
 
 test('a failed attachment display cannot leave an invisible file in the next request', async ({
