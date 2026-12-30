@@ -82,6 +82,22 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 			rolldownOptions: {
 				input: boot,
 				output: {
+					// Group helpers that each screen already fetches. The start screen precedes the
+					// workspace, so keep the controls and their dependencies out of that first load.
+					codeSplitting: {
+						groups: [
+							{
+								name: 'start-shared',
+								includeDependenciesRecursively: false,
+								test: /[\\/]office-suite[\\/]src[\\/](?:errors|ui|start-icons|product|settings|themes|theme-tokens)\.js$/u,
+							},
+							{
+								name: 'workspace-controls',
+								includeDependenciesRecursively: false,
+								test: /[\\/]office-suite[\\/]src[\\/](?:icons|profile|profile-state|context-menu|document-bar|library-model)\.js$/u,
+							},
+						],
+					},
 					// The entry also holds code the lazy chunks import, so it is content-hashed like
 					// them; suite.js below only imports it. A versioned suite.js?v= URL in a page then
 					// cannot load the shared code a second time under another URL. The workers are
