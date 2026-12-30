@@ -1,5 +1,10 @@
 import { columnLabel } from '../address';
-import type { ChartDataCache, ChartDataSource } from '../../chart/model-series';
+import type { ChartDataCache } from '../../chart/model-series';
+import {
+	chartLabel,
+	MAX_CHART_LABEL as MAX_LABEL,
+	MAX_CATEGORY_POINTS as MAX_POINTS,
+} from '../../chart/category-levels';
 import type { ChartSeries, PivotTable } from '../model';
 import type { PivotGrid } from './aggregate';
 import { pivotColumnFields, pivotRowFields, pivotValuesIndex } from './axes';
@@ -7,8 +12,6 @@ import { pivotItemLabeler } from './item-labels';
 import { pivotMeasures } from './measures';
 
 const MAX_SERIES = 128;
-const MAX_POINTS = 50_000;
-const MAX_LABEL = 256;
 
 export interface PivotChartSeries extends ChartSeries {
 	levels?: ChartDataCache[];
@@ -27,41 +30,6 @@ function categoryLevels(rows: { path: string[] }[]): ChartDataCache[] {
 		}
 	}
 	return levels.reverse();
-}
-
-/** The flat chart preview and a detached chart's literal cache show the full
- * path. Never expand a sparse source beyond the chart's bounded point view. */
-export function pivotCategoryLabels(source: ChartDataSource, count: number): string[] {
-	const levels = source.levels ?? [];
-	if (!levels.length || count > MAX_POINTS || levels.length > 64) return [];
-	const values = levels.map((level) => {
-		const points = new Map<number, string>();
-		let next = 0;
-		for (const point of level.points) {
-			const index = point.index ?? next;
-			if (index < count) points.set(index, point.value);
-			next = Math.max(next, index + 1);
-		}
-		return points;
-	});
-	const path: string[] = [];
-	return Array.from({ length: count }, (_, index) => {
-		for (let i = values.length - 1; i >= 0; i--) {
-			const point = values[i]!.get(index);
-			if (point !== undefined || i === 0) path[values.length - 1 - i] = point ?? '';
-		}
-		return chartLabel(path);
-	});
-}
-
-function chartLabel(values: Iterable<unknown>): string {
-	let text = '';
-	for (const value of values) {
-		if (text) text += ' / ';
-		text += String(value ?? '').slice(0, MAX_LABEL - text.length);
-		if (text.length >= MAX_LABEL - 3) break;
-	}
-	return text;
 }
 
 /** A series corresponds to a Values field and one leaf combination of the column fields. */

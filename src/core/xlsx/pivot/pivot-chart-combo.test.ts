@@ -244,6 +244,24 @@ it.each(['compact', 'tabular'] as const)(
 	},
 );
 
+it.each(['compact', 'tabular'] as const)(
+	'keeps the plotted categories and values when copying a %s PivotChart sheet',
+	async (layout) => {
+		const { book, edit, name } = await combo();
+		edit.setCellInput(0, 3, 3, '2026');
+		edit.refreshPivotTable(1, name, { pageFilter: null, secondRowField: 'Year', layout });
+		const copy = edit.duplicateSheet(2);
+		const reopened = await loadXlsx(await saveXlsx(book));
+		const original = chartOf(reopened);
+		const drawing = reopened.sheets[copy]!.drawings[0]!;
+		if (drawing.kind !== 'chart') throw new Error('Missing duplicate chart');
+		expect(drawing.series[0]!.values).toEqual([20, null, null]);
+		expect(drawing.series[0]!.categories).toEqual(original.series[0]!.categories);
+		expect(drawing.categoryLevels).toEqual(original.categoryLevels);
+		expect(drawing.extraGroups?.[0]?.series).toEqual(original.extraGroups?.[0]?.series);
+	},
+);
+
 it.each(['duplicate index', 'unsupported group'] as const)(
 	'leaves a combination with a %s intact',
 	async (problem) => {

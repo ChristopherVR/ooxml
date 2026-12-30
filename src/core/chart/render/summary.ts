@@ -103,6 +103,8 @@ export interface ChartSummarySeries extends ChartMarkerSummary {
 	/** Formula reference for the series name (`Sheet1!$B$1`). */
 	nameRef?: string;
 	categoriesRef?: string;
+	/** A multi-level reference can still resolve even if the file omitted its cache. */
+	multiLevelCategories?: true;
 	valuesRef?: string;
 	/** Cached categories and values from the chart part, used when references cannot resolve. */
 	categories: (string | number)[];

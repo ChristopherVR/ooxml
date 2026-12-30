@@ -2,7 +2,8 @@
 // first chart group decides the chart type, its series give the cached data, references and
 // colours. Lifted from the spreadsheet chart reader so every format maps a chart part one way.
 import { summaryMarkers } from './chart-view-markers';
-import { chartSourceValues } from '../data-cache';
+import { chartCachePointCount, chartSourceValues } from '../data-cache';
+import { cachedCategoryLevels, categoryPaths, MAX_CATEGORY_POINTS } from '../category-levels';
 import { resolveAutoTitleText } from '../auto-title';
 import { chartTitleOrientation } from '../text-orientation';
 import type { ChartGroupKind, ChartSpace } from '../model';
@@ -56,20 +57,36 @@ const GROUP_TYPES: Record<ChartGroupKind, ChartSummaryType> = {
 
 const GROUPINGS = new Set(['clustered', 'stacked', 'percentStacked', 'standard']);
 
+function categoryLevels(series: ChartSpaceSeries) {
+	const source = series.categories;
+	if (!source?.levels || source.levels.length < 2) return;
+	const count = chartCachePointCount(series.values?.cache);
+	// A shared axis can extend past the first series in an uneven group.
+	const leaves = chartCachePointCount(source.levels[0]);
+	return cachedCategoryLevels(
+		source,
+		leaves > MAX_CATEGORY_POINTS ? count : Math.max(count, leaves),
+	);
+}
+
 /** One series of the summary: cached data, references and its primary DrawingML paint. */
 export function chartSummarySeries(
 	source: ChartSpaceSeries,
 	chartType: ChartSummaryType,
 	groupLabels?: ChartDataLabels,
 	groupSmooth?: boolean,
+	levels = categoryLevels(source),
 ): ChartSummarySeries {
 	const categories = source.categories ?? source.xValues;
 	const values = source.values ?? source.yValues;
 	const numeric = (v: string | number | boolean | null | undefined): number | null =>
 		typeof v === 'number' ? v : v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
+	const data = chartSourceValues(values).map(numeric);
 	const out: ChartSummarySeries = {
-		categories: chartSourceValues(categories),
-		values: chartSourceValues(values).map(numeric),
+		categories: levels
+			? categoryPaths(levels, Math.max(data.length, levels[0]!.length), categories)
+			: chartSourceValues(categories),
+		values: data,
 	};
 	const smooth = source.smooth ?? groupSmooth;
 	if (smooth !== undefined) out.smooth = smooth;
@@ -84,6 +101,7 @@ export function chartSummarySeries(
 	const nameRef = source.tx?.reference?.formula;
 	if (nameRef) out.nameRef = nameRef;
 	if (categories?.formula) out.categoriesRef = categories.formula;
+	if (categories?.kind === 'multiLvlStrRef') out.multiLevelCategories = true;
 	if (values?.formula) out.valuesRef = values.formula;
 	if (source.spPr?.effectsXml) out.effectsXml = source.spPr.effectsXml;
 	// Lines draw in their outline colour, other series in their fill; scatter falls back to markers.
@@ -131,12 +149,19 @@ export function chartSummarySeries(
 function groupSeries(
 	group: ChartSpace['plotArea']['groups'][number],
 	type: ChartSummaryType,
+	axis?: { source: ChartSpaceSeries; levels: string[][] },
 ): ChartSummarySeries[] {
 	const scatterStyle = group.scatterStyle;
 	const smooth =
 		group.smooth ?? (scatterStyle ? ['smooth', 'smoothMarker'].includes(scatterStyle) : undefined);
 	return group.series.map((source, index) => ({
-		...chartSummarySeries(source, type, group.dataLabels, smooth),
+		...chartSummarySeries(
+			source,
+			type,
+			group.dataLabels,
+			smooth,
+			source === axis?.source ? axis.levels : undefined,
+		),
 		...summaryMarkers(source, group, index),
 		...(group.kind === 'scatter'
 			? { showLine: !['marker', 'none'].includes(scatterStyle ?? 'marker') }
@@ -210,7 +235,10 @@ export function chartSummaryFromSpace(
 	const [group, ...others] = chartSpace.plotArea.groups;
 	let chartType: ChartSummaryType = group ? GROUP_TYPES[group.kind] : 'column';
 	if (chartType === 'bar' && group?.barDirection !== 'bar') chartType = 'column';
-	const series = group ? groupSeries(group, chartType) : [];
+	const source = group?.series.find((s) => s.categories);
+	const levels = source && categoryLevels(source);
+	const axis = source && levels ? { source, levels } : undefined;
+	const series = group ? groupSeries(group, chartType, axis) : [];
 	// Office uses separate scatter groups for line and marker styles on the same axes.
 	if (group?.kind === 'scatter' && group.axisIds.length === 2) {
 		for (const other of others) {
@@ -230,6 +258,7 @@ export function chartSummaryFromSpace(
 		axes: chartSpace.plotArea.axes,
 		axisIds: group?.axisIds ?? [],
 	};
+	if (levels) summary.categoryLevels = levels;
 	if (chartSpace.plotArea.dataTable) summary.dataTable = chartSpace.plotArea.dataTable;
 	if (chartSpace.date1904 !== undefined) summary.date1904 = chartSpace.date1904;
 	if (chartSpace.plotArea.layout) summary.plotLayout = chartSpace.plotArea.layout;

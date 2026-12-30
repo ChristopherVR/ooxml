@@ -13,11 +13,8 @@ import {
 	type PivotChartButton,
 	withoutPivotChartButtons,
 } from '../pivot/chart-binding';
-import {
-	pivotChartSeries,
-	pivotCategoryLabels,
-	type PivotChartSeries,
-} from '../pivot/chart-series';
+import { pivotChartSeries, type PivotChartSeries } from '../pivot/chart-series';
+import { cachedCategoryLevels, categoryPaths } from '../../chart/category-levels';
 import { refreshPivotPlots, COMBO_ERROR } from './pivot-chart-plots';
 import { chartObjectFromSpace } from '../read/chart';
 import { chartSpaceFromObject } from '../write/chart-space';
@@ -172,9 +169,12 @@ function detachCombo(space: ChartSpace): void {
 				const count = series.categories.levelPointCount ?? series.values?.cache?.pointCount;
 				if (count === undefined || count < 0 || !Number.isSafeInteger(count))
 					throw new Error(COMBO_ERROR);
-				const labels = pivotCategoryLabels(series.categories, count);
-				if (labels.length !== count) throw new Error(COMBO_ERROR);
-				series.categories = categorySource(labels, undefined);
+				const levels = cachedCategoryLevels(series.categories, count);
+				if (!levels && count) throw new Error(COMBO_ERROR);
+				series.categories = categorySource(
+					levels ? categoryPaths(levels, count, series.categories) : [],
+					undefined,
+				);
 			}
 			if (series.tx?.reference) {
 				const value = series.tx.text ?? series.tx.value;

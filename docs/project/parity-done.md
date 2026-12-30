@@ -493,6 +493,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       edited column and line chart. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts`
       and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
 
+- [x] **P1** Ordinary charts keep parent labels when two categories have the same name.
+      Excel shows separate levels on supported worksheet axes. Word and print layouts show
+      the full path, such as North / 2026 and South / 2026. Excel 16 and Word 16 displayed
+      both parents before and after a native save and reopen. Both retained the two-column
+      reference and the sparse parent labels. Tests cover live edits, transposed ranges,
+      row deletion and copies of compact and tabular PivotCharts in
+      `src/core/chart/render/category-source.test.ts` and
+      `src/core/xlsx/pivot/pivot-chart-combo.test.ts`.
+
 - [x] **P1** PivotChart combinations refresh renamed series and multilevel categories.
       Adding or removing series resets the chart to the first plot type when the count
       changes, as in Excel. Excel 16 reopened and refreshed 15 edited workbooks, including

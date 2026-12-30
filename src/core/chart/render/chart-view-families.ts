@@ -3,7 +3,15 @@
 // PowerPoint also uses (`../bubble-radius`, `../hierarchy`).
 import { hierarchyBranchLabels, normalizeLevels } from '../hierarchy';
 import type { ChartViewModel } from './chart-view';
-import { resolveRef, toNumber, toText, type EvaluateRef } from './chart-view-series';
+import {
+	resolveRef,
+	toNumber,
+	toText,
+	type ChartRefValue,
+	type EvaluateRef,
+} from './chart-view-series';
+import { MAX_CATEGORY_LEVELS, MAX_CATEGORY_POINTS } from '../category-levels';
+import { parseChartFormulaRange } from '../workbook/cellref';
 import type { ChartSummary, ChartSummarySeries } from './summary';
 
 /** Bubble sizes per series, from `c:bubbleSize` references when the host resolves them. */
@@ -45,11 +53,52 @@ export function refColumns(ref: string): number {
  */
 function liveLevels(ref: string | undefined, evaluateRef: EvaluateRef): string[][] | undefined {
 	const columns = ref ? refColumns(ref) : 1;
-	const flat = columns > 1 ? resolveRef(ref, evaluateRef)?.map(toText) : undefined;
+	const flat = columns > 1 ? resolveRef(ref, evaluateRef) : undefined;
 	if (!flat || flat.length % columns !== 0) return undefined;
+	return columnLevels(flat, columns);
+}
+
+function columnLevels(flat: ChartRefValue[], columns: number) {
 	const levels: string[][] = Array.from({ length: columns }, () => []);
-	flat.forEach((label, i) => levels[columns - 1 - (i % columns)]?.push(label));
+	flat.forEach((label, i) => levels[columns - 1 - (i % columns)]?.push(toText(label)));
 	return levels;
+}
+
+function dimensions(ref: string | undefined) {
+	if (!ref) return;
+	const range = parseChartFormulaRange(ref.includes('!') ? ref : `Sheet1!${ref}`);
+	if (range)
+		return {
+			columns: Math.abs(range.end.col - range.start.col) + 1,
+			rows: Math.abs(range.end.row - range.start.row) + 1,
+		};
+}
+
+/** The worksheet range can grow or shrink independently of the cache. Only
+ * split a complete rectangle, using the values' direction for square ranges. */
+export function liveCategoryLevels(
+	{ categoriesRef, valuesRef }: Pick<ChartSummarySeries, 'categoriesRef' | 'valuesRef'>,
+	flat: ChartRefValue[],
+	depth: number | undefined,
+): string[][] | undefined {
+	const range = dimensions(categoriesRef);
+	if (!range || range.columns * range.rows !== flat.length) return;
+	const { columns, rows } = range;
+	const values = !depth || columns === rows ? dimensions(valuesRef) : undefined;
+	const down = values ? values.columns === 1 : depth === columns && columns !== rows;
+	const across = values ? values.rows === 1 : depth === rows && columns !== rows;
+	if (down === across) return;
+	const levels = down ? columns : rows;
+	if (
+		(depth && depth !== levels) ||
+		levels > MAX_CATEGORY_LEVELS ||
+		(down ? rows : columns) > MAX_CATEGORY_POINTS
+	)
+		return;
+	if (down) return columnLevels(flat, columns);
+	return Array.from({ length: rows }, (_, i) =>
+		flat.slice(i * columns, (i + 1) * columns).map(toText),
+	).reverse();
 }
 
 /** Treemap and sunburst: the category levels (parents filled down) and the legend's branches. */

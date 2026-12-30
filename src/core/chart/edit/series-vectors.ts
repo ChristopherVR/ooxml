@@ -1,6 +1,7 @@
 // Typed category and XY/bubble vectors retain references until the host allocates new workbook ranges.
 import type { ChartSpace } from '../model';
 import { chartCacheValues } from '../data-cache';
+import { categoryLevelSource } from '../category-levels';
 import type { ChartSeriesValue } from '../data-sheet';
 import { editChartSpace, chartSeriesEntryAt, chartSeriesEntries } from './draft';
 import { numberSource, categorySource } from './series-data';
@@ -67,18 +68,7 @@ export function setChartCategoryLevels(
 		for (const { group, series } of chartSeriesEntries(draft)) {
 			if (group.kind === 'scatter' || group.kind === 'bubble')
 				throw new RangeError('XY charts do not support category hierarchies.');
-			const previous = series.categories;
-			series.categories = {
-				kind: 'multiLvlStrRef',
-				...(previous?.formula ? { formula: previous.formula } : {}),
-				levelPointCount: levels[0]!.length,
-				levels: levels.map((values, index) => ({
-					...previous?.levels?.[index],
-					type: 'string',
-					pointCount: values.length,
-					points: values.flatMap((value, index) => (value === '' ? [] : [{ index, value }])),
-				})),
-			};
+			series.categories = categoryLevelSource(levels, series.categories);
 		}
 	});
 }

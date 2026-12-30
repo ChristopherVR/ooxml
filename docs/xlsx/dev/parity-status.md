@@ -344,9 +344,12 @@ Excel options, interactions or visual details in that area are implemented.
     captions first, then maps renamed series in global index order to keep each plot and
     axis. As in Excel, a change in series count resets the chart to the first plot type.
     Excel 16 reopened and refreshed 15 edited workbooks covering series changes, plot
-    types and multilevel row fields. The worksheet joins category levels into one label
-    and may omit or reorient overlays outside column, line and area combinations. The
-    workbook keeps the separate levels and plot types. Deleting the PivotTable keeps
+    types and multilevel row fields. Ordinary charts and PivotCharts show parent labels in
+    separate rows or columns on worksheet category axes with room. Small plots, date axes
+    and print layouts use the full path in one label. Copying a sheet keeps the plotted
+    PivotChart labels even when the report includes subtotals. The worksheet may omit or
+    reorient overlays outside column, line and area combinations. The workbook keeps the
+    separate levels and plot types. Deleting the PivotTable keeps
     cached values and converts multilevel categories to joined labels. Combinations
     with ambiguous captions or indices, missing required caches, unsupported plot types
     or more than 128 series or 50,000 data points still refuse refresh.

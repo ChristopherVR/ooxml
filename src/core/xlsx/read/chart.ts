@@ -12,9 +12,6 @@ import { chartIssuesLostOnWrite } from '../../chart/keep-source';
 import type { ChartSpace } from '../../chart/model';
 import type { ChartPointBudget } from '../../chart/point-limit';
 import { chartSummaryFromSpace } from '../../chart/render/summary-from-space';
-import { chartCachePointCount, chartCacheValues } from '../../chart/data-cache';
-import { categorySource } from '../../chart/edit/series-data';
-import { pivotCategoryLabels } from '../pivot/chart-series';
 import type { DrawingColor } from '../../drawingml/types';
 
 /** DrawingML scheme colour names to SpreadsheetML theme indices. */
@@ -67,38 +64,6 @@ export type ChartObjectFrame = Pick<ChartObject, 'anchor'> &
 		>
 	>;
 
-/** The category levels of a PivotChart, leaf first, for a painter that draws one row per level.
- * Undefined past the point limit `pivotCategoryLabels` keeps, which leaves the labels empty too. */
-function pivotLevels(space: ChartSpace): string[][] | undefined {
-	const series = space.plotArea.groups[0]?.series[0];
-	const levels = series?.categories?.levels;
-	if (!series?.categories || !levels || levels.length < 2) return undefined;
-	const count = chartCachePointCount(series.values?.cache);
-	if (!pivotCategoryLabels(series.categories, count).length) return undefined;
-	return levels.map((level) => chartCacheValues(level).slice(0, count).map(String));
-}
-
-/** Give each category its full path as one label: the axes that draw a single label row, the
- * data readout and other readers of the summary use it. Even when an overlay is omitted the
- * preview shows the right series' labels.
- * Keep the authored multi-level cache on the chart object for save. */
-function pivotPreview(space: ChartSpace): ChartSpace {
-	const groups = space.plotArea.groups.map((group) => ({
-		...group,
-		series: group.series.map((series) => {
-			if (!series.categories?.levels) return series;
-			const count = chartCachePointCount(series.values?.cache);
-			const labels = pivotCategoryLabels(series.categories, count);
-			if (!labels.length) return series;
-			return {
-				...series,
-				categories: categorySource(labels, undefined, series.categories.formula),
-			};
-		}),
-	}));
-	return { ...space, plotArea: { ...space.plotArea, groups } };
-}
-
 /**
  * The chart object showing `space`: the painter's summary, SpreadsheetML series colours and the
  * direct formatting, read from `root` (the part as written, `writeChartSpace(space)` when absent),
@@ -109,7 +74,7 @@ export function chartObjectFromSpace(
 	frame: ChartObjectFrame,
 	root?: XmlElement,
 ): ChartObject {
-	const summary = chartSummaryFromSpace(space.pivotSource ? pivotPreview(space) : space);
+	const summary = chartSummaryFromSpace(space);
 	const series = summary.series.map((source): ChartSeries => {
 		const color = legacyColor(source.drawingColor);
 		return color ? { ...source, color } : source;
@@ -139,8 +104,7 @@ export function chartObjectFromSpace(
 	if (summary.titleOrientation) object.titleOrientation = summary.titleOrientation;
 	if (summary.legendPosition) object.legendPosition = summary.legendPosition;
 	if (summary.extraGroups) object.extraGroups = summary.extraGroups;
-	const levels = space.pivotSource && pivotLevels(space);
-	if (levels) object.categoryLevels = levels;
+	if (summary.categoryLevels) object.categoryLevels = summary.categoryLevels;
 	if (summary.bubble) object.bubble = summary.bubble;
 	if (summary.stock) object.stock = summary.stock;
 	if (summary.view3D) object.view3D = summary.view3D;

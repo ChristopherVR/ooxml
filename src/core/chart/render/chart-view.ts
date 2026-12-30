@@ -5,7 +5,8 @@ import { applyChartAxes, type ChartAxesView } from './chart-view-axes';
 import { extentOf } from '../extent';
 import { categoryLabeller } from './chart-category-labels';
 import type { ParentLabelLayout } from '../hierarchy';
-import { bubbleView, hierarchyView } from './chart-view-families';
+import { bubbleView, hierarchyView, liveCategoryLevels } from './chart-view-families';
+import { categoryPaths } from '../category-levels';
 import { stockView, type StockView } from './chart-view-stock';
 import { resolveSurfaces3D, type Chart3DSurfacesView } from './chart-3d-walls';
 import type {
@@ -226,7 +227,19 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 		...series.map((s) => s.values.length),
 		...extra.flatMap((g) => g.series.map((s) => s.values.length)),
 	);
-	const firstCats = rawCategories.find((c) => c.length > 0) ?? [];
+	const categoryIndex = rawCategories.findIndex((c) => c.length > 0);
+	let firstCats = rawCategories[categoryIndex] ?? [];
+	let levels = chart.categoryLevels;
+	const source = chart.series[categoryIndex];
+	if (
+		source &&
+		(source.multiLevelCategories || levels?.length) &&
+		firstCats !== source.categories
+	) {
+		const live = liveCategoryLevels(source, firstCats, levels?.length);
+		firstCats = live ? categoryPaths(live, live[0]!.length) : source.categories;
+		levels = live ?? levels;
+	}
 	const categoryText = categoryLabeller(chart);
 	const categories = Array.from({ length: Math.max(longest, firstCats.length) }, (_, i) =>
 		firstCats[i] !== undefined ? categoryText(firstCats[i] ?? null) : String(i + 1),
@@ -289,7 +302,7 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	};
 	if (chart.view3D) model.view3D = chart.view3D;
 	if (chart.barShape) model.barShape = chart.barShape;
-	if ((chart.categoryLevels?.length ?? 0) > 1) model.categoryLevels = chart.categoryLevels!;
+	if (levels && levels.length > 1) model.categoryLevels = levels;
 	if (chart.wireframe !== undefined) model.wireframe = chart.wireframe;
 	if (chart.surfaceContour !== undefined) model.surfaceContour = chart.surfaceContour;
 	if (chart.firstSliceAngle !== undefined) model.firstSliceAngle = chart.firstSliceAngle;
