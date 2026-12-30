@@ -60,6 +60,14 @@ Use a ZIP with up to 100 native Word, Excel, PowerPoint or Visio files totalling
 
 ![Simple view above a Word project brief with a milestone table](../releases/latest/assets/office-simple-view.webp)
 
+## Find a command
+
+Open the app launcher and choose **Find a command**, or press **Alt+Q**. Type an action or an app name. Use the arrow keys to move, **Enter** to run the selected command and **Escape** to return. If the editor already uses the shortcut, open the command list from the launcher. On a phone, use the navigation drawer.
+
+Try `blank Excel` to create a workbook or `rename` inside an editable file. In a project the creation and import commands keep the current destination. The list checks that the same file is still active before it runs a file command.
+
+![Command search showing the commands for the open project brief](../releases/latest/assets/office-commands.webp)
+
 ## What search reads
 
 Names come from the profile's local file list. Content search is optional. The worker reads the last saved copy on this device, including the local copy of a connected file. It reads one file at a time and keeps no search index. A connected folder has a separate file name search. Projects and Favourites stay within the local collection.

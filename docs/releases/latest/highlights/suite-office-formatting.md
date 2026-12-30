@@ -12,3 +12,9 @@ When the window narrows, **Aa** opens the same controls. Undo works in the edito
 
 Word page thumbnails and PowerPoint slide thumbnails now have separate switches in
 **Settings > View**.
+
+Find a file action from the app launcher with **Find a command**. Type a few words,
+then press **Enter** to run the selected command. On a phone the same list is in the
+navigation drawer.
+
+![Available file and view actions for a Word document](../assets/office-commands.webp)

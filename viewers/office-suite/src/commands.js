@@ -124,8 +124,8 @@ function available(
 }
 
 export function findCommand(deps) {
-	const context = deps.context();
-	const commands = available(deps, context);
+	let context = deps.context();
+	let commands = available(deps, context);
 	const panel = document.createElement('div');
 	panel.className = 'command-search open-tabs';
 	panel.innerHTML = `<input type="text" role="combobox" aria-label="Search commands" autocomplete="off"
@@ -138,30 +138,27 @@ export function findCommand(deps) {
 	const list = panel.querySelector('[role="listbox"]');
 	const empty = panel.querySelector('[role="status"]');
 	const current = panel.querySelector('.command-hint span');
-	const destination =
-		context.session?.doc.name ?? (context.project ? $('home-title').textContent : '');
-	current.title = destination;
 	let filtered = commands;
 	let selected = -1;
 	let chosen;
 	const dialog = choose('Find a command', panel);
 	// Wait for the shared dialog to finish closing before another action reuses it.
-	dialog.addEventListener(
-		'close',
-		() => {
-			panel.remove();
-			if (!chosen || dialog.open) return;
-			task(() => {
-				const now = deps.context();
-				const live =
-					sameContext(context, now) &&
-					available(deps, now).find((item) => item.id === chosen.id && item.label === chosen.label);
-				if (!live) return notify('That command is no longer available.');
-				return live.run();
-			});
-		},
-		{ once: true },
-	);
+	const visible = () => dialog.open && panel.isConnected;
+	function closed() {
+		if (visible()) return;
+		dialog.removeEventListener('close', closed);
+		panel.remove();
+		if (!chosen || dialog.open) return;
+		task(() => {
+			const now = deps.context();
+			const live =
+				sameContext(context, now) &&
+				available(deps, now).find((item) => item.id === chosen.id && item.label === chosen.label);
+			if (!live) return notify('That command is no longer available.');
+			return live.run();
+		});
+	}
+	dialog.addEventListener('close', closed);
 
 	function select(index) {
 		list.children[selected]?.setAttribute('aria-selected', 'false');
@@ -176,7 +173,7 @@ export function findCommand(deps) {
 		chosen = item;
 		dialog.close();
 	}
-	function render() {
+	function render(keep) {
 		filtered = matching(commands, input.value);
 		list.replaceChildren(
 			...filtered.map((item, i) => {
@@ -200,14 +197,23 @@ export function findCommand(deps) {
 		);
 		empty.hidden = !!filtered.length;
 		list.hidden = !filtered.length;
+		const destination =
+			context.session?.doc.name ?? (context.project ? $('home-title').textContent : '');
+		current.title = destination;
 		current.textContent =
 			destination ||
 			(filtered.length ? filtered.length + (filtered.length === 1 ? ' command' : ' commands') : '');
 		input.setAttribute('aria-expanded', String(!!filtered.length));
-		select(input.value.trim() && filtered.length ? 0 : -1);
 		list.scrollTop = 0;
+		select(
+			keep
+				? filtered.findIndex((item) => item.id === keep)
+				: input.value.trim() && filtered.length
+					? 0
+					: -1,
+		);
 	}
-	input.oninput = render;
+	input.oninput = () => render();
 	input.onkeydown = (event) => {
 		if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || !filtered.length)
 			return;
@@ -223,4 +229,12 @@ export function findCommand(deps) {
 	};
 	render();
 	input.focus();
+	deps.afterOpen((session) => {
+		if (!visible() || !session) return;
+		const now = deps.context();
+		if (!sameContext({ ...context, session: context.session ?? session }, now)) return;
+		context = now;
+		commands = available(deps, context);
+		render(filtered[selected]?.id);
+	});
 }

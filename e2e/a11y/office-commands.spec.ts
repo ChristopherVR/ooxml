@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { axeViolations } from './support/axe';
+import { wordDocument } from './support/fixtures';
 import { expect, openHome, settle, test } from './support/suite';
 
 test.use({ layout: 'simple' });
@@ -229,4 +230,37 @@ test.describe('phone command search', () => {
 		const gallery = page.getByRole('dialog', { name: 'Create a file' });
 		await expect(gallery.locator('[data-template-id]')).toHaveCount(8);
 	});
+});
+
+test('commands appear when the document finishes opening without moving a keyboard selection', async ({
+	page,
+}) => {
+	await openHome(page);
+	let release!: () => void;
+	const loaded = new Promise<void>((done) => {
+		release = done;
+	});
+	await page.route(/\/editors-[\w-]+\.js$/u, async (route) => {
+		await loaded;
+		await route.continue();
+	});
+	try {
+		await page.locator('#file-input').setInputFiles(await wordDocument());
+		await expect(page.locator('.document-loading')).toBeVisible();
+		await page.keyboard.press('Alt+q');
+		await expect(field(page)).toBeFocused();
+		await expect(command(page, 'Rename')).toHaveCount(0);
+		await field(page).press('ArrowDown');
+		await expect(command(page, 'Open file')).toHaveAttribute('aria-selected', 'true');
+	} finally {
+		release();
+	}
+	await page.waitForURL(/#\/file\//u);
+	await expect(command(page, 'Rename')).toBeVisible();
+	await expect(command(page, 'Save')).toBeVisible();
+	await expect(command(page, 'Open file')).toHaveAttribute('aria-selected', 'true');
+	await expect(field(page)).toBeFocused();
+	await field(page).fill('rename');
+	await field(page).press('Enter');
+	await expect(page.getByRole('dialog', { name: 'Rename file' })).toBeVisible();
 });

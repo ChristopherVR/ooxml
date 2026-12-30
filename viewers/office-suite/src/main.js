@@ -414,6 +414,9 @@ async function open(id, origin, { focus = false, match } = {}) {
 	}
 	renderTabs();
 	if (active !== id || view !== 'editor') return;
+	// The command list can open while the document bytes or editor are still loading.
+	// Only now do the file controls reflect the permissions for this specific open.
+	request.refreshCommands?.(sessions.sessions.get(id));
 	notify(
 		sessions.sessions.get(id)?.incomplete
 			? `${doc.name} did not finish loading. Your edits are open but not saved.`
@@ -1130,6 +1133,10 @@ applyShell = mountShell(
 			versions: currentPolicy().features.versions,
 		}),
 		open: () => (currentProject() ? openLocalFilePicker(currentProject().id) : chooseOpen()),
+		afterOpen: (refreshCommands) => {
+			if (view === 'editor' && pendingOpen?.id === active)
+				pendingOpen.refreshCommands = refreshCommands;
+		},
 		create: (kind) => create(kind, undefined, undefined, currentProject()?.id),
 		search: focusSearch,
 	},
