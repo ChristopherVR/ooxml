@@ -148,14 +148,17 @@ export function cloneXmlNode(node: XmlObject): XmlObject {
  * original markup so a Selection Pane rename persists (groups return from the
  * element writer before `applyNameToCnvPr` runs, so the name has to be applied
  * here). For the name and accessibility text, `undefined` preserves the file's
- * value; an empty accessibility string clears that optional attribute.
+ * value; an empty accessibility string clears that optional attribute. The
+ * Selection Pane's hide toggle is applied here for the same reason: `true`
+ * writes `@hidden`, `false` removes it, and `undefined` keeps what the file says
+ * (template parts load without the flag on the model).
  */
 export function buildGroupNonVisualXml(
 	rawGroupXml: XmlObject | undefined,
 	modelName: string | undefined,
 	fallbackName: string,
 	modelShapeId?: string,
-	description: PptxNonVisualDescription = {},
+	description: PptxNonVisualDescription & Pick<PptxElement, 'hidden'> = {},
 ): XmlObject {
 	const rawNv = rawGroupXml?.['p:nvGrpSpPr'] as XmlObject | undefined;
 	const nv = rawNv ? cloneXmlNode(rawNv) : {};
@@ -178,6 +181,8 @@ export function buildGroupNonVisualXml(
 		if (value === '') delete cNvPr[attribute];
 		else if (value !== undefined) cNvPr[attribute] = value;
 	}
+	if (description.hidden) cNvPr['@_hidden'] = '1';
+	else if (description.hidden === false) delete cNvPr['@_hidden'];
 	nv['p:cNvPr'] = cNvPr;
 	nv['p:cNvGrpSpPr'] ??= {};
 	nv['p:nvPr'] ??= {};

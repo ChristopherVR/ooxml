@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { PptxHandler, type PptxData } from '../../index';
 
@@ -9,6 +10,40 @@ function groups(data: PptxData) {
 	if (inner?.type !== 'group') throw new Error('Expected the native inner group');
 	return { outer, inner };
 }
+
+it('saves independent visibility changes for a native group and a nested group', async () => {
+	const fixture = new URL('../fixtures/native-group-description.pptx', import.meta.url);
+	const handler = new PptxHandler();
+	const reader = new PptxHandler();
+	const reopened = new PptxHandler();
+	try {
+		const data = await handler.load(new Uint8Array(await readFile(fixture)).buffer);
+		const { outer, inner } = groups(data);
+		outer.hidden = true;
+		inner.hidden = true;
+		const hidden = await handler.save(data.slides);
+		const loaded = await reader.load(hidden);
+		const both = groups(loaded);
+		expect(both.outer.hidden).toBe(true);
+		expect(both.inner.hidden).toBe(true);
+
+		both.outer.hidden = false;
+		const visible = await reopened.load(await reader.save(loaded.slides));
+		const nested = groups(visible);
+		expect(nested.outer.hidden).toBeUndefined();
+		expect(nested.inner.hidden).toBe(true);
+		expect(nested.inner.altText).toBe('Two inner shapes');
+		nested.inner.hidden = false;
+		const zip = await JSZip.loadAsync(await reopened.save(visible.slides));
+		const xml = await zip.file('ppt/slides/slide1.xml')?.async('string');
+		expect(xml).toContain('Inner comparison');
+		expect(xml).not.toMatch(/<p:cNvPr[^>]*\shidden=/u);
+	} finally {
+		handler.dispose();
+		reader.dispose();
+		reopened.dispose();
+	}
+});
 
 it('reads, edits and clears accessibility text on native nested groups', async () => {
 	const fixture = new URL('../fixtures/native-group-description.pptx', import.meta.url);
