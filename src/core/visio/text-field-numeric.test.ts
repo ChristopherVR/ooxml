@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseVsdx } from './parser';
 import { editVsdx } from './edit';
-import { numericFieldPicture } from './text-field-numeric';
+import { numericFieldPicture } from './value-format';
 
 const native = () =>
 	readFileSync(new URL('./__fixtures__/numeric-field-native.vsdx', import.meta.url));
@@ -34,10 +34,9 @@ describe('native decimal text field pictures', () => {
 		);
 	});
 	it('refuses unknown pictures, page-dependent units and mismatched dimensions', () => {
-		const length = { kind: 'number', value: 2, unit: 'length' } as const;
-		expect(numericFieldPicture(length, 3, 'DL')).toBeUndefined();
-		expect(numericFieldPicture(length, 3, 'DEG')).toBeUndefined();
-		expect(numericFieldPicture(length, 13, 'IN')).toBeUndefined();
-		expect(numericFieldPicture(length, 3.5, 'IN')).toBeUndefined();
+		expect(numericFieldPicture(2, 3, 'DL', 'length')).toBeUndefined();
+		expect(numericFieldPicture(2, 3, 'DEG', 'length')).toBeUndefined();
+		expect(numericFieldPicture(2, 13, 'IN', 'length')).toBeUndefined();
+		expect(numericFieldPicture(2, 3.5, 'IN', 'length')).toBeUndefined();
 	});
 });

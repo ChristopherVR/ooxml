@@ -403,6 +403,7 @@ export {
 	type VisioFieldProperties,
 	type VisioFieldValue,
 } from './text-fields';
+export { formatVisioValue } from './value-format';
 export {
 	parseVisioFormula,
 	analyzeVisioFormula,

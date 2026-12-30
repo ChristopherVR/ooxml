@@ -1,6 +1,13 @@
 import { visioFormulaCachedValue } from './formula';
 import { visioFieldCase } from './text-field-case';
-import { numericFieldPicture } from './text-field-numeric';
+import {
+	formatVisioValue,
+	localizeVisioNumber,
+	numericFieldPicture,
+	visioDatePicture,
+	visioDateText,
+	visioResultUnit,
+} from './value-format';
 import { visioIsoDateSerial } from './date-cache';
 import { systemDatePicture } from './text-field-system-date';
 import { textFieldSourceKey } from './text-field-source';
@@ -8,6 +15,7 @@ import { sectionRows, type Sheet } from './sheet';
 import {
 	evaluateVisioTextField,
 	formatVisioFieldValue,
+	visioDateSerial,
 	visioSerialDate,
 	type VisioFieldContext,
 	type VisioFieldValue,
@@ -32,30 +40,40 @@ function cachedValue(
 	}
 }
 
-/** The runs of equal letters in a picture that the date formatter writes as Visio does. */
-const DATE_TOKENS = /^(?:yyyy|yy|M{1,4}|d{1,4}|HH?|hh?|mm?|ss?|tt)$/;
-
 /**
  * Text of a date saved as a plain number: Visio's timelines keep the serial day without the unit
- * DATE, and only the `{{...}}` picture says that it is a date. Visio rounds it to the second and
- * shows nothing for days before 30 December 1899 or after 31 December 4095. Names (months,
- * weekdays, am/pm) follow the language of the field's own run and are only written for English;
- * undefined keeps the stored text, also for a picture with other letters, quotes or parts.
+ * DATE, and only the `{{...}}` picture says that it is a date. Names (months, weekdays, am/pm)
+ * follow the language of the field's own run and are only written for English; undefined keeps the
+ * stored text, also for a picture with parts that are not known here.
  */
 function plainDateText(value: number, picture: string, language = ''): string | undefined {
-	const body = /^\{\{([^{}'"\\]+)\}\}$/.exec(picture)?.[1]?.replaceAll('am/pm', 'tt');
-	if (!body?.match(/([A-Za-z])\1*/g)?.every((run) => DATE_TOKENS.test(run))) return undefined;
-	if (value < 0 || value >= 802_075) return '';
+	const body = visioDatePicture(picture);
 	// Visio 16 saves the tag (`en-US`), older files and this editor the Windows number (1033).
 	const english = /^en(-|$)/i.test(language) || (Number(language) & 0x3ff) === 9;
-	if (!english && /MMM|ddd|tt/.test(body)) return undefined;
-	const date = visioSerialDate(Math.round(value * 86_400) / 86_400)!;
-	return formatVisioFieldValue({ kind: 'date', date }, picture);
+	if (!body) return undefined;
+	const text = visioDateText(value, body);
+	return text && !english && /MMM|ddd|tt/.test(body) ? undefined : text;
 }
+
+/** What a formula gives, as the cell that Visio would save for it; undefined for a text or an area. */
+function resultCell(result: VisioFieldValue, unit: string | undefined) {
+	if (result.kind === 'date') return { value: String(visioDateSerial(result.date)), unit: 'DATE' };
+	if (result.kind === 'string' || result.unit === 'area' || result.unit === 'time')
+		return undefined;
+	const written = visioResultUnit(unit, result.unit);
+	return { value: String(result.value), ...(written ? { unit: written } : {}) };
+}
+
+/** The numbers, signs and places of words in a text, whatever its language: `-1.234,5 м` as `-1,234.5 m`. */
+const numbersIn = (text: string): string =>
+	(text.match(/[-\u2212(]|\d+|[\p{L}%]+/gu) ?? [])
+		.map((part) => (/\d/.test(part) ? part : /[\p{L}%]/u.test(part) ? 'u' : '-'))
+		.join('|');
 
 /**
  * Display text of one `<fld>`: context functions (page, document, clock) are evaluated, other
- * values come from the Field row's cached Value. Unsupported formats keep the stored text.
+ * values come from the Field row's cached Value. Unsupported formats keep the stored text, unless
+ * it is `inherited` and the shape has a value of its `own`: then it shows the master's value.
  * `language` is the `Char.LangID` of the run the field stands in.
  */
 export function textFieldDisplay(
@@ -63,6 +81,8 @@ export function textFieldDisplay(
 	sheet: Sheet,
 	context: VisioFieldContext | undefined,
 	language?: string,
+	inherited = false,
+	own = false,
 ): {
 	text: string;
 	cached: string;
@@ -79,7 +99,9 @@ export function textFieldDisplay(
 	const formula = value?.formula && value.formula !== 'Inh' ? value.formula : undefined;
 	const sourceKey = row ? textFieldSourceKey(row.cells) : undefined;
 	// Visio's General picture (FIELDPICTURE(0)) is the empty format an edit passes back.
-	const internal = /^\s*FIELDPICTURE\s*\((?:\s*(\d+)\s*\)\s*$)?/i.exec(format?.formula ?? '');
+	const internal = /^\s*FIELDPICTURE\s*\((?:\s*(\d+)\s*\)\s*$)?/i.exec(
+		(format?.formula === 'Inh' ? format.inheritedFormula : format?.formula) ?? '',
+	);
 	const code = internal?.[1];
 	const result = {
 		cached,
@@ -94,21 +116,51 @@ export function textFieldDisplay(
 	const source = evaluated ?? cachedValue(value?.value, value?.unit);
 	if (source?.kind === 'number' && source.unit === 'scalar' && picture.startsWith('{{'))
 		return { text: plainDateText(source.value, picture, language) ?? cached, ...result };
+	const local = (text: string | undefined) => text && localizeVisioNumber(text, context.locale);
+	const calculated = () => {
+		const cell = evaluated
+			? (resultCell(evaluated, value?.unit) ?? (evaluated.kind === 'number' ? value : undefined))
+			: value;
+		// Unlike Shape Data, a field without a format shows nothing.
+		if (!internal && !picture) return evaluated ? undefined : value && '';
+		return (
+			cell &&
+			formatVisioValue(cell, internal ? `esc(${code})` : picture, {
+				lengthUnit: context.lengthUnit,
+				locale: context.locale,
+				plain: inherited && own,
+			})
+		);
+	};
+	// The text Visio saved for this very number is in its language; after an edit, or in a shape with
+	// a value or a unit of its own, it is out of date.
+	const outdated = (text: string) =>
+		(inherited && own) || !/\d/.test(text) || numbersIn(text) !== numbersIn(cached);
 	// Native inherited fields keep the master's <fld> placeholder while overriding the
 	// instance's cached Value. Native string pictures include normal/lower/upper case.
 	// Other internal pictures still require explicit support before replacing stored text.
 	if (internal) {
-		let text = cached;
+		let text: string | undefined;
 		if (source?.kind === 'string') {
 			if (code === '0' || code === '37') text = source.text;
 			else if (code === '38' || code === '39') text = visioFieldCase(source.text, code === '39');
 		}
 		if (source?.kind === 'number' && code !== undefined)
-			text = numericFieldPicture(source, Number(code), value?.unit) ?? cached;
-		if (source?.kind === 'date' && code !== undefined)
-			text = systemDatePicture(source.date, code, cached) ?? cached;
-		return { text, ...result };
+			text = local(numericFieldPicture(source.value, Number(code), value?.unit, source.unit));
+		if (source?.kind === 'date' && code !== undefined && !(inherited && Number(code) < 20))
+			text = systemDatePicture(source.date, code, cached);
+		const other = text === undefined && inherited ? calculated() : undefined;
+		return {
+			text: text ?? (other !== undefined && outdated(other) ? other : cached),
+			...result,
+		};
 	}
-	const text = source ? formatVisioFieldValue(source, picture) : undefined;
+	// The short date of the PC is only written here instead of a master's date.
+	const pictured = picture !== '' && picture !== 'ddddd' && source?.kind === 'number';
+	const written = inherited || pictured ? calculated() : undefined;
+	if (written === undefined ? !evaluated && pictured : !outdated(written))
+		return { text: cached, ...result };
+	const general = source && formatVisioFieldValue(source, picture);
+	const text = written ?? (source?.kind === 'number' ? local(general) : general);
 	return { text: text ?? cached, ...result };
 }

@@ -109,6 +109,7 @@
 	"extrusionPathData",
 	"flattenPath",
 	"formatVisioFieldValue",
+	"formatVisioValue",
 	"getVisioPageLayers",
 	"inspectVisioEmfAdmission",
 	"inspectVisioPicture",

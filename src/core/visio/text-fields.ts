@@ -1,4 +1,5 @@
 import { formatDatePicture } from '../text/date-picture';
+import { visioDisplayUnit, writeVisioNumber } from './value-format';
 import {
 	evaluateVisioFormula,
 	parseVisioFormula,
@@ -28,6 +29,10 @@ export interface VisioFieldContext {
 	properties?: VisioFieldProperties;
 	/** The moment NOW() shows; omitted leaves NOW() fields at their cached value. */
 	now?: Date;
+	/** The language of the reader for numbers and short dates; US English by default. */
+	locale?: string;
+	/** The unit of the page's drawing scale, in which lengths without a unit of their own are shown. */
+	lengthUnit?: string;
 	/** Numeric cell lookup for custom and geometry formulas (internal units). */
 	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue;
 }
@@ -138,24 +143,6 @@ export function evaluateVisioTextField(
 const formatDate = (date: Date, picture: string): string =>
 	formatDatePicture(date, picture, { utc: true, uppercasePeriod: true });
 
-function formatNumber(value: number, picture: string): string | undefined {
-	const match = /^(#,##)?0(?:\.(0+|#+))?$/.exec(picture);
-	if (!match) return undefined;
-	const decimals = match[2]?.length ?? 0;
-	const optional = match[2]?.startsWith('#') ?? false;
-	// Shift decimal digits before rounding to avoid binary half-decimal errors.
-	const [coefficient, exponent = '0'] = Math.abs(value).toString().split('e');
-	const shifted = Number(coefficient + 'e' + (Number(exponent) + decimals));
-	const rounded = Math.floor(shifted + 0.5) / 10 ** decimals;
-	let text = (Math.sign(value) * rounded).toFixed(decimals);
-	if (optional && text.includes('.')) text = text.replace(/\.?0+$/, '');
-	if (match[1]) {
-		const [whole, fraction] = text.split('.');
-		text = whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction ? `.${fraction}` : '');
-	}
-	return text === '-0' ? '0' : text;
-}
-
 /** Supported format pictures: `{{date picture}}`, `0`, `0.00`, `0.##`, `#,##0` (with ` u`), `@`. */
 export const VISIO_FIELD_FORMATS = {
 	shortDate: '{{M/d/yyyy}}',
@@ -178,19 +165,16 @@ export function formatVisioFieldValue(value: VisioFieldValue, format = ''): stri
 		const date = /^\{\{(.+)\}\}$/.exec(picture)?.[1] ?? (picture ? undefined : 'M/d/yyyy');
 		return date === undefined ? undefined : formatDate(value.date, date);
 	}
-	const units = / u$/.test(picture);
-	const body = picture.replace(/ u$/, '');
-	let number = value.value,
-		suffix = '';
-	if (value.unit === 'angle') {
-		number = (number * 180) / Math.PI;
-		suffix = ' deg.';
-	} else if (value.unit === 'length') suffix = ' in.';
-	else if (value.unit !== 'scalar') return undefined;
-	const text =
-		body === '' || body === '@'
-			? String(Number(number.toFixed(4)))
-			: formatNumber(Number(number.toFixed(10)), body);
-	if (text === undefined) return undefined;
-	return units || body === '' ? `${text}${suffix}` : text;
+	// The subset an edit accepts, in the units formulas give: inches and degrees.
+	const [, digits, label] = /^((?:#,##)?0(?:\.(?:0+|#+))?|@?)( u)?$/.exec(picture) ?? [];
+	const unit = { scalar: 'NUM', length: 'IN', angle: 'DEG', area: undefined, time: undefined }[
+		value.unit
+	];
+	if (digits === undefined || !unit) return undefined;
+	const [, size, suffix] = visioDisplayUnit(unit)!;
+	const written = writeVisioNumber(
+		Number((value.value / size).toFixed(10)),
+		digits.replace(/^@?$/, '0.####'),
+	);
+	return label || digits === '' ? written + suffix : written;
 }

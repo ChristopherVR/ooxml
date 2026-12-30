@@ -342,7 +342,8 @@ export function shapeText(
 	consume: (length: number) => void,
 	consumeParagraph: () => void,
 	allowFieldEditing = false,
-	inherited?: Element,
+	master?: Element,
+	ownFields?: ReadonlySet<string>,
 ): VisioText {
 	const editableFields = editableTextFieldIndices(node, allowFieldEditing);
 	const cells = sheet.cells;
@@ -389,7 +390,8 @@ export function shapeText(
 		else (kind === 'pp' ? paragraphMarkers : tabMarkers).push({ offset: textOffset, index });
 	};
 	if (node) {
-		for (const part of textRowParts(node, inherited, resources.masterTextRows)) {
+		const own = node !== master;
+		for (const part of textRowParts(node, own ? master : undefined, resources.masterTextRows)) {
 			if (typeof part === 'string') {
 				if (part) append(part, true);
 			} else if ('marker' in part) mark(part.marker, part.index);
@@ -406,6 +408,8 @@ export function shapeText(
 						sheet,
 						resources.fieldContext,
 						currentCells.get('LangID')?.value,
+						!own,
+						!!ownFields?.has(element.getAttribute('IX') ?? '0'),
 					);
 					fields.push({
 						start: textOffset,

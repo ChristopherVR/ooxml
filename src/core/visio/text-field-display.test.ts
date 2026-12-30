@@ -21,7 +21,7 @@ describe('native inherited text fields', () => {
 		]);
 		expect(await texts(result.bytes)).toEqual(['42', 'Ready', '73.50', '']);
 	});
-	it('keeps the stored display for unimplemented internal pictures', async () => {
+	it("shows each instance's own value for unknown internal pictures, as Visio does", async () => {
 		const zip = await JSZip.loadAsync(native());
 		for (const part of Object.values(zip.files)) {
 			if (part.name.startsWith('visio/masters/') && part.name.endsWith('.xml')) {
@@ -32,10 +32,10 @@ describe('native inherited text fields', () => {
 			}
 		}
 		expect(await texts(await zip.generateAsync({ type: 'uint8array' }))).toEqual([
-			'Abc',
-			'Abc',
-			'Abc',
-			'Abc',
+			'42',
+			'Ready',
+			'73.50',
+			'',
 		]);
 	});
 });
