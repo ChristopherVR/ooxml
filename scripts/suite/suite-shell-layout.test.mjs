@@ -15,10 +15,14 @@ test('desktop keeps every bar', () => {
 });
 
 test('a phone portrait editor folds the actions and hides a lone tab', () => {
-	const layout = shellLayout({ ...base, width: 375, height: 812 });
+	const layout = shellLayout({ ...base, width: 375, height: 812, libraryContext: false });
 	assert.equal(layout.narrow, true);
 	assert.equal(layout.hideTabs, true);
 	assert.equal(layout.collapsed, false);
+});
+
+test('a lone phone editor keeps Home available for a collection or search', () => {
+	assert.equal(shellLayout({ ...base, width: 375, libraryContext: true }).hideTabs, false);
 });
 
 test('two documents, Chat or Teams keep the tab strip', () => {

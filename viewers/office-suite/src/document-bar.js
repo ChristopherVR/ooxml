@@ -46,6 +46,10 @@ export function pressedState(value) {
 export function mountDocumentBar({ sessions, active }) {
 	// An embedded file that is open covers its document: the bar is about what the user sees.
 	const view = () => sessions.shown(active())?.editor?.view;
+	for (const button of [$('back-teams'), $('back-parent')]) {
+		button.setAttribute('aria-label', button.title);
+		button.innerHTML = `${icon('back')}<span>${escape(button.title)}</span>`;
+	}
 	$('doc-undo').innerHTML = icon('undo');
 	$('doc-redo').innerHTML = icon('redo');
 	$('doc-previous').innerHTML = icon('back');

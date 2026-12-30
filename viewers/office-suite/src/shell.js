@@ -6,7 +6,7 @@ import { menuArrowKeys } from './context-menu.js';
 /**
  * Adapt the shell to phones: size it to the visible viewport (address bar, on-screen keyboard),
  * fold the chrome away in landscape and offer the document actions as one More menu.
- * `state()` returns `{ view, documents, teamsOpen }` for the current render; the returned
+ * `state()` supplies the current view, open tabs and library context. The returned
  * function re-applies the layout after the state changes.
  */
 export function mountShell(state) {
@@ -126,14 +126,19 @@ function mountMoreMenu() {
 	});
 	menu.addEventListener('beforetoggle', (event) => {
 		if (event.newState !== 'open') return;
-		// Commands the bar shows (Save in Simple view) stay on the bar; the rest are listed here.
+		// Fold away individual commands, never commands from a hidden group.
 		const items = [...document.querySelectorAll('.document-commandbar [data-menu]')]
-			.filter((button) => !button.hidden && getComputedStyle(button).display === 'none')
+			.filter(
+				(button) =>
+					!button.hidden &&
+					button.parentElement.getClientRects().length &&
+					getComputedStyle(button).display === 'none',
+			)
 			.map((button) => {
 				const item = document.createElement('button');
 				item.type = 'button';
 				item.setAttribute('role', 'menuitem');
-				item.textContent = button.textContent;
+				item.textContent = button.getAttribute('aria-label') ?? button.textContent;
 				item.disabled = button.disabled;
 				item.addEventListener('click', () => {
 					menu.hidePopover();
@@ -143,7 +148,9 @@ function mountMoreMenu() {
 			});
 		menu.replaceChildren(...items);
 		const rect = more.getBoundingClientRect();
-		menu.style.inset = `${Math.round(rect.bottom + 4)}px ${Math.max(8, Math.round(window.innerWidth - rect.right))}px auto auto`;
+		const top = Math.round(rect.bottom + 4);
+		menu.style.inset = `${top}px ${Math.max(8, Math.round(window.innerWidth - rect.right))}px auto auto`;
+		menu.style.maxHeight = `calc(var(--app-h, 100dvh) - ${top + 8}px)`;
 		const first = items.find((item) => !item.disabled);
 		if (first) first.autofocus = true;
 	});

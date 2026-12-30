@@ -47,7 +47,7 @@
 	}
 }
 
-/* A single open document needs no tab strip on a phone; the brand returns home. */
+/* A lone phone document can hide the tabs when Home has no collection or search to restore. */
 body[data-hide-tabs='true'] :is(.tabs, #tab-switcher) {
 	display: none;
 }

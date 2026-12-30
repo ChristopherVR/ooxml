@@ -72,20 +72,66 @@ for (const kind of ['docx', 'xlsx']) {
 					await page.keyboard.press('Escape');
 					await expect(toolbar).toBeHidden();
 					await expect(toggle).toBeFocused();
+					await expect(page.locator('#tabs')).toBeHidden();
 					await expect(page.getByRole('button', { name: 'Focus on the document' })).toBeInViewport({
 						ratio: 0.99,
 					});
-				} else {
-					await page.locator('#doc-undo').click();
-					await expect.poll(state).toEqual({ ...expected, alignment: initial.alignment });
-					await page.locator('#doc-redo').click();
-					await expect.poll(state).toEqual(expected);
 				}
+				const more = page.locator('#actions-more');
+				const menu = page.locator('#actions-menu');
+				await more.click();
+				await expect(menu).toBeVisible();
+				const undo = menu.getByRole('menuitem', { name: 'Undo', exact: true });
+				const redo = menu.getByRole('menuitem', { name: 'Redo', exact: true });
+				if (phone) {
+					await expect(redo).toBeDisabled();
+					await undo.tap();
+				} else {
+					await expect(undo).toHaveCount(0);
+					await expect(redo).toHaveCount(0);
+					await page.keyboard.press('Escape');
+					await page.locator('#doc-undo').click();
+				}
+				await expect.poll(state).toEqual({ ...expected, alignment: initial.alignment });
+				if (phone) {
+					await more.tap();
+					await redo.tap();
+				} else await page.locator('#doc-redo').click();
+				await expect.poll(state).toEqual(expected);
 				await page.locator('#layout-toggle').click();
 				await expect(toolbar).toBeHidden();
+				await more.click();
+				await expect(menu).toBeVisible();
+				await expect(undo).toHaveCount(0);
+				await expect(redo).toHaveCount(0);
+				await page.keyboard.press('Escape');
 				await page.locator('#layout-toggle').click();
 				await expect.poll(state).toEqual(expected);
 			});
 		});
 	}
 }
+
+test.describe('a workbook inside a presentation on a touch phone', () => {
+	test.use({ viewport: { width: 320, height: 550 }, hasTouch: true });
+
+	test('the return button leaves room for formatting and document commands', async ({ page }) => {
+		await openHome(page);
+		await page.locator('#featured-templates [data-template-id="project-update"]').tap();
+		await page.waitForURL(/#\/file\//u);
+		const parent = page.url();
+		const more = page.locator('#actions-more');
+		await more.tap();
+		await page.getByRole('menuitem', { name: 'Embedded files', exact: true }).tap();
+		await page.locator('#dialog .embedded-file').filter({ hasText: '.xlsx' }).tap();
+		const back = page.getByRole('button', { name: 'Parent document' });
+		await expect(page.locator('#doc-format-toggle')).toBeVisible();
+		for (const button of [back, more, page.locator('#focus-toggle')])
+			await expect(button).toBeInViewport({ ratio: 0.99 });
+		await more.tap();
+		await expect(page.locator('#actions-menu')).toBeInViewport({ ratio: 0.99 });
+		await page.keyboard.press('Escape');
+		await back.tap();
+		await expect(page).toHaveURL(parent);
+	});
+});

@@ -9,7 +9,8 @@ export const SHORT_HEIGHT = 500;
  *
  * - `narrow`: the actions bar becomes one More button.
  * - `drawer`: the app rail becomes an off-canvas drawer (not in a standalone product, which has no rail).
- * - `hideTabs`: a lone open document on a narrow screen needs no tab strip (the brand returns home).
+ * - `hideTabs`: the brand can replace Home for a lone phone document unless Home restores a
+ *   collection or search.
  * - `collapsible`: short editor views may fold the title bar, tabs and actions behind a toggle.
  * - `collapsed`: that fold is currently applied.
  */
@@ -20,6 +21,7 @@ export function shellLayout({
 	documents,
 	teamsOpen,
 	chatOpen,
+	libraryContext,
 	expanded,
 	standalone,
 }) {
@@ -30,7 +32,7 @@ export function shellLayout({
 	return {
 		narrow,
 		drawer: narrow && !standalone,
-		hideTabs: narrow && editing && documents === 1 && !teamsOpen && !chatOpen,
+		hideTabs: narrow && editing && documents === 1 && !teamsOpen && !chatOpen && !libraryContext,
 		collapsible,
 		collapsed: collapsible && !expanded,
 	};

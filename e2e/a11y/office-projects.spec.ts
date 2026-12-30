@@ -44,10 +44,12 @@ test('a project bookmark survives a reload and holds new files, templates and im
 	expect(await axeViolations(page)).toEqual([]);
 	await dialog.locator('[data-create=docx]').press('Enter');
 	await page.waitForURL(/#\/file\//u);
-	await page.setViewportSize({ width: 1280, height: 860 });
 	const home = page.locator('#tabs [data-home]');
+	await expect(home).toBeInViewport();
 	await home.click();
 	await expect(page).toHaveURL(link);
+	await expect(page.locator('#home-title')).toHaveText(name);
+	await page.setViewportSize({ width: 1280, height: 860 });
 	await create.click();
 	await dialog.locator('[data-template-id=meeting-notes]').click();
 	await page.waitForURL(/#\/file\//u);
@@ -72,6 +74,24 @@ test('a project bookmark survives a reload and holds new files, templates and im
 	await page.goto(link);
 	await expect(page.locator('#home-title')).toHaveText(name);
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});
+
+test('a lone phone tab can return to search results without a project', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 820 });
+	await openHome(page);
+	await page.locator('#quick-create [data-create=docx]').click();
+	await page.waitForURL(/#\/file\//u);
+	await expect(page.locator('#tabs')).toBeHidden();
+	await page.locator('#mobile-search-toggle').click();
+	const search = page.locator('#search');
+	await search.fill('Document');
+	await search.press('Escape');
+	await expect(page.locator('#library-title')).toContainText('Document');
+	await page.locator('#files [data-open]').click();
+	await page.waitForURL(/#\/file\//u);
+	await page.locator('#tabs [data-home]').click();
+	await expect(search).toHaveValue('Document');
+	await expect(page.locator('#files strong')).toHaveText('Document 1.docx');
 });
 
 test('a deleted destination cannot revive a project or lose an import waiting on approval', async ({
