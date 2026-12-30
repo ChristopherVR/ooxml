@@ -106,7 +106,8 @@ test('rejects nonexistent targets, including a missing run on a known paragraph'
 		files,
 	);
 	assert.equal(shape.before, 'Step');
-	assert.equal(sheet.cells[0].before, '(not in context)');
+	// Not shown as empty: the core's review of the edit says what the cell holds.
+	assert.ok(!('before' in sheet.cells[0]));
 });
 
 test('a very long cell does not hide later evidence or exhaust the request budget', async () => {

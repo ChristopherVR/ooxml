@@ -13,8 +13,8 @@ const FENCE = '```';
 const FORMULA_RULE =
 	'Formulas may use only ordinary calculation: no function that reaches outside the workbook, runs code or calls an AI service (such as WEBSERVICE, FILTERXML, HYPERLINK, IMAGE, RTD, STOCKHISTORY, the CUBE functions, PY, COPILOT or TRANSLATE), even passed by name to MAP, LET or LAMBDA, and no references to other workbooks, files or DDE links.';
 
-const editHelp = `"changes" edit attached files. Each has documentId and one of:
-{"type":"word_run","paragraphId":"id","runIndex":0,"text":"replacement"}
+const editHelp = `"changes" edit attached files. Each has the documentId of its file, as in the first example, and is one of:
+{"documentId":"file-id","type":"word_run","paragraphId":"id","runIndex":0,"text":"replacement"}
 {"type":"word_format","paragraphId":"id","runIndex":0,"lastRunIndex":2,"bold":true} (also "italic", "underline"; false removes it; lastRunIndex is optional)
 {"type":"word_insert","paragraphId":"id","position":"after","paragraphs":[{"text":""},{"text":"","heading":2},{"text":"","list":"bullet"}]} (position "before" or "after"; heading 1 to 3; list "bullet" or "number"; at most 50 paragraphs, each its own item)
 {"type":"word_delete","paragraphId":"id"}

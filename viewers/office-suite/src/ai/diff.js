@@ -4,13 +4,20 @@
  */
 import { describeWordEdit } from './word-edits.js';
 
+/** Refuses an edit of something the model was not shown. */
+function requireTarget(target) {
+	if (target === undefined)
+		throw new Error(
+			'An edit refers to a target outside the supplied file context. Ask for a smaller change.',
+		);
+	return target;
+}
+
 /** The paragraph a Word edit targets, as the request read it; refused if the model never saw it. */
 function seenParagraph(change, content) {
 	const paragraph = content?.paragraphs?.find((p) => p.id === change.paragraphId);
 	const last = change.lastRunIndex ?? change.runIndex ?? -1;
-	if (!paragraph || last >= paragraph.runs.length)
-		throw new Error('The reply edits text it was not shown in the document. Ask again.');
-	return paragraph;
+	return requireTarget(paragraph && last < paragraph.runs.length ? paragraph : undefined);
 }
 
 /**
@@ -23,7 +30,8 @@ function workbookDescriber(content) {
 	let stale = false;
 	return (change) => {
 		const sheet = sheets.find((s) => s.index === change.sheetIndex);
-		const where = sheet?.name ?? `Sheet ${change.sheetIndex + 1}`;
+		if (change.sheetIndex !== undefined) requireTarget(sheet);
+		const where = sheet?.name;
 		if (change.type === 'cells') {
 			const known = sheet && !stale;
 			stale = true;
@@ -57,13 +65,6 @@ function workbookDescriber(content) {
 /** Old and new text for each proposed change, resolved against the files the request read. */
 export function describeChanges(changes, files) {
 	const workbooks = new Map();
-	function requireTarget(target) {
-		if (target === undefined)
-			throw new Error(
-				'An edit refers to a target outside the supplied file context. Ask for a smaller change.',
-			);
-		return target;
-	}
 	return changes.map((change) => {
 		const content = files.find((f) => f.id === change.documentId)?.content;
 		if (change.type.startsWith('word_'))

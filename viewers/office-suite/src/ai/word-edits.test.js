@@ -90,10 +90,13 @@ test('a card says what each Word edit does, and refuses text the request never r
 			{ where: 'Paragraph', before: 'Opening line.', after: 'New line.' },
 		],
 	);
-	assert.throws(() => describeChanges([word('word_delete', 'p99')], files), /not shown/);
+	assert.throws(
+		() => describeChanges([word('word_delete', 'p99')], files),
+		/outside the supplied file context/,
+	);
 	assert.throws(
 		() => describeChanges([word('word_format', opening, { runIndex: 7, bold: true })], files),
-		/not shown/,
+		/outside the supplied file context/,
 	);
 });
 
@@ -127,7 +130,7 @@ test('every edit the prompt shows is one the suite accepts', () => {
 	const prompt = systemPrompt({}, { editFiles: true });
 	const refs = { word: 'docx', cells: 'xlsx', workb: 'xlsx', slide: 'pptx', shape: 'vsdx' };
 	const shown = prompt.match(
-		/^\{"type":"(?:word_|cells|workbook|slide_|shape_).*?\}(?=$| \(| with)/gmu,
+		/^\{(?:"documentId":"file-id",)?"type":"(?:word_|cells|workbook|slide_|shape_).*?\}(?=$| \(| with)/gmu,
 	);
 	assert.equal(shown.length, 8);
 	for (const json of shown) {
@@ -135,6 +138,6 @@ test('every edit the prompt shows is one the suite accepts', () => {
 		const [change] = actions.changes;
 		for (const item of change.paragraphs ?? []) item.text = 'Text';
 		const kind = refs[change.type.split('_')[0].slice(0, 5)];
-		validateChanges([{ documentId: 'x', ...change }], [{ id: 'x', kind }]);
+		validateChanges([{ ...change, documentId: 'x' }], [{ id: 'x', kind }]);
 	}
 });
