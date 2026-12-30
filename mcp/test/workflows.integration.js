@@ -43,7 +43,7 @@ test('the skill converts spreadsheet evidence into editable slides and a report'
 		for (const ref of ['excel', 'powerpoint', 'word', 'visio']) {
 			const source = await readFile(new URL(`${ref}.md`, references), 'utf8');
 			checkNames(source);
-			for (const [, example] of source.matchAll(/\x60{3}json\s+([\s\S]*?)\x60{3}/gu)) {
+			for (const [, example] of source.matchAll(/\x60{3}json\r?\n([\s\S]*?)\x60{3}/gu)) {
 				const call = JSON.parse(example);
 				const result = await client.callTool(call);
 				assert.ok(!result.isError, result.content[0].text);
