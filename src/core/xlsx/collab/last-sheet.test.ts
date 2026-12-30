@@ -14,7 +14,7 @@ const contents = (book: Workbook) =>
 
 function pair(sheets = ['One', 'Two'], hidden = false) {
 	const book = createWorkbook({ sheets });
-	if (hidden) book.sheets[2]!.state = 'veryHidden';
+	if (hidden) book.sheets.at(-1)!.state = 'veryHidden';
 	const a = peer(book, undefined, 1);
 	sheets.forEach((name, i) => a.edit.setCellInput(i, 0, 0, name + ' data'));
 	const b = peer(createWorkbook(), a, 2);
@@ -187,6 +187,31 @@ it('never exposes a very hidden tab when three editors delete all three visible 
 	sync(...peers);
 	await agrees(peers, [one, ['Private', 4, 'veryHidden', 'Private data']]);
 });
+
+it.each(['012', '021', '102', '120', '201', '210'])(
+	'recovers the last visible sheet when three deletions arrive separately in order %s',
+	async (order) => {
+		const { a, b, keys } = pair(['One', 'Two', 'Three', 'Private'], true);
+		const c = peer(createWorkbook(), a, 3);
+		const peers = [a, b, c];
+		peers.forEach((p, i) => p.edit.deleteSheet(i));
+		c.edit.setCellInput(0, 1, 0, 'first');
+		c.edit.setCellInput(1, 1, 0, 'second');
+		const updates = peers.map((p) => Y.encodeStateAsUpdate(p.doc));
+		for (const id of order) {
+			const i = Number(id);
+			for (const p of peers) if (p !== peers[i]) Y.applyUpdate(p.doc, updates[i]!);
+		}
+		sync(...peers);
+		// The elected writer deleted Three. It retains the last tab visible to it.
+		const kept = order.indexOf('0') < order.indexOf('1') ? 1 : 0;
+		await agrees(peers, [kept ? two : one, ['Private', 4, 'veryHidden', 'Private data']]);
+		for (const p of peers) {
+			expect(p.room.sheetKey(0)).toBe(keys[kept]);
+			expect(getCell(p.edit.workbook.sheets[0]!, 1, 0)?.value).toBe(kept ? 'second' : 'first');
+		}
+	},
+);
 
 it('restores visibility when a deletion collides with hiding the last remaining sheet', async () => {
 	const { a, b } = pair();

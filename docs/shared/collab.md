@@ -306,9 +306,12 @@ When the number of visible sheets decreases, the editor writes the first remaini
 sheet's key and the writer's client ID together at `xlsx:meta["sheet:lastVisible"]`. If concurrent
 deletions leave no visible sheet, Yjs chooses the same entry at every peer. The elected writer
 restores that sheet with its original key and current contents, including the history for
-local cell edits. A versioned room with no sheets cannot be seeded again. Until the sheet
-returns, the binding pauses edits, undo, redo and saves so another editor cannot restore a
-stale copy. The whole-workbook adapter refuses to read or replace the incomplete workbook.
+local cell edits. With three or more editors, the writer may already have applied a deletion
+of its chosen sheet before receiving the last deletion. In that case the same writer restores
+the last sheet still visible to it. A versioned room with no sheets cannot be seeded again.
+Until the sheet returns, the binding pauses edits, undo, redo and saves so another editor
+cannot restore a stale copy. The whole-workbook adapter refuses to read or replace the
+incomplete workbook.
 
 **API.**
 

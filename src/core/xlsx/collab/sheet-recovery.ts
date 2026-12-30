@@ -8,10 +8,14 @@ export function electedSheet(shared: SharedWorkbook, keys: SheetKeys, workbook: 
 	const elected = shared.meta.get(LAST_VISIBLE);
 	if (elected !== undefined && (!isRecord(elected) || elected.writer !== shared.meta.doc?.clientID))
 		return;
-	const index = workbook.sheets.findIndex(
+	let index = workbook.sheets.findIndex(
 		(sheet) =>
 			sheet.state === 'visible' && (!isRecord(elected) || keys.find(sheet, []) === elected.sheet),
 	);
+	// With three or more writers an earlier delivery can already have removed the
+	// nominated sheet. Only its writer may recover the last tab it still sees.
+	if (index < 0 && isRecord(elected) && typeof elected.sheet === 'string')
+		index = workbook.sheets.findIndex((sheet) => sheet.state === 'visible');
 	const sheet = workbook.sheets[index];
 	const key = sheet && keys.find(sheet, []);
 	if (sheet && key) return { index, sheet, key };
