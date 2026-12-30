@@ -885,6 +885,11 @@ The suite uses the editors above, so their sections apply. In addition:
   creates local copies of the checked files with fresh IDs and a new project. The app adds
   no cloud connection, version history from the source or sharing permissions. The copies
   retain information inside the Office files themselves, such as comments and author names.
+  Choosing **Compare with saved project** checks names, sizes and SHA-256 digests against that
+  project's saved files in this profile. The comparison uses local copies of connected files.
+  **Compare text** gives a local worker the file type and the two sets of document bytes. It
+  stops when you leave the comparison. Office sends nothing to an assistant or storage provider
+  for this check and stores no comparison history, digests or extracted text.
 - **Search inside saved files.** File name search uses local metadata. Selecting the content
   option reads the last saved bytes of files in the current collection, including local copies
   of connected files. A worker searches those bytes on the device. It receives the search text,

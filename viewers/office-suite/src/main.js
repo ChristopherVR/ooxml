@@ -60,6 +60,7 @@ const currentProject = () => (filter === 'project' ? activeProject : undefined);
 const homeRoute = () => (currentProject() ? '#/project/' + activeProject.id : '#/');
 const projects = mountProjects({
 	store,
+	isEdited: (id) => sessions.isEdited(id),
 	current: currentProject,
 	refresh,
 	visit(project, current) {

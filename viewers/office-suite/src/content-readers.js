@@ -125,3 +125,16 @@ export async function powerpoint(bytes, visit, titlesOnly = false) {
 		handler.dispose();
 	}
 }
+
+export async function previewShapes(bytes, add) {
+	const { parseVsdx, resolveVisioPageVisibility } = await import('ooxml-core/visio');
+	const model = await parseVsdx(bytes);
+	for (const [index, page] of model.pages.entries()) {
+		for (const { shape, hidden } of resolveVisioPageVisibility(page)) {
+			if (hidden || shape.text.hidden || (shape.kind === 'group' && shape.groupDisplayMode === 0))
+				continue;
+			const target = { type: 'shape_text', pageId: page.id, shapeId: shape.id };
+			if (add(page.name || 'Page ' + (index + 1), shape.text.plainText, target)) return;
+		}
+	}
+}

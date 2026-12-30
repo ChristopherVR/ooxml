@@ -11,7 +11,7 @@ export function previewReader(makeWorker = startWorker) {
 		stop = undefined;
 	}
 	const validSize = (size) => Number.isSafeInteger(size) && size > 0 && size <= 32 * 1024 * 1024;
-	async function read(load, show, passages) {
+	async function read(load, show, passages, other) {
 		cancel();
 		let worker;
 		const timer = setTimeout(() => finish(null), 20_000);
@@ -37,26 +37,35 @@ export function previewReader(makeWorker = startWorker) {
 				event.preventDefault();
 				finish(null);
 			};
-			worker.postMessage({ kind: doc.kind, bytes: doc.bytes, preview: true });
+			worker.postMessage({
+				kind: doc.kind,
+				bytes: doc.bytes,
+				preview: true,
+				...(other && { other }),
+			});
 		} catch {
 			finish(null);
 		}
 	}
-	function saved(store, file, show, passages) {
+	function saved(store, file, show, passages, other) {
 		return read(
 			async () => {
-				if (file.parent || !validSize(file.size)) return;
+				if (file.parent || !validSize(file.size) || (other && !validSize(other.byteLength))) return;
 				const doc = await store.get(file.id);
-				if (sameSavedFile(file, doc)) return doc;
+				if (sameSavedFile(file, doc) && (!other || doc.name === file.name)) return doc;
 			},
 			show,
 			passages,
+			other,
 		);
+	}
+	function compare(store, file, incoming, show) {
+		return saved(store, file, show, undefined, incoming.bytes);
 	}
 	function converted(kind, getBytes, show) {
 		return read(async () => ({ kind, bytes: await getBytes() }), show);
 	}
-	return { saved, converted, cancel };
+	return { saved, converted, compare, cancel };
 }
 
 /** Both the library and chat follow only targets supplied by the local document readers. */

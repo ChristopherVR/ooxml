@@ -1,4 +1,5 @@
 import { fileSize } from './library-model.js';
+import { offerComparison } from './compare-import.js';
 import { planProjectFiles, projectLabel, restoreProject } from './project-restore.js';
 import { $, badge, escape, notify, task } from './ui.js';
 
@@ -7,7 +8,7 @@ export function reviewProject(
 	{ archive, examples },
 	panel,
 	trigger,
-	{ store, library, visit, refresh },
+	{ store, library, visit, refresh, isEdited },
 ) {
 	const dialog = $('dialog');
 	const title = $('dialog-title');
@@ -29,6 +30,7 @@ export function reviewProject(
 	panel.append(feedback);
 	const visible = () => dialog.open && actions.isConnected;
 	let worker,
+		comparison,
 		timer,
 		preparing = false,
 		saving = false;
@@ -40,6 +42,7 @@ export function reviewProject(
 	function closed() {
 		if (visible()) return;
 		stop();
+		comparison?.reset();
 		dialog.removeEventListener('close', closed);
 		dialog.removeEventListener('cancel', back);
 		// Closing a native dialog leaves its contents mounted until the next one opens.
@@ -47,7 +50,7 @@ export function reviewProject(
 	}
 	function back(event) {
 		event.preventDefault();
-		if (saving) return;
+		if (saving || comparison?.back()) return;
 		if (operation.imported) {
 			dialog.close();
 			return;
@@ -111,6 +114,7 @@ export function reviewProject(
 				status.textContent +=
 					' · ' + fileSize(picked.reduce((sum, entry) => sum + entry.bytes.length, 0));
 			toggle.textContent = picked.length === plan.length ? 'Clear all' : 'Select all';
+			comparison?.update();
 			submit.disabled = !picked.length || saving;
 		}
 		toggle.onclick = () => {
@@ -119,6 +123,15 @@ export function reviewProject(
 			count();
 		};
 		form.onchange = count;
+		if (!examples)
+			comparison = offerComparison(
+				form,
+				files,
+				boxes,
+				count,
+				{ store, library, isEdited },
+				visible,
+			);
 		count();
 		field.focus();
 		field.select();
@@ -128,6 +141,10 @@ export function reviewProject(
 			if (saving || preparing || !visible() || !picked.length) return;
 			feedback.textContent = '';
 			const controls = [field, ...boxes, toggle, submit];
+			if (comparison) {
+				comparison.reset();
+				controls.push(comparison.picker);
+			}
 			for (const control of controls) control.disabled = true;
 			try {
 				if (examples && !operation.imported) {
@@ -170,6 +187,7 @@ export function reviewProject(
 					count();
 					if (operation.imported) {
 						for (const box of boxes) box.disabled = true;
+						if (comparison) comparison.picker.disabled = true;
 						toggle.hidden = true;
 						submit.textContent = 'Finish project';
 						cancel.textContent = 'Close';

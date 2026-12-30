@@ -98,6 +98,150 @@ test('a phone review keeps an unfinished project and imports nothing on Cancel o
 	await expect(page.locator('#files [data-open]')).toHaveCount(0);
 });
 
+test('compare a revised ZIP with a saved project, inspect a cell and import only the differences', async ({
+	page,
+}) => {
+	await openHome(page);
+	const original = await archive();
+	const projects = page.locator('#rail [data-library=project]');
+	await projects.click();
+	const dialog = await chooseZip(page, original);
+	const submit = dialog.getByRole('button', { name: 'Import project', exact: true });
+	await expect(dialog.getByRole('combobox')).toHaveCount(0);
+	await submit.click();
+	await expect(page.locator('#files strong')).toHaveCount(2);
+	const first = page.url();
+
+	const revised = await JSZip.loadAsync(original);
+	const costs = await JSZip.loadAsync(await revised.file('Costs.xlsx')!.async('nodebuffer'));
+	const part = 'xl/worksheets/sheet1.xml';
+	const xml = await costs.file(part)!.async('string');
+	costs.file(part, xml.replace('<v>100</v>', '<v>115</v>'));
+	revised.file('Costs.xlsx', await costs.generateAsync({ type: 'nodebuffer' }));
+	const notes = await revised.file('Notes.docx')!.async('nodebuffer');
+	revised.remove('Notes.docx');
+	revised.file('Minutes.docx', notes);
+	await projects.click();
+	await chooseZip(page, await revised.generateAsync({ type: 'nodebuffer' }), 'Revision.zip');
+	const picker = dialog.getByRole('combobox', { name: 'Compare with saved project' });
+	await expect(picker).toHaveValue('');
+	await picker.selectOption({ label: 'Repair workshop' });
+	await expect(dialog).toContainText('1 identical · 1 different');
+	await expect(dialog).toContainText('Identical to Notes.docx');
+	await expect(dialog).toContainText('2 of 2 selected');
+	const compare = dialog.getByRole('button', { name: 'Compare text in Costs.xlsx' });
+	await compare.press('Enter');
+	const change = dialog.locator('.project-text-changes section').filter({ hasText: 'Sales!B2' });
+	await expect(change).toContainText('100', { timeout: 30000 });
+	await expect(change).toContainText('115');
+	await expect(change.locator('del')).toHaveText('100');
+	await expect(change.locator('ins')).toHaveText('115');
+	await expect(dialog.getByRole('button', { name: 'Back to files' })).toBeFocused();
+	await page.setViewportSize({ width: 320, height: 700 });
+	await settle(page);
+	expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+	expect(await axeViolations(page)).toEqual([]);
+	await page.keyboard.press('Escape');
+	await expect(compare).toBeFocused();
+	await dialog.getByRole('button', { name: 'Deselect identical' }).click();
+	await expect(dialog.getByRole('checkbox', { name: /Minutes/u })).not.toBeChecked();
+	await expect(dialog.getByRole('checkbox', { name: /Costs/u })).toBeChecked();
+	await expect(dialog).toContainText('1 of 2 selected');
+	expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+	await expect(submit).toBeInViewport();
+	await dialog.getByRole('button', { name: 'Select identical' }).click();
+	await expect(dialog).toContainText('2 of 2 selected');
+	await dialog.getByRole('button', { name: 'Deselect identical' }).click();
+	await expect(dialog).toContainText('1 of 2 selected');
+	expect(await axeViolations(page)).toEqual([]);
+	await submit.click();
+	await expect(page.locator('#home-title')).toHaveText('Revision');
+	await expect(page.locator('#files strong')).toHaveText(['Costs (2).xlsx']);
+	await page.goto(first);
+	await expect(page.locator('#files strong')).toHaveCount(2);
+	await expect(page.locator('#files')).toContainText('Notes.docx');
+	await expect(page.locator('#files')).not.toContainText('(2)');
+});
+
+test('abandoning a comparison cancels late results and leaves selections in place', async ({
+	page,
+}) => {
+	await openHome(page);
+	const input = await archive();
+	const projects = page.locator('#rail [data-library=project]');
+	await projects.click();
+	const dialog = await chooseZip(page, input);
+	await dialog.getByRole('button', { name: 'Import project', exact: true }).click();
+	await expect(page.locator('#files strong')).toHaveCount(2);
+	await projects.click();
+	await chooseZip(page, input, 'Revision.zip');
+	const picker = dialog.getByRole('combobox', { name: 'Compare with saved project' });
+	const costs = dialog.getByRole('checkbox', { name: /Costs/u });
+	await costs.uncheck();
+	await picker.selectOption({ label: 'Repair workshop' });
+	await picker.selectOption({ label: 'No comparison' });
+	await expect(dialog.locator('.file-comparison')).toHaveCount(0);
+	await expect(costs).not.toBeChecked();
+	await picker.selectOption({ label: 'Repair workshop' });
+	await expect(dialog).toContainText('2 identical');
+	await expect(costs).not.toBeChecked();
+	await dialog.getByRole('button', { name: 'Deselect identical' }).click();
+	await expect(dialog.getByRole('button', { name: 'Import project', exact: true })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByRole('dialog', { name: 'Projects' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#files strong')).toHaveCount(2);
+});
+
+test('skipping identical files respects unsaved edits and a project changed in another window', async ({
+	page,
+	context,
+}) => {
+	await openHome(page);
+	const input = await archive();
+	const projects = page.locator('#rail [data-library=project]');
+	await projects.click();
+	const dialog = await chooseZip(page, input);
+	await dialog.getByRole('button', { name: 'Import project', exact: true }).click();
+	await expect(page.locator('#files strong')).toHaveCount(2);
+	const link = page.url();
+	await page.locator('#files [data-open]').filter({ hasText: 'Notes.docx' }).first().click();
+	const word = page.locator('docx-editor .ProseMirror').first();
+	await word.click();
+	await page.keyboard.type('Review draft');
+	const tab = page.locator('#tabs .file-tab').filter({ hasText: 'Notes.docx' });
+	await expect(tab).toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await projects.click();
+	await chooseZip(page, input, 'Revision.zip');
+	const picker = dialog.getByRole('combobox', { name: 'Compare with saved project' });
+	await picker.selectOption({ label: 'Repair workshop' });
+	const notes = dialog.getByRole('checkbox', { name: /Notes.*Unsaved edits here/u });
+	await expect(notes).toBeChecked();
+	const skip = dialog.getByRole('button', { name: 'Deselect identical' });
+	await skip.click();
+	await expect(notes).toBeChecked();
+	await expect(dialog.getByRole('checkbox', { name: /Costs/u })).not.toBeChecked();
+	await dialog.getByRole('button', { name: 'Select all' }).click();
+	const other = await context.newPage();
+	await other.goto(link);
+	await other.locator('#project-manage').click();
+	const field = other.getByRole('textbox', { name: 'Project name' });
+	await field.fill('Approved');
+	await field.press('Enter');
+	await expect(other.locator('#home-title')).toHaveText('Approved');
+	await other.close();
+	await skip.click();
+	await expect(dialog).toContainText('The project changed');
+	await expect(dialog).toContainText('2 of 2 selected');
+	await expect(picker).toHaveValue('');
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(tab).toContainText('•');
+	await tab.getByRole('tab').click();
+	await expect(word).toContainText('Review draft');
+});
+
 test('a workshop ZIP includes the changed cost and recalculated balances without saving', async ({
 	page,
 }) => {

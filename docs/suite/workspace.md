@@ -59,6 +59,20 @@ The ZIP holds ordinary document copies. A new project has a new address, indepen
 
 Use a ZIP with up to 100 native Word, Excel, PowerPoint or Visio files totalling at most 128 MiB. Put files at the top level, without folders or other entries. Office checks the archive, each file's type and size on this device before offering a selection. A damaged, encrypted or oversized file can prevent import. Open such files separately.
 
+## Compare two deliveries
+
+Open **Projects > Import project ZIP** and choose a revised ZIP. Under **Compare with saved project**, pick the first delivery. Office checks the original names in the ZIP before numbering any new copies.
+
+1. Look for **Different** beside a file with the same name. Choose **Compare text** to see the saved version and the incoming text side by side. In the revised workshop budget, C4 changed from 135 to 140, C10 rose to 275 and D10 fell to 75. The two total formulas stayed the same.
+2. Return with **Back to files** or **Escape**. **Deselect identical** clears exact matches, including a renamed file with one clear match. Files with unsaved edits here or several possible matches keep their current selection. **Select identical** reverses the group choice.
+3. Review the checkboxes. Choose **Import project** to create a separate project containing only the checked files. Cancel to leave the library unchanged.
+
+![Comparing the two saved amounts on slide 3 before importing the revised copy](../releases/latest/assets/office-compare-slide.webp)
+
+The comparison uses the selected project's saved files on this device, up to 100 files and 128 MiB in total. It needs HTTPS or localhost. A changed file with a new name can appear as new. File comparison uses the whole file, so metadata or compression changes can cause a difference even when the visible text matches.
+
+**Compare text** shows up to 24 differences by location. It checks body paragraphs and table rows in Word, visible cells and their formulas in Excel, visible slide text and speaker notes in PowerPoint, and visible shape labels in Visio. Each file must be 32 MiB or smaller. It checks up to 20,000 locations or 500,000 characters per file within the [search limits](#what-search-reads). Long passages are shortened around the first change. Moving or inserting content can shift later locations. Check pictures, charts and layout in the editors.
+
 ## Pick a starting point
 
 | App        | Templates                              | Try editing                                                            |

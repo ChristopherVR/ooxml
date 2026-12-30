@@ -40,7 +40,9 @@ bun run preview:suite  # serves it, by default on port 8123
 
 ## Status and limits
 
-Profiles separate local libraries in this browser. They provide no sign-in or access control. Download a copy before clearing site data. Downloads include open edits. Imports that need conversion show a prompt before the converted copy is stored. Keep the original for features the copy might lose. Hosts can configure cloud storage and live updates. See [integration and limitations](../../docs/suite/integration.md) and the [parity checklist](../../docs/project/parity-checklist.md).
+Profiles separate local libraries in this browser. They provide no sign-in or access control. Download a copy before clearing site data. Downloads include open edits. A [project ZIP comparison](../../docs/suite/workspace.md#compare-two-deliveries) reads saved files on this device. You can check text changes and choose which copies to import. The comparison and its file digests stay in memory.
+
+Imports that need conversion show a prompt before the converted copy is stored. Keep the original for features the copy might lose. Hosts can configure cloud storage and live updates. See [integration and limitations](../../docs/suite/integration.md) and the [parity checklist](../../docs/project/parity-checklist.md).
 
 When Version history is enabled, a save that cannot keep the previous version leaves the edits open and reports the failure in **Office errors**. Retry the save without closing the editor.
 

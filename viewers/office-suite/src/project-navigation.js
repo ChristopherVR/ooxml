@@ -11,8 +11,8 @@ export function projectRoute() {
 	return !product && /^#\/project\/([\w-]{1,100})$/u.exec(location.hash)?.[1];
 }
 
-export function mountProjects({ store, current, visit, sync, refresh }) {
-	const transfer = { store, library, visit, refresh };
+export function mountProjects({ store, current, visit, sync, refresh, isEdited }) {
+	const transfer = { store, library, visit, refresh, isEdited };
 	async function sample(panel, trigger) {
 		const [{ reviewProject }, { workshopFiles }] = await Promise.all([
 			import('./import-project.js'),

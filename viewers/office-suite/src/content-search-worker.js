@@ -1,4 +1,4 @@
-import { powerpoint, visibleCells, wordParagraphs } from './content-readers.js';
+import { powerpoint, previewShapes, visibleCells, wordParagraphs } from './content-readers.js';
 import { literalSearch } from './search-text.js';
 
 const lineLimit = 160;
@@ -134,19 +134,6 @@ async function previewRows(bytes, add) {
 	return book.truncated;
 }
 
-async function previewShapes(bytes, add) {
-	const { parseVsdx, resolveVisioPageVisibility } = await import('ooxml-core/visio');
-	const model = await parseVsdx(bytes);
-	for (const [index, page] of model.pages.entries()) {
-		for (const { shape, hidden } of resolveVisioPageVisibility(page)) {
-			if (hidden || shape.text.hidden || (shape.kind === 'group' && shape.groupDisplayMode === 0))
-				continue;
-			const target = { type: 'shape_text', pageId: page.id, shapeId: shape.id };
-			if (add(page.name || 'Page ' + (index + 1), shape.text.plainText, target)) return;
-		}
-	}
-}
-
 /** A small plain-text outline. Stop on the first extra nonempty line. */
 export async function previewDocument(kind, bytes) {
 	const items = [];
@@ -187,7 +174,11 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 		if (event.origin && event.origin !== self.location.origin) return;
 		const preview = event.data?.preview === true;
 		try {
-			if (preview)
+			if (preview && event.data.other) {
+				const { compareText } = await import('./compare-text.js');
+				const { kind, bytes, other } = event.data;
+				self.postMessage({ preview: await compareText(kind, bytes, other) });
+			} else if (preview)
 				self.postMessage({ preview: await previewDocument(event.data.kind, event.data.bytes) });
 			else self.postMessage(await searchSavedText(event.data));
 		} catch {
