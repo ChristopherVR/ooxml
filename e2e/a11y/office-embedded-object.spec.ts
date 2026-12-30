@@ -28,6 +28,7 @@ test('a worksheet in a document is edited over it and stored in it', async ({ pa
 	await page.keyboard.press('Enter');
 	await object.getByRole('button', { name: 'Save and return to Document 1.docx' }).click();
 	await expect(object).toHaveCount(0);
+	await expect(word.locator('.ProseMirror').first()).not.toContainText('Hello');
 
 	// Opened again, the object still has the text.
 	const picture = word.locator('.ProseMirror img[alt="Excel Worksheet"]');

@@ -238,6 +238,12 @@ async function openObject(parent, detail, { changed, moved, command, shell }) {
 		host.inert = false;
 		moved();
 		mounted.focus?.();
+		// WebKit can still treat the worksheet's shadow tree as inert until layout.
+		// Retry synchronously before a keystroke can go to the covered document.
+		if (format === 'xlsx' && !node.contains(document.activeElement)) {
+			host.getBoundingClientRect();
+			mounted.focus?.();
+		}
 		// Word's place is the caret, so typing goes on at once, as in Office.
 		if (!node.contains(document.activeElement)) mounted.keep?.()(true);
 		// An editor without a place of its own for the keyboard: Tab goes on from the bar.
