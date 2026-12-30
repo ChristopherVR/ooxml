@@ -475,6 +475,7 @@ const aiDeps = {
 	open,
 	getTeams: () => teams,
 	openIds: () => [...sessions.sessions.keys()],
+	projects: () => projects.list(),
 	showVersions: (id) => task(() => showVersions({ id, store, sessions, refresh })),
 };
 /** The chat page; `id` reopens a conversation from the history, `room` joins a shared chat. */
@@ -805,6 +806,7 @@ document.addEventListener('click', (event) => {
 $('project-switch').innerHTML = icon('back') + 'All projects';
 $('project-switch').onclick = () => task(() => projects.browse());
 $('project-manage').onclick = () => task(() => projects.browse([], activeProject.id));
+$('project-ask').onclick = () => task(() => askAboutFiles([], activeProject.id));
 $('project-create').onclick = () => templates.browse(currentProject());
 $('create-new').onclick = () =>
 	task(() => (createKind() ? create(createKind()) : templates.browse()));
@@ -873,12 +875,12 @@ $('assistant-toggle').onclick = (event) => {
 	task(() => showAssistant($('assistant').hidden));
 };
 $('ask-ai').onclick = () => task(() => showAssistant(true));
-async function askAboutFiles(ids) {
+async function askAboutFiles(ids, project) {
 	await loadPolicy();
 	if (!assistantEnabled() || !feature('attachFiles')) return;
 	const prompt = $('home-ask-input').value.trim();
 	await showChat();
-	await chatPage.prepare(prompt, ids);
+	await chatPage.prepare(prompt, ids, project);
 	$('home-ask-input').value = '';
 }
 $('home-attach').onclick = () => task(() => askAboutFiles([]));
@@ -1088,7 +1090,8 @@ task(async () => {
 	showAi(lastKnownEnabled());
 	const policy = loadPolicy().then(() => {
 		showAi(assistantEnabled());
-		$('ask-selected').hidden = $('home-attach').hidden = !feature('attachFiles');
+		for (const id of ['ask-selected', 'home-attach', 'project-ask'])
+			$(id).hidden = !feature('attachFiles');
 	});
 	// Start direct document opens in parallel with the hidden Home library refresh so
 	// `#/file/<id>` and `?sample=...` links don't stall on IndexedDB listing.

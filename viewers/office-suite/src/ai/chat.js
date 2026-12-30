@@ -11,7 +11,6 @@ import { reportSuiteError } from '../errors.js';
 import { icon } from '../icons.js';
 import { contextMenu } from '../context-menu.js';
 import { currentProfile } from '../profile-state.js';
-import { gatherContext } from './context.js';
 import { conversations, newId, titleFor } from './conversations.js';
 import {
 	connectionLabel,
@@ -33,14 +32,17 @@ import { loadCards, messageNode, REPLY_FIELDS, selectVersion, snapshot } from '.
 import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
 import { followRoom } from './shared-room.js';
+import { selectionLabel } from './selection-label.js';
 
-export function createChat({ root, prefix, deps, empty, placeholder, onChange }) {
-	const { store, sessions, refresh, open, getTeams, openIds, showVersions } = deps;
+export function createChat({ root, prefix, deps, empty, placeholder, onChange, selection }) {
+	const { store, sessions, refresh, open, getTeams, openIds, projects, showVersions } = deps;
 	let conversation = null,
 		draft = 0,
 		attachmentRender = 0,
 		sending = false,
 		attached = new Set(),
+		// Projects by id. Their files are looked up when a request is sent.
+		groups = new Set(),
 		notes = [],
 		// The Teams channel whose recent messages the user opted into: one channel, and only while
 		// it is still the selected channel when a request is sent.
@@ -52,7 +54,9 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 <div class="sr-only" id="${prefix}-reply-status" role="status"></div>
 <div class="chat-people" id="${prefix}-people" hidden></div>
 <form class="chat-composer" id="${prefix}-form">
-	<div class="chat-attachments" id="${prefix}-scope"></div>
+	<div class="chat-about">
+		<div class="chat-attachments" id="${prefix}-scope"></div>
+	</div>
 	<label class="sr-only" for="${prefix}-input">Message</label>
 	<textarea id="${prefix}-input" rows="1" placeholder="${escape(placeholder)}" required></textarea>
 	<div class="chat-composer-bar">
@@ -85,9 +89,12 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			teamsChannel,
 			channel: currentChannel(),
 			openIds: openIds(),
-			onDone: (next, channel) => {
+			projects: projects(),
+			selectedProjects: groups,
+			onDone: (next, channel, nextGroups) => {
 				if (owner !== draft) return;
 				attached = next;
+				groups = nextGroups;
 				teamsChannel = channel;
 				void renderAttachments();
 			},
@@ -131,11 +138,12 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			const ids = openIds();
 			return [
 				...docs.filter((d) => ids.includes(d.id)).map((d) => ({ ...d, group: 'Open tabs' })),
+				...projects().map(({ id, name }) => ({ id, name, kind: 'project', group: 'Projects' })),
 				...docs.filter((d) => !ids.includes(d.id)).map((d) => ({ ...d, group: 'Library' })),
 			];
 		},
 		onPick: (doc) => {
-			attached.add(doc.id);
+			(doc.kind === 'project' ? groups : attached).add(doc.id);
 			void renderAttachments();
 		},
 	});
@@ -164,6 +172,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 	function clearAttachments() {
 		attachmentRender++;
 		attached = new Set();
+		groups = new Set();
 		notes = [];
 		teamsChannel = null;
 		scope.replaceChildren();
@@ -179,6 +188,20 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			if (request !== attachmentRender) return;
 			for (const id of attached) if (!docs.has(id)) attached.delete(id);
 			const chips = [...attached].map((id) => [id, badge(docs.get(id).kind), docs.get(id).name]);
+			const known = new Map(projects().map((p) => [p.id, p]));
+			for (const id of groups) {
+				const project = known.get(id);
+				if (!project) {
+					groups.delete(id);
+					continue;
+				}
+				const count = project.files.filter((file) => docs.has(file)).length;
+				chips.unshift([
+					`project:${id}`,
+					noteBadge('project'),
+					`${project.name} (${count} file${count === 1 ? '' : 's'})`,
+				]);
+			}
 			notes.forEach((note, i) => chips.push([`note:${i}`, noteBadge(), note.name]));
 			if (teamsChannel) chips.push(['teams', badge('teams'), `#${teamsChannel.name} messages`]);
 			scope.innerHTML = chips
@@ -188,6 +211,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				)
 				.join('');
 			scope.hidden = !chips.length;
+			selection?.draw();
 		} catch {
 			if (request !== attachmentRender) return;
 			clearAttachments();
@@ -203,6 +227,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		const id = event.target.closest('[data-detach]')?.dataset.detach;
 		if (!id) return;
 		if (id === 'teams') teamsChannel = null;
+		else if (id.startsWith('project:')) groups.delete(id.slice(8));
 		else if (id.startsWith('note:')) notes.splice(Number(id.slice(5)), 1);
 		else attached.delete(id);
 		void renderAttachments();
@@ -308,13 +333,22 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		const owner = draft;
 		sending = true;
 		try {
-			await requestReply(prompt, again, owner, new Set(attached), [...notes], teamsChannel);
+			await requestReply(prompt, again, owner, {
+				files: new Set(attached),
+				projects: projects().filter((p) => groups.has(p.id)),
+				notes: [...notes],
+				channel: teamsChannel,
+				selected: selection?.current ?? undefined,
+			});
 		} finally {
 			if (owner === draft) sending = false;
 		}
 	}
 	/** Asks the model; `again` is an earlier reply to regenerate as a new version of itself. */
-	async function requestReply(prompt, again, owner, files, requestNotes, channel) {
+	async function requestReply(prompt, again, owner, chosen) {
+		const { files, notes: requestNotes, channel } = chosen;
+		const may = (name, value, none) => (feature(name) ? value : none);
+		const requestProjects = may('attachFiles', chosen.projects, []);
 		await loadPolicy();
 		if (owner !== draft) return;
 		const connection = currentConnection();
@@ -338,8 +372,13 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		});
 		const shared =
 			convo.shared && feature('sharedChats') ? await joinRoom(convo.shared.room) : null;
-		const listed = (await store.listInfo()).filter((d) => files.has(d.id));
+		const library = (await store.listInfo()).filter((d) => !d.parent || files.has(d.id));
 		if (owner !== draft) return;
+		const listed = library.filter((d) => files.has(d.id));
+		const names = new Map(library.map((d) => [d.id, d.name]));
+		// Asking again is about what the question was about, wherever the user has clicked since.
+		const asker = again && convo.messages.slice(0, convo.messages.indexOf(again)).at(-1);
+		const selected = again ? asker?.selection : chosen.selected;
 		const author = { id: me(), name: currentProfile().name };
 		if (!again)
 			convo.messages.push({
@@ -348,7 +387,12 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				content: prompt,
 				author,
 				local: true,
+				...(selected && {
+					selection: selected,
+					about: { name: selectionLabel(selected), kind: selected.kind },
+				}),
 				files: [
+					...requestProjects.map((p) => ({ name: p.name, kind: 'project' })),
 					...listed.map((d) => ({ name: d.name, kind: d.kind })),
 					...requestNotes.map((n) => ({ name: n.name, kind: 'note' })),
 				],
@@ -394,18 +438,35 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			if (stick) thread.scrollTop = thread.scrollHeight;
 		};
 		try {
-			state.textContent = files.size ? 'Reading attached files...' : 'Thinking...';
-			const { docs, context, source } = await gatherContext({
+			const reads = files.size || requestProjects.length;
+			state.textContent = reads ? 'Reading attached files...' : 'Thinking...';
+			const { gatherContext } = await import('./context.js');
+			const {
+				docs,
+				context,
+				source,
+				unread,
+				partial: cut,
+			} = await gatherContext({
 				sessions,
-				ids: feature('attachFiles') ? files : [],
-				notes: feature('attachFiles') ? requestNotes : [],
+				ids: may('attachFiles', files, []),
+				notes: may('attachFiles', requestNotes, []),
+				projects: requestProjects.map((p) => ({
+					name: p.name,
+					files: p.files.filter((id) => names.has(id)),
+				})),
+				names,
+				prompt,
+				selection: selected,
+				signal: controller.signal,
+				onProgress: (at, of) => (state.textContent = `Reading file ${at} of ${of}...`),
 				teams: channel && feature('teamsContext') ? getTeams()?.client : null,
 				channelId: channel?.id,
 				maxChars: settings.maxContextChars,
 				includeHidden: currentPolicy().context.includeHidden,
 			}).finally(() => {
 				// Reading an attachment can save edits while the side pane is open over Home.
-				if (files.size && document.body.dataset.view === 'home') void task(refresh);
+				if (reads && document.body.dataset.view === 'home') void task(refresh);
 			});
 			controller.signal.throwIfAborted();
 			state.textContent = 'Writing...';
@@ -436,6 +497,13 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			controller.signal.throwIfAborted();
 			const reply = parseReply(raw);
 			Object.assign(message, { content: reply.text, raw, actions: reply.actions, refs: docs });
+			if (cut) message.partial = true;
+			if (unread.length)
+				message.content += `\n\n_Office could not read ${unread.join(', ')}, so this reply leaves ${unread.length === 1 ? 'it' : 'them'} out._`;
+			if (reply.text.includes('](source:') && context) {
+				const { collectSources } = await import('./sources.js');
+				message.sources = collectSources(reply.text, context.files);
+			}
 			try {
 				validateActions(reply.actions, docs, features);
 				await preflightActions(reply.actions);
@@ -561,13 +629,16 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			render();
 			onChange?.(conversation);
 		},
-		async prepare(prompt, ids) {
+		async prepare(prompt, ids, project) {
 			chat.reset();
 			input.value = prompt;
 			input.dispatchEvent(new Event('input'));
 			input.focus();
 			if (!feature('attachFiles')) return;
-			if (ids.length) await chat.attach(ids);
+			if (project) {
+				groups.add(project);
+				await renderAttachments();
+			} else if (ids.length) await chat.attach(ids);
 			else await chooseFiles();
 		},
 		send: (prompt) => task(() => send(prompt)),
@@ -576,7 +647,8 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			for (const id of ids) attached.add(id);
 			return renderAttachments();
 		},
-		hasAttachments: () => attached.size > 0 || notes.length > 0,
+		hasAttachments: () => attached.size > 0 || groups.size > 0 || notes.length > 0,
+		isAttached: (id) => attached.has(id),
 		focus: () => input.focus(),
 		render,
 	};

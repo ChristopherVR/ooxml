@@ -76,5 +76,15 @@ export function mountProjects({ store, current, visit, sync, refresh, isEdited }
 			notify('This project was removed in another window. Your files are still available.');
 		task(refresh);
 	});
-	return { browse, restore, add, sample };
+	/** The projects a question can be about: `{ id, name, files }`, none in a standalone app. */
+	function list() {
+		if (product) return [];
+		try {
+			return library().projects;
+		} catch {
+			// Opening Projects explains a damaged list. A chat works without it.
+			return [];
+		}
+	}
+	return { browse, restore, add, sample, list };
 }

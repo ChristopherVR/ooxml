@@ -51,8 +51,9 @@ export function pickFiles() {
 	});
 }
 
-/** The badge of a text note. */
-export const noteBadge = () => `<span class="app-badge chat-files-badge">${icon('doc')}</span>`;
+/** The badge of a text note or a project; the apps have their own. */
+export const noteBadge = (kind) =>
+	`<span class="app-badge chat-files-badge">${icon(kind === 'project' ? 'folder' : 'doc')}</span>`;
 
 /**
  * Makes `target` accept dropped tabs and files. The drop stops here, so the shell's own drop

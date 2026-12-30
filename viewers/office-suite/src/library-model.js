@@ -52,20 +52,18 @@ export function unusedName(files, base, extension, numbered = false) {
 }
 
 /** A result points at saved bytes. Never move the selection in a different or edited version. */
-export function revealMatch(sessions, id, { target, revision }) {
+export function revealMatch(sessions, id, { target, revision, stale }) {
 	const session = sessions.sessions.get(id);
-	if (
-		!session ||
-		session.loading ||
-		session.preview ||
-		session.object ||
-		session.doc.revision !== revision ||
-		sessions.isEdited(id)
-	)
-		return;
+	if (!session || session.loading || session.preview || session.object) return;
+	const changed = session.doc.revision !== revision || sessions.isEdited(id);
+	if (changed) {
+		// A cited place is still worth a look in a later version, as long as the user is told.
+		if (!stale) return;
+		stale();
+	}
 	try {
 		const { editor } = session;
-		if (target.type === 'slide') editor.view.go(target.slideIndex);
+		if (target.type === 'slide' && !target.elementId) editor.view.go(target.slideIndex);
 		else if (
 			(target.type !== 'cells' && target.type !== 'sheet') ||
 			!editor.view?.state().format?.editing

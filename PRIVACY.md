@@ -919,8 +919,12 @@ The suite uses the editors above, so their sections apply. In addition:
   assistant). When the user or the deployment's policy selects a provider, the prompt, the
   conversation and the document context it needs are sent to that provider, under the
   provider's own terms. **Ask about files** prepares a private draft with the selected files.
-  You can change the list before sending. A project name or membership alone never attaches a
-  file. Local chat history keeps references to attached files so you can reopen them. The context
+  You can change the list before sending. Being part of a project never attaches a file by itself.
+  When you attach a project (**Ask about this project**, the Attach menu or `@`), each request reads
+  the files the project has at that moment and sends their text, or the parts that share words with
+  your question when they do not all fit; the comparison runs on the device. What you select in the
+  open file is sent as part of a request only while that file is attached, and the chip above the
+  message shows it and removes it. Local chat history keeps the selected words with the question. Local chat history keeps references to attached files so you can reopen them. The context
   can include Word text, paragraph styles and table positions, workbook cell values, displayed
   numbers and formulas, slide text, table cells and cached chart values, and Visio shape
   information from attached files. The suite's attachment reader skips hidden slides and objects,

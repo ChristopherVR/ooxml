@@ -7,6 +7,7 @@
  */
 import { currentProfile } from '../profile-state.js';
 import { roomToken } from './credentials.js';
+import { withoutSources } from './markdown.js';
 import { currentPolicy } from './policy.js';
 
 const rooms = new Map();
@@ -76,14 +77,14 @@ export function roomFromInvite(text) {
 	return /(aichat-[0-9a-f]{32})\s*$/u.exec(String(text).trim())?.[1] ?? null;
 }
 
-const KINDS = new Set(['docx', 'xlsx', 'pptx', 'vsdx', 'note']);
+const KINDS = new Set(['docx', 'xlsx', 'pptx', 'vsdx', 'note', 'project']);
 const count = (value) => (Number.isSafeInteger(value) && value > 0 && value <= 10000 ? value : 0);
 
 /**
  * The public projection of one message, as the others in a shared chat see it: the text shown,
  * the model's label, the names of the files a request attached and how many edits and new files
- * a reply proposed. A reply's raw text, its actions, the files' ids and revisions and the text
- * its diffs quote stay in the asker's own conversation.
+ * a reply proposed. A reply's raw text, its actions, the files' ids and revisions, what was
+ * selected, the places it cites and the text its diffs quote stay in the asker's own conversation.
  */
 export function toShared(message) {
 	const { changes = [], create = [] } = message.actions ?? {};
@@ -95,7 +96,7 @@ export function toShared(message) {
 	return {
 		id: message.id,
 		role: message.role,
-		content: message.content ?? '',
+		content: withoutSources(message.content ?? ''),
 		streaming: Boolean(message.streaming),
 		data: {
 			...(message.model ? { model: String(message.model) } : {}),

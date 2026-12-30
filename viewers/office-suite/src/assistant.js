@@ -6,6 +6,7 @@ import { $, escape, task } from './ui.js';
 import { icon } from './icons.js';
 import { createChat } from './ai/chat.js';
 import { effectiveSettings } from './ai/preferences.js';
+import { followSelection } from './ai/selection.js';
 
 const suggestions = {
 	docx: [
@@ -35,12 +36,37 @@ export function mountAssistant({ deps, getActive, openChat }) {
 	const { store } = deps;
 	const intro = document.createElement('div');
 	intro.className = 'assistant-intro';
+	let follow;
+	/** What is selected in the open document, for the question about to be asked. */
+	const selected = () => {
+		const id = getActive();
+		const session = id && deps.sessions.shown(id);
+		const part = session && !session.preview && session.editor?.selected?.();
+		return part ? { id, kind: session.doc.kind, ...part } : null;
+	};
 	const chat = createChat({
+		selection: {
+			get current() {
+				return follow?.current;
+			},
+			draw: () => follow?.draw(),
+		},
 		root: $('assistant-chat'),
 		prefix: 'ai',
 		deps,
 		empty: intro,
 		placeholder: 'Ask about your work...',
+	});
+	const about = document.createElement('div');
+	about.id = 'ai-selection';
+	about.className = 'chat-attachments';
+	about.hidden = true;
+	$('ai-scope').before(about);
+	follow = followSelection({
+		host: about,
+		pane: $('assistant'),
+		read: selected,
+		attached: (id) => chat.isAttached(id),
 	});
 	async function renderIntro() {
 		const active = getActive() && (await store.get(getActive()));
@@ -73,6 +99,7 @@ export function mountAssistant({ deps, getActive, openChat }) {
 		const active = getActive();
 		if (active && effectiveSettings().attachOpenDocument && !chat.id) await chat.attach([active]);
 		await renderIntro();
+		follow.sync();
 		chat.render();
 		chat.focus();
 	}
