@@ -205,4 +205,34 @@ describe('right-to-left text of a page SVG', () => {
 		);
 		expect(drawn.join('')).toBe(`(12) ${BET}${ALEF}`);
 	});
+
+	it('joins Arabic letters on a path, each in the form it takes in its word', async () => {
+		const svg = await parse(
+			`<text font-family="Test" direction="rtl"><textPath href="#bend" startOffset="50%">${BEH}${BEH}</textPath></text>`,
+		);
+		const fonts = new PdfFontSet([{ family: 'Test', data }]);
+		await prepareSvgText(svg, fonts);
+		const [text] = childElements(svg);
+		const bend = parsedPath('M 10 100 A 90 90 0 0 1 190 100');
+		const drawn: { text: string; glyphs: number[]; width: number }[] = [];
+		drawSvgTextOnPath(
+			new PdfVectorPage(400, 400),
+			text!,
+			1,
+			fonts,
+			undefined,
+			(id) => (id === 'bend' ? bend : undefined),
+			(run) =>
+				drawn.push({
+					text: run.text,
+					glyphs: run.spacing.glyphs?.map(({ glyph }) => glyph) ?? [],
+					width: run.width,
+				}),
+		);
+		// From the left: the final beh (glyph 1, 0.6 em), then the initial one (glyph 2, 0.7 em), not
+		// two isolated ones (glyph 3).
+		expect(drawn.map(({ glyphs }) => glyphs)).toEqual([[1], [2]]);
+		expect(drawn.map(({ text }) => text).join('')).toBe(`${BEH}${BEH}`);
+		expect(drawn[1]!.width).toBeGreaterThan(drawn[0]!.width);
+	});
 });

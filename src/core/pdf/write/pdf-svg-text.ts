@@ -59,6 +59,9 @@ export interface ShapedSpan {
 
 const shapedSpans = new WeakMap<Element, ShapedSpan>();
 
+/** @internal The glyphs `prepareSvgText` shaped for a span of a line in display order. */
+export const shapedSpanOf = (span: Element): ShapedSpan | undefined => shapedSpans.get(span);
+
 /**
  * Gets `svg` ready for text that is not simply written from left to right: Hebrew, Arabic and the
  * like are put in display order and joined, with the `fonts` and `familyOf` the page is drawn with, and

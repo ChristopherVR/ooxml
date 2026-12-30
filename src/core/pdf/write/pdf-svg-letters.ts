@@ -4,7 +4,7 @@
  * one colour (`paintPdfText`).
  */
 import { paintPdfText, type PdfPaintedText } from './pdf-drawing';
-import { resolvePdfTextFont } from './pdf-drawing-font';
+import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import type { PdfFontSet } from './pdf-embedded-font';
 import { pdfTextWidth } from './pdf-fonts';
 import { parsePath } from './pdf-path';
@@ -12,8 +12,16 @@ import { pathSampler } from './pdf-path-sampler';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds } from './pdf-svg-gradient';
 import { inherited, number, parseColor, PdfFallback, urlId } from './pdf-svg-style';
-import { directedText, type SvgFontFamilyMapper } from './pdf-svg-text';
+import { directedText, shapedSpanOf, type SvgFontFamilyMapper } from './pdf-svg-text';
 import type { PdfVectorPage } from './pdf-vector';
+
+/** A letter placed on a path: a character, or a glyph that a shaped run gave it. */
+interface PathLetter {
+	font: PdfTextFont;
+	text: string;
+	width: number;
+	glyphs?: readonly { glyph: number; text: string }[];
+}
 
 export interface GradientFrame {
 	/** The box the gradient spans. */
@@ -104,12 +112,27 @@ export function drawSvgTextOnPath(
 	const italic = attribute('font-style') === 'italic';
 	const written = attribute('font-family');
 	const family = familyOf?.(written) ?? written;
-	const letters = [...(line.textContent ?? '')].flatMap((char) => {
+	const letterOf = (char: string) => {
 		const font = resolvePdfTextFont(char, family, bold, italic, fonts);
 		if (!font) throw new PdfFallback('text outside the WinAnsi character set');
 		const em =
 			font.kind === 'embedded' ? font.font.width(char) : pdfTextWidth(font.encoded, font.baseFont);
-		return [{ font, text: font.kind === 'embedded' ? char : font.encoded, width: em * size }];
+		return { font, text: font.kind === 'embedded' ? char : font.encoded, width: em * size };
+	};
+	// A line put in display order has a span for each part; a shaped one (Arabic, joined) is placed
+	// glyph by glyph, each in the form it takes in its word.
+	const pieces = childElements(line).filter((child) => child.localName === 'tspan');
+	const letters = (pieces.length ? pieces : [line]).flatMap((piece): PathLetter[] => {
+		const shaped = shapedSpanOf(piece);
+		if (shaped?.font.kind !== 'embedded')
+			return [...(piece.textContent ?? '')].map((char) => letterOf(char));
+		const face = shaped.font.font;
+		return shaped.spacing.glyphs.map((cluster) => ({
+			font: shaped.font,
+			text: cluster.text,
+			width: face.glyphWidth(cluster.glyph) * size,
+			glyphs: [cluster],
+		}));
 	});
 	const total = letters.reduce((sum, letter) => sum + letter.width, 0);
 	const [left, top, width, height] = pathBounds(segments) ?? [0, 0, 1, 1];
@@ -125,15 +148,16 @@ export function drawSvgTextOnPath(
 		const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
 		page.save();
 		page.concat([cos, sin, -sin, cos, x, y]);
+		const { glyphs, ...drawn } = letter;
 		paint(
 			{
-				...letter,
+				...drawn,
 				size,
 				color,
 				alpha: own,
 				x: -letter.width / 2,
 				baseline: 0,
-				spacing: {},
+				spacing: glyphs ? { glyphs } : {},
 				...{ underline: false, strike: false, decorationThickness: 0 },
 			},
 			// The space the path is in.
