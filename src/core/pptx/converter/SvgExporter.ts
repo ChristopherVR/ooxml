@@ -9,6 +9,8 @@
  */
 
 import { cellColorWithAlpha } from '../core/utils/table-cell-opacity';
+import { tableCellSegmentsText } from '../core/core/runtime/table-cell-segments-xml';
+import { tableCellSegments } from '../editor/render/table-cell-rich-text';
 import type {
 	ChartPptxElement,
 	PptxElement,
@@ -868,7 +870,7 @@ function renderText(
 			fontSize: baseFontSize * fontScale,
 			fontScale,
 			measure,
-			breakWords: !!vertical,
+			breakWords: true,
 			stacked: vertical?.stacked,
 			markDirections: vertical ? undefined : defaults.markDirections,
 		});
@@ -1158,6 +1160,7 @@ function renderText(
 		fontSize,
 		fontFamily,
 		defaults.measureText,
+		{ breakWords: true },
 	);
 	if (lines.every((line) => !line.length)) return '';
 	return orient(
@@ -1931,6 +1934,12 @@ function renderCellText(
 	onHeight?: (height: number, line: number) => void,
 ): string {
 	const own = cell.style;
+	// Loaded runs can override a table region's font, including explicit regular weight
+	// in a bold header. Use the same runs to measure row growth and to draw the cell.
+	const loaded =
+		!cell.textSegments?.length && cell.textRuns?.length ? tableCellSegments(cell) : undefined;
+	const segments =
+		loaded && tableCellSegmentsText(loaded) === cell.text ? loaded : cell.textSegments;
 	const style: TextStyle = {
 		fontSize,
 		fontFamily: own?.fontFamily ?? defaults.defaultFontFamily,
@@ -1947,7 +1956,7 @@ function renderCellText(
 		}),
 		align: own?.align,
 		...(own?.vAlign && { vAlign: own.vAlign }),
-		// A cell with runs has these on its runs.
+		// Authored segments have their own effects. Loaded runs keep these on the cell.
 		...(own && !cell.textSegments?.length && cellTextEffects(own)),
 		bodyInsetLeft: own?.marginLeft ?? 9.6,
 		bodyInsetRight: own?.marginRight ?? 9.6,
@@ -1964,7 +1973,7 @@ function renderCellText(
 			height: box.height,
 			text: cell.text,
 			textStyle: style,
-			textSegments: cell.textSegments?.map((segment) => ({
+			textSegments: segments?.map((segment) => ({
 				...segment,
 				style: { ...style, ...segment.style },
 			})),

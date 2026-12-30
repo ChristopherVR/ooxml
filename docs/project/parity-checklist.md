@@ -1826,9 +1826,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       transformed text slices) and shaping across glyphs in them, WordArt with vertical text, 3-D,
       effect overlays, the inner shadow and reflection of a chart and SmartArt text in reflections
       (both reported), lines inside the edge of a shape (`algn="in"`), the black borders of tables
-      without a style, double lines in table styles, a word wider than its line in horizontal text
-      (PowerPoint breaks it, which can make a table row higher), table rows that look one line too
-      low in a font without measured widths, and JPEG XR pictures; in the PDF also Syriac and N'Ko
+      without a style, double lines in table styles, table rows that look one line too low in a
+      font without measured widths, and JPEG XR pictures. The PDF also has gaps with Syriac and N'Ko
       letters (in order, not joined), shapes whose text has characters no font has, a tiled picture
       in a table cell (left out with a note), the shadow of groups with see-through pictures and
       arrow heads in scaled shadows. EMF and WMF pictures are drawn as pixels, not as vectors.

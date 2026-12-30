@@ -44,6 +44,22 @@ it('splits oversized words only when requested and keeps graphemes intact', () =
 	expect(lines.flat().every((run) => run.color === 'red')).toBe(true);
 });
 
+it('keeps one grapheme spanning several styles together even if it overflows a line', () => {
+	const runs = [
+		{ text: 'aक', color: 'red' },
+		{ text: 'ि👩', color: 'blue' },
+		{ text: '\u200d', color: 'green' },
+		{ text: '🚀b', color: 'red' },
+	];
+	const lines = wrapStyledRuns(runs, 1, measure, { breakWords: true });
+	expect(strings(lines)).toEqual(['a', 'कि', '👩‍🚀', 'b']);
+	expect(lines[1]).toEqual([
+		{ text: 'क', color: 'red' },
+		{ text: 'ि', color: 'blue' },
+	]);
+	expect(lines[2]?.map((run) => run.color)).toEqual(['blue', 'green', 'red']);
+});
+
 it('allows one oversized grapheme and trims separators at automatic line edges', () => {
 	expect(
 		strings(wrapStyledRuns([{ text: '  abc   de  ' }], 2, measure, { breakWords: true })),
@@ -54,6 +70,14 @@ it('allows one oversized grapheme and trims separators at automatic line edges',
 });
 
 const JAPANESE = { noStart: '。', noEnd: '「' };
+
+it('keeps a Japanese voicing mark with its styled base across an East Asian break', () => {
+	const lines = wrapStyledRuns([{ text: 'か' }, { text: '\u3099あ' }], 1, measure, {
+		eastAsianBreaks: () => JAPANESE,
+		breakWords: true,
+	});
+	expect(strings(lines)).toEqual(['か\u3099', 'あ']);
+});
 
 it('asks for the East Asian breaks of a run once, however many words it holds', () => {
 	let asked = 0;

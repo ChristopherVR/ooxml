@@ -43,6 +43,16 @@ function breaksBetween(before: string, after: string, sets: KinsokuSets): boolea
 	);
 }
 
+/** Adjacent runs were segmented separately. A new run may start with a combining mark. */
+function breaksAcrossRuns(previous: string, token: string, sets: KinsokuSets): boolean {
+	const before = lastCharacter(previous);
+	const after = firstOf(token);
+	return (
+		breaksBetween(before, after, sets) &&
+		graphemes.segment(before + after).containing(before.length)?.index === before.length
+	);
+}
+
 /** The pieces of an unspaced token that a line may end between. */
 function splitEastAsian(token: string, sets: KinsokuSets): string[] {
 	if (!Array.from(token).some(isEastAsianChar)) return [token];
@@ -57,6 +67,33 @@ function splitEastAsian(token: string, sets: KinsokuSets): string[] {
 		previous = segment;
 	}
 	return [...parts, token.slice(start)];
+}
+
+/**
+ * A grapheme may cross a change of formatting. Segment the whole word, then retain
+ * the pieces of each grapheme so they travel to the next line together.
+ */
+function* wordGraphemes<T>(pieces: Piece<T>[]): Generator<Piece<T>[]> {
+	const word = pieces.length === 1 ? pieces[0]!.text : pieces.map((piece) => piece.text).join('');
+	let pieceIndex = 0;
+	let pieceStart = 0;
+	for (const { segment, index } of graphemes.segment(word)) {
+		const end = index + segment.length;
+		const next: Piece<T>[] = [];
+		let at = index;
+		while (at < end) {
+			const piece = pieces[pieceIndex]!;
+			const pieceEnd = pieceStart + piece.text.length;
+			const to = Math.min(end, pieceEnd);
+			next.push({ ...piece, text: piece.text.slice(at - pieceStart, to - pieceStart) });
+			at = to;
+			if (at === pieceEnd) {
+				pieceIndex++;
+				pieceStart = pieceEnd;
+			}
+		}
+		yield next;
+	}
 }
 
 /**
@@ -92,7 +129,7 @@ export function wrapStyledRuns<T extends { text: string }>(
 				group.kind !== kind ||
 				kind === 'break' ||
 				afterHyphen ||
-				(sets && kind === 'word' && breaksBetween(lastCharacter(previous), firstOf(token), sets))
+				(sets && kind === 'word' && breaksAcrossRuns(previous, token, sets))
 			) {
 				group = { kind, pieces: [] };
 				groups.push(group);
@@ -136,24 +173,26 @@ export function wrapStyledRuns<T extends { text: string }>(
 			spaces = group.pieces;
 			continue;
 		}
-		const separator = line.empty ? [] : spaces;
-		const wordWidth = options.breakWords ? line.widthOf(group.pieces) : 0;
-		const extended = line.with([...separator, ...group.pieces]);
+		let next = line.empty ? group.pieces : [...spaces, ...group.pieces];
+		let widths = line.with(next);
 		spaces = [];
-		if (!line.empty && extended.total > lineWidth()) flush();
-		else if (!options.breakWords || wordWidth <= lineWidth()) {
-			line.append([...separator, ...group.pieces], extended);
+		if (!line.empty && widths.total > lineWidth()) {
+			flush();
+			next = group.pieces;
+			widths = line.with(next);
+		}
+		if (!options.breakWords || widths.total <= lineWidth()) {
+			line.append(next, widths);
 			continue;
-		} else line.append(separator, line.with(separator));
-		if (options.breakWords && wordWidth > lineWidth()) {
-			for (const piece of group.pieces) {
-				for (const { segment } of graphemes.segment(piece.text)) {
-					const next = [{ ...piece, text: segment }];
-					if (!line.empty && line.with(next).total > lineWidth()) flush();
-					line.append(next, line.with(next));
-				}
+		}
+		for (const cluster of wordGraphemes(group.pieces)) {
+			let extended = line.with(cluster);
+			if (!line.empty && extended.total > lineWidth()) {
+				flush();
+				extended = line.with(cluster);
 			}
-		} else line.append(group.pieces, line.with(group.pieces));
+			line.append(cluster, extended);
+		}
 	}
 	flush();
 	return result;
@@ -187,10 +226,6 @@ class StyledLine<T extends { text: string }> {
 
 	get empty(): boolean {
 		return !this.#pieces.length;
-	}
-
-	widthOf(pieces: readonly Piece<T>[]): number {
-		return pieces.reduce((sum, { text, run }) => sum + this.#measure(text, run), 0);
 	}
 
 	with(pieces: readonly Piece<T>[]): LineWidths {

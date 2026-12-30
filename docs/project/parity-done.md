@@ -4450,6 +4450,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P1** Headless PowerPoint SVG and PDF exports break a word wider than its line in horizontal
+      text boxes and table cells. Rows grow with the text, and an explicit no-wrap box keeps the
+      word on one line. PowerPoint 16.0 build 20625 split `ABCDEFGHIJKLMNO` in 12 pt Arial across
+      four lines (`ABCD`, `EFGHI`, `JKLM`, `NO`) in a 37.5 pt box and cell. Both exports matched
+      those lines and placed the next row's baseline at 254.27 pt against 254.30 pt in PowerPoint's
+      PDF. Its SVG rounded baselines to pixels. Checked merged cells with margins, styled runs,
+      saved autofit and graphemes that cross runs (`svg-long-words.test.ts`,
+      `wrap-styled-runs.test.ts`).
 - [x] **P3** A PowerPoint slide show starts in Svelte where the browser refuses full screen (it runs
       in the window, as in the other bindings), and the question about ink at the end of a show takes
       the focus and keeps Tab inside it in Svelte and Vanilla (`e2e/pptx/show-ink-question.spec.ts`,
