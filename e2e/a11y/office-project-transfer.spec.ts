@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { axeViolations } from './support/axe';
 import { excelWorkbook, wordDocument } from './support/fixtures';
-import { expect, openHome, settle, test } from './support/suite';
+import { expect, openHome, settle, test, whileOffline } from './support/suite';
 
 async function chooseZip(page: Page, buffer: Buffer, name = 'Repair workshop.zip') {
 	const pick = page.waitForEvent('filechooser');
@@ -98,10 +98,14 @@ test('a phone review keeps an unfinished project and imports nothing on Cancel o
 	await expect(page.locator('#files [data-open]')).toHaveCount(0);
 });
 
-test('compare a revised ZIP with a saved project, inspect a cell and import only the differences', async ({
+test('compare a revised ZIP offline after searching the project and import only the differences', async ({
 	page,
+	context,
 }) => {
 	await openHome(page);
+	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+		timeout: 20_000,
+	});
 	const original = await archive();
 	const projects = page.locator('#rail [data-library=project]');
 	await projects.click();
@@ -111,6 +115,13 @@ test('compare a revised ZIP with a saved project, inspect a cell and import only
 	await submit.click();
 	await expect(page.locator('#files strong')).toHaveCount(2);
 	const first = page.url();
+	// Warm the readers through a search, without ever opening Compare text online.
+	await page.locator('#search').fill('Sales');
+	await page.locator('#search-content').check();
+	await expect(page.locator('#content-progress')).toContainText('2 saved files checked', {
+		timeout: 30_000,
+	});
+	await page.locator('#search').fill('');
 
 	const revised = await JSZip.loadAsync(original);
 	const costs = await JSZip.loadAsync(await revised.file('Costs.xlsx')!.async('nodebuffer'));
@@ -130,10 +141,12 @@ test('compare a revised ZIP with a saved project, inspect a cell and import only
 	await expect(dialog).toContainText('Identical to Notes.docx');
 	await expect(dialog).toContainText('2 of 2 selected');
 	const compare = dialog.getByRole('button', { name: 'Compare text in Costs.xlsx' });
-	await compare.press('Enter');
 	const change = dialog.locator('.project-text-changes section').filter({ hasText: 'Sales!B2' });
-	await expect(change).toContainText('100', { timeout: 30000 });
-	await expect(change).toContainText('115');
+	await whileOffline(context, async () => {
+		await compare.press('Enter');
+		await expect(change).toContainText('100', { timeout: 30_000 });
+		await expect(change).toContainText('115');
+	});
 	await expect(change.locator('del')).toHaveText('100');
 	await expect(change.locator('ins')).toHaveText('115');
 	await expect(dialog.getByRole('button', { name: 'Back to files' })).toBeFocused();

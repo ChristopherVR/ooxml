@@ -1,3 +1,5 @@
+// A first comparison must work offline after searching the same file types.
+import { compareText } from './compare-text.js';
 import { powerpoint, previewShapes, visibleCells, wordParagraphs } from './content-readers.js';
 import { literalSearch } from './search-text.js';
 
@@ -175,7 +177,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 		const preview = event.data?.preview === true;
 		try {
 			if (preview && event.data.other) {
-				const { compareText } = await import('./compare-text.js');
 				const { kind, bytes, other } = event.data;
 				self.postMessage({ preview: await compareText(kind, bytes, other) });
 			} else if (preview)
