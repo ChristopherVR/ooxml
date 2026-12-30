@@ -5473,6 +5473,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Ribbon
 
+- [x] **P1** Insert > Object shows the pictures on an embedded presentation's first visible slide,
+      including repeated PNGs, WMF and EMF pictures and an embedded workbook's EMF preview. If all
+      slides are hidden it uses the first. The preview reads each local picture once and leaves
+      external pictures offline. `src/core/office-object/slide-picture.test.ts` covers the seven
+      picture occurrences in four decks, missing or broken images, slide selection and limits.
+      `e2e/pptx/embedded-object.spec.ts` checks the picture saved with the inserted presentation.
 - [x] **P1** Insert > Object in Word, Excel and PowerPoint: Create New (worksheet, presentation,
       document, Visio drawing), Create from File and Display as icon. An object shows its first
       range, page or slide, opens in the editor the host supplies (the Office app has all four, up

@@ -2071,8 +2071,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 ### Ribbon
 
 - [ ] **P1** PowerPoint Insert still lacks stock 3D assets, desktop OLE activation and link-to-file
-      (a page does not know a file's path; it needs a host that supplies one). EMF pictures inside
-      an object's preview are drawn as gray frames.
+      (a page does not know a file's path; it needs a host that supplies one). In previews of a
+      Word document or Excel worksheet, EMF pictures still appear as gray frames. Unsupported or
+      damaged pictures in a presentation preview can still appear as placeholders.
 
 - [ ] **P2** Word, Excel and PowerPoint, Insert > 3D Models: FBX is not read (the picker says so).
       In a 3MF, composite and multiple properties, beam lattices and slices are left out (a file

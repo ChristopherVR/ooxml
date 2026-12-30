@@ -7,6 +7,8 @@ export interface OfficeObjectPicture {
 	svg: string;
 	widthPx: number;
 	heightPx: number;
+	/** Content the slide preview left out or drew approximately. */
+	warnings?: string[];
 }
 
 export { escapeSvg };
@@ -16,7 +18,7 @@ export const px = (value: number): string =>
 	Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '0';
 
 /** Pictures an SVG shown as an image can draw, by what the bytes say they are. */
-function rasterType(bytes: Uint8Array): string | undefined {
+export function rasterType(bytes: Uint8Array): string | undefined {
 	const [a, b, c, d] = bytes;
 	if (a === 0x89 && b === 0x50 && c === 0x4e && d === 0x47) return 'image/png';
 	if (a === 0xff && b === 0xd8) return 'image/jpeg';
@@ -28,7 +30,7 @@ function rasterType(bytes: Uint8Array): string | undefined {
 }
 
 /** The most picture bytes one preview takes in; later pictures are drawn as empty frames. */
-const MAX_PICTURE_BYTES = 16 * 1024 * 1024;
+export const MAX_PICTURE_BYTES = 16 * 1024 * 1024;
 
 /** Reads package pictures as data URLs, up to the bytes one preview may hold. */
 export function pictureUrls(
