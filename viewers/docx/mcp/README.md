@@ -1,6 +1,6 @@
 # docx-viewer-mcp
 
-**An MCP server that lets AI assistants inspect, create, edit and fill Word documents on disk, with every change made by the same core as the Word editors.**
+**Give an AI agent Word tools to inspect documents, draft reports, fill forms and propose tracked edits in a folder you choose.**
 
 [![npm version](https://img.shields.io/npm/v/docx-viewer-mcp.svg)](https://www.npmjs.com/package/docx-viewer-mcp)
 [![license](https://img.shields.io/npm/l/docx-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/LICENSE)
@@ -30,7 +30,7 @@ The CLI is `docx-tools`. Add it to any MCP client that starts stdio servers:
 }
 ```
 
-`--root <dir>` (or `--root=<dir>`, or a bare first argument) is the only flag: the folder the tools may read and write. Without it the server uses the current directory and says so on stderr.
+`--root <dir>` (or `--root=<dir>`, or a bare first argument) sets the folder the tools may use. Without it the server uses the current directory and says so on stderr.
 
 To add the Word tools to a server of your own, use the library entry; importing it starts no transport:
 
@@ -43,6 +43,14 @@ registerTools(existingServer, { rootDir: '/path/to/documents' }); // or on a ser
 
 The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls this same `registerTools`.
 
+## Workflows
+
+Start with `docx_find_text` and `docx_inspect` to identify a paragraph and run. Choose `docx_suggest_run_text` for a tracked suggestion. To draft a new report, pass `blocks` to `docx_create` with titles, headings, paragraphs, bulleted or numbered lists and tables. Each table takes rectangular `rows` of strings with a repeating header. Plain `paragraphs` still work.
+
+Choose `docx_review_file`, `docx_edit_file` or `docx_create_file` in a client that supports MCP prompts. Supply `filePath` and `request`. The guide at `ooxml://workflows/docx` lists the steps. Retrieving a prompt or guide opens no files.
+
+Add `--read-only` to the command or set `readOnly: true` in the server options to expose only read tools and the review workflow. The [combined server and document skill](https://www.npmjs.com/package/ooxml-mcp) cover tasks spanning several formats.
+
 ## Tools
 
 | Group  | Tool                                  | What it does                                                                                                                                                                                                                                                                                                     |
@@ -51,7 +59,7 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 | Read   | `docx_list_form_fields`               | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                                                                                                                                                                                            |
 | Read   | `docx_find_text`                      | Finds text or a bounded regular expression across run boundaries in every story; each match gives its paragraph id, the run and offset where it starts and ends, and the text around it.                                                                                                                         |
 | Read   | `docx_list_fields`                    | Lists the fields of every story with their paragraph id, first run, instruction (nested fields in braces) and the text they show; a field whose result spans blocks (a TOC, a table) also gives the paragraph where it ends.                                                                                     |
-| Create | `docx_create`                         | Creates a document with one paragraph per string.                                                                                                                                                                                                                                                                |
+| Create | `docx_create`                         | Creates a document from structured `blocks` or plain `paragraphs`.                                                                                                                                                                                                                                               |
 | Edit   | `docx_set_run_text`                   | Sets the text of one ordinary run, in the body, a table, a header, footer, note or text box, and keeps its formatting.                                                                                                                                                                                           |
 | Edit   | `docx_suggest_run_text`               | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                                                                                                                                                                                            |
 | Edit   | `docx_fill_form_fields`               | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set.                                                                                                                                                                 |
@@ -76,15 +84,15 @@ Every tool takes a `filePath` under the root; edit tools also take an optional `
 
 ## Safety and limits
 
-- **Confined to the root.** Every path must resolve inside the root, links and real paths included, and must end in `.docx`. UNC and device paths and paths starting with a backslash are refused everywhere; on Windows, so are names Windows would reinterpret (reserved characters, trailing dots or spaces, device names such as `NUL`, and drive-relative forms such as `C:x`).
+- **Confined to the root.** Every path must resolve inside the root, links and real paths included, and use a supported extension. UNC and device paths and paths starting with a backslash are refused everywhere; on Windows, so are names Windows would reinterpret (reserved characters, trailing dots or spaces, device names such as `NUL`, and drive-relative forms such as `C:x`).
 - **Never overwritten by accident.** `docx_create` never replaces an existing file. Edit tools update the source unless `outputPath` names another `.docx`, and an edit that changes nothing writes nothing. `docx_export_pdf` never replaces an existing file either.
 - **Written atomically.** Output goes to a temporary file that replaces the target only once it is complete. Files over 64 MiB are refused.
 - **Checked by the core.** Documents open through the core's guarded zip reader and size limits, edits the core cannot save safely are refused, and unsupported features come back as warnings.
-- **Narrow on purpose.** The tools cover inspection, run text, tracked-change suggestions and form filling; they do not lay out pages or edit tables, styles or drawings. A run that holds a field, a picture, an equation or a revision is refused rather than rewritten. Saving keeps the parts the model does not cover, but it is not a lossless round trip for every feature Word can write; see the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation).
+- **Narrow on purpose.** A draft can include native tables. Edits to existing files cover specific operations such as run formatting, fields and revisions. A run that holds a field, a picture, an equation or a revision is refused rather than rewritten. Saving keeps the parts the model does not cover, but it is not a lossless round trip for every feature Word can write; see the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation).
 
 ## Privacy and network use
 
-The server makes no network request of its own: it reads and writes files under its root only and talks to the MCP client over stdio. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server makes no network request of its own: it reads and writes files under its root only and talks to the MCP client over stdio. The server rejects UNC paths supplied to tools before filesystem access. Use a local root to avoid accessing network storage. Your MCP client controls which results it shares with a model. Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Documentation
 

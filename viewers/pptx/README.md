@@ -21,6 +21,14 @@
 
 </div>
 
+<!-- product-overview -->
+
+[Open the product launch deck](https://christophervr.github.io/ooxml/apps/powerpoint/?sample=product-launch-keynote) and move a title, edit a chart or switch to presentation mode. Slide masters, layouts and themes guide the rendering. Text, tables and charts remain selectable objects you can edit.
+
+**Optional AI.** Configure the assistant to stage changes for approval. For files on disk, the [PowerPoint MCP server](https://www.npmjs.com/package/pptx-viewer-mcp) can build a deck from an outline, check chart values and flag text that may overflow. Inspect the rendered slides to confirm the fit.
+
+<!-- /product-overview -->
+
 ## Packages
 
 **Install one package for your framework.** Each package includes the slide engine and UI. Follow the framework links for peer dependencies, styles and translations. The [plain JavaScript package](packages/vanilla/README.md) has no required peers.

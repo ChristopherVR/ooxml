@@ -1,6 +1,6 @@
 # docx-core
 
-**The Word document model, parser and preserving serializer: read, inspect, edit and write `.docx` files in Node or the browser, with no DOM and no editor.**
+**Read, edit and write Word documents in TypeScript. Work with paragraphs, styles, tables and revisions in Node.js or the browser.**
 
 [![npm version](https://img.shields.io/npm/v/docx-core.svg)](https://www.npmjs.com/package/docx-core)
 [![license](https://img.shields.io/npm/l/docx-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/LICENSE)
@@ -9,6 +9,8 @@
 [Documentation](https://christophervr.github.io/ooxml/docx/) · [API](https://christophervr.github.io/ooxml/docx/api) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 `docx-core` re-exports the `docx` area of [`ooxml-core`](https://www.npmjs.com/package/ooxml-core), and `docx-core/embedded` re-exports `ooxml-core/docx/embedded`. It is the same model every Word editor package uses, with no logic of its own.
+
+**AI and automation.** The [Word MCP server](https://www.npmjs.com/package/docx-viewer-mcp) uses this model to draft reports with real headings, lists and tables. For an existing file it can suggest a tracked change to a run while retaining the surrounding formatting.
 
 ## Install
 

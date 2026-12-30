@@ -2,7 +2,7 @@
 
 # ooxml-core
 
-**Read, edit, validate and write Word, Excel, PowerPoint and Visio files in TypeScript, in the browser or on a server.**
+**Read, edit and write Word, Excel, PowerPoint and Visio files in pure TypeScript. Use the same document models in your app, scripts and AI tools.**
 
 [![npm version](https://img.shields.io/npm/v/ooxml-core.svg)](https://www.npmjs.com/package/ooxml-core)
 [![license](https://img.shields.io/npm/l/ooxml-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/LICENSE)
@@ -16,13 +16,13 @@
 
 </div>
 
-`ooxml-core` is the headless engine behind the [ooxml](https://github.com/ChristopherVR/ooxml#readme) Word, Excel, PowerPoint, Visio and OpenTeams editors. It is for applications and services that open, change or produce Office files without Office: one package with no UI, no framework and no native code, where every format is an area you import on its own. It runs in browsers, Node.js, Bun, workers and serverless functions, and files never leave the process.
+`ooxml-core` powers [OOXML Office](https://github.com/ChristopherVR/ooxml#readme), an open-source Microsoft Office alternative. Import just the areas you need in a browser, worker, Node.js or Bun. Parsing and saving local files require no UI, native code or conversion service.
 
 - **One structure for every format.** WordprocessingML, SpreadsheetML, PresentationML and Visio share one XML model, one packaging layer, and the same units, colour, geometry, DrawingML, chart and SmartArt code.
-- **Round trips that keep what they do not understand.** Untouched parts stay byte for byte, unknown markup is kept, and an edit that would damage content the model does not cover is refused instead of silently dropped.
-- **Safe on files you did not write.** One guarded zip reader, an XML parser that refuses DTDs and entity expansion, and bounded work for formulas, charts and Visio drawings, so a crafted file is refused instead of exhausting memory.
+- **Visual fidelity.** Layout, themes, number formats and chart data are part of the document model. Save paths preserve many untouched parts and can report issues with unsupported content. See [known gaps](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
+- **Resource limits.** A shared ZIP reader and XML parser limit input size and reject DTDs. Formula, chart and diagram processing have work limits.
 - **A real Excel engine.** A dependency-graph formula engine with dynamic arrays, `LET`, `LAMBDA` and more than 500 functions ([function list](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/functions.md)), number formats, and editing commands with undo.
-- **Signatures that are verified, not just detected**, in pure TypeScript in every runtime.
+- **Native AI tools.** Use the document operations below with your own model, or connect an agent through [MCP](https://www.npmjs.com/package/ooxml-mcp).
 
 ## Install
 
@@ -131,6 +131,30 @@ console.log(comparisonText(compareWorkbooks(await loadXlsx(a), await loadXlsx(b)
 ```
 
 See [document comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx/dev/compare.md) and [workbook comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/compare.md).
+
+## Native AI and automation
+
+Use `ooxml-core/ai` for policy, provider checks and document guidance. Use `ooxml-core/automation` to inspect and edit files. A host chooses the model, what to send and when to accept an edit. The tools also work from an ordinary TypeScript program.
+
+```ts
+import { createXlsxFromSheets, readXlsxRange } from 'ooxml-core/automation';
+
+const bytes = await createXlsxFromSheets([
+	{
+		name: 'Orders',
+		rows: [
+			['May', 'June', 'Change'],
+			[26, 43, '=B2-A2'],
+		],
+	},
+]);
+const result = await readXlsxRange(bytes, 0, 'A2:C2');
+console.log(result);
+```
+
+- **Draft files.** Use `createDocxFromOutline` for headings, lists and tables, `createXlsxFromSheets` for typed cells and formulas, and `createPresentationFromOutline` from `ooxml-core/pptx` for editable slides with charts and speaker notes. Use `createVisioFromSteps` for a linear process diagram with connected shapes.
+- **Review changes.** Use `createLiveToolHost` with a `review` callback to inspect proposed changes to open editors. Return `false` to discard an edit. Set `allowEdits` to a function returning `false` to disable writes.
+- **Connect an agent.** The [MCP servers](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) expose file tools, guided workflows and a read-only mode. Use [the document skill](https://github.com/ChristopherVR/ooxml/blob/main/mcp/skills/ooxml-documents/SKILL.md) for cross-file checks.
 
 ## Areas
 

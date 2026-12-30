@@ -1,6 +1,6 @@
 # openteams-server
 
-**The reference server for OpenTeams: authenticated Yjs sync, a WebRTC signaling relay and scoped file storage in one small Node process that you run.**
+**Host OpenTeams on your own infrastructure with a Node.js server for authenticated Yjs sync, WebRTC signaling and scoped file storage.**
 
 [![npm](https://img.shields.io/npm/v/openteams-server.svg)](https://www.npmjs.com/package/openteams-server)
 [![license](https://img.shields.io/npm/l/openteams-server.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/LICENSE)

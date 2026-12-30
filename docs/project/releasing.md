@@ -38,7 +38,15 @@ Each package's baseline is the newest tag `<npm-name>@x.y.z` that is an ancestor
 - mcp: everything under `mcp/` except tests and its `CHANGELOG.md`.
 - a viewer package: its own directory, plus the `triggers` and `globals` of its entry in `scripts/release/viewer-packages.mjs`. `triggers` are other directories inlined into the package (a viewer's private `bundled` folders, and for the pptx bindings the core areas they reach), so a change there releases every package that bundles them. `globals` are the viewer's shared build files (`viewers/<viewer>/scripts/build-packages.mjs`, a tsconfig), which release every package of that viewer except one marked `global: false` (the Teams server ships its own source).
 
-`package.json` changes are ignored when they only touch `version`, `scripts`, `devDependencies`, `workspaces` or the range on the other package. Docs, CI, tests, `README.md`, `CHANGELOG.md` and the build orchestration scripts never release anything, and neither does the release commit itself.
+`package.json` changes are ignored when they only touch `version`, `scripts`, `devDependencies`, `workspaces` or a sibling range handled by the planner. A published package's README and description count as changes. Repository documentation outside the package, CI, tests and the release commit itself do not.
+
+### Keeping package pages current
+
+Edit the section between the `product-overview` comments in a viewer's README and run
+`bun run docs:sync-packages` to update its framework packages. Each binding keeps its own
+installation steps, API examples and privacy notes. Edit its npm description in its own manifest.
+The script tests check each published package's README against the product guide where applicable
+and flag files over 64 KiB so the registry can display the complete page.
 
 ### Bump level
 

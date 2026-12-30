@@ -1,7 +1,7 @@
 {
 	"name": "xlsx-svelte-viewer",
 	"version": "2.7.1",
-	"description": "Svelte 5 component for the Excel spreadsheet editor. Self-contained: includes the editor, the formula engine and the legacy .xls reader.",
+	"description": "Excel editor for Svelte 5. Edit XLSX files in the browser with formula recalculation, charts and reviewable AI suggestions.",
 	"keywords": [
 		"editor",
 		"excel",

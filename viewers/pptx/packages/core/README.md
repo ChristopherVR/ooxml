@@ -1,6 +1,6 @@
 # pptx-viewer-core
 
-**The headless PowerPoint engine: read, build, edit, save and convert `.pptx` (and legacy `.ppt`) files from TypeScript in Node.js, workers or the browser, with no UI and no native dependencies.**
+**Build and edit PowerPoint presentations in TypeScript. Work with native slides, charts, tables and speaker notes in Node.js, workers or the browser.**
 
 [![npm version](https://img.shields.io/npm/v/pptx-viewer-core.svg)](https://www.npmjs.com/package/pptx-viewer-core)
 [![license](https://img.shields.io/npm/l/pptx-viewer-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/LICENSE)
@@ -9,6 +9,8 @@
 [Documentation](https://christophervr.github.io/ooxml/pptx/core/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 It is a thin entry point over `ooxml-core/pptx` and the engine behind the [React](https://www.npmjs.com/package/pptx-react-viewer), [Vue](https://www.npmjs.com/package/pptx-vue-viewer), [Angular](https://www.npmjs.com/package/pptx-angular-viewer), [Svelte](https://www.npmjs.com/package/pptx-svelte-viewer) and [vanilla](https://www.npmjs.com/package/pptx-vanilla-viewer) viewers.
+
+**AI and automation.** The [PowerPoint MCP server](https://www.npmjs.com/package/pptx-viewer-mcp) uses this engine to build native data slides and inspect layout. For direct use, `createPresentationFromOutline` creates slides with editable charts and tables. `reviewSlideLayout` flags possible overflow, and `exportDeckSvg` renders a preview.
 
 ## Install
 

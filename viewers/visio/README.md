@@ -21,6 +21,14 @@
 
 </div>
 
+<!-- product-overview -->
+
+[Open an order flowchart](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart) and follow a connector between steps. Inspect a shape's data, switch pages and edit supported labels in place. Use read-only mode when people just need to explore the drawing.
+
+**Optional AI.** Give your model access to page and shape identifiers so a proposed change names the right step. For files on disk, the [Visio MCP server](https://www.npmjs.com/package/visio-viewer-mcp) can draft a linear process with connected shapes and apply supported text and geometry changes.
+
+<!-- /product-overview -->
+
 ## Packages
 
 **Install one package for your framework.** Each package includes the viewer, its browser workers and the drawing API. Set `readOnly` to let people explore a drawing without changing it.

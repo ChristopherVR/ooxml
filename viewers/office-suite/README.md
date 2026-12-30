@@ -2,7 +2,7 @@
 
 # OOXML Office
 
-**Word, Excel, PowerPoint, Visio and OpenTeams in one local-first workspace, in the browser or on the desktop.**
+**An open-source Microsoft Office alternative for the browser and desktop. Edit local files, review AI drafts and collaborate in OpenTeams.**
 
 [**Open the app**](https://christophervr.github.io/ooxml/) &nbsp;&middot;&nbsp;
 [**Suite overview**](../../.github/README.md#ooxml-office-the-whole-suite-in-one-app) &nbsp;&middot;&nbsp;
@@ -15,6 +15,12 @@
 </div>
 
 `ooxml-office` is the deployable application shared by the integrated suite, the standalone PWAs and the [desktop build](../../desktop/README.md). It mounts the real editors directly, with no demo iframes, and owns only the wiring: document sessions, the shared profile and theme, Teams integration and the assistant. Format logic stays in [`ooxml-core`](../../src/core#readme) and reusable controls in [`ooxml-ui`](../../src/ui#readme). It is a private package, not an npm library.
+
+## Work with the document, with or without AI
+
+Open a Word report, an Excel model, a PowerPoint deck or a Visio drawing in its own tab. Each editor uses the file's layout and formatting and saves editable Office files. Check [format support](../../docs/project/parity-checklist.md) for complex documents.
+
+In Chat, attach just the files you want to discuss. Ask for a briefing based on a sheet, then check the draft's text, formulas, rendered slides or process steps before saving. For existing files, review the proposed replacements, select the edits to keep and undo them if needed. [Set up a model](../../docs/suite/ai-config.md) or try the rule-based offline preview. See [what the provider receives](../../PRIVACY.md).
 
 ## Three ways to open it
 

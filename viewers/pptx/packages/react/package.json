@@ -1,7 +1,7 @@
 {
 	"name": "pptx-react-viewer",
 	"version": "5.28.3",
-	"description": "pptx-viewer for React: a PowerPoint viewer and editor component to render, edit, and export PPTX slides in the browser.",
+	"description": "PowerPoint editor for React. Edit and present PPTX slides in the browser with native charts, speaker notes and an optional AI assistant.",
 	"keywords": [
 		"editor",
 		"export",

@@ -1,7 +1,7 @@
 {
 	"name": "ooxml-core",
 	"version": "3.9.1",
-	"description": "Shared OOXML logic for the Word, PowerPoint and Excel viewers: everything except the UI",
+	"description": "Pure TypeScript engine for Word, Excel, PowerPoint and Visio. Read, edit and write Office files with native document tools for AI agents.",
 	"keywords": [
 		"charts",
 		"docx",

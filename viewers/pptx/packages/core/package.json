@@ -1,7 +1,7 @@
 {
 	"name": "pptx-viewer-core",
 	"version": "5.1.2",
-	"description": "pptx-viewer core engine: parse, edit, serialize, and convert PowerPoint .pptx files. Framework-agnostic TypeScript SDK (thin entry point over ooxml-core/pptx).",
+	"description": "TypeScript PowerPoint SDK for Node.js and the browser. Create, edit, render and save PPTX slides with editable charts, tables and notes.",
 	"keywords": [
 		"angular",
 		"converter",
@@ -110,7 +110,7 @@
 		"pack": "bun run build && bun pm pack"
 	},
 	"dependencies": {
-		"ooxml-core": "^3.3.0"
+		"ooxml-core": "workspace:*"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",

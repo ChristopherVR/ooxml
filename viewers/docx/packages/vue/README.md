@@ -1,6 +1,6 @@
 # docx-vue-viewer
 
-**A Word document editor for Vue 3: open, edit and save `.docx` files (and open legacy `.doc` and PDF files) in the browser, with the Word ribbon, dialogs, Print Layout, tracked changes and comments built in.**
+**Embed the Word editor in Vue 3.** Open and save `.docx` files in the browser. Review tracked changes and comments in Print Layout, or open a legacy `.doc` or PDF.
 
 [![npm version](https://img.shields.io/npm/v/docx-vue-viewer.svg)](https://www.npmjs.com/package/docx-vue-viewer)
 [![license](https://img.shields.io/npm/l/docx-vue-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/LICENSE)
@@ -9,6 +9,14 @@
 [Live demo](https://christophervr.github.io/ooxml/docx/demo-vue/) · [Documentation](https://christophervr.github.io/ooxml/docx/) · [Vue guide](https://christophervr.github.io/ooxml/docx/frameworks/vue) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/packages/vue/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 [![The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/docs/docx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/word/)
+
+<!-- product-overview -->
+
+[Open a technical report](https://christophervr.github.io/ooxml/apps/word/?sample=technical-report) and try changing a heading or a table. The editor lays out pages as you type. You can review insertions and deletions in context, then save a Word document with its styles and revisions.
+
+**Optional AI.** Connect your own model to the editor's document tools and review proposed changes. For files on disk, the [Word MCP server](https://www.npmjs.com/package/docx-viewer-mcp) can draft structured reports and suggest changes to individual text runs.
+
+<!-- /product-overview -->
 
 ## Install
 

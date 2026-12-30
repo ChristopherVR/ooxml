@@ -1,7 +1,7 @@
 {
 	"name": "visio-react-viewer",
 	"version": "2.7.1",
-	"description": "Local-first Visio viewer for react",
+	"description": "Visio viewer and editor for React. Explore VSDX pages, inspect shape data, edit labels and review optional AI changes in the browser.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
 		"url": "https://github.com/ChristopherVR/ooxml/issues"

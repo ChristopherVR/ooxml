@@ -1,7 +1,7 @@
 {
 	"name": "pptx-viewer-mcp",
 	"version": "3.2.1",
-	"description": "pptx-viewer MCP server and tools: manipulate, convert, and collaborate on PowerPoint .pptx files from AI agents.",
+	"description": "PowerPoint MCP server for AI agents. Draft editable PPTX decks, inspect chart data, check slide layouts and export previews.",
 	"keywords": [
 		"ai",
 		"collaboration",

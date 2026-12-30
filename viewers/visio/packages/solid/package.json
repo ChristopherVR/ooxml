@@ -1,7 +1,7 @@
 {
 	"name": "visio-solid-viewer",
 	"version": "2.7.1",
-	"description": "Local-first Visio viewer for solid",
+	"description": "Visio viewer and editor for SolidJS. Explore VSDX pages, inspect shape data, edit labels and review optional AI changes in the browser.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
 		"url": "https://github.com/ChristopherVR/ooxml/issues"

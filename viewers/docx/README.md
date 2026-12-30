@@ -21,6 +21,14 @@
 
 </div>
 
+<!-- product-overview -->
+
+[Open a technical report](https://christophervr.github.io/ooxml/apps/word/?sample=technical-report) and try changing a heading or a table. The editor lays out pages as you type. You can review insertions and deletions in context, then save a Word document with its styles and revisions.
+
+**Optional AI.** Connect your own model to the editor's document tools and review proposed changes. For files on disk, the [Word MCP server](https://www.npmjs.com/package/docx-viewer-mcp) can draft structured reports and suggest changes to individual text runs.
+
+<!-- /product-overview -->
+
 ## Packages
 
 **Install one package for your framework.** Each package includes the Word editor and the document API. Import `WordEditor` and `createDocument` from the same React package, or use `mountEditor` in plain JavaScript.

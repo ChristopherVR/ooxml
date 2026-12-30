@@ -1,6 +1,6 @@
 # visio-react-viewer
 
-**A Visio viewer and editor for React that opens, edits and saves `.vsdx` drawings entirely in the browser.**
+**Embed the Visio viewer and editor in React.** Explore `.vsdx` drawings, edit shape labels and save the drawing in the browser.
 
 [![npm version](https://img.shields.io/npm/v/visio-react-viewer.svg)](https://www.npmjs.com/package/visio-react-viewer)
 [![license](https://img.shields.io/npm/l/visio-react-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/LICENSE)
@@ -9,6 +9,14 @@
 [Live demo](https://christophervr.github.io/ooxml/visio/demo-react/) · [Documentation](https://christophervr.github.io/ooxml/visio/) · [React guide](https://christophervr.github.io/ooxml/visio/frameworks/react) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/packages/react/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 [![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/docs/visio/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
+
+<!-- product-overview -->
+
+[Open an order flowchart](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart) and follow a connector between steps. Inspect a shape's data, switch pages and edit supported labels in place. Use read-only mode when people just need to explore the drawing.
+
+**Optional AI.** Give your model access to page and shape identifiers so a proposed change names the right step. For files on disk, the [Visio MCP server](https://www.npmjs.com/package/visio-viewer-mcp) can draft a linear process with connected shapes and apply supported text and geometry changes.
+
+<!-- /product-overview -->
 
 ## Install
 

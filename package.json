@@ -1,7 +1,7 @@
 {
 	"name": "ooxml",
 	"private": true,
-	"description": "The ooxml-core library, the shared ooxml-ui elements, the MCP servers and the Word, Excel, Visio and OpenTeams viewers, in one workspace",
+	"description": "OOXML Office is an open-source Microsoft Office alternative built in TypeScript. Edit Word, Excel, PowerPoint and Visio files in the browser with optional AI and MCP tools.",
 	"license": "Apache-2.0",
 	"author": "ChristopherVR",
 	"repository": {
@@ -61,6 +61,7 @@
 		"fmt": "oxfmt '!viewers/docx/**' '!viewers/pptx/**' '!viewers/xlsx/**' '!viewers/visio/**' '!viewers/teams/**'",
 		"fmt:check": "oxfmt --check '!viewers/docx/**' '!viewers/pptx/**' '!viewers/xlsx/**' '!viewers/visio/**' '!viewers/teams/**'",
 		"docs:check": "node scripts/checks/check-docs.mjs --out docs-health.md",
+		"docs:sync-packages": "node scripts/checks/package-readmes.mjs --write",
 		"test:scripts": "node --test 'scripts/**/*.test.mjs'",
 		"verify": "node scripts/ci/verify.mjs",
 		"check:changelog": "node scripts/release/check-changelog-sections.mjs",

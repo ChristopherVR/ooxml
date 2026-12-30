@@ -24,6 +24,14 @@
 
 **Beta.** OpenTeams is independent of Microsoft and does not connect to Microsoft Teams. Chat and files have no end-to-end encryption. Your server can read them.
 
+<!-- product-overview -->
+
+[Try a local conversation](https://christophervr.github.io/ooxml/apps/teams/) or connect the [OpenTeams server](https://www.npmjs.com/package/openteams-server) for a shared workspace. People can discuss a file in a channel and open it in [OOXML Office](https://christophervr.github.io/ooxml/).
+
+**Optional AI.** Connect your own model to read channel context and draft a message. A person reviews and approves the draft before it is sent.
+
+<!-- /product-overview -->
+
 ## Packages
 
 **Install one package for your framework.** Each package includes the workspace UI and a client API for building your own interface. Use one OpenTeams package per page. Local mode works across tabs of the same browser without a server.

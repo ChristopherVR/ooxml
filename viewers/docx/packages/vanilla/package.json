@@ -1,7 +1,7 @@
 {
 	"name": "docx-vanilla-viewer",
 	"version": "2.14.1",
-	"description": "The plain <docx-editor> web component and mountEditor() for the DOCX editor, with no framework. Self-contained: includes the editor, layout engine and legacy .doc reader.",
+	"description": "Word editor for plain JavaScript. Edit DOCX files in the browser with paginated layout, tracked changes, comments and optional AI review.",
 	"keywords": [
 		"custom-element",
 		"doc",

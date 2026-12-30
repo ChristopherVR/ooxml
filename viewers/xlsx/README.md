@@ -21,6 +21,14 @@
 
 </div>
 
+<!-- product-overview -->
+
+[Open the five-year model](https://christophervr.github.io/ooxml/apps/excel/?sample=financial-model) and change an input. Follow the result through dependent formulas and charts. The workbook keeps numbers, formulas and display formats separate, so you can tell what a cell stores and what the grid shows.
+
+**Optional AI.** Connect your model to the workbook tools and review edits before applying them. For files on disk, the [Excel MCP server](https://www.npmjs.com/package/xlsx-viewer-mcp) can preview how a proposed change affects dependent cells.
+
+<!-- /product-overview -->
+
 ## Packages
 
 **Install one package for your framework.** Each package includes the spreadsheet editor and workbook API. For React, keep the `@christophervr/` prefix in both the install command and the import. The other five viewer packages use unscoped names.

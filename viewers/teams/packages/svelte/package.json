@@ -1,7 +1,7 @@
 {
 	"name": "openteams-svelte-viewer",
 	"version": "3.1.1",
-	"description": "Svelte 5 component and store for OpenTeams, the open-source bring-your-own-server team workspace (Teams protocol 2). The <teams-app> UI comes with it through ooxml-ui.",
+	"description": "OpenTeams for Svelte 5. Embed channels, chat, shared files and calls with your own server and optional AI message drafts.",
 	"keywords": [
 		"chat",
 		"collaboration",

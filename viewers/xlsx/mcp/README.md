@@ -1,6 +1,6 @@
 # xlsx-viewer-mcp
 
-**An MCP server that lets AI agents inspect, read, create and edit Excel workbooks on disk, confined to one folder, with bounded reads and reviewable edits.**
+**Give an AI agent Excel tools to inspect formulas, build workbooks and review how an edit changes dependent cells before saving.**
 
 [![npm version](https://img.shields.io/npm/v/xlsx-viewer-mcp.svg)](https://www.npmjs.com/package/xlsx-viewer-mcp)
 [![license](https://img.shields.io/npm/l/xlsx-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/mcp/LICENSE)
@@ -31,7 +31,7 @@ Or let your MCP client run it with `npx`, as below. Node.js 22.3 or newer, on Wi
 }
 ```
 
-The command is `xlsx-tools`. Its one option is `--root <dir>` (or `--root=<dir>`, or the folder as a bare first argument): the folder the tools may read and write. Without it the server uses the current working directory and says so on stderr.
+The command is `xlsx-tools`. Set the document folder with `--root <dir>` (or `--root=<dir>`, or the folder as a bare first argument). Without it the server uses the current working directory and says so on stderr.
 
 From code, `createServer({ rootDir })` returns a ready server and `registerTools(server, { rootDir })` adds the Excel tools to a server you already have. Importing the package never starts a transport; add `@modelcontextprotocol/sdk` to your own dependencies when you use it:
 
@@ -47,6 +47,14 @@ const server = new McpServer({ name: 'my-tools', version: '1.0.0' });
 registerTools(server, { rootDir: '/path/to/workbooks' });
 ```
 
+## Workflows
+
+Start with `xlsx_inspect` and `xlsx_read_range` to compare formulas with formatted results. Use `xlsx_propose_edits` to see downstream changes and `xlsx_apply_proposal` after approval. For a new workbook, give `xlsx_create` a `data` array of `{ name, rows }` sheets. Rows start at A1. Keep numbers numeric, use `null` for blanks and start a formula with `=`.
+
+Choose `xlsx_review_file`, `xlsx_edit_file` or `xlsx_create_file` in a client that supports MCP prompts. Supply `filePath` and `request`. The guide at `ooxml://workflows/xlsx` lists the steps. Retrieving a prompt or guide opens no files.
+
+Add `--read-only` to the command or set `readOnly: true` in the server options to expose only read tools and the review workflow. The [combined server and document skill](https://www.npmjs.com/package/ooxml-mcp) cover tasks spanning several formats.
+
 ## Tools
 
 Every tool takes a `filePath` (relative to the root, or absolute inside it); edit tools also take an optional `outputPath`. Reads accept `.xlsx` and `.xlsm`.
@@ -58,7 +66,7 @@ Every tool takes a `filePath` (relative to the root, or absolute inside it); edi
 | `xlsx_read_filled_cells` | read   | The filled cells of one sheet or all, up to `maxCells` (default 2,000, at most 10,000), with omitted counts.                              |
 | `xlsx_find`              | read   | Searches as Excel's Find does (wildcards on by default); at most `maxResults` matches (default 100, up to 1,000) and the total.           |
 | `xlsx_read_table`        | read   | A table by name: sheet, range, header and totals rows, column names and cells (at most 10,000 cells).                                     |
-| `xlsx_create`            | create | Creates an `.xlsx` with the named sheets (up to 100). Never overwrites a file.                                                            |
+| `xlsx_create`            | create | Creates an `.xlsx` with up to 100 named empty sheets or 50 sheets of data. Never overwrites a file.                                       |
 | `xlsx_set_cells`         | edit   | Writes up to 10,000 cell inputs and recalculates.                                                                                         |
 | `xlsx_propose_edits`     | read   | Returns the diff of a list of edits (cells, clear, format, merge, rows and columns, sheets, names) and a sealed proposal, without saving. |
 | `xlsx_apply_proposal`    | edit   | Applies an approved proposal; refused, changing nothing, if the workbook or the proposal changed in between.                              |
@@ -77,7 +85,7 @@ The tool names, inputs and kinds are part of the Stable API under the [stability
 
 ## Privacy and network use
 
-The server makes no network request of its own: it reads and writes files under its root and answers over stdio. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Because formulas that would fetch data, open links or call an AI service are refused, a workbook the tools write does not contact anything when it is later opened in a spreadsheet application. The server does not sign in to Microsoft or sync OneDrive; an application with access can fetch the bytes through `ooxml-core/embedding/onedrive` and hand the tools a local file ([OneDrive integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)). Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server makes no network request of its own: it reads and writes files under its root and answers over stdio. The server rejects UNC paths supplied to tools before filesystem access. Use a local root to avoid accessing network storage. Your MCP client controls which results it shares with a model. Because formulas that would fetch data, open links or call an AI service are refused, a workbook the tools write does not contact anything when it is later opened in a spreadsheet application. The server does not sign in to Microsoft or sync OneDrive; an application with access can fetch the bytes through `ooxml-core/embedding/onedrive` and hand the tools a local file ([OneDrive integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)). Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Documentation
 

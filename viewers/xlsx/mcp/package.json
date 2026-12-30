@@ -1,7 +1,7 @@
 {
 	"name": "xlsx-viewer-mcp",
 	"version": "2.2.2",
-	"description": "Headless XLSX MCP tools backed only by OOXML core, with versioned tool schemas",
+	"description": "Excel MCP server for AI agents. Inspect formulas, create XLSX workbooks, preview recalculation and apply reviewed edits.",
 	"homepage": "https://christophervr.github.io/ooxml/xlsx/",
 	"bugs": {
 		"url": "https://github.com/ChristopherVR/ooxml/issues"

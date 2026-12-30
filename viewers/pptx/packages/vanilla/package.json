@@ -1,7 +1,7 @@
 {
 	"name": "pptx-vanilla-viewer",
 	"version": "4.29.0",
-	"description": "pptx-viewer for vanilla JS: a zero-framework PowerPoint viewer and editor to render, edit, present, and export PPTX slides with plain DOM, no React/Vue/Angular required.",
+	"description": "PowerPoint editor for plain JavaScript. Edit and present PPTX slides in the browser with native charts, speaker notes and an optional AI assistant.",
 	"keywords": [
 		"javascript",
 		"office",

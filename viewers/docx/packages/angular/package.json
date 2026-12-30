@@ -1,7 +1,7 @@
 {
 	"name": "docx-angular-viewer",
 	"version": "2.14.1",
-	"description": "Angular standalone component for the DOCX editor. Self-contained: includes the editor, layout engine and legacy .doc reader.",
+	"description": "Word editor for Angular. Edit DOCX files in the browser with paginated layout, tracked changes, comments and optional AI review.",
 	"keywords": [
 		"angular",
 		"doc",

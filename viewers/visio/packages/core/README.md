@@ -1,6 +1,6 @@
 # visio-core
 
-**The DOM-free Visio document API: read, inspect, create and edit `.vsdx` drawings in Node.js, browsers and workers.**
+**Work with Visio drawings in TypeScript. Inspect pages and connectors, edit shapes and write `.vsdx` files in Node.js, browsers and workers.**
 
 [![npm version](https://img.shields.io/npm/v/visio-core.svg)](https://www.npmjs.com/package/visio-core)
 [![license](https://img.shields.io/npm/l/visio-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/LICENSE)
@@ -9,6 +9,8 @@
 [Live demo](https://christophervr.github.io/ooxml/visio/demo/) · [Documentation](https://christophervr.github.io/ooxml/visio/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 `visio-core` re-exports `ooxml-core/visio`, the Visio area of [`ooxml-core`](https://www.npmjs.com/package/ooxml-core). It adds no parser or editor of its own, so it always matches the `ooxml-core` it installs, and it is the API every Visio viewer package and the MCP server use.
+
+**AI and automation.** The [Visio MCP server](https://www.npmjs.com/package/visio-viewer-mcp) uses the same drawing model for AI-assisted reviews and edits. Identify the page and shape before changing a label, then inspect the connectors in the saved file.
 
 ## Install
 

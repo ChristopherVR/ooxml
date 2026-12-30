@@ -1,6 +1,6 @@
 # visio-viewer-mcp
 
-**An MCP server that lets an AI agent inspect `.vsdx` drawings and apply validated edits, confined to one folder on your machine.**
+**Give an AI agent Visio tools to draft process diagrams, trace connectors and edit labels or geometry in local drawings.**
 
 [![npm version](https://img.shields.io/npm/v/visio-viewer-mcp.svg)](https://www.npmjs.com/package/visio-viewer-mcp)
 [![license](https://img.shields.io/npm/l/visio-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/LICENSE)
@@ -45,11 +45,20 @@ registerTools(mine, { rootDir: '/path/to/drawings' });
 
 Import `@modelcontextprotocol/sdk` only if your project declares it as its own dependency.
 
+## Workflows
+
+Use `visio_inspect` to identify pages, shape IDs and connector endpoints. Group related edits in `visio_edit`. Inspect the affected page again, check diagnostics and confirm that labels and routing still make sense. For a new linear process, use `visio_create` with an ordered list of 2 to 12 short steps. Each step becomes an editable rectangle with a connector to the next. Branches and loops need a different layout.
+
+Choose `visio_review_file`, `visio_edit_file` or `visio_create_file` in a client that supports MCP prompts. Supply `filePath` and `request`. The guide at `ooxml://workflows/visio` lists the steps. Retrieving a prompt or guide opens no files.
+
+Add `--read-only` to the command or set `readOnly: true` in the server options to expose only read tools and the review workflow. The [combined server and document skill](https://www.npmjs.com/package/ooxml-mcp) cover tasks spanning several formats.
+
 ## Tools
 
 | Tool            | What it does                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `visio_inspect` | Reads a `.vsdx` file: pages, shape ids, text, geometry and the core's diagnostics. Never writes.                                                                                                  |
+| `visio_create`  | Writes a new `.vsdx` process with glued connectors and step labels of up to 60 characters each.                                                                                                   |
+| `visio_inspect` | Reads a `.vsdx` or `.vsdm` file: pages, shape ids, text, geometry and the core's diagnostics. Never writes.                                                                                       |
 | `visio_edit`    | Applies 1 to 1,000 edits as one atomic batch: `replace-plain-text`, `move-shape`, `resize-shape`, `delete-shape` and `create-rectangle`. Coordinates are inches from the bottom left of the page. |
 
 Each tool takes a `filePath` under the root. `visio_edit` replaces the source atomically unless `outputPath` names a new file with the same extension; it never overwrites an existing file there. Results and errors come back as JSON text, with diagnostics that describe any fidelity limits. There is no tool that creates a drawing from nothing.
@@ -65,7 +74,7 @@ The tools are `visioTools` in `ooxml-core/automation`, registered with `register
 
 ## Privacy and network use
 
-The server makes no network request of its own: it reads and writes only files under its root, answers over stdio and collects no telemetry. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. What your MCP client does with tool results is up to that client. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server makes no network request of its own: it reads and writes only files under its root, answers over stdio and collects no telemetry. The server rejects UNC paths supplied to tools before filesystem access. Use a local root to avoid accessing network storage. Your MCP client controls which results it shares with a model. What your MCP client does with tool results is up to that client. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Documentation
 

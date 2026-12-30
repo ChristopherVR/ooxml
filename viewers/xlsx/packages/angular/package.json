@@ -1,7 +1,7 @@
 {
 	"name": "xlsx-angular-viewer",
 	"version": "2.7.1",
-	"description": "Angular component for the Excel spreadsheet editor. Self-contained: includes the editor, the formula engine and the legacy .xls reader.",
+	"description": "Excel editor for Angular. Edit XLSX files in the browser with formula recalculation, charts and reviewable AI suggestions.",
 	"keywords": [
 		"angular",
 		"editor",

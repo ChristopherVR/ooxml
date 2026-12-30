@@ -1,6 +1,6 @@
 # openteams-svelte-viewer
 
-**OpenTeams for Svelte 5: a team workspace (channels, chat, presence and meetings) in one component, connected to a server you run.**
+**Embed OpenTeams in Svelte 5.** Give your team channels, chat, shared files and calls on a server you control.
 
 [![npm](https://img.shields.io/npm/v/openteams-svelte-viewer.svg)](https://www.npmjs.com/package/openteams-svelte-viewer)
 [![license](https://img.shields.io/npm/l/openteams-svelte-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/LICENSE)
@@ -13,6 +13,14 @@
 
 OpenTeams is not Microsoft Teams and is not affiliated with Microsoft. There is no end-to-end
 encryption: your server can read chat and files.
+
+<!-- product-overview -->
+
+[Try a local conversation](https://christophervr.github.io/ooxml/apps/teams/) or connect the [OpenTeams server](https://www.npmjs.com/package/openteams-server) for a shared workspace. People can discuss a file in a channel and open it in [OOXML Office](https://christophervr.github.io/ooxml/).
+
+**Optional AI.** Connect your own model to read channel context and draft a message. A person reviews and approves the draft before it is sent.
+
+<!-- /product-overview -->
 
 ## Install
 

@@ -1,6 +1,6 @@
 # @christophervr/pptx-viewer
 
-**An `npx` installer that adds the PowerPoint viewer to your React, Vue, Angular, Svelte or plain JavaScript project (or scaffolds a new one), and, imported as a library, the React viewer from `pptx-react-viewer` under a scoped name.**
+**Add the PowerPoint editor to a web app or start a new project with `npx`. Choose a framework, the headless engine or the MCP server for an AI agent.**
 
 [![npm version](https://img.shields.io/npm/v/%40christophervr%2Fpptx-viewer.svg)](https://www.npmjs.com/package/@christophervr/pptx-viewer)
 [![license](https://img.shields.io/npm/l/%40christophervr%2Fpptx-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/LICENSE)

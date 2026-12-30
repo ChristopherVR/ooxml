@@ -1,7 +1,7 @@
 {
 	"name": "openteams-angular-viewer",
 	"version": "3.1.0",
-	"description": "Angular standalone component and service for OpenTeams, the open-source bring-your-own-server team workspace (Teams protocol 2). The <teams-app> UI comes with it through ooxml-ui.",
+	"description": "OpenTeams for Angular. Embed channels, chat, shared files and calls with your own server and optional AI message drafts.",
 	"keywords": [
 		"angular",
 		"chat",

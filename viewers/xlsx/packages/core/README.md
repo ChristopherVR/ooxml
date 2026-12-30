@@ -1,6 +1,6 @@
 # @christophervr/xlsx-core
 
-**The Excel workbook model without a browser: read, calculate, edit and write `.xlsx`, `.xlsm`, `.xltx`, legacy `.xls` and `.csv` files in Node.js, workers and scripts.**
+**Read, recalculate, edit and save Excel workbooks in TypeScript. Use the same formula engine as the browser editor from Node.js, workers or scripts.**
 
 [![npm version](https://img.shields.io/npm/v/%40christophervr%2Fxlsx-core.svg)](https://www.npmjs.com/package/@christophervr/xlsx-core)
 [![license](https://img.shields.io/npm/l/%40christophervr%2Fxlsx-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/LICENSE)
@@ -9,6 +9,8 @@
 [Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Supported API](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 This is the model behind the Excel editors as a DOM-free API, and a thin entry point: `@christophervr/xlsx-core` re-exports `ooxml-core/xlsx`, and `@christophervr/xlsx-core/load` re-exports `ooxml-core/xlsx/load`. The code lives in [`ooxml-core`](https://www.npmjs.com/package/ooxml-core), which installs with this package.
+
+**AI and automation.** The [Excel MCP server](https://www.npmjs.com/package/xlsx-viewer-mcp) uses this engine to read stored and formatted values, propose edits and show the cells that recalculate. The [automation API](https://www.npmjs.com/package/ooxml-core) exposes the same review flow to your own model.
 
 ## Install
 

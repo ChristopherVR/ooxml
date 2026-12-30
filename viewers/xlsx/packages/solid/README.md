@@ -1,6 +1,6 @@
 # xlsx-solid-viewer
 
-**The Excel spreadsheet editor as a Solid component: open, edit, calculate and save `.xlsx`, `.xlsm`, `.xltx`, legacy `.xls` and `.csv` files in the browser.**
+**Embed the Excel editor in SolidJS.** Open, calculate and save `.xlsx` workbooks in the browser. The editor also reads `.xlsm`, `.xltx`, legacy `.xls` and CSV files.
 
 [![npm version](https://img.shields.io/npm/v/xlsx-solid-viewer.svg)](https://www.npmjs.com/package/xlsx-solid-viewer)
 [![license](https://img.shields.io/npm/l/xlsx-solid-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/LICENSE)
@@ -9,6 +9,14 @@
 [Live demo](https://christophervr.github.io/ooxml/xlsx/demo-solid/) · [Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Solid guide](https://christophervr.github.io/ooxml/xlsx/frameworks/solid) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/packages/solid/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 [![The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/docs/xlsx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/excel/)
+
+<!-- product-overview -->
+
+[Open the five-year model](https://christophervr.github.io/ooxml/apps/excel/?sample=financial-model) and change an input. Follow the result through dependent formulas and charts. The workbook keeps numbers, formulas and display formats separate, so you can tell what a cell stores and what the grid shows.
+
+**Optional AI.** Connect your model to the workbook tools and review edits before applying them. For files on disk, the [Excel MCP server](https://www.npmjs.com/package/xlsx-viewer-mcp) can preview how a proposed change affects dependent cells.
+
+<!-- /product-overview -->
 
 ## Install
 

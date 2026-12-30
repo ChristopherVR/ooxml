@@ -997,7 +997,7 @@
         "pptx": "./dist/cli/index.mjs",
       },
       "dependencies": {
-        "ooxml-core": "^3.3.0",
+        "ooxml-core": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "^26.6.12",

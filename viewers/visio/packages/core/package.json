@@ -1,7 +1,7 @@
 {
 	"name": "visio-core",
 	"version": "2.3.1",
-	"description": "Visio document API powered by ooxml-core",
+	"description": "TypeScript Visio engine for Node.js and the browser. Read and write VSDX drawings, inspect pages and connectors and edit shapes.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
 		"url": "https://github.com/ChristopherVR/ooxml/issues"
