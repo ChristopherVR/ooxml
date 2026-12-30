@@ -1,5 +1,6 @@
 /**
  * Reordering the document tabs: drag a tab along the strip, or press Ctrl+Shift+Left/Right on it.
+ * A double click or F2 renames its file.
  * A dragged tab also carries its document id, so it can be dropped on a chat to attach it.
  */
 import { TAB_TYPE } from './ai/attach.js';
@@ -33,7 +34,7 @@ function watchOverflow(strip, sessions) {
 	new MutationObserver(schedule).observe(strip, { childList: true });
 }
 
-export function mountTabs({ strip, sessions }) {
+export function mountTabs({ strip, sessions, rename }) {
 	watchOverflow(strip, sessions);
 	let dragging = null;
 	const fileTabs = () => [...strip.querySelectorAll('.file-tab')];
@@ -85,7 +86,17 @@ export function mountTabs({ strip, sessions }) {
 		sessions.move(id, index);
 		strip.querySelector(`[data-tab="${CSS.escape(id)}"] [role=tab]`)?.focus();
 	});
+	strip.addEventListener('dblclick', (event) => {
+		const id = event.target.closest('[data-open]')?.dataset.open;
+		if (id) rename(id);
+	});
 	strip.addEventListener('keydown', (event) => {
+		const named = event.key === 'F2' && event.target.dataset.open;
+		if (named) {
+			event.preventDefault();
+			rename(named);
+			return;
+		}
 		if (!event.ctrlKey || !event.shiftKey || !['ArrowLeft', 'ArrowRight'].includes(event.key))
 			return;
 		const id = event.target.closest('.file-tab')?.dataset.tab;

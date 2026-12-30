@@ -47,6 +47,25 @@ test('the launcher loads the dialog on demand, navigates by keyboard and takes f
 	await expect(launcher(page)).toBeFocused();
 });
 
+test('a double click or F2 on a tab renames its file', async ({ page }) => {
+	await openHome(page);
+	await page.locator('[data-create="docx"]').first().click();
+	await page.waitForURL(/#\/file\//u);
+	const tab = page.locator('#tabs [data-open]');
+	const name = page
+		.getByRole('dialog', { name: 'Rename file' })
+		.getByRole('textbox', { name: 'File name' });
+	await tab.dblclick();
+	await name.fill('Minutes.docx');
+	await name.press('Enter');
+	await expect(tab).toContainText('Minutes.docx');
+	await tab.focus();
+	await tab.press('F2');
+	await expect(name).toHaveValue('Minutes.docx');
+	await name.press('Escape');
+	await expect(tab).toBeFocused();
+});
+
 test('commands create and rename a workbook, and follow the visible editor', async ({ page }) => {
 	await openHome(page);
 	await search(page, 'blank Excel');

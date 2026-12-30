@@ -1055,7 +1055,7 @@ window.addEventListener('hashchange', () =>
 		else goHome();
 	}),
 );
-mountTabs({ strip: $('tabs'), sessions });
+mountTabs({ strip: $('tabs'), sessions, rename: (id) => task(() => nameFile(id)) });
 $('tabs').addEventListener('keydown', (event) => {
 	if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 	if (event.ctrlKey || event.metaKey || event.altKey) return;

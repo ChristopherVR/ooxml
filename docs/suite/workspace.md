@@ -35,6 +35,7 @@ these choices for this local profile. Your selection and search clear when you r
 When the open tabs no longer fit, choose **Switch tabs** at the end of the row. Type part
 of a file name and press **Enter** to open the first match. You can also move through the
 results with the arrow keys. **Escape** returns to the switcher. Unsaved edits stay open.
+Double-click a tab, or press **F2** on it, to rename its file.
 On a phone the **Home** tab stays available when you open a document from a project,
 filter or search. If the toolbar has no room for **Undo** and **Redo**, open **More**.
 The footer shows the name and save state of the current local file. Long names shorten to
