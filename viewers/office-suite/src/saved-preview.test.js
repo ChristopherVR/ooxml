@@ -75,6 +75,19 @@ test('embedded, changed and oversized copies never enter the preview worker', as
 	assert.equal(workers.length, 0);
 });
 
+test('search matches can be reused only for the same saved revision', async () => {
+	let current = doc;
+	const result = [];
+	const read = previewReader({ get: () => current }, () => {
+		throw new Error('No new parser should be needed');
+	});
+	const open = () => read.read(file, (view) => result.push(view), data.preview);
+	await open();
+	current = { ...doc, revision: 2 };
+	await open();
+	assert.deepEqual(result, [data.preview, null]);
+});
+
 test('a failed read, a blocked worker and a slow parser leave Open available', async (t) => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	let failed = true;

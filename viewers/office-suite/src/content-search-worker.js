@@ -1,49 +1,58 @@
-/** Search and preview read the same prefix of a large deck. */
-const slideIndices = Array.from({ length: 250 }, (_, index) => index);
-const lineLimit = 160;
+import { powerpoint, visibleCells } from './content-readers.js';
+import { literalSearch } from './search-text.js';
 
-/** Literal matching only. Unicode mode keeps the offsets in the original, case-preserving text. */
+const lineLimit = 160;
+const maxItems = 12;
+
+// The Word reader supplies at most 40 code units on either side. Show a clipped boundary
+// explicitly, and never leave half a surrogate pair on the edge of an excerpt.
+function snippet(before, hit, after) {
+	const left =
+		before.length >= 40 ? '…' + before.slice(-40).replace(/^[\uDC00-\uDFFF]/u, '') : before;
+	const right =
+		after.length >= 40 ? after.slice(0, 40).replace(/[\uD800-\uDBFF]$/u, '') + '…' : after;
+	return left + hit + right;
+}
+
 function excerptFinder(term) {
-	const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu');
+	const literal = literalSearch(term);
 	return (location, text, target) => {
 		if (!text) return;
 		const index = text.search(literal);
 		if (index < 0) return;
-		const from = Math.max(0, index - 40);
-		const to = index + term.length + 40;
-		const excerpt = (from ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '');
+		const end = index + term.length;
+		const excerpt = snippet(text.slice(0, index), text.slice(index, end), text.slice(end));
 		return { location: location.slice(0, 80), excerpt, ...(target && { target }) };
 	};
 }
 
-async function word(bytes, term) {
+async function word(bytes, term, add) {
 	const { findDocxText } = await import('ooxml-core/automation');
-	// The Word reader joins styled runs, skips deletions and reads tables, notes and headers.
-	const { matches, clipped, unsearched } = await findDocxText(bytes, term, { maxResults: 1 });
-	const first = matches[0];
-	const match = first && {
-		location: 'Document text',
-		excerpt: first.context.before + first.text + first.context.after,
-	};
-	// The editor can reveal a body paragraph, including one in a nested table. Other stories
-	// have their own id prefix. Run offsets would miss inline objects counted by reveal().
-	if (first && /^(?:t\d+-r\d+c\d+(?:-nested\d+-r\d+c\d+)*)?p\d+$/u.test(first.paragraphId))
-		match.target = { type: 'paragraph', paragraphId: first.paragraphId };
-	return { match, partial: !!(clipped || unsearched) };
+	// This reader joins styled runs, skips deletions and reads tables, notes and headers.
+	const { matches, clipped, unsearched, truncated } = await findDocxText(bytes, term, {
+		maxResults: 120,
+	});
+	const seen = new Set();
+	for (const found of matches) {
+		if (seen.has(found.paragraphId)) continue;
+		seen.add(found.paragraphId);
+		const match = {
+			location: 'Document text',
+			excerpt: snippet(found.context.before, found.text, found.context.after),
+		};
+		// Only a body or table paragraph can be revealed with the editor's paragraph command.
+		if (/^(?:t\d+-r\d+c\d+(?:-nested\d+-r\d+c\d+)*)?p\d+$/u.test(found.paragraphId))
+			match.target = { type: 'paragraph', paragraphId: found.paragraphId };
+		if (add(match)) break;
+	}
+	return { partial: !!(clipped || unsearched), truncated };
 }
 
-async function visibleCells(bytes) {
-	const { readXlsxFilledCells } = await import('ooxml-core/automation');
-	return readXlsxFilledCells(bytes, { maxCells: 20_000, hidden: 'omit' });
-}
-
-async function excel(bytes, find) {
+async function excel(bytes, find, add) {
 	const book = await visibleCells(bytes);
 	const partial = book.truncated;
-	let sheetName;
 	for (const sheet of book.sheets) {
 		const sheetIndex = sheet.index;
-		sheetName ??= find('Sheet name', sheet.name, { type: 'sheet', sheetIndex });
 		for (const cell of sheet.cells) {
 			const location = sheet.name + '!' + cell.address;
 			const value = cell.value?.error ?? cell.value;
@@ -51,91 +60,70 @@ async function excel(bytes, find) {
 				find(location, String(value ?? '')) || (cell.formula && find(location, '=' + cell.formula));
 			if (match) {
 				match.target = { type: 'cells', sheetIndex, cells: [{ address: cell.address }] };
-				return { match, partial };
+				if (add(match)) return { partial };
 			}
 		}
 	}
-	return { match: sheetName, partial };
-}
-
-async function powerpoint(bytes, visit, titlesOnly = false) {
-	const { PptxHandler, deriveSlideTitle } = await import('ooxml-core/pptx');
-	const { visibleElementText } = await import('ooxml-core/pptx/editor/render/slide-search');
-	const handler = new PptxHandler();
-	try {
-		const positions = [];
-		const deck = await handler.load(new Uint8Array(bytes).buffer, {
-			slideIndices,
-			onSlideLoaded: ({ index }) => {
-				positions.push(index);
-			},
-			eagerDecodeImages: false,
-			limits: { maxShapes: 50_000, maxUncompressedBytes: 128 * 1024 * 1024 },
-		});
-		const slides = deck.slides.slice(0, slideIndices.length);
-		const partial = slides.length < (deck.totalSlideCount ?? deck.slides.length);
-		for (const [index, slide] of slides.entries()) {
-			if (slide.hidden) continue;
-			// The loader reports deck positions including hidden slides. A missing part can
-			// shift the editor's array, so omit that jump. Whole JSON decks have no callback.
-			const slideIndex = positions[index] ?? index;
-			const target = slideIndex === index ? { type: 'slide', slideIndex } : undefined;
-			const location = 'Slide ' + (slideIndex + 1);
-			if (titlesOnly) {
-				// Decks built from text boxes often have no title placeholder.
-				const elements = slide.elements.filter((element) => !element.hidden);
-				let title = deriveSlideTitle({ elements });
-				for (const element of elements) {
-					if (title) break;
-					title = visibleElementText(element)
-						.trim()
-						.split(/[\r\n]/u, 1)[0];
-				}
-				if (visit(location, title, target)) break;
-				continue;
-			}
-			for (const element of slide.elements) {
-				const match = visit(location, visibleElementText(element), target);
-				if (match) return { match, partial };
-			}
-			const notes = visit(location + ' notes', slide.notes, target);
-			if (notes) return { match: notes, partial };
-		}
-		return { partial };
-	} finally {
-		handler.dispose();
+	// Prefer cells over sheet names when the same word occurs in both.
+	for (const { name, index } of book.sheets) {
+		if (add(find('Sheet name', name, { type: 'sheet', sheetIndex: index }))) break;
 	}
+	return { partial };
 }
 
-async function visio(bytes, term, find) {
+async function visio(bytes, term, find, add) {
 	const { parseVsdx, resolveVisioPageVisibility } = await import('ooxml-core/visio');
 	const { indexDocumentText, searchDocumentText } = await import('ooxml-core/visio/ui');
 	const model = await parseVsdx(bytes);
-	const index = indexDocumentText(model);
-	const result = searchDocumentText(index, term).results[0];
-	if (!result) return { partial: index.truncated };
-	const page = model.pages[result.pageIndex];
-	// Visio's normal preview starts at the shape's first character. Centre ours on the hit.
-	const entry = resolveVisioPageVisibility(page).find(
-		({ hidden, shape }) => !hidden && shape.id === result.shapeId,
-	);
-	const match = find(page.name || 'Page ' + (result.pageIndex + 1), entry?.shape.text.plainText, {
-		type: 'shape_text',
-		pageId: result.pageId,
-		shapeId: result.shapeId,
-	});
-	return { match, partial: index.truncated || !match };
+	const index = indexDocumentText(model, (shape) => !shape.hidden && !shape.text.hidden);
+	const { results, resultsTruncated } = searchDocumentText(index, term);
+	let previous, visible;
+	for (const result of results) {
+		const page = model.pages[result.pageIndex];
+		if (previous !== page) {
+			previous = page;
+			visible = new Map();
+			for (const { hidden, shape } of resolveVisioPageVisibility(page)) {
+				if (!hidden && !shape.text.hidden) visible.set(shape.id, shape.text.plainText);
+			}
+		}
+		const match = find(page.name || 'Page ' + (result.pageIndex + 1), visible.get(result.shapeId), {
+			type: 'shape_text',
+			pageId: result.pageId,
+			shapeId: result.shapeId,
+		});
+		if (add(match)) break;
+	}
+	return { partial: index.truncated, truncated: resultsTruncated };
 }
 
-/** A match's optional target is valid only for the saved revision the library supplied. */
+/** The first hit opens directly. Reuse the other locations in Preview without reparsing the file. */
 export async function searchSavedText({ kind, bytes, term }) {
 	if (!term || term.length > 256) throw new Error('Invalid search text.');
-	if (kind === 'docx') return word(bytes, term);
+	const items = [];
+	let overflow = false;
+	function add(item) {
+		if (!item) return false;
+		if (items.length === maxItems) {
+			overflow = true;
+			return true;
+		}
+		items.push(item);
+		return false;
+	}
 	const find = excerptFinder(term);
-	if (kind === 'xlsx') return excel(bytes, find);
-	if (kind === 'pptx') return powerpoint(bytes, find);
-	if (kind === 'vsdx') return visio(bytes, term, find);
-	throw new Error('Unsupported document.');
+	let result;
+	if (kind === 'docx') result = await word(bytes, term, add);
+	else if (kind === 'xlsx') result = await excel(bytes, find, add);
+	else if (kind === 'pptx') result = await powerpoint(bytes, (...args) => add(find(...args)));
+	else if (kind === 'vsdx') result = await visio(bytes, term, find, add);
+	else throw new Error('Unsupported document.');
+	const { partial, truncated } = result;
+	const passages =
+		items.length > 1 || (items.length && truncated)
+			? { items, partial: !!(overflow || truncated || partial) }
+			: null;
+	return { match: items[0], partial, ...(passages && { passages }) };
 }
 
 const removed = (revision) => revision?.kind === 'delete' || revision?.kind === 'moveFrom';
@@ -244,7 +232,7 @@ export async function previewDocument(kind, bytes) {
 	function add(location, text, target) {
 		const line = text.replace(/\s+/gu, ' ').trim();
 		if (!line) return false;
-		if (items.length === 12) {
+		if (items.length === maxItems) {
 			partial = true;
 			return true;
 		}

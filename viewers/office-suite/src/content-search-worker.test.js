@@ -181,6 +181,39 @@ test('Excel keeps the original sheet index while omitting hidden sheets, rows an
 	});
 });
 
+test('search returns distinct paragraphs and clips long excerpts without orphan surrogate halves', async () => {
+	const { createDocument, saveDocx } = await import('ooxml-core/docx');
+	const model = createDocument();
+	model.blocks = ['target target', '🐟' + 'a'.repeat(39) + 'TARGET' + 'b'.repeat(39) + '🐟'].map(
+		(text, i) => ({
+			type: 'paragraph',
+			id: 'p' + i,
+			runs: [{ text }],
+		}),
+	);
+	const { passages } = await reader('docx', await saveDocx(model))('target');
+	assert.equal(passages.items.length, 2);
+	assert.equal(passages.partial, false);
+	assert.equal(passages.items[1].excerpt, '…' + 'a'.repeat(39) + 'TARGET' + 'b'.repeat(39) + '…');
+	assert.deepEqual(passages.items[1].target, { type: 'paragraph', paragraphId: 'p1' });
+});
+
+test('large result sets give at most twelve locations and distinguish an actual omission', async () => {
+	const { createXlsxFromSheets } = await import('ooxml-core/automation');
+	const rows = Array.from({ length: 13 }, (_, i) => [i === 12 ? 'match' : 'match here']);
+	const find = reader('xlsx', await createXlsxFromSheets([{ name: 'Test', rows }]));
+	const first = await find('match');
+	const full = await find('here');
+	for (const result of [first, full]) {
+		assert.equal(result.passages.items.length, 12);
+		assert.deepEqual(result.passages.items[0], result.match);
+		assert.equal(result.passages.items[11].location, 'Test!A12');
+		assert.equal(result.partial, false);
+	}
+	assert.equal(first.passages.partial, true);
+	assert.equal(full.passages.partial, false);
+});
+
 test('a workbook larger than the visible cell budget reports its partial read', async () => {
 	const { createXlsxFromSheets } = await import('ooxml-core/automation');
 	const rows = Array.from({ length: 200 }, () => Array(100).fill(1));
@@ -296,6 +329,7 @@ test('the Visio preview omits hidden text and preserves the visible shape target
 		'<Cell N="PinX"',
 		'<Cell N="HideText" V="1"/><Cell N="PinX"',
 	);
+	assert.equal((await reader('vsdx', hidden)('Hidden caption')).match, undefined);
 	assert.deepEqual(await previewDocument('vsdx', hidden), {
 		items: [
 			{

@@ -52,6 +52,8 @@ Names come from the profile's local file list. Content search is optional. The w
 
 Use up to 256 characters. Each search considers up to 100 eligible files in order of last modification, 32 MiB per file and 128 MiB in total. Excel reads up to 20,000 filled cells and PowerPoint checks the first 250 slide positions. The time limits are 20 seconds per file and 60 seconds per search. Check the counts for skipped or partially read files. Narrowing the collection can bring more relevant files within these limits.
 
+Open the file name for the first match. When a file has several matching passages, **View matches** lets you choose a different one. The preview lists up to twelve locations per file and highlights the matching text. Repeated words in one paragraph, cell, shape or slide text box share a single entry. In Word the list draws from the first 120 occurrences. Switch between **File overview** and **Search matches** without opening an editor.
+
 A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. A search excerpt can include material that is absent from the short preview, including notes and text formatted as hidden in Word.
 
 ## Keep control of copies and attachments

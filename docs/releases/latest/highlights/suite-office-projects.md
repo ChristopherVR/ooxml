@@ -6,7 +6,8 @@ date: 2026-12-30
 
 Select a brief, a budget and a presentation, then choose **Add to project**. Search their
 saved text on this device. Open a result to jump to a matching paragraph, cell, slide or shape,
-or use **Preview saved file** to skim the files with the arrow keys.
+or use **Preview saved file** to skim the files with the arrow keys. When several passages
+match, you can choose which one to open.
 
 ![A search for workshop across two documents and a presentation](../assets/office-search.webp)
 

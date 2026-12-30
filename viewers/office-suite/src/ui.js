@@ -1,4 +1,5 @@
 import { reportSuiteError } from './errors.js';
+import { literalSearch } from './search-text.js';
 
 /** The apps, with the maturity each one declares on its own site. */
 export const apps = [
@@ -13,6 +14,19 @@ export const tag = (label) =>
 	label ? `<i class="app-tag" data-tone="${label.toLowerCase()}">${label}</i>` : '';
 export const $ = (id) => document.getElementById(id);
 export const escape = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export function highlighted(text, term) {
+	if (!term || term.length > 256) return escape(text);
+	const index = text.search(literalSearch(term));
+	if (index < 0) return escape(text);
+	const end = index + term.length;
+	return (
+		escape(text.slice(0, index)) +
+		'<mark>' +
+		escape(text.slice(index, end)) +
+		'</mark>' +
+		escape(text.slice(end))
+	);
+}
 export const badge = (kind) => {
 	const a = apps.find((a) => a.id === kind);
 	return `<span class="app-badge" aria-hidden="true" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;

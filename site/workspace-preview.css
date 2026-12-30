@@ -12,6 +12,9 @@
 	grid-template-rows: auto minmax(110px, 1fr) auto;
 	height: clamp(310px, calc(92dvh - 68px), 602px);
 }
+.saved-preview.preview-matches {
+	max-height: 430px;
+}
 .preview-heading,
 .preview-actions,
 .preview-actions > div {
@@ -53,8 +56,21 @@
 	overflow: auto;
 	scroll-padding: 12px;
 }
+.preview-summary {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
 .preview-status {
-	margin: 0 0 12px;
+	margin: 0;
+}
+.preview-summary button {
+	flex: none;
+	font-size: 12px;
+	min-height: 32px;
+	font-weight: 600;
 }
 .preview-lines {
 	display: grid;

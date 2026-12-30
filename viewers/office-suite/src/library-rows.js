@@ -1,27 +1,18 @@
-import { $, badge, escape, task } from './ui.js';
+import { $, badge, escape, highlighted, task } from './ui.js';
 import { icon } from './icons.js';
 import { cloudProviderLabel } from './cloud-files.js';
 import { fileSize, libraryResults } from './library-model.js';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-function highlighted(text, term) {
-	if (!term) return escape(text);
-	const index = text.toLowerCase().indexOf(term.toLowerCase());
-	if (index === -1) return escape(text);
-	const end = index + term.length;
-	return (
-		escape(text.slice(0, index)) +
-		'<mark>' +
-		escape(text.slice(index, end)) +
-		'</mark>' +
-		escape(text.slice(end))
-	);
-}
-
 function fileRow(file, saved, selected, term, match) {
 	const id = escape(file.id);
 	const name = escape(file.name);
+	const count = match?.passages?.items.length ?? 0;
+	const otherHits =
+		count > 1
+			? `<button class="text-link match-list" data-show-matches="${id}" aria-haspopup="dialog" aria-label="View ${count} matches in ${name}">View ${count} matches${icon('forward')}</button>`
+			: '';
 	const location = file.cloud
 		? cloudProviderLabel(file) + (file.cloud.pending ? ' (save pending)' : '')
 		: 'This device';
@@ -32,7 +23,7 @@ function fileRow(file, saved, selected, term, match) {
 		<td><input data-select="${id}" type="checkbox" aria-label="Select ${name}" ${selected ? 'checked' : ''}/></td>
 		<td><button class="file-name" data-open="${id}" data-kind="${escape(file.kind)}" title="${name}">${badge(file.kind)}
 			<span><strong>${highlighted(file.name, term)}</strong>${sub}</span>
-		</button></td>
+		</button>${otherHits}</td>
 		<td><span class="location-label">${icon(file.cloud ? 'cloud' : 'device')}${escape(location)}</span></td>
 		<td title="${escape(new Date(file.modified).toLocaleString())}">${day.format(file.modified)}</td>
 		<td>${fileSize(file.size)}</td>
@@ -56,12 +47,14 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 
 	async function preview(id) {
 		const files = visible;
+		const { matches, term } = state;
 		const { showPreview } = await import('./saved-preview.js');
-		if (document.body.dataset.view === 'home') showPreview({ files, id, store, open });
+		if (document.body.dataset.view === 'home')
+			showPreview({ files, id, store, open, matches, term });
 	}
 	list.addEventListener('click', (event) => {
-		const button = event.target.closest('[data-preview-file]');
-		if (button) task(() => preview(button.dataset.previewFile));
+		const button = event.target.closest('[data-preview-file], [data-show-matches]');
+		if (button) task(() => preview(button.dataset.previewFile ?? button.dataset.showMatches));
 	});
 
 	function reflectSelection() {
@@ -154,7 +147,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 		for (const id of selected) if (!visibleIds.has(id)) selected.delete(id);
 		const focus = document.activeElement;
 		const anchor = list.contains(focus)
-			? ['select', 'open', 'previewFile', 'favourite', 'download', 'fileMenu'].find(
+			? ['select', 'open', 'previewFile', 'showMatches', 'favourite', 'download', 'fileMenu'].find(
 					(key) => focus.dataset[key],
 				)
 			: null;

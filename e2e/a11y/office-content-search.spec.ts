@@ -1,4 +1,5 @@
-import { expect, openHome, test } from './support/suite';
+import { expect, openHome, settle, test } from './support/suite';
+import { axeViolations } from './support/axe';
 
 // Keep worker requests observable even if an installable version of the suite is available.
 test.use({ serviceWorkers: 'block' });
@@ -117,6 +118,40 @@ test('Home searches saved files only on request and keeps the latest query and k
 
 test.describe('opening a saved search result', () => {
 	test.use({ layout: 'simple' });
+	test('the keyboard can choose a later match without opening editors to preview the others', async ({
+		page,
+	}) => {
+		await openHome(page);
+		await page.locator('#featured-templates [data-template-id=project-update]').click();
+		await page.waitForURL(/#\/file\//u);
+		await page.locator('#tabs [data-home]').click();
+		await page.reload();
+		await page.locator('#search').fill('wOrkShop');
+		await page.locator('#search-content').check();
+		const matches = page.locator('#files [data-show-matches]');
+		await expect(matches).toBeVisible({ timeout: 30_000 });
+		await page.setViewportSize({ width: 360, height: 780 });
+		await matches.press('Enter');
+		const dialog = page.getByRole('dialog', { name: 'Saved file preview' });
+		const list = dialog.locator('.preview-lines');
+		await expect(list.locator('mark')).toHaveText(['workshop', 'Workshop']);
+		await expect(list).toContainText('Repair workshop');
+		await expect(list).toContainText('Workshop supplies');
+		await settle(page);
+		expect(await axeViolations(page)).toEqual([]);
+		expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+		await dialog.getByRole('button', { name: 'File overview' }).press('Enter');
+		await expect(list).toContainText('Ready to open bookings', { timeout: 25000 });
+		await expect(list.locator('mark')).toHaveCount(0);
+		await dialog.getByRole('button', { name: 'Search matches' }).press('Enter');
+		await expect(list.locator('mark')).toHaveText(['workshop', 'Workshop']);
+		await expect(page.locator('#tabs .file-tab')).toHaveCount(0);
+		await list.getByRole('button', { name: /Slide 3.*Workshop supplies/u }).press('Enter');
+		await page.waitForURL(/#\/file\//u);
+		await expect(page.locator('#doc-position')).toHaveText('Slide 3 / 4');
+		await expect(page.locator('#tabs .file-tab')).not.toContainText('•');
+	});
+
 	for (const [id, name, term] of [
 		['project-brief', 'Project brief.docx', 'Confirm venue and tool list'],
 		['budget', 'Monthly budget.xlsx', 'Groceries'],

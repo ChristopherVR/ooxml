@@ -174,10 +174,24 @@
 .file-name .file-details {
 	display: none;
 }
-.file-name mark {
+.file-name mark,
+.preview-lines mark {
 	color: var(--text);
 	background: color-mix(in srgb, #fbc239 45%, var(--surface));
 	border-radius: 2px;
+}
+.match-list {
+	color: var(--accent-ink);
+	font-weight: 600;
+	font-size: 12px;
+	min-height: 28px;
+	padding: 3px 0;
+	margin-inline-start: 36px;
+	gap: 4px;
+}
+.match-list .ui-icon {
+	width: 13px;
+	height: 13px;
 }
 .match-location,
 .match-excerpt {

@@ -106,7 +106,12 @@ export function createContentSearch(store, makeWorker = startWorker) {
 			if (result) {
 				checked++;
 				if (result.partial) partial++;
-				if (result.match) matches.set(queue[index].id, result.match);
+				if (result.match) {
+					const hit = result.passages
+						? { ...result.match, passages: result.passages }
+						: result.match;
+					matches.set(queue[index].id, hit);
+				}
 			}
 			index++;
 			if (index === queue.length) return finish();
