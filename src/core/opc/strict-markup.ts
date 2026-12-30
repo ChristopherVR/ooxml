@@ -107,7 +107,12 @@ export async function mapStrictPackageParts(
 		)
 			continue;
 		const source = await file.async('string');
-		const changed = mapMarkup(source, map);
+		let changed = mapMarkup(source, map);
+		// "off" is a Transitional value (ST_OnOff1); Strict allows only a boolean.
+		if (direction === 'write' && changed.includes(':tblHeader '))
+			changed = mapStartTags(changed, (tag) =>
+				tag.replace(/^(<\w+:tblHeader \w+:val=")off"/, '$1false"'),
+			);
 		if (changed !== source) zip.file(file.name, changed);
 	}
 }

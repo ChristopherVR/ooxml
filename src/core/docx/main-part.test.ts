@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './parse';
+import type { Table } from './index';
 import { mapStrictPackageParts } from '../opc/strict-markup';
 import { expectParagraph } from './test-support/access';
 import { NS } from '../xml/index';
@@ -97,5 +98,22 @@ describe('the DOCX main document relationship', () => {
 				.runs.map((run) => run.text)
 				.join(''),
 		).toBe(`${w} added`);
+	});
+
+	it('writes a header row that does not repeat as a boolean in Strict OOXML', async () => {
+		const zip = new JSZip();
+		const w = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${w}"><w:body><w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>`,
+		);
+		const { model, save } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		(model.blocks[0] as Table).rowProperties = [{ header: false }];
+		const edited = await save();
+		const xml = await (await JSZip.loadAsync(edited)).file('word/document.xml')!.async('string');
+		expect(xml).toContain(`xmlns:w="${w}"`);
+		expect(xml).toContain('<w:tblHeader w:val="false"/>');
+		const reopened = (await loadDocx(edited)).model.blocks[0] as Table;
+		expect(reopened.rowProperties).toEqual([{ header: false }]);
 	});
 });
