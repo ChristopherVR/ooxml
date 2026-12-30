@@ -59,23 +59,25 @@ The largest reduction is at the start screen. It now loads the workspace styles 
 
 | First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
 | ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
-| Start        |        34,781 |        28,476 |     18.1% |                10 |                 8 |
-| Home         |       100,492 |        97,409 |      3.1% |                24 |                23 |
-| Chat         |       130,747 |       128,599 |      1.6% |                31 |                30 |
+| Start        |        34,781 |        28,478 |     18.1% |                10 |                 8 |
+| Home         |       100,492 |        97,403 |      3.1% |                24 |                23 |
+| Chat         |       130,747 |       128,659 |      1.6% |                31 |                30 |
 
-The comparison uses production builds of `40f099a5f3` and `443b22a5b8` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+The comparison uses production builds of `40f099a5f3` and `75a4f9fd97` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
 
-The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,146 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,904 bytes, or 0.46%. Creating a blank file loads slightly more code in each editor.
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,141 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,958 bytes, or 0.47%. Creating a blank file loads slightly more code in each editor.
 
 | JavaScript by destination   | Earlier bytes | Current bytes | Difference |
 | --------------------------- | ------------: | ------------: | ---------: |
-| New Word document           |     1,464,650 |     1,467,479 |     +2,829 |
-| New Excel workbook          |     1,197,662 |     1,206,908 |     +9,246 |
-| New PowerPoint presentation |     2,565,800 |     2,574,938 |     +9,138 |
-| New Visio drawing           |     1,067,804 |     1,069,037 |     +1,233 |
-| Teams                       |       324,166 |       316,131 |     −8,035 |
+| New Word document           |     1,464,650 |     1,467,477 |     +2,827 |
+| New Excel workbook          |     1,197,662 |     1,206,906 |     +9,244 |
+| New PowerPoint presentation |     2,565,800 |     2,574,933 |     +9,133 |
+| New Visio drawing           |     1,067,804 |     1,069,033 |     +1,229 |
+| Teams                       |       324,166 |       316,125 |     −8,041 |
 
-A separate check exported the sample project, imported it into a fresh workspace, reloaded its bookmark, searched all five saved files, opened each one and exported the project again. Each document matched its input byte for byte. This checks the unedited transfer path. The edited-file checks above inspect the specific content that changed.
+A separate check exported the sample project, imported it into a fresh workspace, reloaded its bookmark, searched all five saved files, opened each one and exported the project again. Each document matched its input byte for byte. This checks the unedited transfer path.
+
+In a [second run with an edit](../../e2e/a11y/office-project-transfer.spec.ts), changing C4 from 135 to 140 and downloading the project without saving put £275 in C10 and £75 in D10. The downloaded worksheet retained both SUM formulas. The original workbook tab still showed unsaved changes. The other four files matched their inputs, including the £270 slide. Review the chart and both amounts on the slide before publishing a revised deck.
 
 ## Next decisions, in order
 
