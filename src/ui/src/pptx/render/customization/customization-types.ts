@@ -182,6 +182,8 @@ export type ViewerPanelId =
 	| 'notes'
 	| 'quickAccessToolbar'
 	| 'titleBar'
+	/** The row of buttons above the ribbon tabs. The tabs and their commands stay. */
+	| 'primaryToolbar'
 	| 'selectionPane'
 	| 'findReplace'
 	| 'accessibilityPane'

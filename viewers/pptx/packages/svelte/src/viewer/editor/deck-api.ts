@@ -2,12 +2,15 @@ import {
 	commitElementUpdateBatch,
 	clampZoomScale,
 	createBlankSlide,
+	createDrawingControls,
+	gateHostAiBridge,
 	gateViewerEdits,
 	makeSlideId,
 	prepareElementForInsertion,
 	slideSpaceElement,
 } from 'ooxml-ui/pptx';
 import type { PowerPointViewerAPI, ViewerMode } from 'ooxml-ui/pptx';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { cloneSlide } from 'pptx-viewer-core';
 
@@ -49,6 +52,8 @@ export interface DeckApiDeps {
 	toggleFullscreen(): void;
 	/** Flip the host-facing `editable` flag (`setMode('edit' | 'master')`). */
 	setEditable(editable: boolean): void;
+	/** The bridge the built-in assistant uses; a host gets it with its writes gated. */
+	aiBridge: PptxAiBridge;
 }
 
 /** Renumber a slide array so `slideNumber` matches its 1-based position. */
@@ -69,6 +74,8 @@ export function createDeckApi(deps: DeckApiDeps): DeckApi {
 	const goTo = (index: number): void => viewer.goTo(index);
 	const getElements = (slideIndex = viewer.current): readonly PptxElement[] =>
 		editor.renderedSlides[slideIndex]?.elements ?? [];
+
+	let hostAiBridge: PptxAiBridge | undefined;
 
 	return gateViewerEdits(
 		{
@@ -111,6 +118,15 @@ export function createDeckApi(deps: DeckApiDeps): DeckApi {
 			setActiveSlideIndex: goTo,
 			getSlideCount: () => editor.renderedSlides.length,
 			isDirty: () => editor.dirty,
+
+			...createDrawingControls({
+				canEdit: () => deps.canEdit(),
+				getTool: () => editor.inkOps.tool,
+				setTool: (tool) => editor.inkOps.setTool(tool),
+				setColor: (color) => editor.inkOps.setColor(color),
+				setWidth: (width) => editor.inkOps.setWidth(width),
+			}),
+			getAiBridge: () => (hostAiBridge ??= gateHostAiBridge(deps.aiBridge, () => deps.canEdit())),
 
 			getSlides: () => editor.renderedSlides,
 			getSlide: (index) => editor.renderedSlides[index],

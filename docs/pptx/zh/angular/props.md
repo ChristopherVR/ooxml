@@ -88,6 +88,7 @@ Angular 没有 `forwardRef` 句柄。`PowerPointViewerComponent` 的公开方法
 | `contentChange`               | `Uint8Array`                                                 | 每当 [`getContent()`](/zh/angular/api) 将文稿序列化为字节时触发，携带重新序列化的文档字节。                                                                                                                                                                  |
 | `activeSlideChange`           | `number`                                                     | 当前幻灯片变化时触发。                                                                                                                                                                                                                                       |
 | `modeChange`                  | `string`                                                     | 查看器模式变化时触发，模式为 `'preview'`、`'edit'`、`'present'` 或 `'master'`。                                                                                                                                                                              |
+| `activeToolChange`            | `RibbonDrawTool`                                             | “绘图”选项卡的工具发生变化时触发，无论由用户还是 `setActiveTool` 引起。                                                                                                                                                                                      |
 | `zoomChange`                  | `number`                                                     | 缩放级别变化时触发。                                                                                                                                                                                                                                         |
 | `ribbonDisplayChange`         | `'always' \| 'tabs' \| 'fullScreen'`                         | 用户选择功能区显示选项时触发。宿主修改该值时不会触发。查看器只在本次生命周期内保留该选择；如需下次访问时恢复，请自行保存。                                                                                                                                   |
 | `onElementRenderError` (输入) | `(error: Error, context: ElementRenderErrorContext) => void` | 作为输入（与 `onHyperlinkClick` 相同），省略时保持默认行为。幻灯片元素因其渲染器抛出错误而被省略；`context` 为 `{ elementId, elementType, slideId }`。只省略该元素，所有界面一致。默认为 `console.error(error, context)`，回调抛出错误时同样使用此默认行为。 |
@@ -242,6 +243,7 @@ class PowerPointViewerComponent {
 	readonly presentationChange = output<boolean>();
 	readonly collaborationStatus = output<ConnectionStatus>();
 	readonly modeChange = output<string>();
+	readonly activeToolChange = output<RibbonDrawTool>();
 	readonly zoomChange = output<number>();
 	readonly ribbonDisplayChange = output<'always' | 'tabs' | 'fullScreen'>();
 	readonly selectionChange = output<string[]>();

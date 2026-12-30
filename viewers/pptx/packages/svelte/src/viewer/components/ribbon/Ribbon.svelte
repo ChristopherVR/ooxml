@@ -161,34 +161,36 @@
 	aria-label={t('pptx.toolbar.presentationToolbarAria')}
 >
 	{#if displayLayout.tabs}
-		<RibbonPrimaryRow
-			chromeUi={props.chromeUi}
-			readOnly={props.readOnly}
-			onpresent={props.onfromcurrent}
-			onpresenter={present.presenterView ? props.onpresenter : undefined}
-			onrehearse={present.rehearseTimings ? props.onrehearse : undefined}
-			onsetup={present.setUpSlideShow ? props.onsetupslideshow : undefined}
-			onbroadcast={present.broadcast ? props.onbroadcast : undefined}
-			onsubtitles={present.subtitles ? props.onsubtitles : undefined}
-			subtitlesEnabled={props.subtitlesEnabled}
-			oncustomshows={props.oncustomshows}
-			onsettings={props.onsettings}
-			onai={props.onai}
-			aiActive={props.aiActive}
-			exportUi={props.exportUi}
-			hiddenActions={props.hiddenActions}
-			onsaveppsx={props.ondownloadppsx}
-			onsavepptm={props.ondownloadpptm}
-			onsaveppt={props.ondownloadppt}
-			oninfo={() => setPropertiesOpen(true)}
-			ona11y={() => (activeTab = 'review')}
-			onshortcuts={props.onshortcuts}
-			onversionhistory={props.onversionhistory}
-			onprotect={() => (protectionOpen = true)}
-			onfonts={() => (fontsOpen = true)}
-			onsignatures={() => (signaturesOpen = true)}
-			hasMacros={props.hasMacros}
-		/>
+		{#if custom.isPanelVisible('primaryToolbar')}
+			<RibbonPrimaryRow
+				chromeUi={props.chromeUi}
+				readOnly={props.readOnly}
+				onpresent={props.onfromcurrent}
+				onpresenter={present.presenterView ? props.onpresenter : undefined}
+				onrehearse={present.rehearseTimings ? props.onrehearse : undefined}
+				onsetup={present.setUpSlideShow ? props.onsetupslideshow : undefined}
+				onbroadcast={present.broadcast ? props.onbroadcast : undefined}
+				onsubtitles={present.subtitles ? props.onsubtitles : undefined}
+				subtitlesEnabled={props.subtitlesEnabled}
+				oncustomshows={props.oncustomshows}
+				onsettings={props.onsettings}
+				onai={props.onai}
+				aiActive={props.aiActive}
+				exportUi={props.exportUi}
+				hiddenActions={props.hiddenActions}
+				onsaveppsx={props.ondownloadppsx}
+				onsavepptm={props.ondownloadpptm}
+				onsaveppt={props.ondownloadppt}
+				oninfo={() => setPropertiesOpen(true)}
+				ona11y={() => (activeTab = 'review')}
+				onshortcuts={props.onshortcuts}
+				onversionhistory={props.onversionhistory}
+				onprotect={() => (protectionOpen = true)}
+				onfonts={() => (fontsOpen = true)}
+				onsignatures={() => (signaturesOpen = true)}
+				hasMacros={props.hasMacros}
+			/>
+		{/if}
 		<RibbonTabBar
 			active={shownTab}
 			onselect={selectTab}

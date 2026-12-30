@@ -172,7 +172,9 @@ export function Toolbar(p: ToolbarProps): React.ReactElement {
 				)}
 			>
 				{/* Quick Access Row: undo/redo + spacer + mode/toggles */}
-				{layout.tabs && <ToolbarPrimaryRow {...p} />}
+				{layout.tabs && isPanelVisible(customization, 'primaryToolbar') && (
+					<ToolbarPrimaryRow {...p} />
+				)}
 
 				{/* Ribbon Tab Bar */}
 				{showRibbon && layout.tabs && (

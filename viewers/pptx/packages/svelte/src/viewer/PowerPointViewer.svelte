@@ -473,6 +473,11 @@
 	export const setActiveSlideIndex = vm.deck.setActiveSlideIndex;
 	export const getSlideCount = vm.deck.getSlideCount;
 	export const isDirty = vm.deck.isDirty;
+	export const getActiveTool = vm.deck.getActiveTool;
+	export const setActiveTool = vm.deck.setActiveTool;
+	export const setDrawingColor = vm.deck.setDrawingColor;
+	export const setDrawingWidth = vm.deck.setDrawingWidth;
+	export const getAiBridge = vm.deck.getAiBridge;
 	export const getSlides = vm.deck.getSlides;
 	export const getSlide = vm.deck.getSlide;
 	export const getActiveSlide = vm.deck.getActiveSlide;
@@ -531,6 +536,11 @@
 		setActiveSlideIndex,
 		getSlideCount,
 		isDirty,
+		getActiveTool,
+		setActiveTool,
+		setDrawingColor,
+		setDrawingWidth,
+		getAiBridge,
 		getSlides,
 		getSlide,
 		getActiveSlide,

@@ -2044,6 +2044,7 @@ useViewportNavigation({
 watch(ribbonMode, (mode) => {
 	emit('mode-change', mode);
 });
+watch(activeTool, (tool) => emit('active-tool-change', tool));
 watch(
 	() => ribbonMode.value === 'present',
 	(presenting) => emit('presentation-change', presenting),
@@ -2707,6 +2708,10 @@ const exposedHandle: PowerPointViewerExpose = {
 		setLiveEnabled: (isEnabled) => {
 			if (liveDocument.controller.isLive()) autosaveEnabled.value = isEnabled;
 		},
+		aiBridge,
+		activeTool,
+		drawingColor,
+		drawingWidth,
 		slides,
 		activeSlide,
 		activeSlideIndex,

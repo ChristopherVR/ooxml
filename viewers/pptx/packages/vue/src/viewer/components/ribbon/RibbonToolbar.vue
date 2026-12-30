@@ -17,6 +17,7 @@ import {
 	attachRibbonOverflow,
 	HOME_LAUNCHER_SECTIONS,
 	homeLaunchers,
+	isPanelVisible,
 	resolveActiveRibbonTab,
 	ribbonDisplayLayout,
 	visibleContextualTabs,
@@ -216,7 +217,10 @@ onBeforeUnmount(() => detachOverflow?.());
 		]"
 	>
 		<!-- Quick Access Row -->
-		<ToolbarPrimaryRow v-bind="sharedProps" />
+		<ToolbarPrimaryRow
+			v-if="isPanelVisible(customization, 'primaryToolbar')"
+			v-bind="sharedProps"
+		/>
 
 		<!-- Ribbon Tab Bar -->
 		<RibbonTabBar

@@ -1811,6 +1811,7 @@ Verwenden Sie die Prop, den Input oder die Option `customization` oder `setCusto
 | `notes`              | Der Sprechernotizen-Bereich unter der Zeichenfläche.                                                                 |
 | `quickAccessToolbar` | Die Schnellzugriffsleiste in der Titelleiste (Speichern, Rückgängig, Wiederholen, ...).                              |
 | `titleBar`           | Die Titelleiste über dem Menüband (Dateiname, Schnellzugriff, Konto).                                                |
+| `primaryToolbar`     | Die Zeile über den Menübandregistern (Umschalter für Folien und Inspektor, Präsentieren, Einstellungen, Mehr).       |
 | `selectionPane`      | Der Auswahlbereich und Ansicht > Auswahlbereich.                                                                     |
 | `findReplace`        | Der Bereich Suchen und Ersetzen, Start > Suchen / Ersetzen und ihre Tastenkürzel.                                    |
 | `accessibilityPane`  | Der Bereich der Barrierefreiheitsprüfung, Überprüfen > Barrierefreiheit prüfen und Hilfe > Barrierefreiheitsprüfung. |

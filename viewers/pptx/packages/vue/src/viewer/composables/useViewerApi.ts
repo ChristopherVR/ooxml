@@ -1,12 +1,20 @@
 import {
 	commitElementUpdateBatch,
 	clampZoomScale,
+	createDrawingControls,
+	gateHostAiBridge,
 	gateViewerEdits,
 	isPendingSlide,
 	prepareElementForInsertion,
 	slideSpaceElement,
 } from 'ooxml-ui/pptx';
-import type { SaveRevisionController, ViewerCustomizationApi, ViewerMode } from 'ooxml-ui/pptx';
+import type {
+	RibbonDrawTool,
+	SaveRevisionController,
+	ViewerCustomizationApi,
+	ViewerMode,
+} from 'ooxml-ui/pptx';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 /**
  * useViewerApi: assemble the imperative handle the SFC hands to
  * `defineExpose`.
@@ -28,6 +36,12 @@ export interface UseViewerApiOptions {
 	saveRevision: SaveRevisionController;
 	/** What the AutoSave switch does to the live changes of the open file. */
 	setLiveEnabled: (isEnabled: boolean) => void;
+	/** The bridge the built-in assistant uses; a host gets it with its writes gated. */
+	aiBridge: PptxAiBridge;
+	/** The Draw tab's tool, colour and width. */
+	activeTool: Ref<RibbonDrawTool>;
+	drawingColor: Ref<string>;
+	drawingWidth: Ref<number>;
 	slides: ShallowRef<PptxSlide[]>;
 	activeSlide: ComputedRef<PptxSlide | undefined>;
 	activeSlideIndex: Ref<number>;
@@ -98,6 +112,8 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 	const slideAt = (index?: number): PptxSlide | undefined =>
 		slides.value[index ?? activeSlideIndex.value];
 
+	const hostAiBridge = gateHostAiBridge(options.aiBridge, () => options.canEdit.value);
+
 	return gateViewerEdits(
 		{
 			getContent: options.getContent,
@@ -145,6 +161,20 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 			getSaveSnapshot: () => options.saveRevision.snapshot(),
 			acknowledgeSave: (revision: number) => options.saveRevision.acknowledge(revision),
 			setLiveEnabled: options.setLiveEnabled,
+			...createDrawingControls({
+				canEdit: () => options.canEdit.value,
+				getTool: () => options.activeTool.value,
+				setTool: (tool) => {
+					options.activeTool.value = tool;
+				},
+				setColor: (color) => {
+					options.drawingColor.value = color;
+				},
+				setWidth: (width) => {
+					options.drawingWidth.value = width;
+				},
+			}),
+			getAiBridge: () => hostAiBridge,
 			// -- Slide access --
 			getSlides: () => slides.value,
 			getSlide: (index: number) => slides.value[index],

@@ -8,10 +8,12 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
  */
 
 import type { ProviderFactory, WebrtcOptions, WriteBackRetry } from 'ooxml-core/collab';
+import type { PptxAiBridge } from './ai/bridge';
 import type { ExternalCollaborationSession } from './render/collaboration-external-session';
 import type { CollaborationMediaOptions } from './render/collaboration-sync';
 import type { ElementUpdate, ElementUpdateOptions } from './render/element-update-batch';
 import type { PptxSaveAcknowledgement, PptxSaveSnapshot } from './render/controller/save-revision';
+import type { RibbonDrawTool } from './render/ribbon-draw-state';
 
 /** Canvas dimensions in pixels. */
 export interface CanvasSize {
@@ -115,6 +117,27 @@ export interface PowerPointViewerAPI {
 	 */
 	setLiveEnabled: (isEnabled: boolean) => void;
 
+	// -- Drawing --
+	/** The drawing tool in use; `'select'` when nothing is being drawn. */
+	getActiveTool: () => RibbonDrawTool;
+	/**
+	 * Pick a drawing tool, as the Draw tab does, so a host can draw from its own toolbar. The Draw
+	 * tab follows. A drawing tool is refused while the viewer may not edit; `'select'` never is.
+	 */
+	setActiveTool: (tool: RibbonDrawTool) => void;
+	/** Colour of the next pen, highlighter and freeform strokes (`#rrggbb`); others are ignored. */
+	setDrawingColor: (color: string) => void;
+	/** Width of the next strokes in slide pixels, at least 1. */
+	setDrawingWidth: (width: number) => void;
+
+	// -- AI --
+	/**
+	 * The bridge the built-in assistant reads and edits the open deck through, for a host with an
+	 * assistant of its own. It works without the `ai` option and is safe to keep: it always reads
+	 * the open deck. Each write is one undo step, and is ignored while the viewer may not edit.
+	 */
+	getAiBridge: () => PptxAiBridge;
+
 	// -- Slide access --
 	/**
 	 * Get the full slide array. Returns the actual `PptxSlide[]` from the
@@ -204,6 +227,8 @@ export interface ViewerEventMap {
 	'content-change': Uint8Array;
 	/** Viewer mode changed. */
 	'mode-change': ViewerMode;
+	/** The Draw tab's tool changed, by the user or through `setActiveTool`. */
+	'active-tool-change': RibbonDrawTool;
 	/** Zoom level changed. */
 	'zoom-change': number;
 	/** Element selection changed. */

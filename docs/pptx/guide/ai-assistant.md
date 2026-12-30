@@ -221,6 +221,24 @@ The assistant's tool arguments are checked against each tool's schema before the
 tool runs. A call that does not match is returned to the model as an error and
 changes nothing.
 
+## Using your own assistant {#own-assistant}
+
+A host with its own assistant, on its own page or behind its own chat panel, does not need the `ai`
+option. `getAiBridge()` on the viewer handle returns the object the built-in assistant works through:
+
+```ts
+const bridge = viewer.getAiBridge();
+const { activeSlideIndex } = bridge.getDeckMeta();
+const [title] = bridge.getSlides()[activeSlideIndex].elements;
+// The user can undo this once
+bridge.updateElement(activeSlideIndex, title.id, { x: 80 });
+```
+
+The bridge is safe to keep: it always reads the presentation that is open. Each write is one undo
+step, and does nothing while the viewer may not edit. There is no proposal card, so ask the user
+first when a change needs their review. To move or restyle many elements at once,
+[`updateElements`](/guide/element-update-batches) records one undo step for all of them.
+
 ## Run limits {#run-limits}
 
 One user message starts a run, which lasts until the model stops calling tools. A

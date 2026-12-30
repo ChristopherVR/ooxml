@@ -68,6 +68,8 @@ import {
 	withSaveFailureToast,
 	NEW_WHILE_SHARED_TOAST,
 	createCoachController,
+	createDrawingControls,
+	gateHostAiBridge,
 	createNarrationController,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
@@ -113,6 +115,7 @@ import type {
 	ShowSlideArrival,
 } from 'ooxml-ui/pptx';
 import { mountPowerPointVba, presentationMacrosIdle } from 'ooxml-ui/pptx';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per handler/method); merging them
@@ -421,6 +424,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private aiChat: AiChatMount | null = null;
 	/** Live AI focus controller while `ai` is configured; the canvas menu's AI entries route to it. */
 	private aiFocus: AiFocusController | null = null;
+	private aiBridge: PptxAiBridge | null = null;
+	private hostAiBridge: PptxAiBridge | null = null;
 	private contextMenu: ElementContextMenu | null = null;
 	/** The empty-canvas (no element hit) sibling of {@link contextMenu}. */
 	private canvasContextMenu: CanvasContextMenu | null = null;
@@ -1376,7 +1381,22 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// Published so the canvas context menu can offer "Ask AI" / "Fix with AI"
 		// as two of its own entries instead of opening a second, AI-only menu.
 		this.aiFocus = controller;
-		const bridge = createVanillaAiBridge({
+		this.aiChat = mountAiChat({
+			doc: this.doc,
+			chrome: this.lifecycle.chrome,
+			t: this.t,
+			bridge: this.getOwnAiBridge(),
+			config: assistant.config,
+			loadPanel: assistant.panel,
+			store: this.store,
+			controller,
+			goToSlide: (index) => this.controls.goToSlide(index),
+		});
+	}
+
+	/** The viewer's one AI bridge: the assistant's, and behind a gate the host's. */
+	private getOwnAiBridge(): PptxAiBridge {
+		this.aiBridge ??= createVanillaAiBridge({
 			store: this.store,
 			editor: this.editor,
 			goToSlide: (index) => this.controls.goToSlide(index),
@@ -1387,20 +1407,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			},
 			getHandler: () => this.loading.getHandler(),
 			applyThemeUpdates: (updates) => this.editor.getEditActions().applyThemeUpdates(updates),
-			getFocusedTargets: () => controller.getEffectiveTargets(),
+			getFocusedTargets: () => this.aiFocus?.getEffectiveTargets() ?? [],
 			onCorePropertiesChanged: (properties) => this.options.onPropertiesChange?.(properties),
 		});
-		this.aiChat = mountAiChat({
-			doc: this.doc,
-			chrome: this.lifecycle.chrome,
-			t: this.t,
-			bridge,
-			config: assistant.config,
-			loadPanel: assistant.panel,
-			store: this.store,
-			controller,
-			goToSlide: (index) => this.controls.goToSlide(index),
-		});
+		return this.aiBridge;
 	}
 
 	/** Load a host file, or attach the original backing package to an active package-backed room. */
@@ -1729,6 +1739,20 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		const state = this.store.get();
 		return state.editable && !state.protectedView && !isReadOnlyLocked(state);
 	}
+	private readonly drawingControls = createDrawingControls({
+		canEdit: () => this.canMutate(),
+		getTool: () => this.store.get().drawTool,
+		setTool: (tool) => this.editor.setDrawTool(tool),
+		setColor: (color) => this.editor.setDrawColor(color),
+		setWidth: (width) => this.editor.setDrawWidth(width),
+	});
+	getActiveTool = this.drawingControls.getActiveTool;
+	setActiveTool = this.drawingControls.setActiveTool;
+	setDrawingColor = this.drawingControls.setDrawingColor;
+	setDrawingWidth = this.drawingControls.setDrawingWidth;
+	/** The bridge the built-in assistant uses, for a host's own assistant; needs no `ai` option. */
+	getAiBridge = (): PptxAiBridge =>
+		(this.hostAiBridge ??= gateHostAiBridge(this.getOwnAiBridge(), () => this.canMutate()));
 	updateElement = (id: string, updates: Partial<PptxElement>): void => {
 		if (this.canMutate()) {
 			this.editor.applyElementPatch(id, updates);

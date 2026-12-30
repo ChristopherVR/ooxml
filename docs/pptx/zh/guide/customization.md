@@ -1575,6 +1575,7 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 | `notes`              | The speaker-notes panel under the canvas.                                                       |
 | `quickAccessToolbar` | The quick-access strip in the title bar (save, undo, redo, ...).                                |
 | `titleBar`           | The title bar above the ribbon (file name, quick access, account).                              |
+| `primaryToolbar`     | The row above the ribbon tabs (slides and inspector toggles, Present, settings, more).          |
 | `selectionPane`      | The Selection Pane and View > Selection Pane.                                                   |
 | `findReplace`        | The Find and Replace panel, Home > Find / Replace and their shortcuts.                          |
 | `accessibilityPane`  | The accessibility checker panel, Review > Check Accessibility and Help > Accessibility checker. |

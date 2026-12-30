@@ -165,6 +165,20 @@ Les passerelles des visionneuses permettent à chaque modification appliquée de
 
 Les arguments des outils de l'assistant sont vérifiés par rapport au schéma de chaque outil avant son exécution. Un appel non conforme est renvoyé au modèle sous forme d'erreur et ne modifie rien.
 
+## Utiliser votre propre assistant {#own-assistant}
+
+Un hôte qui a son propre assistant ou son propre panneau de discussion n’a pas besoin de l’option `ai`. `getAiBridge()`, sur la référence de la visionneuse, renvoie l’objet qu’utilise l’assistant intégré :
+
+```ts
+const bridge = viewer.getAiBridge();
+const { activeSlideIndex } = bridge.getDeckMeta();
+const [title] = bridge.getSlides()[activeSlideIndex].elements;
+// S'annule en une seule étape
+bridge.updateElement(activeSlideIndex, title.id, { x: 80 });
+```
+
+Vous pouvez conserver cet objet : il lit toujours la présentation ouverte. Chaque écriture est une étape d’annulation et ne fait rien tant que la visionneuse ne peut pas modifier. Il n’y a pas de carte de proposition ici : demandez d’abord à l’utilisateur quand une modification doit être relue. Pour déplacer ou restyler plusieurs éléments à la fois, [`updateElements`](/fr/guide/element-update-batches) enregistre une seule étape d’annulation pour tous.
+
 ## Limites d’exécution {#run-limits}
 
 Un message lance une exécution, qui dure jusqu'à ce que le modèle cesse d'appeler des outils. Une exécution se termine plus tôt, avec un message dans le panneau, lorsqu'elle atteint une limite :

@@ -147,6 +147,7 @@ export const VIEWER_EVENTS: readonly ViewerSurfaceEntry[] = [
 		names: { svelte: 'onslidechange', vanilla: 'onSlideChange' },
 	},
 	{ id: 'modeChange' },
+	{ id: 'activeToolChange' },
 	{ id: 'zoomChange' },
 	{ id: 'ribbonDisplayChange' },
 	{ id: 'selectionChange' },

@@ -1777,6 +1777,7 @@ Utilisez la prop/entrée/option customization ou `setCustomization` / `updateCus
 | `notes`              | Le panneau des notes du présentateur sous le canevas.                                                                   |
 | `quickAccessToolbar` | La bande d'accès rapide de la barre de titre (enregistrer, annuler, rétablir, ...).                                     |
 | `titleBar`           | La barre de titre au-dessus du ruban (nom du fichier, accès rapide, compte).                                            |
+| `primaryToolbar`     | La ligne au-dessus des onglets du ruban (affichage des diapositives et de l’inspecteur, Présenter, paramètres, plus).   |
 | `selectionPane`      | Le Volet Sélection et Affichage > Volet Sélection.                                                                      |
 | `findReplace`        | Le panneau Rechercher et remplacer, Accueil > Rechercher / Remplacer et leurs raccourcis.                               |
 | `accessibilityPane`  | Le panneau du vérificateur d'accessibilité, Révision > Vérifier l'accessibilité et Aide > Vérificateur d'accessibilité. |

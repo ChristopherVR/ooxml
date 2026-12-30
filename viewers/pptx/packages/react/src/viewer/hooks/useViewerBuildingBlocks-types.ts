@@ -17,7 +17,7 @@ import type { SlideCanvasProps } from '../components/canvas/canvas-types';
 import type { ElementRenderErrorHandler } from '../components/ElementErrorBoundary';
 import type { SlidesPaneSidebarProps } from '../components/slides-pane/types';
 import type { ToolbarProps } from '../components/toolbar/toolbar-types';
-import type { PowerPointViewerHandle } from '../types';
+import type { DrawingTool, PowerPointViewerHandle } from '../types';
 import type { ViewerMode } from '../types-core';
 import type { CollaborationContextValue } from './collaboration/types';
 import type { AutosaveStatus } from './useAutosave';
@@ -95,6 +95,7 @@ export interface UseViewerBuildingBlocksInput
 	onDirtyChange?: (dirty: boolean) => void;
 	onActiveSlideChange?: (index: number) => void;
 	onModeChange?: (mode: ViewerMode) => void;
+	onActiveToolChange?: (tool: DrawingTool) => void;
 	onZoomChange?: (zoom: number) => void;
 	onSelectionChange?: (ids: string[]) => void;
 	onSlideCountChange?: (count: number) => void;

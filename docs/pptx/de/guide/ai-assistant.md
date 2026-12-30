@@ -165,6 +165,20 @@ Die Brücken der Viewer lassen jede angewendete Änderung lesen, was die vorheri
 
 Die Werkzeugargumente des Assistenten werden vor dem Ausführen gegen das Schema jedes Werkzeugs geprüft. Ein nicht passender Aufruf wird dem Modell als Fehler zurückgegeben und verändert nichts.
 
+## Einen eigenen Assistenten verwenden {#own-assistant}
+
+Ein Host mit eigenem Assistenten oder eigenem Chatbereich braucht die Option `ai` nicht. `getAiBridge()` am Viewer-Handle liefert das Objekt, über das auch der eingebaute Assistent arbeitet:
+
+```ts
+const bridge = viewer.getAiBridge();
+const { activeSlideIndex } = bridge.getDeckMeta();
+const [title] = bridge.getSlides()[activeSlideIndex].elements;
+// Lässt sich in einem Schritt rückgängig machen
+bridge.updateElement(activeSlideIndex, title.id, { x: 80 });
+```
+
+Das Objekt kann behalten werden: Es liest immer die gerade geöffnete Präsentation. Jede Änderung ist ein Rückgängig-Schritt und bewirkt nichts, solange der Viewer nicht bearbeiten darf. Eine Vorschlagskarte gibt es hier nicht; frage also zuerst nach, wenn eine Änderung geprüft werden soll. Um viele Elemente auf einmal zu verschieben oder umzugestalten, zeichnet [`updateElements`](/de/guide/element-update-batches) einen Rückgängig-Schritt für alle auf.
+
 ## Ausführungslimits {#run-limits}
 
 Eine Nachricht startet einen Lauf, der so lange dauert, bis das Modell keine Werkzeuge mehr aufruft. Ein Lauf endet vorzeitig, mit einer Meldung im Panel, wenn er ein Limit erreicht:

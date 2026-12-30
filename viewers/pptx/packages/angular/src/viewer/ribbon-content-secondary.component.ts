@@ -16,7 +16,14 @@
  * the public `<pptx-ribbon>` API (and `PowerPointViewerComponent`'s bindings
  * to it) unchanged.
  */
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	input,
+	linkedSignal,
+	output,
+} from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import type { MasterViewTab, PptxElement } from 'pptx-viewer-core';
@@ -193,6 +200,10 @@ export class RibbonContentSecondaryComponent {
 	readonly selectedElement = input<PptxElement | null>(null);
 	/** Whether the inspector is open (the Animation Pane command's pressed state). */
 	readonly inspectorOpen = input<boolean>(false);
+	/** The Draw tab's tool, colour and width, for a host that also sets them itself. */
+	readonly drawTool = input<DrawTool>('select');
+	readonly drawColor = input<string>('#000000');
+	readonly drawWidth = input<number>(3);
 	readonly showGrid = input<boolean>(false);
 	readonly showRulers = input<boolean>(false);
 	readonly showGuides = input<boolean>(false);
@@ -261,9 +272,9 @@ export class RibbonContentSecondaryComponent {
 	// The Transitions tab keeps no state here any more: its draft is read back
 	// from the active slide's own `transition`, which survives a tab switch
 	// because it lives in the deck rather than in a component.
-	protected readonly activeTool = signal<DrawTool>('select');
-	protected readonly drawingColor = signal<string>('#000000');
-	protected readonly drawingWidth = signal<number>(3);
+	protected readonly activeTool = linkedSignal(() => this.drawTool());
+	protected readonly drawingColor = linkedSignal(() => this.drawColor());
+	protected readonly drawingWidth = linkedSignal(() => this.drawWidth());
 
 	/** Sync the draw-tool signals with a Draw-tab change and re-broadcast it. */
 	protected onDrawChange(state: DrawToolState): void {

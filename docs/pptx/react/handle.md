@@ -101,6 +101,23 @@ import type { ViewerMode, PowerPointViewerAPI } from 'pptx-react-viewer';
 | ---------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setLiveEnabled` | `(isEnabled: boolean) => void` | Turn the [live changes](/guide/host-owned-storage#live-changes) of the open file on or off, as the AutoSave switch of the title bar does. Remembered while they are still loading. No effect where the storage has no `live`. |
 
+### Drawing
+
+A host with its own drawing toolbar drives the same tools as the Draw tab, which follows along.
+
+| Method            | Signature                        | Description                                                                                                              |
+| ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `getActiveTool`   | `() => RibbonDrawTool`           | The tool in use: `'select'`, `'pen'`, `'highlighter'`, `'eraser'`, `'freeform'`; `'select'` when nothing is being drawn. |
+| `setActiveTool`   | `(tool: RibbonDrawTool) => void` | Pick a tool. A drawing tool is refused while the viewer may not edit; `'select'` never is.                               |
+| `setDrawingColor` | `(color: string) => void`        | Colour of the next strokes, as `#rrggbb`. Anything else is ignored.                                                      |
+| `setDrawingWidth` | `(width: number) => void`        | Width of the next strokes in slide pixels, at least 1.                                                                   |
+
+### Assistant
+
+| Method        | Signature            | Description                                                                                                                                                                |
+| ------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getAiBridge` | `() => PptxAiBridge` | The object the built-in assistant reads and edits the open deck through, for [an assistant of your own](/guide/ai-assistant#own-assistant). Works without the `ai` option. |
+
 ### Host-persisted Save
 
 When the host serialises the deck and stores it itself (possibly slowly), use a revision token so

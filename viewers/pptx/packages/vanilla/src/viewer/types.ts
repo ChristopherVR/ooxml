@@ -46,6 +46,7 @@ import type {
 import type { TranslationMessages } from './i18n';
 import type { PptxViewerSource } from './load';
 import type { ElementRendererRegistry } from './render';
+import type { DrawTool } from './state';
 
 /**
  * Public API types for the vanilla (zero-framework) PowerPoint viewer.
@@ -155,6 +156,8 @@ export interface PptxViewerCallbacks {
 	onContentChange?: (content: Uint8Array) => void;
 	/** Fired when the viewer mode changes (`preview`, `edit`, `present`, `master`). */
 	onModeChange?: (mode: ViewerMode) => void;
+	/** Fired when the Draw tab's tool changes, by the user or through `setActiveTool`. */
+	onActiveToolChange?: (tool: DrawTool) => void;
 	/** Fired when the total slide count changes (slide added, deleted or a deck loaded). */
 	onSlideCountChange?: (count: number) => void;
 	/** Fired when the user starts a collaboration session from the Share or Broadcast dialog. */

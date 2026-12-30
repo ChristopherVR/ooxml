@@ -165,6 +165,20 @@ Los puentes de los visualizadores permiten que cada cambio aplicado lea lo que e
 
 Los argumentos de las herramientas del asistente se comprueban contra el esquema de cada herramienta antes de ejecutarla. Una llamada que no coincida se devuelve al modelo como error y no cambia nada.
 
+## Usar tu propio asistente {#own-assistant}
+
+Un host con su propio asistente o panel de chat no necesita la opción `ai`. `getAiBridge()`, en el controlador del visualizador, devuelve el objeto con el que trabaja el asistente integrado:
+
+```ts
+const bridge = viewer.getAiBridge();
+const { activeSlideIndex } = bridge.getDeckMeta();
+const [title] = bridge.getSlides()[activeSlideIndex].elements;
+// Se deshace en un solo paso
+bridge.updateElement(activeSlideIndex, title.id, { x: 80 });
+```
+
+Puedes conservar el objeto: siempre lee la presentación abierta. Cada escritura es un paso de deshacer y no hace nada mientras el visualizador no pueda editar. Aquí no hay tarjeta de propuesta, así que pregunta antes al usuario cuando un cambio necesite revisión. Para mover o cambiar el estilo de muchos elementos a la vez, [`updateElements`](/es/guide/element-update-batches) registra un solo paso de deshacer para todos.
+
 ## Límites de ejecución {#run-limits}
 
 Un mensaje del usuario inicia una ejecución, que dura hasta que el modelo deja de llamar a herramientas. Una ejecución termina antes, con un mensaje en el panel, cuando alcanza un límite:

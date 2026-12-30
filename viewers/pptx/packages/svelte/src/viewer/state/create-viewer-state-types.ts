@@ -155,6 +155,7 @@ export interface CreateViewerStateOptions {
 	ondirtychange?: (dirty: boolean) => void;
 	oncontentchange?: (content: Uint8Array) => void;
 	onmodechange?: (mode: ViewerMode) => void;
+	onactivetoolchange?: (tool: import('ooxml-ui/pptx').RibbonDrawTool) => void;
 	onzoomchange?: (zoom: number) => void;
 	onselectionchange?: (elementIds: string[]) => void;
 	onslidecountchange?: (count: number) => void;

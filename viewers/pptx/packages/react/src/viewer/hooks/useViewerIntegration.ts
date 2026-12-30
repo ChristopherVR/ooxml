@@ -21,6 +21,8 @@ import type {
 import {
 	autosaveStatusKind,
 	clampZoomScale,
+	createDrawingControls,
+	gateHostAiBridge,
 	gateViewerEdits,
 	isPendingSlide,
 	createCustomizationController,
@@ -28,6 +30,7 @@ import {
 	resolveReportedViewerMode,
 	slideSpaceElement,
 } from 'ooxml-ui/pptx';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 import type {
 	PptxCoreProperties,
 	PptxElement,
@@ -43,7 +46,7 @@ import type {
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Dispatch, ForwardedRef, RefObject, SetStateAction } from 'react';
 
-import type { PowerPointViewerHandle } from '../types';
+import type { DrawingTool, PowerPointViewerHandle } from '../types';
 import type { AnnotationHandlersResult } from './useAnnotationHandlers';
 import { useAnnotationHandlers } from './useAnnotationHandlers';
 import type { AutosaveStatus } from './useAutosave';
@@ -180,6 +183,8 @@ export interface UseViewerIntegrationInput {
 	onDirtyChange: ((dirty: boolean) => void) | undefined;
 	onActiveSlideChange: ((index: number) => void) | undefined;
 	onModeChange: ((mode: ViewerMode) => void) | undefined;
+	/** The host's `onActiveToolChange`: another Draw tab tool. */
+	onActiveToolChange?: ((tool: DrawingTool) => void) | undefined;
 	onZoomChange: ((zoom: number) => void) | undefined;
 	onSelectionChange: ((ids: string[]) => void) | undefined;
 	onSlideCountChange: ((count: number) => void) | undefined;
@@ -187,6 +192,8 @@ export interface UseViewerIntegrationInput {
 	onAutosave?: ((content: Uint8Array) => void) | undefined;
 	/** What the AutoSave switch does to the live changes of the open file. */
 	setLiveEnabled?: (isEnabled: boolean) => void;
+	/** The viewer's AI bridge (`useViewerAiBridge`), built after this hook; read when a host asks. */
+	aiBridgeRef: RefObject<PptxAiBridge | null>;
 	/** The host's `onAutosaveStatus`: every autosave lifecycle transition. */
 	onAutosaveStatus?: ((status: ViewerAutosaveStatus) => void) | undefined;
 	/** The host's `onAutosaveRecovery`: a recovery snapshot was offered. */
@@ -301,6 +308,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		onDirtyChange,
 		onActiveSlideChange,
 		onModeChange,
+		onActiveToolChange,
 		onZoomChange,
 		onSelectionChange,
 		onSlideCountChange,
@@ -529,6 +537,21 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	const setLiveEnabledRef = useRef(input.setLiveEnabled);
 	setLiveEnabledRef.current = input.setLiveEnabled;
 
+	// One gated bridge per viewer, so a host can keep the object it got.
+	const canMutateRef = useRef(false);
+	canMutateRef.current = canEdit && canInsertElement;
+	const { aiBridgeRef } = input;
+	const hostAiBridgeRef = useRef<PptxAiBridge | null>(null);
+	const getAiBridge = useCallback((): PptxAiBridge => {
+		if (!hostAiBridgeRef.current) {
+			if (!aiBridgeRef.current) {
+				throw new Error('The viewer has not mounted yet.');
+			}
+			hostAiBridgeRef.current = gateHostAiBridge(aiBridgeRef.current, () => canMutateRef.current);
+		}
+		return hostAiBridgeRef.current;
+	}, [aiBridgeRef]);
+
 	// ── Imperative handle ─────────────────────────────────────────
 	useImperativeHandle(
 		ref,
@@ -606,6 +629,14 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 					getSaveSnapshot: () => saveRevision.snapshot(),
 					acknowledgeSave: (revision: number) => saveRevision.acknowledge(revision),
 					setLiveEnabled: (isEnabled: boolean) => setLiveEnabledRef.current?.(isEnabled),
+					...createDrawingControls({
+						canEdit: () => canMutateRef.current,
+						getTool: () => state.activeTool,
+						setTool: state.setActiveTool,
+						setColor: state.setDrawingColor,
+						setWidth: state.setDrawingWidth,
+					}),
+					getAiBridge,
 					getSelectedElementIds() {
 						return state.effectiveSelectedIds;
 					},
@@ -716,6 +747,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			editorOps,
 			customizationApi,
 			saveRevision,
+			getAiBridge,
 		],
 	);
 
@@ -766,6 +798,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	// The public lifecycle, not the engine's own status object. `disabled` reports as `idle`.
 	useReportOnChange(autosaveStatusKind(autosaveStatus), onAutosaveStatus);
 	useReportOnChange(mode === 'present', onPresentationChange);
+	useReportOnChange(state.activeTool, onActiveToolChange);
 
 	// ── Keyboard shortcuts ────────────────────────────────────────
 	useKeyboardShortcutWiring({

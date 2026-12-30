@@ -2,6 +2,7 @@ import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	isDialogAvailable,
+	isPanelVisible,
 	READ_ONLY_BADGE_ATTR,
 	resolveReadOnlyBadge,
 } from 'ooxml-ui/pptx';
@@ -46,6 +47,9 @@ export function createRibbonPrimaryRow(
 ): RibbonPrimaryRow {
 	const el = createEl(doc, 'div', 'pptxv-ribbon-primary');
 	el.dataset.pptxChrome = 'ribbon-primary';
+	const customization = handlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
+	const isShown = isPanelVisible(customization, 'primaryToolbar');
+	el.hidden = !isShown;
 
 	// -- Present split button + options dropdown -----------------------------
 	const presentSplit = createEl(doc, 'div', 'pptxv-present-split');
@@ -116,7 +120,6 @@ export function createRibbonPrimaryRow(
 		icon: 'settings',
 		onClick: () => handlers.nav.openSettings(),
 	});
-	const customization = handlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
 	if (isDialogAvailable(customization, 'options')) {
 		el.appendChild(settings.btn);
 	}
@@ -158,7 +161,7 @@ export function createRibbonPrimaryRow(
 			}
 			readOnlyBadge.hidden = !resolveReadOnlyBadge({ editable }).visible;
 			// Shown once the document is known, read-only too: Present and Share live here.
-			el.hidden = false;
+			el.hidden = !isShown;
 			if (!editable) {
 				presentMenu.close();
 				overflowMenu.close();

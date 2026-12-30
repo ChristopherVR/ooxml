@@ -309,6 +309,11 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	onHyperlinkClick?: import('ooxml-ui/pptx').HyperlinkClickHandler;
 	/** Callback when the viewer mode changes (e.g. edit to present). */
 	onModeChange?: (mode: import('ooxml-ui/pptx').ViewerMode) => void;
+	/**
+	 * Called when the Draw tab's tool changes, by the user or through the handle's `setActiveTool`.
+	 * Not called for the tool the viewer starts with.
+	 */
+	onActiveToolChange?: (tool: DrawingTool) => void;
 	/** Callback when the zoom level changes. */
 	onZoomChange?: (zoom: number) => void;
 	/**

@@ -9,6 +9,7 @@ import type {
 	PptxLoadLimits,
 	PptxPresenterSessionOptions,
 	RibbonDisplayMode,
+	RibbonDrawTool,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
 import type {
@@ -438,6 +439,7 @@ export interface PowerPointViewerProps {
  *  - `onContentChange`     → `@content-change`
  *  - `onActiveSlideChange` → `@active-slide-change`
  *  - `onModeChange`        → `@mode-change`
+ *  - `onActiveToolChange`  → `@active-tool-change`
  *  - `onZoomChange`        → `@zoom-change`
  *  - `onRibbonDisplayChange` → `@ribbon-display-change`
  *  - `onSelectionChange`   → `@selection-change`
@@ -462,6 +464,10 @@ export interface PowerPointViewerEmits {
 	(e: 'ribbon-display-change', mode: RibbonDisplayMode): void;
 	/** Fired when the viewer mode changes. */
 	(e: 'mode-change', mode: string): void;
+	/**
+	 * Fired when the Draw tab's tool changes, by the user or through the handle's `setActiveTool`.
+	 */
+	(e: 'active-tool-change', tool: RibbonDrawTool): void;
 	/** Fired when element selection changes. */
 	(e: 'selection-change', elementIds: string[]): void;
 	/** Fired when the user starts a collaboration session from the Share dialog. */

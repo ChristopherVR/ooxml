@@ -244,6 +244,7 @@ createPptxViewer(el, { collaboration: { roomId: 'deck-review', user: { name: 'Ad
 | `onToggleAutosave`      | `(enabled: boolean) => void`                                     | 标题栏自动保存控件启用或禁用恢复自动保存时触发。                                                                                                                                                                                                                 |
 | `onContentChange`       | `(content: Uint8Array) => void`                                  | 每次提交编辑后，携带序列化的 `.pptx` 字节触发。序列化是异步的，因此连续的多次编辑可能按顺序交付多个快照。                                                                                                                                                        |
 | `onModeChange`          | `(mode: ViewerMode) => void`                                     | 查看器模式变化时触发（`'preview'`、`'edit'`、`'present'`、`'master'`）。                                                                                                                                                                                         |
+| `onActiveToolChange`    | `(tool: RibbonDrawTool) => void`                                 | “绘图”选项卡的工具发生变化时触发，无论由用户还是 `setActiveTool` 引起。                                                                                                                                                                                          |
 | `onSlideCountChange`    | `(count: number) => void`                                        | 幻灯片总数变化时触发（添加、删除幻灯片或加载了演示文稿）。                                                                                                                                                                                                       |
 | `onStartCollaboration`  | `(config: CollaborationConfig) => void`                          | 用户从共享或广播对话框启动会话时触发。                                                                                                                                                                                                                           |
 | `onStopCollaboration`   | `() => void`                                                     | 用户从共享或广播对话框停止会话时触发。                                                                                                                                                                                                                           |
@@ -276,6 +277,7 @@ interface PptxViewerCallbacks {
 	onCollaborationChange?: (state: CollaborationState) => void;
 	onContentChange?: (content: Uint8Array) => void;
 	onModeChange?: (mode: ViewerMode) => void;
+	onActiveToolChange?: (tool: RibbonDrawTool) => void;
 	onSlideCountChange?: (count: number) => void;
 	onStartCollaboration?: (config: CollaborationConfig) => void;
 	onStopCollaboration?: () => void;

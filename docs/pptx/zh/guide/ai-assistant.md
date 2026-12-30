@@ -162,6 +162,20 @@ const ai: PptxAiConfig = { connection: { kind: 'transport', transport: myTranspo
 
 自定义 `PptxAiBridge` 可在测试演示文稿上使用 `ooxml-ui/pptx/ai/host` 的 `checkPptxAiBridgeReadsItsWrites(bridge)`，检查修改后能否立即读到结果。`getDeckLoad()` 应在每次加载时返回新值，编辑期间保持不变。`applyTheme` 只接收有改动的主题部件。
 
+## 使用您自己的助手 {#own-assistant}
+
+如果宿主有自己的助手或聊天面板，则无需设置 `ai` 选项。查看器句柄上的 `getAiBridge()` 会返回内置助手所用的对象：
+
+```ts
+const bridge = viewer.getAiBridge();
+const { activeSlideIndex } = bridge.getDeckMeta();
+const [title] = bridge.getSlides()[activeSlideIndex].elements;
+// 用户可以一次撤销
+bridge.updateElement(activeSlideIndex, title.id, { x: 80 });
+```
+
+可以一直保留该对象：它始终读取当前打开的演示文稿。每次写入对应一个撤销步骤；查看器不可编辑时，写入不起作用。这里没有建议卡片，因此需要审阅的修改应先征求用户同意。要一次移动多个元素或更改其样式，请使用 [`updateElements`](/zh/guide/element-update-batches)，所有修改只记录一个撤销步骤。
+
 ## 运行限制 {#run-limits}
 
 每条消息启动一次运行。面板会提示达到限制、回复被截断或过滤、缺少结束信号等情况。默认值为 `limits: { maxSteps: 16, maxToolCalls: 48, maxRunMs: 600_000, maxRepeatedToolCalls: 4 }`。`session.getLastFinish()`（Vanilla 聊天控制器也提供此方法）通过 `reason` 返回结束原因，通过 `limit` 返回触发的限制类型。

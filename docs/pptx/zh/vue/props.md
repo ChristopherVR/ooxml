@@ -74,6 +74,7 @@ import type { PowerPointViewerProps } from 'pptx-vue-viewer';
 | `@selection-change`      | `elementIds: string[]`                                       | 元素选区变化时触发。                                                                                                                                                                                                                                  |
 | `onElementRenderError`   | `(error: Error, context: ElementRenderErrorContext) => void` | 作为属性（因此 `@element-render-error` 也能绑定它）。幻灯片元素因其渲染器抛出错误而被省略；`context` 为 `{ elementId, elementType, slideId }`。只省略该元素，所有界面一致。默认为 `console.error(error, context)`，回调抛出错误时同样使用此默认行为。 |
 | `@mode-change`           | `mode: string`                                               | 查看器模式变化时触发，例如从编辑切换到放映。                                                                                                                                                                                                          |
+| `@active-tool-change`    | `tool: RibbonDrawTool`                                       | “绘图”选项卡的工具发生变化时触发，无论由用户还是 `setActiveTool` 引起。                                                                                                                                                                               |
 | `@change`                | -                                                            | 提交任何文档编辑后触发（移动、调整大小、文本、撤销、重做等）。                                                                                                                                                                                        |
 | `@autosave-toggle`       | `enabled: boolean`                                           | 用户启用或禁用自动保存时触发（标题栏或“文件 > 选项”）。                                                                                                                                                                                               |
 | `@autosave-status`       | `'idle' \| 'saving' \| 'saved' \| 'error'`                   | 每次自动保存生命周期状态转换时触发。                                                                                                                                                                                                                  |
@@ -229,6 +230,7 @@ interface PowerPointViewerEmits {
 	(e: 'collaboration-status', status: ConnectionStatus): void;
 	(e: 'active-slide-change' | 'zoom-change' | 'slide-count-change', value: number): void;
 	(e: 'mode-change', mode: string): void;
+	(e: 'active-tool-change', tool: RibbonDrawTool): void;
 	(e: 'selection-change', elementIds: string[]): void;
 	(e: 'start-collaboration', config: CollaborationConfig): void;
 	(e: 'stop-collaboration'): void;

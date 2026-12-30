@@ -177,3 +177,19 @@ test('leaves state and redo history intact for failed and unchanged batches', as
 	expect(handle.current!.canUndo()).toBeFalsy();
 	expect(handle.current!.canRedo()).toBeTruthy();
 }, 20000);
+
+test('gives the host its drawing tool and AI bridge without the viewer chrome', async () => {
+	await mount();
+	const bridge = handle.current!.getAiBridge();
+	const [first] = handle.current!.getSlides().map((s) => s.elements[0].id);
+
+	await act(async () => {
+		handle.current!.setActiveTool('pen');
+		bridge.updateElement(0, first, { x: 84 });
+	});
+
+	expect(handle.current!.getActiveTool()).toBe('pen');
+	expect(handle.current!.getSlides()[0].elements[0].x).toBe(84);
+	await act(async () => handle.current!.undo());
+	expect(handle.current!.getSlides()[0].elements[0].x).toBe(67);
+}, 20000);

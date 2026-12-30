@@ -54,6 +54,7 @@ const viewerProps = computed(() => {
 		onSelectionChange: _f,
 		onSlideCountChange: _g,
 		onOpenLayoutGallery: _h,
+		onActiveToolChange: _i,
 		...rest
 	} = o.value;
 	return rest;
@@ -80,6 +81,7 @@ onBeforeUnmount(() => {
 			@dirty-change="o.onDirtyChange?.($event)"
 			@active-slide-change="o.onActiveSlideChange?.($event)"
 			@mode-change="o.onModeChange?.($event)"
+			@active-tool-change="o.onActiveToolChange?.($event)"
 			@zoom-change="o.onZoomChange?.($event)"
 			@selection-change="o.onSelectionChange?.($event)"
 			@slide-count-change="o.onSlideCountChange?.($event)"

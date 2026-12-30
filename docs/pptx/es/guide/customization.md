@@ -1573,6 +1573,7 @@ Use la prop, entrada u opción `customization`, o `setCustomization` / `updateCu
 | `notes`              | El panel de notas del orador bajo el lienzo.                                                                         |
 | `quickAccessToolbar` | La franja de acceso rápido de la barra de título (guardar, deshacer, rehacer, ...).                                  |
 | `titleBar`           | La barra de título sobre la cinta (nombre de archivo, acceso rápido, cuenta).                                        |
+| `primaryToolbar`     | La fila sobre las pestañas de la cinta (mostrar diapositivas e inspector, Presentar, configuración, más).            |
 | `selectionPane`      | El Panel de selección y Vista > Panel de selección.                                                                  |
 | `findReplace`        | El panel Buscar y reemplazar, Inicio > Buscar / Reemplazar y sus métodos abreviados.                                 |
 | `accessibilityPane`  | El panel del comprobador de accesibilidad, Revisar > Comprobar accesibilidad y Ayuda > Comprobador de accesibilidad. |

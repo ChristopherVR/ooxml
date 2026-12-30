@@ -91,7 +91,8 @@ import {
 import type { DocumentSaveReason, HistoryTheme } from 'ooxml-ui/pptx';
 import { installSvgIdScope } from 'ooxml-ui/pptx';
 import { hostAudienceDeckSession, loadPresenterSessionDeck } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxSaveFormat, PptxSlide, PptxTheme } from 'pptx-viewer-core';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
+import type { PptxElement, PptxSaveFormat, PptxSlide } from 'pptx-viewer-core';
 import { buildThemeColorMap } from 'pptx-viewer-core';
 import {
 	forwardRef,
@@ -168,8 +169,8 @@ import { ViewerPresentationLayer } from './components/ViewerPresentationLayer';
 import { ViewerRegionBaseContext } from './components/ViewerRegion';
 import type { ViewerRegionBase } from './components/ViewerRegion';
 import { ViewerToolbarSection } from './components/ViewerToolbarSection';
-import { useAiBridge } from './hooks/ai/useAiBridge';
 import { useAiPanelController } from './hooks/ai/useAiPanelController';
+import { useViewerAiBridge } from './hooks/ai/useViewerAiBridge';
 import { useBroadcastFollower, useFollowMode } from './hooks/collaboration';
 import { useRoomSlidesSetter, useRoomTemplateSetter } from './hooks/collaboration/show-room-slides';
 import { useActiveSlidePresence } from './hooks/collaboration/useActiveSlidePresence';
@@ -288,6 +289,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onDirtyChange,
 			onActiveSlideChange,
 			onModeChange,
+			onActiveToolChange,
 			onZoomChange,
 			onSelectionChange,
 			onSlideCountChange,
@@ -1338,6 +1340,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onError?.(saveFailureMessage(saveError));
 			compatToastsState.setToasts(withSaveFailureToast);
 		};
+		// The AI bridge is built below from the integration's own results; the handle reads it here.
+		const aiBridgeRef = useRef<PptxAiBridge | null>(null);
 		const onSaveErrorRef = useRef(onSaveError);
 		onSaveErrorRef.current = onSaveError;
 
@@ -1399,6 +1403,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setLiveEnabled: (isEnabled) => {
 				if (liveDocument.isLive()) setAutosavePreference(isEnabled);
 			},
+			aiBridgeRef,
 			// The host persisted the current revision: its work is in the file, so the recovery
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
@@ -1466,6 +1471,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onDirtyChange,
 			onActiveSlideChange,
 			onModeChange,
+			onActiveToolChange,
 			onZoomChange,
 			onSelectionChange,
 			onSlideCountChange,
@@ -1843,27 +1849,6 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			pushToast: (toast) => compatToastsState.setToasts((prev) => [...prev, toast]),
 		});
 
-		// ── AI assistant bridge ─────────────────────────────────────
-		// Built unconditionally (cheap, type-only SDK deps) but only consumed
-		// when the host passes the `ai` prop. Its three write choke points route
-		// through the editor-history layer so AI edits are a single Ctrl+Z.
-		const applyAiTheme = useCallback(
-			(updates: Partial<PptxTheme>, previous: PptxTheme | undefined) => {
-				if (updates.colorScheme) {
-					void themeHandlers.handleUpdateThemeColorScheme(
-						updates.colorScheme,
-						previous?.colorScheme,
-					);
-				}
-				if (updates.fontScheme) {
-					void themeHandlers.handleUpdateThemeFontScheme(updates.fontScheme, previous?.fontScheme);
-				}
-				if (updates.name) {
-					void themeHandlers.handleUpdateThemeName(updates.name);
-				}
-			},
-			[themeHandlers],
-		);
 		const aiPanel = useAiPanelController({
 			activeSlideIndex,
 			selectedElementId,
@@ -1892,50 +1877,19 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			startNewDocument();
 			countDeckReplacement();
 		};
-		const aiBridge = useAiBridge({
-			slides,
+		const aiBridge = useViewerAiBridge({
+			state,
+			history,
+			editorOps,
+			themeHandlers,
 			activeSlideIndex,
-			canvasSize,
-			theme: state.theme,
 			fileName,
-			selectedElementId,
-			selectedElementIds,
-			pinnedFocus: aiPanel.pinnedFocus,
-			pickedFocus: aiPanel.pickTargets.length > 0 ? aiPanel.pickTargets : null,
 			handlerRef,
 			deckLoad,
-			sections: state.sections,
-			customShows: state.customShows,
-			setCustomShows: state.setCustomShows,
-			presentationProperties: state.presentationProperties,
-			customProperties: state.customProperties,
-			coreProperties: state.coreProperties,
-			appProperties: state.appProperties,
-			viewProperties: state.viewProperties,
-			tableStyleMap: state.tableStyleMap,
-			tableStylesDefaultId: state.tableStylesDefaultId,
-			tagCollections: state.tagCollections,
-			setCanvasSize: state.setCanvasSize,
-			setSections: state.setSections,
-			setPresentationProperties: state.setPresentationProperties,
-			setCustomProperties: state.setCustomProperties,
-			setCoreProperties: (properties) => {
-				state.setCoreProperties(properties);
-				if (properties) {
-					onPropertiesChange?.(properties);
-				}
-			},
-			setAppProperties: state.setAppProperties,
-			setViewProperties: state.setViewProperties,
-			setTableStyleMap: state.setTableStyleMap,
-			setTableStylesDefaultId: state.setTableStylesDefaultId,
-			setTagCollections: state.setTagCollections,
-			setSlides: state.setSlides,
-			setActiveSlideIndex: state.setActiveSlideIndex,
-			applySelection: editorOps.ops.applySelection,
-			recordSlidesStep: history.recordSlidesCommit,
-			markDirty: history.markDirty,
-			applyThemeUpdates: applyAiTheme,
+			pinnedFocus: aiPanel.pinnedFocus,
+			pickedFocus: aiPanel.pickTargets.length > 0 ? aiPanel.pickTargets : null,
+			onPropertiesChange,
+			bridgeRef: aiBridgeRef,
 		});
 
 		// On mobile, the slides pane is hidden by default (shown as overlay via

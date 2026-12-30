@@ -109,6 +109,10 @@ export function useViewerDerived(deps: ViewerDerivedDeps): ViewerDerived {
 		() => viewerMode === 'present',
 		(presenting) => options.onpresentationchange?.(presenting),
 	);
+	reportOnChange(
+		() => editor.inkOps.tool,
+		(tool) => options.onactivetoolchange?.(tool),
+	);
 	$effect(() => options.onzoomchange?.(effectivePercent / 100));
 	$effect(() => options.onselectionchange?.([...editor.selection.ids]));
 	$effect(() => options.onslidecountchange?.(displaySlides.length));

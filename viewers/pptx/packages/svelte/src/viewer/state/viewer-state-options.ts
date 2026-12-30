@@ -165,6 +165,9 @@ export function toViewerStateOptions(
 		get onmodechange() {
 			return getProps().onmodechange;
 		},
+		get onactivetoolchange() {
+			return getProps().onactivetoolchange;
+		},
 		get onzoomchange() {
 			return getProps().onzoomchange;
 		},

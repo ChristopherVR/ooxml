@@ -2134,3 +2134,4 @@ export * from './viewer-event-payloads';
 export * from './find-replace-session';
 export * from './find-replace-session-actions';
 export * from './viewer-api-guard';
+export * from './viewer-host-controls';

@@ -192,6 +192,7 @@ export const VIEWER_PANEL_IDS = exhaustive<ViewerPanelId>()([
 	'notes',
 	'quickAccessToolbar',
 	'titleBar',
+	'primaryToolbar',
 	'selectionPane',
 	'findReplace',
 	'accessibilityPane',

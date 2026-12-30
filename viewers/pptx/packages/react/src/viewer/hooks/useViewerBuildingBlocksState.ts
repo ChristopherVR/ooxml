@@ -27,11 +27,13 @@ import {
 	lockExternalContentSetting,
 	resolveEffectiveGoogleFonts,
 } from 'ooxml-ui/pptx';
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 import type { PptxHandler } from 'pptx-viewer-core';
 import { useLayoutEffect, useRef } from 'react';
 
-import type { PowerPointViewerHandle } from '../types';
+import type { DrawingTool, PowerPointViewerHandle } from '../types';
 import type { ViewerMode } from '../types-core';
+import { useViewerAiBridge } from './ai/useViewerAiBridge';
 import type { AutosaveStatus } from './useAutosave';
 import { useCompatibilityToastsState, useRemoteValueToast } from './useCompatibilityToastsState';
 import type { EditorOperationsResult } from './useEditorOperations';
@@ -87,6 +89,7 @@ export interface UseViewerBuildingBlocksStateInput {
 	onDirtyChange?: (dirty: boolean) => void;
 	onActiveSlideChange?: (index: number) => void;
 	onModeChange?: (mode: ViewerMode) => void;
+	onActiveToolChange?: (tool: DrawingTool) => void;
 	onZoomChange?: (zoom: number) => void;
 	onSelectionChange?: (ids: string[]) => void;
 	onSlideCountChange?: (count: number) => void;
@@ -165,6 +168,7 @@ export function useViewerBuildingBlocksState(
 		onDirtyChange,
 		onActiveSlideChange,
 		onModeChange,
+		onActiveToolChange,
 		onZoomChange,
 		onSelectionChange,
 		onSlideCountChange,
@@ -271,9 +275,11 @@ export function useViewerBuildingBlocksState(
 		state.templateElementsBySlideId,
 		state.tableStyleMap,
 	]);
+	const aiBridgeRef = useRef<PptxAiBridge | null>(null);
 	const {
 		exportHandlers,
 		printHandlers,
+		themeHandlers,
 		propertyHandlers,
 		handleSetMode,
 		showKeepAnnotationsDialog,
@@ -286,6 +292,7 @@ export function useViewerBuildingBlocksState(
 		handlerRef: integrationHandlerRef,
 		hostFontFamilies,
 	} = useViewerIntegration({
+		aiBridgeRef,
 		state,
 		zoom,
 		history,
@@ -331,10 +338,24 @@ export function useViewerBuildingBlocksState(
 		onDirtyChange,
 		onActiveSlideChange,
 		onModeChange,
+		onActiveToolChange,
 		onZoomChange,
 		onSelectionChange,
 		onSlideCountChange,
 		onPdfExportReport,
+	});
+
+	// The handle's `getAiBridge`: the host's own assistant drives the blocks through it.
+	useViewerAiBridge({
+		state,
+		history,
+		editorOps,
+		themeHandlers,
+		activeSlideIndex,
+		fileName: undefined,
+		handlerRef: integrationHandlerRef,
+		deckLoad: shownVersion,
+		bridgeRef: aiBridgeRef,
 	});
 
 	// Route keyboard/end-of-show exits through the same keep/discard-ink dialog

@@ -6,6 +6,7 @@ import type {
 	ViewerBuildingBlockActions,
 	ViewerExternalContentBar,
 	PptxBuildingBlockSession,
+	RibbonDrawTool,
 	SlidesPaneLayoutGalleryRequest,
 	ViewerMode,
 } from 'ooxml-ui/pptx';
@@ -33,6 +34,7 @@ export interface ViewerBuildingBlocksOptions
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
 	onActiveSlideChange?: ((index: number) => void) | undefined;
 	onModeChange?: ((mode: string) => void) | undefined;
+	onActiveToolChange?: ((tool: RibbonDrawTool) => void) | undefined;
 	onZoomChange?: ((zoom: number) => void) | undefined;
 	onSelectionChange?: ((ids: string[]) => void) | undefined;
 	onSlideCountChange?: ((count: number) => void) | undefined;

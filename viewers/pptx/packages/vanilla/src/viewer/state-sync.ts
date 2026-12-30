@@ -167,6 +167,9 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 		if (mode !== viewerModeOf(previous)) {
 			callbacks.onModeChange?.(mode);
 		}
+		if (state.drawTool !== previous.drawTool) {
+			callbacks.onActiveToolChange?.(state.drawTool);
+		}
 		if (state.currentSlide !== previous.currentSlide) {
 			chrome.thumbnails?.setActive(state.currentSlide);
 			callbacks.onSlideChange?.(state.currentSlide);

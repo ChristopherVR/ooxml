@@ -21,7 +21,12 @@ import {
 	output,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { HOME_LAUNCHER_SECTIONS, homeLaunchers, ribbonDisplayLayout } from 'ooxml-ui/pptx';
+import {
+	HOME_LAUNCHER_SECTIONS,
+	homeLaunchers,
+	isPanelVisible,
+	ribbonDisplayLayout,
+} from 'ooxml-ui/pptx';
 import type {
 	AccountAuthConfig,
 	RibbonDisplayController,
@@ -34,7 +39,7 @@ import { RibbonAddInsService } from './ribbon-add-ins.service';
 import { RibbonContentSecondaryComponent } from './ribbon-content-secondary.component';
 import { RibbonContentComponent } from './ribbon-content.component';
 import { createRibbonTabState } from './ribbon-contextual-tabs';
-import type { DrawToolState } from './ribbon-draw-section.component';
+import type { DrawTool, DrawToolState } from './ribbon-draw-section.component';
 import { RibbonOverflowDirective } from './ribbon-overflow.directive';
 import { RibbonPrimaryRowComponent } from './ribbon-primary-row.component';
 import { RibbonRevealStripComponent } from './ribbon-reveal-strip.component';
@@ -80,41 +85,43 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 				class="overflow-visible border-b border-border"
 				[style.display]="layout().reveal ? 'none' : null"
 			>
-				<pptx-ribbon-primary-row
-					[slideCount]="slideCount()"
-					[canEdit]="canEdit()"
-					[sidebarCollapsed]="sidebarCollapsed()"
-					[inspectorOpen]="inspectorOpen()"
-					[hiddenActions]="hiddenActions()"
-					[hasMacros]="hasMacros()"
-					[aiEnabled]="aiEnabled()"
-					[aiPanelOpen]="aiPanelOpen()"
-					(toggleAiPanel)="toggleAiPanel.emit()"
-					(toggleSidebar)="toggleSidebar.emit()"
-					(present)="present.emit()"
-					(presenter)="presenter.emit()"
-					(broadcast)="broadcast.emit()"
-					(openCustomShows)="openCustomShows.emit()"
-					(toggleInspector)="toggleInspector.emit()"
-					(openSettings)="requestSettings()"
-					(exportPng)="exportPng.emit()"
-					(exportPdf)="exportPdf.emit()"
-					(exportGif)="exportGif.emit()"
-					(exportVideo)="exportVideo.emit()"
-					(print)="print.emit()"
-					(info)="info.emit()"
-					(a11y)="a11y.emit()"
-					(save)="save.emit()"
-					(savePpsx)="savePpsx.emit()"
-					(savePptm)="savePptm.emit()"
-					(savePpt)="savePpt.emit()"
-					(copySlideAsImage)="copySlideAsImage.emit()"
-					(shortcuts)="shortcuts.emit()"
-					(versionHistory)="versionHistory.emit()"
-					(passwordProtection)="passwordProtection.emit()"
-					(fontEmbedding)="fontEmbedding.emit()"
-					(digitalSignatures)="signatures.emit()"
-				/>
+				@if (primaryToolbarVisible()) {
+					<pptx-ribbon-primary-row
+						[slideCount]="slideCount()"
+						[canEdit]="canEdit()"
+						[sidebarCollapsed]="sidebarCollapsed()"
+						[inspectorOpen]="inspectorOpen()"
+						[hiddenActions]="hiddenActions()"
+						[hasMacros]="hasMacros()"
+						[aiEnabled]="aiEnabled()"
+						[aiPanelOpen]="aiPanelOpen()"
+						(toggleAiPanel)="toggleAiPanel.emit()"
+						(toggleSidebar)="toggleSidebar.emit()"
+						(present)="present.emit()"
+						(presenter)="presenter.emit()"
+						(broadcast)="broadcast.emit()"
+						(openCustomShows)="openCustomShows.emit()"
+						(toggleInspector)="toggleInspector.emit()"
+						(openSettings)="requestSettings()"
+						(exportPng)="exportPng.emit()"
+						(exportPdf)="exportPdf.emit()"
+						(exportGif)="exportGif.emit()"
+						(exportVideo)="exportVideo.emit()"
+						(print)="print.emit()"
+						(info)="info.emit()"
+						(a11y)="a11y.emit()"
+						(save)="save.emit()"
+						(savePpsx)="savePpsx.emit()"
+						(savePptm)="savePptm.emit()"
+						(savePpt)="savePpt.emit()"
+						(copySlideAsImage)="copySlideAsImage.emit()"
+						(shortcuts)="shortcuts.emit()"
+						(versionHistory)="versionHistory.emit()"
+						(passwordProtection)="passwordProtection.emit()"
+						(fontEmbedding)="fontEmbedding.emit()"
+						(digitalSignatures)="signatures.emit()"
+					/>
+				}
 
 				<pptx-ribbon-tab-list
 					[activeTab]="activeTab()"
@@ -242,6 +249,9 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 						(toggleNotes)="toggleNotes.emit()"
 						(toggleInspector)="toggleInspector.emit()"
 						(openAnimationPanel)="openAnimationPanel.emit()"
+						[drawTool]="drawTool()"
+						[drawColor]="drawColor()"
+						[drawWidth]="drawWidth()"
 						(drawToolChange)="drawToolChange.emit($event)"
 						(toggleThemeGallery)="toggleThemeGallery.emit()"
 						(editTheme)="editTheme.emit()"
@@ -297,6 +307,10 @@ export class RibbonComponent {
 	readonly sidebarCollapsed = input<boolean>(false);
 	/** Whether the right-docked inspector is open (top-bar toggle state). */
 	readonly inspectorOpen = input<boolean>(false);
+	/** The Draw tab's tool, colour and width, for a host that also sets them itself. */
+	readonly drawTool = input<DrawTool>('select');
+	readonly drawColor = input<string>('#000000');
+	readonly drawWidth = input<number>(3);
 	/** Whether the comments panel is open (top-bar comments toggle state). */
 	readonly commentsOpen = input<boolean>(false);
 	/** Comment count on the active slide (top-bar comments badge). */
@@ -483,9 +497,10 @@ export class RibbonComponent {
 	protected readonly ribbonExpanded = computed(() => this.layout().commands !== 'hidden');
 
 	/** Active tab + the selection's contextual tabs (falls back to Home when one disappears). */
-	private readonly tabState = createRibbonTabState(
-		this.selectedElement,
-		injectResolvedCustomization(),
+	private readonly customization = injectResolvedCustomization();
+	private readonly tabState = createRibbonTabState(this.selectedElement, this.customization);
+	protected readonly primaryToolbarVisible = computed(() =>
+		isPanelVisible(this.customization(), 'primaryToolbar'),
 	);
 	protected readonly activeTab = this.tabState.activeTab;
 	protected readonly contextualTabs = this.tabState.contextualTabs;

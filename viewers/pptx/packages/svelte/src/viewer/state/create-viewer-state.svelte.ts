@@ -628,6 +628,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			options.getRootEl()?.querySelector<HTMLElement>('[data-inline-editor]')?.blur(),
 		toggleFullscreen: presentationCluster.onFullscreenToggle,
 		setEditable,
+		aiBridge: ai.bridge,
 	});
 	deckApi.current = deck;
 

@@ -25,6 +25,8 @@ import {
 	createSlidePackageClipboard,
 	tableStyleSaveOptions,
 	commitElementUpdateBatch,
+	createDrawingControls,
+	gateHostAiBridge,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
@@ -243,6 +245,7 @@ import {
 	RibbonCustomizationStyleDirective,
 } from './ribbon-customization-style.directive';
 import { listenRibbonDisplayGestures } from './ribbon-display-listeners';
+import type { DrawTool, DrawToolState } from './ribbon-draw-section.component';
 import { tableFontCells } from './ribbon-font-table';
 import { performResetSlide } from './ribbon-home-section.component';
 import { RibbonLayoutGalleryComponent } from './ribbon-layout-gallery.component';
@@ -578,6 +581,9 @@ const noopClose = (): void => undefined;
 						(replace)="findReplace.openFindReplace()"
 						(toggleInspector)="inspectorPanel.toggleFormatPanel()"
 						(openAnimationPanel)="inspectorPanel.openAnimationPanel()"
+						[drawTool]="activeDrawTool()"
+						[drawColor]="activeDrawColor()"
+						[drawWidth]="activeDrawWidth()"
 						(drawToolChange)="onDrawToolChange($event)"
 						[showGrid]="showGrid()"
 						[showRulers]="showRulers()"
@@ -2026,6 +2032,11 @@ export class PowerPointViewerComponent
 	/** Fired when the viewer mode changes (preview, edit, present, master). */
 	readonly modeChange = output<ViewerMode>();
 	/**
+	 * Fired when the Draw tab's tool changes, by the user or through {@link setActiveTool}; not for
+	 * the tool the viewer starts with.
+	 */
+	readonly activeToolChange = output<DrawTool>();
+	/**
 	 * Fired after any committed document edit (move, resize, text, undo, redo, ...). Named
 	 * `documentChange` rather than `change`: an output called `change` would also receive the
 	 * native `change` events of the inputs inside the viewer.
@@ -2565,13 +2576,18 @@ export class PowerPointViewerComponent
 
 	// ── Draw tool state (forwarded to slide-canvas) ───────────────────────────
 	/** Active drawing tool (from the ribbon Draw tab). */
-	protected readonly activeDrawTool = signal<
-		'select' | 'pen' | 'highlighter' | 'eraser' | 'freeform'
-	>('select');
+	protected readonly activeDrawTool = signal<DrawTool>('select');
 	/** Active ink stroke colour. */
 	protected readonly activeDrawColor = signal<string>('#000000');
 	/** Active ink stroke width in stage pixels. */
 	protected readonly activeDrawWidth = signal<number>(3);
+	private readonly drawingControls = createDrawingControls({
+		canEdit: () => this.canEdit(),
+		getTool: () => this.activeDrawTool(),
+		setTool: (tool) => this.activeDrawTool.set(tool),
+		setColor: (color) => this.activeDrawColor.set(color),
+		setWidth: (width) => this.activeDrawWidth.set(width),
+	});
 
 	/**
 	 * Which mobile bottom-bar slot is currently "active" (highlighted). The
@@ -2718,8 +2734,8 @@ export class PowerPointViewerComponent
 	 * Stable {@link PptxAiBridge} exposing this viewer's live state + editor to
 	 * the AI core. Its three write choke points route through
 	 * {@link EditorStateService.applyReplacement}, so each AI edit is a single
-	 * undoable history entry. Built unconditionally (cheap); only consumed when
-	 * the host passes {@link ai}.
+	 * undoable history entry. Built unconditionally (cheap): the assistant uses it when
+	 * the host passes {@link ai}, and {@link getAiBridge} gives it to the host.
 	 */
 	protected readonly aiBridge: PptxAiBridge = createAngularAiBridge({
 		getSlides: () => this.editor.slides(),
@@ -2812,6 +2828,7 @@ export class PowerPointViewerComponent
 		// selection (see AiPanelStore); falls back to the whole active slide.
 		getFocusedTargets: () => this.aiPanelStore.getFocusedTargets(),
 	});
+	private readonly hostAiBridge = gateHostAiBridge(this.aiBridge, () => this.canEdit());
 
 	/**
 	 * An audience window whose host hands the deck over itself (`presenterSession.loadDeck`, for
@@ -4035,6 +4052,7 @@ export class PowerPointViewerComponent
 			() => autosaveStatusKind(this.autosave.status()),
 			(status) => this.autosaveStatus.emit(status),
 		);
+		reportOnChange(this.activeDrawTool, (tool) => this.activeToolChange.emit(tool));
 		reportOnChange(this.collab.status, (status) => this.collaborationStatus.emit(status));
 	}
 
@@ -4567,6 +4585,31 @@ export class PowerPointViewerComponent
 		if (this.live.controller.isLive()) {
 			this.autosaveEnabled.set(isEnabled);
 		}
+	}
+
+	/** The drawing tool in use; `'select'` when nothing is being drawn. */
+	getActiveTool(): DrawTool {
+		return this.drawingControls.getActiveTool();
+	}
+
+	/** Pick a drawing tool, as the Draw tab does. Refused while the viewer may not edit. */
+	setActiveTool(tool: DrawTool): void {
+		this.drawingControls.setActiveTool(tool);
+	}
+
+	/** Colour of the next strokes (`#rrggbb`). */
+	setDrawingColor(color: string): void {
+		this.drawingControls.setDrawingColor(color);
+	}
+
+	/** Width of the next strokes in slide pixels, at least 1. */
+	setDrawingWidth(width: number): void {
+		this.drawingControls.setDrawingWidth(width);
+	}
+
+	/** The bridge the built-in assistant uses, for a host's own assistant; needs no `ai` input. */
+	getAiBridge(): PptxAiBridge {
+		return this.hostAiBridge;
 	}
 
 	/**
@@ -5153,8 +5196,8 @@ export class PowerPointViewerComponent
 	}
 
 	/** Receive draw-tool state changes from the ribbon Draw tab. */
-	protected onDrawToolChange(state: { tool: string; color: string; width: number }): void {
-		this.activeDrawTool.set(state.tool as 'select' | 'pen' | 'highlighter' | 'eraser' | 'freeform');
+	protected onDrawToolChange(state: DrawToolState): void {
+		this.activeDrawTool.set(state.tool);
 		this.activeDrawColor.set(state.color);
 		this.activeDrawWidth.set(state.width);
 	}

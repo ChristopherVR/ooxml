@@ -371,6 +371,11 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	ondirtychange?: (dirty: boolean) => void;
 	oncontentchange?: (content: Uint8Array) => void;
 	onmodechange?: (mode: string) => void;
+	/**
+	 * Fired when the Draw tab's tool changes, by the user or through `setActiveTool`; not for the
+	 * tool the viewer starts with.
+	 */
+	onactivetoolchange?: (tool: import('ooxml-ui/pptx').RibbonDrawTool) => void;
 	/** Fired before following a link; return false to cancel its default action. */
 	onhyperlinkclick?: import('ooxml-ui/pptx').HyperlinkClickHandler;
 	onzoomchange?: (zoom: number) => void;
