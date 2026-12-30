@@ -2,7 +2,7 @@
  * The assistant pane beside the workspace. It is the same chat as the chat page, scoped to the
  * open document: the document is attached when the pane opens, and the suggestions follow its app.
  */
-import { $, escape } from './ui.js';
+import { $, escape, task } from './ui.js';
 import { icon } from './icons.js';
 import { createChat } from './ai/chat.js';
 import { effectiveSettings } from './ai/preferences.js';
@@ -59,19 +59,22 @@ export function mountAssistant({ deps, getActive, openChat }) {
 	$('ai-new').innerHTML = icon('add');
 	$('ai-expand').innerHTML = icon('expand');
 	$('ai-close').innerHTML = icon('close');
-	$('ai-new').onclick = () => {
-		chat.reset();
-		chat.focus();
-	};
+	$('ai-new').onclick = () =>
+		task(async () => {
+			chat.reset();
+			await opened();
+		});
 	$('ai-expand').onclick = () => openChat(chat.id);
-	return {
-		/** Called whenever the pane opens: attach the open document and refresh the suggestions. */
-		async opened() {
-			const active = getActive();
-			if (active && effectiveSettings().attachOpenDocument && !chat.id) await chat.attach([active]);
-			await renderIntro();
-			chat.render();
-			chat.focus();
-		},
-	};
+	/**
+	 * Called whenever the pane opens, and for a new chat, whose composer starts empty: attaches the
+	 * open document and refreshes the suggestions.
+	 */
+	async function opened() {
+		const active = getActive();
+		if (active && effectiveSettings().attachOpenDocument && !chat.id) await chat.attach([active]);
+		await renderIntro();
+		chat.render();
+		chat.focus();
+	}
+	return { opened };
 }

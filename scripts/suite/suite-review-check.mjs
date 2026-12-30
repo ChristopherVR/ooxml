@@ -39,19 +39,10 @@ try {
 	/** Asks the assistant to title-case document `name` and shows its suggestions in place. */
 	const review = async (name) => {
 		if (await pane.isHidden()) await page.locator('#assistant-toggle').click();
+		// A new chat has the document on screen attached, and none of the ones checked before.
 		await page.locator('#ai-new').click();
-		// Closing and opening the pane attaches the document on screen.
-		await page.locator('#assistant-toggle').click();
-		await page.locator('#assistant-toggle').click();
 		await page.locator('#ai-scope .chat-chip', { hasText: name }).waitFor();
-		// Only this document: the ones checked before stay attached to the new chat.
-		await page.waitForFunction((name) => {
-			const other = [...document.querySelectorAll('#ai-scope .chat-chip')].find(
-				(chip) => !chip.textContent.includes(name),
-			);
-			other?.querySelector('[data-detach]')?.click();
-			return !other;
-		}, name);
+		assert.equal(await page.locator('#ai-scope .chat-chip').count(), 1);
 		await page.locator('#ai-input').fill('Title-case this document');
 		await page.locator('#ai-send').click();
 		await pane.getByRole('button', { name: 'Review in document' }).click();

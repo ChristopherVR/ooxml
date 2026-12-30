@@ -252,9 +252,8 @@ try {
 	await page.locator('docx-editor').last().waitFor();
 	const pane = page.locator('#assistant');
 	if (await pane.isHidden()) await page.locator('#assistant-toggle').click();
+	// A new chat starts with the document on screen attached.
 	await page.locator('#ai-new').click();
-	await page.locator('#assistant-toggle').click();
-	await page.locator('#assistant-toggle').click();
 	await page.locator('#ai-scope .chat-chip', { hasText: 'Plain brief.docx' }).waitFor();
 	await page.locator('#ai-input').fill('Title-case this document');
 	await page.locator('#ai-send').click();
@@ -294,9 +293,8 @@ try {
 	await page.locator('#ai-send').click();
 	await pane.getByRole('button', { name: /^Create/u }).click();
 	await page.locator('.pptxv').last().waitFor();
+	// A new chat starts with the document on screen attached.
 	await page.locator('#ai-new').click();
-	await page.locator('#assistant-toggle').click();
-	await page.locator('#assistant-toggle').click();
 	await page.locator('#ai-input').fill('Title-case this deck');
 	await page.locator('#ai-send').click();
 	await pane.getByRole('button', { name: 'Review in document' }).click();
