@@ -142,3 +142,29 @@ test('a conversion finishing during a rename waits its turn, including a second 
 	await expect(page.locator('#files strong')).toHaveText(['Second.xlsx', 'Renamed.docx']);
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });
+
+test('a context menu requested on a button press stays open on release for the keyboard', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	await tab.focus();
+	// Reproduce press-first dispatch even where the platform normally sends it on release.
+	await tab.evaluate((element) => {
+		element.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				buttons: 2,
+			}),
+		);
+	});
+	const menu = page.locator('.workspace-context-menu');
+	await expect(menu).toHaveCount(0);
+	await tab.dispatchEvent('pointerup', { button: 2, buttons: 0, pointerType: 'mouse' });
+	await expect(page.getByRole('menuitem', { name: 'Close', exact: true })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(tab).toBeFocused();
+});

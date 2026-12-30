@@ -7,6 +7,29 @@ import { reportSuiteError } from './errors.js';
 export function contextMenu(event, items) {
 	event.preventDefault();
 	document.querySelector('.workspace-context-menu')?.remove();
+	const source =
+		event.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
+	const show = () => showMenu(event, items, source);
+	// Some engines dispatch contextmenu on the right-button press. Its matching
+	// release would light-dismiss a popover opened outside the original target.
+	if (event.type !== 'contextmenu' || !(event.buttons & 2)) return show();
+	const pending = new AbortController();
+	const cancel = () => pending.abort();
+	const options = { signal: pending.signal, capture: true };
+	window.addEventListener(
+		'pointerup',
+		(up) => {
+			cancel();
+			if (up.button === 2 && event.target.isConnected) show();
+		},
+		options,
+	);
+	for (const type of ['pointerdown', 'pointercancel', 'keydown'])
+		window.addEventListener(type, cancel, options);
+	window.addEventListener('blur', cancel, { signal: pending.signal });
+}
+
+function showMenu(event, items, source) {
 	const menu = document.createElement('div');
 	menu.className = 'workspace-context-menu';
 	menu.setAttribute('popover', 'auto');
@@ -30,8 +53,6 @@ export function contextMenu(event, items) {
 		};
 		menu.append(button);
 	}
-	const source =
-		event.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
 	const opener = event.target.closest('button') ?? document.activeElement;
 	let tabbingOut = false;
 	menu.addEventListener('toggle', (e) => {
