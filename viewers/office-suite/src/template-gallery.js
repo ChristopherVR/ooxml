@@ -90,6 +90,9 @@ export function mountTemplates({ create, currentKind, importToProject, sample })
 			return;
 		const dialog = button.closest('.template-gallery');
 		if (dialog) $('dialog').close();
+		// Keep the originating tile available for retry, without moving focus back
+		// if the user switches tasks while the new file is being prepared.
+		else button.focus({ preventScroll: true });
 		task(() =>
 			create(item?.kind ?? button.dataset.create, undefined, item, dialog?.dataset.projectId),
 		);
