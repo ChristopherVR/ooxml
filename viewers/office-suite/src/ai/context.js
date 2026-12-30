@@ -12,9 +12,20 @@ export async function gatherContext({
 	ids,
 	notes = [],
 	teams: client,
+	channelId,
 	maxChars = 150000,
 	includeHidden = false,
 }) {
+	// Authorise and copy one channel snapshot before a file read can switch the active channel.
+	const state = channelId && client?.getState();
+	const teams =
+		state && state.selectedChannelId === channelId
+			? state.messages.slice(-50).map((m) => ({
+					author: m.authorName,
+					text: m.text,
+					attachments: m.attachments.map((a) => ({ name: a.name, kind: a.kind })),
+				}))
+			: undefined;
 	const docs = [],
 		files = [];
 	const list = [...ids];
@@ -32,16 +43,6 @@ export async function gatherContext({
 		left -= JSON.stringify(content).length;
 		files.push({ id, name, kind, revision, content });
 	}
-	const teams = client
-		? client
-				.getState()
-				.messages.slice(-50)
-				.map((m) => ({
-					author: m.authorName,
-					text: m.text,
-					attachments: m.attachments.map((a) => ({ name: a.name, kind: a.kind })),
-				}))
-		: undefined;
 	const context = { files, teams, ...(notes.length ? { notes } : {}) };
 	const source = JSON.stringify(context);
 	if (source.length > maxChars)
