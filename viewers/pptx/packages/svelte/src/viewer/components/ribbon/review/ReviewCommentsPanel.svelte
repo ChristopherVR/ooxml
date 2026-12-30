@@ -149,12 +149,6 @@
 				return;
 			}
 			event.preventDefault();
-			if (result.caret === undefined) {
-				return;
-			}
-			const target = event.currentTarget;
-			const caret = result.caret;
-			queueMicrotask(() => target.setSelectionRange(caret, caret));
 		};
 	}
 </script>
@@ -180,6 +174,7 @@
 	<div class="pptx-svelte-comments-compose">
 		<div class="pptx-svelte-comment-composer">
 			<textarea
+				bind:this={compose.field}
 				data-pptx-comment-draft
 				value={compose.text}
 				rows="2"
@@ -283,6 +278,7 @@
 						<div class="pptx-svelte-comment-reply-compose">
 							<div class="pptx-svelte-comment-composer">
 								<textarea
+									bind:this={reply.field}
 									value={reply.text}
 									rows="2"
 									placeholder={t('pptx.comments.replyPlaceholder', {

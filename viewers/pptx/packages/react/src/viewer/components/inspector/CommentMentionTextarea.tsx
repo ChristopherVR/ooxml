@@ -1,4 +1,5 @@
 import {
+	applyCommentMentionToField,
 	commentMentionQuery,
 	insertCommentMention,
 	matchCommentMentionAuthors,
@@ -66,15 +67,10 @@ export function CommentMentionTextarea({
 
 	const acceptAuthor = (author: PptxModernCommentAuthor): void => {
 		const result = insertCommentMention(value, mentions, caret, author);
+		applyCommentMentionToField(textareaRef.current, result);
 		onChange(result.text, result.mentions);
 		setCaret(result.caret);
 		setDismissedAt(null);
-		// The value update above lands on the next render; restore the caret
-		// once the textarea actually reflects it.
-		requestAnimationFrame(() => {
-			textareaRef.current?.setSelectionRange(result.caret, result.caret);
-			textareaRef.current?.focus();
-		});
 	};
 
 	const handleChange = (event: React.ChangeEvent<HTMLTextAreaElement>): void => {

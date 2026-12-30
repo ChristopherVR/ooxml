@@ -1,4 +1,5 @@
 import {
+	applyCommentMentionToField,
 	commentMentionQuery,
 	insertCommentMention,
 	matchCommentMentionAuthors,
@@ -26,6 +27,7 @@ export interface CommentComposeDraft {
 }
 
 export class CommentComposeState {
+	field?: HTMLTextAreaElement;
 	#text = $state('');
 	#mentions = $state<PptxCommentMention[]>([]);
 	readonly #draft: CommentComposeDraft | undefined;
@@ -91,9 +93,8 @@ export class CommentComposeState {
 	}
 
 	/**
-	 * Keyboard handling while the suggestion list is open. Returns `true` when
-	 * the key was consumed (the caller should `preventDefault()` and, for
-	 * `accepted`, apply the caret it returns to the textarea).
+	 * Keyboard handling while the suggestion list is open. The caller should
+	 * prevent the default action for a consumed key.
 	 */
 	onKeydown(
 		event: { key: string },
@@ -126,8 +127,13 @@ export class CommentComposeState {
 	/** Accept one author from the list (click or keyboard); returns the new caret. */
 	accept(author: PptxModernCommentAuthor): number {
 		const result = insertCommentMention(this.text, this.mentions, this.#caret, author);
-		this.text = result.text;
-		this.mentions = result.mentions;
+		applyCommentMentionToField(this.field, result);
+		if (this.#draft) {
+			this.#draft.write(result.text, result.mentions);
+		} else {
+			this.#text = result.text;
+			this.#mentions = result.mentions;
+		}
 		this.#caret = result.caret;
 		this.#dismissedAtCaret = null;
 		this.highlightIndex = 0;

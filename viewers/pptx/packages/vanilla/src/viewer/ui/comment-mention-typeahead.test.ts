@@ -33,8 +33,10 @@ describe('comment mention typeahead', () => {
 		const options = typeahead.el.querySelectorAll<HTMLButtonElement>(
 			'[data-testid="pptx-comment-mention-option"]',
 		);
+
 		expect(typeahead.el.hidden).toBeFalsy();
 		expect(Array.from(options).map((option) => option.textContent)).toStrictEqual(['Alice']);
+
 		typeahead.destroy();
 		field.remove();
 	});
@@ -73,8 +75,31 @@ describe('comment mention typeahead', () => {
 			length: 6,
 		});
 		expect(typeahead.el.hidden).toBeTruthy();
+
 		typeahead.destroy();
 		field.remove();
+	});
+
+	it('leaves the caret after a keyboard pick before the rest of the draft', () => {
+		const field = document.createElement('textarea');
+		const typeahead = attachCommentMentionTypeahead({
+			doc: document,
+			t,
+			field,
+			getAuthors: () => [{ id: 'a1', name: 'Alice', userId: '', providerId: '' }],
+			getMentions: () => [],
+			onChange: () => undefined,
+		});
+		field.value = 'Ask @alabout the budget.';
+		field.setSelectionRange(7, 7);
+		field.dispatchEvent(new Event('input'));
+		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+		expect(field.value).toBe('Ask @Alice about the budget.');
+		expect(field.selectionStart).toBe('Ask @Alice '.length);
+		expect(field.selectionEnd).toBe(field.selectionStart);
+
+		typeahead.destroy();
 	});
 
 	it('closes without a match, and stays closed on a bare word (no @)', () => {
@@ -95,6 +120,7 @@ describe('comment mention typeahead', () => {
 		field.dispatchEvent(new Event('input'));
 
 		expect(typeahead.el.hidden).toBeTruthy();
+
 		typeahead.destroy();
 		field.remove();
 	});
@@ -106,6 +132,7 @@ describe('combineCommentMentionAuthors', () => {
 			[{ id: 'p1', name: 'Modern Author', userId: 'u1', providerId: 'prov' }],
 			[{ id: '0', name: 'Legacy Author', initials: 'LA', lastIdx: 1, clrIdx: 0 }],
 		);
+
 		expect(combined).toStrictEqual([
 			{ id: 'p1', name: 'Modern Author', userId: 'u1', providerId: 'prov' },
 			{ id: '0', name: 'Legacy Author', userId: '', providerId: '' },
@@ -117,6 +144,7 @@ describe('combineCommentMentionAuthors', () => {
 			[{ id: '0', name: 'Modern Wins', userId: 'u1', providerId: 'prov' }],
 			[{ id: '0', name: 'Legacy Loses', initials: 'LL', lastIdx: 1, clrIdx: 0 }],
 		);
+
 		expect(combined).toHaveLength(1);
 		expect(combined[0]?.name).toBe('Modern Wins');
 	});

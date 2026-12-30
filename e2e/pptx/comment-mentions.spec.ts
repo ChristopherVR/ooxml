@@ -25,7 +25,13 @@ import type { Page } from '@playwright/test';
 import { PptxHandler } from 'pptx-viewer-core';
 
 import { savePptxViaBackstage } from './save-pptx';
-import { COMPOSE_BOX_SELECTOR, commentTextVisible, openCommentsThread } from './support/comments';
+import {
+	COMPOSE_BOX_SELECTOR,
+	commentTextVisible,
+	openCommentsThread,
+	REPLY_BOX_SELECTOR,
+	startReply,
+} from './support/comments';
 import { resetTabSession } from './support/deck';
 import { downloadBytes } from './support/exports';
 
@@ -76,6 +82,37 @@ test.describe('modern comment mentions', () => {
 		// is that segmenting the body did not LOSE any of it.
 		await expect.poll(() => commentTextVisible(page, COMMENT_TEXT)).toBe(true);
 	});
+
+	for (const [draft, method] of [
+		['comment', 'click'],
+		['comment', 'Enter'],
+		['reply', 'click'],
+		['reply', 'Tab'],
+	] as const) {
+		test(`accepts a mention with ${method} and continues mid-sentence in a ${draft}`, async ({
+			page,
+		}) => {
+			await openDeck(page);
+			await openCommentsThread(page, COMMENT_TEXT);
+			if (draft === 'reply') expect(await startReply(page)).toBe(true);
+			const compose = page
+				.locator(draft === 'reply' ? REPLY_BOX_SELECTOR : COMPOSE_BOX_SELECTOR)
+				.first();
+			await compose.fill('about the budget.');
+			await compose.press('Home');
+			await compose.pressSequentially('Ask @bo');
+			const option = page
+				.getByTestId('pptx-comment-mention-option')
+				.filter({ visible: true })
+				.first();
+			await expect(option).toHaveText('Bob Grant');
+			if (method === 'click') await option.click();
+			else await compose.press(method);
+			// A delayed caret move can split the next word across both ends of the draft.
+			await page.keyboard.type('now ');
+			await expect(compose).toHaveValue(`Ask ${MENTION_TEXT} now about the budget.`);
+		});
+	}
 
 	test('a new comment keeps its mention on the name through the trim and the save', async ({
 		page,

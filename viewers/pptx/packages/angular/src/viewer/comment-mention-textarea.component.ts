@@ -12,8 +12,8 @@
  *
  * @module viewer/comment-mention-textarea
  */
-import { ChangeDetectionStrategy, Component, input, output, viewChild } from '@angular/core';
-import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { applyCommentMentionToField } from 'ooxml-ui/pptx';
 import type { PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
 
 import { createCommentMentionInput } from './comment-mention-input';
@@ -39,7 +39,7 @@ function caretOf(el: HTMLTextAreaElement): number {
 				(input)="onInput($event)"
 				(click)="onCaretMove($event)"
 				(keyup)="onCaretMove($event)"
-				(keydown)="onKeydown($event)"
+				(keydown)="onKeydown($event, textareaEl)"
 				(blur)="mention.close()"
 			></textarea>
 			@if (mention.isOpen()) {
@@ -49,7 +49,7 @@ function caretOf(el: HTMLTextAreaElement): number {
 							data-testid="pptx-comment-mention-option"
 							class="pptx-ng-comment-mention__option"
 							[class.pptx-ng-comment-mention__option--active]="index === mention.activeIndex()"
-							(mousedown)="onOptionMouseDown($event, author)"
+							(mousedown)="onOptionMouseDown($event, textareaEl, author)"
 						>
 							{{ author.name }}
 						</li>
@@ -120,8 +120,6 @@ export class CommentMentionTextareaComponent {
 	readonly textChange = output<string>();
 	readonly mentionsChange = output<PptxCommentMention[]>();
 
-	private readonly textareaEl = viewChild<ElementRef<HTMLTextAreaElement>>('textareaEl');
-
 	protected readonly mention = createCommentMentionInput(() => this.authors());
 
 	protected onInput(event: Event): void {
@@ -136,26 +134,26 @@ export class CommentMentionTextareaComponent {
 		this.mention.sync(el.value, caretOf(el));
 	}
 
-	protected onOptionMouseDown(event: MouseEvent, author: PptxModernCommentAuthor): void {
+	protected onOptionMouseDown(
+		event: MouseEvent,
+		field: HTMLTextAreaElement,
+		author: PptxModernCommentAuthor,
+	): void {
 		event.preventDefault();
-		this.applyAccept(author);
+		this.applyAccept(field, author);
 	}
 
-	private applyAccept(author?: PptxModernCommentAuthor): void {
-		const result = this.mention.accept(this.text(), this.mentions(), author);
+	private applyAccept(field: HTMLTextAreaElement, author?: PptxModernCommentAuthor): void {
+		const result = this.mention.accept(field.value, this.mentions(), author);
 		if (!result) {
 			return;
 		}
+		applyCommentMentionToField(field, result);
 		this.textChange.emit(result.text);
 		this.mentionsChange.emit(result.mentions);
-		queueMicrotask(() => {
-			const el = this.textareaEl()?.nativeElement;
-			el?.setSelectionRange(result.caret, result.caret);
-			el?.focus();
-		});
 	}
 
-	protected onKeydown(event: KeyboardEvent): void {
+	protected onKeydown(event: KeyboardEvent, field: HTMLTextAreaElement): void {
 		if (!this.mention.isOpen()) {
 			return;
 		}
@@ -167,7 +165,7 @@ export class CommentMentionTextareaComponent {
 			this.mention.moveActive(-1);
 		} else if (event.key === 'Enter' || event.key === 'Tab') {
 			event.preventDefault();
-			this.applyAccept();
+			this.applyAccept(field);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			this.mention.close();

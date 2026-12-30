@@ -21,6 +21,7 @@ describe('commentComposeState', () => {
 	it('has no query and no suggestions before an @ is typed', () => {
 		const state = new CommentComposeState();
 		state.onInput('hello there', 11);
+
 		expect(state.query).toBeNull();
 		expect(state.suggestions(AUTHORS)).toStrictEqual([]);
 	});
@@ -28,6 +29,7 @@ describe('commentComposeState', () => {
 	it('matches an author by a partial @-token', () => {
 		const state = new CommentComposeState();
 		state.onInput('hey @al', 7);
+
 		expect(state.query).toBe('al');
 		expect(state.suggestions(AUTHORS)).toStrictEqual([ALICE]);
 	});
@@ -36,6 +38,7 @@ describe('commentComposeState', () => {
 		const state = new CommentComposeState();
 		state.onInput('hey @al', 7);
 		const caret = state.accept(ALICE);
+
 		expect(state.text).toBe('hey @Alice ');
 		expect(caret).toBe(state.text.length);
 		expect(state.mentions).toHaveLength(1);
@@ -44,11 +47,28 @@ describe('commentComposeState', () => {
 		expect(state.query).toBeNull();
 	});
 
+	it('applies a picked author before the existing suffix in the active field', () => {
+		const state = new CommentComposeState();
+		const field = document.createElement('textarea');
+		state.field = field;
+		field.value = 'Ask @alabout the budget.';
+		field.setSelectionRange(7, 7);
+		state.onInput(field.value, field.selectionStart);
+		state.accept(ALICE);
+
+		expect(field.value).toBe('Ask @Alice about the budget.');
+		expect(field.selectionStart).toBe('Ask @Alice '.length);
+		expect(field.selectionEnd).toBe(field.selectionStart);
+	});
+
 	it('escape dismisses the popup for the current query without clearing the text', () => {
 		const state = new CommentComposeState();
 		state.onInput('hey @al', 7);
+
 		expect(state.query).toBe('al');
+
 		const result = state.onKeydown({ key: 'Escape' }, AUTHORS);
+
 		expect(result.consumed).toBeTruthy();
 		expect(state.query).toBeNull();
 		expect(state.text).toBe('hey @al');
@@ -57,11 +77,16 @@ describe('commentComposeState', () => {
 	it('arrowDown/ArrowUp cycle the highlighted suggestion', () => {
 		const state = new CommentComposeState();
 		state.onInput('@', 1);
+
 		expect(state.suggestions(AUTHORS)).toStrictEqual(AUTHORS);
 		expect(state.highlightIndex).toBe(0);
+
 		state.onKeydown({ key: 'ArrowDown' }, AUTHORS);
+
 		expect(state.highlightIndex).toBe(1);
+
 		state.onKeydown({ key: 'ArrowUp' }, AUTHORS);
+
 		expect(state.highlightIndex).toBe(0);
 	});
 
@@ -70,6 +95,7 @@ describe('commentComposeState', () => {
 		state.onInput('@', 1);
 		state.onKeydown({ key: 'ArrowDown' }, AUTHORS); // highlight Bob
 		const result = state.onKeydown({ key: 'Enter' }, AUTHORS);
+
 		expect(result.consumed).toBeTruthy();
 		expect(state.text).toBe('@Bob ');
 	});
@@ -79,6 +105,7 @@ describe('commentComposeState', () => {
 		state.onInput('hey @al', 7);
 		state.accept(ALICE);
 		state.reset();
+
 		expect(state.text).toBe('');
 		expect(state.mentions).toStrictEqual([]);
 	});

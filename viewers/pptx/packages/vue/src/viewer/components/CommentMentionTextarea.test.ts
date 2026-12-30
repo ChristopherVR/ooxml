@@ -38,6 +38,7 @@ describe('commentMentionTextarea', () => {
 	it('shows no suggestion list until an "@" token is typed', async () => {
 		const wrapper = mountInput();
 		await typeAt(wrapper, 'hello');
+
 		expect(wrapper.find('[data-testid="pptx-comment-mention-suggestions"]').exists()).toBeFalsy();
 	});
 
@@ -45,6 +46,7 @@ describe('commentMentionTextarea', () => {
 		const wrapper = mountInput();
 		await typeAt(wrapper, 'hey @al');
 		const options = wrapper.findAll('[data-testid="pptx-comment-mention-option"]');
+
 		expect(options).toHaveLength(1);
 		expect(options[0].text()).toBe('Alice');
 	});
@@ -55,26 +57,49 @@ describe('commentMentionTextarea', () => {
 		await wrapper.find('[data-testid="pptx-comment-mention-option"]').trigger('mousedown');
 
 		const modelEvents = wrapper.emitted('update:modelValue');
+
 		expect(modelEvents?.at(-1)).toStrictEqual(['hey @Alice ']);
+
 		const mentionEvents = wrapper.emitted('update:mentions');
 		const mentions = mentionEvents?.at(-1)?.[0] as PptxCommentMention[];
+
 		expect(mentions).toHaveLength(1);
 		expect(mentions[0]).toMatchObject({ authorName: 'Alice', personId: '{A}', startIndex: 4 });
+	});
+
+	it('keeps the insertion point before the rest of a draft', async () => {
+		const wrapper = mountInput();
+		await wrapper.setProps({
+			'onUpdate:modelValue': (value: string) => {
+				void wrapper.setProps({ modelValue: value });
+			},
+		});
+		await typeAt(wrapper, 'Ask @alabout the budget.', 7);
+		await wrapper.get('[data-testid="pptx-comment-mention-option"]').trigger('mousedown');
+		const field = wrapper.get('textarea').element;
+
+		expect(field.value).toBe('Ask @Alice about the budget.');
+		expect(field.selectionStart).toBe('Ask @Alice '.length);
+		expect(field.selectionEnd).toBe(field.selectionStart);
 	});
 
 	it('accepting via Enter picks the keyboard-highlighted suggestion', async () => {
 		const wrapper = mountInput();
 		await typeAt(wrapper, 'hey @b');
 		await wrapper.find('textarea').trigger('keydown', { key: 'Enter' });
+
 		expect(wrapper.emitted('update:modelValue')?.at(-1)).toStrictEqual(['hey @Bob ']);
 	});
 
 	it('escape closes the suggestion list without accepting', async () => {
 		const wrapper = mountInput();
 		await typeAt(wrapper, 'hey @al');
+
 		expect(wrapper.find('[data-testid="pptx-comment-mention-suggestions"]').exists()).toBeTruthy();
+
 		const emitsBeforeEscape = wrapper.emitted('update:modelValue')?.length ?? 0;
 		await wrapper.find('textarea').trigger('keydown', { key: 'Escape' });
+
 		expect(wrapper.find('[data-testid="pptx-comment-mention-suggestions"]').exists()).toBeFalsy();
 		// Escape does not accept a suggestion, so it never fires another
 		// update:modelValue on top of the one the typing itself produced.

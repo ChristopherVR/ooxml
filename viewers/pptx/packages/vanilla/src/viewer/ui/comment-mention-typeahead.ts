@@ -1,4 +1,5 @@
 import {
+	applyCommentMentionToField,
 	commentMentionQuery,
 	insertCommentMention,
 	matchCommentMentionAuthors,
@@ -78,11 +79,9 @@ export function attachCommentMentionTypeahead(
 	const accept = (author: PptxModernCommentAuthor): void => {
 		const caret = field.selectionStart ?? field.value.length;
 		const result = insertCommentMention(field.value, options.getMentions(), caret, author);
-		field.value = result.text;
-		field.setSelectionRange(result.caret, result.caret);
+		applyCommentMentionToField(field, result);
 		options.onChange({ text: result.text, mentions: result.mentions });
 		close();
-		field.focus();
 	};
 
 	const renderMatches = (): void => {

@@ -9,8 +9,9 @@
  * through to `useComments().addComment` / `replyToComment` on submit,
  * matching the shape `PptxComment.mentions` is stored in.
  */
+import { applyCommentMentionToField } from 'ooxml-ui/pptx';
 import type { PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useCommentMentionInput } from '../composables/useCommentMentionInput';
@@ -59,12 +60,9 @@ function applyAccept(author?: PptxModernCommentAuthor): void {
 	if (!result) {
 		return;
 	}
+	applyCommentMentionToField(textareaRef.value, result);
 	emit('update:modelValue', result.text);
 	emit('update:mentions', result.mentions);
-	void nextTick(() => {
-		textareaRef.value?.setSelectionRange(result.caret, result.caret);
-		textareaRef.value?.focus();
-	});
 }
 
 function onKeydown(event: KeyboardEvent): void {

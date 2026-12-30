@@ -1,5 +1,5 @@
 /**
- * Pure, framework-agnostic `@`-mention logic for comment bodies.
+ * Framework-agnostic `@`-mention logic for comment bodies.
  *
  * A comment's text is a flat string; its mentions are offset spans into that
  * string (see `PptxCommentMention`). Every binding needs the same two answers:
@@ -150,6 +150,18 @@ export interface CommentMentionInsertion {
 	mentions: PptxCommentMention[];
 	/** Where the caret belongs after the insertion. */
 	caret: number;
+}
+
+/** Apply a pick in the input event. A later render can put the caret at the
+ * end of the draft, and a deferred selection can interrupt the next word. */
+export function applyCommentMentionToField(
+	field: HTMLTextAreaElement | null | undefined,
+	{ text, caret }: CommentMentionInsertion,
+): void {
+	if (!field) return;
+	field.value = text;
+	field.setSelectionRange(caret, caret);
+	field.focus();
 }
 
 /** A brace-wrapped GUID, the shape `mentionId` uses. */

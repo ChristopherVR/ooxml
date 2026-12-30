@@ -33,26 +33,15 @@ interface HarnessHandle {
 
 function Harness({
 	initialValue,
-	initialSelectionStart,
 	onReady,
 }: {
 	initialValue: string;
-	initialSelectionStart: number;
-	onReady: (handle: HarnessHandle) => void;
+	onReady?: (handle: HarnessHandle) => void;
 }): React.ReactElement {
 	const [value, setValue] = React.useState(initialValue);
 	const [mentions, setMentions] = React.useState<PptxCommentMention[]>([]);
-	const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
-	React.useEffect(() => {
-		const el = textareaRef.current;
-		if (el) {
-			el.setSelectionRange(initialSelectionStart, initialSelectionStart);
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
-
-	onReady({ getText: () => value, getMentions: () => mentions });
+	onReady?.({ getText: () => value, getMentions: () => mentions });
 
 	return (
 		<CommentMentionTextarea
@@ -68,8 +57,9 @@ function Harness({
 }
 
 function dispatchSelect(textarea: HTMLTextAreaElement, caret: number): void {
+	textarea.focus();
 	textarea.setSelectionRange(caret, caret);
-	textarea.dispatchEvent(new Event('select', { bubbles: true }));
+	textarea.click();
 }
 
 describe('commentMentionTextarea (wave-4 B5)', () => {
@@ -79,7 +69,6 @@ describe('commentMentionTextarea (wave-4 B5)', () => {
 			root.render(
 				<Harness
 					initialValue='@al'
-					initialSelectionStart={3}
 					onReady={(h) => {
 						handle = h;
 					}}
@@ -93,6 +82,7 @@ describe('commentMentionTextarea (wave-4 B5)', () => {
 		});
 
 		const options = container.querySelectorAll('[data-testid="pptx-comment-mention-option"]');
+
 		expect(options).toHaveLength(1);
 		expect(options[0].textContent).toBe('Alice');
 
@@ -103,7 +93,9 @@ describe('commentMentionTextarea (wave-4 B5)', () => {
 		});
 
 		expect(handle!.getText()).toBe('@Alice ');
+
 		const mentions = handle!.getMentions();
+
 		expect(mentions).toHaveLength(1);
 		expect(mentions[0].startIndex).toBe(0);
 		// `.length` here is `PptxCommentMention.length` (a character-span field),
@@ -113,20 +105,26 @@ describe('commentMentionTextarea (wave-4 B5)', () => {
 		expect(mentions[0].personId).toBe('author-1');
 	});
 
-	it('shows no suggestion list when the caret is not inside an @-token', () => {
-		let handle: HarnessHandle | null = null;
+	it('can continue typing before existing text immediately after accepting with Enter', () => {
 		act(() => {
-			root.render(
-				<Harness
-					initialValue='hello world'
-					initialSelectionStart={5}
-					onReady={(h) => {
-						handle = h;
-					}}
-				/>,
-			);
+			root.render(<Harness initialValue='Ask @alabout the budget.' />);
 		});
-		void handle;
+		const field = container.querySelector('textarea')!;
+		act(() => dispatchSelect(field, 7));
+		act(() => {
+			field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		});
+
+		expect(field.value).toBe('Ask @Alice about the budget.');
+		expect(field.selectionStart).toBe('Ask @Alice '.length);
+		expect(field.selectionEnd).toBe(field.selectionStart);
+	});
+
+	it('shows no suggestion list when the caret is not inside an @-token', () => {
+		act(() => {
+			root.render(<Harness initialValue='hello world' />);
+		});
+
 		expect(container.querySelector('[data-testid="pptx-comment-mention-suggestions"]')).toBeNull();
 	});
 });
