@@ -236,8 +236,7 @@ try {
 	await expect(fontList).toBeHidden();
 	console.log('Word: font list opens under its combo box passed.');
 	await context.setOffline(false);
-	// The root asks until the suite is chosen; a product goes to its own site. Nothing is
-	// remembered: a reload asks again even inside the suite, and only ?suite skips it.
+	// The root asks until the suite is chosen. Reopening a file goes to its own address.
 	const fresh = await browser.newContext();
 	const visitor = await fresh.newPage();
 	await visitor.goto(base + '/');
@@ -246,9 +245,16 @@ try {
 	await visitor.goto(base + '/');
 	await visitor.locator('#start-screen [data-start=office]').click();
 	await expect(visitor.locator('#start-screen')).not.toBeVisible();
-	// The suite opens on its file home.
 	await visitor.locator('[data-create=docx]').click();
 	await expect(visitor.locator('docx-editor')).toBeVisible();
+	const fileUrl = visitor.url();
+	assert.match(fileUrl, /#\/file\//u);
+	await visitor.reload();
+	await expect(visitor.locator('docx-editor')).toBeVisible();
+	await expect(visitor).toHaveURL(fileUrl);
+	await expect(visitor.locator('#start-screen')).toBeHidden();
+	await visitor.locator('#tabs [data-home]').click();
+	await expect(visitor).toHaveURL(/#\/$/u);
 	await visitor.reload();
 	await expect(visitor.locator('#start-screen [data-start=office]')).toBeVisible();
 	assert.equal(await visitor.evaluate(() => sessionStorage.length), 0);
@@ -276,7 +282,7 @@ try {
 	await fresh.close();
 	assert.deepEqual(errors, []);
 	console.log(
-		'Start chooser asks on every visit, opens product sites and asks again on reload; apps have create buttons. PWA: six distinct manifests; all standalone pages and suite reopen offline; Word/Excel/PowerPoint/Visio create offline.',
+		'Home offers the start screen and refreshing a file reopens it. All six apps reopen offline and the four editors create files offline.',
 	);
 } finally {
 	await browser.close();
