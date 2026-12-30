@@ -128,3 +128,24 @@ test('inserted paragraphs are reviewed, then saved after the chosen one', async 
 	expect(paragraphs[at + 2]).toContain('Book the venue.');
 	expect(paragraphs.join(''), 'a direct edit is not tracked').not.toContain('<w:ins ');
 });
+
+test('a card says which picture and cells go with deleted rows', async ({ page }) => {
+	// The fixture's picture has a size of its own and would stay, so tie it to rows 2 to 5.
+	const file = await excelWorkbook();
+	const zip = await JSZip.loadAsync(file.buffer);
+	const part = 'xl/drawings/drawing1.xml';
+	const drawing = (await zip.file(part)!.async('string'))
+		.replaceAll('xdr:oneCellAnchor', 'xdr:twoCellAnchor')
+		.replace(
+			/<xdr:ext [^>]*>/u,
+			'<xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>',
+		);
+	zip.file(part, drawing);
+	const buffer = await zip.generateAsync({ type: 'nodebuffer' });
+	const card = await propose(page, { ...file, buffer }, () => [
+		{ type: 'workbook', op: 'deleteRows', sheetIndex: 0, row: 2, count: 5 },
+	]);
+	await expect(card).toContainText('Delete rows 2 to 6');
+	await expect(card).toContainText('"Q1"');
+	await expect(card).toContainText('Removes 1 picture');
+});
