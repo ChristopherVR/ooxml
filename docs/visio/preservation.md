@@ -78,11 +78,16 @@ covers:
   and properties; Shape Data, hyperlinks, screen tips, alt text, comments, Shape Name, Protection,
   Protect Document, Check Diagram validation rules and admitted ShapeSheet cell edits.
 
+When `GUARD` protects a pin's direct `SETATREF` formula or the constant User value
+it names, a diagonal move can still change the free coordinate of an ordinary shape.
+The protected pin and its target keep their values and formulas.
+See [moving on one axis](./parity.md#moving-on-one-axis-with-a-guarded-redirect).
+
 ## Refused with a diagnostic
 
 `editVsdx` rejects an edit and leaves the source bytes untouched when:
 
-- a target shape, page or cell is protected by an effective `Lock*` cell or `GUARD(...)` formula;
+- the edit would overwrite a target protected by an effective `Lock*` cell or `GUARD(...)` formula.
 - a ShapeSheet formula affected by the edit cannot be proven or recalculated by the bounded
   evaluator (the editor refuses rather than leaving a stale cache);
 - a clipboard payload has mismatched font/style/theme definitions, mismatched page settings or

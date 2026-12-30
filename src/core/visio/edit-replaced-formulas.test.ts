@@ -271,9 +271,79 @@ describe('a plain edit of a cell that holds a formula', () => {
 		expect((await read(later, '1', 'PinX')).value).toBe(8);
 	});
 	it.each([
+		['PinX', 'SETATREF(User.To)', 'GUARD(3 IN)'],
+		['PinY', 'SETATREF(User.To)', 'GUARD(3 IN)'],
+		['PinX', 'GUARD(SETATREF(User.To))', undefined],
+		['PinY', 'GUARD(SETATREF(User.To))', undefined],
+	] as const)(
+		'retains %s = %s and updates only the other readers',
+		async (pin, formula, target) => {
+			const other = pin === 'PinX' ? 'PinY' : 'PinX';
+			const original = await page(
+				shape('1', sheet({ [pin]: formula }, user('To', 3, target))),
+				shape('2', sheet({}, user('Total', 6, 'Sheet.1!PinX+Sheet.1!PinY'))),
+			);
+			const { bytes } = await editVsdx(original, [move]);
+			const value = pin === 'PinX' ? 4 : 5;
+			expect(await read(bytes, '1', pin)).toEqual({ formula, value: 3 });
+			expect(await read(bytes, '1', 'User.To')).toEqual({ formula: target, value: 3 });
+			expect((await read(bytes, '1', other)).value).toBe(value);
+			expect((await read(bytes, '2', 'User.Total')).value).toBe(value + 3);
+		},
+	);
+	it.each([
+		['SETATREF(User.To)', 'GUARD(4 IN)'],
+		['GUARD(SETATREF(User.To))', undefined],
+	] as const)(
+		'refuses %s when the protected pin or its target has a stale cache',
+		async (formula, target) => {
+			const local = sheet({ PinX: formula }, user('To', target ? 3 : 4, target));
+			await refused(await page(shape('1', local)), [move], 'EDIT_FORMULA_CACHE');
+		},
+	);
+	it('refuses two guarded pins without changing an earlier shape in the same transaction', async () => {
+		const local = sheet(
+			{ PinX: 'SETATREF(User.To)', PinY: 'GUARD(SETATREF(User.Next))' },
+			user('To', 3, 'GUARD(3 IN)') + user('Next', 3),
+		);
+		await refused(await page(shape('1', local), shape('2', sheet())), [
+			{ ...move, shapeId: '2' },
+			move,
+		]);
+	});
+	it.each(['LockMoveX', 'LockMoveY'])(
+		'does not ignore %s while moving past a guard',
+		async (lock) => {
+			const local = sheet({ PinX: 'SETATREF(User.To)' }, user('To', 3, 'GUARD(3 IN)'));
+			await refused(await page(shape('1', cell(lock, 1) + local)), [move]);
+		},
+	);
+	it('refuses a request to change only a guarded axis', async () => {
+		const local = sheet({ PinX: 'GUARD(SETATREF(User.To))' }, user('To', 3));
+		await refused(await page(shape('1', local)), [{ ...move, y: 3 }]);
+	});
+	it.each(['Inh', 'Width + 1 IN'])(
+		'refuses to replace a second pin formula (%s) when one pin is guarded',
+		async (PinY) => {
+			const local = sheet({ PinX: 'SETATREF(User.To)', PinY }, user('To', 3, 'GUARD(3 IN)'));
+			await refused(await page(shape('1', local)), [move]);
+		},
+	);
+	it.each([
 		['a missing cell', 'SETATREF(User.Missing)', ''],
 		['another shape', 'SETATREF(Sheet.2!PinX)', ''],
-		['a guarded cell', 'SETATREF(User.To)', user('To', 3, 'GUARD(3 IN)')],
+		['a missing guarded redirect', 'GUARD(SETATREF(User.Missing))', ''],
+		['a guarded redirect to another shape', 'GUARD(SETATREF(Sheet.2!User.Missing))', ''],
+		[
+			'a guarded redirect with an expression',
+			'GUARD(SETATREF(User.To,SETATREFEXPR()))',
+			user('To', 3),
+		],
+		[
+			'a guarded cell with an unresolved reference',
+			'SETATREF(User.To)',
+			user('To', 3, 'GUARD(Sheet.19!Width)'),
+		],
 		[
 			'a guarded cell at the end of a chain',
 			'SETATREF(User.To)',

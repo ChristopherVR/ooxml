@@ -26,7 +26,7 @@ const isUnsupportedFormula = (error: unknown): boolean =>
 	error instanceof VisioFormulaError && error.code === 'unsupported';
 
 /** Prove the indexed cell belongs to an ordinary local top-level shape. */
-function ordinaryLocalShape(cells: VisioCellIndex, item: IndexedCell) {
+export function ordinaryLocalShape(cells: VisioCellIndex, item: IndexedCell) {
 	if (!item.shapeId || item.unsafe) return undefined;
 	const node = cells.get(key({ ...item, cell: 'Width' }))?.node?.parentNode;
 	if (!node || node.nodeType !== 1) return undefined;

@@ -1,4 +1,5 @@
 import type { VisioGeometryEdit } from './edit-commands';
+import { guardedMovePin } from './edit-guarded-move';
 import { takesNewValue } from './edit-geometry-admission';
 import { indexReachedCells, type VisioCellKey } from './edit-recalculate';
 import { referenceKey, visioRecalculationContext } from './edit-recalculate-context';
@@ -40,7 +41,14 @@ export interface VisioFormulaWrite {
 }
 export interface VisioFormulaWriter {
 	/** The edit with each size, pin, angle and line end it changes as the formula of its cell leaves it. */
-	limited<T extends VisioGeometryEdit>(edit: T): T;
+	limited<T extends VisioGeometryEdit>(
+		edit: T,
+		glueShapes?: ReadonlySet<Element>,
+	): {
+		edit: T;
+		/** The move still checks this pin's lock but leaves the guarded coordinate alone. */
+		heldPin: 'PinX' | 'PinY' | undefined;
+	};
 	/** What the cell holds once `value` is written to it. */
 	settled(name: string, value: number): number;
 	/** Undefined for a cell that takes a plain constant. */
@@ -260,11 +268,12 @@ export function visioFormulaWriter(
 	const changed = (name: string, value: number): number =>
 		saved(name) === value ? value : settled(name, value);
 	return {
-		limited(given) {
+		limited(given, glueShapes) {
+			const heldPin = glueShapes && guardedMovePin(roots, shape, given, check, glueShapes);
 			const edit = { ...given } as VisioGeometryEdit;
 			if (edit.type === 'move-shape') {
-				edit.x = changed('PinX', edit.x);
-				edit.y = changed('PinY', edit.y);
+				edit.x = heldPin === 'PinX' ? saved('PinX') : changed('PinX', edit.x);
+				edit.y = heldPin === 'PinY' ? saved('PinY') : changed('PinY', edit.y);
 			} else if (edit.type === 'resize-shape') {
 				edit.width = changed('Width', edit.width);
 				edit.height = changed('Height', edit.height);
@@ -274,7 +283,7 @@ export function visioFormulaWriter(
 				edit.x = changed(`${end}X`, edit.x);
 				edit.y = changed(`${end}Y`, edit.y);
 			}
-			return edit as typeof given;
+			return { edit: edit as typeof given, heldPin };
 		},
 		settled,
 		plan(name, value) {

@@ -3,7 +3,9 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
 import { editVsdx, type VisioEdit } from './edit';
+import { parseVsdx } from './parser';
 import { attribute, children } from './sheet';
+import { DocumentHistory } from './ui/document-history';
 
 /**
  * `redirected-values-native.vsdx` is drawn by Visio 16, one page per case, and the JSON next to it
@@ -122,8 +124,6 @@ const constant = (formula: string) => /^(-?[\d.]+( (in|deg))?|TRUE|FALSE)$/.test
 /** What this editor refuses, and why it does not follow the recording. */
 const REFUSED: Readonly<Record<string, string>> = {
 	'shape move other-pin': 'would move another shape',
-	'shape move guarded-target': 'Visio moves the other axis only',
-	'shape move guard-around': 'Visio moves the other axis only',
 	'line move bound': 'would change the length of the line',
 	'shape resize local-bound': 'Visio moves the side that should stay',
 	'shape resize local-setatref': 'Visio moves the side that should stay',
@@ -140,6 +140,59 @@ const compared = cases.filter(
 );
 
 describe('a value written to a formula that takes it', () => {
+	it.each(['guarded-target', 'guard-around'])(
+		'keeps %s and its readers intact through glue, undo and redo',
+		async (name) => {
+			const item = cases.find(
+				(entry) => entry.name === name && title(entry).startsWith('shape move'),
+			)!;
+			const { pageId, shapeId, readerId } = item;
+			const { bytes: start } = await editVsdx(native(), [
+				{
+					type: 'create-line',
+					pageId,
+					shapeId: '4',
+					beginX: 2,
+					beginY: 2,
+					endX: 2,
+					endY: 7.5,
+					connect: { begin: shapeId, end: '1' },
+				},
+			]);
+			const history = new DocumentHistory(start);
+			const original = await reader(start, pageId);
+			const result = await editVsdx(start, [command(item)]);
+			history.append(result.bytes, result.diagnostics);
+			const check = async (y: number) => {
+				const { bytes } = history.current;
+				const read = await reader(bytes, pageId);
+				for (const key of ['PinX', 'User.Target', 'User.Next'])
+					expect(read(shapeId, key)).toEqual(original(shapeId, key));
+				expect(read(readerId, 'User.Follow')).toEqual({ value: 4, formula: 'Sheet.2!PinX*2' });
+				const page = (await parseVsdx(bytes)).pages.find((p) => p.id === pageId)!;
+				const moved = page.shapes.find((s) => s.id === shapeId)!;
+				expect(moved.rotation).toMatchObject({ pinX: 2, pinY: y, angle: 0 });
+				expect(moved.transform.slice(4)).toEqual([1, y - 0.5]);
+				expect(page.connectors.map((c) => [c.fromShapeId, c.toShapeId]).sort()).toEqual([
+					['4', '1'],
+					['4', shapeId],
+				]);
+				expect(['BeginX', 'BeginY', 'EndX', 'EndY'].map((cell) => read('4', cell)!.value)).toEqual([
+					2,
+					y + 0.5,
+					2,
+					7,
+				]);
+				expect(read('4', 'BeginY')!.formula).toBe(original('4', 'BeginY')!.formula);
+			};
+			await check(3);
+			history.accept(history.plan('undo')!);
+			expect(history.current.bytes).toEqual(start);
+			await check(2);
+			history.accept(history.plan('redo')!);
+			await check(3);
+		},
+	);
 	it.each(compared.map((item) => [title(item), item] as const))(
 		'%s: leaves the cells as Visio does',
 		async (_, item) => {

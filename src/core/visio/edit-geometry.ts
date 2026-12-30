@@ -66,7 +66,6 @@ export function applyGeometryEdit(
 	writer?: VisioFormulaWriter,
 ): readonly string[] {
 	const asked = edit;
-	if (writer) edit = writer.limited(edit);
 	const masterMovePins = masterMoveProof.pins,
 		masterDimensions = masterMoveProof.dimensions;
 	check();
@@ -75,7 +74,7 @@ export function applyGeometryEdit(
 	if (isVisioConnectorEdit(edit)) return applyConnectorEdit(roots, root, edit, check);
 	const own = edit.type.startsWith('create-') ? undefined : topShape(root, edit.shapeId);
 	if (own && edit.type !== 'delete-shape' && isRoutedConnector(own))
-		return editRoutedConnector(roots, edit, check);
+		return editRoutedConnector(roots, writer?.limited(edit).edit ?? edit, check);
 	// Connectors glued to an edited 2D shape follow it; an edited connector is unglued first.
 	const glue = edit.type.startsWith('create-')
 		? { connectors: [] }
@@ -91,6 +90,8 @@ export function applyGeometryEdit(
 				? [glueTarget(root, edit.shapeId)]
 				: [],
 	);
+	const limited = writer?.limited(edit, glueShapes);
+	if (limited) edit = limited.edit;
 	const reroute = (pages: readonly string[]): readonly string[] => {
 		if (!pages.length) return pages;
 		let movedSubtree: Set<string> | undefined;
@@ -337,7 +338,7 @@ export function applyGeometryEdit(
 					)
 						continue;
 					unlocked(lock);
-					replaceValue(shape, name, value, given);
+					if (name !== limited?.heldPin) replaceValue(shape, name, value, given);
 				}
 		} else if (edit.type === 'move-line-endpoint') {
 			if (!isLineSheet(local))

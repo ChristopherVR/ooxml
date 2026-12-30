@@ -2018,13 +2018,34 @@ refused: formulas that do not parse, `Polyline`/`NURBS` data, an edit that itsel
 inherited cell, cells only a master defines, and the static admission guards named in the 2026-12-19 section below. The `ROUND` digits meaning is from the function's
 documentation and is not yet checked against Visio.
 
+### Moving on one axis with a guarded redirect
+
+An ordinary shape can move along one axis when you drag it diagonally. The editor
+keeps a pin in place when it contains `SETATREF(User.Target)` and the target holds
+a guarded constant, or when it contains `GUARD(SETATREF(User.Target))` and the target
+is a constant. The other pin must be writable and free of formulas. Both
+position locks still apply. Chained redirects and redirects with a set expression do
+not get this exception.
+
+On 2026-12-30, Visio 16.0 build 20625 ran `Shape.SetCenter(4.25, 3)` on shape 2 of
+pages 7 and 16 in `redirected-values-native.vsdx`. Only PinY changed, from 2 to 3 in.
+Visio opened, saved and reopened the drawings edited here with the same recorded cells
+and formulas. Moving the formula to PinY in Visio gave the mirror result of (4.25, 2).
+
+With an added straight or right-angle connector, Visio and the editor kept both glued
+ends at (2, 3.5) and (2, 7). Visio rebuilt the line's frame with a guarded width of
+0.25 in even on a vertical move to (2, 3). The editor kept its own line formulas.
+The regression tests cover the pins, their readers, the endpoints, undo and redo,
+plus refusals for stale caches and locks (`edit-redirected-values.test.ts`,
+`edit-replaced-formulas.test.ts`).
+
 ### Plain edits replace formulas as Visio does, 2026-12-19
 
 Moving an ordinary page shape, or resizing it with a handle or by its size, writes the new pin or
 size in place of the formula the cell held, also when that formula reads other sheets, calls a
 function the editor cannot run or holds a `GUARD` inside a larger expression, and recalculates the
-cells that read it, on other pages too. A `GUARD` around the whole formula still refuses
-the edit. A value under a whole-formula `BOUND` is held to its limits and stays inside the formula,
+cells that read it, on other pages too. A `GUARD` around the whole formula still prevents
+overwriting that cell. A value under a whole-formula `BOUND` is held to its limits and stays inside the formula,
 and an edit of a `SETATREF` cell is written to the cell it names (`edit-formula-writer.ts` lists the
 forms,
 `edit-replaced-formulas.test.ts` checks them). Visio 16 (build 20625) did the same with
@@ -2040,7 +2061,8 @@ limited pin stop at its limit. When a limit holds the size, a side handle keeps 
 place and a corner handle does not: the pin goes where the full size would put it, as in Visio
 (recorded in all eight directions, `edit-limits-native.test.ts`). Checked against 63 more operations recorded in Visio 16
 (`scripts/office/visio/record-visio-redirected-values.ps1`, `edit-redirected-values.test.ts`). Still
-refused: a guarded target, the position or format of another shape as the target, either function on
+refused are guarded targets outside the [one-axis move](#moving-on-one-axis-with-a-guarded-redirect),
+the position or format of another shape as the target, either function on
 a local pin or on the format of a stencil shape, and a line move that a limit would shorten.
 
 A resize with a handle and a resize by size share one recalculation. Readers on the page and

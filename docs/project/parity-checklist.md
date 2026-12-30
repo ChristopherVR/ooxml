@@ -2238,13 +2238,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       whole formula, with its limits applied, and the cell a `SETATREF` names, through its
       `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded Visio 16
       results in `edit-replaced-formulas.test.ts` and `edit-redirected-values.test.ts`), also on lines,
-      groups, stencil shapes, flips, line ends, format cells and page settings. Open: a `SETATREF`
-      to a guarded cell is refused (Visio moves the other axis and leaves the guarded one), as is one
-      to the transform or format of another shape, to another page, or, for a format cell or page
-      setting, to anything but a `User` or `Prop` value of the same sheet; both functions on a local
-      pin are refused (Visio keeps the local pin and moves the side that should stay), as are both on
-      the format of a stencil shape, a line move that a limit would shorten, an angle limit below
-      zero, and an edit of a stencil shape that a formula of another shape reads; a container or list
+      groups, stencil shapes, flips, line ends, format cells and page settings. A guarded redirect
+      still blocks a move if it passes through a chain, has a set expression, depends on another
+      sheet, or the other pin also has a formula. A request to move only the guarded axis is
+      refused. So is a `SETATREF` to the transform or format of another shape or to another page.
+      A format cell or page setting can target only a `User` or `Prop` value of the same sheet.
+      Both functions are refused on a local pin (Visio keeps the local pin and moves the side
+      that should stay) and on the format of a stencil shape. The editor also refuses a line move
+      that a limit would shorten, an angle limit below zero and an edit of a stencil shape that
+      a formula of another shape reads. A container or list
       that the editor moves itself refuses both functions on its members (Visio moves members only
       from its own window, so nothing was recorded); a resize is refused when a size, pin or local pin that keeps its formula cannot be
       proven to still hold (`edit-resize-paths.test.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula names is refused instead
@@ -2570,7 +2572,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       half a shape to the side of a whole shape. A level
       free line with nothing in its way lies straight here and 0.1875 in to the side when automation draws
       it in Visio. Connectors that are no stencil instance keep the path of the general router before they
-      are spaced.
+      are spaced. Moving a box under a vertical connector drawn here can leave the same glue
+      and endpoints but a different frame. Visio 16 gave it a guarded width of 0.25 in
+      ([guarded move checks](../visio/parity.md#moving-on-one-axis-with-a-guarded-redirect)).
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

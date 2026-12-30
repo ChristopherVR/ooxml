@@ -6818,6 +6818,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
       saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
 
+- [x] **P1** An ordinary Visio shape can move along its free axis when the other pin points
+      straight to a guarded User value or `GUARD` wraps that `SETATREF`. Visio 16 confirmed
+      both formulas, the resulting pin values and their readers on pages 7 and 16 of
+      `redirected-values-native.vsdx`, including a save and reopen. The tests include glued
+      connectors, undo, locks and stale caches (`edit-redirected-values.test.ts`,
+      `edit-replaced-formulas.test.ts`, [native checks](../visio/parity.md#moving-on-one-axis-with-a-guarded-redirect)).
+
 - [x] **P1** A move, resize, turn, flip, line end, format or page setting of a Visio drawing goes into a
       `BOUND` or `SETATREF` formula as Visio writes it: into the first argument of `BOUND`, held to its
       limits, and into the cell `SETATREF` names, through a chain, to several cells, to the page or to
