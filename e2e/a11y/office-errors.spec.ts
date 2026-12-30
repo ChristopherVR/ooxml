@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { open, readFile, writeFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { excelWorkbook, wordDocument } from './support/fixtures';
-import { expect, openDocument, openHome, test } from './support/suite';
+import { expect, openDocument, openHome, test, whileOffline } from './support/suite';
 
 test('Excel export failures stay visible after a successful save, until dismissed', async ({
 	page,
@@ -318,8 +318,7 @@ test('first workspace removal still works offline after the shell is installed',
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
 		timeout: 20_000,
 	});
-	await context.setOffline(true);
-	try {
+	await whileOffline(context, async () => {
 		const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
 		await tab.click({ button: 'right' });
 		const loaded = page.waitForResponse('**/suite-assets/remove-workspace-file-*.js');
@@ -334,9 +333,7 @@ test('first workspace removal still works offline after the shell is installed',
 		await expect(
 			page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }),
 		).toBeVisible();
-	} finally {
-		await context.setOffline(false);
-	}
+	});
 });
 
 for (const place of ['document tab', 'Home row'] as const) {
@@ -778,8 +775,7 @@ test('first Version history download works offline after the shell is installed'
 		timeout: 20_000,
 	});
 
-	await context.setOffline(true);
-	try {
+	await whileOffline(context, async () => {
 		const loaded = page.waitForResponse('**/suite-assets/version-history-dialog-*.js');
 		await page.locator('#actions-more').click();
 		await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
@@ -794,9 +790,7 @@ test('first Version history download works offline after the shell is installed'
 		expect(xml).toContain('Annual report');
 		expect(xml).not.toContain('Later local changes.');
 		await expect(history.getByRole('alert')).toBeEmpty();
-	} finally {
-		await context.setOffline(false);
-	}
+	});
 });
 
 for (const order of ['first', 'last']) {

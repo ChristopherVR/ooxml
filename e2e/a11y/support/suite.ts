@@ -2,7 +2,7 @@
  * The suite under test: a page with the appearance a spec asks for, loopback-only networking, the
  * focus helpers installed, and a way to open each surface the gates cover.
  */
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 import {
 	excelWorkbook,
 	powerPointDeck,
@@ -58,6 +58,22 @@ function bootState([mode, layout, accent]: [Mode, Layout, Accent]): void {
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
+const external = (url: URL) => /^https?:$/u.test(url.protocol) && !LOOPBACK.has(url.hostname);
+const blockExternal = (route: Route) => route.abort();
+
+/** Firefox's request interception rejects offline requests before the service worker
+ * can answer. Pause only our filter while the network is disabled and restore it first. */
+export async function whileOffline(context: BrowserContext, check: () => Promise<void>) {
+	const firefox = context.browser()?.browserType().name() === 'firefox';
+	await context.setOffline(true);
+	try {
+		if (firefox) await context.unroute(external, blockExternal);
+		await check();
+	} finally {
+		if (firefox) await context.route(external, blockExternal);
+		await context.setOffline(false);
+	}
+}
 
 export const test = base.extend<Appearance>({
 	mode: ['light', { option: true }],
@@ -65,10 +81,7 @@ export const test = base.extend<Appearance>({
 	accent: ['blue', { option: true }],
 	context: async ({ context, mode, layout, accent }, use) => {
 		// The gates measure this build only: nothing leaves the machine.
-		await context.route(
-			(url) => /^https?:$/u.test(url.protocol) && !LOOPBACK.has(url.hostname),
-			(route) => route.abort(),
-		);
+		await context.route(external, blockExternal);
 		await context.addInitScript(installA11yHelpers);
 		await context.addInitScript(bootState, [mode, layout, accent] as [Mode, Layout, Accent]);
 		await use(context);
