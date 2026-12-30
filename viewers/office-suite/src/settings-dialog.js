@@ -168,6 +168,14 @@ function applyFontChoice() {
 	renderFontSaveStatus();
 }
 
+function retrySave(button, persist, renderStatus) {
+	// WebKit leaves a clicked button unfocused. Keep focus on a failed retry and
+	// let the status renderer return it to the setting when the button disappears.
+	button.focus({ preventScroll: true });
+	persist();
+	renderStatus();
+}
+
 function onPaneClick(event) {
 	const button = event.target.closest?.('button[type=button]');
 	if (!button || !dialog.contains(button)) return;
@@ -176,14 +184,10 @@ function onPaneClick(event) {
 		dialog.shadowRoot?.querySelector('nav [aria-selected="true"]')?.focus();
 	}
 	if (button.hasAttribute('data-persist')) void requestStoragePersistence(button);
-	if (button.hasAttribute('data-theme-save-retry')) {
-		persistThemePreferences();
-		renderThemeSaveStatus();
-	}
-	if (button.hasAttribute('data-font-save-retry')) {
-		persistFontDownloads();
-		renderFontSaveStatus();
-	}
+	if (button.hasAttribute('data-theme-save-retry'))
+		retrySave(button, persistThemePreferences, renderThemeSaveStatus);
+	if (button.hasAttribute('data-font-save-retry'))
+		retrySave(button, persistFontDownloads, renderFontSaveStatus);
 	if (button.hasAttribute('data-assistant')) {
 		dialog.open = false;
 		void import('./ai/settings.js').then(({ openPreferences }) => openPreferences()).catch(notify);
@@ -201,10 +205,8 @@ function create() {
 	settingsNotice = document.createElement('div');
 	settingsNotice.innerHTML =
 		'<p class="settings-error" data-workspace-save-status role="status"></p><button type="button" hidden>Retry saving workspace settings</button>';
-	settingsNotice.lastElementChild.onclick = () => {
-		persistSettings();
-		renderSettingsSaveStatus();
-	};
+	settingsNotice.lastElementChild.onclick = (event) =>
+		retrySave(event.currentTarget, persistSettings, renderSettingsSaveStatus);
 	dialog.append(settingsNotice);
 	let snapshot;
 	dialog.addEventListener('office-option-input', (event) => {
