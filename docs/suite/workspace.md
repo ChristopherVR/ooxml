@@ -65,7 +65,7 @@ Use a ZIP with up to 100 native Word, Excel, PowerPoint or Visio files totalling
 
 Open **Projects > Import project ZIP** and choose a revised ZIP. Under **Compare with saved project**, pick the first delivery. Office checks the original names in the ZIP before numbering any new copies.
 
-1. Look for **Different** beside a file with the same name. Choose **Compare text** to see the saved version and the incoming text side by side. In the revised workshop budget, C4 changed from 135 to 140, C10 rose to 275 and D10 fell to 75. The two total formulas stayed the same.
+1. Look for **Different** beside a file with the same name. Choose **Compare text** to see the saved version and the incoming text side by side. In the revised workshop budget, C4 changed from 135 to 140, C10 rose to 275 and D10 fell to 75. The two total formulas stayed the same. A presentation offers **Compare text and data**, which also lists changed chart values by row and series.
 2. Return with **Back to files** or **Escape**. **Deselect identical** clears exact matches, including a renamed file with one clear match. Files with unsaved edits here or several possible matches keep their current selection. **Select identical** reverses the group choice.
 3. Review the checkboxes. Choose **Import project** to create a separate project containing only the checked files. Cancel to leave the library unchanged.
 
@@ -73,7 +73,7 @@ Open **Projects > Import project ZIP** and choose a revised ZIP. Under **Compare
 
 The comparison uses the selected project's saved files on this device, up to 100 files and 128 MiB in total. It needs HTTPS or localhost. A changed file with a new name can appear as new. File comparison uses the whole file, so metadata or compression changes can cause a difference even when the visible text matches.
 
-**Compare text** shows up to 24 differences by location. It checks body paragraphs and table rows in Word, visible cells and their formulas in Excel, visible slide text and speaker notes in PowerPoint, and visible shape labels in Visio. Each file must be 32 MiB or smaller. It checks up to 20,000 locations or 500,000 characters per file within the [search limits](#what-search-reads). Long passages are shortened around the first change. Moving or inserting content can shift later locations. Check pictures, charts and layout in the editors.
+**Compare text** shows up to 24 differences by location. It checks body paragraphs and table rows in Word, visible cells and their formulas in Excel, visible slide text, speaker notes and chart values in PowerPoint, and visible shape labels in Visio. Each file must be 32 MiB or smaller. It checks up to 20,000 locations or 500,000 characters per file within the [search limits](#what-search-reads). Long passages are shortened around the first change. Moving or inserting content can shift later locations. A chart is read as its data sheet shows it, so filtered series are left out. For charts with several category levels, X values or bubble sizes, Office says that only part was compared. The workbook inside a presentation is not compared. Check pictures, chart styling and layout in the editors. Search and Chat keep reading text only.
 
 To prepare for offline use, let Office finish installing, then import the first ZIP and search inside the project while connected. This loads the readers for those file types. Open the files you want to edit too. The browser needs to keep the cached tools and the local copies. Download a backup before clearing site data.
 
@@ -92,7 +92,7 @@ To prepare for offline use, let Office finish installing, then import the first 
 
 ## Find a command
 
-Open the app launcher and choose **Find a command**, or press **Alt+Q**. Type an action or an app name. Use the arrow keys to move, **Enter** to run the selected command and **Escape** to return. If the editor already uses the shortcut, open the command list from the launcher. On a phone, use the navigation drawer.
+Open the app launcher and choose **Find a command**, or press **Alt+Q** (**Option+Q** on a Mac). Type an action or an app name. Use the arrow keys to move, **Enter** to run the selected command and **Escape** to return. If the editor already uses the shortcut, open the command list from the launcher. On a phone, use the navigation drawer.
 
 Try `blank Excel` to create a workbook or `rename` inside an editable file. In a project the creation and import commands keep the current destination. The list checks that the same file is still active before it runs a file command.
 

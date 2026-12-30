@@ -24,7 +24,7 @@ test('only plain unhandled Alt+Q opens the command dialog', () => {
 		composedPath: () => [],
 		getModifierState: () => false,
 	};
-	assert.equal(commandShortcut(shortcut), true);
+	assert.equal(commandShortcut(shortcut, false), true);
 	for (const blocked of [
 		{ ctrlKey: true, altKey: false, key: 'k' },
 		{ ctrlKey: true },
@@ -36,7 +36,12 @@ test('only plain unhandled Alt+Q opens the command dialog', () => {
 		{ getModifierState: () => true },
 		{ composedPath: () => [{ matches: () => true }] },
 	])
-		assert.equal(commandShortcut({ ...shortcut, ...blocked }), false);
+		assert.equal(commandShortcut({ ...shortcut, ...blocked }, false), false);
+	// Option+Q on a Mac arrives as a symbol, and some browsers report Option as AltGraph.
+	const option = { ...shortcut, key: 'œ', code: 'KeyQ', getModifierState: () => true };
+	assert.equal(commandShortcut(option, true), true);
+	assert.equal(commandShortcut(option, false), false);
+	assert.equal(commandShortcut({ ...option, metaKey: true }, true), false);
 });
 
 test('hidden, loading, incomplete, preview, embedded and locked editors never offer file actions', () => {
