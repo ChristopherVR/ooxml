@@ -779,6 +779,59 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 .tabs::-webkit-scrollbar {
 	display: none;
 }
+#tab-switcher {
+	flex: none;
+	width: 36px;
+	padding: 0;
+	border: 0;
+	border-left: 1px solid var(--line);
+	border-radius: 0;
+	color: var(--muted);
+}
+@media (pointer: coarse) {
+	#tab-switcher {
+		width: 44px;
+		min-height: 44px;
+	}
+}
+.open-tab-list {
+	display: grid;
+	gap: 2px;
+	grid-template-columns: minmax(0, 1fr);
+	max-height: min(48dvh, 420px);
+	margin-top: 12px;
+	overflow: auto;
+	padding: 3px;
+	scroll-padding: 3px;
+}
+.open-tab-list button {
+	min-height: 44px;
+	padding: 8px 12px;
+	gap: 12px;
+	text-align: left;
+	justify-content: flex-start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.open-tab-list button[aria-current] {
+	background: var(--selected);
+	box-shadow: inset 3px 0 var(--blue);
+	font-weight: 600;
+}
+.open-tab-list .ui-icon {
+	flex: none;
+	width: 22px;
+	color: var(--muted);
+}
+.open-tab-list small {
+	margin-left: auto;
+	flex: none;
+	color: var(--muted);
+}
+.open-tabs p {
+	text-align: center;
+	color: var(--muted);
+}
 .tabs > button,
 .file-tab > button {
 	flex: none;

@@ -256,7 +256,7 @@ body[data-layout='simple'] .document-commandbar button#layout-toggle {
 
 /* Focus: only the bar and the document, until the same button is pressed again. */
 body[data-layout='simple'][data-view='editor'][data-focus='true']
-	:is(.suite-header, .tabs, .workspace-sidebar, .statusbar) {
+	:is(.suite-header, .tabs, #tab-switcher, .workspace-sidebar, .statusbar) {
 	display: none;
 }
 body[data-layout='simple'][data-view='editor'][data-focus='true'] .suite-layout {

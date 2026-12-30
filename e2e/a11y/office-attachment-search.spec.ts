@@ -65,6 +65,9 @@ test('a phrase selected in a reply searches only its local attachment and opens 
 	// Opening the editor follows the user's regular font and connected file settings.
 	await dialog.getByRole('button', { name: /Slide 3.*Workshop supplies/u }).press('Enter');
 	await expect(page.locator('#doc-position')).toHaveText('Slide 3 / 4');
+	await expect(page.getByRole('tab', { name: 'Chat' })).toBeVisible();
+	await page.locator('#tab-chat').click();
+	await expect(answer).toBeVisible();
 	await expect(page.locator('#chat-messages .from-user')).toHaveCount(1);
 });
 

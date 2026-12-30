@@ -9,7 +9,7 @@ import {
 	loadPolicy,
 } from './ai/policy.js';
 import { forgetRememberedKeys } from './ai/keys.js';
-import { mountTabOrder } from './tabs.js';
+import { mountTabs } from './tabs.js';
 import { createStarter } from './starters.js';
 import { $, apps, badge, escape, notify, task, download, choose, tag, teamsApp } from './ui.js';
 import { mountThemes } from './themes.js';
@@ -975,7 +975,7 @@ window.addEventListener('hashchange', () =>
 		else goHome();
 	}),
 );
-mountTabOrder({ strip: $('tabs'), sessions });
+mountTabs({ strip: $('tabs'), sessions });
 $('tabs').addEventListener('keydown', (event) => {
 	if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 	if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1084,6 +1084,7 @@ applyShell = mountShell(() => ({
 	view,
 	documents: sessions.sessions.size,
 	teamsOpen: teamsTabOpen,
+	chatOpen: chatTabOpen,
 }));
 renderDocumentBar = mountDocumentBar({
 	sessions,

@@ -3,8 +3,38 @@
  * A dragged tab also carries its document id, so it can be dropped on a chat to attach it.
  */
 import { TAB_TYPE } from './ai/attach.js';
+import { $, task } from './ui.js';
+import { icon } from './icons.js';
 
-export function mountTabOrder({ strip, sessions }) {
+function watchOverflow(strip, sessions) {
+	const button = $('tab-switcher');
+	button.innerHTML = icon('chevron');
+	button.onclick = () =>
+		task(async () => {
+			const { switchTabs } = await import('./tab-switcher.js');
+			if (!button.hidden && !$('dialog').open) switchTabs(strip, sessions);
+		});
+	let frame;
+	const schedule = () => {
+		if (frame) return;
+		frame = requestAnimationFrame(() => {
+			frame = undefined;
+			// Compare with the space the strip would have without the switcher.
+			const hidden =
+				!strip.clientWidth || strip.scrollWidth <= strip.clientWidth + button.offsetWidth;
+			if (button.hidden === hidden) return;
+			button.hidden = hidden;
+			if (hidden) return;
+			const tab = strip.querySelector('[aria-selected="true"]');
+			(tab?.closest('.file-tab') ?? tab)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+		});
+	};
+	new ResizeObserver(schedule).observe(strip);
+	new MutationObserver(schedule).observe(strip, { childList: true });
+}
+
+export function mountTabs({ strip, sessions }) {
+	watchOverflow(strip, sessions);
 	let dragging = null;
 	const fileTabs = () => [...strip.querySelectorAll('.file-tab')];
 	const clear = () => {

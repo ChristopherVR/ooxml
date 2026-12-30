@@ -13,7 +13,16 @@ export const SHORT_HEIGHT = 500;
  * - `collapsible`: short editor views may fold the title bar, tabs and actions behind a toggle.
  * - `collapsed`: that fold is currently applied.
  */
-export function shellLayout({ width, height, view, documents, teamsOpen, expanded, standalone }) {
+export function shellLayout({
+	width,
+	height,
+	view,
+	documents,
+	teamsOpen,
+	chatOpen,
+	expanded,
+	standalone,
+}) {
 	const narrow = width <= NARROW_WIDTH;
 	const short = height <= SHORT_HEIGHT;
 	const editing = view === 'editor';
@@ -21,7 +30,7 @@ export function shellLayout({ width, height, view, documents, teamsOpen, expande
 	return {
 		narrow,
 		drawer: narrow && !standalone,
-		hideTabs: narrow && editing && documents === 1 && !teamsOpen,
+		hideTabs: narrow && editing && documents === 1 && !teamsOpen && !chatOpen,
 		collapsible,
 		collapsed: collapsible && !expanded,
 	};

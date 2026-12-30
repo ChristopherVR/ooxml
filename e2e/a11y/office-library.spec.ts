@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import type { Page } from '@playwright/test';
-import { expect, openHome, test } from './support/suite';
+import { expect, openHome, settle, test } from './support/suite';
+import { axeViolations } from './support/axe';
 
 async function create(page: Page, kind: 'docx' | 'xlsx') {
 	await page.locator(`#quick-create [data-create="${kind}"]`).click();
@@ -311,6 +312,32 @@ test('new and keyboard-selected tabs stay in view on a crowded phone strip', asy
 	await last.getByRole('tab').press('Home');
 	await expect(page.locator('#tabs [data-home]')).toHaveAttribute('aria-selected', 'true');
 	await expect(page.locator('#tabs [data-home]')).toBeInViewport({ ratio: 0.95 });
+	const switcher = page.getByRole('button', { name: 'Switch tabs' });
+	await switcher.press('Enter');
+	const dialog = page.getByRole('dialog', { name: 'Switch tabs' });
+	const search = dialog.getByRole('searchbox', { name: 'Search open tabs' });
+	await expect(search).toBeFocused();
+	await expect(dialog.locator('[aria-current]')).toHaveText('Home');
+	await settle(page);
+	expect(await axeViolations(page)).toEqual([]);
+	await search.press('ArrowDown');
+	await expect(dialog.getByRole('button', { name: 'Home' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(switcher).toBeFocused();
+	await switcher.press('Enter');
+	await search.fill('nonexistent');
+	await expect(dialog.getByRole('status')).toHaveText('No matching tabs');
+	await search.press('Enter');
+	await expect(dialog).toBeVisible();
+	await search.fill('ment 3');
+	await search.press('Enter');
+	const third = page.getByRole('tab', { name: 'Document 3.docx' });
+	await expect(third).toHaveAttribute('aria-selected', 'true');
+	await expect(third).toBeFocused();
+	await expect(third).toBeInViewport({ ratio: 0.95 });
+	await expect(page.locator('#tabs .file-tab')).toHaveCount(4);
+	await page.setViewportSize({ width: 1550, height: 840 });
+	await expect(switcher).toBeHidden();
 });
 
 test('a project download contains only selected files and includes edits without saving the source', async ({

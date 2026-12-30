@@ -15,6 +15,7 @@ Bookmark the project to return to it in this browser. **Create in project** adds
 template or import directly to the group. You can also download a selection as a single ZIP
 or start a private Chat draft with those files attached. Check the list before sending.
 Removing a project leaves the original files in your library. The library remembers your
-list or grid view and sort order for each local profile.
+list or grid view and sort order for each local profile. When your open tabs no longer fit,
+choose **Switch tabs** and type part of a file name to jump to it.
 
 [Try the project walkthrough](../../../suite/workspace.md#plan-a-repair-workshop)

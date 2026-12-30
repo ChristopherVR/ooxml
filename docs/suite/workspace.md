@@ -20,6 +20,10 @@ Choose **Open workspace** to start on Home, or **Open file** to go straight to a
 Choose **List view** or **Grid view** and a sort order above your files. Office remembers
 these choices for this local profile. Your selection and search clear when you reload.
 
+When the open tabs no longer fit, choose **Switch tabs** at the end of the row. Type part
+of a file name and press **Enter** to open the first match. You can also move through the
+results with the arrow keys. **Escape** returns to the switcher. Unsaved edits stay open.
+
 Bookmark a project while its file list is open. In this browser and local workspace the
 bookmark returns to the current members, even after you rename the group. It leaves out the
 search query. Sharing the address gives someone else no access to your files.

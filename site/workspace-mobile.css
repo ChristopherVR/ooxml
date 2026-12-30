@@ -48,7 +48,7 @@
 }
 
 /* A single open document needs no tab strip on a phone; the brand returns home. */
-body[data-hide-tabs='true'] .tabs {
+body[data-hide-tabs='true'] :is(.tabs, #tab-switcher) {
 	display: none;
 }
 
@@ -74,6 +74,7 @@ body[data-collapsible='true'] #chrome-toggle[aria-expanded='true'] .ui-icon {
 }
 body[data-chrome='collapsed'] .suite-header,
 body[data-chrome='collapsed'] .tabs,
+body[data-chrome='collapsed'] #tab-switcher,
 body[data-chrome='collapsed'] .document-commandbar,
 body[data-chrome='collapsed'] .workspace-sidebar,
 body[data-chrome='collapsed'] .statusbar {
