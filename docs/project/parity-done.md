@@ -1620,6 +1620,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `share-*.test.ts` and `older-room.test.ts` in `src/core/xlsx/collab`; random sessions of two
       and three people, also with an earlier version in the room; saved files opened in Excel
       without repair (2026-12-27).
+- [x] **P2** When two people delete opposite sheets of a two-sheet workbook at once, the
+      editors agree on one populated sheet and keep its shared key. A new arrival cannot seed a
+      blank workbook while recovery is pending. `src/core/xlsx/collab/last-sheet.test.ts` and
+      `session.test.ts` cover both delivery orders, an older writer, a delayed writer, hidden
+      sheets, undo, redo, a third editor and the original writers leaving. Desktop Excel 16.0
+      build 20625 opened, saved and reopened all six files from two delivery orders and three
+      participants with the same visible sheet and A1 value. The concurrent edits ran in local
+      Yjs sessions.
 - [x] **P1** Everybody in a shared workbook can save after a sheet with a table was duplicated in it
       (`xlsx/collab/table-ids.test.ts`).
 - [x] **P1** Recorded Excel macros: copy, cut, paste, insert, delete, clear, borders, alignment,

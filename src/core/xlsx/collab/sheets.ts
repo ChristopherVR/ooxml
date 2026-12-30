@@ -7,7 +7,7 @@ import { putCell } from '../cells';
 import type { Color, SheetState, Workbook, Worksheet } from '../model';
 import { moveAddedSheetBinding } from '../vba-source-state';
 import { PartIds } from './keyed';
-import { childMap } from './schema';
+import { childMap, LAST_VISIBLE, type SharedWorkbook } from './schema';
 import { isColor } from './style-checks';
 
 export interface SheetEntry {
@@ -25,6 +25,14 @@ export interface SheetEntry {
 }
 
 const STATES: readonly SheetState[] = ['visible', 'hidden', 'veryHidden'];
+
+/** An empty, versioned list has lost its last sheet. It is not an invitation to seed. */
+export function missingVisibleSheet({ sheets, meta }: SharedWorkbook): boolean {
+	if (!sheets.size) return meta.has('v');
+	if (!meta.has(LAST_VISIBLE)) return false;
+	const entries = sheetEntries(sheets);
+	return entries.length === sheets.size && entries.every((entry) => entry.state !== 'visible');
+}
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Valid sheets in display order, with names and sheetIds made unique. */

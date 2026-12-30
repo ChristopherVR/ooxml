@@ -68,6 +68,20 @@ export function writeNames(
 		if (!keys.has(key) && checked(names.get(key), key)) names.delete(key);
 }
 
+/** Restoring one sheet must leave workbook names and names on other sheets alone. */
+export function restoreSheetNames(
+	names: Y.Map<unknown>,
+	list: readonly DefinedName[],
+	index: number,
+	key: string,
+): void {
+	for (const name of list) {
+		if (name.localSheet !== index) continue;
+		const entry = entryOf(name, key);
+		if (entry) setIfChanged(names, ...entry);
+	}
+}
+
 /** Reads the defined names; names scoped to a sheet that no longer exists are dropped. */
 export function readNames(
 	names: Y.Map<unknown>,

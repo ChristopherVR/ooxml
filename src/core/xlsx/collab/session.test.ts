@@ -1,5 +1,5 @@
 // The binding on real collab sessions over the in-memory transport: gate, seeding, presence.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBroadcastTransport } from '../../collab/broadcast-transport';
 import { createMemoryHub } from '../../collab/memory-transport';
 import { type CollabSession, createCollabSession } from '../../collab/session';
@@ -8,6 +8,7 @@ import { getCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import { createWorkbook } from '../workbook';
 import { bindWorkbookSession } from './bind';
+import { sharedWorkbook } from './schema';
 import { type XlsxPresence, sanitizeXlsxPresence } from './presence';
 
 const open: CollabSession<XlsxPresence>[] = [];
@@ -67,6 +68,42 @@ describe('bindWorkbookSession on collab sessions', () => {
 			expect(side.edit.workbook.sheets.map((s) => s.name)).toEqual(['Sales', 'Budget']);
 			expect(getCell(side.edit.workbook.sheets[0]!, 0, 0)?.value).toBe('from Ada');
 		}
+	});
+
+	it('keeps the chosen sheet after both original writers leave a BroadcastChannel room', async () => {
+		const hub = { broadcast: `delete-${Math.random().toString(36).slice(2)}` };
+		const a = join(hub, 'Ada', ['One', 'Two'], 50);
+		await vi.waitFor(() => expect(a.session.canWrite()).toBe(true));
+		a.edit.setCellInput(0, 0, 0, 'First');
+		a.edit.setCellInput(1, 0, 0, 'Second');
+		const b = join(hub, 'Bob', ['New'], 50);
+		const value = (peer: typeof a) => getCell(peer.edit.workbook.sheets[0]!, 0, 0)?.value;
+		await vi.waitFor(() => {
+			expect(b.session.canWrite()).toBe(true);
+			expect(b.edit.workbook.sheets).toHaveLength(2);
+			expect(value(b)).toBe('First');
+		});
+		a.edit.deleteSheet(0);
+		b.edit.deleteSheet(1);
+		await vi.waitFor(() => {
+			expect(value(a)).toBe(value(b));
+			expect(['First', 'Second']).toContain(value(a));
+			for (const peer of [a, b]) expect(sharedWorkbook(peer.session.doc).sheets.size).toBe(1);
+		});
+		const expected = value(a);
+		const c = join(hub, 'Cam', ['Joining'], 50);
+		await vi.waitFor(() => {
+			expect(c.session.canWrite()).toBe(true);
+			expect(c.session.peers()).toHaveLength(2);
+			expect(value(c)).toBe(expected);
+		});
+		for (const peer of [a, b]) {
+			peer.binding.dispose();
+			peer.session.destroy();
+		}
+		await vi.waitFor(() => expect(c.session.peers()).toHaveLength(0));
+		expect(value(c)).toBe(expected);
+		expect(sharedWorkbook(c.session.doc).sheets.size).toBe(1);
 	});
 
 	it('peers that seed at the same moment converge to one workbook', async () => {

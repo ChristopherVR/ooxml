@@ -17,9 +17,10 @@ import { PictureBridge } from './cell-pictures';
 import { encodeCell, withoutResult } from './codec';
 import { cacheAddress, cacheKey, readSharedCell, writeSettledCell } from './cached-cell';
 import { writeLines } from './lines';
-import { writeNames } from './names';
+import { restoreSheetNames, writeNames } from './names';
 import {
 	LIST_PARTS,
+	LAST_VISIBLE,
 	type ListPart,
 	SCHEMA_VERSION,
 	STAMPS,
@@ -272,6 +273,12 @@ export function writeWorkbook(
 
 	if (full) {
 		const live = new Set(keyList);
+		// Concurrent deletions can remove both remaining sheets. Elect the survivor in
+		// one Y.Map register so every peer, in either delivery order, chooses the same key.
+		const visible = keyList.filter((_, i) => workbook.sheets[i]?.state === 'visible');
+		if (visible.length === 1 && entries.filter((entry) => entry.state === 'visible').length > 1)
+			meta.set(LAST_VISIBLE, { sheet: visible[0], writer: meta.doc?.clientID });
+		else if (visible.length > 1) meta.delete(LAST_VISIBLE);
 		keys.keepOnly(live);
 		for (const key of [...sheets.keys()]) if (!live.has(key)) sheets.delete(key);
 		for (const map of [...LIST_PARTS.map((part) => shared.parts[part]), shared.stack])
@@ -292,36 +299,8 @@ export function writeWorkbook(
 			return;
 		}
 		writeProps(map, sheet, settings);
-		writeLines(
-			sheet,
-			{
-				rows: sheetPart(map, 'rows'),
-				cols: sheetPart(map, 'cols'),
-				merges: sheetPart(map, 'merges'),
-			},
-			styles.keyOf,
-		);
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
-		const written = writeCells(
-			sheet,
-			sheetPart(map, 'cells'),
-			styles.keyOf,
-			pictures.refOf,
-			ranges,
-			results,
-			ranges ? [] : releasedAreas(shared, keys, key, sheet),
-		);
-		writeSheetParts(
-			sheet,
-			{
-				...partHost(shared, keys, key, pictures),
-				cells: { written, filled: (range) => filledCells(sheet, range) },
-			},
-			(part) =>
-				shares(shared, stampOf(part)) &&
-				// A cell-range edit (typing, paste, format) cannot change these.
-				!(ranges && (part === 'pivots' || isDrawnList(part))),
-		);
+		writeContents({ shared, keys, styles, pictures, results }, sheet, key, map, ranges);
 	});
 	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
 	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
@@ -342,6 +321,100 @@ export function writeWorkbook(
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 	if (!cellsOnly) noteNames({ shared, keys });
+}
+
+/** Republish only the elected sheet. The rest of the local workbook may already be stale. */
+export function restoreVisibleSheet(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	results: boolean,
+): void {
+	const elected = shared.meta.get(LAST_VISIBLE);
+	// Only the author can still hold edits made after the deletion. Other peers may
+	// have the right key but a stale copy. Older rooms have no such note.
+	if (elected !== undefined && (!isRecord(elected) || elected.writer !== shared.meta.doc?.clientID))
+		return;
+	const index = workbook.sheets.findIndex((sheet) => sheet.state === 'visible');
+	if (workbook.sheets.some((sheet, i) => i !== index && sheet.state === 'visible')) return;
+	const sheet = workbook.sheets[index];
+	const key = sheet && keys.find(sheet, []);
+	if (!sheet || !key || (isRecord(elected) && elected.sheet !== key)) return;
+	const held = childMap(shared.sheets, key);
+	if (held) {
+		sheetPart(held, 'props').set('state', 'visible');
+		return;
+	}
+	const entries = sheetEntries(shared.sheets);
+	const map = newSheetMap();
+	shared.sheets.set(key, map);
+	writeProps(map, sheet, shares(shared, 'settings'));
+	const styles = new StyleBridge(
+		workbook,
+		shared.styles,
+		String(shared.meta.get('defaultStyle') ?? ''),
+		true,
+	);
+	const pictures = new PictureBridge(workbook, shared.media, true);
+	writeContents({ shared, keys, styles, pictures, results }, sheet, key, map);
+	const sheetKeys = workbook.sheets.map((_, i) => (i === index ? key : undefined));
+	if (shares(shared, 'slicers')) writeSlicers(workbook, slicerHost(shared, keys, sheetKeys));
+	writeStacks(shared, keys, workbook, sheetKeys, index);
+	const order = workbook.sheets
+		.map((s) => keys.find(s, entries))
+		.filter((k): k is string => k !== undefined && shared.sheets.has(k));
+	writeOrder(shared.sheets, order, entries);
+	restoreSheetNames(shared.names, workbook.definedNames, index, key);
+}
+
+function writeContents(
+	{
+		shared,
+		keys,
+		styles,
+		pictures,
+		results,
+	}: {
+		shared: SharedWorkbook;
+		keys: SheetKeys;
+		styles: StyleBridge;
+		pictures: PictureBridge;
+		results: boolean;
+	},
+	sheet: Worksheet,
+	key: string,
+	map: Y.Map<unknown>,
+	ranges?: CellRange[],
+): void {
+	writeLines(
+		sheet,
+		{
+			rows: sheetPart(map, 'rows'),
+			cols: sheetPart(map, 'cols'),
+			merges: sheetPart(map, 'merges'),
+		},
+		styles.keyOf,
+	);
+	const written = writeCells(
+		sheet,
+		sheetPart(map, 'cells'),
+		styles.keyOf,
+		pictures.refOf,
+		ranges,
+		results,
+		ranges ? [] : releasedAreas(shared, keys, key, sheet),
+	);
+	writeSheetParts(
+		sheet,
+		{
+			...partHost(shared, keys, key, pictures),
+			cells: { written, filled: (range) => filledCells(sheet, range) },
+		},
+		(part) =>
+			shares(shared, stampOf(part)) &&
+			// A cell-range edit (typing, paste, format) cannot change these.
+			!(ranges && (part === 'pivots' || isDrawnList(part))),
+	);
 }
 
 /** Writes the order of the drawings, of every sheet or of one. */

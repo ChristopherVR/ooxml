@@ -27,7 +27,7 @@ import { PersonRegistry } from './comments';
 import { relativeTarget } from './drawing';
 import { prepareXlsxChartEngine } from '../chart-engine';
 import { isQueryPart } from '../links/connections-read';
-import { wasShared } from '../shared-view';
+import { requireSharedSheet, wasShared } from '../shared-view';
 import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
 import { bindChartSheet } from './chart-sheet-module';
@@ -144,6 +144,7 @@ export async function saveXlsx(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},
 ): Promise<Uint8Array> {
+	requireSharedSheet(workbook);
 	if (options.saveVba && options.vbaProject !== undefined)
 		throw new Error('Choose either a live VBA editor or a replacement project.');
 	finishCalculation(workbook);

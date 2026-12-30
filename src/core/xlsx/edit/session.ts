@@ -1,7 +1,7 @@
 import { changeDefaultViews } from './default-views';
 import { ArrayAreas } from './array-areas';
 import { guardViewOrder } from './view-sort';
-import { EDIT_CONTEXT, REDRAW_PIVOTS, sharingWorkbook } from '../shared-view';
+import { EDIT_CONTEXT, REDRAW_PIVOTS, requireSharedSheet, sharingWorkbook } from '../shared-view';
 import { UNSUPPORTED_VIEW } from '../named-views';
 import { prepareButtonMacroRename } from './button-macros';
 import { bindNewProject, rememberProjectSheets } from '../document-modules';
@@ -286,6 +286,7 @@ export function createEditSession(
 		fn: (formulaCells?: readonly CellPosition[]) => T,
 		info: RunInfo = {},
 	): T => {
+		requireSharedSheet(workbook);
 		for (const scope of scopes) {
 			if (
 				(scope.kind === 'refs' || scope.kind === 'workbook') &&

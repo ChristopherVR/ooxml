@@ -300,7 +300,14 @@ The first product mapping that lives in its format area. It maps the spreadsheet
 
 A sheet key is minted by the peer that adds the sheet (`<clientId>-<n>`), never the name or index, so renames and moves keep it and concurrent adds never collide. Cell entries are plain JSON, so a cell is replaced atomically: concurrent edits to different cells both survive, edits to the same cell resolve to one value by Yjs ordering on every peer. An empty entry keeps an explicitly formatted blank cell that uses the room's default style. Spill results are not shared (every peer recomputes them); formula cells carry their cached value when they are written, and every peer recalculates after applying a change.
 
-**Deterministic conflict rules.** Names and sheetIds that collide after concurrent adds are made unique on read, in key order (`Sheet2`, `Sheet2 (2)`). Concurrent moves of different sheets both apply (orders are per sheet; a local move rewrites the fewest orders). Concurrent splits of one column span resolve, column by column, to the narrowest span (the most specific edit). Overlapping concurrent merges keep the first in row-major order. A deleted sheet wins over concurrent edits on it.
+**Deterministic conflict rules.** Names and sheetIds that collide after concurrent adds are made unique on read, in key order (`Sheet2`, `Sheet2 (2)`). Concurrent moves of different sheets both apply (orders are per sheet and a local move rewrites the fewest orders). Concurrent splits of one column span resolve, column by column, to the narrowest span (the most specific edit). Overlapping concurrent merges keep the first in row-major order. A deleted sheet wins over concurrent edits on it unless that would remove the last visible sheet.
+
+When a deletion leaves one visible sheet, the editor writes its key and the writer's client ID
+together at `xlsx:meta["sheet:lastVisible"]`. If opposite deletions merge into an empty list, Yjs
+chooses the same entry at every peer. Only that writer restores the sheet, using its existing
+key and current contents. A versioned room with no sheets cannot be seeded again. Until the
+sheet returns or an editor undoes a deletion, the binding pauses edits and saves and the
+whole-workbook adapter refuses to read or replace the incomplete workbook.
 
 **API.**
 

@@ -8,12 +8,12 @@ import type { Workbook, Worksheet } from '../model';
 import { copyProjectBindings, copyProjectSource } from '../vba-source-state';
 import { defaultViewWorkbook } from '../named-view-default';
 import { DeferredPartMap } from '../read/deferred-parts';
-import { markShared } from '../shared-view';
+import { markShared, MISSING_SHEET, requireSharedSheet } from '../shared-view';
 import { createWorkbook } from '../workbook';
 import { applyShared } from './apply';
 import { emptyDirty } from './dirty';
 import { sharedTypes, sharedWorkbook } from './schema';
-import { SheetKeys } from './sheets';
+import { missingVisibleSheet, SheetKeys } from './sheets';
 import { isCellStyle } from './styles';
 import { shareAll, writeWorkbook } from './write';
 
@@ -26,7 +26,10 @@ export interface XlsxAdapterOptions {
 }
 
 /** Whether the shared document holds no workbook yet. */
-export const isSharedWorkbookEmpty = (doc: Y.Doc): boolean => sharedWorkbook(doc).sheets.size === 0;
+export function isSharedWorkbookEmpty(doc: Y.Doc): boolean {
+	const { sheets, meta } = sharedWorkbook(doc);
+	return !sheets.size && !meta.has('v');
+}
 
 const holdsFormula = (sheet: Worksheet): boolean =>
 	[...sheet.rows.values()].some((row) =>
@@ -54,6 +57,7 @@ function copyBase(base: Workbook): Workbook {
  */
 export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 	const shared = sharedWorkbook(doc);
+	if (missingVisibleSheet(shared)) throw new Error(MISSING_SHEET);
 	const workbook = base ? copyBase(base) : createWorkbook();
 	if (!base) {
 		const style = shared.styles.get(String(shared.meta.get('defaultStyle')));
@@ -74,8 +78,10 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 
 /** Writes the whole workbook into the shared document (differences only). */
 export function writeSharedWorkbook(doc: Y.Doc, workbook: Workbook, origin?: unknown): void {
+	requireSharedSheet(workbook);
 	const sharedView = defaultViewWorkbook(workbook);
 	const shared = sharedWorkbook(doc);
+	if (missingVisibleSheet(shared)) throw new Error(MISSING_SHEET);
 	doc.transact(() => {
 		shareAll(shared);
 		writeWorkbook(
@@ -94,7 +100,8 @@ export function xlsxDocumentAdapter(options: XlsxAdapterOptions = {}): DocumentA
 		read: (doc) => readSharedWorkbook(doc, options.base?.()),
 		write: (doc, model, origin) => writeSharedWorkbook(doc, model, origin),
 		observe: (doc, onChange) => {
-			const types = sharedTypes(sharedWorkbook(doc));
+			const shared = sharedWorkbook(doc);
+			const types = sharedTypes(shared);
 			let origin: unknown;
 			let changed = false;
 			const mark = (_events: unknown, transaction: Y.Transaction): void => {
@@ -104,7 +111,7 @@ export function xlsxDocumentAdapter(options: XlsxAdapterOptions = {}): DocumentA
 			const flush = (): void => {
 				if (!changed) return;
 				changed = false;
-				onChange(origin);
+				if (!missingVisibleSheet(shared)) onChange(origin);
 			};
 			for (const type of types) type.observeDeep(mark);
 			doc.on('afterTransaction', flush);

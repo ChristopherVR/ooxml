@@ -1,6 +1,6 @@
 // The shared workbook schema. Top-level Yjs maps (top-level types never conflict when two
 // peers initialise a room at once, unlike nested maps created concurrently):
-//   xlsx:meta    { v: schema version, defaultStyle: style key, date1904, notes of table-ids.ts }
+//   xlsx:meta    { v: schema version, defaultStyle: style key, date1904, sheet:lastVisible, table notes }
 //   xlsx:styles  style key -> resolved CellStyle (content-addressed, see styles.ts)
 //   xlsx:names   `${sheetKey}!${lower-case name}` -> NameEntry
 //   xlsx:sheets  sheet key -> Y.Map { props, cells, rows, cols, merges }
@@ -38,6 +38,8 @@ import { DRAWN_LISTS, KIT_LISTS } from '../share/drawn';
 export const SCHEMA_VERSION = 1;
 
 export const META = 'xlsx:meta';
+/** A sheet-list note. Like table notes, this must not force a reload of unrelated cells. */
+export const LAST_VISIBLE = 'sheet:lastVisible';
 export const STYLES = 'xlsx:styles';
 export const NAMES = 'xlsx:names';
 export const SHEETS = 'xlsx:sheets';

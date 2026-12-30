@@ -587,8 +587,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       at once leave it in both groups. A text box's formula link does not follow inserted rows
       (`docs/shared/collab.md`).
 - [ ] **P2** Shared workbooks: undoing the adding, deleting or renaming of a sheet can leave people
-      with different sheets. Two people who delete the last two sheets at once empty the room's
-      list, which is then ignored, so each keeps another sheet. In a room begun by an earlier
+      with different sheets. In a room begun by an earlier
       version, undoing a sheet deletion while another person sets its background can leave the
       background with one person.
 - [ ] **P2** TIFF pictures do not show in the grid of Excel and the page of Word in the browser

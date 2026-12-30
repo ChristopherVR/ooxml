@@ -13,7 +13,12 @@ import type { PivotTable, Workbook } from '../model';
 import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
 import type { EditSession, WorkbookChange } from '../edit/types';
 import { trimPivotFills } from '../pivot/output-marks';
-import { bindSharedView, REDRAW_PIVOTS, requireDefaultView } from '../shared-view';
+import {
+	awaitSharedSheet,
+	bindSharedView,
+	REDRAW_PIVOTS,
+	requireDefaultView,
+} from '../shared-view';
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
 import { collectDirty, emptyDirty, isDirty, mayRename } from './dirty';
@@ -32,12 +37,13 @@ import {
 	sharedWorkbook,
 	shares,
 } from './schema';
-import { SheetKeys, sheetEntries } from './sheets';
+import { missingVisibleSheet, SheetKeys, sheetEntries } from './sheets';
 import { noteNames } from './table-ids';
 import {
 	beginSharing,
 	deleteSharedCells,
 	isEmptyCell,
+	restoreVisibleSheet,
 	shareAll,
 	type WriteScope,
 	writeDeferredCalculation,
@@ -133,6 +139,7 @@ export function bindWorkbookSession(
 	);
 	let disposed = false;
 	let settled = false;
+	let missingSheet = false;
 	/** Local edits made while writes were blocked; published in full once they are allowed. */
 	let unsent = false;
 	let unsentCalculation = false;
@@ -254,11 +261,31 @@ export function bindWorkbookSession(
 				)
 			: undefined;
 	};
+	// Two peers can each legally delete a different sheet and together delete the last one.
+	// Only an editor who already held the elected sheet may put it back, under its original
+	// key. A joiner's own workbook must never become the contents of a previously seeded room.
+	const visibleSheet = (): boolean => {
+		let missing = missingVisibleSheet(shared);
+		if (missing && settled && host.canWrite()) {
+			const results = !inView();
+			withDefaultViews(workbook, () =>
+				doc.transact(() => restoreVisibleSheet(shared, keys, workbook, results), XLSX_SYNC_ORIGIN),
+			);
+			missing = missingVisibleSheet(shared);
+		}
+		if (missing !== missingSheet) {
+			awaitSharedSheet(workbook, missing);
+			missingSheet = missing;
+			dirty.all = true;
+		}
+		return !missing;
+	};
 	const apply = (
 		all: boolean,
 		kind: 'remote' | 'undo' | 'redo' = 'remote',
 		transaction?: Y.Transaction,
 	): void => {
+		if ((all || dirty.all || dirty.list || missingSheet) && !visibleSheet()) return;
 		let redrawn: RedrawResult | undefined;
 		const { pivots } = shared.parts;
 		const before = new Map<string, PivotTable | undefined>();
@@ -328,6 +355,11 @@ export function bindWorkbookSession(
 
 	const settle = (): void => {
 		if (disposed) return;
+		const recovering = missingSheet;
+		if (!visibleSheet()) {
+			waiting = !settled;
+			return;
+		}
 		if (shared.sheets.size === 0) {
 			if (!host.canWrite()) return;
 			// Synced to an empty room while an earlier writer has not seeded yet (its gate is still
@@ -335,7 +367,7 @@ export function bindWorkbookSession(
 			waiting = !settled && earlierWriter();
 			if (waiting) return;
 			write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-		} else if (!settled) apply(true);
+		} else if (!settled || recovering) apply(true);
 		else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
 		else if (host.canWrite()) begin();
 		settled = true;
@@ -370,7 +402,7 @@ export function bindWorkbookSession(
 		if (!isDirty(dirty) && !changed.size) return;
 		if (!settled) {
 			dirty = emptyDirty(); // Adoption reads the whole room.
-			if (waiting && shared.sheets.size > 0) settle();
+			if (waiting && (shared.sheets.size > 0 || shared.meta.has('v'))) settle();
 			return;
 		}
 		const kind = transaction.origin === undoManager ? (replaying ?? 'undo') : 'remote';
@@ -402,7 +434,7 @@ export function bindWorkbookSession(
 		if (was || ordered) publishSelection();
 	});
 	const stopEdits = edit.onChange((change) => {
-		if (disposed || change.external || change.viewOnly || !settled) return;
+		if (disposed || change.external || change.viewOnly || !settled || missingSheet) return;
 		// Peers calculate for themselves: only the formulas an edit sent need their results again.
 		if (change.settledCalculation && !resultsDue) return;
 		trimPivotFills(workbook);
@@ -441,6 +473,7 @@ export function bindWorkbookSession(
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
+		if (missingSheet) awaitSharedSheet(workbook, false);
 		releaseView();
 		for (const stop of observers) stop();
 		doc.off('afterTransaction', afterTransaction);
