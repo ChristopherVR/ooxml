@@ -2,6 +2,7 @@ import { partNameToken } from '../../../opc/part-name';
 import { EMU_PER_PX } from '../constants';
 import type { PptxElement, XmlObject } from '../types';
 import type { PlaceholderIdentity } from './placeholder-remap';
+import { normalizePlaceholderType } from './placeholder-validation';
 
 /**
  * Raw-XML edits and element factories shared by layout switching.
@@ -39,7 +40,8 @@ export function findNonVisualProps(rawXml: XmlObject): XmlObject | undefined {
  *
  * @param rawXml - The element's raw XML. Mutated in place, so pass a clone
  *   when the original is still referenced by undo history.
- * @param target - Identity of the slot the element now occupies.
+ * @param target - Identity of the slot the element now occupies. Its `type` can be lowercased, as
+ *   layout switching compares it; the markup gets the spelling of the schema.
  */
 export function retargetPlaceholder(rawXml: XmlObject, target: PlaceholderIdentity): void {
 	const nvPr = findNonVisualProps(rawXml);
@@ -54,7 +56,7 @@ export function retargetPlaceholder(rawXml: XmlObject, target: PlaceholderIdenti
 	// PowerPoint spells a body placeholder, so clear it rather than writing the
 	// literal string when the destination left it out.
 	if (target.type) {
-		ph['@_type'] = target.type;
+		ph['@_type'] = normalizePlaceholderType(target.type);
 	} else {
 		delete ph['@_type'];
 	}
@@ -123,7 +125,7 @@ export function createEmptyPlaceholderElement(
 
 	const phNode: XmlObject = {};
 	if (target.type) {
-		phNode['@_type'] = target.type;
+		phNode['@_type'] = normalizePlaceholderType(target.type);
 	}
 	if (target.idx !== undefined) {
 		phNode['@_idx'] = target.idx;

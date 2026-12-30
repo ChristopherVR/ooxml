@@ -15,6 +15,7 @@ import { applyHiddenFlagFromRawXml } from '../core/builders/element-hidden-flag'
 import { recordRelationshipSource } from '../core/runtime/element-relationship-ids';
 import type { PptxElement, PptxSlide, XmlObject } from '../types';
 import { slideBackgroundStyleRefFromNode } from '../utils/background-style-ref';
+import { cloneElement } from '../utils/clone-utils';
 import { flattenElementsDeep } from '../utils/flatten-elements';
 import { parseSlideDrawingGuides } from '../utils/guide-utils';
 import { refusedPartWarning } from '../core/runtime/refused-parts';
@@ -215,9 +216,16 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			// equivalent is honoured inside `getLayoutElements`; the parse
 			// itself still runs, because it is what seeds the placeholder
 			// defaults the slide's own shapes inherit from.
+			//
+			// The artwork comes from a cache every slide on the layout reads, so each slide gets
+			// its own copy: an edit made in place (the MCP `updateElement`) would otherwise change
+			// the other slides as well, and the save would rewrite all of them. The copies keep
+			// sharing `rawXml`, which is how the save finds the node of the layout or master.
 			const showMasterShapes = params.extractShowMasterShapes(slideXmlObj);
 			const elements =
-				showMasterShapes === false ? [...slideElements] : [...layoutElements, ...slideElements];
+				showMasterShapes === false
+					? [...slideElements]
+					: [...layoutElements.map(cloneElement), ...slideElements];
 			const ownBackgroundColor = params.extractBackgroundColor(slideXmlObj);
 			const ownBackgroundGradient = params.extractBackgroundGradient(slideXmlObj);
 			// The nearest part with a `<p:bg>` owns the whole background: a slide's own solid
