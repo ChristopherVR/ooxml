@@ -9,11 +9,20 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-30
 
-_Releases: pptx-react-viewer@5.28.1, pptx-vue-viewer@5.28.1, pptx-angular-viewer@5.28.1, pptx-svelte-viewer@5.28.1, pptx-vanilla-viewer@4.28.1_
+_Releases: pptx-react-viewer@5.28.2, pptx-react-viewer@5.28.1, pptx-vue-viewer@5.28.2, pptx-vue-viewer@5.28.1, pptx-angular-viewer@5.28.2, pptx-angular-viewer@5.28.1, pptx-svelte-viewer@5.28.2, pptx-svelte-viewer@5.28.1, pptx-vanilla-viewer@4.28.2, pptx-vanilla-viewer@4.28.1_
 
 ### Bug Fixes
 
+- **drawingml:** Keep edited SmartArt order in Word and Excel ([582a33e](https://github.com/ChristopherVR/ooxml/commit/582a33e343f846f449eb43e6d9a730113315df37))
+- **pptx:** Undo saved chart pastes on empty or reread layouts ([112cbc4](https://github.com/ChristopherVR/ooxml/commit/112cbc47e678f66d42889d399bc8bc74191b6b40))
+- **pptx:** Wrap long words in SVG and PDF exports ([ec586ce](https://github.com/ChristopherVR/ooxml/commit/ec586cecf4022b702e4ecb5adbccca57ec13479c))
+- **chart:** Keep parent labels on multilevel category axes ([9f0f1dd](https://github.com/ChristopherVR/ooxml/commit/9f0f1dd02eb831773c127835d0db02ca6475e758))
+- **pptx:** Keep words intact in zero-width SVG fallbacks ([c853037](https://github.com/ChristopherVR/ooxml/commit/c8530370987aed8e0bca4f101720114f160da7de))
 - **visio:** Light pictures and carry their colours over bevels ([aaabf12](https://github.com/ChristopherVR/ooxml/commit/aaabf1230bf4e5cd1ced010480dd66ff3fca871e))
+
+### Refactor
+
+- **pptx:** Share table run conversion without loading the editor ([a5084d9](https://github.com/ChristopherVR/ooxml/commit/a5084d9e81b15ffc5aa003e87de748d735d847e4))
 
 ## 2026-12-29
 

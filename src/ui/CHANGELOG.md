@@ -6,6 +6,14 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.2) - 2026-12-30
+
+### Bug Fixes
+
+- **docx:** Ask before undo removes shared table text ([2cda2b7](https://github.com/ChristopherVR/ooxml/commit/2cda2b731fdf09a8c8ff6bb4fb708cd29d288673))
+- **pptx:** Undo saved chart pastes on empty or reread layouts ([112cbc4](https://github.com/ChristopherVR/ooxml/commit/112cbc47e678f66d42889d399bc8bc74191b6b40))
+- **xlsx:** Keep graphics fill on grouped icons without a style ([982592a](https://github.com/ChristopherVR/ooxml/commit/982592a9a46122f1cb1dbc83eb142fe21369260d))
+
 ## [3.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.1) - 2026-12-30
 
 ### Bug Fixes

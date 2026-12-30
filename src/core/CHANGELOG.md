@@ -6,6 +6,46 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.9.0) - 2026-12-30
+
+### Features
+
+- **visio:** Write numbers for the language of the reader ([f872a88](https://github.com/ChristopherVR/ooxml/commit/f872a88237c6fa15c39e754f17050b9441540acb))
+
+### Bug Fixes
+
+- **visio:** Show dates that Visio saves as plain numbers ([4cf38da](https://github.com/ChristopherVR/ooxml/commit/4cf38da55fe3b6405cb0a249f5c66e8847e40e9b))
+- **visio:** Follow Visio's language and limits for plain dates ([571e073](https://github.com/ChristopherVR/ooxml/commit/571e073d0876e23a076dbee7474696185f24a82a))
+- **drawingml:** Keep edited SmartArt order in Word and Excel ([582a33e](https://github.com/ChristopherVR/ooxml/commit/582a33e343f846f449eb43e6d9a730113315df37))
+- **docx:** Remove the workbook of a deleted chart ([5ee0296](https://github.com/ChristopherVR/ooxml/commit/5ee02962080c1eeb3f386ca360357b929a9cc6de))
+- **pptx:** Show local pictures in embedded slide previews ([832b894](https://github.com/ChristopherVR/ooxml/commit/832b89440bdaaa575802322e58bfd1b0387584e9))
+- **xlsx:** Keep the last shared sheet after conflicting deletions ([07c5860](https://github.com/ChristopherVR/ooxml/commit/07c5860202e8a78ccbb80da084b2a9b9847c4913))
+- **visio:** Keep shared pages linked to their masters ([2dfa160](https://github.com/ChristopherVR/ooxml/commit/2dfa1609436789b695d3a2227a4588e7600219a0))
+- **docx:** Ask before undo removes shared table text ([2cda2b7](https://github.com/ChristopherVR/ooxml/commit/2cda2b731fdf09a8c8ff6bb4fb708cd29d288673))
+- **docx:** Carry tracked formatting through moves in Combine ([a75b4f8](https://github.com/ChristopherVR/ooxml/commit/a75b4f8fb9abff8aa072cd350b8c3dca45fd7e79))
+- **pptx:** Undo saved chart pastes on empty or reread layouts ([112cbc4](https://github.com/ChristopherVR/ooxml/commit/112cbc47e678f66d42889d399bc8bc74191b6b40))
+- **visio:** Preserve master paths in saved drawing versions ([8954106](https://github.com/ChristopherVR/ooxml/commit/89541065a06bfebf149b8780ac08f22dfd32eefc))
+- **visio:** Merge shared data links by recordset and shape ([7a26415](https://github.com/ChristopherVR/ooxml/commit/7a264159690e3c2299056e88cc938e828f7af6ab))
+- **xlsx:** Preserve edits and undo history during sheet recovery ([6e392c0](https://github.com/ChristopherVR/ooxml/commit/6e392c0c76f953310cf69ee27ff3d1bca301b178))
+- **xlsx:** Recover the last visible sheet after staggered deletions ([da8624d](https://github.com/ChristopherVR/ooxml/commit/da8624dbbc6c191119d89657db30f71c278e1f4a))
+- **xlsx:** Apply ribbon font changes to rich text runs ([6369d30](https://github.com/ChristopherVR/ooxml/commit/6369d30beb0e5587b630c0a27e759b6e9559cdcf))
+- **visio:** Move shapes along the free axis of a guarded redirect ([e50da09](https://github.com/ChristopherVR/ooxml/commit/e50da090ffe066fcaa5fe8cf93f69ed647ccec55))
+- **pptx:** Wrap long words in SVG and PDF exports ([ec586ce](https://github.com/ChristopherVR/ooxml/commit/ec586cecf4022b702e4ecb5adbccca57ec13479c))
+- **chart:** Keep parent labels on multilevel category axes ([9f0f1dd](https://github.com/ChristopherVR/ooxml/commit/9f0f1dd02eb831773c127835d0db02ca6475e758))
+- **pptx:** Keep words intact in zero-width SVG fallbacks ([c853037](https://github.com/ChristopherVR/ooxml/commit/c8530370987aed8e0bca4f101720114f160da7de))
+- **visio:** Show a shape's own field value instead of the master's text ([1873443](https://github.com/ChristopherVR/ooxml/commit/1873443b8e98965b85faea80f1e96032dd1ced47))
+- **visio:** Write amounts of money with their currency ([d7b1040](https://github.com/ChristopherVR/ooxml/commit/d7b1040194959136af7d6941fac5fcb2df7a6b9d))
+- **visio:** Keep sign, unit and language of field values ([f7f6b71](https://github.com/ChristopherVR/ooxml/commit/f7f6b7183c5d690602d752eeee50d817776f1543))
+
+### Performance
+
+- **visio:** Load page rename and duplicate on demand ([514a269](https://github.com/ChristopherVR/ooxml/commit/514a269bfdd6de0f9915021cb7183848ffd2cbd5))
+
+### Refactor
+
+- **pptx:** Share table run conversion without loading the editor ([a5084d9](https://github.com/ChristopherVR/ooxml/commit/a5084d9e81b15ffc5aa003e87de748d735d847e4))
+- **visio:** Write values in one place ([1de0a19](https://github.com/ChristopherVR/ooxml/commit/1de0a1918c57c1cbb7845fcfcca246af648e5276))
+
 ## [3.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.8.1) - 2026-12-30
 
 ### Bug Fixes
