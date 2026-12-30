@@ -6,8 +6,6 @@ import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
 import { updatePageAppProperties } from './edit-page-properties';
 import { recalculatePageFormulas } from './edit-page-formulas';
-import { renameVisioPage } from './edit-page-rename';
-import { duplicateVisioPage } from './edit-page-duplicate';
 import { setVisioPageSize } from './edit-page-size';
 import { setVisioPageProperties, setVisioPageSetup } from './edit-page-setup';
 import { setVisioPageLayout } from './edit-page-layout';
@@ -153,6 +151,7 @@ export async function editVsdxPages(
 			continue;
 		}
 		if (command.type === 'rename-page') {
+			const { renameVisioPage } = await loadOnDemand();
 			await renameVisioPage(
 				pkg,
 				pagesPart,
@@ -190,6 +189,7 @@ export async function editVsdxPages(
 		if (!after) fail('EDIT_TARGET_NOT_FOUND', 'Insertion target page does not exist.');
 		const { page } = createVisioPagePart(parts_, pages, command.pageId, check);
 		if (command.duplicate) {
+			const { duplicateVisioPage } = await loadOnDemand();
 			await duplicateVisioPage(
 				{ pkg, parts, pages, state: parts_, added, limits, check },
 				after,
