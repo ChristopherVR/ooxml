@@ -46,6 +46,8 @@ Both tabs include Arrange. Artistic effects and background removal authoring rem
 ## Grid and formatting
 
 - Cell values, shared strings with rich text runs, booleans, errors and dates (1900 and 1904 date systems).
+- The Home tab applies font changes to every character in the selected cells. Changing the size
+  keeps individual words in bold or italics. One Undo restores the previous sizes across the selection.
 - Fonts, fills (solid, pattern, gradient approximated), borders, alignment, wrap, indent, rotation.
 - Number formats: sections, conditions, colours, dates and times, fractions, scientific, text. A General number that does not fit its column drops decimals or switches to scientific notation, and other numbers show `###`, measured with the browser's fonts.
 - Row heights follow wrapped or enlarged text after an edit unless the row has a custom height.

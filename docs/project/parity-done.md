@@ -1811,6 +1811,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Ribbon
 
+- [x] **P1** Excel Home font commands update the selected property on each rich-text run.
+      Runs without a font still follow the cell. Excel 16.0 build 20625 reopened the editor's
+      `.xlsx` and showed both letters of `AB` bold at 18 pt with only A italic, matching
+      Excel's `Range.Font` result. Native reopen also checked Arial, a tinted theme colour
+      and clearing bold. `xlsx/ui/commands/font.test.ts` covers sparse whole columns,
+      disjoint selections, save and reopen, and one-step undo and redo across two peers.
+      `vba/run/excel/characters.test.ts` covers the shared run editing logic for macros.
+
 - [x] **P1** Chart Format contextual tab: Current Selection (Chart Elements, Format Selection,
       which opens the pane on the element, Reset to Match Style), Insert Shapes, Shape Styles
       (gallery, fill, outline, shadow), WordArt Styles (gallery, text fill and outline), Arrange

@@ -1,7 +1,7 @@
 import { type CellRange, normalizeRange } from '../address';
 import { forEachCellInRange } from '../cells';
-import type { Workbook, Worksheet } from '../model';
-import { type StylePatch, applyStylePatch } from '../styles';
+import type { Cell, RichTextRun, Workbook, Worksheet } from '../model';
+import { type StylePatch, applyStylePatch, styleAt } from '../styles';
 import { editColumns } from './columns';
 import { addColumnIntersections, addRowIntersections, rowBaseStyle } from './format-lines';
 import {
@@ -14,6 +14,7 @@ import {
 	sheetAt,
 } from './context';
 import type { EditScope } from './history';
+import { patchRunFonts } from './run-fonts';
 
 /** A memoised `applyStylePatch`, so a large range interns each distinct result once. */
 export function stylePatcher(
@@ -46,11 +47,16 @@ export function patchRangeWith(
 	sheet: Worksheet,
 	range: CellRange,
 	patcher: (id: number | undefined) => number,
+	patchRuns?: (runs: RichTextRun[]) => RichTextRun[],
 ): void {
 	const r = normalizeRange(range);
 	const setId = (target: { styleId?: number }, id: number): void => {
 		if (id) target.styleId = id;
 		else delete target.styleId;
+	};
+	const patchCell = (cell: Cell): void => {
+		setId(cell, patcher(cell.styleId));
+		if (patchRuns && cell.richText) cell.richText = patchRuns(cell.richText);
 	};
 	if (isWholeColumns(r) || isWholeRows(r)) {
 		const wholeSheet = isWholeColumns(r) && isWholeRows(r);
@@ -73,15 +79,14 @@ export function patchRangeWith(
 			}
 		const stored: [number, number][] = [];
 		forEachCellInRange(sheet, r, (cell, row, col) => {
-			setId(cell, patcher(cell.styleId));
+			patchCell(cell);
 			stored.push([row, col]);
 		});
 		for (const [row, col] of stored) pruneCell(sheet, row, col);
 		return;
 	}
 	forEachPosition(sheet, r, (row, col) => {
-		const cell = ensureCell(sheet, row, col);
-		setId(cell, patcher(cell.styleId));
+		patchCell(ensureCell(sheet, row, col));
 		pruneCell(sheet, row, col);
 	});
 }
@@ -98,17 +103,22 @@ export function applyStyle(
 	s: number,
 	ranges: CellRange[],
 	patch: StylePatch,
+	options?: { includeRuns?: boolean },
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const normalized = ranges.map(normalizeRange);
 	if (!normalized.length) return;
 	const patcher = stylePatcher(ctx.workbook, patch);
+	const font = options?.includeRuns && patch.font;
+	const patchRuns = font
+		? (runs: RichTextRun[]) => patchRunFonts(runs, font, styleAt(ctx.workbook, 0).font.size)
+		: undefined;
 	ctx.run(
 		'Format cells',
 		'format',
 		formatScopes(s, normalized),
 		() => {
-			for (const range of normalized) patchRangeWith(sheet, range, patcher);
+			for (const range of normalized) patchRangeWith(sheet, range, patcher, patchRuns);
 		},
 		{ sheet: s, ranges: normalized },
 	);

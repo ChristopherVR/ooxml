@@ -250,7 +250,13 @@ export interface EditSession {
 		options: import('./range-formulas').RangeFormulaOptions,
 	): void;
 	clearRange(sheet: number, range: CellRange, what: ClearWhat): void;
-	applyStyle(sheet: number, ranges: CellRange[], patch: StylePatch): void;
+	/** Include explicit rich-text fonts for range font commands. A cell style alone leaves them intact. */
+	applyStyle(
+		sheet: number,
+		ranges: CellRange[],
+		patch: StylePatch,
+		options?: { includeRuns?: boolean },
+	): void;
 	setBorders(sheet: number, range: CellRange, preset: BorderPreset, edge?: BorderEdge): void;
 	insertRows(sheet: number, at: number, count: number): void;
 	deleteRows(sheet: number, at: number, count: number): void;

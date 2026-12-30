@@ -239,4 +239,18 @@ Debug.Print Range("A1").Font.Bold; Range("A1:A3").Font.Bold; IsNull(Range("A1").
 		session.undo();
 		expect(bold(getCell(ws, 0, 0)?.richText)).toEqual(['hello:b', ' world:-']);
 	});
+
+	it('clears the only flag on an explicit run without inheriting cell italics on reopen', async () => {
+		const { result, workbook } = await run('Range("A1").Font.Bold = False', (session) => {
+			session.setCellValue(0, 0, 0, 'AB');
+			const at = { row: 0, col: 0 };
+			session.applyStyle(0, [{ start: at, end: at }], { font: { bold: true, italic: true } });
+			session.setCellRichText(0, 0, 0, [{ text: 'A' }, { text: 'B', font: { bold: true } }]);
+		});
+		expect(result).toMatchObject({ ok: true });
+		const reopened = await loadXlsx(await saveXlsx(workbook));
+		const cell = getCell(reopened.sheets[0]!, 0, 0)!;
+		expect(styleAt(reopened, cell.styleId).font.italic).toBe(true);
+		expect(cell.richText).toEqual([{ text: 'A' }, { text: 'B', font: { size: 11 } }]);
+	});
 });

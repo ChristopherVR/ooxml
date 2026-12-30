@@ -1,4 +1,5 @@
 import { parseArgbHex } from '../../../color/hex-rgb';
+import { patchFont, patchRunFonts } from '../../../xlsx/edit/run-fonts';
 import { resolveColor } from '../../../xlsx/layout/colors';
 import { cellFont, richRunFont } from '../../../xlsx/layout/style-view';
 import type { Font, RichTextRun } from '../../../xlsx/model';
@@ -24,14 +25,6 @@ interface Segment {
 
 const fontKey = (font: Font) =>
 	JSON.stringify(Object.entries(font).sort(([a], [b]) => (a < b ? -1 : 1)));
-
-/** `change` over `font`, where a property set to undefined goes. */
-function changed(font: Font, change: Partial<Font>): Font {
-	const next = { ...font, ...change };
-	for (const key of Object.keys(next) as (keyof Font)[])
-		if (next[key] === undefined) delete next[key];
-	return next;
-}
 
 /** The runs of a text cell with their fonts, or undefined for a cell with one font. */
 function runsOf(sheet: VbaWorksheetPort, row: number, col: number): RichTextRun[] | undefined {
@@ -77,10 +70,8 @@ export const charactersExtras: ExcelCharactersExtras = {
 					// A run without a font of its own follows the cell, which has the change already.
 					if (!runs?.some((run) => run.font)) continue;
 					if (!sheet.setRichText) throw new VbaHostError(438);
-					const next = runs.map((run) =>
-						run.font ? { ...run, font: changed(run.font, change) } : run,
-					);
-					sheet.setRichText(row, col, next);
+					const { defaultFont } = sheet.cellStyle!(row, col);
+					sheet.setRichText(row, col, patchRunFonts(runs, change, defaultFont.size));
 				}
 	},
 	member: { name: 'Characters', get: true, params: ['Start', 'Length'] },
@@ -166,7 +157,7 @@ export const charactersExtras: ExcelCharactersExtras = {
 					const b = cuts[i + 1]!;
 					if (a === b) continue;
 					const inside = lo < hi && a >= lo && b <= hi;
-					const font = inside ? changed(part.font, change) : part.font;
+					const font = inside ? patchFont(part.font, change) : part.font;
 					const last = parts.at(-1);
 					if (last && fontKey(last.font) === fontKey(font)) last.text += part.text.slice(a, b);
 					else parts.push({ text: part.text.slice(a, b), font });

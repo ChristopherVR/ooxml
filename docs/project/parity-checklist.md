@@ -187,8 +187,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `Range.Characters(start, length).Font` reads and writes the runs of a text cell (mixed values
       read as Null; start and length clip as in Excel, checked through COM); `Range.Font` reads and
       changes the runs of rich text too (`vba/run/excel/characters.test.ts`). Gradient fills and
-      `Characters` on several cells remain open, and the ribbon's font commands leave the runs of a
-      rich-text cell as they are, where Excel changes them. Worker tests cover named ByRef writes
+      `Characters` on several cells remain open. Worker tests cover named ByRef writes
       and binary strings in dictionary keys, arrays and host calls. Calc supports used-area cursors
       and selection. Calc macros can set cell background, font and wrapping on cells, ranges and
       cursors. ODS preserves automatic and explicit black text colors. Word exposes main-body

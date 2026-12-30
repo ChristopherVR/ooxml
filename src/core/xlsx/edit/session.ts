@@ -463,7 +463,7 @@ export function createEditSession(
 		setRangeValues: (s, at, rows) => values.setRangeValues(ctx, s, at, rows),
 		setRangeFormulas: (s, at, rows, options) => setRangeFormulas(ctx, s, at, rows, options),
 		clearRange: (s, range, what) => values.clearRange(ctx, s, range, what),
-		applyStyle: (s, ranges, patch) => format.applyStyle(ctx, s, ranges, patch),
+		applyStyle: (s, ranges, patch, options) => format.applyStyle(ctx, s, ranges, patch, options),
 		setBorders: (s, range, preset, edge) => borders.setBorders(ctx, s, range, preset, edge),
 		insertRows: (s, at, count) => structure.insertRows(ctx, s, at, count),
 		deleteRows: (s, at, count) => structure.deleteRows(ctx, s, at, count),

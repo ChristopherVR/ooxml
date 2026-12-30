@@ -127,6 +127,10 @@ Excel options, interactions or visual details in that area are implemented.
    connector with macros disabled. Standard module renames update supported local callbacks
    in custom ribbons on package save. Broader native checks remain open.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
+   Home font commands and VBA `Range.Font` share the code that changes explicit rich-text
+   fonts. Runs without their own font inherit the cell's change. Excel 16.0 build 20625
+   reopened the editor's bold, size, family and theme colour examples. The command tests
+   also cover shared undo and sparse selections (`xlsx/ui/commands/font.test.ts`).
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
    header/footer editing, break and print-area dragging, saved in
    `sheetView/@view`); copy, cut and paste run through the same clipboard as Normal view, and

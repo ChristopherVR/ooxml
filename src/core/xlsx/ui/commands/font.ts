@@ -43,7 +43,7 @@ export function stepFontSize(size: number, grow: boolean): number {
 }
 
 export const style = (ctx: EditorContext, patch: StylePatch): void => {
-	withTarget(ctx, (t) => t.session.applyStyle(t.sheet, t.ranges, patch));
+	withTarget(ctx, (t) => t.session.applyStyle(t.sheet, t.ranges, patch, { includeRuns: true }));
 };
 
 /**
