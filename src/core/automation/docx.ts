@@ -3,6 +3,7 @@ import { deepEqual } from '../docx/deep-equal';
 import { createDocument, type Block, type DocumentModel, type Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
+import { isOrdinaryRun, revisionsBy, trackedReplacement } from './docx-run-guards';
 
 /** The headers or footers of every section: which section, which pages, the part and its blocks. */
 const sectionStories = (model: DocumentModel, kind: 'headers' | 'footers') =>
@@ -112,13 +113,7 @@ export async function setDocxRunText(
 		loaded.model.trackChanges ||
 		paragraph?.markRevision ||
 		paragraph?.formatRevision ||
-		run.equation ||
-		run.image ||
-		run.revision ||
-		run.field ||
-		run.fieldChar ||
-		run.fieldCode !== undefined ||
-		run.noteMark
+		!isOrdinaryRun(run)
 	)
 		throw new Error('Only ordinary text runs can be edited by this operation');
 	for (const copy of copies) copy.runs[runIndex]!.text = text;
@@ -147,13 +142,7 @@ export async function suggestDocxRunText(
 ) {
 	const loaded = await loadDocx(bytes);
 	const paragraphById = docxParagraphLookup(loaded.model);
-	let next = 0;
-	const revision = (kind: 'insert' | 'delete') => ({
-		kind,
-		author,
-		date: date.replace(/\.\d+Z$/u, 'Z'),
-		id: `assistant-${next++}`,
-	});
+	const revise = revisionsBy(author, date);
 	// Later runs first, so inserting a run never shifts an index still to be edited.
 	const ordered = [...suggestions].sort((a, b) => b.runIndex - a.runIndex);
 	for (const suggestion of ordered) {
@@ -162,23 +151,9 @@ export async function suggestDocxRunText(
 		const index = suggestion.runIndex;
 		const run = Number.isSafeInteger(index) && index >= 0 ? paragraph?.runs[index] : undefined;
 		if (!paragraph || !run) throw new Error('Paragraph or run does not exist');
-		if (
-			run.equation ||
-			run.image ||
-			run.revision ||
-			run.field ||
-			run.fieldChar ||
-			run.fieldCode !== undefined ||
-			run.noteMark
-		)
-			throw new Error('Only ordinary text runs can be suggested');
+		if (!isOrdinaryRun(run)) throw new Error('Only ordinary text runs can be suggested');
 		if (run.text === suggestion.text) continue;
-		const inserted = {
-			...structuredClone(run),
-			text: suggestion.text,
-			revision: revision('insert'),
-		};
-		const edit = [{ ...run, revision: revision('delete') }, inserted];
+		const edit = trackedReplacement(run, { ...run, text: suggestion.text }, revise);
 		for (const copy of copies) copy.runs.splice(index, 1, ...structuredClone(edit));
 	}
 	return { bytes: await loaded.save(), warnings: loaded.model.warnings };

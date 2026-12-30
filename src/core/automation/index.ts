@@ -1,6 +1,13 @@
 export * from './docx';
 export * from './docx-controls';
 export * from './docx-custom-xml';
+export {
+	applyDocxEdits,
+	DOCX_EDIT_LIMITS,
+	type DocxEdit,
+	type DocxEditOptions,
+	type DocxNewParagraph,
+} from './docx-edits';
 export * from './docx-find';
 export * from './docx-fields';
 export * from './docx-format';

@@ -40,13 +40,13 @@ export function placeOf(
 }
 
 /** An edit there would not be tracked, so these tools leave tracked documents alone. */
-function refuseTracked(model: DocumentModel): void {
+export function refuseTracked(model: DocumentModel): void {
 	if (model.trackChanges)
 		throw new Error('Track Changes is on in this document: this edit would not be tracked');
 }
 
 /** The paragraph's own formatting a new neighbour takes, as Word's Enter copies it. */
-function formattingOf(paragraph: Paragraph): Partial<Paragraph> {
+export function formattingOf(paragraph: Paragraph): Partial<Paragraph> {
 	const {
 		type: _type,
 		id: _id,
@@ -185,28 +185,25 @@ const bookmarkEdges = (paragraph: Paragraph): TextAnchor[] =>
 		paragraphTextLength(paragraph.runs),
 	);
 
+/** Consecutive blocks of one story or cell: the list they sit in, the first and the last. */
+export interface BlockSpan {
+	list: Block[];
+	from: number;
+	to: number;
+}
+
 /**
- * Deletes consecutive blocks of the body, tables included, or consecutive paragraphs of a table
- * cell: from the paragraph `paragraphId` to `lastParagraphId`. What would leave the document
- * broken or lose something silently is refused with the reason: the end of the story or cell, a
- * section end, a field or comment crossing the edge, a note reference. Bookmarks move to the
- * paragraph after the deletion (to the end of the one before it at the end of a story), unless
- * `keepBookmarks` is false: they then go, and a bookmark the deletion would cut is refused.
+ * Throws, saying why, when deleting `span` would break the document or lose something silently:
+ * the end of the story or cell (whose blocks would be `rest`), a section end, a field or comment
+ * crossing the edge, a note reference or, unless bookmarks are kept, one the deletion would cut.
  */
-export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxParagraphsDeletion) {
-	const { paragraphId, lastParagraphId = paragraphId, keepBookmarks = true } = deletion;
-	const loaded = await loadDocx(bytes);
-	const { model } = loaded;
-	refuseTracked(model);
-	const start = placeOf(model, paragraphId);
-	const end = placeOf(model, lastParagraphId);
-	if (start.list !== end.list || end.index < start.index)
-		throw new Error(
-			'The last paragraph must be in the same story or cell as the first, at or after it',
-		);
-	const { list } = start;
-	const removed = list.slice(start.index, end.index + 1);
-	const rest = [...list.slice(0, start.index), ...list.slice(end.index + 1)];
+export function assertDeletable(
+	model: DocumentModel,
+	{ list, from, to }: BlockSpan,
+	rest: readonly Block[],
+	keepBookmarks: boolean,
+): void {
+	const removed = list.slice(from, to + 1);
 	const paragraphs = documentParagraphs(removed);
 	const runs = paragraphs.flatMap((paragraph) => paragraph.runs);
 	const ids = new Set(paragraphs.map((paragraph) => paragraph.id));
@@ -214,9 +211,9 @@ export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxPara
 	const endsSection = model.sections
 		?.slice(0, -1)
 		.some((section) => section.endsAtBlockId !== undefined && ids.has(section.endsAtBlockId));
-	const edges = paragraphs.flatMap(bookmarkEdges);
 	const count = new Map<string, number>();
-	for (const edge of edges) count.set(edge.name, (count.get(edge.name) ?? 0) + 1);
+	for (const edge of paragraphs.flatMap(bookmarkEdges))
+		count.set(edge.name, (count.get(edge.name) ?? 0) + 1);
 	const cut = [...count.values()].some((edgesIn) => edgesIn === 1);
 	const one = removed.length === 1;
 	const why = (
@@ -237,10 +234,15 @@ export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxPara
 	).find(([hit]) => hit)?.[1];
 	if (why)
 		throw new Error(`${one ? 'This paragraph' : 'These paragraphs'} cannot be deleted: ${why}`);
+}
+
+/** Takes `span` out of its list and returns the names of the bookmarks it moved, if kept. */
+export function removeBlocks({ list, from, to }: BlockSpan, keepBookmarks: boolean): string[] {
+	const edges = documentParagraphs(list.slice(from, to + 1)).flatMap(bookmarkEdges);
 	const moved = keepBookmarks ? [...new Set(edges.map((edge) => edge.name))] : [];
 	if (moved.length) {
-		const after = list[end.index + 1];
-		const before = list[start.index - 1];
+		const after = list[to + 1];
+		const before = list[from - 1];
 		const [target, offset] =
 			after?.type === 'paragraph'
 				? [after, 0]
@@ -255,11 +257,38 @@ export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxPara
 		const starts = placed.filter((edge) => edge.edge === 'start').map((edge) => edge.name);
 		if (starts.length) target.bookmarks = [...(target.bookmarks ?? []), ...starts];
 	}
-	list.splice(start.index, removed.length);
+	list.splice(from, to - from + 1);
+	return moved;
+}
+
+/**
+ * Deletes consecutive blocks of the body, tables included, or consecutive paragraphs of a table
+ * cell: from the paragraph `paragraphId` to `lastParagraphId`. What would leave the document
+ * broken or lose something silently is refused with the reason: the end of the story or cell, a
+ * section end, a field or comment crossing the edge, a note reference. Bookmarks move to the
+ * paragraph after the deletion (to the end of the one before it at the end of a story), unless
+ * `keepBookmarks` is false: they then go, and a bookmark the deletion would cut is refused.
+ */
+export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxParagraphsDeletion) {
+	const { paragraphId, lastParagraphId = paragraphId, keepBookmarks = true } = deletion;
+	const loaded = await loadDocx(bytes);
+	const { model } = loaded;
+	refuseTracked(model);
+	const start = placeOf(model, paragraphId);
+	const end = placeOf(model, lastParagraphId);
+	if (start.list !== end.list || end.index < start.index)
+		throw new Error(
+			'The last paragraph must be in the same story or cell as the first, at or after it',
+		);
+	const { list } = start;
+	const span = { list, from: start.index, to: end.index };
+	const rest = [...list.slice(0, start.index), ...list.slice(end.index + 1)];
+	assertDeletable(model, span, rest, keepBookmarks);
+	const movedBookmarks = removeBlocks(span, keepBookmarks);
 	return {
 		bytes: await loaded.save(),
-		deleted: removed.length,
-		movedBookmarks: moved,
+		deleted: end.index - start.index + 1,
+		movedBookmarks,
 		warnings: model.warnings,
 	};
 }

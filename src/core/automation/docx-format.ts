@@ -49,7 +49,7 @@ function put<K extends keyof TextRun>(run: TextRun, key: K, value: TextRun[K] | 
 }
 
 /** Applies `set` to one run; the properties that would override it go with it. */
-function format(run: TextRun, set: DocxRunFormat): void {
+export function applyDocxRunFormat(run: TextRun, set: DocxRunFormat): void {
 	put(run, 'bold', set.bold);
 	put(run, 'italic', set.italic);
 	put(run, 'caps', set.caps);
@@ -103,6 +103,6 @@ export async function setDocxRunFormat(bytes: Uint8Array, formatting: DocxRunFor
 	const runs = paragraph?.runs.slice(runIndex, lastRunIndex + 1) ?? [];
 	if (!paragraph || lastRunIndex < runIndex || lastRunIndex >= paragraph.runs.length)
 		throw new Error('Paragraph or runs do not exist');
-	for (const run of runs) format(run, set);
+	for (const run of runs) applyDocxRunFormat(run, set);
 	return { bytes: await loaded.save(), warnings: model.warnings };
 }
