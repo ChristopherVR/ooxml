@@ -5,8 +5,20 @@
  */
 const MiB = 1024 * 1024;
 const kinds = new Set(['docx', 'xlsx', 'pptx', 'vsdx']);
-const startWorker = () =>
+export const startWorker = () =>
 	new Worker(new URL('./content-search-worker.js', import.meta.url), { type: 'module' });
+
+/** A result belongs to exactly one stored copy, even if the library changed in another tab. */
+export function sameSavedFile(file, doc) {
+	return (
+		!!doc &&
+		!doc.parent &&
+		doc.id === file.id &&
+		doc.kind === file.kind &&
+		doc.revision === file.revision &&
+		doc.bytes?.byteLength === file.size
+	);
+}
 
 export function createContentSearch(store, makeWorker = startWorker) {
 	// Loading a format's modules is the expensive part of a short search. Briefly reuse an
@@ -22,9 +34,13 @@ export function createContentSearch(store, makeWorker = startWorker) {
 		idle = undefined;
 		return worker;
 	}
-	function cancel() {
+	// A new keystroke cancels work in flight, but can reuse modules from a completed scan.
+	function interrupt() {
 		stop?.();
 		stop = undefined;
+	}
+	function cancel() {
+		interrupt();
 		clearTimeout(expiry);
 		release();
 	}
@@ -113,15 +129,7 @@ export function createContentSearch(store, makeWorker = startWorker) {
 				// A file may have been removed in another window since the library was listed.
 			}
 			if (stop !== close || current !== index) return;
-			if (
-				!doc ||
-				doc.parent ||
-				doc.id !== file.id ||
-				doc.kind !== file.kind ||
-				doc.revision !== file.revision ||
-				doc.bytes?.byteLength !== file.size
-			)
-				return receive(null);
+			if (!sameSavedFile(file, doc)) return receive(null);
 			try {
 				const sender = (worker ??= acquire());
 				sender.onmessage = (event) => {
@@ -144,5 +152,5 @@ export function createContentSearch(store, makeWorker = startWorker) {
 		}, 250);
 		report(false);
 	}
-	return { run, cancel };
+	return { run, interrupt, cancel };
 }

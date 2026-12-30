@@ -1,0 +1,146 @@
+import { $, badge, choose, escape, task } from './ui.js';
+import { icon } from './icons.js';
+import { fileSize } from './library-model.js';
+import { sameSavedFile, startWorker } from './content-search.js';
+
+/** One active file per dialog. Paging away abandons both a late read and a slow parser. */
+export function previewReader(store, makeWorker = startWorker) {
+	let stop;
+	function cancel() {
+		stop?.();
+		stop = undefined;
+	}
+	async function read(file, show) {
+		cancel();
+		if (
+			file.parent ||
+			!Number.isSafeInteger(file.size) ||
+			file.size < 1 ||
+			file.size > 32 * 1024 * 1024
+		) {
+			show(null);
+			return;
+		}
+		let worker;
+		const timer = setTimeout(() => finish(null), 20_000);
+		const close = () => {
+			clearTimeout(timer);
+			worker?.terminate();
+		};
+		stop = close;
+		function finish(preview) {
+			if (stop !== close) return;
+			cancel();
+			show(preview);
+		}
+		try {
+			const doc = await store.get(file.id);
+			if (stop !== close) return;
+			if (!sameSavedFile(file, doc)) return finish(null);
+			worker = makeWorker();
+			worker.onmessage = (event) => finish(event.data?.preview ?? null);
+			worker.onerror = worker.onmessageerror = (event) => {
+				event.preventDefault();
+				finish(null);
+			};
+			worker.postMessage({ kind: doc.kind, bytes: doc.bytes, preview: true });
+		} catch {
+			finish(null);
+		}
+	}
+	return { read, cancel };
+}
+
+export function showPreview({ files, id, store, open }) {
+	const start = files.findIndex((file) => file.id === id);
+	if (start < 0 || $('dialog').open) return;
+	const reader = previewReader(store);
+	const card = document.createElement('section');
+	card.className = 'saved-preview';
+	card.innerHTML = `<div class="preview-heading" aria-live="polite"></div>
+		<div class="preview-body"><p class="preview-status" role="status"></p><div class="preview-lines"></div></div>
+		<div class="preview-actions">
+			<div ${files.length < 2 ? 'hidden' : ''}>
+				<button type="button" aria-label="Previous file" title="Previous file (Left arrow)">${icon('back')}</button>
+				<span></span>
+				<button type="button" aria-label="Next file" title="Next file (Right arrow)">${icon('forward')}</button>
+			</div>
+			<button class="primary" type="button">Open file</button>
+		</div>`;
+	const heading = card.querySelector('.preview-heading');
+	const message = card.querySelector('.preview-status');
+	const rows = card.querySelector('.preview-lines');
+	const position = card.querySelector('.preview-actions span');
+	const [previous, next, openFile] = card.querySelectorAll('button');
+	let index = start;
+	const dialog = choose('Saved file preview', card);
+	const show = (file, target) => {
+		dialog.close();
+		task(() =>
+			open(file.id, undefined, {
+				focus: true,
+				match: target && { target, revision: file.revision },
+			}),
+		);
+	};
+	function display(at) {
+		index = (at + files.length) % files.length;
+		const file = files[index];
+		position.textContent = `${index + 1} of ${files.length}`;
+		heading.innerHTML = `${badge(file.kind)}<div><h3>${escape(file.name)}</h3><small>${fileSize(file.size)} · Last saved ${escape(new Date(file.modified).toLocaleString())}</small></div>`;
+		openFile.onclick = () => show(file);
+		rows.replaceChildren();
+		rows.parentElement.scrollTop = 0;
+		message.textContent = 'Reading the saved copy on this device…';
+		void reader.read(file, (preview) => {
+			if (!dialog.open || !card.isConnected) return;
+			if (!preview) {
+				message.textContent =
+					'The saved text is unavailable. Open the file to view it in the editor.';
+				return;
+			}
+			message.textContent = preview.items.length
+				? preview.partial
+					? 'Showing an excerpt of the saved text.'
+					: 'Text from the saved copy.'
+				: 'No text to preview. Open the file to see its layout.';
+			for (const item of preview.items) {
+				const line = document.createElement(item.target ? 'button' : 'div');
+				line.innerHTML = `<small>${escape(item.location)}</small><span>${escape(item.excerpt)}</span>${item.target ? icon('forward') : ''}`;
+				if (item.target) {
+					line.title = 'Open at this location';
+					line.onclick = () => show(file, item.target);
+				}
+				rows.append(line);
+			}
+		});
+	}
+	previous.onclick = () => display(index - 1);
+	next.onclick = () => display(index + 1);
+	const keyboard = (event) => {
+		if (
+			files.length < 2 ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.altKey ||
+			event.shiftKey ||
+			!['ArrowLeft', 'ArrowRight'].includes(event.key)
+		)
+			return;
+		event.preventDefault();
+		const button = event.key === 'ArrowLeft' ? previous : next;
+		button.focus();
+		button.click();
+	};
+	dialog.addEventListener('keydown', keyboard);
+	dialog.addEventListener(
+		'close',
+		() => {
+			reader.cancel();
+			card.remove();
+			dialog.removeEventListener('keydown', keyboard);
+		},
+		{ once: true },
+	);
+	display(start);
+}

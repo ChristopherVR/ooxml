@@ -41,6 +41,7 @@ function setup(t, get = saved) {
 	return {
 		run,
 		cancel: search.cancel,
+		interrupt: search.interrupt,
 		tick,
 		reads,
 		workers,
@@ -98,6 +99,23 @@ test('only the last query reads files and a late storage response cannot replace
 	assert.equal(updates.length, count);
 	assert.equal(latest().done, true);
 	assert.deepEqual([...latest().matches], [['kept', hit.match]]);
+});
+
+test('typing reuses an idle worker but immediately stops an active scan', async (t) => {
+	const { run, tick, interrupt, workers, updates } = setup(t);
+	run([file('one')]);
+	await tick(250);
+	workers[0].onmessage({ data: hit });
+	interrupt();
+	run([file('two')], 'new');
+	await tick(250);
+	assert.equal(workers.length, 1);
+	assert.equal(workers[0].requests.length, 2);
+	const count = updates.length;
+	interrupt();
+	assert.equal(workers[0].terminated, true);
+	workers[0].onmessage({ data: hit });
+	assert.equal(updates.length, count);
 });
 
 test('only the matching saved revision reaches a worker, with no cloud details or file name', async (t) => {
