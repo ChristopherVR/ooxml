@@ -180,8 +180,26 @@ try {
 	await writeFile(
 		path.join(work, 'consumer.mjs'),
 		`import assert from 'node:assert/strict';\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\n${checks}\n
-// A packed consumer must be able to load the lazy Word tools in both formats.
+// XML can cross a bundle boundary before another reader serializes it.
+const esmXml = await import('${manifest.name}/xml');
+const cjsXml = require('${manifest.name}/xml');
+for (const [reader, writer] of [[esmXml, cjsXml], [cjsXml, esmXml]]) {
+ const xml = '<root><data>42</data></root>';
+ const doc = reader.parseLiteDocument(xml, { recordSpans: true });
+ assert.equal(writer.buildXml(doc), xml);
+ assert.equal(writer.buildXml(doc.documentElement), xml);
+ assert.equal(writer.sliceSourceXml(doc.documentElement), xml);
+}
+// Exercise the lazy tools in both module formats.
 for (const load of [(s) => import(s), async (s) => require(s)]) {
+ const slides = await load('${manifest.name}/pptx');
+ const draft = await slides.createPresentationFromOutline(['line', 'column', 'bar'].map(type => ({
+  title: 'Orders', chart: { type, categories: ['May', 'June'], series: [{ name: 'Orders', values: [26, 43] }] },
+ })));
+ const review = await slides.inspectPresentationText(draft, { includeData: true });
+ assert.equal(review.slides.length, 3);
+ for (const slide of review.slides)
+  assert.deepEqual(slide.elements.find(e => e.chart).chart.series[0].values, [26, 43]);
  const ui = await load('${manifest.name}/docx/ui');
  const references = await ui.loadWordReferences();
  const runs = references.referenceFieldRuns('BIBLIOGRAPHY', [{ text: 'Example' }]);

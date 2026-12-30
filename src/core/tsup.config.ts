@@ -668,7 +668,7 @@ const configs: Options[] = [
 	},
 	{
 		...shared,
-		entry: { 'text/index': text, 'xml/index': xml },
+		entry: { 'text/index': text },
 		format: ['esm'],
 		splitting: false,
 		esbuildOptions(options) {
@@ -677,13 +677,13 @@ const configs: Options[] = [
 	},
 	{
 		...shared,
-		entry: { 'docx/content-controls/index': contentControls },
+		entry: { 'xml/index': xml, 'docx/content-controls/index': contentControls },
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
-			// Its run formatting holds the gradients of WordArt; only a smaller spelling of it fits.
+			// Keep both synchronous readers within budget, including XML's cross-bundle node checks.
 			options.minifyWhitespace = true;
 		},
 	},

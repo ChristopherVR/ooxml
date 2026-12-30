@@ -68,6 +68,13 @@ export class LiteDeclinedError extends Error {
 export const isXmlSpace = (code: number): boolean =>
 	code === 32 || code === 9 || code === 10 || code === 13;
 
+// The chart and DrawingML readers can run in separate bundles. Recognise the
+// same read-only node representation across them without adding a field to every node.
+const liteKind = Symbol.for('ooxml-core.xml.liteNode.v1');
+function isLiteKind(node: unknown, kind: 1 | 9): boolean {
+	return typeof node === 'object' && node !== null && liteKind in node && node[liteKind] === kind;
+}
+
 type Matches = (element: LiteElement) => boolean;
 const named =
 	(ns: string | null, localName: string): Matches =>
@@ -111,6 +118,13 @@ function collect(
  */
 export class LiteElement {
 	readonly nodeType = 1;
+	get [liteKind]() {
+		return this.nodeType;
+	}
+	static [Symbol.hasInstance](node: unknown): boolean {
+		return isLiteKind(node, 1);
+	}
+
 	readonly prefix: string | null;
 	parentNode: LiteElement | null = null;
 	readonly childNodes: LiteNode[] = [];
@@ -265,6 +279,13 @@ export class LiteElement {
 
 export class LiteDocument {
 	readonly nodeType = 9;
+	get [liteKind]() {
+		return this.nodeType;
+	}
+	static [Symbol.hasInstance](node: unknown): boolean {
+		return isLiteKind(node, 9);
+	}
+
 	readonly childNodes: readonly LiteElement[];
 
 	constructor(
