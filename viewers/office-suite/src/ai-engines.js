@@ -29,3 +29,10 @@ export const createPresentationFromOutline = async (...args) => {
 /** Excel's address formatter. */
 export const addressFormatter = () =>
 	import('ooxml-core/xlsx').then(({ formatAddress }) => formatAddress);
+
+/** How many cells an A1 range covers; 0 when it is none. */
+export const rangeCells = async (range) => {
+	const { parseRange, rangeSize } = await import('ooxml-core/xlsx');
+	const parsed = parseRange(range);
+	return parsed ? rangeSize(parsed) : 0;
+};

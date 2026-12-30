@@ -5,9 +5,11 @@
  * panel walks through each change: it selects the change in the editor, and each one can be kept
  * or undone before the kept ones are applied as one saved, undoable version.
  */
-import { badge, escape, task } from '../ui.js';
-import { prepareChanges, reviewSpreadsheet } from '../ai-operations.js';
-import { effectsView, wordDiff } from './diff.js';
+import { badge, task } from '../ui.js';
+import { editWord, prepareChanges, reviewSpreadsheet } from '../ai-operations.js';
+import { changeBody, changePlace } from './change-view.js';
+import { effectsView } from './diff.js';
+import { choiceNote, choose, ORDER_NOTE, orderMatters, prerequisites } from './edit-order.js';
 
 const el = (tag, className, text) =>
 	Object.assign(document.createElement(tag), {
@@ -31,7 +33,16 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 		throw new Error(`${ref.name} changed. Ask again using the latest version.`);
 	session.node.querySelector('.review-panel')?.remove();
 	const word = ref.kind === 'docx';
-	const kept = items.map(() => true);
+	const changes = items.map(({ change }) => change);
+	let kept = items.map(() => true);
+	// Leaving out an edit leaves out the ones that only make sense after it.
+	const needs = prerequisites(
+		changes,
+		items.map(({ detail }) => detail?.adds),
+	);
+	/** What the core says of each kept spreadsheet edit, and where it is in the previewed file. */
+	let steps = [];
+	const views = [];
 	// A spreadsheet shows what else the kept changes recalculate, and applies that reviewed proposal.
 	const effects = el('div');
 	const proposals = {};
@@ -40,25 +51,22 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 	async function preview() {
 		let bytes;
 		if (word) {
-			const { suggestDocxRunText } = await import('ooxml-core/automation');
-			bytes = (
-				await suggestDocxRunText(
-					original.bytes,
-					items.map(({ change }) => change),
-				)
-			).bytes;
+			bytes = await editWord(changes, original, { asSuggestions: true });
 		} else {
-			const chosen = items.filter((_, i) => kept[i]).map(({ change }) => change);
+			const chosen = changes.filter((_, i) => kept[i]);
 			if (ref.kind === 'xlsx') {
 				const review = await reviewSpreadsheet(chosen, original);
 				delete proposals[ref.id];
 				if (review.proposal) proposals[ref.id] = review.proposal;
+				const next = review.steps.values();
+				steps = kept.map((keep) => (keep ? next.next().value : undefined));
 				effects.replaceChildren(effectsView(review));
 			}
 			bytes = chosen.length
 				? (await prepareChanges(chosen, [original], proposals))[0].bytes
 				: original.bytes;
 		}
+		views.forEach((_, i) => render(i));
 		await sessions.reload({ ...original, bytes });
 		session.editor.readOnly?.(!word);
 		// The preview is not saved: the session counts as changed until it is applied or discarded.
@@ -66,6 +74,29 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 			session.version++;
 			sessions.update();
 		}
+	}
+
+	/** Shows change `i` as it stands; one that is left out keeps what was last known of it. */
+	function render(i) {
+		const { change, detail } = items[i];
+		const { li, where, body, toggle } = views[i];
+		li.classList.toggle('skipped', !kept[i]);
+		if (toggle) toggle.textContent = kept[i] ? 'Undo' : 'Keep';
+		// A spreadsheet edit is found where the other kept edits leave it, if anything is left.
+		where.disabled = word || (ref.kind === 'xlsx' && !steps[i]?.at);
+		if (ref.kind === 'xlsx' && !steps[i] && body.hasChildNodes()) return;
+		where.textContent = changePlace(detail, steps[i], i);
+		body.replaceChildren(changeBody(change, detail, steps[i], { compact: true }));
+	}
+	function reveal(i) {
+		const at = steps[i]?.at;
+		if (ref.kind !== 'xlsx') session.editor.reveal?.(changes[i]);
+		else if (at)
+			session.editor.reveal?.({
+				type: 'cells',
+				sheetIndex: at.sheet,
+				cells: at.ranges.map((address) => ({ address })),
+			});
 	}
 
 	const panel = el('aside', 'review-panel');
@@ -94,38 +125,48 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 		`Until you ${word ? 'decide' : 'apply or discard them'}, nothing is saved, and Save As, Export, Download, Print, Share and Copy are off for this document.`,
 	);
 	const list = el('ol', 'review-list');
-	items.forEach(({ change, detail }, i) => {
+	const linked = el('p', 'review-help');
+	linked.setAttribute('role', 'status');
+	items.forEach((_, i) => {
 		const li = list.appendChild(el('li', 'review-item'));
-		const where = el('button', 'review-where', detail?.where ?? `Change ${i + 1}`);
+		const where = el('button', 'review-where');
 		where.type = 'button';
-		where.disabled = word;
 		where.title = word ? 'Find it in the document' : 'Select it in the editor';
-		where.onclick = () => task(() => session.editor.reveal?.(change));
-		const diff = el('div', 'ai-diff');
-		if (change.type === 'cells')
-			diff.innerHTML = change.cells
-				.map(
-					(c, j) =>
-						`<span><b>${escape(c.address)}</b> <del>${escape(detail?.cells?.[j]?.before || '(empty)')}</del> <ins>${escape(c.input)}</ins></span>`,
-				)
-				.join('');
-		else if (detail) diff.append(wordDiff(detail.before, detail.after));
-		else diff.append(el('ins', '', change.text));
-		li.append(where, diff);
+		where.onclick = () => task(() => reveal(i));
+		const body = el('div', 'review-change');
+		li.append(where, body);
+		views[i] = { li, where, body };
 		if (!word) {
 			const toggle = el('button', 'review-toggle', 'Undo');
 			toggle.type = 'button';
-			toggle.onclick = () =>
-				task(async () => {
-					kept[i] = !kept[i];
-					li.classList.toggle('skipped', !kept[i]);
-					toggle.textContent = kept[i] ? 'Undo' : 'Keep';
-					apply.disabled = !kept.some(Boolean);
-					await preview();
-				});
+			toggle.onclick = () => task(() => (turn = turn.catch(() => {}).then(() => toggleChange(i))));
 			li.append(toggle);
+			views[i].toggle = toggle;
 		}
+		render(i);
 	});
+	/** One change at a time, so the editor never shows an older choice than the panel. */
+	let turn = Promise.resolve();
+	async function toggleChange(i) {
+		const before = kept;
+		const { chosen, also } = choose(needs, kept, i, !kept[i]);
+		kept = chosen;
+		// Nothing is applied until the editor shows what would be saved.
+		apply.disabled = true;
+		try {
+			await preview();
+			linked.textContent = choiceNote(
+				also.map((other) => items[other].index),
+				kept[i],
+			);
+		} catch (error) {
+			kept = before;
+			await preview();
+			throw error;
+		} finally {
+			apply.disabled = !kept.some(Boolean);
+		}
+	}
 	const actions = el('div', 'review-actions');
 	const apply = el('button', 'primary', word ? 'Accept all' : 'Apply kept changes');
 	const discard = el('button', '', word ? 'Reject all' : 'Discard');
@@ -138,7 +179,8 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 		leave.onclick = () => finish();
 		actions.append(leave);
 	}
-	panel.append(head, help, held, list, effects, actions);
+	if (orderMatters(changes, ref.id)) help.append(` ${ORDER_NOTE}`);
+	panel.append(head, help, held, list, linked, effects, actions);
 
 	function finish() {
 		sessions.setPreview(session, false);
@@ -189,6 +231,6 @@ export async function reviewInDocument({ ref, items, store, sessions, open, refr
 		throw error;
 	}
 	session.node.append(panel);
-	if (!word) session.editor.reveal?.(items[0].change);
+	if (!word) reveal(0);
 	return panel;
 }

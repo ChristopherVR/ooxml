@@ -140,7 +140,7 @@ test('reviewSpreadsheet lists the cells an edit recalculates, not the ones it ty
 	]);
 	assert.equal(review.more, 0);
 	assert.equal(review.proposal.format, 'xlsx');
-	assert.deepEqual(await reviewSpreadsheet([], doc), { effects: [], more: 0 });
+	assert.deepEqual(await reviewSpreadsheet([], doc), { effects: [], more: 0, steps: [] });
 	const capped = await reviewSpreadsheet([edit('A1', '5')], doc, 1);
 	assert.equal(capped.effects.length, 1);
 	assert.equal(capped.more, 1);

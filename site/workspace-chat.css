@@ -1128,6 +1128,29 @@
 	color: var(--muted);
 	font-weight: 600;
 }
+/* One line saying what an edit does, then what it adds or removes. */
+.ai-diff > p {
+	margin: 0;
+}
+.ai-diff > p + p {
+	margin-top: 4px;
+}
+.ai-change-title {
+	font-weight: 600;
+}
+.ai-change-note,
+.ai-change-linked,
+.ai-change-file small {
+	color: var(--muted);
+	font-size: 12px;
+}
+.ai-change-linked:empty,
+.review-help:empty {
+	display: none;
+}
+.ai-change-line small {
+	color: var(--muted);
+}
 /* What a spreadsheet edit recalculates beyond the cells it types into. */
 .ai-change-effects {
 	list-style: none;
@@ -1493,9 +1516,11 @@ body:not([data-ai='on']) .ai-only {
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 }
-.review-item .ai-diff {
+.review-change {
 	grid-column: 1;
 	min-width: 0;
+}
+.review-item .ai-diff {
 	overflow-wrap: anywhere;
 	line-height: 1.5;
 }

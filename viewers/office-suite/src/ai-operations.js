@@ -1,3 +1,12 @@
+import {
+	formulasOf,
+	MAX_RANGE_CELLS,
+	toWorkbookEdit,
+	validateWorkbookEdit,
+	workbookTitle,
+} from './ai/workbook-edits.js';
+import { toWordEdit, validateWordEdit, validateWordEditsTogether } from './ai/word-edits.js';
+
 /** The engine loads on first use, so the chat can paint before any Office code arrives. */
 const automation = () => import('ooxml-core/automation');
 /** The PowerPoint and Excel functions, behind a chunk of their own (see ai-engines.js). */
@@ -69,6 +78,8 @@ export async function inspect(doc, budget = 150000, { includeHidden = false } = 
 		];
 		return {
 			sheets: book.sheets.map(({ index, name, cells }) => ({ index, name, cells })),
+			// Hidden sheets count, so the index a new sheet gets is known without naming them.
+			sheetCount: book.sheets.length + (book.hidden?.sheets ?? 0),
 			...(notes.length ? { omitted: notes.join(' ') } : {}),
 		};
 	}
@@ -98,15 +109,15 @@ const addressFormatter = async () => (await engines()).addressFormatter();
  */
 export async function checkFormulas({ changes = [], create = [] }) {
 	const [{ refusedFormula }, formatAddress] = await Promise.all([automation(), addressFormatter()]);
-	const check = (where, input) => {
-		const why = refusedFormula(input);
+	const check = (where, input, named) => {
+		const why = refusedFormula(input, {}, named);
 		if (why)
 			throw new Error(
 				`The proposed formula in ${where} was rejected because ${why}. Ask again without it.`,
 			);
 	};
 	for (const change of changes)
-		if (change.type === 'cells') for (const cell of change.cells) check(cell.address, cell.input);
+		for (const { where, input, named } of formulasOf(change)) check(where, input, named);
 	for (const item of create)
 		if (item.type === 'xlsx')
 			for (const sheet of item.sheets)
@@ -119,6 +130,24 @@ export async function checkFormulas({ changes = [], create = [] }) {
 				);
 }
 
+/** Every kind of edit a reply may propose, with the file type it is for. */
+const CHANGE_KINDS = {
+	word_run: 'docx',
+	word_format: 'docx',
+	word_insert: 'docx',
+	word_delete: 'docx',
+	cells: 'xlsx',
+	workbook: 'xlsx',
+	slide_run: 'pptx',
+	shape_text: 'vsdx',
+};
+const TEXT_KEYS = { word_run: [], slide_run: ['elementId'], shape_text: ['pageId', 'shapeId'] };
+const INDEX_KEYS = {
+	cells: ['sheetIndex'],
+	slide_run: ['slideIndex', 'runIndex'],
+	word_run: ['runIndex'],
+};
+
 export function validateChanges(changes, docs) {
 	if (!Array.isArray(changes) || changes.length > 30)
 		throw new Error('The response has too many changes. Ask for a smaller edit.');
@@ -128,49 +157,88 @@ export function validateChanges(changes, docs) {
 			throw new Error(
 				'Edits must target selected top-level documents. Edit embedded files in their editor.',
 			);
-		if (
-			{ word_run: 'docx', cells: 'xlsx', slide_run: 'pptx', shape_text: 'vsdx' }[c.type] !==
-			doc.kind
-		)
+		if (!Object.hasOwn(CHANGE_KINDS, c.type) || CHANGE_KINDS[c.type] !== doc.kind)
 			throw new Error('The proposed operation does not match the file type.');
-		if (c.type !== 'cells' && (typeof c.text !== 'string' || c.text.length > 20000))
+		if (TEXT_KEYS[c.type] && (typeof c.text !== 'string' || c.text.length > 20000))
 			throw new Error('Invalid replacement text.');
-		for (const key of c.type === 'word_run'
-			? ['paragraphId']
-			: c.type === 'slide_run'
-				? ['elementId']
-				: c.type === 'shape_text'
-					? ['pageId', 'shapeId']
-					: [])
+		for (const key of TEXT_KEYS[c.type] ?? [])
 			if (typeof c[key] !== 'string' || c[key].length > 200)
 				throw new Error('Invalid edit target.');
-		for (const key of c.type === 'cells'
-			? ['sheetIndex']
-			: c.type === 'slide_run'
-				? ['slideIndex', 'runIndex']
-				: c.type === 'word_run'
-					? ['runIndex']
-					: [])
+		for (const key of INDEX_KEYS[c.type] ?? [])
 			if (!Number.isSafeInteger(c[key]) || c[key] < 0) throw new Error('Invalid edit index.');
+		if (doc.kind === 'docx') validateWordEdit(c);
+		if (c.type === 'workbook') validateWorkbookEdit(c);
 		if (
 			c.type === 'cells' &&
 			(!Array.isArray(c.cells) ||
 				c.cells.length > 500 ||
 				c.cells.some(
 					(cell) =>
-						typeof cell.address !== 'string' ||
+						typeof cell?.address !== 'string' ||
 						typeof cell.input !== 'string' ||
 						cell.input.length > 20000,
 				))
 		)
 			throw new Error('Invalid cell edits.');
 	}
+	validateWordEditsTogether(changes);
 }
-/** The core's workbook edits for the `cells` changes to one file, in order. */
-const cellEdits = (changes, documentId) =>
-	changes
-		.filter((c) => c.type === 'cells' && c.documentId === documentId)
-		.map((c) => ({ op: 'setCells', sheet: c.sheetIndex, cells: c.cells }));
+
+/** Throws when a workbook edit covers more cells than a person can review in one card. */
+export async function checkRanges(changes) {
+	const ranged = changes.filter((c) => c.type === 'workbook' && c.range !== undefined);
+	if (!ranged.length) return;
+	const { rangeCells } = await engines();
+	for (const change of ranged) {
+		const cells = await rangeCells(change.range);
+		if (!cells || cells > MAX_RANGE_CELLS)
+			throw new Error(
+				`${workbookTitle(change)}: an edit covers at most ${MAX_RANGE_CELLS.toLocaleString('en')} cells. Ask for a smaller range.`,
+			);
+	}
+}
+
+const changesOf = (changes, doc, kind) =>
+	changes.filter((c) => c.documentId === doc.id && CHANGE_KINDS[c.type] === kind);
+
+/**
+ * Runs core edits made from `changes`. The core numbers a refused edit within the ones it was
+ * given; the message names the edit instead, since some of a card's edits may have been left out.
+ */
+async function explained(changes, run) {
+	try {
+		return await run();
+	} catch (error) {
+		const [, number, why] = /^Edit (\d+): ([\s\S]+)$/u.exec(error?.message ?? '') ?? [];
+		const change = changes[number - 1];
+		if (!change)
+			throw /^Track Changes is on/u.test(error?.message ?? '')
+				? new Error(
+						'Track Changes is on in this document. Use Review in document, then Close, to keep the edits as tracked changes.',
+					)
+				: error;
+		throw new Error(change.type === 'workbook' ? `${workbookTitle(change)}: ${why}` : why, {
+			cause: error,
+		});
+	}
+}
+
+/**
+ * Document `doc` with its Word `changes` applied, all in one save: directly, or `asSuggestions`
+ * as tracked changes by "Assistant".
+ */
+export async function editWord(changes, doc, { asSuggestions = false } = {}) {
+	const own = changesOf(changes, doc, 'docx');
+	const { applyDocxEdits } = await automation();
+	const { bytes } = await explained(own, () =>
+		applyDocxEdits(
+			doc.bytes,
+			own.map(toWordEdit),
+			asSuggestions ? { track: { author: 'Assistant' } } : {},
+		),
+	);
+	return bytes;
+}
 
 const shown = (value) =>
 	value === null || value === undefined
@@ -182,38 +250,31 @@ const shown = (value) =>
 				: String(value);
 
 /**
- * What the `cells` changes to spreadsheet `doc` would change, compared by the core before anything
- * is saved. `effects` are the differences beyond the cells typed into (formulas that recalculate,
- * spill ranges), at most `limit`, and `more` counts the rest. `proposal` is what
- * {@link prepareChanges} applies when exactly these changes are approved.
+ * What the changes to spreadsheet `doc` would do, worked out by the core before anything is saved.
+ * `steps` has one entry per change to it, in order: what the cells held, what goes and where it
+ * ends up (`XlsxEditStep` in ooxml-core/automation). `effects` are the values that change beyond
+ * the cells typed into (formulas that recalculate, spill ranges), at most `limit`, without the
+ * cells that only moved; `more` counts the rest. `proposal` is what {@link prepareChanges} applies
+ * when exactly these changes are approved.
  */
 export async function reviewSpreadsheet(changes, doc, limit = 50) {
-	const edits = cellEdits(changes, doc.id);
-	if (!edits.length) return { effects: [], more: 0 };
-	const [{ proposeXlsxEdits }, formatAddress] = await Promise.all([
-		automation(),
-		addressFormatter(),
-	]);
-	const { proposal, comparison } = await proposeXlsxEdits(doc.bytes, edits);
-	const typed = new Set(
-		edits.flatMap((e) => e.cells.map((cell) => `${e.sheet}!${cell.address.toUpperCase()}`)),
+	const own = changesOf(changes, doc, 'xlsx');
+	if (!own.length) return { effects: [], more: 0, steps: [] };
+	await checkRanges(own);
+	const { reviewXlsxEdits } = await automation();
+	const { proposal, steps, effects, truncated } = await explained(own, () =>
+		reviewXlsxEdits(doc.bytes, own.map(toWorkbookEdit)),
 	);
-	const effects = [];
-	for (const sheet of comparison.sheets)
-		for (const cell of sheet.cells) {
-			const address = formatAddress(cell.address);
-			if (cell.kind === 'format' || typed.has(`${sheet.afterIndex}!${address}`)) continue;
-			effects.push({
-				where: sheet.name,
-				address,
-				before: shown(cell.before.value),
-				after: shown(cell.after.value),
-			});
-		}
 	return {
 		proposal,
-		effects: effects.slice(0, limit),
-		more: Math.max(0, effects.length - limit) + (comparison.truncated ? 1 : 0),
+		steps,
+		effects: effects.slice(0, limit).map((effect) => ({
+			where: effect.sheet,
+			address: effect.address,
+			before: shown(effect.before),
+			after: shown(effect.after),
+		})),
+		more: Math.max(0, effects.length - limit) + (truncated ? 1 : 0),
 	};
 }
 
@@ -224,44 +285,45 @@ export async function reviewSpreadsheet(changes, doc, limit = 50) {
  * and applied in one step.
  */
 export async function prepareChanges(changes, docs, proposals = {}) {
-	const { setDocxRunText, editVisio, applyXlsxProposal, proposeXlsxEdits } = await automation();
+	const { editVisio, applyXlsxProposal } = await automation();
 	validateChanges(changes, docs);
 	const updates = new Map();
-	for (const original of docs) {
-		const edits = cellEdits(changes, original.id);
-		if (!edits.length) continue;
-		const reviewed = proposals[original.id];
-		const proposal =
-			reviewed && JSON.stringify(reviewed.edits) === JSON.stringify(edits)
-				? reviewed
-				: (await proposeXlsxEdits(original.bytes, edits)).proposal;
-		const { bytes, outputExtension } = await applyXlsxProposal(original.bytes, proposal);
-		requireOriginalFormat(original, outputExtension);
+	const update = (original, bytes) =>
 		updates.set(original.id, {
 			...original,
 			bytes,
 			revision: original.revision + 1,
 			modified: Date.now(),
 		});
+	for (const original of docs) {
+		if (changesOf(changes, original, 'docx').length)
+			update(original, await editWord(changes, original));
+		const own = changesOf(changes, original, 'xlsx');
+		if (!own.length) continue;
+		const reviewed = proposals[original.id];
+		const proposal =
+			reviewed && JSON.stringify(reviewed.edits) === JSON.stringify(own.map(toWorkbookEdit))
+				? reviewed
+				: (await reviewSpreadsheet(own, original)).proposal;
+		const { bytes, outputExtension } = await applyXlsxProposal(original.bytes, proposal);
+		requireOriginalFormat(original, outputExtension);
+		update(original, bytes);
 	}
 	for (const c of changes) {
-		if (c.type === 'cells') continue;
+		if (!['slide_run', 'shape_text'].includes(c.type)) continue;
 		const original = docs.find((d) => d.id === c.documentId);
 		const doc = updates.get(c.documentId) ?? original;
-		let bytes;
-		if (c.type === 'word_run')
-			bytes = (await setDocxRunText(doc.bytes, c.paragraphId, c.runIndex, c.text)).bytes;
-		if (c.type === 'shape_text')
-			bytes = (
-				await editVisio(doc.bytes, [
-					{ type: 'replace-plain-text', pageId: c.pageId, shapeId: c.shapeId, text: c.text },
-				])
-			).bytes;
-		if (c.type === 'slide_run')
-			bytes = await (
-				await engines()
-			).setPresentationRunText(doc.bytes, c.slideIndex, c.elementId, c.runIndex, c.text);
-		updates.set(doc.id, { ...doc, bytes, revision: original.revision + 1, modified: Date.now() });
+		const bytes =
+			c.type === 'shape_text'
+				? (
+						await editVisio(doc.bytes, [
+							{ type: 'replace-plain-text', pageId: c.pageId, shapeId: c.shapeId, text: c.text },
+						])
+					).bytes
+				: await (
+						await engines()
+					).setPresentationRunText(doc.bytes, c.slideIndex, c.elementId, c.runIndex, c.text);
+		update(original, bytes);
 	}
 	for (const doc of updates.values()) {
 		if (doc.kind === 'xlsx') continue;

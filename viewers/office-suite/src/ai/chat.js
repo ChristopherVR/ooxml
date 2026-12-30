@@ -28,7 +28,7 @@ import { renderMarkdown } from './markdown.js';
 import { askForKey, chooseContext, openModelMenu } from './settings.js';
 import { mountMentions } from './mentions.js';
 import { describeChanges } from './diff.js';
-import { checkFormulas } from '../ai-operations.js';
+import { checkFormulas, checkRanges } from '../ai-operations.js';
 import { messageNode, REPLY_FIELDS, selectVersion, snapshot } from './message-view.js';
 import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
@@ -439,6 +439,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			try {
 				validateActions(reply.actions, docs, features);
 				await checkFormulas(reply.actions);
+				await checkRanges(reply.actions.changes);
 				message.details = describeChanges(reply.actions.changes, context?.files ?? []);
 			} catch (error) {
 				message.content += `\n\n_${error.message}_`;

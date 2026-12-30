@@ -7,7 +7,9 @@
 import { badge, escape, task } from '../ui.js';
 import { buildFile, prepareChanges, reviewSpreadsheet, validateChanges } from '../ai-operations.js';
 import { fileName, outline, summarize, validateCreate } from './protocol.js';
-import { effectsView, wordDiff } from './diff.js';
+import { effectsView } from './diff.js';
+import { changeBody, changePlace } from './change-view.js';
+import { choiceNote, choose, ORDER_NOTE, orderMatters, prerequisites } from './edit-order.js';
 
 const el = (tag, className, text) => {
 	const node = document.createElement(tag);
@@ -43,25 +45,6 @@ function busy(control, work, then) {
 	);
 }
 
-function preview(change, detail) {
-	if (change.type === 'cells') {
-		const table = el('table', 'ai-cell-diff');
-		table.innerHTML = '<thead><tr><th>Cell</th><th>Now</th><th>Proposed</th></tr></thead>';
-		const body = table.appendChild(el('tbody'));
-		for (const [i, cell] of change.cells.entries()) {
-			const row = body.appendChild(el('tr'));
-			row.append(el('td', '', cell.address));
-			row.appendChild(el('td')).append(el('del', '', detail?.cells?.[i]?.before || '(empty)'));
-			row.appendChild(el('td')).append(el('ins', '', cell.input));
-		}
-		return table;
-	}
-	const diff = el('div', 'ai-diff');
-	if (detail) diff.append(wordDiff(detail.before, detail.after));
-	else diff.append(el('ins', '', change.text));
-	return diff;
-}
-
 /** Edits to attached files. `refs` are the files as the request read them. */
 export function proposalCard({
 	changes,
@@ -87,12 +70,26 @@ export function proposalCard({
 	// Under each spreadsheet's edits: what else they change, as the core compares the workbook.
 	const effects = new Map();
 	const proposals = {};
+	// Leaving out an edit leaves out the ones that only make sense after it.
+	const needs = prerequisites(
+		changes,
+		details.map((detail) => detail?.adds),
+	);
+	const linked = el('p', 'ai-change-linked');
+	linked.setAttribute('role', 'status');
+	const steps = [];
+	const views = [];
+	const render = (i) => {
+		views[i].place.textContent = changePlace(details[i], steps[i], i);
+		views[i].body.replaceChildren(changeBody(changes[i], details[i], steps[i]));
+	};
 	const boxes = changes.map((change, index) => {
 		const ref = refs.find((d) => d.id === change.documentId);
 		// Edits arrive grouped by file; each file is named once, above its edits.
 		if (change.documentId !== changes[index - 1]?.documentId) {
 			const file = list.appendChild(el('li', 'ai-change-file'));
 			file.innerHTML = `${badge(ref.kind)}<strong>${escape(ref.name)}</strong>`;
+			if (orderMatters(changes, ref.id)) file.append(el('small', '', ORDER_NOTE));
 		}
 		const li = list.appendChild(el('li', 'ai-change'));
 		const label = li.appendChild(el('label'));
@@ -100,35 +97,69 @@ export function proposalCard({
 		box.type = 'checkbox';
 		box.checked = true;
 		box.setAttribute('aria-label', `Apply edit ${index + 1} to ${ref.name}`);
-		label.append(el('small', '', details[index]?.where ?? `Edit ${index + 1}`));
-		li.append(preview(change, details[index]));
+		views[index] = { li, place: label.appendChild(el('small')), body: li.appendChild(el('div')) };
+		render(index);
 		if (ref.kind === 'xlsx' && change.documentId !== changes[index + 1]?.documentId) {
 			const slot = list.appendChild(el('li', 'ai-change-effects'));
-			effects.set(ref.id, { ref, slot, run: 0 });
+			effects.set(ref.id, { ref, slot, run: 0, pending: true });
 		}
 		box.onchange = () => {
-			li.classList.toggle('skipped', !box.checked);
-			apply.disabled = !boxes.some((b) => b.checked);
+			const { chosen, also } = choose(
+				needs,
+				boxes.map((b, i) => (i === index ? !box.checked : b.checked)),
+				index,
+				box.checked,
+			);
+			for (const [i, b] of boxes.entries()) {
+				b.checked = chosen[i];
+				views[i].li.classList.toggle('skipped', !chosen[i]);
+			}
+			linked.textContent = choiceNote(also, box.checked);
+			updateApply();
 			if (ref.kind === 'xlsx') task(() => showEffects(ref.id));
 		};
 		return box;
 	});
-	/** Recompares one spreadsheet with its ticked edits; a newer call wins over a slower older one. */
+	/** A spreadsheet's edits can be applied once the card shows what they do and what they remove. */
+	function updateApply() {
+		apply.disabled =
+			!boxes.some((b) => b.checked && !b.disabled) ||
+			[...effects.values()].some((entry) => entry.pending);
+	}
+	/** Reviews one spreadsheet with its ticked edits; a newer call wins over a slower older one. */
 	async function showEffects(id) {
 		const entry = effects.get(id);
 		const run = ++entry.run;
 		delete proposals[id];
-		const chosen = changes.filter(
-			(c, i) => c.documentId === id && boxes[i].checked && !boxes[i].disabled,
+		entry.pending = true;
+		updateApply();
+		const picked = changes.flatMap((c, i) =>
+			c.documentId === id && boxes[i].checked && !boxes[i].disabled ? [i] : [],
 		);
-		const doc = await store.get(id);
-		if (!doc || doc.revision !== entry.ref.revision) return entry.slot.replaceChildren();
-		const review = await reviewSpreadsheet(chosen, doc);
+		let shown = [];
+		try {
+			const doc = await store.get(id);
+			if (doc && doc.revision === entry.ref.revision) {
+				const result = await reviewSpreadsheet(
+					picked.map((i) => changes[i]),
+					doc,
+				);
+				if (run !== entry.run) return;
+				if (result.proposal) proposals[id] = result.proposal;
+				picked.forEach((i, at) => {
+					steps[i] = result.steps[at];
+					render(i);
+				});
+				shown = [effectsView(result)];
+			}
+		} catch (error) {
+			shown = [el('p', 'ai-change-note', `These edits cannot be applied. ${error.message}`)];
+		}
 		if (run !== entry.run) return;
-		if (review.proposal) proposals[id] = review.proposal;
-		entry.slot.replaceChildren(effectsView(review));
+		entry.slot.replaceChildren(...shown);
+		entry.pending = false;
+		updateApply();
 	}
-	for (const id of effects.keys()) task(() => showEffects(id));
 	const details_ = el('details');
 	details_.append(el('summary', '', 'Show the operations'));
 	details_.append(
@@ -147,6 +178,8 @@ export function proposalCard({
 	if (changes.length > 1) apply.setAttribute('aria-label', 'Apply changes');
 	const dismiss = button('Dismiss');
 	actions.append(apply);
+	updateApply();
+	for (const id of effects.keys()) task(() => showEffects(id));
 	// Each file can show its suggestions in place, in its own editor.
 	const files = refs.filter((d) => changes.some((c) => c.documentId === d.id));
 	if (review)
@@ -166,6 +199,8 @@ export function proposalCard({
 								if (changes[i].documentId === ref.id) box.disabled = true;
 							}
 							reviewed.add(ref.id);
+							linked.textContent = '';
+							updateApply();
 							// Once every file is decided the card becomes a note; until then it stays.
 							if (files.every((f) => reviewed.has(f.id)))
 								save?.({ applied: boxes.map((b) => b.checked && b.disabled) });
@@ -186,7 +221,7 @@ export function proposalCard({
 		}
 	const reviewed = new Set();
 	actions.append(dismiss);
-	panel.append(heading, description, list, details_, actions);
+	panel.append(heading, description, list, linked, details_, actions);
 	dismiss.onclick = () => panel.remove();
 	async function current(docs) {
 		const latest = [];
@@ -218,6 +253,7 @@ export function proposalCard({
 			await refresh();
 			save?.({ applied: boxes.map((b) => b.checked) });
 			for (const box of boxes) box.disabled = true;
+			linked.textContent = '';
 			description.textContent = `Applied ${chosen.length} of ${changes.length}. The previous version of each file was kept, and you can undo this set while the files remain unchanged.`;
 			actions.replaceChildren();
 			undo = button('Undo these changes');
