@@ -44,12 +44,15 @@ export function reviewPages(pdf, content, { pending, update }) {
 	showNotes(pdf);
 	if (pdf.count === 1) return;
 	tools.innerHTML = `<form aria-label="PDF pages" novalidate>
-		<label>First page<input type="number" value="1" min="1" max="${pdf.count}" required></label>
-		<label>Last page<input type="number" value="${pdf.count}" min="1" max="${pdf.count}" required></label>
+		<label>First page<input type="number" min="1" required></label>
+		<label>Last page<input type="number" min="1" required></label>
 		<button disabled>Update copy</button>
 	</form><p role="status"></p>`;
 	const form = tools.querySelector('form');
 	const [first, last, apply] = form.elements;
+	first.max = last.max = String(pdf.count);
+	first.valueAsNumber = pdf.from;
+	last.valueAsNumber = pdf.to;
 	const status = tools.querySelector('[role=status]');
 	const controller = new AbortController();
 	const { signal } = controller;
