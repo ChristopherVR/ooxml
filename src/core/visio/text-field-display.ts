@@ -32,20 +32,23 @@ function cachedValue(
 	}
 }
 
+/** The runs of equal letters in a picture that the date formatter writes as Visio does. */
+const DATE_TOKENS = /^(?:yyyy|yy|M{1,4}|d{1,4}|HH?|hh?|mm?|ss?|tt)$/;
+
 /**
  * Text of a date saved as a plain number: Visio's timelines keep the serial day without the unit
  * DATE, and only the `{{...}}` picture says that it is a date. Visio rounds it to the second and
- * shows nothing for days before 30 December 1899 or from 31 December 9999 on. Names (months,
- * weekdays, am/pm) are only written for English text; undefined keeps the stored text.
+ * shows nothing for days before 30 December 1899 or after 31 December 4095. Names (months,
+ * weekdays, am/pm) follow the language of the field's own run and are only written for English;
+ * undefined keeps the stored text, also for a picture with other letters, quotes or parts.
  */
-function plainDateText(value: number, picture: string, sheet: Sheet): string | undefined {
-	if (value < 0 || value >= 2_958_465) return '';
-	const languages = sectionRows(sheet, 'Character').map((row) => row.cells.get('LangID')?.value);
-	if (
-		/MMM|ddd|EEE|[tp]/i.test(picture) &&
-		(!languages.length || languages.some((id) => !id?.startsWith('en')))
-	)
-		return undefined;
+function plainDateText(value: number, picture: string, language = ''): string | undefined {
+	const body = /^\{\{([^{}'"\\]+)\}\}$/.exec(picture)?.[1]?.replaceAll('am/pm', 'tt');
+	if (!body?.match(/([A-Za-z])\1*/g)?.every((run) => DATE_TOKENS.test(run))) return undefined;
+	if (value < 0 || value >= 802_075) return '';
+	// Visio 16 saves the tag (`en-US`), older files and this editor the Windows number (1033).
+	const english = /^en(-|$)/i.test(language) || (Number(language) & 0x3ff) === 9;
+	if (!english && /MMM|ddd|tt/.test(body)) return undefined;
 	const date = visioSerialDate(Math.round(value * 86_400) / 86_400)!;
 	return formatVisioFieldValue({ kind: 'date', date }, picture);
 }
@@ -53,11 +56,13 @@ function plainDateText(value: number, picture: string, sheet: Sheet): string | u
 /**
  * Display text of one `<fld>`: context functions (page, document, clock) are evaluated, other
  * values come from the Field row's cached Value. Unsupported formats keep the stored text.
+ * `language` is the `Char.LangID` of the run the field stands in.
  */
 export function textFieldDisplay(
 	element: Element,
 	sheet: Sheet,
 	context: VisioFieldContext | undefined,
+	language?: string,
 ): {
 	text: string;
 	cached: string;
@@ -88,7 +93,7 @@ export function textFieldDisplay(
 	const evaluated = formula ? evaluateVisioTextField(formula, context) : undefined;
 	const source = evaluated ?? cachedValue(value?.value, value?.unit);
 	if (source?.kind === 'number' && source.unit === 'scalar' && picture.startsWith('{{'))
-		return { text: plainDateText(source.value, picture, sheet) ?? cached, ...result };
+		return { text: plainDateText(source.value, picture, language) ?? cached, ...result };
 	// Native inherited fields keep the master's <fld> placeholder while overriding the
 	// instance's cached Value. Native string pictures include normal/lower/upper case.
 	// Other internal pictures still require explicit support before replacing stored text.

@@ -401,7 +401,12 @@ export function shapeText(
 				if (kind === 'cp' || kind === 'tp' || kind === 'pp')
 					mark(kind, element.getAttribute('IX') ?? '0');
 				else if (kind === 'fld') {
-					const field = textFieldDisplay(element, sheet, resources.fieldContext);
+					const field = textFieldDisplay(
+						element,
+						sheet,
+						resources.fieldContext,
+						currentCells.get('LangID')?.value,
+					);
 					fields.push({
 						start: textOffset,
 						end: textOffset + field.text.length,
