@@ -338,6 +338,7 @@ async function buildDocxFixtures(): Promise<Record<string, Uint8Array>> {
 			},
 			rowProperties: [
 				{ heightTwips: twips(500), heightRule: 'exact', cantSplit: true, header: true },
+				{ header: false },
 			],
 			rows: [
 				[

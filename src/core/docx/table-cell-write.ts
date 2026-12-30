@@ -104,7 +104,8 @@ export function buildRowProperties(
 	}
 	if (row?.header !== undefined) {
 		const header = makeW(doc, 'tblHeader');
-		if (!row.header) setW(header, 'val', '0');
+		// Use Word's explicit "off" value. Omitting the element would inherit the table style.
+		if (!row.header) setW(header, 'val', 'off');
 		trPr.appendChild(header);
 	}
 	appendWrittenProperties(doc, trPr, ROW_WRITTEN, row?.writtenProperties);

@@ -17,7 +17,10 @@ describe('table row properties and default cell margins', () => {
 		const table = model.blocks[0] as Table;
 		expect(table.rowProperties).toEqual([{ header: false }, {}]);
 		table.rowProperties = [{}, { header: false }];
-		const reopened = await loadDocx(await loaded.save(model));
+		const saved = await loaded.save(model);
+		const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
+		expect(xml.match(/<w:tblHeader\b[^>]*>/gu)).toEqual(['<w:tblHeader w:val="off"/>']);
+		const reopened = await loadDocx(saved);
 		expect((reopened.model.blocks[0] as Table).rowProperties).toEqual([{}, { header: false }]);
 	});
 
