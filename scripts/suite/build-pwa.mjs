@@ -261,7 +261,9 @@ export async function buildPwa(out) {
 	// first time they are used offline, without adding them to the pages' modulepreloads.
 	const offlineActionChunks = files
 		.filter((file) =>
-			/^suite-assets\/(?:remove-workspace-file|version-history-dialog)-[\w-]+\.js$/u.test(file),
+			/^suite-assets\/(?:remove-workspace-file|version-history-dialog|export-snapshot|name-file|file-import|text-format)-[\w-]+\.js$/u.test(
+				file,
+			),
 		)
 		.map((file) => posix.basename(file));
 	const offlineGraph = new Set([

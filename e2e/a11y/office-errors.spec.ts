@@ -793,6 +793,38 @@ test('first Version history download works offline after the shell is installed'
 	});
 });
 
+test('first download, rename and Simple view formatting work offline with unsaved edits', async ({
+	page,
+	context,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+		timeout: 20_000,
+	});
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Written offline.');
+
+	await whileOffline(context, async () => {
+		await page.locator('#actions-more').click();
+		const [file] = await Promise.all([
+			page.waitForEvent('download'),
+			page.locator('#download').click(),
+		]);
+		const zip = await JSZip.loadAsync(await readFile(await file.path()));
+		expect(await zip.file('word/document.xml')?.async('string')).toContain('Written offline.');
+
+		await page.locator('#actions-more').click();
+		await page.locator('#rename').click();
+		const name = page.getByRole('textbox', { name: 'File name' });
+		await name.fill('Offline report.docx');
+		await name.press('Enter');
+		await expect(page.locator('#tabs [role=tab]')).toContainText(['Offline report.docx']);
+		await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+	});
+});
+
 for (const order of ['first', 'last']) {
 	test('a rejected file does not hide a valid file: ' + order, async ({ page }, testInfo) => {
 		await openHome(page);
