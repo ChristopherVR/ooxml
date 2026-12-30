@@ -60,25 +60,25 @@ The largest reduction is at the start screen. It now loads the workspace styles 
 
 | First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
 | ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
-| Start        |        34,781 |        28,470 |     18.1% |                10 |                 8 |
-| Home         |       100,492 |        96,933 |      3.5% |                24 |                20 |
-| Chat         |       130,747 |       128,195 |      2.0% |                31 |                27 |
+| Start        |        34,781 |        28,472 |     18.1% |                10 |                 8 |
+| Home         |       100,492 |        96,937 |      3.5% |                24 |                20 |
+| Chat         |       130,747 |       128,196 |      2.0% |                31 |                27 |
 
-The comparison uses production builds of `40f099a5f3` and `f4c1598ee7` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+The comparison uses production builds of `40f099a5f3` and `fe457cf05a` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
 
-The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 65,256 bytes, a 14.7% reduction. Across the entire build the compressed scripts grew by 59,464 bytes, or 0.49%. Creating a blank file loads slightly more code in each editor.
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 65,259 bytes, a 14.7% reduction. Across the entire build the compressed scripts grew by 59,031 bytes, or 0.48%. Creating a blank file loads slightly more code in each editor.
 
 | JavaScript by destination   | Earlier bytes | Current bytes | Difference |
 | --------------------------- | ------------: | ------------: | ---------: |
-| New Word document           |     1,464,650 |     1,466,623 |     +1,973 |
-| New Excel workbook          |     1,197,662 |     1,205,999 |     +8,337 |
-| New PowerPoint presentation |     2,565,800 |     2,573,877 |     +8,077 |
-| New Visio drawing           |     1,067,804 |     1,068,258 |       +454 |
-| Teams                       |       324,166 |       315,220 |     −8,946 |
+| New Word document           |     1,464,650 |     1,466,626 |     +1,976 |
+| New Excel workbook          |     1,197,662 |     1,206,002 |     +8,340 |
+| New PowerPoint presentation |     2,565,800 |     2,573,880 |     +8,080 |
+| New Visio drawing           |     1,067,804 |     1,068,261 |       +457 |
+| Teams                       |       324,166 |       315,223 |     −8,943 |
 
 ### How soon an edit appeared
 
-We ran Chromium 161 on Windows against both builds on the same computer. A fresh browser context opened Home, activated a blank file with Enter and waited for Ready. In Word the test typed “Draft” on the first page. In Excel it entered 42 in A1, committed the edit and checked the formula bar after returning to A1. The clock ran from navigation through two animation frames after the edit was verified.
+We measured first edits in Chromium 161 on one Windows machine. The timing runs compared `40f099a5f3` with `f4c1598ee7`, before the offline comparison fix. A fresh browser context opened Home, activated a blank file with Enter and waited for Ready. In Word the test typed “Draft” on the first page. In Excel it entered 42 in A1, committed the edit and checked the formula bar after returning to A1. The clock ran from navigation through two animation frames after the edit was verified.
 
 | First edit | Earlier median (range) | Current median (range) |
 | ---------- | ---------------------: | ---------------------: |
@@ -98,6 +98,10 @@ In the final revision we saved the budget, edited the headline and balance on sl
 We also opened the first ZIP and checked the revision with [Compare with saved project](workspace.md#compare-two-deliveries). In all three browser engines Office found three identical files. The budget showed changes in C4, D4, C10 and D10. Slide 3 showed £270 changing to £275 and £80 changing to £75. Importing the two selected files left the first five in their original project.
 
 ![The two revised amounts highlighted on slide 3](../releases/latest/assets/office-compare-slide.webp)
+
+We opened an extracted copy of the portable preview in fresh Chromium, Firefox and WebKit profiles. We imported the first ZIP, searched for “workshop” and opened each file. After stopping the server, we reloaded the bookmark, searched and opened all five files again. The export matched the five original files byte for byte. The first text comparison of the revised budget and slides also worked offline. We imported only those two files and confirmed the five originals were still listed in their own project. We tested this with font downloads disabled.
+
+We also upgraded a running workspace in Chromium. We saved a Word document as a favourite and left a second sentence unsaved. The earlier editor stayed open when the update arrived. After saving and accepting the reload, the same bookmark opened both sentences. The favourite, a search for the added words and the exported Word file all survived.
 
 The package checks covered all eight templates, all five files downloaded from the sample project, four edited downloads and all four embedded workbooks. For the two Word edits, a browser changed a table cell, saved, reloaded and downloaded the file. Microsoft's [Open XML validator](../../scripts/ooxml-validate/Program.cs) accepted the 18 Word, Excel and PowerPoint packages using its Microsoft 365 rules. The [Visio validator](../../scripts/checks/validate-vsdx.ts) accepted the other three. These checks cover structure.
 

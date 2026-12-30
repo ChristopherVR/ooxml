@@ -73,6 +73,8 @@ The comparison uses the selected project's saved files on this device, up to 100
 
 **Compare text** shows up to 24 differences by location. It checks body paragraphs and table rows in Word, visible cells and their formulas in Excel, visible slide text and speaker notes in PowerPoint, and visible shape labels in Visio. Each file must be 32 MiB or smaller. It checks up to 20,000 locations or 500,000 characters per file within the [search limits](#what-search-reads). Long passages are shortened around the first change. Moving or inserting content can shift later locations. Check pictures, charts and layout in the editors.
 
+To prepare for offline use, let Office finish installing, then import the first ZIP and search inside the project while connected. This loads the readers for those file types. Open the files you want to edit too. The browser needs to keep the cached tools and the local copies. Download a backup before clearing site data.
+
 ## Pick a starting point
 
 | App        | Templates                              | Try editing                                                            |
