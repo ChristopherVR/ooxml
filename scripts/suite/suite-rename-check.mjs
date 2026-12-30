@@ -27,11 +27,20 @@ try {
 		page.evaluate((fault) => {
 			const prototype = IDBDatabase.prototype;
 			const original = prototype.transaction;
+			let committed = false;
 			prototype.transaction = function (stores, mode, ...options) {
+				const write = mode === 'readwrite' && Array.isArray(stores) && stores.includes('documents');
+				// Rename first reads the embedded links. Only a later read, after a
+				// successful commit, can exercise recovery from a failed Home refresh.
+				if (fault === 'refresh' && !committed) {
+					const tx = original.call(this, stores, mode, ...options);
+					if (write) tx.addEventListener('complete', () => (committed = true));
+					return tx;
+				}
 				const matches =
-					fault === 'refresh'
+					fault === 'refresh' || fault === 'links'
 						? stores === 'info' && mode !== 'readwrite'
-						: mode === 'readwrite' && Array.isArray(stores) && stores.includes('documents');
+						: write;
 				if (!matches) return original.call(this, stores, mode, ...options);
 				prototype.transaction = original;
 				// Model dismissal at the moment the asynchronous rename write completes unsuccessfully.
@@ -42,6 +51,16 @@ try {
 
 	await openRename();
 	const original = await field.inputValue();
+	await field.fill('Links unavailable.docx');
+	await failNext('links');
+	await submit();
+	await expect(dialog.getByRole('alert')).toHaveText(renameError);
+	await expect(field).toHaveValue('Links unavailable.docx');
+	await expect(tab).toContainText(original);
+	await page.keyboard.press('Escape');
+
+	await openRename();
+	await expect(field).toHaveValue(original);
 	await field.fill('Not saved.docx');
 	await failNext('inline');
 	await submit();
