@@ -10,7 +10,11 @@ Choose **Templates > Try a sample project** and then **Create project** to make 
 
 ![The sample project with the briefing, notes, budget, update and visitor flow selected](../releases/latest/assets/office-sample-project.webp)
 
-In **Workshop budget**, compare the committed total in C10 with slide 3 of **Project update**. Both start at £270. Change C4 from 135 to 140. The workbook now shows £275 committed and £75 available. The presentation has its own chart data. Before publishing the revision, update the spare parts bar to £140, the headline to £275 and the remaining balance in the slide text to £75. Moving a step in **Workshop flow** keeps its arrows connected.
+In **Workshop budget**, compare the committed total in C10 with slide 3 of **Project update**. Both start at £270. Change C4 from 135 to 140. The workbook now shows £275 committed and £75 available. Save the workbook.
+
+The presentation has its own chart data. On slide 3, select the chart. In **Properties**, under **Data**, change **Spare parts** to 140 and press Enter. Double-click the headline to change it to £275. Update the remaining balance in the text below to £75, then save the presentation. Download the project ZIP to keep all five files together.
+
+In **Workshop flow**, move **Check in** within its lane. Its arrows stay connected.
 
 To build your own project from individual templates, follow these steps.
 
