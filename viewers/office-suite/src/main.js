@@ -901,8 +901,7 @@ document.addEventListener('keydown', (event) => {
 			)
 	) {
 		event.preventDefault();
-		if (mobileSearchVisible()) setMobileSearch(true);
-		else $('search').focus();
+		focusSearch();
 	}
 });
 // The overlay is confined to Home. The editors, Teams and chat have their own drop targets.
@@ -949,6 +948,10 @@ $('search-symbol').innerHTML = icon('search');
 $('mobile-search-toggle').innerHTML = icon('search');
 const mobileSearchToggle = $('mobile-search-toggle');
 const mobileSearchVisible = () => mobileSearchToggle.getClientRects().length > 0;
+function focusSearch() {
+	if (mobileSearchVisible()) setMobileSearch(true);
+	else $('search').focus();
+}
 function setMobileSearch(expanded) {
 	document.body.classList.toggle('search-expanded', expanded);
 	mobileSearchToggle.setAttribute('aria-expanded', String(expanded));
@@ -1108,13 +1111,29 @@ for (const eventName of ['pointerover', 'focusin'])
 	});
 
 mountProduct();
-applyShell = mountShell(() => ({
-	view,
-	documents: sessions.sessions.size,
-	teamsOpen: teamsTabOpen,
-	chatOpen: chatTabOpen,
-	libraryContext: Boolean(filter || $('search').value.trim()),
-}));
+applyShell = mountShell(
+	() => ({
+		view,
+		documents: sessions.sessions.size,
+		teamsOpen: teamsTabOpen,
+		chatOpen: chatTabOpen,
+		libraryContext: Boolean(filter || $('search').value.trim()),
+	}),
+	{
+		context: () => ({
+			view,
+			session: view === 'editor' ? sessions.sessions.get(active) : undefined,
+			project: currentProject()?.id,
+			kind: createKind(),
+			chatOpen: chatTabOpen,
+			chatEnabled: assistantEnabled(),
+			versions: currentPolicy().features.versions,
+		}),
+		open: () => (currentProject() ? openLocalFilePicker(currentProject().id) : chooseOpen()),
+		create: (kind) => create(kind, undefined, undefined, currentProject()?.id),
+		search: focusSearch,
+	},
+);
 renderDocumentBar = mountDocumentBar({
 	sessions,
 	active: () => (view === 'editor' ? active : null),

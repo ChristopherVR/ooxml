@@ -34,6 +34,64 @@
 	margin: 0;
 	font-size: 15px;
 }
+.app-launcher .find-command {
+	width: 100%;
+	min-height: 44px;
+	margin-bottom: 12px;
+	border-color: var(--line);
+	color: var(--text);
+}
+.find-command kbd {
+	margin-left: auto;
+	font: 12px var(--font-mono);
+	color: var(--muted);
+}
+.command-search {
+	display: flex;
+	flex-direction: column;
+	height: min(56dvh, 440px);
+}
+.command-search .open-tab-list {
+	flex: 1;
+	align-content: start;
+}
+.command-search [aria-selected='true'] {
+	background: var(--selected);
+	box-shadow: inset 3px 0 var(--blue);
+}
+.command-search .app-badge {
+	width: 22px;
+	height: 24px;
+	font-size: 11px;
+}
+.command-hint {
+	display: flex;
+	gap: 8px;
+	margin-top: auto;
+	padding-top: 10px;
+	color: var(--muted);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.command-hint span:first-child {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+	.command-search [aria-selected='true'] {
+		outline: 2px solid Highlight;
+	}
+}
+@media (pointer: coarse) {
+	.command-search input {
+		min-height: 44px;
+		font-size: 16px;
+	}
+	.command-hint span:last-child {
+		display: none;
+	}
+}
 .launcher-grid {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);

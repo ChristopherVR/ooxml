@@ -2,6 +2,7 @@ import { $ } from './ui.js';
 import { icon } from './icons.js';
 import { shellLayout } from './shell-layout.js';
 import { menuArrowKeys } from './context-menu.js';
+import { commandTrigger } from './command-trigger.js';
 
 /**
  * Adapt the shell to phones: size it to the visible viewport (address bar, on-screen keyboard),
@@ -9,10 +10,11 @@ import { menuArrowKeys } from './context-menu.js';
  * `state()` supplies the current view, open tabs and library context. The returned
  * function re-applies the layout after the state changes.
  */
-export function mountShell(state) {
+export function mountShell(state, commands) {
 	let expanded = false;
 	let drawerOpen = false;
 	const launcher = $('launcher-toggle');
+	const find = commandTrigger(launcher, commands);
 	const rail = $('rail');
 	const sidebar = rail.closest('.workspace-sidebar');
 	const drawerPopovers = [$('workspace-menu'), $('storage-menu')];
@@ -41,6 +43,9 @@ export function mountShell(state) {
 			standalone: 'product' in document.body.dataset,
 		});
 		if (!layout.drawer) drawerOpen = false;
+		const menu = layout.drawer ? rail : $('app-launcher');
+		if (find.parentNode !== menu)
+			menu.querySelector(layout.drawer ? '[data-home]' : '.launcher-heading').after(find);
 		// The grid button opens the app launcher popover, or the rail drawer when the rail is one.
 		if (layout.drawer) {
 			if (launcher.hasAttribute('popovertarget')) {
