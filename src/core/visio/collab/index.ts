@@ -44,6 +44,7 @@ export {
 	PAGES,
 	PARTS,
 	RENUM,
+	ROW_MAPS,
 	SCHEMA_VERSION,
 	SHAPES,
 	SchemaVersionError,

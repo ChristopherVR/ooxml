@@ -118,7 +118,7 @@ export function prepareComments(
 	comments.set('', hashTexts([part]));
 }
 
-const findIn = (pages: Pages): Find => {
+export const findIn = (pages: Pages): Find => {
 	const byId = new Map(
 		pages.map((page) => [
 			page.id,
@@ -133,7 +133,7 @@ const findIn = (pages: Pages): Find => {
 };
 
 /** One whole element of the given name, as a peer must send it, or ''. */
-const element = (value: unknown, name: string): string => {
+export const element = (value: unknown, name: string): string => {
 	const xml = str(value) ?? '';
 	const spans = scanContainer(`<L>${xml}</L>`, 'L')?.children;
 	const [span] = spans ?? [];

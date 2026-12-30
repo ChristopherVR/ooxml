@@ -1,18 +1,14 @@
 // The code that mends connectors (repair-lines.ts), which only a drawing with connectors needs. It
-// is fetched beside the work of a binding: sharing never waits for it. What merges comments
-// (comments.ts) comes with it.
-import type * as Comments from './comments';
-import type { repairConnectors } from './repair-lines';
+// is fetched beside the work of a binding. Comments and recordset links use the same chunk.
+let loaded: typeof import('./on-demand') | undefined;
 
-let comments: typeof Comments | undefined;
 /** What merges comments, once its code is there. */
-export const commentMerging = (): typeof Comments | undefined => comments;
+export const commentMerging = () => loaded?.comments;
+/** What merges data links, once its code is there. */
+export const dataLinkMerging = () => loaded?.dataLinks;
 
-let repair: typeof repairConnectors | undefined;
 /** What mends connectors, once its code is there. */
-export const connectorRepair = (): typeof repairConnectors | undefined => repair;
+export const connectorRepair = () => loaded?.repairConnectors;
 export async function loadConnectorRepair(): Promise<void> {
-	const loaded = await import('./on-demand');
-	repair = loaded.repairConnectors;
-	comments = loaded.comments;
+	loaded = await import('./on-demand');
 }

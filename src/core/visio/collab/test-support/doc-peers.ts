@@ -71,7 +71,7 @@ export async function seedPeer(bytes: Uint8Array, tag = 'seed'): Promise<DocPeer
 }
 
 /** A peer that joined the room of `from` and adopted its drawing. */
-export async function joinFrom(from: DocPeer, tag: string): Promise<DocPeer> {
+export async function joinFrom(from: Pick<DocPeer, 'doc'>, tag: string): Promise<DocPeer> {
 	const peer = new DocPeer(new DrawingKeys(tag));
 	Y.applyUpdate(peer.doc, Y.encodeStateAsUpdate(from.doc));
 	await peer.materialise();

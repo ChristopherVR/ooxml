@@ -59,6 +59,8 @@ export const isLocalOnlyPart = (path: string): boolean =>
 
 /** The part with the review comments, which merge one by one (comments.ts). */
 export const isCommentsPart = (path: string): boolean => /(?:^|\/)comments\d*\.xml$/i.test(path);
+export const isRecordsetsPart = (path: string): boolean =>
+	/(?:^|\/)recordsets\d*\.xml$/i.test(path);
 
 export const CONTENT_TYPES = '[Content_Types].xml';
 

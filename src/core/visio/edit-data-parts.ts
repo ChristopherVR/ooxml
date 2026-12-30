@@ -6,7 +6,7 @@ import { appendRelationship, cloneRoot, emptyRelationships } from './edit-part-m
 import { decodePath } from './package-common';
 import { VISIO_NS } from './sheet';
 import { DATA_TYPE_CODES, type VisioDataColumn } from './data-recordsets';
-import { visioShapeDataRowName } from './edit-shape-data-commands';
+import { linkedRowNames } from './shape-data-row-names';
 
 const REL = 'http://schemas.microsoft.com/visio/2010/relationships/';
 
@@ -117,9 +117,7 @@ const UNIT: Record<VisioDataColumn['type'], string> = {
 };
 /** The Prop row name each column links to, deduplicated in column order. */
 export function visioLinkedRowNames(columns: readonly VisioDataColumn[]): string[] {
-	const taken: string[] = [];
-	for (const column of columns) taken.push(visioShapeDataRowName(column.name, taken));
-	return taken;
+	return linkedRowNames(columns.map((column) => column.name));
 }
 /** An element in the DataRecordSets namespace with attributes in the given order. */
 export function dataElement(root: Element, name: string, attributes: Record<string, string>) {

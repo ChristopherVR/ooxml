@@ -3,7 +3,7 @@
 // for the shape rules, read-parts.ts for masters and media). Pages collide on `Page/@ID` the same
 // way: the lowest key keeps its id and `BackPage` follows. Every peer computes the same result.
 import { masterScope } from './baseline';
-import { commentMerging } from './connector-repair';
+import { commentMerging, dataLinkMerging } from './connector-repair';
 import { isValidationPart, resolveIssueTargets } from './issue-targets';
 import { byPosition } from './order';
 import { dirName } from './package';
@@ -250,6 +250,7 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		if (typeof value === 'string')
 			parts.set(path, isValidationPart(path) ? resolveIssueTargets(shared, value, pages) : value);
 	commentMerging()?.resolveComments(shared, parts, pages);
+	if (shared.rowMaps.size) dataLinkMerging()?.resolveLinks(shared, parts, pages);
 	const baseSignature = hashTexts([
 		pagesPath,
 		pagesOpen,

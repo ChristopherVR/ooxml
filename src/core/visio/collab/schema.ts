@@ -28,6 +28,7 @@
 //   visio:parts     part path -> base64 bytes of every other package part
 //   visio:comments  when and by whom -> { x, a, p?, s? } (one comment beside its part, comments.ts;
 //                   releases that do not know the map read and write the part alone)
+//   visio:rowMaps   part, recordset id, page key and shape key -> RowMap XML (data-links.ts)
 // Page, shape and master keys are minted by the peer that adds them (`${client}.${n}`) or, when a
 // room is seeded, derived from the drawing's own ids (`s${id}`) so two peers seeding the same file
 // agree. `b` is the write batch that created or last rewrote an entry: ids a peer wrote in one
@@ -71,6 +72,7 @@ export const MEDIA = 'visio:media';
 export const BLOBS = 'visio:blobs';
 export const PARTS = 'visio:parts';
 export const COMMENTS = 'visio:comments';
+export const ROW_MAPS = 'visio:rowMaps';
 
 export interface PageEntry {
 	pos: number;
@@ -155,6 +157,7 @@ export interface SharedDrawing {
 	blobs: Y.Map<unknown>;
 	parts: Y.Map<unknown>;
 	comments: Y.Map<unknown>;
+	rowMaps: Y.Map<unknown>;
 }
 
 /** The drawing's top-level maps in `doc`. */
@@ -173,6 +176,7 @@ export function sharedDrawing(doc: Y.Doc): SharedDrawing {
 		blobs: doc.getMap<unknown>(BLOBS),
 		parts: doc.getMap<unknown>(PARTS),
 		comments: doc.getMap<unknown>(COMMENTS),
+		rowMaps: doc.getMap<unknown>(ROW_MAPS),
 	};
 }
 

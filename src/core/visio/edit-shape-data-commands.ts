@@ -1,6 +1,7 @@
 import { fail } from './package-common';
 import { isOnlyKept, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import { VISIO_MAX_SHAPE_TEXT } from './scene-limits';
+export { visioShapeDataRowName } from './shape-data-row-names';
 
 /** Shape Data types the editor writes (Visio Type cell 0, 1, 2, 3, 4 and 5). */
 export const VISIO_SHAPE_DATA_TYPES = [
@@ -69,22 +70,6 @@ export function shapeDataRowName(value: unknown): string {
 		fail('INVALID_EDIT', 'Shape Data row names use letters, digits and underscores.');
 	return value;
 }
-/** A row name derived from a label, as Visio's Define Shape Data dialog does. */
-export function visioShapeDataRowName(label: string, taken: Iterable<string> = []): string {
-	const used = new Set([...taken].map((name) => name.toLowerCase()));
-	let base = label.normalize('NFKD').replace(/[^\w]+/g, '_');
-	let start = 0;
-	let end = base.length;
-	while (start < end && base[start] === '_') start++;
-	while (end > start && base[end - 1] === '_') end--;
-	base = base.slice(start, end).slice(0, 48);
-	if (!base) base = 'Property';
-	if (/^\d/.test(base)) base = `_${base}`;
-	let name = base;
-	for (let index = 2; used.has(name.toLowerCase()); index++) name = `${base}_${index}`;
-	return name;
-}
-
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
 /** Validate and canonicalise a typed value for its Shape Data type. */
 export function canonicalShapeDataValue(type: VisioShapeDataType, value: string): string {

@@ -39,6 +39,7 @@ import {
 	fromBase64,
 	isCommentsPart,
 	isLocalOnlyPart,
+	isRecordsetsPart,
 	isWindowPart,
 	resolveTarget,
 	relsPathOf,
@@ -312,7 +313,11 @@ export async function composeDrawing(
 		keys.reset(pageIds, shapeIds, masterIds);
 		keys.known = known;
 		keys.comments = undefined;
-		for (const [path, { data }] of cache) if (isCommentsPart(path)) keys.comments = data;
+		keys.recordsets.clear();
+		for (const [path, { data }] of cache) {
+			if (isCommentsPart(path)) keys.comments = data;
+			if (isRecordsetsPart(path)) keys.recordsets.set(path, data);
+		}
 		keys.partPrints.clear();
 		for (const [path, print] of prints) keys.partPrints.set(path, print);
 	};

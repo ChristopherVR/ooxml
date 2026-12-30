@@ -2,8 +2,9 @@
 // entry per shape, nested shapes included) with their cells, the connects of each page, masters,
 // media and every other part verbatim. Parts are split by text span, so the XML a peer shares is
 // exactly what the editor wrote.
+import { dataLinkMerging, loadConnectorRepair } from './connector-repair';
 import type { DrawingKeys } from './keys';
-import { relsPathOf } from './package';
+import { isRecordsetsPart, relsPathOf } from './package';
 import type { Piece } from './pieces';
 import { attrOf, scanContainer } from './scan';
 import type { ConnectEntry } from './schema';
@@ -131,6 +132,7 @@ export async function snapshotDrawing(
 		derived,
 		options.maxPartBytes ?? DEFAULT_MAX_PART_BYTES,
 	);
+	if (!dataLinkMerging() && [...parts.keys()].some(isRecordsetsPart)) await loadConnectorRepair();
 	return {
 		pagesPath: layout.pagesPath,
 		pagesOpen: pagesXml.slice(0, local.box.openEnd),

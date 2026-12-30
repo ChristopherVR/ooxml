@@ -5858,6 +5858,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P1** Two people can link different shapes to an existing recordset while disconnected
+      or waiting for a drawing to update. Both links survive a refresh and a new peer joining.
+      Each person can undo their own links, and the links follow renumbered pages and shapes.
+      Checked both assignments and two serial controls in Visio 16 after a save and reopen
+      (`collab/data-links.test.ts`, [native checks](../visio/parity.md#shared-data-links)).
+
 - [x] **P3** Pages in newly shared drawings keep the right master when a join changes the
       part names. A new peer gets an empty view without receiving another person's window
       settings or thumbnail. Saved versions keep their original master targets during merge

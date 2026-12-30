@@ -2535,11 +2535,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       Data Visualizer step, Create Subprocess from Selection). Ungrouping removes the comments on
       the group itself, whose number goes. A stencil shape is kept while other metadata or a page
       formula names it (`edit-delete-references.ts`). A turned or flipped group lets go of straight
-      connectors. In a shared session comments merge one by one (`collab/comments.test.ts`); one
-      made on a shape while someone deletes it shows again when the deletion is undone. The data
-      links are one part, and the last person to write it wins. With an earlier release in the room,
-      a comment that release deletes comes back, and one it adds at the very moment of another
-      change can be lost. Open: merging data links per row in a room.
+      connectors. In a shared session comments and links to existing data rows merge separately
+      (`collab/comments.test.ts`, `collab/data-links.test.ts`). Earlier releases still write the
+      entire recordsets part and can lose concurrent link changes. A comment such a release
+      deletes can come back, and a comment it adds at the same time as another change can be
+      lost. Concurrent changes to recordset definitions and cached data still merge per part.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its

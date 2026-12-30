@@ -117,6 +117,8 @@ export function writeSharedDrawing(
 	}
 	syncMasters(ctx, snapshot);
 	syncMedia(ctx, snapshot);
+	// While the keys of removed pages and shapes still identify their old data links.
+	writes += syncParts(ctx, snapshot);
 
 	// A group that went while a shape that was in it stays was taken apart, not deleted.
 	const ungrouped = new Map<string, { up?: string }>();
@@ -182,6 +184,5 @@ export function writeSharedDrawing(
 		}
 	}
 	keys.known = now;
-	writes += syncParts(ctx, snapshot);
 	return writes;
 }
