@@ -1,6 +1,6 @@
 # Work across files in OOXML Office
 
-Choose **Open workspace** to start on Home, or **Open file** to go straight to a file on your device. In a browser, turn off **Settings > General > Show the start screen** to go directly to the workspace on future visits.
+Choose **Open workspace** to start on Home, or **Open file** to go straight to a file on your device. Refreshing a project or file takes you back to it. To skip the start screen on visits to Home too, turn off **Settings > General > Show the start screen**.
 
 ![Home with Open file, four blank file types and four featured templates](../releases/latest/assets/office-home.webp)
 

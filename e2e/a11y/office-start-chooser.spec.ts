@@ -85,6 +85,37 @@ test('the start screen opens local files through the usual conversion prompt', a
 	await expect(page.locator('#files tr')).toHaveCount(1);
 });
 
+test('refreshing a project or file goes straight back to it with the start screen enabled', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const start = page.getByRole('dialog', { name: /Your office, in your browser/u });
+	await start.getByRole('button', { name: 'Open workspace' }).press('Enter');
+	await page.locator('#rail [data-library=project]').click();
+	const name = page.getByRole('textbox', { name: 'Project name' });
+	await name.fill('Work plan');
+	await name.press('Enter');
+	await expect(page.locator('#home-title')).toHaveText('Work plan');
+	const project = page.url();
+	await page.locator('#project-create').click();
+	await page.locator('#dialog [data-template-id="meeting-notes"]').click();
+	await page.waitForURL(/#\/file\//u);
+	const file = page.url();
+	await page.locator('#tabs [data-home]').click();
+	await expect(page).toHaveURL(project);
+	await page.reload();
+	await expect(page.locator('#home-title')).toHaveText('Work plan');
+	await expect(start).toBeHidden();
+	await expect(page.locator('#files strong')).toHaveText(['Meeting notes.docx']);
+	await page.locator('#files [data-open]').click();
+	await expect(page).toHaveURL(file);
+	await page.reload();
+	await expect(page.getByRole('tab', { name: /Meeting notes\.docx/u })).toBeVisible();
+	await expect(start).toBeHidden();
+	await page.goto('/');
+	await expect(start).toBeVisible();
+});
+
 test('the start screen can be skipped without losing its launcher entry', async ({ page }) => {
 	await page.addInitScript(() =>
 		localStorage.setItem('ooxml-suite-settings', JSON.stringify({ showStart: false })),

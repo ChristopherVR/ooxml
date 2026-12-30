@@ -24,14 +24,9 @@ const descriptions = {
 	teams: 'Chat and calls',
 };
 
-/** A reload counts as a fresh visit, even when the address points into the suite. */
-function reloaded() {
-	return performance.getEntriesByType('navigation')[0]?.type === 'reload';
-}
 /**
- * Whether this visit must choose before the suite loads: the root page or any reload, not a
- * fresh link into a file or ?suite (the app launcher's link). Browser checks set
- * `ooxmlSkipStart` from an init script to drive the suite.
+ * Only Home asks for a destination. Refreshing a project, document or conversation
+ * must follow the same route as opening its bookmark.
  */
 export function needsChooser() {
 	if (product || !/^https?:$/.test(location.protocol) || globalThis.ooxmlSkipStart) return false;
@@ -50,7 +45,7 @@ export function needsChooser() {
 		history.replaceState(null, '', url);
 		return false;
 	}
-	return settings().showStart && (reloaded() || !location.hash || location.hash === '#/');
+	return settings().showStart && (!location.hash || location.hash === '#/');
 }
 /**
  * @param {{ required?: boolean, onSuite?: () => void }} [options] a required start screen (before
