@@ -60,9 +60,24 @@ export const noteBadge = () => `<span class="app-badge chat-files-badge">${icon(
  */
 export function acceptDrops(target, { onTab, onFiles, enabled = () => true }) {
 	let depth = 0;
+	// WebKit can keep just the filename. Recover the id only from the active drag
+	// in this window. The text itself is readable at drop time, never on dragover.
+	const localTab = (event) => {
+		const data = event.dataTransfer;
+		if (!data?.types.includes('text/plain') || data.types.includes('Files')) return;
+		const tab = target.ownerDocument.querySelector('#tabs .file-tab.dragging[data-tab]');
+		if (
+			event.type === 'drop' &&
+			tab?.querySelector('.tab-name')?.textContent !== data.getData('text/plain')
+		)
+			return;
+		return tab?.dataset.tab;
+	};
 	const wanted = (event) =>
 		enabled() &&
-		(event.dataTransfer?.types.includes(TAB_TYPE) || event.dataTransfer?.types.includes('Files'));
+		(event.dataTransfer?.types.includes(TAB_TYPE) ||
+			event.dataTransfer?.types.includes('Files') ||
+			localTab(event));
 	const leave = () => {
 		depth = 0;
 		target.classList.remove('drop-target');
@@ -85,7 +100,7 @@ export function acceptDrops(target, { onTab, onFiles, enabled = () => true }) {
 		event.preventDefault();
 		event.stopPropagation();
 		leave();
-		const id = event.dataTransfer.getData(TAB_TYPE);
+		const id = event.dataTransfer.getData(TAB_TYPE) || localTab(event);
 		if (id) onTab(id);
 		else if (event.dataTransfer.files.length) onFiles([...event.dataTransfer.files]);
 	});
