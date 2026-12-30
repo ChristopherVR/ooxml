@@ -892,9 +892,9 @@ The suite uses the editors above, so their sections apply. In addition:
   retain information inside the Office files themselves, such as comments and author names.
   Choosing **Compare with saved project** checks names, sizes and SHA-256 digests against that
   project's saved files in this profile. The comparison uses local copies of connected files.
-  **Compare text** gives a local worker the file type and the two sets of document bytes. It
+  **Compare text** (**Compare text and data** for a presentation) gives a local worker the file type and the two sets of document bytes. It
   stops when you leave the comparison. Office sends nothing to an assistant or storage provider
-  for this check and stores no comparison history, digests or extracted text.
+  for this check and stores no comparison history, digests, extracted text or chart values.
 - **Search inside saved files.** File name search uses local metadata. Selecting the content
   option reads the last saved bytes of files in the current collection, including local copies
   of connected files. A worker searches those bytes on the device. It receives the search text,

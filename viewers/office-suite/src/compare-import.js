@@ -33,23 +33,23 @@ function summary(items) {
 function changes(container, result) {
 	container.replaceChildren();
 	if (!result) {
-		container.textContent = 'Text is unavailable for these files. Check both copies in the editor.';
+		container.textContent = 'Could not compare these files. Check both copies in the editor.';
 		return;
 	}
 	const { items, partial } = result;
 	if (partial)
-		container.textContent = 'Only part of the text was compared. Some differences may be missing.';
-	else if (!items.length)
 		container.textContent =
-			'No differences found in the text checked. Other parts of the files differ.';
+			'Only part of the content was compared. Some differences may be missing.';
+	else if (!items.length)
+		container.textContent = 'The content checked matches. Other parts of the files differ.';
 	for (const { location, before, after } of items) {
 		const section = document.createElement('section');
 		section.innerHTML =
 			'<strong></strong><div><small>Saved</small></div><div><small>In ZIP</small></div>';
 		section.firstElementChild.textContent = location;
 		const [left, right] = section.querySelectorAll('div');
-		if (before === undefined) left.append('No text here');
-		if (after === undefined) right.append('No text here');
+		if (before === undefined) left.append('No entry here');
+		if (after === undefined) right.append('No entry here');
 		// Keep the same word boundaries as the editor's change review. Only the changed
 		// words are marked, so a new value is easy to spot beside an unchanged formula.
 		const diff = wordDiff(before ?? '', after ?? '');
@@ -111,12 +111,18 @@ export function offerComparison(form, files, boxes, count, workspace, visible) {
 		trigger = button;
 		form.hidden = true;
 		panel.hidden = false;
+		const scope =
+			file.kind === 'pptx'
+				? 'Slide text, speaker notes and chart data by position. Check pictures, layout and source workbooks separately.'
+				: 'Visible text by location, compared with the saved copy. Moving content can change several locations. Check formatting and pictures separately.';
 		panel.innerHTML =
 			'<button type="button" class="text-link">Back to files</button><h3>' +
 			escape(file.name) +
 			'</h3>' +
-			'<p>Visible text by location, compared with the saved copy. Moving content can change several locations. Check formatting and pictures separately.</p>' +
-			'<div role="status">Comparing text…</div>';
+			'<p>' +
+			scope +
+			'</p>' +
+			'<div role="status">Comparing files…</div>';
 		const close = panel.querySelector('button');
 		close.onclick = back;
 		close.focus();
@@ -184,8 +190,8 @@ export function offerComparison(form, files, boxes, count, workspace, visible) {
 				const button = document.createElement('button');
 				button.type = 'button';
 				button.className = 'text-link';
-				button.textContent = 'Compare text';
-				button.setAttribute('aria-label', 'Compare text in ' + files[i].name);
+				button.textContent = files[i].kind === 'pptx' ? 'Compare text and data' : 'Compare text';
+				button.setAttribute('aria-label', button.textContent + ' in ' + files[i].name);
 				button.onclick = () => show(button, item.saved, files[i]);
 				rows[i].append(button);
 			}

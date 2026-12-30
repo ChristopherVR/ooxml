@@ -163,7 +163,8 @@ export async function previewDocument(kind, bytes) {
 	}
 	if (kind === 'docx') await wordParagraphs(bytes, add);
 	else if (kind === 'xlsx') partial = (await previewRows(bytes, add)) || partial;
-	else if (kind === 'pptx') partial = (await powerpoint(bytes, add, true)).partial || partial;
+	else if (kind === 'pptx')
+		partial = (await powerpoint(bytes, add, { titlesOnly: true })).partial || partial;
 	else if (kind === 'vsdx') await previewShapes(bytes, add);
 	else throw new Error('Unsupported document.');
 	return { items, partial };

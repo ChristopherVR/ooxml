@@ -79,7 +79,16 @@ export async function wordParagraphs(bytes, add, allStories = false) {
 	}
 }
 
-export async function powerpoint(bytes, visit, titlesOnly = false) {
+// Enumerate chart positions within a visible slide. A hidden group hides its children too.
+function* visibleCharts(elements) {
+	for (const element of elements) {
+		if (element.hidden) continue;
+		if (element.type === 'group') yield* visibleCharts(element.children);
+		else if (element.type === 'chart') yield element.chartData;
+	}
+}
+
+export async function powerpoint(bytes, visit, { titlesOnly = false, chart } = {}) {
 	const { PptxHandler, deriveSlideTitle } = await import('ooxml-core/pptx');
 	const { visibleElementText } = await import('ooxml-core/pptx/editor/render/slide-search');
 	const handler = new PptxHandler();
@@ -119,6 +128,12 @@ export async function powerpoint(bytes, visit, titlesOnly = false) {
 				if (visit(location, visibleElementText(element), target)) return { partial };
 			}
 			if (visit(location + ' notes', slide.notes, target)) return { partial };
+			if (chart) {
+				let number = 0;
+				for (const data of visibleCharts(slide.elements)) {
+					if (chart(location + ' · Chart ' + ++number, data)) return { partial };
+				}
+			}
 		}
 		return { partial };
 	} finally {

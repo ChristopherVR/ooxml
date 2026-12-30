@@ -1,6 +1,8 @@
 import { powerpoint, previewShapes, visibleCells, wordParagraphs } from './content-readers.js';
 
-// Compare visible text at corresponding locations, never raw XML or hidden workbook cells.
+const maxLocations = 20_000;
+
+// Compare content at corresponding locations, never raw XML or hidden workbook cells.
 // A moved paragraph can change several locations. This is a preview, not revision history.
 async function extract(kind, bytes) {
 	const lines = new Map();
@@ -10,7 +12,7 @@ async function extract(kind, bytes) {
 		const text = value?.replace(/\s+/gu, ' ').trim();
 		if (!text) return false;
 		remaining -= text.length + location.length;
-		if (remaining < 0 || lines.size >= 20_000) {
+		if (remaining < 0 || lines.size >= maxLocations) {
 			partial = true;
 			return true;
 		}
@@ -29,8 +31,43 @@ async function extract(kind, bytes) {
 			}
 		}
 	} else if (kind === 'docx') await wordParagraphs(bytes, add);
-	else if (kind === 'pptx') partial = (await powerpoint(bytes, add)).partial || partial;
-	else if (kind === 'vsdx')
+	else if (kind === 'pptx') {
+		// Only project comparison reads the chart editor's grid. The grid omits
+		// filtered series and distinguishes a blank point from a zero.
+		const { chartDataToSheet } = await import('ooxml-core/pptx');
+		function chart(location, data) {
+			const count = data?.series.length;
+			// The data sheet pads each series to the longest one. Check the dense
+			// size before allocating, including charts with only a few nonempty cells.
+			const rows = Math.floor((maxLocations - lines.size) / count);
+			if (
+				!count ||
+				rows < 1 ||
+				data.categories.length > rows ||
+				data.series.some((s) => s.values.length > rows)
+			) {
+				partial = true;
+				return false;
+			}
+			const grid = chartDataToSheet(data);
+			if (
+				!grid.categories.length ||
+				data.categoryLevels?.length > 1 ||
+				data.series.some((s) => s.xValues || s.bubbleSizes)
+			)
+				partial = true;
+			for (const [row, category] of grid.categories.entries()) {
+				for (const [col, series] of grid.series.entries()) {
+					const where = location + ' · Row ' + (row + 1) + ' · Series ' + (col + 1);
+					const value = series.values[row] ?? 'Blank';
+					if (add(where, [category, series.name, String(value)].filter(Boolean).join(' · ')))
+						return true;
+				}
+			}
+			return false;
+		}
+		partial = (await powerpoint(bytes, add, { chart })).partial || partial;
+	} else if (kind === 'vsdx')
 		await previewShapes(bytes, (page, text, target) =>
 			add(page + ' · Shape ' + target.shapeId, text),
 		);

@@ -176,6 +176,72 @@ test('compare a revised ZIP offline after searching the project and import only 
 	await expect(page.locator('#files')).not.toContainText('(2)');
 });
 
+test.describe('comparing chart data', () => {
+	test.use({ layout: 'simple', viewport: { width: 1440, height: 900 } });
+
+	test('a chart-only edit in the downloaded ZIP differs from the saved slide on this device', async ({
+		page,
+	}) => {
+		await openHome(page);
+		await page.locator('#featured-templates [data-template-id="project-update"]').click();
+		await page.waitForURL(/#\/file\//u);
+		await page.getByRole('button', { name: 'Go to slide 3' }).click();
+		const slide = page.locator('[data-pptx-viewport]');
+		await slide.locator('[aria-roledescription="chart"]').filter({ visible: true }).first().click();
+		const price = page
+			.locator('pptx-ui-chart-data-sheet')
+			.filter({ visible: true })
+			.locator('[data-row="1"][data-col="1"]')
+			.first();
+		await expect(price).toHaveValue('135');
+		await price.fill('140');
+		await price.press('Enter');
+		await expect(price).toHaveValue('140');
+		const tab = page.locator('#tabs [role=tab]').filter({ hasText: 'Project update.pptx' });
+		await expect(tab).toContainText('•');
+		await page.locator('#tabs [data-home]').click();
+		await page.locator('#select-files').check();
+		await page.locator('#project-selected').click();
+		const name = page.getByRole('textbox', { name: 'Project name' });
+		await name.fill('Workshop slides');
+		await name.press('Enter');
+		await expect(page.locator('#home-title')).toHaveText('Workshop slides');
+		await page.locator('#select-files').check();
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('button', { name: 'Download ZIP' }).click(),
+		]);
+		await page.locator('#project-switch').click();
+		const dialog = await chooseZip(
+			page,
+			await readFile(await download.path()),
+			'Revised slides.zip',
+		);
+		await dialog.getByRole('combobox').selectOption({ label: 'Workshop slides' });
+		await expect(dialog).toContainText('Different · Unsaved edits here');
+		const compare = dialog.getByRole('button', {
+			name: 'Compare text and data in Project update.pptx',
+		});
+		await page.setViewportSize({ width: 320, height: 720 });
+		await compare.press('Enter');
+		const changes = dialog.locator('.project-text-changes section');
+		await expect(changes).toHaveCount(1, { timeout: 30_000 });
+		await expect(changes).toContainText('Slide 3 · Chart 1');
+		await expect(changes).toContainText('Spare parts');
+		await expect(changes.locator('del')).toHaveText('135');
+		await expect(changes.locator('ins')).toHaveText('140');
+		await settle(page);
+		expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+		expect(await axeViolations(page)).toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(compare).toBeFocused();
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await expect(tab).toContainText('•');
+		await expect(page.locator('#files strong')).toHaveText(['Project update.pptx']);
+	});
+});
+
 test('abandoning a comparison cancels late results and leaves selections in place', async ({
 	page,
 }) => {
