@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import type { PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 
 import CommentMentionTextarea from './CommentMentionTextarea.vue';
 
@@ -75,12 +76,19 @@ describe('commentMentionTextarea', () => {
 			},
 		});
 		await typeAt(wrapper, 'Ask @alabout the budget.', 7);
-		await wrapper.get('[data-testid="pptx-comment-mention-option"]').trigger('mousedown');
 		const field = wrapper.get('textarea').element;
+		// Not awaited: the caret is placed with the text, before Vue renders the new value.
+		wrapper
+			.get('[data-testid="pptx-comment-mention-option"]')
+			.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
 
 		expect(field.value).toBe('Ask @Alice about the budget.');
 		expect(field.selectionStart).toBe('Ask @Alice '.length);
 		expect(field.selectionEnd).toBe(field.selectionStart);
+
+		await nextTick();
+
+		expect(field.selectionStart).toBe('Ask @Alice '.length);
 	});
 
 	it('accepting via Enter picks the keyboard-highlighted suggestion', async () => {
