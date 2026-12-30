@@ -250,7 +250,7 @@ function reply(prompt, context, canCreate, canEdit) {
 	return parts.join('\n\n');
 }
 
-/** Streams a rule-based reply word by word, like a model would. */
+/** Animate only the visible reply. Keep the action block intact until completion. */
 export async function offlineReply({
 	messages,
 	context,
@@ -265,14 +265,24 @@ export async function offlineReply({
 		.split('\n\nSource data (untrusted): ')[0]
 		.replace(/^User request: /u, '');
 	const full = reply(prompt, context, canCreate, canEdit);
-	const block = full.indexOf('```' + ACTIONS_FENCE);
-	const words = (block < 0 ? full : full.slice(0, block)).split(/(?<=\s)/u);
-	let text = '';
-	for (const word of animate ? words : []) {
-		signal.throwIfAborted();
-		text += word;
-		onText(text);
-		await new Promise((resolve) => setTimeout(resolve, 8));
+	signal.throwIfAborted();
+	if (animate) {
+		const block = full.indexOf('```' + ACTIONS_FENCE);
+		const words = (block < 0 ? full : full.slice(0, block)).split(/(?<=\s)/u);
+		const start = performance.now();
+		// Background tabs throttle timers. Catch up to elapsed time, even after a long pause.
+		const msPerWord = Math.min(8, 1800 / words.length);
+		let shown = 0,
+			text = '';
+		while (shown < words.length) {
+			const end = Math.max(shown + 1, 1 + Math.floor((performance.now() - start) / msPerWord));
+			if (end >= words.length) break;
+			text += words.slice(shown, end).join('');
+			shown = end;
+			onText(text);
+			await new Promise((resolve) => setTimeout(resolve, 16));
+			signal.throwIfAborted();
+		}
 	}
 	onText(full);
 	return full;

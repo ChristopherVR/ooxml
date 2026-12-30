@@ -65,3 +65,38 @@ test('the offline preview title-cases text in every product and leaves formulas 
 		{ documentId: 'drawing', type: 'shape_text', pageId: '0', shapeId: '2', text: 'Inner Step' },
 	]);
 });
+
+test('a delayed preview catches up in one tick without exposing a partial action', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	let elapsed = 0;
+	t.mock.method(performance, 'now', () => elapsed);
+	const frames = [];
+	const response = offlineReply({
+		messages: [{ content: 'Make a budget workbook for a team offsite' }],
+		signal: new AbortController().signal,
+		onText: (text) => frames.push(text),
+	});
+	assert.equal(frames.length, 1);
+	assert.ok(!frames[0].includes(ACTIONS_FENCE));
+	elapsed = 20000;
+	t.mock.timers.tick(elapsed);
+	await Promise.resolve();
+	assert.ok(frames.at(-1).includes(ACTIONS_FENCE));
+	assert.deepEqual(frames, [frames[0], await response]);
+});
+
+test('stopping a delayed preview prevents the final action from being sent', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const controller = new AbortController();
+	const frames = [];
+	const response = offlineReply({
+		messages: [{ content: 'Make a budget workbook for a team offsite' }],
+		signal: controller.signal,
+		onText: (text) => frames.push(text),
+	});
+	controller.abort();
+	t.mock.timers.tick(20000);
+	await assert.rejects(response, { name: 'AbortError' });
+	assert.equal(frames.length, 1);
+	assert.ok(!frames[0].includes(ACTIONS_FENCE));
+});
