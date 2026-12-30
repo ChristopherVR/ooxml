@@ -4,14 +4,14 @@ const slideIndices = Array.from({ length: 250 }, (_, index) => index);
 /** Literal matching only. Unicode mode keeps the offsets in the original, case-preserving text. */
 function excerptFinder(term) {
 	const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu');
-	return (location, text) => {
+	return (location, text, target) => {
 		if (!text) return;
 		const index = text.search(literal);
 		if (index < 0) return;
 		const from = Math.max(0, index - 40);
 		const to = index + term.length + 40;
 		const excerpt = (from ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '');
-		return { location: location.slice(0, 80), excerpt };
+		return { location: location.slice(0, 80), excerpt, ...(target && { target }) };
 	};
 }
 
@@ -24,6 +24,10 @@ async function word(bytes, term) {
 		location: 'Document text',
 		excerpt: first.context.before + first.text + first.context.after,
 	};
+	// The editor can reveal a body paragraph, including one in a nested table. Other stories
+	// have their own id prefix. Run offsets would miss inline objects counted by reveal().
+	if (first && /^(?:t\d+-r\d+c\d+(?:-nested\d+-r\d+c\d+)*)?p\d+$/u.test(first.paragraphId))
+		match.target = { type: 'paragraph', paragraphId: first.paragraphId };
 	return { match, partial: !!(clipped || unsearched) };
 }
 
@@ -33,13 +37,17 @@ async function excel(bytes, find) {
 	const partial = book.truncated;
 	let sheetName;
 	for (const sheet of book.sheets) {
-		sheetName ??= find('Sheet name', sheet.name);
+		const sheetIndex = sheet.index;
+		sheetName ??= find('Sheet name', sheet.name, { type: 'sheet', sheetIndex });
 		for (const cell of sheet.cells) {
 			const location = sheet.name + '!' + cell.address;
 			const value = cell.value?.error ?? cell.value;
 			const match =
 				find(location, String(value ?? '')) || (cell.formula && find(location, '=' + cell.formula));
-			if (match) return { match, partial };
+			if (match) {
+				match.target = { type: 'cells', sheetIndex, cells: [{ address: cell.address }] };
+				return { match, partial };
+			}
 		}
 	}
 	return { match: sheetName, partial };
@@ -50,21 +58,29 @@ async function powerpoint(bytes, find) {
 	const { visibleElementText } = await import('ooxml-core/pptx/editor/render/slide-search');
 	const handler = new PptxHandler();
 	try {
+		const positions = [];
 		const deck = await handler.load(new Uint8Array(bytes).buffer, {
 			slideIndices,
+			onSlideLoaded: ({ index }) => {
+				positions.push(index);
+			},
 			eagerDecodeImages: false,
 			limits: { maxShapes: 50_000, maxUncompressedBytes: 128 * 1024 * 1024 },
 		});
-		const partial =
-			deck.totalSlideCount > slideIndices.length || deck.slides.length > slideIndices.length;
-		for (const [index, slide] of deck.slides.slice(0, slideIndices.length).entries()) {
+		const slides = deck.slides.slice(0, slideIndices.length);
+		const partial = slides.length < (deck.totalSlideCount ?? deck.slides.length);
+		for (const [index, slide] of slides.entries()) {
 			if (slide.hidden) continue;
-			const location = 'Slide ' + (index + 1);
+			// The loader reports deck positions including hidden slides. A missing part can
+			// shift the editor's array, so omit that jump. Whole JSON decks have no callback.
+			const slideIndex = positions[index] ?? index;
+			const target = slideIndex === index ? { type: 'slide', slideIndex } : undefined;
+			const location = 'Slide ' + (slideIndex + 1);
 			for (const element of slide.elements) {
-				const match = find(location, visibleElementText(element));
+				const match = find(location, visibleElementText(element), target);
 				if (match) return { match, partial };
 			}
-			const notes = find(location + ' notes', slide.notes);
+			const notes = find(location + ' notes', slide.notes, target);
 			if (notes) return { match: notes, partial };
 		}
 		return { partial };
@@ -85,10 +101,15 @@ async function visio(bytes, term, find) {
 	const entry = resolveVisioPageVisibility(page).find(
 		({ hidden, shape }) => !hidden && shape.id === result.shapeId,
 	);
-	const match = find(page.name || 'Page ' + (result.pageIndex + 1), entry?.shape.text.plainText);
+	const match = find(page.name || 'Page ' + (result.pageIndex + 1), entry?.shape.text.plainText, {
+		type: 'shape_text',
+		pageId: result.pageId,
+		shapeId: result.shapeId,
+	});
 	return { match, partial: index.truncated || !match };
 }
 
+/** A match's optional target is valid only for the saved revision the library supplied. */
 export async function searchSavedText({ kind, bytes, term }) {
 	if (!term || term.length > 256) throw new Error('Invalid search text.');
 	if (kind === 'docx') return word(bytes, term);
