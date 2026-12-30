@@ -2503,6 +2503,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       text or pictures) shows its thin lines pale when it is much smaller than its natural size: it is
       drawn once, at three times that size, and scaled down.
 
+- [ ] **P3** Date fields in text. Names of months and days and the am/pm sign are only written in English: a date saved
+      as a plain number, as in timelines, keeps its saved text where the run is in another language or has none
+      (`Char.LangID` 0), and an instance of a stencil shape can then show the date of the stencil. The same goes for
+      format pictures that Visio 16 reads in its own way (`ddddd`, `MMMMM`, `t`, `y`, quotes, several `{{...}}` parts;
+      `field-plain-date-native.md`). Fields with the unit `DATE` do not have these two checks yet: they are always
+      written in English, and such a picture comes out wrong. Just before midnight Visio writes `24:00:00`, not copied.
+
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"

@@ -32,6 +32,8 @@ export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './edit-page-cell';
 export { applySheetRowEdit } from './edit-sheet-row';
 export { deleteVisioPage } from './edit-page-delete';
+export { duplicateVisioPage } from './edit-page-duplicate';
+export { renameVisioPage } from './edit-page-rename';
 export { setVisioPageDecoration } from './edit-page-decoration';
 export {
 	applyShapeBehavior,

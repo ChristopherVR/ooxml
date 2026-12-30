@@ -37,16 +37,17 @@ export type VisioFieldValue =
 	| { kind: 'number'; value: number; unit: VisioFormulaValue['unit'] }
 	| { kind: 'date'; date: Date };
 
-const PROPERTY_FUNCTIONS: Record<string, keyof VisioFieldProperties> = {
-	TITLE: 'title',
-	SUBJECT: 'subject',
-	CREATOR: 'creator',
-	KEYWORDS: 'keywords',
-	DESCRIPTION: 'description',
-	CATEGORY: 'category',
-	COMPANY: 'company',
-	MANAGER: 'manager',
-};
+/** Each shows the document property of the same name. */
+const PROPERTY_FUNCTIONS: readonly string[] = [
+	'TITLE',
+	'SUBJECT',
+	'CREATOR',
+	'KEYWORDS',
+	'DESCRIPTION',
+	'CATEGORY',
+	'COMPANY',
+	'MANAGER',
+];
 const DATE_FUNCTIONS: Record<string, keyof VisioFieldProperties | undefined> = {
 	NOW: undefined,
 	DOCCREATION: 'created',
@@ -56,7 +57,7 @@ const DATE_FUNCTIONS: Record<string, keyof VisioFieldProperties | undefined> = {
 };
 /** Field functions that read document context, never ShapeSheet cells. */
 export const VISIO_FIELD_FUNCTIONS: readonly string[] = [
-	...Object.keys(PROPERTY_FUNCTIONS),
+	...PROPERTY_FUNCTIONS,
 	...Object.keys(DATE_FUNCTIONS),
 	'PAGENAME',
 ];
@@ -99,8 +100,8 @@ export function evaluateVisioTextField(
 	}
 	if (ast.kind === 'call') {
 		const name = ast.name;
-		if (Object.hasOwn(PROPERTY_FUNCTIONS, name) && !ast.args.length) {
-			const value = context.properties?.[PROPERTY_FUNCTIONS[name]!];
+		if (PROPERTY_FUNCTIONS.includes(name) && !ast.args.length) {
+			const value = context.properties?.[name.toLowerCase() as keyof VisioFieldProperties];
 			return value === undefined ? undefined : { kind: 'string', text: value };
 		}
 		if (Object.hasOwn(DATE_FUNCTIONS, name) && !ast.args.length) {
@@ -135,7 +136,7 @@ export function evaluateVisioTextField(
 }
 
 const formatDate = (date: Date, picture: string): string =>
-	formatDatePicture(date, picture, { utc: true });
+	formatDatePicture(date, picture, { utc: true, uppercasePeriod: true });
 
 function formatNumber(value: number, picture: string): string | undefined {
 	const match = /^(#,##)?0(?:\.(0+|#+))?$/.exec(picture);
