@@ -94,7 +94,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 							{
 								name: 'workspace-controls',
 								includeDependenciesRecursively: false,
-								test: /[\\/]office-suite[\\/]src[\\/](?:icons|profile|profile-state|context-menu|document-bar|library-model)\.js$/u,
+								test: /[\\/]office-suite[\\/]src[\\/](?:icons|profile|profile-state|context-menu|document-bar|library-model|template-gallery|session-lock|starters|attachments|cloud-files|ai[\\/]attach)\.js$/u,
 							},
 						],
 					},
