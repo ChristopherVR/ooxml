@@ -27,13 +27,27 @@ const UNITS: Record<string, readonly [VisioFormulaUnit, number, string]> = {
 export const visioDisplayUnit = (name = 'NUM') =>
 	Object.hasOwn(UNITS, name.toUpperCase()) ? UNITS[name.toUpperCase()] : undefined;
 
+/** The unit to write a formula's result in: the cell's own, where that measures the same thing. */
+export function visioResultUnit(
+	name: string | undefined,
+	dimension: VisioFormulaUnit,
+): string | undefined {
+	const own = /^(?:DL|DP|F_I)$/.test(name ?? '')
+		? 'length'
+		: name === 'DA'
+			? 'angle'
+			: visioDisplayUnit(name)?.[0];
+	if (own === dimension) return name;
+	return dimension === 'length' ? 'IN' : dimension === 'angle' ? 'DEG' : undefined;
+}
+
 /** The digits of a number by a picture of `0`, `#`, `,` and `.`; undefined for any other picture. */
 export function writeVisioNumber(value: number, picture: string): string | undefined {
-	const match = /^([#,0]+)(?:\.(0*)(#*))?$/.exec(picture);
+	const match = /^([#,0]+)(?:\.([0#]*))?$/.exec(picture);
 	if (!match || !Number.isFinite(value)) return undefined;
 	const whole = match[1]!,
-		least = match[2]?.length ?? 0,
-		most = Math.min(14, least + (match[3]?.length ?? 0));
+		least = match[2]?.replaceAll('#', '').length ?? 0,
+		most = Math.min(14, match[2]?.length ?? 0);
 	let text: string;
 	if (most > 9)
 		// Long pictures show the binary noise of a number, as Visio does.
@@ -162,10 +176,12 @@ function writeNumber(
 	if (unit === 'BOOL' && (!picture || picture === '@')) return internal ? 'TRUE' : 'FALSE';
 	const [, size, label] = visioDisplayUnit(unit) ?? ['', 1, ''];
 	const write = (number: number, digits: string) => writeVisioNumber(number, digits) ?? '';
-	if (digits) {
+	const decimals = /\.(.*)/.exec(digits ?? '')?.[1]?.length ?? 0;
+	// `toFixed` writes no more; a longer picture is one that is not known.
+	if (digits && decimals <= 100) {
 		if (prefix && prefix.length > 3)
 			return feetAndInches(
-				Number(internal.toFixed(/\.(.*)/.exec(digits)?.[1]?.length ?? 0)),
+				Number(internal.toFixed(decimals)),
 				(rest) => write(rest, digits),
 				labelled ? [`${space}ft`, `${space}in`] : undefined,
 			);
@@ -256,10 +272,13 @@ export function formatVisioValue(
 ): string | undefined {
 	let saved = cell.value ?? '';
 	let unit = cell.unit;
-	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
+	// The short date of the PC, without the time.
+	const short = picture === 'ddddd';
+	const code = short ? 0 : picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
 	const date = visioDatePicture(picture);
-	if (unit === 'DATE' || date !== undefined) {
-		const serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);
+	if (unit === 'DATE' || date !== undefined || short) {
+		let serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);
+		if (short) serial = Math.floor(Math.round(serial * 86_400) / 86_400);
 		if (unit === 'STR') return '';
 		if (date !== undefined) return visioDateText(serial, date);
 		if (!(code < 20)) return undefined;

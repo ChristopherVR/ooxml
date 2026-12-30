@@ -137,6 +137,11 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		} else inherited.push(cloneInherited(original, local.id, context));
 	}
 	inherited.push(...local.children.filter((shape) => !used.has(shape) && !shape.deleted));
+	const ownFields = new Set(
+		sectionRows(local, 'Field')
+			.filter((row) => row.cells.get('Value')?.value !== undefined)
+			.map((row) => row.index),
+	);
 	const result: RawShape = {
 		...base,
 		...local,
@@ -144,7 +149,7 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		attributes: new Map([...base.attributes, ...local.attributes]),
 		...((local.text ?? base.text) ? { text: local.text ?? base.text } : {}),
 		...(base.text && (local.text || sectionRows(local, 'Field').length)
-			? { masterText: base.text }
+			? { masterText: base.text, ownFields }
 			: {}),
 		...(base.data || local.data ? { data: { ...base.data, ...local.data } } : {}),
 		children: inherited,
@@ -389,6 +394,7 @@ export function normalizeShapes(
 						!sheet.cells.get('LockTextEdit')?.formula &&
 						number(sheet.cells, 'LockTextEdit', 0, note) === 0,
 					shape.masterText,
+					shape.ownFields,
 				),
 			});
 			let hasGeometry = false;

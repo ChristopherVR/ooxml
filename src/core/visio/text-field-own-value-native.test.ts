@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
+import { formatNumberPicture } from './formula-extra-functions';
 import { parseVsdx } from './parser';
 import { fixture, shape } from './test-fixtures';
 import { formatVisioValue } from './value-format';
@@ -143,5 +144,91 @@ describe('fields with a value of their own and the text of the master', () => {
 		expect(await text('1500 мм')).toBe('1500 мм');
 		// An edit changed the value: the text is out of date.
 		expect(await text('1200 мм')).toBe('1500 mm.');
+	});
+
+	/** One field per row: what the shape's rows and the master's say, and the text saved in the drawing. */
+	const field = (cells: string, picture: string, index = 0) =>
+		`<Row IX="${index}"><Cell N="Value" ${cells}/><Cell N="Format" V="${picture.replaceAll('<', '&lt;')}" U="STR"/></Row>`;
+	const fields = (...rows: string[]) => `<Section N="Field">${rows.join('')}</Section>`;
+	const shown = async (contents: string, master?: string, locale?: string) => {
+		const bytes = await fixture({
+			...(master ? { masters: [{ id: '2', shapes: shape('5', master) }] } : {}),
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', contents, master ? 'Master="2"' : '')}</Shapes>`,
+				},
+			],
+		});
+		const drawing = await parseVsdx(bytes, locale ? { locale } : {});
+		return drawing.pages[0]!.shapes[0]!.text.plainText;
+	};
+	it.each([
+		['another sign', 'V="-12.5"', '0.00', '12.50', '-12.50'],
+		['another place of the decimal point', 'V="12.3"', '0.0', '1.23', '12.3'],
+		['a unit that is no longer written', 'V="59.05511811023622" U="MM"', '0', '1500 мм', '1500'],
+		['another word', 'V="1" U="BOOL"', '@', 'FALSE', 'TRUE'],
+		['the same number in another language', 'V="-1234.5"', '#,##0.0', '-1.234,5', '-1.234,5'],
+	])('compares the saved text with the value: %s', async (_, cells, picture, saved, text) => {
+		const own = `${fields(field(cells, picture))}<Text><fld IX="0">${saved}</fld></Text>`;
+		expect(await shown(own)).toBe(text);
+	});
+	it.each([
+		['V="59.05511811023622" U="MM" F="1500 mm"', '0 u', '1500 mm.'],
+		['V="59.05511811023622" U="MM" F="1500 mm"', '0 U', '1500 mm.'],
+		['V="59.05511811023622" F="1500 mm"', '0 u', '59 in.'],
+		['V="1" F="20+3"', '0.0', '23.0'],
+		['V="1" U="MM" F="20+3"', '0 u', '23'],
+		['V="0.5" U="DA" F="45 deg"', '0 u', '45 deg.'],
+		['V="60" U="DL" F="60 in"', '0 u', '60 in.'],
+	])('writes the result of a formula in the unit of the cell: %s', async (cells, picture, text) => {
+		const master = `${fields(field('V="118.1102362204724" U="MM"', '0 u'))}<Text><fld IX="0">3000 mm</fld></Text>`;
+		expect(await shown(fields(field(cells, picture)), master)).toBe(text);
+	});
+	it('writes the result of a formula also with an unknown code', async () => {
+		const master = `${fields(field('V="118.1102362204724" U="MM"', '0 u'))}<Text><fld IX="0">3000 mm</fld></Text>`;
+		const row = `<Row IX="0"><Cell N="Value" V="1" F="20+3"/><Cell N="Format" V="esc(999)" U="STR" F="FIELDPICTURE(999)"/></Row>`;
+		expect(await shown(fields(row), master)).toBe('23');
+	});
+	it('opens a drawing whose picture has more decimals than a number can have', async () => {
+		const picture = `<,FEET/INCH>0.${'0'.repeat(101)} u`;
+		const row = field('V="36"', picture);
+		expect(await shown(`${fields(row)}<Text><fld IX="0">3 ft 0 in</fld></Text>`)).toBe('3 ft 0 in');
+		const master = `${fields(field('V="12"', '0'))}<Text><fld IX="0">12</fld></Text>`;
+		expect(await shown(fields(row), master)).toBe('36');
+	});
+	it("keeps the master's text for the fields that the shape has no value for", async () => {
+		const master = `${fields(field('V="20"', '0'), field('V="59.05511811023622" U="MM"', '0u', 1))}<Text><fld IX="0">20</fld> | <fld IX="1">1500мм</fld></Text>`;
+		expect(await shown(fields('<Row IX="0"><Cell N="Value" V="34"/></Row>'), master)).toBe(
+			'34 | 1500мм',
+		);
+	});
+	it('writes such a field again when its number is another one in the shape', async () => {
+		// The page of the master is in millimetres, the one of the shape in inches.
+		const code = '<Cell N="Format" V="esc(0)" U="STR" F="FIELDPICTURE(0)"/>';
+		const master = `${fields(field('V="20"', '0'), `<Row IX="1"><Cell N="Value" V="0.125" U="DL"/>${code}</Row>`)}<Text><fld IX="0">20</fld> | <fld IX="1">3,175</fld></Text>`;
+		expect(await shown(fields('<Row IX="0"><Cell N="Value" V="34"/></Row>'), master)).toBe(
+			'34 | 0.125',
+		);
+		// A row with only a picture of its own.
+		const length = `${fields(field('V="35.43307086614173" U="M"', '0u'))}<Text><fld IX="0">1m</fld></Text>`;
+		const picture = '<Row IX="0"><Cell N="Format" V="0.00" U="STR" F="Inh"/></Row>';
+		expect(await shown(fields(picture), length)).toBe('0.90');
+	});
+	it.each([
+		['V="40463.5"', undefined, '10/12/2010'],
+		['V="40463.5"', 'de-DE', '12.10.2010'],
+		['V="2010-10-12T12:00:00" U="DATE"', 'de-DE', '12.10.2010'],
+		['V="40463.999999"', 'de-DE', '13.10.2010'],
+	])('writes the short date of %s for %s', async (cells, locale, text) => {
+		const master = `${fields(field('V="40000"', 'ddddd'))}<Text><fld IX="0">7/6/2009</fld></Text>`;
+		expect(await shown(fields(field(cells, 'ddddd')), master, locale)).toBe(text);
+	});
+	it('writes FORMAT pictures as before', () => {
+		const number = (value: number) => ({ value, unit: 'scalar' as const });
+		expect(formatNumberPicture(number(1.25), '0.#0')).toBe('1.25');
+		expect(formatNumberPicture(number(1.5), '0.#0')).toBe('1.5');
+		expect(formatNumberPicture(number(1.5), '0.')).toBe('2');
+		expect(() => formatNumberPicture(number(Number.POSITIVE_INFINITY), '0')).toThrow(/FORMAT/);
 	});
 });

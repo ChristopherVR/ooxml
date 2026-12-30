@@ -78,7 +78,10 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 		/0#/.test(match[2] ?? '')
 	)
 		return formulaFailure('unsupported', `FORMAT picture "${picture}"`);
-	return writeVisioNumber(value.value, picture)!;
+	return (
+		writeVisioNumber(value.value, picture) ??
+		formulaFailure('unsupported', `FORMAT picture "${picture}" for this number`)
+	);
 }
 
 // These literal length-unit spellings were checked against FORMATEX in Visio 16.

@@ -343,6 +343,7 @@ export function shapeText(
 	consumeParagraph: () => void,
 	allowFieldEditing = false,
 	master?: Element,
+	ownFields?: ReadonlySet<string>,
 ): VisioText {
 	const editableFields = editableTextFieldIndices(node, allowFieldEditing);
 	const cells = sheet.cells;
@@ -408,6 +409,7 @@ export function shapeText(
 						resources.fieldContext,
 						currentCells.get('LangID')?.value,
 						!own,
+						!!ownFields?.has(element.getAttribute('IX') ?? '0'),
 					);
 					fields.push({
 						start: textOffset,

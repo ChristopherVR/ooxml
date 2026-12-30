@@ -73,6 +73,8 @@ export interface RawShape extends Sheet {
 	 * master. Then it is `text` as well.
 	 */
 	masterText?: Element;
+	/** The rows of `Field` that the shape has a value of its own for, when it has a `masterText`. */
+	ownFields?: ReadonlySet<string>;
 	/** The Data1, Data2 and Data3 texts by their number. */
 	data?: Readonly<Record<string, string>>;
 	children: RawShape[];
