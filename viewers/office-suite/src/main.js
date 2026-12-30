@@ -498,16 +498,9 @@ async function create(kind, templateId, starter, projectId) {
 	// Double activation of the same tile is one request until the file reaches the library.
 	const key = starter?.id ?? kind;
 	if (creating.has(key)) return;
-	creating.add(key);
-	try {
-		await createFile(kind, templateId, starter, projectId);
-	} finally {
-		creating.delete(key);
-	}
-}
-async function createFile(kind, templateId, starter, projectId) {
 	const base = starter?.title ?? blankNames[kind];
 	notify(`Creating ${base}…`);
+	creating.add(key);
 	let doc;
 	try {
 		const { blankDocument, preloadEditor } = await import('./editors.js');
@@ -519,6 +512,9 @@ async function createFile(kind, templateId, starter, projectId) {
 		notify('Ready');
 		reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
 		return;
+	} finally {
+		// The user can return to Home while an editor is still mounting.
+		creating.delete(key);
 	}
 	projects.add(projectId, doc.id);
 	try {
