@@ -106,10 +106,22 @@ test('comparison stops on cancellation or a stale read and rechecks before a bul
 	await assert.rejects(compare([file('Draft', 1)]));
 });
 
-test('comparison rejects oversized or missing saved files before reading any bytes', async () => {
-	const { project, reads, compare } = setup([{ ...file('Book', 1), size: 129 * 1024 * 1024 }]);
-	await assert.rejects(compare([file('Book', 1)]));
-	project.files = ['missing'];
+test('comparison rejects oversized saved files before reading any bytes', async () => {
+	const { reads, compare } = setup([{ ...file('Book', 1), size: 129 * 1024 * 1024 }]);
 	await assert.rejects(compare([file('Book', 1)]));
 	assert.deepEqual(reads, []);
+});
+
+test('a file removed from the workspace leaves the rest of its project comparable', async () => {
+	const docs = [file('Budget', 1), file('Agenda', 2)];
+	const { project, compare } = setup(docs);
+	project.files.push(...Array.from({ length: 100 }, (_, i) => 'removed-' + i));
+	const result = await compare([file('Budget', 3), file('Agenda', 2)]);
+	assert.deepEqual(
+		result.items.map((i) => i.state),
+		['different', 'same'],
+	);
+	assert.equal(await result.current(), true);
+	docs.pop();
+	assert.equal(await result.current(), false);
 });

@@ -4,9 +4,11 @@ const changed = () =>
 	new WorkspaceCopyError(
 		'A file changed while preparing the copy. Check your files and try again.',
 	);
-const conflict = () =>
+const conflict = (session) =>
 	new WorkspaceCopyError(
-		'This file changed in another window. Download any unsaved edits from the open tab, then reopen the file from Home.',
+		session
+			? 'This file changed in another window. Download any unsaved edits from the open tab, then reopen the file from Home.'
+			: 'This file changed since the list was shown. Try again.',
 	);
 const embeddedConflict = (cause) =>
 	new WorkspaceCopyError(
@@ -157,7 +159,7 @@ export async function exportSnapshot(workspace, id, entry, savedName) {
 					entry.revision !== source.revision ||
 					(edited && source.revision !== session.doc.revision))
 			)
-				throw conflict();
+				throw conflict(session);
 			member.original ??= source;
 			let output =
 				edited || (session && member === root && !library)

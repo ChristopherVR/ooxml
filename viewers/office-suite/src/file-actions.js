@@ -6,6 +6,7 @@ export function mountFileActions({
 	sessions,
 	nameFile,
 	listedFile,
+	fromList,
 	preview,
 	refresh,
 	closeTeams,
@@ -89,7 +90,7 @@ export function mountFileActions({
 					]
 				: []),
 			item('Download a copy', async () =>
-				download(await sessions.export(id, tab ? undefined : listedFile(id))),
+				download(await fromList(() => sessions.export(id, tab ? undefined : listedFile(id)))),
 			),
 			...(tab ? [] : [item('Preview saved file…', () => preview(id))]),
 			item('Make a copy…', () => nameFile(id, true, tab ? undefined : listedFile(id))),

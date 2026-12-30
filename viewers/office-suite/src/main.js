@@ -30,7 +30,12 @@ import { mountDocumentBar, showSaveState } from './document-bar.js';
 import { icon } from './icons.js';
 import { localAttachmentId, showAttachment } from './attachments.js';
 import { mountOneDrive } from './onedrive.js';
-import { previewRefusal, reportSuiteError, suiteErrorMessage } from './errors.js';
+import {
+	previewRefusal,
+	reportSuiteError,
+	suiteErrorMessage,
+	WorkspaceCopyError,
+} from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
 
 // Every write keeps the bytes it replaces as a version, unless the AI policy turns history off.
@@ -67,10 +72,13 @@ const projects = mountProjects({
 		if (current) {
 			libraryRead++;
 			files = current;
-		} else if (view !== 'home') refreshHome();
+		}
+		const isHome = view === 'home';
 		view = 'home';
 		$('search').value = '';
 		showProject(project);
+		// The dialog's list can be older than what another window saved while it was open.
+		if (current || !isHome) refreshHome();
 		$('home-title').focus();
 	},
 	sync: showProject,
@@ -227,11 +235,20 @@ function listedFile(id) {
 		throw new Error('This file is no longer in the library. Return to Home and try again.');
 	return file;
 }
+/** A copy refused because the list was out of date: read it again, so that a second try works. */
+async function fromList(work) {
+	try {
+		return await work();
+	} catch (error) {
+		if (error instanceof WorkspaceCopyError && view === 'home') refreshHome();
+		throw error;
+	}
+}
 async function archive(ids, progress) {
 	const name = currentProject()?.name;
 	const selected = new Map(ids.map((id) => [id, listedFile(id)]));
 	const { archiveFiles } = await import('./archive-files.js');
-	download(await archiveFiles(ids, sessions, name, progress, selected));
+	download(await fromList(() => archiveFiles(ids, sessions, name, progress, selected)));
 }
 function changeFavourites(ids, selected) {
 	try {
@@ -776,7 +793,9 @@ document.addEventListener('click', (event) => {
 	}
 	if (b.dataset.download)
 		task(async () =>
-			download(await sessions.export(b.dataset.download, listedFile(b.dataset.download))),
+			download(
+				await fromList(() => sessions.export(b.dataset.download, listedFile(b.dataset.download))),
+			),
 		);
 	if (b.dataset.close)
 		task(() =>
@@ -831,7 +850,9 @@ $('back-parent').onclick = () =>
 	});
 async function nameFile(id, copy = false, entry) {
 	const { nameFile: showNameDialog } = await import('./name-file.js');
-	await showNameDialog({ id, copy, entry, store, sessions, refresh, renderTabs, open });
+	await fromList(() =>
+		showNameDialog({ id, copy, entry, store, sessions, refresh, renderTabs, open }),
+	);
 }
 $('rename').onclick = () => task(() => nameFile(active));
 $('make-copy').onclick = () => task(() => nameFile(active, true));
@@ -1176,6 +1197,7 @@ disk = mountDiskSearch({ store, open, refresh });
 const fileActions = mountFileActions({
 	nameFile,
 	listedFile,
+	fromList,
 	preview: library.preview,
 	store,
 	sessions,

@@ -116,7 +116,8 @@ export async function nameFile({ id, copy, entry, store, sessions, refresh, rend
 				if (copy) next = await store.create(name, doc.bytes);
 				else {
 					const current = sessions.sessions.get(id);
-					const rename = () => renameSavedFile(doc, name, store, sessions);
+					// AutoSave can store a new revision while the dialog is open.
+					const rename = () => renameSavedFile(current?.doc ?? doc, name, store, sessions);
 					next = current ? await sessions.queue(current, rename) : await rename();
 				}
 			} catch {

@@ -24,11 +24,13 @@ function snapshot(project, entries, isEdited) {
 	const index = new Map(entries.map((file) => [file.id, file]));
 	const drafts = draftRoots(index, isEdited);
 	let remaining = maxArchiveBytes;
-	if (project.files.length > maxArchiveFiles)
+	// A project keeps the id of a file removed from the workspace, so that Undo can bring it back.
+	const members = project.files.filter((id) => index.has(id));
+	if (members.length > maxArchiveFiles)
 		throw new ComparisonError('Choose a project with up to 100 saved files for comparison.');
-	return project.files.map((id) => {
+	return members.map((id) => {
 		const file = index.get(id);
-		if (!file || file.parent || !Number.isSafeInteger(file.size) || file.size < 0)
+		if (file.parent || !Number.isSafeInteger(file.size) || file.size < 0)
 			throw new ComparisonError('A saved file is unavailable. Check the project and try again.');
 		remaining -= file.size;
 		if (remaining < 0)

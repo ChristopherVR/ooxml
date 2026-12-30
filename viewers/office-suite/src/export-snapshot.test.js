@@ -58,6 +58,12 @@ test('Home preserves the stored bytes even if the open tab shows an earlier clea
 	assert.equal(ws.locks.size, 0);
 });
 
+test('a list from before a save elsewhere asks for another try, without naming a tab', async () => {
+	const ws = workspace(file);
+	await assert.rejects(ws.copy(file.id, { ...file, revision: 1 }), /since the list was shown/);
+	assert.equal(ws.locks.size, 0);
+});
+
 test('a stale draft can be rescued from the editor without replacing the newer library file', async () => {
 	const ws = workspace(file);
 	const old = { ...file, revision: 1 };
