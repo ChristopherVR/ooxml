@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDENTITY_AFFINE } from '../../geometry/affine';
+import { openPdf } from '../../pdf';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
 import { exportPptxPdf } from '../pdf-export';
 import { exportDeckSvg } from './deck-svg';
@@ -190,20 +191,44 @@ describe('effects of whole objects', () => {
 		expect(count((await draw([group(SHADOW, [chart])])).svg, '<filter')).toBe(0);
 	});
 
-	it('reads the text and the links of a mirrored shape once in a PDF', async () => {
-		const style = { fontSize: 20, hyperlink: 'https://pptx.test/' };
-		const { bytes } = await exportPptxPdf(
-			deck([
-				rect({
-					text: 'Once',
-					textSegments: [{ text: 'Once', style }],
-					shapeStyle: { fillMode: 'solid', fillColor: '#336699', ...REFLECTION },
-				}),
-			]),
-		);
-		const pdf = new TextDecoder('latin1').decode(bytes);
-		expect(count(pdf, '/Subtype /Link')).toBe(1);
-	});
+	// PowerPoint 16.0 build 20625 writes one annotation per line of the original,
+	// including both lines of the narrow label, and none on the reflection.
+	it.each([
+		{ width: 40, lines: ['On', 'ce'] },
+		{ width: 80, lines: ['Once'] },
+	])(
+		'links only the original lines of a reflected $width px shape in PDF',
+		async ({ width, lines }) => {
+			const style = { fontSize: 20, hyperlink: 'https://pptx.test/' };
+			const render = async (reflected: boolean) => {
+				const { bytes } = await exportPptxPdf(
+					deck([
+						rect({
+							width,
+							text: 'Once',
+							textSegments: [{ text: 'Once', style }],
+							shapeStyle: { fillMode: 'solid', fillColor: '#336699', ...(reflected && REFLECTION) },
+						}),
+					]),
+				);
+				const pdf = new TextDecoder('latin1').decode(bytes);
+				expect(count(pdf, '/Subtype /Link')).toBe(lines.length);
+				return (await openPdf(bytes)).page(0);
+			};
+			const plain = await render(false);
+			const mirrored = await render(true);
+			expect(plain.spans.map((span) => span.text)).toEqual(lines);
+			expect(mirrored.links).toEqual(plain.links);
+			expect(mirrored.links.map((link) => link.uri)).toEqual(lines.map(() => style.hyperlink));
+			for (const [i, span] of plain.spans.entries()) {
+				const link = mirrored.links[i]!;
+				expect(link.x).toBeCloseTo(span.x, 2);
+				expect(link.width).toBeCloseTo(span.width, 2);
+				expect(link.y).toBeLessThan(span.y);
+				expect(link.y + link.height).toBeGreaterThan(span.y);
+			}
+		},
+	);
 
 	it('hides every copy from screen readers', async () => {
 		const { svg } = await draw([group({ ...SHADOW, shadowScaleY: 50_000, ...REFLECTION }, pair)]);

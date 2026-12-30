@@ -161,6 +161,7 @@ describe('WordArt in headless SVG', () => {
 				textPaths: false,
 			}),
 			SvgExporter.exportSlide(slide({ ...el, width: 0 }), 640, 480),
+			SvgExporter.exportSlide(slide({ ...el, width: 0 }), 640, 480, { physicalTextSize: true }),
 		]) {
 			expect(svg).not.toContain('<textPath');
 			expect(svg).not.toContain('warp_');

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { descendantElements, parseSvgMarkup, parseTransform } from '../../pdf/write';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxData, PptxSlide } from '../core/types/presentation';
 import { exportDeckSvg, type DeckSvgOptions } from './deck-svg';
@@ -234,10 +235,18 @@ it('does not take the widths of italic text as known', async () => {
 				},
 			},
 		]);
-		return Number(/translate\(0 ([\d.]+)\)"><text[^>]*>(?:<tspan[^>]*>)?Below/u.exec(svg)?.[1]);
+		// PowerPoint 16.0 build 20625 wraps the second label too. Measure its row
+		// independently of whether its words fit in one SVG text element.
+		const root = await parseSvgMarkup(svg);
+		if (!root) throw new Error('Expected a slide SVG');
+		const lines = descendantElements(root).filter((node) => node.localName === 'text');
+		expect(lines.map((line) => line.textContent)).toEqual(['mmm', 'mmm', 'Belo', 'w']);
+		const row = lines[2]?.parentElement;
+		expect(lines[3]?.parentElement).toBe(row);
+		return parseTransform(row?.getAttribute('transform') ?? null)[0]?.[5];
 	};
 	expect(await below(true)).toBe(40);
-	expect(await below(false)).toBeGreaterThan(60);
+	expect(await below(false)).toBeCloseTo(67.2);
 });
 
 it('writes the stand-in text of an equation when the host cannot place its drawing', () => {

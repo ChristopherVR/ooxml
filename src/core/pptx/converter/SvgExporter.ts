@@ -795,6 +795,9 @@ function renderText(
 	const align = style?.align ?? 'left';
 	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
 	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
+	// A degenerate shape (including a WordArt fallback) has no line to fit.
+	// The 1 px layout minimum must not turn a word into a column of letters.
+	const breakWords = width > 0;
 	const lineSpacingReduction = fitted ? style?.autoFitLineSpacingReduction : undefined;
 	const savedNormalFit = xmlHasChild(xmlPath(el.rawXml, 'p:txBody', 'a:bodyPr'), 'a:normAutofit');
 	const renderedSegments: TextSegment[] = el.textSegments?.length
@@ -870,7 +873,7 @@ function renderText(
 			fontSize: baseFontSize * fontScale,
 			fontScale,
 			measure,
-			breakWords: true,
+			breakWords,
 			stacked: vertical?.stacked,
 			markDirections: vertical ? undefined : defaults.markDirections,
 		});
@@ -1160,7 +1163,7 @@ function renderText(
 		fontSize,
 		fontFamily,
 		defaults.measureText,
-		{ breakWords: true },
+		{ breakWords },
 	);
 	if (lines.every((line) => !line.length)) return '';
 	return orient(
