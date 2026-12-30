@@ -60,20 +60,20 @@ The largest reduction is at the start screen. It now loads the workspace styles 
 | First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
 | ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
 | Start        |        34,781 |        28,478 |     18.1% |                10 |                 8 |
-| Home         |       100,492 |        97,403 |      3.1% |                24 |                23 |
-| Chat         |       130,747 |       128,659 |      1.6% |                31 |                30 |
+| Home         |       100,492 |        97,400 |      3.1% |                24 |                23 |
+| Chat         |       130,747 |       128,656 |      1.6% |                31 |                30 |
 
-The comparison uses production builds of `40f099a5f3` and `75a4f9fd97` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+The comparison uses production builds of `40f099a5f3` and `b83ff6acc3` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
 
-The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,141 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,958 bytes, or 0.47%. Creating a blank file loads slightly more code in each editor.
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,137 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,966 bytes, or 0.47%. Creating a blank file loads slightly more code in each editor.
 
 | JavaScript by destination   | Earlier bytes | Current bytes | Difference |
 | --------------------------- | ------------: | ------------: | ---------: |
-| New Word document           |     1,464,650 |     1,467,477 |     +2,827 |
-| New Excel workbook          |     1,197,662 |     1,206,906 |     +9,244 |
-| New PowerPoint presentation |     2,565,800 |     2,574,933 |     +9,133 |
-| New Visio drawing           |     1,067,804 |     1,069,033 |     +1,229 |
-| Teams                       |       324,166 |       316,125 |     −8,041 |
+| New Word document           |     1,464,650 |     1,467,473 |     +2,823 |
+| New Excel workbook          |     1,197,662 |     1,206,902 |     +9,240 |
+| New PowerPoint presentation |     2,565,800 |     2,574,929 |     +9,129 |
+| New Visio drawing           |     1,067,804 |     1,069,029 |     +1,225 |
+| Teams                       |       324,166 |       316,121 |     −8,045 |
 
 A separate check exported the sample project, imported it into a fresh workspace, reloaded its bookmark, searched all five saved files, opened each one and exported the project again. Each document matched its input byte for byte. This checks the unedited transfer path.
 
