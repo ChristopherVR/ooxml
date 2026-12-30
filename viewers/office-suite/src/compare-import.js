@@ -1,4 +1,4 @@
-import { wordDiff } from './ai/diff.js';
+import { wordDiff } from './ai/text-diff.js';
 import { compareProject, ComparisonError } from './project-compare.js';
 import { previewReader } from './saved-preview.js';
 import { escape } from './ui.js';

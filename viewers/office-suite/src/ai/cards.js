@@ -7,7 +7,7 @@
 import { badge, escape, task } from '../ui.js';
 import { buildFile, prepareChanges, reviewSpreadsheet, validateChanges } from '../ai-operations.js';
 import { fileName, outline, summarize, validateCreate } from './protocol.js';
-import { effectsView } from './diff.js';
+import { effectsView } from './text-diff.js';
 import { changeBody, changePlace } from './change-view.js';
 import { choiceNote, choose, ORDER_NOTE, orderMatters, prerequisites } from './edit-order.js';
 

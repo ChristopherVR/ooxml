@@ -27,7 +27,7 @@ const editHelp = `"changes" edit attached files. Each has documentId and one of:
 - setName (defined name, no sheetIndex): name, formula
 {"type":"slide_run","slideIndex":0,"elementId":"id","runIndex":0,"text":"replacement"}
 {"type":"shape_text","pageId":"id","shapeId":"id","text":"replacement"}
-Use only ids and indexes present in the supplied source data, and restructure only as asked. Word ids and run indexes always refer to the document as supplied, whatever else you change. Workbook edits run in order: each one's rows, columns, addresses and sheets are those the earlier edits leave, so after inserting a row above row 3 the old row 3 is row 4. Formulas and references follow such moves by themselves. The first added sheet gets sheetIndex = sheetCount, the next one more. You cannot delete sheets. ${FORMULA_RULE}`;
+Use only ids and indexes present in the supplied source data, and restructure only as asked. A Word run with \`holds\` is not only text: do not put text in its place. Word ids and run indexes always refer to the document as supplied, whatever else you change. Workbook edits run in order: each one's rows, columns, addresses and sheets are those the earlier edits leave, so after inserting a row above row 3 the old row 3 is row 4. Formulas and references follow such moves by themselves. The first added sheet gets sheetIndex = sheetCount, the next one more. You cannot delete sheets. ${FORMULA_RULE}`;
 
 const createHelp = `"create" makes new files (at most 5):
 {"type":"docx","name":"Brief.docx","blocks":[{"type":"title","text":""},{"type":"heading","level":1,"text":""},{"type":"paragraph","text":""},{"type":"bullets","items":[""]},{"type":"numbered","items":[""]}]}

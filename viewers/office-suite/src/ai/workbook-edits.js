@@ -9,8 +9,7 @@ const MAX_COLUMNS = 100;
 /** Cells one edit may format, merge or clear, so a card never stands for a whole sheet. */
 export const MAX_RANGE_CELLS = 10_000;
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const clip = (text) => (text.length > 40 ? `${text.slice(0, 40).trimEnd()}...` : text);
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const isIndex = (value) => Number.isSafeInteger(value) && value >= 0;
 const isCount = (value, max) => Number.isSafeInteger(value) && value >= 1 && value <= max;
 const isColour = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value);
@@ -202,7 +201,9 @@ const OPS = {
 		check: (c) =>
 			!isText(c.name, 255)
 				? 'its name is not valid'
-				: !isText(c.formula, 8192) && 'its formula is not valid',
+				: /^_xlnm\./iu.test(c.name)
+					? 'its name is one Excel keeps for itself'
+					: !isText(c.formula, 8192) && 'its formula is not valid',
 		title: (c) => `Define the name ${c.name} as ${formulaText(c.formula)}`,
 		edit: (c) => ({ name: c.name, formula: c.formula }),
 	},
@@ -243,36 +244,4 @@ export function formulasOf(change) {
 	return change.type === 'workbook' && change.op === 'setName'
 		? [{ where: `the name ${change.name}`, input: change.formula, named: true }]
 		: [];
-}
-
-const heldText = ({ formula, text, value }) =>
-	formula === undefined ? text || String(value ?? '') : `=${formula}`;
-/** What the cells a `cells` change types into held, in order, from the core's review of it. */
-export const cellsBefore = (step) => (step.cells ?? []).map(heldText);
-
-const list = (names) => names.join(', ');
-/** What else a person should know before approving a `workbook` change: above all, what is lost. */
-export function stepNotes(change, step) {
-	const notes = [];
-	if (step.lostCount) {
-		const named = step.lost.slice(0, 8).map((cell) => `${cell.address} "${clip(heldText(cell))}"`);
-		const rest = step.lostCount - named.length;
-		notes.push(
-			`Removes ${plural(step.lostCount, 'filled cell')}: ${list(named)}${rest > 0 ? ` and ${rest} more` : ''}.`,
-		);
-	}
-	if (step.lostComments) notes.push(`Removes ${plural(step.lostComments, 'comment')}.`);
-	if (step.lostDrawings)
-		notes.push(`Removes ${plural(step.lostDrawings, 'picture or chart', 'pictures or charts')}.`);
-	if (step.lostTables.length)
-		notes.push(
-			`Removes the table${step.lostTables.length === 1 ? '' : 's'} ${list(step.lostTables)}.`,
-		);
-	if (step.brokenNames.length)
-		notes.push(
-			`Breaks ${plural(step.brokenNames.length, 'defined name')}: ${list(step.brokenNames)}.`,
-		);
-	if (change.op === 'setName' && step.previousFormula !== undefined)
-		notes.push(`It is ${formulaText(step.previousFormula)} now.`);
-	return notes;
 }

@@ -120,10 +120,29 @@ const kindOf = ({ heading, list }) =>
 				? 'Numbered item'
 				: 'Paragraph';
 
+/**
+ * What a run holds besides text a person reads, from the core's model of it: a page break or a
+ * field leaves no text behind, so the card and the model are told of it.
+ */
+export function runHolds(run) {
+	if (run.break) return `a ${run.break} break`;
+	if (run.noteReference) return run.noteReference.kind === 'endnote' ? 'an endnote' : 'a footnote';
+	if (run.image) return 'a picture or shape';
+	if (run.equation) return 'an equation';
+	if (run.field || run.fieldChar || run.formField || run.fieldCode !== undefined) return 'a field';
+	return run.symbol || run.symbols ? 'a symbol' : undefined;
+}
+
 /** What a card shows for a Word change to `paragraph`, as the request read it. */
 export function describeWordEdit(change, paragraph) {
 	const runs = paragraph.runs.map((run) => run.text);
 	const text = runs.join('');
+	// A symbol's own character says nothing outside its font.
+	const isEmpty = !text.replace(/[\uE000-\uF8FF]/gu, '').trim();
+	const holds = [...new Set(paragraph.runs.flatMap((run) => run.holds ?? []))].join(' and ');
+	const target = paragraph.runs[change.runIndex]?.holds;
+	if (change.type === 'word_run' && target && target !== 'a symbol')
+		throw new Error(`The reply puts text in place of ${target}, which is not possible. Ask again.`);
 	if (change.type === 'word_run')
 		return {
 			where: 'Paragraph',
@@ -133,14 +152,21 @@ export function describeWordEdit(change, paragraph) {
 	if (change.type === 'word_delete')
 		return {
 			where: 'Paragraph',
-			title: text.trim() ? 'Delete this paragraph' : 'Delete an empty paragraph',
+			title: !isEmpty
+				? 'Delete this paragraph'
+				: holds
+					? `Delete a paragraph that holds only ${holds}`
+					: 'Delete an empty paragraph',
+			...(!isEmpty && holds && { note: `It also holds ${holds}.` }),
 			before: text,
 			after: '',
 		};
 	if (change.type === 'word_insert') {
 		const side = change.position === 'before' ? 'Before' : 'After';
 		return {
-			where: text.trim() ? `${side} "${excerpt(text)}"` : `${side} an empty paragraph`,
+			where: isEmpty
+				? `${side} ${holds ? `a paragraph with ${holds}` : 'an empty paragraph'}`
+				: `${side} "${excerpt(text)}"`,
 			title: `Insert ${change.paragraphs.length} paragraph${change.paragraphs.length === 1 ? '' : 's'}`,
 			lines: change.paragraphs.map((item) => ({ kind: kindOf(item), text: item.text })),
 		};

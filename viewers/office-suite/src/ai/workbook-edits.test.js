@@ -11,7 +11,8 @@ import {
 } from '../ai-operations.js';
 import { choiceNote, choose, orderMatters, prerequisites } from './edit-order.js';
 import { describeChanges } from './diff.js';
-import { cellsBefore, stepNotes, workbookTitle } from './workbook-edits.js';
+import { cellsBefore, stepNotes } from './step-notes.js';
+import { workbookTitle } from './workbook-edits.js';
 
 const ref = { id: 'd1', kind: 'xlsx', name: 'budget.xlsx', revision: 1 };
 const op = (name, rest) => ({

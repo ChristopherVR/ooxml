@@ -5,7 +5,12 @@ import {
 	validateWorkbookEdit,
 	workbookTitle,
 } from './ai/workbook-edits.js';
-import { toWordEdit, validateWordEdit, validateWordEditsTogether } from './ai/word-edits.js';
+import {
+	runHolds,
+	toWordEdit,
+	validateWordEdit,
+	validateWordEditsTogether,
+} from './ai/word-edits.js';
 
 /** The engine loads on first use, so the chat can paint before any Office code arrives. */
 const automation = () => import('ooxml-core/automation');
@@ -42,7 +47,10 @@ export async function inspect(doc, budget = 150000, { includeHidden = false } = 
 			)
 			.map((p) => ({
 				id: p.id,
-				runs: p.runs.map((r, runIndex) => ({ runIndex, text: r.text })),
+				runs: p.runs.map((r, runIndex) => {
+					const holds = runHolds(r);
+					return { runIndex, text: r.text, ...(holds && { holds }) };
+				}),
 			}));
 		const kept = fit(paragraphs, budget);
 		return {

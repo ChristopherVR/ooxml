@@ -8,7 +8,7 @@
 import { badge, task } from '../ui.js';
 import { editWord, prepareChanges, reviewSpreadsheet } from '../ai-operations.js';
 import { changeBody, changePlace } from './change-view.js';
-import { effectsView } from './diff.js';
+import { effectsView } from './text-diff.js';
 import { choiceNote, choose, ORDER_NOTE, orderMatters, prerequisites } from './edit-order.js';
 
 const el = (tag, className, text) =>

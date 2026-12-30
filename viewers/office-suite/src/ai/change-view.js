@@ -4,8 +4,9 @@
  * spreadsheet, from the core's review (`XlsxEditStep` in ooxml-core/automation), which knows what
  * the cells hold at that point and what goes with the edit.
  */
-import { wordDiff } from './diff.js';
-import { cellsBefore, stepNotes, workbookTitle } from './workbook-edits.js';
+import { cellsBefore, stepNotes } from './step-notes.js';
+import { wordDiff } from './text-diff.js';
+import { workbookTitle } from './workbook-edits.js';
 
 const el = (tag, className, text) => {
 	const node = document.createElement(tag);
@@ -46,6 +47,8 @@ function cellLines(rows) {
 	return diff;
 }
 
+const note = (text) => el('p', 'ai-change-note', text);
+
 /** Where an edit applies, for its label. */
 export const changePlace = (detail, step, index) =>
 	(detail?.fixed ? undefined : step?.sheet) ?? detail?.where ?? `Edit ${index + 1}`;
@@ -54,7 +57,10 @@ export const changePlace = (detail, step, index) =>
 export function changeBody(change, detail, step, { compact = false } = {}) {
 	if (change.type === 'cells') {
 		const rows = cellRows(change, detail, step);
-		return compact ? cellLines(rows) : cellTable(rows);
+		const box = el('div');
+		box.append(compact ? cellLines(rows) : cellTable(rows));
+		if (step) box.append(...stepNotes(change, step).map(note));
+		return box;
 	}
 	const box = el('div', 'ai-diff');
 	const title = change.type === 'workbook' ? workbookTitle(change) : detail?.title;
@@ -62,8 +68,7 @@ export function changeBody(change, detail, step, { compact = false } = {}) {
 	if (change.type === 'workbook') {
 		if (change.op === 'renameSheet' && (step?.sheet ?? detail?.before))
 			box.append(wordDiff(step?.sheet ?? detail.before, change.name));
-		if (step)
-			for (const note of stepNotes(change, step)) box.append(el('p', 'ai-change-note', note));
+		if (step) box.append(...stepNotes(change, step).map(note));
 		return box;
 	}
 	if (detail?.lines)
@@ -75,5 +80,6 @@ export function changeBody(change, detail, step, { compact = false } = {}) {
 	else if (detail) box.append(wordDiff(detail.before, detail.after));
 	else if (change.text !== undefined) box.append(el('ins', '', change.text));
 	else for (const { text } of change.paragraphs ?? []) box.append(el('p', '', text));
+	if (detail?.note) box.append(note(detail.note));
 	return box;
 }
