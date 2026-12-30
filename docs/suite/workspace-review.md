@@ -6,6 +6,8 @@
 
 The biggest gap was between the editors. The previous Home offered a table sorted by modification date, a file name filter, stars and a choice of apps. It gave a new visitor little evidence of what they could make. A returning user who remembered a phrase but had forgotten the file name had to open likely documents one by one. Someone preparing a handoff had to rebuild the same group in each tool.
 
+The strongest part of the suite is the work it can carry through an edit. A budget has formulas, a slide chart has an embedded workbook, and a process diagram has attached connectors. A screenshot can demonstrate appearance. Changing a value, reopening the file in a second context and inspecting the package demonstrates what a recipient can use. Make this the standard for each new workflow.
+
 This review draws on inspecting the application, building the suite and exercising the workflows below. The priorities reflect product judgment. Usability studies and adoption data would help test them.
 
 ## What changed
@@ -17,7 +19,7 @@ This review draws on inspecting the application, building the suite and exercisi
 | Find a detail                    | The library matched file names.                                                                                      | Search within the current collection. Compare highlighted passages from saved files, then open a specific paragraph, cell, slide or shape.                                        | Search for `workshop` in Project update. Choose slide 3 without visiting slide 1 first.                                                                                          |
 | Switch tasks                     | On a phone a long row of tabs could leave a file out of sight. Returning to the library reset the view after reload. | When tabs overflow, **Switch tabs** finds an open file by name and identifies unsaved changes. Each local profile remembers the file layout and sort order.                       | Type a partial name, open a tab with Enter and return to the original draft. Switch profiles and check that search terms have cleared.                                           |
 | Edit quickly                     | Simple view exposed emphasis. Changing font and alignment meant opening more controls.                               | Find available file actions with **Alt+Q**. Word and Excel expose the active font, size, emphasis and alignment in Simple view. Narrow screens put the tools under **Aa**.        | Change part of a document, undo, and switch to the full ribbon without losing the selection.                                                                                     |
-| Use a file in a different format | Several readers were available only through individual products or package APIs.                                     | The picker reads 13 more extensions. Review the name, warnings and a text excerpt of the proposed Office file before saving it.                                                   | Cancel one file in a batch. The next should still be offered and the source files should stay intact.                                                                            |
+| Use a file in a different format | Several readers were available only through individual products or package APIs.                                     | The picker reads 13 more extensions. Review the name, warnings and converted text before saving. PDF page ranges have their own preview and conversion notes.                     | Cancel one file in a batch. The next should still be offered and the source files should stay intact.                                                                            |
 | Ask about a set                  | Choosing files started in the assistant. Checking a phrase required finding each source again.                       | Select files on Home, check the attachments in a private draft and send deliberately. **Find in attachments** checks literal text against the same saved versions on this device. | Include one of two files with the same phrase. The other must stay out. A changed revision must be labelled and skipped.                                                         |
 | Hand off the work                | Downloads were individual. Renaming a file could save outstanding edits.                                             | Make an independent local copy, rename without saving the draft, or export a selection as a ZIP. Review the ZIP on another device and create a project with independent copies.   | Change a workbook inside a presentation, rename the presentation and inspect the ZIP before saving. The download should contain the edit and the original should stay unchanged. |
 
@@ -33,7 +35,11 @@ The new Home keeps the blank file actions visible. It uses the empty library to 
 
 ### A project in use
 
-Use the [repair workshop walkthrough](workspace.md#plan-a-repair-workshop) as the first product demo. It connects an owner and date in the project brief to decisions in the meeting notes and costs in the presentation. Make the change in the file a teammate will actually receive.
+Choose **Templates > Try a sample project** for the [repair workshop walkthrough](workspace.md#plan-a-repair-workshop). The five files connect an owner and date in the brief to decisions in the meeting notes, a budget, a presentation and a diagram. The project has a £350 budget, with £270 committed. Ask someone to find the source of that figure and revise it.
+
+The [project test](../../viewers/office-suite/src/workshop-project.test.js) checks that the three committed costs match the chart values, changing one spreadsheet input updates the balance and the diagram keeps all six connector ends. Those are independent documents after creation. Publishing a changed figure still takes an edit to the presentation.
+
+![The example project with four file types and a choice of which files to create](../releases/latest/assets/office-sample-project.webp)
 
 ![Project results with highlighted passages and controls for choosing another match](../releases/latest/assets/office-search.webp)
 
@@ -47,11 +53,35 @@ The [browser test for this handoff](../../e2e/a11y/office-workspace-integrity.sp
 - **Make the storage model visible.** A local profile organises data on this device. A bookmark contains an ID and grants no access. A ZIP contains file copies. A connected file keeps its own identity, permissions and conflict handling. Explain which copy an operation changes before it runs.
 - **Keep the application and developer tools aligned.** Use the same public file readers and editing commands in Office, host integrations and [automation](../shared/mcp.md). Put a reproducible example next to each workflow so a developer can automate what a user can already verify by hand.
 
+## Measured changes
+
+The largest reduction is at the start screen. It now loads the workspace styles when someone chooses a destination. Home and Chat also load less JavaScript, even after adding project navigation, search and the gallery.
+
+| First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
+| ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
+| Start        |        34,781 |        28,476 |     18.1% |                10 |                 8 |
+| Home         |       100,492 |        97,409 |      3.1% |                24 |                23 |
+| Chat         |       130,747 |       128,599 |      1.6% |                31 |                30 |
+
+The comparison uses production builds of `40f099a5f3` and `443b22a5b8` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,146 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,904 bytes, or 0.46%. Creating a blank file loads slightly more code in each editor.
+
+| JavaScript by destination   | Earlier bytes | Current bytes | Difference |
+| --------------------------- | ------------: | ------------: | ---------: |
+| New Word document           |     1,464,650 |     1,467,479 |     +2,829 |
+| New Excel workbook          |     1,197,662 |     1,206,908 |     +9,246 |
+| New PowerPoint presentation |     2,565,800 |     2,574,938 |     +9,138 |
+| New Visio drawing           |     1,067,804 |     1,069,037 |     +1,233 |
+| Teams                       |       324,166 |       316,131 |     −8,035 |
+
+A separate check exported the sample project, imported it into a fresh workspace, reloaded its bookmark, searched all five saved files, opened each one and exported the project again. Each document matched its input byte for byte. This checks the unedited transfer path. The edited-file checks above inspect the specific content that changed.
+
 ## Next decisions, in order
 
 | Priority                                  | Problem and proposed change                                                                                                                                                                                                                                     | Acceptance test for the next release                                                                                                                                                                                                                                                                     |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Make conversion losses inspectable     | A text preview and PDF page notices help spot problems. People still need to know which objects lost formatting or behaviour. Extend the review with locations and the affected shapes, formulas and pictures, starting with OpenDocument and PDF.              | A scanned PDF, a mixed text and image deck and a workbook with unsupported formulas each identify what survived, what changed and where to check it. Cancelling leaves no derivative in the library. Reopening an accepted copy reproduces the reported result.                                          |
+| 1. Make conversion losses inspectable     | PDF notes now group affected pages and a smaller range can be checked before saving. Extend this to individual shapes, formulas and pictures in OpenDocument files, with locations and a way to inspect the affected content.                                   | A scanned PDF, a mixed text and image deck and a workbook with unsupported formulas each identify what survived, what changed and where to check it. Cancelling leaves no derivative in the library. Reopening an accepted copy reproduces the reported result.                                          |
 | 2. Scale search without weakening privacy | A search checks at most 100 eligible files and 128 MiB. Repeated scans are expensive in large libraries. Offer an optional, profile-specific local index, keyed by document revision, with a size estimate, clear control and a foreground fallback.            | Use a mixed library of 1,000 files. Compare results with a complete reference scan, including accented names, CJK text and hidden spreadsheet data. Modify, remove and restore files in another tab. Measure cold and warm response times and storage. With indexing off, keep no persistent text index. |
 | 3. Make answers easier to verify          | Phrase lookup cannot establish that a paraphrase or calculation is right. Give a provider opaque references to allowed passages. Resolve them locally against the approved revisions, label unsupported claims and preserve the existing apply or discard step. | Try fabricated references, a changed file and a result built from two workbooks. Valid links reveal the contributing cells. Invalid references cannot open another file or reveal excluded content.                                                                                                      |
 | 4. Reconcile changes to a shared set      | Importing a project ZIP creates new files. Someone who receives a revised set needs to see what changed since the last delivery. Offer a local comparison with a chosen project before another import.                                                          | Compare two deliveries with renamed, changed and identical documents, plus a file edited locally. Show ambiguous matches separately, let the recipient select the copies to keep and leave all local edits and cloud connections intact.                                                                 |
