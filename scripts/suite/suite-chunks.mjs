@@ -19,13 +19,16 @@
 const NAMED = new Set(['opc', 'jszip', 'yjs', 'xpath', 'teams', 'automation', 'builtin']);
 const LOCALE = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](fr|de|es|zh-CN|ja|ko)[\\/]index\.ts$/;
 
+/** Keep the names used by the service worker and the request checks. */
+export function hasChunkName(chunk) {
+	return Boolean(chunk.facadeModuleId || NAMED.has(chunk.name));
+}
+
 /** `output.chunkFileNames` of the suite build. */
 export function chunkFileNames(chunk) {
 	const locale = LOCALE.exec(chunk.facadeModuleId ?? '')?.[1];
 	if (locale) return `suite-assets/xlsx-locale-${locale}-[hash].js`;
-	return chunk.facadeModuleId || NAMED.has(chunk.name)
-		? 'suite-assets/[name]-[hash].js'
-		: 'suite-assets/[hash:7].js';
+	return hasChunkName(chunk) ? 'suite-assets/[name]-[hash].js' : 'suite-assets/[hash:7].js';
 }
 
 /** Specifiers whose dynamic imports go through a chunk that only imports them. */

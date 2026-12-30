@@ -7,6 +7,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageSources } from './suite-source.mjs';
+import { sharedChunkGroups } from './suite-shared-chunks.mjs';
 import { suiteWorkers } from './suite-workers.mjs';
 import {
 	chunkFileNames,
@@ -28,9 +29,28 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 	const output = resolve(dirname(outfile));
 	const chunks = resolve(output, 'suite-assets');
 	if (dirname(chunks) !== output) throw new Error('Invalid generated asset directory');
+	// The first build plans the groups in memory. Use a fresh build for the final
+	// files so the rendered module sizes reported to onChunk refer to those files.
+	const groups = sharedChunkGroups((await render(outfile, 'error')).outputs);
 	await rm(chunks, { recursive: true, force: true });
+	const { outputs, workers } = await render(outfile, logLevel, groups);
+	if (onChunk) for (const chunk of outputs) if (chunk.type === 'chunk') onChunk(chunk);
+	const entry = outputs.find(
+		(chunk) =>
+			chunk.type === 'chunk' && chunk.isEntry && !workers.isWorkerEntry(chunk.facadeModuleId ?? ''),
+	);
+	if (!entry) throw new Error('The suite build produced no entry chunk');
+	await writeFile(outfile, `import './${entry.fileName}';\n`);
+}
+
+async function render(outfile, logLevel, groups) {
 	const workers = suiteWorkers();
 	const loaded = withoutLoadedChunks();
+	const shared = {
+		debugName: 'shared',
+		name: (id) => groups.get(id),
+		includeDependenciesRecursively: false,
+	};
 	const boot = join(ROOT, 'viewers/office-suite/src/boot.js');
 	const application = createRequire(join(ROOT, 'viewers/office-suite/package.json'));
 	const core = createRequire(join(ROOT, 'src/core/package.json'));
@@ -68,6 +88,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 			],
 		},
 		build: {
+			...(!groups && { write: false, minify: false, reportCompressedSize: false }),
 			outDir: dirname(outfile),
 			emptyOutDir: false,
 			target: 'es2022',
@@ -86,6 +107,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 					// workspace, so keep the controls and their dependencies out of that first load.
 					codeSplitting: {
 						groups: [
+							...(groups ? [shared] : []),
 							{
 								name: 'start-shared',
 								includeDependenciesRecursively: false,
@@ -112,12 +134,5 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 			},
 		},
 	});
-	const outputs = [result].flat().flatMap((r) => r.output);
-	if (onChunk) for (const chunk of outputs) if (chunk.type === 'chunk') onChunk(chunk);
-	const entry = outputs.find(
-		(chunk) =>
-			chunk.type === 'chunk' && chunk.isEntry && !workers.isWorkerEntry(chunk.facadeModuleId ?? ''),
-	);
-	if (!entry) throw new Error('The suite build produced no entry chunk');
-	await writeFile(outfile, `import './${entry.fileName}';\n`);
+	return { outputs: [result].flat().flatMap((r) => r.output), workers };
 }

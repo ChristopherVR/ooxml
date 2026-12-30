@@ -100,6 +100,17 @@ The module workers (`new Worker(new URL('./x.js', import.meta.url))`) are entrie
 a private copy of the workbook model, the Visio parser or the image decoders. Chunks a worker loads
 preload nothing for their dynamic imports, since the preload helper needs a document.
 
+The suite first builds in memory without minifying or writing files. The resulting import
+graph shows which helpers each page, editor or worker actually loads. For each helper,
+`scripts/suite/suite-shared-chunks.mjs` follows every path from an entry up to the first
+request for that helper. Two helpers can share a file when those first requests always
+coincide. For instance, a dialog can use a helper already loaded by its editor. Opening that
+dialog directly from Home would give it another way to load the helper and may split the group.
+The planner leaves named entries, import targets, virtual modules and groups that would
+introduce an import cycle alone. A fresh production build applies the groups and reports
+module sizes from the files it emits. This costs a second build pass. Check editor requests
+with `scripts/suite/suite-requests-check.mjs` and measure bytes with the budget commands above.
+
 Shared chunks are named by their hash, which keeps the lists of files a dynamic import preloads
 short, and the assistant's automation bundle is imported through a chunk of its own that holds its
 list (`scripts/suite/suite-chunks.mjs`), as are the PowerPoint and Excel functions its operations

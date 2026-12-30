@@ -869,6 +869,11 @@ The suite uses the editors above, so their sections apply. In addition:
 
 - **Start page.** The artwork ships with the page. Only choosing **GitHub** opens
   `github.com/ChristopherVR/ooxml` in a new tab. The link sends no referrer or document data.
+- **Editor downloads.** In the web app, opening a page, editor or tool loads its scripts
+  from the site serving Office. Helpers that always load together share a request. These
+  requests are automatic and contain asset paths, with no file names from your library
+  or document content. The installed app can reuse cached files offline. The desktop app
+  ships these scripts locally.
 - **Local files and templates.** The start screen and Home use the same file picker. Office
   builds templates and converts supported imports on this device. **Try a sample project**
   builds the checked examples after confirmation. The project uses the same local file
