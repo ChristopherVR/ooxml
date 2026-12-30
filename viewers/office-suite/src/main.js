@@ -39,6 +39,7 @@ const store = withVersions(
 	() => currentPolicy().features.versions,
 );
 let files = [],
+	libraryRead = 0,
 	active = null,
 	view = 'home',
 	filter = '',
@@ -61,7 +62,10 @@ const projects = mountProjects({
 	current: currentProject,
 	refresh,
 	visit(project, current) {
-		if (current) files = current;
+		if (current) {
+			libraryRead++;
+			files = current;
+		} else if (view !== 'home') refreshHome();
 		view = 'home';
 		$('search').value = '';
 		showProject(project);
@@ -174,10 +178,24 @@ function chooseOpen() {
 }
 
 async function refresh() {
-	files = await store.listInfo();
+	const request = ++libraryRead;
+	const current = await store.listInfo();
+	if (request !== libraryRead) return;
+	files = current;
 	renderFiles();
 	renderTabs();
 }
+function refreshHome() {
+	void refresh().catch(() =>
+		reportSuiteError(
+			undefined,
+			'Office could not refresh the file list. Open Home again to retry.',
+		),
+	);
+}
+document.addEventListener('visibilitychange', () => {
+	if (view === 'home' && document.visibilityState === 'visible') refreshHome();
+});
 
 async function saveDocument(id) {
 	const doc = await sessions.save(id);
@@ -197,10 +215,17 @@ function renderFiles() {
 	$('create-new').innerHTML =
 		`${icon('add')}<span>${kind ? `New ${blankNames[kind].toLowerCase()}` : 'Create'}</span>`;
 }
+function listedFile(id) {
+	const file = files.find((entry) => entry.id === id && !entry.parent);
+	if (!file)
+		throw new Error('This file is no longer in the library. Return to Home and try again.');
+	return file;
+}
 async function archive(ids, progress) {
 	const name = currentProject()?.name;
+	const selected = new Map(ids.map((id) => [id, listedFile(id)]));
 	const { archiveFiles } = await import('./archive-files.js');
-	download(await archiveFiles(ids, sessions, name, progress));
+	download(await archiveFiles(ids, sessions, name, progress, selected));
 }
 function changeFavourites(ids, selected) {
 	try {
@@ -444,11 +469,17 @@ const joinRoute = () => /^#\/chat\/join\/(aichat-[0-9a-f]{32})$/u.exec(location.
 function goHome() {
 	if (pendingOpen && view === 'editor') notify('Ready');
 	active = null;
+	showLibrary('');
+}
+// Chat, embedded files and other windows can save edits while the library is hidden.
+// Closing tabs and removing files have their own refresh with specific recovery messages.
+function showLibrary(next) {
 	view = 'home';
-	filter = '';
+	filter = next;
 	renderTabs();
 	renderFiles();
 	history.replaceState(null, '', homeRoute());
+	refreshHome();
 }
 let assistantLoading;
 async function showAssistant(show = true) {
@@ -698,31 +729,17 @@ document.addEventListener('click', (event) => {
 	const b = event.target.closest('button');
 	if (!b) return;
 	if (b.hasAttribute('data-home')) {
-		view = 'home';
 		// The tab returns to the user's collection. The Home link starts from all documents.
-		if (b.id !== 'tab-home') filter = '';
-		renderTabs();
-		renderFiles();
-		history.replaceState(null, '', homeRoute());
+		showLibrary(b.id === 'tab-home' ? filter : '');
 	}
 	if (b.hasAttribute('data-chat')) task(() => showChat());
 	if (b.hasAttribute('data-import')) openLocalFilePicker();
 	if (b.hasAttribute('data-teams')) task(showTeams);
 	if (b.hasAttribute('data-cloud')) task(cloud.showFiles);
-	if (b.dataset.app) {
-		view = 'home';
-		filter = b.dataset.app;
-		history.replaceState(null, '', homeRoute());
-		renderTabs();
-		renderFiles();
-	}
+	if (b.dataset.app) showLibrary(b.dataset.app);
 	if (b.hasAttribute('data-library')) {
 		if (b.dataset.library === 'project') return task(() => projects.browse());
-		view = 'home';
-		filter = b.dataset.library;
-		history.replaceState(null, '', homeRoute());
-		renderTabs();
-		renderFiles();
+		showLibrary(b.dataset.library);
 	}
 	if (b.dataset.favourite) {
 		const index = document.activeElement === b ? b.closest('tr')?.sectionRowIndex : undefined;
@@ -739,7 +756,10 @@ document.addEventListener('click', (event) => {
 		const match = $('files').contains(b) ? library.match(id) : undefined;
 		task(() => open(id, undefined, { focus: b.getAttribute('role') !== 'tab', match }));
 	}
-	if (b.dataset.download) task(async () => download(await sessions.export(b.dataset.download)));
+	if (b.dataset.download)
+		task(async () =>
+			download(await sessions.export(b.dataset.download, listedFile(b.dataset.download))),
+		);
 	if (b.dataset.close)
 		task(() =>
 			fileActions.closeTabs([b.dataset.close], event.detail === 0 ? b.dataset.close : null),
@@ -765,6 +785,7 @@ $('file-input').onchange = () =>
 	});
 let searchTimer;
 $('search').oninput = () => {
+	if (view !== 'home') refreshHome();
 	view = 'home';
 	history.replaceState(null, '', homeRoute());
 	renderTabs();
@@ -791,9 +812,9 @@ $('back-parent').onclick = () =>
 		const doc = await sessions.save(active);
 		await open(doc.parent.id);
 	});
-async function nameFile(id, copy = false) {
+async function nameFile(id, copy = false, entry) {
 	const { nameFile: showNameDialog } = await import('./name-file.js');
-	await showNameDialog({ id, copy, store, sessions, refresh, renderTabs, open });
+	await showNameDialog({ id, copy, entry, store, sessions, refresh, renderTabs, open });
 }
 $('rename').onclick = () => task(() => nameFile(active));
 $('make-copy').onclick = () => task(() => nameFile(active, true));
@@ -838,7 +859,7 @@ window.addEventListener('beforeunload', (event) => {
 window.addEventListener(
 	'keydown',
 	(event) => {
-		const shown = sessions.sessions.get(active);
+		const shown = view === 'editor' && sessions.sessions.get(active);
 		if (!shown?.preview || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'p')
 			return;
 		event.preventDefault();
@@ -849,7 +870,14 @@ window.addEventListener(
 );
 document.addEventListener('keydown', (event) => {
 	// Editors can already route Save into this session through their file-command event.
-	if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && event.key === 's' && active) {
+	if (
+		!event.defaultPrevented &&
+		(event.ctrlKey || event.metaKey) &&
+		event.key === 's' &&
+		active &&
+		view === 'editor' &&
+		!document.querySelector('dialog:modal, office-ui-cloud-link, office-ui-options-dialog[open]')
+	) {
 		event.preventDefault();
 		$('save').click();
 	}
@@ -1085,6 +1113,7 @@ applyShell = mountShell(() => ({
 	documents: sessions.sessions.size,
 	teamsOpen: teamsTabOpen,
 	chatOpen: chatTabOpen,
+	libraryContext: Boolean(filter || $('search').value.trim()),
 }));
 renderDocumentBar = mountDocumentBar({
 	sessions,
@@ -1097,19 +1126,17 @@ mountResources();
 disk = mountDiskSearch({ store, open, refresh });
 const fileActions = mountFileActions({
 	nameFile,
+	listedFile,
 	preview: library.preview,
 	store,
 	sessions,
 	refresh,
 	closeTeams: () => {
 		teamsTabOpen = false;
-		if (view === 'teams') {
-			view = 'home';
-			history.replaceState(null, '', homeRoute());
-		}
-		renderTabs();
+		if (view === 'teams') showLibrary(filter);
+		else renderTabs();
 	},
-	active: () => active,
+	active: () => (view === 'editor' ? active : null),
 	activate: open,
 	home: () => {
 		active = null;

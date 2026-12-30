@@ -1,21 +1,14 @@
 import { cloudReadOnly } from './cloud-files.js';
-import { previewRefusal, reportSuiteError, VersionHistorySaveError } from './errors.js';
+import {
+	incompleteRefusal,
+	previewRefusal,
+	reportSuiteError,
+	VersionHistorySaveError,
+} from './errors.js';
 import { lockInput, takeComposed, takeQueued } from './session-lock.js';
 import { openEditor } from './session-open.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
-
-/**
- * Why a presentation that stayed open after its load failed is not saved, exported or sent. The
- * error carries its name as `incomplete`: saving again cannot help, closing it can.
- */
-const incompleteRefusal = (name) =>
-	Object.assign(
-		new Error(
-			`${name} did not finish loading, so it cannot replace the full file. Use "Save the loaded slides as a copy" in the presentation to keep your edits.`,
-		),
-		{ incomplete: name },
-	);
 
 function requireWritableOriginal(session, bytes) {
 	const { editor } = session;
@@ -318,44 +311,10 @@ export class SuiteSessions {
 			unlock();
 		}
 	}
-	/** Export works even when a stale local revision or cloud conflict prevents saving. */
-	async export(id) {
-		const session = await this.sessions.get(id)?.ready;
-		if (!session) {
-			// A local read can abort without a user cancelling a picker.
-			try {
-				return await this.store.get(id);
-			} catch (cause) {
-				throw new Error('Office could not read the saved file. Try downloading it again.', {
-					cause,
-				});
-			}
-		}
-		if (session.preview) throw previewRefusal(session.doc.name);
-		if (session.incomplete) throw incompleteRefusal(session.doc.name);
-		const unlock = this.lock([id]);
-		try {
-			await session.object?.store();
-			await session.editor.flush?.();
-			const bytes = await session.editor.save({ copy: true });
-			const copyOnly =
-				session.editor.requiresMacroCopy?.(bytes) ||
-				session.editor.requiresSignatureCopy?.() ||
-				session.editor.requiresRecoveryCopy?.() ||
-				session.editor.requiresConversionCopy?.();
-			let name = await savedName(session, bytes);
-			if (copyOnly && name.toLowerCase() === session.doc.name.toLowerCase())
-				name = name.replace(/(\.[^./\\]+)$/, '-copy$1');
-			return { ...session.doc, name, bytes };
-		} catch (cause) {
-			// This command prepares a download, not a picker that the user can cancel.
-			if (cause?.name !== 'AbortError') throw cause;
-			throw new Error('Office could not prepare a copy to download. Try downloading it again.', {
-				cause,
-			});
-		} finally {
-			unlock();
-		}
+	/** Home supplies the selected revision. A tab can also rescue an older unsaved draft. */
+	async export(id, entry) {
+		const { exportSnapshot } = await import('./export-snapshot.js');
+		return exportSnapshot(this, id, entry, savedName);
 	}
 	/** Runs `work` on an open document after the saves before it, and before those after it. */
 	queue(session, work) {

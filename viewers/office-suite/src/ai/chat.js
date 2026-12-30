@@ -403,6 +403,9 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				channelId: channel?.id,
 				maxChars: settings.maxContextChars,
 				includeHidden: currentPolicy().context.includeHidden,
+			}).finally(() => {
+				// Reading an attachment can save edits while the side pane is open over Home.
+				if (files.size && document.body.dataset.view === 'home') void task(refresh);
 			});
 			controller.signal.throwIfAborted();
 			state.textContent = 'Writing...';

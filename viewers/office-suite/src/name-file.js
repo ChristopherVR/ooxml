@@ -69,8 +69,8 @@ export async function renameSavedFile(doc, name, store, sessions) {
  * Copy takes a snapshot of open edits without marking the original saved. Only the snapshot
  * bytes and name enter the new document. It has no connection to a parent file or cloud item.
  */
-export async function nameFile({ id, copy, store, sessions, refresh, renderTabs, open }) {
-	const doc = copy ? await sessions.export(id) : await sessions.forRename(id);
+export async function nameFile({ id, copy, entry, store, sessions, refresh, renderTabs, open }) {
+	const doc = copy ? await sessions.export(id, entry) : await sessions.forRename(id);
 	if (!doc) throw new Error('This file is no longer available. Refresh Home to see your files.');
 	const [stem, extension] = splitFileName(doc.name);
 	const proposed = copy

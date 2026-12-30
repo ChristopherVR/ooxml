@@ -3,6 +3,21 @@ const DEFAULT_ERROR = 'This action did not finish. Try again.';
 const RUNTIME_ERROR = 'OOXML Office ran into an unexpected error. Try the action again.';
 const abort = (error) => error?.name === 'AbortError';
 
+/** User-facing conflicts that a multi-file export can report without exposing parser errors. */
+export class WorkspaceCopyError extends Error {}
+
+/**
+ * Why a presentation that stayed open after its load failed is not saved, exported or sent. The
+ * error carries its name as `incomplete`: saving again cannot help, closing it can.
+ */
+export const incompleteRefusal = (name) =>
+	Object.assign(
+		new Error(
+			`${name} did not finish loading, so it cannot replace the full file. Use "Save the loaded slides as a copy" in the presentation to keep your edits.`,
+		),
+		{ incomplete: name },
+	);
+
 /** Why a command refused while the assistant's suggestions show. */
 export const previewRefusal = (name) =>
 	new Error(

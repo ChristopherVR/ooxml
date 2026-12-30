@@ -5,6 +5,7 @@ export function mountFileActions({
 	store,
 	sessions,
 	nameFile,
+	listedFile,
 	preview,
 	refresh,
 	closeTeams,
@@ -19,8 +20,6 @@ export function mountFileActions({
 		if (closing) return;
 		closing = true;
 		const ordered = [...sessions.sessions.keys()];
-		const previous = active();
-		const index = ordered.indexOf(previous);
 		const unlock = sessions.lock(ids);
 		try {
 			// A tab whose document could not be opened is gone already.
@@ -39,8 +38,11 @@ export function mountFileActions({
 			for (const id of ids) if (!incomplete.includes(id)) await sessions.save(id);
 			const restoreFocus =
 				keyboardTarget && document.activeElement?.dataset.close === keyboardTarget;
+			// While saving, the user may have switched to another tab, Home or Chat.
+			const current = active();
 			for (const id of ids) sessions.close(id);
-			if (ids.includes(previous)) {
+			if (ids.includes(current)) {
+				const index = ordered.indexOf(current);
 				const remaining = ordered.filter((id) => !ids.includes(id));
 				const next = remaining[Math.min(index, remaining.length - 1)];
 				if (next) await activate(next);
@@ -86,9 +88,11 @@ export function mountFileActions({
 						item('Close all documents', () => closeTabs(ids)),
 					]
 				: []),
-			item('Download a copy', async () => download(await sessions.export(id))),
+			item('Download a copy', async () =>
+				download(await sessions.export(id, tab ? undefined : listedFile(id))),
+			),
 			...(tab ? [] : [item('Preview saved file…', () => preview(id))]),
-			item('Make a copy…', () => nameFile(id, true)),
+			item('Make a copy…', () => nameFile(id, true, tab ? undefined : listedFile(id))),
 			item('Rename…', () => nameFile(id)),
 			item('Version history', () => showVersions({ id, store, sessions, refresh })),
 			item('File location', () => locate(id)),

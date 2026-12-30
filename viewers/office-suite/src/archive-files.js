@@ -1,3 +1,5 @@
+import { WorkspaceCopyError } from './errors.js';
+
 const defaultName = 'Office files';
 const deviceName = /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|(?:com|lpt)\d)(?: *\.|$)/iu;
 
@@ -37,7 +39,13 @@ function requireExportable(sessions, id) {
 
 /** The profile's export command returns unsaved edits as a copy or the original stored bytes.
  * Only the exported names and bytes enter the ZIP, never the document or its connection details. */
-export async function archiveFiles(ids, sessions, name = defaultName, onProgress = () => {}) {
+export async function archiveFiles(
+	ids,
+	sessions,
+	name = defaultName,
+	onProgress = () => {},
+	selectedFiles,
+) {
 	const selected = Array.isArray(ids) || ids instanceof Set ? [...ids] : [];
 	if (!selected.length) throw new Error('Select files to download.');
 	if (selected.length > 100) throw new Error('Select up to 100 files for one ZIP.');
@@ -55,9 +63,10 @@ export async function archiveFiles(ids, sessions, name = defaultName, onProgress
 		requireExportable(sessions, id);
 		let file;
 		try {
-			file = await sessions.export(id);
+			file = await sessions.export(id, selectedFiles?.get(id));
 		} catch (cause) {
 			requireExportable(sessions, id);
+			if (cause instanceof WorkspaceCopyError) throw cause;
 			throw new Error(
 				'Office could not export a selected file. Check that it opens and try again.',
 				{ cause },

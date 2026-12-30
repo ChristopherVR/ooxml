@@ -72,6 +72,8 @@ A preview shows up to twelve short lines from the saved copy, such as paragraphs
 - **Download ZIP** packages only the checked files, including open edits. It accepts up to 100 files and 128 MiB in total. The archive uses portable names and numbers duplicates. If a file cannot be exported, the download stops so you can fix the selection. Project memberships, connections and version history stay in the workspace.
 - **Ask about files** prepares a new private Chat draft with the selected files. Review the chips above the message and remove any file you do not want to include. Sending reads current editor content and can save pending edits locally. The offline assistant uses simple rules. With a connected model, the selected provider receives the prompt, conversation and allowed context. Links under a local reply reopen the attached files in their current state. They identify attachments and do not verify individual claims.
 
+Copies and ZIP downloads can include edits in a workbook open inside a presentation, even if you have already closed the presentation tab. The original file and its version history stay as they were. If two windows have different versions, Home uses the saved version for an unedited tab. When the versions conflict, download your draft from its own tab before reopening the newer file. For an embedded file, use its tab to save a separate copy.
+
 The library lives in this browser profile. Download important files before clearing site data. See [storage and network use](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app) and [assistant configuration](ai-config.md).
 
 ## Check a phrase in a reply

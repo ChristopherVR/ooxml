@@ -123,7 +123,26 @@ test('a failed attachment display cannot leave an invisible file in the next req
 	await expect(thread.locator('.chat-references')).toHaveCount(0);
 });
 
-test('renaming a deck keeps an open embedded workbook linked and unsaved', async ({ page }) => {
+async function embeddedSheet(bytes: Uint8Array) {
+	const deck = await JSZip.loadAsync(bytes);
+	const book = await JSZip.loadAsync(
+		await deck.file(/^ppt\/embeddings\/.*\.xlsx$/u)[0]!.async('nodebuffer'),
+	);
+	return book.file('xl/worksheets/sheet1.xml')!.async('string');
+}
+
+async function downloadFromHome(page: Page, action: string) {
+	const [download] = await Promise.all([
+		page.waitForEvent('download', { timeout: 20000 }),
+		page.getByRole('button', { name: action, exact: true }).click(),
+	]);
+	return readFile(await download.path());
+}
+
+test('renaming a deck keeps an open embedded workbook linked and unsaved', async ({
+	page,
+	context,
+}) => {
 	await openHome(page);
 	await starter(page, 'project-update');
 	await page.locator('#actions-more').click();
@@ -152,6 +171,29 @@ test('renaming a deck keeps an open embedded workbook linked and unsaved', async
 	await name.press('Enter');
 	await expect(page.locator('#files strong')).toHaveText('Revised project.pptx');
 	await expect(tab).toContainText('•');
+	await page.locator('#select-files').check();
+	const archive = await JSZip.loadAsync(await downloadFromHome(page, 'Download ZIP'));
+	expect(Object.keys(archive.files)).toEqual(['Revised project.pptx']);
+	const copy = await archive.file('Revised project.pptx')!.async('uint8array');
+	expect(await embeddedSheet(copy)).toContain('5800');
+	await expect(tab).toContainText('•');
+	await page.getByRole('button', { name: 'File actions: Revised project.pptx' }).click();
+	await page.getByRole('menuitem', { name: 'Make a copy' }).click();
+	await page.getByRole('button', { name: 'Create copy' }).click();
+	await expect(page.getByRole('tab', { name: 'Revised project copy.pptx' })).toHaveAttribute(
+		'aria-selected',
+		'true',
+	);
+	await expect(tab).toContainText('•');
+	const other = await context.newPage();
+	await openHome(other);
+	expect(
+		await embeddedSheet(await downloadFromHome(other, 'Download Revised project copy.pptx')),
+	).toContain('5800');
+	expect(
+		await embeddedSheet(await downloadFromHome(other, 'Download Revised project.pptx')),
+	).not.toContain('5800');
+	await other.close();
 	await tab.click();
 	await page.locator('#back-parent').click();
 	await expect(page.getByRole('tab', { name: 'Revised project.pptx' })).toHaveAttribute(
@@ -161,14 +203,126 @@ test('renaming a deck keeps an open embedded workbook linked and unsaved', async
 	await expect(tab).not.toContainText('•');
 	await expect(page.locator('#workspace-error-panel')).toBeHidden();
 	await page.locator('#tabs [data-home]').click();
-	const [download] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download Revised project.pptx' }).click(),
-	]);
-	const deck = await JSZip.loadAsync(await readFile(await download.path()));
-	const book = await JSZip.loadAsync(
-		await deck.file(/^ppt\/embeddings\/.*\.xlsx$/u)[0]!.async('nodebuffer'),
+	expect(
+		await embeddedSheet(await downloadFromHome(page, 'Download Revised project.pptx')),
+	).toContain('5800');
+});
+
+test('Home and ZIP use the library revision while a stale draft remains downloadable from its editor', async ({
+	page,
+	context,
+}) => {
+	await openHome(page);
+	await page.locator('#quick-create [data-create="docx"]').click();
+	await page.waitForURL(/#\/file\//u);
+	const other = await context.newPage();
+	await openHome(other);
+	await other.locator('#files [data-open]').click();
+	await other.waitForURL(/#\/file\//u);
+	const editor = other.locator('docx-editor .ProseMirror').first();
+	await editor.click();
+	await other.keyboard.type('New content from the second window');
+	const otherTab = other.locator('#tabs .file-tab [role="tab"]');
+	await expect(otherTab).toContainText('•');
+	await other.keyboard.press('Control+s');
+	await expect(otherTab).not.toContainText('•');
+	await other.locator('#tabs [data-home]').click();
+	await other.getByRole('button', { name: 'File actions: Document 1.docx' }).click();
+	await other.getByRole('menuitem', { name: 'Rename' }).click();
+	const name = other.getByRole('textbox', { name: 'File name' });
+	await name.fill('Approved notes.docx');
+	await name.press('Enter');
+	await expect(other.locator('#files strong')).toHaveText('Approved notes.docx');
+	await other.close();
+
+	await page.locator('#tabs [data-home]').click();
+	await expect(page.locator('#files strong')).toHaveText('Approved notes.docx');
+	await page.locator('#select-files').check();
+	const archive = await JSZip.loadAsync(await downloadFromHome(page, 'Download ZIP'));
+	expect(Object.keys(archive.files)).toEqual(['Approved notes.docx']);
+	const stored = await JSZip.loadAsync(
+		await archive.file('Approved notes.docx')!.async('uint8array'),
 	);
-	const sheet = await book.file('xl/worksheets/sheet1.xml')!.async('string');
-	expect(sheet).toContain('5800');
+	expect(await stored.file('word/document.xml')!.async('string')).toContain(
+		'New content from the second window',
+	);
+	const oldTab = page.getByRole('tab', { name: /Document 1\.docx/u });
+	await oldTab.click();
+	await page.locator('docx-editor .ProseMirror').first().click();
+	await page.keyboard.type('Unsaved earlier draft');
+	await expect(oldTab).toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#select-files').check();
+	const downloads: string[] = [];
+	page.on('download', (file) => downloads.push(file.suggestedFilename()));
+	await page.getByRole('button', { name: 'Download ZIP' }).click();
+	await expect(page.locator('#workspace-error-panel')).toContainText('another window');
+	expect(downloads).toEqual([]);
+	await oldTab.click();
+	await page.locator('#actions-more').click();
+	const [rescued] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('menuitem', { name: 'Download', exact: true }).click(),
+	]);
+	const local = await JSZip.loadAsync(await readFile(await rescued.path()));
+	expect(await local.file('word/document.xml')!.async('string')).toContain('Unsaved earlier draft');
+	await expect(oldTab).toContainText('•');
+});
+
+test('returning from a question finds the edits that were saved for its attachment', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.locator('#quick-create [data-create="docx"]').click();
+	await page.waitForURL(/#\/file\//u);
+	await page.locator('docx-editor .ProseMirror').first().click();
+	await page.keyboard.type('Volunteer briefing at Riverside');
+	const tab = page.locator('#tabs .file-tab [role="tab"]');
+	await expect(tab).toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#select-files').check();
+	await page.locator('#ask-selected').click();
+	await page.locator('#chat-input').fill('Which files did I attach?');
+	await page.locator('#chat-send').click();
+	await expect(page.locator('#chat-messages .chat-references')).toBeVisible({ timeout: 30000 });
+	await expect(tab).not.toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#search').fill('Riverside');
+	await page.locator('#search-content').check();
+	await expect(page.locator('#files mark')).toHaveText('Riverside', { timeout: 20000 });
+	await expect(page.locator('#content-progress')).toContainText('1 saved file checked');
+});
+
+test('closing the last active tab from Home keeps the library visible and shortcuts leave hidden drafts alone', async ({
+	page,
+}) => {
+	await openHome(page);
+	await starter(page, 'invoice');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#quick-create [data-create="docx"]').click();
+	await page.waitForURL(/#\/file\//u);
+	await page.locator('docx-editor .ProseMirror').first().click();
+	await page.keyboard.type('Keep this draft open');
+	const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+	await expect(tab).toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#search').fill('Document');
+	const commands = await page.evaluate(() => {
+		let count = 0;
+		const save = document.getElementById('save')!;
+		save.addEventListener('click', () => count++);
+		document
+			.getElementById('search')!
+			.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }),
+			);
+		return count;
+	});
+	expect(commands).toBe(0);
+	await expect(tab).toContainText('•');
+	await page.getByRole('button', { name: 'Close Document 1.docx' }).press('Enter');
+	await expect(tab).toHaveCount(0);
+	await expect(page.locator('#home')).toBeVisible();
+	await expect(page.locator('#search')).toHaveValue('Document');
+	await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
 });
