@@ -601,6 +601,11 @@ export interface PptxViewerInstance extends PowerPointViewerAPI, ViewerCustomiza
 	 * chrome only: the deck, unsaved edits and the undo history are kept.
 	 */
 	setShowToolbar(show: boolean): void;
+	/**
+	 * Rename the open document at runtime (the `fileName` option): the title bar, Save As and
+	 * exports use the new name. A deck opened through a file provider keeps the provider's name.
+	 */
+	setFileName(fileName: string | undefined): void;
 	/** Enter presentation mode (real Fullscreen API). */
 	enterPresentation(): Promise<void>;
 	/** Exit presentation mode. */

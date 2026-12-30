@@ -112,6 +112,22 @@ describe('vanilla setters for options the other bindings pass as live props', ()
 		expect(instance.getSlideCount()).toBe(slides - 1);
 	});
 
+	it('renames the open deck without reloading it or losing the undo history', async () => {
+		const instance = await mountLoaded({ editable: true, fileName: 'Plan.pptx' });
+		instance.addSlide();
+
+		instance.setFileName('Launch plan.pptx');
+
+		expect(document.body.textContent).toContain('Launch plan');
+		expect((instance as unknown as { getFileName(): string }).getFileName()).toBe(
+			'Launch plan.pptx',
+		);
+		expect(instance.canUndo()).toBe(true);
+		instance.setShowToolbar(false);
+		instance.setShowToolbar(true);
+		expect(document.body.textContent).toContain('Launch plan');
+	});
+
 	it('starts from the showToolbar option and ignores a call that changes nothing', async () => {
 		const instance = await mountLoaded({ showToolbar: false });
 		expect(document.body.querySelector('.pptxv-ribbon')).toBeNull();

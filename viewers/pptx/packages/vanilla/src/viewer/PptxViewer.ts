@@ -235,6 +235,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	readonly container: HTMLElement;
 	readonly doc: Document;
 	readonly options: PptxViewerOptions;
+	/** The `fileName` option, or the later name from `setFileName`. */
+	private hostFileName: string | undefined;
 	readonly store: Store<ViewerState>;
 	readonly renderer: RenderController;
 	t: Translator;
@@ -468,6 +470,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// One id scheme for every painted copy of a slide: see `installSvgIdScope`.
 		this.releaseSvgIdScope = installSvgIdScope(this.doc);
 		this.options = options;
+		this.hostFileName = options.fileName;
 		this.presenterSession = this.createPresenterSession();
 		this.hostAllowExternalContent = options.allowExternalContent;
 		this.customization = createViewerCustomizationLifecycle(options);
@@ -1505,7 +1508,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** The host's own name and recovery key, whatever document is open now. */
 	private hostDocumentName(): { fileName: string | undefined; filePath: string | undefined } {
 		return {
-			fileName: this.options.fileName,
+			fileName: this.hostFileName,
 			filePath: this.options.filePath ?? this.options.autosaveFilePath,
 		};
 	}
@@ -2460,6 +2463,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		if (this.customization.setShowToolbar(show)) {
 			this.rebuildChrome();
 		}
+	}
+
+	/** The host renamed the file (the `fileName` option); the deck and the undo history stay. */
+	setFileName(fileName: string | undefined): void {
+		this.hostFileName = fileName;
+		this.applyCloudDocument();
 	}
 
 	setEditable(editable: boolean): void {
