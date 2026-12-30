@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { open, readFile, writeFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { excelWorkbook, wordDocument } from './support/fixtures';
-import { expect, openDocument, openHome, test, whileOffline } from './support/suite';
+import { expect, openDocument, openHome, settle, test, whileOffline } from './support/suite';
 
 test('Excel export failures stay visible after a successful save, until dismissed', async ({
 	page,
@@ -793,10 +793,7 @@ test('first Version history download works offline after the shell is installed'
 	});
 });
 
-test('first download, rename and Simple view formatting work offline with unsaved edits', async ({
-	page,
-	context,
-}) => {
+test('first download and rename work offline with unsaved edits', async ({ page, context }) => {
 	await openDocument(page, 'docx');
 	const editable = page.locator('docx-editor .ProseMirror').first();
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
@@ -810,13 +807,13 @@ test('first download, rename and Simple view formatting work offline with unsave
 		await page.locator('#actions-more').click();
 		const [file] = await Promise.all([
 			page.waitForEvent('download'),
-			page.locator('#download').click(),
+			page.getByRole('menuitem', { name: 'Download', exact: true }).click(),
 		]);
 		const zip = await JSZip.loadAsync(await readFile(await file.path()));
 		expect(await zip.file('word/document.xml')?.async('string')).toContain('Written offline.');
 
 		await page.locator('#actions-more').click();
-		await page.locator('#rename').click();
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
 		const name = page.getByRole('textbox', { name: 'File name' });
 		await name.fill('Offline report.docx');
 		await name.press('Enter');
@@ -824,6 +821,37 @@ test('first download, rename and Simple view formatting work offline with unsave
 		await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 	});
 });
+
+for (const [kind, type] of [
+	['xlsx', 'Workbook'],
+	['pptx', 'Presentation'],
+	['vsdx', 'Drawing'],
+] as const) {
+	test(`a new ${type} can be saved and downloaded offline before it was ever saved`, async ({
+		page,
+		context,
+	}) => {
+		await openHome(page);
+		await page.locator(`[data-create="${kind}"]`).first().click();
+		await page.waitForURL(/#\/file\//u);
+		await expect(page.locator('footer.statusbar #status')).toHaveText(/Ready|Saved/u);
+		await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+			timeout: 20_000,
+		});
+		await settle(page);
+		await whileOffline(context, async () => {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+			await page.locator('#actions-more').click();
+			const [file] = await Promise.all([
+				page.waitForEvent('download'),
+				page.getByRole('menuitem', { name: 'Download', exact: true }).click(),
+			]);
+			expect(file.suggestedFilename()).toMatch(new RegExp(`\\.${kind}$`, 'u'));
+			await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+		});
+	});
+}
 
 for (const order of ['first', 'last']) {
 	test('a rejected file does not hide a valid file: ' + order, async ({ page }, testInfo) => {

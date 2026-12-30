@@ -119,7 +119,8 @@ async function workspaceGraph(out, template) {
 	return { template, graph, startup };
 }
 
-export async function buildPwa(out) {
+/** `saving`: chunks an open editor loads for its first save, which may happen offline. */
+export async function buildPwa(out, { saving = [] } = {}) {
 	const shellCss = await bundleShellCss(out);
 	const { template, graph, startup } = await workspaceGraph(
 		out,
@@ -268,7 +269,7 @@ export async function buildPwa(out) {
 		.map((file) => posix.basename(file));
 	const offlineGraph = new Set([
 		...graph,
-		...(await staticGraph(out, offlineActionChunks)),
+		...(await staticGraph(out, [...offlineActionChunks, ...saving])),
 		// Excel's format, rule, sort and link dialogs were part of its editor too, and an editor that was
 		// opened once has to work offline.
 		...(await dialogChunks(out, files, /^suite-assets\/rule-dialogs-[\w-]+\.js$/u)),

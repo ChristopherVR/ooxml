@@ -63,10 +63,10 @@ cpSync(join(ROOT, 'site'), out, { recursive: true });
 writeReleasePages(out);
 // The samples gallery at samples/, with the sample files and thumbnails; this drops its template too.
 writeSamplesPage(out);
-await bundleSuite(join(out, 'suite.js'));
+const { saving } = await bundleSuite(join(out, 'suite.js'));
 // The policy goes in before the PWA build, which copies the shell and hashes every file.
 applyContentSecurityPolicy(out, { base: SITE_BASE });
-await buildPwa(out);
+await buildPwa(out, { saving });
 
 for (const name of selected) {
 	const dir = join(ROOT, 'viewers', name);

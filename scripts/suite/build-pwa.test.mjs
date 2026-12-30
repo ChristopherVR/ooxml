@@ -65,11 +65,14 @@ async function deploy(boot) {
 		'suite-assets/smartart-save-merge-1.js':
 			'import "./editor-part-1.js"; import "./smartart-helper-1.js"; export const merge = true;',
 		'suite-assets/smartart-helper-1.js': 'export const helper = true;',
+		// What an editor loads when it first saves; its name says nothing.
+		'suite-assets/Ab12Cd3.js': 'import "./Ef45Gh6.js"; export const inspect = true;',
+		'suite-assets/Ef45Gh6.js': 'export const helper = true;',
 		'suite-assets/xlsx-locale-de-DE123.js': 'export const home = "Start";',
 		'suite-assets/xlsx-locale-fr-FR123.js': 'export const home = "Accueil";',
 	};
 	for (const [name, text] of Object.entries(files)) writeFileSync(join(out, name), text);
-	await buildPwa(out);
+	await buildPwa(out, { saving: ['Ab12Cd3.js'] });
 	return out;
 }
 before(async () => {
@@ -299,6 +302,14 @@ test('the code PowerPoint saves SmartArt with is installed, so an offline save w
 	const app = await runningA();
 	for (const name of ['smartart-save-merge-1.js', 'smartart-helper-1.js'])
 		assert.ok(app.fetches.includes(`${ORIGIN}suite-assets/${name}`), `${name} is installed`);
+});
+
+test('the code of a first save is stored, so an open editor can save offline', () => {
+	const worker = String(read(builds.A, 'sw.js'));
+	const precache = JSON.parse(/const PRECACHE=(\[.*?\]);/u.exec(worker)[1]);
+	for (const name of ['Ab12Cd3.js', 'Ef45Gh6.js'])
+		assert.ok(precache.includes(`suite-assets/${name}`), name);
+	assert.ok(!precache.includes('suite-assets/editor-1.js'));
 });
 
 test('Excel language files remain available on demand and cache only after use', async () => {

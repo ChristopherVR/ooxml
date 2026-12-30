@@ -59,10 +59,10 @@ export async function buildSuite(
 	// earlier build's copy must not survive a build without it.
 	if (samples) writeSamplesPage(out);
 	else await rm(join(out, 'samples'), { recursive: true, force: true });
-	await bundleSuite(join(out, 'suite.js'), { logLevel, onChunk });
+	const { saving } = await bundleSuite(join(out, 'suite.js'), { logLevel, onChunk });
 	// The policy goes in before the PWA build, which copies the shell and hashes every file.
 	applyContentSecurityPolicy(out);
-	await buildPwa(out);
+	await buildPwa(out, { saving });
 	assertContentSecurityPolicy(out);
 }
 

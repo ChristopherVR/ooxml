@@ -4,7 +4,7 @@
  */
 import { createRequire } from 'node:module';
 import { rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageSources } from './suite-source.mjs';
 import { sharedChunkGroups } from './suite-shared-chunks.mjs';
@@ -19,10 +19,12 @@ import {
 } from './suite-chunks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const MACRO_CHECK = /[\\/]src[\\/]core[\\/]opc[\\/]vba\.ts$/u;
 
 /**
  * @param {string} outfile where to write the module
  * @param {{ logLevel?: 'info' | 'warn' | 'error' | 'silent', onChunk?: (chunk: { fileName: string, modules: Record<string, { renderedLength: number }> }) => void }} [options]
+ * @returns {Promise<{ saving: string[] }>} the chunks that an open editor loads for its first save
  */
 export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) {
 	// Remove only the known generated chunk directory inside this build's output directory.
@@ -41,6 +43,13 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 	);
 	if (!entry) throw new Error('The suite build produced no entry chunk');
 	await writeFile(outfile, `import './${entry.fileName}';\n`);
+	// Every editor checks a package for macros when it writes one, and loads that code then.
+	const saving = outputs
+		.filter((chunk) => chunk.type === 'chunk' && chunk.moduleIds.some((id) => MACRO_CHECK.test(id)))
+		.map((chunk) => basename(chunk.fileName));
+	if (!saving.length)
+		throw new Error('The suite build has no chunk with the macro check of a save');
+	return { saving };
 }
 
 async function render(outfile, logLevel, groups) {
