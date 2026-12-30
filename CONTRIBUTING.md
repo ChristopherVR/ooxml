@@ -26,6 +26,9 @@ bun run build
 bun run test:package   # packs the build and imports every entry point from a clean install
 ```
 
+To run the whole app, build it with `bun run build:suite`, start `bun run preview:suite` and open
+<http://localhost:8123/>.
+
 The pptx tests read real decks from `src/core/pptx/__tests__/fixtures`, including a committed snapshot of the PowerPoint end-to-end decks (`e2e/pptx/fixtures`) under `fixtures/e2e`; everything needed is in this repository.
 
 Core, UI, and the PowerPoint binding unit tests use up to half the available logical cores locally,

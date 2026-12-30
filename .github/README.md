@@ -13,6 +13,12 @@ Edit Word, Excel, PowerPoint and Visio files in your browser. Preview AI drafts 
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/15347/baseline)](https://www.bestpractices.dev/projects/15347)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](../CODE_OF_CONDUCT.md)
 
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/haE8xpMET9)
+[![Discussions](https://img.shields.io/badge/Discussions-ask%20a%20question-24292F?logo=github)](https://github.com/ChristopherVR/ooxml/discussions)
+[![Report a bug](https://img.shields.io/badge/Issues-report%20a%20bug-B4482F)](https://github.com/ChristopherVR/ooxml/issues/new/choose)
+[![Contributing](https://img.shields.io/badge/Development-contributing%20guide-1F7A4D)](../CONTRIBUTING.md)
+[![Security](https://img.shields.io/badge/Security-report%20privately-5D5498)](../SECURITY.md)
+
 [**Open the workspace**](https://christophervr.github.io/ooxml/) · [**Native AI**](#native-ai) · [**Quick start**](#quick-start) · [**Packages**](#packages) · [**Docs**](https://christophervr.github.io/ooxml/docs/) · [**Release notes**](https://christophervr.github.io/ooxml/releases/)
 
 <a href="https://christophervr.github.io/ooxml/">
@@ -50,12 +56,12 @@ Select an app name to see its README and examples. The commands below assume an 
 
 OOXML Office gives AI the same document models the editors use. An assistant can follow a number from a workbook cell to a PowerPoint chart, keep the formula in Excel and put the source in the speaker notes. You can still select the chart, change its data and present the deck.
 
-| Format     | What the assistant can work with                                                             | What you can check                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Word       | Draft a report with headings, lists and tables. Suggest tracked edits to specific text runs. | Compare the wording in context and accept or reject revisions.                       |
-| Excel      | Read formulas and formatted values. Propose changes to inputs.                               | Review the changed cells and the totals that recalculate before saving.              |
-| PowerPoint | Build editable charts and tables, write speaker notes and inspect slide layouts.             | Compare chart values with their source and inspect the rendered slides for overflow. |
-| Visio      | Draft a linear process with connected shapes or edit labels and geometry by ID.              | Reopen the affected page and check the labels and connections.                       |
+| Format     | What the assistant can work with                                                                       | What you can check                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Word       | Draft a report with headings, lists and tables. Suggest new, changed, formatted or removed paragraphs. | Compare the wording in context and accept or reject revisions.                            |
+| Excel      | Read formulas and formatted values. Propose inputs, formatting, and new rows, columns and sheets.      | Review what each edit changes or removes, and the totals that recalculate, before saving. |
+| PowerPoint | Build editable charts and tables, write speaker notes and inspect slide layouts.                       | Compare chart values with their source and inspect the rendered slides for overflow.      |
+| Visio      | Draft a linear process with connected shapes or edit labels and geometry by ID.                        | Reopen the affected page and check the labels and connections.                            |
 
 **In the [workspace](https://christophervr.github.io/ooxml/)**, choose which files to share, preview drafts and approve individual edits. You can undo applied changes. [Connect your own model](../docs/suite/ai-config.md) or try the local, rule-based preview. A configured provider can receive your prompt and selected context. See [privacy and network use](../PRIVACY.md).
 
@@ -159,16 +165,6 @@ The project implements Office formats from public specifications and observable 
 Some features render differently from Microsoft Office, and saving can change unsupported content. Keep the original when testing complex files. Check load notices, disabled commands and Excel’s Feature Status list alongside the [parity checklist](../docs/project/parity-checklist.md) and [roadmap](../docs/project/roadmap.md).
 
 The [browser support policy](../docs/project/browser-support.md) covers Chrome, Edge, Firefox and Safari. The browser tests check keyboard navigation, focus, contrast and screen reader semantics.
-
-## Development
-
-Use Node.js 24 and [Bun](https://bun.sh/). Run `bun install --frozen-lockfile`, `bun run build:suite` and `bun run preview:suite` from the repository root. Open [localhost:8123](http://localhost:8123/).
-
-[Contributing](../CONTRIBUTING.md) · [Working agreements](../AGENTS.md) · [Embedding guide](../docs/shared/embedding.md) · [Release process](../docs/project/releasing.md) · [Provenance](../PROVENANCE.md)
-
-## Community and support
-
-[Discussions](https://github.com/ChristopherVR/ooxml/discussions) · [Discord](https://discord.gg/haE8xpMET9) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues/new/choose) · [Report a security issue privately](../SECURITY.md) · [Code of conduct](../CODE_OF_CONDUCT.md)
 
 ## License
 
