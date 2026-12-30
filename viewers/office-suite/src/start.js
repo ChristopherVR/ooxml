@@ -24,6 +24,40 @@ const descriptions = {
 	teams: 'Chat and calls',
 };
 
+// The root can stay on the chooser. Once it opens the workspace, request its
+// stylesheet alongside main.js. Standalone product pages already link it.
+let pendingStyles;
+export function workspaceStyles() {
+	const template = $('workspace-styles');
+	if (!template) return;
+	return (pendingStyles ??= new Promise((done) => {
+		function request() {
+			// Retain the integrity attribute on every attempt. Reloading the page
+			// instead would lose files picked from the start screen.
+			const link = template.content.querySelector('link').cloneNode();
+			link.onload = () => done();
+			link.onerror = () => {
+				link.remove();
+				const panel = document.createElement('section');
+				panel.className = 'workspace-retry';
+				panel.innerHTML = `
+					<h1>Office couldn’t load the workspace</h1>
+					<p id="layout-error">Check your connection and try again.</p>
+					<button class="primary" aria-describedby="layout-error">Try again</button>`;
+				document.body.append(panel);
+				const button = panel.querySelector('button');
+				button.onclick = () => {
+					panel.remove();
+					request();
+				};
+				button.focus();
+			};
+			document.head.append(link);
+		}
+		request();
+	}));
+}
+
 /**
  * Only Home asks for a destination. Refreshing a project, document or conversation
  * must follow the same route as opening its bookmark.

@@ -21,6 +21,7 @@ const SHELL = `<!doctype html><html><head><meta charset="utf-8" />
 <script src="appearance-init.js"></script>
 <link rel="stylesheet" href="styles.css" />
 <link rel="stylesheet" href="themes.css" />
+<link rel="stylesheet" href="start.css" />
 <link rel="stylesheet" href="workspace.css" />
 <script type="module" src="suite.js"></script>
 </head><body></body></html>`;
@@ -36,6 +37,7 @@ async function deploy(boot) {
 		'appearance-init.js': 'document.documentElement.dataset.theme = "light";',
 		'styles.css': 'body { margin: 0 }',
 		'themes.css': ':root { color-scheme: light }',
+		'start.css': '.start-screen { display: block }',
 		'workspace.css': "@import url('./panes.css');",
 		'panes.css': '.pane { display: grid }',
 		'suite.js': `import './suite-assets/${boot}';\n`,
@@ -112,8 +114,10 @@ test('the suite and standalone apps declare URL-encoded share targets', () => {
 
 test('every shell script and style tag carries the integrity of the file it loads', () => {
 	const shell = readdirSync(builds.A).find((name) => /^shell-[0-9a-f]+\.css$/u.test(name));
+	const panels = readdirSync(builds.A).find((name) => /^panels-[0-9a-f]+\.css$/u.test(name));
 	const attribute = (node, name) => node.attrs?.find((attr) => attr.name === name)?.value;
 	const assets = (node) => {
+		if (node.tagName === 'template') return assets(node.content);
 		if (
 			node.tagName === 'script' ||
 			(node.tagName === 'link' && attribute(node, 'rel') === 'stylesheet')
@@ -128,7 +132,9 @@ test('every shell script and style tag carries the integrity of the file it load
 			(tag) =>
 				(attribute(tag, 'src') ?? attribute(tag, 'href')).match(/^(?:\.\.\/\.\.\/)?([^?]+)/u)[1],
 		);
-		assert.deepEqual(loads, ['appearance-init.js', shell, 'suite.js'], page);
+		assert.deepEqual(loads, ['appearance-init.js', shell, panels, 'suite.js'], page);
+		assert.equal(html.includes('<template id="workspace-styles">'), page === 'index.html');
+		if (page !== 'index.html') assert.ok(html.includes(`href="../../${panels}"`));
 		for (const [i, tag] of tags.entries())
 			assert.equal(attribute(tag, 'integrity'), sri(builds.A, loads[i]), `${page}: ${loads[i]}`);
 		const preloads = [];
@@ -596,6 +602,11 @@ test('the install saves the shell and the workspace graph, and an editor once it
 	for (const name of ['boot-1.js', 'shared-1.js', 'main-1.js', 'dep-1.js'])
 		assert.ok(saved.includes(`suite-assets/${name}`), name);
 	assert.ok(saved.includes('index.html') && saved.includes('apps/word/index.html'));
+	for (const prefix of ['shell-', 'panels-'])
+		assert.ok(
+			saved.some((file) => file.startsWith(prefix) && file.endsWith('.css')),
+			prefix,
+		);
 	assert.equal(saved.includes('suite-assets/editor-1.js'), false, 'not the editor');
 	assert.equal(
 		app.fetches.some((href) => href.includes('editor-1')),

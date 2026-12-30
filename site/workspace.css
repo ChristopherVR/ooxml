@@ -1,5 +1,4 @@
-/* The host skin is split by surface so account and editor styles stay independent. */
-@import url('./workspace-chrome.css');
+/* The workspace loads these styles alongside its scripts, once a destination is chosen. */
 @import url('./workspace-library.css');
 @import url('./workspace-rows.css');
 @import url('./workspace-preview.css');
@@ -11,6 +10,3 @@
 @import url('./workspace-chat.css');
 @import url('./workspace-settings.css');
 @import url('./workspace-simple.css');
-@import url('./workspace-start.css');
-@import url('./product-icons.css');
-@import url('./workspace-start-apps.css');

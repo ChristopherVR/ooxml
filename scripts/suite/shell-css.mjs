@@ -3,12 +3,8 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { transform } from 'lightningcss';
 
-/**
- * The app page's stylesheets, in cascade order. `site/` keeps them split by surface; a build
- * serves them as one content-hashed file, so the browser finds every rule with the page instead
- * of discovering `workspace.css`'s `@import`s one round trip later.
- */
-const SHEETS = ['styles.css', 'themes.css', 'workspace.css'];
+// Keep each screen's imports in cascade order, with no nested requests at runtime.
+const SHEETS = ['styles.css', 'themes.css', 'start.css', 'workspace.css'];
 /** The docs hub and the not-found page link the palette on its own, so it stays in the build. */
 const SHARED = new Set(['themes.css']);
 const IMPORT = /^@import url\('\.\/([\w-]+\.css)'\);$/gm;
@@ -29,37 +25,43 @@ async function inline(dir, name, used) {
 	return parts.join('');
 }
 
-/**
- * Writes `shell-<hash>.css` into the build `out` from the copied sheets, minified, points
- * `index.html` at it instead of the separate sheets and removes the sheets it absorbed, and any
- * shell sheet an earlier build left in `out`. Returns the file name.
- */
+async function bundle(out, prefix, sheets, used) {
+	const css = [];
+	for (const sheet of sheets) css.push(await inline(out, sheet, used));
+	// Minified only: no targets, so every rule keeps the syntax it was written in.
+	const { code } = transform({
+		filename: prefix + '.css',
+		code: Buffer.from(css.join('\n')),
+		minify: true,
+	});
+	const text = code.toString();
+	const name = `${prefix}-${createHash('sha256').update(text).digest('hex').slice(0, 12)}.css`;
+	await writeFile(join(out, name), text);
+	return name;
+}
+
+/** The root activates the second link when the workspace opens. Both links get integrity
+ * attributes and offline caching from build-pwa, including the one inside the template. */
 export async function bundleShellCss(out) {
 	const page = join(out, 'index.html');
 	const html = await readFile(page, 'utf8');
 	const links = [...html.matchAll(LINK)].map((match) => match[1]).filter((h) => SHEETS.includes(h));
 	if (links.join() !== SHEETS.join()) throw new Error(`index.html must link ${SHEETS.join(', ')}`);
 	const used = new Set();
-	const css = [];
-	for (const sheet of SHEETS) css.push(await inline(out, sheet, used));
-	// Minified only: no targets, so every rule keeps the syntax it was written in.
-	const { code } = transform({
-		filename: 'shell.css',
-		code: Buffer.from(css.join('\n')),
-		minify: true,
-	});
-	const text = code.toString();
-	const name = `shell-${createHash('sha256').update(text).digest('hex').slice(0, 12)}.css`;
+	const shell = await bundle(out, 'shell', SHEETS.slice(0, -1), used);
+	const panels = await bundle(out, 'panels', ['workspace.css'], used);
 	for (const file of await readdir(out))
-		if (/^shell-[0-9a-f]{12}\.css$/u.test(file) && file !== name) await rm(join(out, file));
-	await writeFile(join(out, name), text);
-	// The first sheet's link becomes the bundle's; the others go.
+		if (/^(shell|panels)-[0-9a-f]{12}\.css$/u.test(file) && file !== shell && file !== panels)
+			await rm(join(out, file));
 	await writeFile(
 		page,
-		html.replace(LINK, (match, href) =>
-			!SHEETS.includes(href) ? match : href === SHEETS[0] ? match.replace(href, name) : '',
-		),
+		html.replace(LINK, (match, href) => {
+			if (href === 'workspace.css')
+				return `\t\t<template id="workspace-styles"><link rel="stylesheet" href="${panels}" /></template>\n`;
+			if (href === SHEETS[0]) return match.replace(href, shell);
+			return SHEETS.includes(href) ? '' : match;
+		}),
 	);
 	for (const file of used) if (!SHARED.has(file)) await rm(join(out, file));
-	return name;
+	return [shell, panels];
 }

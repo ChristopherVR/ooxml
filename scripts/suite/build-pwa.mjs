@@ -163,13 +163,15 @@ export async function buildPwa(out) {
 				.replace('<body>', `<body data-product="${product}">`)
 				.replace('<title>OOXML Office</title>', `<title>${name}</title>`)
 				.replace('name="ooxml-root" content="./"', 'name="ooxml-root" content="../../"')
+				// Products always enter the workspace. Discover its stylesheet in the HTML.
+				.replace(/<template id="workspace-styles">(<link [^>]+>)<\/template>/u, '$1')
 				// A product page always opens the workspace: it preloads the whole graph at once.
 				.replace(
 					'<meta name="ooxml-root"',
 					`${preloads(graph.filter((file) => !startup.includes(file)))}\n\t\t<meta name="ooxml-root"`,
 				)
 				.replace(
-					/(src|href)="(appearance-init\.js|favicon\.svg|shell-[0-9a-f]+\.css|suite\.js|suite-assets\/[^"]+)"/g,
+					/(src|href)="(appearance-init\.js|favicon\.svg|(?:shell|panels)-[0-9a-f]+\.css|suite\.js|suite-assets\/[^"]+)"/g,
 					`$1="../../$2"`,
 				)
 				.replace('href="icons/office-192.png"', `href="../../icons/${slug}-192.png"`);
@@ -208,7 +210,7 @@ export async function buildPwa(out) {
 	const stamped = new Set();
 	const versioned = (text, pattern) =>
 		text.replace(pattern, (match, before, path, name, after) => {
-			if (!files.includes(name) || name === shellCss) return match;
+			if (!files.includes(name) || shellCss.includes(name)) return match;
 			stamped.add(name);
 			return `${before}${path}${name}?v=${stamp}${after}`;
 		});

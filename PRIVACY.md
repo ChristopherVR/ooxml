@@ -966,7 +966,9 @@ The suite uses the editors above, so their sections apply. In addition:
   running it and are deleted once none is. Each version's cache also keeps its file list and an
   anonymous marker per window it served (a hash of the browser's window id), so a later version
   can tell which saved files those windows may use. The shell's script and style tags carry
-  subresource integrity.
+  subresource integrity. The start screen loads one stylesheet from the same site. Opening
+  the workspace requests a second one alongside its scripts. Both are cached at installation
+  so a first visit to the workspace can happen offline.
 - **Assistant policy:** the suite fetches its own `ai-config.json` once per page load, while the
   workspace loads, and gives up after five seconds (the assistant then stays off). It keeps
   whether the assistant was on in localStorage (`ooxml-suite-ai`, `on` or `off`) only to show or

@@ -24,6 +24,7 @@ export async function buildSuite(
 		'index.html',
 		'styles.css',
 		'themes.css',
+		'start.css',
 		'workspace.css',
 		'workspace-chrome.css',
 		'workspace-start.css',

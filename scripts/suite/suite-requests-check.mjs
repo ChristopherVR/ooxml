@@ -1,7 +1,7 @@
 /**
  * What each first screen and each New command downloads, read from the browser's request list
  * against a served build (`bun run preview:suite`, or SUITE_URL):
- * - the page links one stylesheet and every rule arrives with it (no `@import` chain);
+ * - the start page loads a single sheet and the workspace adds one (no `@import` chain);
  * - the home and the product landing pages load neither the Teams core nor the package tooling;
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
  *   wait for an assistant request or a SmartArt;
@@ -114,12 +114,21 @@ try {
 		['the PowerPoint landing page', '/apps/powerpoint/'],
 		['the Visio landing page', '/apps/visio/'],
 	];
-	for (const [name, path] of landing)
-		check(name, await requests(path, (page) => page.locator('#create-new svg').waitFor()), [
+	for (const [name, path] of landing) {
+		const urls = await requests(path, (page) => page.locator('#create-new svg').waitFor());
+		const css = urls.filter((url) => new URL(url).pathname.endsWith('.css'));
+		if (
+			css.length !== 2 ||
+			!css.includes(sheets[0]) ||
+			!css.some((url) => /\/panels-[\da-f]+\.css$/u.test(url))
+		)
+			failures.push(`${name} needs the shared sheet and workspace styles: ${css.join(', ')}`);
+		check(name, urls, [
 			['the Teams core', TEAMS_CORE],
 			['the package tooling', PACKAGE_TOOLING],
 			['the automation bundle', AUTOMATION],
 		]);
+	}
 
 	const editors = {
 		docx: 'docx-editor',

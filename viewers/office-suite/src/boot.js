@@ -4,7 +4,7 @@
  * only once the suite is picked. Product pages and links into a file load the suite at once.
  */
 import { installSuiteErrorReporting, reportSuiteError } from './errors.js';
-import { needsChooser, showChooser } from './start.js';
+import { needsChooser, showChooser, workspaceStyles } from './start.js';
 import { importExtensions } from './convert-import-types.js';
 import { onNewVersion, scheduleWorker } from './updates.js';
 
@@ -29,11 +29,13 @@ if (/^https?:$/.test(location.protocol)) {
 installSuiteErrorReporting();
 document.getElementById('file-input').accept += ',' + importExtensions.join(',');
 
-const loadMain = () =>
-	import('./main.js').catch((error) => {
+function loadMain() {
+	void workspaceStyles();
+	return import('./main.js').catch((error) => {
 		delete document.documentElement.dataset.boot;
 		reportSuiteError(error, 'OOXML Office could not start. Reload the app to try again.');
 	});
+}
 
 if (needsChooser()) {
 	document.body.dataset.start = '';

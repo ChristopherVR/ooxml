@@ -85,6 +85,40 @@ test('the start screen opens local files through the usual conversion prompt', a
 	await expect(page.locator('#files tr')).toHaveCount(1);
 });
 
+test('retrying the workspace layout keeps the file picked on the start screen', async ({
+	page,
+}) => {
+	let attempts = 0;
+	await page.route('**/panels-*.css', (route) =>
+		++attempts === 1 ? route.abort() : route.continue(),
+	);
+	await page.goto('/');
+	const start = page.getByRole('dialog', { name: /Your office, in your browser/u });
+	await expect(start).toBeVisible();
+	expect(attempts).toBe(0);
+	const pick = page.waitForEvent('filechooser');
+	await start.getByRole('button', { name: 'Open file' }).press('Enter');
+	await (
+		await pick
+	).setFiles({
+		name: 'Workshop.tsv',
+		mimeType: 'text/tab-separated-values',
+		buffer: Buffer.from('Item\tCost\nGloves\t75'),
+	});
+	const retry = page.getByRole('button', { name: 'Try again', exact: true });
+	await expect(retry).toBeFocused();
+	await expect(page.locator('#quick-create')).toBeHidden();
+	const conversion = page.getByRole('dialog', { name: 'Convert Excel file' });
+	await expect(conversion).toBeHidden();
+	await retry.press('Enter');
+	await expect(conversion).toContainText('Workshop.tsv');
+	await expect(retry).toBeHidden();
+	expect(attempts).toBe(2);
+	await conversion.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.locator('#quick-create')).toBeVisible();
+	await expect(page.locator('#files [data-open]')).toHaveCount(0);
+});
+
 test('refreshing a project or file goes straight back to it with the start screen enabled', async ({
 	page,
 }) => {

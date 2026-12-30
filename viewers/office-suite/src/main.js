@@ -24,7 +24,7 @@ import { product, mountProduct, suiteBase, localDocumentId } from './product.js'
 import { mountFileActions } from './file-actions.js';
 import { mountDiskSearch } from './disk-search.js';
 import { mountPwa } from './pwa.js';
-import { mountResources, mountStart } from './start.js';
+import { mountResources, mountStart, workspaceStyles } from './start.js';
 import { mountShell } from './shell.js';
 import { mountDocumentBar } from './document-bar.js';
 import { icon } from './icons.js';
@@ -1055,6 +1055,9 @@ task(async () => {
 		),
 	);
 	try {
+		// The library and the stylesheet load concurrently. Reveal a styled workspace
+		// before opening an editor that needs to measure the available space.
+		await workspaceStyles();
 		if (hasSample || id) {
 			view = 'editor';
 			renderTabs();

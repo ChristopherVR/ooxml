@@ -167,8 +167,28 @@
 
 /* Keep the unhydrated workspace hidden until boot.js shows the start screen or main.js finishes
    hydrating navigation, icons and local files. */
-html[data-boot='pending'] body > :not(dialog, .start-screen) {
+html[data-boot='pending'] body > :not(dialog, .start-screen, .workspace-retry) {
 	visibility: hidden;
+}
+.workspace-retry {
+	position: fixed;
+	z-index: 1;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	background: var(--canvas);
+	padding: 24px;
+	text-align: center;
+	overflow: auto;
+}
+.workspace-retry h1 {
+	margin: 0;
+	font-size: 22px;
+}
+.workspace-retry button {
+	min-height: 44px;
+	padding: 0 22px;
 }
 /* On slower connections, show a quiet spinner if boot takes longer than a brief beat. */
 html[data-boot='pending'] body::after {
