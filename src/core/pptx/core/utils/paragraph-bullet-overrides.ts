@@ -19,7 +19,7 @@ import type { XmlObject } from '../types';
 import { xmlHasChild } from './xml-access';
 
 /** Bullet-TYPE children: any one of them makes the paragraph own its bullet. */
-const BULLET_TYPE_KEYS = ['a:buNone', 'a:buChar', 'a:buAutoNum', 'a:buBlip'] as const;
+export const BULLET_TYPE_KEYS = ['a:buNone', 'a:buAutoNum', 'a:buChar', 'a:buBlip'] as const;
 
 /** Colour / size / typeface children, in schema order. */
 const BULLET_OVERRIDE_KEYS = [

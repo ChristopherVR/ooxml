@@ -7,6 +7,7 @@
  *
  * @module utils/chart-element-format-text-xml
  */
+import { PARAGRAPH_PROPERTIES_ORDER } from '../../../drawingml/write-paragraph-properties';
 import type {
 	PptxChartElementEffects,
 	PptxChartElementText,
@@ -43,25 +44,6 @@ const RPR_ORDER = [
 	'hlinkClick',
 	'hlinkMouseOver',
 	'rtl',
-	'extLst',
-];
-const PPR_ORDER = [
-	'lnSpc',
-	'spcBef',
-	'spcAft',
-	'buClrTx',
-	'buClr',
-	'buSzTx',
-	'buSzPct',
-	'buSzPts',
-	'buFontTx',
-	'buFont',
-	'buNone',
-	'buAutoNum',
-	'buChar',
-	'buBlip',
-	'tabLst',
-	'defRPr',
 	'extLst',
 ];
 const LN_ORDER = [...LN_FILL_CHOICE, 'prstDash', 'custDash', 'round', 'bevel', 'miter'];
@@ -141,7 +123,7 @@ function applyToBody(body: XmlObject, text: PptxChartElementText, localName: Loc
 		if (defKey || !rKey) {
 			const defRPr: XmlObject = { ...(asObject(defKey ? pPr[defKey] : undefined) ?? {}) };
 			applyRunProps(defRPr, text, localName);
-			setOrdered(pPr, 'defRPr', defRPr, PPR_ORDER, localName);
+			setOrdered(pPr, 'defRPr', defRPr, PARAGRAPH_PROPERTIES_ORDER, localName);
 		}
 		if (rKey) {
 			const runs = list(p[rKey]).map((run) => {

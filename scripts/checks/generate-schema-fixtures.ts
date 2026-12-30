@@ -20,7 +20,11 @@ import {
 } from '../../src/core/docx/index';
 import { convertPdf } from '../../src/core/docx/pdf-import/import';
 import { eighthPoints, halfPoints, signedTwips, twips } from '../../src/core/docx/units';
-import { createPresentationFromOutline } from '../../src/core/pptx/core/utils/suite-text';
+import {
+	createPresentationFromOutline,
+	inspectPresentationText,
+	setPresentationRunText,
+} from '../../src/core/pptx/core/utils/suite-text';
 import { mergePptxSnapshots } from '../../src/core/pptx/merge-snapshots';
 import { createVsdx } from '../../src/core/visio/create-document';
 import { editVsdx } from '../../src/core/visio/edit';
@@ -437,6 +441,11 @@ async function buildPptxFixtures(): Promise<Record<string, Uint8Array>> {
 		{ title: 'Schema Validation Fixture' },
 	);
 
+	// An edit rewrites the master, including inherited bullet properties in the body style.
+	const title = (await inspectPresentationText(outline)).slides[0]?.elements[0];
+	if (!title?.runs?.length) throw new Error('The outline needs an editable title.');
+	const edited = await setPresentationRunText(outline, 0, title.id, 0, 'Revised quarterly review');
+
 	// Also exercise mergePptxSnapshots on a real deck
 	const baseFixture = readFileSync(
 		new URL('../../src/core/pptx/__tests__/fixtures/slide-size-centering.pptx', import.meta.url),
@@ -467,6 +476,7 @@ async function buildPptxFixtures(): Promise<Record<string, Uint8Array>> {
 
 	return {
 		'pptx-outline.pptx': outline,
+		'pptx-edited-outline.pptx': edited,
 		'pptx-merged-snapshots.pptx': merged.bytes,
 	};
 }

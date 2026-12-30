@@ -22,7 +22,12 @@ import {
 import type { PlaceholderTextLevelStyle, XmlObject } from '../types';
 import { colorsEqual } from './color-xml-preservation';
 import { mergeOrderedXml } from './ordered-xml-merge';
-import { objectAttributes, objectTextSpacing } from './paragraph-properties-neutral';
+import { BULLET_TYPE_KEYS } from './paragraph-bullet-overrides';
+import {
+	PARAGRAPH_CHILD_ORDER,
+	objectAttributes,
+	objectTextSpacing,
+} from './paragraph-properties-neutral';
 import { serializeTabStop } from './tab-stops';
 
 const EMU_PER_PX = 9525;
@@ -39,23 +44,6 @@ const ALIGN_TO_XML: Record<string, string> = {
 	dist: 'dist',
 	thaiDist: 'thaiDist',
 };
-
-/** CT_TextParagraphProperties child order (bullet group: buClr*, buSz*, buFont*, bu<type>). */
-const LEVEL_PPR_CHILD_ORDER = [
-	'a:lnSpc',
-	'a:spcBef',
-	'a:spcAft',
-	'a:buClr',
-	'a:buSzPct',
-	'a:buSzPts',
-	'a:buFont',
-	'a:buNone',
-	'a:buAutoNum',
-	'a:buChar',
-	'a:tabLst',
-	'a:defRPr',
-	'a:extLst',
-] as const;
 
 /** CT_TextCharacterProperties child order (only the fill-choice group needs mutual exclusion here). */
 export const DEF_RPR_CHILD_ORDER = [
@@ -157,7 +145,7 @@ export function serializePlaceholderLevelStyle(
 		childEdits.set('a:defRPr', serializeDefaultRunProperties(style, existingDefRPr));
 	}
 
-	return mergeOrderedXml(existing, attrEdits, childEdits, LEVEL_PPR_CHILD_ORDER);
+	return mergeOrderedXml(existing, attrEdits, childEdits, PARAGRAPH_CHILD_ORDER);
 }
 
 /**
@@ -249,6 +237,7 @@ function applyBulletGroup(
 	} else if (style.bulletColorXml !== undefined) {
 		childEdits.set('a:buClr', style.bulletColorXml);
 	}
+	if (childEdits.has('a:buClr')) childEdits.set('a:buClrTx', null);
 	const size =
 		style.bulletSizePercent !== undefined
 			? ({ unit: 'percent', value: style.bulletSizePercent / 100 } as const)
@@ -256,41 +245,33 @@ function applyBulletGroup(
 				? ({ unit: 'points', value: style.bulletSizePts } as const)
 				: undefined;
 	if (size) {
+		childEdits.set('a:buSzTx', null);
 		const child = drawingBulletSizeChild(size);
 		childEdits.set(`a:${child.local}`, objectAttributes(child.attributes));
 		childEdits.set(size.unit === 'percent' ? 'a:buSzPts' : 'a:buSzPct', null);
 	}
 	if (style.bulletFontFamily !== undefined) {
+		childEdits.set('a:buFontTx', null);
 		// Merge onto the EXISTING `a:buFont` node instead of replacing it, so
 		// `panose`/`pitchFamily`/`charset` (fallback-face hints, not resolved
 		// into the typed model) survive a save that only touches the typeface.
 		childEdits.set('a:buFont', { ...existingBuFont, '@_typeface': style.bulletFontFamily });
 	}
 
-	const touchesType =
-		style.bulletNone !== undefined ||
-		style.bulletChar !== undefined ||
-		style.bulletAutoNumType !== undefined;
-	if (!touchesType) {
+	let bullet: DrawingBullet | undefined;
+	if (style.bulletNone) bullet = { kind: 'none' };
+	else if (style.bulletAutoNumType !== undefined)
+		bullet = { kind: 'autoNumber', scheme: style.bulletAutoNumType };
+	else if (style.bulletChar !== undefined) bullet = { kind: 'char', char: style.bulletChar };
+	if (!bullet) {
+		if (style.bulletNone === false) childEdits.set('a:buNone', null);
 		return;
 	}
-	const typeNode = (bullet: DrawingBullet | undefined): XmlObject | null => {
-		const child = bullet ? drawingBulletChild(bullet) : undefined;
-		return child ? objectAttributes(child.attributes) : null;
-	};
-	childEdits.set('a:buNone', typeNode(style.bulletNone ? { kind: 'none' } : undefined));
-	childEdits.set(
-		'a:buAutoNum',
-		typeNode(
-			style.bulletAutoNumType !== undefined
-				? { kind: 'autoNumber', scheme: style.bulletAutoNumType }
-				: undefined,
-		),
-	);
-	childEdits.set(
-		'a:buChar',
-		typeNode(style.bulletChar !== undefined ? { kind: 'char', char: style.bulletChar } : undefined),
-	);
+	// A level can carry just one type, including a preserved picture bullet.
+	const choice = drawingBulletChild(bullet);
+	if (!choice) return;
+	for (const key of BULLET_TYPE_KEYS) childEdits.set(key, null);
+	childEdits.set(`a:${choice.local}`, objectAttributes(choice.attributes));
 }
 
 /** `a:tabLst` from typed tab stops (positions px -> EMU); mirrors the paragraph writer. */

@@ -10,7 +10,7 @@
 import { EMU_PER_PIXEL } from '../../../../units/index';
 import type { PptxTableCell, PptxTableCellParagraph, XmlObject } from '../../types';
 import { mergeOrderedXml } from '../../utils/ordered-xml-merge';
-import { objectTextSpacing } from '../../utils/paragraph-properties-neutral';
+import { PARAGRAPH_CHILD_ORDER, objectTextSpacing } from '../../utils/paragraph-properties-neutral';
 import {
 	clampLineSpacingMultiplier,
 	parseLineSpacingExactPt,
@@ -18,7 +18,6 @@ import {
 } from '../../utils/paragraph-properties-parser';
 import { ensureXmlChildOrCreate, ensureXmlChildren, xmlChild } from '../../utils/xml-access';
 import { extractTableCellParagraphs } from '../builders/table-cell-paragraphs';
-import { PARAGRAPH_CHILD_ORDER } from './notes-paragraph-edits';
 import { ensureArray, getTblFromRawXml } from './table-structural-helpers';
 
 /** The spacing, indents and direction of a cell's paragraph. */

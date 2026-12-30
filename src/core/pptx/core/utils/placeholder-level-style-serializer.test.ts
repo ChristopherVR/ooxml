@@ -76,6 +76,73 @@ describe('serializePlaceholderLevelStyle - paragraph attributes', () => {
 	});
 });
 
+describe('slide master bullets', () => {
+	const defaults: XmlObject = {
+		'a:buClrTx': '',
+		'a:buSzTx': '',
+		'a:buFontTx': '',
+		'a:buChar': { '@_char': '•' },
+		'a:defRPr': { '@_sz': '3200' },
+	};
+
+	it('keeps inherited colour, size and font before the bullet character when saving a master', () => {
+		const node = serializePlaceholderLevelStyle({ bulletChar: '•', fontSize: 24 }, defaults);
+		expect(Object.keys(node)).toEqual([
+			'a:buClrTx',
+			'a:buSzTx',
+			'a:buFontTx',
+			'a:buChar',
+			'a:defRPr',
+		]);
+	});
+
+	it('replaces only the choices set by an edit', () => {
+		const changed = serializePlaceholderLevelStyle({ bulletFontFamily: 'Arial' }, defaults);
+		expect(Object.keys(changed)).toEqual([
+			'a:buClrTx',
+			'a:buSzTx',
+			'a:buFont',
+			'a:buChar',
+			'a:defRPr',
+		]);
+		const explicit = serializePlaceholderLevelStyle(
+			{ bulletColor: '#FF0022', bulletSizePts: 18 },
+			changed,
+		);
+		expect(Object.keys(explicit)).toEqual([
+			'a:buClr',
+			'a:buSzPts',
+			'a:buFont',
+			'a:buChar',
+			'a:defRPr',
+		]);
+	});
+
+	it('removes only suppression when bullets are switched back on', () => {
+		const suppressed = serializePlaceholderLevelStyle(
+			{ bulletNone: true, bulletChar: '•' },
+			defaults,
+		);
+		expect(suppressed['a:buNone']).toBeDefined();
+		expect(suppressed['a:buChar']).toBeUndefined();
+		const inherited = serializePlaceholderLevelStyle({ bulletNone: false }, suppressed);
+		expect(inherited['a:buNone']).toBeUndefined();
+		expect(inherited['a:buChar']).toBeUndefined();
+		const retained = serializePlaceholderLevelStyle({ bulletNone: false }, defaults);
+		expect(retained['a:buChar']).toEqual(defaults['a:buChar']);
+	});
+
+	it('keeps a picture in its schema position until the bullet type changes', () => {
+		const picture = { 'a:blip': { '@_r:embed': 'rId3' } };
+		const existing: XmlObject = { 'a:buBlip': picture, 'a:defRPr': {}, 'a:extLst': {} };
+		const kept = serializePlaceholderLevelStyle({ fontSize: 22 }, existing);
+		expect(Object.keys(kept)).toEqual(['a:buBlip', 'a:defRPr', 'a:extLst']);
+		expect(kept['a:buBlip']).toEqual(picture);
+		const changed = serializePlaceholderLevelStyle({ bulletChar: '+' }, kept);
+		expect(Object.keys(changed)).toEqual(['a:buChar', 'a:defRPr', 'a:extLst']);
+	});
+});
+
 describe('serializePlaceholderLevelStyle - colour preservation', () => {
 	const schemeBullet: XmlObject = { 'a:schemeClr': { '@_val': 'accent1' } };
 

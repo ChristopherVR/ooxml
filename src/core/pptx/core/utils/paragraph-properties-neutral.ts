@@ -20,7 +20,11 @@ import {
 	type DrawingChildEntry,
 } from '../../../drawingml/text-paragraph-codec';
 import type { DrawingTextSpacing } from '../../../drawingml/types';
+import { PARAGRAPH_PROPERTIES_ORDER } from '../../../drawingml/write-paragraph-properties';
 import type { XmlObject } from '../types';
+
+/** Prefix the shared DrawingML order for PowerPoint's XML object keys. */
+export const PARAGRAPH_CHILD_ORDER = PARAGRAPH_PROPERTIES_ORDER.map((name) => `a:${name}`);
 
 /** An object-tree element: a bare element parses to `''`, so anything not an object is empty. */
 function asNode(value: unknown): XmlObject {

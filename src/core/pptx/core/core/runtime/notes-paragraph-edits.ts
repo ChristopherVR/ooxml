@@ -5,26 +5,10 @@
 import { EMU_PER_PIXEL } from '../../../../units/index';
 import type { TextSegment, XmlObject } from '../../types';
 import { mergeOrderedXml } from '../../utils/ordered-xml-merge';
+import { BULLET_TYPE_KEYS } from '../../utils/paragraph-bullet-overrides';
+import { PARAGRAPH_CHILD_ORDER } from '../../utils/paragraph-properties-neutral';
 
-const BULLET_TYPES = ['a:buNone', 'a:buAutoNum', 'a:buChar', 'a:buBlip'] as const;
 const BULLET_FONTS = ['a:buFontTx', 'a:buFont'] as const;
-
-/** CT_TextParagraphProperties child order. */
-export const PARAGRAPH_CHILD_ORDER = [
-	'a:lnSpc',
-	'a:spcBef',
-	'a:spcAft',
-	'a:buClrTx',
-	'a:buClr',
-	'a:buSzTx',
-	'a:buSzPct',
-	'a:buSzPts',
-	...BULLET_FONTS,
-	...BULLET_TYPES,
-	'a:tabLst',
-	'a:defRPr',
-	'a:extLst',
-] as const;
 
 /** Give the segment that starts a notes paragraph that paragraph's own properties. */
 export function attachParagraphSource(
@@ -104,7 +88,7 @@ export function applyNotesParagraphEdits(
 		const built = asObject(paragraph['a:pPr']);
 		const children = new Map<string, XmlObject | null>();
 		if (start.bulletInfo) {
-			for (const key of [...BULLET_FONTS, ...BULLET_TYPES]) {
+			for (const key of [...BULLET_FONTS, ...BULLET_TYPE_KEYS]) {
 				children.set(key, asObject(built?.[key]) ?? null);
 			}
 		}
