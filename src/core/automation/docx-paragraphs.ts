@@ -1,4 +1,5 @@
 import { documentParagraphs } from '../docx/cell-blocks';
+import { holdsCommentReference } from '../docx/comment-points';
 import { paragraphStyleId, styleCatalogsOf } from '../docx/edit-styles';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../docx/model';
 import { withFieldCodeFormatting } from '../docx/field-result-spans';
@@ -224,6 +225,10 @@ export function assertDeletable(
 			[
 				runs.some((run) => run.commentIds?.length),
 				`${one ? 'it holds' : 'they hold'} a comment range`,
+			],
+			[
+				paragraphs.some(holdsCommentReference),
+				`${one ? 'it holds' : 'they hold'} the mark of a comment`,
 			],
 			[
 				runs.some((run) => run.noteReference),

@@ -18,6 +18,10 @@ export const isOrdinaryRun = (run: TextRun): boolean =>
 		run.noteMark
 	);
 
+/** A run that is only a note reference or a page or column break: writing text to it is lost. */
+export const holdsMark = (run: TextRun | undefined): boolean =>
+	Boolean(run?.noteReference || run?.break);
+
 /** `run` as a tracked deletion followed by `inserted` as a tracked insertion. */
 export const trackedReplacement = (
 	run: TextRun,

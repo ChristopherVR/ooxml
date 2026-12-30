@@ -13,7 +13,7 @@ import {
 } from './docx-edit-paragraphs';
 import { applyDocxRunFormat, type DocxRunFormat } from './docx-format';
 import { refuseTracked } from './docx-paragraphs';
-import { isOrdinaryRun, revisionsBy, trackedReplacement } from './docx-run-guards';
+import { holdsMark, isOrdinaryRun, revisionsBy, trackedReplacement } from './docx-run-guards';
 
 export type { DocxNewParagraph } from './docx-edit-paragraphs';
 
@@ -123,6 +123,8 @@ export async function applyDocxEdits(
 		if (!run) fail(index, 'Paragraph or run does not exist');
 		if (!isOrdinaryRun(run) || (!track && (copies[0]!.markRevision || copies[0]!.formatRevision)))
 			fail(index, 'Only ordinary text runs can be edited');
+		if (change.text !== undefined && holdsMark(run))
+			fail(index, 'This run is a note reference or a break, which has no text to replace');
 		const runs = runEdits.get(copies) ?? new Map<number, RunEdit>();
 		runEdits.set(copies, runs);
 		const earlier = runs.get(at) ?? {};
@@ -185,11 +187,15 @@ export async function applyDocxEdits(
 		for (const copy of copies) copy.runs = structuredClone(next);
 	}
 	// Paragraphs added after the same one follow each other in the order of the edits.
-	const lastAfter = new Map<Paragraph, Paragraph>();
+	const lastAdded = {
+		before: new Map<Paragraph, Paragraph>(),
+		after: new Map<Paragraph, Paragraph>(),
+	};
 	for (const { index, anchor, before, items } of inserted) {
-		const last = lastAfter.get(anchor) ?? anchor;
+		const side = lastAdded[before ? 'before' : 'after'];
+		const last = side.get(anchor);
 		const added = insertParagraphs(context, items, { anchor, before, last }, `inserted-${index}`);
-		if (!before) lastAfter.set(anchor, added.at(-1)!);
+		side.set(anchor, added.at(-1)!);
 	}
 	const gone = new Set<Block>();
 	// In document order: a deletion at the end of a story looks at what is left before it.

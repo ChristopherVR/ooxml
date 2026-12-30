@@ -4,6 +4,7 @@
 import { alternateFallbackText } from './alternate-text';
 import {
 	isCommentEdgeRun,
+	noteCommentReference,
 	resolveCommentEdges,
 	trackBlockCommentAnchor,
 	withoutCommentEdges,
@@ -316,6 +317,7 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		}
 		return results.map((run) => ({ ...run, field, fieldInstanceId, ...fieldState }));
 	};
+	const references = openMoves?.references;
 	const { runs: anchored } = collectParagraphRuns(
 		node,
 		parseInlineRun,
@@ -328,6 +330,7 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 	const runs = withoutCommentEdges(anchored);
 	if (!runs.length) runs.push({ text: '' });
 	const paragraph: Paragraph = { type: 'paragraph', id, runs };
+	if (openMoves?.references !== references) noteCommentReference(paragraph);
 	if (props) paragraph.sourceParagraphPropertiesXml = buildXml(props);
 	const directNames = paragraphBookmarkNames(node, paragraph);
 	const bookmarks = readParagraphBookmarkAnchors(node, paragraph) ?? directNames;

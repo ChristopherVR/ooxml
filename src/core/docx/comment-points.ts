@@ -6,6 +6,12 @@
 import type { Paragraph, TextRun } from './model';
 import { getW, named, type XmlElement } from './xml';
 
+/** The paragraphs whose source holds a comment's reference run, which the model leaves out. */
+const referenced = new WeakSet<Paragraph>();
+export const noteCommentReference = (paragraph: Paragraph) => void referenced.add(paragraph);
+/** Whether a loaded paragraph holds a comment's reference mark, with or without commented text. */
+export const holdsCommentReference = (paragraph: Paragraph) => referenced.has(paragraph);
+
 const EDGE = Symbol('comment anchor');
 type EdgeRun = TextRun & { [EDGE]?: string };
 

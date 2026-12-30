@@ -29,8 +29,10 @@ export const COMMENT_ANCHOR_NAMES = ['commentRangeStart', 'commentRangeEnd', 'co
 export interface OpenMoves {
 	moveFrom: { name: string; id: string }[];
 	moveTo: { name: string; id: string }[];
+	/** How many comment reference runs were read so far; they leave no run in the model. */
+	references?: number;
 }
-const MOVE_RANGES: Record<string, { kind: keyof OpenMoves; start: boolean }> = {
+const MOVE_RANGES: Record<string, { kind: 'moveFrom' | 'moveTo'; start: boolean }> = {
 	moveFromRangeStart: { kind: 'moveFrom', start: true },
 	moveFromRangeEnd: { kind: 'moveFrom', start: false },
 	moveToRangeStart: { kind: 'moveTo', start: true },
@@ -212,8 +214,8 @@ export function collectParagraphRuns(
 	};
 	for (const item of Array.from(node.childNodes).filter(isElement)) {
 		if (named(item, 'r')) {
-			if (!isCommentReferenceRun(item))
-				for (const piece of splitBreakRun(item)) push(parseRun(piece));
+			if (isCommentReferenceRun(item)) moves.references = (moves.references ?? 0) + 1;
+			else for (const piece of splitBreakRun(item)) push(parseRun(piece));
 		} else if (named(item, 'hyperlink')) {
 			// Its runs, tracked changes inside it included (w:hyperlink/w:ins, as a comparison writes).
 			const link = resolveLink?.(item);

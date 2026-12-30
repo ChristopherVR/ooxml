@@ -70,6 +70,17 @@ function bodyFormatting(neighbour: Paragraph): Partial<Paragraph> {
 	return formatting;
 }
 
+/** What new text does not take from the text beside it: emphasis, and what strikes or hides it. */
+const EMPHASIS = [
+	'bold',
+	'italic',
+	'underline',
+	'underlineStyle',
+	'strike',
+	'doubleStrike',
+	'vanish',
+] as const;
+
 /** `text` in the font, size and color most of `neighbour` has, without its emphasis. */
 function bodyRun(neighbour: Paragraph, text: string): TextRun {
 	const texts = neighbour.runs.filter((run) => run.text && !run.symbol && !run.symbols);
@@ -79,16 +90,20 @@ function bodyRun(neighbour: Paragraph, text: string): TextRun {
 	);
 	if (!main) return { text };
 	const run = withFieldCodeFormatting({ text: '' }, main, text);
-	for (const key of ['bold', 'italic', 'underline', 'underlineStyle'] as const) delete run[key];
+	for (const key of EMPHASIS) delete run[key];
+	// The model does not read this one, only keeps it.
+	const source = run.sourceRunPropertiesXml;
+	if (source) run.sourceRunPropertiesXml = source.replace(/<(?:\w+:)?webHidden\b[^>]*\/>/gu, '');
 	return run;
 }
 
-/** The paragraphs `items` describe, formatted to stand beside `neighbour`. */
+/** The paragraphs `items` describe, to stand beside `neighbour` and after `previous`, if added. */
 function newParagraphs(
 	model: DocumentModel,
 	neighbour: Paragraph,
 	items: readonly DocxNewParagraph[],
 	idBase: string,
+	previous: Paragraph | undefined,
 ): Paragraph[] {
 	const controls = {
 		...(neighbour.contentControl && { contentControl: neighbour.contentControl }),
@@ -102,7 +117,12 @@ function newParagraphs(
 	const textStyle = listed ? defaultStyleId(model.paragraphStyles?.styles ?? {}) : following;
 	const style = textStyle === undefined ? {} : { style: textStyle };
 	// Neighbouring items of one kind share a list; the first of them may continue the one there.
-	let list: { kind: string; numbering: NonNullable<Paragraph['numbering']> } | undefined;
+	// Items added at the same place by an earlier edit go on, too.
+	let list: { kind: string; numbering: NonNullable<Paragraph['numbering']> } | undefined =
+		previous?.numbering && {
+			kind: inList(model, previous, 'bullet') ? 'bullet' : 'number',
+			numbering: previous.numbering,
+		};
 	return items.map(({ text, heading, list: kind }, index) => {
 		const base = { type: 'paragraph' as const, id: `${idBase}-${index}` };
 		const run = standsOut ? { text } : bodyRun(neighbour, text);
@@ -189,15 +209,15 @@ function place(context: DocxEditContext, list: Block[], index: number, added: Pa
 	list.splice(index, 0, ...added);
 }
 
-/** Adds `items` before `anchor`, or after `last` (the anchor, or what was added after it so far). */
+/** Adds `items` before or after `anchor`, following `last`, the last one added there so far. */
 export function insertParagraphs(
 	context: DocxEditContext,
 	items: readonly DocxNewParagraph[],
-	{ anchor, before, last }: { anchor: Paragraph; before: boolean; last: Paragraph },
+	{ anchor, before, last }: { anchor: Paragraph; before: boolean; last: Paragraph | undefined },
 	idBase: string,
 ): Paragraph[] {
-	const { list, index } = placeOf(context.model, before ? anchor.id : last.id);
-	const added = newParagraphs(context.model, anchor, items, idBase);
+	const { list, index } = placeOf(context.model, before ? anchor.id : (last ?? anchor).id);
+	const added = newParagraphs(context.model, anchor, items, idBase, last);
 	place(context, list, before ? index : index + 1, added);
 	return added;
 }

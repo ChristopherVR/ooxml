@@ -3,7 +3,7 @@ import { deepEqual } from '../docx/deep-equal';
 import { createDocument, type Block, type DocumentModel, type Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
-import { isOrdinaryRun, revisionsBy, trackedReplacement } from './docx-run-guards';
+import { holdsMark, isOrdinaryRun, revisionsBy, trackedReplacement } from './docx-run-guards';
 
 /** The headers or footers of every section: which section, which pages, the part and its blocks. */
 const sectionStories = (model: DocumentModel, kind: 'headers' | 'footers') =>
@@ -113,7 +113,8 @@ export async function setDocxRunText(
 		loaded.model.trackChanges ||
 		paragraph?.markRevision ||
 		paragraph?.formatRevision ||
-		!isOrdinaryRun(run)
+		!isOrdinaryRun(run) ||
+		holdsMark(run)
 	)
 		throw new Error('Only ordinary text runs can be edited by this operation');
 	for (const copy of copies) copy.runs[runIndex]!.text = text;
@@ -151,7 +152,8 @@ export async function suggestDocxRunText(
 		const index = suggestion.runIndex;
 		const run = Number.isSafeInteger(index) && index >= 0 ? paragraph?.runs[index] : undefined;
 		if (!paragraph || !run) throw new Error('Paragraph or run does not exist');
-		if (!isOrdinaryRun(run)) throw new Error('Only ordinary text runs can be suggested');
+		if (!isOrdinaryRun(run) || holdsMark(run))
+			throw new Error('Only ordinary text runs can be suggested');
 		if (run.text === suggestion.text) continue;
 		const edit = trackedReplacement(run, { ...run, text: suggestion.text }, revise);
 		for (const copy of copies) copy.runs.splice(index, 1, ...structuredClone(edit));
