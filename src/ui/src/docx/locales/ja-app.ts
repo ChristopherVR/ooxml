@@ -138,6 +138,8 @@ export const jaApp: AppStrings = {
 	ScreenTip: 'ヒント',
 	'Remove link': 'リンクの削除',
 	Cancel: 'キャンセル',
+	'tableUndo.peerText':
+		'この表の変更を元に戻すと、他のユーザーが編集したセルが削除されます。元に戻しますか？',
 	Insert: '挿入',
 	Show: '表示',
 	'Show hidden text': '隠し文字の表示',

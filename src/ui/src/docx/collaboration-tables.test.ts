@@ -12,7 +12,7 @@ import {
 	type CollabSession,
 } from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Table } from 'ooxml-core/docx';
-import { loadWordTableTools } from 'ooxml-core/docx/ui';
+import { loadWordTableTools, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { CollaborationAuthority, DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
 import { editorBindings, runRibbonCommand } from './editor-commands';
@@ -200,6 +200,103 @@ for (const [name, pair] of [
 					.join('|'),
 			);
 		};
+
+		const dialog = (editor: DocxEditorElement) =>
+			editor.shadowRoot?.querySelector('office-ui-message-dialog')?.shadowRoot;
+		const choose = async (editor: DocxEditorElement, choice: 'confirm' | 'cancel') => {
+			await tick();
+			const prompt = dialog(editor);
+			expect(prompt?.querySelector('.message')?.textContent).toContain('table');
+			prompt!.querySelector<HTMLButtonElement>('button.' + choice)!.click();
+			await tick();
+		};
+		const ribbonUndo = (editor: DocxEditorElement) =>
+			runRibbonCommand(viewOf(editor), { type: 'history', key: 'undo' });
+
+		it.each(['rowAfter', 'columnAfter', 'table'] as const)(
+			'asks before undoing %s with shared text and keeps the history on Cancel',
+			async (action) => {
+				const { a, b, meet } = pair(turned);
+				if (action === 'table') {
+					caretIn(a, 'Before');
+					runRibbonCommand(viewOf(a), { type: 'table', rows: 1, columns: 1 });
+				} else run(a, 'a1', action);
+				await meet();
+				type(b, '', 'Remote');
+				type(b, 'b2', 'Control ');
+				await meet();
+				const before = viewOf(a).state.doc;
+				expect(before.textContent).toContain('Remote');
+				expect(before.eq(viewOf(b).state.doc)).toBe(true);
+				const room = wordYjsPluginKey.getState(viewOf(a).state);
+				if (room) expect(room.undo()).toBe(false);
+				press(a, 'Mod-z');
+				expect(viewOf(a).state.doc.eq(before)).toBe(true);
+				await choose(a, 'cancel');
+				await meet();
+				for (const editor of [a, b]) {
+					expect(viewOf(editor).state.doc.eq(before)).toBe(true);
+					const { model } = await loadDocx(await editor.saveBytes());
+					const text = model.blocks.flatMap((block) =>
+						block.type === 'table'
+							? block.rows.flatMap((row) =>
+									row.flatMap((entry) =>
+										entry.paragraphs.map((p) => p.runs.map((r) => r.text).join('')),
+									),
+								)
+							: [],
+					);
+					expect(text).toEqual(expect.arrayContaining(['Remote', 'Control b2']));
+				}
+				ribbonUndo(a);
+				await choose(a, 'confirm');
+				await meet();
+				for (const editor of [a, b]) {
+					expect(viewOf(editor).state.doc.textContent).not.toContain('Remote');
+					expect(viewOf(editor).state.doc.textContent).toContain('Control b2');
+				}
+				press(a, 'Mod-y');
+				await meet();
+				for (const editor of [a, b]) expect(viewOf(editor).state.doc.eq(before)).toBe(true);
+				// Redo must not turn the other person's text into disposable local typing.
+				press(a, 'Mod-z');
+				await choose(a, 'cancel');
+				expect(viewOf(a).state.doc.eq(before)).toBe(true);
+			},
+		);
+
+		it('does not apply a stale confirmation to later typing', async () => {
+			const { a, b, meet } = pair(turned);
+			run(a, 'a1', 'rowAfter');
+			await meet();
+			type(b, '', 'first');
+			await meet();
+			ribbonUndo(a);
+			type(b, 'first', 'second ');
+			await meet();
+			await choose(a, 'confirm');
+			await meet();
+			for (const editor of [a, b]) expect(rowsOf(editor)).toContain('second first|-');
+			press(a, 'Mod-z');
+			await choose(a, 'cancel');
+			type(a, 'b2', 'Local ');
+			await meet();
+			press(a, 'Mod-z');
+			await meet();
+			expect(rowsOf(b)).toEqual(['a1|b1', 'second first|-', 'a2|b2']);
+		});
+
+		it('undoes an untouched addition without asking when a peer typed elsewhere', async () => {
+			const { a, b, meet } = pair(turned);
+			run(a, 'a1', 'rowAfter');
+			await meet();
+			type(b, 'a2', 'Peer ');
+			await meet();
+			ribbonUndo(a);
+			await meet();
+			expect(dialog(a)).toBeUndefined();
+			expect(rowsOf(b)).toEqual(['a1|b1', 'Peer a2|b2']);
+		});
 
 		it('keeps a column of one and what the other types, also when saved', async () => {
 			const both = pair(turned);

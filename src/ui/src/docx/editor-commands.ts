@@ -3,8 +3,9 @@ import type { DocumentModel } from 'ooxml-core/docx';
 import { setDropCap } from './drop-cap-command';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { undo, redo } from 'prosemirror-history';
-import { isSharedDocument, wordYjsPluginKey, wordYjsUndo, wordYjsRedo } from 'ooxml-core/docx/ui';
+import { redo } from 'prosemirror-history';
+import { isSharedDocument, wordYjsPluginKey, wordYjsRedo } from 'ooxml-core/docx/ui';
+import { editorUndo } from './shared-table-undo';
 import { baseKeymap, chainCommands, createParagraphNear, splitBlock } from 'prosemirror-commands';
 import { toggleFormat } from './toggle-commands';
 import { keymap } from 'prosemirror-keymap';
@@ -45,10 +46,7 @@ const marks = {
 	underline: toggleFormat('underline'),
 	strike: toggleFormat('strike'),
 };
-export const editorUndo: Command = (state, dispatch, view) =>
-	wordYjsPluginKey.getState(state)
-		? wordYjsUndo(state, dispatch, view)
-		: undo(state, dispatch, view);
+export { editorUndo };
 export const editorRedo: Command = (state, dispatch, view) =>
 	wordYjsPluginKey.getState(state)
 		? wordYjsRedo(state, dispatch, view)

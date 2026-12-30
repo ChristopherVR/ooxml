@@ -3191,6 +3191,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       pasting over several cells keep the cells, as in Word 16, also in headers, footers and notes.
       Before, such an edit could take cells out of a table and leave a document that could not be
       saved.
+- [x] **P1** In a shared Word document, keyboard and ribbon Undo ask before removing a row, column
+      or table added in the body that now holds a co-author's text. Cancel keeps both histories
+      intact. A later edit invalidates an open confirmation. Two mounted editors check cancellation,
+      confirmation, redo, saving and reopening both copies and an untouched addition, in both client
+      orders for Yjs and step sessions (`src/ui/src/docx/collaboration-tables.test.ts`).
 - [x] **P1** Word shared editing: what several people write at once in one footnote, endnote, header
       or footer is merged letter by letter, in a Yjs room and in a step session, and undo takes back
       one's own words only (`src/core/docx/shared-content/`; `story-text.test.ts`,

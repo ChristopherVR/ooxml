@@ -140,6 +140,8 @@ export const esApp: AppStrings = {
 	ScreenTip: 'Información en pantalla',
 	'Remove link': 'Quitar vínculo',
 	Cancel: 'Cancelar',
+	'tableUndo.peerText':
+		'Al deshacer este cambio en la tabla, se eliminarán celdas que otra persona ha editado. ¿Desea continuar?',
 	Insert: 'Insertar',
 	Show: 'Mostrar',
 	'Show hidden text': 'Mostrar texto oculto',

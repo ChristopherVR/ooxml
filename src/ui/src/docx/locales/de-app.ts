@@ -139,6 +139,8 @@ export const deApp: AppStrings = {
 	ScreenTip: 'QuickInfo',
 	'Remove link': 'Link entfernen',
 	Cancel: 'Abbrechen',
+	'tableUndo.peerText':
+		'Wenn Sie diese Tabellenänderung rückgängig machen, werden Zellen gelöscht, die jemand anderes bearbeitet hat. Trotzdem rückgängig machen?',
 	Insert: 'Einfügen',
 	Show: 'Anzeigen',
 	'Show hidden text': 'Ausgeblendeten Text anzeigen',

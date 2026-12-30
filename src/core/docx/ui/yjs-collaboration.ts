@@ -12,6 +12,7 @@ import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
 import { seedRoom, type WriteAlongside } from './yjs-room-seed';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
+import { undoRemovesPeerTableText } from './yjs-table-undo';
 import { jsonFields } from './json-values';
 import { wordYjsDocumentAttributes } from './yjs-document-attributes';
 import { pageCorrections } from './section-part-data';
@@ -64,6 +65,8 @@ export interface WordYjsViewOptions {
 	/** DOM hosts supply their own visibility check, including ShadowRoot support. */
 	selectionVisible?(view: EditorView): boolean;
 }
+
+const peerTableText = Symbol('word-peer-table-text');
 
 /** Word-specific ProseMirror mapping over the shared provider/session infrastructure. */
 export class WordYjsCollaboration {
@@ -189,6 +192,12 @@ export class WordYjsCollaboration {
 					transaction.meta.get('addToHistory') !== false && !onlyNumbersNotes(transaction),
 			},
 		);
+		// Redo recreates the other person's characters with our client id. Keep the warning
+		// on this history entry when it crosses between the two stacks.
+		this.undoManager.on('stack-item-added', ({ stackItem }) => {
+			if (this.undoManager.currStackItem?.meta.get(peerTableText))
+				stackItem.meta.set(peerTableText, true);
+		});
 		if (stories) stories.onWrite = (text) => this.undoManager.addToScope(text);
 		session.doc.on('afterTransaction', this.ensureTextContainers);
 	}
@@ -314,8 +323,21 @@ export class WordYjsCollaboration {
 	resync(): boolean {
 		return this.session.resync();
 	}
-	undo(): boolean {
-		return this.stepHistory(() => this.undoManager.undo());
+	/** A host can offer to proceed when Undo would discard text typed in a new table cell. */
+	undo(ask?: (proceed: () => void) => void): boolean {
+		if (!this.canUndo()) return false;
+		const apply = () => this.stepHistory(() => this.undoManager.undo());
+		const top = this.undoManager.undoStack.at(-1)!;
+		if (!top.meta.get(peerTableText) && !undoRemovesPeerTableText(this.undoManager)) return apply();
+		this.stopCapturing();
+		if (!ask) return false;
+		const before = this.view?.state.doc;
+		ask(() => {
+			if (this.undoManager.undoStack.at(-1) !== top || this.view?.state.doc !== before) return;
+			top.meta.set(peerTableText, true);
+			apply();
+		});
+		return true;
 	}
 	redo(): boolean {
 		return this.stepHistory(() => this.undoManager.redo());

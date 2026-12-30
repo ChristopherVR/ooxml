@@ -137,6 +137,8 @@ export const koApp: AppStrings = {
 	ScreenTip: '화면 설명',
 	'Remove link': '링크 제거',
 	Cancel: '취소',
+	'tableUndo.peerText':
+		'이 표 변경을 실행 취소하면 다른 사용자가 편집한 셀이 삭제됩니다. 그래도 실행 취소하시겠습니까?',
 	Insert: '삽입',
 	Show: '표시',
 	'Show hidden text': '숨겨진 텍스트 표시',

@@ -15,6 +15,7 @@ import { stepsForOthers } from './list-step';
 import { RECEIVED_STEPS_META } from './shared-anchors';
 import { confirmLists, knowEarlierLists, type Origin, type SharedLists } from './shared-lists';
 import { SHARED_DOCUMENT } from './shared-document';
+import { PeerTableText } from './step-table-undo';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
 export { CollaborationAuthority } from './collaboration-authority';
 export type { CollaborationAuthorityConfig, AuthorityResult } from './collaboration-authority';
@@ -40,6 +41,7 @@ export class CollaborationClient {
 	/** How many steps of that batch still have a place in the document. */
 	private left = 0;
 	private readonly received = new IdempotencyCache(MAX_RECENT_BATCHES);
+	private readonly tableText = new PeerTableText();
 
 	constructor(config: CollaborationConfig) {
 		if (!isValidId(config.sessionId) || !isValidId(config.clientId))
@@ -60,6 +62,7 @@ export class CollaborationClient {
 				}),
 			},
 			...SHARED_DOCUMENT,
+			undoRemovesPeerTableText: (tr: Transaction) => this.tableText.removedBy(tr),
 			appendTransaction: (transactions, _old, state) =>
 				mergeReceivedLists(
 					transactions,
@@ -152,6 +155,7 @@ export class CollaborationClient {
 			const after = batch.version + steps.length;
 			knowEarlierLists(transaction, start + steps.length, lists, this.origin(this.clientId, after));
 			transaction.setMeta(LISTS_META, lists);
+			if (!own) this.tableText.received(transaction, start, steps.length);
 		} catch (cause) {
 			return {
 				status: 'invalid',

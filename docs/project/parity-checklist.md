@@ -1173,8 +1173,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       link: it notifies nobody. A new row that crosses a co-author's column change is put right by
       the editor of the person who made it, and stays a cell short or long if that editor is gone.
       What is typed in a row, column, table or paragraph that somebody deletes at that moment is
-      deleted with it, without a notice. Undoing an added row, column or table removes what others
-      typed in it, and when two people together delete all rows of a table in a room, undo does not
+      deleted with it, without a notice. An undo of a table insertion cannot warn about text that
+      has yet to arrive. When two people together delete all rows of a table in a room, undo does not
       bring it back. In a step session a tracked deletion replaces the text, so what a co-author
       types there at that moment is lost; a single step of more than 1,000,000 characters cannot be
       sent; and a server or editors of an earlier version can still lose a change that crosses

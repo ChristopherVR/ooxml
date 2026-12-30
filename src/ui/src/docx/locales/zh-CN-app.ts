@@ -132,6 +132,7 @@ export const zhCNApp: AppStrings = {
 	ScreenTip: '屏幕提示',
 	'Remove link': '删除链接',
 	Cancel: '取消',
+	'tableUndo.peerText': '撤销此次表格更改将删除其他人编辑过的单元格。仍要撤销吗？',
 	Insert: '插入',
 	Show: '显示',
 	'Show hidden text': '显示隐藏文字',

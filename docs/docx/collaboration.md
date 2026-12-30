@@ -173,8 +173,16 @@ the cell it lacks, or loses the empty one it has too many: the editor of the per
 row sees to that as soon as it has both changes. If that editor is gone by then, the row stays one
 cell short or long, which the file can hold. What a co-author types at that moment in a row, column
 or table that somebody deletes is deleted with it, as in a paragraph of the body, and undoing the
-deletion brings back what the deleting person saw. Undoing an added row or column removes the text
-others typed in it. With Track Changes on, an added or deleted row and an added column are recorded
+deletion brings back what the deleting person saw.
+
+In the document body, Undo asks before removing an added row, column or table where another
+person has typed. Cancel keeps the cells and leaves the undo and redo history in place. A change
+to the document while the question is open cancels that undo, too. The check covers text that has
+already arrived in the editor. It cannot see typing still on another device. A host calling
+`WordYjsCollaboration.undo()` directly gets `false` for this case unless it supplies a callback
+that can offer the user the choice to proceed.
+
+With Track Changes on, an added or deleted row and an added column are recorded
 as in a document of one person. When two people each delete one of the last two columns, the table
 has no cell left: the file is saved without it, and undoing either change brings that column back.
 

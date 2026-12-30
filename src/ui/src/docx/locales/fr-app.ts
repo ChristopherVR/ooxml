@@ -133,6 +133,8 @@ export const frApp: AppStrings = {
 	ScreenTip: 'Info-bulle',
 	'Remove link': 'Supprimer le lien',
 	Cancel: 'Annuler',
+	'tableUndo.peerText':
+		'Annuler cette modification du tableau supprimera des cellules modifiées par une autre personne. Voulez-vous continuer ?',
 	Insert: 'Insérer',
 	Show: 'Afficher',
 	'Show hidden text': 'Afficher le texte masqué',

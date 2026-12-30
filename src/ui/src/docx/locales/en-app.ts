@@ -128,6 +128,8 @@ export const enApp = {
 	ScreenTip: 'ScreenTip',
 	'Remove link': 'Remove link',
 	Cancel: 'Cancel',
+	'tableUndo.peerText':
+		'Undoing this table change will remove cells edited by someone else. Undo anyway?',
 	Insert: 'Insert',
 	Show: 'Show',
 	'Show hidden text': 'Show hidden text',
