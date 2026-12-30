@@ -18,4 +18,9 @@ Removing a project leaves the original files in your library. The library rememb
 list or grid view and sort order for each local profile. When your open tabs no longer fit,
 choose **Switch tabs** and type part of a file name to jump to it.
 
+To take a project to another device, choose **Projects > Import project ZIP** there. Review
+the name of each copy and uncheck files you do not need. Existing files stay in place.
+
+![Selecting four files to import into a project on this device](../assets/office-transfer.webp)
+
 [Try the project walkthrough](../../../suite/workspace.md#plan-a-repair-workshop)

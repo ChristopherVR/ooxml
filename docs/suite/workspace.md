@@ -35,6 +35,18 @@ and offers **Import a file**. You can also drop several files on the project pag
 saved in My files and added to the project. If a second window removes the project before
 you finish, the imported files remain in My files.
 
+## Open a project on another device
+
+1. On the first device, select the files on the project page and choose **Download ZIP**. Check which files are selected if a filter is active. Transfer the ZIP to the other device.
+2. Choose **Projects** in the sidebar, then **Import project ZIP**. If you have no projects yet, the same command appears in **New project**.
+3. Review the name, files and sizes. Clear any files you do not need. If a name is already in use, Office shows the numbered copy it will create. Choose **Import project** to add the copies to **My files** and group them in a new local project. Bookmark that project on the new device.
+
+![Importing four of five Office files into a local project](../releases/latest/assets/office-transfer.webp)
+
+The ZIP holds ordinary document copies. A new project has a new address, independent files and a fresh history. Edits on one device do not update the other. If the files were stored but the group could not be saved, **Finish project** groups those same copies without importing them again.
+
+Use a ZIP with up to 100 native Word, Excel, PowerPoint or Visio files totalling at most 128 MiB. Put files at the top level, without folders or other entries. Office checks the archive, each file's type and size on this device before offering a selection. A damaged, encrypted or oversized file can prevent import. Open such files separately.
+
 ## Pick a starting point
 
 | App        | Templates                              | Try editing                                                            |

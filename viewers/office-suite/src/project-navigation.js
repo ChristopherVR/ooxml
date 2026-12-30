@@ -31,6 +31,7 @@ export function mountProjects({ store, current, visit, sync, refresh }) {
 		]);
 		showProjects({
 			library: library(),
+			transfer: { store, library, visit, refresh },
 			files,
 			selected,
 			edit,

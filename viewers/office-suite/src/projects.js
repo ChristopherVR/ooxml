@@ -1,7 +1,7 @@
 import { $, badge, choose, escape } from './ui.js';
 import { icon } from './icons.js';
 
-export function showProjects({ library, files, selected = [], edit, visit }) {
+export function showProjects({ library, files, selected = [], edit, visit, transfer }) {
 	if ($('dialog').open) return;
 	const docs = files.filter((file) => !file.parent);
 	const present = new Set(docs.map((file) => file.id));
@@ -20,6 +20,32 @@ export function showProjects({ library, files, selected = [], edit, visit }) {
 		} catch (error) {
 			panel.querySelector('[role="alert"]').textContent = error.message;
 		}
+	}
+	function offerImport() {
+		if (selected.length) return;
+		const actions = panel.querySelector('.project-actions');
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = 'Import project ZIP…';
+		const picker = document.createElement('input');
+		picker.type = 'file';
+		picker.accept = '.zip';
+		picker.hidden = true;
+		button.onclick = () => picker.click();
+		picker.onchange = async () => {
+			const file = picker.files[0];
+			picker.value = '';
+			if (!file) return;
+			try {
+				const { importProject } = await import('./import-project.js');
+				if (button.isConnected && $('dialog').open) importProject(file, panel, button, transfer);
+			} catch {
+				if (button.isConnected)
+					panel.querySelector('[role="alert"]').textContent =
+						'Office could not open the ZIP importer. Try again.';
+			}
+		};
+		actions.prepend(picker, button);
 	}
 	function remove(project) {
 		const draft = [...panel.childNodes];
@@ -70,6 +96,7 @@ export function showProjects({ library, files, selected = [], edit, visit }) {
 			<button class="primary">${project ? 'Save changes' : 'Create project'}</button></div></form>`,
 		);
 		const form = panel.querySelector('form');
+		if (!project) offerImport();
 		const name = form.querySelector('[name="project"]');
 		name.focus();
 		name.select();
@@ -123,6 +150,7 @@ export function showProjects({ library, files, selected = [], edit, visit }) {
 			.join('')}</div>
 		<div class="project-actions"><button class="primary" data-new>${icon('add')}New project</button></div>`,
 	);
+	offerImport();
 	panel.querySelector('[data-new]').onclick = () => manage();
 	for (const button of panel.querySelectorAll('[data-project]'))
 		button.onclick = () => {

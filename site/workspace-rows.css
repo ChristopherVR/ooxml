@@ -477,6 +477,25 @@
 .project-count {
 	font-size: 12px;
 }
+.project-import .project-files span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.project-import .project-files small {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+.project-import .project-files label > small {
+	margin-left: auto;
+	white-space: nowrap;
+}
+.project-import .project-count {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+}
 @container library (max-width:890px) {
 	.file-table :is(th, td):nth-child(5) {
 		display: none;

@@ -878,6 +878,11 @@ The suite uses the editors above, so their sections apply. In addition:
   unsaved edits in a separate local file without linking it to the source's cloud storage.
   **Download ZIP** exports the selected files, including open edits, into one local download.
   It adds no project memberships, chat history or cloud connection records to the archive.
+- **Import project ZIP.** A dedicated worker reads the chosen ZIP on this device. It returns
+  file names, types and bytes for review and stops when finished or cancelled. Confirming
+  creates local copies of the checked files with fresh IDs and a new project. The app adds
+  no cloud connection, version history from the source or sharing permissions. The copies
+  retain information inside the Office files themselves, such as comments and author names.
 - **Search inside saved files.** File name search uses local metadata. Selecting the content
   option reads the last saved bytes of files in the current collection, including local copies
   of connected files. A worker searches those bytes on the device. It receives the search text,
