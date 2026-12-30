@@ -299,11 +299,18 @@ the same engine:
   those changes stay at the place the text left, and two moves that take some of the same words,
   which are then at both new places. Rejecting only the move then leaves the
   typed text at that new place.
+- If one reviewer moves a passage and another changes its character formatting with Track Changes,
+  the formatting follows the same characters. Each side must have the same ordinary text in a
+  single paragraph. Run boundaries can differ. The two sides share a formatting revision id so
+  accepting or rejecting that change works before or after deciding on the move. Where tracked
+  formats differ, `keepFormattingFrom` selects the winner for the overlap.
 - A column only one copy has stays in the one table, tracked as inserted or deleted cells under the
   name of the reviewer who changed it, or `options.author` where the copy does not track it.
 
-Limits: formatting and paragraph splits the other reviewer gave a moved passage stay at the place it
-left. One-sided columns need a rectangular table with a grid and no merged cells; any other table
+Paragraph formatting and paragraph splits still stay where the passage began. When the moved text
+differs, spans several paragraphs or contains fields, controls, page breaks or objects, tracked
+character formatting stays there too and `conflicts.formatting` counts the move.
+One-sided columns need a rectangular table with a grid and no merged cells; any other table
 with a different column count, or whose copies track changes to different cells, is shown twice. A deletion inside a paragraph the writer cannot
 split (which is shown whole) is not marked there; `conflicts.text` counts it. An inserted table one
 copy edited without tracking is shown as two tables. With `compareHeaders: false` the result has the revised copy's headers

@@ -2,9 +2,11 @@
 // place the passage left; accepting everything must show them where the passage went.
 import { cellSourceBlocks } from '../../cell-blocks';
 import type { Block, Paragraph, Revision, TextRun } from '../../model';
-import type { CompareContext } from '../context';
+import { DIRECT_RUN_PROPERTY_KEYS } from '../../run-formatting';
+import type { CombineState, CompareContext } from '../context';
+import { formatSignature } from '../effective-format';
 import { atomicKey, isAtomicRun } from '../tokens';
-import { deletionOf, insertionOf, isDeletion, plainRevision } from './revisions';
+import { deletionOf, insertionOf, isDeletion, plainRevision, recordedHere } from './revisions';
 
 /** One run on either side of a move, and its first unit counted along that side. */
 interface Piece {
@@ -102,6 +104,61 @@ function typedInto(move: Move): Typed[] {
 	return typed;
 }
 
+/** Keep the destination's links, comments and move. The same change id on the two sides lets
+ * a reviewer resolve it once, before or after deciding whether the text should move. */
+function applyFormat(run: TextRun, source: TextRun, combine: CombineState): TextRun {
+	const change = source.formatRevision!;
+	if (run.formatRevision) {
+		if (formatSignature(run) === formatSignature(source)) return run;
+		combine.conflicts.formatting++;
+		if (fromOriginal(change) !== (combine.formatting === 'original')) return run;
+	}
+	const result: TextRun = { ...run, formatRevision: change };
+	for (const key of [
+		...DIRECT_RUN_PROPERTY_KEYS,
+		'sourceRunPropertiesXml',
+		'restoredRunPropertiesXml',
+	] as const) {
+		if (source[key] === undefined) delete result[key];
+		else Object.assign(result, { [key]: source[key] });
+	}
+	return result;
+}
+
+/** Walk both sides once. Either reviewer may have split a word into several runs. */
+function formattedArrivals(to: Piece[], formats: Piece[], combine: CombineState) {
+	const arrivals = new Map<TextRun, Piece[]>();
+	let index = 0;
+	let format = formats[index];
+	for (const piece of to) {
+		const { run, start } = piece;
+		const end = start + run.text.length;
+		if (!format || format.start >= end) {
+			arrivals.set(run, [piece]);
+			continue;
+		}
+		const segments: Piece[] = [];
+		let pos = start;
+		const add = (until: number, source?: TextRun) => {
+			if (until <= pos) return;
+			const styled = source ? applyFormat(run, source, combine) : run;
+			const text = run.text.slice(pos - start, until - start);
+			segments.push({ ...piece, start: pos, run: { ...styled, text } });
+			pos = until;
+		};
+		while (format && format.start < end) {
+			const limit = format.start + format.run.text.length;
+			add(format.start);
+			add(Math.min(end, limit), format.run);
+			if (limit > end) break;
+			format = formats[++index];
+		}
+		add(end);
+		arrivals.set(run, segments);
+	}
+	return arrivals;
+}
+
 /** One piece of the passage at its new place with the changes that fall in it. */
 function rewritten(
 	{ run, start }: Piece,
@@ -147,7 +204,7 @@ function rewritten(
 }
 
 /**
- * Takes what one reviewer typed into or deleted from a passage to the place the other moved it to,
+ * Takes what one reviewer typed, deleted or formatted to the place the other moved the passage to,
  * in place. A move whose two sides do not hold the same content is left alone, as is a paragraph
  * the result shows whole, and both are counted. A story is given whole (the body, a header, a note
  * or a text box), once its tables are combined. `context.combine.deletedMoves` names the moved runs the other deleted.
@@ -160,7 +217,14 @@ export function followMoves(blocks: readonly Block[], context: CompareContext): 
 		if (!from.length || !to.length) continue;
 		const typed = typedInto(move);
 		const deleted = from.filter(({ run }) => deletedMoves.has(run));
-		if (!typed.length && !deleted.length) continue;
+		const textChanged = Boolean(typed.length || deleted.length);
+		const formats = from.filter(
+			({ run }) =>
+				run.formatRevision &&
+				!recordedHere(run.formatRevision) &&
+				fromOriginal(run.formatRevision) !== fromOriginal(run.revision!),
+		);
+		if (!textChanged && !formats.length) continue;
 		if (
 			textOf(from) !== textOf(to) ||
 			to.some(({ paragraph }) => context.whole.has(paragraph.id)) ||
@@ -168,8 +232,23 @@ export function followMoves(blocks: readonly Block[], context: CompareContext): 
 		) {
 			// The changes stay where the text was. A move whose whole text the other deleted comes
 			// apart and is counted with those (`settleMoves`).
-			if (deleted.length < from.length) conflicts.text++;
+			if (formats.length) conflicts.formatting++;
+			if (textChanged && deleted.length < from.length) conflicts.text++;
 			continue;
+		}
+		// Bound the mapping to one continuous, ordinary text passage on each side.
+		if (
+			formats.length &&
+			[from, to].some((side) =>
+				side.some(
+					({ paragraph, run }) =>
+						paragraph !== side[0]!.paragraph || isAtomicRun(run) || !travels(run),
+				),
+			)
+		) {
+			conflicts.formatting++;
+			formats.length = 0;
+			if (!textChanged) continue;
 		}
 		const byUnit = new Map<number, Revision>();
 		for (const { run, start } of deleted) {
@@ -180,13 +259,16 @@ export function followMoves(blocks: readonly Block[], context: CompareContext): 
 		const taken = new Set(typed.map(({ run }) => run));
 		for (const paragraph of new Set(typed.map((item) => item.paragraph)))
 			paragraph.runs = paragraph.runs.filter((run) => !taken.has(run));
-		const pieces = new Map(to.map((piece) => [piece.run, piece]));
+		const pieces = formattedArrivals(to, formats, context.combine!);
 		for (const paragraph of new Set(to.map((piece) => piece.paragraph)))
 			paragraph.runs = paragraph.runs.flatMap((run) => {
-				const piece = pieces.get(run);
-				return piece ? rewritten(piece, typed, (unit) => byUnit.get(unit)) : [run];
+				const parts = pieces.get(run);
+				if (!parts) return [run];
+				return textChanged
+					? parts.flatMap((piece) => rewritten(piece, typed, (unit) => byUnit.get(unit)))
+					: parts.map((piece) => piece.run);
 			});
-		conflicts.text++;
+		if (textChanged) conflicts.text++;
 	}
 	// The other deletions stay on the place the text left, as the only record of them.
 	for (const { from } of moves)

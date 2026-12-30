@@ -1058,10 +1058,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       as decorative (`docx/accessibility-check.test.ts`, `src/ui/src/docx/alt-text-dialog.test.ts`,
       `e2e/docx/accessibility-pane.spec.ts`). Open: findings inside a plain, linked or
       WordArt text box, or a text box of a header, footer or note, have no fix, text over pictures,
-      gradients and theme-styled shapes is not checked for contrast, and
-      Combine keeps the other reviewer's formatting and paragraph splits of a moved passage at the
-      place it left (typed and deleted text follows it), and keeps a column only one copy has inside
-      the table only for plain rectangular tables; others are shown twice
+      gradients and theme-styled shapes is not checked for contrast.
+      Combine keeps the other reviewer's paragraph formatting and splits where a moved passage
+      began. Tracked character formatting can stay there too when the text differs, spans several
+      paragraphs or includes fields, controls, page breaks or objects. When only one copy has a
+      column, Combine keeps it in place for plain rectangular tables. Other tables appear twice
       (`docx/compare/combine/combine-moves-columns.test.ts`). Compare's character mode can split
       replacements more finely than Word. For
       `dawn` to `dusk` it shows `awn` and `usk` whereas Word 16.0.20625 marked both whole words,

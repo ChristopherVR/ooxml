@@ -19,7 +19,7 @@ import { readDrawingSources } from './drawing-source';
 import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
-import { baseBlocks, isolateRevisions, settleMoves } from './combine/revisions';
+import { baseBlocks, isolateRevisions, recordedHere, settleMoves } from './combine/revisions';
 import { finishComments, planImportedComments, sharedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { annotateFormatSignatures } from './effective-format';
@@ -184,9 +184,6 @@ export async function combineDocuments(
 		reviewers: [...reviewers].map(([author, changes]) => ({ author, changes })),
 	};
 }
-
-/** Whether the engine recorded a revision itself (`createContext` numbers them `compare-n`). */
-const recordedHere = (revision: Revision) => revision.id.startsWith('compare-');
 
 async function compareInputs(
 	original: Uint8Array | ArrayBuffer,

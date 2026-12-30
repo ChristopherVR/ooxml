@@ -3284,6 +3284,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Index (Mark Entry, Insert and Update Index), citations and bibliography (Manage
       Sources in `b:Sources`, APA, MLA and Chicago), and Table of Authorities (2026-11-27).
 
+- [x] **P1** Review > Combine carries another reviewer's tracked character formatting to the
+      matching text of a move within one paragraph on each side. Both input orders, reviewer
+      decisions, conflicting formats, duplicate text and combined typing and deletion are covered
+      in `src/core/docx/compare/combine/combine-move-format.test.ts`. Word 16.0 build 20625 opened
+      both orders of the paragraph move and bold change. Accepting both, rejecting both and
+      retaining either reviewer alone gave the expected paragraph order and bold on “quick”
+      where retained, with no pending revisions after saving and reopening all eight results.
+      Word's own Combine placement was not measured.
 - [x] **P1** Review > Compare (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
       become tracked changes at word or character level, matching Word 16's CompareDocuments on 8
       fixture pairs. Headers and footers (by section and slot, sections paired by their breaks so

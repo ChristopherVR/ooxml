@@ -13,6 +13,9 @@ import type { TableRowProperties } from '../../table-model';
 
 type Tracked = Revision | undefined;
 
+/** Whether the engine recorded a revision itself (`createContext` numbers them `compare-n`). */
+export const recordedHere = (revision: Revision): boolean => revision.id.startsWith('compare-');
+
 const isInsertion = (revision: Tracked): boolean =>
 	revision?.kind === 'insert' || revision?.kind === 'moveTo';
 export const isDeletion = (revision: Tracked): boolean =>

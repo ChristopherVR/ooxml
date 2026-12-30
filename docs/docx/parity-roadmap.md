@@ -163,8 +163,10 @@ detail and limits of each feature already built.
    Review > Compare compares two DOCX files or the current document and a file, previews changes
    and exports a separate tracked copy. Word 16 and all six bindings accept and reject its
    revisions (`e2e/docx/compare-documents.spec.ts`). Review > Combine keeps the tracked changes
-   of two reviewed copies under their own authors; its placement is not measured against Word.
-   Exact character-level change boundaries remain open.
+   of two reviewed copies under their own authors. Tracked character formatting follows matching
+   text moved within a single paragraph on each side. Word 16 accepted and rejected a moved
+   paragraph with another reviewer's bold change in either input order. The placement of Word's
+   own Combine results and exact character-level change boundaries remain open.
    References can generate an index, citations, a bibliography, and a table of authorities from
    Word fields and document sources. The References browser fixture reopens in Word 16 and retains
    the same visible result text after `Fields.Update`. Word adds paragraph and section delimiters
