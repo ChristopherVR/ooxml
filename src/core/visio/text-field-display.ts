@@ -11,7 +11,7 @@ import {
 import { visioIsoDateSerial } from './date-cache';
 import { systemDatePicture } from './text-field-system-date';
 import { textFieldSourceKey } from './text-field-source';
-import { sectionRows, type Sheet } from './sheet';
+import { sectionRows, type Cell, type Sheet } from './sheet';
 import {
 	evaluateVisioTextField,
 	formatVisioFieldValue,
@@ -55,20 +55,22 @@ function plainDateText(value: number, picture: string, language = ''): string | 
 	return text && !english && /MMM|ddd|tt/.test(body) ? undefined : text;
 }
 
-/** What a formula gives, as the cell that Visio would save for it; undefined for a text or an area. */
-function resultCell(result: VisioFieldValue, unit: string | undefined) {
+/** The cell to write: what a formula gives, as Visio would save it, or the saved one for an area. */
+function resultCell(result: VisioFieldValue, saved: Cell | undefined): Cell | undefined {
+	if (result.kind === 'string') return undefined;
 	if (result.kind === 'date') return { value: String(visioDateSerial(result.date)), unit: 'DATE' };
-	if (result.kind === 'string' || result.unit === 'area' || result.unit === 'time')
-		return undefined;
-	const written = visioResultUnit(unit, result.unit);
-	return { value: String(result.value), ...(written ? { unit: written } : {}) };
+	if (result.unit === 'area' || result.unit === 'time') return saved;
+	const unit = visioResultUnit(saved?.unit, result.unit);
+	return { value: String(result.value), ...(unit && { unit }) };
 }
 
 /** The numbers, signs and places of words in a text, whatever its language: `-1.234,5 м` as `-1,234.5 m`. */
-const numbersIn = (text: string): string =>
-	(text.match(/[-\u2212(]|\d+|[\p{L}%]+/gu) ?? [])
-		.map((part) => (/\d/.test(part) ? part : /[\p{L}%]/u.test(part) ? 'u' : '-'))
-		.join('|');
+const numbersIn = (text: string) =>
+	text
+		.replace(/[\p{L}%]+/gu, 'u')
+		.replace(/[\u2212(]/g, '-')
+		.match(/[-u]|\d+/g)
+		?.join();
 
 /**
  * Display text of one `<fld>`: context functions (page, document, clock) are evaluated, other
@@ -118,9 +120,7 @@ export function textFieldDisplay(
 		return { text: plainDateText(source.value, picture, language) ?? cached, ...result };
 	const local = (text: string | undefined) => text && localizeVisioNumber(text, context.locale);
 	const calculated = () => {
-		const cell = evaluated
-			? (resultCell(evaluated, value?.unit) ?? (evaluated.kind === 'number' ? value : undefined))
-			: value;
+		const cell = evaluated ? resultCell(evaluated, value) : value;
 		// Unlike Shape Data, a field without a format shows nothing.
 		if (!internal && !picture) return evaluated ? undefined : value && '';
 		return (

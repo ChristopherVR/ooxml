@@ -34,11 +34,9 @@ export function visioResultUnit(
 ): string | undefined {
 	const own = /^(?:DL|DP|F_I)$/.test(name ?? '')
 		? 'length'
-		: name === 'DA'
-			? 'angle'
-			: visioDisplayUnit(name)?.[0];
+		: visioDisplayUnit(name === 'DA' ? 'DEG' : name)?.[0];
 	if (own === dimension) return name;
-	return dimension === 'length' ? 'IN' : dimension === 'angle' ? 'DEG' : undefined;
+	return { length: 'IN', angle: 'DEG' }[dimension as string];
 }
 
 /** The digits of a number by a picture of `0`, `#`, `,` and `.`; undefined for any other picture. */
@@ -167,8 +165,8 @@ function writeNumber(
 	plain: boolean,
 ): string | undefined {
 	let { unit } = cell;
-	const [, prefix, digits, space, labelled] =
-		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.0*#*)?)( *)(u?)$/i.exec(picture) ?? [];
+	const [, prefix, digits, decimals = '', space, labelled] =
+		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.(0*#*))?)( *)(u?)$/i.exec(picture) ?? [];
 	if (unit === 'DL' || unit === 'DP') unit = lengthUnit;
 	if (prefix === '%') unit = 'PER';
 	if (prefix === 'deg' || unit === 'DA') unit = 'DEG';
@@ -176,12 +174,11 @@ function writeNumber(
 	if (unit === 'BOOL' && (!picture || picture === '@')) return internal ? 'TRUE' : 'FALSE';
 	const [, size, label] = visioDisplayUnit(unit) ?? ['', 1, ''];
 	const write = (number: number, digits: string) => writeVisioNumber(number, digits) ?? '';
-	const decimals = /\.(.*)/.exec(digits ?? '')?.[1]?.length ?? 0;
 	// `toFixed` writes no more; a longer picture is one that is not known.
-	if (digits && decimals <= 100) {
+	if (digits && decimals.length <= 100) {
 		if (prefix && prefix.length > 3)
 			return feetAndInches(
-				Number(internal.toFixed(decimals)),
+				Number(internal.toFixed(decimals.length)),
 				(rest) => write(rest, digits),
 				labelled ? [`${space}ft`, `${space}in`] : undefined,
 			);
@@ -274,7 +271,8 @@ export function formatVisioValue(
 	let unit = cell.unit;
 	// The short date of the PC, without the time.
 	const short = picture === 'ddddd';
-	const code = short ? 0 : picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
+	if (short) picture = 'esc(0)';
+	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
 	const date = visioDatePicture(picture);
 	if (unit === 'DATE' || date !== undefined || short) {
 		let serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);

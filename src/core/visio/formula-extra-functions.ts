@@ -80,7 +80,7 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 		return formulaFailure('unsupported', `FORMAT picture "${picture}"`);
 	return (
 		writeVisioNumber(value.value, picture) ??
-		formulaFailure('unsupported', `FORMAT picture "${picture}" for this number`)
+		formulaFailure('unsupported', `FORMAT picture "${picture}"`)
 	);
 }
 
