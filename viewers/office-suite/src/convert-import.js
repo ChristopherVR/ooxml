@@ -62,8 +62,16 @@ async function pdfCopy(bytes) {
 		throw new ConversionError('Choose a PDF with 250 pages or fewer to make a Word copy.');
 	const { convertPdf } = await import('ooxml-core/docx/pdf-convert');
 	const { docx, warnings, report } = await convertPdf(bytes, { limits });
-	if (report.pages.some((page) => page.scanned))
-		warnings.push('Scanned pages without a text layer stay as pictures.');
+	const scans = report.pages.filter((page) => page.scanned).map((page) => page.index + 1);
+	if (scans.length) {
+		const label = scans.length === 1 ? 'page' : 'pages';
+		const pages =
+			scans.slice(0, 12).join(', ') +
+			(scans.length > 12 ? ' and ' + (scans.length - 12) + ' more' : '');
+		warnings.unshift(
+			`Check the scans on ${label} ${pages}. Scanned pages without a text layer stay as pictures.`,
+		);
+	}
 	for (const page of report.pages) {
 		if (warnings.length > 8) break;
 		for (const note of page.notes.slice(0, 9)) warnings.push(`Page ${page.index + 1}: ${note}`);
@@ -181,6 +189,6 @@ export async function convertImport(name, bytes, confirmCopy) {
 		throw new ConversionError('The converted copy exceeds 32 MB. Try a smaller file.');
 	const target = name.slice(0, name.lastIndexOf('.')) + '.' + copy.extension;
 	const warnings = notices(copy.warnings);
-	if (!(await confirmCopy(name, target, warnings, copy.app))) return;
+	if (!(await confirmCopy(name, target, warnings, copy.app, () => copy.bytes))) return;
 	return { name: target, bytes: copy.bytes, warnings };
 }

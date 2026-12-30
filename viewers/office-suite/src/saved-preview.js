@@ -4,23 +4,15 @@ import { fileSize } from './library-model.js';
 import { sameSavedFile, startWorker } from './content-search.js';
 
 /** One active file per dialog. Paging away abandons both a late read and a slow parser. */
-export function previewReader(store, makeWorker = startWorker) {
+export function previewReader(makeWorker = startWorker) {
 	let stop;
 	function cancel() {
 		stop?.();
 		stop = undefined;
 	}
-	async function read(file, show, passages) {
+	const validSize = (size) => Number.isSafeInteger(size) && size > 0 && size <= 32 * 1024 * 1024;
+	async function read(load, show, passages) {
 		cancel();
-		if (
-			file.parent ||
-			!Number.isSafeInteger(file.size) ||
-			file.size < 1 ||
-			file.size > 32 * 1024 * 1024
-		) {
-			show(null);
-			return;
-		}
 		let worker;
 		const timer = setTimeout(() => finish(null), 20_000);
 		const close = () => {
@@ -34,9 +26,9 @@ export function previewReader(store, makeWorker = startWorker) {
 			show(preview);
 		}
 		try {
-			const doc = await store.get(file.id);
+			const doc = await load();
 			if (stop !== close) return;
-			if (!sameSavedFile(file, doc)) return finish(null);
+			if (!validSize(doc?.bytes?.byteLength)) return finish(null);
 			// Only reuse hits after checking that they still describe the saved revision.
 			if (passages) return finish(passages);
 			worker = makeWorker();
@@ -50,7 +42,21 @@ export function previewReader(store, makeWorker = startWorker) {
 			finish(null);
 		}
 	}
-	return { read, cancel };
+	function saved(store, file, show, passages) {
+		return read(
+			async () => {
+				if (file.parent || !validSize(file.size)) return;
+				const doc = await store.get(file.id);
+				if (sameSavedFile(file, doc)) return doc;
+			},
+			show,
+			passages,
+		);
+	}
+	function converted(kind, getBytes, show) {
+		return read(async () => ({ kind, bytes: await getBytes() }), show);
+	}
+	return { saved, converted, cancel };
 }
 
 /** Both the library and chat follow only targets supplied by the local document readers. */
@@ -69,7 +75,7 @@ export function passageLine(item, term, select) {
 export function showPreview({ files, id, store, open, matches, term }) {
 	const start = files.findIndex((file) => file.id === id);
 	if (start < 0 || $('dialog').open) return;
-	const reader = previewReader(store);
+	const reader = previewReader();
 	const card = document.createElement('section');
 	card.className = 'saved-preview';
 	card.innerHTML = `<div class="preview-heading" aria-live="polite"></div>
@@ -121,7 +127,8 @@ export function showPreview({ files, id, store, open, matches, term }) {
 		rows.replaceChildren();
 		rows.parentElement.scrollTop = 0;
 		message.textContent = 'Reading the saved copy on this device…';
-		void reader.read(
+		void reader.saved(
+			store,
 			file,
 			(preview) => {
 				if (!dialog.open || !card.isConnected) return;

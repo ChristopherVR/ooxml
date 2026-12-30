@@ -89,6 +89,8 @@ the words occur. Read the surrounding text to check the claim.
 
 Use **Open file** or drop files on Home. Office opens native files directly. When conversion is needed it shows the proposed name and warnings. Choose **Import converted copy** to keep that copy in the local library. Cancelling skips the file and continues the batch. Keep the original for features that may change or disappear.
 
+Before importing, choose **Preview converted text** to inspect up to twelve short lines from the proposed copy. Look for the first heading of a report or check whether a part number still starts with a zero. The preview omits layout and pictures. It runs on this device, creates no file and stops when you hide it or close the dialog.
+
 | Input                                   | Destination and limits                                                                                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.doc`, `.rtf`, `.odt`, `.ott`, `.fodt` | Word document. Check layout and objects. A supported legacy VBA project needs a macro-enabled copy.                                                                                           |

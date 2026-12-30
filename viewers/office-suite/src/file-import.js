@@ -1,31 +1,56 @@
 import { suiteFileKind } from 'ooxml-ui/suite';
-import { choose, notify } from './ui.js';
+import { badge, choose, escape, notify } from './ui.js';
 import { reportSuiteError } from './errors.js';
 import { canConvertImport } from './convert-import-types.js';
 
 /** Every conversion asks before writing. Cancelling one file leaves the rest of the batch intact. */
-function confirmImport(name, target, warnings, app = 'Excel') {
+function confirmImport(name, target, warnings, app, getBytes) {
+	const kind = suiteFileKind(target);
 	const content = document.createElement('div');
 	content.className = 'import-confirm';
-	const summary = document.createElement('p');
-	summary.textContent = `Import ${name} as ${target}? Only the converted copy will be stored in this workspace. Keep the original file for features that may be lost.`;
-	content.append(summary);
-	for (const warning of warnings) {
-		const paragraph = document.createElement('p');
-		paragraph.textContent = warning;
-		content.append(paragraph);
-	}
-	const cancel = document.createElement('button');
-	cancel.textContent = 'Cancel';
-	const accept = document.createElement('button');
-	accept.textContent = 'Import converted copy';
-	accept.className = 'primary';
-	cancel.autofocus = true;
-	const actions = document.createElement('div');
-	actions.className = 'import-actions';
-	actions.append(cancel, accept);
-	content.append(actions);
+	content.innerHTML = `<div class="import-review" role="region" aria-label="Conversion details" tabindex="0">
+		<div class="import-name">${badge(kind)}<div><strong>${escape(target)}</strong><small>From ${escape(name)}</small></div></div>
+		<p>Office will save a separate copy in this workspace. Keep the original for details the conversion may lose.</p>
+		${warnings.length ? '<ul>' + warnings.map((warning) => '<li>' + escape(warning) + '</li>').join('') + '</ul>' : ''}
+		<button type="button" class="text-link" aria-controls="import-excerpt" aria-expanded="false">Preview converted text</button>
+		<div id="import-excerpt" hidden><p class="preview-status" role="status"></p><div class="preview-lines"></div></div>
+	</div>
+	<div class="import-actions"><button type="button" autofocus>Cancel</button>
+		<button type="button" class="primary">Import converted copy</button></div>`;
+	const [preview, cancel, accept] = content.querySelectorAll('button');
+	const excerpt = content.querySelector('#import-excerpt');
+	const message = excerpt.querySelector('.preview-status');
+	const rows = excerpt.querySelector('.preview-lines');
 	const dialog = choose(`Convert ${app} file`, content);
+	let reader;
+	preview.onclick = async () => {
+		const expand = excerpt.hidden;
+		preview.setAttribute('aria-expanded', String(expand));
+		preview.textContent = expand ? 'Hide converted text' : 'Preview converted text';
+		excerpt.hidden = !expand;
+		rows.replaceChildren();
+		if (!expand) return reader?.cancel();
+		message.textContent = 'Reading the converted copy on this device…';
+		const unavailable = 'Preview unavailable. You can still import or cancel.';
+		const module = await import('./saved-preview.js').catch(() => null);
+		if (excerpt.hidden || !dialog.open || !content.isConnected) return;
+		if (!module) {
+			message.textContent = unavailable;
+			return;
+		}
+		reader ??= module.previewReader();
+		void reader.converted(kind, getBytes, (result) => {
+			if (!dialog.open || !content.isConnected) return;
+			message.textContent = !result
+				? unavailable
+				: result.items.length
+					? 'Text from the converted copy. Layout and images are omitted.'
+					: 'No text to preview. The copy may contain pictures or drawings.';
+			for (const { location, excerpt } of result?.items ?? [])
+				rows.append(module.passageLine({ location, excerpt }, ''));
+			preview.scrollIntoView({ block: 'start' });
+		});
+	};
 	return new Promise((resolve) => {
 		let approved = false;
 		cancel.onclick = () => dialog.close();
@@ -33,7 +58,15 @@ function confirmImport(name, target, warnings, app = 'Excel') {
 			approved = true;
 			dialog.close();
 		};
-		dialog.addEventListener('close', () => resolve(approved), { once: true });
+		dialog.addEventListener(
+			'close',
+			() => {
+				reader?.cancel();
+				content.remove();
+				resolve(approved);
+			},
+			{ once: true },
+		);
 	});
 }
 export async function importFiles(items, { store, open, refresh, created }) {

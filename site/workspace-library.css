@@ -269,23 +269,104 @@
 .template-gallery .template-art {
 	height: 118px;
 }
+#dialog:has(.import-confirm) {
+	max-height: 94dvh;
+	width: min(580px, 94vw);
+}
+#dialog:has(.import-confirm) #dialog-content {
+	padding: 0;
+	max-height: none;
+}
 .import-confirm {
 	overflow-wrap: anywhere;
+	display: flex;
+	flex-direction: column;
+	max-height: calc(94dvh - 64px);
 }
-.import-confirm p {
+.import-review {
+	overflow: auto;
+	scroll-padding: 14px;
+	padding: 18px 20px;
+	line-height: 1.5;
+}
+.import-review:focus-visible {
+	outline-offset: -3px;
+}
+.import-name {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+.import-name .app-badge {
+	width: 34px;
+	height: 38px;
+	border-radius: 6px;
+	font-size: 17px;
+}
+.import-name strong {
+	font-size: 16px;
+}
+.import-name small {
+	display: block;
 	color: var(--muted);
+	font-size: 13px;
 }
-.import-confirm p:first-child {
-	margin-top: 0;
-	color: var(--text);
+.import-review ul {
+	border: 1px solid var(--line);
+	background: var(--canvas);
+	border-radius: var(--radius-panel);
+	padding: 12px 16px 12px 30px;
+	margin: 0 0 8px;
+	font-size: 13px;
+}
+.import-review li + li {
+	margin-top: 8px;
+}
+.import-review .text-link {
+	min-height: 36px;
+	font-weight: 600;
+}
+#import-excerpt .preview-status {
+	margin: 4px 0 12px;
+}
+#import-excerpt .preview-lines span {
+	grid-column: 2/-1;
 }
 .import-actions {
 	justify-content: flex-end;
 	flex-wrap: wrap;
-	margin-top: 20px;
+	flex: none;
+	padding: 12px 16px;
+	border-top: 1px solid var(--line);
+}
+.import-actions button {
+	min-height: 36px;
+	font-weight: 600;
 }
 .import-actions button:not(.primary) {
 	border-color: var(--line-strong);
+}
+@media (max-width: 560px) {
+	#import-excerpt .preview-lines span {
+		grid-column: 1/-1;
+	}
+	.import-review {
+		padding: 14px;
+	}
+	.import-actions {
+		padding: 10px;
+		gap: 6px;
+	}
+	.import-actions button {
+		padding-inline: 9px;
+		font-size: 13px;
+	}
+}
+@media (pointer: coarse) {
+	.import-actions button,
+	.import-review .text-link {
+		min-height: 44px;
+	}
 }
 @media (prefers-reduced-motion: no-preference) {
 	.template-art svg {

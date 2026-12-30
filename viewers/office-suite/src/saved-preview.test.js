@@ -11,7 +11,7 @@ const data = {
 function setup(get) {
 	const workers = [],
 		results = [];
-	const reader = previewReader({ get }, () => {
+	const reader = previewReader(() => {
 		const worker = {
 			postMessage(message) {
 				this.message = message;
@@ -26,7 +26,8 @@ function setup(get) {
 	return {
 		workers,
 		results,
-		read: (info = file) => reader.read(info, (view) => results.push(view)),
+		read: (info = file) => reader.saved({ get }, info, (view) => results.push(view)),
+		converted: (load) => reader.converted('xlsx', load, (view) => results.push(view)),
 		cancel: reader.cancel,
 	};
 }
@@ -39,6 +40,29 @@ test('a preview passes only type and saved bytes to the worker, then closes it',
 	worker.onmessage({ data });
 	assert.deepEqual(results, [data.preview]);
 	assert.equal(worker.stopped, true);
+});
+
+test('conversion preview uses the proposed copy in memory and ignores late work after cancellation', async () => {
+	const { workers, results, converted, cancel } = setup(() =>
+		assert.fail('A copy has no stored record.'),
+	);
+	const pending = Promise.withResolvers();
+	const late = converted(() => pending.promise);
+	cancel();
+	pending.resolve(doc.bytes);
+	await late;
+	assert.equal(workers.length, 0);
+	await converted(() => doc.bytes);
+	assert.deepEqual(workers[0].message, { kind: 'xlsx', bytes: doc.bytes, preview: true });
+	cancel();
+	assert.equal(workers[0].stopped, true);
+	workers[0].onmessage({ data });
+	assert.deepEqual(results, []);
+	await converted(() => new Uint8Array());
+	await converted(() => {
+		throw new Error('conversion failed');
+	});
+	assert.deepEqual(results, [null, null]);
 });
 
 test('late reads and parser replies cannot replace a different file or reopen a preview', async () => {
@@ -78,10 +102,11 @@ test('embedded, changed and oversized copies never enter the preview worker', as
 test('search matches can be reused only for the same saved revision', async () => {
 	let current = doc;
 	const result = [];
-	const read = previewReader({ get: () => current }, () => {
+	const read = previewReader(() => {
 		throw new Error('No new parser should be needed');
 	});
-	const open = () => read.read(file, (view) => result.push(view), data.preview);
+	const open = () =>
+		read.saved({ get: () => current }, file, (view) => result.push(view), data.preview);
 	await open();
 	current = { ...doc, revision: 2 };
 	await open();

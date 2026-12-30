@@ -5,7 +5,7 @@ import { loadDocx } from 'ooxml-core/docx';
 import { writeZipIncrementalSync } from 'ooxml-core/opc';
 import { PptxHandler, createArrayBufferCopy } from 'ooxml-core/pptx';
 import { loadWorkbook } from 'ooxml-core/xlsx/load';
-import { buildPdf } from '../../../src/core/pdf/test-support/build.ts';
+import { buildPdf, simplePdf } from '../../../src/core/pdf/test-support/build.ts';
 import { ODF } from '../../../src/core/xml/odf.ts';
 import { canConvertImport, importExtensions } from './convert-import-types.js';
 import { convertImport } from './convert-import.js';
@@ -95,6 +95,30 @@ test('PDF becomes a Word copy with a layout warning, never a truncated extract',
 		...pages,
 	]);
 	await assert.rejects(convertImport('Manual.pdf', oversized, refusePrompt), /250 pages/u);
+});
+
+test('the confirmation identifies scanned pages and previews exactly the proposed Word bytes', async () => {
+	const image =
+		'<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 4 >>\nstream\n\u0000\u00ff\u00ff\u0000\nendstream';
+	const pdf = simplePdf('q 612 0 0 792 0 0 cm /Im Do Q', {
+		resources: '/XObject << /Im 6 0 R >>',
+		objects: [image],
+	});
+	let preview;
+	const copy = await convertImport(
+		'Scan.pdf',
+		pdf,
+		async (name, target, warnings, app, getBytes) => {
+			assert.match(
+				warnings.join(' '),
+				/page 1\. Scanned pages without a text layer stay as pictures/u,
+			);
+			preview = await getBytes();
+			return true;
+		},
+	);
+	assert.equal(copy.bytes, preview);
+	assert.equal(copy.name, 'Scan.docx');
 });
 
 test('CSV and TSV preserve identifiers, quoted newlines and literal formulas', async () => {

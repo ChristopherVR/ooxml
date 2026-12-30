@@ -872,7 +872,9 @@ The suite uses the editors above, so their sections apply. In addition:
 - **Local files and templates.** The start screen and Home use the same file picker. Office
   builds templates and converts supported imports on this device. For formats that need a
   conversion, Office shows the destination name and warnings before storing the converted
-  copy in the profile's library. Cancelling discards that conversion. **Make a copy** includes
+  copy in the profile's library. **Preview converted text** reads the proposed copy in a
+  local worker. It receives only the file type and converted bytes. Cancelling stops the
+  worker and discards that conversion. **Make a copy** includes
   unsaved edits in a separate local file without linking it to the source's cloud storage.
   **Download ZIP** exports the selected files, including open edits, into one local download.
   It adds no project memberships, chat history or cloud connection records to the archive.

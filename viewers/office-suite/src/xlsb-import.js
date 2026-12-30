@@ -26,10 +26,13 @@ export async function convertXlsb(name, bytes, confirmCopy) {
 	const extension = xlsxSaveExtension(workbook);
 	const target = name.replace(/\.xl(?:sb?|a)$/i, `.${extension}`);
 	const warnings = workbook.warnings;
-	if (confirmCopy && !(await confirmCopy(name, target, warnings))) return;
+	// Only write the workbook if the user asks for a preview or accepts the copy.
+	let output;
+	const getBytes = () => (output ??= saveXlsx(workbook));
+	if (confirmCopy && !(await confirmCopy(name, target, warnings, 'Excel', getBytes))) return;
 	return {
 		name: target,
-		bytes: await saveXlsx(workbook),
+		bytes: await getBytes(),
 		warnings,
 	};
 }
