@@ -60,21 +60,21 @@ The largest reduction is at the start screen. It now loads the workspace styles 
 
 | First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
 | ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
-| Start        |        34,781 |        28,331 |     18.5% |                10 |                 8 |
-| Home         |       100,492 |        95,428 |      5.0% |                24 |                16 |
-| Chat         |       130,747 |       126,220 |      3.5% |                31 |                22 |
+| Start        |        34,781 |        28,316 |     18.6% |                10 |                 8 |
+| Home         |       100,492 |        95,707 |      4.8% |                24 |                16 |
+| Chat         |       130,747 |       126,504 |      3.2% |                31 |                22 |
 
-The comparison uses production builds of `40f099a5f3` and `15e68de89a` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+The comparison uses production builds of `40f099a5f3` and `1b9a997af3` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
 
-The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 63,746 compressed bytes, a 16.6% reduction. Across the entire build the compressed scripts shrank by 178,704 bytes, or 1.46%. Each blank editor loads fewer scripts and fewer bytes. These counts use distinct script paths.
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 63,952 compressed bytes, a 16.4% reduction. Across the entire build the compressed scripts shrank by 178,436 bytes, or 1.46%. Each blank editor loads fewer scripts and fewer bytes. These counts use distinct script paths.
 
 | JavaScript by destination   | Earlier bytes | Current bytes | Difference | Earlier scripts | Current scripts |
 | --------------------------- | ------------: | ------------: | ---------: | --------------: | --------------: |
-| New Word document           |     1,464,650 |     1,407,703 |    −56,947 |             583 |             381 |
-| New Excel workbook          |     1,197,662 |     1,136,494 |    −61,168 |             511 |             286 |
-| New PowerPoint presentation |     2,565,800 |     2,516,671 |    −49,129 |             614 |             422 |
-| New Visio drawing           |     1,067,804 |     1,025,481 |    −42,323 |             324 |             192 |
-| Teams                       |       324,166 |       306,477 |    −17,689 |              67 |              48 |
+| New Word document           |     1,464,650 |     1,407,911 |    −56,739 |             583 |             381 |
+| New Excel workbook          |     1,197,662 |     1,136,702 |    −60,960 |             511 |             286 |
+| New PowerPoint presentation |     2,565,800 |     2,516,894 |    −48,906 |             614 |             422 |
+| New Visio drawing           |     1,067,804 |     1,025,688 |    −42,116 |             324 |             192 |
+| Teams                       |       324,166 |       306,685 |    −17,481 |              67 |              48 |
 
 The build now [groups scripts by when they are needed](../project/performance-budgets.md#the-suite-compiles-the-packages-from-source). A second pass costs about three seconds on this machine. We compared the graph before and after grouping. All 11,721 modules still loaded first through the same entry points, including workers. The resulting 1,602 JavaScript files under `suite-assets` had no circular static imports.
 
@@ -84,12 +84,25 @@ We measured first edits in Chromium 161 on one Windows machine. A fresh browser 
 
 | First edit | Earlier median (range) | Current median (range) |
 | ---------- | ---------------------: | ---------------------: |
-| Word       |  584.5 ms (568 to 616) |    484 ms (481 to 514) |
-| Excel      |    500 ms (484 to 536) |  434.5 ms (415 to 465) |
+| Word       |    583 ms (566 to 600) |    484 ms (482 to 501) |
+| Excel      |    501 ms (485 to 609) |  433.5 ms (416 to 466) |
 
 The test alternated the build order and the app order, with one warm-up and 20 measured runs per build and app. The viewport was 1440 × 900. Browser caching, service workers and external requests were disabled. The clocks include browser automation overhead.
 
-The Word median fell by 100.5 ms and the Excel median fell by 65.5 ms. The gain came during editor startup. The earlier step of reaching Home took slightly longer, rising from 99 to 104 ms in the Word runs and from 96.5 to 111 ms in the Excel runs. The measurements describe this local setup. Network and phone performance still need separate tests.
+The Word median fell by 99 ms and the Excel median fell by 67.5 ms. The gain came during editor startup. Reaching Home took slightly longer, rising from 96 to 104.5 ms in the Word runs and from 100 to 106 ms in the Excel runs.
+
+### On a simulated phone connection
+
+A second test opened Home at 390 × 844 with touch input and a device scale factor of 2. Chromium simulated a fourfold CPU slowdown, 50 ms of latency, 10 Mbps down and 2 Mbps up. A local HTTP/2 server sent text with gzip level 9. We kept the same edits, fresh contexts and alternating order, with one warm-up and 10 measured runs for each combination.
+
+| First edit |      Earlier median (range) |      Current median (range) |
+| ---------- | --------------------------: | --------------------------: |
+| Word       |   3,495 ms (3,314 to 3,613) | 3,235.5 ms (3,161 to 3,456) |
+| Excel      | 3,086.5 ms (2,952 to 3,776) |   2,940 ms (2,811 to 3,150) |
+
+We timed a direct tap at the centre of the visible button. In an earlier trial the browser driver waited almost a second for the button to stop moving before it sent a tap. Recording the pointer events separated that wait from the time spent loading the editor. The Home buttons now stay in place while the icons respond to focus and hover.
+
+The median time to reach Home went from 700 to 708 ms for Word and from 704.5 to 753.5 ms for Excel. The median time to the verified edit fell by 259.5 ms and 146.5 ms respectively. Both sets of results describe one machine. Real phones, keyboards and networks can behave differently.
 
 ### Which files changed
 
