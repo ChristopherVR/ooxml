@@ -6,6 +6,14 @@ Choose **Open workspace** to start on Home, or **Open file** to go straight to a
 
 ## Plan a repair workshop
 
+Choose **Templates > Try a sample project** and then **Create project** to make five editable files in one step. You can change the project name and leave out individual files before creating it. The example is also available from **Projects**.
+
+![The sample project with the briefing, notes, budget, update and visitor flow selected](../releases/latest/assets/office-sample-project.webp)
+
+In **Workshop budget**, compare the committed total in C10 with slide 3 of **Project update**. Both start at £270. Change C4 from 135 to 140. The workbook now shows £275 committed and £75 available. The presentation has its own chart data. Change the spare parts figure and the headline there when you want to publish the revision. Moving a step in **Workshop flow** keeps its arrows connected.
+
+To build your own project from individual templates, follow these steps.
+
 1. Choose **Project brief** on Home. Edit the goal and the table of milestones, then save. In Simple view, the controls above the page change the font, size, emphasis and alignment. On a narrow screen open **Aa**. **Show ribbon** exposes the full editor without closing your file.
 2. Return to the **Home** tab. Choose **Templates** in the sidebar and open **Meeting notes**. Repeat with **Project update**. The three files describe the same workshop. Each has its own editable content and version history.
 3. Select those three files in the list or grid, choose **Add to project**, and create **Repair workshop**. A project groups files without moving or copying them. A file can be in several projects. **Manage project** changes the membership or name. Deleting a project leaves the files in **My files**.

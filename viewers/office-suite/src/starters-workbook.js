@@ -4,7 +4,7 @@ import { createTemplateWorkbook } from 'ooxml-core/xlsx/ui';
 const fill = (rgb) => ({ type: 'pattern', pattern: 'solid', fgColor: { rgb } });
 
 /** Give the editor's built-in sheets room to print. Keep its inputs, number formats and formulas. */
-export function makeWorkbook({ id }) {
+export function makeWorkbook({ id }, customise) {
 	const sheet = createEditSession(createTemplateWorkbook(id, (label) => label));
 	const budget = id === 'budget';
 	const style = (refs, patch) => sheet.applyStyle(0, refs.map(parseRange), patch);
@@ -38,5 +38,6 @@ export function makeWorkbook({ id }) {
 		fill: fill('D3ECDD'),
 		font: { bold: true, color: { rgb: '104431' } },
 	});
+	customise?.(sheet, style);
 	return saveXlsx(sheet.workbook);
 }

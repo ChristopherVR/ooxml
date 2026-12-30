@@ -256,8 +256,17 @@
 .template-gallery {
 	container: gallery / inline-size;
 }
-.template-gallery h3 {
-	margin: 24px 0 12px;
+.template-heading {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 10px;
+	margin: 15px 0 8px;
+	min-height: 36px;
+}
+.template-heading h3 {
+	margin: 0;
 }
 .template-gallery .template-description {
 	display: block;
@@ -268,6 +277,13 @@
 }
 .template-gallery .template-art {
 	height: 118px;
+}
+.template-heading .sample-project {
+	min-height: 36px;
+	font-weight: 600;
+}
+.project-actions .text-link {
+	margin-right: auto;
 }
 #dialog:has(.import-confirm) {
 	max-height: 94dvh;

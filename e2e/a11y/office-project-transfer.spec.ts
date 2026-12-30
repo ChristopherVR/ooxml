@@ -98,6 +98,89 @@ test('a phone review keeps an unfinished project and imports nothing on Cancel o
 	await expect(page.locator('#files [data-open]')).toHaveCount(0);
 });
 
+test('the sample project creates only the chosen examples after review and can be reopened', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.locator('#create-new').click();
+	const example = page.getByRole('button', { name: /Try a sample project/u });
+	await example.press('Enter');
+	const sample = page.getByRole('dialog', { name: 'Sample project' });
+	await expect(sample.getByRole('checkbox')).toHaveCount(5);
+	await expect(sample.getByRole('textbox', { name: 'Project name' })).toHaveValue(
+		'Repair workshop',
+	);
+	await expect(page.locator('#files tr')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(example).toBeFocused();
+	await expect(page.locator('#dialog [data-template-id]')).toHaveCount(8);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#files tr')).toHaveCount(0);
+
+	await page.locator('#rail [data-library=project]').click();
+	await example.press('Enter');
+	await sample.getByRole('checkbox', { name: /Meeting notes/u }).uncheck();
+	await sample.getByRole('textbox', { name: 'Project name' }).fill('Library repairs');
+	await expect(sample.getByRole('status')).toContainText('4 of 5 selected');
+	await sample.getByRole('button', { name: 'Create project' }).click();
+	await expect(page.locator('#home-title')).toHaveText('Library repairs', { timeout: 45000 });
+	await expect(page.locator('#files strong')).toHaveCount(4);
+	const names = (await page.locator('#files strong').allTextContents()).sort();
+	expect(names).toEqual([
+		'Project brief.docx',
+		'Project update.pptx',
+		'Workshop budget.xlsx',
+		'Workshop flow.vsdx',
+	]);
+	await page.reload();
+	await expect(page.locator('#home-title')).toHaveText('Library repairs');
+	await expect(page.locator('#files strong')).toHaveCount(4);
+	await page.locator('#project-switch').click();
+	await example.click();
+	await expect(sample).toContainText('Project brief (2).docx');
+	await expect(sample).toContainText('Meeting notes.docx');
+	await sample.getByRole('button', { name: 'Cancel' }).click();
+	await expect(example).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#files strong')).toHaveCount(4);
+});
+
+test('the phone sample review can be cancelled during generation without creating a file', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 620 });
+	await openHome(page);
+	await page.locator('#create-new').click();
+	await page.getByRole('button', { name: /Try a sample project/u }).click();
+	const dialog = page.getByRole('dialog', { name: 'Sample project' });
+	await expect(dialog.getByRole('checkbox')).toHaveCount(5);
+	await settle(page);
+	expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+	expect(await axeViolations(page)).toEqual([]);
+	// Hold the first engine load until the user has returned to the template gallery.
+	let resume!: () => void;
+	const waiting = new Promise<void>((resolve) => {
+		resume = resolve;
+	});
+	await page.route('**/*.js', async (route) => {
+		await waiting;
+		await route.fallback();
+	});
+	try {
+		await dialog.getByRole('button', { name: 'Create project' }).click();
+		await expect(dialog.getByRole('status')).toContainText('Preparing Project brief.docx');
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page.getByRole('dialog', { name: 'Create a file' })).toBeVisible();
+	} finally {
+		resume();
+		await page.unrouteAll({ behavior: 'wait' });
+	}
+	await page.keyboard.press('Escape');
+	await page.reload();
+	await expect(page.locator('#empty-title')).toBeVisible();
+	await expect(page.locator('#files tr')).toHaveCount(0);
+});
+
 test('retrying the project after storage failure groups the same files exactly once', async ({
 	page,
 }) => {

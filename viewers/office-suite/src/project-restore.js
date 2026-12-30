@@ -50,7 +50,7 @@ export function restoreProject(store, library) {
 			if (!ids) {
 				if (planProjectFiles(files, entries).some((file, i) => file.name !== files[i].name))
 					throw new Error(
-						'The file list changed in another window. Go back and choose the ZIP again to review the names.',
+						'The file list changed in another window. Go back and start again to review the names.',
 					);
 				const changes = files.map(({ name, kind, bytes }) => ({
 					document: {

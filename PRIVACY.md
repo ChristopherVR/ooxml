@@ -870,7 +870,9 @@ The suite uses the editors above, so their sections apply. In addition:
 - **Start page.** The artwork ships with the page. Only choosing **GitHub** opens
   `github.com/ChristopherVR/ooxml` in a new tab. The link sends no referrer or document data.
 - **Local files and templates.** The start screen and Home use the same file picker. Office
-  builds templates and converts supported imports on this device. For formats that need a
+  builds templates and converts supported imports on this device. **Try a sample project**
+  builds the checked examples after confirmation. The project uses the same local file
+  and project storage as your own work. For formats that need a
   conversion, Office shows the destination name and warnings before storing the converted
   copy in the profile's library. **Preview converted text** reads the proposed copy in a
   local worker. It receives only the file type and converted bytes. Cancelling stops the

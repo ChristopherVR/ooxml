@@ -1,7 +1,7 @@
-import { $, badge, choose, escape } from './ui.js';
+import { $, badge, choose, escape, task } from './ui.js';
 import { icon } from './icons.js';
 
-export function showProjects({ library, files, selected = [], edit, visit, transfer }) {
+export function showProjects({ library, files, selected = [], edit, visit, transfer, sample }) {
 	if ($('dialog').open) return;
 	const docs = files.filter((file) => !file.parent);
 	const present = new Set(docs.map((file) => file.id));
@@ -37,8 +37,9 @@ export function showProjects({ library, files, selected = [], edit, visit, trans
 			picker.value = '';
 			if (!file) return;
 			try {
-				const { importProject } = await import('./import-project.js');
-				if (button.isConnected && $('dialog').open) importProject(file, panel, button, transfer);
+				const { reviewProject } = await import('./import-project.js');
+				if (button.isConnected && $('dialog').open)
+					reviewProject({ archive: file }, panel, button, transfer);
 			} catch {
 				if (button.isConnected)
 					panel.querySelector('[role="alert"]').textContent =
@@ -46,6 +47,12 @@ export function showProjects({ library, files, selected = [], edit, visit, trans
 			}
 		};
 		actions.prepend(picker, button);
+		const example = document.createElement('button');
+		example.type = 'button';
+		example.className = 'text-link';
+		example.textContent = 'Try a sample project';
+		example.onclick = () => task(() => sample(panel, example));
+		actions.prepend(example);
 	}
 	function remove(project) {
 		const draft = [...panel.childNodes];

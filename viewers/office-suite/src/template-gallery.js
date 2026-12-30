@@ -1,6 +1,7 @@
 import { $, apps, badge, choose, escape, task } from './ui.js';
 import { icon } from './icons.js';
 import { starters } from './starters.js';
+import { product } from './product.js';
 
 export const blankNames = {
 	docx: 'Document',
@@ -27,7 +28,7 @@ function tile({ id, kind, title, description }) {
 	</button>`;
 }
 
-export function mountTemplates({ create, currentKind, importToProject }) {
+export function mountTemplates({ create, currentKind, importToProject, sample }) {
 	$('quick-create').innerHTML = apps.map(blank).join('');
 	const gallery = $('featured-templates');
 	let scope;
@@ -51,7 +52,7 @@ export function mountTemplates({ create, currentKind, importToProject }) {
 			.filter((a) => !kind || a.id === kind)
 			.map(blank)
 			.join('')}</div>
-			<h3>Templates</h3><div class="template-grid">${starters
+			<div class="template-heading"><h3>Templates</h3></div><div class="template-grid">${starters
 				.filter((item) => !kind || item.kind === kind)
 				.map(tile)
 				.join('')}</div>`;
@@ -66,6 +67,15 @@ export function mountTemplates({ create, currentKind, importToProject }) {
 				importToProject(project.id);
 			};
 			content.prepend(destination);
+		}
+		if (!product && !kind && !project) {
+			const example = document.createElement('button');
+			example.type = 'button';
+			example.className = 'text-link sample-project';
+			example.title = 'Explore a repair workshop in five editable Office files';
+			example.innerHTML = `${icon('folder')}Try a sample project`;
+			example.onclick = () => task(() => sample(content, example));
+			content.querySelector('.template-heading').append(example);
 		}
 		const dialog = choose(project ? 'Create in project' : 'Create a file', content);
 		// Do not leave a second set of hidden create buttons in the workspace after closing.

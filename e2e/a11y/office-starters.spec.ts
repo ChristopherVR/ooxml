@@ -29,6 +29,8 @@ test('Home names a starter from each app and the gallery handles keyboard use on
 			await expect(dialog.getByRole('button', { name: `${title} ${item.app}` })).toBeVisible();
 	await dialog.getByRole('button', { name: 'Drawing Visio' }).focus();
 	await page.keyboard.press('Tab');
+	await expect(dialog.getByRole('button', { name: 'Try a sample project' })).toBeFocused();
+	await page.keyboard.press('Tab');
 	await expect(dialog.getByRole('button', { name: 'Project brief Word' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
@@ -47,6 +49,7 @@ test('choosing an app scopes both Home and the template gallery to that app', as
 			await expect(featured.getByRole('button', { name: `${title} ${app}` })).toBeVisible();
 		await featured.getByRole('button', { name: `${app} templates`, exact: true }).press('Enter');
 		await expect(dialog.locator('[data-template-id]')).toHaveCount(2);
+		await expect(dialog.getByRole('button', { name: 'Try a sample project' })).toHaveCount(0);
 		await expect(dialog.locator('[data-create]')).toHaveCount(1);
 		await expect(dialog.getByRole('button', { name: `${blank} ${app}` })).toBeVisible();
 		for (const title of [first, other])

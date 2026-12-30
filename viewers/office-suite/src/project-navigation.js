@@ -2,7 +2,7 @@
 import { currentProfile } from './profile-state.js';
 import { projectKey, readProjects } from './project-store.js';
 import { product } from './product.js';
-import { notify, task } from './ui.js';
+import { $, notify, task } from './ui.js';
 import { reportSuiteError } from './errors.js';
 
 const library = () => readProjects(undefined, currentProfile().id);
@@ -12,6 +12,15 @@ export function projectRoute() {
 }
 
 export function mountProjects({ store, current, visit, sync, refresh }) {
+	const transfer = { store, library, visit, refresh };
+	async function sample(panel, trigger) {
+		const [{ reviewProject }, { workshopFiles }] = await Promise.all([
+			import('./import-project.js'),
+			import('./workshop-project.js'),
+		]);
+		if (trigger.isConnected && $('dialog').open)
+			reviewProject({ examples: workshopFiles }, panel, trigger, transfer);
+	}
 	function find(id) {
 		try {
 			return library().projects.find((entry) => entry.id === id);
@@ -31,7 +40,8 @@ export function mountProjects({ store, current, visit, sync, refresh }) {
 		]);
 		showProjects({
 			library: library(),
-			transfer: { store, library, visit, refresh },
+			transfer,
+			sample,
 			files,
 			selected,
 			edit,
@@ -66,5 +76,5 @@ export function mountProjects({ store, current, visit, sync, refresh }) {
 			notify('This project was removed in another window. Your files are still available.');
 		task(refresh);
 	});
-	return { browse, restore, add };
+	return { browse, restore, add, sample };
 }

@@ -3,14 +3,24 @@ import { planProjectFiles, projectLabel, restoreProject } from './project-restor
 import { $, badge, escape, notify, task } from './ui.js';
 
 /** Preview is local and cancellable. Do not let the next dialog inherit bytes or callbacks. */
-export function importProject(file, panel, trigger, { store, library, visit, refresh }) {
+export function reviewProject(
+	{ archive, examples },
+	panel,
+	trigger,
+	{ store, library, visit, refresh },
+) {
 	const dialog = $('dialog');
 	const title = $('dialog-title');
 	const heading = title.textContent;
+	const previousClass = panel.className;
+	panel.className = 'project-dialog';
 	const previous = [...panel.childNodes];
 	const operation = restoreProject(store, library);
-	title.textContent = 'Import project ZIP';
-	panel.innerHTML = `<p role="status">Checking the files in <strong>${escape(file.name)}</strong> on this device…</p>
+	title.textContent = examples ? 'Sample project' : 'Import project ZIP';
+	const message = examples
+		? 'Checking file names…'
+		: `Checking the files in <strong>${escape(archive.name)}</strong> on this device…`;
+	panel.innerHTML = `<p role="status">${message}</p>
 		<div class="project-actions"><button type="button">Cancel</button></div>`;
 	const actions = panel.querySelector('.project-actions');
 	const cancel = actions.querySelector('button');
@@ -20,6 +30,7 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 	const visible = () => dialog.open && actions.isConnected;
 	let worker,
 		timer,
+		preparing = false,
 		saving = false;
 	function stop() {
 		clearTimeout(timer);
@@ -42,6 +53,7 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 			return;
 		}
 		title.textContent = heading;
+		panel.className = previousClass;
 		panel.replaceChildren(...previous);
 		closed();
 		trigger.focus();
@@ -54,7 +66,9 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 	function failed(message) {
 		stop();
 		if (!visible()) return;
-		panel.querySelector('[role="status"]').textContent = 'No files were imported.';
+		panel.querySelector('[role="status"]').textContent = examples
+			? 'No sample files were created.'
+			: 'No files were imported.';
 		feedback.textContent = message;
 		cancel.textContent = 'Go back';
 	}
@@ -63,17 +77,17 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		const entries = await store.listInfo();
 		if (!visible()) return;
 		const plan = planProjectFiles(files, entries);
-		const proposed = projectLabel(file.name, library().projects);
+		const proposed = projectLabel(archive?.name ?? 'Repair workshop', library().projects);
 		panel.querySelector('[role="status"]').remove();
 		const form = document.createElement('form');
 		form.className = 'project-import';
 		form.innerHTML = `<label>Project name<input type="text" name="project" maxlength="80" required /></label>
-			<p>Choose which files to copy into My files. Existing files stay unchanged.</p>
-			<div class="project-files" role="group" aria-label="Files to import">${plan
+			<p>${examples ? 'Plan a community repair workshop. Choose the editable examples to create in My files.' : 'Choose which files to copy into My files. Existing files stay unchanged.'}</p>
+			<div class="project-files" role="group" aria-label="${examples ? 'Sample files' : 'Files to import'}">${plan
 				.map(
-					({ name, kind, bytes }, index) =>
-						`<label><input type="checkbox" checked />${badge(kind)}<span>${escape(name)}${name !== files[index].name ? '<small>From ' + escape(files[index].name) + '</small>' : ''}</span>
-				<small>${fileSize(bytes.length)}</small></label>`,
+					({ name, kind, bytes, description }, index) =>
+						`<label><input type="checkbox" checked />${badge(kind)}<span>${escape(name)}${description ? '<small>' + escape(description) + '</small>' : ''}${name !== files[index].name ? '<small>From ' + escape(files[index].name) + '</small>' : ''}</span>
+				${bytes ? '<small>' + fileSize(bytes.length) + '</small>' : ''}</label>`,
 				)
 				.join('')}</div>
 			<div class="project-count"><span role="status"></span><button class="text-link" type="button"></button></div>`;
@@ -81,7 +95,7 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		field.value = proposed;
 		const submit = document.createElement('button');
 		submit.className = 'primary';
-		submit.textContent = 'Import project';
+		submit.textContent = examples ? 'Create project' : 'Import project';
 		actions.append(submit);
 		form.append(actions);
 		panel.prepend(form);
@@ -92,8 +106,10 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		toggle.hidden = boxes.length < 2;
 		function count() {
 			const picked = selected();
-			const total = picked.reduce((sum, entry) => sum + entry.bytes.length, 0);
-			status.textContent = picked.length + ' of ' + plan.length + ' selected · ' + fileSize(total);
+			status.textContent = picked.length + ' of ' + plan.length + ' selected';
+			if (!examples)
+				status.textContent +=
+					' · ' + fileSize(picked.reduce((sum, entry) => sum + entry.bytes.length, 0));
 			toggle.textContent = picked.length === plan.length ? 'Clear all' : 'Select all';
 			submit.disabled = !picked.length || saving;
 		}
@@ -108,31 +124,47 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		field.select();
 		form.onsubmit = async (event) => {
 			event.preventDefault();
-			if (saving || !visible() || !selected().length) return;
-			saving = true;
+			const picked = selected();
+			if (saving || preparing || !visible() || !picked.length) return;
 			feedback.textContent = '';
-			status.textContent = operation.imported ? 'Creating project…' : 'Importing local copies…';
-			const controls = [field, ...boxes, toggle, submit, cancel, $('dialog-close')];
+			const controls = [field, ...boxes, toggle, submit];
 			for (const control of controls) control.disabled = true;
 			try {
-				const project = await operation.restore(field.value, selected(), visible);
+				if (examples && !operation.imported) {
+					preparing = true;
+					for (const entry of picked) {
+						status.textContent = 'Preparing ' + entry.name + '…';
+						entry.bytes ??= await entry.make();
+						if (!visible()) return;
+					}
+				}
+				preparing = false;
+				saving = true;
+				controls.push(cancel, $('dialog-close'));
+				cancel.disabled = $('dialog-close').disabled = true;
+				status.textContent =
+					operation.imported || examples ? 'Creating project…' : 'Importing local copies…';
+				const project = await operation.restore(field.value, picked, visible);
 				if (!project) return;
 				if (visible()) {
 					dialog.close();
 					visit(project);
 					notify(
-						'Imported ' +
+						(examples ? 'Created ' : 'Imported ') +
 							project.files.length +
 							(project.files.length === 1 ? ' file.' : ' files.'),
 					);
 				}
 				void task(refresh);
 			} catch (error) {
-				if (visible()) feedback.textContent = error.message;
+				if (visible())
+					feedback.textContent = preparing
+						? 'Office could not prepare these examples. Try again or choose fewer files.'
+						: error.message;
 				if (operation.imported) void task(refresh);
 			} finally {
-				$('dialog-close').disabled = false;
-				saving = false;
+				if (saving) $('dialog-close').disabled = false;
+				preparing = saving = false;
 				if (visible()) {
 					for (const control of controls) control.disabled = false;
 					count();
@@ -148,6 +180,12 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		};
 	}
 
+	function show(files) {
+		void review(files).catch(() =>
+			failed('Office could not read the library. Go back and try again.'),
+		);
+	}
+	if (examples) return show(examples.map((entry) => ({ ...entry })));
 	const unreadable = 'Office could not check this ZIP. Go back and try again.';
 	try {
 		worker = new Worker(new URL('./project-archive-worker.js', import.meta.url), {
@@ -155,10 +193,7 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 		});
 		worker.onmessage = ({ data }) => {
 			if (!worker) return;
-			if (data?.files?.length)
-				void review(data.files).catch(() =>
-					failed('Office could not read the library. Go back and try again.'),
-				);
+			if (data?.files?.length) show(data.files);
 			else failed(data?.error || unreadable);
 		};
 		worker.onerror = worker.onmessageerror = (event) => {
@@ -169,7 +204,7 @@ export function importProject(file, panel, trigger, { store, library, visit, ref
 			() => failed('The ZIP took too long to check. Try a smaller group of files.'),
 			60000,
 		);
-		worker.postMessage(file.slice());
+		worker.postMessage(archive.slice());
 	} catch {
 		failed(unreadable);
 	}

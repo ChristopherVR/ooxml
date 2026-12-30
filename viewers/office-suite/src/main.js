@@ -54,6 +54,7 @@ const templates = mountTemplates({
 	create,
 	currentKind: createKind,
 	importToProject: openLocalFilePicker,
+	sample: (panel, trigger) => projects.sample(panel, trigger),
 });
 const currentProject = () => (filter === 'project' ? activeProject : undefined);
 const homeRoute = () => (currentProject() ? '#/project/' + activeProject.id : '#/');
