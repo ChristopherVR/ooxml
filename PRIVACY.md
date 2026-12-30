@@ -884,6 +884,10 @@ The suite uses the editors above, so their sections apply. In addition:
   **Preview saved file** reads the same kind of local copy on request, one file at a time.
   Closing the preview stops its worker. Opening a result follows the usual editor and
   connected-file settings.
+- **Find in attachments.** A search you start from a local reply uses the same on-device
+  reader. Office checks the ID and saved revision of each file attached to that reply.
+  It skips missing or changed versions. The search does not call an assistant provider,
+  send a message, read the current Teams channel or add the phrase to chat history.
 - **One script policy for the whole site:** the GitHub Pages origin is shared with other project
   sites, so every published page (the suite, its 404 page, every viewer's documentation and demos)
   and the desktop app carry the same Content Security Policy from `scripts/checks/csp.mjs`: script only

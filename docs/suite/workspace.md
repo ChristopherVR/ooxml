@@ -67,6 +67,17 @@ A preview shows up to twelve short lines from the saved copy, such as paragraphs
 
 The library lives in this browser profile. Download important files before clearing site data. See [storage and network use](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app) and [assistant configuration](ai-config.md).
 
+## Check a phrase in a reply
+
+Select a short phrase in an answer and choose **Find in attachments** below it. You can also
+type a different phrase in the dialog. For example, look for `workshop` and open the result
+on slide 3 to check the supplies. **Escape** returns to the reply.
+
+The search runs on this device without sending another message. It checks the saved file
+versions attached to that reply, skipping files that have changed or are no longer available.
+It uses the same [search limits](#what-search-reads) as Home. A matching phrase shows where
+the words occur. Read the surrounding text to check the claim.
+
 ## Import an editable copy
 
 Use **Open file** or drop files on Home. Office opens native files directly. When conversion is needed it shows the proposed name and warnings. Choose **Import converted copy** to keep that copy in the local library. Cancelling skips the file and continues the batch. Keep the original for features that may change or disappear.

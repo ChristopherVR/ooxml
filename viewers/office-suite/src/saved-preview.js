@@ -53,6 +53,19 @@ export function previewReader(store, makeWorker = startWorker) {
 	return { read, cancel };
 }
 
+/** Both the library and chat follow only targets supplied by the local document readers. */
+export function passageLine(item, term, select) {
+	const line = document.createElement(item.target ? 'button' : 'div');
+	const excerpt = highlighted(item.excerpt, term);
+	line.innerHTML = `<small>${escape(item.location)}</small><span>${excerpt}</span>${item.target ? icon('forward') : ''}`;
+	if (item.target) {
+		line.type = 'button';
+		line.title = 'Open at this location';
+		line.onclick = () => select(item.target);
+	}
+	return line;
+}
+
 export function showPreview({ files, id, store, open, matches, term }) {
 	const start = files.findIndex((file) => file.id === id);
 	if (start < 0 || $('dialog').open) return;
@@ -126,16 +139,8 @@ export function showPreview({ files, id, store, open, matches, term }) {
 							? 'Showing an excerpt of the saved text.'
 							: 'Text from the saved copy.'
 						: 'No text to preview. Open the file to see its layout.';
-				for (const item of preview.items) {
-					const line = document.createElement(item.target ? 'button' : 'div');
-					const excerpt = highlighted(item.excerpt, hits ? term : '');
-					line.innerHTML = `<small>${escape(item.location)}</small><span>${excerpt}</span>${item.target ? icon('forward') : ''}`;
-					if (item.target) {
-						line.title = 'Open at this location';
-						line.onclick = () => show(file, item.target);
-					}
-					rows.append(line);
-				}
+				for (const item of preview.items)
+					rows.append(passageLine(item, hits ? term : '', (target) => show(file, target)));
 			},
 			passages,
 		);

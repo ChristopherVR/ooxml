@@ -65,7 +65,35 @@ function remoteNotes({ edits = 0, newFiles = 0, applied = 0 }) {
 	return out;
 }
 
-function cards(message, ctx) {
+function findInAttachments(refs, content, { store, open }) {
+	const find = document.createElement('button');
+	find.type = 'button';
+	find.className = 'find-attachments';
+	find.setAttribute('aria-haspopup', 'dialog');
+	find.title = 'Select text in this reply or enter a phrase to look for on this device';
+	find.innerHTML = icon('search') + 'Find in attachments';
+	const selection = () => {
+		const range = window.getSelection();
+		if (!range || !content.contains(range.anchorNode) || !content.contains(range.focusNode))
+			return '';
+		const text = range.toString().trim();
+		return text.length <= 256 && !/[\n\r]/u.test(text) ? text : '';
+	};
+	// A mouse click can clear the selected words before the click event arrives.
+	let picked = '';
+	find.onpointerdown = () => (picked = selection());
+	find.onclick = (event) => {
+		const phrase = event.detail ? picked || selection() : selection();
+		picked = '';
+		task(async () => {
+			const { searchAttachments } = await import('./attachment-search.js');
+			if (find.isConnected) searchAttachments({ refs, store, open, phrase });
+		});
+	};
+	return find;
+}
+
+function cards(message, ctx, content) {
 	if (message.remote) return remoteNotes(message);
 	const out = [];
 	// The local context builder owns these references. They are attachments, not model citations.
@@ -83,6 +111,8 @@ function cards(message, ctx) {
 			button.onclick = () => task(() => ctx.cardDeps.open(ref.id, undefined, { focus: true }));
 			files.append(button);
 		}
+		if (message.refs.some((ref) => !ref.parent))
+			files.append(findInAttachments(message.refs, content, ctx.cardDeps));
 		out.push(files);
 	}
 	const save = (patch) => {
@@ -209,7 +239,7 @@ export function messageNode(message, ctx) {
 		node.classList.add('streaming');
 		body.append(meta, content);
 	} else {
-		body.append(meta, content, ...cards(message, ctx));
+		body.append(meta, content, ...cards(message, ctx, content));
 		if (message.content || message.error) body.append(actionsBar(message, ctx));
 	}
 	node.append(body);

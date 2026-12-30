@@ -3,6 +3,75 @@
 	width: min(700px, 94vw);
 	max-height: 92dvh;
 }
+#dialog:has(.attachment-search) {
+	width: min(690px, 94vw);
+	max-height: 92dvh;
+}
+#dialog:has(.attachment-search) #dialog-content {
+	max-height: calc(92dvh - 64px);
+}
+.attachment-search,
+.attachment-results section {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.attachment-search p,
+.attachment-status {
+	color: var(--muted);
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.attachment-search form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+}
+#dialog-content .attachment-search input {
+	min-height: 40px;
+	width: 100%;
+}
+#dialog-content .attachment-search form .primary {
+	margin: 0;
+	min-height: 40px;
+}
+.attachment-results {
+	max-height: max(190px, 50dvh);
+	overflow: auto;
+	scroll-padding: 8px;
+	background: var(--canvas);
+	padding: 14px;
+	border-radius: var(--radius-panel);
+	border: 1px solid var(--line);
+}
+.attachment-results:empty,
+.attachment-status:empty {
+	display: none;
+}
+.attachment-results section + section {
+	margin-top: 20px;
+}
+.attachment-results h3 {
+	margin: 0;
+}
+.attachment-results h3 button {
+	gap: 10px;
+	font-size: 14px;
+	color: var(--text);
+	font-weight: 600;
+	max-width: 100%;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.attachment-results h3 button:hover {
+	color: var(--accent-ink);
+}
+.chat-references .find-attachments {
+	gap: 6px;
+	color: var(--accent-ink);
+}
 #dialog-content:has(.saved-preview) {
 	padding: 0;
 	max-height: calc(92dvh - 64px);
