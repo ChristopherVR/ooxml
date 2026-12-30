@@ -825,6 +825,17 @@ async function nameFile(id, copy = false, entry) {
 $('rename').onclick = () => task(() => nameFile(active));
 $('make-copy').onclick = () => task(() => nameFile(active, true));
 $('dialog-close').onclick = () => $('dialog').close();
+// A pointer click in WebKit can leave focus on the dialog's Close button. Give
+// the chosen action focus before it runs, so Enter can retry a failed operation.
+for (const id of ['dialog-content', 'storage-menu']) {
+	$(id).addEventListener(
+		'click',
+		(event) => {
+			if (event.detail) event.target.closest('button')?.focus({ preventScroll: true });
+		},
+		{ capture: true },
+	);
+}
 $('assistant-toggle').onclick = (event) => {
 	event.stopPropagation();
 	task(() => showAssistant($('assistant').hidden));
