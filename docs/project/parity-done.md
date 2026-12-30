@@ -2668,7 +2668,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       acceptance of a tracked deletion. `src/core/docx/deleted-chart.test.ts` checks the saved ZIP
       and reopen, undo, shared owners, unrelated parts, external links and unreadable relationships.
       On `word-corpus/12-chart.docx`, desktop Word kept the five chart parts on an ordinary save
-      and removed all five on deletion.
+      and removed all five on deletion. Word 16.0 build 20625 also opened, saved and reopened
+      the editor's outputs. The deleted chart stayed absent, and the second chart in a two-chart
+      document kept its shared workbook. Both checks included the ZIP contents after Word saved.
 
 - [x] **P2** Pictures a document links to (`a:blip r:link` to an `http:` or `https:` address) are
       drawn where the host sets `customization.allowExternalContent: true`: in the text, headers,
@@ -5511,6 +5513,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       external pictures offline. `src/core/office-object/slide-picture.test.ts` covers the seven
       picture occurrences in four decks, missing or broken images, slide selection and limits.
       `e2e/pptx/embedded-object.spec.ts` checks the picture saved with the inserted presentation.
+      The same insertion passed in all five browser demos. PowerPoint 16.0 build 20625 exported
+      the slide from the saved file with 10,029 orange pixels in each of the two picture regions
+      at 2560 by 1440. Both counts stayed the same after Save a Copy and reopen.
 - [x] **P1** Insert > Object in Word, Excel and PowerPoint: Create New (worksheet, presentation,
       document, Visio drawing), Create from File and Display as icon. An object shows its first
       range, page or slide, opens in the editor the host supplies (the Office app has all four, up
