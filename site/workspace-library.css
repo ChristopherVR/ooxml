@@ -311,6 +311,59 @@
 	color: var(--muted);
 	font-size: 13px;
 }
+.pdf-selection form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+}
+#dialog-content .pdf-selection label {
+	margin: 0;
+	gap: 4px;
+	font-size: 13px;
+	font-weight: 600;
+}
+#dialog-content .pdf-selection input {
+	width: 5.3em;
+	border-color: var(--control-line);
+}
+.pdf-selection button,
+.pdf-selection input {
+	min-height: 38px;
+}
+@media (max-width: 390px) {
+	#dialog-content .pdf-selection input {
+		width: 4.5em;
+	}
+	#dialog-content .pdf-selection button {
+		padding-inline: 8px;
+	}
+}
+.pdf-selection p {
+	color: var(--muted);
+	font-size: 13px;
+	margin: 6px 0 14px;
+}
+.pdf-notes {
+	font-size: 13px;
+}
+.pdf-notes summary {
+	cursor: pointer;
+	padding: 9px 0;
+	font-weight: 600;
+	color: var(--accent-ink);
+}
+.pdf-notes dl {
+	margin: 0 0 8px;
+	border-left: 3px solid var(--line);
+	padding-left: 12px;
+}
+.pdf-notes dt {
+	font-weight: 600;
+}
+.pdf-notes dd {
+	margin: 0 0 8px;
+}
 .import-review ul {
 	border: 1px solid var(--line);
 	background: var(--canvas);

@@ -9,6 +9,7 @@ import { buildPdf, simplePdf } from '../../../src/core/pdf/test-support/build.ts
 import { ODF } from '../../../src/core/xml/odf.ts';
 import { canConvertImport, importExtensions } from './convert-import-types.js';
 import { convertImport } from './convert-import.js';
+import { pageNotes } from './pdf-review.js';
 
 const fixture = (path) => readFile(new URL(`../../../${path}`, import.meta.url));
 const text = (value) => new TextEncoder().encode(value);
@@ -218,4 +219,49 @@ test('cancelling returns no copy and a mismatched extension never reaches the pr
 test('protected presentations never offer a copy without protection', async () => {
 	const bytes = await fixture('src/core/pptx/__tests__/fixtures/encrypted.ppt');
 	await assert.rejects(convertImport('Protected.ppt', bytes, refusePrompt), /unprotected file/u);
+});
+
+test('PDF page notes preserve late issues and merge only matching notices', () => {
+	const pages = Array.from({ length: 15 }, (_, i) => ({ number: i + 1, notes: ['Scan'] }));
+	pages[8].notes = ['Missing drawing'];
+	pages[14].notes.push('Missing drawing');
+	assert.deepEqual(pageNotes(pages), [
+		{ label: 'Pages 1–8, 10–15', note: 'Scan' },
+		{ label: 'Pages 9, 15', note: 'Missing drawing' },
+	]);
+});
+
+test('an invalid or cancelled page range cannot replace the last reviewed copy', async () => {
+	const bytes = await fixture(
+		'src/core/docx/pdf-import/__fixtures__/issue-568-header-picture-2pages.pdf',
+	);
+	let preview;
+	const copy = await convertImport(
+		'Budget.pdf',
+		bytes,
+		async (source, target, warnings, app, getBytes, pages) => {
+			assert.equal(pages.count, 2);
+			for (const [from, to] of [
+				[0, 1],
+				[1, 3],
+				[2, 1],
+				[1.5, 2],
+			])
+				await assert.rejects(pages.select(from, to), /valid page range/u);
+			const full = await getBytes();
+			const next = await pages.select(2, 2);
+			assert.equal(next.name, 'Budget (page 2).docx');
+			assert.equal(next.pdf.from, 2);
+			assert.equal(next.pdf.to, 2);
+			preview = await getBytes();
+			assert.notEqual(preview, full);
+			const aborted = new AbortController();
+			aborted.abort();
+			await assert.rejects(pages.select(1, 2, aborted.signal));
+			assert.equal(await getBytes(), preview);
+			return true;
+		},
+	);
+	assert.equal(copy.name, 'Budget (page 2).docx');
+	assert.equal(preview, copy.bytes);
 });

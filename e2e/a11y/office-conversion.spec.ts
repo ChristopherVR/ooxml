@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
+import { buildPdf, stream } from '../../src/core/pdf/test-support/build';
 import { expect, openHome, settle, test } from './support/suite';
 import { axeViolations } from './support/axe';
 
@@ -139,4 +140,73 @@ test('a conversion preview is local, renders text literally and leaves no file w
 	await page.reload();
 	await expect(page.locator('#empty-title')).toBeVisible();
 	await expect(page.locator('#files tr')).toHaveCount(0);
+});
+
+test('a PDF page change refreshes the scan notes, preview and saved Word document together', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await openHome(page);
+	const buffer = Buffer.from(
+		buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 612 792] >>',
+			...[6, 7, 8].map(
+				(id) =>
+					`<< /Type /Page /Parent 2 0 R /Contents ${id} 0 R /Resources << /Font << /F1 9 0 R >> /XObject << /Im 10 0 R >> >> >>`,
+			),
+			stream('', 'BT /F1 18 Tf 72 520 Td (Opening remarks) Tj ET'),
+			stream('', 'q 612 0 0 792 0 0 cm /Im Do Q'),
+			stream('', 'BT /F1 18 Tf 72 520 Td (Workshop expenses) Tj ET'),
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8',
+				new Uint8Array([0, 255, 255, 0]),
+			),
+		]),
+	);
+	await page
+		.locator('#file-input')
+		.setInputFiles({ name: 'Minutes.pdf', mimeType: 'application/pdf', buffer });
+	const dialog = page.getByRole('dialog', { name: 'Convert Word file' });
+	const first = dialog.getByRole('spinbutton', { name: 'First page' });
+	const last = dialog.getByRole('spinbutton', { name: 'Last page' });
+	const preview = dialog.getByRole('button', { name: 'Preview converted text' });
+	const apply = dialog.getByRole('button', { name: 'Update copy' });
+	const accept = dialog.getByRole('button', { name: 'Import converted copy' });
+	await dialog.locator('summary').press('Enter');
+	await expect(dialog.locator('dt')).toHaveText('Page 2');
+	await expect(dialog.locator('dd')).toContainText('kept as a picture');
+	await settle(page);
+	expect(await axeViolations(page)).toEqual([]);
+	expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+	await preview.click();
+	const excerpt = dialog.locator('#import-excerpt');
+	await expect(excerpt).toContainText('Opening remarks');
+	await first.fill('3');
+	await last.fill('2');
+	await expect(excerpt).toBeHidden();
+	await expect(accept).toBeDisabled();
+	await expect(apply).toBeDisabled();
+	await expect(preview).toBeDisabled();
+	await last.fill('3');
+	await apply.click();
+	await expect(dialog).toContainText('Minutes (page 3).docx');
+	await expect(dialog.locator('summary')).toBeHidden();
+	await expect(dialog).not.toContainText('kept as a picture');
+	await preview.click();
+	await expect(excerpt).toContainText('Workshop expenses');
+	await expect(excerpt).not.toContainText('Opening remarks');
+	await expect(accept).toBeInViewport();
+	await accept.click();
+	const editor = page.locator('docx-editor .ProseMirror').first();
+	await expect(editor).toContainText('Workshop expenses');
+	await expect(editor).not.toContainText('Opening remarks');
+	// At phone widths the document region keeps the full name even when its tab is hidden.
+	const saved = page.getByRole('region', { name: 'Minutes (page 3).docx' });
+	await expect(saved).toBeVisible();
+	await page.reload();
+	await expect(saved).toBeVisible();
+	await expect(editor).toContainText('Workshop expenses');
+	await expect(editor).not.toContainText('Opening remarks');
 });

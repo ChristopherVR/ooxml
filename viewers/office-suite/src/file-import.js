@@ -1,17 +1,18 @@
 import { suiteFileKind } from 'ooxml-ui/suite';
 import { $, badge, choose, escape, notify } from './ui.js';
 import { reportSuiteError } from './errors.js';
+import { reviewPages } from './pdf-review.js';
 import { canConvertImport } from './convert-import-types.js';
 
 /** Every conversion asks before writing. Cancelling one file leaves the rest of the batch intact. */
-async function confirmImport(name, target, warnings, app, getBytes) {
+async function confirmImport(name, target, warnings, app, getBytes, pdf) {
 	const kind = suiteFileKind(target);
 	const content = document.createElement('div');
 	content.className = 'import-confirm';
 	content.innerHTML = `<div class="import-review" role="region" aria-label="Conversion details" tabindex="0">
 		<div class="import-name">${badge(kind)}<div><strong>${escape(target)}</strong><small>From ${escape(name)}</small></div></div>
 		<p>Office will save a separate copy in this workspace. Keep the original for details the conversion may lose.</p>
-		${warnings.length ? '<ul>' + warnings.map((warning) => '<li>' + escape(warning) + '</li>').join('') + '</ul>' : ''}
+		<ul class="import-notices"></ul>
 		<button type="button" class="text-link" aria-controls="import-excerpt" aria-expanded="false">Preview converted text</button>
 		<div id="import-excerpt" hidden><p class="preview-status" role="status"></p><div class="preview-lines"></div></div>
 	</div>
@@ -27,7 +28,28 @@ async function confirmImport(name, target, warnings, app, getBytes) {
 		await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
 	choose(`Convert ${app} file`, content);
 	let reader;
+	const list = content.querySelector('.import-notices');
+	function update(copy) {
+		content.querySelector('.import-name strong').textContent = copy.name;
+		list.innerHTML = copy.warnings.map((warning) => '<li>' + escape(warning) + '</li>').join('');
+		list.hidden = !copy.warnings.length;
+	}
+	update({ name: target, warnings });
+	let reading = 0;
+	function pending(changed) {
+		accept.disabled = preview.disabled = changed;
+		if (!changed) return;
+		reading++;
+		reader?.cancel();
+		excerpt.hidden = true;
+		rows.replaceChildren();
+		message.textContent = '';
+		preview.setAttribute('aria-expanded', 'false');
+		preview.textContent = 'Preview converted text';
+	}
+	const endReview = pdf && reviewPages(pdf, content, { pending, update });
 	preview.onclick = async () => {
+		const request = ++reading;
 		const expand = excerpt.hidden;
 		preview.setAttribute('aria-expanded', String(expand));
 		preview.textContent = expand ? 'Hide converted text' : 'Preview converted text';
@@ -37,14 +59,14 @@ async function confirmImport(name, target, warnings, app, getBytes) {
 		message.textContent = 'Reading the converted copy on this device…';
 		const unavailable = 'Preview unavailable. You can still import or cancel.';
 		const module = await import('./saved-preview.js').catch(() => null);
-		if (excerpt.hidden || !dialog.open || !content.isConnected) return;
+		if (request !== reading || excerpt.hidden || !dialog.open || !content.isConnected) return;
 		if (!module) {
 			message.textContent = unavailable;
 			return;
 		}
 		reader ??= module.previewReader();
 		void reader.converted(kind, getBytes, (result) => {
-			if (!dialog.open || !content.isConnected) return;
+			if (request !== reading || !dialog.open || !content.isConnected) return;
 			message.textContent = !result
 				? unavailable
 				: result.items.length
@@ -66,6 +88,7 @@ async function confirmImport(name, target, warnings, app, getBytes) {
 			// close() queues its event. An earlier dialog may have closed just before we opened.
 			if (dialog.open && content.isConnected) return;
 			dialog.removeEventListener('close', closed);
+			endReview?.();
 			reader?.cancel();
 			content.remove();
 			resolve(approved);

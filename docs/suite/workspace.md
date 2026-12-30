@@ -116,6 +116,8 @@ Use **Open file** or drop files on Home. Office opens native files directly. Whe
 
 Before importing, choose **Preview converted text** to inspect up to twelve short lines from the proposed copy. Look for the first heading of a report or check whether a part number still starts with a zero. The preview omits layout and pictures. It runs on this device, creates no file and stops when you hide it or close the dialog.
 
+For a PDF, open **Conversion notes** when shown to see which original pages need checking. Identical notes share a list of page numbers. On a multi-page PDF, enter **First page** and **Last page**, then choose **Update copy**. Office converts that range again and refreshes the file name, notes and preview. Use the same number twice to keep a single page. For example, choosing page 3 of `Minutes.pdf` gives `Minutes (page 3).docx`. A page range can change the working links and repeated headers. Check the result before sharing.
+
 | Input                                   | Destination and limits                                                                                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.doc`, `.rtf`, `.odt`, `.ott`, `.fodt` | Word document. Check layout and objects. A supported legacy VBA project needs a macro-enabled copy.                                                                                           |
