@@ -2426,8 +2426,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       a font that is installed but not listed have the size and offsets of Calibri; the lines under, over
       and through letters are those of Calibri in a font that is not listed. Where a space
       at the end of a right-to-left line fits only in part, Visio narrows the others by up to 0.6 pt to keep it.
-- [ ] **P3** An older shared drawing with several masters and gaps in the master part names
-      may lack the keys needed to match each page to the right master when someone joins.
+- [ ] **P3** A room written by an earlier release with several masters and gaps in the master
+      part names may lack the keys to match each page to its master when someone joins.
 
 - [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter and
       RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and

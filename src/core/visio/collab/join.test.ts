@@ -9,10 +9,12 @@ import { createVsdx, editVsdx, parseVsdx } from '../index';
 import { type DrawingBinding, bindDrawingSession } from './bind';
 import { MASTER_TYPE, parseRelationships, resolveTarget } from './package';
 import { sharedDrawing } from './schema';
+import { snapshotDrawing } from './snapshot';
 import { convergeStable, joinFrom, seedPeer } from './test-support/doc-peers';
 import { addMaster } from './test-support/masters';
 import { makeEditor } from './test-support/peers';
 import { bindDrawingSession as bindReleased } from './test-support/released/bind';
+import { writeSharedDrawing } from './write';
 
 const drawing = (): Uint8Array =>
 	new Uint8Array(
@@ -79,6 +81,15 @@ async function opens(bytes: Uint8Array) {
 }
 
 describe('joining a drawing that Visio saved', () => {
+	it('keeps source targets for saved-version merges when publishing the room copy', async () => {
+		const bytes = await (await sparse()).generateAsync({ type: 'uint8array' });
+		const author = await seedPeer(bytes);
+		const source = await snapshotDrawing(bytes, author.keys);
+		author.doc.transact(() => writeSharedDrawing(author.shared, source, author.keys));
+		expect(source.pages[0]!.rels).toContain('../masters/master7.xml');
+		const body = author.shared.bodies.get(source.pages[0]!.key) as { rels: string };
+		expect(body.rels).toContain('../masters/master1.xml');
+	});
 	it('creates an empty windows part for Visio without sharing a peer’s view or thumbnail', async () => {
 		const path = 'visio/windows.xml';
 		const empty = '<Windows xmlns="http://schemas.microsoft.com/office/visio/2012/main"/>';

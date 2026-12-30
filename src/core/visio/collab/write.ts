@@ -18,6 +18,7 @@ import {
 	parentIn,
 } from './baseline';
 import type { DrawingKeys } from './keys';
+import { roomBodyFor } from './master-targets';
 import { assignPositions } from './order';
 import {
 	type BodyEntry,
@@ -80,6 +81,7 @@ export function writeSharedDrawing(
 		(key) => pageEntry(shared.pages.get(key))?.pos,
 		(key) => ctx.rank(pageId(key)),
 	);
+	const bodyFor = roomBodyFor(snapshot);
 	for (const page of snapshot.pages) {
 		const room = pageEntry(shared.pages.get(page.key));
 		syncEntry<PageEntry>(
@@ -98,19 +100,16 @@ export function writeSharedDrawing(
 			}),
 		);
 		const roomBody = bodyEntry(shared.bodies.get(page.key));
+		const body = bodyFor(page);
 		syncEntry<BodyEntry>(
 			ctx,
 			shared.bodies,
 			page.key,
 			bodyId(page.key),
-			bodyContent(page),
+			bodyContent(body),
 			roomBody,
 			() => bodyContent(roomBody!),
-			() => ({
-				shell: page.shell,
-				...(page.rels !== undefined ? { rels: page.rels } : {}),
-				...(page.m && { m: page.m }),
-			}),
+			() => body,
 			true,
 		);
 		syncShapes(ctx, page);

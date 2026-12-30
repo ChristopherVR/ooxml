@@ -5860,9 +5860,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P3** Pages in newly shared drawings keep the right master when a join changes the
       part names. A new peer gets an empty view without receiving another person's window
-      settings or thumbnail. Visio 16 opened, saved and reopened a native drawing and a copy
-      with a gap in the names, keeping both ends of the connector glued (`collab/join.test.ts`,
-      [native checks](../visio/parity.md#master-parts-in-shared-drawings)).
+      settings or thumbnail. Saved versions keep their original master targets during merge
+      and undo (`collab/live-history.test.ts`). Visio 16 opened, saved and reopened a native
+      drawing and a copy with a gap in the names, keeping both ends of the connector glued
+      (`collab/join.test.ts`, [native checks](../visio/parity.md#master-parts-in-shared-drawings)).
 
 - [x] **P2** Pictures and filled shapes share the front and back colours of every Visio light.
       Raised pictures keep their colours on the bevel, a transparent corner shows the frame,

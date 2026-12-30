@@ -12,6 +12,10 @@ masters, external targets and an older peer. The room carries master keys with t
 relationships. A room without those keys can recover a missing target when it has only
 one master. With several masters the original intended target can be ambiguous.
 
+Only the room writer changes the literal targets for older readers. Saved versions keep
+their original targets so that a later merge or undo can still find the master parts
+(`visio/collab/live-history.test.ts`).
+
 ## Ordered lists
 
 Insert > Container offers Horizontal list and Vertical list for ordinary top-level shapes.

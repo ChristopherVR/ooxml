@@ -4,7 +4,7 @@
 import { MASTER_TYPE, dirName, redirectTargets } from './package';
 import { attrOf } from './scan';
 import type { BodyEntry } from './schema';
-import type { MasterSnapshot, PageSnapshot } from './snapshot';
+import type { DrawingSnapshot, PageSnapshot } from './snapshot';
 
 function redirect(
 	rels: string,
@@ -17,9 +17,10 @@ function redirect(
 	});
 }
 
-/** The literal targets also work for a fresh join on releases that only know the XML. */
-export function nameMasterTargets(pages: PageSnapshot[], masters: MasterSnapshot[], list: string) {
-	const dir = dirName(list);
+/** Normalise the room's targets for older readers. A saved-version merge uses the original
+ * relationships to find the parts in its snapshot, so leave that snapshot untouched. */
+export function roomBodyFor({ masters, mastersPath }: DrawingSnapshot) {
+	const dir = dirName(mastersPath ?? '');
 	const byPath = new Map(
 		masters.map(({ path, key }, i) => [
 			path,
@@ -29,16 +30,16 @@ export function nameMasterTargets(pages: PageSnapshot[], masters: MasterSnapshot
 			},
 		]),
 	);
-	for (const page of pages) {
-		if (!page.rels) continue;
+	return (page: PageSnapshot): BodyEntry => {
+		if (page.rels === undefined) return { shell: page.shell };
 		const links: string[] = [];
-		page.rels = redirect(page.rels, dirName(page.path), (id, path) => {
+		const rels = redirect(page.rels, dirName(page.path), (id, path) => {
 			const master = byPath.get(path);
 			if (master) links.push(id, master.key);
 			return master?.name;
 		});
-		if (links.length) page.m = links;
-	}
+		return { shell: page.shell, rels, ...(links.length ? { m: links } : {}) };
+	};
 }
 
 /** Use only names assigned by this peer when composing the package. */
