@@ -438,14 +438,14 @@
 	}
 }
 @media (prefers-reduced-motion: no-preference) {
+	/* Lift the artwork while the button stays under the pointer. */
+	.create-row .start-icon,
 	.template-art svg {
 		transition: transform var(--open) var(--ease);
 	}
+	:root:not(.reduce-motion) .create-row button:is(:hover, :focus-visible) .start-icon,
 	:root:not(.reduce-motion) .template-grid button:is(:hover, :focus-visible) svg {
 		transform: translateY(-3px) scale(1.04);
-	}
-	:root:not(.reduce-motion) .create-row button:hover {
-		transform: translateY(-2px);
 	}
 }
 @container (max-width:920px) {

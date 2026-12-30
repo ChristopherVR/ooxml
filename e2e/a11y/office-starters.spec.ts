@@ -7,6 +7,22 @@ const apps = [
 	{ app: 'Visio', blank: 'Drawing', featured: 'Swimlane flowchart', other: 'Organisation chart' },
 ];
 
+test('the blank file target stays in place from opening Home through pointing at it', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 700 });
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await openHome(page);
+	const create = page.locator('#quick-create [data-create="docx"]');
+	await expect(create).toBeInViewport();
+	const initial = await create.boundingBox();
+	await create.hover();
+	await create.evaluate(async (button) => {
+		await Promise.allSettled(button.getAnimations().map((animation) => animation.finished));
+	});
+	expect(await create.boundingBox()).toEqual(initial);
+});
+
 test('Home names a starter from each app and the gallery handles keyboard use on a phone', async ({
 	page,
 }) => {

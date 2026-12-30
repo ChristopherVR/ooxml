@@ -55,31 +55,6 @@ body {
 			color var(--open) var(--ease),
 			border-color var(--open) var(--ease);
 	}
-	/* The home settles in once, on the first paint of the workspace. It moves only: the content is
-	   visible from the first frame, so nothing waits on the entrance to be seen. */
-	body.entering .home > * {
-		animation: settle var(--enter) var(--ease) both;
-	}
-	body.entering .home > :nth-child(2) {
-		animation-delay: 0.08s;
-	}
-	body.entering .home > :nth-child(3) {
-		animation-delay: 0.16s;
-	}
-	body.entering .home > :nth-child(4) {
-		animation-delay: 0.24s;
-	}
-	body.entering .home > :nth-child(5) {
-		animation-delay: 0.32s;
-	}
-	@keyframes settle {
-		from {
-			transform: translateY(10px);
-		}
-		to {
-			transform: none;
-		}
-	}
 	@keyframes rise {
 		from {
 			opacity: 0;

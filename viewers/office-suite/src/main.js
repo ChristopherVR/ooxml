@@ -1089,11 +1089,6 @@ task(async () => {
 		}
 	} finally {
 		delete document.documentElement.dataset.boot;
-		if (view === 'home') {
-			// The home rises into place once; after that, switching back to it is instant (styles.css).
-			document.body.classList.add('entering');
-			setTimeout(() => document.body.classList.remove('entering'), 1200);
-		}
 	}
 	// A sample link from the gallery wins over the route: it is what the visitor asked for. One
 	// that cannot be opened falls through to the route, as if the link had not named a sample.
