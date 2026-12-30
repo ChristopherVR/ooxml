@@ -98,6 +98,61 @@ test('a phone review keeps an unfinished project and imports nothing on Cancel o
 	await expect(page.locator('#files [data-open]')).toHaveCount(0);
 });
 
+test('a workshop ZIP includes the changed cost and recalculated balances without saving', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.locator('#create-new').click();
+	await page.getByRole('button', { name: /Try a sample project/u }).click();
+	const dialog = page.getByRole('dialog', { name: 'Sample project' });
+	await dialog.getByRole('button', { name: 'Create project' }).click();
+	await expect(page.locator('#files strong')).toHaveCount(5, { timeout: 45000 });
+	await page
+		.locator('#files [data-open]')
+		.filter({ hasText: 'Workshop budget.xlsx' })
+		.first()
+		.click();
+	await page.waitForURL(/#\/file\//u);
+	await expect(page.locator('css:light=#status')).toHaveText('Ready', { timeout: 60000 });
+	const address = page.locator('xlsx-editor [part="name-box"]').first();
+	await address.fill('C4');
+	await address.press('Enter');
+	await expect(page.locator('xlsx-editor [part="formula-bar"] textarea').first()).toHaveValue(
+		'135',
+	);
+	await page.keyboard.press('F2');
+	await page.keyboard.press('Control+a');
+	await page.keyboard.type('140');
+	await page.keyboard.press('Enter');
+	const tab = page.locator('#tabs [role=tab]').filter({ hasText: 'Workshop budget.xlsx' });
+	await expect(tab).toContainText('•');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#select-files').check();
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download ZIP' }).click(),
+	]);
+	const project = await JSZip.loadAsync(await readFile(await download.path()));
+	expect(Object.keys(project.files)).toHaveLength(5);
+	const workbook = await JSZip.loadAsync(
+		await project.file('Workshop budget.xlsx')!.async('nodebuffer'),
+	);
+	const sheet = await workbook.file('xl/worksheets/sheet1.xml')!.async('string');
+	const totals = await page.evaluate((xml) => {
+		const rows = new DOMParser().parseFromString(xml, 'application/xml');
+		return ['C4', 'C10', 'D10'].map((cell) => {
+			const node = rows.querySelector(`c[r="${cell}"]`);
+			return [node?.querySelector('f')?.textContent, node?.querySelector('v')?.textContent];
+		});
+	}, sheet);
+	expect(totals).toEqual([
+		[undefined, '140'],
+		['SUM(C4:C9)', '275'],
+		['SUM(D4:D9)', '75'],
+	]);
+	await expect(tab).toContainText('•');
+});
+
 test('the sample project creates only the chosen examples after review and can be reopened', async ({
 	page,
 }) => {
