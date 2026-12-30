@@ -1,6 +1,6 @@
 ---
 title: MCP 与工具
-description: pptx-viewer-mcp 基于 pptx-viewer-core，提供 79 个 PPTX 操作工具、Zod 输入模式、MCP 服务器和 Y.Doc 协作编解码器。
+description: pptx-viewer-mcp 基于 pptx-viewer-core，提供 PPTX 创作和审阅工具、Zod 输入模式、MCP 服务器和 Y.Doc 协作编解码器。
 ---
 
 # MCP 与工具 {#mcp-tools}
@@ -133,7 +133,13 @@ console.log(result.elements);
 
 每个 `filePath` 都限定在 `--root` 文件夹内。未指定 `--root` 时，服务器使用 `PPTX_TOOLS_ROOT` 环境变量，否则使用其工作目录，并在 stderr 输出警告。
 
-全局安装（`npm i -g pptx-viewer-mcp`）后，也会安装名为 **`pptx-tools`** 的可执行命令。全部 79 个工具都以 **snake_case** 名称通过 stdio 暴露，例如 `get_slide`、`add_slide`、`batch_update_elements`、`convert_to_markdown`。每个 MCP 工具接受 `filePath` 参数，服务器在内部处理加载和保存。
+使用 `--read-only` 可将服务器限制为只读模式。客户端可以使用 `pptx_review_file` 提示和 `ooxml://workflows/pptx` 指南。允许写入时，还可使用 `pptx_create_file` 和 `pptx_edit_file`。每个提示都接受 `filePath` 和 `request` 两个字符串参数。
+
+- `review_presentation` 分页列出标题、图表和表格数量以及可能溢出的文本。将 `nextSlide` 的值作为下次请求的 `startSlide`。
+- 使用带有 `includeChartData: true` 的 `get_slide` 对比图表中的缓存值与源数据。请检查 `truncated` 标记。读取时不会刷新链接的工作簿。
+- `create_presentation` 可创建可编辑的宽屏演示文稿。每张幻灯片可以包含标题、要点、备注以及一个表格或图表。图表附带嵌入式工作簿。请运行 `validate_presentation`，并查看 `export_slide_svg` 的预览以确认实际排版。
+
+全局安装（`npm i -g pptx-viewer-mcp`）后，也会安装名为 **`pptx-tools`** 的可执行命令。服务器除了提供内存操作工具，还支持创建和审阅文件。工具都以 **snake_case** 名称通过 stdio 暴露，例如 `get_slide`、`add_slide`、`batch_update_elements`、`convert_to_markdown`。每个 MCP 工具接受 `filePath` 参数，服务器在内部处理加载和保存。
 
 如需通过代码嵌入服务器，而非使用 CLI，可以使用 `/mcp` 入口的工厂函数：
 
@@ -141,7 +147,7 @@ console.log(result.elements);
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from 'pptx-viewer-mcp/mcp';
 
-const server = createServer(); // McpServer with all 79 tools registered
+const server = createServer({ rootDir: '/path/to/decks', readOnly: true });
 await server.connect(new StdioServerTransport());
 ```
 

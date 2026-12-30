@@ -32,10 +32,11 @@ export {
 	documentDigest,
 	type EditProposal,
 } from './proposal';
-export { inspectVisio, type VisioShapeSummary } from './visio';
+export { createVisioFromSteps, inspectVisio, type VisioShapeSummary } from './visio';
 export { editVsdx as editVisio } from '../visio/edit';
 export type { VisioEdit } from '../visio/index';
 export * from './outline';
+export { validateDocumentDraft } from './outline-input';
 export * from './tools/index';
 export * from './live';
 export * from './live-teams';

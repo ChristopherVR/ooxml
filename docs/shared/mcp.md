@@ -1,6 +1,6 @@
-# MCP ownership and release order
+# Office tools and workflows over MCP
 
-The standalone packages live in this repository, one per viewer, and only register the tools:
+Choose a combined server or install just the adapter for the files you work with.
 
 | Directory                     | Package          | CLI         |
 | ----------------------------- | ---------------- | ----------- |
@@ -9,6 +9,62 @@ The standalone packages live in this repository, one per viewer, and only regist
 | `viewers/visio/mcp`           | visio-viewer-mcp | visio-tools |
 | `viewers/pptx/packages/tools` | pptx-viewer-mcp  | pptx-tools  |
 | `mcp`                         | ooxml-mcp        | ooxml-tools |
+
+## Start with a review
+
+```sh
+npm install ooxml-mcp xlsx-viewer-mcp pptx-viewer-mcp
+npx ooxml-tools --root /path/to/documents --formats xlsx,pptx --read-only
+```
+
+All five commands support `--root` and `--read-only`. Only the combined server takes
+`--formats` (a comma-separated selection of `docx`, `xlsx`, `pptx` and `visio`). The default is
+all four, so install every selected adapter. With `readOnly: true` or `--read-only` the server
+registers only reads. It omits create, edit and export tools entirely. Reading can still expose
+document content to the client and any model it uses. Choose the root accordingly.
+
+## Prompts, resources and the document skill
+
+An enabled format exposes a review prompt and, when supported and enabled, prompts for creating
+and editing files. A prompt takes two strings, `filePath` and `request`. A new file needs an
+unused path. A prompt returns instructions. Neither fetching a prompt nor reading its Markdown
+guide opens a document. The subsequent tool calls use the normal path and permission checks.
+
+| Format     | Prompts with writes enabled                                 | Guide                     |
+| ---------- | ----------------------------------------------------------- | ------------------------- |
+| Word       | `docx_review_file`, `docx_edit_file`, `docx_create_file`    | `ooxml://workflows/docx`  |
+| Excel      | `xlsx_review_file`, `xlsx_edit_file`, `xlsx_create_file`    | `ooxml://workflows/xlsx`  |
+| PowerPoint | `pptx_review_file`, `pptx_edit_file`, `pptx_create_file`    | `ooxml://workflows/pptx`  |
+| Visio      | `visio_review_file`, `visio_edit_file`, `visio_create_file` | `ooxml://workflows/visio` |
+
+For a client that supports skills, copy the whole [document skill](../../mcp/skills/ooxml-documents/SKILL.md)
+directory from the combined package. It includes separate guides for [Word](../../mcp/skills/ooxml-documents/references/word.md),
+[Excel](../../mcp/skills/ooxml-documents/references/excel.md), [PowerPoint](../../mcp/skills/ooxml-documents/references/powerpoint.md)
+and [Visio](../../mcp/skills/ooxml-documents/references/visio.md). The skill works with the client's
+configured MCP connection. It grants no additional access.
+
+## Creating editable documents
+
+- `docx_create` accepts either `paragraphs` or `blocks`. A block can be a title, heading (levels
+  1 to 3), paragraph, bulleted list, numbered list or table. Tables take rectangular arrays of
+  strings, up to 200 rows and 20 columns. The first row is a repeating header.
+- `xlsx_create` accepts `sheets` for empty sheets or `data` for up to 50 named sheets with rows
+  from A1. Keep numbers numeric and use `null` for blanks. The workbook can hold up to 100,000
+  filled cells through this operation. The same formula restrictions apply as for edits.
+- `create_presentation` builds a widescreen deck from up to 200 slides. A slide has a title and
+  optional bullets, speaker notes and one editable table or chart. A table takes up to 10 rows
+  and six columns. A line, bar or column chart takes up to 24 categories and six series with
+  one number per category. The data ships in an embedded workbook.
+- `visio_create` turns 2 to 12 ordered `steps` into a single sequence of shapes with glued
+  connectors. Each label can have up to 60 characters. Use it for a linear process only.
+
+Reopen the result. For a presentation, call `review_presentation` with `startSlide` and
+`maxSlides` (default 20, maximum 50), following `nextSlide` until it is null. The review
+uses unrotated top-level frames in CSS pixels and estimates text fit. Intentional bleed and
+auto-fit can trigger warnings. Inspect with `export_slide_svg` before changing the layout.
+Use `get_slide` with `includeChartData: true` for up to 24 cached categories and values per
+series and six series per chart. A missing point is null. Check `truncated` before comparing
+with source cells. The read does not refresh linked workbooks.
 
 ## Tools are headless functions in core
 
@@ -33,7 +89,9 @@ read or exported as the new document it makes, and an edit writes that document 
 the template unchanged), and `registerAutomationTools(server, tools, { rootDir })` registers a list
 on an MCP SDK server with `filePath` (and `outputPath` for edits and exports), the read-only and
 destructive hints, JSON text results and tool errors. Core types that server structurally and never
-imports the MCP SDK at runtime.
+imports the MCP SDK at runtime. Set `workflows: true` to register prompts and resources on
+servers with the corresponding SDK methods. Tool metadata exposes `schemaVersion`, `format`
+and `kind` under `_meta`.
 
 A path is judged on its text before any filesystem call, so a refused path is never contacted.
 Use a path relative to the root, or an absolute path inside it, in any spelling that resolves there
@@ -132,7 +190,7 @@ is a visible diff. See [stability.md](../project/stability.md).
   `xlsx_propose_edits` (read-only: the diff of a list of edits and a sealed proposal) and
   `xlsx_apply_proposal` (applies an approved proposal to the unchanged file), see
   `docs/shared/agent-edit-review.md`.
-- Visio: `visio_inspect` (binary image payloads omitted) and `visio_edit`, an atomic batch of
+- Visio: `visio_create` (linear processes), `visio_inspect` (binary image payloads omitted) and `visio_edit`, an atomic batch of
   the supported text and conservative geometry edits.
 
 Unsupported edits reject and core warnings and diagnostics are returned. These APIs do not imply
@@ -176,11 +234,11 @@ and totals rows, column names and cells (at most 10,000, as a range read).
 
 PowerPoint uses the same definitions: `pptxTools` in `ooxml-core/pptx/automation`
 (`src/core/pptx/automation/catalogue/`), registered by `pptx-viewer-mcp` with the same
-`registerAutomationTools` call. It keeps its established 79 tool names (`get_slide`, not
-`pptx_get_slide`). Each wraps a core tool function (`(ctx, params) => ToolResult`): the deck is
+`registerAutomationTools` call. It keeps established names such as `get_slide`. Most tools wrap a core
+function (`(ctx, params) => ToolResult`). The deck is
 loaded from the bytes, the function runs, and an edit that marked the deck dirty returns the
-saved bytes; one that changed nothing (a list action) writes nothing. Reads accept `.pptx` and
-`.ppt`; edits only `.pptx`, because they save PresentationML. `convert_to_markdown` takes a
+saved bytes; one that changed nothing (a list action) writes nothing. Most reads and edits accept `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.potx`, `.potm`
+and `.ppam`. Legacy `.ppt` is read-only. Check each tool’s accepted extensions and the save warnings. `convert_to_markdown` takes a
 relative `outputDir` only (it prefixes media links; nothing is written). The `pptxTools` list is
 kept out of `ooxml-core/automation` so that entry never pulls in the PowerPoint bundle. The
 PowerPoint assistant in `ooxml-ui` runs the same core tool functions and schemas on the open,

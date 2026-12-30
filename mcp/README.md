@@ -2,7 +2,7 @@
 
 # ooxml-mcp
 
-**One MCP server that lets an AI agent read and edit Word, Excel, PowerPoint and Visio files on your machine.**
+**Connect an AI agent to local Word, Excel, PowerPoint and Visio files through one Model Context Protocol server.**
 
 [![npm version](https://img.shields.io/npm/v/ooxml-mcp.svg)](https://www.npmjs.com/package/ooxml-mcp)
 [![license](https://img.shields.io/npm/l/ooxml-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/LICENSE)
@@ -15,7 +15,7 @@
 
 </div>
 
-`ooxml-mcp` gives any [Model Context Protocol](https://modelcontextprotocol.io) client the document tools of [ooxml](https://github.com/ChristopherVR/ooxml#readme) through one stdio server. It composes the four format servers (`docx-viewer-mcp`, `xlsx-viewer-mcp`, `visio-viewer-mcp` and `pptx-viewer-mcp`) and adds no logic of its own: every tool, schema and bound is defined once in [`ooxml-core/automation`](https://www.npmjs.com/package/ooxml-core), the same code the editors' assistants run.
+`ooxml-mcp` gives any [Model Context Protocol](https://modelcontextprotocol.io) client the document tools of [ooxml](https://github.com/ChristopherVR/ooxml#readme) through one stdio server. Choose a folder and the formats to expose. The [TypeScript engine](https://www.npmjs.com/package/ooxml-core) reads and writes Office files directly. Your client supplies the model and controls which results it receives.
 
 ## Install
 
@@ -60,18 +60,33 @@ Or run it yourself:
 ```bash
 ooxml-tools --root /path/to/documents                          # all four formats
 ooxml-tools --root /path/to/documents --formats docx,xlsx      # only these
+ooxml-tools --root /path/to/documents --formats pptx --read-only
 ```
 
 `--name=value` works too, and the older `ooxml-tools /path/to/documents docx,xlsx` form is still accepted. Without `--root` the server uses the current working directory and says so on stderr. A selected format whose package is missing or too old stops the server at startup with an installation message, so tools are never silently left out.
 
-## Tools
+## Workflows
 
-| Format     | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word       | `docx_inspect`, `docx_list_form_fields`, `docx_find_text`, `docx_list_fields`, `docx_create`, `docx_set_run_text`, `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`, `docx_insert_field`, `docx_remove_field`, `docx_insert_paragraph`, `docx_delete_paragraph`, `docx_delete_paragraphs`, `docx_split_run`, `docx_wrap_content_control`, `docx_unwrap_content_control`, `docx_set_content_control_properties`, `docx_list_custom_xml_parts`, `docx_set_custom_xml_part`, `docx_remove_custom_xml_part`, `docx_set_run_format`, `docx_accept_revisions`, `docx_set_track_changes`, `docx_export_pdf` |
-| Excel      | `xlsx_inspect`, `xlsx_read_range`, `xlsx_read_filled_cells`, `xlsx_find`, `xlsx_read_table`, `xlsx_create`, `xlsx_set_cells`, `xlsx_propose_edits` and `xlsx_apply_proposal` (a reviewed edit)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Visio      | `visio_inspect`, `visio_edit` (an atomic batch of text and conservative geometry edits)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| PowerPoint | 79 tools under their established unprefixed names, such as `get_slide`, `add_slide` and `batch_update_elements`; reads accept `.pptx` and `.ppt`, edits write `.pptx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+A review can run with `--read-only`. This removes create, edit and file export tools from discovery and dispatch, along with prompts for changes. Select only installed format packages with `--formats`. Omitting that flag loads all four.
+
+| Format     | Start here                         | Create or edit                                                                            | Check the result                                                                              |
+| ---------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Word       | `docx_find_text`, `docx_inspect`   | `docx_create` with structured blocks, `docx_suggest_run_text` for tracked edits           | Inspect headings, tables, fields and revisions.                                               |
+| Excel      | `xlsx_inspect`, `xlsx_read_range`  | `xlsx_create` with named sheets and rows, `xlsx_propose_edits` then `xlsx_apply_proposal` | Compare dependent cells and recalculated totals.                                              |
+| PowerPoint | `review_presentation`, `get_slide` | `create_presentation` with native charts, tables and notes, or edit slide elements by ID  | Read cached chart values with `includeChartData`, validate the file and inspect SVG previews. |
+| Visio      | `visio_inspect`                    | `visio_create` for linear processes, `visio_edit` for text and geometry                   | Check shape IDs and connector endpoints on each affected page.                                |
+
+### Prompts and guides
+
+In an MCP client, choose a prompt such as `pptx_review_file`. Give it `filePath` and `request` as strings. Each enabled format offers `<format>_review_file` and, with writes enabled, `<format>_edit_file` and `<format>_create_file`. For creation, supply a new path. For edits, use `outputPath` for a separate copy.
+
+Read `ooxml://workflows/docx`, `ooxml://workflows/xlsx`, `ooxml://workflows/pptx` or `ooxml://workflows/visio` for a Markdown guide to the enabled operations. A prompt or guide never opens a file. A tool call does.
+
+### Document skill
+
+The package includes [ooxml-documents](https://github.com/ChristopherVR/ooxml/tree/main/mcp/skills/ooxml-documents). Copy the whole `node_modules/ooxml-mcp/skills/ooxml-documents` directory into your client's skills directory. Keep the references beside `SKILL.md`. Configure the MCP connection separately. The skill helps an agent choose tools, reconcile figures across files and reopen the saved output. Clients with only tool support can still call every enabled tool directly.
+
+## Tools
 
 Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per find), and `xlsx_set_cells` recalculates the workbook with the core's formula engine. The full list, bounds and result shapes are in [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md), and the review flow behind `xlsx_propose_edits` is in [agent edit review](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/agent-edit-review.md).
 
@@ -79,8 +94,8 @@ Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per fin
 
 - **Confined to one folder.** Every tool takes a path inside `--root`. Paths that leave it, UNC and device paths, and names Windows would reinterpret are refused on their text, before the disk is touched.
 - **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates and exports never overwrite; edits replace the file atomically or write to `outputPath`. The Word tools also read and export a `.dotx` template, and an edit to one writes a new `.docx` at `outputPath`.
-- **Safe for untrusted prompts.** Excel writes refuse formulas that could send workbook data out of the file (web, RTD, cube, macro and AI functions, external references), and no tool parameter turns that check off.
-- **Versioned schemas.** Each tool carries an integer schema version, sent to clients as `_meta.schemaVersion`, so a breaking schema change is always visible.
+- **Formula restrictions.** Excel writes refuse formulas that could send workbook data out of the file (web, RTD, cube, macro and AI functions, external references), and no tool parameter turns that check off.
+- **Versioned schemas.** Each tool carries an integer schema version, sent as `_meta.schemaVersion` alongside `_meta.format` and `_meta.kind`.
 - **Honest results.** An unsupported edit returns an error or the core's diagnostics instead of a damaged file. These tools are not Office and claim neither Office parity nor lossless export; open gaps are in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Use it from code
@@ -89,7 +104,11 @@ Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per fin
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from 'ooxml-mcp';
 
-const server = await createServer({ rootDir: '/path/to/documents', formats: ['docx', 'xlsx'] });
+const server = await createServer({
+	rootDir: '/path/to/documents',
+	formats: ['docx', 'xlsx'],
+	readOnly: true,
+});
 await server.connect(new StdioServerTransport());
 ```
 
@@ -97,7 +116,7 @@ await server.connect(new StdioServerTransport());
 
 ## Privacy and network use
 
-The server talks to its client over stdio only and makes no network request of its own. It reads and writes files under its root directory, and linked pictures in a deck are not fetched. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Nothing collects analytics or telemetry. It never acquires Microsoft credentials or synchronises OneDrive; an application that holds them can fetch and save Office bytes with [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) and hand them to its own tool workflow. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server talks to its client over stdio only and makes no network request of its own. It reads and writes files under its root directory, and linked pictures in a deck are not fetched. Tool paths naming UNC shares are refused before filesystem access. Use a local root to avoid accessing network storage. Your MCP client determines whether file content goes to a model. Nothing collects analytics or telemetry. It never acquires Microsoft credentials or synchronises OneDrive; an application that holds them can fetch and save Office bytes with [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) and hand them to its own tool workflow. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Environments
 

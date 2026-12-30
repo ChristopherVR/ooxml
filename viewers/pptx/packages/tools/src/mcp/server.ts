@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerAutomationTools } from 'ooxml-core/automation/node';
+import { documentServerInstructions, registerAutomationTools } from 'ooxml-core/automation/node';
 import { pptxTools } from 'ooxml-core/pptx/automation';
 
 // The bundler inlines only `version`; the server reports this package's own release to clients.
@@ -12,10 +12,18 @@ export interface McpContextOptions {
 	 * Defaults to `process.env.PPTX_TOOLS_ROOT` if set, else `process.cwd()` with a warning.
 	 */
 	rootDir?: string;
+	readOnly?: boolean;
 }
 
+export const supportsReadOnly = true;
+
 export function createServer(options?: McpContextOptions): McpServer {
-	const server = new McpServer({ name: 'pptx-viewer-tools', version });
+	const server = new McpServer(
+		{ name: 'pptx-viewer-tools', version },
+		{
+			instructions: documentServerInstructions(['pptx'], options?.readOnly),
+		},
+	);
 	registerTools(server, options);
 	return server;
 }
@@ -33,5 +41,9 @@ export function registerTools(server: McpServer, options?: McpContextOptions): v
 		);
 		rootDir = process.cwd();
 	}
-	registerAutomationTools(server, pptxTools, { rootDir });
+	registerAutomationTools(server, pptxTools, {
+		rootDir,
+		readOnly: options?.readOnly,
+		workflows: true,
+	});
 }

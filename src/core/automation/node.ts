@@ -2,8 +2,12 @@ import { link, open, realpath, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { docxFromTemplate } from './docx-template';
+import { registerDocumentWorkflows, type WorkflowServer } from './document-workflows';
 import { isUnsafePathSegment, pathSegments } from './node-paths';
 import type { AutomationEditTool, AutomationTool } from './tools/types';
+
+export { documentServerInstructions } from './document-workflows';
+export { parseAutomationArgs } from './mcp-options';
 
 const OUTSIDE_ROOT = 'Path is outside the configured root';
 const fingerprint = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -342,7 +346,7 @@ async function editTemplate(
  * An MCP SDK `McpServer`, or anything with its `registerTool`. Typed loosely so every SDK version
  * fits without core depending on it; the calls below follow the SDK's `registerTool` contract.
  */
-export interface McpToolServer {
+export interface McpToolServer extends WorkflowServer {
 	registerTool(name: string, config: never, handler: never): unknown;
 }
 
@@ -350,7 +354,7 @@ interface ToolConfig {
 	description: string;
 	inputSchema: Readonly<Record<string, unknown>>;
 	annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
-	_meta: { schemaVersion: number };
+	_meta: { schemaVersion: number; format: string; kind: string };
 }
 
 type ToolHandler = (
@@ -380,10 +384,18 @@ const TEMPLATE_NOTES = {
 export function registerAutomationTools(
 	server: McpToolServer,
 	tools: readonly AutomationTool[],
-	options: { rootDir?: string | undefined } = {},
+	options: {
+		rootDir?: string | undefined;
+		/** Register reads only. No edit, create or export handler is reachable. */
+		readOnly?: boolean | undefined;
+		/** Enable prompts and resources when registering complete format catalogues. */
+		workflows?: boolean;
+	} = {},
 ): void {
 	const files = createFileOperations(options.rootDir);
-	for (const tool of tools) {
+	const enabled = options.readOnly ? tools.filter((tool) => tool.kind === 'read') : tools;
+	if (options.workflows) registerDocumentWorkflows(server, enabled);
+	for (const tool of enabled) {
 		const readOnly = tool.kind === 'read';
 		const config: ToolConfig = {
 			description:
@@ -396,7 +408,7 @@ export function registerAutomationTools(
 				destructiveHint: !readOnly && tool.kind !== 'export',
 				openWorldHint: false,
 			},
-			_meta: { schemaVersion: tool.version },
+			_meta: { schemaVersion: tool.version, format: tool.format, kind: tool.kind },
 		};
 		const handler: ToolHandler = async (params) => {
 			try {

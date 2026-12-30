@@ -12,6 +12,8 @@ import {
 import { XLSX_EDIT_LIMITS, type XlsxEdit, type XlsxFormulaOptions } from '../xlsx-edits';
 import { applyXlsxProposal, proposeXlsxEdits, type XlsxReview } from '../xlsx-proposal';
 import { createTool, editTool, id, index, readTool } from './define';
+import { createXlsxFromSheets } from '../outline';
+import { workbookSheets } from '../outline-input';
 import type { AutomationTool } from './types';
 
 const format = 'xlsx';
@@ -176,11 +178,17 @@ export function createXlsxTools(options: XlsxFormulaOptions = {}): readonly Auto
 		}),
 		createTool({
 			name: 'xlsx_create',
-			description: 'Create a workbook with the named sheets.',
+			description:
+				'Create an Excel workbook with empty sheets (names) or data (named sheets with rows from A1, up to 100000 filled cells in all). Use numbers for quantities, null for blanks and strings starting with = for formulas.' +
+				note,
 			format,
 			extensions: ['.xlsx'],
-			input: { sheets: z.array(id).max(100).default([]) },
-			run: (p) => createXlsx(p.sheets),
+			input: { sheets: z.array(id).max(100).optional(), data: workbookSheets.optional() },
+			run: async ({ sheets, data }) => {
+				if (!data) return createXlsx(sheets ?? []);
+				if (sheets) throw new Error('Give sheets or data, not both');
+				return createXlsxFromSheets(data, options);
+			},
 		}),
 		editTool({
 			name: 'xlsx_set_cells',

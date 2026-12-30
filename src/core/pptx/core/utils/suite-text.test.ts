@@ -3,6 +3,30 @@ import { PresentationBuilder } from '../builders/sdk/PresentationBuilder';
 import { inspectPresentationText, setPresentationRunText } from './suite-text';
 
 describe('suite presentation text operations', () => {
+	it('keeps original indexes while excluding hidden slides, objects and notes on request', async () => {
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		try {
+			const first = createSlide().addText('Hidden slide').build();
+			first.hidden = true;
+			const second = createSlide()
+				.addText('Hidden label')
+				.addText('Visible label')
+				.setNotes('Notes only')
+				.build();
+			second.elements[0]!.hidden = true;
+			data.slides.push(first, second);
+			const bytes = await handler.save(data.slides);
+			const view = await inspectPresentationText(bytes, { includeData: true, omitHidden: true });
+			expect(view.slides).toHaveLength(1);
+			expect(view.slides[0]?.index).toBe(1);
+			expect(view.slides[0]?.elements.map((e) => e.text)).toEqual(['Visible label']);
+			expect(view.omitted).toMatch(/Hidden/);
+			expect(JSON.stringify(view)).not.toMatch(/Notes only|Hidden label|Hidden slide"/u);
+			expect((await inspectPresentationText(bytes)).slides).toHaveLength(2);
+		} finally {
+			handler.dispose();
+		}
+	});
 	it('replaces one run and preserves its neighbouring text', async () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();
 		const slide = createSlide()
@@ -46,6 +70,8 @@ describe('presentation outlines', () => {
 		const zip = await JSZip.loadAsync(bytes);
 		const slide = await zip.file('ppt/slides/slide2.xml')!.async('string');
 		expect(slide.match(/<a:buChar/g)).toHaveLength(2);
+		expect(slide.match(/<a:pPr\b[^>]*indent="-\d+"/gu)).toHaveLength(2);
+		expect(slide.match(/<a:spcAft>/gu)).toHaveLength(2);
 		await expect(createPresentationFromOutline([])).rejects.toThrow();
 	});
 });

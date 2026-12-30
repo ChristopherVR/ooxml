@@ -1,6 +1,5 @@
-// The format-neutral assistant area. Today it holds the policy a deployment sets (`policy.ts`);
-// providers, context packing and the agent runner join it later. DOM-free, and it makes no
-// request of its own.
+// Format-neutral policy and document guidance. DOM-free and makes no request of its own.
+export { documentGuidance } from './document-guidance';
 export {
 	AI_FEATURES,
 	type AiConnection,

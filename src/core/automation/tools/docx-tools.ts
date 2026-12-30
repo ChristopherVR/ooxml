@@ -24,6 +24,8 @@ import {
 import { ST_HighlightColor } from '../../docx/generated/wml-simple-types';
 import { acceptDocxRevisions, setDocxTrackChanges } from '../docx-revisions';
 import { exportDocxToPdf } from '../docx-pdf';
+import { createDocxFromOutline } from '../outline';
+import { wordBlocks } from '../outline-input';
 import { createTool, editTool, exportTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
@@ -86,11 +88,16 @@ export const docxTools: readonly AutomationTool[] = [
 	}),
 	createTool({
 		name: 'docx_create',
-		description: 'Create a Word document with one paragraph per string.',
+		description:
+			'Create a Word document from plain paragraphs or structured blocks (titles, headings, paragraphs, lists and tables with a repeating header). Give only one of paragraphs and blocks.',
 		format,
 		extensions: ['.docx'],
-		input: { paragraphs: z.array(longText).max(10_000).default([]) },
-		run: (p) => createDocx(p.paragraphs),
+		input: { paragraphs: z.array(longText).max(10_000).optional(), blocks: wordBlocks.optional() },
+		run: async ({ paragraphs, blocks }) => {
+			if (!blocks) return createDocx(paragraphs ?? []);
+			if (paragraphs) throw new Error('Give paragraphs or blocks, not both');
+			return createDocxFromOutline(blocks);
+		},
 	}),
 	editTool({
 		name: 'docx_set_run_text',

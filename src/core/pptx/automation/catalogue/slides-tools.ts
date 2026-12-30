@@ -14,9 +14,9 @@ export const slidesTools: readonly AutomationTool[] = [
 	deckTool(
 		'read',
 		'get_slide',
-		'Inspect a single slide: returns layout, notes, elements.',
+		'Inspect a single slide, including layout, notes, element ids, table cells and optionally cached chart values.',
 		schemas.GetSlideSchema,
-		(ctx, params) => slideTools.getSlide(ctx, { slideIndex: params.slideIndex }),
+		(ctx, params) => slideTools.getSlide(ctx, params),
 	),
 	deckTool(
 		'edit',

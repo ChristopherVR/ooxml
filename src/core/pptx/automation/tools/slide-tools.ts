@@ -1,3 +1,4 @@
+import { chartSnapshot } from '../../core/utils/slide-data';
 import { remapZoomTargets } from '../../core/utils/remap-zoom-targets';
 import { EMU_PER_POINT } from '../../../units/constants';
 import type { PptxSlideTransition, PptxTransitionType } from '../../index';
@@ -21,7 +22,7 @@ export interface GetSlideResult {
 
 export function getSlide(
 	ctx: ToolContext,
-	params: { slideIndex: number },
+	params: { slideIndex: number; includeChartData?: boolean | undefined },
 ): ToolResult<GetSlideResult> {
 	const err = validateSlideIndex(params.slideIndex, ctx.pptxData.slides.length);
 	if (err) {
@@ -40,7 +41,12 @@ export function getSlide(
 			backgroundColor: slide.backgroundColor,
 			notes: slide.notes ?? '',
 			commentCount: slide.comments?.length ?? 0,
-			elements: slide.elements.map(describeElement),
+			elements: slide.elements.map((element) => {
+				const item = describeElement(element);
+				if (params.includeChartData && element.type === 'chart' && element.chartData)
+					item.chartData = chartSnapshot(element.chartData);
+				return item;
+			}),
 		},
 	};
 }

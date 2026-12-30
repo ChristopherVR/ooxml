@@ -33,6 +33,7 @@ export { decodeTiffToPngBlob } from './core/core/runtime/tiff-to-png';
 // Exported here, where the save already has it: `ooxml-core/math` would load it for every formula.
 export { plainEquation } from '../math/plain-equation';
 export * from './core/utils/powerpoint-baseline';
+export { reviewSlideLayout } from './core/utils/slide-review';
 export { textBodyTurnDegrees } from './core/utils/text-body-rotation';
 export { resolveParagraphSpacingProperties } from './core/utils/paragraph-spacing';
 export {

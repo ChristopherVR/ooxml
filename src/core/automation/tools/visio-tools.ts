@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { editVsdx } from '../../visio/edit';
 import type { VisioEdit } from '../../visio/index';
-import { inspectVisio } from '../visio';
-import { editTool, id, longText, readTool } from './define';
+import { processSteps } from '../outline-input';
+import { createVisioFromSteps, inspectVisio } from '../visio';
+import { createTool, editTool, id, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'visio';
@@ -33,6 +34,15 @@ const edit = z.discriminatedUnion('type', [
 
 /** Visio tools: inspect pages and shapes, and apply a batch of the supported edits. */
 export const visioTools: readonly AutomationTool[] = [
+	createTool({
+		name: 'visio_create',
+		description:
+			'Create a linear Visio process with 2 to 12 short steps in order, as editable rectangles with glued connectors. Use this only for a single sequence without branches.',
+		format,
+		extensions: ['.vsdx'],
+		input: { steps: processSteps },
+		run: ({ steps }) => createVisioFromSteps(steps),
+	}),
 	readTool({
 		name: 'visio_inspect',
 		description: 'Inspect Visio drawing pages, shape ids, text, geometry and core diagnostics.',

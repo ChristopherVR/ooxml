@@ -3,6 +3,12 @@ import { z } from 'zod';
 export const GetSlideSchema = z.object({
 	filePath: z.string().describe('Path to the PPTX file'),
 	slideIndex: z.number().int().min(0).describe('Zero-based slide index'),
+	includeChartData: z
+		.boolean()
+		.optional()
+		.describe(
+			'Include cached chart categories and values for verification, up to 24 categories and 6 series per chart',
+		),
 });
 
 export const AddSlideSchema = z.object({

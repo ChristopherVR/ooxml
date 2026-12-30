@@ -87,6 +87,8 @@ export async function setXlsxCells(
 }
 
 export interface XlsxFilledCellsOptions {
+	/** Add the displayed text when formatting changes a numeric value, e.g. a date or percentage. */
+	includeDisplayText?: boolean;
 	/** The most cells returned across all sheets (default 5000). */
 	maxCells?: number;
 	/** Read only this sheet; every sheet when absent. */
@@ -113,7 +115,12 @@ const columnHidden = (sheet: Worksheet, col: number): boolean =>
  */
 export async function readXlsxFilledCells(
 	bytes: Uint8Array,
-	{ maxCells = 5000, sheetIndex, hidden = 'include' }: XlsxFilledCellsOptions = {},
+	{
+		maxCells = 5000,
+		sheetIndex,
+		hidden = 'include',
+		includeDisplayText = false,
+	}: XlsxFilledCellsOptions = {},
 ) {
 	const workbook = await loadXlsx(bytes);
 	if (
@@ -133,7 +140,7 @@ export async function readXlsxFilledCells(
 			return visible;
 		});
 	const sheets = chosen.map(({ sheet, index }) => {
-		const cells: { address: string; value: unknown; formula?: string }[] = [];
+		const cells: { address: string; value: unknown; formula?: string; text?: string }[] = [];
 		let total = 0;
 		forEachCell(sheet, (cell, row, col) => {
 			if (cell.value === null && !cell.formula) return;
@@ -144,7 +151,12 @@ export async function readXlsxFilledCells(
 			total++;
 			if (budget <= 0) return;
 			budget--;
+			const text =
+				includeDisplayText && typeof cell.value === 'number'
+					? cellView(workbook, cell).text
+					: undefined;
 			cells.push({
+				...(text !== undefined && text !== String(cell.value) && { text }),
 				address: formatAddress({ row, col }),
 				value: cell.value ?? null,
 				...(cell.formula ? { formula: cell.formula } : {}),

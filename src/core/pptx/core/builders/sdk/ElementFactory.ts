@@ -493,9 +493,6 @@ function createRichTableCell(cellInput: TableCellInput): PptxTableCell {
 	delete style.bold;
 	delete style.italic;
 	delete style.color;
-	if (cellInput.style?.verticalAlignment !== undefined) {
-		style.vAlign = cellInput.style.verticalAlignment;
-	}
 	return {
 		text,
 		textSegments,

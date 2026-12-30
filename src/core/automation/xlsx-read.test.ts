@@ -4,7 +4,13 @@ import type { Workbook } from '../xlsx/model';
 import { internStyle, styleAt } from '../xlsx/styles';
 import { createWorkbook } from '../xlsx/workbook';
 import { saveXlsx } from '../xlsx/write/save';
-import { findXlsxCells, inspectXlsx, readXlsxRange, readXlsxTable } from './xlsx';
+import {
+	findXlsxCells,
+	inspectXlsx,
+	readXlsxFilledCells,
+	readXlsxRange,
+	readXlsxTable,
+} from './xlsx';
 
 /** Puts a value with a number format straight into the model, as a loaded file would hold it. */
 function put(workbook: Workbook, sheet: number, ref: string, value: number, numFmt: string) {
@@ -14,6 +20,16 @@ function put(workbook: Workbook, sheet: number, ref: string, value: number, numF
 	const row = target.rows.get(at.row) ?? new Map();
 	target.rows.set(at.row, row.set(at.col, { value, styleId }));
 }
+
+test('assistant context can retain a percentage alongside its stored number', async () => {
+	const book = createWorkbook();
+	put(book, 0, 'A1', 0.125, '0.0%');
+	const bytes = await saveXlsx(book);
+	const basic = await readXlsxFilledCells(bytes);
+	expect(basic.sheets[0]?.cells[0]).not.toHaveProperty('text');
+	const view = await readXlsxFilledCells(bytes, { includeDisplayText: true });
+	expect(view.sheets[0]?.cells[0]).toMatchObject({ value: 0.125, text: '12.5%' });
+});
 
 /** A sales sheet with a table and formatted values, a hidden lookup sheet and an empty one. */
 async function sample(): Promise<Uint8Array> {

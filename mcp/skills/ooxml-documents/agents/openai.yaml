@@ -1,0 +1,4 @@
+interface:
+  display_name: 'OOXML Office'
+  short_description: 'Create, edit and verify native Office files'
+  default_prompt: 'Use $ooxml-documents to turn the selected workbook into an editable presentation and verify the chart values.'

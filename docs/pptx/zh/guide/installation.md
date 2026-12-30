@@ -13,15 +13,15 @@ description: 从 npm 安装 pptx-viewer，为 React、Vue 3、Angular、Svelte �
 
 ## 选择你的框架 {#choose-your-framework}
 
-| 框架                        | 包                    | 说明                                        |
-| --------------------------- | --------------------- | ------------------------------------------- |
-| React                       | `pptx-react-viewer`   | 预览、编辑、放映、导出和协作                |
-| Vue 3                       | `pptx-vue-viewer`     | 与 React 组件使用相同的引擎，功能一致       |
-| Angular                     | `pptx-angular-viewer` | 与 React 组件使用相同的引擎，功能一致       |
-| Svelte 5                    | `pptx-svelte-viewer`  | 与 React 组件使用相同的引擎，功能一致       |
-| 无框架                      | `pptx-vanilla-viewer` | 使用相同的引擎和原生 DOM，无需框架依赖      |
-| 无界面处理（Node / 浏览器） | `pptx-viewer-core`    | 不包含 UI，不依赖框架                       |
-| AI / MCP 工具               | `pptx-viewer-mcp`     | 79 个 MCP 工具、命令行工具和 Y.Doc 编解码器 |
+| 框架                        | 包                    | 说明                                   |
+| --------------------------- | --------------------- | -------------------------------------- |
+| React                       | `pptx-react-viewer`   | 预览、编辑、放映、导出和协作           |
+| Vue 3                       | `pptx-vue-viewer`     | 与 React 组件使用相同的引擎，功能一致  |
+| Angular                     | `pptx-angular-viewer` | 与 React 组件使用相同的引擎，功能一致  |
+| Svelte 5                    | `pptx-svelte-viewer`  | 与 React 组件使用相同的引擎，功能一致  |
+| 无框架                      | `pptx-vanilla-viewer` | 使用相同的引擎和原生 DOM，无需框架依赖 |
+| 无界面处理（Node / 浏览器） | `pptx-viewer-core`    | 不包含 UI，不依赖框架                  |
+| AI / MCP 工具               | `pptx-viewer-mcp`     | MCP 工具、命令行工具和 Y.Doc 编解码器  |
 
 ## 从 npm 安装 {#installing-from-npm}
 

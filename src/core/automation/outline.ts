@@ -15,9 +15,10 @@ import { refusedFormula, type XlsxFormulaOptions } from './xlsx-edits';
  */
 export type DocxOutlineBlock =
 	| { type: 'title'; text: string }
-	| { type: 'heading'; text: string; level?: 1 | 2 | 3 }
+	| { type: 'heading'; text: string; level?: 1 | 2 | 3 | undefined }
 	| { type: 'paragraph'; text: string }
-	| { type: 'bullets' | 'numbered'; items: readonly string[] };
+	| { type: 'bullets' | 'numbered'; items: readonly string[] }
+	| { type: 'table'; rows: readonly (readonly string[])[] };
 
 export interface XlsxOutlineSheet {
 	name: string;
@@ -34,7 +35,7 @@ function text(value: unknown): string {
 	return value;
 }
 
-/** A new Word document from headings, paragraphs and lists, using the built-in styles. */
+/** A new Word document with styled headings, numbered or bulleted lists and native tables. */
 export async function createDocxFromOutline(
 	outline: readonly DocxOutlineBlock[],
 ): Promise<Uint8Array> {
@@ -72,6 +73,31 @@ export async function createDocxFromOutline(
 					numbering: { numId: list.numId, level: 0 },
 					runs: [{ text: text(item) }],
 				});
+		} else if (block.type === 'table') {
+			const { rows } = block;
+			const columns = rows?.[0]?.length;
+			if (!Array.isArray(rows) || !columns || columns > 20 || rows.length > 200)
+				throw new Error('A Word table needs 1 to 200 rows and 1 to 20 columns');
+			const tableId = `t${blocks.length + 1}`;
+			blocks.push({
+				type: 'table',
+				id: tableId,
+				rowProperties: [{ header: true }],
+				rows: rows.map((row, r) => {
+					if (!Array.isArray(row) || row.length !== columns)
+						throw new Error('Every table row needs the same number of columns');
+					return row.map((value, c) => ({
+						...(r === 0 ? { shadingFill: 'E5EEF8' } : {}),
+						paragraphs: [
+							{
+								type: 'paragraph' as const,
+								id: `${tableId}-r${r}c${c}p0`,
+								runs: [{ text: text(value), ...(r === 0 ? { bold: true } : {}) }],
+							},
+						],
+					}));
+				}),
+			});
 		} else throw new Error('Unknown outline block');
 	}
 	if (blocks.length) model.blocks = blocks;

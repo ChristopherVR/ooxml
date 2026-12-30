@@ -55,3 +55,27 @@ test('invalid selections and incompatible packages fail explicitly', async () =>
 		/registerTools/,
 	);
 });
+
+test('a read-only server refuses an adapter that might ignore the restriction', async () => {
+	const options = { formats: ['visio'], readOnly: true };
+	const visio = {
+		registerTools() {
+			assert.fail('registered an incompatible format');
+		},
+	};
+	await assert.rejects(createServer({ ...options, registrations: { visio } }), /read-only/);
+	let seen;
+	const server = await createServer({
+		...options,
+		registrations: {
+			visio: {
+				supportsReadOnly: true,
+				registerTools(_server, options) {
+					seen = options.readOnly;
+				},
+			},
+		},
+	});
+	assert.equal(seen, true);
+	await server.close();
+});

@@ -21,7 +21,7 @@ Node.js **22.3 ou supérieur** est requis pour la compilation TypeScript et pour
 | Svelte 5                     | `pptx-svelte-viewer`  | Même moteur et mêmes fonctionnalités que le binding React |
 | Sans framework               | `pptx-vanilla-viewer` | Même moteur, DOM natif : aucune dépendance de framework   |
 | Headless (Node / navigateur) | `pptx-viewer-core`    | Aucune interface, aucune dépendance de framework          |
-| Outils IA / MCP              | `pptx-viewer-mcp`     | 79 outils MCP + CLI + codec Y.Doc                         |
+| Outils IA / MCP              | `pptx-viewer-mcp`     | Outils MCP + CLI + codec Y.Doc                            |
 
 ## Installation depuis npm
 

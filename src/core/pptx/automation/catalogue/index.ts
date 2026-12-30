@@ -1,4 +1,5 @@
 import type { AutomationTool } from '../../../automation/tools/types';
+import { createPresentation, reviewPresentation } from './authoring-tools';
 import { chartsTools } from './charts-tools';
 import { documentTools } from './document-tools';
 import { packageTools } from './package-tools';
@@ -12,6 +13,8 @@ export { DECK_EDIT_EXTENSIONS, DECK_READ_EXTENSIONS, deckTool } from './deck-too
  * `ooxml-core/automation/node`, or run one on a deck's bytes directly.
  */
 export const pptxTools: readonly AutomationTool[] = [
+	createPresentation,
+	reviewPresentation,
 	...slidesTools,
 	...chartsTools,
 	...documentTools,

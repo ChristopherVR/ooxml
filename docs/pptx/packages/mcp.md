@@ -1,6 +1,6 @@
 ---
 title: MCP & Tools
-description: pptx-viewer-mcp provides 79 PPTX manipulation tools, Zod input schemas, an MCP server, and a Y.Doc collaboration codec - all built on pptx-viewer-core.
+description: pptx-viewer-mcp provides PowerPoint authoring and review tools, Zod input schemas, an MCP server, and a Y.Doc collaboration codec - all built on pptx-viewer-core.
 ---
 
 # MCP & Tools
@@ -135,15 +135,28 @@ Run the bundled MCP server so an MCP client (Claude Desktop, Cursor, etc.) can c
 
 Every `filePath` is confined to the `--root` folder. Without `--root` the server uses the `PPTX_TOOLS_ROOT` environment variable, else its working directory, with a warning on stderr.
 
-The binary is also installed as **`pptx-tools`** after a global install (`npm i -g pptx-viewer-mcp`). All 79 tools are exposed over stdio under their **snake_case** names - e.g. `get_slide`, `add_slide`, `batch_update_elements`, `convert_to_markdown`. Each MCP tool accepts a `filePath` parameter; the server handles loading and saving internally.
+The binary is also installed as **`pptx-tools`** after a global install (`npm i -g pptx-viewer-mcp`). The server exposes the in-memory tools plus file-level creation and review. Tool names use **snake_case**, including `get_slide`, `add_slide`, `batch_update_elements`, `convert_to_markdown`. Each MCP tool accepts a `filePath` parameter; the server handles loading and saving internally.
 
-To embed the server programmatically rather than via the CLI, use the factory from the `/mcp` entry point:
+Use `--read-only` for a review session. The client can discover `pptx_review_file` and the
+`ooxml://workflows/pptx` guide. With writes enabled, `pptx_create_file` and `pptx_edit_file` are
+available too. Prompts take a `filePath` and a `request` string.
+
+- Start with `review_presentation` for a paged inventory of slide titles, chart and table counts
+  and potential overflow. Follow `nextSlide` with `startSlide` for more.
+- Inspect `get_slide` with `includeChartData: true` to compare cached chart values to the source.
+  Check the `truncated` flag. Nothing refreshes a linked workbook.
+- Use `create_presentation` for a new editable widescreen deck. Each slide takes a title, optional
+  bullets and notes, and at most one table or chart. Charts have an embedded workbook.
+  Run `validate_presentation` and inspect `export_slide_svg` previews. A text-fit estimate alone
+  cannot verify a rendering.
+
+To embed the server, use the factory from the `/mcp` entry point.
 
 ```ts
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from 'pptx-viewer-mcp/mcp';
 
-const server = createServer(); // McpServer with all 79 tools registered
+const server = createServer({ rootDir: '/path/to/decks', readOnly: true });
 await server.connect(new StdioServerTransport());
 ```
 

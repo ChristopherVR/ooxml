@@ -93,6 +93,7 @@ function tableCellTextStyle(style: TableCellInput['style']): PptxTableCellStyle 
 	if (style?.italic !== undefined) out.italic = style.italic;
 	if (style?.color !== undefined) out.color = style.color;
 	if (style?.alignment !== undefined) out.align = style.alignment;
+	if (style?.verticalAlignment !== undefined) out.vAlign = style.verticalAlignment;
 	return out;
 }
 
