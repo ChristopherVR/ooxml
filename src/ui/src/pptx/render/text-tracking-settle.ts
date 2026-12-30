@@ -135,15 +135,16 @@ export function armTrackingSettle(): void {
 	}
 	armed = true;
 	const fonts = document.fonts;
-	fonts.forEach?.((face) => {
-		if (face.status === 'loading') {
-			watchFace(face);
-		}
-	});
+	const findLoading = () =>
+		fonts.forEach?.((face) => {
+			if (face.status === 'loading') watchFace(face);
+		});
+	findLoading();
 	fonts.addEventListener?.('loading', (event) => {
-		for (const face of (event as FontFaceSetLoadEvent).fontfaces) {
-			watchFace(face);
-		}
+		// WebKit can dispatch a plain Event. Still settle on the face's own promise.
+		const faces = (event as FontFaceSetLoadEvent).fontfaces;
+		if (!faces?.length) return findLoading();
+		for (const face of faces) watchFace(face);
 	});
 	// A backstop for a face this missed (one that started loading before the watch was armed), and
 	// for host fonts, which are loaded before they are added and so never fire `loading`.

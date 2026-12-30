@@ -53,6 +53,31 @@ describe('trackingPendingStyle', () => {
 });
 
 describe('settleTracking (issue #249)', () => {
+	it('settles the painted face when loading arrives without a list of fonts', async () => {
+		const original = Object.getOwnPropertyDescriptor(document, 'fonts');
+		const finish = Promise.withResolvers<void>();
+		const face = { status: 'unloaded', loaded: finish.promise };
+		const fonts = Object.assign(new EventTarget(), {
+			forEach: (visit: (font: typeof face) => void) => visit(face),
+		});
+		try {
+			Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+			const run = markedRun('dolore', 0, '20px');
+			trackingPendingStyle({ fontFamily: FAMILY, fontSizePx: 24 }, 0);
+			face.status = 'loading';
+			fonts.dispatchEvent(new Event('loading'));
+			perChar = 50;
+			face.status = 'loaded';
+			finish.resolve();
+			await finish.promise;
+			await Promise.resolve();
+			expect(Number.parseFloat(run.style.letterSpacing)).toBeLessThan(20);
+		} finally {
+			if (original) Object.defineProperty(document, 'fonts', original);
+			else Reflect.deleteProperty(document, 'fonts');
+		}
+	});
+
 	it('recomputes the spacing for the face that loaded after the run was built', () => {
 		// Built while the narrow stand-in was painted: a wide spacing.
 		const span = markedRun('dolore', 0, '20px');
