@@ -2,6 +2,7 @@ import { visioFormulaCachedValue } from './formula';
 import { visioFieldCase } from './text-field-case';
 import {
 	formatVisioValue,
+	localizeVisioNumber,
 	numericFieldPicture,
 	visioDatePicture,
 	visioDateText,
@@ -99,16 +100,16 @@ export function textFieldDisplay(
 	const date = inherited && picture === 'ddddd' ? '{{M/d/yyyy}}' : picture;
 	if (source?.kind === 'number' && source.unit === 'scalar' && date.startsWith('{{'))
 		return { text: plainDateText(source.value, date, language) ?? cached, ...result };
+	const local = (text: string | undefined) => text && localizeVisioNumber(text, context.locale);
 	const calculated = () =>
 		value && !evaluated
 			? // Unlike Shape Data, a field without a format shows nothing.
 				internal || picture
-				? formatVisioValue(
-						value,
-						internal ? `esc(${code})` : picture,
-						context.lengthUnit,
-						inherited,
-					)
+				? formatVisioValue(value, internal ? `esc(${code})` : picture, {
+						lengthUnit: context.lengthUnit,
+						locale: context.locale,
+						plain: inherited,
+					})
 				: ''
 			: undefined;
 	// Native inherited fields keep the master's <fld> placeholder while overriding the
@@ -121,7 +122,7 @@ export function textFieldDisplay(
 			else if (code === '38' || code === '39') text = visioFieldCase(source.text, code === '39');
 		}
 		if (source?.kind === 'number' && code !== undefined)
-			text = numericFieldPicture(source.value, Number(code), value?.unit, source.unit);
+			text = local(numericFieldPicture(source.value, Number(code), value?.unit, source.unit));
 		if (source?.kind === 'date' && code !== undefined && !(inherited && Number(code) < 20))
 			text = systemDatePicture(source.date, code, cached);
 		return { text: text ?? (inherited ? calculated() : undefined) ?? cached, ...result };
@@ -133,6 +134,7 @@ export function textFieldDisplay(
 	const digits = (text: string) => text.replace(/\D/g, '');
 	if (own !== undefined && !inherited && digits(own) === digits(cached))
 		return { text: cached, ...result };
-	const text = own ?? (source && formatVisioFieldValue(source, picture));
+	const general = source && formatVisioFieldValue(source, picture);
+	const text = own ?? (source?.kind === 'number' ? local(general) : general);
 	return { text: text ?? cached, ...result };
 }

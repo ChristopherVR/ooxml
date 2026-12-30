@@ -83,6 +83,12 @@ export interface ParseVsdxOptions {
 	metadata?: VisioMetadataOptions;
 	maxShapes?: number;
 	maxShapeDepth?: number;
+	/**
+	 * The language of the reader (BCP 47, such as `navigator.language`) for the numbers and short dates
+	 * that fields write here, as Visio follows the settings of the PC. Default US English. A text that
+	 * Visio saved for its value stays as it is.
+	 */
+	locale?: string;
 	/** Aggregate weighted knot-refinement and curve subdivision work. */
 	maxCurveWork?: number;
 	maxGeometryCommands?: number;
@@ -393,6 +399,7 @@ export async function parseVsdxWithSheets(
 			...(pageNumber ? { pageNumber } : {}),
 			pageCount: foreground.length,
 			...(lengthUnit ? { lengthUnit } : {}),
+			...(options.locale ? { locale: options.locale } : {}),
 			properties: fieldProperties,
 			now,
 		};

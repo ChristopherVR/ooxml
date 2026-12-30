@@ -127,49 +127,33 @@ export function visioDateText(serial: number, picture: string): string {
 }
 
 /**
- * The text Visio shows for a cell's value with a format, as its `Application.FormatResult` does:
- * `1500 mm.` for 59.055 with the unit MM and `0 u`. `picture` is a Format cell's value, where
- * `esc(n)` stands for `FIELDPICTURE(n)`; an empty one writes the value with its unit. Lengths in
- * drawing units take `lengthUnit`, the unit of the page's drawing scale. Labels and the decimal
- * sign are US English. Undefined is a date in a style of the PC, and with `plain` off also a number
- * picture that is not known here; else that shows the plain number, as Visio's unknown codes do.
+ * A number written here in another language than US English: with its decimal and thousands signs,
+ * and without the point after a unit, which only US settings have (`mm.` and `mm`).
  */
-export function formatVisioValue(
-	cell: { value?: string; unit?: string },
-	picture = '',
-	lengthUnit = 'IN',
-	plain = true,
+export function localizeVisioNumber(text: string, locale = 'en-US'): string {
+	if (locale === 'en-US') return text;
+	const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(1234567.5);
+	const sign = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+	return text
+		.replace(/(?<=\p{L})\./gu, '')
+		.replace(/[.,]/g, (mark) => sign(mark === '.' ? 'decimal' : 'group'));
+}
+
+/** A number with its unit by a picture or a FIELDPICTURE code, in US English. */
+function writeNumber(
+	cell: { value: string; unit: string | undefined },
+	picture: string,
+	code: number,
+	lengthUnit: string,
+	plain: boolean,
 ): string | undefined {
-	let saved = cell.value ?? '';
-	let unit = cell.unit;
-	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
-	const date = visioDatePicture(picture);
-	if (unit === 'DATE' || date !== undefined) {
-		const serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);
-		if (unit === 'STR') return '';
-		if (date !== undefined) return visioDateText(serial, date);
-		return code < 20
-			? visioDateText(serial, serial % 1 ? 'M/d/yyyy h:mm:ss tt' : 'M/d/yyyy')
-			: undefined;
-	}
-	if (picture.startsWith('{')) return undefined;
-	if (unit === 'STR') {
-		// A number with or without a unit that is saved as a text is still written as a number.
-		const typed = /^(-?\d+(?:[.,]\d+)?) ?(in|mm|cm|m|ft|pt|deg|°|%)?\.?$/.exec(saved);
-		const name = typed?.[2] === '%' ? 'PER' : typed?.[2] === '°' ? 'DEG' : typed?.[2];
-		if (picture && typed && code > 0 && code < 19 && (name || (code > 1 && code < 10))) {
-			unit = name?.toUpperCase();
-			saved = String(Number(typed[1]!.replace(',', '.')) * visioDisplayUnit(unit)![1]);
-		} else if (picture === '@+') return saved.toUpperCase();
-		else if (picture === '@-') return saved.toLowerCase();
-		else return code >= 0 || picture.includes('@') ? saved : '';
-	}
+	let { unit } = cell;
 	const [, prefix, digits, space, labelled] =
 		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.0*#*)?)( *)(u?)$/i.exec(picture) ?? [];
 	if (unit === 'DL' || unit === 'DP') unit = lengthUnit;
 	if (prefix === '%') unit = 'PER';
 	if (prefix === 'deg' || unit === 'DA') unit = 'DEG';
-	const internal = Number.parseFloat(saved) || 0;
+	const internal = Number.parseFloat(cell.value) || 0;
 	if (unit === 'BOOL' && (!picture || picture === '@')) return internal ? 'TRUE' : 'FALSE';
 	const [, size, label] = visioDisplayUnit(unit) ?? ['', 1, ''];
 	const write = (number: number, digits: string) => writeVisioNumber(number, digits) ?? '';
@@ -203,4 +187,59 @@ export function formatVisioValue(
 		numericFieldPicture(internal, code, visioDisplayUnit(unit) ? unit : undefined) ??
 		(plain ? write(internal / size, '0.####') : undefined)
 	);
+}
+
+export interface VisioValueOptions {
+	/** The unit of the page's drawing scale, for lengths in drawing units. Default inches. */
+	lengthUnit?: string | undefined;
+	/** The language of the reader, such as `navigator.language`. Default US English. */
+	locale?: string | undefined;
+	/** Show the plain number for a picture that is not known. Default true. */
+	plain?: boolean;
+}
+
+/**
+ * The text Visio shows for a cell's value with a format, as its `Application.FormatResult` does:
+ * `1500 mm.` for 59.055 with the unit MM and `0 u`. `picture` is a Format cell's value, where
+ * `esc(n)` stands for `FIELDPICTURE(n)`; an empty one writes the value with its unit. Undefined is a
+ * date in another style of the PC, and with `plain` off a number picture that is not known here.
+ */
+export function formatVisioValue(
+	cell: { value?: string; unit?: string },
+	picture = '',
+	{ lengthUnit = 'IN', locale = 'en-US', plain = true }: VisioValueOptions = {},
+): string | undefined {
+	let saved = cell.value ?? '';
+	let unit = cell.unit;
+	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
+	const date = visioDatePicture(picture);
+	if (unit === 'DATE' || date !== undefined) {
+		const serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);
+		if (unit === 'STR') return '';
+		if (date !== undefined) return visioDateText(serial, date);
+		if (!(code < 20)) return undefined;
+		if (locale === 'en-US')
+			return visioDateText(serial, serial % 1 ? 'M/d/yyyy h:mm:ss tt' : 'M/d/yyyy');
+		return new Intl.DateTimeFormat(locale, {
+			timeZone: 'UTC',
+			...{ year: 'numeric', month: '2-digit', day: '2-digit' },
+			...(serial % 1 ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : {}),
+		})
+			.format(Date.UTC(1899, 11, 30) + Math.round(serial * 86_400) * 1000)
+			.replace(', ', ' ');
+	}
+	if (picture.startsWith('{')) return undefined;
+	if (unit === 'STR') {
+		// A number with or without a unit that is saved as a text is still written as a number.
+		const typed = /^(-?\d+(?:[.,]\d+)?) ?(in|mm|cm|m|ft|pt|deg|°|%)?\.?$/.exec(saved);
+		const name = typed?.[2] === '%' ? 'PER' : typed?.[2] === '°' ? 'DEG' : typed?.[2];
+		if (picture && typed && code > 0 && code < 19 && (name || (code > 1 && code < 10))) {
+			unit = name?.toUpperCase();
+			saved = String(Number(typed[1]!.replace(',', '.')) * visioDisplayUnit(unit)![1]);
+		} else if (picture === '@+') return saved.toUpperCase();
+		else if (picture === '@-') return saved.toLowerCase();
+		else return code >= 0 || picture.includes('@') ? saved : '';
+	}
+	const text = writeNumber({ value: saved, unit }, picture, code, lengthUnit, plain);
+	return text === undefined ? undefined : localizeVisioNumber(text, locale);
 }

@@ -29,6 +29,8 @@ export interface VisioFieldContext {
 	properties?: VisioFieldProperties;
 	/** The moment NOW() shows; omitted leaves NOW() fields at their cached value. */
 	now?: Date;
+	/** The language of the reader for numbers and short dates; US English by default. */
+	locale?: string;
 	/** The unit of the page's drawing scale, in which lengths without a unit of their own are shown. */
 	lengthUnit?: string;
 	/** Numeric cell lookup for custom and geometry formulas (internal units). */

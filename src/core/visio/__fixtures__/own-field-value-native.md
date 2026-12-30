@@ -16,7 +16,8 @@ of the stencil shape. Dimension lines of floor plans are saved like that.
   and 14 feet and inches with a fraction, 15 to 18 fractions. The odd codes from 1 to 9, and 16 and 18, write the unit.
 - A text under a number format shows nothing. Under a code it is shown, and a number with a unit in it is formatted.
 
-The labels and the decimal sign follow the PC in Visio. The renderer writes them the US way. A shape without a value of its
+The decimal and thousands signs, short dates and the point in `mm.` follow the settings of the PC in Visio, not the
+language of the text or of the drawing. The renderer writes them the US way, or for the `locale` it is given. A shape without a value of its
 own keeps the text that Visio saved, and so does one with its own text, as long as the number in it is the same.
 
 All of this is in `value-format.ts`, whose `formatVisioValue` writes a value with its unit and format like Visio's

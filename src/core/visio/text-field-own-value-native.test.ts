@@ -32,7 +32,7 @@ const VISIO = {
 	'drawing units': '38.1 mm.',
 };
 const own = (value: string, unit: string | undefined, picture: string, page?: string) =>
-	formatVisioValue({ value, ...(unit ? { unit } : {}) }, picture, page);
+	formatVisioValue({ value, ...(unit ? { unit } : {}) }, picture, { lengthUnit: page });
 
 describe('fields with a value of their own and the text of the master', () => {
 	it("shows the shape's own value, as Visio does", async () => {
@@ -68,6 +68,24 @@ describe('fields with a value of their own and the text of the master', () => {
 		expect(formatVisioValue({ value: 'hello', unit: 'STR' })).toBe('hello');
 		expect(formatVisioValue({ value: '1', unit: 'BOOL' })).toBe('TRUE');
 		expect(formatVisioValue({ value: '2010-10-12T00:00:00', unit: 'DATE' })).toBe('10/12/2010');
+	});
+	it('writes numbers and short dates in the language of the reader', async () => {
+		const text = (value: string, unit: string, picture: string, locale: string) =>
+			formatVisioValue({ value, unit }, picture, { locale });
+		expect(text('66.92913385826772', 'M', '0.00 u', 'de-DE')).toBe('1,70 m');
+		expect(text('48602.36220472441', 'MM', '#,##0.0 u', 'de-DE')).toBe('1.234.500,0 mm');
+		expect(text('66.92913385826772', 'M', 'esc(10)', 'de-DE')).toBe('5\' 6,929"');
+		expect(text('2010-10-12T00:00:00', 'DATE', 'esc(0)', 'de-DE')).toBe('12.10.2010');
+		expect(text('2010-10-12T00:00:00', 'DATE', 'esc(0)', 'en-GB')).toBe('12/10/2010');
+		expect(text('Room 1.5', 'STR', 'esc(0)', 'de-DE')).toBe('Room 1.5');
+		const page = (await parseVsdx(native(), { locale: 'de-DE' })).pages[0]!;
+		expect(page.shapes.map((item) => item.text.plainText)).toEqual(
+			// As the Visio picture of this drawing, which was recorded with a decimal comma.
+			[
+				...['', '1m', '1,70', '1500 mm', '160 pt', '25 %', '57,9%', '45 deg', '5 ft 7 in'],
+				...['70.000', 'ROOM', '40463', '1,5 m', '', '3000 mm', '38,1 mm'],
+			],
+		);
 	});
 	it('shows lengths in drawing units in the unit of the page', () => {
 		expect(own('60', 'DL', 'esc(5)', 'MM')).toBe('1524.0 mm.');
