@@ -3,6 +3,7 @@ import { $, badge, choose, escape, notify } from './ui.js';
 import { reportSuiteError } from './errors.js';
 import { reviewPages } from './pdf-review.js';
 import { canConvertImport } from './convert-import-types.js';
+import { readLocalBytes } from './read-local-bytes.js';
 
 /** Every conversion asks before writing. Cancelling one file leaves the rest of the batch intact. */
 async function confirmImport(name, target, warnings, app, getBytes, pdf) {
@@ -106,7 +107,7 @@ export async function importFiles(items, { store, open, refresh, created }) {
 			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
 			let bytes;
 			try {
-				bytes = await file.arrayBuffer();
+				bytes = await readLocalBytes(file);
 			} catch {
 				reportSuiteError(
 					undefined,
@@ -114,7 +115,7 @@ export async function importFiles(items, { store, open, refresh, created }) {
 				);
 				continue;
 			}
-			let item = { name: file.name, bytes: new Uint8Array(bytes) };
+			let item = { name: file.name, bytes };
 			if (convert) {
 				const { convertImport } = await import('./convert-import.js');
 				item = await convertImport(item.name, item.bytes, confirmImport);

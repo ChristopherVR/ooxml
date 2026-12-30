@@ -1,4 +1,6 @@
 import { documentDatabase } from './profile-state.js';
+import { readLocalBytes } from './read-local-bytes.js';
+
 let opening;
 function locationDatabase() {
 	opening ??= new Promise((resolve, reject) => {
@@ -191,6 +193,6 @@ export async function readEntry(folder, entry) {
 	if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
 	return {
 		name: file.name,
-		bytes: new Uint8Array(await readConnectedFile(() => file.arrayBuffer())),
+		bytes: await readConnectedFile(() => readLocalBytes(file)),
 	};
 }

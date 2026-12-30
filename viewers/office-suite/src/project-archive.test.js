@@ -95,6 +95,29 @@ test('unreadable, empty, nested or mislabeled archives stop before offering any 
 	assert.equal(read, false);
 });
 
+test('project import distinguishes a missing file from damage inside the archive', async () => {
+	const zip = await archive([['Notes.docx', await createStarter('meeting-notes')]]);
+	let attempts = 0;
+	const [notes] = await readProjectArchive({
+		size: zip.size,
+		arrayBuffer() {
+			if (!attempts++) throw new DOMException('Not ready', 'NotFoundError');
+			return zip.arrayBuffer();
+		},
+	});
+	assert.equal(notes.name, 'Notes.docx');
+	assert.equal(attempts, 2);
+	await assert.rejects(
+		readProjectArchive({
+			size: zip.size,
+			arrayBuffer() {
+				throw new DOMException('Private path', 'NotFoundError');
+			},
+		}),
+		{ message: 'Office could not read this ZIP. Choose it again or try a local copy.' },
+	);
+});
+
 test('the proposed names reserve existing names, including other files in this batch', () => {
 	const inputs = [{ name: 'Plan.docx' }, { name: 'Plan (2).docx' }, { name: 'Notes.xlsx' }];
 	const plan = planProjectFiles(inputs, [{ name: 'PLAN.docx' }]);

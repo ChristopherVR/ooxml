@@ -5,6 +5,7 @@ import { attachments, attachmentUrl, localAttachmentId, showAttachment } from '.
 import { applyOfficeTheme } from './theme-tokens.js';
 import { currentProfile, teamsWorkspace, onProfile } from './profile-state.js';
 import { displayLanguage, onSettings } from './settings.js';
+import { readLocalBytes } from './read-local-bytes.js';
 
 export const documentUrl = (id) => workspaceUrl('file', id);
 // The Teams core is the bulk of the Teams page, so it loads with it, not with every landing page.
@@ -39,7 +40,7 @@ export async function mountTeams(host, store, open, refresh) {
 			);
 		if (!(file instanceof Blob)) throw new Error('File bytes are required.');
 		if (file.size > 32 * 1024 * 1024) throw new Error('Choose an attachment smaller than 32 MB.');
-		const bytes = new Uint8Array(await file.arrayBuffer());
+		const bytes = await readLocalBytes(file);
 		const name = file.originalName || file.name;
 		if (!/\.(docx|xlsx|pptx|vsdx)$/iu.test(name)) {
 			const item = await attachments.create(name, file.type || 'application/octet-stream', bytes);

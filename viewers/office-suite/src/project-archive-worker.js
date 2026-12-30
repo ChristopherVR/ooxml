@@ -1,6 +1,7 @@
 import { indexZipArchive, inflateZipEntry, officePackageKind } from 'ooxml-core/opc';
 import { officePackageExtension } from 'ooxml-core/opc/vba';
 import { entryName, maxArchiveBytes, maxArchiveFiles } from './archive-names.js';
+import { readLocalBytes } from './read-local-bytes.js';
 
 const limits = {
 	label: 'Project',
@@ -18,7 +19,12 @@ export async function readProjectArchive(file) {
 	const tooLarge = 'Choose a ZIP of up to 100 Office files totalling 128 MB or less.';
 	if (file.size > limits.maxInputBytes) throw new ArchiveError(tooLarge);
 	try {
-		const zip = indexZipArchive(new Uint8Array(await file.arrayBuffer()), limits);
+		const input = await readLocalBytes(file).catch(() => {
+			throw new ArchiveError(
+				'Office could not read this ZIP. Choose it again or try a local copy.',
+			);
+		});
+		const zip = indexZipArchive(input, limits);
 		if (!zip?.entries.size)
 			throw new ArchiveError('Choose a non-empty ZIP created with Download ZIP.');
 		const files = [];

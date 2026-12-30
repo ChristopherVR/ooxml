@@ -4,6 +4,7 @@
  * plain-text files are attached as notes the request reads as they are.
  */
 import { icon } from '../icons.js';
+import { readLocalBytes } from '../read-local-bytes.js';
 
 /** The data type a dragged tab carries: the document id. */
 export const TAB_TYPE = 'application/x-ooxml-tab';
@@ -19,12 +20,15 @@ export async function importForChat(files, store) {
 	for (const file of files) {
 		if (OFFICE.test(file.name)) {
 			if (file.size > 32 * 1024 * 1024) throw new Error(`${file.name} is larger than 32 MB.`);
-			const doc = await store.create(file.name, new Uint8Array(await file.arrayBuffer()));
+			const doc = await store.create(file.name, await readLocalBytes(file));
 			ids.push(doc.id);
 		} else if (TEXT.test(file.name) || file.type.startsWith('text/')) {
 			if (file.size > MAX_NOTE_BYTES)
 				throw new Error(`${file.name} is larger than 512 KB. Attach a shorter extract.`);
-			notes.push({ name: file.name.slice(0, 200), text: await file.text() });
+			notes.push({
+				name: file.name.slice(0, 200),
+				text: new TextDecoder().decode(await readLocalBytes(file)),
+			});
 		} else
 			throw new Error(
 				`${file.name} cannot be attached. Attach Word, Excel, PowerPoint or Visio files, or plain text.`,
