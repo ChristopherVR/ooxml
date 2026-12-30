@@ -4,10 +4,14 @@ import { buildRelationshipsXml } from '../opc/relationships';
 import { buildXml, parseXml, NS } from '../xml/index';
 import { VISIO_NS } from './sheet';
 import { setCell } from './edit-geometry-cells';
+import { THEME_CELLS } from './theme-indices';
 import { DEFAULTS, fail } from './package-common';
 import { writeEditedPackage } from './edit-package';
 import { DRAWING_MAIN, STENCIL_MAIN } from './package-kind';
 import { VISIO_STENCIL_FILES, type VisioBuiltInStencilId } from './stencil-windows';
+
+// Desktop Visio reserves ID 0 for No Style and uses ID 3 for Normal in a blank drawing.
+const NORMAL_STYLE_ID = '3';
 
 export interface CreateVsdxOptions {
 	/** Physical page inches. The initial drawing scale is 1:1. */
@@ -49,21 +53,35 @@ function documentPart(font: string): Element {
 	const document = root('VisioDocument');
 	element(document, 'DocumentSettings', {
 		TopPage: '0',
-		DefaultTextStyle: '0',
-		DefaultLineStyle: '0',
-		DefaultFillStyle: '0',
+		DefaultTextStyle: NORMAL_STYLE_ID,
+		DefaultLineStyle: NORMAL_STYLE_ID,
+		DefaultFillStyle: NORMAL_STYLE_ID,
 	});
 	element(element(document, 'FaceNames'), 'FaceName', {
 		ID: '0',
 		Name: font,
 		NameU: font,
 	});
-	const style = element(element(document, 'StyleSheets'), 'StyleSheet', {
+	const styles = element(document, 'StyleSheets');
+	const base = element(styles, 'StyleSheet', {
 		ID: '0',
+		Name: 'No Style',
+		NameU: 'No Style',
+		IsCustomName: '1',
+		IsCustomNameU: '1',
+	});
+	cells(base, { EnableLineProps: 1, EnableFillProps: 1, EnableTextProps: 1 });
+	// The page uses the root style. A shape's Normal style follows that page, so
+	// inheriting Normal on the page itself would stall SVG export in Visio 16.
+	const style = element(styles, 'StyleSheet', {
+		ID: NORMAL_STYLE_ID,
 		Name: 'Normal',
 		NameU: 'Normal',
 		IsCustomName: '1',
 		IsCustomNameU: '1',
+		LineStyle: '0',
+		FillStyle: '0',
+		TextStyle: '0',
 	});
 	cells(style, {
 		EnableLineProps: 1,
@@ -90,15 +108,8 @@ function documentPart(font: string): Element {
 		TextBkgnd: 0,
 		TextBkgndTrans: 0,
 		DefaultTabStop: 0.5,
-		// 65534 follows the page. Without it Visio keeps every shape out of the page's theme.
-		ColorSchemeIndex: 65534,
-		EffectSchemeIndex: 65534,
-		ConnectorSchemeIndex: 65534,
-		FontSchemeIndex: 65534,
-		ThemeIndex: 65534,
-		VariationColorIndex: 65534,
-		VariationStyleIndex: 65534,
 	});
+	for (const name of THEME_CELLS) setCell(style, name, 65534);
 	const character = element(element(style, 'Section', { N: 'Character' }), 'Row', { IX: '0' });
 	cells(character, { Font: 0, Color: 0, Style: 0, Size: 12 / 72, ColorTrans: 0 });
 	const paragraph = element(element(style, 'Section', { N: 'Paragraph' }), 'Row', { IX: '0' });

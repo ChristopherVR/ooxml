@@ -9,6 +9,7 @@
 import type { Cells, Sheet } from './sheet';
 import type { VisioTheme } from './theme';
 import { drawingPaint, integer, NO_COLORS, type ThemeColorSource } from './theme-color';
+import { THEME_CELLS } from './theme-indices';
 
 export interface ThemeResources {
 	themes?: VisioTheme[];
@@ -26,18 +27,9 @@ export function rootThemeSelected(cells: Cells, resources: ThemeResources): bool
 	);
 }
 
-const INHERITED = [
-	'ColorSchemeIndex',
-	'EffectSchemeIndex',
-	'ConnectorSchemeIndex',
-	'FontSchemeIndex',
-	'ThemeIndex',
-	'VariationColorIndex',
-	'VariationStyleIndex',
-];
 /** The resources for the members of a group: Visio 16 lets them inherit each index it sets. */
 export function memberResources<T extends ThemeResources>(group: Cells, resources: T): T {
-	const own = INHERITED.flatMap((name) => {
+	const own = THEME_CELLS.flatMap((name) => {
 		const cell = group.get(name);
 		return cell?.value === undefined || cell.value === '65534' ? [] : [[name, cell] as const];
 	});

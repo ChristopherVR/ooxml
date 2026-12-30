@@ -25,15 +25,9 @@ import {
 	type VisioPageThemeEdit,
 } from './edit-page-theme-commands';
 import { ensureBuiltInThemePart } from './edit-page-theme-part';
+import { SCHEME_CELLS, THEME_CELLS, VARIANT_CELLS } from './theme-indices';
 import type { EditVsdxResult } from './edit';
 
-const SCHEME_CELLS = [
-	'ThemeIndex',
-	'ColorSchemeIndex',
-	'EffectSchemeIndex',
-	'ConnectorSchemeIndex',
-	'FontSchemeIndex',
-];
 const PART_CELLS = {
 	colors: 'ColorSchemeIndex',
 	fonts: 'FontSchemeIndex',
@@ -71,9 +65,7 @@ function letShapesFollow(document: Element): boolean {
 	);
 	if (!root || attribute(root, 'NameU') !== 'Normal') return false;
 	const present = new Set(children(root, 'Cell').map((cell) => attribute(cell, 'N')));
-	const missing = [...SCHEME_CELLS, 'VariationColorIndex', 'VariationStyleIndex'].filter(
-		(name) => !present.has(name),
-	);
+	const missing = THEME_CELLS.filter((name) => !present.has(name));
 	for (const name of missing) setCell(root, name, 65534);
 	return missing.length > 0;
 }
@@ -111,16 +103,19 @@ export async function editVsdxPageTheme(
 	if (edit.embellishment !== undefined)
 		setCell(sheet, 'EmbellishmentIndex', VISIO_EMBELLISHMENT_INDEX[edit.embellishment]);
 	if (edit.theme === 'none') {
-		for (const name of [...SCHEME_CELLS, 'VariationColorIndex', 'VariationStyleIndex'])
-			setCell(sheet, name, 0);
-		// With a verified No Style root Visio's root formats apply (MS-VSDX 2.4.4.58); otherwise the
-		// shapes styled here get their theme-less Quick Style colours back.
+		for (const name of THEME_CELLS) setCell(sheet, name, 0);
+		// Visio uses a No Style root's own colours. A new drawing's root only enables
+		// the style groups, so local Quick Styles still need their fallback colours.
 		const document = await visioXml(pkg, documentPath, 'VisioDocument');
 		const root = children(child(document, 'StyleSheets'), 'StyleSheet').find(
 			(style) => attribute(style, 'ID') === '0',
 		);
-		if (attribute(root, 'NameU') !== 'No Style')
-			recolored = recolorQuickStyledShapes(contents, 'fallback', check);
+		const rootPaint =
+			attribute(root, 'NameU') === 'No Style' &&
+			children(root, 'Cell').some((cell) =>
+				['FillForegnd', 'FillBkgnd', 'LineColor'].includes(attribute(cell, 'N') ?? ''),
+			);
+		if (!rootPaint) recolored = recolorQuickStyledShapes(contents, 'fallback', check);
 		// Without a theme the theme-colour formulas resolve to Visio's own colours.
 		recolored = refreshThemeColorCaches(contents, VISIO_UNTHEMED_COLORS, check) || recolored;
 	} else if (edit.theme || part) {
@@ -133,8 +128,7 @@ export async function editVsdxPageTheme(
 		// Fonts, effects and connectors change nothing else: they are read from the theme parts
 		// when the drawing is opened, so no variant selector moves and no shape is recoloured.
 		if (!part || part === 'colors') {
-			for (const name of ['VariationColorIndex', 'VariationStyleIndex'])
-				setCell(sheet, name, edit.variant ?? 0);
+			for (const name of VARIANT_CELLS) setCell(sheet, name, edit.variant ?? 0);
 			recolored = recolorQuickStyledShapes(contents, 'themed', check);
 		}
 		// dk1, lt1, dk2, lt2, accent1-6: the theme-colour formulas follow the new theme.
@@ -150,8 +144,7 @@ export async function editVsdxPageTheme(
 		const current = pageSelectedTheme(themes, sheet);
 		if (!current || current.variants.length <= edit.variant!)
 			fail('UNSUPPORTED_THEME_EDIT', 'The page uses no theme with this variant.');
-		for (const name of ['VariationColorIndex', 'VariationStyleIndex'])
-			setCell(sheet, name, edit.variant!);
+		for (const name of VARIANT_CELLS) setCell(sheet, name, edit.variant!);
 		// Only the variant colours change with the variant.
 		const colors: VisioThemeColorValues = {};
 		for (const [key, value] of current.variants[edit.variant!] ?? []) {

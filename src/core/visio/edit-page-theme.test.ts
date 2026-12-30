@@ -67,11 +67,38 @@ describe('built-in theme parts', () => {
 		expect(xml).not.toMatch(/<vt:variationStyleScheme>|<vt:fontProps>/);
 		// Shapes of a drawing made here follow the page.
 		const root = await (await VisioPackage.open(await createVsdx())).readXml('visio/document.xml');
-		const style = child(child(root, 'StyleSheets'), 'StyleSheet');
+		const styles = children(child(root, 'StyleSheets'), 'StyleSheet');
+		const style = styles.find((item) => attribute(item, 'NameU') === 'Normal');
 		const indices = children(style, 'Cell').filter((cell) =>
 			/SchemeIndex$|^(Theme|Variation\w+)Index$/.test(attribute(cell, 'N')!),
 		);
 		expect(indices.map((cell) => attribute(cell, 'V'))).toEqual(Array(7).fill('65534'));
+	});
+
+	it('keeps the page from inheriting its own theme during Visio SVG export', async () => {
+		const pkg = await VisioPackage.open(await drawing());
+		const document = await pkg.readXml('visio/document.xml');
+		const styles = children(child(document, 'StyleSheets'), 'StyleSheet');
+		const root = styles.find((item) => attribute(item, 'ID') === '0');
+		const normal = styles.find((item) => attribute(item, 'NameU') === 'Normal');
+		const pages = await pkg.readXml('visio/pages/pages.xml');
+		const sheet = child(child(pages, 'Page'), 'PageSheet');
+		const contents = await pkg.readXml('visio/pages/page1.xml');
+		const shape = child(child(contents, 'Shapes'), 'Shape');
+		expect(attribute(root, 'NameU')).toBe('No Style');
+		expect(attribute(normal, 'ID')).toBeDefined();
+		expect(attribute(normal, 'ID')).not.toBe('0');
+		for (const key of ['LineStyle', 'FillStyle', 'TextStyle']) {
+			expect(attribute(sheet, key)).toBe('0');
+			expect(attribute(shape, key)).toBe(attribute(normal, 'ID'));
+			expect(attribute(normal, key)).toBe('0');
+		}
+		for (const source of [sheet, root]) {
+			const followsPage = children(source, 'Cell').filter(
+				(cell) => attribute(cell, 'V') === '65534',
+			);
+			expect(followsPage).toHaveLength(0);
+		}
 	});
 
 	it('writes a DrawingML theme with the Visio extensions the reader understands', async () => {
@@ -274,7 +301,15 @@ describe('page theme edits', () => {
 		const without = (xml: string, name: string) =>
 			xml.slice(0, xml.indexOf(`<vt:${name}>`)) +
 			xml.slice(xml.indexOf(`</vt:${name}>`) + 6 + name.length);
-		zip.file('visio/document.xml', styles.replace(selector, ''));
+		// Earlier drawings used Normal as the one style, with ID 0.
+		const legacy = styles
+			.replace(/<StyleSheet ID="0"[\s\S]*?<\/StyleSheet>/, '')
+			.replace(/<StyleSheet ID="3"[^>]*>/, '<StyleSheet ID="0" Name="Normal" NameU="Normal">')
+			.replace(/(Default(?:Fill|Text|Line)Style)="3"/g, '$1="0"')
+			.replace(selector, '');
+		zip.file('visio/document.xml', legacy);
+		const pagePath = 'visio/pages/page1.xml';
+		zip.file(pagePath, (await read(pagePath)).replace(/((?:Fill|Text|Line)Style)="3"/g, '$1="0"'));
 		zip.file('visio/theme/theme1.xml', without(without(part, 'fillStyles'), 'themeScheme'));
 		const old = await zip.generateAsync({ type: 'uint8array' });
 		const { bytes } = await editVsdx(old, [

@@ -143,7 +143,11 @@ describe('dropping a master of an opened stencil', () => {
 				'<StyleSheet ID="5" NameU="Middle" LineStyle="6"/>' +
 				'<StyleSheet ID="6" NameU="Base" LineStyle="0"/>',
 		);
-		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(4);
+		expect(new Set(styles.keys())).toEqual(
+			new Set(['No Style', 'Normal', 'Thick Line', 'Middle', 'Base']),
+		);
+		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(5);
+		expect(styles.get('Normal')!.line).toBe(styles.get('No Style')!.id);
 		expect(styles.get('Thick Line')!.line).toBe(styles.get('Middle')!.id);
 		expect(styles.get('Middle')!.line).toBe(styles.get('Base')!.id);
 		expect(styles.get('Base')!.line).toBe('0');
@@ -160,7 +164,8 @@ describe('dropping a master of an opened stencil', () => {
 			'<StyleSheet ID="3" NameU="Thick Line" LineStyle="5"/>' +
 				'<StyleSheet ID="5" NameU="Middle" LineStyle="3"/>',
 		);
-		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(3);
+		expect(new Set(styles.keys())).toEqual(new Set(['No Style', 'Normal', 'Thick Line', 'Middle']));
+		expect(new Set([...styles.values()].map((style) => style.id)).size).toBe(4);
 		expect(styles.get('Thick Line')!.line).toBe(styles.get('Middle')!.id);
 		expect(styles.get('Middle')!.line).toBe('0');
 	});
