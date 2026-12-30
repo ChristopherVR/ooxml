@@ -262,7 +262,7 @@ export async function buildPwa(out, { saving = [] } = {}) {
 	// first time they are used offline, without adding them to the pages' modulepreloads.
 	const offlineActionChunks = files
 		.filter((file) =>
-			/^suite-assets\/(?:remove-workspace-file|version-history-dialog|export-snapshot|name-file|file-import|text-format)-[\w-]+\.js$/u.test(
+			/^suite-assets\/(?:remove-workspace-file|version-history-dialog|export-snapshot|name-file|file-import|text-format|cards)-[\w-]+\.js$/u.test(
 				file,
 			),
 		)

@@ -5,7 +5,6 @@
 import { badge, escape, notify, task } from '../ui.js';
 import { icon } from '../icons.js';
 import { renderMarkdown } from './markdown.js';
-import { creationCards, proposalCard } from './cards.js';
 import { noteBadge } from './attach.js';
 
 /** The fields that make up one version of a reply. */
@@ -115,6 +114,35 @@ function cards(message, ctx, content) {
 			files.append(findInAttachments(message.refs, content, ctx.cardDeps));
 		out.push(files);
 	}
+	const { changes, create } = message.actions ?? {};
+	if (changes?.length || create?.length) {
+		if (cardModule) out.push(...actionCards(message, ctx));
+		else {
+			const waiting = note('chat-note', 'Loading the proposed changes...');
+			out.push(waiting);
+			loadCards().then(
+				() => waiting.replaceWith(...actionCards(message, ctx)),
+				() => {
+					waiting.className = 'chat-error';
+					waiting.textContent =
+						'Could not load the proposed changes. Check your connection, then reload the app.';
+				},
+			);
+		}
+	}
+	return out;
+}
+
+let cardModule;
+/** The cards load with the first reply that needs them; a caller that waits renders them at once. */
+export async function loadCards() {
+	cardModule = await import('./cards.js');
+}
+
+/** What the user can do with the edits and new files that a reply proposes. */
+function actionCards(message, ctx) {
+	const { creationCards, proposalCard } = cardModule;
+	const out = [];
 	const save = (patch) => {
 		Object.assign(message, patch);
 		ctx.persist();

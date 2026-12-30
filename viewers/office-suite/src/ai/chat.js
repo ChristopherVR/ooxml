@@ -29,7 +29,7 @@ import { askForKey, chooseContext, openModelMenu } from './settings.js';
 import { mountMentions } from './mentions.js';
 import { describeChanges } from './diff.js';
 import { checkFormulas, checkRanges } from '../ai-operations.js';
-import { messageNode, REPLY_FIELDS, selectVersion, snapshot } from './message-view.js';
+import { loadCards, messageNode, REPLY_FIELDS, selectVersion, snapshot } from './message-view.js';
 import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
 import { followRoom } from './shared-room.js';
@@ -441,6 +441,9 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				await checkFormulas(reply.actions);
 				await checkRanges(reply.actions.changes);
 				message.details = describeChanges(reply.actions.changes, context?.files ?? []);
+				// The message itself says so when they cannot be loaded.
+				if (reply.actions.changes.length || reply.actions.create.length)
+					await loadCards().catch(() => {});
 			} catch (error) {
 				message.content += `\n\n_${error.message}_`;
 				message.actions = { changes: [], create: [] };

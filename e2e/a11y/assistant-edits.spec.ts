@@ -9,7 +9,8 @@ import JSZip from 'jszip';
 import { excelWorkbook, wordDocument, type FixtureFile } from './support/fixtures';
 import { expect, openHome, test } from './support/suite';
 
-test.use({ viewport: { width: 1440, height: 900 } });
+// WebKit sends a page's requests through the service worker, past the stub model's route.
+test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
 
 const ENDPOINT = 'https://suite-ai.test/v1/chat/completions';
 
@@ -65,7 +66,7 @@ async function applyAndDownload(page: Page) {
 	await page.locator('#actions-more').click();
 	const [file] = await Promise.all([
 		page.waitForEvent('download'),
-		page.locator('#download').click(),
+		page.getByRole('menuitem', { name: 'Download', exact: true }).click(),
 	]);
 	const zip = await JSZip.loadAsync(await readFile(await file.path()));
 	return async (part: string) => (await zip.file(part)?.async('string')) ?? '';

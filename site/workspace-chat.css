@@ -1323,16 +1323,23 @@
 }
 .ai-change-file {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
+	gap: 4px 8px;
 	margin-top: 4px;
 	font-size: 12px;
 	min-width: 0;
 }
 .ai-change-file strong {
+	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+/* The note about the order of Excel edits goes below the file name. */
+.ai-change-file small {
+	flex: 1 0 100%;
 }
 .ai-change-file .app-badge {
 	width: 18px;
