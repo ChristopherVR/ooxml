@@ -77,6 +77,24 @@ export function applyXlsxEdits(
 	edits: readonly XlsxEdit[],
 	options: XlsxFormulaOptions = {},
 ): void {
+	runXlsxEdits(workbook, edits, options);
+}
+
+/** How {@link runXlsxEdits} runs, for a caller that looks at the workbook between the edits. */
+export interface XlsxEditRun {
+	/** Called for each edit in order; it must call `apply` once. */
+	step?: (edit: XlsxEdit, index: number, apply: () => void) => void;
+	/** Recalculate formulas (default true); `false` leaves every value as it was. */
+	recalculate?: boolean;
+}
+
+/** {@link applyXlsxEdits}, with a look at each step. */
+export function runXlsxEdits(
+	workbook: Workbook,
+	edits: readonly XlsxEdit[],
+	options: XlsxFormulaOptions = {},
+	{ step, recalculate = true }: XlsxEditRun = {},
+): void {
 	if (!Array.isArray(edits)) throw new Error('Edits must be a list');
 	if (edits.length > XLSX_EDIT_LIMITS.edits)
 		throw new Error(`Make at most ${XLSX_EDIT_LIMITS.edits} edits per request`);
@@ -87,9 +105,13 @@ export function applyXlsxEdits(
 	);
 	if (cellCount > XLSX_EDIT_LIMITS.cells)
 		throw new Error(`Edit at most ${XLSX_EDIT_LIMITS.cells} cells per request`);
-	const session = createEditSession(workbook);
+	const session = createEditSession(workbook, { recalc: recalculate });
 	session.batch('Automation edits', () => {
-		edits.forEach((edit, index) => applyEdit(workbook, session, edit, index, options));
+		edits.forEach((edit, index) => {
+			const apply = () => applyEdit(workbook, session, edit, index, options);
+			if (step) step(edit, index, apply);
+			else apply();
+		});
 	});
 }
 

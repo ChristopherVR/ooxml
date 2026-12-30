@@ -24,6 +24,7 @@ export {
 	type XlsxEdit,
 	type XlsxFormulaOptions,
 } from './xlsx-edits';
+export * from './xlsx-edit-review';
 export * from './xlsx-proposal';
 export {
 	checkEditProposal,

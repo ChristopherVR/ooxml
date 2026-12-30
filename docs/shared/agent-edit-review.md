@@ -49,6 +49,19 @@ To accept only some of the edits, propose that subset again and review its diff:
 on each other (a formula reading a cell another edit fills), so a subset can change things the
 full diff did not show.
 
+## Reviewing edit by edit
+
+`reviewXlsxEdits(bytes, edits)` returns the same `proposal` with what a person needs to approve it
+from a list, one entry per edit, instead of one diff of the whole workbook:
+
+- `steps`: for each edit, the sheet's name at that point, what the typed cells held (`cells`), the
+  filled cells it removes (`lost`, at most `maxLost`, and `lostCount`), the comments, drawings and
+  tables that go with them, the defined names it leaves at `#REF!`, and where the edited cells are
+  once every edit has run (`at`).
+- `effects`: the cells whose value changes although no edit names them. The comparison first puts
+  the original's rows, columns and sheets where the edits put them, so a cell that only moved is
+  not listed.
+
 ## Edits
 
 Edits are JSON objects run in order, each on the workbook the previous ones left. Sheets are
@@ -75,8 +88,25 @@ already hold one (an editor showing the proposal live, for example).
 
 `createEditProposal(format, bytes, edits)` and `checkEditProposal(proposal, format, bytes)` are the
 format-neutral half. A format adds its edit type, an apply function and a diff. Word already has a
-native review flow: `suggestDocxRunText` writes tracked changes the user accepts or rejects in Word
-or the suite's editor.
+native review flow: tracked changes the user accepts or rejects in Word or the suite's editor.
+
+`applyDocxEdits(bytes, edits, { track })` applies a batch of Word edits in one save: directly, or
+with `track: { author }` as tracked changes. Accepting them all gives what the direct edits write;
+rejecting them all gives the document back. Paragraph ids and run indexes refer to the document as
+it was given, so any edit can be left out.
+
+| `op`               | Fields                                            | Does                                                                        |
+| ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `setRunText`       | `paragraphId`, `runIndex`, `text`                 | Replaces the text of an ordinary run, in any story.                         |
+| `formatRuns`       | `paragraphId`, `runIndex`, `lastRunIndex?`, `set` | Sets or removes direct character formatting.                                |
+| `insertParagraphs` | `paragraphId`, `position?`, `paragraphs`          | Adds text, headings (`heading: 1` to `3`) or list items (`list`) beside it. |
+| `deleteParagraph`  | `paragraphId`                                     | Deletes a paragraph of the body or of a table cell.                         |
+
+Refused, changing nothing: two edits of the same text, an edit inside a paragraph that is also
+deleted, a direct edit of a document that tracks changes, and deleting a paragraph that ends a
+section, holds a picture, equation, note or comment, or already has tracked changes. As a tracked
+change, a paragraph holding a field cannot be deleted either. `suggestDocxRunText` remains for
+text alone.
 
 ## Tools
 
