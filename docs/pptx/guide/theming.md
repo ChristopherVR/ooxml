@@ -57,7 +57,7 @@ See the [React theming page](/react/theming#viewertheme-and-viewerthemecolors) f
 `themeToCssVars(theme, omitDefaults = false)` converts a `ViewerTheme` into a flat `Record<string, string>` of CSS custom properties ready to apply to the viewer root as inline style. Every binding calls it internally when you pass a theme; it is also exported for building your own tooling.
 
 - Each `colors` key becomes `--pptx-<kebab-case-key>`: `primaryForeground: '#fff'` emits `--pptx-primary-foreground: #fff`.
-- Each color is also mirrored to the matching Tailwind semantic token (`--color-primary-foreground`), for compatibility with Tailwind CSS v4 hosts. The viewer uses `@theme inline` so inherited Office tokens resolve at the component that consumes them.
+- Each color is also mirrored to the matching Tailwind semantic token (`--color-primary-foreground`), for compatibility with Tailwind CSS v4 hosts. The viewer's stylesheet sets these tokens on its own roots only, never on `:root`, so a page with its own `--color-*` tokens and `bg-muted` keeps its colours, whichever stylesheet loads last. Inherited Office tokens still resolve at the component that uses them.
 - `radius` becomes `--pptx-radius`, plus derived `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` values (`calc(r - 4px)` through `calc(r + 4px)`).
 - `cssVars` entries pass through verbatim.
 - With `omitDefaults: true`, values equal to the built-in defaults are skipped.

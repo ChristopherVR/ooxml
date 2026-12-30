@@ -20,7 +20,11 @@ function openLayoutGallery(request: { slideIndex: number; x: number; y: number }
 </script>
 
 <template>
-	<div data-pptx-block="slides-pane" class="pptx-vue-viewer pptx-vue-bb-slides-pane">
+	<div
+		data-pptx-block="slides-pane"
+		data-pptx-scope
+		class="pptx-vue-viewer pptx-vue-bb-slides-pane"
+	>
 		<SlidesPane
 			v-if="pane"
 			:slides="[...pane.slides]"

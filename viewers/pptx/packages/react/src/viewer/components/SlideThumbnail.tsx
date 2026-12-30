@@ -74,6 +74,7 @@ function SlideThumbnailImpl({
 
 	return (
 		<div
+			data-pptx-scope=''
 			className={
 				previewWidth === undefined
 					? 'relative w-full overflow-hidden rounded border border-border bg-white'

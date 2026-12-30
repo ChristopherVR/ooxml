@@ -139,6 +139,14 @@ describe('teleported viewer surfaces keep the scoped reset', () => {
 		expect(root?.[0]).toMatch(/\sdata-pptx-theme-root[\s>]/u);
 	});
 
+	it('marks the slides pane a host renders on its own, which would else take the colours of the page', () => {
+		const source = readFileSync(
+			path.resolve(viewerDir, '../building-blocks/BuildingBlocksSlidesPane.vue'),
+			'utf8',
+		);
+		expect(source).toMatch(/data-pptx-block="slides-pane"\s+data-pptx-scope\s/u);
+	});
+
 	it('never puts a scope marker on a custom element', () => {
 		// An outermost scope takes the page's base text, which beats a shadow-DOM control's own
 		// `:host` typography: the marker goes on an ordinary wrapper around the control.

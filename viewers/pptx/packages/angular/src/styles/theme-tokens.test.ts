@@ -62,8 +62,11 @@ describe('angular theme.css inspector tokens', () => {
 		// `.pptx-vue-viewer`; the selector is the one part of this stylesheet
 		// that is legitimately per-binding.
 		expect(css).toContain(':where(.pptx-ng-viewer) ::-webkit-scrollbar');
-		// Selectors only; a prose mention of React's selector is fine.
-		const selectors = css.replace(/\/\*[\s\S]*?\*\//gu, '');
+		// Selectors only; a prose mention of React's selector is fine. The token block names every
+		// viewer root on purpose: it is the same in the three bindings (`theme-scope.test.ts`).
+		const selectors = css
+			.replace(/\/\*[\s\S]*?\*\//gu, '')
+			.replace(/@layer theme \{[\s\S]*?\n\}/u, '');
 		expect(selectors).not.toContain('[data-pptx-viewer]');
 		expect(selectors).not.toContain('.pptx-vue-viewer');
 	});

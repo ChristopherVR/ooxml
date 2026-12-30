@@ -6,6 +6,7 @@
  * the control's own `:host` typography, so a marker always goes on an ordinary
  * element around the control.
  */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -34,6 +35,15 @@ describe('react overlays', () => {
 });
 
 describe('react scope markers', () => {
+	it.each(['SlidesPaneSidebar.tsx', 'SlideThumbnail.tsx'])(
+		'are on the root of %s, which a host can render on its own',
+		(file) => {
+			// Without one its utilities would read the theme colours of the page.
+			const source = readFileSync(path.join(import.meta.dirname, 'components', file), 'utf8');
+			expect(source).toContain("data-pptx-scope=''");
+		},
+	);
+
 	it('never sit on a custom element', () => {
 		const src = path.resolve(import.meta.dirname, '..');
 		expect(scopedCustomElementsIn(src, ['.tsx', '.ts'])).toStrictEqual([]);

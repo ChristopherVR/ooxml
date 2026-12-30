@@ -510,6 +510,7 @@ function SlidesPaneSidebarContent({
 			role='navigation'
 			aria-label={t('pptx.sections.slides')}
 			data-pptx-chrome='slides'
+			data-pptx-scope=''
 			className='flex h-full flex-col border-r border-border bg-secondary/30'
 			style={panelWidth ? { width: panelWidth, flexShrink: 0 } : undefined}
 			onKeyDown={onPaneKeyDown}

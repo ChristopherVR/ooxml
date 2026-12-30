@@ -57,7 +57,7 @@ Die vollständige Tabelle mit jedem Token und seinem exakten CSS-Variablennamen 
 `themeToCssVars(theme, omitDefaults = false)` wandelt ein `ViewerTheme` in ein flaches `Record<string, string>` aus CSS-Custom-Properties um, das als Inline-Stil auf das Viewer-Wurzelelement angewendet werden kann. Jede Bindung ruft es intern auf, wenn Sie ein Theme übergeben; es ist außerdem exportiert, um eigene Werkzeuge zu bauen.
 
 - Jeder Schlüssel in `colors` wird zu `--pptx-<kebab-case-key>`: `primaryForeground: '#fff'` ergibt `--pptx-primary-foreground: #fff`.
-- Jede Farbe wird außerdem in das passende Tailwind-Semantik-Token gespiegelt (`--color-primary-foreground`), für die Kompatibilität mit Tailwind-CSS-v4-Hosts. Der Viewer verwendet `@theme inline`, damit geerbte Office-Tokens an der Komponente aufgelöst werden, die sie nutzt.
+- Jede Farbe wird außerdem in das passende Tailwind-Semantik-Token gespiegelt (`--color-primary-foreground`), für die Kompatibilität mit Tailwind-CSS-v4-Hosts. Das Stylesheet des Viewers setzt diese Tokens nur auf seinen eigenen Wurzelelementen, nie auf `:root`. Eine Seite mit eigenen `--color-*`-Tokens und `bg-muted` behält also ihre Farben, egal welches Stylesheet zuletzt lädt. Geerbte Office-Tokens werden weiterhin an der Komponente aufgelöst, die sie nutzt.
 - `radius` wird zu `--pptx-radius` sowie den abgeleiteten Werten `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` (`calc(r - 4px)` bis `calc(r + 4px)`).
 - Einträge in `cssVars` werden unverändert übernommen.
 - Mit `omitDefaults: true` werden Werte übersprungen, die den eingebauten Standardwerten entsprechen.

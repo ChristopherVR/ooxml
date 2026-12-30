@@ -57,7 +57,7 @@ Consulte la [página de temas de React](/react/theming#viewertheme-and-viewerthe
 `themeToCssVars(theme, omitDefaults = false)` convierte un `ViewerTheme` en un `Record<string, string>` plano de propiedades personalizadas CSS, listo para aplicarse a la raíz del visualizador como estilo en línea. Cada enlace la llama internamente cuando usted pasa un tema; también se exporta para crear sus propias herramientas.
 
 - Cada clave de `colors` se convierte en `--pptx-<kebab-case-key>`: `primaryForeground: '#fff'` genera `--pptx-primary-foreground: #fff`.
-- Cada color se refleja también en el token semántico de Tailwind correspondiente (`--color-primary-foreground`), para compatibilidad con los hosts de Tailwind CSS v4. El visualizador usa `@theme inline`, de modo que los tokens de Office heredados se resuelven en el componente que los consume.
+- Cada color se refleja también en el token semántico de Tailwind correspondiente (`--color-primary-foreground`), para compatibilidad con los hosts de Tailwind CSS v4. La hoja de estilos del visualizador define estos tokens solo en sus propios elementos raíz, nunca en `:root`, así que una página con sus propios tokens `--color-*` y `bg-muted` conserva sus colores, sea cual sea la hoja que se cargue al final. Los tokens de Office heredados se siguen resolviendo en el componente que los usa.
 - `radius` se convierte en `--pptx-radius`, más los valores derivados `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` (de `calc(r - 4px)` a `calc(r + 4px)`).
 - Las entradas de `cssVars` pasan tal cual.
 - Con `omitDefaults: true`, se omiten los valores iguales a los valores predeterminados integrados.

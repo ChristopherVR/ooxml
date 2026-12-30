@@ -38,6 +38,14 @@ describe('angular viewer roots carry the scoped reset attribute', () => {
 		expect(source).not.toContain('ViewEncapsulation.ShadowDom');
 	});
 
+	it('marks the slides pane a host renders on its own, which would else take the colours of the page', () => {
+		const source = componentSource(
+			path.resolve(import.meta.dirname, '../building-blocks'),
+			'slides-pane.component.ts',
+		);
+		expect(source).toContain("host: { 'data-pptx-block': 'slides-pane', 'data-pptx-scope': '' },");
+	});
+
 	it('mounts every overlay inside the viewer root, which names the display language', () => {
 		// Outside it a dialog would lose `data-office-language`, and with it the fonts of
 		// Japanese, Korean and Chinese (`CJK_UI_FONTS` in ooxml-ui).

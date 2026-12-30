@@ -57,7 +57,7 @@ Consultez la [page de thème React](/react/theming#viewertheme-and-viewerthemeco
 `themeToCssVars(theme, omitDefaults = false)` convertit un `ViewerTheme` en un `Record<string, string>` plat de propriétés personnalisées CSS, prêt à être appliqué à la racine de la visionneuse comme style en ligne. Chaque liaison l'appelle en interne lorsque vous passez un thème ; elle est aussi exportée pour construire vos propres outils.
 
 - Chaque clé de `colors` devient `--pptx-<kebab-case-key>` : `primaryForeground: '#fff'` produit `--pptx-primary-foreground: #fff`.
-- Chaque couleur est aussi recopiée dans le jeton sémantique Tailwind correspondant (`--color-primary-foreground`), pour la compatibilité avec les hôtes Tailwind CSS v4. La visionneuse utilise `@theme inline` afin que les jetons Office hérités se résolvent au niveau du composant qui les consomme.
+- Chaque couleur est aussi recopiée dans le jeton sémantique Tailwind correspondant (`--color-primary-foreground`), pour la compatibilité avec les hôtes Tailwind CSS v4. La feuille de style de la visionneuse ne définit ces jetons que sur ses propres éléments racines, jamais sur `:root` : une page qui a ses propres jetons `--color-*` et `bg-muted` garde donc ses couleurs, quelle que soit la feuille chargée en dernier. Les jetons Office hérités se résolvent toujours au niveau du composant qui les utilise.
 - `radius` devient `--pptx-radius`, avec les valeurs dérivées `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` (`calc(r - 4px)` à `calc(r + 4px)`).
 - Les entrées de `cssVars` passent telles quelles.
 - Avec `omitDefaults: true`, les valeurs égales aux valeurs par défaut intégrées sont ignorées.

@@ -57,7 +57,7 @@ interface ViewerTheme {
 `themeToCssVars(theme, omitDefaults = false)` 将 `ViewerTheme` 转换为扁平的 CSS 自定义属性对象 `Record<string, string>`，可直接作为行内样式应用到组件根元素。传入主题后，各组件会在内部调用它；它也作为公共工具函数导出，供自定义工具使用。
 
 - `colors` 中的每个键会变为 `--pptx-<kebab-case-key>`。例如，`primaryForeground: '#fff'` 会输出 `--pptx-primary-foreground: #fff`。
-- 每个颜色还会同步到对应的 Tailwind 语义变量（如 `--color-primary-foreground`）。为兼容 Tailwind CSS v4 宿主。组件使用 `@theme inline`，因此继承的 Office 令牌会在使用它们的组件处解析。
+- 每个颜色还会同步到对应的 Tailwind 语义变量（如 `--color-primary-foreground`）。为兼容 Tailwind CSS v4 宿主。查看器的样式表只在自己的根元素上设置这些变量，从不写到 `:root`，因此无论哪个样式表最后加载，自带 `--color-*` 变量和 `bg-muted` 的页面都会保留自己的颜色。继承的 Office 令牌仍在使用它们的组件处解析。
 - `radius` 会生成 `--pptx-radius`，以及派生的 `--radius-sm`、`--radius-md`、`--radius-lg` 和 `--radius-xl`，取值范围从 `calc(r - 4px)` 到 `calc(r + 4px)`。
 - `cssVars` 中的项原样传递。
 - 设置 `omitDefaults: true` 时，跳过与内置默认值相同的项。

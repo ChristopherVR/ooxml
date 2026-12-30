@@ -11,7 +11,7 @@ import type { ViewerBuildingBlocks } from './viewer-building-blocks';
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [SlidesPanelComponent],
-	host: { 'data-pptx-block': 'slides-pane' },
+	host: { 'data-pptx-block': 'slides-pane', 'data-pptx-scope': '' },
 	providers: [ElementRenderErrors],
 	styles: `
 		:host {
