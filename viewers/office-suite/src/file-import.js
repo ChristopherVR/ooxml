@@ -1,10 +1,10 @@
 import { suiteFileKind } from 'ooxml-ui/suite';
-import { badge, choose, escape, notify } from './ui.js';
+import { $, badge, choose, escape, notify } from './ui.js';
 import { reportSuiteError } from './errors.js';
 import { canConvertImport } from './convert-import-types.js';
 
 /** Every conversion asks before writing. Cancelling one file leaves the rest of the batch intact. */
-function confirmImport(name, target, warnings, app, getBytes) {
+async function confirmImport(name, target, warnings, app, getBytes) {
 	const kind = suiteFileKind(target);
 	const content = document.createElement('div');
 	content.className = 'import-confirm';
@@ -21,7 +21,11 @@ function confirmImport(name, target, warnings, app, getBytes) {
 	const excerpt = content.querySelector('#import-excerpt');
 	const message = excerpt.querySelector('.preview-status');
 	const rows = excerpt.querySelector('.preview-lines');
-	const dialog = choose(`Convert ${app} file`, content);
+	// A drop or a slow conversion can finish while another form owns the shared dialog.
+	const dialog = $('dialog');
+	while (dialog.open)
+		await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+	choose(`Convert ${app} file`, content);
 	let reader;
 	preview.onclick = async () => {
 		const expand = excerpt.hidden;
@@ -58,15 +62,15 @@ function confirmImport(name, target, warnings, app, getBytes) {
 			approved = true;
 			dialog.close();
 		};
-		dialog.addEventListener(
-			'close',
-			() => {
-				reader?.cancel();
-				content.remove();
-				resolve(approved);
-			},
-			{ once: true },
-		);
+		const closed = () => {
+			// close() queues its event. An earlier dialog may have closed just before we opened.
+			if (dialog.open && content.isConnected) return;
+			dialog.removeEventListener('close', closed);
+			reader?.cancel();
+			content.remove();
+			resolve(approved);
+		};
+		dialog.addEventListener('close', closed);
 	});
 }
 export async function importFiles(items, { store, open, refresh, created }) {

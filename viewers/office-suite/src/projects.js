@@ -22,13 +22,27 @@ export function showProjects({ library, files, selected = [], edit, visit }) {
 		}
 	}
 	function remove(project) {
+		const draft = [...panel.childNodes];
+		const title = $('dialog-title').textContent;
 		show(
 			'Delete project',
 			`<p>Remove the group “${escape(project.name)}”? All files will stay in My files.</p>
 			<div class="project-actions"><button data-cancel>Cancel</button><button data-confirm>Delete project</button></div>`,
 		);
+		const dialog = $('dialog');
 		const cancel = panel.querySelector('[data-cancel]');
-		cancel.onclick = () => manage(project);
+		const clear = () => dialog.removeEventListener('cancel', restore);
+		function restore(event) {
+			event.preventDefault();
+			clear();
+			dialog.removeEventListener('close', clear);
+			$('dialog-title').textContent = title;
+			panel.replaceChildren(...draft);
+			panel.querySelector('[data-delete]').focus();
+		}
+		cancel.onclick = restore;
+		dialog.addEventListener('cancel', restore);
+		dialog.addEventListener('close', clear, { once: true });
 		cancel.focus();
 		panel.querySelector('[data-confirm]').onclick = () => submit(() => library.remove(project.id));
 	}

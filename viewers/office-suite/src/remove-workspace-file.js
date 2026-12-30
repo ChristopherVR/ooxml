@@ -1,8 +1,11 @@
 import { $, task, notify, choose, escape } from './ui.js';
 import { reportSuiteError } from './errors.js';
 
-async function removeCopy(id, { store, sessions }) {
+export async function removeCopy(confirmed, { store, sessions }, stillOpen) {
+	const { id } = confirmed;
 	const all = await store.listInfo();
+	if (all.find((doc) => doc.id === id)?.revision !== confirmed.revision)
+		throw new Error('This file changed in another session.');
 	const ids = new Set([id]);
 	let count = 0;
 	while (count !== ids.size) {
@@ -12,9 +15,18 @@ async function removeCopy(id, { store, sessions }) {
 	const unlock = sessions.lock([...ids]);
 	try {
 		// Dirty embedded documents save first, so their parent snapshots contain the edits.
-		for (const child of [...ids].reverse()) await sessions.save(child);
-		const current = await store.get(id);
-		return { ids, removed: await store.remove(id, current.revision) };
+		for (const child of [...ids].reverse()) {
+			if (!stillOpen()) return;
+			const open = sessions.sessions.get(child);
+			if (!open) continue;
+			const saved = open.saved;
+			await sessions.save(child);
+			// Each local save advances every ancestor once. A clean editor can instead reload
+			// a newer version. Never authorize deleting that version by reading it back here.
+			if (open.saved > saved) confirmed.revision++;
+		}
+		if (!stillOpen()) return;
+		return { ids, removed: await store.remove(id, confirmed.revision) };
 	} finally {
 		unlock();
 	}
@@ -28,10 +40,13 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 			cause,
 		});
 	}
+	if ($('dialog').open) return;
+	const confirmed = { id, revision: doc.revision };
 	const content = document.createElement('div');
 	content.innerHTML = `<p>Remove <strong>${escape(doc.name)}</strong> from this workspace? The original file on disk is kept. Workspace links to this copy will stop opening until you undo removal.</p><p role="alert"></p><button class="primary" data-confirm-remove>Remove from workspace</button><button data-cancel-remove>Cancel</button>`;
 	const feedback = content.querySelector('[role="alert"]');
 	const dialog = choose('Remove file', content);
+	const stillOpen = () => dialog.open && content.isConnected;
 	let removing = false;
 	content.querySelector('[data-cancel-remove]').onclick = () => dialog.close();
 	content.querySelector('[data-confirm-remove]').onclick = () =>
@@ -42,19 +57,21 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 			try {
 				let result;
 				try {
-					result = await removeCopy(id, { store, sessions });
+					result = await removeCopy(confirmed, { store, sessions }, stillOpen);
+					if (!result) return;
 				} catch (cause) {
-					const message =
-						'Office could not remove the file from this workspace. Try Remove from workspace again.';
+					const message = /changed in another session/u.test(cause?.message)
+						? 'This file changed. Cancel and reopen Remove from workspace to review it again.'
+						: 'Office could not remove the file from this workspace. Try Remove from workspace again.';
 					// A failed storage transaction is not the user canceling this dialog.
-					if (!dialog.open || !content.isConnected) throw new Error(message, { cause });
+					if (!stillOpen()) throw new Error(message, { cause });
 					feedback.textContent = message;
 					return;
 				}
 				const { ids, removed } = result;
 				for (const child of ids) sessions.close(child);
 				if (ids.has(active())) home();
-				if (dialog.open && content.isConnected) dialog.close();
+				if (stillOpen()) dialog.close();
 				notify(`${doc.name} removed. Original disk file kept.`);
 				document.querySelector('.file-undo')?.remove();
 				const undo = document.createElement('button');
