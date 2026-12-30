@@ -1,16 +1,15 @@
-import { powerpoint, visibleCells } from './content-readers.js';
+import { powerpoint, visibleCells, wordParagraphs } from './content-readers.js';
 import { literalSearch } from './search-text.js';
 
 const lineLimit = 160;
 const maxItems = 12;
 
-// The Word reader supplies at most 40 code units on either side. Show a clipped boundary
-// explicitly, and never leave half a surrogate pair on the edge of an excerpt.
+// Show at most 40 code units on either side and never leave half a surrogate pair at the edge.
 function snippet(before, hit, after) {
 	const left =
-		before.length >= 40 ? '…' + before.slice(-40).replace(/^[\uDC00-\uDFFF]/u, '') : before;
+		before.length > 40 ? '…' + before.slice(-40).replace(/^[\uDC00-\uDFFF]/u, '') : before;
 	const right =
-		after.length >= 40 ? after.slice(0, 40).replace(/[\uD800-\uDBFF]$/u, '') + '…' : after;
+		after.length > 40 ? after.slice(0, 40).replace(/[\uD800-\uDBFF]$/u, '') + '…' : after;
 	return left + hit + right;
 }
 
@@ -26,28 +25,6 @@ function excerptFinder(term) {
 	};
 }
 
-async function word(bytes, term, add) {
-	const { findDocxText } = await import('ooxml-core/automation');
-	// This reader joins styled runs, skips deletions and reads tables, notes and headers.
-	const { matches, clipped, unsearched, truncated } = await findDocxText(bytes, term, {
-		maxResults: 120,
-	});
-	const seen = new Set();
-	for (const found of matches) {
-		if (seen.has(found.paragraphId)) continue;
-		seen.add(found.paragraphId);
-		const match = {
-			location: 'Document text',
-			excerpt: snippet(found.context.before, found.text, found.context.after),
-		};
-		// Only a body or table paragraph can be revealed with the editor's paragraph command.
-		if (/^(?:t\d+-r\d+c\d+(?:-nested\d+-r\d+c\d+)*)?p\d+$/u.test(found.paragraphId))
-			match.target = { type: 'paragraph', paragraphId: found.paragraphId };
-		if (add(match)) break;
-	}
-	return { partial: !!(clipped || unsearched), truncated };
-}
-
 async function excel(bytes, find, add) {
 	const book = await visibleCells(bytes);
 	const partial = book.truncated;
@@ -55,9 +32,9 @@ async function excel(bytes, find, add) {
 		const sheetIndex = sheet.index;
 		for (const cell of sheet.cells) {
 			const location = sheet.name + '!' + cell.address;
-			const value = cell.value?.error ?? cell.value;
 			const match =
-				find(location, String(value ?? '')) || (cell.formula && find(location, '=' + cell.formula));
+				find(location, book.text(cell.value)) ||
+				(cell.formula && find(location, '=' + cell.formula));
 			if (match) {
 				match.target = { type: 'cells', sheetIndex, cells: [{ address: cell.address }] };
 				if (add(match)) return { partial };
@@ -112,71 +89,26 @@ export async function searchSavedText({ kind, bytes, term }) {
 		return false;
 	}
 	const find = excerptFinder(term);
-	let result;
-	if (kind === 'docx') result = await word(bytes, term, add);
+	let result = { partial: false };
+	if (kind === 'docx')
+		await wordParagraphs(
+			bytes,
+			(_, text, target) => add(find('Document text', text, target)),
+			true,
+		);
 	else if (kind === 'xlsx') result = await excel(bytes, find, add);
 	else if (kind === 'pptx') result = await powerpoint(bytes, (...args) => add(find(...args)));
 	else if (kind === 'vsdx') result = await visio(bytes, term, find, add);
 	else throw new Error('Unsupported document.');
 	const { partial, truncated } = result;
 	const passages =
-		items.length > 1 || (items.length && truncated)
+		items.length > 1 || (items.length && (truncated || partial))
 			? { items, partial: !!(overflow || truncated || partial) }
 			: null;
 	return { match: items[0], partial, ...(passages && { passages }) };
 }
 
-const removed = (revision) => revision?.kind === 'delete' || revision?.kind === 'moveFrom';
-
-async function previewWord(bytes, add) {
-	const { loadDocx, cellSourceBlocks, resolveRunFormatting, resolveTableStyleFormatting } =
-		await import('ooxml-core/docx');
-	const { model } = await loadDocx(bytes);
-	let paragraph = 0;
-	let table = 0;
-	function visit(blocks, location, tableStyleRun) {
-		for (const block of blocks) {
-			if (block.type === 'paragraph') {
-				const context = {
-					paragraphStyleId: block.style,
-					paragraphCatalog: model.paragraphStyles,
-					runCatalog: model.characterStyles,
-					tableStyleRun,
-				};
-				let text = '';
-				for (const run of block.runs) {
-					if (run.fieldChar || run.fieldCode !== undefined || removed(run.revision)) continue;
-					if (!resolveRunFormatting(run, context).vanish) text += run.ruby?.base ?? run.text;
-				}
-				const target = { type: 'paragraph', paragraphId: block.id };
-				if (add(location ?? 'Paragraph ' + ++paragraph, text, target)) return true;
-				continue;
-			}
-			const label = 'Table ' + ++table;
-			for (const [r, row] of block.rows.entries()) {
-				if (removed(block.rowProperties?.[r]?.revision)) continue;
-				for (const [c, cell] of row.entries()) {
-					if (removed(cell.cellRevision) || cell.verticalMerge === 'continue') continue;
-					const style = resolveTableStyleFormatting(
-						block.style,
-						model.tableStyles,
-						block.look,
-						r,
-						block.rows.length,
-						c,
-						row.length,
-					);
-					if (visit(cellSourceBlocks(cell), label + ' · Row ' + (r + 1), style.run)) return true;
-				}
-			}
-		}
-		return false;
-	}
-	visit(model.blocks);
-}
-
 async function previewRows(bytes, add) {
-	const { numberToText } = await import('ooxml-core/xlsx');
 	const book = await visibleCells(bytes);
 	const rowOf = (cell) => /\d+$/u.exec(cell.address)[0];
 	for (const { name, index, cells } of book.sheets) {
@@ -186,10 +118,7 @@ async function previewRows(bytes, add) {
 			let text = '';
 			do {
 				const cell = cells[i++];
-				const cached =
-					typeof cell.value === 'number'
-						? numberToText(cell.value)
-						: String(cell.value?.error ?? cell.value ?? '').trim();
+				const cached = book.text(cell.value).trim();
 				const value = cached || (cell.formula ? '=' + cell.formula : '');
 				if (!value) continue;
 				first ??= cell.address;
@@ -243,7 +172,7 @@ export async function previewDocument(kind, bytes) {
 		});
 		return false;
 	}
-	if (kind === 'docx') await previewWord(bytes, add);
+	if (kind === 'docx') await wordParagraphs(bytes, add);
 	else if (kind === 'xlsx') partial = (await previewRows(bytes, add)) || partial;
 	else if (kind === 'pptx') partial = (await powerpoint(bytes, add, true)).partial || partial;
 	else if (kind === 'vsdx') await previewShapes(bytes, add);

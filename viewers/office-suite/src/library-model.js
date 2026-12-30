@@ -86,3 +86,9 @@ export function searchProgress({ checked, skipped, partial, total, done }) {
 		.filter(Boolean)
 		.join(' · ');
 }
+
+/** Only a complete scan can rule out a phrase in all the requested files. */
+export function incompleteSearch({ done, checked, skipped, partial }, unavailable = 0) {
+	if (!done || !(skipped || partial || unavailable)) return '';
+	return checked ? 'No matches in the text checked' : 'Saved text could not be checked';
+}

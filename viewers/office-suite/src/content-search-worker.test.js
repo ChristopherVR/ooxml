@@ -77,9 +77,15 @@ test('Word can reveal a table paragraph but still returns a footnote without a b
 	});
 });
 
-test('Word previews join visible runs and keep complete text characters at the limit', async () => {
+test('Word search and preview omit hidden runs even next to a match', async () => {
 	const { createDocument, saveDocx } = await import('ooxml-core/docx');
 	const model = createDocument();
+	model.characterStyles.styles.Hidden = {
+		id: 'Hidden',
+		name: 'Hidden',
+		type: 'character',
+		formatting: { vanish: true },
+	};
 	model.blocks = [
 		{
 			type: 'paragraph',
@@ -89,16 +95,82 @@ test('Word previews join visible runs and keep complete text characters at the l
 				{ text: 'private', vanish: true },
 				{ text: 'deleted', revision: { kind: 'delete', id: '1', author: 'Editor' } },
 				{ text: '<Q4>', bold: true },
+				{ text: 'confidential', style: 'Hidden' },
 			],
 		},
 		{ type: 'paragraph', id: 'p1', runs: [{ text: 'a'.repeat(158) + '👩‍💻 team' }] },
 	];
-	const { items, partial } = await previewDocument('docx', await saveDocx(model));
+	const bytes = await saveDocx(model);
+	const find = reader('docx', bytes);
+	for (const term of ['private', 'confidential', 'deleted']) {
+		assert.equal((await find(term)).match, undefined);
+	}
+	assert.equal((await find('Q4')).match.excerpt, '  计划   <Q4>');
+	assert.equal((await find('计划   <Q4>')).match.target.paragraphId, 'p0');
+	const { items, partial } = await previewDocument('docx', bytes);
 	assert.deepEqual(
 		items.map((item) => item.excerpt),
 		['计划 <Q4>', 'a'.repeat(158) + '…'],
 	);
 	assert.equal(partial, true);
+});
+
+test('a saved document keeps text boxes and headers searchable without body jumps', async () => {
+	const { createDocument, saveDocx, sectionsOf } = await import('ooxml-core/docx');
+	const model = createDocument();
+	const story = (text) => ({
+		blocks: [{ type: 'paragraph', id: text, runs: [{ text }] }],
+	});
+	model.blocks[0].runs.push({
+		text: '',
+		image: {
+			relId: '',
+			partName: '',
+			contentType: 'application/octet-stream',
+			widthPx: 192,
+			heightPx: 96,
+			textBoxEditable: true,
+			textBoxText: ['Box caption'],
+			textBoxContent: story('Box caption'),
+		},
+	});
+	model.sections = [{ ...sectionsOf(model)[0], headers: { default: story('Page caption') } }];
+	const find = reader('docx', await saveDocx(model));
+	const { passages } = await find('caption');
+	assert.deepEqual(
+		passages.items.map((item) => item.excerpt),
+		['Box caption', 'Page caption'],
+	);
+	assert.ok(passages.items.every((item) => !item.target));
+});
+
+test('neither the saved overview nor search reveals deleted table rows and cells', async () => {
+	const { createDocument, saveDocx } = await import('ooxml-core/docx');
+	const model = createDocument();
+	const cell = (text) => ({
+		paragraphs: [{ type: 'paragraph', id: text, runs: [{ text }] }],
+	});
+	model.blocks = [
+		{
+			type: 'table',
+			id: 't0',
+			rows: [
+				[cell('Removed row')],
+				[{ ...cell('Removed cell'), cellRevision: { kind: 'cellDelete', author: 'A', id: '5' } }],
+				[cell('Visible cell')],
+			],
+			rowProperties: [{ revision: { kind: 'delete', author: 'A', id: '4' } }, {}, {}],
+		},
+	];
+	const bytes = await saveDocx(model);
+	const find = reader('docx', bytes);
+	assert.equal((await find('Removed')).match, undefined);
+	assert.equal((await find('Visible')).match.target.paragraphId, 't0-r2c0p0');
+	const { items } = await previewDocument('docx', bytes);
+	assert.deepEqual(
+		items.map((item) => item.excerpt),
+		['Visible cell'],
+	);
 });
 
 test('a preview stops after twelve nonempty lines and flags only an actual omission', async () => {
@@ -153,6 +225,16 @@ test('Excel keeps the original sheet index while omitting hidden sheets, rows an
 		target: { type: 'sheet', sheetIndex: 1 },
 	});
 	assert.equal((await find('private')).match, undefined);
+	const unrounded = await replacePartText(
+		bytes,
+		'xl/worksheets/sheet2.xml',
+		'<v>42</v>',
+		'<v>0.7999999999999999</v>',
+	);
+	const numeric = reader('xlsx', unrounded);
+	assert.equal((await numeric('0.8')).match.excerpt, '0.8');
+	assert.equal((await numeric('0.79999')).match, undefined);
+	assert.match((await previewDocument('xlsx', unrounded)).items[0].excerpt, /0\.8/u);
 	const uncached = await replacePartText(
 		bytes,
 		'xl/worksheets/sheet2.xml',
@@ -281,8 +363,10 @@ test('PowerPoint keeps the real position but omits an ambiguous jump after a mis
 		new Map(),
 		new Set(['ppt/slides/slide1.xml']),
 	);
+	const match = { location: 'Slide 2', excerpt: 'Second slide' };
 	assert.deepEqual(await reader('pptx', damaged)('second'), {
-		match: { location: 'Slide 2', excerpt: 'Second slide' },
+		match,
+		passages: { items: [match], partial: true },
 		partial: true,
 	});
 	assert.deepEqual(await previewDocument('pptx', damaged), {

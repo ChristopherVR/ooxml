@@ -1,6 +1,6 @@
 import { $, apps } from './ui.js';
 import { currentProfile } from './profile-state.js';
-import { fileSize, libraryScope, searchProgress } from './library-model.js';
+import { fileSize, incompleteSearch, libraryScope, searchProgress } from './library-model.js';
 import { mountFileRows } from './library-rows.js';
 import { product } from './product.js';
 
@@ -42,7 +42,12 @@ export function mountLibrary({
 	searchDisk,
 	projects,
 }) {
-	const { paint, match, preview } = mountFileRows({
+	const {
+		paint,
+		match,
+		preview,
+		invalidate: invalidateRows,
+	} = mountFileRows({
 		store,
 		open,
 		ask,
@@ -54,6 +59,7 @@ export function mountLibrary({
 	const inside = $('search-content');
 	const progress = $('content-progress');
 	let search,
+		completed,
 		generation = 0;
 	let type = '',
 		collection;
@@ -76,10 +82,13 @@ export function mountLibrary({
 	};
 	function invalidate() {
 		generation++;
+		completed = undefined;
 		search?.interrupt();
+		invalidateRows();
 	}
 	function cancel() {
 		generation++;
+		completed = undefined;
 		search?.cancel();
 	}
 	async function scan(state) {
@@ -93,12 +102,19 @@ export function mountLibrary({
 			search.run(state.scope, state.term, (result) => {
 				if (request !== generation) return;
 				progress.textContent = searchProgress(result);
-				paint({ ...state, matches: result.matches, busy: !result.done });
+				const next = {
+					...state,
+					matches: result.matches,
+					busy: !result.done,
+					incomplete: incompleteSearch(result),
+				};
+				if (result.done && !result.skipped) completed = next;
+				paint(next);
 			});
 		} catch {
 			if (request !== generation) return;
 			progress.textContent = 'Content search unavailable. Showing file names only.';
-			paint({ ...state, busy: false });
+			paint({ ...state, busy: false, incomplete: 'Saved text could not be checked' });
 		}
 	}
 
@@ -160,6 +176,21 @@ export function mountLibrary({
 			`${count} file${count === 1 ? '' : 's'} · ${fileSize(files.reduce((total, f) => total + f.size, 0))}`;
 		const busy =
 			inside.checked && !!term && document.body.dataset.view === 'home' && term.length <= 256;
+		searchDisk(favourites || project ? filter : kind || filter);
+		// Starring a row leaves the same metadata objects in place. A new listing, even with
+		// the same names, must check its own saved revisions before exposing any excerpts.
+		if (
+			busy &&
+			completed?.term === term &&
+			completed.collectionId === collectionId &&
+			completed.kind === kind &&
+			completed.scope.length === scope.length &&
+			scope.every((file, i) => file === completed.scope[i])
+		) {
+			paint({ ...completed, saved });
+			return;
+		}
+		completed = undefined;
 		progress.textContent =
 			inside.checked && term.length > 256
 				? 'Use 256 characters or fewer to search inside files.'
@@ -168,7 +199,6 @@ export function mountLibrary({
 		paint(state);
 		if (busy) void scan(state);
 		else search?.cancel();
-		searchDisk(favourites || project ? filter : kind || filter);
 	}
 	return { render, invalidate, cancel, match, preview };
 }

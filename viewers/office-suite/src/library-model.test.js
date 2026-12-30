@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
 	fileSize,
+	incompleteSearch,
 	libraryScope,
 	libraryResults,
 	revealMatch,
@@ -99,4 +100,18 @@ test('only the same clean saved version can reveal a search target', () => {
 	session.editor.view.state = () => ({ format: { editing: true } });
 	revealMatch(library, 'book', match);
 	assert.deepEqual(reached, [target]);
+});
+
+test('only a complete miss can rule out a phrase across the requested files', () => {
+	const complete = { done: true, checked: 1, skipped: 0, partial: 0 };
+	const partial = 'No matches in the text checked';
+	assert.equal(incompleteSearch(complete), '');
+	assert.equal(incompleteSearch({ ...complete, done: false, skipped: 1 }), '');
+	assert.equal(incompleteSearch({ ...complete, partial: 1 }), partial);
+	assert.equal(incompleteSearch({ ...complete, skipped: 1 }), partial);
+	assert.equal(incompleteSearch(complete, 1), partial);
+	assert.equal(
+		incompleteSearch({ ...complete, checked: 0, skipped: 1 }),
+		'Saved text could not be checked',
+	);
 });

@@ -95,6 +95,10 @@ test('a later saved revision stays out of an earlier reply even after reopening 
 		timeout: 25000,
 	});
 	await expect(dialog.locator('.attachment-results')).not.toContainText('Later deck');
+	await input.fill('not in the available copy');
+	await input.press('Enter');
+	await expect(dialog.getByRole('status')).toContainText('No matches in the text checked');
+	await expect(dialog.getByRole('status')).toContainText('Skipped Project update.pptx');
 	await input.fill('unfinished');
 	await input.press('Enter');
 	await page.keyboard.press('Escape');
@@ -102,4 +106,26 @@ test('a later saved revision stays out of an earlier reply even after reopening 
 	await find.press('Enter');
 	await expect(input).toHaveValue('');
 	await expect(dialog.locator('.attachment-results')).toBeEmpty();
+});
+
+test('a blocked search worker cannot report a negative match in chat or Home', async ({
+	page,
+	context,
+}) => {
+	const answer = await askAboutDeck(page);
+	await context.route(/\/suite-assets\/content-search-worker-[\w-]+\.js$/u, (route) =>
+		route.abort(),
+	);
+	await answer.getByRole('button', { name: 'Find in attachments' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Find in attachments' });
+	await dialog.getByRole('searchbox').fill('Workshop');
+	await dialog.getByRole('searchbox').press('Enter');
+	await expect(dialog.getByRole('status')).toContainText('Saved text could not be checked');
+	await expect(dialog.getByRole('status')).toContainText('1 skipped');
+	await page.keyboard.press('Escape');
+	await page.locator('#tabs [data-home]').click();
+	await page.locator('#search').fill('Workshop');
+	await page.locator('#search-content').check();
+	await expect(page.locator('#content-progress')).toContainText('2 skipped');
+	await expect(page.locator('#empty-title')).toHaveText('Saved text could not be checked');
 });

@@ -1,6 +1,6 @@
 import { $, badge, choose, escape, task } from '../ui.js';
 import { createContentSearch } from '../content-search.js';
-import { searchProgress } from '../library-model.js';
+import { incompleteSearch, searchProgress } from '../library-model.js';
 import { passageLine } from '../saved-preview.js';
 
 /** The response has file ids and revisions from gatherContext. Never use names to find a replacement. */
@@ -112,7 +112,10 @@ export function searchAttachments({ refs, store, open, phrase = '' }) {
 					added.add(file.id);
 					results.append(fileMatches(file, hit, term, visit));
 				}
-				const summary = update.done && !added.size ? 'No matching text found. ' : '';
+				const summary =
+					update.done && !added.size
+						? (incompleteSearch(update, skipped.length) || 'No matching text found') + '. '
+						: '';
 				status.textContent = summary + searchProgress(update) + '.' + note;
 			});
 		} catch {

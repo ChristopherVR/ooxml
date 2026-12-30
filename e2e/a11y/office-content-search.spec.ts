@@ -100,6 +100,35 @@ test('Home searches saved files only on request and keeps the latest query and k
 
 	await search.fill('Maya Chen');
 	await expect(files.locator('.match-excerpt mark')).toHaveText(['Maya Chen', 'Maya Chen']);
+	await expect(files).toHaveAttribute('aria-busy', 'false');
+	const checked = files.locator('[data-select]').first();
+	const star = files.locator('[data-favourite]').first();
+	await checked.check();
+	await star.press('Enter');
+	await expect(star).toHaveAttribute('aria-pressed', 'true');
+	await expect(star).toBeFocused();
+	await expect(checked).toBeChecked();
+	await expect(page.locator('#selected-count')).toHaveText('1 selected');
+
+	// A rename refreshes the listing. Only the other checked copy still has the same revision.
+	await page.locator('#select-files').check();
+	const retained = await names.last().innerText();
+	await files.locator('[data-file-menu]').first().click();
+	await page.getByRole('menuitem', { name: 'Rename' }).click();
+	const name = page.getByRole('textbox', { name: 'File name' });
+	const renamed = 'Updated ' + (await name.inputValue());
+	await name.fill(renamed);
+	await name.press('Enter');
+	await expect(files).toContainText(renamed);
+	await expect(files).toHaveAttribute('aria-busy', 'false');
+	await expect(files.locator('tr:has([data-select]:checked) strong')).toHaveText([retained]);
+	await expect(page.locator('#selected-count')).toHaveText('1 selected');
+
+	// A new term can still match the same file. Its actions must not inherit an old selection.
+	await search.fill('Maya');
+	await expect(page.locator('#file-selection')).toBeHidden();
+	await expect(files).toHaveAttribute('aria-busy', 'false');
+	await expect(files.locator('[data-select]:checked')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Clear search' }).press('Enter');
 	await expect(search).toBeFocused();
 	await expect(search).toHaveValue('');

@@ -78,19 +78,24 @@ function mountFileView(sort, sortChanged) {
 
 /** Selection is always a subset of visible files, even as content matches arrive. */
 export function mountFileRows({ store, open, ask, archive, favourite, projects }) {
-	const selected = new Set();
+	// A repeated scan may initially contain only file-name matches. Remember checked revisions
+	// until the scan finishes, but never give an action an id that isn't on screen.
+	const checked = new Map();
+	let selected = [];
 	const all = $('select-files');
 	const list = $('files');
 	const sort = $('file-sort');
 	let visible = [];
+	let shown = new Map();
 	let state;
 
 	async function preview(id) {
-		const files = visible;
-		const { matches, term } = state;
+		const request = state;
 		const { showPreview } = await import('./saved-preview.js');
-		if (document.body.dataset.view === 'home')
-			showPreview({ files, id, store, open, matches, term });
+		if (document.body.dataset.view === 'home' && !list.inert && sameQuery(request)) {
+			const { matches, term } = state;
+			showPreview({ files: visible, id, store, open, matches, term });
+		}
 	}
 	list.addEventListener('click', (event) => {
 		const button = event.target.closest('[data-preview-file], [data-show-matches]');
@@ -98,30 +103,30 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 	});
 
 	function reflectSelection() {
-		all.checked = selected.size > 0 && selected.size === visible.length;
-		all.indeterminate = selected.size > 0 && !all.checked;
+		selected = [...checked.keys()].filter((id) => shown.has(id));
+		all.checked = selected.length > 0 && selected.length === visible.length;
+		all.indeterminate = selected.length > 0 && !all.checked;
 		all.disabled = !visible.length;
-		$('file-selection').hidden = !selected.size;
-		$('selected-count').textContent = `${selected.size} selected`;
-		$('favourite-selected').textContent = [...selected].every((id) => state.saved.has(id))
+		$('file-selection').hidden = !selected.length;
+		$('selected-count').textContent = `${selected.length} selected`;
+		$('favourite-selected').textContent = selected.every((id) => state.saved.has(id))
 			? 'Remove stars'
 			: 'Add to favourites';
 	}
 
 	function selectAll(on) {
-		selected.clear();
-		for (const box of list.querySelectorAll('[data-select]')) {
-			box.checked = on;
-			if (on) selected.add(box.dataset.select);
-		}
+		checked.clear();
+		for (const box of list.querySelectorAll('[data-select]')) box.checked = on;
+		if (on) for (const file of visible) checked.set(file.id, file.revision);
 		reflectSelection();
 	}
 	all.onchange = () => selectAll(all.checked);
 	list.onchange = (event) => {
 		const box = event.target;
-		if (!box.dataset.select) return;
-		if (box.checked) selected.add(box.dataset.select);
-		else selected.delete(box.dataset.select);
+		const id = box.dataset.select;
+		if (!id) return;
+		if (box.checked) checked.set(id, shown.get(id).revision);
+		else checked.delete(id);
 		reflectSelection();
 	};
 	$('clear-selected').onclick = () => {
@@ -130,14 +135,14 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 	};
 	$('ask-selected').onclick = () =>
 		task(async () => {
-			await ask([...selected]);
+			await ask(selected);
 			selectAll(false);
 		});
-	$('project-selected').onclick = () => task(() => projects([...selected]));
+	$('project-selected').onclick = () => task(() => projects(selected));
 	const zip = $('archive-selected');
 	zip.onclick = () => {
-		if (zip.hasAttribute('aria-busy') || !selected.size) return;
-		const ids = [...selected];
+		if (zip.hasAttribute('aria-busy') || !selected.length) return;
+		const ids = selected;
 		const label = zip.textContent;
 		zip.setAttribute('aria-busy', 'true');
 		zip.setAttribute('aria-disabled', 'true');
@@ -151,7 +156,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 		});
 	};
 	$('favourite-selected').onclick = () => {
-		const ids = [...selected];
+		const ids = selected;
 		if (
 			!favourite(
 				ids,
@@ -162,21 +167,35 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 		selectAll(false);
 		(list.querySelector('[data-select]') ?? $('empty-title')).focus();
 	};
-	mountFileView(sort, () => paint(state));
+	mountFileView(sort, () => !list.inert && paint(state));
 
+	function invalidate() {
+		if (state?.term === $('search').value.trim()) return;
+		if (checked.size) selectAll(false);
+		all.disabled = true;
+		list.inert = true;
+	}
+	function sameQuery(next) {
+		return (
+			state?.term === next.term &&
+			state.collectionId === next.collectionId &&
+			state.kind === next.kind
+		);
+	}
 	function paint(next) {
 		if (!next) return;
-		const { scope, saved, term, matches, busy, filter } = next;
-		if (
-			state?.term !== term ||
-			state?.collectionId !== next.collectionId ||
-			state?.kind !== next.kind
-		)
-			selected.clear();
+		const { scope, saved, term, matches, busy, incomplete, filter } = next;
+		if (!sameQuery(next)) checked.clear();
 		state = next;
 		visible = libraryResults(scope, term, matches, sort.value);
-		const visibleIds = new Set(visible.map((d) => d.id));
-		for (const id of selected) if (!visibleIds.has(id)) selected.delete(id);
+		shown = new Map(visible.map((file) => [file.id, file]));
+		if (checked.size) {
+			const eligible = busy ? new Map(scope.map((file) => [file.id, file])) : shown;
+			for (const [id, revision] of checked) {
+				if (!eligible.has(id) || eligible.get(id).revision !== revision) checked.delete(id);
+			}
+		}
+		list.inert = false;
 		const focus = document.activeElement;
 		const anchor = list.contains(focus)
 			? ['select', 'open', 'previewFile', 'showMatches', 'favourite', 'download', 'fileMenu'].find(
@@ -185,7 +204,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 			: null;
 		list.innerHTML = visible
 			.map((file) =>
-				fileRow(file, saved.has(file.id), selected.has(file.id), term, matches.get(file.id)),
+				fileRow(file, saved.has(file.id), checked.has(file.id), term, matches.get(file.id)),
 			)
 			.join('');
 		list.setAttribute('aria-busy', String(busy));
@@ -201,7 +220,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 			busy && empty
 				? 'Searching saved files…'
 				: term
-					? 'No matching files'
+					? incomplete || 'No matching files'
 					: filter === 'favourites'
 						? 'Keep your important files close'
 						: filter === 'project'
@@ -211,7 +230,9 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 			busy && empty
 				? 'You can keep typing to refine your search.'
 				: term
-					? 'Try a different word or change the filters.'
+					? incomplete
+						? 'Clear the search to open a file and check its contents.'
+						: 'Try a different word or change the filters.'
 					: filter === 'favourites'
 						? 'Select the star beside a file to find it here.'
 						: filter === 'project'
@@ -228,8 +249,8 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 	}
 	function match(id) {
 		const target = state?.matches.get(id)?.target;
-		const file = target && visible.find((item) => item.id === id);
+		const file = target && shown.get(id);
 		return file ? { target, revision: file.revision } : undefined;
 	}
-	return { paint, match, preview };
+	return { paint, match, preview, invalidate };
 }
