@@ -5,6 +5,7 @@ import { GridView } from './grid-view';
 import { drawingKeyDown } from './drawing-keys';
 import { DrawingLayer } from './drawings';
 import { loadChartPainter } from './chart-painter';
+import { PNG_SIGNATURE, tiffTestPicture } from '../../tiff-picture.fixtures';
 
 afterEach(() => document.body.replaceChildren());
 it.each(['pointercancel', 'lostpointercapture', 'Escape'])(
@@ -130,6 +131,43 @@ it('shows an SVG picture from an opaque-origin data URL, never a blob of this or
 	expect(img.getAttribute('src')?.startsWith('data:image/svg+xml;base64,')).toBe(true);
 	layer.destroy();
 	view.destroy();
+});
+
+it('shows a TIFF picture from a PNG of it, and keeps the TIFF in the file', async () => {
+	const blobs: Blob[] = [];
+	vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+		blobs.push(blob as Blob);
+		return `blob:picture-${blobs.length}`;
+	});
+	vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+	const wb = createWorkbook();
+	const tiff = tiffTestPicture();
+	const parts = new Map([['xl/media/image1.tif', tiff]]);
+	(wb as { source?: unknown }).source = { parts };
+	wb.sheets[0]!.drawings.push({
+		kind: 'image',
+		partName: 'xl/media/image1.tif',
+		contentType: 'image/tiff',
+		anchor: {
+			from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 952500, cy: 476250 },
+		},
+	});
+	const ctx = createTestContext(wb);
+	const container = document.createElement('div');
+	ctx.root.append(container);
+	const view = new GridView(ctx, container);
+	const layer = new DrawingLayer(view);
+	layer.render();
+	await vi.waitFor(() =>
+		expect(container.querySelector('.xg-obj img')?.getAttribute('src')).toBe('blob:picture-1'),
+	);
+	expect(blobs.map((blob) => blob.type)).toEqual(['image/png']);
+	expect([...new Uint8Array(await blobs[0]!.arrayBuffer()).slice(0, 8)]).toEqual(PNG_SIGNATURE);
+	expect(parts.get('xl/media/image1.tif')).toBe(tiff);
+	layer.destroy();
+	view.destroy();
+	vi.restoreAllMocks();
 });
 
 it('names a chart by its alt text and offers its data to assistive technology', async () => {

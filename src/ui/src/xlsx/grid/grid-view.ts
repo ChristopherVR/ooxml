@@ -51,7 +51,7 @@ import { HeaderLayer } from './headers';
 import { createTextMeasurer, type TextMeasurer } from './measure';
 import { SelectionLayer, type OverlayState } from './selection-layer';
 import { cellRange } from 'ooxml-core/xlsx/ui';
-import { workbookImageUrl } from '../header-image';
+import { workbookImageLater, workbookImageUrl } from '../header-image';
 
 interface QuadrantNodes {
 	box: HTMLDivElement;
@@ -604,6 +604,9 @@ export class GridView {
 		const workbook = this.workbook();
 		const image = sheet?.backgroundPicture;
 		const address = workbook && image ? workbookImageUrl(workbook, image) : undefined;
+		// A TIFF background is drawn from a PNG of it, once that is ready.
+		if (workbook && image && !address)
+			void workbookImageLater(workbook, image)?.then(() => this.schedule());
 		// oxlint-disable-next-line security/no-raw-css-url -- base64 of an image type, made just above
 		const background = address && `url("${address}")`;
 		const backgroundChanged = prev?.background !== background;

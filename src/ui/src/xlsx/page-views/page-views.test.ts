@@ -13,12 +13,13 @@ import {
 } from 'ooxml-core/xlsx';
 import { bindWorkbookSession, type WorkbookCollabHost } from 'ooxml-core/xlsx/collab';
 import { columnHeaderHeight } from 'ooxml-core/xlsx/ui';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { mountGrid } from '../grid/index';
 import { createTestContext } from '../grid/test-context';
 import { setViewMode } from '../commands/view';
 import { mountPageViews } from './index';
+import { tiffTestPicture } from '../../tiff-picture.fixtures';
 
 let dispose: (() => void)[] = [];
 afterEach(() => {
@@ -104,6 +105,26 @@ describe('Page Layout view', () => {
 		await frame();
 		expect(host.dataset.view).toBe('normal');
 		expect(ctx.root.querySelector<HTMLElement>('.xpl-root')!.hidden).toBe(true);
+	});
+
+	it('shows a TIFF header picture from a PNG of it once that is ready', async () => {
+		const wb = filled();
+		const sheet = wb.sheets[0]!;
+		(wb as { source?: unknown }).source = {
+			parts: new Map([['xl/media/image1.tif', tiffTestPicture()]]),
+		};
+		sheet.pageSetup = { ...sheet.pageSetup, header: '&L&G' };
+		sheet.headerFooterImages = {
+			LH: { partName: 'xl/media/image1.tif', contentType: 'image/tiff', widthPt: 30, heightPt: 15 },
+		};
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const picture = () => ctx.root.querySelector<HTMLImageElement>('.xpl-header img');
+		await vi.waitFor(() =>
+			expect(picture()?.getAttribute('src')).toMatch(/^data:image\/png;base64,iVBORw0KGgo/u),
+		);
+		expect(picture()!.style.width).toBe('40px');
 	});
 
 	it('edits a header, saves it to the page setup and renders the field codes', async () => {

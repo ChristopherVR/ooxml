@@ -15,7 +15,7 @@ import {
 	workbookFontFamily,
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
-import { headerFooterImageSize, headerFooterImageUrl } from '../header-image';
+import { headerFooterImageSize, headerFooterImageUrl, workbookImageLater } from '../header-image';
 
 const SECTIONS: readonly HeaderFooterSection[] = ['left', 'center', 'right'];
 const SECTION_LABELS = {
@@ -74,13 +74,16 @@ export function renderBand(
 				const workbook = o.ctx.workbook()!;
 				const image = headerFooterPicture(sheet, kind, section, page.number, number);
 				const url = image ? headerFooterImageUrl(workbook, image) : undefined;
-				if (image && url) {
+				// A TIFF is shown from a PNG of it, once that is ready.
+				const ready = image && !url ? workbookImageLater(workbook, image) : undefined;
+				if (image && (url || ready)) {
 					const img = o.doc.createElement('img');
 					const { width, height } = headerFooterImageSize(
 						image,
 						setup.scaleWithDoc === false ? 1 : o.layout.scale,
 					);
-					img.src = url;
+					if (url) img.src = url;
+					else void ready?.then((later) => (img.src = later));
 					img.alt = '';
 					img.style.cssText = `width:${width}px;height:${height}px;vertical-align:top`;
 					cell.append(img);

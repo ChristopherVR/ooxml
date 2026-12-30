@@ -1628,6 +1628,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
+      no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
+      the same decoder PDF export uses) and the file keeps its TIFF. In Excel: pictures and picture
+      fills over the grid, the sheet background, and header and footer pictures in Page Layout,
+      Print Preview and printing. In Word: every picture drawn from the document's parts, on the
+      editing surface and on Print Layout's pages. A TIFF the decoder cannot read keeps its own
+      bytes, for a browser that draws it. Evidence: `src/core/drawingml/browser-picture.test.ts`,
+      `src/ui/src/docx/image-media.test.ts`, `src/ui/src/xlsx/grid/drawings.test.ts`,
+      `src/ui/src/xlsx/grid/sheet-background-tiff.test.ts`,
+      `src/ui/src/xlsx/page-views/page-views.test.ts`, `src/ui/src/xlsx/print-header.test.ts`.
+
 - [x] **P1** Shared workbooks carry shapes, text boxes, WordArt, lines, groups with their pictures
       and charts, built-in SmartArt, form controls with their linked cells, drawing order, theme,
       named cell styles, calculation and outline settings, sheet backgrounds, header and footer

@@ -588,8 +588,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with different sheets. In a room begun by an earlier
       version, undoing a sheet deletion while another person sets its background can leave the
       background with one person.
-- [ ] **P2** TIFF pictures do not show in the grid of Excel and the page of Word in the browser
-      (PowerPoint shows them).
 
 ### Ribbon
 
