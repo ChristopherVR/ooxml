@@ -1,7 +1,6 @@
 import { $, apps, badge, choose, escape, task } from './ui.js';
 import { icon } from './icons.js';
 import { starters } from './starters.js';
-import { product } from './product.js';
 
 export const blankNames = {
 	docx: 'Document',
@@ -68,7 +67,7 @@ export function mountTemplates({ create, currentKind, importToProject, sample })
 			};
 			content.prepend(destination);
 		}
-		if (!product && !kind && !project) {
+		if (sample && !kind && !project) {
 			const example = document.createElement('button');
 			example.type = 'button';
 			example.className = 'text-link sample-project';
