@@ -66,7 +66,7 @@ async function tokenBlocks(binding) {
 
 const declarations = (block) =>
 	Object.fromEntries(
-		[...block.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/(--[\w-]+):\s*([^;]+);/gu)].map(
+		[...block.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/(--[\w-]+):([^;]+);/gu)].map(
 			([, name, value]) => [name, value.replace(/\s+/gu, '')],
 		),
 	);
