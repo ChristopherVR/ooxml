@@ -49,7 +49,7 @@ let files = [],
 	chatPage,
 	assistant;
 const origins = new Map();
-let disk, activeProject;
+let disk, activeProject, searchTimer;
 const templates = mountTemplates({
 	create,
 	currentKind: createKind,
@@ -209,6 +209,9 @@ function createKind() {
 	return apps.find((a) => a.id === filter || a.id === product)?.id;
 }
 function renderFiles() {
+	// An earlier library refresh already reads the latest query. Repainting it
+	// again on the timer can detach a result midway through a click.
+	clearTimeout(searchTimer);
 	library.render(files, filter, currentProject());
 	const kind = createKind();
 	$('create-new').hidden = product === 'teams';
@@ -786,7 +789,6 @@ $('file-input').onchange = () =>
 		pickerProject = undefined;
 		await importFiles(items, id);
 	});
-let searchTimer;
 $('search').oninput = () => {
 	if (view !== 'home') refreshHome();
 	view = 'home';

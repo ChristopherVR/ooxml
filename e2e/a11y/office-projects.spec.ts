@@ -83,12 +83,21 @@ test('a lone phone tab can return to search results without a project', async ({
 	await page.waitForURL(/#\/file\//u);
 	await expect(page.locator('#tabs')).toBeHidden();
 	await page.locator('#mobile-search-toggle').click();
+	const now = Date.now();
+	await page.clock.install({ time: now });
+	await page.clock.pauseAt(now + 60000);
 	const search = page.locator('#search');
 	await search.fill('Document');
 	await search.press('Escape');
 	await expect(page.locator('#library-title')).toContainText('Document');
-	await page.locator('#files [data-open]').click();
-	await page.waitForURL(/#\/file\//u);
+	// Returning from the editor already refreshed the list. A queued search must
+	// not replace the visible target between pressing and releasing it.
+	await page.locator('#files [data-open]').hover();
+	await page.mouse.down();
+	await page.clock.fastForward(500);
+	await page.mouse.up();
+	await page.clock.resume();
+	await expect(page).toHaveURL(/#\/file\//u);
 	await page.locator('#tabs [data-home]').click();
 	await expect(search).toHaveValue('Document');
 	await expect(page.locator('#files strong')).toHaveText('Document 1.docx');
