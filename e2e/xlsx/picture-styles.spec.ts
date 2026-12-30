@@ -73,3 +73,58 @@ for (const framework of FRAMEWORKS)
 		}).toPass({ timeout: 5000 });
 		expect(errors).toEqual([]);
 	});
+
+async function groupedIcons() {
+	const book = createWorkbook();
+	const edit = createEditSession(book);
+	edit.setTheme({
+		colors: book.theme.colors.map((v, i) => (i === 4 ? 'FF0000' : i === 5 ? '00FF00' : v)),
+	});
+	const png = encodePng(1, 1, Uint8Array.of(0, 0, 255));
+	const icon = new TextEncoder().encode(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="blue"/></svg>',
+	);
+	for (const [i, name] of ['Single', 'Grouped', 'Styled', 'Plain'].entries()) {
+		const anchor = pictureAnchorAt({ row: 3, col: 1 + 2 * i }, 48, 48);
+		edit.addImage(0, png, 'image/png', anchor, name, i === 3 ? undefined : icon);
+		if (i === 3) continue;
+		edit.editPictureEffects(0, i, {
+			standard: {
+				name: 'clrRepl',
+				colors: [{ kind: 'scheme', value: i === 2 ? 'accent2' : 'accent1', transforms: [] }],
+			},
+		});
+	}
+	edit.setPictureCrop(0, 1, { cropLeft: 0.25 });
+	edit.formatDrawing(0, 2, { kind: 'pictureStyle', style: 'softEdgeRectangle' });
+	edit.groupDrawings(0, [1, 2, 3], 'Icons');
+	return Buffer.from(await saveXlsx(book));
+}
+
+for (const framework of FRAMEWORKS)
+	test(`keeps Graphics Fill beside styled and plain members of an Excel group (${framework})`, async ({
+		page,
+	}) => {
+		const errors = pageErrors(page);
+		await openLanding(page, framework);
+		await page.locator('#landing-file').setInputFiles({
+			name: 'grouped-icons.xlsx',
+			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			buffer: await groupedIcons(),
+		});
+		const objects = editor(page).locator('.xg-obj');
+		await expect(objects).toHaveCount(2);
+		await expect(async () => {
+			const single = decodePng(await objects.first().screenshot())!;
+			const group = decodePng(await objects.last().screenshot())!;
+			const center = (image: typeof single, x = Math.floor(image.width / 2)) => {
+				const offset = (Math.floor(image.height / 2) * image.width + x) * 3;
+				return [...image.rgb.subarray(offset, offset + 3)];
+			};
+			expect(center(single)).toEqual([255, 0, 0]);
+			expect(center(group, 24)).toEqual(center(single));
+			expect(center(group)).toEqual([0, 255, 0]);
+			expect(center(group, group.width - 24)).toEqual([0, 0, 255]);
+		}).toPass({ timeout: 5000 });
+		expect(errors).toEqual([]);
+	});

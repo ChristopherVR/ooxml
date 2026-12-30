@@ -2,7 +2,7 @@ import type { DrawingFill } from 'ooxml-core/drawingml';
 import { picturePaint, type PicturePaintContext } from './picture-paint';
 import type { PictureMedia } from './picture-paint';
 export function pictureNeedsSvg(
-	fill: Extract<DrawingFill, { kind: 'picture' }> | undefined,
+	fill: Pick<Extract<DrawingFill, { kind: 'picture' }>, 'crop' | 'layout' | 'effects'> | undefined,
 ): boolean {
 	return Boolean(
 		fill &&

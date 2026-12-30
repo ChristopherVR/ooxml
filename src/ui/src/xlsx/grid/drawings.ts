@@ -1,4 +1,5 @@
 import { needsPicturePixels } from '../../picture-pixels';
+import { pictureNeedsSvg } from '../../picture-view';
 import { parseSvgPreview } from '../../ribbon/safe-svg';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
@@ -573,18 +574,14 @@ export class DrawingLayer {
 				this.#view.zoom() / 100,
 				this.#view.workbook()?.theme,
 			);
-			if (style) {
+			if (style || pictureNeedsSvg(member)) {
 				pictures.push(
 					pictureArt(this.#view.doc, member, url, { w, h }, this.#view.workbook()?.theme),
 				);
-				return `<g transform="translate(${at.x} ${at.y})">${style}</g>`;
+				return `<g transform="translate(${at.x} ${at.y})">${style ?? '<g data-picture-art=""/>'}</g>`;
 			}
-			const rect = imageRectFromCrop(
-				{ x: 0, y: 0, width: w, height: h },
-				{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...member.crop },
-			);
 			const escaped = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-			return `<svg x="${at.x}" y="${at.y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:hidden"><image href="${escaped}" x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" preserveAspectRatio="none"/></svg>`;
+			return `<image href="${escaped}" x="${at.x}" y="${at.y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
 		}
 		const workbook = this.#view.workbook();
 		if (member?.kind !== 'chart' || !workbook) return '';

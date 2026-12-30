@@ -681,6 +681,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Insert Icons
 
+- [x] **P1** A grouped Excel icon keeps its Graphics Fill even without a picture style.
+      `src/ui/src/xlsx/grid/group-pictures.test.ts` covers a cropped icon after changing
+      the theme, undo, redo and reopen. In `e2e/xlsx/picture-styles.spec.ts` all six viewers
+      matched the centre colours of the standalone and grouped icons and their styled and
+      plain neighbours. Excel 16.0 build 20625 exported the same four colours to PDF before
+      and after a native save and reopen.
 - [x] **P1** Graphics Fill of icons in theme colours: Word, Excel and PowerPoint offer the theme
       colours with their lighter and darker variants, the standard colours and a custom one, and
       save a theme pick as `a:schemeClr`, so the icon follows the theme. Word and Excel also draw

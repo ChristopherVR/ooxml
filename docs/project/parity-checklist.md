@@ -303,9 +303,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Insert Icons
 
-- [ ] **P1** The Microsoft 365 stock catalog and themed gradients or additional graphics-specific
-      formatting are open. Solid theme colours are done; a picture inside an Excel group without a
-      picture style still ignores its Graphics Fill.
+- [ ] **P1** The Microsoft 365 stock catalog, theme gradients and additional graphics-specific
+      formatting remain open.
 
 ### Symbol-font fallback (#290)
 
