@@ -23,6 +23,8 @@ these choices for this local profile. Your selection and search clear when you r
 When the open tabs no longer fit, choose **Switch tabs** at the end of the row. Type part
 of a file name and press **Enter** to open the first match. You can also move through the
 results with the arrow keys. **Escape** returns to the switcher. Unsaved edits stay open.
+On a phone the **Home** tab stays available when you open a document from a project,
+filter or search. If the toolbar has no room for **Undo** and **Redo**, open **More**.
 
 Bookmark a project while its file list is open. In this browser and local workspace the
 bookmark returns to the current members, even after you rename the group. It leaves out the
@@ -59,9 +61,9 @@ Names come from the profile's local file list. Content search is optional. The w
 
 Use up to 256 characters. Each search considers up to 100 eligible files in order of last modification, 32 MiB per file and 128 MiB in total. Excel reads up to 20,000 filled cells and PowerPoint checks the first 250 slide positions. The time limits are 20 seconds per file and 60 seconds per search. Check the counts for skipped or partially read files. Narrowing the collection can bring more relevant files within these limits.
 
-Open the file name for the first match. When a file has several matching passages, **View matches** lets you choose a different one. The preview lists up to twelve locations per file and highlights the matching text. Repeated words in one paragraph, cell, shape or slide text box share a single entry. In Word the list draws from the first 120 occurrences. Switch between **File overview** and **Search matches** without opening an editor.
+Open the file name for the first match. When a file has several matching passages, **View matches** lets you choose a different one. The preview lists up to twelve locations per file and highlights the matching text. Repeated words in one paragraph, cell, shape or slide text box share a single entry. Switch between **File overview** and **Search matches** without opening an editor.
 
-A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. A search excerpt can include material that is absent from the short preview, including notes and text formatted as hidden in Word.
+A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. In Word, the overview covers body paragraphs and tables. Search also checks headers, footers, notes and text boxes. Both omit hidden runs, field instructions and tracked deletions. Excel search uses the same numeric text as the overview and also checks formulas. If a file or part of it could not be checked, the search reports this separately from the match count.
 
 ## Keep control of copies and attachments
 
@@ -70,6 +72,7 @@ A preview shows up to twelve short lines from the saved copy, such as paragraphs
 - **Rename** changes the name in this workspace. It leaves draft edits unsaved and keeps the source name on a connected service.
 - **Make a copy** includes open edits in a new local file with its own history. The original still has its unsaved changes.
 - **Download ZIP** packages only the checked files, including open edits. It accepts up to 100 files and 128 MiB in total. The archive uses portable names and numbers duplicates. If a file cannot be exported, the download stops so you can fix the selection. Project memberships, connections and version history stay in the workspace.
+- **Remove from workspace** checks the version you confirmed. If another window saved a newer copy, reopen the removal dialog to review it. **Undo removal** restores the file and its embedded attachments.
 - **Ask about files** prepares a new private Chat draft with the selected files. Review the chips above the message and remove any file you do not want to include. Sending reads current editor content and can save pending edits locally. The offline assistant uses simple rules. With a connected model, the selected provider receives the prompt, conversation and allowed context. Links under a local reply reopen the attached files in their current state. They identify attachments and do not verify individual claims.
 
 Copies and ZIP downloads can include edits in a workbook open inside a presentation, even if you have already closed the presentation tab. The original file and its version history stay as they were. If two windows have different versions, Home uses the saved version for an unedited tab. When the versions conflict, download your draft from its own tab before reopening the newer file. For an embedded file, use its tab to save a separate copy.
