@@ -52,6 +52,9 @@ test.each([true, false])(
 			const { resources } = await client.listResources();
 			expect(resources).toHaveLength(3);
 			expect(prompts).toHaveLength(readOnly ? 3 : 9);
+			expect(prompts.find((p) => p.name === 'xlsx_review_file')?.title).toBe(
+				'Review an Excel workbook',
+			);
 			expect(prompts.some((p) => p.name === 'visio_create_file')).toBe(!readOnly);
 			for (const resource of resources) {
 				const { contents } = await client.readResource({ uri: resource.uri });

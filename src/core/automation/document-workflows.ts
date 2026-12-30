@@ -4,6 +4,7 @@ import type { AutomationFormat, AutomationTool } from './tools/types';
 type Task = keyof typeof documentGuidance;
 interface Guide {
 	label: string;
+	file: string;
 	review: string;
 	edit: string;
 	create: string;
@@ -14,6 +15,7 @@ interface Guide {
 const guides: Record<AutomationFormat, Guide> = {
 	docx: {
 		label: 'Word',
+		file: 'a Word document',
 		review:
 			'Locate passages with `docx_find_text`, then use `docx_inspect` to check the surrounding runs, tables and stories. Check `docx_list_fields` before treating displayed values as ordinary text.',
 		create:
@@ -24,6 +26,7 @@ const guides: Record<AutomationFormat, Guide> = {
 	},
 	xlsx: {
 		label: 'Excel',
+		file: 'an Excel workbook',
 		review:
 			'Start with `xlsx_inspect` for sheet indexes and used ranges. Read the relevant area with `xlsx_read_range` or a named table with `xlsx_read_table`. Keep displayed values distinct from stored numbers and formulas.',
 		create:
@@ -34,6 +37,7 @@ const guides: Record<AutomationFormat, Guide> = {
 	},
 	pptx: {
 		label: 'PowerPoint',
+		file: 'a PowerPoint presentation',
 		review:
 			'Use `review_presentation` for dimensions, slide indexes and possible layout problems. Follow nextSlide for more. Use `get_slide` on relevant slides, with includeChartData for cached values. Check `get_theme_info` and `get_layouts` before planning visual changes.',
 		create:
@@ -44,6 +48,7 @@ const guides: Record<AutomationFormat, Guide> = {
 	},
 	visio: {
 		label: 'Visio',
+		file: 'a Visio diagram',
 		create:
 			'Use `visio_create` for one linear process. Supply 2 to 12 concise steps in order. Keep decision branches explicit in your response if a single sequence cannot capture the process.',
 		review:
@@ -91,7 +96,7 @@ export function registerDocumentWorkflows(
 			);
 			if (!tool || !guide[task]) continue;
 			const body = steps(guide, task);
-			const title = `${task[0]!.toUpperCase()}${task.slice(1)} a ${guide.label} file`;
+			const title = `${task[0]!.toUpperCase()}${task.slice(1)} ${guide.file}`;
 			sections.push(`## ${title}\n\n${body}`);
 			// Reuse the non-empty string schema of the file tools. MCP prompt arguments are strings.
 			const string = tool.fileInput.filePath;
