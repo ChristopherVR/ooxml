@@ -10,7 +10,7 @@
 
 import { cellColorWithAlpha } from '../core/utils/table-cell-opacity';
 import { tableCellSegmentsText } from '../core/core/runtime/table-cell-segments-xml';
-import { tableCellSegments } from '../editor/render/table-cell-rich-text';
+import { tableCellRunSegments } from '../core/utils/table-cell-segments';
 import type {
 	ChartPptxElement,
 	PptxElement,
@@ -1940,7 +1940,7 @@ function renderCellText(
 	// Loaded runs can override a table region's font, including explicit regular weight
 	// in a bold header. Use the same runs to measure row growth and to draw the cell.
 	const loaded =
-		!cell.textSegments?.length && cell.textRuns?.length ? tableCellSegments(cell) : undefined;
+		!cell.textSegments?.length && cell.textRuns?.length ? tableCellRunSegments(cell) : undefined;
 	const segments =
 		loaded && tableCellSegmentsText(loaded) === cell.text ? loaded : cell.textSegments;
 	const style: TextStyle = {

@@ -11,27 +11,14 @@
  *
  * @module render/table-cell-source
  */
-import type {
-	PptxTableCellTextRun,
-	TableCellRunSource,
-	TablePptxElement,
-	TextStyle,
-	XmlObject,
-} from 'ooxml-core/pptx';
+import type { PptxTableCellTextRun, TablePptxElement, XmlObject } from 'ooxml-core/pptx';
 
 import { paragraphContentEntries } from '../../core/core/runtime/paragraph-sibling-order';
 import { ensureArray, getTblFromRawXml } from '../../core/core/runtime/table-structural-helpers';
+import type { TableCellSource } from '../../core/utils/table-cell-segments';
 import { xmlText } from '../../core/utils/xml-access';
 
 const CELL_CONTENT_TAGS: ReadonlySet<string> = new Set(['a:r', 'a:br', 'a:fld']);
-
-/** One cell's source markup, aligned with its runs. */
-export interface TableCellSource {
-	/** The source `a:p` of each paragraph, in order. */
-	paragraphs: XmlObject[];
-	/** For each entry of `textRuns`, its source run (`undefined` for a paragraph break). */
-	runs: Array<Omit<TableCellRunSource, 'style'> | undefined>;
-}
 
 /** The `a:tc` of grid position `(row, col)` in an element's markup. */
 export function tableCellSourceXml(
@@ -92,12 +79,4 @@ export function pairTableCellSource(
 		return undefined;
 	}
 	return { paragraphs, runs: paired };
-}
-
-/** A run source with the style the run was read as. */
-export function withRunStyle(
-	source: Omit<TableCellRunSource, 'style'> | undefined,
-	style: TextStyle,
-): TableCellRunSource | undefined {
-	return source ? { ...source, style: { ...style } } : undefined;
 }
