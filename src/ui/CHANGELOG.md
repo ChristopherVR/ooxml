@@ -6,6 +6,15 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.3) - 2026-12-30
+
+### Bug Fixes
+
+- **ui:** Prevent edits to the temporary page while Word loads ([c7b413e](https://github.com/ChristopherVR/ooxml/commit/c7b413ef20d6e620813a9c122b6d971a6b4ec9f6))
+- **ui:** Track loading slide fonts when WebKit omits the face list ([be271e4](https://github.com/ChristopherVR/ooxml/commit/be271e4ecf3908d8a3e9b88edfe022c084d71f0b))
+- **pptx:** Keep typing in place after accepting a comment mention ([d295ea2](https://github.com/ChristopherVR/ooxml/commit/d295ea241316293acf3efc72fcea74ed2861c8c3))
+- **docx:** Keep focus while an edited copy is read ([cdc9645](https://github.com/ChristopherVR/ooxml/commit/cdc964500677e56c0bf513810e90f427c47b1336))
+
 ## [3.8.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.2) - 2026-12-30
 
 ### Bug Fixes

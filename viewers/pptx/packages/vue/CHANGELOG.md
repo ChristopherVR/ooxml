@@ -6,6 +6,19 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.28.3](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.28.3) - 2026-12-30
+
+### Bug Fixes
+
+- **pptx:** Keep inherited bullets in slide master order ([7b9fcda](https://github.com/ChristopherVR/ooxml/commit/7b9fcda4aba07df2ff8235b2565d5b234c355c34))
+- **pptx:** Keep typing in place after accepting a comment mention ([d295ea2](https://github.com/ChristopherVR/ooxml/commit/d295ea241316293acf3efc72fcea74ed2861c8c3))
+- **pptx:** Save the hidden flag of a native group ([77a40eb](https://github.com/ChristopherVR/ooxml/commit/77a40eb9013a2a7504486ca54a65805713f7df2d))
+- **docx:** Write a boolean header opt-out in Strict files ([84ba45a](https://github.com/ChristopherVR/ooxml/commit/84ba45aaa19fd22a82a2a2629cb5895030ad69eb))
+
+### Testing
+
+- **pptx:** Check the mention caret before Vue renders ([9162872](https://github.com/ChristopherVR/ooxml/commit/9162872e55bd9199b826983a6414af48832f0292))
+
 ## [5.28.2](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.28.2) - 2026-12-30
 
 ### Bug Fixes

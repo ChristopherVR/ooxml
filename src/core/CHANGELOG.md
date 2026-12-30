@@ -6,6 +6,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.9.1) - 2026-12-30
+
+### Bug Fixes
+
+- **docx:** Write a valid opt-out for repeating table headers ([df821ac](https://github.com/ChristopherVR/ooxml/commit/df821ace7dc8c41ccc5172b4a5316bf18c590e29))
+- **pptx:** Keep inherited bullets in slide master order ([7b9fcda](https://github.com/ChristopherVR/ooxml/commit/7b9fcda4aba07df2ff8235b2565d5b234c355c34))
+- **visio:** Separate page and shape styles for SVG export ([edf9f6a](https://github.com/ChristopherVR/ooxml/commit/edf9f6a7a2b86a097ce86230e124836735cab27f))
+- **pptx:** Save the hidden flag of a native group ([77a40eb](https://github.com/ChristopherVR/ooxml/commit/77a40eb9013a2a7504486ca54a65805713f7df2d))
+- **docx:** Write a boolean header opt-out in Strict files ([84ba45a](https://github.com/ChristopherVR/ooxml/commit/84ba45aaa19fd22a82a2a2629cb5895030ad69eb))
+- **visio:** Keep the formatting of earlier stencils and pages ([a2ee643](https://github.com/ChristopherVR/ooxml/commit/a2ee643f0e659ac1635127e76db2468a355f0a2c))
+
+### Testing
+
+- **visio:** Check which limit stopped each metafile ([bb33a1e](https://github.com/ChristopherVR/ooxml/commit/bb33a1e4c41a96c431b2098bbb75cc511d526cdc))
+
 ## [3.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.9.0) - 2026-12-30
 
 ### Features

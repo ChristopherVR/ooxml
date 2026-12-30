@@ -9,10 +9,18 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-30
 
-_Releases: pptx-react-viewer@5.28.2, pptx-react-viewer@5.28.1, pptx-vue-viewer@5.28.2, pptx-vue-viewer@5.28.1, pptx-angular-viewer@5.28.2, pptx-angular-viewer@5.28.1, pptx-svelte-viewer@5.28.2, pptx-svelte-viewer@5.28.1, pptx-vanilla-viewer@4.28.2, pptx-vanilla-viewer@4.28.1_
+_Releases: pptx-react-viewer@5.28.3, pptx-react-viewer@5.28.2, pptx-react-viewer@5.28.1, pptx-vue-viewer@5.28.3, pptx-vue-viewer@5.28.2, pptx-vue-viewer@5.28.1, pptx-angular-viewer@5.28.3, pptx-angular-viewer@5.28.2, pptx-angular-viewer@5.28.1, pptx-svelte-viewer@5.28.3, pptx-svelte-viewer@5.28.2, pptx-svelte-viewer@5.28.1, pptx-vanilla-viewer@4.29.0, pptx-vanilla-viewer@4.28.2, pptx-vanilla-viewer@4.28.1_
+
+### Features
+
+- **pptx:** Rename the open deck in the vanilla viewer ([01cf359](https://github.com/ChristopherVR/ooxml/commit/01cf359c6fecc4c3f6f7641d1f23f97a870cc23b))
 
 ### Bug Fixes
 
+- **pptx:** Keep inherited bullets in slide master order ([7b9fcda](https://github.com/ChristopherVR/ooxml/commit/7b9fcda4aba07df2ff8235b2565d5b234c355c34))
+- **pptx:** Keep typing in place after accepting a comment mention ([d295ea2](https://github.com/ChristopherVR/ooxml/commit/d295ea241316293acf3efc72fcea74ed2861c8c3))
+- **pptx:** Save the hidden flag of a native group ([77a40eb](https://github.com/ChristopherVR/ooxml/commit/77a40eb9013a2a7504486ca54a65805713f7df2d))
+- **docx:** Write a boolean header opt-out in Strict files ([84ba45a](https://github.com/ChristopherVR/ooxml/commit/84ba45aaa19fd22a82a2a2629cb5895030ad69eb))
 - **drawingml:** Keep edited SmartArt order in Word and Excel ([582a33e](https://github.com/ChristopherVR/ooxml/commit/582a33e343f846f449eb43e6d9a730113315df37))
 - **pptx:** Undo saved chart pastes on empty or reread layouts ([112cbc4](https://github.com/ChristopherVR/ooxml/commit/112cbc47e678f66d42889d399bc8bc74191b6b40))
 - **pptx:** Wrap long words in SVG and PDF exports ([ec586ce](https://github.com/ChristopherVR/ooxml/commit/ec586cecf4022b702e4ecb5adbccca57ec13479c))
@@ -23,6 +31,11 @@ _Releases: pptx-react-viewer@5.28.2, pptx-react-viewer@5.28.1, pptx-vue-viewer@5
 ### Refactor
 
 - **pptx:** Share table run conversion without loading the editor ([a5084d9](https://github.com/ChristopherVR/ooxml/commit/a5084d9e81b15ffc5aa003e87de748d735d847e4))
+
+### Testing
+
+- **pptx:** Check the mention caret before Vue renders ([9162872](https://github.com/ChristopherVR/ooxml/commit/9162872e55bd9199b826983a6414af48832f0292))
+- **pptx:** Remove the unused slide type from Svelte master tests ([0ad6a80](https://github.com/ChristopherVR/ooxml/commit/0ad6a8089f21fc8f3e2869b74477501b230a261f))
 
 ## 2026-12-29
 
