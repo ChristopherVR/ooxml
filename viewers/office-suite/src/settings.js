@@ -47,11 +47,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
 	ribbonDisplay: 'always',
 	showRibbon: true,
 	showFormulaBar: true,
+	// Word starts in Draft view, where its page pane cannot render thumbnails.
+	showWordThumbnails: false,
 	showThumbnails: true,
 	measurementUnit: 'inches',
 	blockExternalContent: false,
 	corners: 'rounded',
 	reduceMotion: false,
+	showStart: true,
 	confirmClose: true,
 	rememberWordDesign: true,
 	searchShortcut: true,
@@ -70,6 +73,9 @@ const choices = {
 export function normalizeSettings(raw) {
 	const next = { ...DEFAULT_SETTINGS };
 	if (!raw || typeof raw !== 'object') return next;
+	// A saved combined thumbnail preference applies to both apps until set separately.
+	if (typeof raw.showThumbnails === 'boolean' && !('showWordThumbnails' in raw))
+		next.showWordThumbnails = raw.showThumbnails;
 	for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
 		const value = raw[key];
 		if (typeof fallback === 'boolean') {

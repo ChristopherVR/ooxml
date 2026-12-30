@@ -7,6 +7,7 @@
  * and watches the asker's reply stream in.
  */
 import { $, badge, escape, task } from '../ui.js';
+import { reportSuiteError } from '../errors.js';
 import { icon } from '../icons.js';
 import { contextMenu } from '../context-menu.js';
 import { currentProfile } from '../profile-state.js';
@@ -36,6 +37,9 @@ import { followRoom } from './shared-room.js';
 export function createChat({ root, prefix, deps, empty, placeholder, onChange }) {
 	const { store, sessions, refresh, open, getTeams, openIds, showVersions } = deps;
 	let conversation = null,
+		draft = 0,
+		attachmentRender = 0,
+		sending = false,
 		attached = new Set(),
 		notes = [],
 		// The Teams channel whose recent messages the user opted into: one channel, and only while
@@ -61,6 +65,8 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 	const thread = $(`${prefix}-messages`);
 	const replyStatus = $(`${prefix}-reply-status`);
 	const input = $(`${prefix}-input`);
+	const scope = $(`${prefix}-scope`);
+	const submit = $(`${prefix}-send`);
 	const state = $(`${prefix}-state`);
 	const showModel = () => (state.textContent = connectionLabel());
 	onConnection(showModel);
@@ -69,34 +75,46 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		$(`${prefix}-context`).hidden = !feature('attachFiles');
 	});
 	$(`${prefix}-settings`).onclick = openModelMenu;
-	const chooseFiles = () =>
-		chooseContext({
+	const chooseFiles = () => {
+		const owner = draft;
+		return chooseContext({
 			store,
 			selected: attached,
+			current: () => owner === draft,
+			upload: pickAndAttach,
 			teamsChannel,
 			channel: currentChannel(),
 			openIds: openIds(),
 			onDone: (next, channel) => {
+				if (owner !== draft) return;
 				attached = next;
 				teamsChannel = channel;
 				void renderAttachments();
 			},
 		});
+	};
+	async function pickAndAttach() {
+		const owner = draft;
+		const files = await pickFiles();
+		if (owner === draft) await upload(files);
+	}
 	/** Uploads files from the device (or dropped ones) and attaches them to the next request. */
 	async function upload(files) {
 		if (!files.length || !feature('attachFiles')) return;
+		const owner = draft;
 		const added = await importForChat(files, store);
+		if (added.ids.length) await refresh();
+		if (owner !== draft) return;
 		for (const id of added.ids) attached.add(id);
 		notes.push(...added.notes);
-		if (added.ids.length) await refresh();
 		await renderAttachments();
-		input.focus();
+		if (owner === draft) input.focus();
 	}
 	$(`${prefix}-context`).onclick = (event) =>
 		contextMenu(
 			event,
 			[
-				{ label: 'Upload from this device...', run: async () => upload(await pickFiles()) },
+				{ label: 'Upload from this device...', run: pickAndAttach },
 				{ label: 'Choose files and open tabs...', run: chooseFiles },
 			].map((item) => ({ ...item, error: (e) => task(() => Promise.reject(e)) })),
 		);
@@ -105,7 +123,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		onTab: (id) => task(() => chat.attach([id])),
 		onFiles: (files) => task(() => upload(files)),
 	});
-	mountMentions({
+	const closeMentions = mountMentions({
 		input,
 		items: async () => {
 			if (!feature('attachFiles')) return [];
@@ -137,26 +155,49 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 	$(`${prefix}-form`).onsubmit = (event) => {
 		event.preventDefault();
 		const prompt = input.value.trim();
-		if (!prompt || abort) return;
+		if (!prompt || abort || sending || submit.disabled) return;
 		input.value = '';
 		input.style.height = '';
 		task(() => send(prompt));
 	};
 
+	function clearAttachments() {
+		attachmentRender++;
+		attached = new Set();
+		notes = [];
+		teamsChannel = null;
+		scope.replaceChildren();
+		scope.hidden = true;
+		submit.disabled = false;
+	}
+	// Only let a request use attachments the composer has successfully displayed.
 	async function renderAttachments() {
-		const docs = new Map((await store.listInfo()).map((d) => [d.id, d]));
-		for (const id of attached) if (!docs.has(id)) attached.delete(id);
-		const chips = [...attached].map((id) => [id, badge(docs.get(id).kind), docs.get(id).name]);
-		notes.forEach((note, i) => chips.push([`note:${i}`, noteBadge(), note.name]));
-		if (teamsChannel) chips.push(['teams', badge('teams'), `#${teamsChannel.name} messages`]);
-		const scope = $(`${prefix}-scope`);
-		scope.innerHTML = chips
-			.map(
-				([id, mark, name]) =>
-					`<span class="chat-chip">${mark}<span>${escape(name)}</span><button type="button" data-detach="${escape(id)}" aria-label="Remove ${escape(name)}">×</button></span>`,
-			)
-			.join('');
-		scope.hidden = !chips.length;
+		const request = ++attachmentRender;
+		submit.disabled = true;
+		try {
+			const docs = new Map((await store.listInfo()).map((d) => [d.id, d]));
+			if (request !== attachmentRender) return;
+			for (const id of attached) if (!docs.has(id)) attached.delete(id);
+			const chips = [...attached].map((id) => [id, badge(docs.get(id).kind), docs.get(id).name]);
+			notes.forEach((note, i) => chips.push([`note:${i}`, noteBadge(), note.name]));
+			if (teamsChannel) chips.push(['teams', badge('teams'), `#${teamsChannel.name} messages`]);
+			scope.innerHTML = chips
+				.map(
+					([id, mark, name]) =>
+						`<span class="chat-chip">${mark}<span>${escape(name)}</span><button type="button" data-detach="${escape(id)}" aria-label="Remove ${escape(name)}">×</button></span>`,
+				)
+				.join('');
+			scope.hidden = !chips.length;
+		} catch {
+			if (request !== attachmentRender) return;
+			clearAttachments();
+			reportSuiteError(
+				undefined,
+				'Office could not display the attachments. All attachments were removed. Select the files again.',
+			);
+		} finally {
+			if (request === attachmentRender) submit.disabled = false;
+		}
 	}
 	$(`${prefix}-scope`).addEventListener('click', (event) => {
 		const id = event.target.closest('[data-detach]')?.dataset.detach;
@@ -260,10 +301,22 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		thread.scrollTop = thread.scrollHeight;
 	}
 
-	/** Asks the model; `again` is an earlier reply to regenerate as a new version of itself. */
+	// Capture only the context chosen at Send. Picking a file during the asynchronous setup of
+	// this message must never add it to a request the user has already sent.
 	async function send(prompt, { again } = {}) {
-		if (abort) return;
+		if (abort || sending || submit.disabled) return;
+		const owner = draft;
+		sending = true;
+		try {
+			await requestReply(prompt, again, owner, new Set(attached), [...notes], teamsChannel);
+		} finally {
+			if (owner === draft) sending = false;
+		}
+	}
+	/** Asks the model; `again` is an earlier reply to regenerate as a new version of itself. */
+	async function requestReply(prompt, again, owner, files, requestNotes, channel) {
 		await loadPolicy();
+		if (owner !== draft) return;
 		const connection = currentConnection();
 		if (!connection)
 			throw new Error('No model is available in this workspace. Ask your administrator.');
@@ -285,7 +338,8 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		});
 		const shared =
 			convo.shared && feature('sharedChats') ? await joinRoom(convo.shared.room) : null;
-		const listed = (await store.listInfo()).filter((d) => attached.has(d.id));
+		const listed = (await store.listInfo()).filter((d) => files.has(d.id));
+		if (owner !== draft) return;
 		const author = { id: me(), name: currentProfile().name };
 		if (!again)
 			convo.messages.push({
@@ -296,7 +350,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				local: true,
 				files: [
 					...listed.map((d) => ({ name: d.name, kind: d.kind })),
-					...notes.map((n) => ({ name: n.name, kind: 'note' })),
+					...requestNotes.map((n) => ({ name: n.name, kind: 'note' })),
 				],
 			});
 		const message = again ?? { id: newId(), role: 'assistant', local: true };
@@ -312,7 +366,8 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		node.querySelectorAll('.chat-msg-actions').forEach((n) => n.remove());
 		const content = node.querySelector('.md');
 		content.innerHTML = '<span class="chat-typing"><i></i><i></i><i></i></span>';
-		abort = new AbortController();
+		const controller = new AbortController();
+		abort = controller;
 		// A reply is announced when it starts and when it ends, never word by word.
 		thread.setAttribute('aria-busy', 'true');
 		replyStatus.textContent = 'Assistant is replying';
@@ -332,31 +387,31 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		stream();
 		const paint = () => {
 			frame = 0;
+			if (owner !== draft) return;
 			stream();
 			const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
 			content.replaceChildren(renderMarkdown(visibleText(partial)));
 			if (stick) thread.scrollTop = thread.scrollHeight;
 		};
 		try {
-			state.textContent = attached.size ? 'Reading attached files...' : 'Thinking...';
+			state.textContent = files.size ? 'Reading attached files...' : 'Thinking...';
 			const { docs, context, source } = await gatherContext({
 				sessions,
-				ids: feature('attachFiles') ? attached : [],
-				notes: feature('attachFiles') ? notes : [],
-				teams:
-					teamsChannel && feature('teamsContext') && currentChannel()?.id === teamsChannel.id
-						? getTeams()?.client
-						: null,
+				ids: feature('attachFiles') ? files : [],
+				notes: feature('attachFiles') ? requestNotes : [],
+				teams: channel && feature('teamsContext') ? getTeams()?.client : null,
+				channelId: channel?.id,
 				maxChars: settings.maxContextChars,
 				includeHidden: currentPolicy().context.includeHidden,
 			});
+			controller.signal.throwIfAborted();
 			state.textContent = 'Writing...';
 			const asked = again ? convo.messages.indexOf(again) - 1 : convo.messages.length - 1;
 			const raw = await streamChat({
 				connection,
 				system: systemPrompt(settings, features),
 				context,
-				signal: abort.signal,
+				signal: controller.signal,
 				settings: { ...settings, canCreate: features.createFiles, canEdit: features.editFiles },
 				messages: historyTurns([
 					...(settings.historyMessages
@@ -370,10 +425,12 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 					},
 				]),
 				onText: (text) => {
+					if (controller.signal.aborted) return;
 					partial = text;
 					frame ||= requestAnimationFrame(paint);
 				},
 			});
+			controller.signal.throwIfAborted();
 			const reply = parseReply(raw);
 			Object.assign(message, { content: reply.text, raw, actions: reply.actions, refs: docs });
 			try {
@@ -385,23 +442,22 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				message.actions = { changes: [], create: [] };
 			}
 		} catch (error) {
-			if (abort.signal.aborted) message.content = `${visibleText(partial)}\n\n_Stopped._`.trim();
+			if (controller.signal.aborted)
+				message.content = `${visibleText(partial)}\n\n_Stopped._`.trim();
 			else if (error instanceof ReplyEndedError && visibleText(error.partial).trim())
 				message.content = `${visibleText(error.partial)}\n\n_${error.message}_`;
 			else message.error = error.message;
 		} finally {
 			cancelAnimationFrame(frame);
 			shared?.setActivity('idle');
-			replyStatus.textContent = message.error
-				? 'Assistant could not reply'
-				: abort.signal.aborted
-					? 'Reply stopped'
-					: 'Assistant replied';
-			thread.removeAttribute('aria-busy');
-			abort = null;
-			$(`${prefix}-send`).hidden = false;
-			$(`${prefix}-stop`).hidden = true;
-			showModel();
+			if (abort === controller)
+				finishRequest(
+					message.error
+						? 'Assistant could not reply'
+						: controller.signal.aborted
+							? 'Reply stopped'
+							: 'Assistant replied',
+				);
 		}
 		if (again) {
 			again.versions.push(snapshot(again));
@@ -416,6 +472,27 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		}
 	}
 
+	function finishRequest(status) {
+		replyStatus.textContent = status;
+		thread.removeAttribute('aria-busy');
+		abort = null;
+		$(`${prefix}-send`).hidden = false;
+		$(`${prefix}-stop`).hidden = true;
+		showModel();
+	}
+
+	// A draft, including any pending picker or read, belongs to one conversation only.
+	function clearComposer() {
+		abort?.abort();
+		closeMentions();
+		sending = false;
+		draft++;
+		finishRequest('');
+		clearAttachments();
+		input.value = '';
+		input.style.height = '';
+		return draft;
+	}
 	const chat = {
 		get id() {
 			return conversation?.id ?? null;
@@ -424,8 +501,10 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			return conversation;
 		},
 		async load(id) {
-			if (abort) abort.abort();
-			conversation = opened(id ? ((await conversations.get(id)) ?? null) : null);
+			const owner = clearComposer();
+			const loaded = id ? ((await conversations.get(id)) ?? null) : null;
+			if (owner !== draft) return;
+			conversation = opened(loaded);
 			render();
 			onChange?.(conversation);
 			await connect(conversation);
@@ -434,8 +513,9 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		async join(roomId) {
 			if (!feature('sharedChats'))
 				throw new Error('Shared chats are turned off in this workspace.');
-			if (abort) abort.abort();
+			const owner = clearComposer();
 			const known = (await conversations.list()).find((c) => c.shared?.room === roomId);
+			if (owner !== draft) return;
 			const now = Date.now();
 			conversation = opened(known) ?? {
 				id: newId(),
@@ -447,6 +527,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 				shared: { room: roomId },
 			};
 			if (!known && feature('history')) await conversations.put(conversation);
+			if (owner !== draft) return;
 			render();
 			onChange?.(conversation);
 			await connect(conversation);
@@ -468,11 +549,20 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			return conversation.shared.room;
 		},
 		reset() {
-			if (abort) abort.abort();
+			clearComposer();
 			conversation = null;
 			void connect(null);
 			render();
 			onChange?.(conversation);
+		},
+		async prepare(prompt, ids) {
+			chat.reset();
+			input.value = prompt;
+			input.dispatchEvent(new Event('input'));
+			input.focus();
+			if (!feature('attachFiles')) return;
+			if (ids.length) await chat.attach(ids);
+			else await chooseFiles();
 		},
 		send: (prompt) => task(() => send(prompt)),
 		attach(ids) {

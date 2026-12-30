@@ -68,6 +68,23 @@ function remoteNotes({ edits = 0, newFiles = 0, applied = 0 }) {
 function cards(message, ctx) {
 	if (message.remote) return remoteNotes(message);
 	const out = [];
+	// The local context builder owns these references. They are attachments, not model citations.
+	if (!message.error && message.refs?.length) {
+		const files = document.createElement('div');
+		files.className = 'chat-references';
+		files.setAttribute('role', 'group');
+		files.setAttribute('aria-label', 'Attached files');
+		for (const ref of message.refs) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.title = `Open current copy of ${ref.name} (attached at revision ${ref.revision})`;
+			button.setAttribute('aria-label', `Open attached file ${ref.name}`);
+			button.innerHTML = `${badge(ref.kind)}<span>${escape(ref.name)}</span>${icon('forward')}`;
+			button.onclick = () => task(() => ctx.cardDeps.open(ref.id, undefined, { focus: true }));
+			files.append(button);
+		}
+		out.push(files);
+	}
 	const save = (patch) => {
 		Object.assign(message, patch);
 		ctx.persist();

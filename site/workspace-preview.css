@@ -1,0 +1,126 @@
+/* Keep the selected file and the open action in view as the excerpt scrolls. */
+#dialog:has(.saved-preview) {
+	width: min(700px, 94vw);
+	max-height: 92dvh;
+}
+#dialog-content:has(.saved-preview) {
+	padding: 0;
+	max-height: calc(92dvh - 64px);
+}
+.saved-preview {
+	display: grid;
+	grid-template-rows: auto minmax(110px, 1fr) auto;
+	height: clamp(310px, calc(92dvh - 68px), 602px);
+}
+.preview-heading,
+.preview-actions,
+.preview-actions > div {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.preview-heading,
+.preview-actions {
+	padding: 16px 20px;
+}
+.preview-heading > div {
+	min-width: 0;
+}
+.preview-heading .app-badge {
+	width: 34px;
+	height: 38px;
+	font-size: 17px;
+	border-radius: 6px;
+}
+.preview-heading h3 {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	margin: 0 0 3px;
+	font-size: 17px;
+}
+.preview-heading small,
+.preview-status,
+.preview-actions span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.preview-body {
+	background: var(--canvas);
+	min-height: 0;
+	border-block: 1px solid var(--line);
+	padding: 16px 20px;
+	overflow: auto;
+	scroll-padding: 12px;
+}
+.preview-status {
+	margin: 0 0 12px;
+}
+.preview-lines {
+	display: grid;
+	gap: 6px;
+}
+.preview-lines > * {
+	display: grid;
+	grid-template-columns: 116px minmax(0, 1fr) 16px;
+	align-items: center;
+	text-align: left;
+	padding: 12px;
+	color: var(--text);
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	gap: 8px;
+	font-size: 14px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.preview-lines button:hover {
+	background: var(--selected);
+	border-color: var(--blue);
+}
+.preview-lines small,
+.preview-lines svg {
+	color: var(--accent-ink);
+	font-size: 12px;
+	font-weight: 600;
+}
+.preview-actions {
+	padding-block: 12px;
+}
+.preview-actions span {
+	font-variant-numeric: tabular-nums;
+}
+.preview-actions button {
+	min-width: 36px;
+	height: 36px;
+	font-weight: 600;
+	border: 1px solid var(--line);
+}
+.preview-actions .primary {
+	padding: 0 16px;
+	margin-left: auto;
+	border-color: transparent;
+}
+@media (max-width: 560px) {
+	.preview-lines > * {
+		grid-template-columns: minmax(0, 1fr) 16px;
+		gap: 4px;
+	}
+	.preview-lines small {
+		grid-column: 1/-1;
+	}
+	.preview-heading,
+	.preview-actions,
+	.preview-body {
+		padding: 12px;
+	}
+	.preview-actions,
+	.preview-actions > div {
+		gap: 6px;
+	}
+	.preview-actions button {
+		min-height: 40px;
+		min-width: 40px;
+	}
+}

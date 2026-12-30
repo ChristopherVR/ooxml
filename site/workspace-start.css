@@ -158,8 +158,32 @@
 		0 4px 20px #0d62f330,
 		inset 0 1px #ffffff1a;
 }
-.start-actions a:hover {
+.start-actions a:hover,
+.start-actions .start-pick:hover {
 	background: var(--selected);
+}
+.start-actions .start-pick + a {
+	border-color: transparent;
+	background: none;
+	padding-inline: 8px;
+}
+.start-actions .start-pick + a:hover {
+	text-decoration: underline;
+}
+.start-actions .start-pick + a .ui-icon {
+	display: none;
+}
+@media (min-width: 701px) and (max-width: 975px), (max-width: 473px) {
+	.start-actions .start-pick + a {
+		flex-basis: 100%;
+		height: 40px;
+		justify-content: flex-start;
+	}
+}
+@media (max-width: 700px) {
+	.start-actions .start-pick + a {
+		justify-content: center;
+	}
 }
 .start-actions .start-center:hover {
 	background: #0956bf;

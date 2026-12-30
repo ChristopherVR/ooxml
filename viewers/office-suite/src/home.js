@@ -1,7 +1,8 @@
-import { $, apps, badge, escape } from './ui.js';
+import { $, apps } from './ui.js';
 import { currentProfile } from './profile-state.js';
-import { icon } from './icons.js';
-import { cloudProviderLabel } from './cloud-files.js';
+import { fileSize, libraryScope, searchProgress } from './library-model.js';
+import { mountFileRows } from './library-rows.js';
+import { product } from './product.js';
 
 const key = () => `suite-favourites-${currentProfile().id}`;
 function readFavourites() {
@@ -19,84 +20,152 @@ function displayedFavourites() {
 		return new Set();
 	}
 }
-export function setFavourite(id, selected) {
+export function setFavourites(ids, selected) {
 	// Never use the display fallback for a write: it could erase the existing list.
 	const items = readFavourites();
-	if (selected) items.add(id);
-	else items.delete(id);
+	for (const id of ids) {
+		if (selected) items.add(id);
+		else items.delete(id);
+	}
 	localStorage.setItem(key(), JSON.stringify([...items]));
 }
-export function renderLibrary(files, filter) {
-	const term = $('search').value.trim();
-	const query = term.toLowerCase();
-	const saved = displayedFavourites();
-	const rows = files
-		.filter(
-			(d) =>
-				!d.parent &&
-				(!document.body.dataset.product ||
-					document.body.dataset.product === 'teams' ||
-					d.kind === document.body.dataset.product) &&
-				(filter === 'favourites'
-					? saved.has(d.id)
-					: !filter || filter === 'files' || d.kind === filter) &&
-				d.name.toLowerCase().includes(query),
-		)
-		.sort((a, b) => b.modified - a.modified);
-	const profile = currentProfile();
-	const app = apps.find((a) => a.id === filter);
-	$('home-title').textContent =
-		filter === 'favourites'
-			? 'Favourites'
-			: filter === 'files'
-				? 'My files'
-				: app
-					? app.name
-					: profile.name === 'Your profile'
-						? 'What will you work on?'
-						: `Welcome back, ${profile.name.split(' ')[0]}.`;
-	// An app's own view keeps its create tile; the other library views show files only.
-	const product = document.body.dataset.product;
-	for (const button of $('create-row').querySelectorAll('button'))
-		button.hidden = button.dataset.create
-			? (!!product && button.dataset.create !== product) ||
-				(!!app && button.dataset.create !== app.id)
-			: !!product || !!app;
-	$('create-section').hidden =
-		(!!filter && !app) || !!query || !$('create-row').querySelector('[data-create]:not([hidden])');
-	$('welcome').hidden = !!filter || !!query;
-	$('library-title').textContent = query
-		? `Results for “${term}”`
-		: filter === 'favourites'
-			? 'Saved for quick access'
-			: 'Your documents';
-	$('files').innerHTML = rows
-		.map(
-			(d) =>
-				`<tr><td><button class="file-name" data-open="${d.id}" data-kind="${d.kind}">${badge(d.kind)}<span><strong>${escape(d.name)}</strong><small>${escape(profile.organization)}</small></span></button></td><td>${escape(apps.find((a) => a.id === d.kind)?.name)}</td><td><span class="location-label">${icon('device')}${d.cloud ? escape(cloudProviderLabel(d)) + (d.cloud.pending ? ' (save pending)' : '') : 'App storage'}</span></td><td>${new Date(d.modified).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td class="file-actions"><button data-favourite="${d.id}" aria-label="${saved.has(d.id) ? 'Remove from' : 'Add to'} favourites: ${escape(d.name)}" aria-pressed="${saved.has(d.id)}">${icon('star')}</button><button data-download="${d.id}" aria-label="Download ${escape(d.name)}">↓</button><button data-file-menu="${d.id}" aria-label="File actions: ${escape(d.name)}">⋯</button></td></tr>`,
-		)
-		.join('');
-	$('empty').hidden = rows.length > 0;
-	$('empty-title').textContent = query
-		? 'No matching files'
-		: filter === 'favourites'
-			? 'Keep your important files close'
-			: 'Start with your first document';
-	$('empty-description').textContent = query
-		? 'Try another file name or choose a different application.'
-		: filter === 'favourites'
-			? 'Select the star beside a file to find it here.'
-			: 'Create something new above, or bring in a file from your device.';
-	$('file-count').textContent = `${rows.length} file${rows.length === 1 ? '' : 's'}`;
-	$('library-owner').textContent = profile.organization;
-	for (const button of document.querySelectorAll('[data-library]'))
-		button.setAttribute(
-			'aria-current',
-			String(document.body.dataset.view === 'home' && button.dataset.library === filter),
+
+/** The rail chooses Home, a collection or an app. Filtering files never changes the rail. */
+export function mountLibrary({
+	store,
+	open,
+	ask,
+	archive,
+	favourite,
+	refresh,
+	featured,
+	searchDisk,
+	projects,
+}) {
+	const { paint, match, preview } = mountFileRows({
+		store,
+		open,
+		ask,
+		archive,
+		favourite,
+		projects,
+	});
+	$('project-selected').hidden = Boolean(product);
+	const inside = $('search-content');
+	const progress = $('content-progress');
+	let search,
+		generation = 0;
+	let type = '',
+		collection;
+	const filters = document.querySelector('.file-filters');
+	filters.onclick = (event) => {
+		const button = event.target.closest('[data-file-filter]');
+		if (!button) return;
+		type = button.dataset.fileFilter;
+		refresh();
+	};
+	inside.onchange = () => refresh();
+	$('clear-search').onclick = () => {
+		$('search').value = '';
+		refresh();
+		const toggle = $('mobile-search-toggle');
+		(toggle.getClientRects().length && !document.body.classList.contains('search-expanded')
+			? toggle
+			: $('search')
+		).focus();
+	};
+	function invalidate() {
+		generation++;
+		search?.interrupt();
+	}
+	function cancel() {
+		generation++;
+		search?.cancel();
+	}
+	async function scan(state) {
+		const request = generation;
+		try {
+			if (!search) {
+				const { createContentSearch } = await import('./content-search.js');
+				if (request !== generation) return;
+				search = createContentSearch(store);
+			}
+			search.run(state.scope, state.term, (result) => {
+				if (request !== generation) return;
+				progress.textContent = searchProgress(result);
+				paint({ ...state, matches: result.matches, busy: !result.done });
+			});
+		} catch {
+			if (request !== generation) return;
+			progress.textContent = 'Content search unavailable. Showing file names only.';
+			paint({ ...state, busy: false });
+		}
+	}
+
+	function render(files, filter, project) {
+		generation++;
+		const collectionId = project?.id ?? filter;
+		if (collection !== collectionId) type = '';
+		collection = collectionId;
+		const term = $('search').value.trim();
+		const saved = displayedFavourites();
+		const app = apps.find((a) => a.id === (product || filter));
+		const kind = app?.id ?? type;
+		const favourites = filter === 'favourites';
+		const scope = libraryScope(files, { kind, favourites: favourites ? saved : null, project });
+		const profile = currentProfile();
+		const title =
+			profile.name === 'Your profile'
+				? 'What will you work on?'
+				: `Welcome back, ${profile.name.split(' ')[0]}`;
+		$('home-title').textContent =
+			project?.name ??
+			(favourites ? 'Favourites' : filter === 'files' ? 'My files' : (app?.name ?? title));
+		$('project-actions').hidden = !project;
+		$('file-create-actions').hidden = !!project;
+		for (const button of $('quick-create').children)
+			button.hidden = !!app && app.id !== button.dataset.create;
+		const creating = product !== 'teams' && (!filter || !!app) && !term;
+		$('create-section').hidden = !creating;
+		$('home-ask').hidden = !creating;
+		featured(
+			creating && (!files.some((f) => !f.parent && (!app || f.kind === app.id)) || !!app),
+			app?.id,
 		);
-	for (const button of document.querySelectorAll('[data-file-filter]'))
-		button.setAttribute('aria-pressed', String(button.dataset.fileFilter === (app ? filter : '')));
-	const bytes = files.reduce((sum, d) => sum + d.size, 0);
-	$('storage-summary').textContent =
-		`${files.filter((d) => !d.parent).length} files · ${bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`}`;
+		$('library-title').textContent = term
+			? `Results for “${term}”`
+			: project
+				? 'Project files'
+				: favourites
+					? 'Saved for quick access'
+					: 'Your documents';
+		$('search-options').hidden = !term;
+		if (!term) inside.checked = false;
+		filters.hidden = !!app;
+		for (const button of filters.children)
+			button.setAttribute('aria-pressed', String(button.dataset.fileFilter === type));
+		for (const button of document.querySelectorAll('[data-library]'))
+			button.setAttribute(
+				'aria-current',
+				String(document.body.dataset.view === 'home' && button.dataset.library === filter),
+			);
+		const count = files.filter((f) => !f.parent).length;
+		const empty = !count && !term && !type;
+		$('file-count').hidden = empty;
+		filters.parentElement.hidden = empty;
+		$('storage-summary').textContent =
+			`${count} file${count === 1 ? '' : 's'} · ${fileSize(files.reduce((total, f) => total + f.size, 0))}`;
+		const busy =
+			inside.checked && !!term && document.body.dataset.view === 'home' && term.length <= 256;
+		progress.textContent =
+			inside.checked && term.length > 256
+				? 'Use 256 characters or fewer to search inside files.'
+				: '';
+		const state = { scope, saved, filter, kind, term, matches: new Map(), busy, collectionId };
+		paint(state);
+		if (busy) void scan(state);
+		else search?.cancel();
+		searchDisk(favourites || project ? filter : kind || filter);
+	}
+	return { render, invalidate, cancel, match, preview };
 }

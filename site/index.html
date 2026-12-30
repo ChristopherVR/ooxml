@@ -33,15 +33,15 @@
 				title="Apps"
 			></button>
 			<a href="#/" class="brand" aria-label="OOXML Office home"
-				><span class="brand-symbol"><i></i><i></i><i></i><i></i></span>OOXML
-				<strong>Office</strong></a
+				><span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span
+				><span class="brand-name">OOXML <strong>Office</strong></span></a
 			>
 			<label class="search"
 				><span id="search-symbol" aria-hidden="true"></span
 				><input
 					id="search"
 					type="search"
-					placeholder="Search your workspace"
+					placeholder="Search files"
 					aria-label="Search files"
 				/><kbd>/</kbd></label
 			>
@@ -124,35 +124,55 @@
 						><button id="back-parent" hidden>‹ Parent document</button>
 						<div id="doc-title" class="doc-title"></div>
 						<button id="save" data-menu>Save</button><button id="rename" data-menu>Rename</button
+						><button id="make-copy" data-menu>Make a copy</button
 						><button id="download" data-menu>Download</button
 						><button id="embedded" data-menu>Embedded files</button
 						><button id="versions" data-menu>Versions</button>
 						<div id="doc-view" class="doc-view" role="group" aria-label="Document view">
 							<button id="doc-undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button
 							><button id="doc-redo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
-							<div id="doc-format" class="doc-format" role="group" aria-label="Formatting">
-								<button
-									data-format="bold"
-									aria-label="Bold"
-									aria-pressed="false"
-									title="Bold (Ctrl+B)"
-								>
-									B</button
-								><button
-									data-format="italic"
-									aria-label="Italic"
-									aria-pressed="false"
-									title="Italic (Ctrl+I)"
-								>
-									I</button
-								><button
-									data-format="underline"
-									aria-label="Underline"
-									aria-pressed="false"
-									title="Underline (Ctrl+U)"
-								>
-									U
-								</button>
+							<button
+								id="doc-format-toggle"
+								hidden
+								popovertarget="doc-format"
+								aria-label="Text formatting"
+								title="Text formatting"
+							>
+								Aa
+							</button>
+							<div id="doc-format" class="doc-format" role="group" aria-label="Formatting" hidden>
+								<select id="doc-font" aria-label="Font family" title="Font family"></select>
+								<select id="doc-size" aria-label="Font size" title="Font size (points)"></select>
+								<div class="doc-emphasis" role="group" aria-label="Emphasis">
+									<button
+										data-format="bold"
+										aria-label="Bold"
+										aria-pressed="false"
+										title="Bold (Ctrl+B)"
+									>
+										B</button
+									><button
+										data-format="italic"
+										aria-label="Italic"
+										aria-pressed="false"
+										title="Italic (Ctrl+I)"
+									>
+										I</button
+									><button
+										data-format="underline"
+										aria-label="Underline"
+										aria-pressed="false"
+										title="Underline (Ctrl+U)"
+									>
+										U
+									</button>
+								</div>
+								<div class="doc-align" role="group" aria-label="Alignment">
+									<button data-align="left" aria-label="Align left" title="Align left"></button>
+									<button data-align="center" aria-label="Center" title="Center"></button>
+									<button data-align="right" aria-label="Align right" title="Align right"></button>
+									<button data-align="justify" aria-label="Justify" title="Justify"></button>
+								</div>
 							</div>
 							<div id="doc-nav" class="doc-nav">
 								<button id="doc-previous"></button
@@ -181,92 +201,142 @@
 							hidden
 						></section>
 						<section id="home" class="home" lang="en">
-							<div class="rings rings--home" aria-hidden="true">
-								<svg viewBox="0 0 100 100">
-									<circle cx="50" cy="50" r="47" />
-									<circle cx="50" cy="50" r="33" />
-									<circle cx="50" cy="50" r="19" />
-								</svg>
-							</div>
-							<div class="workspace-breadcrumb">
-								Workspace <span>/</span> <span id="library-owner">Personal workspace</span>
-							</div>
-							<div class="page-heading">
-								<div>
-									<h1 id="home-title">What will you work on?</h1>
-									<p id="welcome">Create something new, or pick up where you left off.</p>
+							<div id="create-row">
+								<div class="page-heading">
+									<h1 id="home-title" tabindex="-1">What will you work on?</h1>
+									<div id="project-actions" class="page-actions" hidden>
+										<button id="project-switch">All projects</button>
+										<button id="project-manage" class="primary">Manage project</button>
+									</div>
+									<div class="page-actions" id="file-create-actions">
+										<button id="upload" data-import>Open file</button>
+										<button id="open-onedrive">Open from OneDrive</button>
+										<button id="create-new" class="primary">Create</button>
+									</div>
 								</div>
-								<div class="page-actions">
-									<button id="create-new" class="primary">Create</button
-									><button id="upload">Upload file</button
-									><button id="open-onedrive">Open from OneDrive</button>
-								</div>
+								<section id="create-section" aria-label="Create a blank file">
+									<div id="quick-create" class="create-row"></div>
+								</section>
 							</div>
-							<form
-								id="home-ask"
-								class="home-ask ai-only"
-								role="search"
-								aria-label="Ask the assistant"
-							>
-								<span id="home-ask-symbol" aria-hidden="true"></span
-								><input
+							<form id="home-ask" class="home-ask ai-only" aria-label="Ask the assistant">
+								<span id="home-ask-symbol" aria-hidden="true"></span>
+								<input
 									id="home-ask-input"
 									placeholder="Ask the assistant to draft, analyse or build something"
 									aria-label="Ask the assistant"
 									autocomplete="off"
-								/><button class="primary" id="home-ask-send">Ask</button>
+								/>
+								<button
+									type="button"
+									id="home-attach"
+									hidden
+									title="Choose files to discuss"
+									aria-label="Attach files"
+								>
+									Attach
+								</button>
+								<button class="primary" id="home-ask-send">Ask</button>
 							</form>
-							<section id="create-section" class="create-section">
+							<section id="template-section" hidden aria-labelledby="template-title">
 								<div class="section-heading">
-									<h2>Start with</h2>
-									<span>New files are saved on this device</span>
+									<h2 id="template-title">Start from a template</h2>
+									<button class="text-link" data-templates>All templates</button>
 								</div>
-								<div id="create-row" class="create-row"></div>
+								<div class="template-grid" id="featured-templates"></div>
 							</section>
-							<section class="library-section">
-								<div id="disk-search" aria-live="polite"></div>
+							<section class="library-section" aria-labelledby="library-title">
 								<div class="file-heading">
 									<h2 id="library-title">Your documents</h2>
-									<span id="file-count"></span><button data-storage>Folders &amp; storage</button>
+									<span id="file-count"></span>
+									<button data-storage>Folders &amp; storage</button>
 								</div>
-								<div class="file-toolbar" aria-label="Filter by application">
-									<button data-file-filter="" aria-pressed="true">All files</button
-									><button data-file-filter="docx">Word</button
-									><button data-file-filter="xlsx">Excel</button
-									><button data-file-filter="pptx">PowerPoint</button
-									><button data-file-filter="vsdx">Visio</button
-									><span class="sort-label">Newest first</span>
+								<div class="file-toolbar">
+									<div role="group" class="file-filters" aria-label="Filter by application">
+										<button data-file-filter="" aria-pressed="true">All files</button>
+										<button data-file-filter="docx">Word</button>
+										<button data-file-filter="xlsx">Excel</button>
+										<button data-file-filter="pptx">PowerPoint</button>
+										<button data-file-filter="vsdx">Visio</button>
+									</div>
+									<div class="file-tools">
+										<label class="sort-control">
+											<span class="sr-only">Sort files</span>
+											<select id="file-sort">
+												<option value="recent">Newest first</option>
+												<option value="oldest">Oldest first</option>
+												<option value="name">Name A to Z</option>
+												<option value="reverse">Name Z to A</option>
+												<option value="size">Largest first</option>
+											</select>
+										</label>
+										<div class="view-choice" role="group" aria-label="File layout">
+											<button
+												data-layout-choice="list"
+												aria-label="List view"
+												title="List view"
+												aria-pressed="true"
+											></button>
+											<button
+												data-layout-choice="grid"
+												aria-label="Grid view"
+												title="Grid view"
+												aria-pressed="false"
+											></button>
+										</div>
+									</div>
 								</div>
-								<div class="file-table">
-									<table>
+								<div class="search-options" id="search-options" hidden>
+									<label
+										><input id="search-content" type="checkbox" />Search inside saved files</label
+									>
+									<span id="content-progress" role="status"></span>
+									<button class="text-link" id="clear-search">Clear search</button>
+								</div>
+								<div id="file-selection" hidden>
+									<span id="selected-count" role="status"></span>
+									<button id="ask-selected" class="ai-only" hidden>Ask about files</button>
+									<button id="project-selected">Add to project</button>
+									<button
+										id="archive-selected"
+										title="Download copies, including open edits, in one ZIP"
+									>
+										Download ZIP
+									</button>
+									<button id="favourite-selected">Add to favourites</button>
+									<button id="clear-selected">Clear selection</button>
+								</div>
+								<div class="file-table" id="file-table" data-layout="list">
+									<table aria-labelledby="library-title">
 										<thead>
 											<tr>
-												<th>Name</th>
-												<th>Application</th>
-												<th>Location</th>
-												<th>Modified</th>
-												<th><span class="sr-only">Actions</span></th>
+												<th scope="col">
+													<input
+														type="checkbox"
+														id="select-files"
+														aria-label="Select all shown files"
+													/>
+												</th>
+												<th scope="col">Name</th>
+												<th scope="col">Location</th>
+												<th scope="col">Modified</th>
+												<th scope="col">Size</th>
+												<th scope="col"><span class="sr-only">Actions</span></th>
 											</tr>
 										</thead>
 										<tbody id="files"></tbody>
 									</table>
 									<div id="empty" class="empty" hidden>
-										<div class="empty-documents" aria-hidden="true">
-											<span class="empty-page back"></span
-											><span class="empty-page front"><i></i><i></i><i></i></span>
+										<span id="empty-symbol" aria-hidden="true"></span>
+										<div>
+											<h3 id="empty-title" tabindex="-1">Start with your first document</h3>
+											<p id="empty-description"></p>
 										</div>
-										<h3 id="empty-title" tabindex="-1">Start with your first document</h3>
-										<p id="empty-description">
-											Create something new above, or bring in a file from your device.
-										</p>
-										<button class="text-link" data-import>Browse files on this device</button>
+										<button class="text-link" data-import>Browse files</button>
 									</div>
 								</div>
+								<div id="disk-search" aria-live="polite"></div>
 							</section>
-							<div class="workspace-note">
-								<span class="storage-dot"></span>Your files stay on this device. Download a copy
-								whenever you need it.
-							</div>
+							<div id="drop-target" hidden><span>Drop files to open in this workspace</span></div>
 						</section>
 						<section id="teams-host" class="teams-host" hidden></section>
 						<section id="editor-area" class="editor-area" hidden>
@@ -323,6 +393,158 @@
 			</header>
 			<div id="dialog-content"></div>
 		</dialog>
+		<!-- Small illustrations of the eight built-in templates. These contain no user documents. -->
+		<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+			<defs>
+				<g id="preview-paper">
+					<rect width="162" height="202" rx="3" fill="#fff" />
+					<rect x="17" y="14" width="128" height="2.5" fill="currentColor" />
+					<path
+						d="M17 48h90m-90 5h122M17 64h127M17 69h114M17 74h96"
+						stroke="#c1cddd"
+						stroke-width="2"
+					/>
+					<rect x="17" y="84" width="128" height="12" fill="currentColor" />
+					<path
+						d="M17 107h128m-128 11h128m-128 11h128M17 96v44M145 96v44M77 96v44M110 96v44"
+						stroke="#dde5ed"
+						stroke-width=".8"
+					/>
+					<path d="M21 90h21m40 0h14m19 0h15" stroke="white" stroke-width="2" />
+					<path
+						d="M21 102h32m29 0h19m13 0h22M21 113h43m18 0h14m18 0h20M21 124h30m31 0h16m16 0h21"
+						stroke="#9cb1c7"
+						stroke-width="1.7"
+					/>
+				</g>
+				<g id="preview-project-brief" transform="translate(43 14)">
+					<use href="#preview-paper" color="#2470c6" />
+					<text x="17" y="37" font-weight="700" font-size="14" fill="#172f50">Project brief</text>
+				</g>
+				<g id="preview-meeting-notes" transform="translate(43 14)">
+					<use href="#preview-paper" color="#14786b" />
+					<text x="17" y="37" font-weight="700" font-size="14" fill="#172f50">Meeting notes</text>
+					<path d="M17 64h5m-5 5h5m-5 5h5" stroke="#14786b" stroke-width="2" />
+				</g>
+				<g id="preview-sheet">
+					<rect width="204" height="153" rx="3" fill="white" />
+					<rect x="12" y="34" width="180" height="14" fill="#217346" />
+					<path
+						d="M12 48h180M12 61h180M12 74h180M12 87h180M12 100h180M12 113h180M12 126h180M12 48v84m66-84v84m38-84v84m38-84v84m38-84v84"
+						stroke="#d5e2de"
+						stroke-width=".9"
+					/>
+					<path d="M17 41h24M90 41h20m16 0h22m17 0h21" stroke="#e8fff2" stroke-width="2.3" />
+					<path
+						d="M17 55h36M94 55h16m23 0h15m24 0h14M17 68h17M94 68h16m20 0h18m21 0h17M17 81h32M94 81h16m22 0h16m20 0h18M17 94h48M94 94h16m25 0h13m26 0h12"
+						stroke="#899b9b"
+						stroke-width="2"
+					/>
+					<rect x="12" y="100" width="180" height="13" fill="#d6efdf" />
+					<path d="M17 106h26M88 106h22m17 0h21m20 0h18" stroke="#217346" stroke-width="2.5" />
+				</g>
+				<g id="preview-budget" transform="translate(22 17)">
+					<use href="#preview-sheet" />
+					<text x="12" y="23" font-weight="700" font-size="13" fill="#155333">Monthly budget</text>
+					<rect
+						x="116"
+						y="61"
+						width="38"
+						height="13"
+						fill="none"
+						stroke="#148258"
+						stroke-width="1.6"
+					/>
+					<rect x="152" y="72" width="4" height="4" fill="#148258" />
+				</g>
+				<g id="preview-invoice" transform="translate(36 11) scale(.86)">
+					<rect width="204" height="175" rx="3" fill="#fff" />
+					<use href="#preview-sheet" y="30" />
+					<text x="12" y="23" font-weight="700" font-size="16" fill="#217346">Invoice</text>
+					<path
+						d="M12 34h40m-40 6h66m-66 6h50M152 20h40m-28 8h28m-20 8h20"
+						stroke="#b5c7c7"
+						stroke-width="2"
+					/>
+				</g>
+				<g id="preview-project-update" transform="translate(24 11)">
+					<rect width="200" height="112.5" rx="2" fill="#102d49" />
+					<text x="13" y="15" font-weight="600" font-size="4.5" fill="#8debcd">
+						Community programme
+					</text>
+					<text x="13" y="55" font-weight="700" font-size="13.5" fill="white">Project update</text>
+					<text x="13" y="65" font-size="6.5" fill="#8debcd">Repair workshop</text>
+					<text x="13" y="98" font-size="4.5" fill="white">14 March / Maya Chen</text>
+					<path fill="#275a90" d="M121 78h14v20h-14Z" />
+					<path fill="#357cc6" d="M139 62h14v36h-14Z" />
+					<path fill="#72baff" d="M157 45h14v53h-14Z" />
+					<path fill="#8debcd" d="M175 29h14v69h-14Z" />
+				</g>
+				<g id="preview-pitch" transform="translate(24 11)">
+					<rect width="200" height="112.5" rx="2" fill="#fff4e5" />
+					<g fill="#3d203d">
+						<text x="13" y="15" font-size="4.5">Pilot proposal</text>
+						<text x="13" y="55" font-size="17" font-weight="700">Daybreak</text>
+						<text x="13" y="65" font-size="5.8">A neighbourhood tool library</text>
+						<text x="13" y="98" font-size="4.5">Maya Chen / Community partnerships</text>
+					</g>
+					<circle cx="156" cy="49" r="30" fill="#f26437" />
+					<path d="M106 112.5Q138 56 200 49v63.5Z" fill="#bb6261" />
+					<path d="M106 112.5Q140 68 200 63v49.5Z" fill="#3d203d" />
+				</g>
+				<g id="preview-cross-functional-flowchart" transform="translate(24 11)">
+					<rect width="200" height="112" rx="2" fill="#fff" />
+					<path
+						d="M8 8h184v96H8zM8 40h184M8 72h184"
+						fill="none"
+						stroke="#a8b8d7"
+						stroke-width=".75"
+					/>
+					<path d="M8 8h14v32H8ZM8 72h14v32H8Z" fill="#4766b0" />
+					<rect x="8" y="40" width="14" height="32" fill="#718dd1" />
+					<path
+						d="M50 24h27v32h45v32h45V56M122 56V24h35"
+						stroke="#48648c"
+						fill="none"
+						stroke-width="1.5"
+					/>
+					<g stroke="#4569b0" stroke-width=".8">
+						<rect x="31" y="17" width="30" height="14" rx="7" fill="#9cc9ff" />
+						<rect x="61" y="48" width="32" height="16" rx="2" fill="#dbeaff" />
+						<path d="M122 44l16 12-16 12-16-12z" fill="#91c4ff" />
+						<rect x="106" y="80" width="32" height="16" rx="2" fill="#c3dffc" />
+						<rect x="151" y="17" width="31" height="14" rx="7" fill="#c2dafc" />
+						<rect x="151" y="48" width="32" height="16" rx="2" fill="#b8c9fc" />
+					</g>
+					<path
+						d="M38 24h16m15 32h16m31 0h12m-13 32h14m29-64h17m-16 32h16"
+						stroke="#4766b0"
+						stroke-width="2"
+					/>
+				</g>
+				<g id="preview-organization-chart" transform="translate(28 8)">
+					<rect width="192" height="118" rx="2" fill="#fff" />
+					<path
+						d="M96 28v32M36 55V40h120v15M36 65v28m120-28v28"
+						stroke="#546e99"
+						fill="none"
+						stroke-width="1.5"
+					/>
+					<rect x="70" y="10" width="52" height="20" rx="2" fill="#3c5db2" />
+					<path d="M82 20h28" stroke="#fff" stroke-width="2" />
+					<g fill="#91baff">
+						<rect x="13" y="50" width="46" height="19" rx="2" />
+						<rect x="73" y="50" width="46" height="19" rx="2" />
+						<rect x="133" y="50" width="46" height="19" rx="2" />
+					</g>
+					<g fill="#dae8ff">
+						<rect x="13" y="86" width="46" height="19" rx="2" />
+						<rect x="133" y="86" width="46" height="19" rx="2" />
+					</g>
+					<path d="M24 60h24m36 0h24m36 0h24M24 95h24m96 0h24" stroke="#4766b0" stroke-width="2" />
+				</g>
+			</defs>
+		</svg>
 		<template id="start-art">
 			<svg viewBox="0 0 640 470" fill="none">
 				<defs>

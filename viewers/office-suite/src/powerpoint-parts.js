@@ -1,4 +1,5 @@
 /** What only the PowerPoint editor needs of the suite. `editors.js` loads it with the viewer. */
+export { hasUntrustedVbaProject } from 'ooxml-core/embedding';
 export { commentReadState } from './comment-read-state.js';
 export { presentationLoads } from './presentation-loads.js';
 

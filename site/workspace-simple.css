@@ -17,6 +17,7 @@
 /* Its own line under the tabs: the tab row's bottom border closes the bar, and the bar's top
    border separates it from the tabs. */
 body[data-layout='simple'] .document-commandbar {
+	container: commandbar / inline-size;
 	flex: 1 0 100%;
 	height: 44px;
 	gap: 6px;
@@ -28,7 +29,7 @@ body[data-layout='simple'] .doc-title {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-width: 0;
+	min-width: 18px;
 	max-width: 38ch;
 	padding-right: 12px;
 	margin-right: 4px;
@@ -74,6 +75,12 @@ body[data-layout='simple'] #focus-toggle {
 }
 body[data-layout='simple'] .document-commandbar button {
 	font-size: 12px;
+	flex-shrink: 0;
+}
+body[data-layout='simple'] #save-state {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 body[data-layout='simple'] #actions-more,
 body[data-layout='simple'] #focus-toggle,
@@ -125,14 +132,88 @@ body[data-layout='simple'] .doc-view:not([hidden]) {
 	white-space: nowrap;
 }
 
-/* Bold, italic and underline for the selection (Word, Excel), drawn as the letters themselves. */
-.doc-format:not([hidden]) {
+/* Font, emphasis and alignment use the same selection in the bar and in the phone popover. */
+.doc-format:not([hidden], [popover]),
+.doc-emphasis,
+.doc-align {
 	display: flex;
 	align-items: center;
 	gap: 2px;
+}
+.doc-format:not([popover]),
+.doc-align {
 	margin-left: 6px;
 	padding-left: 8px;
 	border-left: 1px solid var(--line);
+}
+.doc-format select {
+	height: 30px;
+	min-width: 0;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--text);
+	padding: 0 4px;
+	font: inherit;
+	font-size: 12px;
+	margin-right: 4px;
+}
+#doc-font {
+	width: 128px;
+}
+#doc-size {
+	width: 62px;
+}
+.doc-format button[data-align]::before {
+	content: '';
+	width: 15px;
+	height: 11px;
+	border-block: 1.5px solid currentColor;
+	background: linear-gradient(currentColor, currentColor) center / 70% 1.5px no-repeat;
+}
+.doc-format button[data-align='left']::before {
+	background-position: left;
+}
+.doc-format button[data-align='right']::before {
+	background-position: right;
+}
+.doc-format button[data-align='justify']::before {
+	background-size: 100% 1.5px;
+}
+.doc-format:popover-open {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 8px;
+	position: fixed;
+	inset: var(--format-top) 0 auto;
+	margin: 0 auto;
+	padding: 10px;
+	width: min(348px, calc(100vw - 16px));
+	max-height: calc(100dvh - var(--format-top) - 8px);
+	overflow: auto;
+	background: var(--surface);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-panel);
+	box-shadow: 0 6px 24px #0003;
+}
+.doc-format:popover-open select {
+	width: 100% !important;
+	height: 40px;
+	margin: 0;
+	font-size: 14px;
+}
+.doc-format:popover-open .doc-align {
+	margin: 0;
+	padding: 0;
+	border-left: 0;
+}
+.doc-format:popover-open :is(.doc-emphasis, .doc-align) {
+	grid-column: 1 / -1;
+	justify-content: space-around;
+}
+body[data-layout='simple'] .doc-format:popover-open button {
+	height: 40px;
+	flex: 1;
 }
 body[data-layout='simple'] .doc-format button {
 	font-size: 13.5px;
@@ -212,7 +293,7 @@ body[data-layout='simple'][data-view='editor'][data-focus='true'] .suite-layout 
 		border-right: 0;
 		padding-right: 0;
 	}
-	body[data-layout='simple'] :is(#doc-undo, #doc-redo, #doc-format) {
+	body[data-layout='simple'] :is(#doc-undo, #doc-redo) {
 		display: none;
 	}
 	body[data-layout='simple'] .doc-view:not([hidden]) {
@@ -226,13 +307,64 @@ body[data-layout='simple'][data-view='editor'][data-focus='true'] .suite-layout 
 @media (pointer: coarse) {
 	body[data-layout='simple'] .document-commandbar {
 		height: 52px;
+		padding-inline: 6px;
+		gap: 4px;
+	}
+	.doc-format select {
+		height: 44px;
 	}
 	body[data-layout='simple'] #actions-more,
 	body[data-layout='simple'] #focus-toggle,
 	.doc-view button,
 	.document-commandbar button#layout-toggle {
-		width: 44px;
+		min-width: 44px;
 		height: 44px;
+	}
+}
+
+/* A tablet can leave less space than a phone once the rail and assistant are open. */
+@container commandbar (max-width: 750px) {
+	#layout-toggle span,
+	#ask-ai span,
+	#save-state {
+		display: none;
+	}
+	.document-commandbar button#layout-toggle,
+	.document-commandbar button#ask-ai {
+		padding: 0;
+		width: 30px;
+		height: 30px;
+	}
+	#layout-toggle {
+		margin-left: auto;
+	}
+	.doc-nav {
+		margin-left: 0;
+	}
+	.doc-nav output {
+		min-width: 0;
+	}
+}
+@container commandbar (max-width: 580px) {
+	body[data-layout='simple'] :is(#doc-undo, #doc-redo) {
+		display: none;
+	}
+	body[data-layout='simple'] .doc-view:not([hidden]) {
+		padding-left: 0;
+		border-left: 0;
+	}
+}
+@container commandbar (max-width: 435px) {
+	.doc-view:has(.doc-nav:not([hidden])) ~ #ask-ai {
+		display: none;
+	}
+	.doc-nav output {
+		font-size: 11px;
+	}
+}
+@container commandbar (max-width: 340px) {
+	body[data-layout='simple'] .doc-title:has(~ .doc-view .doc-nav:not([hidden])) {
+		display: none;
 	}
 }
 

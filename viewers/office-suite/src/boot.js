@@ -5,6 +5,7 @@
  */
 import { installSuiteErrorReporting, reportSuiteError } from './errors.js';
 import { needsChooser, showChooser } from './start.js';
+import { importExtensions } from './convert-import-types.js';
 import { onNewVersion, scheduleWorker } from './updates.js';
 
 // The site's Content Security Policy never allows `eval`. Zod (in the lazily loaded assistant and
@@ -26,6 +27,7 @@ if (/^https?:$/.test(location.protocol)) {
 }
 
 installSuiteErrorReporting();
+document.getElementById('file-input').accept += ',' + importExtensions.join(',');
 
 const loadMain = () =>
 	import('./main.js').catch((error) => {

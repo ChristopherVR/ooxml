@@ -141,6 +141,12 @@ export function mountDiskSearch({ store, open, refresh }) {
 	async function search(filter = '') {
 		cancel();
 		lastFilter = filter;
+		// These collections contain only explicit references to files in this profile.
+		if (filter === 'project' || filter === 'favourites') {
+			panel.hidden = true;
+			panel.replaceChildren();
+			return;
+		}
 		const signal = (controller = new AbortController()).signal;
 		const query = $('search').value.trim().toLowerCase();
 		panel.hidden = !query && !folders.length;
@@ -159,8 +165,7 @@ export function mountDiskSearch({ store, open, refresh }) {
 						if (
 							entry.path.toLowerCase().includes(query) &&
 							(!product || product === 'teams' || kind === product) &&
-							(!['docx', 'xlsx', 'pptx', 'vsdx'].includes(filter) || kind === filter) &&
-							filter !== 'favourites'
+							(!['docx', 'xlsx', 'pptx', 'vsdx'].includes(filter) || kind === filter)
 						)
 							found.push({ ...entry, folderName: folder.name });
 					}

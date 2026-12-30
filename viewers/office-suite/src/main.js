@@ -1,18 +1,25 @@
-import { SuiteDocumentStore, suiteFileKind } from 'ooxml-ui/suite';
+import { SuiteDocumentStore } from 'ooxml-ui/suite';
 import { SuiteSessions } from './session.js';
 import { showVersions, withVersions } from './versions.js';
-import { assistantEnabled, currentPolicy, lastKnownEnabled, loadPolicy } from './ai/policy.js';
+import {
+	assistantEnabled,
+	currentPolicy,
+	feature,
+	lastKnownEnabled,
+	loadPolicy,
+} from './ai/policy.js';
 import { forgetRememberedKeys } from './ai/keys.js';
 import { mountTabOrder } from './tabs.js';
-import { blankDocument, preloadEditor, previewRefusal } from './editors.js';
-import { mountTeams, shareDocument, localDocumentId } from './teams.js';
+import { createStarter } from './starters.js';
 import { $, apps, badge, escape, notify, task, download, choose, tag, teamsApp } from './ui.js';
 import { mountThemes } from './themes.js';
 import { settings } from './settings.js';
 import { mountProfile } from './profile.js';
 import { documentDatabase } from './profile-state.js';
-import { renderLibrary, setFavourite } from './home.js';
-import { product, mountProduct, suiteBase } from './product.js';
+import { mountLibrary, setFavourites } from './home.js';
+import { mountTemplates, blankNames } from './template-gallery.js';
+import { unusedName, revealMatch } from './library-model.js';
+import { product, mountProduct, suiteBase, localDocumentId } from './product.js';
 import { mountFileActions } from './file-actions.js';
 import { mountDiskSearch } from './disk-search.js';
 import { mountPwa } from './pwa.js';
@@ -22,7 +29,7 @@ import { mountDocumentBar } from './document-bar.js';
 import { icon } from './icons.js';
 import { localAttachmentId, showAttachment } from './attachments.js';
 import { mountOneDrive } from './onedrive.js';
-import { reportSuiteError, suiteErrorMessage } from './errors.js';
+import { previewRefusal, reportSuiteError, suiteErrorMessage } from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
 
 // Every write keeps the bytes it replaces as a version, unless the AI policy turns history off.
@@ -40,7 +47,19 @@ let files = [],
 	chatPage,
 	assistant;
 const origins = new Map();
-let disk;
+let disk, activeProject;
+const templates = mountTemplates({ create, currentKind: createKind });
+const library = mountLibrary({
+	store,
+	open,
+	projects,
+	archive,
+	ask: askAboutFiles,
+	favourite: changeFavourites,
+	refresh: renderFiles,
+	featured: templates.featured,
+	searchDisk: (kind) => disk?.search(kind),
+});
 const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (command, id, detail) => {
 	try {
 		if (command === 'save') {
@@ -141,23 +160,50 @@ function createKind() {
 	return apps.find((a) => a.id === filter || a.id === product)?.id;
 }
 function renderFiles() {
-	renderLibrary(files, filter);
-	disk?.search(filter);
+	library.render(files, filter, filter === 'project' ? activeProject : undefined);
 	const kind = createKind();
 	$('create-new').hidden = product === 'teams';
 	$('create-new').innerHTML =
 		`${icon('add')}<span>${kind ? `New ${blankNames[kind].toLowerCase()}` : 'Create'}</span>`;
 }
-function chooseBlank() {
-	const content = document.createElement('div');
-	content.className = 'create-row';
-	content.innerHTML = $('create-row').innerHTML;
-	// The dialog offers the blank documents only; Teams and the file picker stay on the page.
-	for (const button of content.querySelectorAll('button:not([data-create])')) button.remove();
-	content.addEventListener('click', (event) => {
-		if (event.target.closest('[data-create]')) $('dialog').close();
+async function archive(ids, progress) {
+	const name = filter === 'project' ? activeProject.name : undefined;
+	const { archiveFiles } = await import('./archive-files.js');
+	download(await archiveFiles(ids, sessions, name, progress));
+}
+async function projects(selected = [], edit) {
+	const [{ showProjects }, current] = await Promise.all([
+		import('./projects.js'),
+		store.listInfo(),
+	]);
+	files = current;
+	showProjects({
+		files,
+		selected,
+		edit,
+		visit(project) {
+			activeProject = project;
+			filter = project ? 'project' : 'files';
+			view = 'home';
+			$('search').value = '';
+			renderTabs();
+			renderFiles();
+			history.replaceState(null, '', '#/');
+			$('home-title').focus();
+		},
 	});
-	choose('Create something new', content);
+}
+function changeFavourites(ids, selected) {
+	try {
+		setFavourites(ids, selected);
+	} catch (cause) {
+		reportSuiteError(
+			new Error('Could not save the favourite change. Try selecting the star again.', { cause }),
+		);
+		return false;
+	}
+	renderFiles();
+	return true;
 }
 let applyShell = () => {};
 let renderDocumentBar = () => {};
@@ -165,7 +211,10 @@ let lastTabsHtml = '';
 let lastSelectedTabId = '';
 const incompleteState = 'Not saved: closing or reloading loses these edits';
 function renderTabs() {
-	if (document.body.dataset.view !== view) document.body.dataset.view = view;
+	if (document.body.dataset.view !== view) {
+		if (view !== 'home') library.cancel();
+		document.body.dataset.view = view;
+	}
 	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
 	const selectedTabId =
 		view === 'chat'
@@ -186,7 +235,7 @@ function renderTabs() {
 		[...sessions.sessions.values()]
 			.map(
 				(s) =>
-					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="${s.incomplete ? incompleteState : 'Drag to reorder, or onto a chat to attach it'}"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
+					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="${escape(s.doc.name)}&#10;${s.incomplete ? incompleteState : 'Drag to reorder, or onto a chat to attach it'}"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
 			)
 			.join('');
 	let focusedTabId;
@@ -209,7 +258,8 @@ function renderTabs() {
 			[...$('tabs').querySelectorAll('[role=tab]')].map((tab) => tab.id).join(' '),
 		);
 	}
-	if (selectedTabId !== lastSelectedTabId) {
+	const selectionChanged = selectedTabId !== lastSelectedTabId;
+	if (selectionChanged) {
 		if (lastSelectedTabId) {
 			document.getElementById(lastSelectedTabId)?.setAttribute('aria-selected', 'false');
 		}
@@ -268,6 +318,10 @@ function renderTabs() {
 	}
 	renderDocumentBar();
 	applyShell();
+	if (selectionChanged && !focusedTabId) {
+		const tab = document.getElementById(selectedTabId);
+		(tab?.closest('.file-tab') ?? tab)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+	}
 }
 let pendingOpen;
 /**
@@ -277,7 +331,7 @@ let pendingOpen;
  * and tablets keep it: focusing the grid's text field would raise the on-screen keyboard over the
  * sheet before a cell is chosen, and tapping a cell already focuses it.
  */
-async function open(id, origin, { focus = false } = {}) {
+async function open(id, origin, { focus = false, match } = {}) {
 	if (origin) origins.set(id, origin);
 	const existing = sessions.sessions.get(id);
 	const previous =
@@ -338,6 +392,7 @@ async function open(id, origin, { focus = false } = {}) {
 	history.replaceState(null, '', `#/file/${id}`);
 	if (focus && active === id && view === 'editor' && !matchMedia('(pointer: coarse)').matches)
 		sessions.shown(id)?.editor?.focus?.();
+	if (match) revealMatch(sessions, id, match);
 }
 /** What the chat page and the assistant pane need from the shell. */
 const aiDeps = {
@@ -374,6 +429,7 @@ async function showChat(id, room) {
 const chatRoute = () => /^#\/chat(?:\/([\w-]{1,100}))?$/u.exec(location.hash);
 const joinRoute = () => /^#\/chat\/join\/(aichat-[0-9a-f]{32})$/u.exec(location.hash)?.[1];
 function goHome() {
+	if (pendingOpen && view === 'editor') notify('Ready');
 	active = null;
 	view = 'home';
 	filter = '';
@@ -404,38 +460,63 @@ async function showAssistant(show = true) {
 	$('assistant-toggle').setAttribute('aria-expanded', String(show));
 	if (show) await assistant.opened();
 }
+let startingTeams;
+async function ensureTeams() {
+	if (teams) return;
+	try {
+		startingTeams ??= import('./teams.js').then(({ mountTeams }) =>
+			mountTeams($('teams-host'), store, open, refresh),
+		);
+		teams = await startingTeams;
+	} finally {
+		startingTeams = undefined;
+	}
+}
 async function showTeams() {
 	teamsTabOpen = true;
 	view = 'teams';
 	renderTabs();
-	if (!teams) teams = await mountTeams($('teams-host'), store, open, refresh);
+	await ensureTeams();
 	renderTabs();
 	history.replaceState(null, '', '#/teams');
 }
-const blankNames = {
-	docx: 'Document',
-	xlsx: 'Workbook',
-	pptx: 'Presentation',
-	vsdx: 'Drawing',
-};
-async function create(kind, templateId) {
-	void preloadEditor(kind)?.catch(() => {});
-	const name = `${blankNames[kind]} ${files.filter((d) => d.kind === kind).length + 1}.${kind}`;
-	const bytes = await blankDocument(kind, templateId);
+const creating = new Set();
+async function create(kind, templateId, starter) {
+	// Double activation of the same tile is one request until the file reaches the library.
+	const key = starter?.id ?? kind;
+	if (creating.has(key)) return;
+	creating.add(key);
+	try {
+		await createFile(kind, templateId, starter);
+	} finally {
+		creating.delete(key);
+	}
+}
+async function createFile(kind, templateId, starter) {
+	const base = starter?.title ?? blankNames[kind];
+	notify(`Creating ${base}…`);
 	let doc;
 	try {
+		const { blankDocument, preloadEditor } = await import('./editors.js');
+		void preloadEditor(kind)?.catch(() => {});
+		const bytes = starter ? await createStarter(starter.id) : await blankDocument(kind, templateId);
+		const name = unusedName(await store.listInfo(), base, kind, !starter);
 		doc = await store.create(name, bytes);
 	} catch {
+		notify('Ready');
 		reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
 		return;
 	}
-	await open(doc.id, undefined, { focus: true });
-	void refresh().catch(() =>
-		reportSuiteError(
-			undefined,
-			'The new file is open, but the Home list did not refresh. Save any edits before reloading Office.',
-		),
-	);
+	try {
+		await open(doc.id, undefined, { focus: true });
+	} finally {
+		await refresh().catch(() =>
+			reportSuiteError(
+				undefined,
+				'The new file is open, but the Home list did not refresh. Save any edits before reloading Office.',
+			),
+		);
+	}
 }
 async function openSample() {
 	const fallback = () => {
@@ -462,83 +543,17 @@ async function openSample() {
 		return false;
 	}
 }
-function confirmExcelImport(name, target, warnings) {
-	const content = document.createElement('div');
-	const summary = document.createElement('p');
-	summary.textContent = `Import ${name} as ${target}? Only the converted copy will be stored in this workspace. Keep the original file for features that may be lost.`;
-	content.append(summary);
-	for (const warning of warnings) {
-		const paragraph = document.createElement('p');
-		paragraph.textContent = warning;
-		content.append(paragraph);
-	}
-	const cancel = document.createElement('button');
-	cancel.textContent = 'Cancel';
-	const accept = document.createElement('button');
-	accept.textContent = 'Import converted copy';
-	content.append(cancel, accept);
-	const dialog = choose('Convert Excel file', content);
-	return new Promise((resolve) => {
-		let approved = false;
-		cancel.onclick = () => dialog.close();
-		accept.onclick = () => {
-			approved = true;
-			dialog.close();
-		};
-		dialog.addEventListener('close', () => resolve(approved), { once: true });
-	});
-}
-async function importFiles(items) {
-	for (const file of items) {
-		try {
-			const excelBinary = /\.xl(?:sb?|a)$/i.test(file.name);
-			if (/\.doc$/i.test(file.name))
-				throw new Error(
-					'Office Home cannot open Word 97-2003 .doc files. Keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros.',
-				);
-			// Reject unsupported types before a workspace write can mask the reason.
-			if (!excelBinary) suiteFileKind(file.name);
-			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
-			let bytes;
-			try {
-				bytes = await file.arrayBuffer();
-			} catch {
-				reportSuiteError(
-					undefined,
-					'Could not read a selected file. Choose it again or try a local copy.',
-				);
-				continue;
-			}
-			let item = { name: file.name, bytes: new Uint8Array(bytes) };
-			if (excelBinary) {
-				const { convertXlsb } = await import('./xlsb-import.js');
-				item = await convertXlsb(item.name, item.bytes, confirmExcelImport);
-				if (!item) continue;
-			}
-			let doc;
-			try {
-				doc = await store.create(item.name, item.bytes);
-			} catch {
-				// The file was already selected; an aborted workspace write is not a picker cancellation.
-				reportSuiteError(
-					undefined,
-					'Could not save a selected file to this workspace. Open that file again to retry.',
-				);
-				continue;
-			}
-			await open(doc.id, undefined, { focus: true });
-			if (item.warnings?.length) notify(item.warnings.join(' '));
-		} catch (error) {
-			reportSuiteError(error, 'A selected file could not be opened. Try opening it again.');
-		}
-	}
-	if (items.length)
-		await refresh().catch(() =>
-			reportSuiteError(
-				undefined,
-				'The Home list did not refresh after importing. Save any open edits before reloading Office.',
-			),
-		);
+// Batches share the confirmation dialog. A later drop must not replace a pending choice.
+let importing = Promise.resolve();
+function importFiles(items) {
+	if (!items.length) return;
+	importing = importing.then(() =>
+		task(async () => {
+			const { importFiles: load } = await import('./file-import.js');
+			await load(items, { store, open, refresh });
+		}),
+	);
+	return importing;
 }
 async function openAttachment(id, { path, bytes }) {
 	const parent = await sessions.save(id, { cloud: false });
@@ -630,13 +645,12 @@ async function share(id = active) {
 		);
 	});
 	if (stored?.cloud) {
-		cloud.showShare(stored, { unsaved: stored.cloud.pending || sessions.isDirty(id) });
+		await cloud.showShare(stored, { unsaved: stored.cloud.pending || sessions.isDirty(id) });
 		return;
 	}
 	const doc = await sessions.save(id);
-	if (!teams) {
-		teams = await mountTeams($('teams-host'), store, open, refresh);
-	}
+	await ensureTeams();
+	const { shareDocument } = await import('./teams.js');
 	const client = teams.client;
 	if (!client) throw new Error('Teams is starting. Please try again.');
 	const content = document.createElement('div');
@@ -662,36 +676,21 @@ async function share(id = active) {
 }
 
 $('rail').innerHTML =
-	`<span class="nav-caption">Workspace</span><button class="ai-only" data-chat data-view="chat">${icon('spark')}<span>Chat</span></button><button data-home data-view="home" aria-current="true">${icon('home')}<span>Home</span></button><button data-cloud data-view="cloud"${cloud.configured() ? '' : ' hidden'}>${icon('folder')}<span>${escape(cloud.label)}</span></button><button data-library="files">${icon('folder')}<span>My files</span></button><button data-library="favourites">${icon('star')}<span>Favourites</span></button><span class="nav-caption">Apps</span><button data-teams data-view="teams">${badge('teams')}<span>Teams</span>${tag(teamsApp.tag)}</button>` +
+	`<span class="nav-caption">Workspace</span><button data-home data-view="home" aria-current="true">${icon('home')}<span>Home</span></button><button class="ai-only" data-chat data-view="chat">${icon('spark')}<span>Chat</span></button><button data-cloud data-view="cloud"${cloud.configured() ? '' : ' hidden'}>${icon('folder')}<span>${escape(cloud.label)}</span></button><button data-library="files">${icon('folder')}<span>My files</span></button><button data-library="favourites">${icon('star')}<span>Favourites</span></button><button data-library="project">${icon('projects')}<span>Projects</span></button><button data-templates>${icon('templates')}<span>Templates</span></button><span class="nav-caption">Apps</span>` +
 	apps
 		.map(
 			(a) =>
 				`<button data-app="${a.id}">${badge(a.id)}<span>${a.name}</span>${tag(a.tag)}</button>`,
 		)
-		.join('');
-const blankDescriptions = {
-	docx: 'Write and format a document',
-	xlsx: 'Calculate, chart and sort a workbook',
-	pptx: 'Build and present a slide deck',
-	vsdx: 'Draw a diagram or flowchart',
-};
-$('create-row').innerHTML =
-	apps
-		.map(
-			(a) =>
-				`<button data-create="${a.id}">${badge(a.id)}<span>${blankNames[a.id]}${tag(a.tag)}</span><small>${blankDescriptions[a.id]} in ${a.name}</small></button>`,
-		)
 		.join('') +
-	`<button data-teams>${badge('teams')}<span>Teams${tag(teamsApp.tag)}</span><small>Chat, calls and shared files on your server</small></button><button data-import>${icon('upload')}<span>Open a file</span><small>Open a Word, Excel, PowerPoint or Visio document from this device</small></button>`;
-// Each tile's place in the entrance stagger (styles.css).
-for (const [i, button] of [...$('create-row').children].entries())
-	button.style.setProperty('--i', i);
+	`<button data-teams data-view="teams">${badge('teams')}<span>Teams</span>${tag(teamsApp.tag)}</button>`;
 document.addEventListener('click', (event) => {
 	const b = event.target.closest('button');
 	if (!b) return;
 	if (b.hasAttribute('data-home')) {
 		view = 'home';
-		filter = '';
+		// The tab returns to the user's collection. The Home link starts from all documents.
+		if (b.id !== 'tab-home') filter = '';
 		renderTabs();
 		renderFiles();
 		history.replaceState(null, '', '#/');
@@ -706,44 +705,41 @@ document.addEventListener('click', (event) => {
 		renderTabs();
 		renderFiles();
 	}
-	if (b.hasAttribute('data-library') || b.hasAttribute('data-file-filter')) {
+	if (b.hasAttribute('data-library')) {
+		if (b.dataset.library === 'project') return task(() => projects());
 		view = 'home';
-		filter = b.dataset.library ?? b.dataset.fileFilter;
+		filter = b.dataset.library;
 		renderTabs();
 		renderFiles();
 	}
 	if (b.dataset.favourite) {
-		try {
-			setFavourite(b.dataset.favourite, b.getAttribute('aria-pressed') !== 'true');
-		} catch (cause) {
-			reportSuiteError(
-				new Error('Could not save the favourite change. Try selecting the star again.', {
-					cause,
-				}),
-			);
-			return;
-		}
-		// Repainting replaces the focused star. Stay on its row, or the nearest surviving
-		// favourite if removing it filtered the row away. Don't take focus from other controls.
-		const row = document.activeElement === b ? b.closest('tr')?.sectionRowIndex : undefined;
-		renderFiles();
-		if (row !== undefined) {
+		const index = document.activeElement === b ? b.closest('tr')?.sectionRowIndex : undefined;
+		if (!changeFavourites([b.dataset.favourite], b.getAttribute('aria-pressed') !== 'true')) return;
+		if (index !== undefined) {
 			const stars = $('files').querySelectorAll('[data-favourite]');
-			(stars[Math.min(row, stars.length - 1)] ?? $('empty-title')).focus();
+			(stars[Math.min(index, stars.length - 1)] ?? $('empty-title')).focus();
 		}
 	}
-	if (b.dataset.create) task(() => create(b.dataset.create));
+
 	// A tab keeps the focus (arrow keys move along the tab strip); a file in the list moves it in.
-	if (b.dataset.open)
-		task(() => open(b.dataset.open, undefined, { focus: b.getAttribute('role') !== 'tab' }));
+	if (b.dataset.open) {
+		const id = b.dataset.open;
+		const match = $('files').contains(b) ? library.match(id) : undefined;
+		task(() => open(id, undefined, { focus: b.getAttribute('role') !== 'tab', match }));
+	}
 	if (b.dataset.download) task(async () => download(await sessions.export(b.dataset.download)));
 	if (b.dataset.close)
 		task(() =>
 			fileActions.closeTabs([b.dataset.close], event.detail === 0 ? b.dataset.close : null),
 		);
 });
-$('upload').onclick = openLocalFilePicker;
-$('create-new').onclick = () => task(() => (createKind() ? create(createKind()) : chooseBlank()));
+$('project-switch').onclick = () => task(() => projects());
+$('project-manage').onclick = () => task(() => projects([], activeProject.id));
+$('create-new').onclick = () =>
+	task(() => (createKind() ? create(createKind()) : templates.browse()));
+// An initial selection on the start screen uses the same batch importer and confirmations.
+const startupFiles = [...$('file-input').files];
+$('file-input').value = '';
 $('file-input').onchange = () =>
 	task(async () => {
 		const items = [...$('file-input').files];
@@ -756,11 +752,9 @@ $('search').oninput = () => {
 	renderTabs();
 	clearTimeout(searchTimer);
 	disk.cancel();
+	library.invalidate();
 	$('files').setAttribute('aria-busy', 'true');
-	searchTimer = setTimeout(() => {
-		renderFiles();
-		$('files').removeAttribute('aria-busy');
-	}, 180);
+	searchTimer = setTimeout(renderFiles, 180);
 };
 $('save').onclick = () => task(() => saveDocument(active));
 $('download').onclick = () => task(async () => download(await sessions.export(active)));
@@ -779,56 +773,27 @@ $('back-parent').onclick = () =>
 		const doc = await sessions.save(active);
 		await open(doc.parent.id);
 	});
-$('rename').onclick = () =>
-	task(async () => {
-		const doc = await sessions.save(active);
-		const content = document.createElement('form');
-		content.innerHTML = `<label>File name<input name="name" value="${escape(doc.name)}" required /></label><button class="primary">Rename</button><p role="alert"></p>`;
-		const feedback = content.querySelector('[role="alert"]');
-		const submit = content.querySelector('button');
-		content.onsubmit = (event) => {
-			event.preventDefault();
-			if (submit.disabled) return;
-			feedback.textContent = '';
-			task(async () => {
-				const name = new FormData(content).get('name').trim();
-				const extension = doc.name.split('.').at(-1);
-				if (!name.toLowerCase().endsWith(`.${extension.toLowerCase()}`)) {
-					feedback.textContent = `Keep the .${extension} extension.`;
-					return;
-				}
-				const next = { ...doc, name, revision: doc.revision + 1 };
-				submit.disabled = true;
-				try {
-					await store.commit([{ document: next, expected: doc.revision }]);
-				} catch {
-					const message = 'Could not rename the file. Try again, or reopen the file and retry.';
-					if (content.isConnected && $('dialog').open) feedback.textContent = message;
-					else reportSuiteError(undefined, message);
-					return;
-				} finally {
-					submit.disabled = false;
-				}
-				const session = sessions.sessions.get(doc.id);
-				if (session) session.doc = next;
-				if (content.isConnected) $('dialog').close();
-				renderTabs();
-				await refresh().catch(() =>
-					reportSuiteError(
-						undefined,
-						'The file was renamed, but the Home list did not refresh. Reload Office to see the new name there.',
-					),
-				);
-			});
-		};
-		choose('Rename file', content);
-	});
+async function nameFile(id, copy = false) {
+	const { nameFile: showNameDialog } = await import('./name-file.js');
+	await showNameDialog({ id, copy, store, sessions, refresh, renderTabs, open });
+}
+$('rename').onclick = () => task(() => nameFile(active));
+$('make-copy').onclick = () => task(() => nameFile(active, true));
 $('dialog-close').onclick = () => $('dialog').close();
 $('assistant-toggle').onclick = (event) => {
 	event.stopPropagation();
 	task(() => showAssistant($('assistant').hidden));
 };
 $('ask-ai').onclick = () => task(() => showAssistant(true));
+async function askAboutFiles(ids) {
+	await loadPolicy();
+	if (!assistantEnabled() || !feature('attachFiles')) return;
+	const prompt = $('home-ask-input').value.trim();
+	await showChat();
+	await chatPage.prepare(prompt, ids);
+	$('home-ask-input').value = '';
+}
+$('home-attach').onclick = () => task(() => askAboutFiles([]));
 $('home-ask').onsubmit = (event) => {
 	event.preventDefault();
 	const prompt = $('home-ask-input').value.trim();
@@ -894,13 +859,23 @@ document.addEventListener('keydown', (event) => {
 		else $('search').focus();
 	}
 });
+// The overlay is confined to Home. The editors, Teams and chat have their own drop targets.
+const dropTarget = $('drop-target');
+$('home').addEventListener('dragover', (e) => {
+	if (e.dataTransfer?.types.includes('Files')) dropTarget.hidden = false;
+});
+$('home').addEventListener('dragleave', (e) => {
+	if (!$('home').contains(e.relatedTarget)) dropTarget.hidden = true;
+});
+document.addEventListener('dragend', () => (dropTarget.hidden = true));
 document.addEventListener('dragover', (event) => {
 	if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
 });
 document.addEventListener('drop', (event) => {
+	dropTarget.hidden = true;
 	if (view !== 'teams' && event.dataTransfer?.files.length) {
 		event.preventDefault();
-		task(() => importFiles([...event.dataTransfer.files]));
+		void importFiles([...event.dataTransfer.files]);
 	}
 });
 mountThemes();
@@ -945,7 +920,25 @@ $('search').addEventListener('keydown', (event) => {
 	event.stopPropagation();
 	setMobileSearch(false);
 });
-$('upload').innerHTML = `${icon('upload')}<span>Upload file</span>`;
+$('upload').innerHTML = `${icon('open')}<span>Open file</span>`;
+$('home-attach').innerHTML = `${icon('clip')}<span>Attach</span>`;
+$('ask-selected').innerHTML = `${icon('spark')}Ask about files`;
+// The URL still points at Home while an editor starts. Following the brand's identical
+// hash then produces no hashchange, leaving a phone with a single tab no way back.
+document.querySelector('.suite-header .brand').addEventListener('click', (event) => {
+	if (
+		location.hash !== '#/' ||
+		event.defaultPrevented ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.shiftKey ||
+		event.altKey ||
+		event.button !== 0
+	)
+		return;
+	event.preventDefault();
+	goHome();
+});
 window.addEventListener('hashchange', () =>
 	task(async () => {
 		const id = localDocumentId(location.href);
@@ -991,7 +984,10 @@ task(async () => {
 	// chat route waits for it, since the policy decides whether there is a chat.
 	const showAi = (on) => (document.body.dataset.ai = on ? 'on' : 'off');
 	showAi(lastKnownEnabled());
-	const policy = loadPolicy().then(() => showAi(assistantEnabled()));
+	const policy = loadPolicy().then(() => {
+		showAi(assistantEnabled());
+		$('ask-selected').hidden = $('home-attach').hidden = !feature('attachFiles');
+	});
 	// Start direct document opens in parallel with the hidden Home library refresh so
 	// `#/file/<id>` and `?sample=...` links don't stall on IndexedDB listing.
 	const libraryReady = refresh().catch(() =>
@@ -1026,6 +1022,11 @@ task(async () => {
 	}
 	// A sample link from the gallery wins over the route: it is what the visitor asked for. One
 	// that cannot be opened falls through to the route, as if the link had not named a sample.
+	if (startupFiles.length) {
+		await libraryReady;
+		await importFiles(startupFiles);
+		return;
+	}
 	if (hasSample && (await openSample())) {
 		await libraryReady;
 		return;
@@ -1048,9 +1049,11 @@ for (const eventName of ['pointerover', 'focusin'])
 				? event.target.closest('[data-create], [data-app], [data-kind]')
 				: null;
 		if (target)
-			void preloadEditor(target.dataset.create ?? target.dataset.app ?? target.dataset.kind)?.catch(
-				() => {},
-			);
+			void import('./editors.js')
+				.then(({ preloadEditor }) =>
+					preloadEditor(target.dataset.create ?? target.dataset.app ?? target.dataset.kind),
+				)
+				.catch(() => {});
 	});
 
 mountProduct();
@@ -1069,6 +1072,8 @@ mountResources();
 
 disk = mountDiskSearch({ store, open, refresh });
 const fileActions = mountFileActions({
+	nameFile,
+	preview: library.preview,
 	store,
 	sessions,
 	refresh,

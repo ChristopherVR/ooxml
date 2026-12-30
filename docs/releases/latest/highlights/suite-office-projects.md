@@ -1,0 +1,17 @@
+---
+title: Find a passage across a project
+product: suite
+date: 2026-12-30
+---
+
+Select a brief, a budget and a presentation, then choose **Add to project**. Search their
+saved text on this device. Open a result to jump to a matching paragraph, cell, slide or shape,
+or use **Preview saved file** to skim the files with the arrow keys.
+
+![A search for workshop across two documents and a presentation](../assets/office-search.webp)
+
+You can also download the selection as a single ZIP or start a private Chat draft with those
+files attached. Check the list before sending. Removing a project leaves the original files
+in your library.
+
+[Try the project walkthrough](../../../suite/workspace.md#plan-a-repair-workshop)

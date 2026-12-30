@@ -96,6 +96,17 @@ export function settingsCategories({ profileName = '', assistant = false, locale
 					controls: [toggle('rememberWordDesign', wordLabel, wordHelp)],
 				},
 				{
+					id: 'startup',
+					title: 'Opening Office',
+					controls: [
+						toggle(
+							'showStart',
+							'Show the start screen',
+							'Turn off to go straight to your browser workspace.',
+						),
+					],
+				},
+				{
 					id: 'closing',
 					title: 'Leaving the app',
 					controls: [toggle('confirmClose', 'Warn me before leaving with unsaved changes')],
@@ -150,7 +161,8 @@ export function settingsCategories({ profileName = '', assistant = false, locale
 							'Ribbon',
 							'Word, Excel, PowerPoint and Visio. Simple view hides it whatever this says.',
 						),
-						toggle('showThumbnails', 'Page and slide thumbnails', 'Word and PowerPoint.'),
+						toggle('showWordThumbnails', 'Page thumbnails', 'Word shows pages in Print Layout.'),
+						toggle('showThumbnails', 'Slide thumbnails', 'PowerPoint.'),
 						toggle('showFormulaBar', 'Formula bar', 'Excel.'),
 					],
 				},

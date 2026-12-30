@@ -796,13 +796,64 @@
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	margin: 4px 0 28px;
+	margin: 0;
 	padding: 6px 6px 6px 14px;
 	border: 1px solid var(--line-strong);
-	border-radius: var(--radius-panel);
+	border-radius: var(--tile-radius);
 	background: var(--surface);
 	box-shadow: 0 2px 10px #0000000f;
-	max-width: 760px;
+}
+#home-attach {
+	font-size: 13px;
+	color: var(--muted);
+	padding: 8px;
+}
+#home-ask-send {
+	padding: 9px 19px;
+}
+#home-ask-symbol svg {
+	width: 21px;
+	height: 21px;
+}
+@container library (max-width:600px) {
+	#home-attach span {
+		display: none;
+	}
+	#home-ask-send {
+		padding: 9px 13px;
+	}
+	.home-ask {
+		gap: 6px;
+		padding-left: 10px;
+	}
+	.home-ask input {
+		text-overflow: ellipsis;
+	}
+}
+.chat-references {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 10px 0;
+}
+.chat-references button {
+	padding: 5px 8px;
+	max-width: 100%;
+	border-radius: 8px;
+	background: var(--surface);
+	border-color: var(--line);
+}
+.chat-references button:hover {
+	border-color: var(--blue);
+}
+.chat-references .app-badge {
+	width: 18px;
+	height: 18px;
+	font-size: 10px;
+}
+.chat-references .ui-icon {
+	width: 12px;
+	height: 12px;
 }
 .home-ask:focus-within {
 	border-color: var(--blue);

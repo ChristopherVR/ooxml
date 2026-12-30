@@ -8,9 +8,9 @@
 	--font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, Arial, sans-serif;
 	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, Arial, sans-serif;
 	--font-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
-	--radius: 4px;
-	--radius-panel: 8px;
-	--header-h: 52px;
+	--radius: 7px;
+	--radius-panel: 12px;
+	--header-h: 58px;
 	/* Motion: one easing, four durations (docs/suite/pages-design.md). */
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-exit: cubic-bezier(0.65, 0, 0.35, 1);
@@ -72,10 +72,6 @@ body {
 	body.entering .home > :nth-child(5) {
 		animation-delay: 0.32s;
 	}
-	body.entering .create-row > button {
-		animation: settle var(--enter) var(--ease) both;
-		animation-delay: calc(0.2s + var(--i, 0) * 0.06s);
-	}
 	@keyframes settle {
 		from {
 			transform: translateY(10px);
@@ -98,15 +94,12 @@ body {
 
 /* Secondary labels: counts, kinds, states, column names. */
 .hud,
-.sort-label,
 #file-count,
 #save-state,
 .statusbar,
-.workspace-breadcrumb,
 .nav-caption,
 .local-label,
 .search kbd,
-.section-heading > span,
 .launcher-heading span,
 .account-topline,
 .profile-active,
@@ -326,13 +319,6 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 .rings circle:nth-child(3) {
 	stroke-dasharray: 0.4 1.2;
 }
-.rings--home {
-	width: 460px;
-	height: 460px;
-	right: -40px;
-	top: -170px;
-	opacity: 0.8;
-}
 @media (prefers-reduced-motion: no-preference) {
 	.rings circle {
 		transform-origin: 50% 50%;
@@ -364,11 +350,6 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 		to {
 			rotate: 360deg;
 		}
-	}
-}
-@media (max-width: 1100px) {
-	.rings--home {
-		display: none;
 	}
 }
 
@@ -437,33 +418,36 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	color: var(--ink-strong);
 	text-decoration: none;
 	font-family: var(--font-display);
-	font-size: 15px;
-	font-weight: 500;
-	letter-spacing: -0.01em;
+	font-size: 17px;
+	font-weight: 600;
+	letter-spacing: -0.025em;
 }
 .brand strong {
 	font-weight: 700;
-	margin-left: -5px;
+}
+.brand-name {
+	white-space: nowrap;
 }
 .brand-symbol {
-	width: 20px;
-	height: 20px;
+	flex: none;
+	width: 22px;
+	height: 22px;
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 2px;
-	padding: 3px;
-	background: var(--blue);
-	border-radius: 3px;
 }
 .brand-symbol i {
-	background: #fff;
-	border-radius: 1px;
+	background: #ff663f;
+	border-radius: 2px;
 }
 .brand-symbol i:nth-child(2) {
-	opacity: 0.45;
+	background: #4296ff;
 }
 .brand-symbol i:nth-child(3) {
-	opacity: 0.7;
+	background: #26bd87;
+}
+.brand-symbol i:nth-child(4) {
+	background: #9476fc;
 }
 .brand .app-badge {
 	width: 22px;
@@ -476,11 +460,11 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	gap: 8px;
 	margin: auto;
 	width: min(560px, 44vw);
-	height: 34px;
-	background: var(--sunken);
+	height: 36px;
+	background: var(--surface);
 	border: 1px solid var(--control-line);
-	border-radius: 6px;
-	padding: 0 8px 0 10px;
+	border-radius: 9px;
+	padding: 0 10px 0 13px;
 	color: var(--muted);
 	transition:
 		background-color var(--fast),
@@ -578,7 +562,22 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 }
 /* The emblem is a logo, not text: the button is named by the workspace it shows. */
 .workspace-emblem::before {
-	content: 'O';
+	content: '';
+	width: 15px;
+	height: 15px;
+	background: currentColor;
+	clip-path: polygon(
+		0 30%,
+		100% 30%,
+		100% 98%,
+		0 98%,
+		0 10%,
+		38% 10%,
+		50% 23%,
+		100% 23%,
+		100% 31%,
+		0 31%
+	);
 }
 .workspace-switch > span:nth-child(2) {
 	flex: 1;
@@ -597,7 +596,7 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 }
 .workspace-switch small {
 	margin-top: 2px;
-	font-size: 9.5px;
+	font-size: 11px;
 }
 .workspace-caret {
 	/* The switcher caret is a glyph: muted text keeps it at 4.5:1 on the sidebar. */
@@ -618,11 +617,11 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	align-items: center;
 	flex-direction: row;
 	justify-content: start;
-	min-height: 34px;
-	padding: 6px 10px;
-	gap: 11px;
-	border-radius: var(--radius);
-	font-size: 13px;
+	min-height: 37px;
+	padding: 7px 12px;
+	gap: 12px;
+	border-radius: 8px;
+	font-size: 13.5px;
 	color: var(--muted);
 	text-decoration: none;
 	transition:
@@ -693,7 +692,7 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 }
 .sidebar-footer small {
 	margin-top: 2px;
-	font-size: 9.5px;
+	font-size: 11px;
 }
 .sidebar-footer button {
 	margin-left: auto;
@@ -851,6 +850,8 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 }
 .document-commandbar {
 	height: 40px;
+	min-width: 0;
+	max-width: 100%;
 	flex: none;
 	display: flex;
 	align-items: center;

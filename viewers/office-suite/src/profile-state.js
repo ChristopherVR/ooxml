@@ -1,14 +1,23 @@
 const key = 'ooxml-suite-profiles-v1';
 const changed = new EventTarget();
 const validId = (id) => typeof id === 'string' && /^[\w-]{1,100}$/u.test(id);
+function readProfiles() {
+	const raw = localStorage.getItem(key);
+	if (raw === null) return;
+	const saved = JSON.parse(raw);
+	if (
+		!Array.isArray(saved?.profiles) ||
+		!saved.profiles.length ||
+		!saved.profiles.every((p) => validId(p?.id) && typeof p.name === 'string') ||
+		new Set(saved.profiles.map((p) => p.id)).size !== saved.profiles.length
+	)
+		throw new Error('Could not read local profiles.');
+	if (!saved.profiles.some((p) => p.id === saved.active)) saved.active = saved.profiles[0].id;
+	return saved;
+}
 let state;
 try {
-	const saved = JSON.parse(localStorage.getItem(key));
-	if (
-		saved?.profiles?.length &&
-		saved.profiles.every((p) => validId(p.id) && typeof p.name === 'string')
-	)
-		state = saved;
+	state = readProfiles();
 } catch {}
 if (!state) {
 	let id;
@@ -29,11 +38,11 @@ if (!state) {
 			},
 		],
 	};
+	// Never replace an unreadable registry with the fallback profile.
+	try {
+		if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(state));
+	} catch {}
 }
-if (!state.profiles.some((p) => p.id === state.active)) state.active = state.profiles[0].id;
-try {
-	localStorage.setItem(key, JSON.stringify(state));
-} catch {}
 export const profiles = () => state.profiles.map((p) => ({ ...p }));
 export const currentProfile = () => ({ ...state.profiles.find((p) => p.id === state.active) });
 export const documentDatabase = () =>
@@ -53,9 +62,10 @@ export const profilePhoto = (p) =>
 	/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(p.photo)
 		? p.photo
 		: '';
-function persist(next) {
+function persist(next, active = next.active) {
 	localStorage.setItem(key, JSON.stringify(next));
-	state = next;
+	// Editing a profile must not switch this open library or override another tab's choice.
+	state = { ...next, active };
 	changed.dispatchEvent(new Event('change'));
 }
 export function updateProfile(values) {
@@ -78,10 +88,16 @@ export function updateProfile(values) {
 			.slice(0, 100),
 		photo: profilePhoto(values),
 	};
-	persist({
-		...state,
-		profiles: state.profiles.map((existing) => (existing.id === p.id ? p : existing)),
-	});
+	const latest = readProfiles() ?? state;
+	if (!latest.profiles.some((existing) => existing.id === p.id))
+		throw new Error('Profile not found.');
+	persist(
+		{
+			...latest,
+			profiles: latest.profiles.map((existing) => (existing.id === p.id ? p : existing)),
+		},
+		p.id,
+	);
 }
 export function createAndSelectProfile(name) {
 	name = name.trim().slice(0, 80);
@@ -95,11 +111,13 @@ export function createAndSelectProfile(name) {
 		title: '',
 		photo: '',
 	};
-	persist({ active: p.id, profiles: [...state.profiles, p] });
+	const latest = readProfiles() ?? state;
+	persist({ active: p.id, profiles: [...latest.profiles, p] });
 }
 export function selectProfile(id) {
-	if (!state.profiles.some((p) => p.id === id)) throw new Error('Profile not found.');
-	persist({ ...state, active: id });
+	const latest = readProfiles() ?? state;
+	if (!latest.profiles.some((p) => p.id === id)) throw new Error('Profile not found.');
+	persist({ ...latest, active: id });
 }
 export function onProfile(listener) {
 	const handle = () => listener(currentProfile());

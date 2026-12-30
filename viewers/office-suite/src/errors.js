@@ -3,6 +3,12 @@ const DEFAULT_ERROR = 'This action did not finish. Try again.';
 const RUNTIME_ERROR = 'OOXML Office ran into an unexpected error. Try the action again.';
 const abort = (error) => error?.name === 'AbortError';
 
+/** Why a command refused while the assistant's suggestions show. */
+export const previewRefusal = (name) =>
+	new Error(
+		`${name} is showing the assistant's suggestions. Apply or discard them in the suggestions panel first.`,
+	);
+
 /** Saving must stop if Office cannot keep the previous version. */
 export class VersionHistorySaveError extends Error {
 	constructor(cause) {

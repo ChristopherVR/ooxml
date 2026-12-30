@@ -1,0 +1,70 @@
+# Work across files in OOXML Office
+
+Choose **Open workspace** to start on Home, or **Open file** to go straight to a file on your device. In a browser, turn off **Settings > General > Show the start screen** to go directly to the workspace on future visits.
+
+![Home with Open file, four blank file types and four featured templates](../releases/latest/assets/office-home.webp)
+
+## Plan a repair workshop
+
+1. Choose **Project brief** on Home. Edit the goal and the table of milestones, then save. In Simple view, the controls above the page change the font, size, emphasis and alignment. On a narrow screen open **Aa**. **Show ribbon** exposes the full editor without closing your file.
+2. Return to the **Home** tab. Choose **Templates** in the sidebar and open **Meeting notes**. Repeat with **Project update**. The three files describe the same workshop. Each has its own editable content and version history.
+3. Select those three files in the list or grid, choose **Add to project**, and create **Repair workshop**. A project groups files without moving or copying them. A file can be in several projects. **Manage project** changes the membership or name. Deleting a project leaves the files in **My files**.
+4. Press `/` outside an editor or text field, type `workshop`, and select **Search inside saved files**. Open a result to go to the first match when a location is available. The **Home** tab brings you back to the project. The **Home** link in the sidebar returns to the full library.
+5. To skim the files first, choose **Preview saved file** in a file's actions. Use the left and right arrows to move through the visible results. Open a line to jump to its location. **Escape** closes the preview.
+6. Select the files to take with you and choose **Download ZIP**. The project supplies the archive name. Check the selected count before downloading. Changing a filter can narrow or clear the selection.
+
+![Search for workshop in the three saved files of the Repair workshop project](../releases/latest/assets/office-search.webp)
+
+## Pick a starting point
+
+| App        | Templates                              | Try editing                                                            |
+| ---------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| Word       | Project brief, Meeting notes           | Change an owner or due date in a table.                                |
+| Excel      | Monthly budget, Invoice                | Change a planned amount or a quantity and check the calculated totals. |
+| PowerPoint | Project update, Pitch deck             | Edit the four slides, speaker notes and chart data.                    |
+| Visio      | Swimlane flowchart, Organisation chart | Move a shape and follow its connectors.                                |
+
+**Create** opens the full gallery on Home. The four app tiles above the library create blank files. An app in the sidebar filters the library and shows that app's two templates. Word page thumbnails and PowerPoint slide thumbnails are independent settings under **View**.
+
+![Simple view above a Word project brief with a milestone table](../releases/latest/assets/office-simple-view.webp)
+
+## What search reads
+
+Names come from the profile's local file list. Content search is optional. The worker reads the last saved copy on this device, including the local copy of a connected file. It reads one file at a time and keeps no search index. A connected folder has a separate file name search. Projects and Favourites stay within the local collection.
+
+| File       | What a search can find                                                           | Where a result can take you                             |
+| ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Word       | Document text across styled runs, tables, headers, footers, text boxes and notes | Body or table paragraph. Other matches show an excerpt. |
+| Excel      | Sheet names, values and formulas in visible sheets, rows and columns             | Sheet or first matching cell                            |
+| PowerPoint | Slide text and speaker notes on visible slides                                   | Slide, when its position is unambiguous                 |
+| Visio      | Shape text on visible shapes                                                     | Page and shape                                          |
+
+Use up to 256 characters. Each search considers up to 100 eligible files in order of last modification, 32 MiB per file and 128 MiB in total. Excel reads up to 20,000 filled cells and PowerPoint checks the first 250 slide positions. The time limits are 20 seconds per file and 60 seconds per search. Check the counts for skipped or partially read files. Narrowing the collection can bring more relevant files within these limits.
+
+A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. A search excerpt can include material that is absent from the short preview, including notes and text formatted as hidden in Word.
+
+## Keep control of copies and attachments
+
+![The file list with selection boxes, saved file previews, favourites and download actions](../releases/latest/assets/office-library.webp)
+
+- **Rename** changes the name in this workspace. It leaves draft edits unsaved and keeps the source name on a connected service.
+- **Make a copy** includes open edits in a new local file with its own history. The original still has its unsaved changes.
+- **Download ZIP** packages only the checked files, including open edits. It accepts up to 100 files and 128 MiB in total. The archive uses portable names and numbers duplicates. If a file cannot be exported, the download stops so you can fix the selection. Project memberships, connections and version history stay in the workspace.
+- **Ask about files** prepares a new private Chat draft with the selected files. Review the chips above the message and remove any file you do not want to include. Sending reads current editor content and can save pending edits locally. The offline assistant uses simple rules. With a connected model, the selected provider receives the prompt, conversation and allowed context. Links under a local reply reopen the attached files in their current state. They identify attachments and do not verify individual claims.
+
+The library lives in this browser profile. Download important files before clearing site data. See [storage and network use](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app) and [assistant configuration](ai-config.md).
+
+## Import an editable copy
+
+Use **Open file** or drop files on Home. Office opens native files directly. When conversion is needed it shows the proposed name and warnings. Choose **Import converted copy** to keep that copy in the local library. Cancelling skips the file and continues the batch. Keep the original for features that may change or disappear.
+
+| Input                                   | Destination and limits                                                                                                                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.doc`, `.rtf`, `.odt`, `.ott`, `.fodt` | Word document. Check layout and objects. A supported legacy VBA project needs a macro-enabled copy.                                                                                           |
+| `.pdf`                                  | Word document, up to 250 pages. Use an unprotected PDF. Scanned pages without a text layer can remain pictures.                                                                               |
+| `.csv`, `.tsv`                          | Excel workbook. Formula-like text stays literal. Check dates, identifiers and numbers. Up to 4 MiB, 100,000 rows, 16,384 columns and 250,000 fields, with at most 32,767 characters per cell. |
+| `.ods`, `.ots`, `.fods`                 | Excel workbook. Check formulas and formatting.                                                                                                                                                |
+| `.xls`, `.xlsb`, `.xla`                 | Excel's binary importer chooses a suitable Office package and checks add-in and macro compatibility.                                                                                          |
+| `.ppt`, `.odp`                          | PowerPoint presentation. Legacy macros stay in the original. OpenDocument support covers simple text frames.                                                                                  |
+
+The local picker accepts files up to 32 MiB. Cloud storage, connected folders, assistant uploads and the desktop shell have their own entry points. See [suite integration](integration.md) for their boundaries.

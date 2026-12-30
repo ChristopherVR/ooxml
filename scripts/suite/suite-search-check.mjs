@@ -13,6 +13,9 @@ async function blankHome(searchShortcut = true) {
 	}, searchShortcut);
 	await page.route('**/ai-config.json', (route) => route.fulfill({ json: { enabled: false } }));
 	await page.goto(base);
+	// The asynchronous workspace bootstrap wires the shortcut after navigation.
+	await expect(page.locator('body')).toHaveAttribute('data-shell-ready', /.*/u);
+	await expect(page.locator('#launcher-toggle')).toBeVisible();
 	return page;
 }
 

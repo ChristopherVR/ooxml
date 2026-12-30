@@ -11,11 +11,13 @@ export function mountMentions({ input, items, onPick }) {
 	list.setAttribute('aria-label', 'Files to mention');
 	list.hidden = true;
 	input.closest('form').prepend(list);
-	let matches = [],
+	let request = 0,
+		matches = [],
 		index = 0,
 		start = -1;
 
 	const close = () => {
+		request++;
 		list.hidden = true;
 		start = -1;
 		input.removeAttribute('aria-activedescendant');
@@ -33,13 +35,16 @@ export function mountMentions({ input, items, onPick }) {
 		list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
 	}
 	async function update() {
+		const owner = ++request;
 		const caret = input.selectionStart;
 		const before = input.value.slice(0, caret);
 		const at = before.search(/(^|\s)@[^\s@]*$/u);
 		if (at < 0) return close();
 		start = before.indexOf('@', at);
 		const query = before.slice(start + 1).toLowerCase();
-		matches = (await items()).filter((m) => m.name.toLowerCase().includes(query)).slice(0, 12);
+		const choices = await items();
+		if (owner !== request) return;
+		matches = choices.filter((m) => m.name.toLowerCase().includes(query)).slice(0, 12);
 		index = 0;
 		list.hidden = false;
 		draw();
@@ -85,4 +90,5 @@ export function mountMentions({ input, items, onPick }) {
 		const i = event.target.closest('[data-mention]')?.dataset.mention;
 		if (i !== undefined) pick(Number(i));
 	});
+	return close;
 }

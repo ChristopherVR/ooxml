@@ -1,6 +1,8 @@
 /* The host skin is split by surface so account and editor styles stay independent. */
 @import url('./workspace-chrome.css');
 @import url('./workspace-library.css');
+@import url('./workspace-rows.css');
+@import url('./workspace-preview.css');
 @import url('./workspace-account.css');
 @import url('./workspace-responsive.css');
 @import url('./profile-form.css');

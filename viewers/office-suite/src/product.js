@@ -35,6 +35,7 @@ export function workspaceId(raw, type) {
 		return null;
 	}
 }
+export const localDocumentId = (raw) => workspaceId(raw, 'file');
 export function mountProduct() {
 	if (!product) {
 		const links = document.createElement('details');

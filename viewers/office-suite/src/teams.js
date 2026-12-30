@@ -1,4 +1,4 @@
-import { workspaceUrl, workspaceId } from './product.js';
+import { workspaceUrl, localDocumentId } from './product.js';
 import { notify, download } from './ui.js';
 import { onTheme, currentTheme, setThemeMode } from './themes.js';
 import { attachments, attachmentUrl, localAttachmentId, showAttachment } from './attachments.js';
@@ -9,7 +9,6 @@ import { displayLanguage, onSettings } from './settings.js';
 export const documentUrl = (id) => workspaceUrl('file', id);
 // The Teams core is the bulk of the Teams page, so it loads with it, not with every landing page.
 const teamsCore = () => import('ooxml-core/teams');
-export const localDocumentId = (raw) => workspaceId(raw, 'file');
 export async function mountTeams(host, store, open, refresh) {
 	const { defineTeamsApp } = await import('ooxml-ui/teams');
 	defineTeamsApp();

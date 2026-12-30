@@ -6,10 +6,11 @@
 
 [**Open the app**](https://christophervr.github.io/ooxml/) &nbsp;&middot;&nbsp;
 [**Suite overview**](../../.github/README.md#ooxml-office-the-whole-suite-in-one-app) &nbsp;&middot;&nbsp;
+[**Workspace guide**](../../docs/suite/workspace.md) &nbsp;&middot;&nbsp;
 [**Integration and limits**](../../docs/suite/integration.md) &nbsp;&middot;&nbsp;
 [**Desktop**](../../desktop/README.md)
 
-[![OOXML Office in use: opening a workbook and a deck from the file library and switching between live document tabs](../../.github/assets/suite-workspace.gif)](https://christophervr.github.io/ooxml/)
+[![Office Home with four blank file types and four editable templates](../../docs/releases/latest/assets/office-home.webp)](https://christophervr.github.io/ooxml/)
 
 </div>
 
@@ -17,11 +18,11 @@
 
 ## Three ways to open it
 
-The first visit asks where to start:
+Choose **Open file** on the start screen to go directly to an editor. **Settings > General > Show the start screen** controls future browser visits.
 
-- **OOXML Office**: every app in one workspace, opening on **Chat**, where you ask about your files or ask for a document, workbook or deck and open the draft in its editor. The shared library, a tab per open document, the app launcher and search sit beside it, and **Ask AI** opens the same chat next to any document. Settings (the gear in the header) holds the appearance (dark by default), the user name, the display language and view options every app follows, the font download choice and a privacy overview of everything the suite connects to.
-- **One product on its own**: [Word](../../viewers/docx#readme), [Excel](../../viewers/xlsx#readme), [PowerPoint](../../viewers/pptx#readme), [Visio](../../viewers/visio#readme) or [Teams](../../viewers/teams#readme), each installable on its own under `apps/word/`, `apps/excel/`, `apps/powerpoint/`, `apps/visio/` and `apps/teams/`.
-- **Documentation**: the hub at [`/ooxml/docs/`](https://christophervr.github.io/ooxml/docs/) (`site/docs/`), which links every manual.
+- **Open workspace** brings you to Home. Create a blank document or choose one of eight editable templates. Group related files in projects, look inside their saved copies and jump to a matching paragraph, cell, slide or shape. Select several files to download a ZIP or prepare a private question in Chat. **Ask AI** opens the assistant beside an editor.
+- **Explore the apps** links to the [Word](../docx#readme), [Excel](../xlsx#readme), [PowerPoint](../pptx#readme), [Visio](../visio#readme) and [Teams](../teams#readme) guides and demos. In a package preview these links open the standalone apps instead.
+- **Documentation** opens the [manuals and developer guides](https://christophervr.github.io/ooxml/docs/).
 
 The suite and the standalone apps share local profiles and documents when served from the same origin. Install them from the account menu or the browser's install command. The look of every page follows [the pages design system](../../docs/suite/pages-design.md).
 
@@ -39,7 +40,7 @@ bun run preview:suite  # serves it, by default on port 8123
 
 ## Status and limits
 
-Profiles are local conveniences, not sign-in. Files stay in the browser's IndexedDB and are never uploaded; Download always gives the saved bytes. The only cloud drive is a OneDrive connection the host configures, and document co-authoring is not yet wired to suite files. The full list is in [integration and limitations](../../docs/suite/integration.md); per-product gaps are in the [parity checklist](../../docs/project/parity-checklist.md).
+Profiles separate local libraries in this browser. They provide no sign-in or access control. Download a copy before clearing site data. Downloads include open edits. Imports that need conversion show a prompt before the converted copy is stored. Keep the original for features the copy might lose. Hosts can configure cloud storage and live updates. See [integration and limitations](../../docs/suite/integration.md) and the [parity checklist](../../docs/project/parity-checklist.md).
 
 When Version history is enabled, a save that cannot keep the previous version leaves the edits open and reports the failure in **Office errors**. Retry the save without closing the editor.
 

@@ -185,8 +185,18 @@ ${own.length || keyed.length ? '<h3>Models</h3>' : ''}
 }
 
 /** Lets the user pick the files (and optionally the Teams channel) sent with the next request. */
-export async function chooseContext({ store, selected, teamsChannel, channel, openIds, onDone }) {
+export async function chooseContext({
+	store,
+	selected,
+	teamsChannel,
+	channel,
+	openIds,
+	onDone,
+	current,
+	upload,
+}) {
 	const docs = (await store.listInfo()).filter((d) => !d.parent);
+	if (!current()) return;
 	const open = docs.filter((d) => openIds.includes(d.id));
 	const rest = docs.filter((d) => !openIds.includes(d.id));
 	const option = (d) =>
@@ -195,7 +205,7 @@ export async function chooseContext({ store, selected, teamsChannel, channel, op
 	form.className = 'ai-context-form';
 	form.innerHTML =
 		'<p>Only the files you select are sent with your requests in this chat. Teams messages are sent only for the channel ticked here, and only while it is still the selected channel. Type @ in your message to add a file quickly.</p>' +
-		(docs.length ? '' : '<p>Your library is empty. Create or upload a file first.</p>') +
+		'<button type="button" data-upload-context>Upload from this device…</button>' +
 		(open.length ? `<span class="nav-caption">Open tabs</span>${open.map(option).join('')}` : '') +
 		(rest.length ? `<span class="nav-caption">Library</span>${rest.map(option).join('')}` : '') +
 		(feature('teamsContext')
@@ -206,6 +216,10 @@ export async function chooseContext({ store, selected, teamsChannel, channel, op
 				}`
 			: '') +
 		'<button class="primary">Use selected context</button>';
+	form.querySelector('[data-upload-context]').onclick = () => {
+		$('dialog').close();
+		if (current()) task(upload);
+	};
 	form.onsubmit = (event) => {
 		event.preventDefault();
 		const data = new FormData(form);

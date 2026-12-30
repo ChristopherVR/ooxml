@@ -267,11 +267,11 @@ try {
 	await page.screenshot({ path: join(process.env.TEMP ?? root, 'ooxml-suite-review-word.png') });
 	// While the suggestions show, the file is neither downloaded nor saved by a follow-up message.
 	const refusesWhileReviewing = async () => {
-		await page.evaluate(() => {
-			document.getElementById('status').textContent = '';
-			document.getElementById('download').click();
-		});
-		await page.locator('#status', { hasText: "showing the assistant's suggestions" }).waitFor();
+		await page.evaluate(() => document.getElementById('download').click());
+		await page
+			.locator('#workspace-errors li', { hasText: "showing the assistant's suggestions" })
+			.waitFor();
+		await page.locator('#dismiss-workspace-errors').click();
 	};
 	await refusesWhileReviewing();
 	await page.locator('#ai-input').fill('Describe the attached files');

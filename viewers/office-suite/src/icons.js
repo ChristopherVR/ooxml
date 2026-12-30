@@ -1,7 +1,15 @@
+import { startIcon } from './start-icons.js';
 const paths = {
-	grid: '<rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/>',
+	preview:
+		'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+	projects: '<path d="M3 7V4h7l2 3h9v13H3V7Zm0 3h18M7 15h5"/>',
+	list: '<path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/>',
+	tiles:
+		'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+	templates: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M10 9v12"/>',
+	download: '<path d="M12 3v13m-5-5 5 5 5-5M3 15v5h18v-5"/>',
+	cloud: '<path d="M6 18a5 5 0 0 1-.35-10 6.8 6.8 0 0 1 12.8 2 4 4 0 1 1-.25 8Z"/>',
 	home: '<path d="m3 10 9-7 9 7v10H6V10m3 10v-7h6v7"/>',
-	folder: '<path d="M3 6h6l2 3h10v11H3z"/>',
 	star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
 	person: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
 	settings:
@@ -9,7 +17,6 @@ const paths = {
 	device: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
 	chevron: '<path d="m8 10 4 4 4-4"/>',
 	back: '<path d="m15 5-7 7 7 7"/>',
-	forward: '<path d="m9 5 7 7-7 7"/>',
 	undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
 	redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
 	ribbon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M7 7h5"/>',
@@ -18,11 +25,8 @@ const paths = {
 	more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
 	add: '<path d="M12 5v14M5 12h14"/>',
 	search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
-	spark: '<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
 	upload: '<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',
-	book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
 	external: '<path d="M14 4h6v6m0-6L10 14M20 14v6H4V4h6"/>',
-	sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/>',
 	clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
 	send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
 	stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
@@ -30,15 +34,11 @@ const paths = {
 	refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
 	edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
 	expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
-	close: '<path d="m6 6 12 12M18 6 6 18"/>',
 	trash: '<path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/>',
 	pin: '<path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v7"/>',
 	chat: '<path d="M4 5h16v11H9l-5 4z"/>',
 	people:
 		'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 5.8V20"/>',
-	doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
 	history: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-	moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
 };
-export const icon = (name) =>
-	`<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? paths.folder}</svg>`;
+export const icon = (name) => startIcon(name, paths[name]);

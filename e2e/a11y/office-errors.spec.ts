@@ -1929,18 +1929,58 @@ test('a storage-aborted new document reports the failure and can be created agai
 	await expect(errors).toBeHidden();
 });
 
-test('a new document stays open when the Home list refresh is interrupted', async ({ page }) => {
+test('a failed name lookup creates nothing and allows the same template to retry', async ({
+	page,
+}) => {
 	await openHome(page);
-	// Let the initial Home list read finish before arming the post-create failure.
 	await expect(page.locator('html[data-boot]')).toHaveCount(0);
 	await page.evaluate(() => {
 		const { transaction } = IDBDatabase.prototype;
 		IDBDatabase.prototype.transaction = function (stores, mode, options) {
 			if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
 				IDBDatabase.prototype.transaction = transaction;
-				throw new DOMException('Private synthetic Home refresh failure', 'AbortError');
+				throw new DOMException('Private name lookup failure', 'AbortError');
 			}
 			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const starter = page.locator('#featured-templates [data-template-id="project-brief"]');
+	await starter.click();
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not create the new file. Try creating it again.',
+	);
+	await expect(page.locator('#files tr')).toHaveCount(0);
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await starter.click();
+	await page.waitForURL(/#\/file\//u);
+	await page.locator('#tabs [data-home]').click();
+	await expect(page.locator('#files tr')).toHaveCount(1);
+	await expect(page.locator('#files')).toContainText('Project brief.docx');
+});
+
+test('a new document stays open when the Home list refresh is interrupted', async ({ page }) => {
+	await openHome(page);
+	// Creation first reads current names. Interrupt only the refresh after the file is written.
+	await expect(page.locator('html[data-boot]')).toHaveCount(0);
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		let created = false;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (created && this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic Home refresh failure', 'AbortError');
+			}
+			const tx = transaction.call(this, stores, mode, options);
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				tx.objectStoreNames.contains('documents')
+			)
+				tx.addEventListener('complete', () => {
+					created = true;
+				});
+			return tx;
 		};
 	});
 	const errors = page.getByRole('region', { name: 'Office errors' });

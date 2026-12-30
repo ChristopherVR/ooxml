@@ -126,6 +126,8 @@ The **Core or server** and **MCP** columns list separate tools for processing fi
 
 The [workspace](../viewers/office-suite#readme) keeps documents in a local library. Switch between tabs without losing edits, download a copy, or share a document in an OpenTeams channel. You can install the suite or individual apps as PWAs, or use the [desktop build](../desktop/README.md).
 
+Start with an editable template. Keep a brief, budget, presentation and drawing together in a project, search their saved text and open a result at the matching paragraph, cell, slide or shape. [Try the workspace walkthrough](../docs/suite/workspace.md).
+
 <details>
 <summary>Watch the workspace switch between a workbook and a slide deck</summary>
 

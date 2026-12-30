@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -18,6 +18,23 @@ function build(files) {
 	for (const [name, text] of Object.entries(files)) writeFileSync(join(out, name), text);
 	return out;
 }
+
+test('the production page includes every workspace surface in its stylesheet', async () => {
+	const site = new URL('../../site/', import.meta.url);
+	const files = readdirSync(site).filter((name) => name === 'index.html' || name.endsWith('.css'));
+	const out = build(
+		Object.fromEntries(files.map((name) => [name, readFileSync(new URL(name, site))])),
+	);
+	try {
+		await bundleShellCss(out);
+		assert.deepEqual(
+			readdirSync(out).filter((file) => /^workspace-.*\.css$/u.test(file)),
+			[],
+		);
+	} finally {
+		rmSync(out, { recursive: true, force: true });
+	}
+});
 
 test('the page links one hashed stylesheet holding every rule in cascade order', async () => {
 	const out = build({

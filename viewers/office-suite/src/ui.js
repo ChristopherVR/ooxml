@@ -15,7 +15,7 @@ export const $ = (id) => document.getElementById(id);
 export const escape = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const badge = (kind) => {
 	const a = apps.find((a) => a.id === kind);
-	return `<span class="app-badge" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;
+	return `<span class="app-badge" aria-hidden="true" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;
 };
 export function notify(message) {
 	if (message instanceof Error) reportSuiteError(message);

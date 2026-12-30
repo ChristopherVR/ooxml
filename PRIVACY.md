@@ -869,6 +869,21 @@ The suite uses the editors above, so their sections apply. In addition:
 
 - **Start page.** The artwork ships with the page. Only choosing **GitHub** opens
   `github.com/ChristopherVR/ooxml` in a new tab. The link sends no referrer or document data.
+- **Local files and templates.** The start screen and Home use the same file picker. Office
+  builds templates and converts supported imports on this device. For formats that need a
+  conversion, Office shows the destination name and warnings before storing the converted
+  copy in the profile's library. Cancelling discards that conversion. **Make a copy** includes
+  unsaved edits in a separate local file without linking it to the source's cloud storage.
+  **Download ZIP** exports the selected files, including open edits, into one local download.
+  It adds no project memberships, chat history or cloud connection records to the archive.
+- **Search inside saved files.** File name search uses local metadata. Selecting the content
+  option reads the last saved bytes of files in the current collection, including local copies
+  of connected files. A worker searches those bytes on the device. It receives the search text,
+  file type and bytes, with no cloud credentials or folder handles. Office keeps no content
+  index or query history. The worker can reuse its loaded code for 20 seconds after a scan.
+  **Preview saved file** reads the same kind of local copy on request, one file at a time.
+  Closing the preview stops its worker. Opening a result follows the usual editor and
+  connected-file settings.
 - **One script policy for the whole site:** the GitHub Pages origin is shared with other project
   sites, so every published page (the suite, its 404 page, every viewer's documentation and demos)
   and the desktop app carry the same Content Security Policy from `scripts/checks/csp.mjs`: script only
@@ -880,7 +895,9 @@ The suite uses the editors above, so their sections apply. In addition:
 - **AI assistant:** off the network by default (the shipped `ai-config.json` selects the offline
   assistant). When the user or the deployment's policy selects a provider, the prompt, the
   conversation and the document context it needs are sent to that provider, under the
-  provider's own terms. The context is the files the user attached; hidden and very hidden
+  provider's own terms. **Ask about files** prepares a private draft with the selected files.
+  You can change the list before sending. A project name or membership alone never attaches a
+  file. Local chat history keeps references to attached files so you can reopen them. Hidden and very hidden
   sheets and the cells of hidden rows and columns are left out unless the deployment's policy sets
   `context.includeHidden`. Keys stay in this tab's session storage only and are cleared when it
   closes; keys an earlier version remembered in localStorage are deleted when the app loads. A
@@ -1090,9 +1107,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Opening a supported embedded Office document from a Visio shape saves pending drawing edits
   locally and uses the same attachment record as the Embedded documents menu. Saving the
   attachment updates the parent drawing and follows its existing connected-file sync settings.
-  Profiles, favourites, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`), the
-  other Settings (`ooxml-suite-settings`) and AI preferences in localStorage; AI keys in session
-  storage only. Settings > Privacy shows how
+  Each profile's favourites (`suite-favourites-<profile id>`) and projects
+  (`ooxml-suite-projects-<profile id>`) live in localStorage. Favourites are file IDs. A project
+  holds its ID, name and a list of local file IDs. Projects do not sync or duplicate the file
+  contents. Removing a project leaves its files in the library.
+  The browser also keeps profiles, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`),
+  Settings (`ooxml-suite-settings`, including the start screen and separate Word and PowerPoint
+  thumbnail preferences) and AI preferences in localStorage. AI keys stay in session storage
+  only. Settings > Privacy shows how
   much space the app uses and can ask the browser to keep it when space runs low
   (`navigator.storage.persist`); nothing is sent.
 

@@ -1,6 +1,6 @@
 /**
  * Simple view: the suite's own short command bar over a document whose ribbon is held back. It
- * shows the file, undo and redo, bold, italic and underline (Word, Excel), the slide or page in
+ * shows the file, undo and redo, text formatting (Word, Excel), the slide or page in
  * view (PowerPoint, Visio), and one button that brings each app's ribbon back. Everything here is
  * suite chrome; the editors are driven through the `view` object `mountEditor` returns and keep
  * their own UI untouched when the ribbon is on.
@@ -57,10 +57,18 @@ export function mountDocumentBar({ sessions, active }) {
 	});
 	$('doc-undo').onclick = () => task(() => view()?.undo());
 	$('doc-redo').onclick = () => task(() => view()?.redo());
-	$('doc-format').addEventListener('click', (event) => {
-		const key = event.target.closest('[data-format]')?.dataset.format;
-		if (key) task(() => view()?.toggleFormat?.(key)).then(render);
-	});
+	let formatting, loading;
+	function showFormatting(props) {
+		if (formatting) return formatting(props);
+		if (!props || loading) return;
+		loading = task(async () => {
+			const { mountTextFormat } = await import('./text-format.js');
+			formatting = mountTextFormat(() => view()?.state().format, render, pressedState);
+			render();
+		}).finally(() => {
+			loading = undefined;
+		});
+	}
 	const step = (delta) =>
 		task(() => {
 			const position = view()?.state().position;
@@ -90,6 +98,7 @@ export function mountDocumentBar({ sessions, active }) {
 			$('layout-toggle').innerHTML = simple
 				? `${icon('ribbon')}<span>Show ribbon</span>`
 				: `${icon('page')}<span>Simple view</span>`;
+			$('layout-toggle').setAttribute('aria-label', simple ? 'Show ribbon' : 'Simple view');
 			$('layout-toggle').title = simple
 				? "Show each app's ribbon"
 				: 'Hide the ribbon and keep a short command bar';
@@ -103,7 +112,7 @@ export function mountDocumentBar({ sessions, active }) {
 			focus.title = focused ? 'Show the workspace again' : 'Focus on the document';
 		}
 		const session = sessions.sessions.get(active());
-		if (!simple || !session) return;
+		if (!simple || !session) return showFormatting(null);
 		const [stem, extension] = splitFileName(session.doc.name);
 		const title = `${badge(session.doc.kind)}<span class="doc-name">${escape(stem)}<span class="doc-extension">${escape(extension)}</span></span>`;
 		// The bar redraws on every selection change; the title only when it differs.
@@ -114,14 +123,10 @@ export function mountDocumentBar({ sessions, active }) {
 		}
 		const state = view()?.state();
 		$('doc-view').hidden = !state;
+		showFormatting(state?.format);
 		if (!state) return;
 		$('doc-undo').disabled = !state.canUndo;
 		$('doc-redo').disabled = !state.canRedo;
-		$('doc-format').hidden = !state.format;
-		for (const button of $('doc-format').querySelectorAll('[data-format]')) {
-			button.disabled = !state.format?.enabled;
-			button.setAttribute('aria-pressed', pressedState(state.format?.[button.dataset.format]));
-		}
 		const position = state.position;
 		$('doc-nav').hidden = !position || position.count < 1;
 		if (!position) return;

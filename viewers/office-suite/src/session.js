@@ -1,6 +1,5 @@
-import { mountEditor, previewRefusal } from './editors.js';
 import { cloudReadOnly } from './cloud-files.js';
-import { reportSuiteError, VersionHistorySaveError } from './errors.js';
+import { previewRefusal, reportSuiteError, VersionHistorySaveError } from './errors.js';
 import { lockInput, takeComposed, takeQueued } from './session-lock.js';
 import { openEditor } from './session-open.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
@@ -85,8 +84,9 @@ export class SuiteSessions {
 		this.sessions.set(doc.id, session);
 		const recovery = this.store.recovery(doc.id, () => session.doc.revision);
 		const live = this.remote?.liveStorage?.(this, session);
-		const mount = async (editable) =>
-			mountEditor(
+		const mount = async (editable) => {
+			const { mountEditor } = await import('./editors.js');
+			return mountEditor(
 				node,
 				doc,
 				() => {
@@ -127,6 +127,7 @@ export class SuiteSessions {
 				},
 				editable,
 			);
+		};
 		session.ready = openEditor(session, {
 			mount,
 			readOnly: () => this.readOnly(doc),
@@ -282,6 +283,15 @@ export class SuiteSessions {
 	async forContext(id) {
 		const s = await this.sessions.get(id)?.ready;
 		return s?.preview ? this.store.get(id) : this.save(id, { cloud: false });
+	}
+	/** Rename only changes the saved name. Opening the dialog must never flush or save edits. */
+	async forRename(id) {
+		const s = await this.sessions.get(id)?.ready;
+		if (!s) return this.store.get(id);
+		await s.pending;
+		if (s.preview) throw previewRefusal(s.doc.name);
+		if (s.incomplete) throw incompleteRefusal(s.doc.name);
+		return s.doc;
 	}
 	isDirty(id) {
 		return this.isEdited(id) || Boolean(this.sessions.get(id)?.doc.cloud?.pending);

@@ -1,12 +1,12 @@
 /**
  * The start screen on the suite root: open the integrated suite, the documentation, or one
  * product's own site (its docs and framework demos under /ooxml/<product>/, built by
- * scripts/suite/build-pages.mjs). It asks on every visit and every reload; the choice is never stored.
+ * scripts/suite/build-pages.mjs). Settings > General can skip this screen on future visits.
  * Package previews link to the bundled standalone apps instead of the separate product sites.
  * boot.js shows it before the suite loads, and the app launcher can show it again later.
  */
 import { $, apps, badge, escape, tag, teamsApp } from './ui.js';
-import { icon } from './icons.js';
+import { startIcon as icon } from './start-icons.js';
 import { product, productPaths, suiteBase } from './product.js';
 import { settings } from './settings.js';
 import { currentTheme, setThemeMode } from './themes.js';
@@ -24,14 +24,14 @@ const descriptions = {
 	teams: 'Chat and calls',
 };
 
-/** A reload always asks again, even when the address points into the suite. */
+/** A reload counts as a fresh visit, even when the address points into the suite. */
 function reloaded() {
 	return performance.getEntriesByType('navigation')[0]?.type === 'reload';
 }
 /**
  * Whether this visit must choose before the suite loads: the root page or any reload, not a
- * fresh link into a file or ?suite (the app launcher's link). Nothing is stored, so the next
- * visit asks again. Browser checks set `ooxmlSkipStart` from an init script to drive the suite.
+ * fresh link into a file or ?suite (the app launcher's link). Browser checks set
+ * `ooxmlSkipStart` from an init script to drive the suite.
  */
 export function needsChooser() {
 	if (product || !/^https?:$/.test(location.protocol) || globalThis.ooxmlSkipStart) return false;
@@ -50,7 +50,7 @@ export function needsChooser() {
 		history.replaceState(null, '', url);
 		return false;
 	}
-	return reloaded() || !location.hash || location.hash === '#/';
+	return settings().showStart && (reloaded() || !location.hash || location.hash === '#/');
 }
 /**
  * @param {{ required?: boolean, onSuite?: () => void }} [options] a required start screen (before
@@ -86,9 +86,10 @@ export function showChooser({ required = false, onSuite } = {}) {
 		<div class="start-hero">
 			<div class="start-copy">
 				<h1 id="start-title">Your office,<br>in your browser.</h1>
-				<p>Create and edit documents, spreadsheets, presentations and diagrams in one open‑source workspace.</p>
+				<p>Write a document, plan a budget, build a presentation or draw a diagram. Start with a template or open a file from your device.</p>
 				<div class="start-actions">
 					<button class="start-center" data-start="office" autofocus>${icon('grid')}Open workspace</button>
+					${required ? `<button class="start-pick">${icon('open')}Open file</button>` : ''}
 					${hasSamples() ? link('samples', icon('folder') + 'Sample files') : ''}
 				</div>
 			</div>
@@ -144,10 +145,33 @@ export function showChooser({ required = false, onSuite } = {}) {
 		paintTheme();
 	};
 	paintTheme();
-	screen.querySelector('.start-center').onclick = () => {
+	const enter = () => {
 		screen.close();
 		onSuite?.();
 	};
+	if (required) {
+		const picked = () => {
+			if (!$('file-input').files.length) return;
+			// A new selection takes precedence over a previous file's route on reload.
+			history.replaceState(null, '', '#/');
+			enter();
+		};
+		screen.querySelector('.start-pick').onclick = () => {
+			const input = $('file-input');
+			input.onchange = picked;
+			input.click();
+		};
+		screen.addEventListener('dragover', (event) => {
+			if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+		});
+		screen.addEventListener('drop', (event) => {
+			if (!event.dataTransfer?.files.length) return;
+			event.preventDefault();
+			$('file-input').files = event.dataTransfer.files;
+			picked();
+		});
+	}
+	screen.querySelector('.start-center').onclick = enter;
 	document.body.append(screen);
 	screen.showModal();
 	return screen;

@@ -4,6 +4,8 @@ import { contextMenu } from './context-menu.js';
 export function mountFileActions({
 	store,
 	sessions,
+	nameFile,
+	preview,
 	refresh,
 	closeTeams,
 	active,
@@ -85,6 +87,9 @@ export function mountFileActions({
 					]
 				: []),
 			item('Download a copy', async () => download(await sessions.export(id))),
+			...(tab ? [] : [item('Preview saved file…', () => preview(id))]),
+			item('Make a copy…', () => nameFile(id, true)),
+			item('Rename…', () => nameFile(id)),
 			item('Version history', () => showVersions({ id, store, sessions, refresh })),
 			item('File location', () => locate(id)),
 			item('Remove from workspace…', () => remove(id)),

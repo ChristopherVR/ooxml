@@ -1,0 +1,14 @@
+---
+title: Format text without leaving Simple view
+product: suite
+date: 2026-12-30
+---
+
+Change the font, size, emphasis and alignment of selected text in Word or cells in Excel.
+When the window narrows, **Aa** opens the same controls. Undo works in the editor, and
+**Show ribbon** keeps the current selection.
+
+![Simple view showing the font and alignment controls above a project brief](../assets/office-simple-view.webp)
+
+Word page thumbnails and PowerPoint slide thumbnails now have separate switches in
+**Settings > View**.

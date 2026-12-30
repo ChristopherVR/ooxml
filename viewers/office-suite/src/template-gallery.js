@@ -1,0 +1,74 @@
+import { $, apps, badge, choose, escape, task } from './ui.js';
+import { icon } from './icons.js';
+import { starters } from './starters.js';
+
+export const blankNames = {
+	docx: 'Document',
+	xlsx: 'Workbook',
+	pptx: 'Presentation',
+	vsdx: 'Drawing',
+};
+
+function blank(app) {
+	return `<button type="button" data-create="${app.id}" data-start="${app.id}" title="Create a blank ${blankNames[app.id].toLowerCase()}">
+		<span class="start-icon" aria-hidden="true">${badge(app.id)}</span>
+		<span><strong>${blankNames[app.id]}</strong><small>${app.name}</small></span>${icon('add')}
+	</button>`;
+}
+
+function tile({ id, kind, title, description }) {
+	const app = apps.find((a) => a.id === kind);
+	return `<button type="button" data-template-id="${id}" data-kind="${kind}" title="${escape(description)}">
+		<span class="template-art" aria-hidden="true">
+			<svg viewBox="0 0 248 134"><use href="#preview-${id}"/></svg>
+		</span>
+		<span class="template-caption">${badge(kind)}<strong>${escape(title)}</strong><small>${app.name}</small></span>
+		<span class="template-description">${escape(description)}</span>
+	</button>`;
+}
+
+export function mountTemplates({ create, currentKind }) {
+	$('quick-create').innerHTML = apps.map(blank).join('');
+	const gallery = $('featured-templates');
+	let scope;
+	function featured(show, kind) {
+		$('template-section').hidden = !show;
+		if (!show || scope === (kind || 'all')) return;
+		scope = kind || 'all';
+		$('template-section').querySelector('[data-templates]').textContent = kind
+			? apps.find((app) => app.id === kind).name + ' templates'
+			: 'All templates';
+		const items = kind
+			? starters.filter((item) => item.kind === kind)
+			: apps.map((app) => starters.find((item) => item.kind === app.id));
+		gallery.innerHTML = items.map(tile).join('');
+	}
+	function browse() {
+		const kind = currentKind();
+		const content = document.createElement('div');
+		content.className = 'template-gallery';
+		content.innerHTML = `<div class="create-row">${apps
+			.filter((a) => !kind || a.id === kind)
+			.map(blank)
+			.join('')}</div>
+			<h3>Templates</h3><div class="template-grid">${starters
+				.filter((item) => !kind || item.kind === kind)
+				.map(tile)
+				.join('')}</div>`;
+		const dialog = choose('Create a file', content);
+		// Do not leave a second set of hidden create buttons in the workspace after closing.
+		dialog.addEventListener('close', () => content.remove(), { once: true });
+	}
+	document.addEventListener('click', (event) => {
+		const button = event.target.closest('button');
+		if (!button) return;
+		if (button.hasAttribute('data-templates')) return browse();
+		const item =
+			button.dataset.templateId && starters.find((entry) => entry.id === button.dataset.templateId);
+		if (!item && (!button.dataset.create || !button.closest('#quick-create, .template-gallery')))
+			return;
+		if (button.closest('.template-gallery')) $('dialog').close();
+		task(() => create(item?.kind ?? button.dataset.create, undefined, item));
+	});
+	return { featured, browse };
+}

@@ -33,6 +33,7 @@ notes kept out of the build (`srcExclude`).
 ## Office suite
 
 - [`suite/`](suite/): the integrated Office application and its integrations.
+  - [Use the Office workspace](suite/workspace.md) to create, search, organise and export files.
   - [`integration.md`](suite/integration.md): what the suite application owns and how it is wired.
   - [`ai-config.md`](suite/ai-config.md): configuring the suite assistant (`ai-config.json`).
   - [`storage-integrations.md`](suite/storage-integrations.md): custom storage integrations.

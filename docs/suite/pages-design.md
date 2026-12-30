@@ -182,24 +182,25 @@ and release posts use `site/releases/releases.css` and `releases.js`.
 ## The pages
 
 - **Start screen** (`site/`, before the suite loads). A report, slide and workbook unfold beside
-  **Open workspace** and **Sample files** on a navy or pale blue canvas. The files respond to
+  **Open workspace**, **Open file** and **Sample files** on a navy or pale blue canvas. The files respond to
   hover and keyboard focus on the corresponding app links. Visio brings forward a flowchart
   and Teams shows a conversation. System and workspace reduced motion preferences both
   switch previews instantly. On phones the illustration sits below the actions.
   The five app links open the product guides and demos, or standalone apps in a package preview.
   The app launcher reopens the same page as a dialog.
-- **Suite home**: a headline that asks what to work on, the create tiles as tool cards (one per
-  app plus "Open a file"), the library below it in a framed table. The sidebar groups Workspace,
-  Apps and Resources (Documentation, Product sites and demos; hidden in an installed app, which has
-  no browser chrome to come back through).
+- **Suite home** puts the four blank file types beside each other, with **Open file** and **Create**
+  next to the heading. Featured templates give way to recent files as the library fills. The
+  permanent **Templates** entry opens all eight designs. The sidebar groups Workspace, Apps and
+  Resources. A table and a grid share the same selected files, filters and keyboard actions.
+  Search and preview show text from the last saved copy. See the [workspace guide](workspace.md).
 - **Document commands in the ribbon layout**: there is no command row. The saved state,
   **Simple view**, the assistant and the More menu (Save, Rename, Download, Embedded files,
   Versions, Share in Teams) sit at the right end of the tab strip, so the tabs are the only suite
   line above an app's own title bar. On a phone the cluster takes a line of its own.
 - **Simple view** (the suite's default for an open document): one 44 px bar on the surface colour, under the
   tabs, replaces each app's ribbon. Left to right: the app tile and file name (the extension
-  muted), Save, undo and redo, bold, italic and underline drawn as the letters themselves (Word
-  and Excel; a pressed one takes the selected tint), the slide or page in view in a hairline box,
+  muted), Save, undo and redo, font family, size, bold, italic, underline and alignment for Word
+  and Excel (in an **Aa** popover when space runs out), the slide or page in view in a hairline box,
   then the saved state, **Show ribbon** (the one outlined button), the assistant, the More menu
   and focus. Icon buttons are 30 px and muted until hovered. Nothing is added inside an editor:
   Word's and Excel's own title bars are hidden through their `title-bar` part while the bar

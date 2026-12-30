@@ -63,6 +63,42 @@ test('the narrow initial chooser still requires picking a destination', async ({
 	await expect(page.locator('[data-create="docx"]')).toBeVisible();
 });
 
+test('the start screen opens local files through the usual conversion prompt', async ({ page }) => {
+	await page.goto('/');
+	const chooser = page.getByRole('dialog', { name: /Your office, in your browser/u });
+	const pick = page.waitForEvent('filechooser');
+	await chooser.getByRole('button', { name: 'Open file', exact: true }).press('Enter');
+	const input = await pick;
+	expect(await input.element().getAttribute('accept')).toContain('.tsv');
+	await input.setFiles({
+		name: 'Expenses.tsv',
+		mimeType: 'text/tab-separated-values',
+		buffer: Buffer.from('Dept\tAmount\nTravel\t345'),
+	});
+	await expect(chooser).toBeHidden();
+	const conversion = page.getByRole('dialog', { name: 'Convert Excel file' });
+	await expect(conversion.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	await conversion.getByRole('button', { name: 'Import converted copy' }).press('Enter');
+	await expect(page.getByRole('tab', { name: /Expenses\.xlsx/u })).toBeVisible({ timeout: 60000 });
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await page.getByRole('tab', { name: 'Home', exact: true }).click();
+	await expect(page.locator('#files tr')).toHaveCount(1);
+});
+
+test('the start screen can be skipped without losing its launcher entry', async ({ page }) => {
+	await page.addInitScript(() =>
+		localStorage.setItem('ooxml-suite-settings', JSON.stringify({ showStart: false })),
+	);
+	await page.goto('/');
+	await expect(page.locator('#quick-create')).toBeVisible();
+	await page.reload();
+	await expect(page.locator('#quick-create')).toBeVisible();
+	await expect(page.locator('#start-screen')).toHaveCount(0);
+	await page.locator('#launcher-toggle').click();
+	await page.getByRole('button', { name: 'Product sites and demos' }).click();
+	await expect(page.locator('#start-screen')).toBeVisible();
+});
+
 test('the app launcher switches between its desktop popup and mobile drawer on resize', async ({
 	page,
 }) => {

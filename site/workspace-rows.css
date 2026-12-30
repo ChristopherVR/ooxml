@@ -1,0 +1,578 @@
+/* The saved library. Only tables owned by Home change layout here. */
+.file-heading {
+	gap: 10px;
+	margin-bottom: 12px;
+}
+.file-heading h2 {
+	min-width: 0;
+}
+.file-heading > span {
+	font-variant-numeric: tabular-nums;
+	margin-right: auto;
+}
+.file-heading > [data-storage] {
+	margin-left: auto;
+	display: inline-flex;
+	color: var(--muted);
+	font-weight: 500;
+	border: 0;
+	padding: 6px 0 6px 6px;
+}
+.file-heading > [data-storage]:hover {
+	color: var(--accent-ink);
+	background: none;
+}
+.file-filters {
+	gap: 3px;
+	flex-wrap: wrap;
+}
+.file-filters button,
+.view-choice button {
+	font-size: 13px;
+	color: var(--muted);
+	font-weight: 500;
+	padding: 7px 12px;
+	border-radius: var(--button-radius);
+}
+.file-toolbar button[aria-pressed='true'] {
+	color: var(--accent-ink);
+	background: var(--selected);
+	font-weight: 600;
+}
+.file-toolbar {
+	margin-bottom: 12px;
+}
+.file-tools {
+	margin-left: auto;
+}
+.view-choice {
+	gap: 1px;
+	padding-left: 10px;
+	border-left: 1px solid var(--line);
+}
+.view-choice button {
+	padding: 6px;
+}
+.view-choice .ui-icon {
+	width: 16px;
+	height: 16px;
+}
+.sort-control select {
+	font: inherit;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	color: var(--muted);
+	background-color: var(--canvas);
+	padding: 4px;
+	cursor: pointer;
+}
+.sort-control select:hover {
+	background-color: var(--surface);
+}
+.file-table {
+	border-radius: var(--tile-radius);
+	min-width: 0;
+}
+.file-table table {
+	border-collapse: separate;
+	border-spacing: 0;
+	width: 100%;
+	table-layout: fixed;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--tile-radius);
+	overflow: hidden;
+	text-align: left;
+	font-size: 13px;
+}
+.file-table th {
+	text-align: left;
+	font-weight: 500;
+	font-size: 12px;
+	background: var(--surface-alt);
+	color: var(--muted);
+	height: 42px;
+}
+.file-table td {
+	height: 60px;
+	color: var(--muted);
+	border-top: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+.file-table :is(th, td) {
+	padding: 6px 10px;
+}
+.file-table :is(th, td):first-child {
+	width: 42px;
+	text-align: center;
+	padding-right: 0;
+}
+.file-table th:nth-child(3) {
+	width: 19%;
+}
+.file-table th:nth-child(4) {
+	width: 16%;
+}
+.file-table th:nth-child(5) {
+	width: 10%;
+}
+.file-table th:last-child {
+	width: 158px;
+}
+.file-table input,
+.search-options input {
+	width: 16px;
+	height: 16px;
+	accent-color: var(--blue);
+	cursor: pointer;
+	margin: 0;
+	padding: 0;
+	vertical-align: middle;
+}
+.file-table tr:has([data-select]:checked) td {
+	background: var(--selected);
+}
+.file-table tr:hover td {
+	background: var(--surface-alt);
+}
+.file-table tr:has([data-select]:checked):hover td {
+	background: color-mix(in srgb, var(--selected), var(--surface) 20%);
+}
+.file-name {
+	width: 100%;
+	text-align: left;
+	justify-content: flex-start;
+	color: var(--text);
+	gap: 12px;
+	padding: 6px 0;
+}
+.file-name:hover {
+	background: none;
+}
+.file-name > span:last-child {
+	min-width: 0;
+}
+.file-name strong,
+.chat-references button span:not(.app-badge) {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-weight: 550;
+	font-size: 13px;
+}
+.file-name:hover strong {
+	color: var(--accent-ink);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.file-name small {
+	display: block;
+	font-size: 12px;
+	margin-top: 2px;
+}
+.file-name .file-details {
+	display: none;
+}
+.file-name mark {
+	color: var(--text);
+	background: color-mix(in srgb, #fbc239 45%, var(--surface));
+	border-radius: 2px;
+}
+.match-location,
+.match-excerpt {
+	overflow-wrap: anywhere;
+}
+.match-excerpt {
+	display: block;
+	line-height: 1.4;
+	font-size: 12px;
+	margin-top: 4px;
+}
+.location-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 12px;
+}
+.location-label .ui-icon {
+	width: 15px;
+	height: 15px;
+}
+.file-actions {
+	white-space: nowrap;
+	text-align: right;
+}
+.file-actions button {
+	padding: 6px;
+	color: var(--muted);
+}
+.file-actions button:hover {
+	color: var(--text);
+}
+.file-actions [aria-pressed='true'] {
+	color: var(--accent-ink);
+}
+.file-actions [aria-pressed='true'] svg {
+	fill: currentColor;
+}
+.file-actions .ui-icon {
+	width: 17px;
+	height: 17px;
+}
+.file-table:has(table[hidden]) {
+	border: 1px dashed var(--line-strong);
+	background: var(--surface-alt);
+}
+.empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	padding: 28px;
+	color: var(--muted);
+}
+.empty h3 {
+	margin: 0;
+	font-size: 15px;
+}
+.empty p {
+	margin: 4px 0 0;
+}
+.empty .text-link {
+	font-size: 13px;
+	font-weight: 600;
+	padding: 8px;
+}
+#empty-symbol {
+	display: flex;
+	color: var(--accent-ink);
+}
+#empty-symbol .ui-icon {
+	width: 32px;
+	height: 32px;
+	stroke-width: 1.25;
+}
+.search-options {
+	padding: 8px 0 16px;
+	font-size: 13px;
+}
+.search-options label {
+	cursor: pointer;
+}
+#content-progress {
+	font-size: 12px;
+	color: var(--muted);
+}
+#clear-search {
+	margin-left: auto;
+}
+#file-selection {
+	border-radius: var(--radius-panel);
+	padding: 6px 12px;
+	margin-bottom: 10px;
+	background: var(--selected);
+	gap: 4px;
+}
+#file-selection button {
+	font-size: 12px;
+	padding: 7px 9px;
+	font-weight: 600;
+}
+#file-selection button:hover {
+	background: var(--surface);
+}
+#selected-count {
+	margin-right: auto;
+	padding: 4px 0;
+}
+#ask-selected {
+	color: var(--accent-ink);
+}
+/* Keep the same file and focus targets in both views. */
+.file-table[data-layout='grid'] table {
+	display: block;
+	border: 0;
+	background: none;
+	overflow: visible;
+}
+.file-table[data-layout='grid'] thead,
+.file-table[data-layout='grid'] thead tr {
+	display: block;
+}
+.file-table[data-layout='grid'] th {
+	display: none;
+}
+.file-table[data-layout='grid'] th:first-child {
+	display: flex;
+	align-items: center;
+	text-align: left;
+	background: none;
+	width: auto;
+	height: auto;
+	gap: 8px;
+	padding: 4px 0 12px;
+}
+.file-table[data-layout='grid'] th:first-child::after {
+	content: 'Select all';
+}
+.file-table[data-layout='grid'] tbody {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
+}
+.file-table[data-layout='grid'] tbody tr {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: auto 1fr;
+	border: 1px solid var(--line);
+	border-radius: var(--tile-radius);
+	overflow: hidden;
+	background: var(--surface);
+}
+.file-table[data-layout='grid'] td {
+	display: none;
+	height: auto;
+	border: 0;
+}
+.file-table[data-layout='grid'] td:first-child {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	grid-row: 1;
+}
+.file-table[data-layout='grid'] td:nth-child(2) {
+	display: block;
+	grid-row: 2;
+	grid-column: 1/-1;
+	padding: 4px 16px 13px;
+}
+.file-table[data-layout='grid'] td.file-actions {
+	display: block;
+	grid-row: 1;
+	grid-column: 2;
+}
+.file-table[data-layout='grid'] .file-name .app-badge {
+	width: 36px;
+	height: 40px;
+	font-size: 19px;
+	border-radius: 6px;
+}
+.file-table[data-layout='grid'] .file-details {
+	display: block;
+}
+
+/* A project groups existing files. Keep the filter and action buttons outside the scroll area. */
+.project-dialog {
+	overflow-wrap: anywhere;
+}
+.project-dialog > p {
+	margin-top: 0;
+	color: var(--muted);
+}
+.project-dialog [role='alert']:empty {
+	display: none;
+}
+.project-dialog [role='alert']:not(:empty) {
+	margin: 12px 0 0;
+	color: var(--text);
+	font-weight: 600;
+}
+.project-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 14px;
+}
+.project-actions button {
+	min-height: 36px;
+	padding: 8px 14px;
+}
+.project-actions [data-delete] {
+	margin-right: auto;
+}
+.project-actions :is([data-delete], [data-confirm]) {
+	border-color: var(--line-strong);
+}
+.project-list,
+.project-files {
+	display: flex;
+	flex-direction: column;
+	max-height: min(38dvh, 360px);
+	overflow: auto;
+	padding: 4px;
+	scroll-padding: 4px;
+	gap: 3px;
+}
+#dialog:has(.project-dialog) #dialog-content {
+	max-height: calc(85dvh - 62px);
+}
+.project-files {
+	max-height: clamp(116px, 85dvh - 360px, 360px);
+	margin: 10px 0 6px;
+	background: var(--canvas);
+	border-radius: var(--radius-panel);
+}
+#dialog-content .project-files label,
+.project-list button {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	text-align: left;
+	gap: 12px;
+	margin: 0;
+	padding: 9px 12px;
+	min-height: 46px;
+	flex: none;
+	cursor: pointer;
+	border-radius: var(--radius);
+}
+.project-list button {
+	border: 1px solid var(--line);
+	margin-bottom: 4px;
+	white-space: normal;
+}
+.project-list strong {
+	font-size: 14px;
+	min-width: 0;
+}
+.project-list small {
+	white-space: nowrap;
+	color: var(--muted);
+	margin-left: auto;
+}
+.project-list .ui-icon:first-child {
+	color: var(--accent-ink);
+}
+#dialog-content .project-files label:hover {
+	background: var(--hover);
+}
+#dialog-content .project-files label:has(:checked) {
+	background: var(--selected);
+}
+#dialog-content .project-files input {
+	width: 17px;
+	height: 17px;
+	flex: none;
+	margin: 0;
+	accent-color: var(--blue);
+}
+.project-count {
+	font-size: 12px;
+}
+@container library (max-width:890px) {
+	.file-table :is(th, td):nth-child(5) {
+		display: none;
+	}
+	.file-table th:nth-child(4) {
+		width: 135px;
+	}
+	.file-table th:nth-child(3) {
+		width: 135px;
+	}
+}
+@container library (max-width:760px) {
+	.file-table :is(th, td):nth-child(3) {
+		display: none;
+	}
+	.file-filters button {
+		padding: 7px 9px;
+	}
+	.file-toolbar {
+		gap: 6px;
+	}
+}
+@container library (max-width:620px) {
+	.file-table :is(th, td):nth-child(4) {
+		display: none;
+	}
+	.file-name .file-details {
+		display: block;
+	}
+	.file-toolbar {
+		align-items: stretch;
+	}
+	.file-filters {
+		gap: 2px;
+	}
+	.file-filters button {
+		font-size: 12px;
+		padding: 7px;
+	}
+	.file-tools {
+		margin: 0;
+		flex: 1;
+		justify-content: space-between;
+	}
+	.file-table th:last-child {
+		width: 90px;
+	}
+	.file-table [data-download] {
+		display: none;
+	}
+	.file-table[data-layout='list'] [data-preview-file] {
+		display: none;
+	}
+	.file-table th:first-child,
+	.file-table td:first-child {
+		width: 32px;
+	}
+	.file-table td,
+	.file-table th {
+		padding: 6px;
+	}
+	.file-name {
+		gap: 7px;
+	}
+	.file-name .app-badge {
+		width: 21px;
+		height: 23px;
+		font-size: 11px;
+	}
+	.empty {
+		flex-direction: column;
+		text-align: center;
+		padding: 22px 10px;
+		gap: 10px;
+	}
+	.file-heading {
+		gap: 6px;
+	}
+	#file-count {
+		display: none;
+	}
+	.file-heading > [data-storage] {
+		margin-left: auto;
+	}
+}
+@media (pointer: coarse) {
+	.file-actions button,
+	.view-choice button {
+		min-height: 44px;
+		min-width: 40px;
+	}
+	.file-table input,
+	.search-options input {
+		width: 20px;
+		height: 20px;
+	}
+	.file-table th:last-child {
+		width: 200px;
+	}
+	@container library (max-width:620px) {
+		.file-table th:last-child {
+			width: 102px;
+		}
+	}
+}
+@media (forced-colors: active) {
+	.file-toolbar button[aria-pressed='true'],
+	.file-actions [aria-pressed='true'] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

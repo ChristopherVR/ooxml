@@ -114,3 +114,66 @@ test('Home searches saved files only on request and keeps the latest query and k
 	expect(loads).toBe(previousLoads);
 	expect(unexpected).toEqual([]);
 });
+
+test.describe('opening a saved search result', () => {
+	test.use({ layout: 'simple' });
+	for (const [id, name, term] of [
+		['project-brief', 'Project brief.docx', 'Confirm venue and tool list'],
+		['budget', 'Monthly budget.xlsx', 'Groceries'],
+		['project-update', 'Project update.pptx', 'Workshop supplies'],
+		['cross-functional-flowchart', 'Swimlane flowchart.vsdx', 'In stock?'],
+	] as const) {
+		test(`${name} opens at the first match without changing the file`, async ({ page }) => {
+			if (id === 'project-brief') await page.setViewportSize({ width: 1200, height: 530 });
+			await openHome(page);
+			await page.locator(`#featured-templates [data-template-id="${id}"]`).click();
+			await page.waitForURL(/#\/file\//u);
+			const home = page.locator('#tabs [data-home]');
+			await home.click();
+			await page.reload();
+			await page.locator('#search').fill(term);
+			await page.locator('#search-content').check();
+			const hit = page.locator('#files .file-name').filter({ hasText: term });
+			await hit.press('Enter', { timeout: 30000 });
+			await page.waitForURL(/#\/file\//u);
+			const tab = page.getByRole('tab', { name });
+			await expect(tab).toHaveAttribute('aria-selected', 'true');
+			await expect(tab).not.toContainText('•');
+			if (id === 'project-brief') {
+				await expect(page.getByRole('cell', { name: term })).toBeInViewport();
+			} else if (id === 'budget') {
+				const sheet = page.locator('xlsx-editor');
+				const activeCell = () =>
+					sheet.evaluate(
+						(e) =>
+							(e as HTMLElement & { getToolbarProps(): { activeCell: string } }).getToolbarProps()
+								.activeCell,
+					);
+				await expect.poll(activeCell).toBe('A6');
+				await sheet.evaluate((e) =>
+					(e as HTMLElement & { select(address: string): void }).select('D20'),
+				);
+				await page.locator('#doc-format [data-format=bold]').click();
+				await expect(tab).toContainText('•');
+				await home.click();
+				await hit.click();
+				await expect(tab).toHaveAttribute('aria-selected', 'true');
+				await expect.poll(activeCell).toBe('D20');
+			} else if (id === 'project-update') {
+				await expect(page.locator('#doc-position')).toHaveText('Slide 3 / 4');
+			} else {
+				await expect
+					.poll(() =>
+						page
+							.locator('visio-viewer')
+							.evaluate((e) =>
+								(
+									e as HTMLElement & { controller: { state: { selectedShapes: { id: string }[] } } }
+								).controller.state.selectedShapes.map((item) => item.id),
+							),
+					)
+					.toEqual(['3']);
+			}
+		});
+	}
+});

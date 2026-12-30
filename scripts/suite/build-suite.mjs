@@ -30,6 +30,8 @@ export async function buildSuite(
 		'product-icons.css',
 		'workspace-start-apps.css',
 		'workspace-library.css',
+		'workspace-rows.css',
+		'workspace-preview.css',
 		'workspace-account.css',
 		'workspace-files.css',
 		'workspace-chat.css',

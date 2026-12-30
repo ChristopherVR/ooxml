@@ -43,6 +43,18 @@ test('saved values are checked: wrong types, unknown choices and keys fall back'
 	assert.deepEqual(normalizeSettings('nonsense'), DEFAULT_SETTINGS);
 });
 
+test('Word and PowerPoint have separate thumbnail defaults and honour the previous switch', () => {
+	assert.equal(DEFAULT_SETTINGS.showWordThumbnails, false);
+	assert.equal(DEFAULT_SETTINGS.showThumbnails, true);
+	for (const value of [true, false]) {
+		assert.equal(normalizeSettings({ showThumbnails: value }).showWordThumbnails, value);
+		assert.equal(
+			normalizeSettings({ showThumbnails: value, showWordThumbnails: !value }).showWordThumbnails,
+			!value,
+		);
+	}
+});
+
 test('updates notify with the changed keys only, and reset restores the defaults', () => {
 	const seen = [];
 	const stop = onSettings((_next, keys) => seen.push(keys));
