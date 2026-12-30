@@ -280,6 +280,7 @@ try {
 	console.log('Visio parsed, edited and saved through shared suite storage');
 	// A managed deployment: its ai-config.json decides the models, features and instructions.
 	const managed = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+	managed.on('pageerror', (error) => errors.push(error.message));
 	await managed.addInitScript(ribbonLayoutInit);
 	await managed.route('**/ai-config.json', (route) =>
 		route.fulfill({
@@ -301,9 +302,12 @@ try {
 		}),
 	);
 	let sent;
+	let calls = 0;
+	let content = 'Managed reply.';
 	await managed.route('https://gateway.suite-ai.test/v1/chat/completions', async (route) => {
+		calls++;
 		sent = { body: route.request().postDataJSON(), headers: route.request().headers() };
-		await route.fulfill({ json: { choices: [{ message: { content: 'Managed reply.' } }] } });
+		await route.fulfill({ json: { choices: [{ message: { content } }] } });
 	});
 	await managed.goto(`${base}/#/chat`);
 	await managed.locator('#chat-settings').click();
@@ -318,6 +322,71 @@ try {
 	assert.match(sent.body.messages[0].content, /Use British spelling\./);
 	assert.match(sent.body.messages[0].content, /Keep answers short/);
 	assert.equal(sent.headers.authorization, undefined);
+	// The same proposal can contain all four file types. Inspecting a draft is local.
+	const create = [
+		{
+			type: 'docx',
+			name: 'Report.docx',
+			blocks: [
+				{
+					type: 'table',
+					rows: [
+						['Month', 'Orders'],
+						['May', '26'],
+					],
+				},
+				{ type: 'bullets', items: ['<img src=x>'] },
+			],
+		},
+		{
+			type: 'xlsx',
+			name: 'Orders.xlsx',
+			sheets: [
+				{ name: 'Orders', rows: [[26, 43, '=B1-A1']] },
+				{ name: 'Other', rows: [['Q1', 0]] },
+			],
+		},
+		{
+			type: 'pptx',
+			name: 'Change.pptx',
+			slides: [
+				{
+					title: 'Orders grew by 17',
+					chart: {
+						type: 'column',
+						categories: ['May', 'June'],
+						series: [{ name: 'Orders', values: [26, 43] }],
+					},
+					notes: 'Source: Orders!A1:B1',
+				},
+			],
+		},
+		{ type: 'vsdx', name: 'Process.vsdx', steps: ['Receive order', 'Review', 'Dispatch'] },
+	];
+	content = 'Drafts ready.\n\n```ooxml-actions\n' + JSON.stringify({ create }) + '\n```';
+	await managed.locator('#chat-input').fill('Draft the four files.');
+	await managed.locator('#chat-input').press('Enter');
+	const drafts = managed.locator('.ai-create-card');
+	await expect(drafts).toHaveCount(4);
+	for (const draft of await drafts.all()) await draft.getByText('Review draft').click();
+	const [report, book, deck, processDraft] = await drafts.all();
+	await expect(report.locator('th').first()).toHaveText('Month');
+	await expect(report.locator('li')).toHaveText('<img src=x>');
+	await expect(report.locator('img')).toHaveCount(0);
+	await expect(book).toContainText('=B1-A1');
+	await book.getByRole('button', { name: 'Next', exact: true }).click();
+	await expect(book).toContainText('Other');
+	await deck.getByText('View chart data and speaker notes').click();
+	await expect(deck.locator('table')).toContainText('43');
+	await expect(deck).toContainText('Source: Orders!A1:B1');
+	await expect(processDraft.locator('.ai-draft-flow li')).toHaveCount(3);
+	await managed.setViewportSize({ width: 320, height: 800 });
+	for (const draft of await drafts.all())
+		assert.ok(await draft.evaluate((el) => el.scrollWidth <= el.offsetWidth));
+	await managed.setViewportSize({ width: 1440, height: 960 });
+	await processDraft.getByRole('button', { name: /^Create/ }).click();
+	await managed.locator('visio-viewer').waitFor();
+	assert.equal(calls, 2);
 	await managed.close();
 	console.log('A managed ai-config.json chose the models, instructions and style');
 	// The workbook reopened as the app starts (a restored tab) leaves the focus alone.

@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createXlsxFromSheets, readXlsxRange } from 'ooxml-core/automation';
 import {
-	checkFormulas,
-	checkRanges,
+	preflightActions,
 	inspect,
 	prepareChanges,
 	reviewSpreadsheet,
@@ -76,8 +75,7 @@ test('every allowed workbook edit is accepted, applied and has a plain line', as
 		op('setName', { name: 'GrandTotal', formula: 'Costs!$B$5', sheetIndex: undefined }),
 	];
 	validateChanges(changes, [ref]);
-	await checkFormulas({ changes });
-	await checkRanges(changes);
+	await preflightActions({ changes });
 	assert.deepEqual(changes.filter((c) => c.type === 'workbook').map(workbookTitle), [
 		'Insert 2 rows above row 1',
 		'Format A1:B1: bold, size 14, text colour #ffffff, fill #1F4E78, centred, thin borders, no text wrapping, number format #,##0.00 "kr";[Red]-#,##0.00',
@@ -126,7 +124,7 @@ test('edits outside the list, too large or badly formed are refused with a reaso
 	];
 	for (const [change, why] of refused) assert.throws(() => validateChanges([change], [ref]), why);
 	await assert.rejects(
-		checkRanges([op('clear', { range: 'A1:Z1000' })]),
+		preflightActions({ changes: [op('clear', { range: 'A1:Z1000' })] }),
 		/Clear the contents of A1:Z1000: an edit covers at most 10,000 cells/,
 	);
 	// The review names the edit, not its number in a list the user may have shortened.
@@ -139,7 +137,7 @@ test('edits outside the list, too large or badly formed are refused with a reaso
 test('the formula policy covers defined names, with or without the equals sign', async () => {
 	for (const formula of ['=WEBSERVICE("x")', 'WEBSERVICE("x")', "'[b.xlsx]S'!A1"]) {
 		const change = op('setName', { name: 'Leak', formula, sheetIndex: undefined });
-		await assert.rejects(checkFormulas({ changes: [change] }), /in the name Leak was rejected/);
+		await assert.rejects(preflightActions({ changes: [change] }), /in the name Leak was rejected/);
 		await assert.rejects(prepareChanges([change], [await budget()]), /refused/);
 	}
 });

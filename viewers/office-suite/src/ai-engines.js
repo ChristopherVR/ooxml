@@ -11,7 +11,7 @@
 /** @param {Uint8Array} bytes */
 export const inspectPresentationText = async (bytes) => {
 	const { inspectPresentationText: inspect } = await import('ooxml-core/pptx');
-	return inspect(bytes);
+	return inspect(bytes, { includeData: true, omitHidden: true });
 };
 
 /** @param {Parameters<typeof import('ooxml-core/pptx').setPresentationRunText>} args */

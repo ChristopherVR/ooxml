@@ -35,7 +35,7 @@ export const BESPOKE_TOOL_ENTRIES: Record<string, BespokeToolEntry> = {
 	},
 	get_slide: {
 		description:
-			'Return one slide as markdown plus an inventory of its elements (ids, types, bounds, z-order).',
+			'Return one slide as markdown, an inventory (ids, types, bounds, z-order) and estimated layout issues for visible unrotated top-level elements.',
 		schema: z.object({ slideIndex }),
 		executor: readExecutors.get_slide,
 	},

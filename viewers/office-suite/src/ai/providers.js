@@ -7,7 +7,6 @@
 import { checkAiEndpoint, userConnectionRefusal } from 'ooxml-core/ai';
 import { currentProfile } from '../profile-state.js';
 import { keyFor, storeKey } from './keys.js';
-import { offlineReply } from './offline.js';
 import { currentPolicy } from './policy.js';
 import { authHeaders, provider, providers } from './provider-catalog.js';
 
@@ -230,7 +229,8 @@ export async function streamChat({
 	settings,
 }) {
 	const spec = provider(connection.provider);
-	if (spec.protocol === 'offline')
+	if (spec.protocol === 'offline') {
+		const { offlineReply } = await import('./offline.js');
 		return offlineReply({
 			messages,
 			context,
@@ -240,6 +240,7 @@ export async function streamChat({
 			canCreate: settings.canCreate,
 			canEdit: settings.canEdit,
 		});
+	}
 	const anthropic = spec.protocol === 'anthropic';
 	const model = chosenModel(connection);
 	const temperature = settings.temperature ?? undefined;

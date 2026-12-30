@@ -313,14 +313,36 @@ export function creationCards({ items, created = {}, store, open, save, openCrea
 		const actions = el('div', 'ai-card-actions');
 		const make = button(created[index] ? 'Open' : openCreated ? 'Create and open' : 'Create', true);
 		actions.append(make);
-		card.append(head, ...(lines.length ? [outlineList] : []), actions);
+		// Review and Create use the same bytes, even if both are requested at once.
+		let pending;
+		const bytes = () =>
+			(pending ??= buildFile(item).catch((error) => {
+				pending = undefined;
+				throw error;
+			}));
+		const review = el('details', 'ai-draft-review');
+		const summary = el('summary', '', 'Review draft');
+		review.append(summary);
+		review.ontoggle = async () => {
+			if (!review.open || review.childElementCount > 1) return;
+			const notice = el('p', '', 'Preparing preview...');
+			notice.setAttribute('role', 'status');
+			review.append(notice);
+			try {
+				const { reviewDraft } = await import('./draft-review.js');
+				notice.replaceWith(await reviewDraft(item, bytes));
+			} catch (error) {
+				notice.textContent = `Could not prepare this preview. ${error.message}`;
+			}
+		};
+		card.append(head, ...(lines.length ? [outlineList] : []), review, actions);
 		make.onclick = () =>
 			task(async () => {
 				const existing = created[index] && (await store.get(created[index]).catch(() => undefined));
 				if (existing) return open(existing.id);
 				make.disabled = true;
 				try {
-					const doc = await store.create(name, await buildFile(item));
+					const doc = await store.create(name, await bytes());
 					created[index] = doc.id;
 					save?.({ created });
 					make.textContent = 'Open';

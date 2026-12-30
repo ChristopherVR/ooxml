@@ -920,9 +920,14 @@ The suite uses the editors above, so their sections apply. In addition:
   conversation and the document context it needs are sent to that provider, under the
   provider's own terms. **Ask about files** prepares a private draft with the selected files.
   You can change the list before sending. A project name or membership alone never attaches a
-  file. Local chat history keeps references to attached files so you can reopen them. Hidden and very hidden
-  sheets and the cells of hidden rows and columns are left out unless the deployment's policy sets
-  `context.includeHidden`. Keys stay in this tab's session storage only and are cleared when it
+  file. Local chat history keeps references to attached files so you can reopen them. The context
+  can include Word text, paragraph styles and table positions, workbook cell values, displayed
+  numbers and formulas, slide text, table cells and cached chart values, and Visio shape
+  information from attached files. The suite's attachment reader skips hidden slides and objects,
+  slide notes and binary media. It does not open chart workbooks. Hidden and very hidden workbook
+  sheets and cells in hidden rows and columns are left out unless the deployment sets
+  `context.includeHidden`. Reviewing a new draft renders it on the device without another model
+  request. Keys stay in this tab's session storage only and are cleared when it
   closes; keys an earlier version remembered in localStorage are deleted when the app loads. A
   saved model is used only while the policy still allows its provider. See
   [docs/suite/ai-config.md](docs/suite/ai-config.md).
@@ -996,9 +1001,11 @@ The suite uses the editors above, so their sections apply. In addition:
 
 ## MCP servers (`mcp/` and the viewers' MCP packages)
 
-The MCP servers make no network request of their own: they read and write files under the root
-they are given and answer over stdio. On Windows, a file path naming a network share can make the
-system contact that host while the path is checked, before it is refused. The Excel tools refuse
+The MCP servers read and write files under the configured root and answer over stdio. The servers
+make no model requests. Their client decides which tool results it sends to a model. Getting a
+workflow prompt or guide reads no documents. `--read-only` exposes only read tools. A read can
+still return file content, including cached chart values. The servers reject UNC paths supplied
+to tools before filesystem access. Use a local root to avoid accessing network storage. The Excel tools refuse
 formulas that would make Excel or another spreadsheet application fetch data, open links or call
 an AI service when the workbook is opened (see [docs/shared/mcp.md](docs/shared/mcp.md)).
 

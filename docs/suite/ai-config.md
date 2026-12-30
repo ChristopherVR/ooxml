@@ -59,7 +59,7 @@ Invalid values are ignored field by field, falling back to the defaults; a conne
 | `userProviders`                | all                                       | The provider ids users may add, when they may add any. Models a user saved earlier are offered only while their provider is still listed.               |
 | `offline.enabled`              | `true`                                    | Offers the offline preview, which answers from rules on the device and drafts sample files without a model.                                             |
 | `features.editFiles`           | `true`                                    | Lets replies propose edits to attached files. When off, the model is told it cannot, and edit proposals are rejected.                                   |
-| `features.createFiles`         | `true`                                    | Lets replies propose new Word, Excel and PowerPoint files.                                                                                              |
+| `features.createFiles`         | `true`                                    | Lets replies propose Word, Excel, PowerPoint and Visio files.                                                                                           |
 | `features.attachFiles`         | `true`                                    | Lets users attach files (Attach, `@` mentions, the open document). When off, no file content is ever sent.                                              |
 | `features.teamsContext`        | `true`                                    | Lets users include the current Teams channel.                                                                                                           |
 | `features.history`             | `true`                                    | Keeps conversations on the device. When off, chats exist only until the page closes and the history list is hidden.                                     |
@@ -150,6 +150,23 @@ A reply can propose at most 30 edits to the attached files. Each one is a line o
 - **Word paragraphs that cannot be deleted** are refused when the edits are applied, such as one that ends a section or holds a picture, equation, note or comment. The card says when a paragraph to delete also holds a page break, column break, field or symbol. A note mark or a break cannot be replaced with text.
 - **A Word document with Track Changes on** cannot be edited from the card, since the edit would not be tracked. Use **Review in document**, then **Close**, to keep the edits as tracked changes.
 
+## Reviewing new files
+
+With `features.createFiles` enabled, an assistant can propose a Word document, Excel workbook,
+PowerPoint presentation or linear Visio process. **Review draft** expands the proposed file before it enters the library.
+
+- **Word** shows the text, headings, lists and table cells in reading order.
+- **Excel** lets you move between sheets and check the proposed cell inputs, including formulas.
+  Table previews show up to 40 rows and 20 columns and report when the preview is shorter than the draft.
+- **PowerPoint** renders the generated file one slide at a time. Expand the details to read the chart
+  values, table cells and speaker notes. Check the slide visually even when no layout warning appears.
+
+- **Visio** shows the order of the steps. A drawing can have 2 to 12 steps in a single sequence.
+  Each step becomes an editable shape with a connector to the next.
+
+The preview runs on the device. Only **Create** or **Create and open** adds a file to the library.
+The same core validation checks drafts on receipt and again when the file is built.
+
 ## Reviewing proposed edits in the document
 
 Every proposal card offers **Review in document**, which opens the file in its editor with the suggestions in place:
@@ -159,7 +176,16 @@ Every proposal card offers **Review in document**, which opens the file in its e
 
 While the suggestions are on screen the document is a preview, and nothing takes it out of the suite until the panel applies, discards or (Word) keeps them. The suite's Save and Download, the editor's own Save and Ctrl+P refuse with a message naming the document. The editor's commands that write, print, share or copy the document (Save As, Export and its formats, Download a copy, Print, Share, Copy and Cut, and Excel's CSV and Visio's shape report export) are switched off in the File tab, the ribbon, the menus and the shortcuts, and the panel says so. The browser's own Print leaves the document out. In PowerPoint, text selected with the browser can still be copied, and an embedded file can still be downloaded in its original form, which a review never changes. A message sent to the assistant meanwhile reads the file as last saved.
 
-The request reads each attached file within its share of `limits.maxContextChars`: Word documents paragraph by paragraph, workbooks as every filled cell of every visible sheet, decks slide by slide and drawings page by page. Hidden and very hidden sheets (names included) and the cells of hidden rows and columns are left out unless `context.includeHidden` is on. When something is left out, to fit or because it is hidden, the view carries an `omitted` note saying what, and the model is told to say so.
+Each attached file gets a share of `limits.maxContextChars`. Word includes paragraph styles, list
+levels and table coordinates alongside text runs. Excel includes stored values, formulas and
+displayed numbers where formatting changes them. Hidden and very hidden sheets (names included)
+and cells in hidden rows and columns are left out unless `context.includeHidden` is on.
+
+The suite reads visible top-level slide text, table cells and cached chart data. It skips hidden
+slides and objects, notes and media. It reads up to 24 categories and six series per chart and
+20 rows and 12 columns per slide table. It never follows a linked workbook to refresh the cache.
+Visio includes pages and shapes. The model is told to report `omitted` notes and `truncated`
+flags. A proposal that names a missing paragraph, run, slide, shape or sheet is rejected.
 
 ## Formulas in proposals
 

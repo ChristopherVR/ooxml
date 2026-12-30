@@ -24,6 +24,12 @@ function topicOf(prompt) {
 }
 
 function sample(kind, topic, count = 4) {
+	if (kind === 'vsdx')
+		return {
+			type: 'vsdx',
+			name: `${topic}.vsdx`,
+			steps: ['Receive request', 'Assign owner', 'Review work', 'Confirm delivery'],
+		};
 	if (kind === 'pptx')
 		return {
 			type: 'pptx',
@@ -36,7 +42,13 @@ function sample(kind, topic, count = 4) {
 				},
 				{
 					title: 'The plan',
-					bullets: ['Phase 1: discover', 'Phase 2: build', 'Phase 3: launch and measure'],
+					table: [
+						['Phase', 'Work', 'Decision'],
+						['Discovery', 'Interview users', 'Choose a problem'],
+						['Pilot', 'Test a prototype', 'Review feedback'],
+						['Launch', 'Track adoption', 'Plan the next release'],
+					],
+					notes: 'Confirm who owns each decision and how the team will measure adoption.',
 				},
 				{
 					title: 'Timeline',
@@ -218,11 +230,13 @@ function reply(prompt, context, canCreate, canEdit) {
 	}
 	const wants = /\b(deck|slides?|presentation|powerpoint)\b/iu.test(prompt)
 		? 'pptx'
-		: /\b(budget|spreadsheet|workbook|excel|forecast|table)\b/iu.test(prompt)
-			? 'xlsx'
-			: /\b(document|brief|letter|report|memo|word|draft|write)\b/iu.test(prompt)
-				? 'docx'
-				: null;
+		: /\b(visio|flowchart|diagram)\b/iu.test(prompt)
+			? 'vsdx'
+			: /\b(budget|spreadsheet|workbook|excel|forecast|table)\b/iu.test(prompt)
+				? 'xlsx'
+				: /\b(document|brief|letter|report|memo|word|draft|write)\b/iu.test(prompt)
+					? 'docx'
+					: null;
 	const parts = [note];
 	for (const attached of context?.notes ?? [])
 		parts.push(

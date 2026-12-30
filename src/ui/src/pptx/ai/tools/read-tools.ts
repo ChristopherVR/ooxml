@@ -4,7 +4,7 @@
  * None of these mutate the deck, so they bypass the write-policy router.
  */
 
-import { ThemePresets } from 'ooxml-core/pptx';
+import { reviewSlideLayout, ThemePresets } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { buildDeckOutline, buildSlideMarkdown } from '../context';
@@ -39,8 +39,14 @@ const getSlide: AiToolExecutor = async (ctx: AiToolContext, input: unknown) => {
 	const p = input as { slideIndex: number };
 	const slides = ctx.bridge.getSlides();
 	const slide = requireSlide(slides, p.slideIndex);
-	const markdown = await buildSlideMarkdown(slides, p.slideIndex, ctx.bridge.getDeckMeta());
-	return { slideIndex: p.slideIndex, markdown, elements: inventory(slide.elements) };
+	const meta = ctx.bridge.getDeckMeta();
+	const markdown = await buildSlideMarkdown(slides, p.slideIndex, meta);
+	return {
+		slideIndex: p.slideIndex,
+		markdown,
+		elements: inventory(slide.elements),
+		layoutReview: reviewSlideLayout(slide, meta),
+	};
 };
 
 const getElement: AiToolExecutor = (ctx: AiToolContext, input: unknown) => {

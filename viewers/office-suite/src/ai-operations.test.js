@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	buildFile,
-	checkFormulas,
+	preflightActions,
 	inspect,
 	prepareChanges,
 	reviewSpreadsheet,
@@ -40,16 +40,16 @@ const refusedInputs = [
 	"=SUM('C:\\data\\[x.xlsx]S'!A1)",
 ];
 
-test('checkFormulas refuses restricted formulas in edits and names the cell', async () => {
+test('preflightActions refuses restricted formulas in edits and names the cell', async () => {
 	for (const input of refusedInputs)
 		await assert.rejects(
-			checkFormulas({ changes: [cellChange(input)] }),
+			preflightActions({ changes: [cellChange(input)] }),
 			/formula in B2 was rejected because it/,
 			input,
 		);
 });
 
-test('checkFormulas refuses them in a proposed new workbook too', async () => {
+test('preflightActions refuses them in a proposed new workbook too', async () => {
 	const create = [
 		{ type: 'docx', name: 'Brief', blocks: [{ type: 'paragraph', text: '=WEBSERVICE(A1)' }] },
 		{
@@ -58,12 +58,12 @@ test('checkFormulas refuses them in a proposed new workbook too', async () => {
 			sheets: [{ name: 'S', rows: [['secret', '=WEBSERVICE(A1)']] }],
 		},
 	];
-	await assert.rejects(checkFormulas({ create }), /formula in S!B1 was rejected/);
+	await assert.rejects(preflightActions({ create }), /formula in S!B1 was rejected/);
 	// Text in a Word document is not a formula.
-	await assert.doesNotReject(checkFormulas({ create: create.slice(0, 1) }));
+	await assert.doesNotReject(preflightActions({ create: create.slice(0, 1) }));
 });
 
-test('checkFormulas allows ordinary formulas and look-alike text', async () => {
+test('preflightActions allows ordinary formulas and look-alike text', async () => {
 	for (const input of [
 		'=SUM(A1:A3)',
 		'=IF(A1="http",1,0)',
@@ -77,7 +77,7 @@ test('checkFormulas allows ordinary formulas and look-alike text', async () => {
 		'+WEBSERVICE(A1)',
 		'42',
 	])
-		await assert.doesNotReject(checkFormulas({ changes: [cellChange(input)] }), input);
+		await assert.doesNotReject(preflightActions({ changes: [cellChange(input)] }), input);
 });
 
 test('a restricted formula is refused when it is applied or built, whatever the card showed', async () => {

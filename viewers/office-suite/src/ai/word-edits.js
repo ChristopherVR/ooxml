@@ -133,6 +133,10 @@ export function runHolds(run) {
 	return run.symbol || run.symbols ? 'a symbol' : undefined;
 }
 
+/** Where a paragraph is: its table cell or its style. */
+const whereIs = ({ cell, style }) =>
+	cell ? `Table row ${cell.row + 1}, column ${cell.column + 1}` : (style ?? 'Paragraph');
+
 /** What a card shows for a Word change to `paragraph`, as the request read it. */
 export function describeWordEdit(change, paragraph) {
 	const runs = paragraph.runs.map((run) => run.text);
@@ -145,13 +149,13 @@ export function describeWordEdit(change, paragraph) {
 		throw new Error(`The reply puts text in place of ${target}, which is not possible. Ask again.`);
 	if (change.type === 'word_run')
 		return {
-			where: 'Paragraph',
+			where: whereIs(paragraph),
 			before: text,
 			after: runs.map((run, i) => (i === change.runIndex ? change.text : run)).join(''),
 		};
 	if (change.type === 'word_delete')
 		return {
-			where: 'Paragraph',
+			where: whereIs(paragraph),
 			title: !isEmpty
 				? 'Delete this paragraph'
 				: holds

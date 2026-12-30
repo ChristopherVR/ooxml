@@ -22,6 +22,11 @@ describe('tool registry', () => {
 			meta: { slideCount: number };
 		};
 		expect(result.meta.slideCount).toBe(2);
+		const slide = await executors.get('get_slide')!({ slideIndex: 0 });
+		expect(slide).toMatchObject({
+			slideIndex: 0,
+			layoutReview: { findings: expect.any(Array), omitted: 0 },
+		});
 		expect(proposals.size).toBe(0);
 		expect(bridge.edits).toHaveLength(0);
 	});

@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { ribbonLayoutInit } from './suite-check-init.mjs';
+import { fileCommand, ribbonLayoutInit } from './suite-check-init.mjs';
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const require = createRequire(join(root, 'e2e/docx/package.json'));
 const { chromium } = require('@playwright/test');
@@ -152,7 +152,27 @@ try {
 	await detachAll();
 	await page.locator('#chat-input').fill('Create a presentation about our product launch');
 	await page.locator('#chat-send').click();
-	await page.locator('.chat-msg.from-assistant .ai-create-card').waitFor();
+	const draft = page.locator('.chat-msg.from-assistant .ai-create-card');
+	await draft.getByText('Review draft').click();
+	await draft.locator('img[alt^="Slide 1."]').waitFor();
+	const nextSlide = draft.getByRole('button', { name: 'Next', exact: true });
+	await nextSlide.click();
+	await nextSlide.click();
+	const plan = draft.locator('img[alt="Slide 3. The plan"]');
+	await plan.waitFor();
+	assert.ok(await plan.evaluate((img) => img.complete && img.naturalWidth > 0));
+	const zoom = draft.getByRole('button', { name: /^Enlarge slide 3/ });
+	await zoom.press('Enter');
+	assert.equal(await zoom.getAttribute('aria-pressed'), 'true');
+	assert.ok(await plan.evaluate((img) => img.clientWidth >= 1200));
+	await zoom.press('Space');
+	assert.equal(await zoom.getAttribute('aria-pressed'), 'false');
+	await draft.getByText('View table values and speaker notes').click();
+	assert.equal(await draft.locator('th').first().textContent(), 'Phase');
+	await draft.getByText(/Confirm who owns each decision/).waitFor();
+	await draft.getByText('Review draft').click();
+	assert.ok(await draft.getByRole('button', { name: /^Create/ }).isVisible());
+	console.log('A new deck renders inside the draft card with native table data and notes');
 	await page.locator('[data-chat-share]').click();
 	const link = await page.locator('input[name=link]').inputValue();
 	assert.match(link, /#\/chat\/join\/aichat-[0-9a-f]{32}$/u);
@@ -266,7 +286,7 @@ try {
 	await page.screenshot({ path: join(process.env.TEMP ?? root, 'ooxml-suite-review-word.png') });
 	// While the suggestions show, the file is neither downloaded nor saved by a follow-up message.
 	const refusesWhileReviewing = async () => {
-		await page.evaluate(() => document.getElementById('download').click());
+		await fileCommand(page, 'download');
 		await page
 			.locator('#workspace-errors li', { hasText: "showing the assistant's suggestions" })
 			.waitFor();

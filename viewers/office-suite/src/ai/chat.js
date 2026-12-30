@@ -28,7 +28,7 @@ import { renderMarkdown } from './markdown.js';
 import { askForKey, chooseContext, openModelMenu } from './settings.js';
 import { mountMentions } from './mentions.js';
 import { describeChanges } from './diff.js';
-import { checkFormulas, checkRanges } from '../ai-operations.js';
+import { preflightActions } from '../ai-operations.js';
 import { loadCards, messageNode, REPLY_FIELDS, selectVersion, snapshot } from './message-view.js';
 import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
@@ -438,8 +438,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			Object.assign(message, { content: reply.text, raw, actions: reply.actions, refs: docs });
 			try {
 				validateActions(reply.actions, docs, features);
-				await checkFormulas(reply.actions);
-				await checkRanges(reply.actions.changes);
+				await preflightActions(reply.actions);
 				message.details = describeChanges(reply.actions.changes, context?.files ?? []);
 				// The message itself says so when they cannot be loaded.
 				if (reply.actions.changes.length || reply.actions.create.length)

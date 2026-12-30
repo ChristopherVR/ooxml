@@ -35,7 +35,8 @@ function workbookDescriber(content) {
 					return {
 						address: cell.address,
 						after: cell.input,
-						...(known && { before: before || '' }),
+						// A cell the request left out is not empty: the core's review says what it holds.
+						...(known && (old || !content.omitted) && { before: before || '' }),
 					};
 				}),
 			};
@@ -56,6 +57,13 @@ function workbookDescriber(content) {
 /** Old and new text for each proposed change, resolved against the files the request read. */
 export function describeChanges(changes, files) {
 	const workbooks = new Map();
+	function requireTarget(target) {
+		if (target === undefined)
+			throw new Error(
+				'An edit refers to a target outside the supplied file context. Ask for a smaller change.',
+			);
+		return target;
+	}
 	return changes.map((change) => {
 		const content = files.find((f) => f.id === change.documentId)?.content;
 		if (change.type.startsWith('word_'))
@@ -66,10 +74,11 @@ export function describeChanges(changes, files) {
 			return workbooks.get(change.documentId)(change);
 		}
 		if (change.type === 'slide_run') {
-			const element = content?.slides?.[change.slideIndex]?.elements.find(
-				(e) => e.id === change.elementId,
-			);
-			const runs = element?.runs?.map((r) => r.text) ?? [];
+			const element = content?.slides
+				?.find((s) => s.index === change.slideIndex)
+				?.elements.find((e) => e.id === change.elementId);
+			requireTarget(element?.runs?.[change.runIndex]);
+			const runs = element.runs.map((r) => r.text);
 			const after = runs.map((text, i) => (i === change.runIndex ? change.text : text));
 			return {
 				where: `Slide ${change.slideIndex + 1}`,
@@ -87,8 +96,8 @@ export function describeChanges(changes, files) {
 				}
 			};
 			return {
-				where: page ? `Page ${page.name}` : 'Shape',
-				before: find(page?.shapes)?.text ?? '',
+				where: `Page ${requireTarget(page).name}`,
+				before: requireTarget(find(page.shapes)).text ?? '',
 				after: change.text,
 			};
 		}
