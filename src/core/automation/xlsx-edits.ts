@@ -232,6 +232,14 @@ function applyEdit(
 		}
 		case 'setName': {
 			if (typeof edit.formula !== 'string' || !edit.formula) fail(index, 'A formula is required');
+			// Excel repairs a file in which a name and a table share one.
+			const taken = String(edit.name).toLowerCase();
+			if (
+				workbook.sheets.some((s) =>
+					s.tables.some((t) => [t.name, t.displayName].some((n) => n.toLowerCase() === taken)),
+				)
+			)
+				fail(index, `A table is already named ${String(edit.name)}`);
 			const refused = refusedFormula(edit.formula, options, true);
 			if (refused) fail(index, `The name's formula was refused because ${refused}`);
 			session.setDefinedName({

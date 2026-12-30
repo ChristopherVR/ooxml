@@ -56,9 +56,13 @@ from a list, one entry per edit, instead of one diff of the whole workbook:
 
 - `steps`: for each edit, the sheet's name at that point, what the typed cells held (`cells`), the
   filled cells it removes (`lost`, at most `maxLost`, and `lostCount`), the comments, drawings and
-  tables that go with them, the defined names it leaves at `#REF!`, and where the edited cells are
-  once every edit has run (`at`).
-- `effects`: the cells whose value changes although no edit names them. The comparison first puts
+  tables that go with them, the merged cells that clearing formats splits, the defined names and
+  chart series it leaves at `#REF!`, and where the edited cells are once every edit has run (`at`).
+  `results` holds the cells that end up with something else than what the edit types or clears, such
+  as a table header that must stay unique, and `covered` the typed cells a merged cell hides.
+  Conditional formats, data validation and hyperlinks that go with an edit are not reported.
+- `effects`: the cells whose value changes although no edit names them, at most `maxDifferences`
+  (`truncated` says when there are more). The comparison first puts
   the original's rows, columns and sheets where the edits put them, so a cell that only moved is
   not listed.
 
