@@ -57,6 +57,25 @@
 .page-actions {
 	flex-wrap: wrap;
 }
+#project-switch {
+	margin-bottom: 8px;
+	gap: 5px;
+}
+.project-destination {
+	margin: 0 0 16px;
+	padding: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	overflow-wrap: anywhere;
+	border-radius: var(--button-radius);
+	background: var(--selected);
+}
+.project-destination button {
+	gap: 8px;
+}
 .page-actions button {
 	min-height: 38px;
 	font-size: 13px;

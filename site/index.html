@@ -202,11 +202,12 @@
 						></section>
 						<section id="home" class="home" lang="en">
 							<div id="create-row">
+								<button id="project-switch" class="text-link" hidden>All projects</button>
 								<div class="page-heading">
 									<h1 id="home-title" tabindex="-1">What will you work on?</h1>
 									<div id="project-actions" class="page-actions" hidden>
-										<button id="project-switch">All projects</button>
-										<button id="project-manage" class="primary">Manage project</button>
+										<button id="project-manage">Manage project</button>
+										<button id="project-create" class="primary">Create in project</button>
 									</div>
 									<div class="page-actions" id="file-create-actions">
 										<button id="upload" data-import>Open file</button>
@@ -222,7 +223,7 @@
 								<span id="home-ask-symbol" aria-hidden="true"></span>
 								<input
 									id="home-ask-input"
-									placeholder="Ask the assistant to draft, analyse or build something"
+									placeholder="Ask about files or start a draft"
 									aria-label="Ask the assistant"
 									autocomplete="off"
 								/>

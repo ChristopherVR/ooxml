@@ -10,8 +10,9 @@ or use **Preview saved file** to skim the files with the arrow keys.
 
 ![A search for workshop across two documents and a presentation](../assets/office-search.webp)
 
-You can also download the selection as a single ZIP or start a private Chat draft with those
-files attached. Check the list before sending. Removing a project leaves the original files
-in your library.
+Bookmark the project to return to it in this browser. **Create in project** adds a blank file,
+template or import directly to the group. You can also download a selection as a single ZIP
+or start a private Chat draft with those files attached. Check the list before sending.
+Removing a project leaves the original files in your library.
 
 [Try the project walkthrough](../../../suite/workspace.md#plan-a-repair-workshop)

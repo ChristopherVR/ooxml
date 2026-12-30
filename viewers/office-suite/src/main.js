@@ -17,6 +17,7 @@ import { settings } from './settings.js';
 import { mountProfile } from './profile.js';
 import { documentDatabase } from './profile-state.js';
 import { mountLibrary, setFavourites } from './home.js';
+import { mountProjects, projectRoute } from './project-navigation.js';
 import { mountTemplates, blankNames } from './template-gallery.js';
 import { unusedName, revealMatch } from './library-model.js';
 import { product, mountProduct, suiteBase, localDocumentId } from './product.js';
@@ -48,11 +49,38 @@ let files = [],
 	assistant;
 const origins = new Map();
 let disk, activeProject;
-const templates = mountTemplates({ create, currentKind: createKind });
+const templates = mountTemplates({
+	create,
+	currentKind: createKind,
+	importToProject: openLocalFilePicker,
+});
+const currentProject = () => (filter === 'project' ? activeProject : undefined);
+const homeRoute = () => (currentProject() ? '#/project/' + activeProject.id : '#/');
+const projects = mountProjects({
+	store,
+	current: currentProject,
+	refresh,
+	visit(project, current) {
+		if (current) files = current;
+		view = 'home';
+		$('search').value = '';
+		showProject(project);
+		$('home-title').focus();
+	},
+	sync: showProject,
+});
+function showProject(project) {
+	activeProject = project;
+	filter = project ? 'project' : 'files';
+	if (!project) $('search').value = '';
+	if (view === 'home') history.replaceState(null, '', homeRoute());
+	renderTabs();
+	renderFiles();
+}
 const library = mountLibrary({
 	store,
 	open,
-	projects,
+	projects: projects.browse,
 	archive,
 	ask: askAboutFiles,
 	favourite: changeFavourites,
@@ -99,10 +127,13 @@ const cloud = mountOneDrive({
 	},
 });
 sessions.remote = cloud;
-function openLocalFilePicker() {
+let pickerProject;
+function openLocalFilePicker(projectId) {
+	pickerProject = projectId;
 	try {
 		$('file-input').click();
 	} catch {
+		pickerProject = undefined;
 		// A synchronous launch failure is not a user closing an open picker.
 		reportSuiteError(
 			undefined,
@@ -160,38 +191,16 @@ function createKind() {
 	return apps.find((a) => a.id === filter || a.id === product)?.id;
 }
 function renderFiles() {
-	library.render(files, filter, filter === 'project' ? activeProject : undefined);
+	library.render(files, filter, currentProject());
 	const kind = createKind();
 	$('create-new').hidden = product === 'teams';
 	$('create-new').innerHTML =
 		`${icon('add')}<span>${kind ? `New ${blankNames[kind].toLowerCase()}` : 'Create'}</span>`;
 }
 async function archive(ids, progress) {
-	const name = filter === 'project' ? activeProject.name : undefined;
+	const name = currentProject()?.name;
 	const { archiveFiles } = await import('./archive-files.js');
 	download(await archiveFiles(ids, sessions, name, progress));
-}
-async function projects(selected = [], edit) {
-	const [{ showProjects }, current] = await Promise.all([
-		import('./projects.js'),
-		store.listInfo(),
-	]);
-	files = current;
-	showProjects({
-		files,
-		selected,
-		edit,
-		visit(project) {
-			activeProject = project;
-			filter = project ? 'project' : 'files';
-			view = 'home';
-			$('search').value = '';
-			renderTabs();
-			renderFiles();
-			history.replaceState(null, '', '#/');
-			$('home-title').focus();
-		},
-	});
 }
 function changeFavourites(ids, selected) {
 	try {
@@ -359,7 +368,11 @@ async function open(id, origin, { focus = false, match } = {}) {
 			active = previousClosed ? null : previous.active;
 			view = previousClosed ? 'home' : previous.view;
 			const hash =
-				active && view === 'editor' ? `#/file/${active}` : view === 'home' ? '#/' : previous.hash;
+				active && view === 'editor'
+					? `#/file/${active}`
+					: view === 'home'
+						? homeRoute()
+						: previous.hash;
 			history.replaceState(null, '', hash);
 		}
 		renderTabs();
@@ -435,7 +448,7 @@ function goHome() {
 	filter = '';
 	renderTabs();
 	renderFiles();
-	history.replaceState(null, '', '#/');
+	history.replaceState(null, '', homeRoute());
 }
 let assistantLoading;
 async function showAssistant(show = true) {
@@ -481,18 +494,18 @@ async function showTeams() {
 	history.replaceState(null, '', '#/teams');
 }
 const creating = new Set();
-async function create(kind, templateId, starter) {
+async function create(kind, templateId, starter, projectId) {
 	// Double activation of the same tile is one request until the file reaches the library.
 	const key = starter?.id ?? kind;
 	if (creating.has(key)) return;
 	creating.add(key);
 	try {
-		await createFile(kind, templateId, starter);
+		await createFile(kind, templateId, starter, projectId);
 	} finally {
 		creating.delete(key);
 	}
 }
-async function createFile(kind, templateId, starter) {
+async function createFile(kind, templateId, starter, projectId) {
 	const base = starter?.title ?? blankNames[kind];
 	notify(`Creating ${base}…`);
 	let doc;
@@ -507,6 +520,7 @@ async function createFile(kind, templateId, starter) {
 		reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
 		return;
 	}
+	projects.add(projectId, doc.id);
 	try {
 		await open(doc.id, undefined, { focus: true });
 	} finally {
@@ -545,12 +559,12 @@ async function openSample() {
 }
 // Batches share the confirmation dialog. A later drop must not replace a pending choice.
 let importing = Promise.resolve();
-function importFiles(items) {
+function importFiles(items, projectId) {
 	if (!items.length) return;
 	importing = importing.then(() =>
 		task(async () => {
 			const { importFiles: load } = await import('./file-import.js');
-			await load(items, { store, open, refresh });
+			await load(items, { store, open, refresh, created: (id) => projects.add(projectId, id) });
 		}),
 	);
 	return importing;
@@ -693,7 +707,7 @@ document.addEventListener('click', (event) => {
 		if (b.id !== 'tab-home') filter = '';
 		renderTabs();
 		renderFiles();
-		history.replaceState(null, '', '#/');
+		history.replaceState(null, '', homeRoute());
 	}
 	if (b.hasAttribute('data-chat')) task(() => showChat());
 	if (b.hasAttribute('data-import')) openLocalFilePicker();
@@ -702,13 +716,15 @@ document.addEventListener('click', (event) => {
 	if (b.dataset.app) {
 		view = 'home';
 		filter = b.dataset.app;
+		history.replaceState(null, '', homeRoute());
 		renderTabs();
 		renderFiles();
 	}
 	if (b.hasAttribute('data-library')) {
-		if (b.dataset.library === 'project') return task(() => projects());
+		if (b.dataset.library === 'project') return task(() => projects.browse());
 		view = 'home';
 		filter = b.dataset.library;
+		history.replaceState(null, '', homeRoute());
 		renderTabs();
 		renderFiles();
 	}
@@ -733,22 +749,28 @@ document.addEventListener('click', (event) => {
 			fileActions.closeTabs([b.dataset.close], event.detail === 0 ? b.dataset.close : null),
 		);
 });
-$('project-switch').onclick = () => task(() => projects());
-$('project-manage').onclick = () => task(() => projects([], activeProject.id));
+$('project-switch').innerHTML = icon('back') + 'All projects';
+$('project-switch').onclick = () => task(() => projects.browse());
+$('project-manage').onclick = () => task(() => projects.browse([], activeProject.id));
+$('project-create').onclick = () => templates.browse(currentProject());
 $('create-new').onclick = () =>
 	task(() => (createKind() ? create(createKind()) : templates.browse()));
 // An initial selection on the start screen uses the same batch importer and confirmations.
 const startupFiles = [...$('file-input').files];
 $('file-input').value = '';
+$('file-input').oncancel = () => (pickerProject = undefined);
 $('file-input').onchange = () =>
 	task(async () => {
 		const items = [...$('file-input').files];
 		$('file-input').value = '';
-		await importFiles(items);
+		const id = pickerProject;
+		pickerProject = undefined;
+		await importFiles(items, id);
 	});
 let searchTimer;
 $('search').oninput = () => {
 	view = 'home';
+	history.replaceState(null, '', homeRoute());
 	renderTabs();
 	clearTimeout(searchTimer);
 	disk.cancel();
@@ -875,7 +897,10 @@ document.addEventListener('drop', (event) => {
 	dropTarget.hidden = true;
 	if (view !== 'teams' && event.dataTransfer?.files.length) {
 		event.preventDefault();
-		void importFiles([...event.dataTransfer.files]);
+		void importFiles(
+			[...event.dataTransfer.files],
+			view === 'home' ? currentProject()?.id : undefined,
+		);
 	}
 });
 mountThemes();
@@ -948,6 +973,7 @@ window.addEventListener('hashchange', () =>
 			await showAttachment(localAttachmentId(location.href));
 		else if (location.hash === '#/teams' || (product === 'teams' && !location.hash))
 			await showTeams();
+		else if (projectRoute()) projects.restore(projectRoute());
 		else if (joinRoute()) await showChat(undefined, joinRoute());
 		else if (assistantEnabled() && chatRoute()) await showChat(chatRoute()?.[1]);
 		else goHome();
@@ -1006,7 +1032,8 @@ task(async () => {
 				teamsTabOpen = true;
 				view = 'teams';
 				renderTabs();
-			} else if (assistantEnabled() && (joinId || chatMatch)) {
+			} else if (projectRoute()) projects.restore(projectRoute());
+			else if (assistantEnabled() && (joinId || chatMatch)) {
 				chatTabOpen = true;
 				view = 'chat';
 				renderTabs();
@@ -1081,7 +1108,7 @@ const fileActions = mountFileActions({
 		teamsTabOpen = false;
 		if (view === 'teams') {
 			view = 'home';
-			history.replaceState(null, '', '#/');
+			history.replaceState(null, '', homeRoute());
 		}
 		renderTabs();
 	},
@@ -1090,7 +1117,7 @@ const fileActions = mountFileActions({
 	home: () => {
 		active = null;
 		view = 'home';
-		history.replaceState(null, '', '#/');
+		history.replaceState(null, '', homeRoute());
 		renderTabs();
 	},
 	focusAfterClose: (closedId) => {

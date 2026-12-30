@@ -36,7 +36,7 @@ function confirmImport(name, target, warnings, app = 'Excel') {
 		dialog.addEventListener('close', () => resolve(approved), { once: true });
 	});
 }
-export async function importFiles(items, { store, open, refresh }) {
+export async function importFiles(items, { store, open, refresh, created }) {
 	for (const file of items) {
 		try {
 			const excelBinary = /\.xl(?:sb?|a)$/i.test(file.name);
@@ -75,6 +75,7 @@ export async function importFiles(items, { store, open, refresh }) {
 				);
 				continue;
 			}
+			created?.(doc.id);
 			await open(doc.id, undefined, { focus: true });
 			if (item.warnings?.length) notify(item.warnings.join(' '));
 		} catch (error) {

@@ -15,6 +15,17 @@ Choose **Open workspace** to start on Home, or **Open file** to go straight to a
 
 ![Search for workshop in the three saved files of the Repair workshop project](../releases/latest/assets/office-search.webp)
 
+## Return to a project
+
+Bookmark a project while its file list is open. In this browser and local workspace the
+bookmark returns to the current members, even after you rename the group. It leaves out the
+search query. Sharing the address gives someone else no access to your files.
+
+Use **Create in project** for a blank file or a template. The dialog shows the destination
+and offers **Import a file**. You can also drop several files on the project page. Each is
+saved in My files and added to the project. If a second window removes the project before
+you finish, the imported files remain in My files.
+
 ## Pick a starting point
 
 | App        | Templates                              | Try editing                                                            |

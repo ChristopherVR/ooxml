@@ -121,7 +121,10 @@ export function mountLibrary({
 		$('home-title').textContent =
 			project?.name ??
 			(favourites ? 'Favourites' : filter === 'files' ? 'My files' : (app?.name ?? title));
-		$('project-actions').hidden = !project;
+		$('project-switch').hidden = $('project-actions').hidden = !project;
+		$('drop-target').querySelector('span').textContent = project
+			? 'Drop files to add them to this project'
+			: 'Drop files to open in this workspace';
 		$('file-create-actions').hidden = !!project;
 		for (const button of $('quick-create').children)
 			button.hidden = !!app && app.id !== button.dataset.create;

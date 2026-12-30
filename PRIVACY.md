@@ -1110,7 +1110,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Each profile's favourites (`suite-favourites-<profile id>`) and projects
   (`ooxml-suite-projects-<profile id>`) live in localStorage. Favourites are file IDs. A project
   holds its ID, name and a list of local file IDs. Projects do not sync or duplicate the file
-  contents. Removing a project leaves its files in the library.
+  contents. Removing a project leaves its files in the library. A local project bookmark stores
+  the project's ID in the URL fragment. The link works in the same workspace on this device.
+  It does not grant access to another user or include the project name, file list or search terms.
   The browser also keeps profiles, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`),
   Settings (`ooxml-suite-settings`, including the start screen and separate Word and PowerPoint
   thumbnail preferences) and AI preferences in localStorage. AI keys stay in session storage

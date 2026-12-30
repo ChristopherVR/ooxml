@@ -190,7 +190,7 @@ export function mountFileRows({ store, open, ask, archive, favourite, projects }
 					: filter === 'favourites'
 						? 'Select the star beside a file to find it here.'
 						: filter === 'project'
-							? 'Choose Manage project to add files from your workspace.'
+							? 'Create a file, drop one here or use Manage project to add existing files.'
 							: 'Drop files here or open one from your device.';
 		$('file-count').textContent = `${visible.length} file${visible.length === 1 ? '' : 's'}`;
 		reflectSelection();

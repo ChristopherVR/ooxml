@@ -1,16 +1,8 @@
 import { $, badge, choose, escape } from './ui.js';
 import { icon } from './icons.js';
-import { currentProfile } from './profile-state.js';
-import { readProjects } from './project-store.js';
 
-/** Read when opening a dialog so a second tab's changes are immediately available. */
-export function projectLibrary() {
-	return readProjects(undefined, currentProfile().id);
-}
-
-export function showProjects({ files, selected = [], edit, visit }) {
+export function showProjects({ library, files, selected = [], edit, visit }) {
 	if ($('dialog').open) return;
-	const library = projectLibrary();
 	const docs = files.filter((file) => !file.parent);
 	const present = new Set(docs.map((file) => file.id));
 	const panel = document.createElement('div');

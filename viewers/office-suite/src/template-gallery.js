@@ -27,7 +27,7 @@ function tile({ id, kind, title, description }) {
 	</button>`;
 }
 
-export function mountTemplates({ create, currentKind }) {
+export function mountTemplates({ create, currentKind, importToProject }) {
 	$('quick-create').innerHTML = apps.map(blank).join('');
 	const gallery = $('featured-templates');
 	let scope;
@@ -43,7 +43,7 @@ export function mountTemplates({ create, currentKind }) {
 			: apps.map((app) => starters.find((item) => item.kind === app.id));
 		gallery.innerHTML = items.map(tile).join('');
 	}
-	function browse() {
+	function browse(project) {
 		const kind = currentKind();
 		const content = document.createElement('div');
 		content.className = 'template-gallery';
@@ -55,7 +55,19 @@ export function mountTemplates({ create, currentKind }) {
 				.filter((item) => !kind || item.kind === kind)
 				.map(tile)
 				.join('')}</div>`;
-		const dialog = choose('Create a file', content);
+		if (project) {
+			content.dataset.projectId = project.id;
+			const destination = document.createElement('div');
+			destination.className = 'project-destination';
+			destination.innerHTML = `<span>Add to <strong>${escape(project.name)}</strong></span>
+				<button class="text-link" type="button">${icon('open')}Import a file</button>`;
+			destination.querySelector('button').onclick = () => {
+				$('dialog').close();
+				importToProject(project.id);
+			};
+			content.prepend(destination);
+		}
+		const dialog = choose(project ? 'Create in project' : 'Create a file', content);
 		// Do not leave a second set of hidden create buttons in the workspace after closing.
 		dialog.addEventListener('close', () => content.remove(), { once: true });
 	}
@@ -67,8 +79,11 @@ export function mountTemplates({ create, currentKind }) {
 			button.dataset.templateId && starters.find((entry) => entry.id === button.dataset.templateId);
 		if (!item && (!button.dataset.create || !button.closest('#quick-create, .template-gallery')))
 			return;
-		if (button.closest('.template-gallery')) $('dialog').close();
-		task(() => create(item?.kind ?? button.dataset.create, undefined, item));
+		const dialog = button.closest('.template-gallery');
+		if (dialog) $('dialog').close();
+		task(() =>
+			create(item?.kind ?? button.dataset.create, undefined, item, dialog?.dataset.projectId),
+		);
 	});
 	return { featured, browse };
 }
