@@ -59,21 +59,21 @@ The largest reduction is at the start screen. It now loads the workspace styles 
 
 | First screen | Earlier bytes | Current bytes | Reduction | Earlier resources | Current resources |
 | ------------ | ------------: | ------------: | --------: | ----------------: | ----------------: |
-| Start        |        34,781 |        28,479 |     18.1% |                10 |                 8 |
-| Home         |       100,492 |        97,411 |      3.1% |                24 |                23 |
-| Chat         |       130,747 |       128,675 |      1.6% |                31 |                30 |
+| Start        |        34,781 |        28,481 |     18.1% |                10 |                 8 |
+| Home         |       100,492 |        97,417 |      3.1% |                24 |                23 |
+| Chat         |       130,747 |       128,685 |      1.6% |                31 |                30 |
 
-The comparison uses production builds of `40f099a5f3` and `7b9fcda4ab` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
+The comparison uses production builds of `40f099a5f3` and `edf9f6a7a2` with the same toolchain. Each screen opened in a fresh Chromium context at 1440 × 900 with an empty library, caching and service workers disabled, and external requests blocked. The totals count successful local resources once per path, measured 1.7 seconds after the network went idle. Text uses gzip level 9. Already compressed images and fonts use their file sizes. This measures payload size and excludes HTTP headers.
 
-The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,147 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,508 bytes, or 0.46%. Creating a blank file loads slightly more code in each editor.
+The [route measurement](../../scripts/perf/perf-budget-routes.mjs) also isolates JavaScript. Home fell from 76,472 to 66,152 bytes, a 13.5% reduction. Across the entire build the compressed scripts grew by 56,868 bytes, or 0.46%. Creating a blank file loads slightly more code in each editor.
 
 | JavaScript by destination   | Earlier bytes | Current bytes | Difference |
 | --------------------------- | ------------: | ------------: | ---------: |
-| New Word document           |     1,464,650 |     1,467,467 |     +2,817 |
-| New Excel workbook          |     1,197,662 |     1,206,899 |     +9,237 |
-| New PowerPoint presentation |     2,565,800 |     2,574,764 |     +8,964 |
-| New Visio drawing           |     1,067,804 |     1,069,021 |     +1,217 |
-| Teams                       |       324,166 |       316,118 |     −8,048 |
+| New Word document           |     1,464,650 |     1,467,482 |     +2,832 |
+| New Excel workbook          |     1,197,662 |     1,206,909 |     +9,247 |
+| New PowerPoint presentation |     2,565,800 |     2,574,774 |     +8,974 |
+| New Visio drawing           |     1,067,804 |     1,069,168 |     +1,364 |
+| Teams                       |       324,166 |       316,127 |     −8,039 |
 
 A separate check exported the sample project, imported it into a fresh workspace, reloaded its bookmark, searched all five saved files, opened each one and exported the project again. Each document matched its input byte for byte. This checks the unedited transfer path.
 
@@ -81,7 +81,20 @@ In a [second run with an edit](../../e2e/a11y/office-project-transfer.spec.ts), 
 
 In the final revision we saved the budget, edited the headline and balance on slide 3, and used **Properties > Data** to change the chart. The downloaded presentation showed £275 committed and £75 remaining. The chart and its embedded workbook both contained 140, 75 and 60. The other three files were unchanged. We imported this revised ZIP in a fresh browser profile and repeated the five-file transfer check. All five files matched the revision byte for byte.
 
-The package checks covered all eight templates, all five files downloaded from the sample project, four edited downloads and all four embedded workbooks. For the two Word edits, a browser changed a table cell, saved, reloaded and downloaded the file. Microsoft's [Open XML validator](../../scripts/ooxml-validate/Program.cs) accepted the 18 Word, Excel and PowerPoint packages using its Microsoft 365 rules. The [Visio validator](../../scripts/checks/validate-vsdx.ts) accepted the other three. These checks cover structure. They cannot establish that every desktop app lays out the pages identically.
+The package checks covered all eight templates, all five files downloaded from the sample project, four edited downloads and all four embedded workbooks. For the two Word edits, a browser changed a table cell, saved, reloaded and downloaded the file. Microsoft's [Open XML validator](../../scripts/ooxml-validate/Program.cs) accepted the 18 Word, Excel and PowerPoint packages using its Microsoft 365 rules. The [Visio validator](../../scripts/checks/validate-vsdx.ts) accepted the other three. These checks cover structure.
+
+### What the desktop apps opened
+
+We opened the generated files read-only in Microsoft Office 16 on Windows (build 20625). We also imported the original and revised ZIPs together. In Chromium, Firefox and WebKit, searching within the first project for £270 and within the second for £275 went directly to the correct slide. Each project excluded the other amount. The numbered copies in the second project preserved the file contents.
+
+| Desktop app | What we checked                                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Word        | Each of the six documents printed on one page and retained a repeating table header.                                                                                                               |
+| Excel       | The revised workbook recalculated to £275 committed and £75 remaining. Both SUM formulas were present. The embedded worksheet held the same three costs as the chart.                              |
+| PowerPoint  | All four decks opened with four slides and one editable chart each. Slide 3 in the revised deck had the correct amounts. Desktop PowerPoint chose £20 tick marks where the browser chart used £32. |
+| Visio       | The three drawings exported to PNG and SVG. The workshop drawing retained all 13 shapes, including three connectors with six attached ends.                                                        |
+
+The desktop checks found a case that schema validation could not catch. A generated drawing displayed correctly in Visio but stalled during SVG export because the page could inherit its own theme. New drawings give the page and the shapes separate styles. We repeated the export and compared PNGs of both templates and the workshop diagram with the earlier renderings. All three matched byte for byte. The change applies when creating a drawing and leaves existing files alone.
 
 ## Next decisions, in order
 
