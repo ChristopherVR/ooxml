@@ -2,7 +2,7 @@
  * What PowerPoint needs of the presentation points that `buildGeneratedDiagramCache` leaves behind.
  * Measured: it drops the saved drawing of a diagram with a point made for a shape it does not hold,
  * cannot select a shape whose point hangs nowhere, and lays a resized diagram out from the tree it
- * finds. Word and Excel are not measured, so only the PowerPoint save applies this.
+ * finds. Word and Excel restart the tree in the shared data writer, even without a drawing.
  */
 import { NS, buildXml, children } from '../../xml/index';
 import { diagramStructure, readPresentationTree } from './presentation-tree';

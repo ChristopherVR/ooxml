@@ -96,9 +96,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `presStyleCnt` and `presStyleIdx` are not recounted after a node is added or deleted, with no
       effect seen in PowerPoint (`diagram/write/shape-presentation.ts`,
       `diagram/write/presentation-tree.ts`, `diagram/write/remove-points.ts`).
-- [ ] **P2** SmartArt in Word and Excel: an edited diagram keeps the presentation tree from before
-      the edit (`diagram/write/cache.ts`, `diagram/write/data-edit.ts`). PowerPoint went back to the
-      old order from such a tree when a diagram was resized; Word and Excel are not measured.
 - [ ] **P3** SmartArt laid out by the editor differs from PowerPoint's own layout by more than 10 pt
       for Stacked List, Picture Strips, Circle Accent Timeline, Horizontal Hierarchy, Pyramid List
       and a Basic Cycle of two shapes.

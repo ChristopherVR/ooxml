@@ -43,7 +43,7 @@ export interface PresentationTree {
 	 */
 	add(point: NewPresentationPoint, createModelId: () => string): void;
 	/**
-	 * Hangs the tree under a stand-in root, so that PowerPoint makes it anew from the nodes when it
+	 * Hangs the tree under a stand-in root, so that Office makes it anew from the nodes when it
 	 * next lays the diagram out. It would otherwise lay out the tree it finds, and a diagram that is
 	 * only resized would go back to the order and the parents its nodes had before the edit. The
 	 * layout's own root stays for its settings (the direction), and every other point keeps the
@@ -62,8 +62,9 @@ export interface PresentationTree {
 }
 
 /** The nodes under each node, in order: what a layout makes its presentation tree from. */
-export function diagramStructure(dataXml: string): string {
-	const connections = first(parseXml(dataXml).documentElement, 'cxnLst', NS.dgm);
+export function diagramStructure(dataXml: string | XmlDocument): string {
+	const doc = typeof dataXml === 'string' ? parseXml(dataXml) : dataXml;
+	const connections = first(doc.documentElement, 'cxnLst', NS.dgm);
 	const under = new Map<string, { node: string; order: number }[]>();
 	for (const edge of connections ? children(connections, 'cxn', NS.dgm) : []) {
 		if ((edge.getAttribute('type') || 'parOf') !== 'parOf') continue;
@@ -85,8 +86,8 @@ export function diagramStructure(dataXml: string): string {
 }
 
 /** Reads the presentation points of `dataXml`; `undefined` without a point or connection list. */
-export function readPresentationTree(dataXml: string): PresentationTree | undefined {
-	const doc = parseXml(dataXml);
+export function readPresentationTree(dataXml: string | XmlDocument): PresentationTree | undefined {
+	const doc = typeof dataXml === 'string' ? parseXml(dataXml) : dataXml;
 	const root = doc.documentElement;
 	const points = first(root, 'ptLst', NS.dgm);
 	const connections = first(root, 'cxnLst', NS.dgm);

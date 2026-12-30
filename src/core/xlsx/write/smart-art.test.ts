@@ -12,6 +12,7 @@ import {
 } from '../../diagram/builtin/index';
 import {
 	diagramNodeOutline,
+	parseDiagramDataModel,
 	type DiagramLayoutPreset,
 	type DiagramLayoutType,
 } from '../../diagram/index';
@@ -42,6 +43,61 @@ function layout(preset: DiagramLayoutPreset) {
 }
 
 describe('editing SmartArt in a workbook', () => {
+	it('lets Excel lay out the new node order on open and resize, even after a second move', async () => {
+		let wb = await loadXlsx(fixture());
+		let rootId: string | undefined;
+		for (const order of [
+			['Build', 'Plan', 'Ship'],
+			['Plan', 'Build', 'Ship'],
+		]) {
+			const session = createEditSession(wb);
+			session.editSmartArt(0, smartArtIndex(wb), {
+				kind: 'move',
+				nodeId: smartArt(wb).nodes[0]!.id,
+				direction: 1,
+			});
+			const bytes = await saveXlsx(wb);
+			wb = await loadXlsx(bytes);
+			expect(outline(smartArt(wb))).toEqual(order);
+			expect(smartArt(wb).cacheGenerated).toBe(true);
+			const data = parseDiagramDataModel(
+				await text(await JSZip.loadAsync(bytes), 'xl/diagrams/data1.xml'),
+			);
+			const roots = data.points.filter((point) => point.presName === 'relayout');
+			expect(roots).toHaveLength(1);
+			rootId ??= roots[0]!.modelId;
+			expect(roots[0]!.modelId).toBe(rootId);
+			expect(data.connections).toContainEqual(
+				expect.objectContaining({ type: 'presParOf', sourceId: rootId }),
+			);
+		}
+	});
+
+	it('gives a new cached shape a place in the restarted presentation tree', async () => {
+		const wb = await loadXlsx(fixture());
+		const session = createEditSession(wb);
+		session.editSmartArt(0, smartArtIndex(wb), {
+			kind: 'add',
+			position: 'after',
+			nodeId: smartArt(wb).nodes[0]!.id,
+			text: 'Review',
+		});
+		const bytes = await saveXlsx(wb);
+		const reopened = smartArt(await loadXlsx(bytes));
+		expect(outline(reopened)).toEqual(['Plan', 'Review', 'Build', 'Ship']);
+		expect(reopened.cacheGenerated).toBe(true);
+		const data = parseDiagramDataModel(
+			await text(await JSZip.loadAsync(bytes), 'xl/diagrams/data1.xml'),
+		);
+		const added = data.points.filter((point) => point.presAssocId === reopened.nodes[1]!.id);
+		expect(added.length).toBeGreaterThan(0);
+		for (const point of added) {
+			expect(data.connections).toContainEqual(
+				expect.objectContaining({ type: 'presParOf', destId: point.modelId }),
+			);
+		}
+	});
+
 	it('applies node commands as undoable steps and drops the stale cached drawing', async () => {
 		const wb = await loadXlsx(fixture());
 		const session = createEditSession(wb);
@@ -92,6 +148,7 @@ describe('editing SmartArt in a workbook', () => {
 		expect(await text(zip, '[Content_Types].xml')).not.toContain('/xl/diagrams/drawing1.xml');
 		const data = await text(zip, 'xl/diagrams/data1.xml');
 		expect(data).not.toContain('dataModelExt');
+		expect(data).toContain('presName="relayout"');
 		expect(data).toContain('>Plan it<');
 		expect(data).not.toContain('>Ship<');
 		// The definitions and the frame are kept.

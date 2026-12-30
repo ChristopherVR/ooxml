@@ -118,7 +118,10 @@ What blocks moving the object trees onto the shared `xml` area:
 - **SmartArt regeneration has explicit limits.** Word and Excel use the shared neutral layout
   interpreter for uncached and edited diagrams, with an approximate fallback for unsupported or
   partial layouts. Admitted 2D results gain generated source caches; complex text, folding and
-  spatial 3D decline cache generation.
+  spatial 3D decline cache generation. A change of node order or parentage restarts the
+  presentation tree even when no cache is generated. Word and Excel both displayed the old
+  order of a Basic Block List on open and resize when only the drawing had been regenerated.
+  The [delivery ledger](../project/parity-done.md) records the desktop checks.
 - **Strictness gap.** Code moved out of `pptx` into a neutral area must compile strict
   (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`).
 - **Bundles.** The pptx bundle inlines shared areas; check bundle size and that `diagram` and

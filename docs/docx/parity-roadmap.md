@@ -139,7 +139,8 @@ detail and limits of each feature already built.
    tables, headers, images, fields and formatting.
 3. **Drawing and embedded objects.** SmartArt, classic charts and admitted ChartEx editing
    run on the format-neutral core and shared `ooxml-ui` elements. SmartArt style/colour galleries
-   and admitted generated 2D caches are implemented. Next are wider native styles, complex
+   and admitted generated 2D caches are implemented. In desktop Word, a Basic Block List keeps
+   the edited order on open, resize and reopen. Next are wider native styles, complex
    typography/3D, picture relationship authoring and shapes beyond preset geometry. Add each only after model, parser, layout and
    serializer contracts preserve the source package. Keep UI controls in `ooxml-ui`
    and framework adapters in the viewer.

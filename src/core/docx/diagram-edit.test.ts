@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { parseDiagramDataModel } from '../diagram/data-model';
 import { diagramsIn, loadDocx, type DocxDiagram, type DocumentModel } from './index';
 import {
 	changeDocxDiagramLayout,
@@ -61,6 +62,35 @@ describe('editing SmartArt in a Word document', () => {
 		expect(texts(renamed.diagram)[1]).toBe('B');
 		expect(renamed.diagram.nodes[1]!.paragraphs).toBeUndefined();
 		expect(renamed.diagram.nodes[0]!.paragraphs).toBeDefined();
+	});
+
+	it('lets Word lay out the moved nodes on open and resize without resetting a text edit', async () => {
+		const loaded = await loadDocx(fixture('smartart-word.docx'));
+		const diagram = diagramsIn(loaded.model.blocks)[0]!;
+		const nodeId = diagram.nodes[0]!.id;
+		const save = async (next: DocxDiagram) => {
+			const bytes = await loaded.save(withFirstDiagram(loaded.model, next));
+			const zip = await JSZip.loadAsync(bytes);
+			const data = parseDiagramDataModel(
+				await zip.file('word/diagrams/data1.xml')!.async('string'),
+			);
+			const roots = data.points.filter((point) => point.presName === 'relayout');
+			return { bytes, data, roots };
+		};
+		const renamed = await save(
+			editDocxDiagram(diagram, { kind: 'text', nodeId, text: 'First' }).diagram,
+		);
+		expect(renamed.roots).toHaveLength(0);
+		const { bytes, data, roots } = await save(
+			editDocxDiagram(diagram, { kind: 'move', nodeId, direction: 1 }).diagram,
+		);
+		const reopened = diagramsIn((await loadDocx(bytes)).model.blocks)[0]!;
+		expect(texts(reopened)).toEqual(['Beta', 'Alpha', 'Gamma', 'Delta', 'Epsilon']);
+		expect(reopened.rendering).toBe('generated-drawing');
+		expect(roots).toHaveLength(1);
+		expect(data.connections).toContainEqual(
+			expect.objectContaining({ type: 'presParOf', sourceId: roots[0]!.modelId }),
+		);
 	});
 
 	it('saves an edit to the data part, drops the stale drawing and reloads it', async () => {

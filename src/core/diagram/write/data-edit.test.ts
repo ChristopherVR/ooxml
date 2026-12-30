@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseDiagramDataModel } from '../data-model';
 import { writeEditedDiagramData, type DiagramDataEditNode } from './data-edit';
 import { writeFabricatedDiagramData } from './data';
+import { writeDiagramDirection } from './direction';
 
 // A data part Word wrote (Basic Block List, five nodes; docx/__fixtures__/smartart-word.docx).
 const wordData = async (): Promise<string> => {
@@ -75,6 +76,27 @@ describe('writeEditedDiagramData', () => {
 		// Every presOf left points at a remaining node.
 		for (const cxn of model.connections.filter((c) => c.type === 'presOf'))
 			expect(model.points.some((point) => point.modelId === cxn.sourceId)).toBe(true);
+	});
+
+	it('restarts the presentation tree on a change of parent alone and keeps the original points', async () => {
+		const xml = writeDiagramDirection(await wordData(), 'rev').replace(
+			'presName="node"',
+			'presName="node" custScaleX="85000" custT="1"',
+		);
+		const nodes = contentNodes(xml);
+		nodes[1]!.parentId = nodes[0]!.id;
+		const out = writeEditedDiagramData(xml, nodes, { createModelId: ids });
+		expect(out).toContain('<dgm:dir val="rev"');
+		expect(out).toContain('custScaleX="85000" custT="1"');
+		const after = parseDiagramDataModel(out);
+		const root = after.points.find((point) => point.presName === 'relayout')!;
+		expect(root.presAssocId).toBe(after.points.find((point) => point.type === 'doc')!.modelId);
+		expect(after.points.filter((point) => point !== root)).toEqual(
+			parseDiagramDataModel(xml).points,
+		);
+		expect(
+			after.connections.some((edge) => edge.type === 'presParOf' && edge.sourceId === root.modelId),
+		).toBe(true);
 	});
 
 	it('drops the link to the cached drawing on request', async () => {

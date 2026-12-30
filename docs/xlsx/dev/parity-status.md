@@ -112,6 +112,7 @@ Excel options, interactions or visual details in that area are implemented.
 3. Expand the implemented SmartArt Styles/Change Colors catalogue, add run-level rich-text
    authoring in the text pane (it sets bold, italic and colours per line today), and improve unsupported/partial layouts and native typography/3D fidelity.
    Shared interpreted previews and admitted generated caches already cover uncached diagrams.
+   A reordered Basic Block List keeps its new order in desktop Excel on open, resize and reopen.
 4. Broader workbook save fidelity across structural edits, unsupported parts,
    drawings, tables, external links and metadata. The writer now keeps the original chart
    frame and its macro assignment on edits and carries unmodelled drawing siblings. A chart

@@ -29,6 +29,7 @@ import {
 	type XmlElement,
 } from '../../xml/index';
 import { removeDiagramPoints, removeDiagramPresentation } from './remove-points';
+import { diagramStructure, readPresentationTree } from './presentation-tree';
 
 const DGM = NS.dgm;
 const A = NS.a;
@@ -210,6 +211,10 @@ export function writeEditedDiagramData(
 		ptLst.parentNode?.insertBefore(cxnLst, ptLst.nextSibling);
 	}
 	const points = elements(ptLst).filter((el) => el.localName === 'pt');
+	const before =
+		!options.layout && points.some((pt) => pointType(pt) === 'pres')
+			? diagramStructure(doc)
+			: undefined;
 	const pointById = new Map(points.map((pt) => [pt.getAttribute('modelId') ?? '', pt]));
 	const docPoint = points.find((pt) => pointType(pt) === 'doc');
 	const rootId = docPoint?.getAttribute('modelId');
@@ -286,5 +291,9 @@ export function writeEditedDiagramData(
 		if (options.quickStyleId) prSet.setAttribute('qsTypeId', options.quickStyleId);
 	}
 	if (options.dropDrawingLink) dropDrawingExtension(model);
+	// Word and Excel can display the old order even after the cached drawing is replaced.
+	// Keep the original points and their settings, but have Office rebuild their positions.
+	if (before !== undefined && diagramStructure(doc) !== before)
+		readPresentationTree(doc)?.restart(createModelId);
 	return buildXml(doc);
 }

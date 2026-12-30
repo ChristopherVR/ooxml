@@ -17,6 +17,7 @@ import {
 } from '../cache-metadata';
 import { writeGeneratedDiagramDrawing } from './drawing';
 import { presentedPointId, sourcePresentationIds } from './cache-presentation';
+import { readPresentationTree, STAND_IN_ROOT } from './presentation-tree';
 import { withDiagramPictureSources } from '../picture-layout';
 
 const DSP = 'http://schemas.microsoft.com/office/drawing/2008/diagram';
@@ -297,6 +298,9 @@ export function buildGeneratedDiagramCache(
 			});
 		add(marker, GENERATED_DIAGRAM_CACHE_NS, 'oc:shape', { id });
 	});
+	// A structural edit already restarted the tree. Give new cache points a place under that root.
+	if (model.points.some((point) => point.presName === STAND_IN_ROOT))
+		readPresentationTree(doc)?.restart(createModelId);
 	return {
 		dataXml: buildXml(doc),
 		drawingXml: serialized.xml,

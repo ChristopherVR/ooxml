@@ -34,6 +34,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       approximation warning and preserves `clrChange` and alpha threshold/invert operations in
       `colorOps`. Evidence: `src/core/drawingml/effect-dag.test.ts`.
 
+- [x] **P2** Word and Excel rebuild the SmartArt presentation tree when a node moves, changes
+      parent, is added or is removed. A text edit keeps the existing tree. The shared writer
+      retains the original points and places new cached shapes under one relayout root
+      (`src/core/diagram/write/data-edit.ts`, `cache.ts`). Tests in `diagram/write/data-edit.test.ts`,
+      `docx/diagram-edit.test.ts` and `xlsx/write/smart-art.test.ts` cover parent changes, repeat
+      moves, additions and saves without a cache. In desktop Word and Excel 16.0 build 20625,
+      Basic Block Lists in `smartart-word.docx` and `excel-smartart.xlsx` showed Beta before Alpha
+      and Build before Plan on open, after resizing to 82% width and after a native save and
+      reopen. PDF exports confirmed the order at all three stages. The old writer displayed the
+      original order at each stage. Adding a sibling or child also kept it visible in both apps.
+
 - [x] **P1** SmartArt connector lines in PowerPoint and in saved caches: the straight and bent lines
       the layout engine routes are drawn after an edit in PowerPoint, written to the drawing part
       and bound to a presentation point of their `parTrans` transition, and kept in the caches of
