@@ -260,7 +260,12 @@ try {
 	await expect(visitor).toHaveURL(/#\/$/u);
 	await visitor.reload();
 	await expect(visitor.locator('#start-screen [data-start=office]')).toBeVisible();
-	assert.equal(await visitor.evaluate(() => sessionStorage.length), 0);
+	// Only the open tabs are remembered for a reload, not the choice on the start screen.
+	const kept = await visitor.evaluate(() => Object.keys(sessionStorage));
+	assert.deepEqual(
+		kept.filter((key) => !key.startsWith('ooxml-suite-tabs-')),
+		[],
+	);
 	await visitor.goto(base + '/?suite#/');
 	await expect(visitor.locator('[data-create=docx]')).toBeVisible();
 	await expect(visitor.locator('#start-screen')).not.toBeVisible();

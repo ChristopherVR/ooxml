@@ -13,9 +13,9 @@ import { mountTabs } from './tabs.js';
 import { createStarter } from './starters.js';
 import { $, apps, badge, escape, notify, task, download, choose, tag, teamsApp } from './ui.js';
 import { mountThemes } from './themes.js';
-import { settings } from './settings.js';
+import { onSettings, settings } from './settings.js';
 import { mountProfile } from './profile.js';
-import { documentDatabase } from './profile-state.js';
+import { currentProfile, documentDatabase } from './profile-state.js';
 import { mountLibrary, setFavourites } from './home.js';
 import { mountProjects, projectRoute } from './project-navigation.js';
 import { mountTemplates, blankNames } from './template-gallery.js';
@@ -37,6 +37,8 @@ import {
 	WorkspaceCopyError,
 } from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
+import { OpenTabs, TabMemory } from './open-tabs.js';
+import { TabRestore } from './restore-tabs.js';
 
 // Every write keeps the bytes it replaces as a version, unless the AI policy turns history off.
 const store = withVersions(
@@ -128,6 +130,17 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 		throw error;
 	}
 });
+const tabs = new OpenTabs(sessions);
+const tabMemory = new TabMemory({
+	key: `ooxml-suite-tabs-${currentProfile().id}${product ? `-${product}` : ''}`,
+	local: () => localStorage,
+	session: () => sessionStorage,
+	locks: navigator.locks,
+	enabled: () => settings().restoreTabs,
+});
+onSettings((_next, keys) => {
+	if (keys.includes('restoreTabs')) tabMemory.reset();
+});
 const cloud = mountOneDrive({
 	store,
 	sessions,
@@ -192,6 +205,7 @@ async function refresh() {
 	const current = await store.listInfo();
 	if (request !== libraryRead) return;
 	files = current;
+	tabs.sync(files);
 	renderFiles();
 	renderTabs();
 }
@@ -276,7 +290,7 @@ function renderTabs() {
 		if (view !== 'home') library.cancel();
 		document.body.dataset.view = view;
 	}
-	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
+	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !tabs.ids.length;
 	const selectedTabId =
 		view === 'chat'
 			? 'tab-chat'
@@ -293,7 +307,8 @@ function renderTabs() {
 		(teamsTabOpen
 			? `<button role="tab" id="tab-teams" aria-selected="false" aria-haspopup="menu" data-teams>Teams</button>`
 			: '') +
-		[...sessions.sessions.values()]
+		tabs.ids
+			.map((id) => ({ doc: tabs.doc(id), incomplete: sessions.sessions.get(id)?.incomplete }))
 			.map(
 				(s) =>
 					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="${escape(s.doc.name)}&#10;${s.incomplete ? incompleteState : 'Drag to reorder, or onto a chat to attach it'}"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
@@ -389,6 +404,13 @@ function renderTabs() {
 	}
 	renderDocumentBar();
 	applyShell();
+	tabMemory.save({
+		ids: tabs.ids,
+		active: view === 'editor' ? active : null,
+		view,
+		chat: chatTabOpen,
+		teams: teamsTabOpen,
+	});
 	if (selectionChanged && !focusedTabId) {
 		const tab = document.getElementById(selectedTabId);
 		(tab?.closest('.file-tab') ?? tab)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -478,8 +500,8 @@ const aiDeps = {
 	refresh,
 	open,
 	getTeams: () => teams,
-	openIds: () => [...sessions.sessions.keys()],
 	projects: () => projects.list(),
+	openIds: () => tabs.ids,
 	showVersions: (id) => task(() => showVersions({ id, store, sessions, refresh })),
 };
 /** The chat page; `id` reopens a conversation from the history, `room` joins a shared chat. */
@@ -1057,7 +1079,7 @@ window.addEventListener('hashchange', () =>
 		else goHome();
 	}),
 );
-mountTabs({ strip: $('tabs'), sessions, rename: (id) => task(() => nameFile(id)) });
+mountTabs({ strip: $('tabs'), sessions, tabs, rename: (id) => task(() => nameFile(id)) });
 $('tabs').addEventListener('keydown', (event) => {
 	if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 	if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1078,7 +1100,7 @@ task(async () => {
 	// Earlier versions could keep AI keys in local storage, which every page of a shared origin reads.
 	forgetRememberedKeys();
 	const hasSample = new URLSearchParams(location.search).has('sample');
-	const id = localDocumentId(location.href);
+	const addressed = localDocumentId(location.href);
 	const attachmentId = localAttachmentId(location.href);
 	const wantsTeams = location.hash === '#/teams' || (product === 'teams' && !location.hash);
 	const joinId = joinRoute();
@@ -1101,6 +1123,34 @@ task(async () => {
 			'Office could not load the Home file list. Save any open edits before reloading Office.',
 		),
 	);
+	const restore = new TabRestore({
+		memory: tabMemory,
+		tabs,
+		list: () => (files.length ? files : store.listInfo()),
+	});
+	const [navigation] = performance.getEntriesByType('navigation');
+	let id = await restore.begin(addressed, navigation?.type === 'reload');
+	if (addressed && !id) history.replaceState(null, '', '#/');
+	const isAsked =
+		wantsTeams ||
+		hasSample ||
+		cloud.launched ||
+		startupFiles.length > 0 ||
+		!['', '#/'].includes(location.hash);
+	const tabsReady = libraryReady
+		.then(() => restore.park())
+		.then(() => {
+			teamsTabOpen ||= Boolean(restore.last?.teams);
+			renderTabs();
+		})
+		// The library failure is reported above; the remembered tabs stay for the next start.
+		.catch(() => {});
+	void policy.then(() => {
+		if (!restore.last?.chat || !assistantEnabled()) return;
+		chatTabOpen = true;
+		renderTabs();
+	});
+	let first;
 	try {
 		// The library and the stylesheet load concurrently. Reveal a styled workspace
 		// before opening an editor that needs to measure the available space.
@@ -1109,8 +1159,13 @@ task(async () => {
 			view = 'editor';
 			renderTabs();
 		} else {
-			await (joinId || chatMatch ? Promise.all([libraryReady, policy]) : libraryReady);
-			if (wantsTeams) {
+			await (joinId || chatMatch ? Promise.all([tabsReady, policy]) : tabsReady);
+			first = isAsked ? undefined : restore.first();
+			if (first?.id) {
+				({ id } = first);
+				view = 'editor';
+				renderTabs();
+			} else if (wantsTeams) {
 				teamsTabOpen = true;
 				view = 'teams';
 				renderTabs();
@@ -1136,9 +1191,15 @@ task(async () => {
 		return;
 	}
 	if (id) {
-		await open(id);
-		await libraryReady;
-	} else if (attachmentId) await showAttachment(attachmentId);
+		await restore.open(id, open);
+		await tabsReady;
+	} else if (first?.view === 'teams') await showTeams();
+	else if (first?.view === 'chat') await showChat();
+	else if (!isAsked && restore.failed())
+		notify(
+			`Office started on Home because ${restore.failed().name} did not finish opening last time.`,
+		);
+	else if (attachmentId) await showAttachment(attachmentId);
 	else if (wantsTeams) await showTeams();
 	else if (joinId) await showChat(undefined, joinId);
 	else if (assistantEnabled() && chatMatch) await showChat(chatMatch[1]);
@@ -1164,7 +1225,7 @@ mountProduct();
 applyShell = mountShell(
 	() => ({
 		view,
-		documents: sessions.sessions.size,
+		documents: tabs.ids.length,
 		teamsOpen: teamsTabOpen,
 		chatOpen: chatTabOpen,
 		libraryContext: Boolean(filter || $('search').value.trim()),
@@ -1204,6 +1265,7 @@ const fileActions = mountFileActions({
 	preview: library.preview,
 	store,
 	sessions,
+	tabs,
 	refresh,
 	closeTeams: () => {
 		teamsTabOpen = false;

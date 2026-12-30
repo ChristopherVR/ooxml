@@ -84,7 +84,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		cloud.hasBrowser ? 'Browse OneDrive' : 'Open from OneDrive',
 	);
 	$('open-onedrive').onclick = () => void task(cloud.showFiles);
-	openLaunchLink(options, cloud, message);
+	cloud.launched = openLaunchLink(options, cloud, message);
 	mountConnectedServices(options.fileProvider);
 	return cloud;
 }
@@ -117,11 +117,13 @@ function mountConnectedServices(provider) {
 /**
  * A launch with `?open=<link>` (the installed app's share target or web+ooxml: handler): show the
  * Open dialog with the link filled in. The user confirms, which also gives sign-in its click.
+ * Returns whether the address had a link.
  */
 function openLaunchLink(options, cloud, message) {
 	const taken = takeLaunchLink(options.launchLinks, location.href);
-	if (!taken) return;
+	if (!taken) return false;
 	history.replaceState(history.state, '', taken.href);
 	if (taken.link) cloud.showOpen({ link: taken.link });
 	else notify(message('This link cannot be opened from OneDrive here.'));
+	return true;
 }

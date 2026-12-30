@@ -30,7 +30,7 @@ test('a phrase selected in a reply searches only its local attachment and opens 
 	// Observe the lookup in a restored chat without open editors doing background font work.
 	await page.reload();
 	await expect(answer.locator('.chat-references')).toBeVisible();
-	await expect(page.locator('#tabs .file-tab')).toHaveCount(0);
+	await expect(page.locator('.document-host')).toHaveCount(0);
 	const origin = new URL(page.url()).origin;
 	const unexpected: string[] = [];
 	context.on('request', (r) => {

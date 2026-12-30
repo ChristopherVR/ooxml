@@ -123,6 +123,17 @@ Open the file name for the first match. When a file has several matching passage
 
 A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. In Word, the overview covers body paragraphs and tables. Search also checks headers, footers, notes and text boxes. Both omit hidden runs, field instructions and tracked deletions. Excel search uses the same numeric text as the overview and also checks formulas. If a file or part of it could not be checked, the search reports this separately from the match count.
 
+## Pick up where you left off
+
+Office reopens the tabs you had open, in the same order. The document you were working on loads; the others keep their tab and load when you choose them. The Word, Excel, PowerPoint and Visio apps each remember their own tabs.
+
+- A link, or a file you open from the start screen, goes first. The earlier tabs join the row.
+- Documents you removed are left out.
+- A second window starts without tabs. The tabs of the window you opened first come back next time; once you close it, the other window's tabs count.
+- If a document never finished opening, the next start begins on Home with the tabs still there.
+
+Turn this off in **Settings > General > Reopen the documents from last time**. Office then forgets the open tabs. Unsaved edits are not part of this: save before you close the window.
+
 ## Keep control of copies and attachments
 
 ![The file list with selection boxes, saved file previews, favourites and download actions](../releases/latest/assets/office-library.webp)

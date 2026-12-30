@@ -33,7 +33,7 @@ test('Home searches saved files only on request and keeps the latest query and k
 	const files = page.locator('#files');
 	const names = files.locator('.file-name strong');
 	await expect(names).toHaveCount(4);
-	await expect(page.locator('#tabs .file-tab')).toHaveCount(0);
+	await expect(page.locator('.document-host')).toHaveCount(0);
 	const search = page.getByRole('searchbox', { name: 'Search files' });
 	const inside = page.getByRole('checkbox', { name: 'Search inside saved files' });
 	const progress = page.locator('#content-progress');
@@ -174,7 +174,7 @@ test.describe('opening a saved search result', () => {
 		await expect(list.locator('mark')).toHaveCount(0);
 		await dialog.getByRole('button', { name: 'Search matches' }).press('Enter');
 		await expect(list.locator('mark')).toHaveText(['workshop', 'Workshop']);
-		await expect(page.locator('#tabs .file-tab')).toHaveCount(0);
+		await expect(page.locator('.document-host')).toHaveCount(0);
 		await list.getByRole('button', { name: /Slide 3.*Workshop supplies/u }).press('Enter');
 		await page.waitForURL(/#\/file\//u);
 		await expect(page.locator('#doc-position')).toHaveText('Slide 3 / 4');

@@ -4,6 +4,7 @@ import { contextMenu } from './context-menu.js';
 export function mountFileActions({
 	store,
 	sessions,
+	tabs,
 	nameFile,
 	listedFile,
 	fromList,
@@ -20,7 +21,7 @@ export function mountFileActions({
 	async function closeTabs(ids, keyboardTarget = null) {
 		if (closing) return;
 		closing = true;
-		const ordered = [...sessions.sessions.keys()];
+		const ordered = tabs.ids;
 		const unlock = sessions.lock(ids);
 		try {
 			// A tab whose document could not be opened is gone already.
@@ -36,12 +37,13 @@ export function mountFileActions({
 				if (!(await confirmCloseIncomplete(names))) return;
 			}
 			// Save all targets before closing any: a failed save leaves the tabs available.
-			for (const id of ids) if (!incomplete.includes(id)) await sessions.save(id);
+			for (const id of ids)
+				if (sessions.sessions.has(id) && !incomplete.includes(id)) await sessions.save(id);
 			const restoreFocus =
 				keyboardTarget && document.activeElement?.dataset.close === keyboardTarget;
 			// While saving, the user may have switched to another tab, Home or Chat.
 			const current = active();
-			for (const id of ids) sessions.close(id);
+			for (const id of ids) tabs.close(id);
 			if (ids.includes(current)) {
 				const index = ordered.indexOf(current);
 				const remaining = ordered.filter((id) => !ids.includes(id));
@@ -73,7 +75,7 @@ export function mountFileActions({
 		return removeWorkspaceFile(id, { store, sessions, refresh, active, home });
 	}
 	function fileMenu(event, id, tab = false) {
-		const ids = [...sessions.sessions.keys()],
+		const ids = tabs.ids,
 			index = ids.indexOf(id);
 		const item = (label, run, disabled = false) => ({ label, run, disabled, error: notify });
 		contextMenu(event, [

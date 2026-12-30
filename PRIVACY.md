@@ -1154,6 +1154,12 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   only the chosen view and ordering. They never include file names, selections or queries.
   Expanding or collapsing the sidebar beside a document keeps `full` or `rail` for the profile
   (`ooxml-suite-sidebar-<profile id>`).
+  The tabs to reopen on the next visit are kept per profile and app in localStorage and, for a
+  reload of the same window, in sessionStorage (`ooxml-suite-tabs-<profile id>`, with `-<app>` for
+  a standalone app). The entry holds local document IDs, their order, the view that was in front and
+  the ID of a document that is still opening. It holds no file names or content. It is on by
+  default; **Settings > General > Reopen the documents from last time** turns it off and deletes
+  the entry.
   The browser also keeps profiles, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`),
   Settings (`ooxml-suite-settings`, including the start screen and separate Word and PowerPoint
   thumbnail preferences) and AI preferences in localStorage. AI keys stay in session storage

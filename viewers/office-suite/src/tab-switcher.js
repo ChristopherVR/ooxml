@@ -2,7 +2,7 @@ import { choose, badge } from './ui.js';
 import { icon } from './icons.js';
 
 /** Link back to the real tab so a renamed, dirty or embedded document keeps its session. */
-export function switchTabs(strip, sessions) {
+export function switchTabs(strip, sessions, open) {
 	const panel = document.createElement('div');
 	panel.className = 'open-tabs';
 	panel.innerHTML = `<input type="search" autocomplete="off" aria-label="Search open tabs" placeholder="Search open tabs" autofocus />
@@ -13,7 +13,7 @@ export function switchTabs(strip, sessions) {
 	const dialog = choose('Switch tabs', panel);
 	dialog.addEventListener('close', () => panel.remove(), { once: true });
 	for (const tab of strip.querySelectorAll('[role="tab"]')) {
-		const file = sessions.sessions.get(tab.dataset.open)?.doc;
+		const file = open.doc(tab.dataset.open);
 		const button = document.createElement('button');
 		button.type = 'button';
 		const current = tab.getAttribute('aria-selected') === 'true';
