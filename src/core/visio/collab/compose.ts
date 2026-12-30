@@ -5,6 +5,7 @@
 // the local package. Page parts that did not change since the last rebuild are not serialised
 // again (the cache in `keys.cache`); the package itself is still zipped and parsed whole.
 import type JSZip from 'jszip';
+import { VISIO_NS } from '../sheet';
 import {
 	bodyContent,
 	bodyId,
@@ -24,6 +25,7 @@ import {
 } from './baseline';
 import { type ListItem, placeList } from './compose-lists';
 import type { DrawingKeys } from './keys';
+import { localMasterTargets } from './master-targets';
 import {
 	CONTENT_TYPES,
 	MASTER_CONTENT_TYPE,
@@ -37,7 +39,9 @@ import {
 	fromBase64,
 	isCommentsPart,
 	isLocalOnlyPart,
+	isWindowPart,
 	resolveTarget,
+	relsPathOf,
 	withOverrides,
 	withPageOverrides,
 } from './package';
@@ -166,8 +170,8 @@ export async function composeDrawing(
 		contentTypes = ensureType(contentTypes, item.path, item.declared);
 	}
 
-	// A part that stays local and that this peer does not have (a joiner's first package) must not
-	// stay referenced.
+	// A new peer has no thumbnail or window state. Visio still expects the windows part of a
+	// drawing that named one. Give it an empty view, keeping the relationship and content type.
 	for (const [path, data] of [...files]) {
 		if (!path.endsWith('.rels') || typeof data === 'string') continue;
 		const source = path.replace(/(^|\/)_rels\/([^/]*)\.rels$/, '$1$2');
@@ -178,6 +182,13 @@ export async function composeDrawing(
 			if (target === undefined || attrOf(tag, 'TargetMode') === 'External') return tag;
 			const resolved = resolveTarget(base, target);
 			if (!isLocalOnlyPart(resolved) || files.has(resolved)) return tag;
+			if (
+				isWindowPart(resolved) &&
+				attrOf(tag, 'Type') === 'http://schemas.microsoft.com/visio/2010/relationships/windows'
+			) {
+				files.set(resolved, encoder.encode(`<Windows xmlns="${VISIO_NS}"/>`));
+				return tag;
+			}
 			contentTypes = contentTypes.replace(/<(?:\w+:)?Override\b[^>]*>/g, (o) =>
 				attrOf(o, 'PartName') === `/${resolved}` ? '' : o,
 			);
@@ -196,7 +207,6 @@ export async function composeDrawing(
 			key: page.key,
 			xml: page.xml,
 			part: bytes,
-			...(page.body.rels !== undefined ? { rels: page.body.rels } : {}),
 		};
 	});
 	for (const key of [...pageCache.keys()])
@@ -234,6 +244,11 @@ export async function composeDrawing(
 			localZip,
 		});
 		contentTypes = withOverrides(contentTypes, MASTER_CONTENT_TYPE, [...masterPaths.values()]);
+	}
+	for (const page of drawing.pages) {
+		const path = pagePaths.get(page.key)!;
+		const rels = localMasterTargets(page.body, path, masterPaths);
+		if (rels !== undefined) files.set(relsPathOf(path), encoder.encode(rels));
 	}
 	files.set(CONTENT_TYPES, encoder.encode(contentTypes));
 

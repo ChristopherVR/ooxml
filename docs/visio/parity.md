@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## Master parts in shared drawings
+
+On 2026-12-30, a new peer joined `group-glued-connector.vsdx` and a copy whose only master
+part and references changed from `master1.xml` to `master7.xml`. Visio 16.0 build 20625
+opened each peer's drawing, saved a copy and reopened it. Both kept shapes 3, 4 and 5.
+Connector 5 still used master 2 and was glued to shapes 1 and 3.
+
+`visio/collab/join.test.ts` also checks a returning peer, a name collision, reordered
+masters, external targets and an older peer. The room carries master keys with the page
+relationships. A room without those keys can recover a missing target when it has only
+one master. With several masters the original intended target can be ambiguous.
+
 ## Ordered lists
 
 Insert > Container offers Horizontal list and Vertical list for ordinary top-level shapes.

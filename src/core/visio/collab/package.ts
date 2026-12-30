@@ -1,8 +1,7 @@
 // Package-level helpers of the Visio mapping: relationships, part paths, the parts that stay local,
 // base64 and a cheap fingerprint.
-import { sha256 } from '../../digest/sha256';
 import { buildXml, parseXml } from '../../xml/index';
-import { attrOf } from './scan';
+import { attrOf, escapeAttr } from './scan';
 
 export interface Relationship {
 	id: string;
@@ -52,9 +51,11 @@ export const PAGE_TYPE = 'http://schemas.microsoft.com/visio/2010/relationships/
 export const PAGE_CONTENT_TYPE = 'application/vnd.ms-visio.page+xml';
 export const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
+export const isWindowPart = (path: string): boolean => /(^|\/)windows\.xml$/i.test(path);
+
 /** Parts that belong to the person's own window, never shared. */
 export const isLocalOnlyPart = (path: string): boolean =>
-	/(^|\/)windows\.xml$/i.test(path) || /^docProps\/thumbnail\./i.test(path);
+	isWindowPart(path) || /^docProps\/thumbnail\./i.test(path);
 
 /** The part with the review comments, which merge one by one (comments.ts). */
 export const isCommentsPart = (path: string): boolean => /(?:^|\/)comments\d*\.xml$/i.test(path);
@@ -167,6 +168,26 @@ export function relativeTarget(dir: string, path: string): string {
 	return [...from.slice(i).map(() => '..'), ...to.slice(i)].join('/');
 }
 
+/** Redirects only internal relationships whose target changed in this copy of the package. */
+export function redirectTargets(
+	rels: string,
+	dir: string,
+	find: (path: string, tag: string) => string | undefined,
+): string {
+	return rels.replace(/<(?:\w+:)?Relationship\b[^>]*>/g, (tag) => {
+		const target = attrOf(tag, 'Target');
+		if (!target || attrOf(tag, 'TargetMode') === 'External') return tag;
+		const path = resolveTarget(dir, target);
+		const next = find(path, tag);
+		if (!next || next === path) return tag;
+		const value = target.startsWith('/') ? `/${next}` : relativeTarget(dir, next);
+		return tag.replace(
+			/(\sTarget\s*=\s*)(?:"[^"]*"|'[^']*')/,
+			(_, prefix: string) => prefix + '"' + escapeAttr(value) + '"',
+		);
+	});
+}
+
 export function toBase64(bytes: Uint8Array): string {
 	let out = '';
 	for (let i = 0; i < bytes.length; i += 0x8000)
@@ -208,11 +229,4 @@ export function canon(xml: string): string {
 	if (canonCache.size > 4000) canonCache.clear();
 	canonCache.set(xml, result);
 	return result;
-}
-
-/** SHA-256 of `bytes` as lower-case hex: the identity of a media part. */
-export function contentHash(bytes: Uint8Array): string {
-	let out = '';
-	for (const byte of sha256(bytes)) out += byte.toString(16).padStart(2, '0');
-	return out;
 }

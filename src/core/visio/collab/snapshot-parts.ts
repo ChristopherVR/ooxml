@@ -6,7 +6,6 @@ import {
 	CONTENT_TYPES,
 	MASTER_CONTENT_TYPE,
 	PAGE_CONTENT_TYPE,
-	contentHash,
 	declaredType,
 	decoder,
 	encoder,
@@ -66,6 +65,8 @@ export async function snapshotRest(zip: JSZip, derived: ReadonlySet<string>, lim
 	const media: MediaSnapshot[] = [];
 	const typesXml = (await zipText(zip, CONTENT_TYPES)) ?? '';
 	const mediaPaths = new Set<string>();
+	// A drawing with no pictures needs the content digest only for a later three-way merge.
+	let contentHash: typeof import('./content-hash').contentHash | undefined;
 	let total = 0;
 	for (const path of Object.keys(zip.files)) {
 		const file = zip.files[path]!;
@@ -75,6 +76,7 @@ export async function snapshotRest(zip: JSZip, derived: ReadonlySet<string>, lim
 		if (total > limit) throw new Error('The package parts exceed the shared size limit.');
 		const declared = isMediaPart(path) ? declaredType(typesXml, path) : undefined;
 		if (declared) {
+			contentHash ??= (await import('./content-hash')).contentHash;
 			mediaPaths.add(path);
 			media.push({
 				path,

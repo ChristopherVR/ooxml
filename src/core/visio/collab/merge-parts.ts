@@ -2,9 +2,9 @@
 // theme, add-in data), known by what they hold: bytes, content type and, in turn, the parts they
 // refer to. Two versions that store one picture under other names have the same, two pictures under
 // one name are two parts, and a part always comes with everything it needs.
+import { contentHash } from './content-hash';
 import {
 	type DeclaredType,
-	contentHash,
 	decoder,
 	declaredType,
 	dirName,

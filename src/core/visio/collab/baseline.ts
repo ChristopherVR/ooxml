@@ -37,8 +37,11 @@ export const metaFields = (
 /** Baseline text of a page entry (its position excluded) and of a body. */
 export const pageContent = (e: { id: string; back?: string | undefined; xml: string }): string =>
 	JSON.stringify([e.id, e.back ?? null, canon(e.xml)]);
-export const bodyContent = (e: { shell: string; rels?: string | undefined }): string =>
-	JSON.stringify([canon(e.shell), e.rels ?? null]);
+export const bodyContent = (e: {
+	shell: string;
+	rels?: string | undefined;
+	m?: string[];
+}): string => JSON.stringify([canon(e.shell), e.rels ?? null, e.m]);
 /** A shape entry: its parent and attributes. */
 export const shellContent = (e: { parent?: string | undefined; open: string }): string =>
 	JSON.stringify([e.parent ?? null, pieceContent('open', e.open)]);

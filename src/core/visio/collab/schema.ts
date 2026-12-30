@@ -5,7 +5,7 @@
 //                   mastersPath, mastersOpen, mastersClose (the same for `Masters`, when present),
 //                   issueTargets (what Check Diagram's saved issues name, see issue-targets.ts)
 //   visio:pages     page key -> PageEntry { pos, id, back?, xml }   (a `Page` element, `Rel` removed)
-//   visio:bodies    page key -> BodyEntry { shell, rels?, b? }      (page part without shapes/connects)
+//   visio:bodies    page key -> BodyEntry { shell, rels?, m?, b? }  (page part without shapes/connects)
 //   visio:shapes    `${page key}/${shape key}` -> ShapeEntry { pos, parent?, open, b? }
 //                   (one `Shape` opening tag; nested shapes are entries naming their parent)
 //   visio:cells     `${page key}/${shape key}/${piece path}` -> PieceEntry { pos, xml | open }
@@ -84,8 +84,10 @@ export interface PageEntry {
 export interface BodyEntry {
 	/** The page part with `<!--@shapes-->` and `<!--@connects-->` where the lists were. */
 	shell: string;
-	/** The page part's relationships part, verbatim. */
+	/** The page part's relationships, with master names in list order. */
 	rels?: string;
+	/** Relationship id and master key pairs. Older versions only have the literal targets. */
+	m?: string[];
 	b?: string;
 }
 export interface ShapeEntry {
@@ -227,7 +229,8 @@ export function bodyEntry(value: unknown): BodyEntry | undefined {
 	if (!isRecord(value)) return undefined;
 	const shell = str(value.shell);
 	if (shell === undefined) return undefined;
-	return { shell, ...opt('rels', str(value.rels)), ...opt('b', str(value.b)) };
+	const m = pairs(value.m);
+	return { shell, ...opt('rels', str(value.rels)), ...(m && { m }), ...opt('b', str(value.b)) };
 }
 export function shapeEntry(value: unknown): ShapeEntry | undefined {
 	if (!isRecord(value)) return undefined;
@@ -236,18 +239,20 @@ export function shapeEntry(value: unknown): ShapeEntry | undefined {
 	if (pos === undefined || open === undefined) return undefined;
 	return { pos, open, ...opt('parent', str(value.parent)), ...opt('b', str(value.b)) };
 }
+const pairs = (value: unknown): string[] | undefined =>
+	Array.isArray(value) &&
+	value.length &&
+	value.length % 2 === 0 &&
+	value.every((v) => typeof v === 'string')
+		? value
+		: undefined;
 export function cellEntry(value: unknown): CellEntry | undefined {
 	if (!isRecord(value)) return undefined;
 	const pos = num(value.pos);
 	const xml = str(value.xml);
 	const open = str(value.open);
 	if (pos === undefined || (xml === undefined && open === undefined)) return undefined;
-	const r =
-		Array.isArray(value.r) &&
-		value.r.length % 2 === 0 &&
-		value.r.every((v) => typeof v === 'string')
-			? (value.r as string[])
-			: undefined;
+	const r = pairs(value.r);
 	const w: unknown[] | undefined = Array.isArray(value.w) ? value.w : undefined;
 	return {
 		pos,

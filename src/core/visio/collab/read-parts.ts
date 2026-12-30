@@ -11,11 +11,10 @@
 // path; the others move to `<name>-<hash prefix><ext>` and the relationship targets of the page
 // bodies and masters written in the same batch follow. Identical bytes at different paths stay at
 // both paths, so no relationship target of a peer is left dangling.
-import { type DeclaredType, relativeTarget, resolveTarget } from './package';
+import { type DeclaredType, redirectTargets } from './package';
 import { masterScope } from './baseline';
 import { type Fixup, assignIds, compare, fixedId, renumRecord } from './read-ids';
 import { setAttr } from './read-shapes';
-import { attrOf } from './scan';
 import {
 	type MasterEntry,
 	type RenumEntry,
@@ -142,15 +141,5 @@ export function renameTargets(
 	baseDir: string,
 	renames: ReadonlyMap<string, string>,
 ): string {
-	return rels.replace(/<(?:\w+:)?Relationship\b[^>]*>/g, (tag) => {
-		const target = attrOf(tag, 'Target');
-		if (target === undefined || attrOf(tag, 'TargetMode') === 'External') return tag;
-		const next = renames.get(resolveTarget(baseDir, target));
-		if (next === undefined) return tag;
-		const value = target.startsWith('/') ? `/${next}` : relativeTarget(baseDir, next);
-		return tag.replace(
-			/(\sTarget\s*=\s*)(?:"[^"]*"|'[^']*')/,
-			(_m, head: string) => `${head}"${value}"`,
-		);
-	});
+	return redirectTargets(rels, baseDir, (path) => renames.get(path));
 }

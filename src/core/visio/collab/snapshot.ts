@@ -3,6 +3,7 @@
 // media and every other part verbatim. Parts are split by text span, so the XML a peer shares is
 // exactly what the editor wrote.
 import type { DrawingKeys } from './keys';
+import { nameMasterTargets } from './master-targets';
 import { relsPathOf } from './package';
 import type { Piece } from './pieces';
 import { attrOf, scanContainer } from './scan';
@@ -39,6 +40,7 @@ export interface PageSnapshot {
 	xml: string;
 	shell: string;
 	rels?: string;
+	m?: string[];
 	path: string;
 	/** Every shape of the page, parents before the shapes nested in them. */
 	shapes: ShapeSnapshot[];
@@ -126,6 +128,7 @@ export async function snapshotDrawing(
 	}
 
 	const { masters, mastersOpen, mastersClose } = await snapshotMasters(zip, layout, keys, derived);
+	if (layout.mastersPath && masters.length) nameMasterTargets(pages, masters, layout.mastersPath);
 	const { parts, media } = await snapshotRest(
 		zip,
 		derived,

@@ -106,7 +106,11 @@ export function writeSharedDrawing(
 			bodyContent(page),
 			roomBody,
 			() => bodyContent(roomBody!),
-			() => ({ shell: page.shell, ...(page.rels !== undefined ? { rels: page.rels } : {}) }),
+			() => ({
+				shell: page.shell,
+				...(page.rels !== undefined ? { rels: page.rels } : {}),
+				...(page.m && { m: page.m }),
+			}),
 			true,
 		);
 		syncShapes(ctx, page);

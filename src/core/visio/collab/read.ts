@@ -205,6 +205,7 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		const contentSignature = hashTexts([
 			body.shell,
 			body.rels ?? '\0',
+			...(body.m ?? []),
 			resolved.xml,
 			...connectSignature(connects),
 		]);
