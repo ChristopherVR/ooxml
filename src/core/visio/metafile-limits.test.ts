@@ -165,13 +165,39 @@ describe('metafiles that ask for too much', () => {
 			picture(text, ...hatch, polygon16(tangle(50_000 + index, SIDE))),
 		);
 		const input = await metafileDrawing([...files, picture(text, coast(9))]);
-		const model = await parseVsdx(input, { metafileConverter });
+		// These tangles have distinct lengths. On faster hosts the converter can finish
+		// before its deadline, leaving an SVG that exceeds the output limit instead.
+		const finished = new Set<number>();
+		const model = await parseVsdx(input, {
+			metafileConverter: async (bytes, options) => {
+				const tree = await metafileConverter(bytes, options);
+				finished.add(bytes.byteLength);
+				return tree;
+			},
+		});
 		expect(model.pages[0]!.shapes.map(isShown)).toEqual([...files.map(() => false), true]);
 		expect(notices(model)).toEqual([
-			...files.map(() => 'emf-picture-time'),
+			...files.map((file) =>
+				finished.has(file.byteLength) ? 'emf-picture-output' : 'emf-picture-time',
+			),
 			'emf-limited-rendering',
 		]);
 	}, 15_000);
+	it('reports a deadline and an oversized result against the right pictures', async () => {
+		const late = picture(text, coast(3));
+		const oversized = picture(text, coast(4));
+		const model = await parseVsdx(await metafileDrawing([late, oversized]), {
+			metafileConverter: async (bytes, { maxWidth }) => {
+				if (bytes.byteLength === late.byteLength) throw new DOMException('Late', 'TimeoutError');
+				return { tag: 'svg', attrs: { width: maxWidth + 1, height: 1 } };
+			},
+		});
+		expect(model.pages[0]!.shapes.map(isShown)).toEqual([false, false]);
+		expect(model.diagnostics.filter(({ code }) => code.startsWith('emf-'))).toMatchObject([
+			{ code: 'emf-picture-time', part: 'visio/media/0.emf' },
+			{ code: 'emf-picture-output', part: 'visio/media/1.emf' },
+		]);
+	});
 	it('draws the metafile Windows plays, or the Windows one when that copy is damaged', () => {
 		const inner = emf([record(59), polygon16(tangle(2500)), record(60), record(67, [1])]);
 		expect(playedMetafile(wmfCarrying(inner))).toEqual(inner);
