@@ -433,8 +433,12 @@ export function shapeText(
 	}
 	const paragraph = sectionRows(sheet, 'Paragraph')[0]?.cells ?? new Map();
 	const alignment = number(paragraph, 'HorzAlign', 1, report);
-	const textWidth = Math.max(0, number(cells, 'TxtWidth', width, report)),
-		textHeight = Math.max(0, number(cells, 'TxtHeight', height, report));
+	// A size can be negative, for a shape measured from another one. The pins are then calculated with
+	// the sign, but the text has the room of the absolute size, to the right and up (`negative-size-native.md`).
+	const signedWidth = number(cells, 'Width', width, report),
+		signedHeight = number(cells, 'Height', height, report);
+	const textWidth = number(cells, 'TxtWidth', signedWidth, report),
+		textHeight = number(cells, 'TxtHeight', signedHeight, report);
 	const vertical = number(cells, 'VerticalAlign', 1, report);
 	const storedText = runs.map((r) => r.text).join('');
 	const defaultRun = runStyle(defaultCells, resources, report, cells);
@@ -478,11 +482,11 @@ export function shapeText(
 			alignment === 1 ? 'center' : alignment === 2 ? 'right' : alignment === 3 ? 'justify' : 'left',
 		verticalAlign: vertical === 0 ? 'top' : vertical === 2 ? 'bottom' : 'middle',
 		...(number(cells, 'TextDirection', 0, report) === 1 ? { vertical: true } : {}),
-		width: textWidth,
-		height: textHeight,
+		width: Math.abs(textWidth),
+		height: Math.abs(textHeight),
 		transform: transform(
-			number(cells, 'TxtPinX', width / 2, report),
-			number(cells, 'TxtPinY', height / 2, report),
+			number(cells, 'TxtPinX', signedWidth / 2, report),
+			number(cells, 'TxtPinY', signedHeight / 2, report),
 			number(cells, 'TxtLocPinX', textWidth / 2, report),
 			number(cells, 'TxtLocPinY', textHeight / 2, report),
 			number(cells, 'TxtAngle', 0, report),
