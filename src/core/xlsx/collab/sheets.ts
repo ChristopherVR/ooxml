@@ -29,7 +29,7 @@ const STATES: readonly SheetState[] = ['visible', 'hidden', 'veryHidden'];
 /** An empty, versioned list has lost its last sheet. It is not an invitation to seed. */
 export function missingVisibleSheet({ sheets, meta }: SharedWorkbook): boolean {
 	if (!sheets.size) return meta.has('v');
-	if (!meta.has(LAST_VISIBLE)) return false;
+	if (!meta.has('v') && !meta.has(LAST_VISIBLE)) return false;
 	const entries = sheetEntries(sheets);
 	return entries.length === sheets.size && entries.every((entry) => entry.state !== 'visible');
 }

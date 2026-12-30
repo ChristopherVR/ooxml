@@ -14,7 +14,7 @@ import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
 import type { EditSession, WorkbookChange } from '../edit/types';
 import { trimPivotFills } from '../pivot/output-marks';
 import {
-	awaitSharedSheet,
+	setSheetRecoveryPending,
 	bindSharedView,
 	REDRAW_PIVOTS,
 	requireDefaultView,
@@ -38,6 +38,7 @@ import {
 	shares,
 } from './schema';
 import { missingVisibleSheet, SheetKeys, sheetEntries } from './sheets';
+import { electedSheet, holdDeletedSheet } from './sheet-recovery';
 import { noteNames } from './table-ids';
 import {
 	beginSharing,
@@ -140,6 +141,7 @@ export function bindWorkbookSession(
 	let disposed = false;
 	let settled = false;
 	let missingSheet = false;
+	let held: ReturnType<typeof holdDeletedSheet>;
 	/** Local edits made while writes were blocked; published in full once they are allowed. */
 	let unsent = false;
 	let unsentCalculation = false;
@@ -261,20 +263,30 @@ export function bindWorkbookSession(
 				)
 			: undefined;
 	};
-	// Two peers can each legally delete a different sheet and together delete the last one.
-	// Only an editor who already held the elected sheet may put it back, under its original
-	// key. A joiner's own workbook must never become the contents of a previously seeded room.
-	const visibleSheet = (): boolean => {
+	const releaseSheet = (): void => {
+		held?.history.clear();
+		held?.history.destroy();
+		held = undefined;
+	};
+	// Peers can each legally delete a different sheet and together delete the last one.
+	// Never seed from a new arrival's workbook or let Undo restore an older copy.
+	const ensureVisibleSheet = (transaction?: Y.Transaction): boolean => {
 		let missing = missingVisibleSheet(shared);
-		if (missing && settled && host.canWrite()) {
+		const chosen = missing && settled && electedSheet(shared, keys, workbook);
+		if (chosen && transaction) held ??= holdDeletedSheet(shared, chosen.key, transaction);
+		if (chosen && host.canWrite()) {
 			const results = !inView();
 			withDefaultViews(workbook, () =>
-				doc.transact(() => restoreVisibleSheet(shared, keys, workbook, results), XLSX_SYNC_ORIGIN),
+				doc.transact(() => {
+					if (held?.key === chosen.key) held.history.undo();
+					restoreVisibleSheet(shared, keys, workbook, chosen, results);
+				}, XLSX_SYNC_ORIGIN),
 			);
 			missing = missingVisibleSheet(shared);
 		}
+		if (!missing && held) releaseSheet();
 		if (missing !== missingSheet) {
-			awaitSharedSheet(workbook, missing);
+			setSheetRecoveryPending(workbook, missing);
 			missingSheet = missing;
 			dirty.all = true;
 		}
@@ -285,7 +297,8 @@ export function bindWorkbookSession(
 		kind: 'remote' | 'undo' | 'redo' = 'remote',
 		transaction?: Y.Transaction,
 	): void => {
-		if ((all || dirty.all || dirty.list || missingSheet) && !visibleSheet()) return;
+		if ((all || dirty.all || dirty.list || missingSheet) && !ensureVisibleSheet(transaction))
+			return;
 		let redrawn: RedrawResult | undefined;
 		const { pivots } = shared.parts;
 		const before = new Map<string, PivotTable | undefined>();
@@ -356,7 +369,7 @@ export function bindWorkbookSession(
 	const settle = (): void => {
 		if (disposed) return;
 		const recovering = missingSheet;
-		if (!visibleSheet()) {
+		if (!ensureVisibleSheet()) {
 			waiting = !settled;
 			return;
 		}
@@ -473,7 +486,8 @@ export function bindWorkbookSession(
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
-		if (missingSheet) awaitSharedSheet(workbook, false);
+		releaseSheet();
+		if (missingSheet) setSheetRecoveryPending(workbook, false);
 		releaseView();
 		for (const stop of observers) stop();
 		doc.off('afterTransaction', afterTransaction);
@@ -494,7 +508,7 @@ export function bindWorkbookSession(
 	const replay = (kind: 'undo' | 'redo'): boolean => {
 		const from = kind === 'undo' ? 'undoStack' : 'redoStack';
 		const stack = undoManager[from];
-		if (disposed || !stack.length) return false;
+		if (disposed || missingSheet || !stack.length) return false;
 		const other = kind === 'undo' ? undoManager.redoStack : undoManager.undoStack;
 		const last = other.at(-1);
 		replaying = kind;
@@ -537,8 +551,8 @@ export function bindWorkbookSession(
 	return {
 		undo: () => replay('undo'),
 		redo: () => replay('redo'),
-		canUndo: () => undoManager.undoStack.length > 0,
-		canRedo: () => undoManager.redoStack.length > 0,
+		canUndo: () => !missingSheet && undoManager.undoStack.length > 0,
+		canRedo: () => !missingSheet && undoManager.redoStack.length > 0,
 		setSelection: (sheet, range) => {
 			selected = { sheet, range };
 			published = '';

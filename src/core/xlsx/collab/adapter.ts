@@ -54,6 +54,7 @@ function copyBase(base: Workbook): Workbook {
 /**
  * Materialises the shared workbook (onto a clone of `base` when given). A value a peer wrote that
  * fails its field's check is left out, and the workbook's `warnings` say so.
+ * Throws while a previously populated room awaits its last visible sheet.
  */
 export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 	const shared = sharedWorkbook(doc);
@@ -76,7 +77,7 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 	return workbook;
 }
 
-/** Writes the whole workbook into the shared document (differences only). */
+/** Writes differences only. Throws while a sheet conflict is unresolved. */
 export function writeSharedWorkbook(doc: Y.Doc, workbook: Workbook, origin?: unknown): void {
 	requireSharedSheet(workbook);
 	const sharedView = defaultViewWorkbook(workbook);

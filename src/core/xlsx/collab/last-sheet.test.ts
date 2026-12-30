@@ -126,16 +126,66 @@ it('recovers an opposing deletion that an older writer sent without a sheet choi
 	expect(b.room.sheetKey(0)).toBe(keys[1]);
 });
 
-it('can undo a deletion to recover when the elected writer is unavailable', async () => {
+it('cannot undo with stale contents while waiting for the writer with the latest edits', async () => {
 	const { a, b } = pair();
 	a.edit.deleteSheet(0);
 	b.edit.deleteSheet(1);
+	b.edit.setCellInput(0, 1, 0, 'last edit');
 	Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc));
 	await expect(saveXlsx(a.edit.workbook)).rejects.toThrow(/visible sheet/i);
-	expect(a.room.undo()).toBe(true);
-	await agrees([a], [one]);
+	expect(a.room.canUndo()).toBe(false);
+	expect(a.room.undo()).toBe(false);
+	expect(a.room.redo()).toBe(false);
+	sync(a, b);
 	sync(a, b);
 	await agrees([a, b], [one]);
+	for (const p of [a, b])
+		expect(getCell(p.edit.workbook.sheets[0]!, 1, 0)?.value).toBe('last edit');
+});
+
+it.each([true, false])(
+	'keeps new and replaced cells undoable after sheet recovery (delayed writer %s)',
+	async (delayed) => {
+		const { a, b } = pair();
+		a.edit.deleteSheet(0);
+		b.edit.deleteSheet(1);
+		b.edit.setCellInput(0, 0, 0, 'changed');
+		b.edit.setCellInput(0, 1, 0, 'new');
+		if (delayed) b.gate(false);
+		sync(a, b);
+		if (delayed) b.gate(true);
+		const check = (first: string, second?: string) => {
+			sync(a, b);
+			for (const p of [a, b]) {
+				const sheet = p.edit.workbook.sheets[0]!;
+				expect(getCell(sheet, 0, 0)?.value).toBe(first);
+				expect(getCell(sheet, 1, 0)?.value ?? undefined).toBe(second);
+			}
+		};
+		check('changed', 'new');
+		expect(b.room.undo()).toBe(true);
+		check('changed');
+		expect(b.room.undo()).toBe(true);
+		check('One data');
+		expect(b.room.redo()).toBe(true);
+		check('changed');
+		expect(b.room.redo()).toBe(true);
+		check('changed', 'new');
+		await agrees([a, b], [['One', 1, 'visible', 'changed']]);
+	},
+);
+
+it('never exposes a very hidden tab when three editors delete all three visible sheets at once', async () => {
+	const { a, b } = pair(['One', 'Two', 'Three', 'Private']);
+	a.edit.setSheetState(3, 'veryHidden');
+	sync(a, b);
+	const c = peer(createWorkbook(), a, 3);
+	const peers = [a, b, c];
+	peers.forEach((p, index) => p.edit.deleteSheet(index));
+	const merged = Y.mergeUpdates(peers.map((p) => Y.encodeStateAsUpdate(p.doc)));
+	for (const p of peers) Y.applyUpdate(p.doc, merged);
+	sync(...peers);
+	await agrees(peers, [one, ['Private', 4, 'veryHidden', 'Private data']]);
 });
 
 it('restores visibility when a deletion collides with hiding the last remaining sheet', async () => {

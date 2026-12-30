@@ -5,13 +5,14 @@ import type { Workbook } from './model';
 
 // A per-workbook lease covers the lifetime of each live binding.
 const bindings = sharedWeakMap<Workbook, number>('xlsx.sharedViews.v1');
-const missingSheets = sharedWeakMap<Workbook, boolean>('xlsx.missingSheets.v1');
+const missingSheets = sharedWeakMap<Workbook, number>('xlsx.missingSheets.v1');
 
 export const MISSING_SHEET =
-	'The shared workbook has no visible sheet. Wait for an editor to reconnect or undo a sheet deletion before saving.';
+	'The shared workbook has no visible sheet. Wait for the editor with the remaining sheet to reconnect before editing or saving.';
 
-export function awaitSharedSheet(book: Workbook, waiting: boolean): void {
-	if (waiting) missingSheets.set(book, true);
+export function setSheetRecoveryPending(book: Workbook, pending: boolean): void {
+	const count = (missingSheets.get(book) ?? 0) + (pending ? 1 : -1);
+	if (count > 0) missingSheets.set(book, count);
 	else missingSheets.delete(book);
 }
 

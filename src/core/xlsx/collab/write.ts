@@ -273,12 +273,13 @@ export function writeWorkbook(
 
 	if (full) {
 		const live = new Set(keyList);
-		// Concurrent deletions can remove both remaining sheets. Elect the survivor in
-		// one Y.Map register so every peer, in either delivery order, chooses the same key.
+		// Together, several deletions can remove every visible sheet. Each editor
+		// nominates one survivor in the same Y.Map entry, even with more than two tabs.
 		const visible = keyList.filter((_, i) => workbook.sheets[i]?.state === 'visible');
-		if (visible.length === 1 && entries.filter((entry) => entry.state === 'visible').length > 1)
+		const before = entries.filter((entry) => entry.state === 'visible').length;
+		if (visible.length > 0 && visible.length < before)
 			meta.set(LAST_VISIBLE, { sheet: visible[0], writer: meta.doc?.clientID });
-		else if (visible.length > 1) meta.delete(LAST_VISIBLE);
+		else if (visible.length > before && visible.length > 1) meta.delete(LAST_VISIBLE);
 		keys.keepOnly(live);
 		for (const key of [...sheets.keys()]) if (!live.has(key)) sheets.delete(key);
 		for (const map of [...LIST_PARTS.map((part) => shared.parts[part]), shared.stack])
@@ -328,26 +329,17 @@ export function restoreVisibleSheet(
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	workbook: Workbook,
+	{ index, sheet, key }: { index: number; sheet: Worksheet; key: string },
 	results: boolean,
 ): void {
-	const elected = shared.meta.get(LAST_VISIBLE);
-	// Only the author can still hold edits made after the deletion. Other peers may
-	// have the right key but a stale copy. Older rooms have no such note.
-	if (elected !== undefined && (!isRecord(elected) || elected.writer !== shared.meta.doc?.clientID))
-		return;
-	const index = workbook.sheets.findIndex((sheet) => sheet.state === 'visible');
-	if (workbook.sheets.some((sheet, i) => i !== index && sheet.state === 'visible')) return;
-	const sheet = workbook.sheets[index];
-	const key = sheet && keys.find(sheet, []);
-	if (!sheet || !key || (isRecord(elected) && elected.sheet !== key)) return;
 	const held = childMap(shared.sheets, key);
-	if (held) {
+	if (held && sheetPart(held, 'props').get('state') !== 'visible') {
 		sheetPart(held, 'props').set('state', 'visible');
 		return;
 	}
 	const entries = sheetEntries(shared.sheets);
-	const map = newSheetMap();
-	shared.sheets.set(key, map);
+	const map = held ?? newSheetMap();
+	if (!held) shared.sheets.set(key, map);
 	writeProps(map, sheet, shares(shared, 'settings'));
 	const styles = new StyleBridge(
 		workbook,

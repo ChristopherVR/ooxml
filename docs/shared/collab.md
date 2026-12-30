@@ -302,12 +302,13 @@ A sheet key is minted by the peer that adds the sheet (`<clientId>-<n>`), never 
 
 **Deterministic conflict rules.** Names and sheetIds that collide after concurrent adds are made unique on read, in key order (`Sheet2`, `Sheet2 (2)`). Concurrent moves of different sheets both apply (orders are per sheet and a local move rewrites the fewest orders). Concurrent splits of one column span resolve, column by column, to the narrowest span (the most specific edit). Overlapping concurrent merges keep the first in row-major order. A deleted sheet wins over concurrent edits on it unless that would remove the last visible sheet.
 
-When a deletion leaves one visible sheet, the editor writes its key and the writer's client ID
-together at `xlsx:meta["sheet:lastVisible"]`. If opposite deletions merge into an empty list, Yjs
-chooses the same entry at every peer. Only that writer restores the sheet, using its existing
-key and current contents. A versioned room with no sheets cannot be seeded again. Until the
-sheet returns or an editor undoes a deletion, the binding pauses edits and saves and the
-whole-workbook adapter refuses to read or replace the incomplete workbook.
+When the number of visible sheets decreases, the editor writes the first remaining visible
+sheet's key and the writer's client ID together at `xlsx:meta["sheet:lastVisible"]`. If concurrent
+deletions leave no visible sheet, Yjs chooses the same entry at every peer. The elected writer
+restores that sheet with its original key and current contents, including the history for
+local cell edits. A versioned room with no sheets cannot be seeded again. Until the sheet
+returns, the binding pauses edits, undo, redo and saves so another editor cannot restore a
+stale copy. The whole-workbook adapter refuses to read or replace the incomplete workbook.
 
 **API.**
 
