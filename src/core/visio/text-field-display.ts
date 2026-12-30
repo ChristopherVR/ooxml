@@ -4,6 +4,7 @@ import {
 	formatVisioValue,
 	localizeVisioNumber,
 	numericFieldPicture,
+	visioDateLocale,
 	visioDatePicture,
 	visioDateText,
 	visioResultUnit,
@@ -41,18 +42,15 @@ function cachedValue(
 }
 
 /**
- * Text of a date saved as a plain number: Visio's timelines keep the serial day without the unit
- * DATE, and only the `{{...}}` picture says that it is a date. Names (months, weekdays, am/pm)
- * follow the language of the field's own run and are only written for English; undefined keeps the
- * stored text, also for a picture with parts that are not known here.
+ * Text of a date by a `{{...}}` picture. Names (months, weekdays, am/pm) follow the language of the
+ * field's own run. Undefined is a picture with parts, or names in a language, that are not known here.
  */
-function plainDateText(value: number, picture: string, language = ''): string | undefined {
+function pictureDateText(serial: number, picture: string, language?: string): string | undefined {
 	const body = visioDatePicture(picture);
-	// Visio 16 saves the tag (`en-US`), older files and this editor the Windows number (1033).
-	const english = /^en(-|$)/i.test(language) || (Number(language) & 0x3ff) === 9;
 	if (!body) return undefined;
-	const text = visioDateText(value, body);
-	return text && !english && /MMM|ddd|tt/.test(body) ? undefined : text;
+	const locale = visioDateLocale(body, language);
+	const text = visioDateText(serial, body, locale);
+	return text && !locale ? undefined : text;
 }
 
 /** The cell to write: what a formula gives, as Visio would save it, or the saved one for an area. */
@@ -116,8 +114,19 @@ export function textFieldDisplay(
 	const picture = format?.value ?? '';
 	const evaluated = formula ? evaluateVisioTextField(formula, context) : undefined;
 	const source = evaluated ?? cachedValue(value?.value, value?.unit);
-	if (source?.kind === 'number' && source.unit === 'scalar' && picture.startsWith('{{'))
-		return { text: plainDateText(source.value, picture, language) ?? cached, ...result };
+	if (picture.startsWith('{{')) {
+		// Visio's timelines keep the serial day without the unit DATE: only the picture says it is a date.
+		const plain = source?.kind === 'number' && source.unit === 'scalar';
+		// DATETIME gives a time in days.
+		const serial =
+			source?.kind === 'date'
+				? visioDateSerial(source.date)
+				: plain || (source?.kind === 'number' && source.unit === 'time')
+					? source.value
+					: undefined;
+		const text = serial === undefined ? undefined : pictureDateText(serial, picture, language);
+		if (plain || text !== undefined) return { text: text ?? cached, ...result };
+	}
 	const local = (text: string | undefined) => text && localizeVisioNumber(text, context.locale);
 	const calculated = () => {
 		const cell = evaluated ? resultCell(evaluated, value) : value;
