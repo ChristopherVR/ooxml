@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 import { fixture, shape } from './test-fixtures';
-import { ownFieldText } from './text-field-own-value';
+import { formatVisioValue } from './value-format';
 
 const native = () =>
 	readFileSync(new URL('./__fixtures__/own-field-value-native.vsdx', import.meta.url));
@@ -32,7 +32,7 @@ const VISIO = {
 	'drawing units': '38.1 mm.',
 };
 const own = (value: string, unit: string | undefined, picture: string, page?: string) =>
-	ownFieldText({ value, ...(unit ? { unit } : {}) }, picture, page);
+	formatVisioValue({ value, ...(unit ? { unit } : {}) }, picture, page);
 
 describe('fields with a value of their own and the text of the master', () => {
 	it("shows the shape's own value, as Visio does", async () => {
@@ -60,6 +60,14 @@ describe('fields with a value of their own and the text of the master', () => {
 		['an unreadable value', 'abc', undefined, '0.0', '0.0'],
 	])('writes %s with its picture', (_, value, unit, picture, text) => {
 		expect(own(value, unit, picture)).toBe(text);
+	});
+	it('writes a value without a format with its unit, as Shape Data does', () => {
+		expect(formatVisioValue({ value: '59.05511811023622', unit: 'MM' })).toBe('1500 mm.');
+		expect(formatVisioValue({ value: '0.25', unit: 'PER' })).toBe('25%');
+		expect(formatVisioValue({ value: '3.14159' })).toBe('3.1416');
+		expect(formatVisioValue({ value: 'hello', unit: 'STR' })).toBe('hello');
+		expect(formatVisioValue({ value: '1', unit: 'BOOL' })).toBe('TRUE');
+		expect(formatVisioValue({ value: '2010-10-12T00:00:00', unit: 'DATE' })).toBe('10/12/2010');
 	});
 	it('shows lengths in drawing units in the unit of the page', () => {
 		expect(own('60', 'DL', 'esc(5)', 'MM')).toBe('1524.0 mm.');

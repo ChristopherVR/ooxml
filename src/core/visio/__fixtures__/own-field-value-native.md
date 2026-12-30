@@ -19,5 +19,9 @@ of the stencil shape. Dimension lines of floor plans are saved like that.
 The labels and the decimal sign follow the PC in Visio. The renderer writes them the US way. A shape without a value of its
 own keeps the text that Visio saved, and so does one with its own text, as long as the number in it is the same.
 
+All of this is in `value-format.ts`, whose `formatVisioValue` writes a value with its unit and format like Visio's
+`Application.FormatResult`. Text fields and the functions FORMAT and FORMATEX use it. Which pictures an edit accepts is
+decided where the edit is.
+
 `own-field-value-native.vsdx` was made with Visio 16.0 (build 20625) and contains no third-party content. It has one
 stencil shape with the text `3000 mm` and fifteen instances of it. Only output was measured; no Visio binary was inspected.

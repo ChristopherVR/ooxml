@@ -1,3 +1,4 @@
+import { visioDisplayUnit, writeVisioNumber } from './value-format';
 import { visioIsoDateSerial } from './date-cache';
 import { formulaFailure } from './formula';
 import type { VisioFormulaValue } from './formula';
@@ -77,40 +78,17 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 		/0#/.test(match[2] ?? '')
 	)
 		return formulaFailure('unsupported', `FORMAT picture "${picture}"`);
-	const fractionPicture = match[2] ?? '',
-		grouped = integerPicture.includes(',');
-	const minInteger = (integerPicture.match(/0/g) ?? []).length;
-	const minFraction = (fractionPicture.match(/0/g) ?? []).length;
-	const maxFraction = fractionPicture.length;
-	// Half away from zero on the decimal digits, as a spreadsheet picture does.
-	const factor = 10 ** maxFraction;
-	const rounded =
-		(Math.sign(value.value) * Math.round(Math.abs(value.value) * factor + 1e-9)) / factor;
-	const [digits = '', decimals = ''] = Math.abs(rounded).toFixed(maxFraction).split('.');
-	let whole = digits.replace(/^0+/, '').padStart(minInteger, '0');
-	if (grouped) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-	let fraction = decimals;
-	while (fraction.length > minFraction && fraction.endsWith('0')) fraction = fraction.slice(0, -1);
-	const negative = rounded < 0;
-	return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
+	return writeVisioNumber(value.value, picture)!;
 }
 
 // These literal length-unit spellings were checked against FORMATEX in Visio 16.
-const formatLengthInches = new Map([
-	['in', 1],
-	['inch', 1],
-	['cm', 1 / 2.54],
-	['mm', 1 / 25.4],
-	['ft', 12],
-	['m', 100 / 2.54],
-]);
+const formatLengthUnits = /^(?:in|inch|cm|mm|ft|m)$/i;
 
 function formatLengthScale(unit: string | undefined): number | undefined {
 	if (!unit) return undefined;
-	const scale = formatLengthInches.get(unit.toLowerCase());
-	if (scale === undefined)
+	if (!formatLengthUnits.test(unit))
 		return formulaFailure('unsupported', 'FORMATEX unit outside the supported length units');
-	return scale;
+	return visioDisplayUnit(unit.replace(/^inch$/i, 'in'))![1];
 }
 
 /** FORMATEX for invariant zero-padded numeric pictures with explicit length conversions. */

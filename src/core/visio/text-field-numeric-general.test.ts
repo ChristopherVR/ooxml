@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { parseVsdx } from './parser';
 import { editVsdx } from './edit';
-import { numericFieldPicture } from './text-field-numeric';
+import { numericFieldPicture } from './value-format';
 
 it('matches 46 native general numeric fields after inherited cache projection and edit/reopen', async () => {
 	const evidence = JSON.parse(
@@ -28,14 +28,8 @@ it('matches 46 native general numeric fields after inherited cache projection an
 });
 
 it('keeps unverified large general values and page-dependent units at stored text', () => {
-	expect(
-		numericFieldPicture({ kind: 'number', value: 2e15, unit: 'scalar' }, 0, 'NUM'),
-	).toBeUndefined();
-	expect(
-		numericFieldPicture({ kind: 'number', value: 1, unit: 'length' }, 1, 'DL'),
-	).toBeUndefined();
+	expect(numericFieldPicture(2e15, 0, 'NUM', 'scalar')).toBeUndefined();
+	expect(numericFieldPicture(1, 1, 'DL', 'length')).toBeUndefined();
 	for (const value of [NaN, Infinity, -Infinity])
-		expect(
-			numericFieldPicture({ kind: 'number', value, unit: 'scalar' }, 0, 'NUM'),
-		).toBeUndefined();
+		expect(numericFieldPicture(value, 0, 'NUM', 'scalar')).toBeUndefined();
 });

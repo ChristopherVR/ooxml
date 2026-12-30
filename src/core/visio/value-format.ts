@@ -1,0 +1,206 @@
+import { formatDatePicture } from '../text/date-picture';
+import { visioIsoDateSerial } from './date-cache';
+import type { VisioFormulaUnit } from './formula';
+import { fractionalFieldNumber } from './text-field-fraction';
+
+/**
+ * How Visio writes a value: the only place that knows its number pictures, units and codes. Text
+ * fields, Shape Data and the FORMAT functions of formulas all come here (`own-field-value-native.md`).
+ */
+
+/** Display units by their name in U: dimension, size in inches or radians, and Visio's label. */
+const UNITS: Record<string, readonly [VisioFormulaUnit, number, string]> = {
+	NUM: ['scalar', 1, ''],
+	BOOL: ['scalar', 1, ''],
+	PER: ['scalar', 0.01, '%'],
+	IN: ['length', 1, ' in.'],
+	IN_F: ['length', 1, ' in.'],
+	MM: ['length', 1 / 25.4, ' mm.'],
+	CM: ['length', 1 / 2.54, ' cm.'],
+	M: ['length', 100 / 2.54, ' m'],
+	FT: ['length', 12, ' ft.'],
+	PT: ['length', 1 / 72, ' pt.'],
+	DEG: ['angle', Math.PI / 180, ' deg.'],
+	RAD: ['angle', 1, ' rad.'],
+	AC: ['scalar', 6_272_640, ' acres'],
+};
+export const visioDisplayUnit = (name = 'NUM') =>
+	Object.hasOwn(UNITS, name.toUpperCase()) ? UNITS[name.toUpperCase()] : undefined;
+
+/** The digits of a number by a picture of `0`, `#`, `,` and `.`; undefined for any other picture. */
+export function writeVisioNumber(value: number, picture: string): string | undefined {
+	const match = /^([#,0]+)(?:\.(0*)(#*))?$/.exec(picture);
+	if (!match || !Number.isFinite(value)) return undefined;
+	const whole = match[1]!,
+		least = match[2]?.length ?? 0,
+		most = Math.min(14, least + (match[3]?.length ?? 0));
+	let text: string;
+	if (most > 9)
+		// Long pictures show the binary noise of a number, as Visio does.
+		text = Math.abs(value).toFixed(most);
+	else {
+		// Half away from zero. Shifting the decimal digits avoids binary errors, and a half that a
+		// conversion of units only just missed still counts as one.
+		const [coefficient, exponent = '0'] = Math.abs(value).toString().split('e');
+		const shifted = Number(`${coefficient}e${Number(exponent) + most}`);
+		const rounded = Math.floor(shifted + 0.5 + Math.min(1e-9, shifted * 1e-14));
+		text = (rounded / 10 ** most).toFixed(most);
+	}
+	let [digits = '', decimals = ''] = text.split('.');
+	while (decimals.length > least && decimals.endsWith('0')) decimals = decimals.slice(0, -1);
+	digits = digits.replace(/^0+/, '').padStart(whole.replace(/[^0]/g, '').length, '0');
+	if (whole.includes(',')) digits = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+	const sign = value < 0 && /[1-9]/.test(digits + decimals) ? '-' : '';
+	return sign + digits + (decimals && `.${decimals}`);
+}
+
+function feetAndInches(
+	value: number,
+	inches: (rest: number) => string,
+	[feetLabel, inchLabel]: readonly [string, string] = ['', ''],
+): string {
+	let feet = Math.floor(Math.abs(value) / 12);
+	let rest = inches(Math.abs(value) - feet * 12);
+	if (Number(rest) === 12) {
+		feet++;
+		rest = inches(0);
+	}
+	return `${value < 0 ? '-' : ''}${feet}${feetLabel} ${rest}${inchLabel}`;
+}
+
+/** A number, in inches or radians, by the FIELDPICTURE codes 0 to 9 and 15 to 18. */
+export function numericFieldPicture(
+	value: number,
+	code: number,
+	displayUnit: string | undefined,
+	dimension?: VisioFormulaUnit,
+): string | undefined {
+	if (code < 0 || code > 18 || (code > 9 && code < 15) || !Number.isInteger(code)) return undefined;
+	const definition = visioDisplayUnit(displayUnit);
+	if (!definition || (dimension && definition[0] !== dimension)) return undefined;
+	const general = code < 2;
+	const decimals = general ? 4 : Math.floor((code - 2) / 2);
+	const displayed = value / definition[1];
+	const size = Math.abs(displayed);
+	if (!Number.isFinite(displayed)) return undefined;
+	if (code >= 15) {
+		const fraction = fractionalFieldNumber(displayed, code < 17 ? 9 : 99);
+		return fraction === undefined ? undefined : fraction + (code % 2 === 0 ? definition[2] : '');
+	}
+	// Integer overflow and larger general-number precision remain unverified.
+	if ((general || !decimals) && size > 1e15) return undefined;
+	const fixed = (number: number, digits: number) =>
+		writeVisioNumber(number, digits ? `0.${(general ? '#' : '0').repeat(digits)}` : '0')!;
+	const label = code % 2 ? definition[2] : '';
+	if (!decimals || !size || (size < 1e15 && size >= 0.5 / 10 ** decimals))
+		return fixed(displayed, decimals) + label;
+	const [coefficient, power] = displayed.toExponential().split('e');
+	let mantissa = fixed(Number(coefficient), size >= 1e15 ? decimals : decimals - 1);
+	let exponent = Number(power);
+	// Native Visio expands the fixed mantissa precision when rounding carries its exponent.
+	if (Math.abs(Number(mantissa)) >= 10) {
+		exponent += 1;
+		mantissa = fixed(Math.sign(displayed), decimals);
+	}
+	if (!general && !mantissa.includes('.')) mantissa += '.';
+	return mantissa + (code % 2 ? 'e' : 'E') + exponent + label;
+}
+
+/** The runs of equal letters in a picture that the date formatter writes as Visio does. */
+const DATE_TOKENS = /^(?:yyyy|yy|M{1,4}|d{1,4}|HH?|hh?|mm?|ss?|tt)$/;
+
+/** What stands in a `{{...}}` picture; undefined for other letters, quotes or parts. */
+export function visioDatePicture(picture: string): string | undefined {
+	const body = /^\{\{([^{}'"\\]+)\}\}$/.exec(picture)?.[1]?.replaceAll('am/pm', 'tt');
+	const known = body?.match(/([A-Za-z])\1*/g)?.every((run) => DATE_TOKENS.test(run));
+	return known ? body : undefined;
+}
+
+/**
+ * A serial day by a date picture, in English. Visio rounds it to the second and shows nothing for
+ * days before 30 December 1899 or after 31 December 4095.
+ */
+export function visioDateText(serial: number, picture: string): string {
+	if (!(serial >= 0 && serial < 802_075)) return '';
+	const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86_400) * 1000);
+	return formatDatePicture(date, picture, { utc: true, uppercasePeriod: true });
+}
+
+/**
+ * The text Visio shows for a cell's value with a format, as its `Application.FormatResult` does:
+ * `1500 mm.` for 59.055 with the unit MM and `0 u`. `picture` is a Format cell's value, where
+ * `esc(n)` stands for `FIELDPICTURE(n)`; an empty one writes the value with its unit. Lengths in
+ * drawing units take `lengthUnit`, the unit of the page's drawing scale. Labels and the decimal
+ * sign are US English. Undefined is a date in a style of the PC, and with `plain` off also a number
+ * picture that is not known here; else that shows the plain number, as Visio's unknown codes do.
+ */
+export function formatVisioValue(
+	cell: { value?: string; unit?: string },
+	picture = '',
+	lengthUnit = 'IN',
+	plain = true,
+): string | undefined {
+	let saved = cell.value ?? '';
+	let unit = cell.unit;
+	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
+	const date = visioDatePicture(picture);
+	if (unit === 'DATE' || date !== undefined) {
+		const serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);
+		if (unit === 'STR') return '';
+		if (date !== undefined) return visioDateText(serial, date);
+		return code < 20
+			? visioDateText(serial, serial % 1 ? 'M/d/yyyy h:mm:ss tt' : 'M/d/yyyy')
+			: undefined;
+	}
+	if (picture.startsWith('{')) return undefined;
+	if (unit === 'STR') {
+		// A number with or without a unit that is saved as a text is still written as a number.
+		const typed = /^(-?\d+(?:[.,]\d+)?) ?(in|mm|cm|m|ft|pt|deg|°|%)?\.?$/.exec(saved);
+		const name = typed?.[2] === '%' ? 'PER' : typed?.[2] === '°' ? 'DEG' : typed?.[2];
+		if (picture && typed && code > 0 && code < 19 && (name || (code > 1 && code < 10))) {
+			unit = name?.toUpperCase();
+			saved = String(Number(typed[1]!.replace(',', '.')) * visioDisplayUnit(unit)![1]);
+		} else if (picture === '@+') return saved.toUpperCase();
+		else if (picture === '@-') return saved.toLowerCase();
+		else return code >= 0 || picture.includes('@') ? saved : '';
+	}
+	const [, prefix, digits, space, labelled] =
+		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.0*#*)?)( *)(u?)$/i.exec(picture) ?? [];
+	if (unit === 'DL' || unit === 'DP') unit = lengthUnit;
+	if (prefix === '%') unit = 'PER';
+	if (prefix === 'deg' || unit === 'DA') unit = 'DEG';
+	const internal = Number.parseFloat(saved) || 0;
+	if (unit === 'BOOL' && (!picture || picture === '@')) return internal ? 'TRUE' : 'FALSE';
+	const [, size, label] = visioDisplayUnit(unit) ?? ['', 1, ''];
+	const write = (number: number, digits: string) => writeVisioNumber(number, digits) ?? '';
+	if (digits) {
+		if (prefix && prefix.length > 3)
+			return feetAndInches(
+				Number(internal.toFixed(/\.(.*)/.exec(digits)?.[1]?.length ?? 0)),
+				(rest) => write(rest, digits),
+				labelled ? [`${space}ft`, `${space}in`] : undefined,
+			);
+		return write(internal / size, digits) + (labelled && label ? space + label.trim() : '');
+	}
+	if (picture === '@') return write(internal / size, '0.0000') + label;
+	if (unit === 'F_I' && code < 10)
+		// Feet and inches; a part of no inches is left out.
+		return feetAndInches(
+			internal,
+			(rest) => write(rest, code < 2 ? '0.####' : `0.${'0'.repeat((code >> 1) - 1)}`),
+			code % 2 ? [' ft.', ' in.'] : undefined,
+		).replace(/ 0(\.0*)?( in\.)?$/, '');
+	if (code === 10) return feetAndInches(internal, (rest) => write(rest, '0.###'), ["'", '"']);
+	if (code === 11) return `${write(internal, '0.####')} rad.`;
+	if (code === 12) return `${write((internal * 180) / Math.PI, '0.##')} deg.`;
+	if (code === 13 || code === 14)
+		return feetAndInches(
+			internal,
+			(rest) => fractionalFieldNumber(rest, code < 14 ? 9 : 99) ?? '',
+			["'", '"'],
+		);
+	return (
+		numericFieldPicture(internal, code, visioDisplayUnit(unit) ? unit : undefined) ??
+		(plain ? write(internal / size, '0.####') : undefined)
+	);
+}
