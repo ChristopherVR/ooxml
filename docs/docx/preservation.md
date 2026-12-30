@@ -49,6 +49,14 @@ comment parts):
 | Unknown parts and relationships of any type                                                                                                                                                                     | Anything the package holds that the editor has no reader for.                                                               |
 | Inside `document.xml`: `mc:AlternateContent`, extension lists (`w:extLst`), `w14:`/`w15:` markup, `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, bookmarks, field codes, unknown run and paragraph properties | In paragraphs and tables the user did not restructure. Edited paragraphs keep their unmodeled `w:pPr` and `w:rPr` children. |
 
+## Deleted charts
+
+Deleting a chart removes its relationship when the story stops using it. Saving removes the chart
+part, its relationships, its embedded workbook and its colour and style parts once nothing else
+refers to them. A second chart can still use the same workbook. A tracked deletion keeps the chart
+until accepted. If a relationships part cannot be read, the save keeps the parts to avoid losing
+another owner's data. It leaves unrelated unused parts alone.
+
 ## Comments
 
 Comment edits patch the original bodies and metadata at their relationship targets. An unchanged

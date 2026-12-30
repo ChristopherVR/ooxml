@@ -51,7 +51,7 @@ import { documentRevisionBlockLists } from './document-paragraphs';
 import { forEachParagraph } from './annotation-ids';
 import { writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
-import { releaseDeletedPictures } from './released-pictures';
+import { releaseDeletedDrawings } from './released-drawings';
 import {
 	applyCompatibilityMode,
 	applyCompatSetting,
@@ -473,7 +473,7 @@ export async function saveDocx(
 	if (options?.packageKind) await setWordPackageKind(zip, mainPart, options.packageKind);
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	if (binding)
-		await releaseDeletedPictures(zip, (env.releasedMedia ??= new Set()), binding.base, model, () =>
+		await releaseDeletedDrawings(zip, (env.releasedMedia ??= new Set()), binding.base, model, () =>
 			openZip(binding.original, binding.zipLimits),
 		);
 	if (env.releasedMedia) await pruneReleasedMedia(zip, env.releasedMedia);

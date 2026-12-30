@@ -8,6 +8,7 @@ import {
 	buildRelationshipsXml,
 	parseContentTypes,
 	parseRelationships,
+	partNameKey,
 	relationshipSource,
 	resolvePartPath,
 } from '../opc/index';
@@ -63,16 +64,26 @@ export async function pruneReleasedMedia(zip: JSZip, released: ReadonlySet<strin
 		}
 		if (changed) zip.file(relsName, buildRelationshipsXml(relationships));
 	}
-	const removed: string[] = [];
-	for (const [key, name] of keys) {
-		if (stillUsed.has(key) || !zip.file(name)) continue;
+	await removeMediaParts(
+		zip,
+		[...keys].filter(([key]) => !stillUsed.has(key)).map(([, name]) => name),
+	);
+}
+
+/** Delete the named entries and their content type overrides, leaving extension defaults intact. */
+export async function removeMediaParts(zip: JSZip, names: Iterable<string>): Promise<void> {
+	const removed = new Set<string>();
+	for (const name of names) {
+		if (!zip.file(name)) continue;
 		zip.remove(name);
-		removed.push(name);
+		removed.add(partNameKey(name));
 	}
+	if (!removed.size) return;
 	const typesXml = await zip.file('[Content_Types].xml')?.async('string');
-	if (!typesXml || !removed.length) return;
+	if (!typesXml) return;
 	const types = parseContentTypes(typesXml);
 	let edited = false;
-	for (const name of removed) edited = types.overrides.delete(`/${name}`) || edited;
+	for (const name of types.overrides.keys())
+		if (removed.has(partNameKey(name))) edited = types.overrides.delete(name) || edited;
 	if (edited) zip.file('[Content_Types].xml', buildContentTypesXml(types));
 }

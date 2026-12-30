@@ -2654,6 +2654,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and preservation
 
+- [x] **P1** Deleting a Word chart removes its last drawing link, chart part and relationships,
+      embedded workbook and colour and style parts. Shared parts stay, as does a chart pending
+      acceptance of a tracked deletion. `src/core/docx/deleted-chart.test.ts` checks the saved ZIP
+      and reopen, undo, shared owners, unrelated parts, external links and unreadable relationships.
+      On `word-corpus/12-chart.docx`, desktop Word kept the five chart parts on an ordinary save
+      and removed all five on deletion.
+
 - [x] **P2** Pictures a document links to (`a:blip r:link` to an `http:` or `https:` address) are
       drawn where the host sets `customization.allowExternalContent: true`: in the text, headers,
       footers, notes and text boxes, on the editing surface and in Print Layout, with their crop,
