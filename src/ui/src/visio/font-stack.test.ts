@@ -27,30 +27,32 @@ describe('visioFontStack', () => {
 
 	it('draws a family that no Windows has in Calibri too, before its own substitutes', () => {
 		expect(visioFontStack('Helvetica Neue')).toBe(
-			'"Helvetica Neue", "Calibri", "Carlito", "Liberation Sans", "Arimo", "Arial", sans-serif',
+			'"Helvetica Neue", "Calibri", "Carlito", "Calibri (like)", "Liberation Sans", "Arimo", "Arial", sans-serif',
 		);
 		expect(visioFontStack('Palatino')).toBe(
-			'"Palatino", "Calibri", "Carlito", "Palatino Linotype", "Book Antiqua", serif',
+			'"Palatino", "Calibri", "Carlito", "Calibri (like)", "Palatino Linotype", "Book Antiqua", serif',
 		);
 		for (const family of ['Aptos Serif', 'Aptos Mono'])
 			expect(visioFontStack(family)).toMatch(/^"Aptos \w+", "Calibri", "Carlito"/u);
 		expect(visioFontStack('Aptos Display')).toMatch(
-			/^"Aptos Display", "Calibri", "Carlito", "Calibri Light"/u,
+			/^"Aptos Display", "Calibri", "Carlito", "Calibri \(like\)", "Calibri Light"/u,
 		);
 		// A weight in the name still finds the family itself first.
 		expect(visioFontStack('Bebas Neue Regular')).toMatch(
-			/^"Bebas Neue Regular", "Bebas Neue", "Calibri", "Carlito", "Oswald"/u,
+			/^"Bebas Neue Regular", "Bebas Neue", "Calibri", "Carlito", "Calibri \(like\)", "Oswald"/u,
 		);
 		expect(drawingFontFamily(visioFontStack('Palatino'))).toBe('Palatino');
 	});
 
 	it('asks for Calibri before a name that a browser on Windows takes for another font', () => {
 		expect(visioFontStack('Helvetica')).toBe(
-			'"Calibri", "Carlito", "Helvetica", "Liberation Sans", "Arimo", "Arial", sans-serif',
+			'"Calibri", "Carlito", "Calibri (like)", "Helvetica", "Liberation Sans", "Arimo", "Arial", sans-serif',
 		);
 		for (const family of ['Times', 'courier', 'MS Sans Serif', 'MS Serif']) {
 			const stack = visioFontStack(family);
-			expect(stack).toMatch(new RegExp(`^"Calibri", "Carlito", "${family}"`, 'u'));
+			expect(stack).toMatch(
+				new RegExp(`^"Calibri", "Carlito", "Calibri \\(like\\)", "${family}"`, 'u'),
+			);
 			expect(drawingFontFamily(stack)).toBe(family);
 			expect(namedFontFamily(stack)).toBe(family);
 		}

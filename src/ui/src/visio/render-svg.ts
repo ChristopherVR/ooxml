@@ -1,3 +1,4 @@
+import { namedFaceRules } from './named-faces';
 import {
 	getVisioPageLayers,
 	projectPathData,
@@ -251,6 +252,17 @@ function renderPageCore(
 	if (context.interactive) {
 		const first = svg.querySelector<SVGGElement>('[data-shape-id]');
 		first?.setAttribute('tabindex', '0');
+	}
+	if (context.static) {
+		const families = [...svg.querySelectorAll('[font-family]')].map((node) =>
+			node.getAttribute('font-family')!,
+		);
+		const rules = namedFaceRules(new Set(families));
+		if (rules) {
+			const style = svgElement('style');
+			style.textContent = rules;
+			defs.append(style);
+		}
 	}
 	const { resources, warnings } = context;
 	const ready = paintFilters(resources, warnings, options.onWarning);

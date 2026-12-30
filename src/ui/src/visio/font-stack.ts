@@ -6,6 +6,7 @@ import {
 	stripFontStyleSuffix,
 } from 'ooxml-core/text';
 import { isHostFontFamily } from '../fonts/font-set-events';
+import { useNamedFace, useStandIn } from './named-faces';
 
 /** Distinct families remembered; a drawing uses a handful, so this only bounds hostile input. */
 const MAX_CACHED = 512;
@@ -37,6 +38,21 @@ const NOT_INSTALLED = new Set([
 const ALIASED = new Set(['helvetica', 'times', 'courier', 'ms sans serif', 'ms serif']);
 const isAliased = (family: string): boolean =>
 	ALIASED.has(family.trim().toLowerCase()) && !isHostFontFamily(family.trim());
+/** Free copies of a font with the same widths, which need no other stand-in in front of them. */
+const COPIES = '"(?:Carlito|Caladea|Gelasio)"';
+const LEADING = new RegExp(
+	`^(?:"[^"]+ \\(face\\)", )?("[^"]+")(?:, "[^"]+ \\(face\\)")?(?:, ${COPIES})?`,
+	'u',
+);
+/** The list with a common font in the right width behind the drawing's own font and behind Calibri. */
+function withStandIns(stack: string, family: string): string {
+	const own = useStandIn(family);
+	const listed = own ? stack.replace(LEADING, (leading) => `${leading}, "${own}"`) : stack;
+	const calibri = listed.includes('"Carlito"') && useStandIn(MISSING_FONT);
+	return !calibri || listed.includes(`"${calibri}"`)
+		? listed
+		: listed.replace('"Carlito"', `"Carlito", "${calibri}"`);
+}
 const calibriStack = (): string[] => [
 	MISSING_FONT,
 	...getSubstituteFonts(MISSING_FONT).slice(0, 1),
@@ -54,11 +70,23 @@ const calibriStack = (): string[] => [
 export function visioFontStack(family: string): string {
 	if (isAliased(family)) {
 		const [first, ...others] = calibriStack();
-		return buildFontFamilyString(first!, [...others, family.trim(), ...getSubstituteFonts(family)]);
+		return withStandIns(
+			buildFontFamilyString(first!, [...others, family.trim(), ...getSubstituteFonts(family)]),
+			family,
+		);
 	}
 	const cached = stacks.get(family);
 	if (cached !== undefined) return cached;
-	const stack = fontStack(family);
+	const face = useNamedFace(family);
+	const listed = fontStack(family);
+	const stack = withStandIns(
+		face
+			? listed.replace(/^"[^"]*"/u, (own) =>
+					face.first ? `"${face.family}", ${own}` : `${own}, "${face.family}"`,
+				)
+			: listed,
+		family,
+	);
 	if (stacks.size >= MAX_CACHED) stacks.clear();
 	stacks.set(family, stack);
 	return stack;
@@ -93,7 +121,7 @@ export function drawingFontFamily(value: string): string {
 
 /** The family a painted list was made for (`visioFontStack`), which is not always its first one. */
 export function namedFontFamily(value: string): string {
-	const third = /^"Calibri", "[^"]+", "([^"]+)"/u.exec(value)?.[1];
+	const third = /^"Calibri", "[^"]+", (?:"Calibri \(like\)", )?"([^"]+)"/u.exec(value)?.[1];
 	return third && isAliased(third) ? third : primaryFontFamily(value);
 }
 
@@ -117,7 +145,7 @@ export { isAliased as isWindowsFontAlias };
 
 /** The first family of a CSS `font-family` list, unquoted (the drawing's own family). */
 export function primaryFontFamily(value: string): string {
-	const trimmed = value.trim();
+	const trimmed = value.trim().replace(/^"[^"]+ \(face\)", /u, '');
 	const quote = trimmed[0];
 	if (quote === '"' || quote === "'") {
 		const end = trimmed.indexOf(quote, 1);
