@@ -147,17 +147,23 @@ describe('images from layouts not used by a loaded slide', () => {
 	}
 
 	for (const svg of [false, true]) {
-		it(`preserves shared ${svg ? 'SVG' : 'PNG'} template identities and edit writeback`, async () => {
+		it(`preserves shared ${svg ? 'SVG' : 'PNG'} template XML and edit writeback`, async () => {
 			const handler = newHandler();
 			const data = await handler.load(arrayBuffer(svg ? await withSvg(bytes) : bytes));
 			const first = data.slides[0];
 			const logo = picture(first.elements, 'Used Layout Logo');
 			const rawXml = logo.rawXml;
 			const template = await handler.getTemplateElementsForSlide(first.id);
-			expect(picture(template, 'Used Layout Logo')).toBe(logo);
-			expect(logo.rawXml).toBe(rawXml);
-			expect(logo.imageData).toBeTruthy();
-			if (svg) expect(logo.svgData).toBeTruthy();
+			// The slide holds its own copy of the artwork; the shared XML node is what a save follows.
+			const shared = picture(template, 'Used Layout Logo');
+			expect(shared).not.toBe(logo);
+			expect(shared.rawXml).toBe(rawXml);
+			expect(shared.imagePath).toBe(logo.imagePath);
+			expect(shared.imageData).toBeTruthy();
+			if (svg) {
+				expect(shared.svgPath).toBe(logo.svgPath);
+				expect(shared.svgData).toBeTruthy();
+			}
 			await handler.getLayoutPreview(USED_LAYOUT_PATH);
 			const sibling = [syntheticSlide()];
 			await handler.applyLayoutToSlide(0, USED_LAYOUT_PATH, sibling);

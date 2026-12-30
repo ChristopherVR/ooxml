@@ -57,4 +57,19 @@ describe('inherited artwork', () => {
 		const again = await parts(await handler.save(slides));
 		expect(again.get(TWO_THEMES.master1)).toBe(after.get(TWO_THEMES.master1));
 	});
+
+	it('edited through the template lookup and put on the slide is saved in its part', async () => {
+		const handler = new PptxHandler();
+		const { slides } = await handler.load(toBuffer(await buildTwoThemesDeck()));
+		const slide = slides[0]!;
+		const template = await handler.getTemplateElementsForSlide(slide.id);
+		const artwork = template.find((el) => el.id === inherited(slide).id)!;
+		const x = artwork.x + 50;
+		artwork.x = x;
+		slide.elements = [...slide.elements, artwork];
+
+		const reopened = await new PptxHandler().load(toBuffer(await handler.save(slides)));
+		expect(inherited(reopened.slides[0]!).x).toBeCloseTo(x, 0);
+		expect(inherited(reopened.slides[1]!).x).toBeCloseTo(x, 0);
+	});
 });
