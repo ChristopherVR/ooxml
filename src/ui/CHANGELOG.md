@@ -6,6 +6,30 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.1) - 2026-12-30
+
+### Bug Fixes
+
+- **visio:** Preserve 3d turns, flat labels and face drawing order ([e96261e](https://github.com/ChristopherVR/ooxml/commit/e96261e0de5efc043426417c858718f3ee5fe718))
+- **visio:** Light pictures and carry their colours over bevels ([aaabf12](https://github.com/ChristopherVR/ooxml/commit/aaabf1230bf4e5cd1ced010480dd66ff3fca871e))
+- **visio:** Centre turned groups on the drawing inside them ([32dad7a](https://github.com/ChristopherVR/ooxml/commit/32dad7a98d5f335cc6696527ca425e3f86e86abb))
+- **visio:** Place flipped labels when measuring turned groups ([52dd718](https://github.com/ChristopherVR/ooxml/commit/52dd7182150c87ec0edc598beef1e9f5c863dc73))
+- **visio:** Project shadows and preserve pictures at depth ([5f3b9fe](https://github.com/ChristopherVR/ooxml/commit/5f3b9fe0b6e3c8949d30754857b7e58f2d061703))
+- **visio:** Turn 3-D shapes past half a turn as Visio does ([84a58c1](https://github.com/ChristopherVR/ooxml/commit/84a58c13b386ef0f36d9fe894184ee4bb51fde58))
+- **visio:** Regression: hide what lies inside another 3-D solid ([895af5b](https://github.com/ChristopherVR/ooxml/commit/895af5b52fe5324ab3aa3d2e1f3ea9222fb875f9))
+- **visio:** Clip 3-D members against visible faces in one pass ([4595585](https://github.com/ChristopherVR/ooxml/commit/459558505c954dd7c02df21e2de1eb87a7825227))
+- **visio:** Fit indents and tabs to labels with signed margins ([7c4b4f4](https://github.com/ChristopherVR/ooxml/commit/7c4b4f4d9a5fb6690ecea28ca698e15b39f5629c))
+- **visio:** Match equivalent turns in the rotation gallery ([dde1585](https://github.com/ChristopherVR/ooxml/commit/dde158543386535d897082be33c3f24328617e78))
+- **visio:** Tint inset solids through translucent panels ([c783172](https://github.com/ChristopherVR/ooxml/commit/c783172582f1d4e881559244de18e640552ed885))
+
+### Other
+
+- Integrate Visio pull requests #1196 through #1200 ([5e21d0c](https://github.com/ChristopherVR/ooxml/commit/5e21d0c9114e0e3ed1c829ab381c7ee0427b2147))
+
+### Performance
+
+- **visio:** Load the 3d painter with the first turned drawing ([b2d4bdc](https://github.com/ChristopherVR/ooxml/commit/b2d4bdc2e7deaf48f7da8acdc1b74cd9f79d30c8))
+
 ## [3.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.0) - 2026-12-29
 
 ### Features

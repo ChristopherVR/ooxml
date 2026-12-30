@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.28.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.28.1) - 2026-12-30
+
+### Bug Fixes
+
+- **visio:** Light pictures and carry their colours over bevels ([aaabf12](https://github.com/ChristopherVR/ooxml/commit/aaabf1230bf4e5cd1ced010480dd66ff3fca871e))
+
 ## [5.28.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.28.0) - 2026-12-29
 
 ### Features

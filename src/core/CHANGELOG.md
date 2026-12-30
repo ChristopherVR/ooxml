@@ -6,6 +6,36 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.8.1) - 2026-12-30
+
+### Bug Fixes
+
+- **visio:** Preserve 3d turns, flat labels and face drawing order ([e96261e](https://github.com/ChristopherVR/ooxml/commit/e96261e0de5efc043426417c858718f3ee5fe718))
+- **visio:** Follow custom pattern references across pages ([e7eb9bf](https://github.com/ChristopherVR/ooxml/commit/e7eb9bf6a2497eb40a9f346390893185e5974a6e))
+- **visio:** Light pictures and carry their colours over bevels ([aaabf12](https://github.com/ChristopherVR/ooxml/commit/aaabf1230bf4e5cd1ced010480dd66ff3fca871e))
+- **visio:** Resolve custom patterns selected by fallback formulas ([d7eed2f](https://github.com/ChristopherVR/ooxml/commit/d7eed2f30bda8176b0d439a3e03faf58bb5f01b9))
+- **visio:** Centre turned groups on the drawing inside them ([32dad7a](https://github.com/ChristopherVR/ooxml/commit/32dad7a98d5f335cc6696527ca425e3f86e86abb))
+- **visio:** Place flipped labels when measuring turned groups ([52dd718](https://github.com/ChristopherVR/ooxml/commit/52dd7182150c87ec0edc598beef1e9f5c863dc73))
+- **visio:** Project shadows and preserve pictures at depth ([5f3b9fe](https://github.com/ChristopherVR/ooxml/commit/5f3b9fe0b6e3c8949d30754857b7e58f2d061703))
+- **visio:** Check full labels before measuring a single line ([d0111d1](https://github.com/ChristopherVR/ooxml/commit/d0111d113d5df55cc2b7268373a50f63ea25c0ce))
+- **visio:** Keep frameless pictures in drawing order on flat panels ([2a7dfed](https://github.com/ChristopherVR/ooxml/commit/2a7dfed1e3c1fe76fb5506cbe62139d64c085694))
+- **visio:** Catch errors in nested pattern formulas ([aedaa90](https://github.com/ChristopherVR/ooxml/commit/aedaa90f119b57c2b28a9695aba96eaca9c5c004))
+- **visio:** Preserve error kinds and booleans in pattern names ([4c9099c](https://github.com/ChristopherVR/ooxml/commit/4c9099c77cff3e737cf3dc3e9976452dbb6523e2))
+- **visio:** Turn 3-D shapes past half a turn as Visio does ([84a58c1](https://github.com/ChristopherVR/ooxml/commit/84a58c13b386ef0f36d9fe894184ee4bb51fde58))
+- **visio:** Take inherited cells of a style from the style it is based on ([4af3602](https://github.com/ChristopherVR/ooxml/commit/4af3602bf390fcd32ec3c8da38dba66466a66c4a))
+- **visio:** Regression: hide what lies inside another 3-D solid ([895af5b](https://github.com/ChristopherVR/ooxml/commit/895af5b52fe5324ab3aa3d2e1f3ea9222fb875f9))
+- **visio:** Give a text with a negative margin more room, as Visio does ([961f645](https://github.com/ChristopherVR/ooxml/commit/961f645861f98adfb158f7787ae14e6f71380cb2))
+- **visio:** Read cell values that Visio saves as the text in the cell ([9dd6960](https://github.com/ChristopherVR/ooxml/commit/9dd696084f1283a73010d9021ee2a0d6ae54578e))
+- **visio:** Clear CDATA values and preserve cell annotations ([571e203](https://github.com/ChristopherVR/ooxml/commit/571e203851163431f356835808257bbde55e917c))
+- **visio:** Clip 3-D members against visible faces in one pass ([4595585](https://github.com/ChristopherVR/ooxml/commit/459558505c954dd7c02df21e2de1eb87a7825227))
+- **visio:** Fit indents and tabs to labels with signed margins ([7c4b4f4](https://github.com/ChristopherVR/ooxml/commit/7c4b4f4d9a5fb6690ecea28ca698e15b39f5629c))
+- **visio:** Match equivalent turns in the rotation gallery ([dde1585](https://github.com/ChristopherVR/ooxml/commit/dde158543386535d897082be33c3f24328617e78))
+- **visio:** Tint inset solids through translucent panels ([c783172](https://github.com/ChristopherVR/ooxml/commit/c783172582f1d4e881559244de18e640552ed885))
+
+### Other
+
+- Integrate Visio pull requests #1196 through #1200 ([5e21d0c](https://github.com/ChristopherVR/ooxml/commit/5e21d0c9114e0e3ed1c829ab381c7ee0427b2147))
+
 ## [3.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.8.0) - 2026-12-29
 
 ### Features

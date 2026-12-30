@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-30
+
+_Releases: pptx-react-viewer@5.28.1, pptx-vue-viewer@5.28.1, pptx-angular-viewer@5.28.1, pptx-svelte-viewer@5.28.1, pptx-vanilla-viewer@4.28.1_
+
+### Bug Fixes
+
+- **visio:** Light pictures and carry their colours over bevels ([aaabf12](https://github.com/ChristopherVR/ooxml/commit/aaabf1230bf4e5cd1ced010480dd66ff3fca871e))
+
 ## 2026-12-29
 
 _Releases: pptx-react-viewer@5.28.0, pptx-vue-viewer@5.28.0, pptx-angular-viewer@5.28.0, pptx-svelte-viewer@5.28.0, pptx-vanilla-viewer@4.28.0_
