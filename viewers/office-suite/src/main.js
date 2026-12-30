@@ -26,7 +26,7 @@ import { mountDiskSearch } from './disk-search.js';
 import { mountPwa } from './pwa.js';
 import { mountResources, mountStart, workspaceStyles } from './start.js';
 import { mountShell } from './shell.js';
-import { mountDocumentBar } from './document-bar.js';
+import { mountDocumentBar, showSaveState } from './document-bar.js';
 import { icon } from './icons.js';
 import { localAttachmentId, showAttachment } from './attachments.js';
 import { mountOneDrive } from './onedrive.js';
@@ -204,7 +204,8 @@ async function saveDocument(id) {
 	await refresh().catch(() =>
 		reportSuiteError(undefined, 'The file was saved, but the Home list did not refresh.'),
 	);
-	notify(cloudSaveLabel(doc));
+	const fileStatus = view === 'editor' && active === id && !doc.cloud && !doc.parent;
+	notify(fileStatus && sessions.isEdited(id) ? 'Ready' : cloudSaveLabel(doc), { fileStatus });
 }
 /** The app the home page is about (a rail filter or a standalone product page), if any. */
 function createKind() {
@@ -309,12 +310,22 @@ function renderTabs() {
 	if (focusedTabId) document.getElementById(focusedTabId)?.focus({ preventScroll: true });
 	const activeSession = sessions.sessions.get(active);
 	const activeDoc = activeSession?.doc;
+	const edited = active && sessions.isEdited(active);
 	$('save').disabled = !activeSession || activeSession.cloudReadOnly;
-	$('save-state').textContent = activeSession?.cloudReadOnly
+	const saveLabel = activeSession?.cloudReadOnly
 		? `${cloudProviderLabel(activeDoc)}: read-only`
 		: activeSession?.incomplete
 			? incompleteState
-			: cloudSaveLabel(activeDoc, active && sessions.isEdited(active), activeSession?.liveLabel);
+			: cloudSaveLabel(activeDoc, edited, activeSession?.liveLabel);
+	const localName =
+		view === 'editor' &&
+		activeDoc &&
+		!activeDoc.cloud &&
+		!activeDoc.parent &&
+		!activeSession.incomplete
+			? activeDoc.name
+			: '';
+	showSaveState(saveLabel, localName, edited);
 	$('share').textContent = activeDoc?.cloud
 		? `Share in ${cloudProviderLabel(activeDoc)}`
 		: 'Share in Teams';
@@ -422,19 +433,18 @@ async function open(id, origin, { focus = false, match } = {}) {
 	// The command list can open while the document bytes or editor are still loading.
 	// Only now do the file controls reflect the permissions for this specific open.
 	request.refreshCommands?.(sessions.sessions.get(id));
-	notify(
-		sessions.sessions.get(id)?.incomplete
-			? `${doc.name} did not finish loading. Your edits are open but not saved.`
-			: doc.cloud
-				? doc.cloud.pending
-					? `Local changes are waiting to save to ${cloudProviderLabel(doc)}.`
-					: `Connected to ${cloudProviderLabel(doc)}. Save updates the original file.`
-				: doc.parent
-					? 'Embedded document: Save updates its parent package.'
-					: origin?.remote
-						? 'Local copy of a Teams attachment. Share in Teams uploads a new copy.'
-						: 'Ready',
-	);
+	const notice = sessions.sessions.get(id)?.incomplete
+		? `${doc.name} did not finish loading. Your edits are open but not saved.`
+		: doc.cloud
+			? doc.cloud.pending
+				? `Local changes are waiting to save to ${cloudProviderLabel(doc)}.`
+				: `Connected to ${cloudProviderLabel(doc)}. Save updates the original file.`
+			: doc.parent
+				? 'Embedded document: Save updates its parent package.'
+				: origin?.remote
+					? 'Local copy of a Teams attachment. Share in Teams uploads a new copy.'
+					: undefined;
+	notify(notice ?? 'Ready', { fileStatus: !notice });
 	history.replaceState(null, '', `#/file/${id}`);
 	if (focus && active === id && view === 'editor' && !matchMedia('(pointer: coarse)').matches)
 		sessions.shown(id)?.editor?.focus?.();

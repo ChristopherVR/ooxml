@@ -26,6 +26,24 @@ export function splitFileName(name) {
 	return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
+/** A narrow screen shows the local file and its save state together in the footer. */
+export function showSaveState(label, localName, edited) {
+	$('save-state').textContent = label;
+	const file = $('file-status');
+	const name = $('file-status-name');
+	const state = $('file-status-state');
+	const status = $('status');
+	file.hidden = !localName;
+	file.toggleAttribute('data-edited', Boolean(localName && edited));
+	// Avoid repeating a live announcement when another tab is refreshed.
+	if (name.textContent !== localName) name.textContent = localName;
+	const text = localName ? label : '';
+	if (state.textContent !== text) state.textContent = text;
+	// The last save confirmation would otherwise reappear on Home or a wider screen.
+	if (localName && edited && status.hasAttribute('data-file') && status.textContent !== 'Ready')
+		status.textContent = 'Ready';
+}
+
 /** What the position control shows for a `view.state().position`. */
 export function positionLabel({ unit, index, count }) {
 	return count > 0 ? `${unit} ${Math.min(index, count - 1) + 1} / ${count}` : '';

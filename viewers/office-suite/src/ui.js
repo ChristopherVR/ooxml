@@ -31,9 +31,13 @@ export const badge = (kind) => {
 	const a = apps.find((a) => a.id === kind);
 	return `<span class="app-badge" aria-hidden="true" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;
 };
-export function notify(message) {
+export function notify(message, { fileStatus = false } = {}) {
 	if (message instanceof Error) reportSuiteError(message);
-	else $('status').textContent = message;
+	else {
+		const status = $('status');
+		status.toggleAttribute('data-file', fileStatus);
+		status.textContent = message;
+	}
 }
 export function task(fn) {
 	return Promise.resolve()

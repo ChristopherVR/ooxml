@@ -1,4 +1,7 @@
 /* Narrow layouts: the sidebar collapses to tiles, the search moves under the header. */
+#file-status {
+	display: none;
+}
 @media (max-width: 1100px) {
 	.workspace-sidebar {
 		width: 196px;
@@ -84,6 +87,30 @@
 	}
 	.statusbar > span:last-child {
 		display: none;
+	}
+	/* A phone can hide both the tabs and the save indicator. Give ordinary notices
+	   the full width, including warnings about connected and embedded files. */
+	#status[data-file]:has(~ #file-status:not([hidden])) {
+		display: none;
+	}
+	#status[data-file] ~ #file-status {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-width: 0;
+		white-space: nowrap;
+		font-size: 11px;
+	}
+	#file-status-name {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--text);
+	}
+	#file-status[data-edited] #file-status-state {
+		color: var(--accent-ink);
+		font-weight: 600;
 	}
 	.assistant {
 		position: absolute;
