@@ -39,7 +39,8 @@ Without them those features stay off and everything else works.
 
 ```tsx
 import { PowerPointViewer, type PowerPointViewerHandle } from 'pptx-react-viewer';
-import 'pptx-react-viewer/styles';
+
+import 'pptx-react-viewer/styles.css';
 import { useRef, useState, type ChangeEvent } from 'react';
 
 export default function App() {
@@ -67,7 +68,7 @@ export default function App() {
 }
 ```
 
-`content` is a `Uint8Array`. The viewer fills its parent, so give the parent a height. `pptx-react-viewer/styles` is the full stylesheet, scoped to the viewer; an app that builds Tailwind CSS v4 itself can use `pptx-react-viewer/theme.css` instead, and a host that renders only `SlideCanvas` can import `pptx-react-viewer/canvas.css`.
+`content` is a `Uint8Array`. The viewer fills its parent, so give the parent a height. `pptx-react-viewer/styles.css` is the full stylesheet, scoped to the viewer; an app that builds Tailwind CSS v4 itself can use `pptx-react-viewer/theme.css` instead, and a host that renders only `SlideCanvas` can import `pptx-react-viewer/canvas.css`.
 
 ## Props
 

@@ -39,7 +39,8 @@ Without them those features stay off and everything else works.
 ```svelte
 <script lang="ts">
 	import { PowerPointViewer, type PowerPointViewerApi } from 'pptx-svelte-viewer';
-	import 'pptx-svelte-viewer/styles';
+
+	import 'pptx-svelte-viewer/styles.css';
 
 	let source: Uint8Array | undefined = $state();
 	let viewer: PowerPointViewerApi | undefined = $state();

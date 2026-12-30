@@ -33,15 +33,16 @@ npm install docx-svelte-viewer
 	import WordEditor from 'docx-svelte-viewer';
 	import { createDocument } from 'docx-svelte-viewer/runtime';
 
-	let editor: ReturnType<typeof WordEditor>;
+	let editor: ReturnType<typeof WordEditor> | undefined = $state();
 	let model = $state.raw(createDocument());
 
 	async function open(event: Event) {
 		const file = (event.target as HTMLInputElement).files?.[0];
-		if (file) await editor.load(await file.arrayBuffer()); // .docx, .doc or .pdf
+		if (file) await editor?.load(await file.arrayBuffer()); // .docx, .doc or .pdf
 	}
 
 	async function save() {
+		if (!editor) return;
 		const blob = await editor.save(); // always a .docx Blob
 		// ...store the blob, then:
 		editor.markClean();
@@ -166,7 +167,7 @@ The main entry exports `setOfficeDefaults` (call it while a component initialise
 	import WordEditor, { setOfficeDefaults } from 'docx-svelte-viewer';
 	import { useWordCollaboration, useWordAssistant } from 'docx-svelte-viewer/runes';
 	setOfficeDefaults({ theme: 'dark', locale: 'de' });
-	let editor: ReturnType<typeof WordEditor>;
+	let editor: ReturnType<typeof WordEditor> | undefined = $state();
 	const sharing = useWordCollaboration(() => editor?.element);
 	const assistant = useWordAssistant(
 		() => editor?.element,

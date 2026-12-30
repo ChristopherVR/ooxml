@@ -42,7 +42,8 @@ Every label goes through `vue-i18n`, so install an instance with the viewer's En
 ```ts
 // main.ts
 import { keyToLabel, translationsEn } from 'pptx-vue-viewer/i18n';
-import 'pptx-vue-viewer/styles';
+
+import 'pptx-vue-viewer/styles.css';
 import { createApp } from 'vue';
 import { createI18n } from 'vue-i18n';
 
@@ -86,7 +87,7 @@ async function save() {
 </template>
 ```
 
-`content` takes a `Uint8Array` or an `ArrayBuffer`. The viewer fills its parent, so give the parent a height. Import `pptx-vue-viewer/styles` once at your app entry.
+`content` takes a `Uint8Array` or an `ArrayBuffer`. The viewer fills its parent, so give the parent a height. Import `pptx-vue-viewer/styles.css` once at your app entry.
 
 ## Props
 

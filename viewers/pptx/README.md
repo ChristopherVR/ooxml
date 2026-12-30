@@ -61,7 +61,8 @@ npm install pptx-react-viewer
 ```tsx
 import { PowerPointViewer } from 'pptx-react-viewer';
 import { useState } from 'react';
-import 'pptx-react-viewer/styles';
+
+import 'pptx-react-viewer/styles.css';
 
 export function Presentation() {
 	const [content, setContent] = useState<Uint8Array | null>(null);
