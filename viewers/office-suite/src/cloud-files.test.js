@@ -87,6 +87,30 @@ for (const kind of ['docx', 'xlsx', 'pptx', 'vsdx']) {
 	});
 }
 
+test('a workspace name outlives cloud saves; otherwise the name follows the service', async () => {
+	let remote = { ...file(), eTag: 'v2' };
+	const { cloud, library } = harness('docx', {
+		createSession: () => ({ save: async () => remote }),
+	});
+	const save = async (doc, name = doc.name) => {
+		const cloudState = { ...doc.cloud, pending: true };
+		const pending = { ...doc, name, bytes: bytes('edited'), cloud: cloudState };
+		await library.commit([{ document: pending, expected: doc.revision }]);
+		return cloud.save(pending);
+	};
+	const opened = await cloud.open('https://1drv.ms/link');
+	remote = { ...remote, name: 'Moved.docx' };
+	const followed = await save(opened);
+	assert.equal(followed.name, 'Moved.docx');
+	const renamed = await save(followed, 'My name.docx');
+	assert.equal(renamed.name, 'My name.docx');
+	assert.equal(renamed.cloud.file.name, 'Moved.docx');
+	assert.equal((await save(renamed)).name, 'My name.docx');
+	// A copy in the cloud is another file, so it brings its own name.
+	remote = { ...remote, itemId: 'copy', name: 'Moved (copy).docx' };
+	assert.equal((await save(renamed)).name, 'Moved (copy).docx');
+});
+
 test('reports each save step to the host, then the end, also when the save fails', async () => {
 	const steps = [];
 	const progress = (doc, step) => steps.push([doc.name, step]);

@@ -166,6 +166,8 @@ export async function mountEditor(
 		});
 	}
 	let element;
+	// A rename while the file is open also names later loads, such as a restored version.
+	let fileName = doc.name;
 	if (doc.kind === 'docx') {
 		(await import('ooxml-ui/docx/editor')).registerDocxEditor();
 		element = document.createElement('docx-editor');
@@ -287,10 +289,11 @@ export async function mountEditor(
 		requiresSignatureCopy: () => element.requiresSignatureCopy,
 		savedExtension: () => element.macroSaveExtension,
 		load: async (bytes) => {
-			await element.load(bytes, doc.name);
+			await element.load(bytes, fileName);
 			fit();
 		},
 		rename: (name) => {
+			fileName = name;
 			if (doc.kind !== 'vsdx') element.fileName = name;
 		},
 		clean: (name) => {

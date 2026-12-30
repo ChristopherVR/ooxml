@@ -1,3 +1,5 @@
+import { cloudDocumentName } from './cloud-files.js';
+
 /** What live changes are doing, where that is more than being saved or not. */
 const LIVE_LABELS = {
 	receiving: (label) => `Getting changes from ${label}…`,
@@ -208,8 +210,8 @@ export function liveStorage(cloud, sessions, session) {
 			const { file, baseBytes } = due.from.getSnapshot();
 			// The app's own bytes are no new content, which would be a new revision.
 			await commit(
-				({ cloud: known }) => ({
-					name: file.name,
+				({ name, cloud: known }) => ({
+					name: cloudDocumentName({ name, cloud: known }, file, cloud.keyOf),
 					...(due.isOwn ? {} : { bytes: due.bytes }),
 					cloud: {
 						...known,

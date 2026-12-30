@@ -155,6 +155,7 @@ export async function mountPresentation({
 		},
 		requiresMacroCopy: (bytes) => copyOnly || copies.has(bytes),
 		savedExtension: (bytes) => presentationSavedFormat(bytes, 'pptx'),
+		rename: (name) => viewer.setFileName(name),
 		clean(_name, bytes) {
 			const revision = revisions.get(bytes);
 			if (revision !== undefined) viewer.acknowledgeSave(revision);

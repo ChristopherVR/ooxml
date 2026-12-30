@@ -7,6 +7,17 @@ export function cloudIdentity(file) {
 	);
 }
 
+/**
+ * A connected file shows the service's name until it is renamed in the workspace. That name stays
+ * through later saves and downloads of the same file; a copy in the cloud brings its own.
+ */
+export function cloudDocumentName(doc, file, keyOf) {
+	const known = doc?.cloud?.file;
+	return known?.name && doc.name !== known.name && keyOf(known) === keyOf(file)
+		? doc.name
+		: file.name;
+}
+
 export const cloudReadOnly = (doc) => Boolean(doc.cloud && doc.cloud.file.access !== 'write');
 export const cloudProviderLabel = (doc) => doc?.cloud?.providerLabel ?? 'OneDrive';
 export const cloudSaveLabel = (doc, edited = false, live = '') =>
@@ -142,6 +153,7 @@ export class SuiteCloudStorage {
 		const next = {
 			...doc,
 			...this.record(opened),
+			name: cloudDocumentName(doc, opened.file, this.keyOf),
 			revision: doc.revision + (isNew ? 1 : 0),
 			modified: Date.now(),
 		};
