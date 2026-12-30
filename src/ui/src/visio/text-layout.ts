@@ -191,7 +191,7 @@ const PLAIN_ADVANCES = { kerning: 'none', ligatures: 'none' } as const;
  */
 const FULL_WIDTH = /[\uff00-\uffef]/;
 let canvas: ReferenceTextMeasurer | null | undefined;
-export const measureBrowserText: MeasureText = (text, run) => {
+function referenceMeasurer(): ReferenceTextMeasurer | null {
 	if (canvas === undefined) {
 		const context =
 			typeof CanvasRenderingContext2D === 'undefined'
@@ -199,18 +199,53 @@ export const measureBrowserText: MeasureText = (text, run) => {
 				: document.createElement('canvas').getContext('2d');
 		canvas = context && createReferenceTextMeasurer(context, document);
 	}
+	return canvas;
+}
+const cssFont = (run: VisioTextRun, bold: boolean | undefined) => (px: number) =>
+	`${run.italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
+
+const boldExtras = new Map<string, number>();
+/**
+ * What the browser adds to each letter, in em, where a font has no bold and it makes one: 0.02 for
+ * MS Gothic, MS PGothic, SimSun and Lucida Console on Windows, nothing for most others. Visio adds one
+ * unit of the font's grid at most, so text is measured and painted without it.
+ */
+export function madeBoldExtra(run: VisioTextRun): number {
+	const reference = run.bold ? referenceMeasurer() : null;
+	if (!reference) return 0;
+	const key = cssFont(run, true)(1);
+	let extra = boldExtras.get(key);
+	if (extra === undefined) {
+		const [narrow = 0, ...others] = ['i', 'a', 'W'].map(
+			(letter) =>
+				reference.widthPerPx(letter, cssFont(run, true), PLAIN_ADVANCES) -
+				reference.widthPerPx(letter, cssFont(run, false), PLAIN_ADVANCES),
+		);
+		// A real bold widens each letter by its own amount.
+		extra =
+			narrow > 0.001 && others.every((other) => Math.abs(other - narrow) < 0.0005) ? narrow : 0;
+		if (boldExtras.size >= 512) boldExtras.clear();
+		boldExtras.set(key, extra);
+	}
+	return extra;
+}
+
+export const measureBrowserText: MeasureText = (text, run) => {
+	const reference = referenceMeasurer();
 	const count = Array.from(text).length;
 	const spacing = (run.letterSpacing ?? 0) * count;
 	// Char.FontScale widens or narrows the letters and spaces, not the spacing added between them.
 	const size = runDisplaySize(run) * (run.fontScale ?? 1);
-	const reference = canvas;
 	if (!reference) return Math.max(0, count * size * 0.55 + spacing);
 	// Measured at a reference size: the browser rounds 8 pt (10.6667 px) down to 10.66 px.
-	const font = (px: number) =>
-		`${run.italic ? 'italic ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
+	const font = cssFont(run, run.bold);
+	const extra = madeBoldExtra(run);
 	const width = (value: string, scale: number) =>
 		(FULL_WIDTH.test(value) ? Array.from(value) : [value]).reduce(
-			(sum, part) => sum + reference.widthPerPx(part, font, PLAIN_ADVANCES),
+			(sum, part) =>
+				sum +
+				reference.widthPerPx(part, font, PLAIN_ADVANCES) -
+				(extra && extra * Array.from(part).length),
 			0,
 		) *
 		size *

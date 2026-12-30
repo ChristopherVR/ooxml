@@ -17,6 +17,7 @@ import { note } from './render-silhouette';
 import { safeColor, svgElement } from './render-svg';
 import {
 	TextLayoutBudgetError,
+	madeBoldExtra,
 	measureBrowserText,
 	measureVerticalText,
 	type TextLayoutBudget,
@@ -73,10 +74,13 @@ export function appendRuns(
 			const span = svgElement('tspan');
 			span.textContent = piece.text;
 			span.setAttribute('font-family', visioFontStack(run.fontFamily));
-			span.setAttribute('font-size', String(runDisplaySize(run) * piece.scale));
+			const size = runDisplaySize(run) * piece.scale;
+			span.setAttribute('font-size', String(size));
 			// The letters of a scaled run are drawn in a stretched text element, the spacing is not scaled.
-			const spacing = (run.letterSpacing ?? 0) + letterSpacing;
-			if (spacing) span.setAttribute('letter-spacing', String(spacing / (run.fontScale ?? 1)));
+			const spacing =
+				((run.letterSpacing ?? 0) + letterSpacing) / (run.fontScale ?? 1) -
+				madeBoldExtra(run) * size;
+			if (spacing) span.setAttribute('letter-spacing', String(spacing));
 			// Super/subscript: relative dy moves the baseline and the next run moves it back.
 			const target = shiftOf(run);
 			if (target !== shift) span.setAttribute('dy', String(target - shift));
