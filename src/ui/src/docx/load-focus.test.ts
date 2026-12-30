@@ -97,3 +97,28 @@ it('still hands the focus to the document after a switch made on its own ribbon'
 	// A read-only document has no editable surface, so its canvas takes the focus.
 	expect(root.activeElement).toBe(root.querySelector('.dve-canvas'));
 });
+
+it('keeps the open page in reach while an edited copy of it is read', async () => {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	document.body.append(editor);
+	await editor.load(await documentBytes());
+	const frame = editor.shadowRoot!.querySelector('.dve-frame')!;
+	const replacing = editor.replaceContent(await documentBytes());
+	await vi.waitFor(() => expect(editor.loading).toBe(true), { interval: 1 });
+	expect(frame.hasAttribute('inert')).toBe(false);
+	await replacing;
+	expect(frame.hasAttribute('inert')).toBe(false);
+});
+
+it('refuses to start collaboration on the page a load is about to replace', async () => {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	document.body.append(editor);
+	const reading = editor.load(await documentBytes());
+	expect(() => editor.startCollaboration({ sessionId: 'early', clientId: 'a' })).toThrow(
+		'Wait for the document to finish loading.',
+	);
+	await reading;
+	const frame = editor.shadowRoot!.querySelector('.dve-frame')!;
+	expect(frame.hasAttribute('inert')).toBe(false);
+	expect(frame.textContent).toContain('A preview');
+});

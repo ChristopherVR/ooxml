@@ -226,7 +226,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	const frame = document.createElement('section');
 	frame.className = 'dve-frame';
 	shell.frame = frame;
-	frame.toggleAttribute('inert', core.loading);
+	frame.toggleAttribute('inert', core.isPageBlocked);
 	const toolbar = core.surfaceOnly ? undefined : createRibbon(core.locale);
 	if (toolbar)
 		on(toolbar, 'ribbon-action', (event) =>

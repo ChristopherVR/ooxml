@@ -185,16 +185,20 @@ export class EditorCore {
 		revision: 0,
 		model: this.model,
 	};
-	private readingDocument = false;
-	get loading(): boolean {
-		return this.readingDocument;
+	loading = false;
+	/**
+	 * While another file is read, the page still shown is about to go: its controls are out of
+	 * reach, and the password prompt beside it stays usable. Not for `replaceContent`, whose page is
+	 * the open document: `inert` would take its focus, and typing there must refuse the new content.
+	 */
+	get isPageBlocked(): boolean {
+		return this.blockedPage;
 	}
-	set loading(value: boolean) {
-		this.readingDocument = value;
-		// The editable view is replaced after parsing and font preparation. Keep
-		// its controls out of reach until then, leaving the password prompt beside it usable.
+	set isPageBlocked(value: boolean) {
+		this.blockedPage = value;
 		this.shell.frame?.toggleAttribute('inert', value);
 	}
+	private blockedPage = false;
 	mailings?: MailingsController;
 	mailMergeDataSource?: MailMergeDataSource | undefined;
 	emailProvider?: MailMergeEmailProvider | false | undefined;

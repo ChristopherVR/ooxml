@@ -548,6 +548,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (!replacement) this.live.host.loading(core);
 		this.passwordPrompt?.abort();
 		core.loading = true;
+		core.isPageBlocked = !replacement;
 		core.readAloud.stop();
 		core.refreshControls();
 		try {
@@ -625,6 +626,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		} finally {
 			if (generation === core.loadGeneration) {
 				core.loading = false;
+				core.isPageBlocked = false;
 				if (!shown && !replacement) this.live.host.loading();
 				core.refreshControls();
 				core.room.resume();
@@ -675,6 +677,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		const { core } = this;
 		if (core.collab.active) throw new Error('Stop the current collaboration session first.');
 		if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
+		if (core.loading) throw new Error('Wait for the document to finish loading.');
 		// Written down for everybody alike, so that two people's first page settings are both kept.
 		core.model = { ...core.model, sections: sectionsOf(core.model) };
 		const read = docToModel(core.view.state.doc, core.model);
@@ -748,7 +751,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.readAloud.stop();
 		core.detachedState = undefined;
 		if (bumpGeneration) core.loadGeneration++;
-		if (bumpGeneration) core.loading = false;
+		if (bumpGeneration) core.loading = core.isPageBlocked = false;
 		core.pendingWordDesign = undefined;
 		core.loaded = session;
 		// The editor puts new parts in the model, not in the parts it has: a copy stays as it was opened.

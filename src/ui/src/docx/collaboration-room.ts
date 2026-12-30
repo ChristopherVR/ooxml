@@ -250,6 +250,7 @@ export class DocxRoom {
  */
 export function joinYjs(core: EditorCore, session: CollabSession, options: WordYjsOptions): void {
 	if (!core.view) throw new Error('Mount and load the document before starting collaboration.');
+	if (core.loading) throw new Error('Wait for the document to finish loading.');
 	const { loadGeneration, fileGeneration, revision } = core;
 	const { state } = core.view;
 	const open = { doc: state.doc, model: core.model, revision };
