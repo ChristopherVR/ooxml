@@ -110,7 +110,9 @@ test('a conversion preview is local, renders text literally and leaves no file w
 	const unexpected: string[] = [];
 	context.on('request', (request) => {
 		const url = new URL(request.url());
-		if (url.origin !== origin || url.search || request.method() !== 'GET')
+		// The service worker may still be storing the app's own files, some with a build stamp.
+		const query = url.search && !/^\?v=\w+$/u.test(url.search);
+		if (url.origin !== origin || query || request.method() !== 'GET')
 			unexpected.push(request.url());
 	});
 	await page.locator('#file-input').setInputFiles({
