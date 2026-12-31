@@ -206,6 +206,10 @@
 	font-size: 12px;
 	cursor: pointer;
 }
+.xve-options-action:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
 .xve-options h3 {
 	margin: 14px 0 4px;
 	padding-bottom: 2px;
@@ -219,20 +223,24 @@
 /* File > Options > Advanced > Edit Custom Lists. */
 .xve-custom-lists {
 	display: grid;
-	grid-template-columns: 1fr 1fr auto;
+	/* A list's text never widens its column: the pane does not scroll sideways. */
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
 	gap: 10px;
-	align-items: start;
+	align-items: stretch;
 	margin-bottom: 10px;
 }
 .xve-custom-lists-col {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
+	min-width: 0;
 	font-size: 12px;
 }
 .xve-custom-lists-select,
 .xve-custom-lists-entries,
 .xve-custom-lists-range {
+	box-sizing: border-box;
+	min-width: 0;
 	border: 1px solid var(--line);
 	border-radius: 4px;
 	padding: 4px 6px;
@@ -241,6 +249,12 @@
 	font: inherit;
 	font-size: 12px;
 }
+.xve-custom-lists-select,
+.xve-custom-lists-entries {
+	width: 100%;
+	height: 150px;
+	resize: none;
+}
 .xve-custom-lists-actions {
 	display: flex;
 	flex-direction: column;
@@ -248,6 +262,7 @@
 }
 .xve-custom-lists-import {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 	font-size: 12px;
@@ -256,6 +271,14 @@
 	margin: 0;
 }
 @media (max-width: 760px) {
+	.xve-custom-lists {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.xve-custom-lists-actions {
+		flex-direction: row;
+		gap: 8px;
+		padding-top: 0;
+	}
 	.xve-backstage-content {
 		padding: 20px;
 	}

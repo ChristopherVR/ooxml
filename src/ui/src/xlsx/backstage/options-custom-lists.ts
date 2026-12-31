@@ -28,10 +28,6 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 	const heading = doc.createElement('h3');
 	heading.textContent = t('Edit Custom Lists');
 
-	const note = doc.createElement('p');
-	note.className = 'xve-options-note';
-	note.textContent = t('Create lists for use in sorts and fill sequences.');
-
 	const layout = doc.createElement('div');
 	layout.className = 'xve-custom-lists';
 
@@ -131,6 +127,8 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 			const opt = doc.createElement('option');
 			opt.value = value;
 			opt.textContent = label;
+			// A long list is cut off at the edge of the box.
+			opt.title = label;
 			listBox.append(opt);
 		};
 		addOpt(NEW_KEY, t('NEW LIST'));
@@ -206,5 +204,5 @@ export function renderCustomListsPane(pane: HTMLElement, host: BackstageHost): v
 	});
 
 	rebuildList();
-	pane.replaceChildren(heading, note, layout, importRow, status);
+	pane.replaceChildren(heading, layout, importRow, status);
 }
