@@ -6,12 +6,18 @@ import type { NurbsControl, NurbsPoint } from './nurbs';
 // https://pages.mtu.edu/~shene/COURSES/cs3621/NOTES/spline/B-spline/bspline-curve-prop.html
 // This remains floating-point approximation, not a numerical certification.
 type Homogeneous = readonly [number, number, number];
-export const CURVE_TOLERANCE = 0.0001;
+const CURVE_TOLERANCE = 0.0001;
+/**
+ * A curve with too many segments for that, such as a circle over a metre wide in a plan to scale, is
+ * sampled more coarsely in steps, up to this.
+ */
+const MAX_TOLERANCE = CURVE_TOLERANCE * 4 ** 8;
 const MAX_WORK = 2_000_000;
 const MAX_SEGMENTS = 2048;
 const MAX_REFINED_CONTROLS = 6400;
 const MAX_DEPTH = 20;
 const failure = Symbol('curve-limit');
+const tooMany = Symbol('curve-segments');
 const project = (p: Homogeneous): NurbsPoint => ({ x: p[0] / p[2], y: p[1] / p[2] });
 function blend(a: Homogeneous, b: Homogeneous, t: number): Homogeneous {
 	return [(1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1], (1 - t) * a[2] + t * b[2]];
@@ -38,7 +44,8 @@ export function flattenNurbs(
 	periodic = false,
 	from?: NurbsPoint,
 	cubic = false,
-): NurbsPoint[] | undefined {
+	tolerance = CURVE_TOLERANCE,
+): { points: NurbsPoint[]; tolerance: number } | undefined {
 	let work = 0;
 	const charge = (units: number) => {
 		consumeWork(units);
@@ -95,15 +102,13 @@ export function flattenNurbs(
 			)
 				throw failure;
 			if (cubic) {
-				consume();
 				output.push(...p.slice(1));
 				return;
 			}
-			const flat = p.every((q) => distance(q, a, b) <= CURVE_TOLERANCE);
+			const flat = p.every((q) => distance(q, a, b) <= tolerance);
 			// Retain at least four segments per span for consistent existing rendering.
 			if (depth >= 2 && flat) {
-				if (output.length >= maxOutput) throw failure;
-				consume();
+				if (output.length >= maxOutput) throw tooMany;
 				output.push(b);
 				return;
 			}
@@ -157,9 +162,23 @@ export function flattenNurbs(
 				output[output.length - 1] = { x: last.x, y: last.y };
 			}
 		}
-		return output.length ? output : undefined;
+		const drawn = (output.length - (periodic && !from ? 1 : 0)) / (cubic ? 3 : 1);
+		for (let i = 0; i < drawn; i++) consume();
+		return output.length ? { points: output, tolerance } : undefined;
 	} catch (error) {
-		if (error === failure) return undefined;
+		if (error === tooMany && tolerance < MAX_TOLERANCE)
+			return flattenNurbs(
+				controls,
+				sourceKnots,
+				degree,
+				consume,
+				consumeWork,
+				periodic,
+				from,
+				cubic,
+				tolerance * 4,
+			);
+		if (error === failure || error === tooMany) return undefined;
 		throw error;
 	}
 }

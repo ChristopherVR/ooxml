@@ -70,6 +70,39 @@ describe('control-hull bounded NURBS flattening', () => {
 				);
 		},
 	);
+	it.each([10, 100, 1000, 100_000])(
+		'draws a circle of %i inches as CAD programs write it, with weights',
+		(radius) => {
+			const side = Math.SQRT1_2;
+			const circle = [
+				[1, 0, 1],
+				[1, 1, side],
+				[0, 1, 1],
+				[-1, 1, side],
+				[-1, 0, 1],
+				[-1, -1, side],
+				[0, -1, 1],
+				[1, -1, side],
+				[1, 0, 1],
+			].map(([x, y, weight]) => ({ x: x! * radius, y: y! * radius, weight: weight! }));
+			let segments = 0;
+			const path = normalizedNurbs(
+				circle,
+				[0, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+				2,
+				() => {},
+				() => segments++,
+			);
+			const points = pathPoints(`M ${radius} 0 ${path}`);
+			expect(points).toHaveLength(segments + 1);
+			expect(segments).toBeLessThanOrEqual(2048);
+			for (const [i, [x, y]] of points.entries()) {
+				const [toX, toY] = points[i + 1] ?? [x, y];
+				// The middle of a segment is where it lies furthest inside: less than anyone can see.
+				expect(Math.hypot((x + toX) / 2, (y + toY) / 2) / radius).toBeGreaterThan(1 - 2e-5);
+			}
+		},
+	);
 	it('propagates aggregate work failures instead of converting them into omission diagnostics', () => {
 		let work = 0;
 		expect(() =>

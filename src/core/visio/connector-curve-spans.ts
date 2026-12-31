@@ -71,7 +71,7 @@ export function flattenCornerCurve(
 		() => {},
 		() => {},
 	);
-	return flattened ? [points[0]!, ...flattened] : undefined;
+	return flattened ? [points[0]!, ...flattened.points] : undefined;
 }
 
 /** A saved curve (four or five control points) as a polyline. */
@@ -86,7 +86,7 @@ export function connectorCurveLine(
 		() => {},
 		() => {},
 	);
-	return flattened ? [points[0]!, ...flattened] : undefined;
+	return flattened ? [points[0]!, ...flattened.points] : undefined;
 }
 
 /** Estimate the corner curve's arc midpoint using the shared bounded NURBS flattener. */

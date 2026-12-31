@@ -1,4 +1,4 @@
-import { flattenNurbs, CURVE_TOLERANCE } from './nurbs-flatten';
+import { flattenNurbs } from './nurbs-flatten';
 import type { Report } from './sheet';
 
 export type NurbsPoint = { x: number; y: number };
@@ -106,7 +106,7 @@ export function normalizedNurbs(
 	}
 	// SVG can draw a cubic curve without weights as it is.
 	const cubic = degree === 3 && controls.every((p) => p.weight === controls[0]!.weight);
-	const points = flattenNurbs(
+	const flattened = flattenNurbs(
 		evalControls,
 		evalKnots,
 		degree,
@@ -116,13 +116,14 @@ export function normalizedNurbs(
 		from,
 		cubic,
 	);
-	if (!points) {
+	if (!flattened) {
 		report(
 			'geometry-limit',
 			'NURBS subdivision exceeded its numeric, depth, segment or work bound; its geometry section was omitted.',
 		);
 		return;
 	}
+	const { points, tolerance } = flattened;
 	const closed = periodic && !from;
 	if (cubic) {
 		const start = closed ? `M ${fmt(points.shift()!)} ` : '';
@@ -133,7 +134,7 @@ export function normalizedNurbs(
 	}
 	report(
 		'geometry-approximation',
-		`${kind} was approximated by line segments with ${CURVE_TOLERANCE}-inch control-hull flatness; floating-point curve parity is not certified.`,
+		`${kind} was approximated by line segments with ${tolerance}-inch control-hull flatness; floating-point curve parity is not certified.`,
 	);
 	if (closed) {
 		const [first, ...rest] = points;
