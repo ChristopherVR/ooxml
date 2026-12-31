@@ -228,7 +228,8 @@ describe('mergePptxSnapshots', () => {
 	it('merges actual presentation-writer output and reopens the resulting deck', async () => {
 		const base = await createPresentationFromOutline([{ title: 'Hello world' }]);
 		const inspected = await inspectPresentationText(base);
-		const element = inspected.slides[0]?.elements[0];
+		// A designed outline lists its layout's artwork first, which has no text.
+		const element = inspected.slides[0]?.elements.find((item) => item.runs?.length);
 		if (!element) throw new Error('Expected generated title element');
 		const local = await setPresentationRunText(base, 0, element.id, 0, 'Dear Hello world');
 		const remote = await setPresentationRunText(base, 0, element.id, 0, 'Hello world!');
