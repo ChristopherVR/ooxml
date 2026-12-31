@@ -19,6 +19,20 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	document.body.replaceChildren();
 });
+it('draws a form control without a saved picture as a crossed box, as Visio 16 does', () => {
+	const model = structuredClone(demoDocument);
+	const shape = model.pages[0]!.shapes[0]!;
+	Object.assign(shape, { width: 2, height: 1 });
+	shape.oleObject = {
+		part: 'visio/activeX/activeX1.bin',
+		format: 'control',
+		fileName: 'activeX1.bin',
+		showAsIcon: false,
+	};
+	const { svg, dispose } = renderPage(model, model.pages[0]!);
+	expect(svg.querySelector('path[d="M0 0H2V1H0ZL2 1M0 1L2 0"]')).not.toBeNull();
+	dispose();
+});
 describe('raster resource lifecycle', () => {
 	function mockUrls() {
 		const create = vi.fn(() => 'blob:local-safe-image'),

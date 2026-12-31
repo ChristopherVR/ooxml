@@ -443,6 +443,8 @@ export type VisioOleObjectFormat =
 	| 'macro-enabled'
 	/** A binary OLE container (`oleObject*.bin`): a package object, a PDF, another program's data. */
 	| 'ole'
+	/** A form control (ActiveX), such as a button or a check box. */
+	| 'control'
 	| 'other';
 /**
  * Any other embedded OLE object (Insert > Object): drawn from its saved preview (the shape's

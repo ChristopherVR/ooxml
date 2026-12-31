@@ -93,6 +93,22 @@ const codes = (model: Awaited<ReturnType<typeof parseVsdx>>) =>
 	model.diagnostics.map((note) => note.code);
 
 describe('embedded OLE objects', () => {
+	it('draws a form control from its saved picture, and names one without', async () => {
+		const control: Options = {
+			part: 'activeX1.bin',
+			contentType: 'application/vnd.ms-office.activeX',
+			relType: 'http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary',
+			bytes: new Uint8Array(8),
+		};
+		const drawn = await first(await drawing(control));
+		expect(drawn.shape.image).toBeDefined();
+		expect(drawn.shape.oleObject).toMatchObject({ format: 'control', refusal: expect.any(String) });
+		const bare = await first(await drawing({ ...control, preview: null }));
+		expect(bare.shape.image).toBeUndefined();
+		expect(bare.shape.oleObject?.format).toBe('control');
+		expect(codes(bare.model)).toContain('ole-object-no-preview');
+	});
+
 	it('draws an embedded Word document from its saved bitmap preview and offers Open', async () => {
 		const { model, shape: object } = await first(await drawing());
 		expect(object.oleObject).toEqual({

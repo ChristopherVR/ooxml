@@ -13,6 +13,8 @@ import { elements, NS } from '../xml/index';
 const PACKAGE = `${NS.r}/package`;
 const OLE_OBJECT = `${NS.r}/oleObject`;
 const IMAGE = `${NS.r}/image`;
+/** A form control of Office, such as a check box or a button. */
+const CONTROL = 'http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary';
 
 /** Package content types, and the extension Visio and Office give each, by format. */
 const FORMATS: readonly {
@@ -57,6 +59,8 @@ const REFUSALS: Partial<Record<VisioOleObjectFormat, string>> = {
 	'macro-enabled':
 		'This embedded document contains macros, so it is not opened here; it is kept as it is.',
 	ole: 'This object is stored for the program that created it; it is shown from its saved picture and kept as it is, but cannot be opened here.',
+	control:
+		'This form control does not work here; it is shown from its saved picture and kept as it is.',
 	other:
 		'This kind of embedded file is not opened here; it is shown from its saved picture and kept as it is.',
 };
@@ -67,6 +71,7 @@ export function classifyVisioOleEmbedding(
 	relationshipType: string,
 	contentType: string | undefined,
 ): VisioOleObjectFormat {
+	if (relationshipType === CONTROL) return 'control';
 	const type = contentType?.toLowerCase();
 	const ext = part.split('.').pop()?.toLowerCase() ?? '';
 	if (type?.includes('macroenabled') || officeMainTypeForExtension(ext)?.macroEnabled)
@@ -105,7 +110,8 @@ export interface VisioOlePreview {
 /**
  * An embedded OLE object (Foreign shape, ForeignType Object) that is not a chart or an equation:
  * Visio draws it from the picture it saved with the object (an `image` relationship of the
- * embedded part, EMF or a bitmap), as an icon or as its content as stored. The object itself is
+ * embedded part, EMF or a bitmap), as an icon or as its content as stored. A form control (ActiveX) is
+ * drawn from such a picture too. The object itself is
  * never activated or parsed here; its part is kept byte for byte by every edit, and an embedded
  * Word, Excel, PowerPoint or Visio file can be read back with `readVisioEmbeddedObject` to open.
  */
@@ -128,7 +134,7 @@ export async function readEmbeddedOleObject(
 		report('ole-object-linked', 'Linked OLE objects are not loaded; the link is kept as it is.');
 		return undefined;
 	}
-	if ((rel.type !== PACKAGE && rel.type !== OLE_OBJECT) || !pkg.has(rel.target)) {
+	if (![PACKAGE, OLE_OBJECT, CONTROL].includes(rel.type) || !pkg.has(rel.target)) {
 		report('ole-object-relationship', 'The embedded object does not reference an embedded part.');
 		return undefined;
 	}
@@ -151,7 +157,7 @@ export async function readEmbeddedOleObject(
 	if (!preview || !pkg.has(preview.target)) {
 		report(
 			'ole-object-no-preview',
-			'The embedded object has no saved picture. A file icon is shown.',
+			`The embedded object has no saved picture. ${format === 'control' ? 'A crossed box' : 'A file icon'} is shown.`,
 		);
 		return { object };
 	}
