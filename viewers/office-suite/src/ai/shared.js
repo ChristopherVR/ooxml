@@ -5,7 +5,7 @@
  * browser. The room holds each message's public projection only (`toShared`); proposals, raw
  * replies and anything quoted from a file stay in the conversation of the person who asked.
  */
-import { currentProfile } from '../profile-state.js';
+import { person } from '../identity.js';
 import { roomToken } from './credentials.js';
 import { withoutSources } from './markdown.js';
 import { currentPolicy } from './policy.js';
@@ -48,7 +48,7 @@ export async function joinRoom(room) {
 	const { createSharedChat } = await teamsCore();
 	const { config, source } = await collaborationTarget();
 	const { credentialsUrl } = currentPolicy().collaboration;
-	const profile = currentProfile();
+	const profile = person();
 	const chat = createSharedChat({
 		roomId: room,
 		user: { id: profile.userId, name: profile.name },

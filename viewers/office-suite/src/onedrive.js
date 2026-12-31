@@ -1,6 +1,7 @@
 import { SuiteOneDrive } from './cloud-files.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
+import { followAccount } from './identity.js';
 import { $, escape, notify, task } from './ui.js';
 
 /**
@@ -85,6 +86,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 	);
 	$('open-onedrive').onclick = () => void task(cloud.showFiles);
 	cloud.launched = openLaunchLink(options, cloud, message);
+	followAccount(options.fileProvider);
 	mountConnectedServices(options.fileProvider);
 	return cloud;
 }

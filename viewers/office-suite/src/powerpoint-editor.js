@@ -30,7 +30,6 @@ export async function mountPresentation({
 	moved,
 	recovery,
 	editable,
-	author,
 	mountAddInPreferences,
 	previewCapabilities,
 	createPptxViewer,
@@ -59,7 +58,6 @@ export async function mountPresentation({
 	const dictionary = await pptxMessages(locale);
 	if (dictionary) messages[locale] = dictionary;
 	const externalContent = externalContentOption(prefs);
-	const authorFor = author(prefs);
 	const stopAddIns = mountAddInPreferences(host);
 	// The viewer owns one VBA session. Its serializer applies edits before encryption.
 	const revisions = new WeakMap();
@@ -69,7 +67,7 @@ export async function mountPresentation({
 		...(externalContent === undefined ? {} : { allowExternalContent: externalContent }),
 		...(locale ? { locale, defaultLocale: locale } : {}),
 		messages,
-		...(authorFor ? { authorName: authorFor } : {}),
+		// The author is Options > User name, which the suite keeps in line (`user-name.js`).
 		customization: {
 			comments: { readState: { provider: commentReadState(currentProfile().id) } },
 			slideChanges: { provider: commentReadState(currentProfile().id) },

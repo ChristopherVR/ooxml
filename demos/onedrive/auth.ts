@@ -12,7 +12,9 @@ export type OneDriveAuthority = 'consumers' | 'common';
 
 export interface OneDriveSignIn {
 	/** Who is signed in, for the panel. */
-	readonly account: string;
+	/** The person's display name; the address is separate, as it is no name to sign comments with. */
+	readonly name: string;
+	readonly email?: string;
 	getAccessToken(): Promise<string>;
 	signOut(): Promise<void>;
 }
@@ -78,7 +80,8 @@ export async function signInWithMsal(
 		throw new Error('Sign-in did not return an account.');
 	}
 	return {
-		account: account.username || account.name || 'Microsoft account',
+		name: account.name || 'Microsoft account',
+		...(account.username ? { email: account.username } : {}),
 		async getAccessToken() {
 			try {
 				return (await app.acquireTokenSilent({ scopes: SCOPES, account })).accessToken;
@@ -99,7 +102,7 @@ export function signInWithToken(token: string): OneDriveSignIn {
 		throw new Error('Paste an access token first.');
 	}
 	return {
-		account: 'Graph Explorer token',
+		name: 'Microsoft account',
 		getAccessToken: async () => value,
 		signOut: async () => undefined,
 	};

@@ -1,5 +1,8 @@
 const key = 'ooxml-suite-profiles-v1';
 const changed = new EventTarget();
+/** What a profile is called until the person names it. */
+const UNNAMED = 'Your profile';
+export const isNamed = (profile) => Boolean(profile?.name) && profile.name !== UNNAMED;
 const validId = (id) => typeof id === 'string' && /^[\w-]{1,100}$/u.test(id);
 function readProfiles() {
 	const raw = localStorage.getItem(key);
@@ -30,7 +33,7 @@ if (!state) {
 			{
 				id: 'default',
 				userId: validId(id) ? id : crypto.randomUUID(),
-				name: 'Your profile',
+				name: UNNAMED,
 				email: '',
 				organization: 'Personal workspace',
 				title: '',

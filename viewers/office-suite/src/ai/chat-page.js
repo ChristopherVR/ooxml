@@ -4,7 +4,7 @@
  */
 import { $, badge, escape, task, choose } from '../ui.js';
 import { icon } from '../icons.js';
-import { currentProfile } from '../profile-state.js';
+import { personName } from '../identity.js';
 import { conversations, groupByDate } from './conversations.js';
 import { createChat } from './chat.js';
 import { feature, loadPolicy } from './policy.js';
@@ -38,8 +38,8 @@ const starters = [
 function greeting() {
 	const hour = new Date().getHours();
 	const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-	const name = currentProfile().name;
-	return name && name !== 'Your profile' ? `${part}, ${name.split(/\s+/u)[0]}` : part;
+	const name = personName();
+	return name ? `${part}, ${name.split(/\s+/u)[0]}` : part;
 }
 
 export function mountChatPage({ host, deps, onRoute }) {

@@ -1,4 +1,4 @@
-import { SuiteDocumentStore } from 'ooxml-ui/suite';
+import { SuiteDocumentStore, onOfficeProfile, saveOfficeUserName } from 'ooxml-ui/suite';
 import { SuiteSessions } from './session.js';
 import { showVersions, withVersions } from './versions.js';
 import {
@@ -14,6 +14,7 @@ import { createStarter } from './starters.js';
 import { $, apps, badge, escape, notify, task, download, choose, tag, teamsApp } from './ui.js';
 import { mountThemes } from './themes.js';
 import { onSettings, settings } from './settings.js';
+import { shareUserName } from './user-name.js';
 import { mountProfile } from './profile.js';
 import { currentProfile, documentDatabase } from './profile-state.js';
 import { mountLibrary, setFavourites } from './home.js';
@@ -1041,6 +1042,8 @@ document.addEventListener('drop', (event) => {
 	}
 });
 mountThemes();
+// After the cloud storage, whose account can give the name.
+shareUserName({ onOfficeProfile, saveOfficeUserName });
 mountProfile({
 	beforeSwitch: async () => {
 		for (const id of sessions.sessions.keys()) await sessions.save(id);

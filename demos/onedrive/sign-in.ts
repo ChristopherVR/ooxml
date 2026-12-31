@@ -38,6 +38,11 @@ function configured(): { clientId: string; authority: OneDriveAuthority; fromEnv
 	}
 }
 
+const accountOf = ({ name, email }: OneDriveSignIn): CloudAccount => ({
+	name,
+	...(email ? { email } : {}),
+});
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function forget(): void {
@@ -128,7 +133,7 @@ export function createDemoOneDriveSignIn(): DemoOneDriveSignIn {
 			throw error;
 		}
 		ownDrive = null;
-		return { name: session.account };
+		return accountOf(session);
 	}
 	/** A second click while the first one is still asking joins it. */
 	let pending: Promise<CloudAccount> | undefined;
@@ -146,6 +151,6 @@ export function createDemoOneDriveSignIn(): DemoOneDriveSignIn {
 			session = null;
 			ownDrive = null;
 		},
-		account: () => (session ? { name: session.account } : null),
+		account: () => (session ? accountOf(session) : null),
 	};
 }

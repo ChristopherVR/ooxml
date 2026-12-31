@@ -3,7 +3,8 @@ import { notify, download } from './ui.js';
 import { onTheme, currentTheme, setThemeMode } from './themes.js';
 import { attachments, attachmentUrl, localAttachmentId, showAttachment } from './attachments.js';
 import { applyOfficeTheme } from './theme-tokens.js';
-import { currentProfile, teamsWorkspace, onProfile } from './profile-state.js';
+import { onPerson, person } from './identity.js';
+import { teamsWorkspace } from './profile-state.js';
 import { displayLanguage, onSettings } from './settings.js';
 import { readLocalBytes } from './read-local-bytes.js';
 
@@ -14,7 +15,7 @@ export async function mountTeams(host, store, open, refresh) {
 	const { defineTeamsApp } = await import('ooxml-ui/teams');
 	defineTeamsApp();
 	const teams = document.createElement('teams-app');
-	const profile = currentProfile();
+	const profile = person();
 	teams.toggleAttribute('host-profile', true);
 	teams.setAttribute('host-theme', '');
 	teams.addEventListener('teams-settings-theme', (event) => setThemeMode(event.detail.theme));
@@ -109,7 +110,7 @@ export async function mountTeams(host, store, open, refresh) {
 		teams.theme = mode;
 		applyOfficeTheme(teams, { mode, accent });
 	});
-	onProfile((p) => {
+	onPerson((p) => {
 		if (teams.userName === p.name) return;
 		teams.client?.flushStorage();
 		teams.userName = p.name;

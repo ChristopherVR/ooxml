@@ -157,7 +157,7 @@ export const editorLocale = (s = current) => (s.locale === 'auto' ? undefined : 
  */
 export const ribbonShown = (s = current) => s.layout !== 'simple' && s.showRibbon;
 
-/** The author name for comments and tracked changes: the setting, else the profile's name. */
+/** The author name for comments and tracked changes: the setting, else the person's name. */
 export const authorName = (profileName, s = current) =>
 	s.authorName || (typeof profileName === 'string' ? profileName.trim() : '') || undefined;
 

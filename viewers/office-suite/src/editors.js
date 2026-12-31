@@ -14,12 +14,13 @@ import {
 	ribbonShown,
 	settings,
 } from './settings.js';
+import { onPerson, personName } from './identity.js';
 import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
 import { setOfficeAddInPreferences } from 'ooxml-ui/suite';
 
-const author = (prefs) => authorName(currentProfile().name, prefs);
+const author = (prefs) => authorName(personName(), prefs);
 
 /** Settings > View, Language and General for Word, Excel and Visio (all live). */
 function applyEditorSettings(element, kind, prefs, keys) {
@@ -158,7 +159,6 @@ export async function mountEditor(
 			moved,
 			recovery,
 			editable,
-			author,
 			mountAddInPreferences,
 			previewCapabilities: PREVIEW_CAPABILITIES,
 			createPptxViewer,
@@ -220,6 +220,9 @@ export async function mountEditor(
 		if (doc.kind === 'docx' && keys.includes('rememberWordDesign'))
 			element.wordDesignPreferences = wordDesignPreferences();
 	});
+	const stopPerson = onPerson(() =>
+		applyEditorSettings(element, doc.kind, settings(), ['authorName']),
+	);
 	setEditorReadOnly(element, doc.kind, accessReadOnly);
 	// Visio opens at 100%; fit the page to the canvas once it has a layout, as the Visio demo does.
 	const fit = () =>
@@ -390,6 +393,7 @@ export async function mountEditor(
 			stop?.();
 			stopState?.();
 			stopSettings();
+			stopPerson();
 			observer.disconnect();
 			stopTheme();
 			element.remove();

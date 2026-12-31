@@ -66,7 +66,7 @@ export function settingsCategories({ profileName = '', assistant = false, locale
 							key: 'authorName',
 							label: 'User name',
 							maxLength: 80,
-							info: `The author of the comments and tracked changes you add in Word, Excel and PowerPoint. Leave it blank to use your profile name${profileName ? ` (${profileName})` : ''}.`,
+							info: `The author of the comments and tracked changes you add in Word, Excel, PowerPoint and Visio. Leave it blank to use the name of your profile or signed-in account${profileName ? ` (${profileName})` : ''}.`,
 						},
 					],
 				},

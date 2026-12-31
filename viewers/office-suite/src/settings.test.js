@@ -100,7 +100,7 @@ test('every row of the dialog edits a real setting, and Assistant shows only whe
 		categories.map((c) => c.id),
 		['general', 'view', 'language', 'fonts', 'privacy'],
 	);
-	assert.match(JSON.stringify(categories), /profile name \(Ada\)/);
+	assert.match(JSON.stringify(categories), /signed-in account \(Ada\)/);
 	assert.equal(settingsCategories({ assistant: true }).at(-1).id, 'assistant');
 });
 

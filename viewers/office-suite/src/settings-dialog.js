@@ -29,7 +29,7 @@ import {
 	settings,
 	updateSettings,
 } from './settings.js';
-import { currentProfile } from './profile-state.js';
+import { personName } from './identity.js';
 import { assistantEnabled, isManaged } from './ai/policy.js';
 import { connectionLabel, currentConnection, provider } from './ai/providers.js';
 import {
@@ -250,7 +250,7 @@ function create() {
 export function openSettings(category) {
 	if (!dialog) create();
 	dialog.categories = settingsCategories({
-		profileName: currentProfile().name ?? '',
+		profileName: personName(),
 		assistant: assistantEnabled(),
 		locale: displayLanguage().lang,
 	}).map((category) => {

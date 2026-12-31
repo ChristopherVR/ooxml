@@ -1,6 +1,7 @@
 /** The profile and new-workspace forms, loaded when one of them is first opened. */
 import { $, escape, choose } from './ui.js';
 import { avatar, unsavedFeedback } from './profile.js';
+import { person } from './identity.js';
 import {
 	createAndSelectProfile,
 	currentProfile,
@@ -14,8 +15,8 @@ export function editProfile() {
 	const form = document.createElement('form');
 	form.className = 'profile-form';
 	form.innerHTML = `<div class="profile-form-identity"><div id="photo-preview">${avatar(p, true)}</div><div><label class="photo-label" for="profile-photo">Change photo</label><input id="profile-photo" class="sr-only" name="photo" type="file" accept="image/png,image/jpeg,image/webp" /><p class="photo-help">JPG, PNG or WebP, up to 8 MB</p><button type="button" class="text-link" data-remove-photo>Remove photo</button></div></div>
-	<div class="profile-fields"><label>Display name<input name="name" value="${escape(p.name)}" maxlength="80" required autocomplete="name" /></label><label>Email address<input name="email" type="email" value="${escape(p.email)}" maxlength="160" autocomplete="email" /><small>Contact information, not a sign-in.</small></label><label>Workspace name<input name="organization" value="${escape(p.organization)}" maxlength="100" required /><small>The name shown in your sidebar.</small></label><label>Job title (optional)<input name="title" value="${escape(p.title)}" maxlength="100" /></label></div>
-	<p class="profile-privacy">Your display name is also used in Teams. Your email and photo stay in this browser.</p><p class="form-error" role="alert"></p><div class="form-footer"><button type="button" data-cancel>Cancel</button><button class="primary">Save profile</button></div>`;
+	<div class="profile-fields"><label>Display name<input name="name" value="${escape(person().name)}" maxlength="80" required autocomplete="name" /></label><label>Email address<input name="email" type="email" value="${escape(p.email)}" maxlength="160" autocomplete="email" /><small>Contact information, not a sign-in.</small></label><label>Workspace name<input name="organization" value="${escape(p.organization)}" maxlength="100" required /><small>The name shown in your sidebar.</small></label><label>Job title (optional)<input name="title" value="${escape(p.title)}" maxlength="100" /></label></div>
+	<p class="profile-privacy">Your display name is also used in Teams, and signs your comments and changes in every app. Your email and photo stay in this browser.</p><p class="form-error" role="alert"></p><div class="form-footer"><button type="button" data-cancel>Cancel</button><button class="primary">Save profile</button></div>`;
 	let photoLoading = false;
 	const submit = form.querySelector('.form-footer .primary');
 	const feedback = form.querySelector('.form-error');

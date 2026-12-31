@@ -1,4 +1,5 @@
 import { $, apps } from './ui.js';
+import { personName } from './identity.js';
 import { currentProfile } from './profile-state.js';
 import { fileSize, incompleteSearch, libraryScope, searchProgress } from './library-model.js';
 import { mountFileRows } from './library-rows.js';
@@ -129,11 +130,8 @@ export function mountLibrary({
 		const kind = app?.id ?? type;
 		const favourites = filter === 'favourites';
 		const scope = libraryScope(files, { kind, favourites: favourites ? saved : null, project });
-		const profile = currentProfile();
-		const title =
-			profile.name === 'Your profile'
-				? 'What will you work on?'
-				: `Welcome back, ${profile.name.split(' ')[0]}`;
+		const name = personName();
+		const title = name ? `Welcome back, ${name.split(' ')[0]}` : 'What will you work on?';
 		$('home-title').textContent =
 			project?.name ??
 			(favourites ? 'Favourites' : filter === 'files' ? 'My files' : (app?.name ?? title));

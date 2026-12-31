@@ -6,8 +6,8 @@ import {
 	initials,
 	profilePhoto,
 	selectProfile,
-	onProfile,
 } from './profile-state.js';
+import { onPerson } from './identity.js';
 
 /**
  * A profile's picture: the photo, or the initials drawn by CSS. It is decorative, so the initials
@@ -64,7 +64,7 @@ export function mountProfile({ beforeSwitch, changed }) {
 		$('workspace-name').textContent = p.organization;
 		$('workspace-status').textContent = `${p.organization} · This device`;
 		menu.innerHTML = `<div class="account-topline"><span>OOXML Office</span><span class="local-label">Local profile</span></div>
-		<div class="account-identity">${avatar(p, true)}<div><h2>${escape(p.name)}</h2><p>${escape(p.email || 'No connected account')}</p>${p.title ? `<p>${escape(p.title)}</p>` : ''}<button class="text-link" data-profile-edit>View my profile</button></div></div>
+		<div class="account-identity">${avatar(p, true)}<div><h2>${escape(p.name)}</h2><p>${escape(p.email || (p.isSignedIn ? 'Signed in' : 'No connected account'))}</p>${p.title ? `<p>${escape(p.title)}</p>` : ''}<button class="text-link" data-profile-edit>View my profile</button></div></div>
 		<div class="account-workspace">${icon('folder')}<div><strong>${escape(p.organization)}</strong><small>Files stored on this device</small></div></div>
 		<div class="account-actions"><button data-workspace-switch>${icon('folder')}Switch workspace</button><button data-appearance>${icon('settings')}Appearance & themes</button></div>
 		<p class="account-feedback" role="alert" hidden></p><p class="account-footnote">Local profiles keep separate libraries in this browser. They are not secured sign-in accounts.</p>`;
@@ -78,7 +78,7 @@ export function mountProfile({ beforeSwitch, changed }) {
 			)}<button data-profile-add>${icon('add')}Add a local workspace</button></div><p class="account-feedback" role="alert" hidden></p>`;
 		changed?.(p);
 	}
-	onProfile(render);
+	onPerson(render);
 	menu.addEventListener('toggle', () =>
 		$('profile-toggle').setAttribute('aria-expanded', String(menu.matches(':popover-open'))),
 	);
