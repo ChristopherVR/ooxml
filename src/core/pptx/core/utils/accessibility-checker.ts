@@ -14,6 +14,7 @@
 import type { PptxElement } from '../types/elements';
 import type { PptxData, PptxSlide } from '../types/presentation';
 import type { PptxTableData } from '../types/table';
+import { textBackdrop } from './text-backdrop';
 import { at } from '../../../geometry/indexed';
 import { contrastRatio, parseHexColor, relativeLuminance } from '../../../color/contrast';
 
@@ -95,14 +96,11 @@ function getTextColor(el: PptxElement): string | undefined {
 	return undefined;
 }
 
-function getBackgroundColor(el: PptxElement): string | undefined {
-	if ('shapeStyle' in el && el.shapeStyle) {
-		return (el.shapeStyle as { fillColor?: string }).fillColor;
-	}
-	return undefined;
-}
-
+/** The title placeholder of a file, or an element whose creator named it as the title. */
 function isTitleElement(el: PptxElement): boolean {
+	if (el.placeholderType) {
+		return ['title', 'ctrtitle'].includes(el.placeholderType.toLowerCase());
+	}
 	const id = el.id.toLowerCase();
 	return id.includes('title') || id.startsWith('ctr') || id.includes('ctrtitle');
 }
@@ -127,7 +125,8 @@ export function checkMissingAltText(slide: PptxSlide, slideIndex: number): Acces
 		if (!isVisibleElement(el)) {
 			continue;
 		}
-		if (!VISUAL_CONTENT_TYPES.has(el.type)) {
+		// "Mark as decorative" says that there is nothing to describe.
+		if (!VISUAL_CONTENT_TYPES.has(el.type) || ('isDecorative' in el && el.isDecorative)) {
 			continue;
 		}
 
@@ -205,7 +204,10 @@ export function checkLowContrast(
 			continue;
 		} // can't determine colour → skip
 
-		const bg = getBackgroundColor(el) || defaultBg;
+		const bg = textBackdrop(slide, el, defaultBg, isVisibleElement);
+		if (!bg) {
+			continue;
+		} // not one colour → skip
 		const ratio = computeContrastRatio(fg, bg);
 
 		if (ratio < minRatio) {

@@ -130,6 +130,11 @@ describe('checkMissingAltText', () => {
 		expect(checkMissingAltText(slide, 0)).toHaveLength(0);
 	});
 
+	it('does not flag a picture that is marked as decorative', () => {
+		const el = makeElement({ type: 'image', id: 'img-1', isDecorative: true });
+		expect(checkMissingAltText(makeSlide([el]), 0)).toHaveLength(0);
+	});
+
 	it('skips hidden elements', () => {
 		const slide = makeSlide([makeElement({ type: 'image', id: 'img1', hidden: true })]);
 		expect(checkMissingAltText(slide, 0)).toHaveLength(0);
@@ -172,6 +177,14 @@ describe('checkMissingSlideTitle', () => {
 	it('passes slide with populated title', () => {
 		const slide = makeSlide([makeElement({ type: 'text', id: 'title-1', text: 'Hello World' })]);
 		expect(checkMissingSlideTitle(slide, 0)).toHaveLength(0);
+	});
+
+	it('knows a title by its placeholder, whatever the id', () => {
+		const slide = (placeholderType: string) =>
+			makeSlide([makeElement({ type: 'text', id: 'shape-0', placeholderType, text: 'Results' })]);
+		expect(checkMissingSlideTitle(slide('title'), 0)).toHaveLength(0);
+		expect(checkMissingSlideTitle(slide('ctrtitle'), 0)).toHaveLength(0);
+		expect(checkMissingSlideTitle(slide('subtitle'), 0)).toHaveLength(1);
 	});
 
 	it('detects title via ctrTitle in id', () => {
@@ -224,6 +237,36 @@ describe('checkLowContrast', () => {
 		// Yellow on white (default bg) is low contrast
 		const issues = checkLowContrast(slide, 0, 4.5, '#FFFFFF');
 		expect(issues).toHaveLength(1);
+	});
+
+	describe('text on other objects', () => {
+		const text = makeElement({
+			type: 'text',
+			id: 'txt',
+			x: 10,
+			y: 10,
+			text: 'Hello',
+			textStyle: { color: '#FFFFFF' },
+		});
+		const panel = (overrides: Record<string, unknown>) =>
+			makeElement({ type: 'shape', id: 'panel', width: 300, height: 200, ...overrides });
+		const found = (elements: PptxElement[], slide: Partial<PptxSlide> = {}) =>
+			checkLowContrast(makeSlide(elements, slide), 0, 4.5).length;
+
+		it('compares with the shape under the text, not with the slide', () => {
+			expect(found([text])).toBe(1);
+			expect(found([panel({ shapeStyle: { fillColor: '#4F46E5' } }), text])).toBe(0);
+			expect(found([panel({ shapeStyle: { fillColor: '#FFFFCC' } }), text])).toBe(1);
+			expect(found([text, panel({ shapeStyle: { fillColor: '#4F46E5' } })])).toBe(1);
+			expect(found([panel({ shapeStyle: { fillMode: 'none' } }), text])).toBe(1);
+		});
+
+		it('says nothing where the text does not stand on one colour', () => {
+			expect(found([panel({ type: 'image' }), text])).toBe(0);
+			expect(found([panel({ shapeStyle: { fillMode: 'gradient' } }), text])).toBe(0);
+			expect(found([panel({ width: 50, shapeStyle: { fillColor: '#4F46E5' } }), text])).toBe(0);
+			expect(found([text], { backgroundImage: 'data:image/png;base64,' })).toBe(0);
+		});
 	});
 
 	it('skips elements without text', () => {
