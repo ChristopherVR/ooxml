@@ -7,18 +7,23 @@ import {
 	onOfficeProfile,
 	saveOfficeUserName,
 } from '../../../chrome/account-profile';
+import type { StoredViewerOptions } from './viewer-options';
 import type { ViewerOptionsStore } from './viewer-options-store';
 
-export { saveOfficeUserName };
+export { officeUserName, saveOfficeUserName };
 
-/**
- * Gives `store` the shared name, now and after each change, for as long as the store is in use.
- * `saved` is the name PowerPoint kept by itself before the name was shared.
- */
-export function followSharedUserName(store: ViewerOptionsStore, saved = ''): void {
+/** What PowerPoint keeps for itself: everything but the name, or a cleared one would come back. */
+export function withoutUserName(options: StoredViewerOptions): StoredViewerOptions {
+	if (options.general?.userName === undefined) return options;
+	const { userName: _, ...general } = options.general;
+	const { general: __, ...rest } = options;
+	return Object.keys(general).length ? { ...rest, general } : rest;
+}
+
+/** Gives `store` the shared name, now and after each change, for as long as the store is in use. */
+export function followSharedUserName(store: ViewerOptionsStore): void {
 	const name = officeUserName();
 	if (name) store.setValue('general', 'userName', name);
-	else if (saved) saveOfficeUserName(saved);
 	// A store has no end of its own, so the page must not be what keeps it alive.
 	const used = new WeakRef(store);
 	const stop = onOfficeProfile(({ displayName }) => {

@@ -3,8 +3,13 @@ import {
 	type AccessibilityPreferences,
 } from './accessibility-preferences';
 
-/** `Bold (Ctrl+B)`: the shortcut in brackets, never another remark in brackets. */
-const SHORTCUT = /\s*\((?:[^()\n]*\S\+\S[^()\n]*|F\d{1,2})\)(?=\n|$)/;
+/** The brackets at the end of a line of a tip: a shortcut, or another remark. */
+const BRACKETS = / ?\(([^()\n]+)\)(?=\n|$)/g;
+const isShortcut = (text: string): boolean => /\S\+\S/.test(text) || /^F\d{1,2}$/.test(text);
+
+/** `Bold (Ctrl+B)` without its shortcut. */
+const withoutShortcut = (tip: string): string =>
+	tip.replace(BRACKETS, (brackets, text: string) => (isShortcut(text) ? '' : brackets));
 
 type TipSettings = Pick<AccessibilityPreferences, 'screenTipStyle' | 'screenTipShortcuts'>;
 
@@ -12,7 +17,7 @@ type TipSettings = Pick<AccessibilityPreferences, 'screenTipStyle' | 'screenTipS
 export function styleScreenTip(tip: string, settings: TipSettings): string {
 	if (settings.screenTipStyle === 'off') return '';
 	const styled = settings.screenTipStyle === 'plain' ? tip.split('\n', 1)[0]! : tip;
-	return settings.screenTipShortcuts ? styled : styled.replace(SHORTCUT, '');
+	return settings.screenTipShortcuts ? styled : withoutShortcut(styled);
 }
 
 /** An unavailable command says why in its tip; that explanation is never taken away. */
@@ -41,8 +46,11 @@ export function followScreenTips(root: HTMLElement): () => void {
 			if (tip.isLabelled) element.removeAttribute('aria-label');
 		}
 	};
+	let last: EventTarget | undefined;
 	const over = (event: Event) => {
 		const path = event.composedPath();
+		if (event.type === 'pointermove' && path[0] === last) return;
+		last = path[0];
 		release((element) => path.includes(element));
 		const settings = accessibilityPreferences();
 		for (const element of path) {
@@ -58,11 +66,17 @@ export function followScreenTips(root: HTMLElement): () => void {
 			held.set(element, { full, shown, isLabelled });
 		}
 	};
-	const leave = () => release();
+	const leave = () => {
+		last = undefined;
+		release();
+	};
 	root.addEventListener('pointerover', over);
+	// `pointerover` between two controls of one shadow root never leaves that root.
+	root.addEventListener('pointermove', over, { passive: true });
 	root.addEventListener('pointerleave', leave);
 	return () => {
 		root.removeEventListener('pointerover', over);
+		root.removeEventListener('pointermove', over);
 		root.removeEventListener('pointerleave', leave);
 		release();
 	};

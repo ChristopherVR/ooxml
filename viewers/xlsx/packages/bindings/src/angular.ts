@@ -83,7 +83,7 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Input() locale?: string | undefined;
 	/** Unset: the `provideOfficeDefaults` value, else `auto`. */
 	@Input() theme?: EditorThemeMode | undefined;
-	@Input() authorName = 'Author';
+	@Input() authorName?: string;
 	@Input() validateReplace = false;
 	@Input() showToolbar = true;
 	@Input() showFormulaBar = true;

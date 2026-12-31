@@ -111,7 +111,9 @@ export { commentInitials } from './comments/types';
 export { pickOfficeSymbol } from './form/symbol-picker';
 export {
 	officeUserName,
+	officeUserNameChanged,
 	onOfficeProfile,
+	provideOfficeUserName,
 	readOfficeProfile,
 	saveOfficeUserName,
 	sanitizeOfficeProfile,

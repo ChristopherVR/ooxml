@@ -1,4 +1,9 @@
-import { followSharedUserName, saveOfficeUserName } from './shared-user-name';
+import {
+	followSharedUserName,
+	officeUserName,
+	saveOfficeUserName,
+	withoutUserName,
+} from './shared-user-name';
 import { ribbonOptionsOf, type RibbonLayout } from '../ribbon-tab-layout';
 import type { ToolbarTabId } from '../toolbar-actions';
 import { readStoredViewerPrefs, writeStoredViewerPrefs } from '../viewer-prefs-storage';
@@ -94,9 +99,15 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 	const persist = init?.persist !== false;
 	const seeded = mergeViewerOptions(init?.initial);
 	const stored = persist ? readStoredViewerPrefs().options : undefined;
+	// The name PowerPoint kept for itself before every app shared one moves there, once.
+	if (stored?.general?.userName) {
+		if (!officeUserName()) saveOfficeUserName(stored.general.userName);
+		writeStoredViewerPrefs({ options: withoutUserName(stored) });
+	}
 	// Settings the user saved before this session: host defaults never
 	// override those (see `setConstraints`).
 	const userSaved = new Set(savedSettingIds(stored));
+	if (persist && officeUserName()) userSaved.add('general.userName');
 	// Backed by the shared selectively-subscribable runtime rather than a private
 	// listener Set, so consumers can subscribe to one option instead of to "the
 	// options" and a multi-field write can land as a single notification.
@@ -116,10 +127,12 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 		// setting keeps the value the user saved before the lock.
 		if (persist) {
 			writeStoredViewerPrefs({
-				options: keepStoredLockedValues(
-					diffOptionsAgainstBaseline(next, baseline, constraints.locked),
-					readStoredViewerPrefs().options,
-					constraints.locked,
+				options: withoutUserName(
+					keepStoredLockedValues(
+						diffOptionsAgainstBaseline(next, baseline, constraints.locked),
+						readStoredViewerPrefs().options,
+						constraints.locked,
+					),
 				),
 			});
 		}
@@ -239,7 +252,7 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 		},
 		isLocked: (group, key) => isOptionLocked(constraints.locked, group, key),
 	};
-	if (persist) followSharedUserName(api, stored?.general?.userName);
+	if (persist) followSharedUserName(api);
 	return api;
 }
 

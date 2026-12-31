@@ -52,7 +52,7 @@
 		readOnly = false,
 		locale,
 		theme,
-		authorName = 'Author',
+		authorName,
 		validateReplace = false,
 		showToolbar = true,
 		showFormulaBar = true,

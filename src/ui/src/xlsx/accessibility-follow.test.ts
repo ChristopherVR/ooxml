@@ -53,5 +53,8 @@ describe('Accessibility options in Excel', () => {
 		editor.setAttribute('author-name', 'Host');
 		writeOfficeProfile({ displayName: 'Ada Lovelace', avatarColor: '#16a34a' });
 		expect(editor.authorName).toBe('Host');
+		editor.authorName = '';
+		expect(editor.authorName).toBe('Ada Lovelace');
+		expect(editor.hasAttribute('author-name')).toBe(false);
 	});
 });

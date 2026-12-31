@@ -72,6 +72,8 @@ type Listener = (preferences: Readonly<AccessibilityPreferences>) => void;
 const listeners = new Set<Listener>();
 /** What this page uses when storage is unavailable, and the last value read from it. */
 let memory: AccessibilityPreferences | undefined;
+/** The last edit could not be saved, so only `memory` has it. */
+let isSessionOnly = false;
 
 const storage = (): Storage | undefined => {
 	try {
@@ -107,9 +109,11 @@ export function applyAccessibilityOptions(
 	const patch = Object.fromEntries(edits.map((key) => [key, values[key]]));
 	const next = mergeAccessibility(accessibilityPreferences(), patch);
 	try {
-		storage()?.setItem(ACCESSIBILITY_STORAGE_KEY, JSON.stringify(next));
+		const device = storage();
+		device?.setItem(ACCESSIBILITY_STORAGE_KEY, JSON.stringify(next));
+		isSessionOnly = !device;
 	} catch {
-		// Kept for this page only.
+		isSessionOnly = true;
 	}
 	publish(next);
 	return true;
@@ -126,7 +130,7 @@ export function onAccessibilityPreferences(listener: Listener): () => void {
 	if (!listeners.size) {
 		globalThis.addEventListener?.('storage', followStorage);
 		// Nobody followed the other tabs until now.
-		memory = undefined;
+		if (!isSessionOnly) memory = undefined;
 	}
 	listeners.add(listener);
 	return () => {

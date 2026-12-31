@@ -45,5 +45,8 @@ describe('Accessibility options in Word', () => {
 		editor.setAttribute('review-author', 'Host');
 		writeOfficeProfile({ displayName: 'Grace Hopper', avatarColor: '#16a34a' });
 		expect(editor.reviewAuthor).toBe('Host');
+		editor.reviewAuthor = '';
+		expect(editor.reviewAuthor).toBe('Grace Hopper');
+		expect(editor.hasAttribute('review-author')).toBe(false);
 	});
 });

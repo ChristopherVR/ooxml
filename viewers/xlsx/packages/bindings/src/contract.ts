@@ -331,7 +331,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		locale: { forward: 'changed', fallback: 'en' },
 		readOnly: { forward: 'changed', fallback: false },
 		theme: { forward: 'changed', fallback: 'auto' },
-		authorName: { forward: 'changed', fallback: 'Author' },
+		authorName: { forward: 'changed', fallback: '' },
 		validateReplace: { forward: 'changed', fallback: false },
 		showToolbar: { forward: 'changed', fallback: true },
 		showFormulaBar: { forward: 'changed', fallback: true },

@@ -57,8 +57,7 @@ export function applyAttribute(
 			return;
 		}
 		case 'author-name': {
-			const next = value || DEFAULT_AUTHOR_NAME;
-			if (next !== target.authorName) target.authorName = next;
+			if (!value || value !== target.authorName) target.authorName = value ?? '';
 			return;
 		}
 		case 'theme': {

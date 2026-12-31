@@ -1070,8 +1070,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   colour and initials in localStorage under `ooxml-office-profile`, one profile for every Office app
   on this site. New comments and tracked changes are written into the document with it, and a shared
   session the user joins shows it to the others. In the suite, a profile without a name of its own
-  uses the display name of the account the user signed in to (OneDrive, or the host's cloud place);
-  that name is stored here too, never the account's address. A host that sets the author name itself
+  uses the display name of the account the user signed in to (OneDrive, or the host's cloud place)
+  while that session lasts; neither that name nor the account's address is stored. PowerPoint no
+  longer keeps a copy of the name in its own options. A host that sets the author name itself
   (`author-name`, `review-author`) is not overridden.
 - **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
   position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and

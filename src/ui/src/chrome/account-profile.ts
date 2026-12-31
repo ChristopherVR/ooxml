@@ -64,11 +64,25 @@ const defaultStorage = (): StorageLike | undefined => {
 	}
 };
 
-/** Read the stored profile; the default when storage is unavailable, empty or corrupt. */
-export function readOfficeProfile(
-	storage: StorageLike | undefined = defaultStorage(),
-	key = OFFICE_PROFILE_STORAGE_KEY,
-): OfficeProfile {
+const cleanName = (name: string): string => name.trim().slice(0, 64).trim();
+
+/**
+ * What the page knows about the person without storing it, such as the name of the account they
+ * signed in with. While `name()` gives one it is the user name; it is never written to the device,
+ * so it cannot outlive its session or be taken for a name that somebody typed.
+ */
+export interface OfficeUserNameSource {
+	name(): string;
+	/** The user typed another name (`''`: cleared it) in the options of an editor of this page. */
+	rename(name: string): void;
+}
+
+// On the global: PowerPoint's bundle has its own copy of this module.
+const SOURCE: unique symbol = Symbol.for('ooxml-ui.office-user-name') as never;
+const page = globalThis as { [SOURCE]?: OfficeUserNameSource | undefined };
+const pageName = (): string => cleanName(page[SOURCE]?.name() ?? '');
+
+function readStored(storage: StorageLike | undefined, key: string): OfficeProfile {
 	try {
 		const raw = storage?.getItem(key);
 		return raw ? sanitizeOfficeProfile(JSON.parse(raw)) : { ...DEFAULT_OFFICE_PROFILE };
@@ -77,8 +91,34 @@ export function readOfficeProfile(
 	}
 }
 
-/** Dispatched on the window after a write, so every editor of the page follows the profile. */
+function store(profile: OfficeProfile, storage: StorageLike | undefined, key: string): void {
+	try {
+		storage?.setItem(key, JSON.stringify(profile));
+	} catch {
+		/* Private browsing or quota: the profile stays for this session only. */
+	}
+}
+
+/**
+ * The profile, with the page's own name for the person when it has one; the default when storage is
+ * unavailable, empty or corrupt.
+ */
+export function readOfficeProfile(
+	storage: StorageLike | undefined = defaultStorage(),
+	key = OFFICE_PROFILE_STORAGE_KEY,
+): OfficeProfile {
+	const stored = readStored(storage, key);
+	const name = key === OFFICE_PROFILE_STORAGE_KEY ? pageName() : '';
+	return name ? { ...stored, displayName: name } : stored;
+}
+
+/** Dispatched on the window after a change, so every editor of the page follows the profile. */
 const CHANGED = 'ooxml-office-profile';
+
+function announce(profile: OfficeProfile): void {
+	if (typeof globalThis.dispatchEvent === 'function')
+		globalThis.dispatchEvent(new CustomEvent<OfficeProfile>(CHANGED, { detail: profile }));
+}
 
 /** Persist the profile on this device. Silently does nothing when storage is unavailable. */
 export function writeOfficeProfile(
@@ -87,13 +127,39 @@ export function writeOfficeProfile(
 	key = OFFICE_PROFILE_STORAGE_KEY,
 ): void {
 	const next = sanitizeOfficeProfile(profile);
-	try {
-		storage?.setItem(key, JSON.stringify(next));
-	} catch {
-		/* Private browsing or quota: the profile stays for this session only. */
+	if (key !== OFFICE_PROFILE_STORAGE_KEY) {
+		store(next, storage, key);
+		return;
 	}
-	if (key === OFFICE_PROFILE_STORAGE_KEY && typeof globalThis.dispatchEvent === 'function')
-		globalThis.dispatchEvent(new CustomEvent<OfficeProfile>(CHANGED, { detail: next }));
+	// Another colour or initial comes with the name on show, which nobody typed.
+	const isRenamed = next.displayName !== readOfficeProfile(storage).displayName;
+	store(
+		isRenamed ? next : { ...next, displayName: readStored(storage, key).displayName },
+		storage,
+		key,
+	);
+	if (isRenamed) page[SOURCE]?.rename(next.displayName);
+	announce({ ...next, displayName: pageName() || next.displayName });
+}
+
+/** Lets the page name the person (see {@link OfficeUserNameSource}). Returns the stop. */
+export function provideOfficeUserName(source: OfficeUserNameSource): () => void {
+	page[SOURCE] = source;
+	announce(readOfficeProfile());
+	return () => {
+		if (page[SOURCE] !== source) return;
+		page[SOURCE] = undefined;
+		announce(readOfficeProfile());
+	};
+}
+
+/** The source has another name now. `typed` is one the user typed in the page's own settings. */
+export function officeUserNameChanged(typed?: string): void {
+	const storage = defaultStorage();
+	const stored = readStored(storage, OFFICE_PROFILE_STORAGE_KEY);
+	if (typed !== undefined && cleanName(typed) !== stored.displayName)
+		store({ ...stored, displayName: cleanName(typed) }, storage, OFFICE_PROFILE_STORAGE_KEY);
+	announce(readOfficeProfile());
 }
 
 /** Calls `listener` after each write of the profile, here or in another tab. Returns the stop. */
@@ -117,7 +183,7 @@ export const officeUserName = (): string => readOfficeProfile().displayName;
 
 export function saveOfficeUserName(name: string): void {
 	const profile = readOfficeProfile();
-	const displayName = name.trim().slice(0, 64);
+	const displayName = cleanName(name);
 	if (displayName !== profile.displayName) writeOfficeProfile({ ...profile, displayName });
 }
 

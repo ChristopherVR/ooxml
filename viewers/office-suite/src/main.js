@@ -1,4 +1,4 @@
-import { SuiteDocumentStore, onOfficeProfile, saveOfficeUserName } from 'ooxml-ui/suite';
+import { SuiteDocumentStore, officeUserNameChanged, provideOfficeUserName } from 'ooxml-ui/suite';
 import { SuiteSessions } from './session.js';
 import { showVersions, withVersions } from './versions.js';
 import {
@@ -1043,7 +1043,7 @@ document.addEventListener('drop', (event) => {
 });
 mountThemes();
 // After the cloud storage, whose account can give the name.
-shareUserName({ onOfficeProfile, saveOfficeUserName });
+shareUserName({ provideOfficeUserName, officeUserNameChanged });
 mountProfile({
 	beforeSwitch: async () => {
 		for (const id of sessions.sessions.keys()) await sessions.save(id);

@@ -5,6 +5,7 @@ import { person } from './identity.js';
 import {
 	createAndSelectProfile,
 	currentProfile,
+	isNamed,
 	profilePhoto,
 	updateProfile,
 } from './profile-state.js';
@@ -12,6 +13,8 @@ import {
 export function editProfile() {
 	const p = currentProfile();
 	let photo = profilePhoto(p);
+	// The account's name stays the account's: saving a photo must not make it the profile's own.
+	const lentName = isNamed(p) ? '' : person().name;
 	const form = document.createElement('form');
 	form.className = 'profile-form';
 	form.innerHTML = `<div class="profile-form-identity"><div id="photo-preview">${avatar(p, true)}</div><div><label class="photo-label" for="profile-photo">Change photo</label><input id="profile-photo" class="sr-only" name="photo" type="file" accept="image/png,image/jpeg,image/webp" /><p class="photo-help">JPG, PNG or WebP, up to 8 MB</p><button type="button" class="text-link" data-remove-photo>Remove photo</button></div></div>
@@ -77,7 +80,9 @@ export function editProfile() {
 			return;
 		}
 		try {
-			updateProfile({ ...Object.fromEntries(new FormData(form)), photo });
+			const values = Object.fromEntries(new FormData(form));
+			if (values.name.trim() === lentName) values.name = p.name;
+			updateProfile({ ...values, photo });
 		} catch {
 			feedback.textContent = 'Could not save your profile on this device. Try again.';
 			return;

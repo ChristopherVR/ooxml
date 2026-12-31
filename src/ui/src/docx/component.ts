@@ -252,17 +252,22 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	}
 
 	/** Without a name from the host, the User name of File > Options (one for every Office app). */
-	private followUserName(): void {
-		if (!this.hasAttribute('review-author'))
-			this.core.reviewAuthor = officeUserName() || DEFAULT_REVIEW_AUTHOR;
+	private followUserName(name = officeUserName()): void {
+		if (!this.hasAttribute('review-author')) this.core.reviewAuthor = name || DEFAULT_REVIEW_AUTHOR;
 	}
 
 	get reviewAuthor(): string {
 		return this.core.reviewAuthor;
 	}
 	set reviewAuthor(value: string) {
-		this.core.reviewAuthor = value || DEFAULT_REVIEW_AUTHOR;
-		reflectAttribute(this, 'review-author', this.core.reviewAuthor);
+		if (value) {
+			this.core.reviewAuthor = value;
+			reflectAttribute(this, 'review-author', value);
+			return;
+		}
+		// No name of the host's: the user's own again.
+		this.removeAttribute?.('review-author');
+		this.followUserName();
 	}
 
 	/** How tracked changes are displayed. Defaults to All Markup (`all`). */
@@ -431,7 +436,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			restoreWordDesignEffect(this.core, seed.effectName);
 		}
 		this.followUserName();
-		this.stopUserName ??= onOfficeProfile(() => this.followUserName());
+		this.stopUserName ??= onOfficeProfile(({ displayName }) => this.followUserName(displayName));
 		buildShell(this.core, this.shellApi);
 		this.core.vba.mount();
 		renderDocument(this.core);

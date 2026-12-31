@@ -29,19 +29,28 @@ function provider() {
 		},
 	};
 }
-/** The shared user name of the editors (`ooxml-ui/suite`), and an edit made in one of them. */
-function store() {
-	const listeners = new Set();
+/**
+ * The shared user name of `ooxml-ui/suite`: `stored` is what the device keeps, `name` what the
+ * editors of the page show, and `type` an edit in the options of one of them.
+ */
+function store(stored = '') {
+	let source;
 	const api = {
-		name: '',
-		saveOfficeUserName(name) {
-			if (name === api.name) return;
-			api.name = name;
-			for (const listener of [...listeners]) listener({ displayName: name });
+		stored,
+		get name() {
+			return source?.name() || api.stored;
 		},
-		onOfficeProfile(listener) {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
+		provideOfficeUserName(next) {
+			source = next;
+			return () => (source = undefined);
+		},
+		officeUserNameChanged(typed) {
+			if (typed !== undefined) api.stored = typed;
+		},
+		type(name) {
+			if (name === api.name) return;
+			api.stored = name;
+			source?.rename(name);
 		},
 	};
 	return api;
@@ -112,17 +121,48 @@ test('a name typed in the options of an editor becomes the setting, and clearing
 	const editors = store();
 	updateProfile({ name: 'Ada' });
 	const stop = shareUserName(editors);
-	editors.saveOfficeUserName('Grace');
+	editors.type('Grace');
 	assert.equal(settings().authorName, 'Grace');
-	editors.saveOfficeUserName('');
+	editors.type('');
 	assert.equal(settings().authorName, '');
 	assert.equal(editors.name, 'Ada');
 	stop();
 });
 
 test('a name an editor kept from before stays while nobody is known', () => {
-	const editors = store();
-	editors.name = 'Kept';
-	shareUserName(editors)();
+	const editors = store('Kept');
+	const stop = shareUserName(editors);
 	assert.equal(editors.name, 'Kept');
+	assert.equal(settings().authorName, '');
+	stop();
+});
+
+test('the name of an account is never stored, so the next account gets its own', () => {
+	const cloud = provider();
+	const editors = store();
+	const stopAccount = followAccount(cloud);
+	const stop = shareUserName(editors);
+	cloud.set({ name: 'Ada Lovelace' });
+	assert.equal(editors.name, 'Ada Lovelace');
+	assert.equal(editors.stored, '');
+	cloud.set(null);
+	assert.equal(editors.name, '');
+	cloud.set({ name: 'Bob Example' });
+	assert.equal(editors.name, 'Bob Example');
+	assert.equal(settings().authorName, '');
+	cloud.set({ name: 'bob@example.com' });
+	assert.equal(editors.name, '');
+	cloud.set(null);
+	stop();
+	stopAccount();
+});
+
+test('a typed setting reaches the apps outside the suite', () => {
+	updateSettings({ authorName: 'Grace' });
+	const editors = store();
+	const stop = shareUserName(editors);
+	assert.equal(editors.stored, 'Grace');
+	updateSettings({ authorName: '' });
+	assert.equal(editors.stored, '');
+	stop();
 });

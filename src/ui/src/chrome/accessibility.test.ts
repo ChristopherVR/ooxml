@@ -17,10 +17,10 @@ const choose = (patch: Partial<AccessibilityPreferences>) =>
 	applyAccessibilityOptions({ ...patch }, Object.keys(patch));
 
 afterEach(() => {
+	vi.unstubAllGlobals();
 	choose(ACCESSIBILITY_DEFAULTS);
 	localStorage.removeItem(ACCESSIBILITY_STORAGE_KEY);
 	document.body.replaceChildren();
-	vi.unstubAllGlobals();
 	vi.useRealTimers();
 });
 
@@ -51,6 +51,20 @@ describe('the accessibility preferences', () => {
 			strongFocus: true,
 			focusCell: true,
 		});
+	});
+
+	it('keeps an edit for the page when the device cannot store it', () => {
+		vi.stubGlobal('localStorage', {
+			getItem: () => null,
+			setItem: () => {
+				throw new Error('blocked');
+			},
+		});
+		onAccessibilityPreferences(() => {})();
+		choose({ reduceMotion: true });
+		const stop = onAccessibilityPreferences(() => {});
+		expect(accessibilityPreferences().reduceMotion).toBe(true);
+		stop();
 	});
 
 	it('follows a change made in another tab', () => {
@@ -117,6 +131,28 @@ describe('ScreenTips', () => {
 		over(bold);
 		stop();
 		expect(bold.title).toBe(tip);
+	});
+
+	it('follows the pointer from one control to the next inside a component', () => {
+		const { root } = toolbar();
+		const part = document.createElement('div');
+		const [first, second] = ['Bold (Ctrl+B)', 'Italic (Ctrl+I)'].map((title) => {
+			const button = document.createElement('button');
+			button.title = title;
+			return button;
+		}) as [HTMLButtonElement, HTMLButtonElement];
+		part.attachShadow({ mode: 'open' }).append(first, second);
+		root.append(part);
+		const stop = followScreenTips(root);
+		choose({ screenTipShortcuts: false });
+		// The browser keeps `pointerover` inside the shadow root here; `pointermove` gets out.
+		const move = (target: Element) =>
+			target.dispatchEvent(new Event('pointermove', { bubbles: true, composed: true }));
+		move(first);
+		expect([first.title, second.title]).toEqual(['Bold', 'Italic (Ctrl+I)']);
+		move(second);
+		expect([first.title, second.title]).toEqual(['Bold (Ctrl+B)', 'Italic']);
+		stop();
 	});
 
 	it('keeps a tip its control rewrote meanwhile', () => {

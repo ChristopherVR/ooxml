@@ -77,8 +77,7 @@ export function applyAttribute(
 		const next = normalizeReviewDisplay(value);
 		if (next !== target.reviewDisplay) target.reviewDisplay = next;
 	} else {
-		const next = value || DEFAULT_REVIEW_AUTHOR;
-		if (next !== target.reviewAuthor) target.reviewAuthor = next;
+		if (!value || value !== target.reviewAuthor) target.reviewAuthor = value ?? '';
 	}
 }
 

@@ -97,7 +97,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.core.hostFonts.resume();
 		this.core.live.sync();
 		this.followUserName();
-		this.stopUserName ??= onOfficeProfile(() => this.followUserName());
+		this.stopUserName ??= onOfficeProfile(({ displayName }) => this.followUserName(displayName));
 		if (this.surfaceOnly) {
 			this.disposeSurface ??= buildSurface(this.core);
 			this.accessibility ??= followWorkbookAccessibility(this.core);
@@ -232,9 +232,8 @@ export class XlsxEditorElement extends XlsxEditorApi {
 	}
 
 	/** Without a name from the host, the User name of File > Options (one for every Office app). */
-	private followUserName(): void {
-		if (!this.hasAttribute('author-name'))
-			this.core.authorName = officeUserName() || DEFAULT_AUTHOR_NAME;
+	private followUserName(name = officeUserName()): void {
+		if (!this.hasAttribute('author-name')) this.core.authorName = name || DEFAULT_AUTHOR_NAME;
 	}
 
 	/**
@@ -245,8 +244,14 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		return this.core.authorName;
 	}
 	set authorName(value: string) {
-		this.core.authorName = value || DEFAULT_AUTHOR_NAME;
-		reflectAttribute(this, 'author-name', this.core.authorName);
+		if (value) {
+			this.core.authorName = value;
+			reflectAttribute(this, 'author-name', value);
+			return;
+		}
+		// No name of the host's: the user's own again.
+		this.removeAttribute?.('author-name');
+		this.followUserName();
 	}
 
 	/**

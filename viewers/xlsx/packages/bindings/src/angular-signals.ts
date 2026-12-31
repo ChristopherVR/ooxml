@@ -75,7 +75,7 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalInput() readonly locale = input<EditorLocaleInput>();
 	/** Unset: the `provideOfficeDefaults` value, else `auto`. */
 	@SignalInput() readonly theme = input<EditorThemeMode>();
-	@SignalInput() readonly authorName = input<string>('Author');
+	@SignalInput() readonly authorName = input<string>();
 	@SignalInput() readonly validateReplace = input<boolean>(false);
 	@SignalInput() readonly showToolbar = input<boolean>(true);
 	@SignalInput() readonly showFormulaBar = input<boolean>(true);

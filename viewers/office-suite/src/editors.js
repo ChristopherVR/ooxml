@@ -6,23 +6,16 @@ import { cloudReadOnly } from './cloud-files.js';
 import { download } from './ui.js';
 import { previewRefusal, reportSuiteError } from './errors.js';
 import { editorGoogleFonts } from './font-downloads.js';
-import {
-	authorName,
-	editorLocale,
-	editorRadius,
-	onSettings,
-	ribbonShown,
-	settings,
-} from './settings.js';
-import { onPerson, personName } from './identity.js';
+import { editorLocale, editorRadius, onSettings, ribbonShown, settings } from './settings.js';
 import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
 import { setOfficeAddInPreferences } from 'ooxml-ui/suite';
 
-const author = (prefs) => authorName(personName(), prefs);
-
-/** Settings > View, Language and General for Word, Excel and Visio (all live). */
+/**
+ * Settings > View, Language and General for Word, Excel and Visio (all live). They follow the user
+ * name by themselves (`user-name.js`).
+ */
 function applyEditorSettings(element, kind, prefs, keys) {
 	const has = (key) => !keys || keys.includes(key);
 	const locale = editorLocale(prefs);
@@ -32,11 +25,6 @@ function applyEditorSettings(element, kind, prefs, keys) {
 		else element.locale = locale ?? 'en';
 	}
 	if (has('showRibbon') || has('layout')) element.showToolbar = ribbonShown(prefs);
-	if (has('authorName')) {
-		const name = author(prefs);
-		if (kind === 'docx' && (name || keys)) element.reviewAuthor = name ?? '';
-		if (kind === 'xlsx' && (name || keys)) element.authorName = name ?? '';
-	}
 	if (kind === 'docx' && has('showWordThumbnails'))
 		element.showThumbnails = prefs.showWordThumbnails;
 	if (kind === 'xlsx' && has('showFormulaBar')) element.showFormulaBar = prefs.showFormulaBar;
@@ -220,9 +208,6 @@ export async function mountEditor(
 		if (doc.kind === 'docx' && keys.includes('rememberWordDesign'))
 			element.wordDesignPreferences = wordDesignPreferences();
 	});
-	const stopPerson = onPerson(() =>
-		applyEditorSettings(element, doc.kind, settings(), ['authorName']),
-	);
 	setEditorReadOnly(element, doc.kind, accessReadOnly);
 	// Visio opens at 100%; fit the page to the canvas once it has a layout, as the Visio demo does.
 	const fit = () =>
@@ -393,7 +378,6 @@ export async function mountEditor(
 			stop?.();
 			stopState?.();
 			stopSettings();
-			stopPerson();
 			observer.disconnect();
 			stopTheme();
 			element.remove();

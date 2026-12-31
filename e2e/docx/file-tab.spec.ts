@@ -248,7 +248,7 @@ test.describe('File tab', () => {
 		await dialog.getByRole('tab', { name: 'Language' }).click();
 		await dialog.getByLabel('Display language', { exact: true }).selectOption('fr');
 		await dialog.locator('[data-action="ok"]').click();
-		await expect(editor).toHaveAttribute('review-author', 'Dana');
+		await expect(editor).toHaveJSProperty('reviewAuthor', 'Dana');
 		await expect(editor).toHaveAttribute('locale', 'fr');
 		await editor.locator('.dve-ribbon .file').click();
 		await expect(editor.locator('.dve-backstage .item', { hasText: 'Exporter' })).toBeVisible();

@@ -55,7 +55,7 @@ Declared as Vue props; write them in kebab-case in templates (`file-name`, `show
 | `readOnly`        | `boolean`                          | The host's read-only switch (default `false`).                                      |
 | `locale`          | `string`                           | `en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko` or a tag mapping to one (default `en`). |
 | `theme`           | `'light' \| 'dark' \| 'auto'`      | Default `auto` (follows the operating system).                                      |
-| `authorName`      | `string`                           | Recorded on new comments (default `Author`).                                        |
+| `authorName`      | `string`                           | Recorded on new comments (default: the User name in File > Options, else `Author`). |
 | `validateReplace` | `boolean`                          | Replace checks data validation (default `false`, like Excel).                       |
 | `showToolbar`     | `boolean`                          | The ribbon (default `true`).                                                        |
 | `showFormulaBar`  | `boolean`                          | Name box and formula bar (default `true`).                                          |
