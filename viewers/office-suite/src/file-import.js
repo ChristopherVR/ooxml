@@ -1,3 +1,4 @@
+import { targetOf } from './local-files.js';
 import { suiteFileKind } from 'ooxml-ui/suite';
 import { $, badge, choose, escape, notify } from './ui.js';
 import { reportSuiteError } from './errors.js';
@@ -97,7 +98,7 @@ async function confirmImport(name, target, warnings, app, getBytes, pdf) {
 		dialog.addEventListener('close', closed);
 	});
 }
-export async function importFiles(items, { store, open, refresh, created }) {
+export async function importFiles(items, { store, open, refresh, created, disk }) {
 	for (const file of items) {
 		try {
 			const excelBinary = /\.xl(?:sb?|a)$/i.test(file.name);
@@ -127,8 +128,24 @@ export async function importFiles(items, { store, open, refresh, created }) {
 			}
 			let doc;
 			try {
-				doc = await store.create(item.name, item.bytes);
-			} catch {
+				// A converted copy is another file than the one on disk, so it is never linked to it.
+				const target = item.bytes === bytes ? await targetOf(file) : undefined;
+				doc = target
+					? await disk.open(
+							{ ...item, stamp: { size: file.size, modified: file.lastModified } },
+							target,
+						)
+					: await store.create(item.name, item.bytes);
+			} catch (error) {
+				// The library has the document, but Office could not remember its file on disk.
+				doc = error?.doc;
+				if (doc)
+					reportSuiteError(
+						undefined,
+						`${doc.name} is open from the library, but Save cannot write to the file on disk. Open the file again to retry.`,
+					);
+			}
+			if (!doc) {
 				// The file was already selected; an aborted workspace write is not a picker cancellation.
 				reportSuiteError(
 					undefined,

@@ -143,13 +143,15 @@ body[data-sidebar='rail'] .storage-menu {
 .document-commandbar > :is(#layout-toggle, #share, #actions-more, #focus-toggle) {
 	order: 1;
 }
+/* It can name a file on disk; the whole text is its tooltip. */
 #save-state {
 	margin-left: auto;
 	margin-right: 10px;
 	min-width: 0;
-	max-width: 46ch;
+	max-width: 60ch;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 #save-state[data-unsafe] {
 	color: var(--danger);

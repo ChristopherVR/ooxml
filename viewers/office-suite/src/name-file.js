@@ -69,7 +69,17 @@ export async function renameSavedFile(doc, name, store, sessions) {
  * Copy takes a snapshot of open edits without marking the original saved. Only the snapshot
  * bytes and name enter the new document. It has no connection to a parent file or cloud item.
  */
-export async function nameFile({ id, copy, entry, store, sessions, refresh, renderTabs, open }) {
+export async function nameFile({
+	id,
+	copy,
+	entry,
+	store,
+	sessions,
+	refresh,
+	renderTabs,
+	open,
+	diskName,
+}) {
 	const doc = copy ? await sessions.export(id, entry) : await sessions.forRename(id);
 	if (!doc) throw new Error('This file is no longer available. Refresh Home to see your files.');
 	const [stem, extension] = splitFileName(doc.name);
@@ -85,11 +95,13 @@ export async function nameFile({ id, copy, entry, store, sessions, refresh, rend
 	const field = content.querySelector('input');
 	field.value = proposed;
 	submit.textContent = copy ? 'Create copy' : 'Rename';
-	if (copy || doc.cloud) {
+	if (copy || doc.cloud || diskName) {
 		const note = document.createElement('p');
 		note.textContent = copy
-			? 'A separate file will open in this workspace. It will have its own version history.'
-			: 'This changes the name shown in this workspace only. The connected file keeps its original name.';
+			? `A separate file will open in this workspace. It will have its own version history.${diskName ? ` Saving the copy does not change ${diskName} on disk.` : ''}`
+			: diskName
+				? `This changes the name shown in this workspace only. The file on disk stays ${diskName}, and Save keeps writing to it.`
+				: 'This changes the name shown in this workspace only. The connected file keeps its original name.';
 		content.prepend(note);
 	}
 	content.onsubmit = (event) => {

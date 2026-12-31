@@ -1,18 +1,15 @@
-import { $, escape, task, notify, choose, download } from './ui.js';
+import { $, escape, task, notify } from './ui.js';
 import { product } from './product.js';
 import {
 	desktop,
-	native,
 	forgetSnapshot,
 	chooseFolder,
 	savedFolderConnection,
-	entries,
-	readEntry,
 	locationRecords,
 	replaceFolderConnection,
 } from './disk-access.js';
 const officeKind = (name) => /\.(docx|xlsx|pptx|vsdx)$/i.exec(name)?.[1].toLowerCase();
-export function mountDiskSearch({ store, open, refresh }) {
+export function mountDiskSearch({ store, open, refresh, links }) {
 	let folders = [],
 		controller,
 		results = [],
@@ -159,6 +156,7 @@ export function mountDiskSearch({ store, open, refresh }) {
 			for (const folder of folders) {
 				delete folder.warning;
 				try {
+					const { entries } = await import('./disk-scan.js');
 					for await (const entry of entries(folder, signal)) {
 						signal.throwIfAborted();
 						const kind = officeKind(entry.name);
@@ -187,121 +185,35 @@ export function mountDiskSearch({ store, open, refresh }) {
 			if (!signal.aborted) panel.removeAttribute('aria-busy');
 		}
 	}
-	async function location(source) {
-		const folder = folders.find((f) => f.id === source.folderId);
-		const content = document.createElement('div');
-		content.innerHTML = `<p class="file-location">${escape(source.folderName + '/' + source.path)}</p><p>Editing saves the workspace copy. Use Download to export your changes.</p>`;
-		if (folder?.type === 'native') {
-			const button = document.createElement('button');
-			button.textContent = navigator.userAgent.includes('Mac')
-				? 'Show in Finder'
-				: 'Show in Explorer';
-			button.onclick = () =>
-				task(() => native('disk_reveal', { root: folder.root, path: source.path }));
-			content.append(button);
-		} else
-			content.insertAdjacentHTML(
-				'beforeend',
-				'<p>This browser does not expose an absolute disk path or a reveal-in-file-manager action.</p>',
-			);
-		choose('File location', content);
-	}
-	async function locate(id) {
-		let source;
-		try {
-			source = await locationRecords('sources', 'get', id);
-		} catch (cause) {
-			throw new Error('Could not look up the file location. Choose File location to try again.', {
-				cause,
-			});
-		}
-		if (source) return location(source);
-		const content = document.createElement('p');
-		content.textContent =
-			'This copy is in app storage for the current local workspace. Files imported with a file picker do not expose their original disk location. Connect the containing folder to search it, or download a copy.';
-		choose('File location', content);
-	}
-	async function openDiskEntry(entry, key) {
-		const folder = folders.find((f) => f.id === entry.folderId);
-		const file = await readEntry(folder, entry);
-		if (!officeKind(file.name)) {
-			download(file);
-			return;
-		}
-		// After selection, an aborted workspace operation isn't a cancelled folder picker.
-		let linked, doc;
-		try {
-			const sources = await locationRecords('sources', 'getAll');
-			const docs = await store.listInfo();
-			const exists = (id) => docs.some((candidate) => candidate.id === id);
-			linked = sources.find(
-				(s) => s.folderId === entry.folderId && s.path === entry.path && exists(s.id),
-			);
-			const pending = pendingLinks.get(key);
-			const previousId = linked?.id ?? (exists(pending) ? pending : undefined);
-			if (previousId) doc = await store.get(previousId);
-		} catch (cause) {
-			throw new Error('Could not look up the workspace copy. Select the file again to retry.', {
-				cause,
-			});
-		}
-		if (!doc) {
-			try {
-				doc = await store.create(file.name, file.bytes);
-			} catch (cause) {
-				throw new Error('Could not save a workspace copy. Select the file again to retry.', {
-					cause,
-				});
-			}
-		}
-		let linkFailed = false;
-		if (!linked) {
-			try {
-				await locationRecords('sources', 'put', {
-					id: doc.id,
-					folderId: entry.folderId,
-					folderName: folder.name,
-					path: entry.path,
-				});
-			} catch {
-				// The workspace copy is already committed. Reuse it if the source link is retried.
-				pendingLinks.set(key, doc.id);
-				linkFailed = true;
-			}
-		}
-		if (!linkFailed) pendingLinks.delete(key);
-		await open(doc.id, undefined, { focus: true });
-		let homeStale = false;
-		try {
-			await refresh();
-		} catch {
-			homeStale = true;
-		}
-		if (linkFailed || homeStale) {
-			const outcome = linkFailed
-				? 'The workspace copy is open, but Office could not save its link to the original folder.'
-				: 'The file is open, but the Home list did not refresh.';
-			const recovery = homeStale
-				? ' Save any open edits before reloading Office.'
-				: ' You can open the copy from Home.';
-			notify(new Error(outcome + recovery));
-		}
-	}
+	const openFrom = () => import('./disk-open.js');
+	const folderOf = (entry) => folders.find((f) => f.id === entry.folderId);
 	panel.addEventListener('click', (event) => {
 		const button = event.target.closest('[data-disk-open], [data-disk-location]');
 		if (!button) return;
 		const entry = results[Number(button.dataset.diskOpen ?? button.dataset.diskLocation)];
 		if (!entry) return;
-		if (button.hasAttribute('data-disk-location')) return task(() => location(entry));
+		if (button.hasAttribute('data-disk-location'))
+			return task(async () => (await openFrom()).showLocation(entry, folderOf(entry), links));
 		const key = JSON.stringify([entry.folderId, entry.path]);
 		if (opening.has(key)) return;
 		opening.add(key);
-		void task(() => openDiskEntry(entry, key)).finally(() => opening.delete(key));
+		void task(async () =>
+			(await openFrom()).openDiskEntry(entry, folderOf(entry), key, pendingLinks, {
+				store,
+				open,
+				refresh,
+				links,
+			}),
+		).finally(() => opening.delete(key));
 	});
 	document.addEventListener('click', (event) => {
 		if (event.target.closest('[data-storage]')) menu.showPopover();
 	});
 	renderStorage();
 	void refreshFolders();
-	return { search, cancel, locate };
+	return {
+		search,
+		cancel,
+		locate: async (id) => (await openFrom()).locate(id, folders, links),
+	};
 }

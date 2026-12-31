@@ -48,6 +48,10 @@ interface Appearance {
 /** The appearance and start-up state the app reads from storage before it boots. */
 function bootState([mode, layout, accent]: [Mode, Layout, Accent]): void {
 	(globalThis as { ooxmlSkipStart?: boolean }).ooxmlSkipStart = true;
+	// The browser's own pickers cannot be driven from a test. Without them the app opens files through
+	// the page's file input; the specs of files on disk put their own in place (support/disk.ts).
+	for (const picker of ['showOpenFilePicker', 'showSaveFilePicker'])
+		Reflect.deleteProperty(globalThis, picker);
 	try {
 		localStorage.setItem('ooxml-suite-theme', JSON.stringify({ mode, accent }));
 		const settings = JSON.parse(localStorage.getItem('ooxml-suite-settings') ?? '{}');

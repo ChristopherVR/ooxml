@@ -123,6 +123,30 @@ Open the file name for the first match. When a file has several matching passage
 
 A preview shows up to twelve short lines from the saved copy, such as paragraphs, spreadsheet rows, slide titles or shape labels. It takes no action on the original. Opening a result keeps the current selection if the file changed, has unsaved edits or is showing proposed changes. In Word, the overview covers body paragraphs and tables. Search also checks headers, footers, notes and text boxes. Both omit hidden runs, field instructions and tracked deletions. Excel search uses the same numeric text as the overview and also checks formulas. If a file or part of it could not be checked, the search reports this separately from the match count.
 
+## Save to the file on your disk
+
+In Chrome, Edge and other Chromium browsers, and in the desktop app, a document remembers the file you opened it from. This works for **Open file**, for files you drop on Home in a browser and for files found in a connected folder. **Save** then writes that file as well as the copy in the library. The first time, the browser (or the desktop app) asks whether Office may change the file. The text beside **More** in the document bar says where the last saved version is:
+
+| Document bar                       | Meaning                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| Saved to this device               | The document is in the app library only. **Save as…** gives it one.       |
+| Saved to _name_ on disk            | The file on disk and the library have the same version.                   |
+| File on disk is behind             | The library has newer changes. Choose **Save** to write them to the file. |
+| File on disk needs your permission | You did not allow it. **More > Allow saving to _name_** asks again.       |
+| File on disk was changed           | Another app wrote the file. **Save** asks what to do.                     |
+
+Only the **Save** command writes to your disk. Closing a tab, sharing, opening an earlier version and the assistant's edits save the library copy and leave the file as it is; closing a tab tells you when its file is behind.
+
+- **Another app changed the file.** Office compares the file before it writes. If it changed, choose **Keep both…** to save your version as a new file, **Open the version on disk** (your changes stay in the library as a separate "(local edits)" file) or **Replace the file on disk**. Closing the question changes nothing on disk.
+- **Save as…** in **More** saves the document in a new file, which **Save** writes from then on. The document takes the new file's name.
+- **Stop saving to _name_** leaves the file as it is and keeps later changes in the library only.
+- **Rename** changes the library name. The file on disk keeps its own name, and **Save** keeps writing to it. A copy made with **Make a copy** is not connected to the file. **Remove from workspace** leaves the file on disk alone.
+- **Opening the same file again** shows the document you already have, with a newer version from disk if there is one. When both changed, Office asks which to continue with.
+- **Another file type.** A converted file (`.doc`, `.csv`, PDF and so on) is a new document in the library; the original is never written. When a workbook gains macros and no longer fits `.xlsx`, **Save** offers **Save as…** instead of writing it under the wrong extension.
+- **A write that fails** leaves the file as it was. Your changes are in the library, and Office says so.
+
+Firefox and Safari give web pages no access to the file you opened. There, **Save** writes the library and **Download** exports a copy. A document connected to OneDrive saves to OneDrive only. The **Save As** command inside an editor's own **File** menu downloads a copy.
+
 ## Pick up where you left off
 
 Office reopens the tabs you had open, in the same order. The document you were working on loads; the others keep their tab and load when you choose them. The Word, Excel, PowerPoint and Visio apps each remember their own tabs.
@@ -138,7 +162,7 @@ Turn this off in **Settings > General > Reopen the documents from last time**. O
 
 ![The file list with selection boxes, saved file previews, favourites and download actions](../releases/latest/assets/office-library.webp)
 
-- **Rename** changes the name in this workspace. It leaves draft edits unsaved and keeps the source name on a connected service.
+- **Rename** changes the name in this workspace. It leaves draft edits unsaved and keeps the source name on a connected service or [on your disk](#save-to-the-file-on-your-disk).
 - **Make a copy** includes open edits in a new local file with its own history. The original still has its unsaved changes.
 - **Download ZIP** packages only the checked files, including open edits. It accepts up to 100 files and 128 MiB in total. The archive uses portable names and numbers duplicates. If a file cannot be exported, the download stops so you can fix the selection. Project memberships, connections and version history stay in the workspace.
 - **Remove from workspace** checks the version you confirmed. If another window saved a newer copy, reopen the removal dialog to review it. **Undo removal** restores the file and its embedded attachments.

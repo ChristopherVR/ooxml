@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod disk;
+mod disk_file;
 mod navigation;
 
 use tauri::webview::NewWindowResponse;
@@ -8,11 +9,19 @@ use tauri::webview::NewWindowResponse;
 fn main() {
     tauri::Builder::default()
         .manage(disk::DiskAccess::default())
+        .manage(disk_file::FileAccess::default())
         .invoke_handler(tauri::generate_handler![
             disk::disk_choose_folder,
             disk::disk_scan,
             disk::disk_read,
-            disk::disk_reveal
+            disk::disk_reveal,
+            disk_file::disk_file_open,
+            disk_file::disk_file_save_as,
+            disk_file::disk_file_stat,
+            disk_file::disk_file_read,
+            disk_file::disk_file_allowed,
+            disk_file::disk_file_allow,
+            disk_file::disk_file_write
         ])
         .setup(|app| {
             // The window is declared in tauri.conf.json with `create: false`, so it is built here

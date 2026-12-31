@@ -5,6 +5,7 @@ export function mountFileActions({
 	store,
 	sessions,
 	tabs,
+	disk,
 	nameFile,
 	listedFile,
 	fromList,
@@ -37,8 +38,12 @@ export function mountFileActions({
 				if (!(await confirmCloseIncomplete(names))) return;
 			}
 			// Save all targets before closing any: a failed save leaves the tabs available.
+			// Closing keeps edits in the library; only the Save command writes a file on disk.
+			const saved = [];
 			for (const id of ids)
-				if (sessions.sessions.has(id) && !incomplete.includes(id)) await sessions.save(id);
+				if (sessions.sessions.has(id) && !incomplete.includes(id))
+					saved.push(await sessions.save(id));
+			const behind = await disk.behind(saved);
 			const restoreFocus =
 				keyboardTarget && document.activeElement?.dataset.close === keyboardTarget;
 			// While saving, the user may have switched to another tab, Home or Chat.
@@ -52,6 +57,7 @@ export function mountFileActions({
 				else home();
 			}
 			if (restoreFocus) focusAfterClose(keyboardTarget);
+			if (behind) notify(behind);
 			await refresh().catch((cause) => {
 				notify(
 					new Error(
@@ -72,7 +78,7 @@ export function mountFileActions({
 				cause,
 			});
 		});
-		return removeWorkspaceFile(id, { store, sessions, refresh, active, home });
+		return removeWorkspaceFile(id, { store, sessions, refresh, active, home, disk });
 	}
 	function fileMenu(event, id, tab = false) {
 		const ids = tabs.ids,

@@ -1143,6 +1143,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Opening a supported embedded Office document from a Visio shape saves pending drawing edits
   locally and uses the same attachment record as the Embedded documents menu. Saving the
   attachment updates the parent drawing and follows its existing connected-file sync settings.
+  A document that you open from a file on disk, or save with **Save as**, keeps a link to that file
+  in the `sources` store of the profile's locations database (`<library database>-locations`,
+  which also holds connected folders): the browser's file handle (the full path in the desktop
+  app), the file's name, and the size, modified time and SHA-256 digest of the version last read or
+  written. It lets **Save** write the file and notice changes by other apps. The app writes to the
+  disk only on the Save commands and only after you allow it. Nothing about the file is sent.
+  **Stop saving to this file** or removing the document deletes the link. Browsers without file
+  handles (Firefox, Safari) store none of this.
   Each profile's favourites (`suite-favourites-<profile id>`) and projects
   (`ooxml-suite-projects-<profile id>`) live in localStorage. Favourites are file IDs. A project
   holds its ID, name and a list of local file IDs. Projects do not sync or duplicate the file

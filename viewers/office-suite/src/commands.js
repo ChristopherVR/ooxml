@@ -56,6 +56,7 @@ function available(
 	if (view === 'editor' && readyEditor(session)) {
 		if (!session.cloudReadOnly) {
 			action('#save', 'Save', 'device', 'file document', 'Ctrl+S');
+			action('#save-as', 'Save as…', 'device', 'file disk');
 			action('#rename', 'Rename', 'edit', 'file name');
 		}
 		action('#download', 'Download a copy', 'download', 'export file');

@@ -37,6 +37,8 @@ import {
 	WorkspaceCopyError,
 } from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
+import { canLinkFiles, droppedFiles, pickLocalFiles, takeStartFiles } from './local-files.js';
+import { mountDiskLinks } from './disk-link.js';
 import { OpenTabs, TabMemory } from './open-tabs.js';
 import { TabRestore } from './restore-tabs.js';
 
@@ -141,6 +143,13 @@ const tabMemory = new TabMemory({
 onSettings((_next, keys) => {
 	if (keys.includes('restoreTabs')) tabMemory.reset();
 });
+const diskLinks = mountDiskLinks({
+	store,
+	sessions,
+	refresh,
+	render: () => renderTabs(),
+	active: () => (view === 'editor' ? active : null),
+});
 const cloud = mountOneDrive({
 	store,
 	sessions,
@@ -156,6 +165,14 @@ const cloud = mountOneDrive({
 sessions.remote = cloud;
 let pickerProject;
 function openLocalFilePicker(projectId) {
+	if (!canLinkFiles()) return openFileInput(projectId);
+	return task(async () => {
+		const items = await pickLocalFiles($('file-input').accept);
+		if (items) await importFiles(items, projectId);
+		else openFileInput(projectId);
+	});
+}
+function openFileInput(projectId) {
 	pickerProject = projectId;
 	try {
 		$('file-input').click();
@@ -222,16 +239,16 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function saveDocument(id) {
-	const doc = await sessions.save(id);
+	const doc = await diskLinks.save(id, () => sessions.save(id));
 	await refresh().catch(() =>
 		reportSuiteError(undefined, 'The file was saved, but the Home list did not refresh.'),
 	);
 	const shown = view === 'editor' && active === id;
 	const fileStatus = shown && !doc.cloud && !doc.parent;
-	notify(fileStatus && sessions.isEdited(id) ? 'Ready' : cloudSaveLabel(doc), {
-		fileStatus,
-		quiet: shown,
-	});
+	notify(
+		fileStatus && sessions.isEdited(id) ? 'Ready' : (diskLinks.status(doc) ?? cloudSaveLabel(doc)),
+		{ fileStatus, quiet: shown },
+	);
 }
 /** The app the home page is about (a rail filter or a standalone product page), if any. */
 function createKind() {
@@ -352,7 +369,9 @@ function renderTabs() {
 		? `${cloudProviderLabel(activeDoc)}: read-only`
 		: activeSession?.incomplete
 			? incompleteState
-			: cloudSaveLabel(activeDoc, edited, activeSession?.liveLabel);
+			: ((edited ? undefined : diskLinks.label(activeDoc)) ??
+				cloudSaveLabel(activeDoc, edited, activeSession?.liveLabel));
+	diskLinks.update(activeSession);
 	const localName =
 		view === 'editor' &&
 		activeDoc &&
@@ -440,6 +459,7 @@ async function open(id, origin, { focus = false, match } = {}) {
 	try {
 		doc = existing?.doc ?? (await store.get(id));
 		if (!existing) {
+			void diskLinks.track(doc).catch((error) => reportSuiteError(error));
 			if (pendingOpen === request && active === id && view === 'editor')
 				notify(`Opening ${doc.name}...`);
 			await sessions.open(doc);
@@ -651,7 +671,13 @@ function importFiles(items, projectId) {
 	importing = importing.then(() =>
 		task(async () => {
 			const { importFiles: load } = await import('./file-import.js');
-			await load(items, { store, open, refresh, created: (id) => projects.add(projectId, id) });
+			await load(items, {
+				store,
+				open,
+				refresh,
+				created: (id) => projects.add(projectId, id),
+				disk: diskLinks,
+			});
 		}),
 	);
 	return importing;
@@ -835,7 +861,7 @@ $('project-create').onclick = () => templates.browse(currentProject());
 $('create-new').onclick = () =>
 	task(() => (createKind() ? create(createKind()) : templates.browse()));
 // An initial selection on the start screen uses the same batch importer and confirmations.
-const startupFiles = [...$('file-input').files];
+const startupFiles = [...takeStartFiles(), ...$('file-input').files];
 $('file-input').value = '';
 $('file-input').oncancel = () => (pickerProject = undefined);
 $('file-input').onchange = () =>
@@ -877,7 +903,17 @@ $('back-parent').onclick = () =>
 async function nameFile(id, copy = false, entry) {
 	const { nameFile: showNameDialog } = await import('./name-file.js');
 	await fromList(() =>
-		showNameDialog({ id, copy, entry, store, sessions, refresh, renderTabs, open }),
+		showNameDialog({
+			id,
+			copy,
+			entry,
+			store,
+			sessions,
+			refresh,
+			renderTabs,
+			open,
+			diskName: diskLinks.name(id),
+		}),
 	);
 }
 $('rename').onclick = () => task(() => nameFile(active));
@@ -995,7 +1031,7 @@ document.addEventListener('drop', (event) => {
 	if (view !== 'teams' && event.dataTransfer?.files.length) {
 		event.preventDefault();
 		void importFiles(
-			[...event.dataTransfer.files],
+			droppedFiles(event.dataTransfer),
 			view === 'home' ? currentProject()?.id : undefined,
 		);
 	}
@@ -1257,7 +1293,7 @@ mountPwa({ idle: () => sessions.sessions.size === 0 && view === 'home' });
 mountStart();
 mountResources();
 
-disk = mountDiskSearch({ store, open, refresh });
+disk = mountDiskSearch({ store, open, refresh, links: diskLinks });
 const fileActions = mountFileActions({
 	nameFile,
 	listedFile,
@@ -1266,6 +1302,7 @@ const fileActions = mountFileActions({
 	store,
 	sessions,
 	tabs,
+	disk: diskLinks,
 	refresh,
 	closeTeams: () => {
 		teamsTabOpen = false;

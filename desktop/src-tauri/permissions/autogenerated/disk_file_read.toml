@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-disk-file-read"
+description = "Enables the disk_file_read command without any pre-configured scope."
+commands.allow = ["disk_file_read"]
+
+[[permission]]
+identifier = "deny-disk-file-read"
+description = "Denies the disk_file_read command without any pre-configured scope."
+commands.deny = ["disk_file_read"]
