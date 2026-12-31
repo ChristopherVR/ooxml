@@ -8,6 +8,7 @@ import {
 	themeColorSchemesEqual,
 	DEFAULT_COLOR_MAP,
 	COLOR_MAP_ALIAS_KEYS,
+	withColorMapAliases,
 } from './theme-override-utils';
 
 // ---------------------------------------------------------------------------
@@ -188,5 +189,24 @@ describe('themeColorSchemesEqual', () => {
 	it('returns false for missing or different schemes', () => {
 		expect(themeColorSchemesEqual(undefined, baseScheme)).toBeFalsy();
 		expect(themeColorSchemesEqual(baseScheme, { ...baseScheme, accent1: '#123456' })).toBeFalsy();
+	});
+});
+
+describe('withColorMapAliases', () => {
+	const colors = { dk1: '#000000', lt1: '#FFFFFF', dk2: '#111111', lt2: '#EEEEEE' };
+
+	it('adds the text and background names a table style uses', () => {
+		expect(withColorMapAliases(colors)).toEqual({
+			...colors,
+			tx1: '#000000',
+			bg1: '#FFFFFF',
+			tx2: '#111111',
+			bg2: '#EEEEEE',
+		});
+	});
+
+	it('follows the map of a dark master', () => {
+		const dark = { bg1: 'dk1', tx1: 'lt1', bg2: 'dk2', tx2: 'lt2' };
+		expect(withColorMapAliases(colors, dark)).toMatchObject({ bg1: '#000000', tx1: '#FFFFFF' });
 	});
 });
