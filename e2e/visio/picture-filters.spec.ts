@@ -146,17 +146,6 @@ test('blurred, sharpened and denoised pictures look as in Visio on the page, in 
 	const names = native.cases.map((item) => item.name);
 	const pictures = viewer.locator('svg.paper image');
 	await expect(pictures).toHaveCount(names.length);
-	// Each filtered picture has a URL of its own once it is ready.
-	const settings = new Set(names.filter((name) => !/neutral|from the master/.test(name)));
-	await expect
-		.poll(() =>
-			pictures.evaluateAll((all) => new Set(all.map((one) => one.getAttribute('href'))).size),
-		)
-		.toBeGreaterThanOrEqual(settings.size);
-
-	// Colours are a filter over the picture on the page, so that one case is compared in the SVG.
-	const urls = await pictures.evaluateAll((all) => all.map((one) => one.getAttribute('href')!));
-	const shown = await decode(page, urls);
 	const wrong = (measured: (Pixels | undefined)[], skip: RegExp, allowed: number) =>
 		measured.flatMap((ours, index) => {
 			const name = names[index]!;
@@ -164,7 +153,15 @@ test('blurred, sharpened and denoised pictures look as in Visio on the page, in 
 			const mean = ours ? difference(ours, visio!, index) : Infinity;
 			return mean > allowed ? [`${name}: ${mean.toFixed(1)}`] : [];
 		});
-	expect(wrong(shown, /colours/, 1.5)).toEqual([]);
+	// Each picture is plain until its filter is worked out, and nothing on the page tells which are,
+	// so the pixels are what to wait for: a plain one is far from Visio's.
+	// Colours are a filter over the picture on the page, so that one case is compared in the SVG.
+	await expect
+		.poll(async () => {
+			const urls = await pictures.evaluateAll((all) => all.map((one) => one.getAttribute('href')!));
+			return wrong(await decode(page, urls), /colours/, 1.5);
+		})
+		.toEqual([]);
 
 	const exported = await viewer.evaluate((node) => (node as VisioViewerElement).exportSvg());
 	expect(exported.diagnostics.map((note) => note.message)).not.toContain(NOTICE);
