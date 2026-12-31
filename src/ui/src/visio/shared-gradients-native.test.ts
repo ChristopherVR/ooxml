@@ -24,7 +24,14 @@ it.each([false, true])(
 					.map((ends) => ends.map((stop) => stop.getAttribute('stop-color')!.toLowerCase()))
 					.sort(),
 			).toEqual(native.colorLists.map((list) => list.map((color) => color.toLowerCase())).sort());
-			for (const list of lists) expect(list.children).toHaveLength(256);
+			// Of the 256 sampled colors those between two of their own color are left out.
+			for (const { children } of lists) {
+				const colors = [...children].map((stop) => stop.getAttribute('stop-color'));
+				expect(colors.length).toBeGreaterThan(128);
+				expect(colors.length).toBeLessThanOrEqual(256);
+				for (const [index, color] of colors.entries())
+					expect(color === colors[index - 1] && color === colors[index + 1]).toBe(false);
+			}
 			const named = new Set(lists.map((list) => `#${list.id}`));
 			for (const gradient of gradients.filter((item) => !lists.includes(item))) {
 				const reference = portable
@@ -42,5 +49,5 @@ it.each([false, true])(
 
 it('exports a page whose gradients together would exceed the limit', async () => {
 	const model = await parseVsdx(new Uint8Array(readFileSync(fixture)));
-	expect(exportPageSvg(model, 0).svg.match(/<stop /g)).toHaveLength(512);
+	expect(exportPageSvg(model, 0).svg.match(/<stop /g)!.length).toBeLessThanOrEqual(2 * 256);
 });

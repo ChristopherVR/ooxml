@@ -233,7 +233,12 @@ function sampledStops(
 }
 
 function appendStops(gradient: SVGElement, paint: VisioGradientPaint): void {
-	for (const color of visioRenderedGradientStops(paint)) {
+	const stops = visioRenderedGradientStops(paint);
+	const same = (a: (typeof stops)[number], b: (typeof stops)[number] | undefined) =>
+		a.color === b?.color && a.opacity === b.opacity;
+	for (const [index, color] of stops.entries()) {
+		// Between two stops of its own color a stop changes nothing. Sampled lists are full of them.
+		if (same(color, stops[index - 1]) && same(color, stops[index + 1])) continue;
 		const stop = svgElement('stop');
 		stop.setAttribute('offset', String(color.offset));
 		stop.setAttribute('stop-color', safeColor(color.color));
