@@ -581,7 +581,11 @@ async function showAssistant(show = true) {
 		});
 		await assistantLoading;
 	}
-	$('ai-close').onclick = () => task(() => showAssistant(false));
+	$('ai-close').onclick = () => {
+		// Safari leaves a clicked button without focus, and the pane hands on only the focus it has.
+		$('ai-close').focus();
+		return task(() => showAssistant(false));
+	};
 	await assistant.toggle(show);
 }
 let startingTeams;
