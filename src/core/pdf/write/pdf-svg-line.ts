@@ -1,20 +1,20 @@
 /** How an SVG line ends, is dashed and carries arrowheads (`marker-start`, `marker-end`). */
 import { composeAffine, type AffineMatrix } from '../../geometry/affine';
 import { pathEnds, type PathSegment } from './pdf-path';
-import { number, urlId } from './pdf-svg-style';
+import { inherited, number, urlId } from './pdf-svg-style';
 
 const numbers = (list: string | null) => (list ?? '').split(/[\s,]+/).map(Number);
 
 /** The cap in PDF's numbers, and the dashes, none for a solid line. */
 export function lineEnds(element: Element): { cap: number; dash: number[]; phase: number } {
-	const lengths = numbers(element.getAttribute('stroke-dasharray')).filter(
+	const lengths = numbers(inherited(element, 'stroke-dasharray')).filter(
 		(value) => value >= 0 && value < Infinity,
 	);
 	// PDF counts the offset from 0, and SVG repeats an odd list of dashes.
 	const period = lengths.reduce((sum, length) => sum + length, 0) * (lengths.length % 2 ? 2 : 1);
-	const offset = number(element.getAttribute('stroke-dashoffset'));
+	const offset = number(inherited(element, 'stroke-dashoffset'));
 	return {
-		cap: ['round', 'square'].indexOf(element.getAttribute('stroke-linecap') ?? '') + 1,
+		cap: ['round', 'square'].indexOf(inherited(element, 'stroke-linecap') ?? '') + 1,
 		dash: period ? lengths : [],
 		phase: period && ((offset % period) + period) % period,
 	};
