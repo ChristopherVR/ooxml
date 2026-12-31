@@ -139,10 +139,8 @@ it('switches between right-angle, straight and curved routes', async () => {
 	expect(xml).toMatch(/<Cell N="E" V="NURBS\([^"]*" U="NURBS" F="NURBS\(/);
 	const model = await parseVsdx(bytes);
 	expect(model.pages[0]!.shapes[2]!.connectorRoute).toBe('curved');
-	expect(model.diagnostics.filter((d) => d.shapeId === '3').map((d) => d.code)).toEqual([
-		'geometry-approximation',
-	]);
-	expect(model.pages[0]!.shapes[2]!.geometry[0]!.path).toMatch(/^M 0 0 /);
+	expect(model.diagnostics.filter((d) => d.shapeId === '3').map((d) => d.code)).toEqual([]);
+	expect(model.pages[0]!.shapes[2]!.geometry[0]!.path).toMatch(/^M 0 0 C /);
 	bytes = await route('right-angle');
 	expect(geometry(await page(bytes), '3')).toHaveLength(4);
 	// The same route again changes nothing.

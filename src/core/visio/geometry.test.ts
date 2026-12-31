@@ -112,6 +112,46 @@ describe('Visio geometry normalization', () => {
 		]);
 		expect(shapeTransform(cells, 4, 2).every(Number.isFinite)).toBe(true);
 	});
+	it.each([
+		['a cubic curve as a Bezier', '3', 1, '', 'M 0 0 C 1 1 2 1 3 0', []],
+		['a curve with weights as lines', '3', 2, '', undefined, ['geometry-approximation']],
+		[
+			'a curve between rounded corners as a Bezier',
+			'3',
+			1,
+			cell('Rounding', 0.1),
+			'M 0 0 C 1 1 2 1 3 0',
+			[],
+		],
+	] as const)('writes %s', (_, degree, weight, rounding, expected, notes) => {
+		const rows =
+			row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) +
+			row(
+				2,
+				'NURBSTo',
+				cell('X', 3) +
+					cell('Y', 0) +
+					cell('A', 0) +
+					cell('B', 1) +
+					cell('C', 0) +
+					cell('D', 1) +
+					`<Cell N="E" F="NURBS(1,${degree},1,1,1,1,0,${weight},2,1,0,1)"/>`,
+			);
+		const warnings: string[] = [];
+		const sheet = readSheet(
+			parseXml(xml('Shape', rounding + section('Geometry', rows))).documentElement,
+		);
+		const [drawn] = geometryPaths(
+			sheet,
+			4,
+			2,
+			(code) => warnings.push(code),
+			() => {},
+		);
+		if (expected) expect(drawn?.path).toBe(expected);
+		else expect(drawn?.path).toMatch(/^M 0 0 L .* L 3 0$/);
+		expect(warnings).toEqual(notes);
+	});
 	it('integrates literal polyline vertices and NURBS approximation', () => {
 		const poly = geometry(
 			row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) +

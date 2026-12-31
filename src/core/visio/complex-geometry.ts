@@ -1,4 +1,4 @@
-import { normalizedNurbs } from './nurbs';
+import { MAX_CONTROLS, normalizedNurbs } from './nurbs';
 import type { PolylineBudget } from './polyline-budget';
 import { number, type Report, type Row } from './sheet';
 
@@ -7,6 +7,7 @@ import { number, type Report, type Row } from './sheet';
 // https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function
 // https://learn.microsoft.com/en-us/office/vba/api/visio.page.drawnurbs
 const MAX_TEXT = 65_536;
+/** A polyline with more points than this is long: it has a budget of its own. */
 const MAX_POINTS = 256;
 /** A polyline costs one segment per vertex, and its text up to 48 characters with full digits. */
 const MAX_VERTICES = 4096;
@@ -59,7 +60,7 @@ function literalData(row: Row, report: Report, budget?: PolylineBudget): number[
 	}
 	// The text bound applies before regex/split allocation; limit arguments as well.
 	const tokens = match[1]!.split(',');
-	if (tokens.length > (polyline ? 2 + MAX_VERTICES * 2 : 4 + MAX_POINTS * 4)) {
+	if (tokens.length > (polyline ? 2 + MAX_VERTICES * 2 : 4 + MAX_CONTROLS * 4)) {
 		report(
 			'geometry-limit',
 			'Literal geometry exceeds the bounded control-point count; its geometry section was omitted.',
@@ -135,8 +136,8 @@ export function geometryRow(
 	if (values.length < offset + stride || (values.length - offset) % stride)
 		return invalid('Malformed literal geometry argument count');
 	const count = (values.length - offset) / stride;
-	if (!polyline && count + 2 > MAX_POINTS)
-		return invalid('Literal geometry exceeds 256 control points');
+	if (!polyline && count + 2 > MAX_CONTROLS)
+		return invalid(`Literal geometry exceeds ${MAX_CONTROLS} control points`);
 	const xType = values[offset - 2]!,
 		yType = values[offset - 1]!;
 	if ((xType !== 0 && xType !== 1) || (yType !== 0 && yType !== 1))

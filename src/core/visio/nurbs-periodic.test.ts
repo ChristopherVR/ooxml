@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizedNurbs, type NurbsControl } from './nurbs';
+import { pathPoints } from './test-fixtures';
 
 type Point = readonly [number, number];
 
@@ -7,10 +8,7 @@ function parsePeriodicPath(path: string): { start: Point; vertices: Point[]; clo
 	const move = /^M ([^ ]+) ([^ ]+) /.exec(path);
 	expect(move).not.toBeNull();
 	const start: Point = [Number(move![1]), Number(move![2])];
-	const vertices: Point[] = Array.from(path.matchAll(/L ([^ ]+) ([^ ]+)/g), (m) => [
-		Number(m[1]),
-		Number(m[2]),
-	]);
+	const vertices: Point[] = pathPoints(path).slice(1);
 	return { start, vertices, closed: path.endsWith(' Z') };
 }
 
@@ -95,7 +93,7 @@ function assertMatchesOracle(
 	const { start, vertices, closed } = parsePeriodicPath(result.path!);
 	expect(closed).toBe(true);
 	expect(vertices.at(-1)).toEqual(start);
-	expect(result.consumed).toBe(vertices.length);
+	expect(result.consumed).toBe(result.path!.match(/[LC]/g)!.length);
 	const poly: Point[] = [start, ...vertices];
 	for (let j = 0; j <= samples; j++) {
 		const p = periodicReference(controls, knots, degree, j / samples);

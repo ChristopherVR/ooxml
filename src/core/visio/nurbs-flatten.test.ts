@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizedNurbs } from './nurbs';
+import { pathPoints } from './test-fixtures';
 
 // Independently generated Bernstein coefficients of k*product(t-j/16), j=0..16,
 // scaled so y(1/64)=1. Fixed quarter/midpoint probes previously missed every loop.
@@ -25,10 +26,7 @@ function curve(
 		'test',
 		work,
 	);
-	const points = [
-		[0, ys[0]!],
-		...Array.from(path?.matchAll(/L ([^ ]+) ([^ ]+)/g) ?? [], (m) => [Number(m[1]), Number(m[2])]),
-	];
+	const points = pathPoints(`M 0 ${ys[0]} ${path ?? ''}`).map((point) => [...point]);
 	return { path, points, notes };
 }
 function bernstein(ys: number[], t: number): number {

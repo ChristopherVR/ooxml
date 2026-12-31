@@ -26,6 +26,8 @@ function distance(p: NurbsPoint, a: NurbsPoint, b: NurbsPoint): number {
 /**
  * Private numeric kernel. Inputs must already satisfy normalizedNurbs validation. A periodic curve that
  * goes on from the point `from` starts there, bent as Visio 16 bends it, and does not close itself.
+ * With `cubic`, for a curve of degree 3 without weights, the result is the exact curve: the two control
+ * points and the end of each Bezier, and not the points of line segments.
  */
 export function flattenNurbs(
 	controls: readonly NurbsControl[],
@@ -35,6 +37,7 @@ export function flattenNurbs(
 	consumeWork: (units: number) => void,
 	periodic = false,
 	from?: NurbsPoint,
+	cubic = false,
 ): NurbsPoint[] | undefined {
 	let work = 0;
 	const charge = (units: number) => {
@@ -91,6 +94,11 @@ export function flattenNurbs(
 				)
 			)
 				throw failure;
+			if (cubic) {
+				consume();
+				output.push(...p.slice(1));
+				return;
+			}
 			const flat = p.every((q) => distance(q, a, b) <= CURVE_TOLERANCE);
 			// Retain at least four segments per span for consistent existing rendering.
 			if (depth >= 2 && flat) {

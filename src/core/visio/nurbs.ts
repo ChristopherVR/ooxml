@@ -9,6 +9,7 @@ const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
 const fmt = (p: Point) => `${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 /** Knots closer than this share of the parameter range are one knot. */
 const KNOT_ROUNDING = 1e-9;
+export const MAX_CONTROLS = 512;
 /** Validate and expand Visio's compact n+1 knot sequence before shared bounded sampling. */
 export function normalizedNurbs(
 	controls: NurbsControl[],
@@ -33,10 +34,10 @@ export function normalizedNurbs(
 		degree < 1 ||
 		degree > 25 ||
 		controls.length <= degree ||
-		controls.length > 256
+		controls.length > MAX_CONTROLS
 	)
 		return invalid(
-			'NURBS requires degree 1 to 25 and 2 to 256 control points, more than its degree',
+			`NURBS requires degree 1 to 25 and 2 to ${MAX_CONTROLS} control points, more than its degree`,
 		);
 	// Of a curve that these numbers cannot describe, Visio 16 draws a straight line to its end.
 	const line = kind === 'NURBSTo' && controls.every((p) => validPoint(p) && bounded(p.weight));
@@ -103,6 +104,8 @@ export function normalizedNurbs(
 		for (let i = 0; i < degree; i++) knots.push(lastKnot);
 		evalKnots = knots;
 	}
+	// SVG can draw a cubic curve without weights as it is.
+	const cubic = degree === 3 && controls.every((p) => p.weight === controls[0]!.weight);
 	const points = flattenNurbs(
 		evalControls,
 		evalKnots,
@@ -111,6 +114,7 @@ export function normalizedNurbs(
 		consumeWork,
 		periodic,
 		from,
+		cubic,
 	);
 	if (!points) {
 		report(
@@ -119,11 +123,19 @@ export function normalizedNurbs(
 		);
 		return;
 	}
+	const closed = periodic && !from;
+	if (cubic) {
+		const start = closed ? `M ${fmt(points.shift()!)} ` : '';
+		const curves: string[] = [];
+		for (let i = 0; i < points.length; i += 3)
+			curves.push(`C ${fmt(points[i]!)} ${fmt(points[i + 1]!)} ${fmt(points[i + 2]!)}`);
+		return `${start}${curves.join(' ')}${closed ? ' Z' : ''}`;
+	}
 	report(
 		'geometry-approximation',
 		`${kind} was approximated by line segments with ${CURVE_TOLERANCE}-inch control-hull flatness; floating-point curve parity is not certified.`,
 	);
-	if (periodic && !from) {
+	if (closed) {
 		const [first, ...rest] = points;
 		return `M ${fmt(first!)} ${rest.map((p) => `L ${fmt(p)}`).join(' ')} Z`;
 	}

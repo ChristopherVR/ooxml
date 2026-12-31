@@ -121,10 +121,7 @@ describe('cached contiguous Visio spline sequences', () => {
 		const result = run(
 			move + start({ X: 0, Y: 1, D: 3 }) + knot({ X: 1, Y: 1 }, 3) + knot({ X: 1, Y: 0 }, 4),
 		);
-		const points = vertices(result.paths[0]!.path);
-		expect(points).toContainEqual([0.5, 0.75]);
-		expect(points.at(-1)).toEqual([1, 0]);
-		expect(points).not.toContainEqual([0, 1]);
+		expect(result.paths[0]!.path).toBe('M 0 0 C 0 1 1 1 1 0');
 	});
 	it('handles a degree-one multi-span polyline and a non-unit parameter range', () => {
 		const result = run(move + start({ D: 1, B: 3, A: 3, C: 7 }) + knot({ A: 5 }));

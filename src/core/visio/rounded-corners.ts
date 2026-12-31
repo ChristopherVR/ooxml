@@ -129,6 +129,57 @@ function bezier(points: readonly (readonly [number, number])[], format: Format):
 	};
 }
 
+/** The steps in which the length of a Bezier is measured. */
+const LENGTHS = 16;
+/** A curve of several Beziers. It has no corners between them, and a share of it is one of its length. */
+function chain(curves: readonly Piece[]): Piece {
+	const along = [0];
+	for (const curve of curves) {
+		let [x, y] = curve.at(0);
+		for (let i = 1; i <= LENGTHS; i++) {
+			const [toX, toY] = curve.at(i / LENGTHS);
+			along.push(along.at(-1)! + Math.hypot(toX - x, toY - y));
+			[x, y] = [toX, toY];
+		}
+	}
+	/** The Bezier at a share, and how far along it. */
+	const place = (share: number): [curve: number, t: number] => {
+		if (share === 1) return [curves.length - 1, 1];
+		const distance = share * along.at(-1)!;
+		const step = stepAt(along, distance);
+		const rest = (distance - along[step]!) / (along[step + 1]! - along[step]! || 1);
+		return [Math.floor(step / LENGTHS), ((step % LENGTHS) + rest) / LENGTHS];
+	};
+	return {
+		from: 0,
+		to: 1,
+		at(share) {
+			const [curve, t] = place(share);
+			return curves[curve]!.at(t);
+		},
+		draw(from, to) {
+			const [first, start] = place(from),
+				[last, end] = place(to);
+			return curves
+				.slice(first, last + 1)
+				.map((curve, i) => curve.draw(i ? 0 : start, first + i === last ? end : 1))
+				.join(' ');
+		},
+	};
+}
+
+/** The step of `along`, the growing lengths up to each point, that `distance` falls in. */
+function stepAt(along: readonly number[], distance: number): number {
+	let low = 0,
+		high = along.length - 2;
+	while (low < high) {
+		const middle = (low + high + 1) >> 1;
+		if (along[middle]! <= distance) low = middle;
+		else high = middle - 1;
+	}
+	return low;
+}
+
 /** A curve that was sampled as a row of points. */
 function sampled(points: readonly (readonly [number, number])[], format: Format): Piece {
 	const along = [0];
@@ -138,17 +189,7 @@ function sampled(points: readonly (readonly [number, number])[], format: Format)
 				Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]),
 		);
 	const length = along.at(-1)!;
-	/** The step that `distance` falls in. */
-	const step = (distance: number) => {
-		let low = 0,
-			high = points.length - 2;
-		while (low < high) {
-			const middle = (low + high + 1) >> 1;
-			if (along[middle]! <= distance) low = middle;
-			else high = middle - 1;
-		}
-		return low;
-	};
+	const step = (distance: number) => stepAt(along, distance);
 	const direction = (i: number) => {
 		const [x, y] = points[Math.max(0, i)]!,
 			[toX, toY] = points[Math.min(points.length - 1, i + 1)]!;
@@ -330,6 +371,11 @@ function readParts(
 		if (letter === 'A') {
 			const own = arc(x, y, numbers, format);
 			if (own) part.pieces.push(own);
+		} else if (letter === 'C' && curves.has(index)) {
+			const beziers: Piece[] = [];
+			for (let i = 0; i + 3 < points.length; i += 3)
+				beziers.push(bezier(points.slice(i, i + 4), format));
+			part.pieces.push(chain(beziers));
 		} else if (letter === 'C' || letter === 'Q') part.pieces.push(bezier(points, format));
 		else if (curves.has(index)) part.pieces.push(sampled(points, format));
 		else
@@ -349,7 +395,7 @@ function readParts(
  * the whole section ends on its first point. Corners are taken in order. Each piece gives the corner at its
  * start at most half of its length and the one at its end what is left, the very first piece half as well.
  *
- * `curves` tells which commands are the points of a sampled curve, and not the corners of a polyline.
+ * `curves` tells which commands are one curve: its Beziers, or its points where it was sampled.
  */
 export function roundCorners(
 	commands: readonly string[],
