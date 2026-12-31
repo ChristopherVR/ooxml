@@ -238,16 +238,19 @@ function inheritMaster(
 ): { shape: RawShape; stack: readonly string[] } {
 	let shape = original;
 	const masterId = original.attributes.get('Master');
-	let stack = masterStack;
+	// Only what comes from masters can go on without end. A shape that is written on the page may be in
+	// another instance of its own master (`nested-instances-native.md`).
+	const outer = original.id.includes(':master:') ? masterStack : [];
+	let stack = outer;
 	if (masterId !== undefined) {
 		const master = context.masters.get(masterId);
-		if (masterStack.includes(masterId))
+		if (outer.includes(masterId))
 			report(
 				'master-inheritance-cycle',
 				`Master ${masterId} has cyclic inheritance; that inheritance was omitted.`,
 			);
 		else if (master) {
-			stack = [...masterStack, masterId];
+			stack = [...outer, masterId];
 			const base = master[0];
 			if (base && master.length === 1) {
 				if (base.attributes.has('Master'))
