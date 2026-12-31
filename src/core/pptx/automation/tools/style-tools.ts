@@ -1,5 +1,6 @@
 import { resolveThemeColorRef } from '../../core/color/theme-color-ref';
 import { hasTextProperties } from '../../core/types/type-guards';
+import { isTemplateElement } from '../../core/utils/element-utils';
 import type {
 	ImagePptxElement,
 	PptxElement,
@@ -304,6 +305,8 @@ export function runAccessibilityCheck(ctx: ToolContext): ToolResult<Accessibilit
 		let slideHasText = false;
 
 		for (const el of slide.elements) {
+			// The artwork and prompts of the layout and master are not content of the slide.
+			if (isTemplateElement(el)) continue;
 			// Images without alt text
 			if (el.type === 'image' || el.type === 'picture') {
 				const img = el as ImagePptxElement;
@@ -321,8 +324,8 @@ export function runAccessibilityCheck(ctx: ToolContext): ToolResult<Accessibilit
 				const textEl = el as PptxElementWithText;
 				slideHasText = true;
 
-				// Empty text elements
-				if (!textEl.text || textEl.text.trim() === '') {
+				// Empty text boxes. A line, a dot or a panel needs no text.
+				if (el.type === 'text' && !textEl.text?.trim()) {
 					issues.push({
 						slideIndex: si,
 						elementId: el.id,
@@ -345,7 +348,9 @@ export function runAccessibilityCheck(ctx: ToolContext): ToolResult<Accessibilit
 				// Text color matching background (basic check: both white or both black)
 				const textColor = textEl.textStyle?.color?.toLowerCase();
 				const bgColor = slide.backgroundColor?.toLowerCase();
-				if (textColor && bgColor && textColor === bgColor) {
+				const fill = textEl.shapeStyle?.fillColor?.toLowerCase();
+				const onSlide = !fill || fill === 'transparent' || fill === bgColor;
+				if (textColor && bgColor && textColor === bgColor && onSlide) {
 					issues.push({
 						slideIndex: si,
 						elementId: el.id,
