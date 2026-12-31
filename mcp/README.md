@@ -69,12 +69,12 @@ ooxml-tools --root /path/to/documents --formats pptx --read-only
 
 A review can run with `--read-only`. This removes create, edit and file export tools from discovery and dispatch, along with prompts for changes. Select only installed format packages with `--formats`. Omitting that flag loads all four.
 
-| Format     | Start here                         | Create or edit                                                                            | Check the result                                                                              |
-| ---------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Word       | `docx_find_text`, `docx_inspect`   | `docx_create` with structured blocks, `docx_suggest_run_text` for tracked edits           | Inspect headings, tables, fields and revisions.                                               |
-| Excel      | `xlsx_inspect`, `xlsx_read_range`  | `xlsx_create` with named sheets and rows, `xlsx_propose_edits` then `xlsx_apply_proposal` | Compare dependent cells and recalculated totals.                                              |
-| PowerPoint | `review_presentation`, `get_slide` | `create_presentation` with native charts, tables and notes, or edit slide elements by ID  | Read cached chart values with `includeChartData`, validate the file and inspect SVG previews. |
-| Visio      | `visio_inspect`                    | `visio_create` for linear processes, `visio_edit` for text and geometry                   | Check shape IDs and connector endpoints on each affected page.                                |
+| Format     | Start here                         | Create or edit                                                                                    | Check the result                                                                              |
+| ---------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Word       | `docx_find_text`, `docx_inspect`   | `docx_create` with structured blocks, `docx_suggest_run_text` for tracked edits                   | Inspect headings, tables, fields and revisions.                                               |
+| Excel      | `xlsx_inspect`, `xlsx_read_range`  | `xlsx_create` with named sheets and rows, `xlsx_propose_edits` then `xlsx_apply_proposal`         | Compare dependent cells and recalculated totals.                                              |
+| PowerPoint | `review_presentation`, `get_slide` | `create_presentation` with a theme, native charts, tables and notes, or edit slide elements by ID | Read cached chart values with `includeChartData`, validate the file and inspect SVG previews. |
+| Visio      | `visio_inspect`                    | `visio_create` for linear processes, `visio_edit` for text and geometry                           | Check shape IDs and connector endpoints on each affected page.                                |
 
 ### Prompts and guides
 

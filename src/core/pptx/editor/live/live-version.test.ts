@@ -186,11 +186,22 @@ async function expectWhole(bytes: Uint8Array): Promise<void> {
 }
 
 async function deck(): Promise<Uint8Array> {
-	return createPresentationFromOutline([
-		{ title: 'One', bullets: ['First point'] },
-		{ title: 'Two', bullets: ['Second point'] },
-		{ title: 'Three', bullets: ['Third point'] },
-	] as never);
+	const zip = await JSZip.loadAsync(
+		await createPresentationFromOutline([
+			{ title: 'One', bullets: ['First point'] },
+			{ title: 'Two', bullets: ['Second point'] },
+			{ title: 'Three', bullets: ['Third point'] },
+		]),
+	);
+	// Only the title and the list, so that the tests can count shapes.
+	for (const file of zip.file(/^ppt\/slides\/slide\d\.xml$/u)) {
+		const xml = await file.async('string');
+		zip.file(
+			file.name,
+			xml.replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*type="sldNum"[\s\S]*?<\/p:sp>/u, ''),
+		);
+	}
+	return zip.generateAsync({ type: 'uint8array' });
 }
 
 /** Somebody else: opens what is stored, changes it and stores it. */

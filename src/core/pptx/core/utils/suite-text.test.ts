@@ -69,9 +69,10 @@ describe('presentation outlines', () => {
 		const JSZip = (await import('jszip')).default;
 		const zip = await JSZip.loadAsync(bytes);
 		const slide = await zip.file('ppt/slides/slide2.xml')!.async('string');
-		expect(slide.match(/<a:buChar/g)).toHaveLength(2);
-		expect(slide.match(/<a:pPr\b[^>]*indent="-\d+"/gu)).toHaveLength(2);
-		expect(slide.match(/<a:spcAft>/gu)).toHaveLength(2);
+		// Bullets, indents and spacing come from the layout, so a theme change restyles them.
+		expect(slide).not.toMatch(/buChar|indent=|spcAft/u);
+		const layout = await zip.file('ppt/slideLayouts/slideLayout2.xml')!.async('string');
+		expect(layout).toMatch(/<a:lvl1pPr\b[^>]*indent="-\d+"[\s\S]*?<a:buChar/u);
 		await expect(createPresentationFromOutline([])).rejects.toThrow();
 	});
 });

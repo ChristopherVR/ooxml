@@ -23,6 +23,13 @@ const chart = {
 	series: [{ name: 'Orders', values: [26, 43] }],
 };
 
+/** The chart as a reader gets it, which also names the number format. */
+const shown = {
+	categories: chart.categories,
+	series: [{ ...chart.series[0], numberFormat: '#,##0' }],
+	truncated: false,
+};
+
 it('creates, reopens and verifies native data slides and notes, one page at a time', async () => {
 	const table = [
 		['Site', 'Owner'],
@@ -68,7 +75,7 @@ it('creates, reopens and verifies native data slides and notes, one page at a ti
 		elements: expect.arrayContaining([
 			expect.objectContaining({
 				type: 'chart',
-				chartData: { categories: chart.categories, series: chart.series, truncated: false },
+				chartData: shown,
 			}),
 		]),
 	});
@@ -85,7 +92,7 @@ it.each(['line', 'bar'])('creates editable %s charts with the same values', asyn
 	expect(result).toMatchObject({
 		elements: expect.arrayContaining([
 			expect.objectContaining({
-				chartData: { categories: chart.categories, series: chart.series, truncated: false },
+				chartData: shown,
 			}),
 		]),
 	});

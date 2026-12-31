@@ -52,10 +52,18 @@ configured MCP connection. It grants no additional access.
   from A1. The workbook opens on the first sheet in `data`. Pass identifiers such as `"001237"` as strings,
   quantities as numbers and blanks as `null`. Strings starting with `=` are formulas. This operation accepts
   up to 100,000 filled cells and applies the same formula restrictions as edits.
-- `create_presentation` builds a widescreen deck from up to 200 slides. A slide has a title and
-  optional bullets, speaker notes and one editable table or chart. A table takes up to 10 rows
-  and six columns. A line, bar or column chart takes up to 24 categories and six series with
-  one number per category. The data ships in an embedded workbook.
+- `create_presentation` builds a widescreen deck from up to 200 slides in one of six themes
+  (`business`, `editorial`, `midnight`, `forest`, `vivid`, `minimal`). A slide has a title, speaker
+  notes and one kind of content: `bullets`, a `table`, a `chart`, two `columns` to compare, one to four
+  key `figures`, a `quote` or three to six `steps`. Bullets can also stand beside a chart or table as
+  takeaways. A title without content becomes the cover, a section divider or the closing slide,
+  with an optional `subtitle` and `byline`; `layout` overrides the choice.
+  Text sits in the layouts' placeholders, and colours and fonts come from the deck's theme, so
+  changing the theme restyles it. A table takes up to 10 rows and six columns. A line, bar,
+  column, area, pie or doughnut chart takes up to 24 categories (six for pie and doughnut) and six
+  series with one number per category, an optional number `format`, `scale` and `highlight`, and ships its
+  data in an embedded workbook. Lists and tables too long for a slide continue on another one. Text
+  that cannot fit at a readable size is refused with the slide to change.
 - `visio_create` turns 2 to 12 ordered `steps` into a single sequence of shapes with glued
   connectors. Each label can have up to 60 characters. Use it for a linear process only.
 

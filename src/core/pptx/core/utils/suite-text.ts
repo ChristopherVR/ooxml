@@ -110,3 +110,8 @@ export const createPresentationFromOutline: typeof import('./presentation-outlin
 		const { createPresentationFromOutline: create } = await import('./presentation-outline');
 		return create(...args);
 	};
+
+/** The slides that deck will have: a long list or table takes several (`outline/plan.ts`). */
+export const planPresentation = async (
+	...args: Parameters<typeof import('./presentation-outline').planPresentation>
+) => (await import('./presentation-outline')).planPresentation(...args);
