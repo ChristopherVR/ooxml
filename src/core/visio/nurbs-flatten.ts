@@ -162,7 +162,7 @@ export function flattenNurbs(
 				output[output.length - 1] = { x: last.x, y: last.y };
 			}
 		}
-		const drawn = (output.length - (periodic && !from ? 1 : 0)) / (cubic ? 3 : 1);
+		const drawn = (output.length - (periodic && !from ? 1 : 0)) / (cubic ? degree : 1);
 		for (let i = 0; i < drawn; i++) consume();
 		return output.length ? { points: output, tolerance } : undefined;
 	} catch (error) {

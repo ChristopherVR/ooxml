@@ -93,7 +93,7 @@ function assertMatchesOracle(
 	const { start, vertices, closed } = parsePeriodicPath(result.path!);
 	expect(closed).toBe(true);
 	expect(vertices.at(-1)).toEqual(start);
-	expect(result.consumed).toBe(result.path!.match(/[LC]/g)!.length);
+	expect(result.consumed).toBe(result.path!.match(/[LQC]/g)!.length);
 	const poly: Point[] = [start, ...vertices];
 	for (let j = 0; j <= samples; j++) {
 		const p = periodicReference(controls, knots, degree, j / samples);
@@ -289,8 +289,8 @@ describe('periodic Visio NURBS evaluation', () => {
 		];
 		const result = sample(controls, [0, 0, 0, 1], 2);
 		expect(result.path).toBeDefined();
-		expect(result.path!.startsWith('L ')).toBe(true);
+		expect(result.path!.startsWith('Q ')).toBe(true);
 		expect(result.path!.endsWith(' Z')).toBe(false);
-		expect(result.path!.endsWith('L 2 0')).toBe(true);
+		expect(result.path!.endsWith(' 2 0')).toBe(true);
 	});
 });

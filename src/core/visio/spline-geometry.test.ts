@@ -3,7 +3,7 @@ import { parseXml } from '../xml/index';
 import { geometryPaths } from './geometry';
 import { readSheet, mergeSheets } from './sheet';
 import { parseVsdx } from './index';
-import { cell, row, section, xml, fixture, shape } from './test-fixtures';
+import { cell, pathPoints, row, section, xml, fixture, shape } from './test-fixtures';
 
 const cells = (v: Record<string, string | number>) =>
 	Object.entries(v)
@@ -32,21 +32,15 @@ function run(rows: string, consumeExtra = () => {}) {
 	return { paths, warnings, consumed };
 }
 const vertices = (path: string) =>
-	Array.from(path.matchAll(/L ([^ ]+) ([^ ]+)/g), (m) => [Number(m[1]), Number(m[2])]);
+	pathPoints(path)
+		.slice(1)
+		.map((point) => [...point]);
 describe('cached contiguous Visio spline sequences', () => {
-	it('approximates the unit-weight quadratic with exact endpoints and midpoint', () => {
-		const result = run(quadratic),
-			points = vertices(result.paths[0]!.path);
-		expect(result.paths[0]!.path).toMatch(/^M 0 0 L /);
-		expect(points).toContainEqual([1, 0.5]);
-		expect(points.at(-1)).toEqual([2, 0]);
-		expect(result.consumed).toBe(3 + points.length);
-		expect(result.warnings).toEqual([
-			{
-				code: 'geometry-approximation',
-				message: expect.stringContaining('SplineStart/SplineKnot'),
-			},
-		]);
+	it('writes the unit-weight quadratic as it is', () => {
+		const result = run(quadratic);
+		expect(result.paths[0]!.path).toBe('M 0 0 Q 1 1 2 0');
+		expect(result.consumed).toBe(4);
+		expect(result.warnings).toEqual([]);
 	});
 
 	it('bounds analytic quadratic chord error at dense interior samples', () => {
@@ -112,7 +106,13 @@ describe('cached contiguous Visio spline sequences', () => {
 		]);
 	});
 	it('rejects numeric curves that cannot fit the bounded approximation work', () => {
-		const result = run(move + start({ X: 1e9, Y: 1e9 }) + knot({ X: 1e9, Y: 0 }));
+		const result = run(
+			move +
+				start({ X: 1e9, Y: 1e9, D: 4 }) +
+				knot({ X: 1e9, Y: 0 }, 3) +
+				knot({ X: 1e9, Y: 1e9 }, 4) +
+				knot({ X: 1e9, Y: 0 }, 5),
+		);
 		expect(result.paths).toEqual([]);
 		expect(result.warnings).toContainEqual(expect.objectContaining({ code: 'geometry-limit' }));
 		expect(result.consumed).toBeLessThanOrEqual(2051);
@@ -138,14 +138,14 @@ describe('cached contiguous Visio spline sequences', () => {
 	});
 	it('uses the last spline control point as the next arc endpoint origin', () => {
 		const result = run(quadratic + row(4, 'ArcTo', cells({ X: 4, Y: 0, A: 1 })));
-		expect(result.paths[0]!.path).toMatch(/L 2 0 A 1 1 0 0 1 4 0$/);
+		expect(result.paths[0]!.path).toMatch(/Q 1 1 2 0 A 1 1 0 0 1 4 0$/);
 	});
 	it('supports successive spline sequences without leaking control points', () => {
 		const second = start({ X: 3, Y: 1 }).replace('IX="2"', 'IX="4"') + knot({ X: 4 }, 5);
 		const result = run(quadratic + second);
 		expect(vertices(result.paths[0]!.path)).toContainEqual([3, 0.5]);
 		expect(vertices(result.paths[0]!.path).at(-1)).toEqual([4, 0]);
-		expect(result.warnings.filter((d) => d.code === 'geometry-approximation')).toHaveLength(2);
+		expect(result.warnings).toEqual([]);
 	});
 	it.each([0, 26, 1.5, -1, 'Width', '1e999'])(
 		'rejects unusable degree %s without partial section output',
@@ -216,16 +216,11 @@ describe('cached contiguous Visio spline sequences', () => {
 		const result = run(move + start({ A: 0.25 }) + knot({ A: 0.75 }));
 		expect(result.paths).toHaveLength(1);
 		const path = result.paths[0]!.path;
-		expect(path).toMatch(/M [^ ]+ [^ ]+ L .+ Z$/);
+		expect(path).toMatch(/M [^ ]+ [^ ]+ Q .+ Z$/);
 		const points = vertices(path);
-		const loopMove = /M ([^ ]+) ([^ ]+) L/.exec(path);
+		const loopMove = /M ([^ ]+) ([^ ]+) Q/.exec(path);
 		expect(points.at(-1)).toEqual([Number(loopMove![1]), Number(loopMove![2])]);
-		expect(result.warnings).toEqual([
-			{
-				code: 'geometry-approximation',
-				message: expect.stringContaining('SplineStart/SplineKnot'),
-			},
-		]);
+		expect(result.warnings).toEqual([]);
 	});
 	it('bounds cached tokens and coordinates before curve evaluation', () => {
 		for (const value of ['1e999', '9'.repeat(10000), '1+2', 'NaN'])
@@ -241,14 +236,14 @@ describe('cached contiguous Visio spline sequences', () => {
 		expect(result.consumed).toBe(257);
 		expect(result.warnings).toContainEqual(expect.objectContaining({ code: 'geometry-limit' }));
 	});
-	it('propagates the caller work budget during source rows and generated segments', () => {
+	it('propagates the caller work budget during source rows and generated curves', () => {
 		let count = 0;
 		expect(() =>
 			run(quadratic, () => {
-				if (++count > 10) throw new Error('budget');
+				if (++count > 3) throw new Error('budget');
 			}),
 		).toThrow('budget');
-		expect(count).toBe(11);
+		expect(count).toBe(4);
 	});
 	it('honors inherited/deleted rows before grouping a spline sequence', () => {
 		const base = readSheet(parseXml(xml('Shape', section('Geometry', quadratic))).documentElement);
@@ -277,7 +272,7 @@ describe('cached contiguous Visio spline sequences', () => {
 			),
 		).toEqual([]);
 	});
-	it('integrates through the bounded package parser and records approximation evidence', async () => {
+	it('integrates through the bounded package parser', async () => {
 		const model = await parseVsdx(
 			await fixture({
 				pages: [
@@ -286,6 +281,6 @@ describe('cached contiguous Visio spline sequences', () => {
 			}),
 		);
 		expect(vertices(model.pages[0]!.shapes[0]!.geometry[0]!.path)).toContainEqual([1, 0.5]);
-		expect(model.diagnostics.some((d) => d.code === 'geometry-approximation')).toBe(true);
+		expect(model.diagnostics.some((d) => d.code === 'geometry-approximation')).toBe(false);
 	});
 });

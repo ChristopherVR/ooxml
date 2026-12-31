@@ -371,10 +371,11 @@ function readParts(
 		if (letter === 'A') {
 			const own = arc(x, y, numbers, format);
 			if (own) part.pieces.push(own);
-		} else if (letter === 'C' && curves.has(index)) {
+		} else if ((letter === 'C' || letter === 'Q') && curves.has(index)) {
 			const beziers: Piece[] = [];
-			for (let i = 0; i + 3 < points.length; i += 3)
-				beziers.push(bezier(points.slice(i, i + 4), format));
+			const degree = letter === 'C' ? 3 : 2;
+			for (let i = 0; i + degree < points.length; i += degree)
+				beziers.push(bezier(points.slice(i, i + degree + 1), format));
 			part.pieces.push(chain(beziers));
 		} else if (letter === 'C' || letter === 'Q') part.pieces.push(bezier(points, format));
 		else if (curves.has(index)) part.pieces.push(sampled(points, format));

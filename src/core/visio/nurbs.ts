@@ -104,8 +104,12 @@ export function normalizedNurbs(
 		for (let i = 0; i < degree; i++) knots.push(lastKnot);
 		evalKnots = knots;
 	}
-	// SVG can draw a cubic curve without weights as it is.
-	const cubic = degree === 3 && controls.every((p) => p.weight === controls[0]!.weight);
+	// SVG can draw a curve up to degree 3 as it is, unless it has weights. Of a periodic one that goes on
+	// from another point Visio bends only a cubic.
+	const letter =
+		controls.every((p) => p.weight === controls[0]!.weight) && (degree === 3 || !(periodic && from))
+			? ' LQC'[degree]
+			: undefined;
 	const flattened = flattenNurbs(
 		evalControls,
 		evalKnots,
@@ -114,7 +118,7 @@ export function normalizedNurbs(
 		consumeWork,
 		periodic,
 		from,
-		cubic,
+		!!letter,
 	);
 	if (!flattened) {
 		report(
@@ -125,11 +129,16 @@ export function normalizedNurbs(
 	}
 	const { points, tolerance } = flattened;
 	const closed = periodic && !from;
-	if (cubic) {
+	if (letter) {
 		const start = closed ? `M ${fmt(points.shift()!)} ` : '';
 		const curves: string[] = [];
-		for (let i = 0; i < points.length; i += 3)
-			curves.push(`C ${fmt(points[i]!)} ${fmt(points[i + 1]!)} ${fmt(points[i + 2]!)}`);
+		for (let i = 0; i < points.length; i += degree)
+			curves.push(
+				`${letter} ${points
+					.slice(i, i + degree)
+					.map(fmt)
+					.join(' ')}`,
+			);
 		return `${start}${curves.join(' ')}${closed ? ' Z' : ''}`;
 	}
 	report(

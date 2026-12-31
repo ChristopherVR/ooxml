@@ -8,9 +8,9 @@ How Visio 16.0 (build 20625) draws curves that are large or have many points.
   needs more than 2,048 line segments.
 - `many points` is a curve with 320 control points.
 
-Before, both were left out with a notice. A cubic curve without weights is a row of Beziers, which SVG can draw as they
-are. So it is written as `C` commands now, without sampling, and may have 512 control points. In a shape with rounded
-corners the curves are still sampled.
+Before, both were left out with a notice. A curve without weights, of degree 1 to 3, is a row of lines or Beziers, which
+SVG can draw as they are. So it is written that way now, without sampling, and may have 512 control points. Other curves
+are still sampled, more coarsely when they would need more than 2,048 segments.
 
 `long-curves-native.vsdx` was made with Visio 16.0 (build 20625) and contains no third-party content. Only output was
 measured; no Visio binary was inspected.

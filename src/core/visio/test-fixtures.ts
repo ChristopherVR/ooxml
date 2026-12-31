@@ -139,28 +139,21 @@ export async function fixture(
 /** The points that the lines of path data run to, and 256 points along each of its Beziers. */
 export function pathPoints(path: string): (readonly [number, number])[] {
 	const points: (readonly [number, number])[] = [];
-	for (const [, letter, rest] of path.matchAll(/([MLC]) ([^A-Z]+)/g)) {
-		const v = rest!.trim().split(' ').map(Number) as [
-			number,
-			number,
-			number,
-			number,
-			number,
-			number,
-		];
-		if (letter !== 'C') {
-			points.push([v[0], v[1]]);
-			continue;
+	for (const [, letter, rest] of path.matchAll(/([MLQC]) ([^A-Z]+)/g)) {
+		const v = rest!.trim().split(' ').map(Number);
+		if (letter === 'Q' || letter === 'C') {
+			const [x, y] = points.at(-1)!;
+			for (let i = 1; i < 256; i++) {
+				const at = (first: number, axis: number) => {
+					let row = [first, ...v.filter((_, k) => k % 2 === axis)];
+					while (row.length > 1)
+						row = row.slice(1).map((value, k) => row[k]! + ((value - row[k]!) * i) / 256);
+					return row[0]!;
+				};
+				points.push([at(x, 0), at(y, 1)]);
+			}
 		}
-		const [x, y] = points.at(-1)!;
-		for (let i = 1; i < 256; i++) {
-			const t = i / 256,
-				u = 1 - t;
-			const at = (a: number, b: number, c: number, d: number) =>
-				u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
-			points.push([at(x, v[0], v[2], v[4]), at(y, v[1], v[3], v[5])]);
-		}
-		points.push([v[4], v[5]]);
+		points.push([v.at(-2)!, v.at(-1)!]);
 	}
 	return points;
 }

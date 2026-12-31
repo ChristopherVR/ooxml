@@ -114,6 +114,7 @@ describe('Visio geometry normalization', () => {
 	});
 	it.each([
 		['a cubic curve as a Bezier', '3', 1, '', 'M 0 0 C 1 1 2 1 3 0', []],
+		['a quadratic curve as a Bezier', '2', 1, '', 'M 0 0 Q 1 1 1.5 1 Q 2 1 3 0', []],
 		['a curve with weights as lines', '3', 2, '', undefined, ['geometry-approximation']],
 		[
 			'a curve between rounded corners as a Bezier',
@@ -131,7 +132,7 @@ describe('Visio geometry normalization', () => {
 				'NURBSTo',
 				cell('X', 3) +
 					cell('Y', 0) +
-					cell('A', 0) +
+					cell('A', degree === '2' ? 0.5 : 0) +
 					cell('B', 1) +
 					cell('C', 0) +
 					cell('D', 1) +
@@ -152,7 +153,7 @@ describe('Visio geometry normalization', () => {
 		else expect(drawn?.path).toMatch(/^M 0 0 L .* L 3 0$/);
 		expect(warnings).toEqual(notes);
 	});
-	it('integrates literal polyline vertices and NURBS approximation', () => {
+	it('integrates literal polyline vertices and NURBS', () => {
 		const poly = geometry(
 			row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) +
 				row(
@@ -176,9 +177,8 @@ describe('Visio geometry normalization', () => {
 						'<Cell N="E" F="NURBS(1,2,1,1,1,1,0,1)"/>',
 				),
 		);
-		expect(nurbs.paths[0]!.path).toContain('L 1 0.5');
-		expect(nurbs.paths[0]!.path.endsWith('L 2 0')).toBe(true);
-		expect(nurbs.warnings).toContain('geometry-approximation');
+		expect(nurbs.paths[0]!.path).toBe('M 0 0 Q 1 1 2 0');
+		expect(nurbs.warnings).toEqual([]);
 	});
 
 	it.each([undefined, 'Width', '1e999'])(
