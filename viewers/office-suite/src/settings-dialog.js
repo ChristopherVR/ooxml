@@ -190,7 +190,9 @@ function onPaneClick(event) {
 		retrySave(button, persistFontDownloads, renderFontSaveStatus);
 	if (button.hasAttribute('data-assistant')) {
 		dialog.open = false;
-		void import('./ai/settings.js').then(({ openPreferences }) => openPreferences()).catch(notify);
+		void import('./ai/chat-dialogs.js')
+			.then(({ openPreferences }) => openPreferences())
+			.catch(notify);
 	}
 }
 

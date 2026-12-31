@@ -1,13 +1,6 @@
 import { $, escape, task, notify } from './ui.js';
 import { product } from './product.js';
-import {
-	desktop,
-	forgetSnapshot,
-	chooseFolder,
-	savedFolderConnection,
-	locationRecords,
-	replaceFolderConnection,
-} from './disk-access.js';
+import { desktop, forgetSnapshot, chooseFolder, locationRecords } from './disk-access.js';
 const officeKind = (name) => /\.(docx|xlsx|pptx|vsdx)$/i.exec(name)?.[1].toLowerCase();
 export function mountDiskSearch({ store, open, refresh, links }) {
 	let folders = [],
@@ -43,6 +36,7 @@ export function mountDiskSearch({ store, open, refresh, links }) {
 		const replacing = typeof replaceId === 'string' ? replaceId : undefined;
 		let previous;
 		try {
+			const { replaceFolderConnection, savedFolderConnection } = await import('./disk-connect.js');
 			folder = await savedFolderConnection(folder);
 			previous = replacing !== folder.id ? replacing : undefined;
 			if (previous) await replaceFolderConnection(previous, folder);

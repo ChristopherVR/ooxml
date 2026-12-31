@@ -25,7 +25,7 @@ export function mountSidebar(changed) {
 	let open = saved();
 	let rail;
 	$('storage-toggle').insertAdjacentHTML('beforeend', icon('device'));
-	const tip = mountTips(sidebar, (item) => {
+	const label = (item) => {
 		if (item === toggle) return rail ? 'Expand the sidebar' : 'Collapse the sidebar';
 		if (!rail) return '';
 		if (item === switcher) return `${switchTitle}: ${$('workspace-name').textContent}`;
@@ -35,7 +35,15 @@ export function mountSidebar(changed) {
 				.map((label) => label.textContent)
 				.join(' · ')
 		);
-	});
+	};
+	let tip;
+	/** Only a document has the rail and the toggle, so Home does not download their tooltips. */
+	const loadTips = () =>
+		(tip ??= import('./sidebar-tips.js').then(
+			({ mountTips }) => mountTips(sidebar, label),
+			// The names are in the full sidebar as well.
+			() => undefined,
+		));
 	toggle.onclick = () => {
 		open = !open;
 		try {
@@ -50,10 +58,11 @@ export function mountSidebar(changed) {
 		open: () => open,
 		apply(layout) {
 			toggle.hidden = !layout.railToggle;
+			if (layout.rail || layout.railToggle) void loadTips();
 			if (rail === layout.rail) return;
 			const first = rail === undefined;
 			rail = layout.rail;
-			tip.hide();
+			void tip?.then((shown) => shown?.hide());
 			document.body.dataset.sidebar = rail ? 'rail' : 'full';
 			toggle.setAttribute('aria-expanded', String(!rail));
 			toggle.innerHTML = icon(rail ? 'sidebarOpen' : 'sidebarClose');
@@ -64,52 +73,4 @@ export function mountSidebar(changed) {
 			if (!first) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 		},
 	};
-}
-
-/**
- * One tooltip for the sidebar's icons: after a moment under a mouse, at once with keyboard focus.
- * Escape dismisses it, and the pointer can move onto it (WCAG 1.4.13). It repeats the button's
- * accessible name, so assistive technology skips it.
- */
-function mountTips(sidebar, label) {
-	const tip = document.createElement('div');
-	tip.className = 'sidebar-tip';
-	tip.setAttribute('aria-hidden', 'true');
-	tip.hidden = true;
-	sidebar.append(tip);
-	let timer;
-	const hide = () => {
-		clearTimeout(timer);
-		tip.hidden = true;
-	};
-	const show = (item) => {
-		const text = label(item);
-		if (!text || !item.isConnected) return hide();
-		tip.textContent = text;
-		tip.hidden = false;
-		const box = item.getBoundingClientRect();
-		tip.style.top = `${Math.round(box.top + box.height / 2)}px`;
-		tip.style.left = `${Math.round(sidebar.getBoundingClientRect().right)}px`;
-	};
-	const itemOf = (target) => (target instanceof Element ? target.closest('button, a') : null);
-	sidebar.addEventListener('pointerover', (event) => {
-		if (event.pointerType === 'touch' || tip.contains(event.target)) return;
-		const item = itemOf(event.target);
-		clearTimeout(timer);
-		if (!item) hide();
-		else if (tip.hidden) timer = setTimeout(show, 350, item);
-		else show(item);
-	});
-	sidebar.addEventListener('pointerleave', hide);
-	sidebar.addEventListener('focusin', (event) => {
-		const item = itemOf(event.target);
-		if (item?.matches(':focus-visible')) show(item);
-	});
-	sidebar.addEventListener('focusout', hide);
-	sidebar.addEventListener('click', hide);
-	$('rail').addEventListener('scroll', hide, { passive: true });
-	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape') hide();
-	});
-	return { hide };
 }

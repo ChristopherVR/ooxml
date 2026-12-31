@@ -47,7 +47,8 @@ async function menu(page: Page, item: string) {
 }
 async function textOnDisk(page: Page, name = NAME) {
 	const zip = await JSZip.loadAsync(await readFromDisk(page, name));
-	return (await zip.file('word/document.xml')!.async('string')).replace(/<[^>]+>/gu, '');
+	const xml = await zip.file('word/document.xml')!.async('string');
+	return [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)/gu)].map(([, text]) => text).join('');
 }
 /** Another app changes the file. */
 async function changeOnDisk(page: Page, text: string) {

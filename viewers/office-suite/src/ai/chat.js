@@ -24,7 +24,6 @@ import { currentPolicy, feature, loadPolicy } from './policy.js';
 import { effectiveSettings } from './preferences.js';
 import { parseReply, systemPrompt, validateActions, visibleText } from './protocol.js';
 import { renderMarkdown } from './markdown.js';
-import { askForKey, chooseContext, openModelMenu } from './settings.js';
 import { mountMentions } from './mentions.js';
 import { describeChanges } from './diff.js';
 import { preflightActions } from '../ai-operations.js';
@@ -33,6 +32,9 @@ import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
 import { followRoom } from './shared-room.js';
 import { selectionLabel } from './selection-label.js';
+
+/** The model menu, the file picker and the forms, which load when one is first opened. */
+const dialogs = () => import('./chat-dialogs.js');
 
 export function createChat({ root, prefix, deps, empty, placeholder, onChange, selection }) {
 	const { store, sessions, refresh, open, getTeams, openIds, projects, showVersions } = deps;
@@ -78,9 +80,23 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange, s
 		showModel();
 		$(`${prefix}-context`).hidden = !feature('attachFiles');
 	});
-	$(`${prefix}-settings`).onclick = openModelMenu;
-	const chooseFiles = () => {
+	$(`${prefix}-settings`).onclick = ({ currentTarget, target, clientX, clientY }) =>
+		task(async () => {
+			const { openModelMenu } = await dialogs();
+			// The event itself no longer names its button once the menu has loaded.
+			openModelMenu({
+				currentTarget,
+				target,
+				clientX,
+				clientY,
+				type: 'click',
+				preventDefault() {},
+			});
+		});
+	const chooseFiles = async () => {
 		const owner = draft;
+		const { chooseContext } = await dialogs();
+		if (owner !== draft) return;
 		return chooseContext({
 			store,
 			selected: attached,
@@ -355,7 +371,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange, s
 		if (!connection)
 			throw new Error('No model is available in this workspace. Ask your administrator.');
 		if (needsKey(connection)) {
-			askForKey(connection);
+			(await dialogs()).askForKey(connection);
 			throw new Error(`Enter your key for ${connection.label} to continue.`);
 		}
 		const settings = effectiveSettings();
