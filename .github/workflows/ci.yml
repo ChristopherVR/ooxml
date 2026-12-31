@@ -53,6 +53,9 @@ env:
 
 jobs:
   plan:
+    # Forks skip the nightly run: it would check commits this repository's own nightly already covers.
+    # Every other job needs the plan, so only ci-success still starts. Pushes, PRs and manual runs work as before.
+    if: github.event_name != 'schedule' || github.repository == 'ChristopherVR/ooxml'
     runs-on: ubuntu-latest
     permissions:
       contents: read
