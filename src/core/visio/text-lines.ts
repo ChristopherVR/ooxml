@@ -135,11 +135,13 @@ export function breakVisioLines(
 		}
 		count(run, text);
 	};
+	/** Where text at a tab stop has to end: just before the edge, so that it counts as inside. */
+	const tabEnd = () => room(lines.length) - 2 * ROUNDING;
 	/** The line's width with `more` text after what it holds, hanging spaces included. */
 	const reach = (more: number) => {
 		const width = segment + more;
 		return stop
-			? visioTabPlace(stop, { width, decimal: decimal ?? width }, edge) + width
+			? visioTabPlace(stop, { width, decimal: decimal ?? width }, edge, tabEnd()) + width
 			: line.width + line.hanging + more;
 	};
 	const advance = (text: string, run: VisioTextRun, width: number) => {
@@ -154,7 +156,7 @@ export function breakVisioLines(
 	/** The stop a tab at `at` goes to, both from where the line starts. */
 	const stopAfter = (at: number): VisioTabStop => {
 		const from = start(lines.length);
-		const next = visioTabStop(tabs, from + at, tabSpacing);
+		const next = visioTabStop(tabs, from + at, tabSpacing, from + room(lines.length));
 		return { ...next, position: next.position - from };
 	};
 	const tab = (run: VisioTextRun) => {
@@ -210,7 +212,8 @@ export function breakVisioLines(
 		if (line.runs.length) {
 			const at = line.width + line.hanging;
 			const text = { width, decimal: width };
-			if (!fits(visioTabPlace(stopAfter(at), text, at) + width, room(lines.length))) wrap();
+			const place = visioTabPlace(stopAfter(at), text, at, tabEnd());
+			if (!fits(place + width, room(lines.length))) wrap();
 		}
 		tab(waiting);
 		waiting = undefined;
