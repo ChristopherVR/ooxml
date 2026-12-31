@@ -53,6 +53,25 @@ function withoutCachedJumps(path: string): string {
 	);
 }
 
+/**
+ * Whether the saved line of a straight connector has a bend, which the user can give it by hand: Visio
+ * keeps drawing that (`bent-straight-native.md`). A jump leaves the straight line and comes back to it
+ * before the end, so only a point off the line without inner points on it at both sides is a bend.
+ */
+function isBent(path: string, begin: Point, end: Point): boolean {
+	const points = [...path.matchAll(/[ML] (\S+) (\S+)|A (?:\S+ ){5}(\S+) (\S+)/g)].map(
+		([, x, y, arcX, arcY]) => ({ x: Number(x ?? arcX), y: Number(y ?? arcY) }),
+	);
+	const [dx, dy] = [end.x - begin.x, end.y - begin.y];
+	const length = Math.hypot(dx, dy);
+	const off = points.slice(1, -1).map(({ x, y }) => {
+		const [px, py] = [x - begin.x, y - begin.y];
+		return (length ? Math.abs(dx * py - dy * px) / length : Math.hypot(px, py)) > 1e-4;
+	});
+	const [first, last] = [off.indexOf(false), off.lastIndexOf(false)];
+	return off.some((away, index) => away && (first < 0 || index < first || index > last));
+}
+
 /** Polylines of a path made only of absolute M and L commands; undefined for anything else. */
 function polylines(path: string): Polyline[] | undefined {
 	const result: Polyline[] = [];
@@ -258,7 +277,7 @@ export function visioLineJumpPaths(
 		shapes.some((shape) => shape.lineJumpCode === 2 || shape.lineJumpCode === 3);
 	// Visio persists jump decorations inside a dynamic connector's Geometry rows.
 	// A straight route's endpoints are authoritative: rebuild its baseline before
-	// applying current jump settings, including when jumps have been turned off.
+	// applying current jump settings, including when jumps have been turned off. One with a bend stays.
 	for (const shape of shapes) {
 		if (
 			(enabled || rebuildRightAngleCaches) &&
@@ -281,7 +300,7 @@ export function visioLineJumpPaths(
 		const { begin, end } = shape.lineEnds;
 		if (![begin.x, begin.y, end.x, end.y].every(Number.isFinite)) continue;
 		const path = `M ${text(begin)} L ${text(end)}`;
-		if (geometry.path !== path) result.set(shape, [path]);
+		if (geometry.path !== path && !isBent(geometry.path, begin, end)) result.set(shape, [path]);
 	}
 	if (shapes.length < 2 || !enabled) return result;
 	const lines: {
