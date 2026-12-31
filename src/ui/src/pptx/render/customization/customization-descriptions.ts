@@ -45,7 +45,7 @@ export const VIEWER_PANEL_DESCRIPTIONS: Record<ViewerPanelId, string> = {
 	selectionPane: 'The Selection Pane and View > Selection Pane.',
 	findReplace: 'The Find and Replace panel, Home > Find / Replace and their shortcuts.',
 	accessibilityPane:
-		'The accessibility checker panel, Review > Check Accessibility and Help > Accessibility checker.',
+		'The accessibility checker panel, Review > Check Accessibility and Help > Accessibility checker, and the accessibility result in the status bar.',
 	comparePane: 'The Compare panel and Review > Compare.',
 };
 
