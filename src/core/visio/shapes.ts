@@ -115,7 +115,23 @@ export interface ShapeContext extends StyleContext {
 	consumeText: (length: number) => void;
 	consumeParagraph: () => void;
 }
-function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): RawShape {
+/** The highest number that a shape or one of its members has as its ID. */
+function lastId(shape: RawShape): number {
+	return shape.children.reduce(
+		(last, child) => (child.deleted ? last : Math.max(last, lastId(child))),
+		Number(shape.id),
+	);
+}
+/**
+ * An instance with what it inherits from its master. `removed` has the members of the master that were
+ * deleted from it: Visio lists those of all levels in the instance itself, not in the group they were in.
+ */
+function mergeShape(
+	base: RawShape,
+	local: RawShape,
+	context: ShapeContext,
+	removed: ReadonlySet<string> = removedMembers(local),
+): RawShape {
 	context.consumeExpansion();
 	const inherited: RawShape[] = [];
 	const used = new Set<RawShape>();
@@ -129,12 +145,23 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		)
 			replacements.set(masterShape, candidate);
 	}
+	let last = Number(local.id);
 	for (const original of base.children) {
-		const replacement = replacements.get(original.id);
+		// Visio numbers the members in this order. One without a name for its master shape is the one its
+		// number falls on: a member that was replaced.
+		const replacement =
+			replacements.get(original.id) ??
+			local.children.find(
+				({ id, attributes }) =>
+					Number(id) === last + 1 && !attributes.has('Master') && !attributes.has('MasterShape'),
+			);
 		if (replacement) {
 			used.add(replacement);
-			if (!replacement.deleted) inherited.push(mergeShape(original, replacement, context));
-		} else inherited.push(cloneInherited(original, local.id, context));
+			if (replacement.deleted) continue;
+			inherited.push(mergeShape(original, replacement, context, removed));
+			last = lastId(replacement);
+		} else if (!removed.has(original.id))
+			inherited.push(cloneInherited(original, local.id, context, removed));
 	}
 	inherited.push(...local.children.filter((shape) => !used.has(shape) && !shape.deleted));
 	const ownFields = new Set(
@@ -162,13 +189,26 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 	if (local.foreign && !local.leftOut) delete result.leftOut;
 	return result;
 }
-function cloneInherited(shape: RawShape, parentId: string, context: ShapeContext): RawShape {
+const removedMembers = (instance: RawShape): ReadonlySet<string> =>
+	new Set(
+		instance.children
+			.filter((child) => child.deleted)
+			.map((child) => child.attributes.get('MasterShape') ?? ''),
+	);
+function cloneInherited(
+	shape: RawShape,
+	parentId: string,
+	context: ShapeContext,
+	removed: ReadonlySet<string>,
+): RawShape {
 	context.consumeExpansion();
 	const id = metadata(`${parentId}:master:${shape.id}`, 1024, 'Inherited shape ID');
 	return {
 		...shape,
 		id,
-		children: shape.children.map((child) => cloneInherited(child, id, context)),
+		children: shape.children
+			.filter((child) => !removed.has(child.id))
+			.map((child) => cloneInherited(child, id, context, removed)),
 	};
 }
 /** The members of a group, which inherit the theme indices it sets. */
