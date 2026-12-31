@@ -7,6 +7,7 @@ function run(
 	type: string,
 	formula: string,
 	options: {
+		saved?: string;
 		values?: Record<string, string | number>;
 		start?: [number, number];
 		width?: number;
@@ -18,7 +19,8 @@ function run(
 	const cells = new Map<string, Cell>(
 		Object.entries(values).map(([k, v]) => [k, { value: String(v) }]),
 	);
-	cells.set(type === 'PolyLineTo' ? 'A' : 'E', { formula });
+	const name = type === 'PolyLineTo' ? 'A' : 'E';
+	cells.set(name, { value: options.saved ?? '', formula });
 	const row: Row = { type, index: '1', cells, deleted: false };
 	const warnings: { code: string; message: string }[] = [];
 	let consumed = 0;
@@ -58,6 +60,18 @@ describe('bounded literal Visio complex geometry', () => {
 	});
 	it('does not scale local coordinates or repeat a final cached point', () => {
 		expect(run('PolyLineTo', 'POLYLINE(1,1,2,0)').path).toBe('L 2 0');
+	});
+	it.each([
+		['PolyLineTo', 'POLYLINE(1,1,Width*0.5,Controls.Row_1.Y)', 'POLYLINE(1, 1, 2,1)'],
+		['PolyLineTo', 'Inh', 'POLYLINE(1, 1, 2,1)'],
+		['NURBSTo', 'NURBS(1,2,1,1,Width*0.25,25.4 mm,0,1)', quadratic],
+	])('reads the points Visio saved for a %s with the formula %s', (type, formula, saved) => {
+		const { path, warnings } = run(type, saved);
+		expect(path).toBeDefined();
+		expect(run(type, formula, { saved })).toMatchObject({ path, warnings });
+	});
+	it('reads the formula when no points are saved', () => {
+		expect(run('PolyLineTo', 'POLYLINE(1,1,1,1)', { saved: '' }).path).toBe('L 1 1 L 2 0');
 	});
 	it.each([
 		'POLYLINE(1,1,Width,0)',

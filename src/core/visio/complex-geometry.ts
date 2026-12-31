@@ -31,9 +31,9 @@ function isLong(text: string): boolean {
 function literalData(row: Row, report: Report, budget?: PolylineBudget): number[] | undefined {
 	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
 	const cell = row.cells.get(polyline ? 'A' : 'E');
-	// `Inh` marks a cell inherited from the master: its value then carries the function text.
-	const inherited = /^\s*inh\s*$/i.test(cell?.formula ?? '');
-	const text = inherited ? cell?.value : (cell?.formula ?? cell?.value);
+	// The value holds the points as Visio last worked them out. The formula may name other cells
+	// (`Width*0.5`, `Controls.Row_1`), or be `Inh`; it is read only when there is no such value.
+	const text = [cell?.value, cell?.formula].find((source) => source?.includes('('));
 	const long = polyline && !!text && text.length <= MAX_POLYLINE_TEXT && isLong(text);
 	if (!text || text.length > (long ? MAX_POLYLINE_TEXT : MAX_TEXT)) {
 		report(
