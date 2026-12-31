@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument } from 'ooxml-core/docx';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { ImageMediaCache } from './image-media';
+import type { EditorCore } from './editor-core';
 import { placementClass } from 'ooxml-core/docx/ui';
 import { at } from './test-support';
+import { PNG_SIGNATURE, tiffTestPicture } from '../tiff-picture.fixtures';
 
 registerDocxEditor();
 
@@ -55,6 +57,93 @@ describe('inline picture rendering', () => {
 		expect(image.getAttribute('width')).toBe('40');
 		editor.remove();
 		expect(revoked).toEqual(['blob:image-0']);
+	});
+});
+
+describe('TIFF pictures', () => {
+	afterEach(() => {
+		document.body.replaceChildren();
+		vi.restoreAllMocks();
+	});
+
+	it('shows a TIFF picture on the page as a PNG and saves the TIFF untouched', async () => {
+		const blobs: Blob[] = [];
+		URL.createObjectURL = vi.fn((blob: Blob) => {
+			blobs.push(blob);
+			return `blob:picture-${blobs.length}`;
+		});
+		URL.revokeObjectURL = vi.fn();
+		const tiff = tiffTestPicture();
+		const model = createDocument();
+		model.blocks[0] = {
+			type: 'paragraph',
+			id: 'p1',
+			runs: [
+				{
+					text: '',
+					image: {
+						relId: 'rId5',
+						partName: 'word/media/image1.tif',
+						contentType: 'image/tiff',
+						widthPx: 40,
+						heightPx: 20,
+						altText: 'Scan',
+					},
+				},
+			],
+		};
+		const media = new Map([['word/media/image1.tif', tiff]]);
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.setLoadedDocument({ model, media, save: async () => new Uint8Array() });
+		document.body.append(editor);
+		const image = () => editor.shadowRoot!.querySelector<HTMLImageElement>('img[data-docx-image]')!;
+		await vi.waitFor(() => expect(image().getAttribute('src')).toBe('blob:picture-1'));
+		expect(blobs.map((blob) => blob.type)).toEqual(['image/png']);
+		expect([...new Uint8Array(await blobs[0]!.arrayBuffer()).slice(0, 8)]).toEqual(PNG_SIGNATURE);
+		expect(media.get('word/media/image1.tif')).toBe(tiff);
+		expect([...tiff.slice(0, 4)]).toEqual([0x49, 0x49, 42, 0]);
+	});
+
+	it('draws the PNG on the pages of Print Layout once it is ready', async () => {
+		const blobs: Blob[] = [];
+		URL.createObjectURL = vi.fn((blob: Blob) => {
+			blobs.push(blob);
+			return `blob:picture-${blobs.length}`;
+		});
+		URL.revokeObjectURL = vi.fn();
+		const model = createDocument();
+		model.blocks[0] = {
+			type: 'paragraph',
+			id: 'p1',
+			runs: [
+				{
+					text: '',
+					image: {
+						relId: 'rId5',
+						partName: 'word/media/image1.tif',
+						contentType: 'image/tiff',
+						widthPx: 40,
+						heightPx: 20,
+						altText: 'Scan',
+					},
+				},
+			],
+		};
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.setLoadedDocument({
+			model,
+			media: new Map([['word/media/image1.tif', tiffTestPicture()]]),
+			save: async () => new Uint8Array(),
+		});
+		document.body.append(editor);
+		const core = (editor as unknown as { core: EditorCore }).core;
+		core.pages.setViewMode('print');
+		const printLayout = core.shell.printLayout!;
+		await vi.waitFor(() => {
+			const picture = printLayout.element.querySelector<HTMLImageElement>('img.dve-print-picture');
+			expect(picture?.getAttribute('src')).toBe('blob:picture-1');
+		});
+		expect(blobs.map((blob) => blob.type)).toEqual(['image/png']);
 	});
 });
 
@@ -174,6 +263,49 @@ describe('ImageMediaCache', () => {
 			'data:application/octet-stream;base64,AQID',
 		);
 		expect(types).toEqual(['image/png', 'image/png']);
+	});
+
+	it('draws a TIFF from a PNG of it once that is ready, and tells the views', async () => {
+		const blobs: Blob[] = [];
+		URL.createObjectURL = vi.fn((blob: Blob) => {
+			blobs.push(blob);
+			return `blob:${blobs.length}`;
+		});
+		const tiff = tiffTestPicture();
+		// A lookup may hand out a new copy of the same bytes each time.
+		const cache = new ImageMediaCache(() => tiff.slice());
+		const changed = vi.fn();
+		cache.onChange(changed);
+		expect(cache.urlFor('word/media/image1.tif', 'image/tiff')).toBeUndefined();
+		await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+		expect(cache.urlFor('word/media/image1.tif', 'image/tiff')).toBe('blob:1');
+		expect(blobs.map((blob) => blob.type)).toEqual(['image/png']);
+		expect([...new Uint8Array(await blobs[0]!.arrayBuffer()).slice(0, 8)]).toEqual(PNG_SIGNATURE);
+	});
+
+	it('keeps a TIFF it cannot convert as it is, for a browser that draws it', async () => {
+		URL.createObjectURL = vi.fn(() => 'blob:tiff');
+		const damaged = tiffTestPicture().slice(0, 40);
+		const cache = new ImageMediaCache(() => damaged);
+		const changed = vi.fn();
+		cache.onChange(changed);
+		expect(cache.urlFor('word/media/image1.tiff', 'image/tiff')).toBeUndefined();
+		await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+		// The URL it had before TIFF pictures were converted: its own bytes, as data.
+		const url = cache.urlFor('word/media/image1.tiff', 'image/tiff')!;
+		expect(url.startsWith('data:image/tiff;base64,SUkqAA')).toBe(true);
+	});
+
+	it('drops a PNG that arrives after the cache was released', async () => {
+		URL.createObjectURL = vi.fn(() => 'blob:png');
+		const cache = new ImageMediaCache(() => tiffTestPicture());
+		const changed = vi.fn();
+		cache.onChange(changed);
+		cache.urlFor('word/media/image1.tif', 'image/tiff');
+		cache.release();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(changed).not.toHaveBeenCalled();
+		expect(URL.createObjectURL).not.toHaveBeenCalled();
 	});
 
 	it('gives an SVG picture an opaque-origin data URL, never a blob of this origin', () => {

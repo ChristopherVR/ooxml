@@ -1,6 +1,7 @@
 import { finishCalculation, type Workbook } from 'ooxml-core/xlsx';
 import type { HostFont } from '../fonts/host-font-keys';
 import { buildPrintHtml } from './print-pages';
+import { headerFooterImagesReady } from './header-image';
 export { buildPrintHtml } from './print-pages';
 export { cellCss } from './print-cell';
 export { printRange } from 'ooxml-core/xlsx';
@@ -81,6 +82,8 @@ export async function printWorkbook(
 	fonts: readonly HostFont[] = [],
 ): Promise<void> {
 	finishCalculation(workbook);
+	// The page is HTML built once: a TIFF header picture needs its PNG first.
+	await headerFooterImagesReady(workbook, sheetIndex);
 	const html = buildPrintHtml(workbook, sheetIndex, title);
 	if (!fonts.length) return printHtml(doc, html);
 	printHtml(doc, ...(await import('./print-fonts')).printWithFonts(html, fonts));

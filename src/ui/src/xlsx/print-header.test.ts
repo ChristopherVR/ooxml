@@ -3,6 +3,8 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createEditSession, loadXlsx } from 'ooxml-core/xlsx';
 import { buildPrintHtml } from './print-pages';
+import { headerFooterImagesReady } from './header-image';
+import { tiffTestPicture } from '../tiff-picture.fixtures';
 
 const fixture = () =>
 	new Uint8Array(
@@ -36,4 +38,22 @@ it('prints header pictures, page-number offsets, theme colours and double underl
 	expect(next).toMatch(/color:#[0-9A-F]{6}/);
 	expect(next).toContain('text-decoration-style:double');
 	expect(next).toContain('vertical-align:super');
+});
+
+it('prints a TIFF header picture from a PNG of it once that is ready', async () => {
+	const wb = await loadXlsx(fixture());
+	const images = Object.values(wb.sheets[0]!.headerFooterImages ?? {});
+	expect(images.length).toBeGreaterThan(0);
+	for (const image of images) {
+		wb.source!.parts.set(image!.partName, tiffTestPicture());
+		image!.contentType = 'image/tiff';
+	}
+	// Built before the PNG is ready, the page leaves the picture out rather than show a TIFF.
+	expect(buildPrintHtml(wb, 0, 'Book.xlsx')).not.toContain('<img');
+	expect(await headerFooterImagesReady(wb, 0)).toBe(true);
+	const html = buildPrintHtml(wb, 0, 'Book.xlsx');
+	expect(html.match(/<img src="data:image\/png;base64,iVBORw0KGgo/g)).toHaveLength(1);
+	expect(html).not.toContain('data:image/tiff');
+	// Ready now: nothing waits a second time.
+	expect(await headerFooterImagesReady(wb, 0)).toBe(false);
 });

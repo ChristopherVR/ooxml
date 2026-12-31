@@ -5,7 +5,7 @@ import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
 import { objectsLocked } from './drawing-keys';
 import { syncWordArtHandles } from './word-art-handles';
-import { imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
+import { browserDrawablePicture, imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
 import { pictureUrl } from 'ooxml-core/opc';
 import { pictureEffectFilter } from '../../picture-effects';
 import { imageRectFromCrop } from 'ooxml-core/geometry';
@@ -148,10 +148,45 @@ export class DrawingLayer {
 		const bytes = this.#view.workbook()?.source?.parts.get(partName);
 		const win = viewOf(this.#view.root);
 		if (!bytes || !win?.URL?.createObjectURL) return undefined;
+		// A TIFF is drawn from a PNG of it, ready a moment later; until then the picture is empty.
+		const drawable = browserDrawablePicture(bytes);
+		if (drawable) {
+			this.#convert(partName, bytes, contentType, drawable);
+			return undefined;
+		}
 		// An SVG picture gets an opaque-origin data: URL, so opening it in a tab runs nothing here.
 		const url = pictureUrl(bytes, contentType, (blob) => win.URL.createObjectURL(blob));
 		this.#urls.set(partName, url);
 		return url;
+	}
+
+	/** Parts whose PNG (of a TIFF) is on its way. */
+	#converting = new Set<string>();
+	#destroyed = false;
+
+	/** Draws the sheet again with the PNG of a TIFF part once it is ready. */
+	#convert(
+		partName: string,
+		bytes: Uint8Array,
+		contentType: string,
+		drawable: Promise<Uint8Array | undefined>,
+	): void {
+		if (this.#converting.has(partName)) return;
+		this.#converting.add(partName);
+		void drawable.then((png) => {
+			this.#converting.delete(partName);
+			const win = viewOf(this.#view.root);
+			// Gone, or another file is shown now: the next paint asks for its own pictures.
+			if (this.#destroyed || !win?.URL?.createObjectURL) return;
+			if (this.#view.workbook()?.source?.parts.get(partName) !== bytes) return;
+			// A TIFF this browser cannot be given as a PNG keeps its own bytes (Safari draws some).
+			const url = png
+				? pictureUrl(png, 'image/png', (blob) => win.URL.createObjectURL(blob))
+				: pictureUrl(bytes, contentType, (blob) => win.URL.createObjectURL(blob));
+			this.#urls.set(partName, url);
+			this.redraw();
+			this.render();
+		});
 	}
 
 	/**
@@ -965,6 +1000,7 @@ export class DrawingLayer {
 	}
 
 	destroy(): void {
+		this.#destroyed = true;
 		this.#cancelDrag?.();
 		this.#closeDrop?.();
 		const win = viewOf(this.#view.root);

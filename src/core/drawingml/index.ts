@@ -91,6 +91,7 @@ export type { RasterImageInfo, RasterImageOptions, RasterImageErrorCode } from '
 export { decodePng, type DecodedRaster } from './raster-decode';
 export { jpegComponents } from './jpeg-components';
 export { encodePng } from './raster-encode';
+export { browserDrawablePicture, isTiffPicture } from './browser-picture';
 export * from './picture-hsl-pixels';
 
 export {

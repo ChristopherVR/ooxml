@@ -588,8 +588,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with different sheets. In a room begun by an earlier
       version, undoing a sheet deletion while another person sets its background can leave the
       background with one person.
-- [ ] **P2** TIFF pictures do not show in the grid of Excel and the page of Word in the browser
-      (PowerPoint shows them).
 
 ### Ribbon
 
@@ -1873,7 +1871,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not measured (the rules were measured with Change Picture from the clipboard).
 - [ ] **P3** In a right-to-left paragraph PowerPoint keeps a sign at the end of an English run at
       its right; the viewers, SVG and PDF put it at the left.
-- [ ] **P3** Arabic letters on curved WordArt are not joined in PDFs made from the page's drawing.
 
 - [ ] **P2** A headless object model shaped after the public PowerPoint JavaScript API
       (`RequestContext`/`load`/`sync`) covers slides, layouts, shapes, text ranges, table cells with
@@ -2483,10 +2480,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       draws them a pixel wide: a line that is black there comes out as light as 218 of 255 at 96 pixels
       per inch. The width depends on each placement and on the zoom, and an image takes neither from
       the page. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
-
-- [ ] **P3** A Visio drawing with a picture part of more than 16 MiB, such as an uncompressed bitmap of
-      2,400 by 2,400 pixels, is refused as a whole; Visio opens it. The limit is that of the package
-      (`maxEntryBytes`), read before the part is known to be a picture.
 
 - [ ] **P3** Bitmaps Visio 16 shows as nothing are drawn as the file says: rows stored from the top, RLE8,
       and V4 or V5 headers with colour masks (`BI_BITFIELDS`). Only output was measured.

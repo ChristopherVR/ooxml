@@ -2,6 +2,7 @@ import { paginateWorksheet } from 'ooxml-core/xlsx';
 import { target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { buildPrintHtml, printHtml } from '../print';
 import { hostPrintFontsOf } from '../host-fonts';
+import { headerFooterImagesReady } from '../header-image';
 import { text } from './fields';
 import { button, showDialog } from './frame';
 
@@ -10,7 +11,8 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 	if (!t) return Promise.resolve(undefined);
 	const layout = paginateWorksheet(t.workbook, t.sheet);
 	const fileName = (ctx.host as HTMLElement & { fileName?: string }).fileName ?? t.ws.name;
-	const plain = buildPrintHtml(t.workbook, t.sheet, fileName, { locale: ctx.locale() });
+	const build = () => buildPrintHtml(t.workbook, t.sheet, fileName, { locale: ctx.locale() });
+	let plain = build();
 	let html = plain;
 	const frame = ctx.host.ownerDocument.createElement('iframe');
 	frame.title = ctx.t('Print Preview');
@@ -22,9 +24,13 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 	// to the preview's set after each load, and both printed with it; their code loads only when
 	// there are some.
 	let waitForFonts: ((frame: Document) => Promise<void>) | undefined;
-	void hostPrintFontsOf(ctx.host as HTMLElement).then(async (fonts) => {
-		if (fonts.length)
-			[html, waitForFonts] = (await import('../print-fonts')).previewFonts(frame, plain, fonts);
+	const fonts = hostPrintFontsOf(ctx.host as HTMLElement);
+	// A TIFF header or footer picture is shown from a PNG of it: the pages are built again with it.
+	void headerFooterImagesReady(t.workbook, t.sheet).then(async (waited) => {
+		if (waited) frame.srcdoc = html = plain = build();
+		const hostFonts = await fonts;
+		if (hostFonts.length)
+			[html, waitForFonts] = (await import('../print-fonts')).previewFonts(frame, plain, hostFonts);
 	});
 	frame.style.cssText =
 		'width:100%;height:60vh;border:1px solid var(--xve-border, var(--office-border, #ccc))';

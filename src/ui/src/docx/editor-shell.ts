@@ -360,6 +360,8 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	shell.review = review;
 	// Pictures in comments get new URLs when their bytes arrive after the document.
 	core.imageMedia.onChange(() => review.commentsPanel.refresh());
+	// Print Layout puts the URLs in its pages: lay them out again with the new ones (a TIFF's PNG).
+	core.imageMedia.onChange(() => core.pages.relayout());
 	review.setLocale(core.locale);
 	core.inserts.setLocale(core.locale);
 	core.formatDialogs.setLocale(core.locale);

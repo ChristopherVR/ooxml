@@ -1,4 +1,4 @@
-import { imageContentType } from 'ooxml-core/drawingml';
+import { browserDrawablePicture, imageContentType } from 'ooxml-core/drawingml';
 import { normalizeMimeType, pictureUrl } from 'ooxml-core/opc';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
@@ -34,10 +34,21 @@ function pictureType(partName: string, contentType: string): string {
 	return type?.startsWith('image/') ? type : imageContentType(partName);
 }
 
+/** Whether a part still holds these bytes (a lookup can hand out a new copy of the same ones). */
+function sameBytes(now: Uint8Array | undefined, before: Uint8Array): boolean {
+	if (now === before) return true;
+	if (!now || now.byteLength !== before.byteLength) return false;
+	for (let index = 0; index < now.byteLength; index++)
+		if (now[index] !== before[index]) return false;
+	return true;
+}
+
 /**
  * Resolves inline picture bytes (kept off the JSON model by docx-core) into URLs: object URLs for
- * raster pictures, opaque-origin `data:` URLs for SVG ones (see `pictureUrl`). URLs are cached per
- * package part and revoked together when the owning editor releases the cache.
+ * raster pictures, opaque-origin `data:` URLs for SVG ones (see `pictureUrl`), and for a TIFF,
+ * which browsers do not draw, the URL of a PNG of it once that is ready (`onChange` then tells the
+ * views). URLs are cached per package part and revoked together when the owning editor releases
+ * the cache.
  */
 export class ImageMediaCache {
 	private readonly urls = new Map<string, string>();
@@ -58,19 +69,56 @@ export class ImageMediaCache {
 		if (cached) return cached;
 		const bytes = this.lookup(partName);
 		if (!bytes || typeof URL.createObjectURL !== 'function') return undefined;
-		const url = pictureUrl(bytes, pictureType(partName, contentType));
+		const type = pictureType(partName, contentType);
+		// A TIFF is drawn from a PNG of it, ready a moment later; until then the picture is empty.
+		const drawable = browserDrawablePicture(bytes);
+		if (drawable) {
+			this.convert(partName, bytes, type, drawable);
+			return undefined;
+		}
+		const url = pictureUrl(bytes, type);
 		this.urls.set(partName, url);
 		return url;
+	}
+
+	/** Parts whose PNG is on its way, in this generation of URLs. */
+	private readonly converting = new Set<string>();
+	private generation = 0;
+
+	private convert(
+		partName: string,
+		bytes: Uint8Array,
+		type: string,
+		drawable: Promise<Uint8Array | undefined>,
+	): void {
+		if (this.converting.has(partName)) return;
+		this.converting.add(partName);
+		const generation = this.generation;
+		void drawable.then((png) => {
+			// Released meanwhile: the views asked again, and that request converts again.
+			if (generation !== this.generation) return;
+			this.converting.delete(partName);
+			// The part has other bytes now: the views ask again for them.
+			if (!sameBytes(this.lookup(partName), bytes)) return this.notify();
+			// A TIFF this browser cannot be given as a PNG keeps its own bytes (Safari draws some).
+			this.urls.set(partName, png ? pictureUrl(png, 'image/png') : pictureUrl(bytes, type));
+			this.notify();
+		});
 	}
 
 	release(): void {
 		if (typeof URL.revokeObjectURL === 'function')
 			for (const url of this.urls.values()) URL.revokeObjectURL(url);
 		this.urls.clear();
+		this.converting.clear();
+		this.generation++;
 	}
 	/** Refresh mounted images when their bytes arrive after the document reference. */
 	refresh(): void {
 		this.release();
+		this.notify();
+	}
+	private notify(): void {
 		for (const listener of this.listeners) listener();
 	}
 	onChange(listener: () => void): () => void {

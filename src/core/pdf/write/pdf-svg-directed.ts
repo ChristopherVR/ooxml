@@ -220,14 +220,17 @@ function directedRow(row: Element, writer: Writer): Element | undefined {
 
 /**
  * A line along a path, whose letters are placed one by one from the start of the path: its text in
- * display order. The letters keep their own shapes, so Arabic ones are not joined.
+ * display order, a span for each part. A shaped part keeps its glyphs, so Arabic letters keep the
+ * forms that join them.
  */
 function directedPath(text: Element, path: Element, writer: Writer): Element | undefined {
 	const parts = lineParts(path, [path], writer);
 	if (!parts) return undefined;
 	const made = text.cloneNode(false) as Element;
 	const line = path.cloneNode(false) as Element;
-	line.textContent = parts.map((part) => part.text).join('');
+	// A span for each part, with the glyphs it was shaped to: the letters are placed one by one, and
+	// joined Arabic ones keep the forms they take in their word.
+	for (const span of partSpans(parts, true, writer)) line.appendChild(span);
 	made.appendChild(line);
 	return made;
 }

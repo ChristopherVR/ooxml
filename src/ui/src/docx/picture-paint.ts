@@ -26,7 +26,10 @@ export interface PictureSource {
 /** The editor's media cache as a picture view uses it: URLs, and a call when they are replaced. */
 export interface PictureMedia {
 	readonly source: PictureSource;
-	/** Called after the cache revokes its URLs because bytes arrived; returns the unsubscribe. */
+	/**
+	 * Called after the cache revokes its URLs because bytes arrived, or when a picture's drawable
+	 * copy (the PNG of a TIFF) is ready; returns the unsubscribe.
+	 */
 	onChange(listener: () => void): () => void;
 }
 
