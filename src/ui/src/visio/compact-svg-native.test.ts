@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { parseVsdx } from 'ooxml-core/visio';
 import { exportPageSvg, writePageSvg, type SvgExportResult } from './export-svg';
+import { roundCoordinates } from './round-coordinates';
 import { shortenTransforms } from './share-attributes';
 
 const fixtures = resolve(process.cwd(), '../core/visio/__fixtures__');
@@ -15,6 +16,7 @@ const pdf = ({ svg, width, height }: SvgExportResult) => {
 	const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 	// The short page has them already.
 	shortenTransforms(root);
+	roundCoordinates(root as unknown as SVGElement, root.querySelector(':scope > g')!);
 	const { page, fallback, degraded } = convertSvgPage(root, width, height, new Map());
 	return { content: page?.content, fallback, degraded };
 };

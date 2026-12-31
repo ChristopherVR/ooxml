@@ -15,6 +15,7 @@ import {
 import { visioFontStack } from './font-stack';
 import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
+import { roundCoordinates } from './round-coordinates';
 import { shareAttributes, shortenTransforms } from './share-attributes';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import {
@@ -159,6 +160,7 @@ export function compactSvg(svg: SVGSVGElement): void {
 		if (child.localName === 'g') {
 			shareAttributes(child as SVGElement);
 			shortenTransforms(child);
+			roundCoordinates(svg, child as SVGElement);
 		}
 }
 
