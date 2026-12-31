@@ -15,6 +15,7 @@ import {
 import { visioFontStack } from './font-stack';
 import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
+import { shareAttributes, shortenTransforms } from './share-attributes';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import {
 	VisioGradientStopCounter,
@@ -65,7 +66,7 @@ export function exportPageSvg(
 	pageIndex = 0,
 	options: SvgExportOptions = {},
 ): SvgExportResult {
-	return writePageSvg(model, pageIndex, options);
+	return writePageSvg(model, pageIndex, options, undefined, true);
 }
 
 /**
@@ -75,8 +76,10 @@ export function exportPageSvg(
 export function writePageSvg(
 	model: VisioDocument,
 	pageIndex: number,
-	options: SvgExportOptions,
+	options: SvgExportOptions = {},
 	paintedBytes?: number,
+	/** Write what the shapes have in common once. The readers of a page in this library want it on each. */
+	compact = false,
 ): SvgExportResult {
 	const maxBytes = options.maxBytes ?? MAX_SVG_EXPORT_BYTES;
 	if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_SVG_EXPORT_BYTES)
@@ -102,6 +105,7 @@ export function writePageSvg(
 	const rendered = renderPage(model, page, { static: true, hairline });
 	try {
 		const { svg } = rendered;
+		if (compact) compactSvg(svg);
 		svg.setAttribute('width', `${width}in`);
 		svg.setAttribute('height', `${height}in`);
 		// XML 1.0 cannot represent isolated surrogates or control characters. Keep all valid Unicode.
@@ -147,6 +151,15 @@ export function writePageSvg(
 	} finally {
 		rendered.dispose();
 	}
+}
+
+/** @internal Makes the SVG of a page smaller without a change to what it shows. */
+export function compactSvg(svg: SVGSVGElement): void {
+	for (const child of svg.children)
+		if (child.localName === 'g') {
+			shareAttributes(child as SVGElement);
+			shortenTransforms(child);
+		}
 }
 
 /**

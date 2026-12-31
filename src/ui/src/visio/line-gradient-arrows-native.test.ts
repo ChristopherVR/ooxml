@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { parseVsdx, type VisioStyle } from 'ooxml-core/visio';
 import { convertSvgPage, loadSvgRegions } from 'ooxml-core/pdf/write';
-import { exportPageSvg } from './export-svg';
+import { writePageSvg } from './export-svg';
 
 const file = resolve(process.cwd(), '../core/visio/__fixtures__/line-gradient-arrows-native.vsdx');
 const source = await parseVsdx(new Uint8Array(readFileSync(file)));
@@ -11,10 +11,10 @@ const draw = (name: string, change: (style: VisioStyle) => VisioStyle = (style) 
 	const page = source.pages[0]!;
 	const saved = page.shapes.find((shape) => shape.name === name)!;
 	const shape = { ...saved, style: change(saved.style) };
-	const { svg, width, height } = exportPageSvg({
-		...source,
-		pages: [{ ...page, shapes: [shape] }],
-	});
+	const { svg, width, height } = writePageSvg(
+		{ ...source, pages: [{ ...page, shapes: [shape] }] },
+		0,
+	);
 	const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 	return { root, width, height };
 };

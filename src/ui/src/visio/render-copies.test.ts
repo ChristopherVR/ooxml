@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
 import { loadVisioSolids } from 'ooxml-core/visio/ui';
-import { exportPageSvg } from './export-svg';
+import { writePageSvg } from './export-svg';
 import { glowCoverage } from './glow-coverage.fixtures';
 import { withCopies } from './pdf-copies';
 import { renderPage } from './render-svg';
@@ -441,7 +441,7 @@ describe('the page for the PDF writer', () => {
 		expect(await notes('group text')).not.toMatch(/simplified/);
 	});
 	const page = (group: string, name: string) => {
-		const { svg } = exportPageSvg(only(group, name).model, 0);
+		const { svg } = writePageSvg(only(group, name).model, 0);
 		return new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 	};
 	it('writes a glow out as wide outlines of its colour under a plain blur', () => {
@@ -472,7 +472,7 @@ describe('the page for the PDF writer', () => {
 		expect([0.3, 0.79, 1.3].map((x) => opacity(x, 0) > 0.5)).toEqual([true, false, true]);
 	});
 	it('gives two pages ids of their own and a page the same ones each time', () => {
-		const file = (name: string) => exportPageSvg(only('mixed', name).model, 0).svg;
+		const file = (name: string) => writePageSvg(only('mixed', name).model, 0).svg;
 		const ids = (svg: string) => [...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id!);
 		const [one, other] = [file('glow and reflection'), file('glow, reflection and shadow')];
 		expect(ids(one).length).toBeGreaterThan(3);
