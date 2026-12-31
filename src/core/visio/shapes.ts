@@ -12,6 +12,12 @@ import { layerPaintSheet, ownPaint } from './layer-paint';
 import { customPatternCells, hasCustomPattern } from './custom-pattern-cells';
 import type { VisioGeometry, VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
+import {
+	spanGroupGradients,
+	usesGroupGradient,
+	type VisioGradientSpan,
+	type WaitingGradient,
+} from './group-gradient';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
@@ -93,6 +99,8 @@ export interface ShapeContext extends StyleContext {
 	metadataBudget: VisioMetadataBudget;
 	layerBudget: LayerBudget;
 	masters: Map<string, RawShape[]>;
+	/** Fill gradients that span a group which is still being read. */
+	groupGradients?: WaitingGradient[];
 	/** Collects the shapes with a custom pattern, by their geometry, for `custom-patterns.ts`. */
 	patterned?: Map<VisioGeometry[], Cells> | undefined;
 	layers: ReadonlyMap<string, VisioLayer>;
@@ -415,13 +423,16 @@ export function normalizeShapes(
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));
-			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
-				style: shadowScope(
-					shapeStyle(from, context.resources, note, width, height, geometry, toPage),
+			const { resources } = context;
+			const readStyle = (from: Sheet, note: Report, span?: VisioGradientSpan) =>
+				shadowScope(
+					shapeStyle(from, resources, note, width, height, geometry, toPage, span),
 					from.cells,
 					type === 'Group' || shape.children.length > 0,
 					depth > 0,
-				),
+				);
+			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
+				style: readStyle(from, note),
 				text: shapeText(
 					from,
 					shape.text,
@@ -461,7 +472,9 @@ export function normalizeShapes(
 				paintSheet === themedSheet
 					? undefined
 					: readPaint(themedSheet, () => {}, ownPaintBudget(context));
-			return {
+			const groupGradients = (context.groupGradients ??= []);
+			const outside = groupGradients.length;
+			const result: VisioShape = {
 				...shapeMetadata(sheet, report, context.metadataBudget),
 				...(oneD ? readConnectorJumps(sheet.cells, report) : {}),
 				...structureOf(sheet),
@@ -554,6 +567,23 @@ export function normalizeShapes(
 						}
 					: {}),
 			};
+			// A group that is itself painted over its group leaves its members to that one.
+			const passesOn = depth > 0 && usesGroupGradient(paintSheet.cells);
+			if (!passesOn) spanGroupGradients(result, toPage, groupGradients.splice(outside));
+			else if (result.style.fillGradient ?? own?.style.fillGradient)
+				groupGradients.push({
+					toPage,
+					turns: number(paintSheet.cells, 'RotateGradientWithShape', 1) !== 0,
+					paint: (span) => {
+						result.style = readStyle(paintSheet, () => {}, span);
+						if (own)
+							result.ownPaint = ownPaint(
+								readStyle(themedSheet, () => {}, span),
+								own.text,
+							);
+					},
+				});
+			return result;
 		});
 }
 

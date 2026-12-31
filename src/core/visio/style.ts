@@ -5,6 +5,7 @@ import {
 	placeGradient,
 	visioGradientArea,
 } from './gradient-area';
+import type { VisioGradientSpan } from './group-gradient';
 import { visioPageGeometryScale } from './page-scale';
 import { onlyStop, savedShapeGradient, secondStopGoesBack } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
@@ -110,6 +111,8 @@ export function shapeStyle(
 	geometry: readonly VisioGeometry[] = [],
 	/** From the shape to the page, through all groups it is in. */
 	toPage?: VisioMatrix,
+	/** The group the fill gradient spans, once it is known. */
+	span?: VisioGradientSpan,
 ): VisioStyle {
 	const cells = sheet.cells,
 		pattern = number(cells, 'FillPattern', 1, report);
@@ -121,7 +124,7 @@ export function shapeStyle(
 			: undefined) ?? (secondStopGoesBack(sheet, paint) ? 'none' : undefined);
 	const fillStop = stop('Fill'),
 		lineStop = stop('Line');
-	const saved = (paint: 'Fill' | 'Line', turned?: VisioMatrix) =>
+	const saved = (paint: 'Fill' | 'Line', turned?: VisioMatrix, over?: VisioGradientSpan) =>
 		savedShapeGradient(
 			sheet,
 			width,
@@ -131,8 +134,9 @@ export function shapeStyle(
 			geometry,
 			paint,
 			turned,
+			over,
 		);
-	const savedGradient = fillStop ? undefined : saved('Fill', toPage);
+	const savedGradient = fillStop ? undefined : saved('Fill', toPage, span);
 	// The classic gradients are the fill patterns 25 to 40. They span the sections without a fill too;
 	// only the rectangular ones, which are drawn in the bounds of the fill, do not.
 	const area =
