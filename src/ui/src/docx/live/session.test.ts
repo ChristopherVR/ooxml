@@ -117,6 +117,7 @@ describe('live changes of a stored document', () => {
 		expect(editor.shadowRoot!.querySelector('office-ui-save-conflict')).toBeNull();
 		expect(editor.shadowRoot!.querySelector('[data-save-notice]')).toBeNull();
 		await soon(() => expect(editor.dirty).toBe(false));
+		await soon(() => expect(statuses.at(-1)).toMatchObject({ state: 'live', received: 1 }));
 	}, 30_000);
 
 	it("does not show a version while the user's own save has older content", async () => {

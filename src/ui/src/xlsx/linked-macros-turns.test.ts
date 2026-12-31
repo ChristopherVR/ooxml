@@ -155,7 +155,7 @@ it.each(WRITES)('%s waits for a macro of the workbook itself', async (_name, wri
 it('waits with the automatic save too', async () => {
 	const t = await halfWay();
 	t.core.fileName = 'Budget.xlsx';
-	const save = stored((_, storage) => saveByItself(t.core, storage, async () => {}));
+	const save = stored((_, storage) => saveByItself(t.core, storage, async () => true));
 	const bytes = save(t);
 	await pause();
 	t.ok()!.click();

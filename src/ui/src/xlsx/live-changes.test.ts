@@ -134,6 +134,28 @@ describe('<xlsx-editor> live changes', () => {
 		expect(root.querySelector('[data-save-notice]')).toBeNull();
 	}, 40_000);
 
+	it('tells of a version that was stored while a save by itself began', async () => {
+		const { core, element, file, stored, statuses, root } = await open();
+		const next = await changed(file.stored(), (session) => write(session, { B2: 'theirs' }));
+		const store = ({ detail }: CustomEvent<LiveStatus>) => {
+			if (detail.state !== 'saving') return;
+			element.removeEventListener('live-status', store);
+			file.changeRemotely(next);
+		};
+		element.addEventListener('live-status', store);
+		write(core.session!, { C5: 'mine' });
+		await vi.waitFor(() => expect(file.saves()).toBe(1), SLOW);
+		await vi.waitFor(
+			() => expect(statuses.at(-1)).toMatchObject({ state: 'live', received: 1 }),
+			SLOW,
+		);
+		expect(valueOf(core, 'B2')).toBe('theirs');
+		expect(await stored('C5')).toBe('mine');
+		await vi.waitFor(() =>
+			expect(root.querySelector('[data-live-updates]')!.textContent).toMatch(/changes by others/u),
+		);
+	}, 40_000);
+
 	it('combines a save of the user with a newer version by the same operations', async () => {
 		const { core, element, file, commands, stored } = await open();
 		const { workbook } = core;

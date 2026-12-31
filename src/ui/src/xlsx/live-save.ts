@@ -52,15 +52,16 @@ const told = new WeakSet<Workbook>();
 
 /**
  * Stores the workbook. Rejects with the error of the storage, a conflict included; the workbook then
- * stays unsaved. `show` shows a stored version that also has edits of others.
+ * stays unsaved. `show` shows a stored version that also has edits of others, and tells whether it
+ * says anything new. Resolves with true when it does.
  */
 export async function saveByItself(
 	core: EditorCore,
 	storage: DocumentStorage,
-	show: (version: DocumentStoredVersion) => Promise<void>,
-): Promise<void> {
+	show: (version: DocumentStoredVersion) => Promise<boolean>,
+): Promise<boolean> {
 	const { workbook, fileGeneration, revision } = core;
-	if (!workbook) return;
+	if (!workbook) return false;
 	const acknowledge = core.recovery?.saveAcknowledgement();
 	const endSave = beginSave(core);
 	try {
@@ -71,7 +72,7 @@ export async function saveByItself(
 			told.add(workbook);
 			tellPivotsLeftOut(core, names);
 		});
-		if (core.fileGeneration !== fileGeneration) return;
+		if (core.fileGeneration !== fileGeneration) return false;
 		if (!canSaveByItself(core)) throw new Error('The workbook changed during save.');
 		const name = savedName(core);
 		const { fileName, keepOriginal, stored } = await saveToStorageResult(storage, bytes, {
@@ -81,19 +82,21 @@ export async function saveByItself(
 		});
 		// An edit made meanwhile is not in these bytes: the next save combines both.
 		if (core.fileGeneration !== fileGeneration || keepOriginal || core.revision !== revision)
-			return;
+			return false;
 		core.recovery?.stored(bytes);
 		if (fileName !== name) core.fileName = fileName;
 		acknowledge?.(core.fileName);
 		core.dirty.set(false);
-		if (!stored) return;
+		if (!stored) return false;
+		let isNew: boolean;
 		try {
-			await show(stored);
+			isNew = await show(stored);
 		} catch {
 			// The user went on. Everything is stored, and what others wrote is shown with the next version.
-			return;
+			return false;
 		}
 		stored.shown();
+		return isNew;
 	} finally {
 		endSave();
 	}

@@ -52,13 +52,13 @@ function setup(more: Partial<LiveDocumentHost> = {}) {
 				reason: 'save',
 				merge,
 			});
-			if (editor.revision !== revision) return;
+			if (editor.revision !== revision) return false;
 			editor.dirty = false;
-			if (result?.stored) {
-				editor.content = decode(result.stored.bytes);
-				editor.revision++;
-				result.stored.shown();
-			}
+			if (!result?.stored) return false;
+			editor.content = decode(result.stored.bytes);
+			editor.revision++;
+			result.stored.shown();
+			return true;
 		},
 		changed: ({ state }) => void states.push(state),
 		...more,
@@ -123,6 +123,25 @@ it('brings two people together without either losing an edit', async () => {
 	await pass(2_000);
 	expect(stored()).toEqual({ a: 1, b: 2 });
 	expect(editor.dirty).toBe(false);
+});
+
+it('counts a version that came with a save, once', async () => {
+	const { shared, edit, editor, stored, document, host } = setup({
+		changed({ state }) {
+			// Others are faster than the save that starts now.
+			if (state === 'saving' && !shared.saves()) shared.changeRemotely(encode({ a: 0, b: 2 }));
+		},
+	});
+	const save = vi.spyOn(host, 'save');
+	edit({ a: 1 });
+	await pass(10_000);
+	expect(stored()).toEqual({ a: 1, b: 2 });
+	expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: false });
+	expect(document.status).toMatchObject({ state: 'live', received: 1 });
+	edit({ a: 3 });
+	await pass(10_000);
+	expect(save).toHaveBeenCalledTimes(2);
+	expect(document.status).toMatchObject({ state: 'live', received: 1 });
 });
 
 it('never touches the document while the user types or is busy', async () => {

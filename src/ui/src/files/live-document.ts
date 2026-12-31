@@ -41,8 +41,11 @@ export interface LiveDocumentHost {
 	 * `isAsked`: the user asked for it with {@link LiveDocument.updateNow}.
 	 */
 	show(version: DocumentLiveVersion, isAsked: boolean): Promise<boolean | void>;
-	/** File > Save without questions: rejects with the storage's error, a conflict included. */
-	save(): Promise<void>;
+	/**
+	 * File > Save without questions: rejects with the storage's error, a conflict included. Resolves
+	 * with true when it also showed what others stored, which the storage combined with the edits.
+	 */
+	save(): Promise<boolean | void>;
 	changed(status: LiveStatus): void;
 }
 
@@ -325,13 +328,16 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 		const revision = host.revision();
 		const oldest = firstEdit;
 		firstEdit = 0;
+		let isNew: boolean;
 		try {
-			await host.save();
+			isNew = (await host.save()) === true;
 		} catch (error) {
 			firstEdit = oldest;
 			throw error;
 		}
 		stored = { revision };
+		// Theirs came with the save, so no version of its own follows that would tell.
+		if (isNew) update({ received: status.received + 1 });
 	}
 
 	function failed(error: unknown, backOff: BackOff): void {

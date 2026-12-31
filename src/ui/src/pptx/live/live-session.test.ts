@@ -158,8 +158,9 @@ describe('receiving', () => {
 		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
 		await until(() => stateOf(editor) === 'receiving');
 		editor.edit(write(0, 0, 'Mine'));
-		// Told as an update or not: it may come with the save.
+		// It may come with the save, and is told as an update all the same.
 		await until(() => texts(editor.slides)[1]![0] === 'Theirs' && !editor.state.dirty);
+		await until(() => received(editor) === 1);
 		for (const slides of [editor.slides, await readSlides(editor.file.stored())])
 			expect(texts(slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
 	});
@@ -183,6 +184,20 @@ describe('receiving', () => {
 });
 
 describe('saving', () => {
+	it('tells of a version that was stored while the save began', async () => {
+		const editor = await start();
+		const next = await remotely(editor.file.stored(), write(1, 0, 'Theirs'));
+		const stop = editor.live.subscribe(() => {
+			if (stateOf(editor) !== 'saving') return;
+			stop();
+			editor.file.changeRemotely(next);
+		});
+		editor.edit(write(0, 0, 'Mine'));
+		await until(() => editor.file.saves() === 1 && stateOf(editor) === 'live', 'the save');
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
+		expect(received(editor)).toBe(1);
+	});
+
 	it('stores edits by itself, quietly', async () => {
 		const editor = await start();
 		editor.edit(write(0, 0, 'Mine'));

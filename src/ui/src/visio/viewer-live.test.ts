@@ -47,9 +47,12 @@ async function open({
 	const viewer = mount();
 	const { element, controller } = viewer;
 	const states: LiveStatus['state'][] = [];
-	element.addEventListener('live-status', (event) =>
-		states.push((event as CustomEvent<LiveStatus>).detail.state),
-	);
+	let received = 0;
+	element.addEventListener('live-status', (event) => {
+		const { detail } = event as CustomEvent<LiveStatus>;
+		states.push(detail.state);
+		({ received } = detail);
+	});
 	const commands = vi.fn();
 	element.addEventListener('file-command', commands);
 	await element.openCloudFile({ ...file.opened, canEdit });
@@ -67,6 +70,7 @@ async function open({
 		controller,
 		root,
 		states,
+		received: () => received,
 		metas,
 		commands,
 		bar,
@@ -121,6 +125,7 @@ describe('<visio-viewer> with live changes', () => {
 		at.controller.selectShapes([{ id: '2', name: '', pageId: '0' }]);
 		await at.remote(write('3', 'theirs'));
 		await at.until(() => expect(at.read()).toEqual(['mine', 'two', 'theirs']));
+		await at.until(() => expect(at.received()).toBe(1));
 		expect(at.dirty()).toBe(false);
 		expect(at.selected()).toEqual(['2']);
 		expect(await texts(at.file.stored())).toEqual(['mine', 'two', 'theirs']);

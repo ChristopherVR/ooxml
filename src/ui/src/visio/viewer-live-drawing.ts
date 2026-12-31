@@ -93,8 +93,8 @@ export function followDrawing(
 		viewer.shown({ bytes, fileName }, project);
 	}
 
-	/** File > Save without questions. */
-	async function save(): Promise<void> {
+	/** File > Save without questions. True when it also showed what others stored. */
+	async function save(): Promise<boolean> {
 		const source = controller.sourceGeneration;
 		const isOpen = () => !isStopped && source === controller.sourceGeneration;
 		let revision = viewer.revision();
@@ -102,23 +102,26 @@ export function followDrawing(
 		const meta = await viewer.saveMeta(bytes, keepOriginal);
 		if (keepOriginal || meta.reason === 'saveAs') {
 			needsCopy = true;
-			return;
+			return false;
 		}
-		if (!isOpen()) return;
+		if (!isOpen()) return false;
 		const result = await saveToStorageResult(storage, bytes, { ...meta, isAutomatic: true, merge });
-		if (!isOpen() || result.keepOriginal) return;
+		if (!isOpen() || result.keepOriginal) return false;
 		const { stored } = result;
+		let isNew = false;
 		if (stored && revision === viewer.revision() && !isBusy()) {
 			try {
 				await show(stored, false, () => !isBusy());
 				stored.shown();
 				revision = viewer.revision();
+				isNew = true;
 				announce();
 			} catch {
 				// The edits are stored. What others wrote with them arrives as their next version.
 			}
 		}
 		if (isOpen()) viewer.stored(result.fileName, revision);
+		return isNew;
 	}
 
 	const live = createLiveDocument({

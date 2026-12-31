@@ -198,24 +198,30 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		notice.shown();
 	}
 
-	async function save(): Promise<void> {
+	/** True when it also showed what others stored. */
+	async function save(): Promise<boolean> {
 		const at = revision();
 		const name = options.fileName();
 		const bytes = await snapshot();
 		const result = await deliverAutomaticSave({ storage, bytes, fileName: name });
 		if (!result) {
 			isCopyOnly = true;
-			return;
+			return false;
 		}
 		if (host.notify) result.warnings().forEach(host.notify);
-		if (revision() !== at || isStopped) return;
+		if (revision() !== at || isStopped) return false;
 		const { stored } = result;
-		if (!stored) return host.saved();
+		if (!stored) {
+			host.saved();
+			return false;
+		}
 		try {
 			await show(stored, false, () => !isBusy());
 			stored.shown();
+			return true;
 		} catch {
 			// Edited meanwhile, say. The storage still knows what is shown, and offers it again.
+			return false;
 		}
 	}
 

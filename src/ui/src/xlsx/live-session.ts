@@ -45,13 +45,14 @@ export function startLiveSession(
 		core.requestRender();
 	};
 	const showStored = async (version: DocumentStoredVersion) => {
-		await showVersion(core, version, {
+		const isNew = await showVersion(core, version, {
 			hasUnsaved: false,
 			isCombined: true,
 			isSaved: true,
 			isStopped: () => isStopped,
 		});
 		seen = state();
+		return isNew;
 	};
 
 	const document = createLiveDocument({
@@ -126,7 +127,9 @@ export function startLiveSession(
 			document.setEnabled(value);
 			core.requestRender();
 		},
-		show: showStored,
+		async show(version) {
+			await showStored(version);
+		},
 		stop() {
 			const last = document.status;
 			document.stop();

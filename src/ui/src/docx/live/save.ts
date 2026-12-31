@@ -31,12 +31,13 @@ export function canSaveQuietly(core: EditorCore): boolean {
 	return documentSaveReason(sourceName, withExtension(sourceName, core.wordExtension)) === 'save';
 }
 
+/** Resolves with true when it also showed what others stored. */
 export async function saveQuietly(
 	core: EditorCore,
 	live: LiveChanges,
 	storage: DocumentStorage,
-	show: (version: ShownVersion) => Promise<unknown>,
-): Promise<void> {
+	show: (version: ShownVersion) => Promise<boolean>,
+): Promise<boolean> {
 	const chrome = core.shell.chrome!;
 	const { openedFile, fileGeneration } = core;
 	const { edits } = live;
@@ -48,7 +49,7 @@ export async function saveQuietly(
 	try {
 		const bytes = await live.element.save();
 		const name = await savedWordFileName(chrome.fileName, bytes);
-		if (!isCurrent()) return;
+		if (!isCurrent()) return false;
 		if (documentSaveReason(chrome.sourceName, name) !== 'save')
 			throw new Error('The document has to be saved under another name.');
 		const { fileName, keepOriginal, stored } = await saveToStorageResult(storage, bytes, {
@@ -56,20 +57,22 @@ export async function saveQuietly(
 			isAutomatic: true,
 			merge: mergeWordFiles,
 		});
-		if (!isCurrent() || keepOriginal) return;
+		if (!isCurrent() || keepOriginal) return false;
 		core.recovery?.stored(bytes);
+		let isNew = false;
 		if (stored && !isEdited())
 			try {
-				await show({ bytes: stored.bytes, hasUnsaved: false });
+				isNew = await show({ bytes: stored.bytes, hasUnsaved: false });
 				stored.shown();
 			} catch {
 				// Edited or busy: the document stays as it is, and what others wrote is received later.
 			}
-		if (!isCurrent()) return;
+		if (!isCurrent()) return isNew;
 		if (fileName !== chrome.fileName) chrome.fileName = fileName;
 		live.isUnstored = isEdited();
 		chrome.setSaveState(isEdited() ? 'dirty' : 'saved');
 		if (!isEdited()) acknowledge?.(chrome.fileName);
+		return isNew;
 	} catch (error) {
 		if (isCurrent()) core.collab.drawings?.notSaved();
 		throw error;
