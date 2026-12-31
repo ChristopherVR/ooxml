@@ -5,7 +5,7 @@
  * @module outline/deck-design-xml
  */
 import { themeColorRefToXml } from '../color/theme-color-ref';
-import { escText } from '../ppt/pptx/xml-utils';
+import { escAttr, escText } from '../ppt/pptx/xml-utils';
 import type { PptxThemeColorRef } from '../types/color-ref';
 import type { XmlObject } from '../types/common';
 import type { DecorShape } from './deck-design-types';
@@ -116,7 +116,7 @@ export function textXml(
 			return `<a:p><a:pPr${level}/><a:r><a:rPr lang="en-US"/><a:t>${escText(line)}</a:t></a:r></a:p>`;
 		})
 		.join('');
-	return `<a:bodyPr vert="horz" wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle>${levelsXml(looks)}</a:lstStyle>${paragraphs}`;
+	return `<a:bodyPr vert="horz" wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="${escAttr(anchor)}"><a:normAutofit/></a:bodyPr><a:lstStyle>${levelsXml(looks)}</a:lstStyle>${paragraphs}`;
 }
 
 /** The body of a slide number: a field, so it follows the slide. */

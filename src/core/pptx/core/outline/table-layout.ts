@@ -25,8 +25,11 @@ export interface TableLayout {
 	numeric: boolean[];
 }
 
-const NUMBER = /^[-+(]?\s*[\p{Sc}]?\s*[-+]?\d[\d.,\s]*(?:%|[kKmMbB]n?|x)?\)?$/u;
-const EMPTY = /^\s*(?:[-\u2013]|n\/?a)?\s*$/iu;
+/** Cells without their spaces. */
+const NUMBER = /^[-+(]?\p{Sc}?[-+]?\d[\d.,]*(?:%|[kKmMbB]n?|x)?\)?$/u;
+const EMPTY = /^(?:[-\u2013]|n\/?a)?$/iu;
+
+const bare = (cell: string) => cell.replace(/\s/gu, '');
 
 const padding = (numeric: readonly boolean[], column: number) =>
 	PAD_X + (startsAfterNumbers(numeric, column) ? AFTER_NUMBERS - 10 : 0);
@@ -111,8 +114,8 @@ export function layoutTable(
 	const numeric = rows[0]!.map((_, c) => {
 		const cells = rows.slice(1).map((row) => row[c] ?? '');
 		return (
-			cells.some((cell) => NUMBER.test(cell.trim())) &&
-			cells.every((cell) => NUMBER.test(cell.trim()) || EMPTY.test(cell))
+			cells.some((cell) => NUMBER.test(bare(cell))) &&
+			cells.every((cell) => NUMBER.test(bare(cell)) || EMPTY.test(bare(cell)))
 		);
 	});
 	let split: TableLayout[] | undefined;
