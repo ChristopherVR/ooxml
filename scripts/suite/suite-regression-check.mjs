@@ -92,7 +92,8 @@ try {
 	await page.locator('[data-create=pptx]').click();
 	await page.locator('.pptxv-stage[role=region]').waitFor();
 	console.log('Local PowerPoint opening ms:', Date.now() - start);
-	assert.equal((await page.locator('.workspace-sidebar').boundingBox()).width, sidebar.width);
+	// Beside a document the sidebar is a rail of icons.
+	assert.equal((await page.locator('.workspace-sidebar').boundingBox()).width, 60);
 	for (const mode of ['light', 'dark']) {
 		await page.locator('#theme-picker').click();
 		await page.locator(`input[name=mode][value=${mode}]`).check();

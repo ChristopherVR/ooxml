@@ -113,9 +113,16 @@
 						<strong>Device storage</strong><small id="storage-summary">Your local library</small>
 					</div>
 					<button id="storage-toggle" popovertarget="storage-menu" aria-label="Storage and folders">
-						⋯
+						<span aria-hidden="true">⋯</span>
 					</button>
 				</div>
+				<button
+					id="sidebar-toggle"
+					type="button"
+					aria-label="Workspace sidebar"
+					aria-expanded="false"
+					hidden
+				></button>
 			</aside>
 			<div class="suite-body">
 				<div class="tab-row" lang="en">
@@ -132,7 +139,10 @@
 					<div class="document-commandbar">
 						<button class="doc-back" id="back-teams" title="Back to Teams" hidden></button
 						><button class="doc-back" id="back-parent" title="Parent document" hidden></button>
-						<div id="doc-title" class="doc-title"></div>
+						<div class="doc-identity">
+							<div id="doc-title" class="doc-title"></div>
+							<span id="save-state"></span>
+						</div>
 						<button id="save" data-menu>Save</button><button id="rename" data-menu>Rename</button
 						><button id="make-copy" data-menu>Make a copy</button
 						><button id="download" data-menu>Download</button
@@ -189,8 +199,7 @@
 								><output id="doc-position" aria-live="off"></output><button id="doc-next"></button>
 							</div>
 						</div>
-						<span id="save-state"></span><button id="layout-toggle"></button
-						><button id="ask-ai" class="ask-ai ai-only" aria-label="Ask AI about this file"></button
+						<button id="layout-toggle" data-fold></button
 						><button id="share" class="primary" data-menu>Share in Teams</button
 						><button
 							id="actions-more"
@@ -198,7 +207,7 @@
 							aria-haspopup="menu"
 							popovertarget="actions-menu"
 						></button
-						><button id="focus-toggle" aria-pressed="false"></button>
+						><button id="focus-toggle" data-fold aria-pressed="false"></button>
 					</div>
 				</div>
 				<div class="work-row">
@@ -371,9 +380,6 @@
 				</div>
 				<footer class="statusbar" lang="en">
 					<span id="status" role="status">Ready</span>
-					<span id="file-status" role="status" hidden>
-						<bdi id="file-status-name"></bdi><span id="file-status-state"></span>
-					</span>
 					<span id="workspace-status">Personal workspace · This device</span>
 				</footer>
 			</div>

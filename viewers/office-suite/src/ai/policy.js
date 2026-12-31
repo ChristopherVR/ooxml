@@ -4,7 +4,7 @@
  * `globalThis.ooxmlAiConfig` before the app loads) to choose the providers and models, hold the
  * keys behind its own gateway, turn features off, cap context and set the instructions every
  * request carries. The UI only offers what the policy leaves to the user. Without a configuration
- * the assistant is off: no chat, no Ask AI, no assistant pane. The suite demo ships a configuration
+ * the assistant is off: no chat, no ask box, no assistant pane. The suite demo ships a configuration
  * that turns it on. Normalising and authorising live in `ooxml-core/ai`; this module only loads
  * the configuration. See docs/suite/ai-config.md.
  */

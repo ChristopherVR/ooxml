@@ -726,10 +726,6 @@ code {
 	border-radius: var(--radius);
 	font-weight: 600;
 }
-.mock-button--accent {
-	border-color: color-mix(in srgb, var(--blue) 45%, var(--line-strong));
-	color: var(--accent-ink);
-}
 .mock-body {
 	display: grid;
 	grid-template-columns: 92px minmax(0, 1fr) 176px;

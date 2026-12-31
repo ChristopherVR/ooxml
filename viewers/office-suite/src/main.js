@@ -212,8 +212,12 @@ async function saveDocument(id) {
 	await refresh().catch(() =>
 		reportSuiteError(undefined, 'The file was saved, but the Home list did not refresh.'),
 	);
-	const fileStatus = view === 'editor' && active === id && !doc.cloud && !doc.parent;
-	notify(fileStatus && sessions.isEdited(id) ? 'Ready' : cloudSaveLabel(doc), { fileStatus });
+	const shown = view === 'editor' && active === id;
+	const fileStatus = shown && !doc.cloud && !doc.parent;
+	notify(fileStatus && sessions.isEdited(id) ? 'Ready' : cloudSaveLabel(doc), {
+		fileStatus,
+		quiet: shown,
+	});
 }
 /** The app the home page is about (a rail filter or a standalone product page), if any. */
 function createKind() {
@@ -342,7 +346,7 @@ function renderTabs() {
 		!activeSession.incomplete
 			? activeDoc.name
 			: '';
-	showSaveState(saveLabel, localName, edited);
+	showSaveState(saveLabel, localName, edited, activeSession?.incomplete);
 	$('share').textContent = activeDoc?.cloud
 		? `Share in ${cloudProviderLabel(activeDoc)}`
 		: 'Share in Teams';
@@ -440,7 +444,7 @@ async function open(id, origin, { focus = false, match } = {}) {
 		const message = readFailed
 			? 'Office could not read the saved file. Try opening it again from Home.'
 			: 'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.';
-		if (pendingOpen === request) notify(message);
+		if (pendingOpen === request) notify(message, { quiet: true });
 		throw new Error(message, { cause: error });
 	} finally {
 		if (pendingOpen === request) pendingOpen = undefined;
@@ -536,9 +540,7 @@ async function showAssistant(show = true) {
 		await assistantLoading;
 	}
 	$('ai-close').onclick = () => task(() => showAssistant(false));
-	$('assistant').hidden = !show;
-	$('assistant-toggle').setAttribute('aria-expanded', String(show));
-	if (show) await assistant.opened();
+	await assistant.toggle(show);
 }
 let startingTeams;
 async function ensureTeams() {
@@ -874,7 +876,6 @@ $('assistant-toggle').onclick = (event) => {
 	event.stopPropagation();
 	task(() => showAssistant($('assistant').hidden));
 };
-$('ask-ai').onclick = () => task(() => showAssistant(true));
 async function askAboutFiles(ids, project) {
 	await loadPolicy();
 	if (!assistantEnabled() || !feature('attachFiles')) return;
@@ -993,7 +994,6 @@ $('app-launcher').addEventListener('click', (event) => {
 $('launcher-toggle').innerHTML = icon('grid');
 $('theme-picker').innerHTML = icon('settings');
 $('assistant-toggle').innerHTML = `${icon('spark')}<span>Assistant</span>`;
-$('ask-ai').innerHTML = `${icon('spark')}<span>Ask AI</span>`;
 $('home-ask-symbol').innerHTML = icon('spark');
 $('search-symbol').innerHTML = icon('search');
 $('mobile-search-toggle').innerHTML = icon('search');

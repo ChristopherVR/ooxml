@@ -1,0 +1,277 @@
+/* The workspace around an open document: the sidebar as a rail of icons, the save state on the
+   document bar, and the suite's status line as a notice over the document, whose editor draws the
+   only status bar. viewers/office-suite/src/sidebar.js, shell-layout.js, document-bar.js, ui.js. */
+
+/* Sidebar: icons keep the place they have in the full sidebar, so expanding it moves nothing. */
+#sidebar-toggle {
+	align-self: flex-start;
+	min-height: 37px;
+	margin-top: 4px;
+	padding: 7px 12px;
+	color: var(--muted);
+}
+#sidebar-toggle:hover {
+	color: var(--text);
+}
+#storage-toggle .ui-icon {
+	display: none;
+}
+.sidebar-tip {
+	position: fixed;
+	z-index: 60;
+	transform: translateY(-50%);
+	padding: 5px 10px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--text);
+	box-shadow: 0 4px 16px #0003;
+	font-size: 12px;
+	white-space: nowrap;
+}
+body[data-sidebar='rail'] .workspace-sidebar {
+	width: 60px;
+	padding: 14px 10px 10px;
+}
+/* Visually hidden, so each button keeps its accessible name. */
+body[data-sidebar='rail'] .workspace-switch > span:not(.workspace-emblem),
+body[data-sidebar='rail'] .app-rail :is(button, a) > :is(span:not(.app-badge), i) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	min-width: 0;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+body[data-sidebar='rail'] .workspace-switch {
+	display: flex;
+	position: relative;
+	min-height: 55px;
+	padding-right: 4px;
+}
+body[data-sidebar='rail'] .app-rail {
+	scrollbar-width: none;
+}
+body[data-sidebar='rail'] .app-rail :is(button, a) {
+	flex-direction: row;
+	flex: none;
+	min-height: 37px;
+	padding: 7px 0 7px 12px;
+}
+body[data-sidebar='rail'] .app-rail button[aria-current='true']:before {
+	top: 8px;
+	bottom: 8px;
+}
+/* A group's heading becomes a rule. */
+body[data-sidebar='rail'] .nav-caption {
+	display: block;
+	flex: none;
+	position: relative;
+	visibility: hidden;
+	overflow: hidden;
+	white-space: nowrap;
+}
+body[data-sidebar='rail'] .nav-caption:not(:first-child)::after {
+	content: '';
+	visibility: visible;
+	position: absolute;
+	inset: 50% 6px auto;
+	border-top: 1px solid var(--line-strong);
+}
+@media (max-height: 880px) {
+	body[data-sidebar='rail'] .nav-caption {
+		height: 15px;
+		padding-block: 0;
+	}
+	body[data-sidebar='rail'] .nav-caption:first-child {
+		display: none;
+	}
+}
+body[data-sidebar='rail'] .sidebar-footer {
+	display: flex;
+	position: relative;
+	margin-top: 6px;
+	padding: 6px 0 0;
+}
+body[data-sidebar='rail'] #sidebar-toggle {
+	margin-top: 0;
+}
+body[data-sidebar='rail'] .sidebar-footer > div,
+body[data-sidebar='rail'] #storage-toggle > span {
+	display: none;
+}
+body[data-sidebar='rail'] .storage-dot {
+	position: absolute;
+	left: 28px;
+	bottom: 8px;
+	width: 8px;
+	height: 8px;
+	border: 1px solid var(--rail);
+	pointer-events: none;
+}
+body[data-sidebar='rail'] #storage-toggle {
+	margin: 0;
+	min-height: 37px;
+	padding: 7px 12px;
+}
+body[data-sidebar='rail'] #storage-toggle .ui-icon {
+	display: block;
+}
+/* Every icon in view on a short window. */
+@media (max-height: 820px) {
+	body[data-sidebar='rail']
+		.workspace-sidebar
+		:is(.app-rail :is(button, a), #storage-toggle, #sidebar-toggle) {
+		min-height: 32px;
+		padding-block: 5px;
+	}
+}
+body[data-sidebar='rail'] .workspace-menu {
+	inset: calc(var(--header-h) + 8px) auto auto 68px;
+}
+body[data-sidebar='rail'] .storage-menu {
+	inset: auto auto 12px 68px;
+}
+
+/* The file's name and save state. A wide bar has them at its two ends; a narrow one stacks them. */
+.doc-identity {
+	display: contents;
+}
+#save-state,
+.document-commandbar > :is(#layout-toggle, #share, #actions-more, #focus-toggle) {
+	order: 1;
+}
+#save-state {
+	margin-left: auto;
+	margin-right: 10px;
+	min-width: 0;
+	max-width: 46ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#save-state[data-unsafe] {
+	color: var(--danger);
+	font-weight: 600;
+}
+@media (max-width: 640px) {
+	html body[data-layout] .document-commandbar {
+		container: commandbar / inline-size;
+	}
+}
+@container commandbar (max-width: 750px) {
+	.doc-identity {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	body[data-layout] .doc-title {
+		display: flex;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		font-size: 12.5px;
+		line-height: 16px;
+	}
+	.doc-title .app-badge {
+		display: none;
+	}
+	#save-state {
+		margin: 0;
+		max-width: none;
+		line-height: 14px;
+	}
+	#save-state[data-edited]:not([data-unsafe]) {
+		color: var(--accent-ink);
+		font-weight: 600;
+	}
+}
+/* A phone with a slide or page to step through: the view buttons move into the More menu. */
+@container commandbar (max-width: 435px) {
+	.doc-view:has(.doc-nav:not([hidden])) ~ #focus-toggle {
+		display: none !important;
+	}
+}
+@container commandbar (max-width: 350px) {
+	.doc-view:has(.doc-nav:not([hidden])) ~ #layout-toggle {
+		display: none;
+	}
+	.doc-back:not([hidden]) ~ .doc-identity:has(~ .doc-view .doc-nav:not([hidden])) {
+		.doc-title {
+			display: none;
+		}
+		#save-state {
+			white-space: normal;
+		}
+	}
+}
+
+/* The status line: announced as before, and shown over the document when it says something the
+   document bar does not. */
+.suite-body {
+	position: relative;
+}
+body[data-view='editor'] .statusbar {
+	position: absolute;
+	z-index: 20;
+	inset: auto 0 48px;
+	height: auto;
+	padding: 0 16px;
+	border: 0;
+	background: none;
+	justify-content: center;
+	pointer-events: none;
+}
+body[data-view='editor'] #workspace-status {
+	display: none;
+}
+body[data-view='editor'] #status:not([data-notice]) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	clip-path: inset(50%);
+}
+body[data-view='editor'] #status[data-notice] {
+	max-width: 560px;
+	padding: 9px 16px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-panel);
+	background: var(--surface);
+	color: var(--text);
+	box-shadow: 0 6px 24px #0003;
+	font-size: 12.5px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* A file that opens at once shows no progress. */
+body[data-view='editor'] #status[data-notice='progress'] {
+	animation: notice-in 0.2s 0.5s backwards;
+}
+@keyframes notice-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Home has its ask box and Chat is the assistant: the title bar offers it everywhere else. The
+   button keeps its place, so the search box beside it does not move. */
+body:is([data-view='chat'], [data-view='home']:has(#home-ask:not([hidden])))
+	#assistant-toggle[aria-expanded='false'] {
+	visibility: hidden;
+}
+@media (max-width: 700px) {
+	body:is([data-view='chat'], [data-view='home']:has(#home-ask:not([hidden])))
+		#assistant-toggle[aria-expanded='false'] {
+		display: none;
+	}
+}
+
+/* Word shows its style gallery now that the ribbon has the room. Its three stacked buttons are
+   16 px wide by default, under the 24 px a target needs (WCAG 2.5.8). */
+.document-host {
+	--dve-style-button-size: 24px;
+}

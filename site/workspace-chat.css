@@ -897,18 +897,7 @@
 	color: var(--accent-ink);
 }
 
-/* The document command bar's AI button and the home page's ask bar. */
-.document-commandbar button.ask-ai {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--accent-ink);
-	border-color: color-mix(in srgb, var(--blue) 45%, var(--line-strong));
-}
-.document-commandbar .ask-ai .ui-icon {
-	width: 15px;
-	height: 15px;
-}
+/* The home page's ask bar. */
 .home-ask {
 	display: flex;
 	align-items: center;
@@ -1059,23 +1048,6 @@
 	}
 	.chat-model span {
 		max-width: 110px;
-	}
-	.document-commandbar .ask-ai span {
-		display: none;
-	}
-	/* Icon only: a plain bar button, not an outlined box. */
-	.document-commandbar button.ask-ai {
-		border-color: transparent;
-		background: none;
-		box-shadow: none;
-		padding: 6px 8px;
-	}
-	.document-commandbar button.ask-ai:hover {
-		background: var(--hover);
-	}
-	.document-commandbar button.ask-ai:focus:not(:focus-visible) {
-		outline: none;
-		box-shadow: none;
 	}
 }
 .chat-history-back {

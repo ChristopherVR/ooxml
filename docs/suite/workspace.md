@@ -38,8 +38,15 @@ results with the arrow keys. **Escape** returns to the switcher. Unsaved edits s
 Double-click a tab, or press **F2** on it, to rename its file.
 On a phone the **Home** tab stays available when you open a document from a project,
 filter or search. If the toolbar has no room for **Undo** and **Redo**, open **More**.
-The footer shows the name and save state of the current local file. Long names shorten to
-leave the save state visible. Notifications and warnings take priority over this line.
+The bar above the page shows the name and save state of the open file at every width. Other
+messages appear over the document for a few seconds, and errors stay until you dismiss them.
+
+Beside an open document the sidebar shows its icons only, so the page gets the room. Point at
+an icon or move the keyboard to it for its name. The button at the foot of the sidebar shows
+the names again, and this workspace remembers that choice for documents. Home, Chat and Teams
+always show the full sidebar.
+
+**Assistant** in the title bar opens the assistant beside a document. On Home, use the ask box.
 
 Bookmark a project while its file list is open. In this browser and local workspace the
 bookmark returns to the current members, even after you rename the group. It leaves out the

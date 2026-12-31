@@ -8,10 +8,28 @@ test('desktop keeps every bar', () => {
 	assert.deepEqual(shellLayout(base), {
 		narrow: false,
 		drawer: false,
+		rail: true,
+		railToggle: true,
 		hideTabs: false,
 		collapsible: false,
 		collapsed: false,
 	});
+});
+
+test('the sidebar is a rail beside a document, unless the profile keeps it open', () => {
+	for (const view of ['home', 'chat', 'cloud', 'teams']) {
+		const { rail, railToggle } = shellLayout({ ...base, view });
+		assert.deepEqual([rail, railToggle], [false, false], view);
+	}
+	const open = shellLayout({ ...base, sidebarOpen: true });
+	assert.deepEqual([open.rail, open.railToggle], [false, true]);
+	// The full sidebar does not fit here: no choice to offer.
+	const small = shellLayout({ ...base, width: 700, sidebarOpen: true });
+	assert.deepEqual([small.rail, small.railToggle], [true, false]);
+	for (const none of [{ width: 640 }, { standalone: true }]) {
+		const { rail, railToggle } = shellLayout({ ...base, ...none });
+		assert.deepEqual([rail, railToggle], [false, false]);
+	}
 });
 
 test('a phone portrait editor folds the actions and hides a lone tab', () => {

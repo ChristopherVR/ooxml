@@ -402,7 +402,7 @@ It shows the same file browser as the products:
 - **Share in OneDrive** gives you a link without saving first; when your latest edits are only on
   this device, the share dialog says so.
 
-![PowerPoint in the Office app, with Saved to OneDrive in the status bar](images/onedrive/suite-powerpoint-saved.png)
+![PowerPoint in the Office app, with Saved to OneDrive on the document bar](images/onedrive/suite-powerpoint-saved.png)
 
 - **Conflicts.** When an upload meets a newer OneDrive version, Save first combines both sets of
   edits. When they cannot be combined, the conflict dialog keeps both versions and offers the

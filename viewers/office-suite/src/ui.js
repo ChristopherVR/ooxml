@@ -31,13 +31,24 @@ export const badge = (kind) => {
 	const a = apps.find((a) => a.id === kind);
 	return `<span class="app-badge" aria-hidden="true" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;
 };
-export function notify(message, { fileStatus = false } = {}) {
-	if (message instanceof Error) reportSuiteError(message);
-	else {
-		const status = $('status');
-		status.toggleAttribute('data-file', fileStatus);
-		status.textContent = message;
-	}
+let noticeTimer;
+/**
+ * A message in the suite's status line. Home, Chat and Teams show the line in the footer. Inside a
+ * document it is a notice over the document (site/workspace-document.css): progress stays until
+ * the next message, anything else long enough to read. `Ready` and `quiet` messages, whose text is
+ * on screen already (the save state, the errors panel), are only announced.
+ */
+export function notify(message, { fileStatus = false, quiet = fileStatus } = {}) {
+	if (message instanceof Error) return reportSuiteError(message);
+	const status = $('status');
+	clearTimeout(noticeTimer);
+	status.toggleAttribute('data-file', fileStatus);
+	status.textContent = message;
+	if (quiet || message === 'Ready') return delete status.dataset.notice;
+	const progress = /(?:\.{3}|\u2026)$/u.test(message);
+	status.dataset.notice = progress ? 'progress' : 'message';
+	if (!progress)
+		noticeTimer = setTimeout(() => delete status.dataset.notice, 4000 + 60 * message.length);
 }
 export function task(fn) {
 	return Promise.resolve()
