@@ -111,6 +111,10 @@ function pxToEmu(px: number): number {
 // XML generation helpers
 // ---------------------------------------------------------------------------
 
+const EMPTY_TEXT_XML = `<a:bodyPr/>
+          <a:lstStyle/>
+          <a:p><a:endParaRPr lang="en-US"/></a:p>`;
+
 /**
  * Build the XML for a single placeholder `<p:sp>` element.
  */
@@ -134,7 +138,7 @@ export function placeholderSpXml(ph: PlaceholderDefinition, shapeId: number): st
           <a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
         </p:spPr>
         <p:txBody>
-          ${ph.textXml ?? '<a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p>'}
+          ${ph.textXml ?? EMPTY_TEXT_XML}
         </p:txBody>
       </p:sp>`;
 }
