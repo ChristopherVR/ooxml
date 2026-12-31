@@ -92,9 +92,10 @@ function ellipticalArc(
 	midX: number,
 	midY: number,
 	angle: number,
-	ratio: number,
+	signedRatio: number,
 ): string | undefined {
-	if (!(ratio > 0)) return undefined;
+	// Visio 16 ignores the sign, which a shape with a negative height can bring in.
+	const ratio = Math.abs(signedRatio);
 	const cos = Math.cos(angle),
 		sin = Math.sin(angle);
 	const normalize = (px: number, py: number) =>
@@ -103,7 +104,12 @@ function ellipticalArc(
 		[bx, by] = normalize(midX, midY),
 		[cx, cy] = normalize(x, y);
 	const denominator = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
-	if (Math.abs(denominator) < 1e-12) return `L ${point(x, y)}`;
+	// Without a curve Visio 16 draws a straight line. It goes over the control point when that lies
+	// outside the circle around start and end.
+	if (Math.abs(denominator) < 1e-12) {
+		const outside = (midX - startX) * (midX - x) + (midY - startY) * (midY - y) > 1e-12;
+		return `${outside ? `L ${point(midX, midY)} ` : ''}L ${point(x, y)}`;
+	}
 	const aa = ax * ax + ay * ay,
 		bb = bx * bx + by * by,
 		cc = cx * cx + cy * cy;

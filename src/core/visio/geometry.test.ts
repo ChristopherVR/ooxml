@@ -89,6 +89,24 @@ describe('Visio geometry normalization', () => {
 			);
 		expect(geometry(arc).paths[0]!.path).toBe('M -2 0 A 2 1 0 0 0 2 0');
 	});
+	it.each([
+		['a negative ratio', [0, 1, -2], 'A 2 1 0 0 0 2 0'],
+		['a ratio of 0', [0, 1, 0], 'L 2 0'],
+		['a ratio of 0 and a far control point', [0, 2.1, 0], 'L 0 2.1 L 2 0'],
+		['the control point on the end', [2, 0, 1], 'L 2 0'],
+		['the control point behind the end', [3, 0, 1], 'L 3 0 L 2 0'],
+	])('draws an elliptical arc with %s as Visio does', (_, [a, b, d], expected) => {
+		const arc =
+			row(1, 'MoveTo', cell('X', -2) + cell('Y', 0)) +
+			row(
+				2,
+				'EllipticalArcTo',
+				cell('X', 2) + cell('Y', 0) + cell('A', a!) + cell('B', b!) + cell('C', 0) + cell('D', d!),
+			);
+		const { paths, warnings } = geometry(arc);
+		expect(paths[0]!.path).toBe(`M -2 0 ${expected}`);
+		expect(warnings).toEqual([]);
+	});
 	it('omits an entire section rather than joining across an unsupported curve', () => {
 		const result = geometry(
 			row(1, 'MoveTo', cell('X', 0)) +
