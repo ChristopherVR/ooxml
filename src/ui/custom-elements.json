@@ -4204,7 +4204,7 @@
 					"name": "OfficeUiRibbonCustomizer",
 					"tagName": "office-ui-ribbon-customizer",
 					"customElement": true,
-					"description": "`<office-ui-ribbon-customizer>`: the Customize Ribbon page of a product's Options dialog. Lists the tabs, groups and commands of `catalog` under `layout`, with a checkbox to show each tab and command, buttons to move them, and the user's own tabs and groups. `tabs-only` lists tabs alone, for a product whose groups stay on their tab; `no-new-groups` keeps New Group away. `product` names the layout files it writes and reads. Every edit fires `office-ribbon-layout`.",
+					"description": "`<office-ui-ribbon-customizer>`: the Customize Ribbon page of a product's Options dialog. An outline of the tabs, groups and commands of `catalog` under `layout`: tabs and groups open to show what is in them, a checkbox shows each tab and command, buttons move them, and the user can add tabs and groups. `tabs-only` lists tabs alone, for a product whose groups stay on their tab; `no-new-groups` keeps New Group away. `product` names the layout files it writes and reads. Every edit fires `office-ribbon-layout`.",
 					"attributes": [
 						{
 							"name": "locale"
@@ -4246,6 +4246,10 @@
 								"text": "boolean"
 							},
 							"attribute": "no-new-groups"
+						},
+						{
+							"kind": "field",
+							"name": "open"
 						},
 						{
 							"kind": "field",
