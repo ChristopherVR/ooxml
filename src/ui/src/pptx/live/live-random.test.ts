@@ -32,11 +32,10 @@ async function pass(ms: number): Promise<void> {
 }
 
 const isTitle = (element: PptxElement) => /^T/u.test(shapeText(element) ?? '');
+const isBody = (element: PptxElement) => /K\d/u.test(shapeText(element) ?? '');
 /** What the body says: the slide's key, and what was written after it. */
 const bodyOf = (slide: PptxSlide) =>
-	/K\d.*/u.exec(
-		slide.elements.map((shape) => (isTitle(shape) ? '' : shapeText(shape))).join(' '),
-	)![0];
+	/K\d.*/u.exec(shapeText(slide.elements.find(isBody)) ?? '')![0];
 const keyOf = (slide: PptxSlide) => bodyOf(slide).slice(0, 2);
 const titles = (slides: readonly PptxSlide[]) =>
 	Object.fromEntries(
@@ -106,7 +105,7 @@ it.each([
 				do {
 					before = editor.file.stored();
 					const stored = await readSlides(before);
-					const body = stored[from]!.elements.findIndex((element) => !isTitle(element));
+					const body = stored[from]!.elements.findIndex(isBody);
 					text = `${keyOf(stored[from]!)} theirs ${count}`;
 					next = await remotely(before, (slides) => {
 						const moved = write(from, body, text)(slides);
