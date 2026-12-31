@@ -1,6 +1,6 @@
 {
 	"name": "pptx-viewer-core",
-	"version": "5.1.2",
+	"version": "5.1.3",
 	"description": "TypeScript PowerPoint SDK for Node.js and the browser. Create, edit, render and save PPTX slides with editable charts, tables and notes.",
 	"keywords": [
 		"angular",

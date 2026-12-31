@@ -1,6 +1,6 @@
 {
 	"name": "openteams-server",
-	"version": "2.1.5",
+	"version": "2.1.6",
 	"description": "Self-hosted Node.js server for OpenTeams with authenticated Yjs sync, WebRTC signaling and file storage for channels and chats.",
 	"keywords": [
 		"openteams",

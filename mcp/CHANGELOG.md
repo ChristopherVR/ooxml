@@ -6,6 +6,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.3.0) - 2026-12-31
+
+### Features
+
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+- **pptx:** Design the presentations made from an outline ([4b29907](https://github.com/ChristopherVR/ooxml/commit/4b299071a6b227e877a75d50b11059e374b86e8b))
+
+### Bug Fixes
+
+- **automation:** Preserve identifiers in AI workbook drafts ([916881e](https://github.com/ChristopherVR/ooxml/commit/916881ed80bf1bcea00f3bc034ea832ab70fd5fe))
+
+### Testing
+
+- **automation:** Match skill examples at JSON fence boundaries ([5a2a6e3](https://github.com/ChristopherVR/ooxml/commit/5a2a6e31335bbaf7990b53d3bb0a4d0dc41a2177))
+
 ## [2.2.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.2.2) - 2026-12-23
 
 ### Documentation

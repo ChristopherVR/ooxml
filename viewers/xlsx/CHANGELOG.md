@@ -7,6 +7,22 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-31
+
+_Releases: xlsx-viewer-mcp@2.3.0, @christophervr/xlsx-core@2.2.2, @christophervr/xlsx-react-viewer@2.7.2, xlsx-vue-viewer@2.7.2, xlsx-angular-viewer@2.7.2, xlsx-svelte-viewer@2.7.2, xlsx-solid-viewer@2.7.2, xlsx-vanilla-viewer@2.7.2_
+
+### Features
+
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+
+### Bug Fixes
+
+- **ui:** Keep an account's name out of the stored user name ([5107801](https://github.com/ChristopherVR/ooxml/commit/5107801a5e59e8eedaa6cac4c68236f73726b315))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## 2026-12-28
 
 _Releases: @christophervr/xlsx-react-viewer@2.7.1, @christophervr/xlsx-react-viewer@2.7.0, xlsx-vue-viewer@2.7.1, xlsx-vue-viewer@2.7.0, xlsx-angular-viewer@2.7.1, xlsx-angular-viewer@2.7.0, xlsx-svelte-viewer@2.7.1, xlsx-svelte-viewer@2.7.0, xlsx-solid-viewer@2.7.1, xlsx-solid-viewer@2.7.0, xlsx-vanilla-viewer@2.7.1, xlsx-vanilla-viewer@2.7.0_

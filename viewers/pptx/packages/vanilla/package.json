@@ -1,6 +1,6 @@
 {
 	"name": "pptx-vanilla-viewer",
-	"version": "4.29.0",
+	"version": "4.30.0",
 	"description": "PowerPoint editor for plain JavaScript. Edit and present PPTX slides in the browser with native charts, speaker notes and an optional AI assistant.",
 	"keywords": [
 		"javascript",

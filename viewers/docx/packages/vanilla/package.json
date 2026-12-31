@@ -1,6 +1,6 @@
 {
 	"name": "docx-vanilla-viewer",
-	"version": "2.14.1",
+	"version": "2.14.2",
 	"description": "Word editor for plain JavaScript. Edit DOCX files in the browser with paginated layout, tracked changes, comments and optional AI review.",
 	"keywords": [
 		"custom-element",
@@ -41,7 +41,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"docx-core": "^2.5.0",
+		"docx-core": "^2.5.1",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
 	},

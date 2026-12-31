@@ -1,6 +1,6 @@
 {
 	"name": "visio-vue-viewer",
-	"version": "2.7.1",
+	"version": "2.7.2",
 	"description": "Visio viewer and editor for Vue 3. Explore VSDX pages, inspect shape data, edit labels and review optional AI changes in the browser.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
@@ -33,7 +33,7 @@
 		"emf-converter": "^5.1.3",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
-		"visio-core": "^2.3.1"
+		"visio-core": "^2.3.2"
 	},
 	"peerDependencies": {
 		"vue": "^3.5.0"

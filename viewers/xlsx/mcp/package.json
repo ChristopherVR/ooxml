@@ -1,6 +1,6 @@
 {
 	"name": "xlsx-viewer-mcp",
-	"version": "2.2.2",
+	"version": "2.3.0",
 	"description": "Excel MCP server for AI agents. Inspect formulas, create XLSX workbooks, preview recalculation and apply reviewed edits.",
 	"homepage": "https://christophervr.github.io/ooxml/xlsx/",
 	"bugs": {

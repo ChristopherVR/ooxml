@@ -6,6 +6,34 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.9.0) - 2026-12-31
+
+### Features
+
+- **pptx:** Let a host drive drawing, the AI bridge and the top row ([1e6f435](https://github.com/ChristopherVR/ooxml/commit/1e6f4358184a3fdbc79c11fafa0e8f18925623a8))
+- **ai:** Preview native drafts and verify edits in the workspace ([1af024b](https://github.com/ChristopherVR/ooxml/commit/1af024bea182e68f6be07d68e7603c2635176447))
+- **ui:** Build the Accessibility options and tidy Customize Ribbon ([637e6a1](https://github.com/ChristopherVR/ooxml/commit/637e6a1c09870be86072180fa45c63ececbf3bd9))
+- **pptx:** Show the accessibility status in the status bar ([816f34b](https://github.com/ChristopherVR/ooxml/commit/816f34bb250cd99643e0aa90dfd583449bbb1739))
+
+### Bug Fixes
+
+- **ui:** Show TIFF pictures in Word and Excel ([6ef30cc](https://github.com/ChristopherVR/ooxml/commit/6ef30cc292ec9a11d9bebe52fa99472064ff06fd))
+- **docx:** Let a host size the style gallery's buttons ([c90ff49](https://github.com/ChristopherVR/ooxml/commit/c90ff49f761c28e05618421f3d384638e3f051f0))
+- **xlsx:** Keep the Advanced options page inside its window ([22a9ecd](https://github.com/ChristopherVR/ooxml/commit/22a9ecdc2bca2fb6f7d4cba23db64b3feaf2e7dc))
+- **ui:** Keep an account's name out of the stored user name ([5107801](https://github.com/ChristopherVR/ooxml/commit/5107801a5e59e8eedaa6cac4c68236f73726b315))
+- **ui:** Bring the element manifest up to date ([963996e](https://github.com/ChristopherVR/ooxml/commit/963996e51653fbc7a0554c2b7f4dd1d2cff62112))
+- **xlsx:** Show the focus cell band in page layout view ([a700bf3](https://github.com/ChristopherVR/ooxml/commit/a700bf3eab0d44f4d50bcdbe9d4d37343fb1f911))
+- **pptx:** Describe the status bar result of the accessibility pane ([d7badc6](https://github.com/ChristopherVR/ooxml/commit/d7badc6422287c5ea65f87e2d477709760a01a22))
+- **ui:** Count changes by others that arrive with an automatic save ([9404212](https://github.com/ChristopherVR/ooxml/commit/9404212c21edc44fd8ecb0be07a9f79885be5087))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
+### Testing
+
+- **pptx:** Find a designed slide's title and body by their text ([220f4e7](https://github.com/ChristopherVR/ooxml/commit/220f4e72b97db1f4f550fab49f07794ecacd8cc0))
+
 ## [3.8.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.8.3) - 2026-12-30
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
 	"name": "xlsx-vue-viewer",
-	"version": "2.7.1",
+	"version": "2.7.2",
 	"description": "Excel editor for Vue 3. Edit XLSX files in the browser with formula recalculation, charts and reviewable AI suggestions.",
 	"keywords": [
 		"editor",
@@ -41,7 +41,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@christophervr/xlsx-core": "^2.2.1",
+		"@christophervr/xlsx-core": "^2.2.2",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
 	},

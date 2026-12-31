@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.3.0) - 2026-12-31
+
+### Features
+
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+- **pptx:** Design the presentations made from an outline ([4b29907](https://github.com/ChristopherVR/ooxml/commit/4b299071a6b227e877a75d50b11059e374b86e8b))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## [3.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-mcp@3.2.1) - 2026-12-28
 
 ### Dependencies

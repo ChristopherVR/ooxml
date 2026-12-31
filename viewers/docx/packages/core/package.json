@@ -1,6 +1,6 @@
 {
 	"name": "docx-core",
-	"version": "2.5.0",
+	"version": "2.5.1",
 	"description": "TypeScript Word document model for Node.js and the browser. Read, edit and write DOCX files with styles, tables and tracked changes.",
 	"homepage": "https://christophervr.github.io/ooxml/docx/",
 	"bugs": {

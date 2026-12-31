@@ -6,6 +6,53 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.29.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.29.0) - 2026-12-31
+
+### Features
+
+- **automation:** Apply batches of Word edits, tracked or not ([c07f6a3](https://github.com/ChristopherVR/ooxml/commit/c07f6a380362f26973aa58f8c6b213fd76d70192))
+- **automation:** Review workbook edits one by one ([0213a07](https://github.com/ChristopherVR/ooxml/commit/0213a07616c55e7f7051335ff94154b5f978f62d))
+- **pptx:** Let a host drive drawing, the AI bridge and the top row ([1e6f435](https://github.com/ChristopherVR/ooxml/commit/1e6f4358184a3fdbc79c11fafa0e8f18925623a8))
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+- **pptx:** Build decks from a design that follows the theme ([8199cd3](https://github.com/ChristopherVR/ooxml/commit/8199cd3d2b6aead12301aaa44f8b2e82cad2f2f2))
+- **pptx:** Design the presentations made from an outline ([4b29907](https://github.com/ChristopherVR/ooxml/commit/4b299071a6b227e877a75d50b11059e374b86e8b))
+- **pptx:** Show the accessibility status in the status bar ([816f34b](https://github.com/ChristopherVR/ooxml/commit/816f34bb250cd99643e0aa90dfd583449bbb1739))
+
+### Bug Fixes
+
+- **automation:** Report all a workbook edit loses or cannot write ([56a8440](https://github.com/ChristopherVR/ooxml/commit/56a84402443fb3a1f40f0adaf8a2447aec1083da))
+- **automation:** Refuse Word edits that lose a comment or do nothing ([e21a4b4](https://github.com/ChristopherVR/ooxml/commit/e21a4b43e1a676be3d645c95f0b522600228b418))
+- **pptx:** Keep edits to layout artwork on their own slide ([a6bd028](https://github.com/ChristopherVR/ooxml/commit/a6bd028a2a61ce71ebe6fdc1cc52ca8f89bd0cec))
+- **pptx:** Keep the viewer's theme colours off the host page ([b7d1fbd](https://github.com/ChristopherVR/ooxml/commit/b7d1fbda4389d0cb11ea2d6f43ed13d15d6073ab))
+- **xml:** Recognize chart nodes across Office package entry points ([8f56709](https://github.com/ChristopherVR/ooxml/commit/8f567091db3814b8839d62367a32308503ef8e38))
+- **automation:** Preserve identifiers in AI workbook drafts ([916881e](https://github.com/ChristopherVR/ooxml/commit/916881ed80bf1bcea00f3bc034ea832ab70fd5fe))
+- **automation:** Name Office documents in MCP prompt titles ([addeeb4](https://github.com/ChristopherVR/ooxml/commit/addeeb4d43c481eeedad793bf467717d64d3a949))
+- **ui:** Show TIFF pictures in Word and Excel ([6ef30cc](https://github.com/ChristopherVR/ooxml/commit/6ef30cc292ec9a11d9bebe52fa99472064ff06fd))
+- **deps:** Require patched node-forge versions ([3bc3d17](https://github.com/ChristopherVR/ooxml/commit/3bc3d176be3feab9bf42c9664555c5e45de10e46))
+- **chart:** Keep series order with reversed bar categories ([b5d11ae](https://github.com/ChristopherVR/ooxml/commit/b5d11ae8fde8da20eab2cd9e49d8bb210fdd1dad))
+- **text:** Measure Cambria, Georgia and Trebuchet in exports ([3c763cc](https://github.com/ChristopherVR/ooxml/commit/3c763cc8003d861f59a60b354166eda6182d43e7))
+- **pptx:** Resolve table style text and background colours ([7ed6483](https://github.com/ChristopherVR/ooxml/commit/7ed6483384df8f4ba072f6eb59902be8a25ba16c))
+- **pptx:** Ignore layout artwork in the accessibility check ([7559dd5](https://github.com/ChristopherVR/ooxml/commit/7559dd548772a612f709bcbc378886eeb4e37f56))
+- **pptx:** Read table numbers in linear time when laying out decks ([81ec721](https://github.com/ChristopherVR/ooxml/commit/81ec721d97f1aaa44f5eb4b3db5bd40acf1c9ca2))
+- **pptx:** Keep the markup of empty layout placeholders unchanged ([b21c531](https://github.com/ChristopherVR/ooxml/commit/b21c531fbb67f304c6bc11861bae0c13a268fdc2))
+- **pptx:** Find slide titles by placeholder in the checker ([f508035](https://github.com/ChristopherVR/ooxml/commit/f508035197d126dc4dc401d0f3fa89353cc1280b))
+
+### Performance
+
+- **pptx:** Load the presentation outline builder on first use ([a1854f6](https://github.com/ChristopherVR/ooxml/commit/a1854f67c1de34463d556ad7fc55553128959b13))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+- Make editor quick starts work with strict TypeScript ([e2fc652](https://github.com/ChristopherVR/ooxml/commit/e2fc652beb8cad271997dd4b4672f6d743616094))
+
+### Testing
+
+- **pptx:** Read theme tokens without a backtracking pattern ([3c900d6](https://github.com/ChristopherVR/ooxml/commit/3c900d677e27ae577f40f2053f75f2952540c445))
+- **pptx:** Expect a slide's own copy of layout artwork ([56bfd8a](https://github.com/ChristopherVR/ooxml/commit/56bfd8ae55cf700428e64e910bcbebe62af15cdd))
+- **pptx:** Cover table style colours of a dark master ([335e18d](https://github.com/ChristopherVR/ooxml/commit/335e18d5923486a3e7d830beccb2ad21cc2790f3))
+- **pptx:** Find a designed slide's title and body by their text ([220f4e7](https://github.com/ChristopherVR/ooxml/commit/220f4e72b97db1f4f550fab49f07794ecacd8cc0))
+
 ## [5.28.3](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.28.3) - 2026-12-30
 
 ### Bug Fixes

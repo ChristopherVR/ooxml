@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.6.0) - 2026-12-31
+
+### Features
+
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.5.0) - 2026-12-25
 
 ### Features

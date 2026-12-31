@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.2](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.14.2) - 2026-12-31
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## [2.14.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.14.1) - 2026-12-28
 
 ### Testing

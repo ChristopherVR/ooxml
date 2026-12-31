@@ -7,6 +7,19 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-31
+
+_Releases: docx-viewer-mcp@2.6.0, docx-core@2.5.1, docx-react-viewer@2.14.2, docx-vue-viewer@2.14.2, docx-angular-viewer@2.14.2, docx-svelte-viewer@2.14.2, docx-solid-viewer@2.14.2, docx-vanilla-viewer@2.14.2_
+
+### Features
+
+- **automation:** Create and review editable Office files over MCP ([8eb6da3](https://github.com/ChristopherVR/ooxml/commit/8eb6da36417fb31730807c8ef0a725e3bf1354a4))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+- Make editor quick starts work with strict TypeScript ([e2fc652](https://github.com/ChristopherVR/ooxml/commit/e2fc652beb8cad271997dd4b4672f6d743616094))
+
 ## 2026-12-28
 
 _Releases: docx-react-viewer@2.14.1, docx-react-viewer@2.14.0, docx-vue-viewer@2.14.1, docx-vue-viewer@2.14.0, docx-angular-viewer@2.14.1, docx-angular-viewer@2.14.0, docx-svelte-viewer@2.14.1, docx-svelte-viewer@2.14.0, docx-solid-viewer@2.14.1, docx-solid-viewer@2.14.0, docx-vanilla-viewer@2.14.1, docx-vanilla-viewer@2.14.0_

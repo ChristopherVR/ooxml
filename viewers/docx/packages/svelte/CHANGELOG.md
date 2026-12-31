@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.2](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.14.2) - 2026-12-31
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+- Make editor quick starts work with strict TypeScript ([e2fc652](https://github.com/ChristopherVR/ooxml/commit/e2fc652beb8cad271997dd4b4672f6d743616094))
+
 ## [2.14.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.14.1) - 2026-12-28
 
 ### Testing

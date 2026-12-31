@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.2](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-react-viewer@2.7.2) - 2026-12-31
+
+### Bug Fixes
+
+- **ui:** Keep an account's name out of the stored user name ([5107801](https://github.com/ChristopherVR/ooxml/commit/5107801a5e59e8eedaa6cac4c68236f73726b315))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## [2.7.1](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/xlsx-react-viewer@2.7.1) - 2026-12-28
 
 ### Styling
