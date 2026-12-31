@@ -46,6 +46,22 @@ export const DEFAULT_COLOR_MAP: Record<ColorMapAliasKey, string> = {
 	folHlink: 'folHlink',
 };
 
+/**
+ * `colors` with `bg1`, `tx1`, `bg2` and `tx2` holding the colours a master's `p:clrMap` routes them
+ * to, for readers that look a scheme name up without the map (table styles, pickers).
+ */
+export function withColorMapAliases(
+	colors: Readonly<Record<string, string>>,
+	clrMap: Readonly<Record<string, string>> = {},
+): Record<string, string> {
+	const result = { ...colors };
+	for (const alias of ['bg1', 'tx1', 'bg2', 'tx2'] as const) {
+		const color = colors[clrMap[alias] ?? DEFAULT_COLOR_MAP[alias]];
+		if (color) result[alias] = color;
+	}
+	return result;
+}
+
 // ---------------------------------------------------------------------------
 // Build XML
 // ---------------------------------------------------------------------------

@@ -47,6 +47,7 @@ import { slideIdEntries } from '../../services/PptxSlideLoaderService';
 import { createPictureLookup } from './shared-pictures';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { packageFingerprint, stampPackageFingerprint } from '../../utils/package-fingerprint';
+import { withColorMapAliases } from '../../utils/theme-override-utils';
 import { isFiniteNumber } from '../../../../units/finite';
 
 const isLostTriggerWarning = ({ code, slideId }: PptxCompatibilityWarning, part: string) =>
@@ -212,7 +213,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					: undefined,
 			)
 			.withWarnings(this.compatibilityService.getWarnings())
-			.withThemeColorMap({ ...this.themeColorMap })
+			.withThemeColorMap(withColorMapAliases(this.themeColorMap, this.masterClrMaps.values().next().value))
 			.withTheme(this.buildThemeObject())
 			.withThemeOptions(themeOptions.length > 0 ? themeOptions : undefined)
 			.withThemeVariants(themeVariants.length > 0 ? themeVariants : undefined)
