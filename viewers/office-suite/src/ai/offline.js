@@ -34,33 +34,42 @@ function sample(kind, topic, count = 4) {
 		return {
 			type: 'pptx',
 			name: `${topic}.pptx`,
+			theme: 'business',
 			slides: [
-				{ title: topic },
+				{ title: topic, subtitle: 'A starting point to edit', byline: 'Your name, date' },
 				{
-					title: 'Why it matters',
-					bullets: ['The problem we are solving', 'Who it helps', 'What success looks like'],
+					title: 'The plan has three phases',
+					steps: [
+						{ title: 'Discover', when: 'Weeks 1-2', detail: 'Interview users' },
+						{ title: 'Pilot', when: 'Weeks 3-6', detail: 'Test a prototype' },
+						{ title: 'Launch', when: 'Week 7', detail: 'Track adoption' },
+					],
+					notes: 'Confirm who owns each phase and how the team will measure adoption.',
 				},
 				{
-					title: 'The plan',
+					title: 'Two ways to start',
+					columns: [
+						{ heading: 'Start small', bullets: ['One team', 'Quick feedback', 'Low cost'] },
+						{ heading: 'Start wide', bullets: ['Every team', 'One launch', 'More support'] },
+					],
+				},
+				{
+					title: 'Each phase ends with a decision',
 					table: [
 						['Phase', 'Work', 'Decision'],
 						['Discovery', 'Interview users', 'Choose a problem'],
 						['Pilot', 'Test a prototype', 'Review feedback'],
 						['Launch', 'Track adoption', 'Plan the next release'],
 					],
-					notes: 'Confirm who owns each decision and how the team will measure adoption.',
 				},
 				{
-					title: 'Timeline',
-					bullets: ['Weeks 1-2: research', 'Weeks 3-6: delivery', 'Week 7: launch'],
+					title: 'Three risks to watch',
+					bullets: ['Scope grows', 'Other teams are not ready', 'The budget is too small'],
 				},
 				{
-					title: 'Risks',
-					bullets: ['Scope creep', 'Dependencies on other teams', 'Budget limits'],
-				},
-				{
+					layout: 'closing',
 					title: 'Next steps',
-					bullets: ['Agree owners', 'Confirm the timeline', 'Review in two weeks'],
+					bullets: ['Agree owners', 'Confirm the dates', 'Review in two weeks'],
 				},
 			].filter((_, i, all) => i === 0 || i === all.length - 1 || i < count - 1),
 		};

@@ -26,6 +26,12 @@ export const createPresentationFromOutline = async (...args) => {
 	return create(...args);
 };
 
+/** @param {Parameters<typeof import('ooxml-core/pptx').planPresentation>} args */
+export const planPresentation = async (...args) => {
+	const { planPresentation: plan } = await import('ooxml-core/pptx');
+	return plan(...args);
+};
+
 /** Excel's address formatter. */
 export const addressFormatter = () =>
 	import('ooxml-core/xlsx').then(({ formatAddress }) => formatAddress);

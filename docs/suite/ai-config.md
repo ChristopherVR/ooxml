@@ -158,8 +158,9 @@ PowerPoint presentation or linear Visio process. **Review draft** expands the pr
 - **Word** shows the text, headings, lists and table cells in reading order.
 - **Excel** lets you move between sheets and check the proposed cell inputs, including formulas.
   Table previews show up to 40 rows and 20 columns and report when the preview is shorter than the draft.
-- **PowerPoint** renders the generated file one slide at a time. Expand the details to read the chart
-  values, table cells and speaker notes. Check the slide visually even when no layout warning appears.
+- **PowerPoint** renders the generated file one slide at a time, in the theme the assistant chose. A long
+  list or table continues on further slides, so the file can have more slides than the draft lists.
+  Expand the details to read the slide's text, chart values, table cells and speaker notes. Check the slide visually even when no layout warning appears.
 
 - **Visio** shows the order of the steps. A drawing can have 2 to 12 steps in a single sequence.
   Each step becomes an editable shape with a connector to the next.
