@@ -22,7 +22,7 @@ test('every page of File > Options fits its window', async ({ page }) => {
 	}
 });
 
-test('File > Options > Accessibility works on the sheet and is kept', async ({ page }) => {
+test('File > Options > Accessibility works on the sheet and is kept', async ({ page }, info) => {
 	const errors = pageErrors(page);
 	await newWorkbook(page);
 	const band = editor(page).locator('.xg-focus-band');
@@ -41,6 +41,10 @@ test('File > Options > Accessibility works on the sheet and is kept', async ({ p
 	await expect(status).toHaveText('Accessibility: Investigate');
 	await status.click();
 	await expect(editor(page).locator('.xve-a11y-pane')).toContainText('Default sheet name');
+	await editor(page).locator('[data-id="pageLayout"]').click();
+	await expect(editor(page).locator('.xpl-focus-band')).toHaveCount(2);
+	await expect(editor(page).locator('.xpl-focus-band').first()).toBeVisible();
+	await page.screenshot({ path: info.outputPath('page-layout-band.png') });
 	await openOptions(page);
 	await dialog(page).getByRole('tab', { name: 'Accessibility' }).click();
 	await expect(

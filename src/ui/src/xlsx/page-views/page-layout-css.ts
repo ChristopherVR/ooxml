@@ -39,6 +39,8 @@ export const PAGE_LAYOUT_CSS = `
 .xpl-band-input{flex:1 1 0;min-width:0;box-sizing:border-box;font:inherit;font-size:13px;border:1px solid #bbb;padding:1px 3px;margin:0}
 .xpl-sel{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
 .xpl-shade{position:absolute;background:var(--xve-selection, color-mix(in srgb, var(--office-accent, #217346) 12%, transparent))}
+.xpl-focus-band{position:absolute;background:var(--xve-focus-cell, color-mix(in srgb, var(--office-accent, #217346) 14%, transparent))}
+@media (forced-colors:active){.xpl-focus-band{box-sizing:border-box;border:1px solid Highlight}}
 .xpl-active{position:absolute;box-sizing:border-box;border:2px solid var(--xve-selection-border, var(--office-accent, #217346))}
 .xpl-ants{position:absolute;box-sizing:border-box;--a:var(--xve-selection-border, var(--office-accent, #217346));
 	background-image:linear-gradient(90deg,var(--a) 50%,transparent 50%),linear-gradient(90deg,var(--a) 50%,transparent 50%),linear-gradient(0deg,var(--a) 50%,transparent 50%),linear-gradient(0deg,var(--a) 50%,transparent 50%);

@@ -15,6 +15,7 @@ import { bindWorkbookSession, type WorkbookCollabHost } from 'ooxml-core/xlsx/co
 import { columnHeaderHeight } from 'ooxml-core/xlsx/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { applyAccessibilityOptions } from '../../chrome/accessibility-preferences';
 import { mountGrid } from '../grid/index';
 import { createTestContext } from '../grid/test-context';
 import { setViewMode } from '../commands/view';
@@ -34,6 +35,27 @@ function filled(): Workbook {
 	for (let r = 0; r < 12; r++) putCell(wb.sheets[0]!, r, 0, { value: r + 1 });
 	return wb;
 }
+
+it('marks the row and the column of the active cell on its page when Focus Cell is on', async () => {
+	const { ctx } = setup(filled());
+	setViewMode(ctx, 'pageLayout');
+	await frame();
+	const bands = () => [...ctx.root.querySelectorAll<HTMLElement>('.xpl-focus-band')];
+	ctx.selection.set({ ranges: [{ start: { row: 2, col: 0 }, end: { row: 2, col: 0 } }] });
+	expect(bands()).toHaveLength(0);
+	applyAccessibilityOptions({ focusCell: true }, ['focusCell']);
+	try {
+		ctx.selection.set({ ranges: [{ start: { row: 3, col: 0 }, end: { row: 3, col: 0 } }] });
+		const [row, column] = bands();
+		const cell = ctx.root.querySelector<HTMLElement>('.xpl-active')!.style;
+		expect([row!.style.top, row!.style.height]).toEqual([cell.top, cell.height]);
+		expect([column!.style.left, column!.style.width]).toEqual([cell.left, cell.width]);
+		expect(Number.parseFloat(row!.style.width)).toBeGreaterThan(Number.parseFloat(cell.width));
+		expect(row!.style.clipPath).toContain('polygon');
+	} finally {
+		applyAccessibilityOptions({ focusCell: false }, ['focusCell']);
+	}
+});
 
 function setup(wb: Workbook) {
 	const ctx = createTestContext(wb);

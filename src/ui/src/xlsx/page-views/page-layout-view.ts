@@ -5,6 +5,7 @@
 import {
 	cellInputText,
 	createGridMetrics,
+	mergeAt,
 	columnLabel,
 	pageOfCell,
 	pageViewCellRect,
@@ -21,6 +22,8 @@ import { createPageLayoutClipboard, pageRects } from './page-layout-clipboard';
 import { pageTable } from '../print-pages';
 import { editBand, renderBand, type BandOptions } from './page-layout-bands';
 import { PAGE_LAYOUT_CSS } from './page-layout-css';
+import { accessibilityPreferences } from '../../chrome/accessibility-preferences';
+import { cutout } from '../grid/selection-layer';
 import { paintRulers } from './page-layout-rulers';
 import { createPageEditor } from './page-layout-editor';
 import { hasHeaderEditRequest, takeHeaderEditRequest } from './header-edit-request';
@@ -80,6 +83,7 @@ export function createPageLayoutView(
 	let dragFrom: { row: number; col: number } | undefined;
 	let frame = 0;
 	let renderedKey = '';
+	let focusCell = false;
 	const filled = new Set<number>();
 	const pageNodes = new Map<number, HTMLElement>();
 
@@ -243,10 +247,33 @@ export function createPageLayoutView(
 		done: () => root.focus({ preventScroll: true }),
 	});
 
+	/** Excel's Focus Cell: a band along the row and the column of the active cell on each page. */
+	const paintFocusCell = (at: { row: number; col: number }) => {
+		if (!layout || !metrics) return;
+		const { start, end } = mergeAt(ctx.workbook()!.sheets[sheetIndex()]!, at.row, at.col) ?? {
+			start: at,
+			end: at,
+		};
+		const cells = pageRects(layout, metrics, { start, end });
+		for (const range of [
+			{ start: { ...start, col: 0 }, end: { ...end, col: Infinity } },
+			{ start: { ...start, row: 0 }, end: { ...end, row: Infinity } },
+		])
+			for (const rect of pageRects(layout, metrics, range)) {
+				const band = el(doc, 'div', 'xpl-focus-band');
+				css(band, rect);
+				const box = ({ x, y, width: w, height: h }: PageViewRect) => ({ x, y, w, h });
+				band.style.clipPath = cells.map((cell) => cutout(box(rect), box(cell))).find(Boolean) ?? '';
+				selection.append(band);
+			}
+	};
+
 	function paintSelection(): void {
 		selection.replaceChildren();
+		({ focusCell } = accessibilityPreferences());
 		const sel = ctx.selection.get();
 		if (!layout || !metrics || sel.sheet !== sheetIndex()) return;
+		if (focusCell) paintFocusCell(sel.active);
 		for (const range of sel.ranges)
 			for (const rect of pageRects(layout, metrics, range)) {
 				const shade = el(doc, 'div', 'xpl-shade');
@@ -418,6 +445,8 @@ export function createPageLayoutView(
 				(hasHeaderEditRequest(ctx) || renderedKey !== `${zoom()}|${ctx.locale()}`)
 			)
 				schedule();
+			else if (active && !frame && focusCell !== accessibilityPreferences().focusCell)
+				paintSelection();
 		},
 		setActive(on) {
 			if (active === on) return;
