@@ -39,6 +39,7 @@ export { resolveParagraphSpacingProperties } from './core/utils/paragraph-spacin
 export {
 	createPresentationFromOutline,
 	inspectPresentationText,
+	planPresentation,
 	setPresentationRunText,
 	type PresentationOutlineSlide,
 } from './core/utils/suite-text';

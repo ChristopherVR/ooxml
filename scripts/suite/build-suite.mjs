@@ -38,6 +38,7 @@ export async function buildSuite(
 		'workspace-chat.css',
 		'workspace-settings.css',
 		'workspace-simple.css',
+		'workspace-document.css',
 		'ai-config.json',
 		'profile-form.css',
 		'workspace-responsive.css',

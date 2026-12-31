@@ -25,6 +25,7 @@ import type { PptxChartProtection } from './chart-protection';
 import type { PptxChartStyleDefinition } from './chart-style-definition';
 import type { PptxChartTitleRun } from './chart-title';
 import type { PptxChartUserShape } from './chart-user-shapes';
+import type { PptxThemeColorRef } from './color-ref';
 import type { XmlObject } from './common';
 
 export type {
@@ -1508,6 +1509,13 @@ export interface PptxChartData {
 	 * {@link externalData} instead.
 	 */
 	embedWorkbook?: boolean;
+
+	/**
+	 * Creation hint like {@link embedWorkbook}: the theme colours behind this new chart's resolved
+	 * colours, by hex (`#RRGGBB`). The first save writes each such colour as `a:schemeClr`, so the
+	 * chart follows a later theme change. Never set by the loader, which keeps the part's own markup.
+	 */
+	themeColors?: Record<string, PptxThemeColorRef>;
 
 	/**
 	 * Pivot table data source reference (c:pivotSource).

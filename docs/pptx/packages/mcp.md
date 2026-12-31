@@ -145,8 +145,9 @@ available too. Prompts take a `filePath` and a `request` string.
   and potential overflow. Follow `nextSlide` with `startSlide` for more.
 - Inspect `get_slide` with `includeChartData: true` to compare cached chart values to the source.
   Check the `truncated` flag. Nothing refreshes a linked workbook.
-- Use `create_presentation` for a new editable widescreen deck. Each slide takes a title, optional
-  bullets and notes, and at most one table or chart. Charts have an embedded workbook.
+- Use `create_presentation` for a new editable widescreen deck. Pick one of six themes
+  with `theme`. Each slide takes a title, notes and one kind of content: bullets, a table, a chart,
+  two columns, key figures, a quote or steps. Charts have an embedded workbook.
   Run `validate_presentation` and inspect `export_slide_svg` previews. A text-fit estimate alone
   cannot verify a rendering.
 

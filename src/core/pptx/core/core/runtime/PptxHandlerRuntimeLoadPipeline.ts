@@ -47,6 +47,7 @@ import { slideIdEntries } from '../../services/PptxSlideLoaderService';
 import { createPictureLookup } from './shared-pictures';
 import { recordSlideFingerprints } from './slide-fingerprint';
 import { packageFingerprint, stampPackageFingerprint } from '../../utils/package-fingerprint';
+import { withColorMapAliases } from '../../utils/theme-override-utils';
 import { isFiniteNumber } from '../../../../units/finite';
 
 const isLostTriggerWarning = ({ code, slideId }: PptxCompatibilityWarning, part: string) =>
@@ -212,7 +213,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					: undefined,
 			)
 			.withWarnings(this.compatibilityService.getWarnings())
-			.withThemeColorMap({ ...this.themeColorMap })
+			.withThemeColorMap(
+				withColorMapAliases(this.themeColorMap, this.masterClrMaps.values().next().value),
+			)
 			.withTheme(this.buildThemeObject())
 			.withThemeOptions(themeOptions.length > 0 ? themeOptions : undefined)
 			.withThemeVariants(themeVariants.length > 0 ? themeVariants : undefined)
@@ -683,8 +686,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 *    non-placeholder decorations (shapes, pictures, graphic frames) are
 	 *    returned, which is exactly what the save writeback path supports.
 	 *  - The returned elements are shared by every slide that inherits the
-	 *    same layout/master. Editing one element and saving updates the shared
-	 *    layout/master part, so the change is visible on all sibling slides.
+	 *    same layout/master; a loaded slide's `elements` hold copies of them.
+	 *    Editing one element and saving updates the shared layout/master part,
+	 *    so the change is visible on all sibling slides.
 	 *  - To persist an edit the binding must keep the mutated template element
 	 *    inside the `slide.elements` array it passes to {@link save}; the save
 	 *    writer reads template elements from `ctx.slide.elements` and writes

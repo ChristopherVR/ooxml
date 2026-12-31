@@ -20,8 +20,10 @@ export function barLayout(model: ChartViewModel, bandSize: number) {
 	const count = Math.max(1, model.series.length);
 	const geometry = clusteredBarGeometry(bandSize, count, chartBarSpacing(model));
 	const barSize = geometry.singleBarWidth;
+	// Horizontal bars run up from the category axis. Reversed categories turn the series with them.
+	const upwards = !!model.horizontal !== !!model.axes?.category?.range.reverseOrder;
 	const offset = (si: number): number =>
-		model.horizontal
+		upwards
 			? geometry.clusterWidth / 2 - barSize - si * geometry.step
 			: -geometry.clusterWidth / 2 + si * geometry.step;
 	return { barSize, offset };

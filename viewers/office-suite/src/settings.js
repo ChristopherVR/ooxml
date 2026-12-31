@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 	corners: 'rounded',
 	reduceMotion: false,
 	showStart: true,
+	restoreTabs: true,
 	confirmClose: true,
 	rememberWordDesign: true,
 	searchShortcut: true,

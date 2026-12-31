@@ -33,10 +33,10 @@ test('only a live tab drag can attach a file when the browser keeps just the fil
 	await page.locator('#quick-create [data-create=docx]').click();
 	await expect(page.locator('docx-editor .ProseMirror').first()).toBeVisible({ timeout: 60_000 });
 	await expect(page.locator('.document-loading')).toHaveCount(0);
+	await page.locator('#assistant-toggle').click();
 	await page.locator('#tabs [data-home]').click();
 	const tab = page.locator('#tabs .file-tab').filter({ hasText: 'Document 1.docx' });
 	const id = await tab.getAttribute('data-tab');
-	await page.locator('#assistant-toggle').click();
 	const composer = page.locator('#assistant-chat .chat-composer');
 	const attached = page.locator('#ai-scope [data-detach]');
 	await expect(composer).toBeVisible();

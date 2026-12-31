@@ -40,7 +40,7 @@ Set the document folder with `--root <dir>` (or `--root=<dir>`). Without it the 
 
 Start with `review_presentation` to see slide titles, dimensions, chart and table counts and possible text or boundary problems. Follow `nextSlide` with `startSlide`. Use `get_slide` with `includeChartData: true` for cached data (up to 24 categories and 6 series). Check `truncated` before drawing conclusions.
 
-Pass `slides` to `create_presentation` to build an editable 16:9 deck. Each slide takes a `title`, optional `bullets` and `notes`, and one `table` or `chart` (line, bar or column). A native chart includes its own editable workbook. Check the result with `validate_presentation`, `run_accessibility_check` and `export_slide_svg`. The layout estimates cover visible, unrotated top-level frames. A rendered slide still needs a visual check.
+Pass `slides` to `create_presentation` to build an editable 16:9 deck. Pick a `theme` (`business`, `editorial`, `midnight`, `forest`, `vivid` or `minimal`). Each slide takes a `title`, optional `notes` and one of `bullets`, `table`, `chart` (line, bar, column, area, pie or doughnut), `columns`, `figures`, `quote` or `steps`. Bullets can also stand beside a chart or table. A native chart includes its own editable workbook. Check the result with `validate_presentation`, `run_accessibility_check` and `export_slide_svg`. The layout estimates cover visible, unrotated top-level frames. A rendered slide still needs a visual check.
 
 Choose `pptx_review_file`, `pptx_edit_file` or `pptx_create_file` in a client that supports MCP prompts. Supply `filePath` and `request`. The guide at `ooxml://workflows/pptx` lists the steps. Retrieving a prompt or guide opens no files.
 

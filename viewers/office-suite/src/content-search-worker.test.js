@@ -317,7 +317,7 @@ test('PowerPoint returns the matching slide or its speaker notes, ignoring hidde
 	try {
 		const data = await handler.load(new Uint8Array(bytes).buffer);
 		data.slides[0].hidden = true;
-		data.slides[2].elements[0].hidden = true;
+		data.slides[2].elements.find(({ text }) => text === 'Hidden shape').hidden = true;
 		const saved = new Uint8Array(await handler.save(data.slides));
 		const find = reader('pptx', saved);
 		assert.deepEqual((await find('field')).match, {

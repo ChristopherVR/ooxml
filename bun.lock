@@ -564,7 +564,7 @@
         "@types/node-forge": "^1.3.14",
         "@types/utif": "3.0.6",
         "fast-check": "^5.0.1",
-        "node-forge": "^1.4.5",
+        "node-forge": "^1.5.0",
         "tsdown": "^0.23.12",
         "tsup": "^9.0.0",
         "typescript": "^7.0.2",
@@ -576,7 +576,7 @@
       },
       "peerDependencies": {
         "@napi-rs/canvas": "^1.0.9",
-        "node-forge": "^1.3.0",
+        "node-forge": "^1.5.0",
       },
       "optionalPeers": [
         "@napi-rs/canvas",
@@ -1005,12 +1005,12 @@
         "emf-converter": "^5.1.3",
         "fast-xml-parser": "^5.12.2",
         "jszip": "^3.10.2",
-        "node-forge": "^1.4.5",
+        "node-forge": "^1.5.0",
         "typescript": "^7.0.2",
         "vitest": "^5.1.2",
       },
       "peerDependencies": {
-        "node-forge": "^1.3.0",
+        "node-forge": "^1.5.0",
       },
       "optionalPeers": [
         "node-forge",
@@ -3435,7 +3435,7 @@
 
     "node-addon-api": ["node-addon-api@6.1.0", "", {}, "sha512-+eawOlIgy680F0kBzPUNFhMZGtJ1YmqM6l4+Crf4IkImjYrO/mqPwRMh352g23uIaQKFItcQ64I7KMaJxHgAVA=="],
 
-    "node-forge": ["node-forge@1.4.5", "", {}, "sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA=="],
+    "node-forge": ["node-forge@1.7.0", "", {}, "sha512-eE8X2Vwr9PRJiSjqY5fNwHJDOd5YWiCYv9x72Ur0NnK5NtqfMdgoKePqTZLgz59fOwdEzM/a/S9IK83AXN08XQ=="],
 
     "node-gyp-build-optional-packages": ["node-gyp-build-optional-packages@5.2.2", "", { "dependencies": { "detect-libc": "^2.0.1" }, "bin": { "node-gyp-build-optional-packages": "bin.js", "node-gyp-build-optional-packages-optional": "optional.js", "node-gyp-build-optional-packages-test": "build-test.js" } }, "sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw=="],
 

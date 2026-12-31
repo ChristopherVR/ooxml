@@ -19,6 +19,7 @@ import {
 } from './providers.js';
 import { currentPolicy, isManaged, feature } from './policy.js';
 import { personalPreferences, savePersonalPreferences } from './preferences.js';
+import { noteBadge } from './attach.js';
 
 /** The model menu under the composer's model button. */
 export function openModelMenu(event) {
@@ -191,6 +192,8 @@ export async function chooseContext({
 	teamsChannel,
 	channel,
 	openIds,
+	projects = [],
+	selectedProjects = new Set(),
 	onDone,
 	current,
 	upload,
@@ -204,8 +207,16 @@ export async function chooseContext({
 	const form = document.createElement('form');
 	form.className = 'ai-context-form';
 	form.innerHTML =
-		'<p>Only the files you select are sent with your requests in this chat. Teams messages are sent only for the channel ticked here, and only while it is still the selected channel. Type @ in your message to add a file quickly.</p>' +
+		'<p>Only the files and projects you select are sent with your requests in this chat. Teams messages are sent only for the channel ticked here, and only while it is still the selected channel. Type @ in your message to add a file quickly.</p>' +
 		'<button type="button" data-upload-context>Upload from this device…</button>' +
+		(projects.length
+			? `<span class="nav-caption">Projects</span>${projects
+					.map(
+						(p) =>
+							`<label class="context-option"><input type="checkbox" name="project" value="${escape(p.id)}" ${selectedProjects.has(p.id) ? 'checked' : ''} />${noteBadge('project')}<span>${escape(p.name)} (all its files)</span></label>`,
+					)
+					.join('')}`
+			: '') +
 		(open.length ? `<span class="nav-caption">Open tabs</span>${open.map(option).join('')}` : '') +
 		(rest.length ? `<span class="nav-caption">Library</span>${rest.map(option).join('')}` : '') +
 		(feature('teamsContext')
@@ -223,7 +234,11 @@ export async function chooseContext({
 	form.onsubmit = (event) => {
 		event.preventDefault();
 		const data = new FormData(form);
-		onDone(new Set(data.getAll('document')), channel && data.has('chat') ? channel : null);
+		onDone(
+			new Set(data.getAll('document')),
+			channel && data.has('chat') ? channel : null,
+			new Set(data.getAll('project')),
+		);
 		$('dialog').close();
 	};
 	choose('Attach files', form);

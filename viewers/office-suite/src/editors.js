@@ -332,6 +332,24 @@ export async function mountEditor(
 				if (page < (element.controller.state.document?.pages.length ?? 0)) element.pageIndex = page;
 			};
 		},
+		/** What is selected, as the assistant's places in a file (ai/selection.js); null for nothing. */
+		selected() {
+			if (doc.kind === 'docx') {
+				const at = element.getSelectionRange();
+				if (!at?.text.trim()) return null;
+				const text = at.text.slice(0, 20_000);
+				return { from: at.start.paragraphId, to: at.end.paragraphId, text };
+			}
+			if (doc.kind === 'xlsx') {
+				const sheetIndex = element.activeSheet;
+				const sheet = element.workbook?.sheets[sheetIndex]?.name;
+				return sheet ? { sheetIndex, sheet, range: element.getSelection() } : null;
+			}
+			const shapes = element.controller.state.selectedShapes;
+			return shapes.length
+				? { pageId: shapes[0].pageId, shapeIds: shapes.map((shape) => shape.id) }
+				: null;
+		},
 		// While the assistant previews a change the drawing is read-only (Visio's canEdit is off), so
 		// nothing is edited during a review; Discard reloads the stored file and Apply saves the preview.
 		readOnly: (on) => setEditorReadOnly(element, doc.kind, on || accessReadOnly),

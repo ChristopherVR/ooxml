@@ -5,6 +5,8 @@ test.beforeEach(async ({ context }) => {
 		(url) => /^https?:$/u.test(url.protocol) && url.hostname !== '127.0.0.1',
 		(route) => route.abort(),
 	);
+	// A test can answer the page's file input, but not the browser's own picker.
+	await context.addInitScript(() => Reflect.deleteProperty(globalThis, 'showOpenFilePicker'));
 });
 
 test('the product chooser contains keyboard focus and returns it to the launcher', async ({

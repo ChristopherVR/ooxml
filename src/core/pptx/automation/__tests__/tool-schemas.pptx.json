@@ -1102,9 +1102,39 @@
 					"items": {
 						"type": "object",
 						"properties": {
+							"layout": {
+								"type": "string",
+								"enum": [
+									"cover",
+									"section",
+									"bullets",
+									"comparison",
+									"figures",
+									"quote",
+									"chart",
+									"table",
+									"process",
+									"closing"
+								],
+								"description": "Chosen from the content when omitted. Set section or closing where needed"
+							},
 							"title": {
 								"type": "string",
 								"maxLength": 500
+							},
+							"subtitle": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 300,
+								"pattern": "\\S",
+								"description": "Cover, section or closing slides only"
+							},
+							"byline": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 160,
+								"pattern": "\\S",
+								"description": "Author, date or contact, on a cover or closing"
 							},
 							"bullets": {
 								"maxItems": 30,
@@ -1140,8 +1170,15 @@
 										"enum": [
 											"bar",
 											"column",
-											"line"
+											"line",
+											"area",
+											"pie",
+											"doughnut"
 										]
+									},
+									"stacked": {
+										"type": "boolean",
+										"description": "Stack the series of a bar, column or area chart"
 									},
 									"categories": {
 										"minItems": 1,
@@ -1182,6 +1219,38 @@
 											],
 											"additionalProperties": false
 										}
+									},
+									"format": {
+										"type": "string",
+										"enum": [
+											"number",
+											"currency",
+											"percent",
+											"fraction"
+										],
+										"description": "percent shows 42 as 42%, fraction shows 0.42 as 42%"
+									},
+									"currency": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 4,
+										"pattern": "\\S",
+										"description": "Symbol before currency amounts, default $"
+									},
+									"scale": {
+										"type": "string",
+										"enum": [
+											"thousands",
+											"millions"
+										],
+										"description": "Show full values as K or M, such as 4200000 as 4.2M"
+									},
+									"highlight": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 120,
+										"pattern": "\\S",
+										"description": "The one series, or category of a single series, to emphasise"
 									}
 								},
 								"required": [
@@ -1190,6 +1259,129 @@
 									"series"
 								],
 								"additionalProperties": false
+							},
+							"columns": {
+								"minItems": 2,
+								"maxItems": 2,
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"heading": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 80,
+											"pattern": "\\S"
+										},
+										"bullets": {
+											"minItems": 1,
+											"maxItems": 6,
+											"type": "array",
+											"items": {
+												"type": "string",
+												"minLength": 1,
+												"maxLength": 240,
+												"pattern": "\\S"
+											}
+										}
+									},
+									"required": [
+										"heading",
+										"bullets"
+									],
+									"additionalProperties": false
+								},
+								"description": "Two columns to compare"
+							},
+							"figures": {
+								"minItems": 1,
+								"maxItems": 4,
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"value": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 16,
+											"pattern": "\\S",
+											"description": "The number with its unit, such as $4.2M"
+										},
+										"label": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 80,
+											"pattern": "\\S"
+										},
+										"detail": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 140,
+											"pattern": "\\S"
+										}
+									},
+									"required": [
+										"value",
+										"label"
+									],
+									"additionalProperties": false
+								},
+								"description": "Key figures in large type"
+							},
+							"quote": {
+								"type": "object",
+								"properties": {
+									"text": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 400,
+										"pattern": "\\S"
+									},
+									"attribution": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 160,
+										"pattern": "\\S"
+									}
+								},
+								"required": [
+									"text"
+								],
+								"additionalProperties": false
+							},
+							"steps": {
+								"minItems": 3,
+								"maxItems": 6,
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"title": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 60,
+											"pattern": "\\S"
+										},
+										"detail": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 160,
+											"pattern": "\\S"
+										},
+										"when": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 24,
+											"pattern": "\\S",
+											"description": "Date or period, for a timeline"
+										}
+									},
+									"required": [
+										"title"
+									],
+									"additionalProperties": false
+								},
+								"description": "A process or timeline"
 							}
 						},
 						"required": [
@@ -1201,6 +1393,18 @@
 				"title": {
 					"type": "string",
 					"maxLength": 500
+				},
+				"theme": {
+					"type": "string",
+					"enum": [
+						"business",
+						"editorial",
+						"midnight",
+						"forest",
+						"vivid",
+						"minimal"
+					],
+					"description": "business (navy, default), editorial (burgundy, serif), midnight (dark), forest (green, serif), vivid (violet, geometric) or minimal (white, light type)"
 				}
 			},
 			"required": [

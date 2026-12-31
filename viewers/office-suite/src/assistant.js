@@ -6,6 +6,8 @@ import { $, escape, task } from './ui.js';
 import { icon } from './icons.js';
 import { createChat } from './ai/chat.js';
 import { effectiveSettings } from './ai/preferences.js';
+import { followSelection } from './ai/selection.js';
+import { deepActive, holds } from './focus-place.js';
 
 const suggestions = {
 	docx: [
@@ -35,12 +37,37 @@ export function mountAssistant({ deps, getActive, openChat }) {
 	const { store } = deps;
 	const intro = document.createElement('div');
 	intro.className = 'assistant-intro';
+	let follow;
+	/** What is selected in the open document, for the question about to be asked. */
+	const selected = () => {
+		const id = getActive();
+		const session = id && deps.sessions.shown(id);
+		const part = session && !session.preview && session.editor?.selected?.();
+		return part ? { id, kind: session.doc.kind, ...part } : null;
+	};
 	const chat = createChat({
+		selection: {
+			get current() {
+				return follow?.current;
+			},
+			draw: () => follow?.draw(),
+		},
 		root: $('assistant-chat'),
 		prefix: 'ai',
 		deps,
 		empty: intro,
 		placeholder: 'Ask about your work...',
+	});
+	const about = document.createElement('div');
+	about.id = 'ai-selection';
+	about.className = 'chat-attachments';
+	about.hidden = true;
+	$('ai-scope').before(about);
+	follow = followSelection({
+		host: about,
+		pane: $('assistant'),
+		read: selected,
+		attached: (id) => chat.isAttached(id),
 	});
 	async function renderIntro() {
 		const active = getActive() && (await store.get(getActive()));
@@ -73,8 +100,38 @@ export function mountAssistant({ deps, getActive, openChat }) {
 		const active = getActive();
 		if (active && effectiveSettings().attachOpenDocument && !chat.id) await chat.attach([active]);
 		await renderIntro();
+		follow.sync();
 		chat.render();
 		chat.focus();
 	}
-	return { opened };
+	let opener;
+	/** Shows or hides the pane. Closing it from inside hands the keyboard back. */
+	async function toggle(show) {
+		const pane = $('assistant');
+		const entry = $('assistant-toggle');
+		const focused = deepActive();
+		if (show && pane.hidden) opener = focused;
+		const leaving = holds(pane, focused) || focused === entry;
+		pane.hidden = !show;
+		entry.setAttribute('aria-expanded', String(show));
+		if (show) await opened();
+		else if (leaving) focusOutside(opener, entry);
+	}
+	return { toggle };
+}
+
+/**
+ * Focus after the pane closes: where the user opened it from, else the way back into the assistant
+ * (Home and Chat hide the title bar's button and have a composer of their own), else the bar.
+ */
+function focusOutside(...from) {
+	const composers = matchMedia('(pointer: coarse)').matches
+		? [$('home-title')]
+		: [$('home-ask-input'), document.querySelector('#chat textarea')];
+	for (const target of [...from, ...composers, $('actions-more'), $('launcher-toggle')]) {
+		if (!target || target === document.body) continue;
+		if (!target.checkVisibility({ visibilityProperty: true })) continue;
+		target.focus({ preventScroll: true });
+		if (deepActive() === target) return;
+	}
 }

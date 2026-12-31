@@ -4,7 +4,7 @@
  */
 import { badge, escape, notify, task } from '../ui.js';
 import { icon } from '../icons.js';
-import { renderMarkdown } from './markdown.js';
+import { renderMarkdown, withoutSources } from './markdown.js';
 import { noteBadge } from './attach.js';
 
 /** The fields that make up one version of a reply. */
@@ -18,6 +18,8 @@ export const REPLY_FIELDS = [
 	'error',
 	'applied',
 	'created',
+	'sources',
+	'partial',
 ];
 export const snapshot = (message) =>
 	Object.fromEntries(
@@ -101,18 +103,31 @@ function cards(message, ctx, content) {
 		files.className = 'chat-references';
 		files.setAttribute('role', 'group');
 		files.setAttribute('aria-label', 'Attached files');
+		const many = message.refs.length > 6;
+		// A project can hold dozens of files: name them on request, after what the reply cites.
+		const holder = many ? document.createElement('details') : files;
+		if (many) {
+			holder.innerHTML = `<summary>${message.refs.length} files read</summary>`;
+			files.append(holder);
+		}
 		for (const ref of message.refs) {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.title = `Open current copy of ${ref.name} (attached at revision ${ref.revision})`;
-			button.setAttribute('aria-label', `Open attached file ${ref.name}`);
-			button.innerHTML = `${badge(ref.kind)}<span>${escape(ref.name)}</span>${icon('forward')}`;
+			button.innerHTML = `${badge(ref.kind)}<span class="sr-only">Open attached file </span><span>${escape(ref.name)}</span>${icon('forward')}`;
 			button.onclick = () => task(() => ctx.cardDeps.open(ref.id, undefined, { focus: true }));
-			files.append(button);
+			holder.append(button);
 		}
 		if (message.refs.some((ref) => !ref.parent))
 			files.append(findInAttachments(message.refs, content, ctx.cardDeps));
 		out.push(files);
+		if (message.partial)
+			out.push(
+				note(
+					'chat-note',
+					'These files are too long for one request. The assistant read the parts that share words with your question, not everything.',
+				),
+			);
 	}
 	const { changes, create } = message.actions ?? {};
 	if (changes?.length || create?.length) {
@@ -181,6 +196,22 @@ function actionCards(message, ctx) {
 	return out;
 }
 
+/** The button for a place a reply cites, when the request really read it (sources.js). */
+const citation =
+	(message, { open }) =>
+	(href) => {
+		if (!message.sources || !Object.hasOwn(message.sources, href)) return;
+		const { id, revision, target, title } = message.sources[href];
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'chat-source';
+		button.title = title;
+		const stale = () =>
+			notify('This file changed after the reply was written, so the cited place may have moved.');
+		button.onclick = () => task(() => open(id, undefined, { match: { target, revision, stale } }));
+		return button;
+	};
+
 function actionsBar(message, ctx) {
 	const bar = document.createElement('div');
 	bar.className = 'chat-msg-actions';
@@ -204,7 +235,7 @@ function actionsBar(message, ctx) {
 		bar.append(pager);
 	}
 	add('copy', 'Copy', async () => {
-		await navigator.clipboard.writeText(message.content);
+		await navigator.clipboard.writeText(withoutSources(message.content));
 		notify('Copied to the clipboard');
 	});
 	// Only this page's own messages can be resent or regenerated.
@@ -229,9 +260,10 @@ export function messageNode(message, ctx) {
 		if (message.files?.length) {
 			const files = document.createElement('div');
 			files.className = 'chat-msg-files';
-			files.innerHTML = message.files
+			files.innerHTML = [...message.files, ...(message.about ? [message.about] : [])]
 				.map(
-					(f) => `<span>${f.kind === 'note' ? noteBadge() : badge(f.kind)}${escape(f.name)}</span>`,
+					(f) =>
+						`<span>${f.kind === 'note' || f.kind === 'project' ? noteBadge(f.kind) : badge(f.kind)}${escape(f.name)}</span>`,
 				)
 				.join('');
 			bubble.prepend(files);
@@ -261,7 +293,7 @@ export function messageNode(message, ctx) {
 		content.textContent = message.error;
 	} else if (message.streaming && !message.content)
 		content.innerHTML = '<span class="chat-typing"><i></i><i></i><i></i></span>';
-	else content.append(renderMarkdown(message.content));
+	else content.append(renderMarkdown(message.content, citation(message, ctx.cardDeps)));
 	// A reply someone else is still writing has no cards or actions yet.
 	if (message.streaming) {
 		node.classList.add('streaming');

@@ -1,6 +1,7 @@
 import { $ } from './ui.js';
 import { icon } from './icons.js';
 import { shellLayout } from './shell-layout.js';
+import { mountSidebar } from './sidebar.js';
 import { menuArrowKeys } from './context-menu.js';
 import { commandTrigger } from './command-trigger.js';
 
@@ -35,11 +36,13 @@ export function mountShell(state, commands) {
 	const setData = (node, key, value) => {
 		if (node.dataset[key] !== value) node.dataset[key] = value;
 	};
+	const sidebarView = mountSidebar(() => apply());
 	const apply = () => {
 		const layout = shellLayout({
 			...measure(),
 			...state(),
 			expanded,
+			sidebarOpen: sidebarView.open(),
 			standalone: 'product' in document.body.dataset,
 		});
 		if (!layout.drawer) drawerOpen = false;
@@ -65,6 +68,7 @@ export function mountShell(state, commands) {
 		setData(body, 'drawerOpen', String(drawerOpen));
 		sidebar.inert = layout.drawer && !drawerOpen;
 		if (layout.drawer) launcher.setAttribute('aria-expanded', String(drawerOpen));
+		sidebarView.apply(layout);
 		setData(body, 'hideTabs', String(layout.hideTabs));
 		setData(body, 'collapsible', String(layout.collapsible));
 		setData(body, 'chrome', layout.collapsed ? 'collapsed' : 'full');
@@ -132,18 +136,25 @@ function mountMoreMenu() {
 	menu.addEventListener('beforetoggle', (event) => {
 		if (event.newState !== 'open') return;
 		// Fold away individual commands, never commands from a hidden group.
-		const items = [...document.querySelectorAll('.document-commandbar [data-menu]')]
+		const items = [
+			...document.querySelectorAll(
+				'.document-commandbar [data-menu], [data-layout="simple"] .document-commandbar [data-fold]',
+			),
+			// The assistant's button is in the title bar, which focus mode hides.
+			...document.querySelectorAll('[data-ai="on"] #assistant-toggle'),
+		]
 			.filter(
 				(button) =>
 					!button.hidden &&
-					button.parentElement.getClientRects().length &&
-					getComputedStyle(button).display === 'none',
+					(button.id === 'assistant-toggle' || button.parentElement.getClientRects().length) &&
+					!button.getClientRects().length,
 			)
 			.map((button) => {
 				const item = document.createElement('button');
 				item.type = 'button';
 				item.setAttribute('role', 'menuitem');
-				item.textContent = button.getAttribute('aria-label') ?? button.textContent;
+				item.textContent =
+					(button.ariaPressed === 'true' && button.title) || button.ariaLabel || button.textContent;
 				item.disabled = button.disabled;
 				item.addEventListener('click', () => {
 					menu.hidePopover();

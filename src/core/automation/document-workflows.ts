@@ -41,7 +41,7 @@ const guides: Record<AutomationFormat, Guide> = {
 		review:
 			'Use `review_presentation` for dimensions, slide indexes and possible layout problems. Follow nextSlide for more. Use `get_slide` on relevant slides, with includeChartData for cached values. Check `get_theme_info` and `get_layouts` before planning visual changes.',
 		create:
-			'Use `create_presentation` with slides. Give each slide a clear point. Use a line chart for a trend, a column or bar chart for comparisons and a table for exact figures. Keep supporting detail and source locations in speaker notes.',
+			'Use `create_presentation` with slides and a theme that suits the topic. Write each title as the conclusion of its slide and vary what slides show: figures for headline numbers, columns to compare options, steps for a process or dates, a line chart for a trend, columns or bars for comparisons, a table for exact values. Take every number from the source. Keep supporting detail and source locations in speaker notes.',
 		edit: 'Preserve the master, slide order and unrelated objects. For template tokens use `find_placeholders` and `apply_template`. Edit native data with `update_chart_series_data` or `update_table_cells`. Re-read ids after copying slides.',
 		check:
 			'Compare chart categories, values, table cells and notes with their sources via `get_slide`. Run `validate_presentation` and `run_accessibility_check`. Inspect `export_slide_svg` previews and their warnings for clipping and crowding. Layout estimates alone cannot establish visual fidelity.',

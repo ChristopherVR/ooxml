@@ -230,7 +230,9 @@ faces. PowerPoint reaches them through `src/ui/src/pptx/render/google-webfonts.t
   others by the same test, with every weight of each candidate tried. The deck fonts' own widths
   come from Visio's measurements or, for these fonts, from PowerPoint
   (`design-advances-powerpoint.generated.ts`, recorded by
-  `src/core/scripts/pptx/record-pptx-design-advances.ps1`). Franklin Gothic has no look-alike yet:
+  `src/core/scripts/pptx/record-pptx-design-advances.ps1`). Cambria, Georgia and Trebuchet MS keep
+  their usual stand-ins and get their widths from Chromium's canvas
+  (`design-advances-browser.generated.ts`), so exports break lines where the fonts do. Franklin Gothic has no look-alike yet:
   its theme pairs Book and Medium, which one family cannot tell apart while both ask for the
   regular face.
   When a face loads after a slide is built, `text-tracking-settle.ts` recomputes the marked

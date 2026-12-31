@@ -56,6 +56,7 @@ function available(
 	if (view === 'editor' && readyEditor(session)) {
 		if (!session.cloudReadOnly) {
 			action('#save', 'Save', 'device', 'file document', 'Ctrl+S');
+			action('#save-as', 'Save as…', 'device', 'file disk');
 			action('#rename', 'Rename', 'edit', 'file name');
 		}
 		action('#download', 'Download a copy', 'download', 'export file');
@@ -118,6 +119,14 @@ function available(
 		if (chatEnabled && view !== 'chat')
 			action('#rail [data-chat]', chatOpen ? 'Open chat' : 'New chat', 'spark', 'assistant');
 	}
+	// Home and Chat have the assistant on the page already.
+	if (chatEnabled && view !== 'home' && view !== 'chat')
+		action(
+			'#assistant-toggle',
+			$('assistant').hidden ? 'Assistant' : 'Close the assistant',
+			'spark',
+			'ask ai help',
+		);
 	if ($('tab-switcher').getClientRects().length)
 		action('#tab-switcher', 'Switch tabs', 'tiles', 'open documents');
 	return items;

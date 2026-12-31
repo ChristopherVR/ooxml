@@ -115,47 +115,48 @@ for (const kind of ['docx', 'xlsx']) {
 test.describe('a local document on a touch phone', () => {
 	test.use({ viewport: { width: 320, height: 740 }, hasTouch: true });
 
-	test('the footer identifies the file and follows edits, saves and tab changes', async ({
+	test('the document bar identifies the file and follows edits, saves and tab changes', async ({
 		page,
 	}) => {
 		await openHome(page);
+		const bar = page.locator('.document-commandbar');
+		const name = bar.locator('#doc-title .doc-name');
+		const state = bar.locator('#save-state');
 		const footer = page.locator('footer.statusbar');
-		const file = footer.locator('#file-status');
-		const notice = footer.locator('#status');
 		const brand = page.locator('.suite-header .brand');
 		await page.locator('#quick-create [data-create="docx"]').tap();
 		const editor = page.locator('docx-editor .ProseMirror').first();
 		await expect(editor).toBeVisible({ timeout: 60000 });
-		await expect(file).toBeInViewport({ ratio: 0.99 });
-		await expect(notice).toBeHidden();
-		await expect(file.locator('bdi')).toHaveText('Document 1.docx');
-		await expect(file).toContainText('Saved to this device');
-		expect(await file.locator('bdi').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-		const bar = await footer.boundingBox();
+		await expect(name).toBeInViewport({ ratio: 0.99 });
+		await expect(name).toHaveText('Document 1.docx');
+		await expect(state).toBeInViewport({ ratio: 0.99 });
+		await expect(state).toHaveText('Saved to this device');
+		expect(await state.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		const box = await bar.boundingBox();
 		await editor.tap();
 		await page.keyboard.insertText('Draft');
-		await expect(file).toContainText('Unsaved changes');
+		await expect(state).toHaveText('Unsaved changes');
 		await page.locator('#actions-more').tap();
 		await page.locator('#actions-menu').getByRole('menuitem', { name: 'Save', exact: true }).tap();
-		await expect(file).toContainText('Saved to this device');
+		await expect(state).toHaveText('Saved to this device');
 		await editor.tap();
 		await page.keyboard.insertText('Revision');
-		await expect(file).toContainText('Unsaved changes');
-		expect(await footer.boundingBox()).toEqual(bar);
+		await expect(state).toHaveText('Unsaved changes');
+		expect(await bar.boundingBox()).toEqual(box);
 		await brand.tap();
-		await expect(file).toBeHidden();
-		await expect(notice).toBeVisible();
-		await expect(notice).toHaveText('Ready');
-		await expect(file).toHaveText('');
+		await expect(bar).toBeHidden();
+		await expect(footer.locator('#status')).toBeVisible();
+		await expect(footer.locator('#status')).toHaveText('Ready');
 		await page.locator('#quick-create [data-create="xlsx"]').tap();
-		await expect(file.locator('bdi')).toHaveText('Workbook 1.xlsx', { timeout: 60000 });
-		await expect(file).toContainText('Saved to this device');
+		await expect(name).toHaveText('Workbook 1.xlsx', { timeout: 60000 });
+		await expect(state).toHaveText('Saved to this device');
 		await page.getByRole('tab', { name: /Document 1\.docx/u }).tap();
-		await expect(file.locator('bdi')).toHaveText('Document 1.docx');
-		await expect(file).toContainText('Unsaved changes');
+		await expect(name).toHaveText('Document 1.docx');
+		await expect(state).toHaveText('Unsaved changes');
 		await page.setViewportSize({ width: 1440, height: 900 });
-		await expect(file).toBeHidden();
-		await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
+		await expect(name).toHaveText('Document 1.docx');
+		await expect(state).toHaveText('Unsaved changes');
+		await expect(state).toBeVisible();
 	});
 });
 

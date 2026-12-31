@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offlineReply } from './offline.js';
 import { ACTIONS_FENCE } from './protocol.js';
+import { preflightActions } from '../ai-operations.js';
 
 /** The changes the offline preview proposes for `files` when asked to title-case them. */
 async function proposed(files) {
@@ -99,4 +100,25 @@ test('stopping a delayed preview prevents the final action from being sent', asy
 	await assert.rejects(response, { name: 'AbortError' });
 	assert.equal(frames.length, 1);
 	assert.ok(!frames[0].includes(ACTIONS_FENCE));
+});
+
+test('the offline sample deck shows several layouts and builds', async () => {
+	const reply = await offlineReply({
+		messages: [
+			{ role: 'user', content: 'User request: Create a presentation about our product launch' },
+		],
+		context: {},
+		signal: new AbortController().signal,
+		onText: () => {},
+		animate: false,
+	});
+	const body = reply.slice(
+		reply.indexOf('{', reply.indexOf(ACTIONS_FENCE)),
+		reply.lastIndexOf('```'),
+	);
+	const { create } = JSON.parse(body);
+	assert.ok(create[0].theme);
+	assert.ok(create[0].slides.some((slide) => slide.steps));
+	assert.ok(create[0].slides.some((slide) => slide.columns));
+	await preflightActions({ create });
 });

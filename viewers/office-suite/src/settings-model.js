@@ -104,6 +104,11 @@ export function settingsCategories({ profileName = '', assistant = false, locale
 							'Show the start screen',
 							'Turn off to go straight to your browser workspace.',
 						),
+						toggle(
+							'restoreTabs',
+							'Reopen the documents from last time',
+							'Brings back the tabs that were open. The one you were working on opens; the others load when you choose them. Opening a file or a link goes there first.',
+						),
 					],
 				},
 				{

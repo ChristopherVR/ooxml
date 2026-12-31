@@ -92,7 +92,8 @@ try {
 	await page.locator('[data-create=pptx]').click();
 	await page.locator('.pptxv-stage[role=region]').waitFor();
 	console.log('Local PowerPoint opening ms:', Date.now() - start);
-	assert.equal((await page.locator('.workspace-sidebar').boundingBox()).width, sidebar.width);
+	// Beside a document the sidebar is a rail of icons.
+	assert.equal((await page.locator('.workspace-sidebar').boundingBox()).width, 60);
 	for (const mode of ['light', 'dark']) {
 		await page.locator('#theme-picker').click();
 		await page.locator(`input[name=mode][value=${mode}]`).check();
@@ -259,7 +260,12 @@ try {
 	await expect(visitor).toHaveURL(/#\/$/u);
 	await visitor.reload();
 	await expect(visitor.locator('#start-screen [data-start=office]')).toBeVisible();
-	assert.equal(await visitor.evaluate(() => sessionStorage.length), 0);
+	// Only the open tabs are remembered for a reload, not the choice on the start screen.
+	const kept = await visitor.evaluate(() => Object.keys(sessionStorage));
+	assert.deepEqual(
+		kept.filter((key) => !key.startsWith('ooxml-suite-tabs-')),
+		[],
+	);
 	await visitor.goto(base + '/?suite#/');
 	await expect(visitor.locator('[data-create=docx]')).toBeVisible();
 	await expect(visitor.locator('#start-screen')).not.toBeVisible();

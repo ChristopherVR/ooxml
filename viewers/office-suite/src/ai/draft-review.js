@@ -38,8 +38,39 @@ function wordBlock(block) {
 	return list;
 }
 
-function slideDetails({ chart, table, bullets, notes }) {
+/** The text of a slide, in reading order. */
+export function slideText({ subtitle, byline, figures, columns, quote, steps }) {
+	return [
+		...(subtitle ? [{ type: 'paragraph', text: subtitle }] : []),
+		...(figures ?? []).flatMap(({ value, label, detail }) => [
+			{ type: 'heading', text: `${value} ${label}` },
+			...(detail ? [{ type: 'paragraph', text: detail }] : []),
+		]),
+		...(columns ?? []).flatMap(({ heading, bullets }) => [
+			{ type: 'heading', text: heading },
+			{ type: 'bullets', items: bullets },
+		]),
+		...(quote
+			? [quote.text, quote.attribution].filter(Boolean).map((text) => ({ type: 'paragraph', text }))
+			: []),
+		...(steps
+			? [
+					{
+						type: 'numbered',
+						items: steps.map(({ when, title, detail }) =>
+							[when, title, detail].filter(Boolean).join(': '),
+						),
+					},
+				]
+			: []),
+		...(byline ? [{ type: 'paragraph', text: byline }] : []),
+	];
+}
+
+function slideDetails(slide) {
+	const { chart, table, bullets, notes } = slide;
 	const info = node('div');
+	info.append(...slideText(slide).map(wordBlock));
 	if (bullets?.length) info.append(wordBlock({ type: 'bullets', items: bullets }));
 	if (table) info.append(grid(table));
 	if (chart)
@@ -89,18 +120,25 @@ async function slideRenderer(bytes) {
 			box.append(node('p', 'Check the slide edges and text fit in the editor.', 'ai-fit-note'));
 		for (const warning of warnings) box.append(node('small', warning.message));
 		const labels = [
+			(slide.bullets?.length || slideText(slide).length) && 'slide text',
 			slide.chart && 'chart data',
 			slide.table && 'table values',
 			slide.notes && 'speaker notes',
 		].filter(Boolean);
-		if (slide.bullets?.length || labels.length) {
+		if (labels.length) {
 			const more = node('details');
-			const title = labels.length ? labels.join(' and ') : 'slide text';
+			const last = labels.pop();
+			const title = labels.length ? `${labels.join(', ')} and ${last}` : last;
 			more.append(node('summary', `View ${title}`), slideDetails(slide));
 			box.append(more);
 		}
 		return box;
 	};
+}
+
+async function deckSlides({ slides, theme }) {
+	const { planPresentation } = await import('../ai-engines.js');
+	return (await planPresentation(slides, theme)).map(({ content }) => content);
 }
 
 /** Paginate long drafts. A large presentation renders only the requested slide. */
@@ -123,8 +161,10 @@ export async function reviewDraft(item, bytes) {
 	const slides = item.type === 'pptx';
 	const sheet = item.type === 'xlsx';
 	const render = slides ? await slideRenderer(await bytes()) : undefined;
+	// A long list or table takes several slides. Review what the file holds.
+	const deck = slides ? await deckSlides(item) : [];
 	const count = slides
-		? item.slides.length
+		? deck.length
 		: sheet
 			? item.sheets.length
 			: Math.ceil(item.blocks.length / 20);
@@ -147,13 +187,10 @@ export async function reviewDraft(item, bytes) {
 			body.replaceChildren(node('p', 'Rendering slide...'));
 			let content;
 			try {
-				content = await render(i, item.slides[i]);
+				content = await render(i, deck[i]);
 			} catch {
-				content = slideDetails(item.slides[i]);
-				content.prepend(
-					node('p', 'Slide preview unavailable.'),
-					node('strong', item.slides[i].title),
-				);
+				content = slideDetails(deck[i]);
+				content.prepend(node('p', 'Slide preview unavailable.'), node('strong', deck[i].title));
 			}
 			if (index === i) body.replaceChildren(content);
 		}

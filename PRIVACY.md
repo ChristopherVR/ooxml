@@ -919,8 +919,12 @@ The suite uses the editors above, so their sections apply. In addition:
   assistant). When the user or the deployment's policy selects a provider, the prompt, the
   conversation and the document context it needs are sent to that provider, under the
   provider's own terms. **Ask about files** prepares a private draft with the selected files.
-  You can change the list before sending. A project name or membership alone never attaches a
-  file. Local chat history keeps references to attached files so you can reopen them. The context
+  You can change the list before sending. Being part of a project never attaches a file by itself.
+  When you attach a project (**Ask about this project**, the Attach menu or `@`), each request reads
+  the files the project has at that moment and sends their text, or the parts that share words with
+  your question when they do not all fit; the comparison runs on the device. What you select in the
+  open file is sent as part of a request only while that file is attached, and the chip above the
+  message shows it and removes it. Local chat history keeps the selected words with the question. Local chat history keeps references to attached files so you can reopen them. The context
   can include Word text, paragraph styles and table positions, workbook cell values, displayed
   numbers and formulas, slide text, table cells and cached chart values, and Visio shape
   information from attached files. The suite's attachment reader skips hidden slides and objects,
@@ -1139,6 +1143,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Opening a supported embedded Office document from a Visio shape saves pending drawing edits
   locally and uses the same attachment record as the Embedded documents menu. Saving the
   attachment updates the parent drawing and follows its existing connected-file sync settings.
+  A document that you open from a file on disk, or save with **Save as**, keeps a link to that file
+  in the `sources` store of the profile's locations database (`<library database>-locations`,
+  which also holds connected folders): the browser's file handle (the full path in the desktop
+  app), the file's name, and the size, modified time and SHA-256 digest of the version last read or
+  written. It lets **Save** write the file and notice changes by other apps. The app writes to the
+  disk only on the Save commands and only after you allow it. Nothing about the file is sent.
+  **Stop saving to this file** or removing the document deletes the link. Browsers without file
+  handles (Firefox, Safari) store none of this.
   Each profile's favourites (`suite-favourites-<profile id>`) and projects
   (`ooxml-suite-projects-<profile id>`) live in localStorage. Favourites are file IDs. A project
   holds its ID, name and a list of local file IDs. Projects do not sync or duplicate the file
@@ -1148,6 +1160,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Each profile remembers the file layout (`ooxml-suite-file-layout-<profile id>`) and sort
   order (`ooxml-suite-file-sort-<profile id>`) in localStorage. These preferences contain
   only the chosen view and ordering. They never include file names, selections or queries.
+  Expanding or collapsing the sidebar beside a document keeps `full` or `rail` for the profile
+  (`ooxml-suite-sidebar-<profile id>`).
+  The tabs to reopen on the next visit are kept per profile and app in localStorage and, for a
+  reload of the same window, in sessionStorage (`ooxml-suite-tabs-<profile id>`, with `-<app>` for
+  a standalone app). The entry holds local document IDs, their order, the view that was in front and
+  the ID of a document that is still opening. It holds no file names or content. It is on by
+  default; **Settings > General > Reopen the documents from last time** turns it off and deletes
+  the entry.
   The browser also keeps profiles, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`),
   Settings (`ooxml-suite-settings`, including the start screen and separate Word and PowerPoint
   thumbnail preferences) and AI preferences in localStorage. AI keys stay in session storage

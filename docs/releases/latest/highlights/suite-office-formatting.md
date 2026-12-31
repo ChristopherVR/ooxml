@@ -6,8 +6,8 @@ date: 2026-12-30
 
 Change the font, size, emphasis and alignment of selected text in Word or cells in Excel.
 When the window narrows, **Aa** opens the same controls. Undo works in the editor, and
-**Show ribbon** keeps the current selection. On a phone, check the footer for the name
-of the local file and whether it has unsaved edits.
+**Show ribbon** keeps the current selection. On a phone, the bar shows the name of
+the file and whether it has unsaved edits.
 
 ![Simple view showing the font and alignment controls above a project brief](../assets/office-simple-view.webp)
 

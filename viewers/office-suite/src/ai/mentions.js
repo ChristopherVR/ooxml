@@ -3,6 +3,7 @@
  * as the user types. Picking one writes `@name` into the message and attaches the file.
  */
 import { badge, escape } from '../ui.js';
+import { noteBadge } from './attach.js';
 
 export function mountMentions({ input, items, onPick }) {
 	const list = document.createElement('div');
@@ -27,7 +28,7 @@ export function mountMentions({ input, items, onPick }) {
 			? matches
 					.map(
 						(m, i) =>
-							`${i === 0 || m.group !== matches[i - 1].group ? `<span class="nav-caption">${m.group}</span>` : ''}<button type="button" role="option" id="mention-${i}" aria-selected="${i === index}" data-mention="${i}">${badge(m.kind)}<span>${escape(m.name)}</span></button>`,
+							`${i === 0 || m.group !== matches[i - 1].group ? `<span class="nav-caption">${m.group}</span>` : ''}<button type="button" role="option" id="mention-${i}" aria-selected="${i === index}" data-mention="${i}">${m.kind === 'project' ? noteBadge('project') : badge(m.kind)}<span>${escape(m.name)}</span></button>`,
 					)
 					.join('')
 			: '<p>No matching files</p>';

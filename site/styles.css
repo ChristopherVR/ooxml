@@ -917,10 +917,6 @@ body[data-layout='office'] #actions-more {
 .document-commandbar button:not(.primary) {
 	border-color: transparent;
 }
-.document-commandbar > span {
-	margin-left: auto;
-	margin-right: 10px;
-}
 #editors {
 	position: relative;
 	flex: 1;

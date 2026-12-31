@@ -5,7 +5,7 @@ import { installStorage } from './test-storage.js';
 
 installStorage();
 const { forgetRememberedKeys } = await import('./keys.js');
-const { askForKey } = await import('./settings.js');
+const { askForKey } = await import('./chat-dialogs.js');
 const { currentConnection, saveUserConnection } = await import('./providers.js');
 const { loadPolicy } = await import('./policy.js');
 // A configuration turns the assistant on, so users may add their own models.

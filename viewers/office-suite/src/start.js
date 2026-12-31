@@ -10,6 +10,8 @@ import { startIcon as icon } from './start-icons.js';
 import { product, productPaths, suiteBase } from './product.js';
 import { settings } from './settings.js';
 import { currentTheme, setThemeMode } from './themes.js';
+import { canLinkFiles, chooseAtStart, droppedFiles, pickLocalFiles } from './local-files.js';
+import { reportSuiteError } from './errors.js';
 
 /**
  * The desktop app does not bundle the sample files (scripts/suite/build-suite.mjs `--no-samples`), so
@@ -179,16 +181,28 @@ export function showChooser({ required = false, onSuite } = {}) {
 		onSuite?.();
 	};
 	if (required) {
-		const picked = () => {
-			if (!$('file-input').files.length) return;
+		const picked = (files) => {
+			if (!files.length) return;
+			chooseAtStart(files);
 			// A new selection takes precedence over a previous file's route on reload.
 			history.replaceState(null, '', '#/');
 			enter();
 		};
 		screen.querySelector('.start-pick').onclick = () => {
 			const input = $('file-input');
-			input.onchange = picked;
-			input.click();
+			const useInput = () => {
+				input.onchange = () => {
+					const chosen = [...input.files];
+					input.value = '';
+					picked(chosen);
+				};
+				input.click();
+			};
+			if (!canLinkFiles()) return useInput();
+			pickLocalFiles(input.accept).then(
+				(files) => (files ? picked(files) : useInput()),
+				(error) => reportSuiteError(error),
+			);
 		};
 		screen.addEventListener('dragover', (event) => {
 			if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
@@ -196,8 +210,7 @@ export function showChooser({ required = false, onSuite } = {}) {
 		screen.addEventListener('drop', (event) => {
 			if (!event.dataTransfer?.files.length) return;
 			event.preventDefault();
-			$('file-input').files = event.dataTransfer.files;
-			picked();
+			picked(droppedFiles(event.dataTransfer));
 		});
 	}
 	screen.querySelector('.start-center').onclick = enter;
@@ -229,6 +242,6 @@ export function mountResources() {
 	const rail = $('rail');
 	rail.insertAdjacentHTML(
 		'beforeend',
-		`<span class="nav-caption">Resources</span><a class="rail-link" href="${new URL('docs/', suiteBase)}">${icon('book')}<span>Documentation</span></a>${hasSamples() ? `<a class="rail-link" href="${new URL('samples/', suiteBase)}">${icon('doc')}<span>Sample files</span></a>` : ''}<a class="rail-link" href="${new URL('releases/', suiteBase)}">${icon('spark')}<span>Release notes</span></a>`,
+		`<span class="nav-caption">Resources</span><a class="rail-link" href="${new URL('docs/', suiteBase)}">${icon('book')}<span>Documentation</span></a>${hasSamples() ? `<a class="rail-link" href="${new URL('samples/', suiteBase)}">${icon('doc')}<span>Sample files</span></a>` : ''}<a class="rail-link" href="${new URL('releases/', suiteBase)}">${icon('news')}<span>Release notes</span></a>`,
 	);
 }

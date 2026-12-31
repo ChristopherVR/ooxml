@@ -216,7 +216,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Per-edge borders (width, color, preset or custom dash)
-		writeCellEdgeBorders(tcPr, style, PptxHandlerRuntime.EMU_PER_PX);
+		writeCellEdgeBorders(tcPr, style, PptxHandlerRuntime.EMU_PER_PX, resolveColorXml);
 
 		// Cell margins — direct attributes on a:tcPr (CT_TableCellProperties §21.1.4.2)
 		const emuPerPx = PptxHandlerRuntime.EMU_PER_PX;

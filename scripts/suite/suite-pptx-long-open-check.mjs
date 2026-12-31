@@ -59,7 +59,7 @@ try {
 	await expect(tab('long.pptx')).toContainText('•');
 	// Save is asked for before the last slide is there, and still writes all of them.
 	await fileCommand(page, 'save');
-	await expect(page.locator('#save-state')).toHaveText('Saved to this device');
+	await expect(page.locator('#save-state')).toContainText('Saved to this device');
 	await expect(progress).toHaveCount(0);
 	await expect(tab('long.pptx')).not.toContainText('•');
 	await page.goto(home);

@@ -27,8 +27,7 @@
 }
 
 @media (max-width: 640px) {
-	.document-commandbar [data-menu],
-	.document-commandbar > span {
+	.document-commandbar [data-menu] {
 		display: none;
 	}
 	#actions-more {
@@ -76,8 +75,7 @@ body[data-chrome='collapsed'] .suite-header,
 body[data-chrome='collapsed'] .tabs,
 body[data-chrome='collapsed'] #tab-switcher,
 body[data-chrome='collapsed'] .document-commandbar,
-body[data-chrome='collapsed'] .workspace-sidebar,
-body[data-chrome='collapsed'] .statusbar {
+body[data-chrome='collapsed'] .workspace-sidebar {
 	display: none;
 }
 body[data-chrome='collapsed'] .suite-layout {

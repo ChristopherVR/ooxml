@@ -17,8 +17,8 @@ test('a keyboard preview moves between saved copies, then opens only the chosen 
 	await page.reload();
 	const files = page.locator('#files');
 	await expect(files.locator('tr')).toHaveCount(2);
-	const tabs = page.locator('#tabs .file-tab');
-	await expect(tabs).toHaveCount(0);
+	const editors = page.locator('.document-host');
+	await expect(editors).toHaveCount(0);
 	const origin = new URL(page.url()).origin;
 	const unexpected: string[] = [];
 	const note = (r: import('@playwright/test').Request) => {
@@ -32,11 +32,11 @@ test('a keyboard preview moves between saved copies, then opens only the chosen 
 	const rows = dialog.locator('.preview-lines');
 	await expect(rows).toContainText('household item', { timeout: 25000 });
 	await expect(dialog.getByRole('heading', { name: 'Project brief.docx' })).toBeVisible();
-	await expect(tabs).toHaveCount(0);
+	await expect(editors).toHaveCount(0);
 	await page.keyboard.press('ArrowRight');
 	await expect(dialog.getByRole('heading', { name: 'Monthly budget.xlsx' })).toBeVisible();
 	await expect(rows).toContainText('Groceries', { timeout: 25000 });
-	await expect(tabs).toHaveCount(0);
+	await expect(editors).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(trigger).toBeFocused();
 	await page.getByRole('button', { name: 'Grid view' }).click();
@@ -53,7 +53,7 @@ test('a keyboard preview moves between saved copies, then opens only the chosen 
 	await rows.getByRole('button', { name: /Groceries/u }).press('Enter');
 	await expect(dialog).toBeHidden();
 	await page.waitForURL(/#\/file\//u);
-	await expect(tabs).toHaveCount(1);
+	await expect(editors).toHaveCount(1);
 	await expect
 		.poll(() =>
 			page
@@ -65,7 +65,7 @@ test('a keyboard preview moves between saved copies, then opens only the chosen 
 				),
 		)
 		.toBe('A6');
-	await expect(tabs).not.toContainText('•');
+	await expect(page.locator('#tabs')).not.toContainText('•');
 });
 
 test('a failed preview still offers the editor and keeps the library unchanged', async ({

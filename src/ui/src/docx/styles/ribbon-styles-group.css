@@ -2,18 +2,20 @@
 .style-strip {
 	display: flex;
 	flex-direction: column;
-	gap: 1px;
-	width: 16px;
+	/* 1px, and none between larger buttons: they reach down to the group's launcher. */
+	gap: max(0px, 17px - var(--dve-style-button-size, 16px));
+	width: var(--dve-style-button-size, 16px);
 }
 .ribbon-group .style-strip .style-strip-button {
 	flex: 1;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 16px;
-	min-width: 16px;
+	width: 100%;
+	min-width: 0;
 	height: 16px;
-	min-height: 0;
+	/* Unset, the three buttons share the height left; a host can ask for full-size targets. */
+	min-height: var(--dve-style-button-size, 0);
 	padding: 0;
 	border-radius: 2px;
 }

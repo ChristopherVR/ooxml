@@ -26,20 +26,17 @@ export function splitFileName(name) {
 	return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
-/** A narrow screen shows the local file and its save state together in the footer. */
-export function showSaveState(label, localName, edited) {
-	$('save-state').textContent = label;
-	const file = $('file-status');
-	const name = $('file-status-name');
-	const state = $('file-status-state');
+/**
+ * The save state on the document bar, at every width: the editor's own status bar is the only
+ * footer inside a document. `unsafe` marks edits that no save keeps.
+ */
+export function showSaveState(label, localName, edited, unsafe = false) {
+	const state = $('save-state');
 	const status = $('status');
-	file.hidden = !localName;
-	file.toggleAttribute('data-edited', Boolean(localName && edited));
-	// Avoid repeating a live announcement when another tab is refreshed.
-	if (name.textContent !== localName) name.textContent = localName;
-	const text = localName ? label : '';
-	if (state.textContent !== text) state.textContent = text;
-	// The last save confirmation would otherwise reappear on Home or a wider screen.
+	state.textContent = label;
+	state.toggleAttribute('data-edited', Boolean(edited));
+	state.toggleAttribute('data-unsafe', Boolean(unsafe));
+	// The last save confirmation would otherwise still be in the footer on Home.
 	if (localName && edited && status.hasAttribute('data-file') && status.textContent !== 'Ready')
 		status.textContent = 'Ready';
 }
@@ -134,7 +131,7 @@ export function mountDocumentBar({ sessions, active }) {
 			focus.title = focused ? 'Show the workspace again' : 'Focus on the document';
 		}
 		const session = sessions.sessions.get(active());
-		if (!simple || !session) return showFormatting(null);
+		if (!session) return showFormatting(null);
 		const [stem, extension] = splitFileName(session.doc.name);
 		const title = `${badge(session.doc.kind)}<span class="doc-name">${escape(stem)}<span class="doc-extension">${escape(extension)}</span></span>`;
 		// The bar redraws on every selection change; the title only when it differs.
@@ -143,6 +140,7 @@ export function mountDocumentBar({ sessions, active }) {
 			$('doc-title').innerHTML = title;
 			$('doc-title').title = session.doc.name;
 		}
+		if (!simple) return showFormatting(null);
 		const state = view()?.state();
 		$('doc-view').hidden = !state;
 		showFormatting(state?.format);

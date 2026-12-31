@@ -184,6 +184,15 @@ export async function mountPresentation({
 			viewer.goToSlide(change.slideIndex);
 			requestAnimationFrame(() => viewer.selectElements([change.elementId]));
 		},
+		/** The slide in view and its selected objects, for a question about them. */
+		selected() {
+			if (!viewer.getSlideCount()) return null;
+			const elementIds = viewer.getSelectedElementIds();
+			return {
+				slideIndex: viewer.getCurrentSlide(),
+				...(elementIds.length && { elementIds }),
+			};
+		},
 		view: {
 			undo: () => viewer.undo(),
 			redo: () => viewer.redo(),

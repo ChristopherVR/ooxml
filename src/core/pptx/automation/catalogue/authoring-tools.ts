@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { presentationSlides } from '../../../automation/outline-input';
+import { presentationSlides, presentationTheme } from '../../../automation/outline-input';
 import { createTool, index } from '../../../automation/tools/define';
 import { createPresentationFromOutline } from '../../core/utils/suite-text';
 import { reviewSlideLayout } from '../../core/utils/slide-review';
@@ -8,11 +8,20 @@ import { deckTool } from './deck-tool';
 export const createPresentation = createTool({
 	name: 'create_presentation',
 	description:
-		'Create an editable 16:9 PowerPoint deck. Use short slide titles, optional bullets and speaker notes, and at most one native chart or table per slide. Put column headings in the first table row. Use one number per category in each chart series.',
+		'Create a designed, editable 16:9 PowerPoint deck. Pick a theme that suits the topic and vary the slides: each shows one of bullets, a native chart or table (with optional bullets as takeaways), two columns to compare, 1 to 4 key figures, a quote or 3 to 6 steps. Title and subtitle alone make a cover, section or closing. Write titles that state the point. Put column headings in the first table row and one number per category in each chart series. Long lists and tables continue on further slides.',
 	format: 'pptx',
 	extensions: ['.pptx'],
-	input: { slides: presentationSlides, title: z.string().max(500).optional() },
-	run: ({ slides, title }) => createPresentationFromOutline(slides, title ? { title } : {}),
+	input: {
+		slides: presentationSlides,
+		title: z.string().max(500).optional(),
+		theme: presentationTheme
+			.describe(
+				'business (navy, default), editorial (burgundy, serif), midnight (dark), forest (green, serif), vivid (violet, geometric) or minimal (white, light type)',
+			)
+			.optional(),
+	},
+	run: ({ slides, title, theme }) =>
+		createPresentationFromOutline(slides, { ...(title && { title }), ...(theme && { theme }) }),
 });
 
 export const reviewPresentation = deckTool(

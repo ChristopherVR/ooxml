@@ -26,6 +26,7 @@ import type { ChartGradientInput } from './chart-gradient-input';
 import type { ChartContentInput, ChartSeriesContentInput } from './chart-content-input';
 import type { ChartAreaFormatInput } from './chart-layout-input';
 import type { ChartAxisEdit, PptxChartAxisType } from './chart-operations';
+import type { LayoutDefinition } from './layout-operations';
 import type { PresentationAppPropertiesInput } from './presentation-app-properties';
 import type {
 	GlowInput,
@@ -247,6 +248,10 @@ export interface TextStyleInput {
 export interface TextSegmentInput {
 	text: string;
 	style?: Partial<TextStyleInput>;
+	/** List level of the paragraph this segment starts, 0 (the default) to 8 (`a:pPr/@lvl`). */
+	level?: number;
+	/** Makes the segment a slide number field, which PowerPoint keeps up to date (`a:fld`). */
+	field?: 'slidenum';
 }
 
 /**
@@ -477,6 +482,8 @@ export interface TableCellBordersInput {
 /** One edge line of a table cell. */
 export interface TableCellBorderInput {
 	color?: string;
+	/** A theme colour to save instead of `color`, so the line follows a later theme change. */
+	themeColorRef?: PptxThemeColorRef;
 	/** Line width in px. */
 	width?: number;
 	/**
@@ -559,6 +566,11 @@ export interface ChartInput extends ChartContentInput {
 	 * data, no workbook.
 	 */
 	embedWorkbook?: boolean;
+	/**
+	 * The theme colours this chart's hex colours stand for, by hex (`#RRGGBB`). They are saved as
+	 * `a:schemeClr`, so the chart follows a later theme change. Classic charts only.
+	 */
+	themeColors?: Record<string, PptxThemeColorRef>;
 }
 
 export interface ChartOptions extends Partial<ElementPosition> {}
@@ -653,6 +665,8 @@ export interface PresentationOptions {
 	height?: number | undefined;
 	/** Theme configuration. */
 	theme?: PresentationThemeInput | undefined;
+	/** The master and layouts to use in place of the plain standard ones. */
+	design?: PresentationDesignInput | undefined;
 	/** Presentation title (stored in docProps/core.xml). */
 	title?: string | undefined;
 	/** Presentation author. */
@@ -691,6 +705,17 @@ export interface PresentationOptions {
 	 * keeps the value given here.
 	 */
 	appProperties?: PresentationAppPropertiesInput | undefined;
+}
+
+/**
+ * The parts a designed deck brings along. Their colours and fonts should be references to
+ * `PresentationOptions.theme`, so that a later theme change restyles them.
+ */
+export interface PresentationDesignInput {
+	/** Every layout, in gallery order; the seventh is what `createSlide()` uses without a name. */
+	layouts: LayoutDefinition[];
+	/** The master part. `layoutRefs` is the content of its `p:sldLayoutIdLst`. */
+	masterXml: (layoutRefs: string) => string;
 }
 
 /** What an omitted shape option falls back to; see {@link PresentationOptions.shapeDefaults}. */

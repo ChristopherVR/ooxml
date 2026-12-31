@@ -294,6 +294,24 @@ describe('runAccessibilityCheck', () => {
 		expect(emptyTextIssues[0].message).toContain('empty');
 	});
 
+	it('leaves out layout artwork, plain shapes and text on a fill of its own', () => {
+		const c = ctx();
+		const slide = c.pptxData.slides[0]!;
+		slide.backgroundColor = '#FFFFFF';
+		const box = { x: 0, y: 0, width: 10, height: 10 };
+		const shape = { ...box, type: 'shape' as const, shapeType: 'ellipse' };
+		const white = { ...shape, text: '1', textStyle: { color: '#ffffff' } };
+		slide.elements.push(
+			{ ...shape, id: 'layout-art' },
+			{ ...shape, id: 'dot' },
+			{ ...white, id: 'badge', shapeStyle: { fillColor: '#12344D' } },
+			{ ...white, id: 'unseen' },
+		);
+		const ids = runAccessibilityCheck(c).result.issues.map((issue) => issue.elementId);
+		expect(ids).toContain('unseen');
+		for (const id of ['layout-art', 'dot', 'badge']) expect(ids).not.toContain(id);
+	});
+
 	it('detects small font size', () => {
 		const result = runAccessibilityCheck(ctx());
 		const smallFontIssues = result.result.issues.filter(

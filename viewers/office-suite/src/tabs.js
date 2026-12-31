@@ -7,13 +7,13 @@ import { TAB_TYPE } from './ai/attach.js';
 import { $, task } from './ui.js';
 import { icon } from './icons.js';
 
-function watchOverflow(strip, sessions) {
+function watchOverflow(strip, sessions, open) {
 	const button = $('tab-switcher');
 	button.innerHTML = icon('chevron');
 	button.onclick = () =>
 		task(async () => {
 			const { switchTabs } = await import('./tab-switcher.js');
-			if (!button.hidden && !$('dialog').open) switchTabs(strip, sessions);
+			if (!button.hidden && !$('dialog').open) switchTabs(strip, sessions, open);
 		});
 	let frame;
 	const schedule = () => {
@@ -34,8 +34,8 @@ function watchOverflow(strip, sessions) {
 	new MutationObserver(schedule).observe(strip, { childList: true });
 }
 
-export function mountTabs({ strip, sessions, rename }) {
-	watchOverflow(strip, sessions);
+export function mountTabs({ strip, sessions, tabs: open, rename }) {
+	watchOverflow(strip, sessions, open);
 	let dragging = null;
 	const fileTabs = () => [...strip.querySelectorAll('.file-tab')];
 	const clear = () => {
@@ -55,7 +55,7 @@ export function mountTabs({ strip, sessions, rename }) {
 		if (!tab) return;
 		dragging = tab.dataset.tab;
 		event.dataTransfer.setData(TAB_TYPE, dragging);
-		event.dataTransfer.setData('text/plain', sessions.sessions.get(dragging).doc.name);
+		event.dataTransfer.setData('text/plain', open.doc(dragging).name);
 		event.dataTransfer.effectAllowed = 'copyMove';
 		tab.classList.add('dragging');
 	});
@@ -83,7 +83,7 @@ export function mountTabs({ strip, sessions, rename }) {
 		const { index } = slot(event.clientX);
 		const id = dragging;
 		clear();
-		sessions.move(id, index);
+		open.move(id, index);
 		strip.querySelector(`[data-tab="${CSS.escape(id)}"] [role=tab]`)?.focus();
 	});
 	strip.addEventListener('dblclick', (event) => {
@@ -103,8 +103,8 @@ export function mountTabs({ strip, sessions, rename }) {
 		if (!id) return;
 		event.preventDefault();
 		event.stopImmediatePropagation();
-		const order = [...sessions.sessions.keys()];
-		sessions.move(id, order.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1));
+		const order = open.ids;
+		open.move(id, order.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1));
 		strip.querySelector(`[data-tab="${CSS.escape(id)}"] [role=tab]`)?.focus();
 	});
 }

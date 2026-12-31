@@ -31,7 +31,7 @@ export async function removeCopy(confirmed, { store, sessions }, stillOpen) {
 		unlock();
 	}
 }
-export async function removeWorkspaceFile(id, { store, sessions, refresh, active, home }) {
+export async function removeWorkspaceFile(id, { store, sessions, refresh, active, home, disk }) {
 	let doc;
 	try {
 		doc = await store.get(id);
@@ -71,6 +71,8 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 				const { ids, removed } = result;
 				for (const child of ids) sessions.close(child);
 				if (ids.has(active())) home();
+				// A leftover link is harmless: it is only followed for a document in the library.
+				const restoreLinks = await disk?.forget([...ids]).catch(() => undefined);
 				if (stillOpen()) dialog.close();
 				notify(`${doc.name} removed. Original disk file kept.`);
 				document.querySelector('.file-undo')?.remove();
@@ -93,6 +95,7 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 							return;
 						}
 						undo.remove();
+						await restoreLinks?.().catch(() => {});
 						await refresh().catch(() =>
 							reportSuiteError(
 								undefined,

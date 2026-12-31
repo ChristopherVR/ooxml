@@ -288,6 +288,7 @@ export function applyChartContentInput(element: ChartPptxElement, input: ChartIn
 		}
 		data.embedWorkbook = true;
 	}
+	if (input.themeColors) data.themeColors = { ...input.themeColors };
 	applySeriesTypes(element, input.series);
 	input.series.forEach((series, index) => applySeriesShape(element, index, series));
 	applySeriesPaint(element, input);

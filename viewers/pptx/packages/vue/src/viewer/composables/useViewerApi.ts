@@ -112,7 +112,7 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 	const slideAt = (index?: number): PptxSlide | undefined =>
 		slides.value[index ?? activeSlideIndex.value];
 
-	const hostAiBridge = gateHostAiBridge(options.aiBridge, () => options.canEdit.value);
+	let hostAiBridge: PptxAiBridge | undefined;
 
 	return gateViewerEdits(
 		{
@@ -174,7 +174,8 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 					options.drawingWidth.value = width;
 				},
 			}),
-			getAiBridge: () => hostAiBridge,
+			getAiBridge: () =>
+				(hostAiBridge ??= gateHostAiBridge(options.aiBridge, () => options.canEdit.value)),
 			// -- Slide access --
 			getSlides: () => slides.value,
 			getSlide: (index: number) => slides.value[index],

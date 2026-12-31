@@ -275,5 +275,5 @@ export async function buildFile(item) {
 	if (item.type === 'xlsx') return createXlsxFromSheets(item.sheets, { preserveTypes: true });
 	if (item.type === 'vsdx') return createVisioFromSteps(item.steps);
 	const { createPresentationFromOutline } = await engines();
-	return createPresentationFromOutline(item.slides, { title: item.name });
+	return createPresentationFromOutline(item.slides, { title: item.name, theme: item.theme });
 }

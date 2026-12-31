@@ -237,7 +237,7 @@ export function mountChatPage({ host, deps, onRoute }) {
 			if (!chat.id) chat.render();
 		},
 		join: (room) => chat.join(room),
-		prepare: (prompt, ids) => chat.prepare(prompt, ids),
+		prepare: (prompt, ids, project) => chat.prepare(prompt, ids, project),
 		ask(prompt) {
 			chat.reset();
 			chat.send(prompt);

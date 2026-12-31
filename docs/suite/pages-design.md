@@ -155,6 +155,21 @@ language menu. There is no second language control beside the framework switcher
 sentence case. The active item has the selected tint, accent text and a 3 px accent bar on the
 left. Items that are previews carry a tag.
 
+Beside an open document the suite's sidebar is a 60 px rail: the same icons at the same place, a
+hairline for each group caption, the workspace switcher as its emblem and the storage line as a
+device icon with its dot. Every item keeps its accessible name and shows it in a tooltip on hover
+and keyboard focus. The button at the foot expands it to 228 px, remembered per profile for
+documents only. The width changes at once, without a transition, so an editor lays out once. A
+phone keeps the drawer and a standalone app has no sidebar.
+
+**Status line.** Home, Chat and Teams end in the suite's 25 px footer. A document does not: its
+editor's status bar is the only footer. There the save state is on the document bar at every width
+(under the file name on a phone), errors stay in the errors panel, and any other message is a
+notice over the foot of the document that leaves by itself. The line stays one live region.
+
+**Assistant.** One way in per place: the title bar's **Assistant** button in a document, in Teams
+and in a file collection, the ask box on Home, and the page itself in Chat.
+
 ## Motion
 
 The suite and product pages share the following defaults.
@@ -194,15 +209,15 @@ and release posts use `site/releases/releases.css` and `releases.js`.
   Resources. A table and a grid share the same selected files, filters and keyboard actions.
   Search and preview show text from the last saved copy. See the [workspace guide](workspace.md).
 - **Document commands in the ribbon layout**: there is no command row. The saved state,
-  **Simple view**, the assistant and the More menu (Save, Rename, Download, Embedded files,
-  Versions, Share in Teams) sit at the right end of the tab strip, so the tabs are the only suite
+  **Simple view** and the More menu (Save, Rename, Download, Embedded files, Versions, Share in
+  Teams) sit at the right end of the tab strip, so the tabs are the only suite
   line above an app's own title bar. On a phone the cluster takes a line of its own.
 - **Simple view** (the suite's default for an open document): one 44 px bar on the surface colour, under the
   tabs, replaces each app's ribbon. Left to right: the app tile and file name (the extension
   muted), Save, undo and redo, font family, size, bold, italic, underline and alignment for Word
   and Excel (in an **Aa** popover when space runs out), the slide or page in view in a hairline box,
-  then the saved state, **Show ribbon** (the one outlined button), the assistant, the More menu
-  and focus. Icon buttons are 30 px and muted until hovered. Nothing is added inside an editor:
+  then the saved state, **Show ribbon** (the one outlined button), the More menu and focus, which
+  also offers the assistant in the More menu while the title bar is away. Icon buttons are 30 px and muted until hovered. Nothing is added inside an editor:
   Word's and Excel's own title bars are hidden through their `title-bar` part while the bar
   stands in for them.
 - **The cards look** (`data-office-look="cards"`, set with Simple view and removed with the ribbon

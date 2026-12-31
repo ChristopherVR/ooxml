@@ -6,7 +6,7 @@ The OOXML Office assistant is governed by deployment configuration, not by its U
 
 1. A host that embeds the suite (for example the desktop shell) can set `globalThis.ooxmlAiConfig` to a configuration object before the app loads.
 2. Otherwise the app reads `ai-config.json` beside `index.html` (the build copies `site/ai-config.json` to `suite-dist/`). It is fetched without caching and never precached by the service worker, so a changed file applies on the next load. The fetch starts while the workspace loads and gives up after five seconds (the assistant then stays off); the first paint shows the assistant's buttons as the last loaded policy left them on this device and follows the fetched policy as soon as it arrives.
-3. Without either, **the assistant is off**: no chat page, no Ask AI, no assistant pane, and the suite opens on its files. Any configuration turns it on unless it says `"enabled": false`.
+3. Without either, **the assistant is off**: no chat page, no ask box on Home, no assistant pane, and the suite opens on its files. Any configuration turns it on unless it says `"enabled": false`.
 
 The `ooxml-office` package and the standalone apps therefore ship without an assistant. The suite demo (`site/`, published to GitHub Pages and served by `bun run preview:suite`) provides `site/ai-config.json`, which turns it on with `"managed": false` and the default values, so the demo shows the offline preview and lets users add their own models. The desktop shell consumes the same build output, so it shows the assistant too unless it sets `globalThis.ooxmlAiConfig = { enabled: false }`. Any file without `"managed": false` marks the workspace as managed: the assistant settings say that the organisation manages them.
 
@@ -158,14 +158,37 @@ PowerPoint presentation or linear Visio process. **Review draft** expands the pr
 - **Word** shows the text, headings, lists and table cells in reading order.
 - **Excel** lets you move between sheets and check the proposed cell inputs, including formulas.
   Table previews show up to 40 rows and 20 columns and report when the preview is shorter than the draft.
-- **PowerPoint** renders the generated file one slide at a time. Expand the details to read the chart
-  values, table cells and speaker notes. Check the slide visually even when no layout warning appears.
+- **PowerPoint** renders the generated file one slide at a time, in the theme the assistant chose. A long
+  list or table continues on further slides, so the file can have more slides than the draft lists.
+  Expand the details to read the slide's text, chart values, table cells and speaker notes. Check the slide visually even when no layout warning appears.
 
 - **Visio** shows the order of the steps. A drawing can have 2 to 12 steps in a single sequence.
   Each step becomes an editable shape with a connector to the next.
 
 The preview runs on the device. Only **Create** or **Create and open** adds a file to the library.
 The same core validation checks drafts on receipt and again when the file is built.
+
+## What a question is about
+
+A request reads the files on the chips above the message, and nothing else:
+
+- **Files.** The open document, files from the library, uploads and `@` mentions.
+- **A project.** **Ask about this project**, the Attach menu and `@` attach a project as one chip.
+  Each request reads the files the project has at that moment. A damaged file is left out, and the
+  reply names it.
+- **The selection.** In the pane beside a document, a chip shows the selected words, cells, slide
+  objects or shapes. Questions such as "explain this" are then about that part. Remove the chip to
+  ask about the whole file.
+
+**When the files do not fit.** All of a small file is sent. Of longer ones, the request keeps the
+selection, then the paragraphs, slides, pages and worksheet rows that share the most telling words
+with the question, with headings and the first row of each sheet. This compares words on the device,
+so a passage that says the same thing in other words can be missed. The reply says when only parts
+were read; raise `limits.maxContextChars` if your model accepts more.
+
+**Sources.** A reply can name the places it relies on. Each becomes a button that opens the file at
+that cell, passage, slide or shape, and only when the request really read that place; anything else
+stays plain text. The button shows where to look. It does not prove that the reply is right.
 
 ## Reviewing proposed edits in the document
 
@@ -176,7 +199,7 @@ Every proposal card offers **Review in document**, which opens the file in its e
 
 While the suggestions are on screen the document is a preview, and nothing takes it out of the suite until the panel applies, discards or (Word) keeps them. The suite's Save and Download, the editor's own Save and Ctrl+P refuse with a message naming the document. The editor's commands that write, print, share or copy the document (Save As, Export and its formats, Download a copy, Print, Share, Copy and Cut, and Excel's CSV and Visio's shape report export) are switched off in the File tab, the ribbon, the menus and the shortcuts, and the panel says so. The browser's own Print leaves the document out. In PowerPoint, text selected with the browser can still be copied, and an embedded file can still be downloaded in its original form, which a review never changes. A message sent to the assistant meanwhile reads the file as last saved.
 
-Each attached file gets a share of `limits.maxContextChars`. Word includes paragraph styles, list
+The attached files share `limits.maxContextChars`. Word includes paragraph styles, list
 levels and table coordinates alongside text runs. Excel includes stored values, formulas and
 displayed numbers where formatting changes them. Hidden and very hidden sheets (names included)
 and cells in hidden rows and columns are left out unless `context.includeHidden` is on.

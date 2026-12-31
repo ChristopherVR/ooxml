@@ -26,7 +26,7 @@ In Chat, attach just the files you want to discuss. Ask for a briefing based on 
 
 Choose **Open file** on the start screen to go directly to an editor. **Settings > General > Show the start screen** controls future browser visits.
 
-- **Open workspace** brings you to Home. Create a blank document or choose one of eight editable templates. Group related files in projects, look inside their saved copies and jump to a matching paragraph, cell, slide or shape. Select several files to download a ZIP or prepare a private question in Chat. **Ask AI** opens the assistant beside an editor.
+- **Open workspace** brings you to Home. Create a blank document or choose one of eight editable templates. Group related files in projects, look inside their saved copies and jump to a matching paragraph, cell, slide or shape. Select several files to download a ZIP or prepare a private question in Chat. **Assistant** in the title bar opens the assistant beside an editor.
 - **Explore the apps** links to the [Word](../docx#readme), [Excel](../xlsx#readme), [PowerPoint](../pptx#readme), [Visio](../visio#readme) and [Teams](../teams#readme) guides and demos. In a package preview these links open the standalone apps instead.
 - **Documentation** opens the [manuals and developer guides](https://christophervr.github.io/ooxml/docs/).
 

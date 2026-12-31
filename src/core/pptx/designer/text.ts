@@ -104,7 +104,8 @@ export function paragraphsOf(element: PptxElement): DesignParagraph[] {
 	return groups.map((group) => paragraphOf(group, style)).filter(({ text }) => text !== '');
 }
 
-function wordWidth(word: string, fontSize: number, isBold: boolean): number {
+/** A cautious estimate of the width of one line of text, px. */
+export function wordWidth(word: string, fontSize: number, isBold: boolean): number {
 	let units = 0;
 	for (const character of word) {
 		if (WIDE.test(character)) units += 1;
@@ -116,7 +117,7 @@ function wordWidth(word: string, fontSize: number, isBold: boolean): number {
 }
 
 /** Lines `text` takes in `width`, or `undefined` when one word is wider than that. */
-function lineCount(
+export function lineCount(
 	text: string,
 	width: number,
 	fontSize: number,

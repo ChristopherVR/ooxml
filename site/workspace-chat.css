@@ -284,11 +284,16 @@
 	gap: 6px;
 	padding: 0 2px 8px;
 }
+.chat-about {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 6px;
+}
 .chat-attachments[hidden] {
 	display: none;
 }
 .chat-chip,
-.chat-msg-files span {
+.chat-msg-files > span {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -348,7 +353,7 @@
 	gap: 6px;
 	margin-bottom: 8px;
 }
-.chat-msg-files span {
+.chat-msg-files > span {
 	background: var(--surface);
 }
 .chat-avatar {
@@ -892,18 +897,7 @@
 	color: var(--accent-ink);
 }
 
-/* The document command bar's AI button and the home page's ask bar. */
-.document-commandbar button.ask-ai {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--accent-ink);
-	border-color: color-mix(in srgb, var(--blue) 45%, var(--line-strong));
-}
-.document-commandbar .ask-ai .ui-icon {
-	width: 15px;
-	height: 15px;
-}
+/* The home page's ask bar. */
 .home-ask {
 	display: flex;
 	align-items: center;
@@ -941,6 +935,38 @@
 	.home-ask input {
 		text-overflow: ellipsis;
 	}
+}
+/* A place in a file that a reply cites, inside its sentence. */
+.md .chat-source {
+	display: inline;
+	padding: 0 4px;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	background: var(--surface);
+	color: var(--accent-ink);
+	font: inherit;
+	font-size: 0.92em;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.md .chat-source:hover {
+	border-color: var(--blue);
+}
+.chat-selection {
+	border-color: var(--blue);
+}
+.chat-references details {
+	flex-basis: 100%;
+}
+.chat-references summary {
+	cursor: pointer;
+	font-size: 12px;
+	color: var(--muted);
+}
+.chat-references details[open] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
 }
 .chat-references {
 	display: flex;
@@ -1022,23 +1048,6 @@
 	}
 	.chat-model span {
 		max-width: 110px;
-	}
-	.document-commandbar .ask-ai span {
-		display: none;
-	}
-	/* Icon only: a plain bar button, not an outlined box. */
-	.document-commandbar button.ask-ai {
-		border-color: transparent;
-		background: none;
-		box-shadow: none;
-		padding: 6px 8px;
-	}
-	.document-commandbar button.ask-ai:hover {
-		background: var(--hover);
-	}
-	.document-commandbar button.ask-ai:focus:not(:focus-visible) {
-		outline: none;
-		box-shadow: none;
 	}
 }
 .chat-history-back {

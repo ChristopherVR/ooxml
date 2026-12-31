@@ -34,33 +34,42 @@ function sample(kind, topic, count = 4) {
 		return {
 			type: 'pptx',
 			name: `${topic}.pptx`,
+			theme: 'business',
 			slides: [
-				{ title: topic },
+				{ title: topic, subtitle: 'A starting point to edit', byline: 'Your name, date' },
 				{
-					title: 'Why it matters',
-					bullets: ['The problem we are solving', 'Who it helps', 'What success looks like'],
+					title: 'The plan has three phases',
+					steps: [
+						{ title: 'Discover', when: 'Weeks 1-2', detail: 'Interview users' },
+						{ title: 'Pilot', when: 'Weeks 3-6', detail: 'Test a prototype' },
+						{ title: 'Launch', when: 'Week 7', detail: 'Track adoption' },
+					],
+					notes: 'Confirm who owns each phase and how the team will measure adoption.',
 				},
 				{
-					title: 'The plan',
+					title: 'Two ways to start',
+					columns: [
+						{ heading: 'Start small', bullets: ['One team', 'Quick feedback', 'Low cost'] },
+						{ heading: 'Start wide', bullets: ['Every team', 'One launch', 'More support'] },
+					],
+				},
+				{
+					title: 'Each phase ends with a decision',
 					table: [
 						['Phase', 'Work', 'Decision'],
 						['Discovery', 'Interview users', 'Choose a problem'],
 						['Pilot', 'Test a prototype', 'Review feedback'],
 						['Launch', 'Track adoption', 'Plan the next release'],
 					],
-					notes: 'Confirm who owns each decision and how the team will measure adoption.',
 				},
 				{
-					title: 'Timeline',
-					bullets: ['Weeks 1-2: research', 'Weeks 3-6: delivery', 'Week 7: launch'],
+					title: 'Three risks to watch',
+					bullets: ['Scope grows', 'Other teams are not ready', 'The budget is too small'],
 				},
 				{
-					title: 'Risks',
-					bullets: ['Scope creep', 'Dependencies on other teams', 'Budget limits'],
-				},
-				{
+					layout: 'closing',
 					title: 'Next steps',
-					bullets: ['Agree owners', 'Confirm the timeline', 'Review in two weeks'],
+					bullets: ['Agree owners', 'Confirm the dates', 'Review in two weeks'],
 				},
 			].filter((_, i, all) => i === 0 || i === all.length - 1 || i < count - 1),
 		};
@@ -103,8 +112,27 @@ function sample(kind, topic, count = 4) {
 	};
 }
 
+/** A link to a place in the file, as a model writes it (sources.js). */
+const cite = (label, file, place) =>
+	`[${label.replace(/[[\]]/gu, '')}](source:${file.id}/${encodeURIComponent(place)})`;
+
+/** What the request was about, when part of the file was selected. */
+function selected({ content: c = {}, selection: at }) {
+	if (!at) return '';
+	if (at.range) {
+		const sheet = c.sheets?.find((s) => s.index === at.sheetIndex);
+		return `You selected ${sheet ? `${sheet.name}!` : ''}${at.range}.`;
+	}
+	if (at.paragraphIds) {
+		const count = at.paragraphIds.length;
+		return `You selected text in ${count} paragraph${count === 1 ? '' : 's'}.`;
+	}
+	if (at.slideIndex !== undefined) return `You are on slide ${at.slideIndex + 1}.`;
+	return `You selected ${at.shapeIds.length} shape${at.shapeIds.length === 1 ? '' : 's'}.`;
+}
+
 function describe(file) {
-	const text = summary(file);
+	const text = [summary(file), selected(file)].filter(Boolean).join('\n\n');
 	return file.content?.omitted ? `${text}\n\n_${file.content.omitted}_` : text;
 }
 
@@ -112,31 +140,31 @@ function summary(file) {
 	const c = file.content ?? {};
 	if (file.kind === 'docx') {
 		const lines = (c.paragraphs ?? [])
-			.map((p) => p.runs.map((r) => r.text).join(''))
-			.filter((t) => t.trim());
+			.map((p) => ({ id: p.id, text: p.runs.map((r) => r.text).join('') }))
+			.filter((p) => p.text.trim());
 		return `**${file.name}** (Word): ${lines.length} paragraph${lines.length === 1 ? '' : 's'} with text.${
 			lines.length
 				? `\n\n${lines
 						.slice(0, 4)
-						.map((t) => `> ${t.slice(0, 160)}`)
+						.map((p) => `> ${p.text.slice(0, 160)} ${cite('Show', file, p.id)}`)
 						.join('\n>\n')}`
 				: ''
 		}`;
 	}
 	if (file.kind === 'xlsx') {
 		const sheets = c.sheets ?? [];
-		return `**${file.name}** (Excel): ${sheets.map((s) => `${s.name} has ${s.cells.length} filled cell${s.cells.length === 1 ? '' : 's'}`).join('; ')}.`;
+		return `**${file.name}** (Excel): ${sheets.map((s) => `${s.cells.length ? cite(s.name, file, `${s.index}!${s.cells[0].address}`) : s.name} has ${s.cells.length} filled cell${s.cells.length === 1 ? '' : 's'}`).join('; ')}.`;
 	}
 	if (file.kind === 'pptx') {
 		const slides = c.slides ?? [];
 		const titles = slides
-			.map((s) => s.elements.find((e) => e.text?.trim())?.text.trim())
-			.filter(Boolean);
+			.map((s) => ({ index: s.index, text: s.elements.find((e) => e.text?.trim())?.text.trim() }))
+			.filter((s) => s.text);
 		return `**${file.name}** (PowerPoint): ${slides.length} slide${slides.length === 1 ? '' : 's'}.${
 			titles.length
 				? `\n\n${titles
 						.slice(0, 6)
-						.map((t, i) => `${i + 1}. ${t.slice(0, 120)}`)
+						.map((t, i) => `${i + 1}. ${cite(t.text.slice(0, 120), file, `${t.index}`)}`)
 						.join('\n')}`
 				: ''
 		}`;

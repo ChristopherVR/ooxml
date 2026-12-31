@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-disk-file-allow"
+description = "Enables the disk_file_allow command without any pre-configured scope."
+commands.allow = ["disk_file_allow"]
+
+[[permission]]
+identifier = "deny-disk-file-allow"
+description = "Denies the disk_file_allow command without any pre-configured scope."
+commands.deny = ["disk_file_allow"]

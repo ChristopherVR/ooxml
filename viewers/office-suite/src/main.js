@@ -13,9 +13,9 @@ import { mountTabs } from './tabs.js';
 import { createStarter } from './starters.js';
 import { $, apps, badge, escape, notify, task, download, choose, tag, teamsApp } from './ui.js';
 import { mountThemes } from './themes.js';
-import { settings } from './settings.js';
+import { onSettings, settings } from './settings.js';
 import { mountProfile } from './profile.js';
-import { documentDatabase } from './profile-state.js';
+import { currentProfile, documentDatabase } from './profile-state.js';
 import { mountLibrary, setFavourites } from './home.js';
 import { mountProjects, projectRoute } from './project-navigation.js';
 import { mountTemplates, blankNames } from './template-gallery.js';
@@ -37,6 +37,10 @@ import {
 	WorkspaceCopyError,
 } from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
+import { canLinkFiles, droppedFiles, pickLocalFiles, takeStartFiles } from './local-files.js';
+import { mountDiskLinks } from './disk-link.js';
+import { OpenTabs, TabMemory } from './open-tabs.js';
+import { TabRestore } from './restore-tabs.js';
 
 // Every write keeps the bytes it replaces as a version, unless the AI policy turns history off.
 const store = withVersions(
@@ -128,6 +132,24 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 		throw error;
 	}
 });
+const tabs = new OpenTabs(sessions);
+const tabMemory = new TabMemory({
+	key: `ooxml-suite-tabs-${currentProfile().id}${product ? `-${product}` : ''}`,
+	local: () => localStorage,
+	session: () => sessionStorage,
+	locks: navigator.locks,
+	enabled: () => settings().restoreTabs,
+});
+onSettings((_next, keys) => {
+	if (keys.includes('restoreTabs')) tabMemory.reset();
+});
+const diskLinks = mountDiskLinks({
+	store,
+	sessions,
+	refresh,
+	render: () => renderTabs(),
+	active: () => (view === 'editor' ? active : null),
+});
 const cloud = mountOneDrive({
 	store,
 	sessions,
@@ -143,6 +165,14 @@ const cloud = mountOneDrive({
 sessions.remote = cloud;
 let pickerProject;
 function openLocalFilePicker(projectId) {
+	if (!canLinkFiles()) return openFileInput(projectId);
+	return task(async () => {
+		const items = await pickLocalFiles($('file-input').accept);
+		if (items) await importFiles(items, projectId);
+		else openFileInput(projectId);
+	});
+}
+function openFileInput(projectId) {
 	pickerProject = projectId;
 	try {
 		$('file-input').click();
@@ -192,6 +222,7 @@ async function refresh() {
 	const current = await store.listInfo();
 	if (request !== libraryRead) return;
 	files = current;
+	tabs.sync(files);
 	renderFiles();
 	renderTabs();
 }
@@ -208,12 +239,16 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function saveDocument(id) {
-	const doc = await sessions.save(id);
+	const doc = await diskLinks.save(id, () => sessions.save(id));
 	await refresh().catch(() =>
 		reportSuiteError(undefined, 'The file was saved, but the Home list did not refresh.'),
 	);
-	const fileStatus = view === 'editor' && active === id && !doc.cloud && !doc.parent;
-	notify(fileStatus && sessions.isEdited(id) ? 'Ready' : cloudSaveLabel(doc), { fileStatus });
+	const shown = view === 'editor' && active === id;
+	const fileStatus = shown && !doc.cloud && !doc.parent;
+	notify(
+		fileStatus && sessions.isEdited(id) ? 'Ready' : (diskLinks.status(doc) ?? cloudSaveLabel(doc)),
+		{ fileStatus, quiet: shown },
+	);
 }
 /** The app the home page is about (a rail filter or a standalone product page), if any. */
 function createKind() {
@@ -272,7 +307,7 @@ function renderTabs() {
 		if (view !== 'home') library.cancel();
 		document.body.dataset.view = view;
 	}
-	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
+	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !tabs.ids.length;
 	const selectedTabId =
 		view === 'chat'
 			? 'tab-chat'
@@ -289,7 +324,8 @@ function renderTabs() {
 		(teamsTabOpen
 			? `<button role="tab" id="tab-teams" aria-selected="false" aria-haspopup="menu" data-teams>Teams</button>`
 			: '') +
-		[...sessions.sessions.values()]
+		tabs.ids
+			.map((id) => ({ doc: tabs.doc(id), incomplete: sessions.sessions.get(id)?.incomplete }))
 			.map(
 				(s) =>
 					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="${escape(s.doc.name)}&#10;${s.incomplete ? incompleteState : 'Drag to reorder, or onto a chat to attach it'}"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" aria-haspopup="menu" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
@@ -333,7 +369,9 @@ function renderTabs() {
 		? `${cloudProviderLabel(activeDoc)}: read-only`
 		: activeSession?.incomplete
 			? incompleteState
-			: cloudSaveLabel(activeDoc, edited, activeSession?.liveLabel);
+			: ((edited ? undefined : diskLinks.label(activeDoc)) ??
+				cloudSaveLabel(activeDoc, edited, activeSession?.liveLabel));
+	diskLinks.update(activeSession);
 	const localName =
 		view === 'editor' &&
 		activeDoc &&
@@ -342,7 +380,7 @@ function renderTabs() {
 		!activeSession.incomplete
 			? activeDoc.name
 			: '';
-	showSaveState(saveLabel, localName, edited);
+	showSaveState(saveLabel, localName, edited, activeSession?.incomplete);
 	$('share').textContent = activeDoc?.cloud
 		? `Share in ${cloudProviderLabel(activeDoc)}`
 		: 'Share in Teams';
@@ -385,6 +423,13 @@ function renderTabs() {
 	}
 	renderDocumentBar();
 	applyShell();
+	tabMemory.save({
+		ids: tabs.ids,
+		active: view === 'editor' ? active : null,
+		view,
+		chat: chatTabOpen,
+		teams: teamsTabOpen,
+	});
 	if (selectionChanged && !focusedTabId) {
 		const tab = document.getElementById(selectedTabId);
 		(tab?.closest('.file-tab') ?? tab)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -414,6 +459,7 @@ async function open(id, origin, { focus = false, match } = {}) {
 	try {
 		doc = existing?.doc ?? (await store.get(id));
 		if (!existing) {
+			void diskLinks.track(doc).catch((error) => reportSuiteError(error));
 			if (pendingOpen === request && active === id && view === 'editor')
 				notify(`Opening ${doc.name}...`);
 			await sessions.open(doc);
@@ -440,7 +486,7 @@ async function open(id, origin, { focus = false, match } = {}) {
 		const message = readFailed
 			? 'Office could not read the saved file. Try opening it again from Home.'
 			: 'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.';
-		if (pendingOpen === request) notify(message);
+		if (pendingOpen === request) notify(message, { quiet: true });
 		throw new Error(message, { cause: error });
 	} finally {
 		if (pendingOpen === request) pendingOpen = undefined;
@@ -474,7 +520,8 @@ const aiDeps = {
 	refresh,
 	open,
 	getTeams: () => teams,
-	openIds: () => [...sessions.sessions.keys()],
+	projects: () => projects.list(),
+	openIds: () => tabs.ids,
 	showVersions: (id) => task(() => showVersions({ id, store, sessions, refresh })),
 };
 /** The chat page; `id` reopens a conversation from the history, `room` joins a shared chat. */
@@ -534,10 +581,12 @@ async function showAssistant(show = true) {
 		});
 		await assistantLoading;
 	}
-	$('ai-close').onclick = () => task(() => showAssistant(false));
-	$('assistant').hidden = !show;
-	$('assistant-toggle').setAttribute('aria-expanded', String(show));
-	if (show) await assistant.opened();
+	$('ai-close').onclick = () => {
+		// Safari leaves a clicked button without focus, and the pane hands on only the focus it has.
+		$('ai-close').focus();
+		return task(() => showAssistant(false));
+	};
+	await assistant.toggle(show);
 }
 let startingTeams;
 async function ensureTeams() {
@@ -626,7 +675,13 @@ function importFiles(items, projectId) {
 	importing = importing.then(() =>
 		task(async () => {
 			const { importFiles: load } = await import('./file-import.js');
-			await load(items, { store, open, refresh, created: (id) => projects.add(projectId, id) });
+			await load(items, {
+				store,
+				open,
+				refresh,
+				created: (id) => projects.add(projectId, id),
+				disk: diskLinks,
+			});
 		}),
 	);
 	return importing;
@@ -805,11 +860,12 @@ document.addEventListener('click', (event) => {
 $('project-switch').innerHTML = icon('back') + 'All projects';
 $('project-switch').onclick = () => task(() => projects.browse());
 $('project-manage').onclick = () => task(() => projects.browse([], activeProject.id));
+$('project-ask').onclick = () => task(() => askAboutFiles([], activeProject.id));
 $('project-create').onclick = () => templates.browse(currentProject());
 $('create-new').onclick = () =>
 	task(() => (createKind() ? create(createKind()) : templates.browse()));
 // An initial selection on the start screen uses the same batch importer and confirmations.
-const startupFiles = [...$('file-input').files];
+const startupFiles = [...takeStartFiles(), ...$('file-input').files];
 $('file-input').value = '';
 $('file-input').oncancel = () => (pickerProject = undefined);
 $('file-input').onchange = () =>
@@ -851,7 +907,17 @@ $('back-parent').onclick = () =>
 async function nameFile(id, copy = false, entry) {
 	const { nameFile: showNameDialog } = await import('./name-file.js');
 	await fromList(() =>
-		showNameDialog({ id, copy, entry, store, sessions, refresh, renderTabs, open }),
+		showNameDialog({
+			id,
+			copy,
+			entry,
+			store,
+			sessions,
+			refresh,
+			renderTabs,
+			open,
+			diskName: diskLinks.name(id),
+		}),
 	);
 }
 $('rename').onclick = () => task(() => nameFile(active));
@@ -872,13 +938,12 @@ $('assistant-toggle').onclick = (event) => {
 	event.stopPropagation();
 	task(() => showAssistant($('assistant').hidden));
 };
-$('ask-ai').onclick = () => task(() => showAssistant(true));
-async function askAboutFiles(ids) {
+async function askAboutFiles(ids, project) {
 	await loadPolicy();
 	if (!assistantEnabled() || !feature('attachFiles')) return;
 	const prompt = $('home-ask-input').value.trim();
 	await showChat();
-	await chatPage.prepare(prompt, ids);
+	await chatPage.prepare(prompt, ids, project);
 	$('home-ask-input').value = '';
 }
 $('home-attach').onclick = () => task(() => askAboutFiles([]));
@@ -970,7 +1035,7 @@ document.addEventListener('drop', (event) => {
 	if (view !== 'teams' && event.dataTransfer?.files.length) {
 		event.preventDefault();
 		void importFiles(
-			[...event.dataTransfer.files],
+			droppedFiles(event.dataTransfer),
 			view === 'home' ? currentProject()?.id : undefined,
 		);
 	}
@@ -991,7 +1056,6 @@ $('app-launcher').addEventListener('click', (event) => {
 $('launcher-toggle').innerHTML = icon('grid');
 $('theme-picker').innerHTML = icon('settings');
 $('assistant-toggle').innerHTML = `${icon('spark')}<span>Assistant</span>`;
-$('ask-ai').innerHTML = `${icon('spark')}<span>Ask AI</span>`;
 $('home-ask-symbol').innerHTML = icon('spark');
 $('search-symbol').innerHTML = icon('search');
 $('mobile-search-toggle').innerHTML = icon('search');
@@ -1055,7 +1119,7 @@ window.addEventListener('hashchange', () =>
 		else goHome();
 	}),
 );
-mountTabs({ strip: $('tabs'), sessions, rename: (id) => task(() => nameFile(id)) });
+mountTabs({ strip: $('tabs'), sessions, tabs, rename: (id) => task(() => nameFile(id)) });
 $('tabs').addEventListener('keydown', (event) => {
 	if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 	if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1076,7 +1140,7 @@ task(async () => {
 	// Earlier versions could keep AI keys in local storage, which every page of a shared origin reads.
 	forgetRememberedKeys();
 	const hasSample = new URLSearchParams(location.search).has('sample');
-	const id = localDocumentId(location.href);
+	const addressed = localDocumentId(location.href);
 	const attachmentId = localAttachmentId(location.href);
 	const wantsTeams = location.hash === '#/teams' || (product === 'teams' && !location.hash);
 	const joinId = joinRoute();
@@ -1088,7 +1152,8 @@ task(async () => {
 	showAi(lastKnownEnabled());
 	const policy = loadPolicy().then(() => {
 		showAi(assistantEnabled());
-		$('ask-selected').hidden = $('home-attach').hidden = !feature('attachFiles');
+		for (const id of ['ask-selected', 'home-attach', 'project-ask'])
+			$(id).hidden = !feature('attachFiles');
 	});
 	// Start direct document opens in parallel with the hidden Home library refresh so
 	// `#/file/<id>` and `?sample=...` links don't stall on IndexedDB listing.
@@ -1098,6 +1163,34 @@ task(async () => {
 			'Office could not load the Home file list. Save any open edits before reloading Office.',
 		),
 	);
+	const restore = new TabRestore({
+		memory: tabMemory,
+		tabs,
+		list: () => (files.length ? files : store.listInfo()),
+	});
+	const [navigation] = performance.getEntriesByType('navigation');
+	let id = await restore.begin(addressed, navigation?.type === 'reload');
+	if (addressed && !id) history.replaceState(null, '', '#/');
+	const isAsked =
+		wantsTeams ||
+		hasSample ||
+		cloud.launched ||
+		startupFiles.length > 0 ||
+		!['', '#/'].includes(location.hash);
+	const tabsReady = libraryReady
+		.then(() => restore.park())
+		.then(() => {
+			teamsTabOpen ||= Boolean(restore.last?.teams);
+			renderTabs();
+		})
+		// The library failure is reported above; the remembered tabs stay for the next start.
+		.catch(() => {});
+	void policy.then(() => {
+		if (!restore.last?.chat || !assistantEnabled()) return;
+		chatTabOpen = true;
+		renderTabs();
+	});
+	let first;
 	try {
 		// The library and the stylesheet load concurrently. Reveal a styled workspace
 		// before opening an editor that needs to measure the available space.
@@ -1106,8 +1199,13 @@ task(async () => {
 			view = 'editor';
 			renderTabs();
 		} else {
-			await (joinId || chatMatch ? Promise.all([libraryReady, policy]) : libraryReady);
-			if (wantsTeams) {
+			await (joinId || chatMatch ? Promise.all([tabsReady, policy]) : tabsReady);
+			first = isAsked ? undefined : restore.first();
+			if (first?.id) {
+				({ id } = first);
+				view = 'editor';
+				renderTabs();
+			} else if (wantsTeams) {
 				teamsTabOpen = true;
 				view = 'teams';
 				renderTabs();
@@ -1133,9 +1231,15 @@ task(async () => {
 		return;
 	}
 	if (id) {
-		await open(id);
-		await libraryReady;
-	} else if (attachmentId) await showAttachment(attachmentId);
+		await restore.open(id, open);
+		await tabsReady;
+	} else if (first?.view === 'teams') await showTeams();
+	else if (first?.view === 'chat') await showChat();
+	else if (!isAsked && restore.failed())
+		notify(
+			`Office started on Home because ${restore.failed().name} did not finish opening last time.`,
+		);
+	else if (attachmentId) await showAttachment(attachmentId);
 	else if (wantsTeams) await showTeams();
 	else if (joinId) await showChat(undefined, joinId);
 	else if (assistantEnabled() && chatMatch) await showChat(chatMatch[1]);
@@ -1161,7 +1265,7 @@ mountProduct();
 applyShell = mountShell(
 	() => ({
 		view,
-		documents: sessions.sessions.size,
+		documents: tabs.ids.length,
 		teamsOpen: teamsTabOpen,
 		chatOpen: chatTabOpen,
 		libraryContext: Boolean(filter || $('search').value.trim()),
@@ -1193,7 +1297,7 @@ mountPwa({ idle: () => sessions.sessions.size === 0 && view === 'home' });
 mountStart();
 mountResources();
 
-disk = mountDiskSearch({ store, open, refresh });
+disk = mountDiskSearch({ store, open, refresh, links: diskLinks });
 const fileActions = mountFileActions({
 	nameFile,
 	listedFile,
@@ -1201,6 +1305,8 @@ const fileActions = mountFileActions({
 	preview: library.preview,
 	store,
 	sessions,
+	tabs,
+	disk: diskLinks,
 	refresh,
 	closeTeams: () => {
 		teamsTabOpen = false;

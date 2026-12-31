@@ -41,6 +41,7 @@ import {
 } from '../../../chart/index';
 import type { PptxChartData } from '../types';
 import { newChartAxes } from './chart-new-part-axes';
+import { withThemeColors } from './chart-new-part-theme-colors';
 import { newChartBaseline, normalizedNewChart } from './chart-new-part-model';
 import { newChartGroupSettings } from './chart-new-part-group';
 import { planWithLeftovers } from './chart-neutral-save-plan';
@@ -159,7 +160,7 @@ function writeThroughCore(chart: PptxChartData): NewChartPart {
 	let space = startingPart(after, axes);
 	for (const edit of plan.edits) space = edit(space);
 	// One group per type and axis pair, once no edit addresses series by position any more.
-	space = withAbsentDefaults(joinChartGroups(space));
+	space = withThemeColors(withAbsentDefaults(joinChartGroups(space)), chart.themeColors);
 	const xml = writeChartSpace(space);
 	const lost = chartIssuesLostOnWrite(parseChartSpace(xml).issues);
 	// The legacy generator then writes the part, from the same label-filtered model as every

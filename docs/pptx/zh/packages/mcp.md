@@ -137,7 +137,7 @@ console.log(result.elements);
 
 - `review_presentation` 分页列出标题、图表和表格数量以及可能溢出的文本。将 `nextSlide` 的值作为下次请求的 `startSlide`。
 - 使用带有 `includeChartData: true` 的 `get_slide` 对比图表中的缓存值与源数据。请检查 `truncated` 标记。读取时不会刷新链接的工作簿。
-- `create_presentation` 可创建可编辑的宽屏演示文稿。每张幻灯片可以包含标题、要点、备注以及一个表格或图表。图表附带嵌入式工作簿。请运行 `validate_presentation`，并查看 `export_slide_svg` 的预览以确认实际排版。
+- `create_presentation` 可创建可编辑的宽屏演示文稿。可用 `theme` 从六种主题中选择。每张幻灯片包含标题、备注以及一种内容：要点、表格、图表、两栏对比、关键数字、引文或步骤。图表附带嵌入式工作簿。请运行 `validate_presentation`，并查看 `export_slide_svg` 的预览以确认实际排版。
 
 全局安装（`npm i -g pptx-viewer-mcp`）后，也会安装名为 **`pptx-tools`** 的可执行命令。服务器除了提供内存操作工具，还支持创建和审阅文件。工具都以 **snake_case** 名称通过 stdio 暴露，例如 `get_slide`、`add_slide`、`batch_update_elements`、`convert_to_markdown`。每个 MCP 工具接受 `filePath` 参数，服务器在内部处理加载和保存。
 

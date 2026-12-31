@@ -13,15 +13,25 @@ const el = (tag, className) => {
 const inlinePattern =
 	/(`+)([\s\S]*?)\1|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\]]+)\]\(([^)\s]+)\)/gu;
 
-function inline(target, text) {
+/** A reply as people read it elsewhere: links to places in files become their labels. */
+export const withoutSources = (text) => text.replace(/\[([^\]]+)\]\(source:[^)\s]*\)/gu, '$1');
+
+function inline(target, text, cite) {
 	let last = 0;
 	for (const match of text.matchAll(inlinePattern)) {
 		if (match.index > last) target.append(text.slice(last, match.index));
 		last = match.index + match[0].length;
 		if (match[1]) target.append(Object.assign(el('code'), { textContent: match[2].trim() }));
-		else if (match[3] ?? match[4]) inline(target.appendChild(el('strong')), match[3] ?? match[4]);
-		else if (match[5] ?? match[6]) inline(target.appendChild(el('em')), match[5] ?? match[6]);
+		else if (match[3] ?? match[4])
+			inline(target.appendChild(el('strong')), match[3] ?? match[4], cite);
+		else if (match[5] ?? match[6]) inline(target.appendChild(el('em')), match[5] ?? match[6], cite);
 		else {
+			const place = cite?.(match[8]);
+			if (place) {
+				inline(place, match[7]);
+				target.append(place);
+				continue;
+			}
 			let url;
 			try {
 				url = new URL(match[8]);
@@ -67,21 +77,24 @@ const cells = (row) =>
 		.split('|')
 		.map((c) => c.trim());
 
-function table(rows) {
+function table(rows, cite) {
 	const wrap = el('div', 'md-table');
 	const t = wrap.appendChild(el('table'));
 	const head = t.appendChild(el('thead')).appendChild(el('tr'));
-	for (const cell of cells(rows[0])) inline(head.appendChild(el('th')), cell);
+	for (const cell of cells(rows[0])) inline(head.appendChild(el('th')), cell, cite);
 	const body = t.appendChild(el('tbody'));
 	for (const row of rows.slice(2)) {
 		const tr = body.appendChild(el('tr'));
-		for (const cell of cells(row)) inline(tr.appendChild(el('td')), cell);
+		for (const cell of cells(row)) inline(tr.appendChild(el('td')), cell, cite);
 	}
 	return wrap;
 }
 
-/** Renders Markdown into a fragment of safe DOM nodes. */
-export function renderMarkdown(source) {
+/**
+ * Renders Markdown into a fragment of safe DOM nodes. `cite` may turn a link's address into an
+ * element of its own (a button that opens the cited place); it returns nothing for other links.
+ */
+export function renderMarkdown(source, cite) {
 	const out = document.createDocumentFragment();
 	const lines = String(source).replace(/\r\n?/gu, '\n').split('\n');
 	let i = 0;
@@ -101,7 +114,7 @@ export function renderMarkdown(source) {
 		}
 		const heading = /^(#{1,6})\s+(.*)$/u.exec(line);
 		if (heading) {
-			inline(out.appendChild(el(`h${Math.min(6, heading[1].length + 2)}`)), heading[2]);
+			inline(out.appendChild(el(`h${Math.min(6, heading[1].length + 2)}`)), heading[2], cite);
 			i++;
 			continue;
 		}
@@ -113,14 +126,14 @@ export function renderMarkdown(source) {
 		if (line.includes('|') && /^\s*(?:\|\s*)?:?-{3,}/u.test(lines[i + 1] ?? '')) {
 			const rows = [];
 			while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++]);
-			out.append(table(rows));
+			out.append(table(rows, cite));
 			continue;
 		}
 		if (/^\s*>/u.test(line)) {
 			const quoted = [];
 			while (i < lines.length && /^\s*>/u.test(lines[i]))
 				quoted.push(lines[i++].replace(/^\s*>\s?/u, ''));
-			out.appendChild(el('blockquote')).append(renderMarkdown(quoted.join('\n')));
+			out.appendChild(el('blockquote')).append(renderMarkdown(quoted.join('\n'), cite));
 			continue;
 		}
 		const item = /^\s*([-*+]|\d+[.)])\s+/u;
@@ -131,7 +144,7 @@ export function renderMarkdown(source) {
 				const text = [lines[i++].replace(item, '')];
 				while (i < lines.length && /^\s{2,}\S/u.test(lines[i]) && !item.test(lines[i]))
 					text.push(lines[i++].trim());
-				inline(list.appendChild(el('li')), text.join(' '));
+				inline(list.appendChild(el('li')), text.join(' '), cite);
 			}
 			continue;
 		}
@@ -145,7 +158,7 @@ export function renderMarkdown(source) {
 		const p = out.appendChild(el('p'));
 		paragraph.forEach((text, index) => {
 			if (index) p.append(el('br'));
-			inline(p, text);
+			inline(p, text, cite);
 		});
 	}
 	return out;
