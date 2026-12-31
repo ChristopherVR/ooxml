@@ -49,6 +49,7 @@ import { paintChrome, type HeaderPane } from './pane-chrome';
 import { CellViewCache } from 'ooxml-core/xlsx/ui';
 import { HeaderLayer } from './headers';
 import { createTextMeasurer, type TextMeasurer } from './measure';
+import { accessibilityPreferences } from '../../chrome/accessibility-preferences';
 import { SelectionLayer, type OverlayState } from './selection-layer';
 import { cellRange } from 'ooxml-core/xlsx/ui';
 import { workbookImageLater, workbookImageUrl } from '../header-image';
@@ -125,7 +126,10 @@ export class GridView {
 				geometry: GridGeometry;
 				selection: Selection;
 				numericColumns: boolean;
-				overlay: Pick<OverlayState, 'copyRange' | 'references' | 'fillPreview' | 'showHandle'>;
+				overlay: Pick<
+					OverlayState,
+					'copyRange' | 'references' | 'fillPreview' | 'showHandle' | 'focusCell'
+				>;
 		  }
 		| undefined;
 	#offAudit: (() => void) | undefined;
@@ -599,7 +603,8 @@ export class GridView {
 		}
 		const zoom = this.metrics.zoom;
 		const selection = this.ctx.selection.get();
-		const overlay = { ...this.overlay, showHandle: !this.ctx.readOnly() };
+		const { focusCell } = accessibilityPreferences();
+		const overlay = { ...this.overlay, showHandle: !this.ctx.readOnly(), focusCell };
 		const gridlines = sheetView?.showGridLines !== false;
 		const workbook = this.workbook();
 		const image = sheet?.backgroundPicture;
@@ -635,6 +640,7 @@ export class GridView {
 			prev?.overlay.copyRange !== overlay.copyRange ||
 			prev?.overlay.references !== overlay.references ||
 			prev?.overlay.fillPreview !== overlay.fillPreview ||
+			prev?.overlay.focusCell !== overlay.focusCell ||
 			prev?.overlay.showHandle !== overlay.showHandle;
 		this.#paintedCells = {
 			dataVersion: this.#dataVersion,

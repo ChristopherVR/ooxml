@@ -87,8 +87,6 @@ export const enApp = {
 	Dark: 'Dark',
 	'Author name': 'Author name',
 	'Enable Live Preview for this session': 'Enable Live Preview for this session',
-	'Options apply to this editor and are not stored between sessions.':
-		'Options apply to this editor and are not stored between sessions.',
 	'Browse…': 'Browse…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'Open a Word document (.docx or .doc) from this device.',

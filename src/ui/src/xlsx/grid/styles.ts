@@ -46,6 +46,9 @@ export const GRID_CSS = `
 	background-position:0 0,0 100%,0 0,100% 0;animation:xg-ants .5s linear infinite}
 @keyframes xg-ants{to{background-position:8px 0,-8px 100%,0 -8px,100% 8px}}
 @media (prefers-reduced-motion:reduce){.xg-ants{animation:none}}
+:host([data-office-reduce-motion]) .xg-ants{animation:none}
+.xg-focus-band{position:absolute;background:var(--xve-focus-cell, color-mix(in srgb, var(--office-accent, #217346) 14%, transparent))}
+@media (forced-colors:active){.xg-focus-band{box-sizing:border-box;border:1px solid Highlight}}
 .xg-fill-preview{position:absolute;box-sizing:border-box;border:1px dashed #666}
 .xg-refbox{position:absolute;box-sizing:border-box;border:2px solid}
 .xg-remote-layer{position:absolute;left:0;top:0;pointer-events:none;z-index:3}

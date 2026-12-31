@@ -287,6 +287,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       input still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
 
+### Accessibility options
+
+- [ ] **P2** File > Options > Accessibility: "Always show accessibility status" of PowerPoint's page
+      is stored but no binding shows the status in its status bar yet, as Excel, Word and Visio do.
+      Excel's band along the active row and column is drawn in the Normal and Page Break views, not
+      on the pages of Page Layout. Automatic Alt Text needs a picture description service and is not
+      offered. Chart element names on hover, the default font size of new workbooks and Word's
+      reading settings are not on the page. Not compared with Office's own pages.
+
 ### Screen capture and slide creation
 
 - [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer control

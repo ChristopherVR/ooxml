@@ -1,3 +1,4 @@
+import { scrollMotion } from '../chrome/motion';
 import { ribbonTabCueLabel } from './ribbon-tab-cue-label';
 
 /**
@@ -60,7 +61,7 @@ export function wireRibbonTabCue(
 		if (!strip) return;
 		const end = strip.scrollWidth - strip.clientWidth - 2;
 		const left = strip.scrollLeft >= end ? 0 : strip.scrollLeft + strip.clientWidth * 0.8;
-		strip.scrollTo({ left, behavior: 'smooth' });
+		strip.scrollTo({ left, behavior: scrollMotion() });
 	});
 	const ready = (ribbon as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
 	let disposed = false;

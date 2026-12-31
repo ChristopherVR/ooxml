@@ -100,6 +100,11 @@ function linkIndex(links: readonly Hyperlink[]): {
 	return { cells, large };
 }
 
+/** Whether anybody has put something on the sheet yet. */
+const hasContent = (sheet: Worksheet): boolean =>
+	sheet.rows.size > 0 ||
+	[sheet.drawings, sheet.comments, sheet.merges, sheet.tables].some(({ length }) => length > 0);
+
 /** Scans the workbook for what Excel's Accessibility Checker reports (errors, warnings, tips). */
 export function checkAccessibility(
 	workbook: Workbook,
@@ -131,7 +136,8 @@ export function checkAccessibility(
 				...(subject ? { subject } : {}),
 			});
 		};
-		if (DEFAULT_SHEET.test(sheet.name.trim()))
+		// A new workbook is not at fault: the name matters once the sheet has something on it.
+		if (DEFAULT_SHEET.test(sheet.name.trim()) && hasContent(sheet))
 			add('default-sheet-name', { kind: 'sheet' }, sheet.name);
 		if (sheet.state !== 'visible') add('hidden-sheet', { kind: 'sheet' }, sheet.name);
 		sheet.drawings.forEach((drawing, i) => {

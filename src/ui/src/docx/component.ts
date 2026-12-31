@@ -1,3 +1,6 @@
+import { officeUserName, onOfficeProfile } from '../chrome/account-profile';
+import type { AccessibilityFollower } from '../chrome/accessibility-host';
+import { followDocumentAccessibility } from './accessibility-follow';
 import { setInkHidden } from './ink-visibility';
 import { releaseDetachedStyles } from '../detached-styles';
 import { definer } from '../registry';
@@ -248,6 +251,12 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (isDocxEditorAttribute(name)) applyAttribute(this, name, this.getAttribute(name));
 	}
 
+	/** Without a name from the host, the User name of File > Options (one for every Office app). */
+	private followUserName(): void {
+		if (!this.hasAttribute('review-author'))
+			this.core.reviewAuthor = officeUserName() || DEFAULT_REVIEW_AUTHOR;
+	}
+
 	get reviewAuthor(): string {
 		return this.core.reviewAuthor;
 	}
@@ -403,6 +412,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	private stopChartPainter: (() => void) | undefined;
 	private stopDiagramPreview: (() => void) | undefined;
 
+	private stopUserName: (() => void) | undefined;
+	private accessibility: AccessibilityFollower | undefined;
 	private leaving: ReturnType<typeof setTimeout> | undefined;
 	private releasingFonts: ReturnType<typeof setTimeout> | undefined;
 
@@ -419,9 +430,12 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			this.core.model = seed.model;
 			restoreWordDesignEffect(this.core, seed.effectName);
 		}
+		this.followUserName();
+		this.stopUserName ??= onOfficeProfile(() => this.followUserName());
 		buildShell(this.core, this.shellApi);
 		this.core.vba.mount();
 		renderDocument(this.core);
+		this.accessibility ??= followDocumentAccessibility(this.core);
 		this.recovery.connect();
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
 		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
@@ -437,6 +451,10 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		this.passwordPrompt?.abort();
 		this.recovery.disconnect();
 		this.stopAddIns?.();
+		this.stopUserName?.();
+		this.stopUserName = undefined;
+		this.accessibility?.detach();
+		this.accessibility = undefined;
 		this.stopChartPainter?.();
 		this.stopChartPainter = undefined;
 		this.stopDiagramPreview?.();

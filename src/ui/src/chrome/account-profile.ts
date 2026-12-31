@@ -1,4 +1,4 @@
-import { initialsOf } from '../presence';
+import { initialsOf } from '../presence/initials';
 
 /**
  * Office File > Account: the local display profile (name and avatar colour) shared by the suite.
@@ -77,17 +77,48 @@ export function readOfficeProfile(
 	}
 }
 
+/** Dispatched on the window after a write, so every editor of the page follows the profile. */
+const CHANGED = 'ooxml-office-profile';
+
 /** Persist the profile on this device. Silently does nothing when storage is unavailable. */
 export function writeOfficeProfile(
 	profile: OfficeProfile,
 	storage: StorageLike | undefined = defaultStorage(),
 	key = OFFICE_PROFILE_STORAGE_KEY,
 ): void {
+	const next = sanitizeOfficeProfile(profile);
 	try {
-		storage?.setItem(key, JSON.stringify(sanitizeOfficeProfile(profile)));
+		storage?.setItem(key, JSON.stringify(next));
 	} catch {
 		/* Private browsing or quota: the profile stays for this session only. */
 	}
+	if (key === OFFICE_PROFILE_STORAGE_KEY && typeof globalThis.dispatchEvent === 'function')
+		globalThis.dispatchEvent(new CustomEvent<OfficeProfile>(CHANGED, { detail: next }));
+}
+
+/** Calls `listener` after each write of the profile, here or in another tab. Returns the stop. */
+export function onOfficeProfile(listener: (profile: OfficeProfile) => void): () => void {
+	if (typeof globalThis.addEventListener !== 'function') return () => {};
+	const written = (event: Event): void => listener((event as CustomEvent<OfficeProfile>).detail);
+	const stored = (event: StorageEvent): void => {
+		if (event.key === OFFICE_PROFILE_STORAGE_KEY || event.key === null)
+			listener(readOfficeProfile());
+	};
+	globalThis.addEventListener(CHANGED, written);
+	globalThis.addEventListener('storage', stored);
+	return () => {
+		globalThis.removeEventListener(CHANGED, written);
+		globalThis.removeEventListener('storage', stored);
+	};
+}
+
+/** File > Options > User name: the one name every Office app on this device uses. */
+export const officeUserName = (): string => readOfficeProfile().displayName;
+
+export function saveOfficeUserName(name: string): void {
+	const profile = readOfficeProfile();
+	const displayName = name.trim().slice(0, 64);
+	if (displayName !== profile.displayName) writeOfficeProfile({ ...profile, displayName });
 }
 
 /** Forget the stored profile. */

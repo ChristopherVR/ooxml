@@ -1,3 +1,4 @@
+import { scrollMotion } from '../chrome/motion';
 import { reapplyRibbonVisibility } from './ribbon-visibility';
 import { commitStyleEdit, selectionStyle } from './style-commands';
 import {
@@ -85,9 +86,11 @@ function build(toolbar: HTMLElement, latest: Latest) {
 	const next = stripButton(translate(locale, 'Next styles'), 'chevronRight');
 	const more = stripButton(translate(locale, 'More styles'), 'stylesMoreArrow');
 	previous.addEventListener('click', () =>
-		gallery.scrollBy({ left: -TILE_STEP, behavior: 'smooth' }),
+		gallery.scrollBy({ left: -TILE_STEP, behavior: scrollMotion() }),
 	);
-	next.addEventListener('click', () => gallery.scrollBy({ left: TILE_STEP, behavior: 'smooth' }));
+	next.addEventListener('click', () =>
+		gallery.scrollBy({ left: TILE_STEP, behavior: scrollMotion() }),
+	);
 	const strip = document.createElement('div');
 	strip.className = 'style-strip';
 	strip.append(previous, next, more);

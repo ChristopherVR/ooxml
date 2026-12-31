@@ -1,3 +1,4 @@
+import { scrollMotion } from '../chrome/motion';
 import css from './scroll-more.css?raw';
 
 const STYLE_ID = 'office-ui-ribbon-touch-style';
@@ -45,7 +46,7 @@ export function syncScrollMore(panel: HTMLElement, label: ScrollMoreLabel = 'Mor
 	button.addEventListener('click', () => {
 		const end = panel.scrollWidth - panel.clientWidth - 2;
 		const left = panel.scrollLeft >= end ? 0 : panel.scrollLeft + panel.clientWidth * 0.8;
-		panel.scrollTo({ left, behavior: 'smooth' });
+		panel.scrollTo({ left, behavior: scrollMotion() });
 	});
 	panel.append(button);
 }

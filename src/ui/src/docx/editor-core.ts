@@ -1,3 +1,4 @@
+import type { AccessibilityFollower } from '../chrome/accessibility-host';
 import type { LiveChanges } from './live-changes';
 import type { FileRecovery } from '../files/file-recovery';
 import { syncDesignControls } from './design-ribbon-controls';
@@ -110,6 +111,8 @@ export interface ShellParts {
 	searchPanel?: SearchPanelHandle;
 	review?: ReviewController;
 	chrome?: EditorChrome;
+	/** File > Options > Accessibility at work; it checks the document while the work pauses. */
+	accessibility?: AccessibilityFollower;
 	printLayout?: PrintLayoutController;
 	printEditing?: PrintEditingBridge;
 	/** Detaches in-page header and footer editing. */
@@ -1004,6 +1007,7 @@ export class EditorCore {
 			this.wordText = status.wordText;
 			chrome?.refresh(status.pageText, status.wordText);
 		}
+		this.shell.accessibility?.touch();
 		this.pages.syncControls();
 		this.pages.views.sync();
 		if (toolbar)

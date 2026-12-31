@@ -6,6 +6,9 @@ import { ViewerController, type ViewerState } from './controller';
 import { selectedShape } from './shape-inspector';
 import { omissionsOf, renderPage } from './render-svg';
 import { PROTECTED_SHAPE_MESSAGE, wireViewerInputs } from './viewer-input';
+import accessibilityModes from '../chrome/accessibility-modes.css?raw';
+import { giveFeedback, type AccessibilityFollower } from '../chrome/accessibility-host';
+import { followDrawingAccessibility } from './viewer-accessibility-follow';
 import { viewerStyles } from './styles';
 import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
 import { releaseDetachedStyles } from '../detached-styles';
@@ -448,6 +451,7 @@ export class VisioViewerElement extends BaseElement {
 	/** A drawing shown in place of the real one while a gallery tile is previewed. */
 	#preview: { document: VisioDocument; base: VisioDocument | null } | undefined;
 	#suspended = false;
+	#accessibility: AccessibilityFollower | undefined;
 	#stopFontEvents: (() => void) | undefined;
 	#webfonts = new ViewerWebfonts(() => this.ownerDocument);
 	/** The host's `fonts`; a change that has loaded measures and paints text again. */
@@ -467,7 +471,7 @@ export class VisioViewerElement extends BaseElement {
 		registerViewerControls();
 		installOfficeUiThemeFor(this);
 		// This template is static, never document content.
-		this.#root.innerHTML = `<style>${visioThemeAliases}${viewerStyles}${canvasAndRibbonStyles}</style>${viewerChromeTemplate}`;
+		this.#root.innerHTML = `<style>${visioThemeAliases}${viewerStyles}${canvasAndRibbonStyles}${accessibilityModes}</style>${viewerChromeTemplate}`;
 		const workspace = this.#root.querySelector('.workspace')!;
 		this.#findBar = createFindBar(document);
 		const ribbon = createRibbon(document);
@@ -779,6 +783,7 @@ export class VisioViewerElement extends BaseElement {
 				this.#downloading = true;
 				try {
 					this.markClean();
+					giveFeedback('done');
 				} finally {
 					this.#downloading = false;
 				}
@@ -1174,6 +1179,7 @@ export class VisioViewerElement extends BaseElement {
 		// The host stored it: the drawing is saved, unless it was edited while the save ran.
 		// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
 		if (this.#saveRevision() === revision && !edit.busy && !loading) this.markClean();
+		giveFeedback('done');
 		this.#stored();
 		this.#fileName = name;
 		this.#render(this.controller.state);
@@ -1589,6 +1595,7 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#disposed) return;
 		this.#live.stop();
 		this.#disposed = true;
+		this.#accessibility?.detach();
 		this.#share.stop();
 		this.#shareUi.destroy();
 		this.#disposeInputs();
@@ -1742,6 +1749,12 @@ export class VisioViewerElement extends BaseElement {
 		this.#stopChartPainter = onVisioChartPainter(this.#chartPainterLoaded);
 		this.#hostFonts.connect();
 		this.#render(this.controller.state);
+		this.#accessibility ??= followDrawingAccessibility(
+			this.#root,
+			this.controller,
+			() => normalizeVisioLocale(this.#locale()),
+			this.#commands.checkAccessibility,
+		);
 		this.#live.sync();
 	}
 	disconnectedCallback(): void {
@@ -1749,6 +1762,8 @@ export class VisioViewerElement extends BaseElement {
 			this.#live.stop();
 			this.#vba.dispose();
 			this.#suspended = true;
+			this.#accessibility?.detach();
+			this.#accessibility = undefined;
 			this.#disposeInputs();
 			this.#stopFontEvents?.();
 			this.#stopFontEvents = undefined;
@@ -1939,6 +1954,8 @@ export class VisioViewerElement extends BaseElement {
 			this.controller.renames,
 		);
 		const previous = this.#handleState;
+		if (state.edit.error && state.edit.error !== previous?.edit.error) giveFeedback('problem');
+		this.#accessibility?.touch();
 		this.#handleState = state;
 		if (state.document && state.document !== previous?.document && this.#webfonts.base() !== null)
 			void this.#refreshWebfontsIfChanged();

@@ -3,6 +3,7 @@
  * bar, backstage, shortcut help and toasts; installs the commands and mounts the grid modules.
  * Mirrors docx-viewer's editor-shell.ts.
  */
+import { saveOfficeUserName } from '../chrome/account-profile';
 import {
 	createBackstage,
 	ENCRYPT_COMMAND,
@@ -30,7 +31,9 @@ import {
 import { createRibbon, type Ribbon } from './ribbon/ribbon';
 import { writeRibbonLayout } from './ribbon/user-layout';
 import { createCommentsPaneSlot } from './comments-pane-slot';
-import { createAccessibilityPaneSlot } from './accessibility-pane-slot';
+import { giveFeedback, type AccessibilityFollower } from '../chrome/accessibility-host';
+import { followWorkbookAccessibility } from './accessibility-follow';
+import { accessibilityPaneOpen, createAccessibilityPaneSlot } from './accessibility-pane-slot';
 import { createConnectionsPaneSlot } from './connections-pane-slot';
 import { createPivotFieldsPaneSlot } from './pivot-fields-pane-slot';
 import { createRibbonActions } from './ribbon-actions';
@@ -40,6 +43,7 @@ import { shellCommands } from './shell-commands';
 import { createShortcutHelp } from './shortcut-help';
 import { commandsOnlyInTabs, ribbonTabs } from 'ooxml-core/xlsx/ui';
 import { provideWindowHost } from './windows/host';
+import type { AccessibilityStatus } from '../chrome/accessibility-watch';
 import { createStatusBar } from './status-bar';
 import { editorStyleText } from './theme';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
@@ -71,6 +75,8 @@ export interface Shell {
 	fileCommand(command: FileCommand, fileName?: string): Promise<void>;
 	/** The Share dialog (Share button, File > Share, `element.share()`). */
 	readonly share: ShareDialogController;
+	/** Puts File > Options > Accessibility to work until the follower is detached. */
+	followAccessibility(): AccessibilityFollower;
 }
 
 function safeMount(name: string, mount: () => unknown): void {
@@ -96,6 +102,8 @@ export function buildShell(core: EditorCore): Shell {
 	);
 	const chrome: FileChrome = {
 		setSaveState(state, detail) {
+			if (saveState === 'saving' && (state === 'saved' || state === 'saved-local'))
+				giveFeedback('done');
 			saveState = state;
 			titleBar.setSaveState(state, detail);
 		},
@@ -154,8 +162,11 @@ export function buildShell(core: EditorCore): Shell {
 			if (key === 'locale') element.locale = value;
 			else if (key === 'theme')
 				element.theme = value === 'light' || value === 'dark' ? value : 'auto';
-			else if (key === 'author') element.authorName = value;
-			else core.setCalculation(value === 'manual' ? 'manual' : 'automatic');
+			else if (key === 'author') {
+				saveOfficeUserName(value);
+				// A name the host set stays the host's to manage; it hears of the edit from the store.
+				if (element.hasAttribute('author-name')) element.authorName = value;
+			} else core.setCalculation(value === 'manual' ? 'manual' : 'automatic');
 		},
 		setProperty(key, value) {
 			if (core.readOnly) return;
@@ -254,6 +265,8 @@ export function buildShell(core: EditorCore): Shell {
 		},
 		quickAccess,
 	);
+	let accessibilityStatus: AccessibilityStatus | undefined;
+	let accessibility: AccessibilityFollower | undefined;
 	const statusBar = createStatusBar(ctx, {
 		showNotes: () => backstage.open('info'),
 		infoAvailable: () => !core.customization.fileHidden,
@@ -263,6 +276,10 @@ export function buildShell(core: EditorCore): Shell {
 			core.requestRender();
 		},
 		calculated: () => core.calcSlices.percent,
+		accessibility: () => accessibilityStatus,
+		showAccessibility: () => {
+			if (!accessibilityPaneOpen(ctx)) void ctx.commands.run('review.accessibility');
+		},
 	});
 	const toaster = createToaster(doc, () => ctx.t('Close'));
 
@@ -404,6 +421,7 @@ export function buildShell(core: EditorCore): Shell {
 			titleBar.refresh();
 			ribbonActions.refresh();
 			statusBar.refresh();
+			accessibility?.touch();
 			pageViews?.refresh();
 			chartPanes.refresh();
 			smartArt.refresh();
@@ -449,5 +467,16 @@ export function buildShell(core: EditorCore): Shell {
 		saveState: () => saveState,
 		fileCommand,
 		share,
+		followAccessibility() {
+			accessibility = followWorkbookAccessibility(
+				core,
+				[titleBar.element, titleBar.quickAccessRow, ribbon.element, statusBar.element],
+				(status) => {
+					accessibilityStatus = status;
+					statusBar.refresh();
+				},
+			);
+			return accessibility;
+		},
 	};
 }

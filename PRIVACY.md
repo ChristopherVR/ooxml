@@ -1061,6 +1061,18 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   presentation. A host turns marks, storage and that name off with `slideChanges.enabled: false`,
   or keeps the codes itself with `slideChanges.provider`.
 - **VBA macros:** nothing. A running macro's state stays in its Worker and ends with it.
+- **Accessibility options:** File > Options > Accessibility of Word, Excel and Visio keeps its
+  switches (background check, sounds, ScreenTips, motion, focus outline and what is read with a
+  cell) in localStorage under `ooxml.accessibility`, one set for the three apps on this site. Reset
+  all options restores the defaults. The background check runs in the page and its sounds are made
+  there: neither sends a request.
+- **User name:** the name in File > Options (and in Visio, File > Account) is kept with the avatar
+  colour and initials in localStorage under `ooxml-office-profile`, one profile for every Office app
+  on this site. New comments and tracked changes are written into the document with it, and a shared
+  session the user joins shows it to the others. In the suite, a profile without a name of its own
+  uses the display name of the account the user signed in to (OneDrive, or the host's cloud place);
+  that name is stored here too, never the account's address. A host that sets the author name itself
+  (`author-name`, `review-author`) is not overridden.
 - **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
   position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and
   `ooxml.xlsx.quickAccessToolbar`). Reset all options restores the default toolbar.

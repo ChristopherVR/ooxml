@@ -19,7 +19,7 @@ export interface OptionsContext {
 	t(text: string): string;
 }
 
-export type UnavailableKind = 'proofing' | 'language' | 'accessibility' | 'advanced' | 'ribbon';
+export type UnavailableKind = 'proofing' | 'language' | 'advanced' | 'ribbon';
 
 interface UnavailableText {
 	id: string;
@@ -40,12 +40,6 @@ const UNAVAILABLE: Record<UnavailableKind, UnavailableText> = {
 		label: 'Language',
 		description: 'Set the Office Language Preferences.',
 		reason: 'Not available yet. The display language is fixed.',
-	},
-	accessibility: {
-		id: 'accessibility',
-		label: 'Accessibility',
-		description: 'Make {product} easier to work with.',
-		reason: 'Not available yet. There are no accessibility settings to change.',
 	},
 	advanced: {
 		id: 'advanced',
@@ -95,10 +89,22 @@ export function unavailableControl(
 	return { ...control, disabled: context.t(reason) };
 }
 
+/** Office's ScreenTip style; General and Accessibility offer the same setting. */
+export const screenTipStyleControl = ({ t }: OptionsContext): OfficeOptionControl => ({
+	kind: 'select',
+	key: 'screenTipStyle',
+	label: t('ScreenTip style'),
+	info: t('Commands that are not available always say why.'),
+	choices: [
+		{ value: 'descriptions', label: t('Show feature descriptions in ScreenTips') },
+		{ value: 'plain', label: t("Don't show feature descriptions in ScreenTips") },
+		{ value: 'off', label: t("Don't show ScreenTips") },
+	],
+});
+
 /**
- * "User Interface options": Office's three display settings. None is drawn yet, except live preview
- * in a product that has it and gives its
- * label.
+ * "User Interface options": Office's three display settings. The Mini Toolbar is not drawn yet, nor
+ * is live preview, except in a product that has it and gives its label.
  */
 export function userInterfaceSection(
 	context: OptionsContext,
@@ -125,13 +131,7 @@ export function userInterfaceSection(
 					),
 				}),
 			},
-			{
-				kind: 'select',
-				key: 'screenTips',
-				label: t('ScreenTip style'),
-				choices: [{ value: 'descriptions', label: t('Show feature descriptions in ScreenTips') }],
-				disabled: t('Not available yet. ScreenTips always describe the command.'),
-			},
+			screenTipStyleControl(context),
 		],
 	};
 }

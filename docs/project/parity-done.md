@@ -7044,6 +7044,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Visio 16 reads every value set here on a stencil shape, a group and a shape in a group, and what
       we show where nothing is set is what Visio holds.
 
+- [x] **P2** File > Options > Accessibility works in Excel, Word and Visio: the checker can run while
+      the user works and report in the status bar (which opens the results), sounds, ScreenTip style
+      and shortcut keys, reduced motion, a thicker focus outline and, in Excel, function ScreenTips, a
+      band along the active cell's row and column, and which of the header, formula and comment a
+      screen reader hears. Evidence: `src/ui/src/chrome/accessibility.test.ts`,
+      `src/ui/src/dialog/options-accessibility.test.ts`, `src/ui/src/xlsx/accessibility-follow.test.ts`,
+      `src/ui/src/docx/accessibility-follow.test.ts`, `src/ui/src/visio/viewer-options.test.ts`.
+
+- [x] **P2** The User name of File > Options is one name for every Office app on the device, and in the
+      suite it is the profile's or the signed-in account's name when none is typed. Evidence:
+      `viewers/office-suite/src/identity.test.js`, `src/ui/src/xlsx/accessibility-follow.test.ts`,
+      `src/ui/src/docx/accessibility-follow.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

@@ -8,14 +8,16 @@ import {
 	watchStatusWidth,
 	type StatusLayout,
 } from '../chrome/status-layout';
+import type { AccessibilityStatus } from '../chrome/accessibility-watch';
 import { AUTO_FIT_MIN } from './auto-fit';
-import { normalizeEditorLocale, translate } from './localization';
+import { normalizeEditorLocale, translate, translateUiText } from './localization';
 
 export interface StatusBarHandlers {
 	setViewMode(mode: DocumentView): void;
 	setZoom(percent: number): void;
 	showCompatibilityNotes(): void;
 	showWordCount(anchor: HTMLButtonElement): void;
+	showAccessibility(): void;
 }
 
 export interface StatusBar {
@@ -23,6 +25,8 @@ export interface StatusBar {
 	setPageAndWords(page: string, words: string): void;
 	setLanguage(language: string): void;
 	setNoteCount(count: number): void;
+	/** What the background accessibility check found; undefined shows nothing. */
+	setAccessibility(status: AccessibilityStatus | undefined): void;
 	/** False while the File tab is hidden: the notes button opens File > Info, so it goes too. */
 	setNotesAvailable(available: boolean): void;
 	setViewMode(mode: DocumentView): void;
@@ -71,6 +75,7 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 		words: '',
 		language: '',
 		notes: 0,
+		accessibility: undefined as AccessibilityStatus | undefined,
 		notesAvailable: true,
 		mode: 'draft' as DocumentView,
 		zoom: 100,
@@ -103,6 +108,22 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 				...(model.language && layout.language
 					? [{ id: 'language', text: model.language, narrowHide: true }]
 					: []),
+				...(model.accessibility
+					? [
+							{
+								id: 'accessibility',
+								text: translateUiText(
+									element,
+									model.accessibility === 'good'
+										? 'Accessibility: Good to go'
+										: 'Accessibility: Investigate',
+								),
+								title: translateUiText(element, 'Show the accessibility results'),
+								action: true,
+								narrowHide: true,
+							},
+						]
+					: []),
 			],
 			toggles: [
 				{
@@ -124,6 +145,7 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 	element.addEventListener('office-status-activate', (event) => {
 		const { id } = (event as CustomEvent<{ id: string }>).detail;
 		if (id === 'notes') handlers.showCompatibilityNotes();
+		else if (id === 'accessibility') handlers.showAccessibility();
 		else if (id === 'words') {
 			const button = element.shadowRoot?.querySelector<HTMLButtonElement>(
 				'button[data-item="words"]',
@@ -151,6 +173,10 @@ export function createStatusBar(handlers: StatusBarHandlers): StatusBar {
 		},
 		setNoteCount(count) {
 			model.notes = count;
+			render();
+		},
+		setAccessibility(status) {
+			model.accessibility = status;
 			render();
 		},
 		setNotesAvailable(available) {

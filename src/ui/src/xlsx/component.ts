@@ -1,3 +1,6 @@
+import { officeUserName, onOfficeProfile } from '../chrome/account-profile';
+import type { AccessibilityFollower } from '../chrome/accessibility-host';
+import { followWorkbookAccessibility } from './accessibility-follow';
 import { releaseDetachedStyles } from '../detached-styles';
 import { definer } from '../registry';
 import { installOfficeUiThemeFor } from '../theme';
@@ -81,6 +84,8 @@ export class XlsxEditorElement extends XlsxEditorApi {
 	private disposeSurface: (() => void) | undefined;
 	private addIns: readonly RibbonAddInTab[] = [];
 	private stopAddIns: (() => void) | undefined;
+	private stopUserName: (() => void) | undefined;
+	private accessibility: AccessibilityFollower | undefined;
 	private leaving: ReturnType<typeof setTimeout> | undefined;
 
 	connectedCallback(): void {
@@ -91,8 +96,11 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.core.webfonts.connect();
 		this.core.hostFonts.resume();
 		this.core.live.sync();
+		this.followUserName();
+		this.stopUserName ??= onOfficeProfile(() => this.followUserName());
 		if (this.surfaceOnly) {
 			this.disposeSurface ??= buildSurface(this.core);
+			this.accessibility ??= followWorkbookAccessibility(this.core);
 			this.core.requestRender();
 			return;
 		}
@@ -105,6 +113,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 			if (this.addIns.length) this.shell.ribbon.setAddIns(this.addIns);
 		}
 		this.shell.ribbon.connect();
+		this.accessibility ??= this.shell.followAccessibility();
 		this.core.vba.mount();
 		this.stopAddIns = watchExcelAddIns(this.core.ctx);
 		this.recovery.connect();
@@ -121,6 +130,10 @@ export class XlsxEditorElement extends XlsxEditorApi {
 	disconnectedCallback(): void {
 		this.recovery.disconnect();
 		this.stopAddIns?.();
+		this.stopUserName?.();
+		this.stopUserName = undefined;
+		this.accessibility?.detach();
+		this.accessibility = undefined;
 		this.core.webfonts.disconnect();
 		// Host File tab pages unmount with the editor; showing one again remounts it.
 		this.shell?.backstage.destroy();
@@ -218,7 +231,16 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		reflectAttribute(this, 'file-name', this.core.fileName);
 	}
 
-	/** Author recorded on new comments. Default `Author`. */
+	/** Without a name from the host, the User name of File > Options (one for every Office app). */
+	private followUserName(): void {
+		if (!this.hasAttribute('author-name'))
+			this.core.authorName = officeUserName() || DEFAULT_AUTHOR_NAME;
+	}
+
+	/**
+	 * Author recorded on new comments. Default: the User name set in File > Options of any of the
+	 * Office apps on this device, else `Author`.
+	 */
 	get authorName(): string {
 		return this.core.authorName;
 	}

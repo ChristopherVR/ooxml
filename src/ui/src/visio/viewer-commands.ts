@@ -121,6 +121,8 @@ export class ViewerCommands {
 	#colors: ViewerColorMenus;
 	#formatPane: ViewerFormatPane;
 	#review: ViewerReview;
+	/** Review > Check Accessibility, also opened from the status bar. */
+	readonly checkAccessibility = (): void => this.#review.accessibility.check();
 	#shapeSheet: ViewerShapeSheet;
 	#shapeDesign: ViewerShapeDesign;
 	#parts: ViewerDiagramParts;

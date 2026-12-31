@@ -7,6 +7,7 @@ import popups from './popups.css?raw';
 import backstage from './backstage.css?raw';
 import chartSeries from './chart-series.css?raw';
 import rangeControl from '../../form/range-control.css?raw';
+import accessibilityModes from '../../chrome/accessibility-modes.css?raw';
 import { withTokens } from '../../base';
 
 /** Host-computed aliases keep legacy overrides compatible without masking inherited Office tokens. */
@@ -30,5 +31,6 @@ export const editorStyleText = withTokens(
 		backstage,
 		chartSeries,
 		rangeControl,
+		accessibilityModes,
 	].join('\n'),
 );

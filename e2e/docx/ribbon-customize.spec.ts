@@ -23,7 +23,13 @@ test('File > Customize Ribbon hides and restores commands', async ({ page }) => 
 	};
 	await openCustomize();
 	const customizer = editor.locator('office-ui-ribbon-customizer');
+	const expand = (name: string) =>
+		customizer.getByRole('button', { name, exact: true, expanded: false }).click();
+	await expand('Home');
+	await expand('Font');
 	await customizer.getByRole('checkbox', { name: 'Bold', exact: true }).first().uncheck();
+	await expand('Mailings');
+	await expand('Start Mail Merge');
 	await customizer
 		.getByRole('checkbox', { name: 'Select Recipients', exact: true })
 		.first()
@@ -61,6 +67,10 @@ test('File > Customize Ribbon reorders groups and keeps the layout in the next s
 			);
 	expect(await homeGroups()).toEqual(['Clipboard', 'Font']);
 	await openCustomize();
+	await editor
+		.locator('office-ui-ribbon-customizer')
+		.getByRole('button', { name: 'Home', exact: true })
+		.click();
 	await editor.getByRole('button', { name: 'Move Font up' }).click();
 	await expect(editor.getByRole('button', { name: 'Move Font down' })).toBeFocused();
 	await dialog.locator('[data-action="ok"]').click();
@@ -90,6 +100,7 @@ test('Customize Ribbon makes a tab with a moved group, and exports and imports t
 	await customizer.getByRole('button', { name: 'New Tab' }).click();
 	await customizer.getByRole('textbox').fill('Mine');
 	await customizer.getByRole('textbox').press('Enter');
+	await customizer.getByRole('button', { name: 'Home', exact: true }).click();
 	await customizer.getByRole('combobox', { name: 'Tab of Font' }).selectOption({ label: 'Mine' });
 	const download = page.waitForEvent('download');
 	await customizer.getByRole('button', { name: 'Export layout' }).click();

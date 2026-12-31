@@ -17,6 +17,8 @@ const BUILT_IN: Readonly<Record<string, string>> = {
 	chevronDown: 'm5 8 5 5 5-5',
 	chevronLeft: 'm12 4-6 6 6 6',
 	chevronRight: 'm8 4 6 6-6 6',
+	arrowUp: 'M10 16V4M5 9l5-5 5 5',
+	arrowDown: 'M10 4v12M5 11l5 5 5-5',
 	copy: 'M7 7h10v10H7ZM3 13V3h10',
 	trash: 'M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6',
 	lock: 'M4 9h12v8H4ZM7 9V6.5a3 3 0 0 1 6 0V9',

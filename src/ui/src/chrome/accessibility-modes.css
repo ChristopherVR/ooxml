@@ -1,0 +1,16 @@
+/* File > Options > Accessibility on an editor element (see accessibility-host.ts). The tokens reach
+   every shared control inside it, and `!important` keeps a page's own theme from undoing them. */
+:host([data-office-reduce-motion]) {
+	--office-duration-fast: 0s !important;
+	--office-duration: 0s !important;
+}
+:host([data-office-reduce-motion]) * {
+	scroll-behavior: auto !important;
+	transition: none !important;
+}
+:host([data-office-strong-focus]) {
+	--office-focus-width: 4px !important;
+}
+:host([data-office-strong-focus]) :focus-visible {
+	outline-width: 4px !important;
+}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { OfficeUiRibbonCustomizer } from '../ribbon/customize/customizer';
 import { COLLABORATION_OFF_STATE, type CollaborationState } from 'ooxml-core/collab/light';
 import { createDocument } from 'ooxml-core/docx';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
@@ -376,9 +377,10 @@ describe('File backstage', () => {
 		expect(field<HTMLInputElement>(dialog, 'showRuler')).toBeTruthy();
 		expect(dialog.shadowRoot!.querySelector('[data-key="showMarks"]')).toBeNull();
 		dialog.category = 'accessibility';
-		expect(dialog.shadowRoot!.querySelector('.unavailable')!.textContent).toContain(
-			'Not available yet',
-		);
+		expect(dialog.shadowRoot!.querySelector('.unavailable')).toBeNull();
+		expect(field<HTMLInputElement>(dialog, 'reduceMotion').disabled).toBe(false);
+		// The theme is on this page as well, one setting in two places.
+		expect(field<HTMLSelectElement>(dialog, 'theme').value).toBe('dark');
 		dialog.category = 'general';
 		expect(field<HTMLInputElement>(dialog, 'miniToolbar').disabled).toBe(true);
 	});
@@ -394,14 +396,21 @@ describe('File backstage', () => {
 	});
 });
 
-/** The Customize Ribbon pane loads when the dialog opens. */
+/** The Customize Ribbon pane loads when the dialog opens; every tab and group is opened here. */
 async function customizeReady(dialog: HTMLElement): Promise<ShadowRoot> {
 	await vi.waitFor(() =>
 		expect(
 			dialog.querySelector('office-ui-ribbon-customizer')?.shadowRoot?.querySelector('section'),
 		).toBeTruthy(),
 	);
-	return dialog.querySelector('office-ui-ribbon-customizer')!.shadowRoot!;
+	const customizer = dialog.querySelector(
+		'office-ui-ribbon-customizer',
+	) as OfficeUiRibbonCustomizer;
+	customizer.open = new Set(
+		customizer.catalog.flatMap(({ key, groups }) => [key, ...groups.map((group) => group.key)]),
+	);
+	await customizer.updateComplete;
+	return customizer.shadowRoot!;
 }
 const EMPTY = { hidden: [], hiddenTabs: [], tabs: [], names: {}, groups: {}, commands: {} };
 
@@ -419,7 +428,7 @@ describe('Customize Ribbon', () => {
 		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		expect(dialog.category).toBe('ribbon');
-		const boxes = [...pane.querySelectorAll<HTMLInputElement>('label.row input')];
+		const boxes = [...pane.querySelectorAll<HTMLInputElement>('label.name input')];
 		const named = (label: string) =>
 			boxes.find((b) => b.parentElement!.textContent!.trim() === label)!;
 		expect(boxes.length).toBeGreaterThan(40);
@@ -445,7 +454,7 @@ describe('Customize Ribbon', () => {
 		});
 		backstage.open('customize');
 		const pane = await customizeReady(backstage.optionsDialog);
-		const labels = [...pane.querySelectorAll('label.row')].map((row) => row.textContent!.trim());
+		const labels = [...pane.querySelectorAll('label.name')].map((row) => row.textContent!.trim());
 		expect(labels).toContain('Bold');
 		expect(labels).not.toContain('Print');
 		expect(labels).not.toContain('Copy');
@@ -465,7 +474,7 @@ describe('Customize Ribbon', () => {
 		backstage.open('customize');
 		const pane = await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
-		pane.querySelector<HTMLInputElement>('label.row input')!.click();
+		pane.querySelector<HTMLInputElement>('label.name input')!.click();
 		expect(hiddenNow).not.toEqual(['italic']);
 		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
 		expect(hiddenNow).toEqual(['italic']);
@@ -503,7 +512,7 @@ describe('Customize Ribbon', () => {
 		const italicBefore = fontCommands().indexOf('Italic');
 		button('Move Italic up').click();
 		expect(fontCommands().indexOf('Italic')).toBe(italicBefore - 1);
-		pane.querySelector<HTMLInputElement>('label.row input')!.click();
+		pane.querySelector<HTMLInputElement>('label.name input')!.click();
 		const stored = JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!);
 		expect(stored.groups.home.slice(0, 2)).toEqual(['home:Font', 'home:Clipboard']);
 		expect(stored.commands['home:Font']).toContain('italic');

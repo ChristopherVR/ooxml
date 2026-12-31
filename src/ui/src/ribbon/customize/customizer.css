@@ -3,31 +3,43 @@
 	font-size: var(--office-font-size-sm);
 }
 .note {
-	margin: 0 0 var(--office-space-2);
+	margin: 0;
 	color: var(--office-muted-foreground);
-}
-.message:empty {
-	display: none;
 }
 .message {
 	margin: 0 0 var(--office-space-2);
+}
+.message:empty {
+	display: none;
 }
 .actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--office-space-2);
-	margin-bottom: var(--office-space-2);
+	margin: var(--office-space-2) 0 var(--office-space-3);
 }
 button,
 select,
 input[type='text'] {
+	box-sizing: border-box;
+	min-width: 0;
 	min-height: var(--office-control-height);
 	padding: 0 var(--office-space-2);
-	border: var(--office-border-width) solid var(--office-control-border);
+	border: var(--office-border-width) solid var(--office-border);
 	border-radius: var(--office-radius);
-	background: var(--office-background);
+	background: var(--office-surface);
 	color: inherit;
 	font: inherit;
+}
+.actions button {
+	min-height: var(--office-control-height-md);
+	padding: 0 var(--office-space-3);
+}
+input[type='text'] {
+	flex: 1;
+	border-color: var(--office-field-border);
+	background: var(--office-field-background);
+	color: var(--office-field-foreground);
 }
 button {
 	cursor: pointer;
@@ -36,15 +48,34 @@ button:hover:not(:disabled) {
 	background: var(--office-selected);
 }
 button:disabled {
-	opacity: 0.4;
+	opacity: 0.35;
 	cursor: default;
 }
-button.small {
-	min-width: var(--office-control-height);
-	padding: 0 var(--office-space-1);
+button.tool {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: var(--office-control-height);
+	padding: 0;
 	border-color: transparent;
 	background: transparent;
 	color: var(--office-muted-foreground);
+}
+button.tool:hover:not(:disabled) {
+	background: var(--office-selected);
+	color: inherit;
+}
+.glyph {
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+:host(:dir(rtl)) [aria-expanded='false'] .glyph {
+	transform: scaleX(-1);
 }
 button:focus-visible,
 select:focus-visible,
@@ -52,61 +83,130 @@ input:focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: calc(-1 * var(--office-focus-width));
 }
-section {
-	margin: 0 0 var(--office-space-4);
-}
-h3 {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--office-space-1);
-	margin: 0 0 var(--office-space-1);
-	padding-bottom: var(--office-space-0);
-	border-bottom: var(--office-border-width) solid var(--office-border);
-	font-size: var(--office-font-size-sm);
-	font-weight: 600;
-}
-h3 .note {
+input[type='checkbox'] {
+	flex: none;
+	width: var(--office-options-check-size);
+	height: var(--office-options-check-size);
 	margin: 0;
-	font-weight: 400;
+	appearance: none;
+	display: inline-grid;
+	place-content: center;
+	box-sizing: border-box;
+	border: var(--office-border-width) solid var(--office-checkbox-border);
+	border-radius: var(--office-checkbox-radius);
+	background: var(--office-checkbox-background);
 }
-.new-group {
-	margin-inline-start: auto;
-	font-weight: 400;
+input[type='checkbox']:checked {
+	border-color: var(--office-checkbox-accent);
+	background: var(--office-checkbox-accent);
 }
-fieldset {
-	min-width: 0;
-	margin: 0 0 var(--office-space-2);
-	padding: var(--office-space-1) var(--office-space-2-5) var(--office-space-2);
+input[type='checkbox']:checked::after {
+	content: '';
+	width: calc(var(--office-options-check-size) * 0.7);
+	height: calc(var(--office-options-check-size) * 0.7);
+	background: var(--office-checkbox-accent-foreground);
+	clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
+}
+input[type='checkbox']:disabled {
+	opacity: 0.55;
+}
+input[type='checkbox']:focus-visible {
+	outline-offset: var(--office-focus-offset);
+}
+.outline {
 	border: var(--office-border-width) solid var(--office-border);
 	border-radius: var(--office-radius);
 }
-legend {
+section + section {
+	border-top: var(--office-border-width) solid var(--office-border);
+}
+.item {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--office-space-1);
-	padding: 0 var(--office-space-1);
+	gap: var(--office-space-1-5);
+	min-height: var(--office-options-row-height);
+	padding: 0 var(--office-space-1-5);
 }
-.commands {
-	columns: 2 240px;
-	column-gap: var(--office-space-4);
+.item:hover {
+	background: var(--office-surface);
 }
-.command {
+.tab {
+	font-weight: 600;
+}
+.tab .note {
+	font-size: var(--office-font-size-xs);
+	font-weight: 400;
+}
+.name {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	break-inside: avoid;
-}
-.row {
-	display: inline-flex;
 	flex: 1;
 	align-items: center;
-	gap: var(--office-space-1);
-	min-height: var(--office-control-height);
+	gap: var(--office-space-2);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+/* The whole name opens a tab or group, and checks a command. */
+.item > .name {
+	align-self: stretch;
+	cursor: pointer;
+}
+.tools {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--office-space-0);
+	font-weight: 400;
+}
+.tools select {
+	width: 8.5em;
+	margin-inline-end: var(--office-space-1);
+	padding: 0 var(--office-space-1);
+	text-overflow: ellipsis;
+}
+.children {
+	padding-inline-start: var(--office-space-5);
+}
+.children .children {
+	padding: 0 0 var(--office-space-1-5) var(--office-space-6);
+}
+:host(:dir(rtl)) .children .children {
+	padding: 0 var(--office-space-6) var(--office-space-1-5) 0;
+}
+.command {
+	min-height: var(--office-control-height-md);
+}
+.variant {
+	padding-inline-start: var(--office-space-6);
+}
+.children > select {
+	max-width: 100%;
+	margin: var(--office-space-1) var(--office-space-1-5);
+}
+@media (max-width: 767px) {
+	button,
+	select,
+	input[type='text'],
+	.command {
+		min-height: var(--office-target-size-touch);
+	}
+	button.tool {
+		width: var(--office-control-height-lg);
+	}
+	.children {
+		padding-inline-start: var(--office-space-2);
+	}
+	.tools select {
+		width: 6em;
+	}
 }
 @media (forced-colors: active) {
-	button.small {
+	button.tool {
 		border-color: ButtonText;
+	}
+	input[type='checkbox']:checked {
+		background: Highlight;
+	}
+	input[type='checkbox']:checked::after {
+		background: HighlightText;
 	}
 }

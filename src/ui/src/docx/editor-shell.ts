@@ -1,3 +1,4 @@
+import { saveOfficeUserName } from '../chrome/account-profile';
 import { RIBBON_PREVIEW } from './ribbon-gallery-menu';
 import { isDocumentProofingKey, isWordProofingKey } from './proofing-options';
 import { spellingAttributes } from './spelling';
@@ -96,6 +97,10 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			if (view)
 				showWordCount(anchor, view, core.locale, element.lang || undefined, element.shadowRoot!);
 		},
+		showAccessibility: () => {
+			if (!shell.canvas?.parentElement?.querySelector('.dve-accessibility-pane:not([hidden])'))
+				routeRibbonAction(core, { type: 'accessibility' }, undefined);
+		},
 		locale: () => core.locale,
 		readOnly: () => core.readOnly,
 		setReadOnly: (readOnly) => {
@@ -193,7 +198,11 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 						: (shell.paper?.hasAttribute('data-show-marks') ?? false);
 				if (current !== (value === 'true'))
 					core.inserts.handle({ type: key === 'showRuler' ? 'ruler' : 'showMarks' });
-			} else element.setAttribute(key === 'author' ? 'review-author' : key, value);
+			} else if (key === 'author') {
+				saveOfficeUserName(value);
+				// A name the host set stays the host's to manage; it hears of the edit from the store.
+				if (element.hasAttribute('review-author')) element.setAttribute('review-author', value);
+			} else element.setAttribute(key, value);
 		},
 		hiddenActions: () => host().hiddenActions,
 		setHiddenActions: (ids) => {

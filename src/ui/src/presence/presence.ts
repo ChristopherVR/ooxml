@@ -1,7 +1,10 @@
 import { html } from 'lit';
 import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
+import { initialsOf } from './initials';
 import css from './presence.css?raw';
+
+export { initialsOf };
 
 /**
  * One collaborator as the avatar stack needs it. This is a deliberately minimal structural
@@ -40,14 +43,6 @@ export function participantsFromAwareness(
 	}
 	return out;
 }
-
-export const initialsOf = (name: string): string => {
-	const parts = name.trim().split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return '?';
-	const first = [...(parts[0] ?? '')][0] ?? '?';
-	const last = parts.length > 1 ? ([...(parts[parts.length - 1] ?? '')][0] ?? '') : '';
-	return (first + last).toUpperCase();
-};
 
 /**
  * Presence avatar stack. `participants` property (array of `PresenceParticipant`), `max`

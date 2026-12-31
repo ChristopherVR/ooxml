@@ -97,8 +97,6 @@ export const esApp: AppStrings = {
 	Dark: 'Oscuro',
 	'Author name': 'Nombre del autor',
 	'Enable Live Preview for this session': 'Habilitar vistas previas dinámicas para esta sesión',
-	'Options apply to this editor and are not stored between sessions.':
-		'Las opciones se aplican a este editor y no se conservan entre sesiones.',
 	'Browse…': 'Examinar…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'Abra un documento de Word (.docx o .doc) desde este dispositivo.',

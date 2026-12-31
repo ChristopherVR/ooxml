@@ -53,6 +53,40 @@ describe('office-ui-ribbon-customizer', () => {
 		expect(root.activeElement?.getAttribute('aria-label')).toBe('Move HOME up');
 	});
 
+	it('lists the tabs, and opens a tab and a group to show what they hold', async () => {
+		const { root, press } = await mount();
+		expect(root.querySelectorAll('section')).toHaveLength(2);
+		expect(root.querySelector('[data-group]')).toBeNull();
+		await press('HOME');
+		expect(root.querySelectorAll('[data-group]')).toHaveLength(1);
+		expect(root.textContent).not.toContain('Run home');
+		await press('home main');
+		expect(root.textContent).toContain('Run home');
+		const tab = root.querySelector('[data-tab="home"] [aria-expanded]')!;
+		expect(tab.getAttribute('aria-expanded')).toBe('true');
+		await press('HOME');
+		expect(root.querySelector('[data-group]')).toBeNull();
+	});
+
+	it('opens the tab a group moves to, and keeps the focus on its tab list', async () => {
+		const { element, root, seen, press } = await mount();
+		await press('HOME');
+		const select = root.querySelector<HTMLSelectElement>('[data-group="home:Main"] select')!;
+		select.value = 'view';
+		select.dispatchEvent(new Event('change'));
+		await element.updateComplete;
+		expect(seen.at(-1)!.layout.groups['view']).toEqual(['view:Main', 'home:Main']);
+		expect(root.querySelector('[data-tab="view"] [data-group="home:Main"]')).not.toBeNull();
+		expect(root.activeElement?.getAttribute('aria-label')).toBe('Tab of home main');
+	});
+
+	it('shows a new group open, ready for its commands', async () => {
+		const { root, press } = await mount();
+		await press('New Group in HOME');
+		expect(root.activeElement).toBe(root.querySelector('input[type="text"]'));
+		expect(root.querySelector('[data-focus^="add:"]')).not.toBeNull();
+	});
+
 	it('names a new tab at once, and Escape keeps the name it had', async () => {
 		const { element, root, seen, press } = await mount();
 		await press('New Tab');
@@ -94,7 +128,7 @@ describe('office-ui-ribbon-customizer', () => {
 
 	it('lists tabs alone with tabs-only, and marks Reset', async () => {
 		const { root, seen, press } = await mount({ tabsOnly: true });
-		expect(root.querySelector('fieldset')).toBeNull();
+		expect(root.querySelector('[data-group], [aria-expanded]')).toBeNull();
 		expect(root.textContent).not.toContain('New Tab');
 		await press('Reset all customizations');
 		expect(seen.at(-1)).toEqual({ layout: EMPTY_RIBBON_LAYOUT, reset: true });

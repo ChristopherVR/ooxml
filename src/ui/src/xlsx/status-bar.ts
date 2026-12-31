@@ -9,6 +9,7 @@ import { formatSelectionStat, selectionStats } from 'ooxml-core/xlsx';
 import { defineStatusBar, defineZoomSlider } from '../controls-chrome';
 import type { OfficeStatusBarState, OfficeStatusText } from '../controls';
 import { registerIcon } from '../icons';
+import type { AccessibilityStatus } from '../chrome/accessibility-watch';
 import { statusLayout, watchStatusWidth, type StatusLayout } from '../chrome/status-layout';
 import { activeView, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { formatNumber, normalizeEditorLocale } from 'ooxml-core/xlsx/ui';
@@ -65,6 +66,9 @@ export interface StatusBarHandlers {
 	 */
 	infoAvailable?(): boolean;
 	setZoom(percent: number): void;
+	/** What the background accessibility check found; undefined while it is off or has no result. */
+	accessibility?(): AccessibilityStatus | undefined;
+	showAccessibility?(): void;
 	/** How much of a recalculation is done, in percent, once it has taken noticeably long. */
 	calculated?(): number | undefined;
 }
@@ -160,6 +164,7 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 	element.addEventListener('office-status-activate', (event) => {
 		const id = (event as CustomEvent<{ id: string }>).detail.id;
 		if (id === 'notes') handlers.showNotes();
+		if (id === 'accessibility') handlers.showAccessibility?.();
 		const command = VIEW_COMMANDS[id];
 		if (command) void ctx.commands.run(command);
 	});
@@ -175,6 +180,23 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 				? []
 				: [{ id: 'calculating', text: ctx.t('Calculating: {percent}%', { percent }) }]),
 			{ id: 'calculation-status', text: calculating, live: true, srOnly: true },
+		];
+	};
+
+	const accessibilityItem = (): OfficeStatusText[] => {
+		const status = handlers.accessibility?.();
+		if (!status) return [];
+		const text = ctx.t(
+			status === 'good' ? 'Accessibility: Good to go' : 'Accessibility: Investigate',
+		);
+		return [
+			{
+				id: 'accessibility',
+				text,
+				title: ctx.t('Show the accessibility results'),
+				action: true,
+				narrowHide: true,
+			},
 		];
 	};
 
@@ -195,6 +217,7 @@ export function createStatusBar(ctx: EditorContext, handlers: StatusBarHandlers)
 				{ id: 'mode', text: ctx.t(MODE_LABELS[cellMode(ctx)]) },
 				...(ctx.readOnly() ? [{ id: 'readonly', text: ctx.t('Read-only') }] : []),
 				...calculationItems(),
+				...accessibilityItem(),
 			],
 			toggles: [
 				{

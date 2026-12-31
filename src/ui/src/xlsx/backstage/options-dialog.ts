@@ -4,11 +4,11 @@ import {
 	optionsLabels,
 	optionText,
 	personalizeSection,
-	unavailableCategory,
 	userInterfaceSection,
 } from '../../controls-chrome';
 import type {
 	OfficeOptionCategory,
+	OfficeOptionControl,
 	OfficeOptionValues,
 	OfficeOptionsLabels,
 	OptionsContext,
@@ -34,6 +34,12 @@ import { customDictionaryAction, proofingCategory } from '../../dialog/options-p
 import { customizationOf } from '../customization';
 import { EXCEL_PROOFING_DEFAULTS, excelProofing, setExcelProofing } from '../proofing-options';
 import { CSV_DEFAULTS, readCsvPreferences } from '../csv-preferences';
+import { accessibilityCategory } from '../../dialog/options-accessibility';
+import {
+	ACCESSIBILITY_DEFAULTS,
+	accessibilityPreferences,
+	applyAccessibilityOptions,
+} from '../../chrome/accessibility-preferences';
 import { applyDataOptions, dataCategory } from './options-data';
 import type { BackstageHost, IterationSettings } from './parts';
 
@@ -96,6 +102,16 @@ function excelCategories(
 	quickAccess: QuickAccessPreferences,
 ): OfficeOptionCategory[] {
 	const { t } = context;
+	const theme: OfficeOptionControl = {
+		kind: 'select',
+		key: 'theme',
+		label: t('Office Theme'),
+		choices: [
+			{ value: 'auto', label: t('Automatic') },
+			{ value: 'light', label: t('Light') },
+			{ value: 'dark', label: t('Dark') },
+		],
+	};
 	return [
 		{
 			id: 'general',
@@ -105,20 +121,10 @@ function excelCategories(
 				userInterfaceSection(context),
 				personalizeSection(
 					context,
-					[
-						{ kind: 'text', key: 'author', label: t('User name'), maxLength: 64 },
-						{
-							kind: 'select',
-							key: 'theme',
-							label: t('Office Theme'),
-							choices: [
-								{ value: 'auto', label: t('Automatic') },
-								{ value: 'light', label: t('Light') },
-								{ value: 'dark', label: t('Dark') },
-							],
-						},
-					],
-					t('Options apply to this editor and are not stored between sessions.'),
+					[{ kind: 'text', key: 'author', label: t('User name'), maxLength: 64 }, theme],
+					t(
+						'Your user name is kept on this device for every Office app. The theme applies to this editor.',
+					),
 				),
 			],
 		},
@@ -218,7 +224,7 @@ function excelCategories(
 				},
 			],
 		},
-		unavailableCategory(context, 'accessibility'),
+		accessibilityCategory(context, { cells: true, theme }),
 		{
 			id: 'advanced',
 			label: t('Advanced'),
@@ -253,6 +259,7 @@ function dialogValues(host: BackstageHost): OfficeOptionValues {
 		calculation: current.calculation,
 		r1c1: current.r1c1 === true,
 		...excelProofing(host.ctx),
+		...accessibilityPreferences(),
 		iterate: Boolean(current.iteration),
 		iterationCount: current.iteration?.count ?? DEFAULT_ITERATIONS,
 		iterationDelta: current.iteration?.delta ?? DEFAULT_MAX_CHANGE,
@@ -305,6 +312,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 			calculation: 'automatic',
 			r1c1: false,
 			...EXCEL_PROOFING_DEFAULTS,
+			...ACCESSIBILITY_DEFAULTS,
 			iterate: false,
 			iterationCount: DEFAULT_ITERATIONS,
 			iterationDelta: DEFAULT_MAX_CHANGE,
@@ -328,6 +336,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		for (const key of DIRECT_KEYS)
 			if (changed.includes(key)) host.setOption(key, String(values[key]));
 		applyDataOptions(values, changed);
+		applyAccessibilityOptions(values, changed);
 		if (changed.some((key) => Object.hasOwn(EXCEL_PROOFING_DEFAULTS, key))) {
 			setExcelProofing(ctx, {
 				spellCheck: values.spellCheck === true,

@@ -64,3 +64,15 @@ it('flags unclear link text from indexed hyperlinks', () => {
 	const found = checkAccessibility(workbook).issues.filter((i) => i.rule === 'unclear-hyperlink');
 	expect(found.map((i) => i.subject)).toEqual(['click here']);
 });
+
+it('does not hold the default name of an empty sheet against a workbook', () => {
+	const workbook = createWorkbook({ sheets: ['Sheet1'] });
+	expect(checkAccessibility(workbook).issues).toEqual([]);
+	createEditSession(workbook).setCellInput(0, 0, 0, 'Total');
+	expect(checkAccessibility(workbook).issues.map(({ rule }) => rule)).toEqual([
+		'default-sheet-name',
+	]);
+	const noted = createWorkbook({ sheets: ['Sheet1'] });
+	createEditSession(noted).setComment(0, { row: 1, col: 1 }, 'Source', 'Ben');
+	expect(checkAccessibility(noted).issues.map(({ rule }) => rule)).toEqual(['default-sheet-name']);
+});

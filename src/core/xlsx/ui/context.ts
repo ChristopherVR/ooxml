@@ -69,6 +69,8 @@ export interface GridController {
 	remeasure?(): void;
 	/** Closes the grid's own drop-downs (AutoFilter menu, lists), as when the editor leaves the page. */
 	closePopups?(): void;
+	/** Paints and describes the selection again after File > Options > Accessibility changed. */
+	refreshPreferences?(): void;
 	/** The Draw tab's surface over the cells (drawing, erasing, the lasso, Ink Replay). */
 	ink?(): GridInk;
 }

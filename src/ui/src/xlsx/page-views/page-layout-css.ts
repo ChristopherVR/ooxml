@@ -46,6 +46,7 @@ export const PAGE_LAYOUT_CSS = `
 	background-position:0 0,0 100%,0 0,100% 0;animation:xpl-ants .5s linear infinite}
 @keyframes xpl-ants{to{background-position:8px 0,-8px 100%,0 -8px,100% 8px}}
 @media (prefers-reduced-motion:reduce){.xpl-ants{animation:none}}
+:host([data-office-reduce-motion]) .xpl-ants{animation:none}
 .xpl-edit{position:absolute;box-sizing:border-box;z-index:5;border:2px solid var(--xve-selection-border, var(--office-accent, #217346));
 	background:#fff;font-family:"Calibri","Carlito",sans-serif;padding:0 3px;margin:0;outline:none}
 .xpl-error{padding:24px;color:#a4262c}

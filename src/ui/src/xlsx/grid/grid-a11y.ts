@@ -16,6 +16,7 @@ import {
 	type CellRange,
 } from 'ooxml-core/xlsx';
 import type { Selection } from 'ooxml-core/xlsx/ui';
+import { accessibilityPreferences } from '../../chrome/accessibility-preferences';
 import { h } from './dom';
 import type { GridView } from './grid-view';
 import { selectionCellCount, selectionRef } from 'ooxml-core/xlsx/ui';
@@ -26,9 +27,13 @@ function accessibleCellText(view: GridView, row: number, col: number): string {
 	return cell?.text ?? '';
 }
 
-/** What the active cell announces: column context, reference, value, formula, comment, range. */
+/**
+ * What the active cell announces: column context, reference, value, formula, comment, range, less
+ * what File > Options > Accessibility leaves out.
+ */
 export function describeSelection(view: GridView, selection: Selection): string {
 	const t = view.ctx.t;
+	const { readHeaders, readFormulas, readComments } = accessibilityPreferences();
 	const { row, col } = selection.active;
 	const sheet = view.sheet();
 	const about = sheet ? describeCell(sheet, selection.active) : undefined;
@@ -38,15 +43,15 @@ export function describeSelection(view: GridView, selection: Selection): string 
 		: (about?.ref ?? formatAddress(selection.active));
 	const text = accessibleCellText(view, row, col);
 	let cell = text ? t('{ref}, {value}', { ref, value: text }) : t('{ref}, blank', { ref });
-	if (about?.header) cell = t('{header}, {cell}', { header: about.header, cell });
+	if (readHeaders && about?.header) cell = t('{header}, {cell}', { header: about.header, cell });
 	const parts = [cell];
-	if (about?.formula)
+	if (readFormulas && about?.formula)
 		parts.push(
 			t('Formula: {formula}', {
 				formula: r1c1 ? formulaToR1C1(about.formula, selection.active) : about.formula,
 			}),
 		);
-	if (about?.comment) parts.push(t('Comment: {text}', { text: about.comment }));
+	if (readComments && about?.comment) parts.push(t('Comment: {text}', { text: about.comment }));
 	if (selectionCellCount(selection) > 1)
 		parts.push(t('Selected {range}', { range: selectionRef(selection) }));
 	return parts.join('. ');

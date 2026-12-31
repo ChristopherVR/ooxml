@@ -66,6 +66,45 @@ export const enOptionStrings: OptionStrings = {
 	'User Interface options': 'User Interface options',
 	'Show Mini Toolbar on selection': 'Show Mini Toolbar on selection',
 	'Enable Live Preview': 'Enable Live Preview',
+	"Don't show feature descriptions in ScreenTips": "Don't show feature descriptions in ScreenTips",
+	"Don't show ScreenTips": "Don't show ScreenTips",
+	'Commands that are not available always say why.':
+		'Commands that are not available always say why.',
+	'Application display options': 'Application display options',
+	'Show shortcut keys in ScreenTips': 'Show shortcut keys in ScreenTips',
+	'Show function ScreenTips': 'Show function ScreenTips',
+	'Lists the arguments while you type a formula.': 'Lists the arguments while you type a formula.',
+	'Reduce motion': 'Reduce motion',
+	'Turns off animations and smooth scrolling. Your device setting also applies.':
+		'Turns off animations and smooth scrolling. Your device setting also applies.',
+	'Use a thicker keyboard focus outline': 'Use a thicker keyboard focus outline',
+	'Worksheet display options': 'Worksheet display options',
+	'Highlight the row and column of the active cell':
+		'Highlight the row and column of the active cell',
+	'Screen reader options': 'Screen reader options',
+	'Choose what is read with the address and value of a cell.':
+		'Choose what is read with the address and value of a cell.',
+	'Read the table column header': 'Read the table column header',
+	'Read the formula': 'Read the formula',
+	'Read the comment': 'Read the comment',
+	'Accessibility Checker': 'Accessibility Checker',
+	'These settings are kept on this device.': 'These settings are kept on this device.',
+	'Keep accessibility checker running while I work':
+		'Keep accessibility checker running while I work',
+	'The status bar shows the result. Select it to see what needs attention.':
+		'The status bar shows the result. Select it to see what needs attention.',
+	'Feedback options': 'Feedback options',
+	'Provide feedback with sound': 'Provide feedback with sound',
+	'Plays a short tone when a file is saved or something goes wrong.':
+		'Plays a short tone when a file is saved or something goes wrong.',
+	'Sound Scheme': 'Sound Scheme',
+	Modern: 'Modern',
+	Classic: 'Classic',
+	'Accessibility: Good to go': 'Accessibility: Good to go',
+	'Accessibility: Investigate': 'Accessibility: Investigate',
+	'Show the accessibility results': 'Show the accessibility results',
+	'Your user name is kept on this device for every Office app. The theme applies to this editor.':
+		'Your user name is kept on this device for every Office app. The theme applies to this editor.',
 	'ScreenTip style': 'ScreenTip style',
 	'Show feature descriptions in ScreenTips': 'Show feature descriptions in ScreenTips',
 	'Personalize your copy of Microsoft Office': 'Personalize your copy of Microsoft Office',
@@ -78,8 +117,6 @@ export const enOptionStrings: OptionStrings = {
 		'Not available yet. Needs rich text formatting.',
 	'Not available yet. Styles are applied on click; hover previews are not drawn yet.':
 		'Not available yet. Styles are applied on click; hover previews are not drawn yet.',
-	'Not available yet. ScreenTips always describe the command.':
-		'Not available yet. ScreenTips always describe the command.',
 	AutoRecover: 'AutoRecover',
 	'Save AutoRecover information': 'Save AutoRecover information',
 	'Minutes between AutoRecover saves': 'Minutes between AutoRecover saves',
@@ -95,8 +132,6 @@ export const enOptionStrings: OptionStrings = {
 	'Discarded the kept copy of {name}.': 'Discarded the kept copy of {name}.',
 	'The kept copy could not be restored.': 'The kept copy could not be restored.',
 	'Reopen the file to restore the recovery copy.': 'Reopen the file to restore the recovery copy.',
-	'Not available yet. There are no accessibility settings to change.':
-		'Not available yet. There are no accessibility settings to change.',
 	'Not available yet. The editing behaviour is fixed.':
 		'Not available yet. The editing behaviour is fixed.',
 	'Not available yet. The ribbon layout is fixed.':

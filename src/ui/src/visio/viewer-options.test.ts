@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	ACCESSIBILITY_DEFAULTS,
+	applyAccessibilityOptions,
+} from '../chrome/accessibility-preferences';
 import { mountViewer } from './binding';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 import { demoDocument } from 'ooxml-core/visio/ui';
@@ -77,6 +81,7 @@ describe('Visio File > Account and Options', () => {
 			'Data',
 			'Save',
 			'Language',
+			'Accessibility',
 			'Advanced',
 			'Customize Ribbon',
 			'Quick Access Toolbar',
@@ -146,6 +151,26 @@ describe('Visio File > Account and Options', () => {
 		viewer.destroy();
 	});
 
+	it('applies the Accessibility page and shows the check in the status bar', async () => {
+		const { viewer, root, item, file, dialog, field } = setup();
+		const status = root.querySelector<HTMLElement>('[data-accessibility-status]')!;
+		expect(status.hidden).toBe(true);
+		file().click();
+		item('options').click();
+		(dialog as unknown as { category: string }).category = 'accessibility';
+		for (const key of ['strongFocus', 'checkWhileWorking']) field(key).click();
+		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="ok"]')!.click();
+		expect(viewer.element.hasAttribute('data-office-strong-focus')).toBe(true);
+		await vi.waitFor(() => expect(status.hidden).toBe(false), 5000);
+		expect(status.getAttribute('value')).toMatch(/^Accessibility: /);
+		status.shadowRoot!.querySelector('button')!.click();
+		expect(root.querySelector<HTMLElement & { open: boolean }>('.accessibility-dialog')!.open).toBe(
+			true,
+		);
+		viewer.destroy();
+		applyAccessibilityOptions({ ...ACCESSIBILITY_DEFAULTS }, Object.keys(ACCESSIBILITY_DEFAULTS));
+	});
+
 	it('switches the status bar between the neutral and Colorful Office themes and remembers it', () => {
 		const { viewer, item, file, dialog, field } = setup();
 		// Neutral by default; a host may set the attribute or property itself.
@@ -205,7 +230,7 @@ describe('Visio File > Account and Options', () => {
 			ctx.dialog.shadowRoot!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
 		async function hideTab(ctx: Ctx, tab: string) {
 			const pane = await customizer(ctx);
-			pane.querySelector<HTMLInputElement>(`[data-tab="${tab}"] h3 input`)!.click();
+			pane.querySelector<HTMLInputElement>(`[data-tab="${tab}"] input`)!.click();
 			press(ctx, 'ok');
 		}
 

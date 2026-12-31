@@ -342,7 +342,14 @@ describe('File backstage', () => {
 		const boxes = () =>
 			dialog
 				.querySelector('office-ui-ribbon-customizer')
-				?.shadowRoot?.querySelectorAll<HTMLInputElement>('label.row input');
+				?.shadowRoot?.querySelectorAll<HTMLInputElement>('label.name input');
+		const open = (name: string) =>
+			dialog
+				.querySelector('office-ui-ribbon-customizer')!
+				.shadowRoot!.querySelector<HTMLButtonElement>(`[aria-expanded][aria-label="${name}"]`)!
+				.click();
+		await vi.waitFor(() => open('Home'));
+		await vi.waitFor(() => open('Font'));
 		await vi.waitFor(() => expect(boxes()).toHaveLength(2));
 		boxes()![0]!.click();
 		expect(calls).toContainEqual(['hidden', ['home.bold']]);

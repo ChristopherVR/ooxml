@@ -6,7 +6,18 @@ import {
 	unavailableCategory,
 	userInterfaceSection,
 } from '../controls-chrome';
-import type { OfficeOptionCategory, OfficeOptionValues, OptionsContext } from '../controls';
+import type {
+	OfficeOptionCategory,
+	OfficeOptionControl,
+	OfficeOptionValues,
+	OptionsContext,
+} from '../controls';
+import {
+	ACCESSIBILITY_DEFAULTS,
+	accessibilityPreferences,
+	applyAccessibilityOptions,
+} from '../chrome/accessibility-preferences';
+import { accessibilityCategory } from '../dialog/options-accessibility';
 import { customDictionaryAction, proofingCategory, spellingInfo } from '../dialog/options-proofing';
 import {
 	WORD_PROOFING_DEFAULTS,
@@ -119,6 +130,16 @@ function wordCategories(
 	const { t } = context;
 	const toggle = (key: BackstageOptionKey, label: string) =>
 		current[key] === undefined ? [] : [{ kind: 'toggle' as const, key, label: t(label) }];
+	const theme: OfficeOptionControl = {
+		kind: 'select',
+		key: 'theme',
+		label: t('Office Theme'),
+		choices: [
+			{ value: 'auto', label: t('Automatic') },
+			{ value: 'light', label: t('Light') },
+			{ value: 'dark', label: t('Dark') },
+		],
+	};
 	const display = [
 		{
 			id: 'page',
@@ -151,20 +172,10 @@ function wordCategories(
 				}),
 				personalizeSection(
 					context,
-					[
-						{ kind: 'text', key: 'author', label: t('User name'), maxLength: 64 },
-						{
-							kind: 'select',
-							key: 'theme',
-							label: t('Office Theme'),
-							choices: [
-								{ value: 'auto', label: t('Automatic') },
-								{ value: 'light', label: t('Light') },
-								{ value: 'dark', label: t('Dark') },
-							],
-						},
-					],
-					t('Options apply to this editor and are not stored between sessions.'),
+					[{ kind: 'text', key: 'author', label: t('User name'), maxLength: 64 }, theme],
+					t(
+						'Your user name is kept on this device for every Office app. The theme applies to this editor.',
+					),
 				),
 			],
 		},
@@ -240,7 +251,7 @@ function wordCategories(
 				},
 			],
 		},
-		unavailableCategory(context, 'accessibility'),
+		accessibilityCategory(context, { theme }),
 		content.length
 			? {
 					id: 'advanced',
@@ -309,6 +320,7 @@ export function createWordOptions(
 		element.categories = wordCategories(context, current, quickAccess, handlers);
 		element.values = {
 			...dialogValues(current),
+			...accessibilityPreferences(),
 			...handlers.recovery?.options,
 			...quickAccess.values,
 		};
@@ -319,6 +331,7 @@ export function createWordOptions(
 			theme: 'auto',
 			recipientCsvDelimiter: DEFAULT_RECIPIENT_DELIMITER,
 			...WORD_PROOFING_DEFAULTS,
+			...ACCESSIBILITY_DEFAULTS,
 			...Object.fromEntries(
 				BOOLEAN_KEYS.filter(
 					(key) =>
@@ -334,6 +347,7 @@ export function createWordOptions(
 			event as CustomEvent<{ values: OfficeOptionValues; changed: string[] }>
 		).detail;
 		handlers.recovery?.apply(values, changed);
+		applyAccessibilityOptions(values, changed);
 		for (const key of KEYS) if (changed.includes(key)) handlers.setOption(key, String(values[key]));
 		if (changed.includes('recipientCsvDelimiter'))
 			writeRecipientDelimiter(values.recipientCsvDelimiter);

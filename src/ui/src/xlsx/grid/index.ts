@@ -298,6 +298,10 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		}),
 		splitAt: (active) => view.splitAt(active),
 		mode: () => editor.bridge.state().mode,
+		refreshPreferences: () => {
+			view.schedule();
+			a11y.relabel(ctx.selection.get(), editor.editing);
+		},
 		closePopups: () => {
 			list.close();
 			filters.close();

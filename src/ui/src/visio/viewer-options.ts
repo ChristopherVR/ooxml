@@ -1,4 +1,9 @@
-import { readOfficeProfile, sanitizeOfficeProfile, writeOfficeProfile } from '../controls-chrome';
+import {
+	onOfficeProfile,
+	readOfficeProfile,
+	sanitizeOfficeProfile,
+	writeOfficeProfile,
+} from '../controls-chrome';
 import type {
 	OfficeOptionCategory,
 	OfficeOptionValues,
@@ -18,6 +23,11 @@ import { VISIO_OPTION_CATEGORIES, visioOptionCategories } from './viewer-options
 import { openVisioAddIns } from './add-ins';
 import { FONT_DOWNLOADS_KEY } from './viewer-options-trust';
 import type { VisioLocale } from './ribbon-locale';
+import {
+	ACCESSIBILITY_DEFAULTS,
+	accessibilityPreferences,
+	applyAccessibilityOptions,
+} from '../chrome/accessibility-preferences';
 import type { RibbonLayout } from '../ribbon/customize/layout';
 import {
 	applyRibbonLayout,
@@ -77,6 +87,7 @@ function profileValues(
 	fontDownloadsLocked: boolean | undefined,
 ): OfficeOptionValues {
 	return {
+		...accessibilityPreferences(),
 		...behaviour,
 		// A host decision shows read-only in place of the reader's own choice.
 		...(fontDownloadsLocked === undefined ? {} : { [FONT_DOWNLOADS_KEY]: fontDownloadsLocked }),
@@ -96,6 +107,7 @@ export function createOptionsDialog(doc: Document): HTMLElement {
 		userName: '',
 		userInitials: '',
 		officeTheme: 'neutral',
+		...ACCESSIBILITY_DEFAULTS,
 		...DEFAULT_BEHAVIOUR,
 	};
 	return dialog;
@@ -206,7 +218,8 @@ export class ViewerProfile {
 		this.#dialog.addEventListener(
 			'office-options-change',
 			(event) => {
-				const { values } = (event as OfficeOptionsChangeEvent).detail;
+				const { values, changed } = (event as OfficeOptionsChangeEvent).detail;
+				applyAccessibilityOptions(values, changed);
 				if (isOfficeThemeChoice(values.officeTheme) && values.officeTheme !== this.theme.get()) {
 					this.theme.set(values.officeTheme);
 					// The light looks are remembered here; light or dark is the host's preference.
@@ -236,7 +249,19 @@ export class ViewerProfile {
 			(event) => this.#update((event as OfficeProfileChangeEvent).detail.profile),
 			options,
 		);
-		return () => events.abort();
+		// Another Office app, another tab or the suite changed the profile.
+		const stopProfile = onOfficeProfile((profile) => this.#follow(profile));
+		this.#follow(readOfficeProfile());
+		return () => {
+			stopProfile();
+			events.abort();
+		};
+	}
+	#follow(profile: OfficeProfile): void {
+		if (JSON.stringify(profile) === JSON.stringify(this.#profile)) return;
+		this.#profile = profile;
+		this.#sync();
+		this.onProfile(this.profile);
 	}
 	#update(profile: OfficeProfile): void {
 		// Kept for this session even when storage is unavailable (private browsing).

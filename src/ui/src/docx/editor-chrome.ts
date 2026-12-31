@@ -41,6 +41,7 @@ import { questionBeforeChoosing } from '../files/replace-question';
 import { saveProgressLabel } from '../controls-chrome';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
+import { giveFeedback } from '../chrome/accessibility-host';
 import { createQuickAccessPreferences } from '../chrome/quick-access';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import type { PdfOptionsDialog } from './pdf/pdf-options-dialog';
@@ -63,6 +64,8 @@ export interface ChromeHost {
 	ribbon(): HTMLElement | undefined;
 	wordCount(): number;
 	showWordCount(anchor: HTMLElement): void;
+	/** Opens the Accessibility pane from the status bar. */
+	showAccessibility?(): void;
 	locale(): EditorLocale;
 	readOnly(): boolean;
 	setReadOnly(readOnly: boolean): void;
@@ -233,6 +236,7 @@ export class EditorChrome {
 			setZoom: (percent) => host.setZoom(percent),
 			showCompatibilityNotes: () => this.backstage.open('info'),
 			showWordCount: (anchor) => host.showWordCount(anchor),
+			showAccessibility: () => host.showAccessibility?.(),
 		});
 		this.signatures = createSignatureChrome(document, () => this.backstage.open('info'));
 		this.statusBar.element.append(this.signatures.badge);
@@ -291,6 +295,8 @@ export class EditorChrome {
 	}
 
 	setSaveState(state: SaveState): void {
+		if (this.state === 'saving' && (state === 'saved' || state === 'saved-local'))
+			giveFeedback('done');
 		this.state = state;
 		this.host.saveStateChanged?.(state);
 		this.titleBar.setSaveState(state);

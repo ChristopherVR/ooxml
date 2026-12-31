@@ -97,8 +97,6 @@ export const jaApp: AppStrings = {
 	Dark: '濃色',
 	'Author name': '作成者名',
 	'Enable Live Preview for this session': 'このセッションでリアルタイム プレビューを有効にする',
-	'Options apply to this editor and are not stored between sessions.':
-		'オプションはこのエディターに適用され、セッション間では保存されません。',
 	'Browse…': '参照…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'このデバイスから Word 文書 (.docx または .doc) を開きます。',

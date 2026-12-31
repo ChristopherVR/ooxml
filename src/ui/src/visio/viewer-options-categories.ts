@@ -1,3 +1,4 @@
+import { accessibilityCategory } from '../dialog/options-accessibility';
 import { proofingCategory } from '../dialog/options-proofing';
 import { recoveryControls } from '../files/recovery-options';
 import { personalizeSection, userInterfaceSection } from '../controls-chrome';
@@ -45,6 +46,25 @@ function dataCategory(locale: VisioLocale = 'en'): OfficeOptionCategory {
 	};
 }
 
+/** Visio's own ScreenTip setting, which General and Accessibility both offer. */
+const VISIO_SCREEN_TIPS: OfficeOptionControl = {
+	kind: 'select',
+	key: 'screenTips',
+	label: 'ScreenTip style',
+	info: 'Applies to the ribbon. Commands that are not available always say why.',
+	choices: [
+		{ value: 'descriptions', label: 'Show ScreenTips with shortcut keys' },
+		{ value: 'plain', label: "Don't show shortcut keys in ScreenTips" },
+		{ value: 'off', label: "Don't show ScreenTips" },
+	],
+};
+
+const visioAccessibility = (locale: VisioLocale = 'en'): OfficeOptionCategory =>
+	accessibilityCategory(
+		{ ...visio, t: (text) => sharedOptionText(locale, text) },
+		{ screenTips: VISIO_SCREEN_TIPS },
+	);
+
 /** Office's User Interface options, with the ones this viewer honours switched on. */
 function visioUserInterface(): OfficeOptionSection {
 	const section = userInterfaceSection(visio);
@@ -65,18 +85,7 @@ function visioUserInterface(): OfficeOptionSection {
 					info: 'Hovering a style or theme in a gallery shows it on the drawing before you apply it.',
 				};
 			}
-			if (control.key === 'screenTips')
-				return {
-					kind: 'select',
-					key: 'screenTips',
-					label: control.label,
-					info: 'Applies to the ribbon. Commands that are not available always say why.',
-					choices: [
-						{ value: 'descriptions', label: 'Show ScreenTips with shortcut keys' },
-						{ value: 'plain', label: "Don't show shortcut keys in ScreenTips" },
-						{ value: 'off', label: "Don't show ScreenTips" },
-					],
-				};
+			if (control.key === 'screenTipStyle') return VISIO_SCREEN_TIPS;
 			return control;
 		}),
 	};
@@ -180,6 +189,7 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 			},
 		],
 	},
+	visioAccessibility(),
 	{
 		id: 'advanced',
 		label: 'Advanced',
@@ -252,6 +262,7 @@ export function visioOptionCategories(
 			return visioTrustCategory(locale, fontDownloadsLocked, macrosDisabled);
 		if (category.id === 'proofing') return visioProofing(locale);
 		if (category.id === 'data') return dataCategory(locale);
+		if (category.id === 'accessibility') return visioAccessibility(locale);
 		return category;
 	});
 }

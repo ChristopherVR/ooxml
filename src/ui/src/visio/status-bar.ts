@@ -17,6 +17,10 @@ export function createStatusBar(doc: Document): HTMLElement {
 		el.setAttribute('value', '');
 		return el;
 	};
+	const accessibility = item('data-accessibility-status');
+	accessibility.id = 'accessibility-status';
+	accessibility.setAttribute('interactive', '');
+	accessibility.hidden = true;
 	const message = doc.createElement('div');
 	message.className = 'status-message';
 	message.setAttribute('role', 'status');
@@ -51,6 +55,7 @@ export function createStatusBar(doc: Document): HTMLElement {
 		item('data-height-status'),
 		item('data-angle-status'),
 		item('data-language-status'),
+		accessibility,
 		message,
 		omitted,
 		footer,

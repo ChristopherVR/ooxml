@@ -1,3 +1,4 @@
+import { followSharedUserName, saveOfficeUserName } from './shared-user-name';
 import { ribbonOptionsOf, type RibbonLayout } from '../ribbon-tab-layout';
 import type { ToolbarTabId } from '../toolbar-actions';
 import { readStoredViewerPrefs, writeStoredViewerPrefs } from '../viewer-prefs-storage';
@@ -125,9 +126,24 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 		store.setState(next);
 	}
 
-	return {
+	/** An edit by the user, whose name is shared with the other Office apps on this device. */
+	function commitEdit(raw: ViewerOptions): void {
+		const before = options().general.userName;
+		commit(raw);
+		const { userName } = options().general;
+		// After this store has the name, so the change it hears of itself is no change.
+		if (
+			persist &&
+			userName !== before &&
+			!isOptionLocked(constraints.locked, 'general', 'userName')
+		) {
+			saveOfficeUserName(userName);
+		}
+	}
+
+	const api: ViewerOptionsStore = {
 		getOptions: options,
-		setOptions: (next) => commit(cloneViewerOptions(next)),
+		setOptions: (next) => commitEdit(cloneViewerOptions(next)),
 		setValue: (group, key, value) => {
 			const defaults = baseline[group] as unknown as Record<string, unknown>;
 			if (
@@ -140,7 +156,7 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 			}
 			const next = cloneViewerOptions(options());
 			Reflect.set(next[group] as object, key, value);
-			commit(next);
+			commitEdit(next);
 		},
 		getValue: (group, key) => {
 			const record = options()[group] as unknown as Record<string, unknown>;
@@ -176,13 +192,13 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 		},
 		reset: (group) => {
 			if (!group) {
-				commit(cloneViewerOptions(baseline));
+				commitEdit(cloneViewerOptions(baseline));
 				return;
 			}
 			const next = cloneViewerOptions(options());
 			const defaults = cloneViewerOptions(baseline);
 			(next as Record<ViewerOptionsGroupId, unknown>)[group] = defaults[group];
-			commit(next);
+			commitEdit(next);
 		},
 		subscribe: (listener) => store.subscribe(() => listener(store.getState())),
 		subscribeSelector: (selector, listener, isEqual) =>
@@ -223,6 +239,8 @@ export function createViewerOptionsStore(init?: ViewerOptionsStoreInit): ViewerO
 		},
 		isLocked: (group, key) => isOptionLocked(constraints.locked, group, key),
 	};
+	if (persist) followSharedUserName(api, stored?.general?.userName);
+	return api;
 }
 
 function savedSettingIds(stored: StoredViewerOptions | undefined): string[] {

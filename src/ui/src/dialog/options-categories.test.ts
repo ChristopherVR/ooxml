@@ -29,10 +29,10 @@ describe('shared Options categories', () => {
 	});
 
 	it('uses the ids the products and the Office order rely on', () => {
-		const ids = (['proofing', 'language', 'accessibility', 'advanced', 'ribbon'] as const).map(
+		const ids = (['proofing', 'language', 'advanced', 'ribbon'] as const).map(
 			(kind) => unavailableCategory(english, kind).id,
 		);
-		expect(ids).toEqual(['proofing', 'language', 'accessibility', 'advanced', 'ribbon']);
+		expect(ids).toEqual(['proofing', 'language', 'advanced', 'ribbon']);
 	});
 
 	it('translates labels, reasons and buttons through the product dictionary', () => {
@@ -55,16 +55,16 @@ describe('shared Options categories', () => {
 		).toBe('Pas encore disponible. Le comportement de modification est fixe.');
 	});
 
-	it('lists the three user interface settings as disabled and keeps the personalize controls', () => {
+	it('disables the user interface settings a product lacks and keeps the personalize controls', () => {
 		const ui = userInterfaceSection(english);
 		expect(ui.controls.map((control) => [control.key, Boolean(control.disabled)])).toEqual([
 			['miniToolbar', true],
 			['livePreview', true],
-			['screenTips', true],
+			['screenTipStyle', false],
 		]);
 		const word = userInterfaceSection(english, { livePreview: 'Preview (session)' });
 		expect(word.controls[1]).toMatchObject({ key: 'livePreview', label: 'Preview (session)' });
-		expect(word.controls.map((control) => Boolean(control.disabled))).toEqual([true, false, true]);
+		expect(word.controls.map((control) => Boolean(control.disabled))).toEqual([true, false, false]);
 		const personal = personalizeSection(
 			english,
 			[{ kind: 'text', key: 'author', label: 'User name' }],

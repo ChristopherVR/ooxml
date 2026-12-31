@@ -1,6 +1,7 @@
 // Function autocomplete list and argument tooltip, shared by the in-cell editor and the formula
 // bar. Pure text logic lives in ooxml-core (xlsx/formula/editor-text); this module owns the popup DOM and its keys.
 import { FUNCTION_CATALOG, type FunctionInfo } from 'ooxml-core/xlsx';
+import { accessibilityPreferences } from '../../chrome/accessibility-preferences';
 import { ensureStyle, h } from './dom';
 import { centreInList, hideFromTopLayer, showInTopLayer } from '../../ribbon/top-layer';
 import type { FormulaField } from './formula-field';
@@ -178,7 +179,7 @@ export function createFunctionAssist(
 				return;
 			}
 			matches = [];
-			const call = callAtCaret(text, caret);
+			const call = accessibilityPreferences().functionTips ? callAtCaret(text, caret) : undefined;
 			const info = call ? catalog.find((entry) => entry.name === call.name) : undefined;
 			if (call && info) {
 				renderTip(info, call.argIndex);

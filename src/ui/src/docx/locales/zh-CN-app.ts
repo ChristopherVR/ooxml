@@ -94,8 +94,6 @@ export const zhCNApp: AppStrings = {
 	Dark: '深色',
 	'Author name': '作者姓名',
 	'Enable Live Preview for this session': '在此会话中启用实时预览',
-	'Options apply to this editor and are not stored between sessions.':
-		'选项仅适用于此编辑器，不会在会话之间保存。',
 	'Browse…': '浏览…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'从此设备打开 Word 文档（.docx 或 .doc）。',

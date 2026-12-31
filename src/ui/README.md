@@ -383,6 +383,8 @@ Screenshots and screen recordings use the browser's own picker and stay in memor
 
 The Word, Excel and Visio Data options keep only the selected preferences in localStorage.
 
+File > Options > Accessibility keeps its switches in localStorage (`ooxml.accessibility`), and the user name is one profile for every Office app on the origin (`ooxml-office-profile`). Its background check and sounds make no request.
+
 ## Browser support
 
 - The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).

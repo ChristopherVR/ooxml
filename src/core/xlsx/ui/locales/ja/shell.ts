@@ -239,8 +239,6 @@ export const shell: Record<string, string> = {
 	'Workbook calculation': 'ブックの計算',
 	'Manual: formulas recalculate when you press F9 (Calculate Now).':
 		'手動: F9 キー (再計算実行) を押すと数式が再計算されます。',
-	'Options apply to this editor and are not stored between sessions.':
-		'オプションはこのエディターに適用され、セッション間では保存されません。',
 	'Discard unsaved changes and start a new workbook?':
 		'保存していない変更を破棄して、新しいブックを作成しますか?',
 	'Discard unsaved changes and open another workbook?':

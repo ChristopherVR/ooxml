@@ -1,4 +1,5 @@
 import { legacyThemeAliases, legacyThemeBridge } from '../../theme';
+import accessibilityModes from '../../chrome/accessibility-modes.css?raw';
 import aliases from './aliases.css?raw';
 import base from './base.css?raw';
 import cards from './cards.css?raw';
@@ -66,4 +67,5 @@ export const editorStyleText = [
 	shapesCss,
 	pasteOptions,
 	pdfOptions,
+	accessibilityModes,
 ].join('\n');

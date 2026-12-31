@@ -239,8 +239,6 @@ export const shell: Record<string, string> = {
 	'Workbook calculation': '통합 문서 계산',
 	'Manual: formulas recalculate when you press F9 (Calculate Now).':
 		'수동: F9 키(지금 계산)를 누르면 수식이 다시 계산됩니다.',
-	'Options apply to this editor and are not stored between sessions.':
-		'옵션은 이 편집기에 적용되며 세션 간에는 저장되지 않습니다.',
 	'Discard unsaved changes and start a new workbook?':
 		'저장하지 않은 변경 내용을 버리고 새 통합 문서를 시작하시겠습니까?',
 	'Discard unsaved changes and open another workbook?':

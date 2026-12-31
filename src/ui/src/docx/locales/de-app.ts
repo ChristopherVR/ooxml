@@ -97,8 +97,6 @@ export const deApp: AppStrings = {
 	Dark: 'Dunkel',
 	'Author name': 'Autorname',
 	'Enable Live Preview for this session': 'Livevorschau für diese Sitzung aktivieren',
-	'Options apply to this editor and are not stored between sessions.':
-		'Optionen gelten für diesen Editor und werden nicht zwischen Sitzungen gespeichert.',
 	'Browse…': 'Durchsuchen…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'Öffnen Sie ein Word-Dokument (.docx oder .doc) von diesem Gerät.',

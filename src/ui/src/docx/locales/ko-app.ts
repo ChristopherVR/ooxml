@@ -96,8 +96,6 @@ export const koApp: AppStrings = {
 	Dark: '어둡게',
 	'Author name': '작성자 이름',
 	'Enable Live Preview for this session': '이 세션에서 실시간 미리 보기 사용',
-	'Options apply to this editor and are not stored between sessions.':
-		'옵션은 이 편집기에 적용되며 세션 간에 저장되지 않습니다.',
 	'Browse…': '찾아보기…',
 	'Open a Word document (.docx or .doc) from this device.':
 		'이 장치에서 Word 문서(.docx 또는 .doc)를 엽니다.',

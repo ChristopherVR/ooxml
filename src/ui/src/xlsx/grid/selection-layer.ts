@@ -14,6 +14,8 @@ export interface OverlayState {
 	references?: { range: CellRange; color: string }[] | undefined;
 	fillPreview?: CellRange | undefined;
 	showHandle: boolean;
+	/** Excel's Focus Cell: a band along the row and the column of the active cell. */
+	focusCell?: boolean | undefined;
 	/** Last row/column worth painting (whole-column ranges are clipped to it). */
 	maxRow: number;
 	maxCol: number;
@@ -40,6 +42,7 @@ export class SelectionLayer {
 	readonly #doc: Document;
 	readonly #shades: HTMLDivElement[] = [];
 	readonly #refs: HTMLDivElement[] = [];
+	readonly #bands: HTMLDivElement[] = [];
 	readonly #outline: HTMLDivElement;
 	readonly #active: HTMLDivElement;
 	readonly #handle: HTMLDivElement;
@@ -70,6 +73,25 @@ export class SelectionLayer {
 		return node;
 	}
 
+	#renderBands(
+		metrics: GridMetrics,
+		active: Rect | undefined,
+		maxRow: number,
+		maxCol: number,
+	): void {
+		for (const band of this.#bands) band.hidden = true;
+		if (!active) return;
+		const bands: Rect[] = [
+			{ ...active, x: 0, w: metrics.colLeft(maxCol + 1) },
+			{ ...active, y: 0, h: metrics.rowTop(maxRow + 1) },
+		];
+		bands.forEach((band, index) => {
+			const node = this.#pooled(this.#bands, index, 'xg-focus-band');
+			place(node, planeX(metrics, band.x, band.w), band.y, band.w, band.h);
+			node.style.clipPath = cutout(planeBox(metrics, band), planeBox(metrics, active));
+		});
+	}
+
 	render(metrics: GridMetrics, state: OverlayState): void {
 		const { selection, maxRow, maxCol } = state;
 		const put = (node: HTMLElement, x: number, y: number, w: number, hgt: number) =>
@@ -78,6 +100,7 @@ export class SelectionLayer {
 		const active = state.activeRange
 			? rectOf(metrics, state.activeRange, maxRow, maxCol)
 			: undefined;
+		this.#renderBands(metrics, state.focusCell ? active : undefined, maxRow, maxCol);
 		let i = 0;
 		const multiCell = ranges.length > 1 || !ranges[0] || !isSingleCell(ranges[0]);
 		if (multiCell)

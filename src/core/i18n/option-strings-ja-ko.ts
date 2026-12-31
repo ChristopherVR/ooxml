@@ -65,6 +65,44 @@ export const jaOptionStrings: OptionStrings = {
 	'User Interface options': 'ユーザー インターフェイスのオプション',
 	'Show Mini Toolbar on selection': '選択時にミニ ツール バーを表示する',
 	'Enable Live Preview': 'リアルタイムのプレビュー表示機能を有効にする',
+	"Don't show feature descriptions in ScreenTips": 'ヒントに機能の説明を表示しない',
+	"Don't show ScreenTips": 'ヒントを表示しない',
+	'Commands that are not available always say why.':
+		'使用できないコマンドには常に理由が表示されます。',
+	'Application display options': 'アプリケーションの表示オプション',
+	'Show shortcut keys in ScreenTips': 'ヒントにショートカット キーを表示する',
+	'Show function ScreenTips': '関数のヒントを表示する',
+	'Lists the arguments while you type a formula.': '数式の入力中に引数を表示します。',
+	'Reduce motion': '動きを減らす',
+	'Turns off animations and smooth scrolling. Your device setting also applies.':
+		'アニメーションとスムーズ スクロールをオフにします。デバイスの設定も適用されます。',
+	'Use a thicker keyboard focus outline': 'キーボード フォーカスの枠線を太くする',
+	'Worksheet display options': 'ワークシートの表示オプション',
+	'Highlight the row and column of the active cell': 'アクティブ セルの行と列を強調表示する',
+	'Screen reader options': 'スクリーン リーダーのオプション',
+	'Choose what is read with the address and value of a cell.':
+		'セルの番地と値に加えて読み上げる内容を選択します。',
+	'Read the table column header': 'テーブルの列見出しを読み上げる',
+	'Read the formula': '数式を読み上げる',
+	'Read the comment': 'コメントを読み上げる',
+	'Accessibility Checker': 'アクセシビリティ チェック',
+	'These settings are kept on this device.': 'これらの設定はこのデバイスに保存されます。',
+	'Keep accessibility checker running while I work':
+		'作業中にアクセシビリティ チェックを実行し続ける',
+	'The status bar shows the result. Select it to see what needs attention.':
+		'ステータス バーに結果が表示されます。選択すると、注意が必要な項目を確認できます。',
+	'Feedback options': 'フィードバックのオプション',
+	'Provide feedback with sound': '音によるフィードバックを提供する',
+	'Plays a short tone when a file is saved or something goes wrong.':
+		'ファイルの保存時や問題の発生時に短い音を鳴らします。',
+	'Sound Scheme': 'サウンドの設定',
+	Modern: 'モダン',
+	Classic: 'クラシック',
+	'Accessibility: Good to go': 'アクセシビリティ: 問題ありません',
+	'Accessibility: Investigate': 'アクセシビリティ: 検討が必要です',
+	'Show the accessibility results': 'アクセシビリティ チェックの結果を表示',
+	'Your user name is kept on this device for every Office app. The theme applies to this editor.':
+		'ユーザー名は、すべての Office アプリ用にこのデバイスに保存されます。テーマはこのエディターに適用されます。',
 	'ScreenTip style': 'ヒントのスタイル',
 	'Show feature descriptions in ScreenTips': 'ヒントに機能の説明を表示する',
 	'Personalize your copy of Microsoft Office': 'Microsoft Office の個人用設定',
@@ -77,8 +115,6 @@ export const jaOptionStrings: OptionStrings = {
 		'まだ使用できません。リッチ テキスト書式が必要です。',
 	'Not available yet. Styles are applied on click; hover previews are not drawn yet.':
 		'まだ使用できません。スタイルはクリックすると適用されます。ポイント時のプレビューはまだ描画されません。',
-	'Not available yet. ScreenTips always describe the command.':
-		'まだ使用できません。ヒントには常にコマンドの説明が表示されます。',
 	AutoRecover: '自動回復',
 	'Save AutoRecover information': '自動回復用データを保存する',
 	'Minutes between AutoRecover saves': '自動回復用データの保存間隔 (分)',
@@ -96,8 +132,6 @@ export const jaOptionStrings: OptionStrings = {
 	'The kept copy could not be restored.': '保持していたコピーを復元できませんでした。',
 	'Reopen the file to restore the recovery copy.':
 		'回復用コピーを復元するには、ファイルを開き直してください。',
-	'Not available yet. There are no accessibility settings to change.':
-		'まだ使用できません。変更できるアクセシビリティの設定はありません。',
 	'Not available yet. The editing behaviour is fixed.':
 		'まだ使用できません。編集の動作は固定されています。',
 	'Not available yet. The ribbon layout is fixed.':
@@ -165,6 +199,43 @@ export const koOptionStrings: OptionStrings = {
 	'User Interface options': '사용자 인터페이스 옵션',
 	'Show Mini Toolbar on selection': '선택 시 미니 도구 모음 표시',
 	'Enable Live Preview': '실시간 미리 보기 사용',
+	"Don't show feature descriptions in ScreenTips": '화면 설명에 기능 설명 표시 안 함',
+	"Don't show ScreenTips": '화면 설명 표시 안 함',
+	'Commands that are not available always say why.':
+		'사용할 수 없는 명령은 항상 이유를 표시합니다.',
+	'Application display options': '응용 프로그램 표시 옵션',
+	'Show shortcut keys in ScreenTips': '화면 설명에 바로 가기 키 표시',
+	'Show function ScreenTips': '함수 화면 설명 표시',
+	'Lists the arguments while you type a formula.': '수식을 입력하는 동안 인수를 표시합니다.',
+	'Reduce motion': '동작 줄이기',
+	'Turns off animations and smooth scrolling. Your device setting also applies.':
+		'애니메이션과 부드러운 스크롤을 끕니다. 장치 설정도 적용됩니다.',
+	'Use a thicker keyboard focus outline': '더 두꺼운 키보드 포커스 윤곽선 사용',
+	'Worksheet display options': '워크시트 표시 옵션',
+	'Highlight the row and column of the active cell': '활성 셀의 행과 열 강조 표시',
+	'Screen reader options': '화면 읽기 프로그램 옵션',
+	'Choose what is read with the address and value of a cell.':
+		'셀의 주소 및 값과 함께 읽을 내용을 선택합니다.',
+	'Read the table column header': '표의 열 머리글 읽기',
+	'Read the formula': '수식 읽기',
+	'Read the comment': '메모 읽기',
+	'Accessibility Checker': '접근성 검사',
+	'These settings are kept on this device.': '이 설정은 이 장치에 저장됩니다.',
+	'Keep accessibility checker running while I work': '작업하는 동안 접근성 검사 계속 실행',
+	'The status bar shows the result. Select it to see what needs attention.':
+		'상태 표시줄에 결과가 표시됩니다. 선택하면 주의가 필요한 항목을 볼 수 있습니다.',
+	'Feedback options': '피드백 옵션',
+	'Provide feedback with sound': '소리로 피드백 제공',
+	'Plays a short tone when a file is saved or something goes wrong.':
+		'파일이 저장되거나 문제가 발생하면 짧은 신호음을 재생합니다.',
+	'Sound Scheme': '소리 구성표',
+	Modern: '모던',
+	Classic: '클래식',
+	'Accessibility: Good to go': '접근성: 이상 없음',
+	'Accessibility: Investigate': '접근성: 검토 필요',
+	'Show the accessibility results': '접근성 검사 결과 표시',
+	'Your user name is kept on this device for every Office app. The theme applies to this editor.':
+		'사용자 이름은 모든 Office 앱에서 사용하도록 이 장치에 저장됩니다. 테마는 이 편집기에 적용됩니다.',
 	'ScreenTip style': '화면 설명 스타일',
 	'Show feature descriptions in ScreenTips': '화면 설명에 기능 설명 표시',
 	'Personalize your copy of Microsoft Office': 'Microsoft Office 개인 설정',
@@ -176,8 +247,6 @@ export const koOptionStrings: OptionStrings = {
 		'아직 사용할 수 없습니다. 서식 있는 텍스트가 필요합니다.',
 	'Not available yet. Styles are applied on click; hover previews are not drawn yet.':
 		'아직 사용할 수 없습니다. 스타일은 클릭하면 적용되며, 마우스를 올렸을 때의 미리 보기는 아직 표시되지 않습니다.',
-	'Not available yet. ScreenTips always describe the command.':
-		'아직 사용할 수 없습니다. 화면 설명은 항상 명령을 설명합니다.',
 	AutoRecover: '자동 복구',
 	'Save AutoRecover information': '자동 복구 정보 저장',
 	'Minutes between AutoRecover saves': '자동 복구 저장 간격(분)',
@@ -194,8 +263,6 @@ export const koOptionStrings: OptionStrings = {
 	'Discarded the kept copy of {name}.': '보관된 {name}의 복사본을 삭제했습니다.',
 	'The kept copy could not be restored.': '보관된 복사본을 복원할 수 없습니다.',
 	'Reopen the file to restore the recovery copy.': '복구용 복사본을 복원하려면 파일을 다시 여세요.',
-	'Not available yet. There are no accessibility settings to change.':
-		'아직 사용할 수 없습니다. 변경할 수 있는 접근성 설정이 없습니다.',
 	'Not available yet. The editing behaviour is fixed.':
 		'아직 사용할 수 없습니다. 편집 동작은 고정되어 있습니다.',
 	'Not available yet. The ribbon layout is fixed.':

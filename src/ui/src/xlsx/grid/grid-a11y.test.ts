@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 // What a screen reader gets from the grid: rows of cells it can explore as a table, the active
 // cell as the sink's active descendant, and a label that names the cell's context and content.
+import {
+	ACCESSIBILITY_DEFAULTS,
+	applyAccessibilityOptions,
+} from '../../chrome/accessibility-preferences';
 import { createEditSession, createWorkbook, putCell, type Workbook } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountGrid } from './index';
@@ -47,6 +51,35 @@ async function setup(workbook = salesBook()) {
 }
 
 describe('the accessible grid', () => {
+	it('reads and highlights the active cell as File > Options > Accessibility says', async () => {
+		const { ctx, sink } = await setup();
+		const select = (row: number, col: number) =>
+			ctx.selection.set({
+				sheet: 0,
+				active: { row, col },
+				anchor: { row, col },
+				ranges: [{ start: { row, col }, end: { row, col } }],
+			});
+		const bands = () => ctx.root.querySelectorAll('.xg-focus-band:not([hidden])').length;
+		select(2, 1);
+		await frame();
+		expect(sink.getAttribute('aria-label')).toContain('Formula: ');
+		expect(bands()).toBe(0);
+		const edits = { readFormulas: false, focusCell: true };
+		applyAccessibilityOptions(edits, Object.keys(edits));
+		try {
+			ctx.grid()?.refreshPreferences?.();
+			await frame();
+			expect(sink.getAttribute('aria-label')).not.toContain('Formula: ');
+			expect(bands()).toBe(2);
+		} finally {
+			applyAccessibilityOptions({ ...ACCESSIBILITY_DEFAULTS }, Object.keys(edits));
+		}
+		ctx.grid()?.refreshPreferences?.();
+		await frame();
+		expect(bands()).toBe(0);
+	});
+
 	it('exposes the in-cell picture alt text through the active grid cell', async () => {
 		const workbook = createWorkbook();
 		const png = Uint8Array.from(
