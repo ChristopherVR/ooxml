@@ -45,6 +45,7 @@
 	import ExternalContentBar from './components/ExternalContentBar.svelte';
 	import MobileActionSheets from './components/MobileActionSheets.svelte';
 	import PresentationOverlays from './components/PresentationOverlays.svelte';
+	import AccessibilityPane from './components/ribbon/review/AccessibilityPane.svelte';
 	import RibbonCustomizationStyle from './components/RibbonCustomizationStyle.svelte';
 	import SignatureStrippedDialog from './components/SignatureStrippedDialog.svelte';
 	import VersionHistoryPanel from './components/VersionHistoryPanel.svelte';
@@ -790,6 +791,23 @@
 			onselect={(index) => viewer.goTo(index)}
 			chromeUi={vm.chromeUi}
 			onheaderfooter={() => (vm.parityUi.headerFooterOpen = true)}
+		/>
+	{/if}
+	{#if
+		vm.chromeVisible &&
+		vm.chromeUi.accessibilityOpen &&
+		customization.isPanelVisible('accessibilityPane')
+	}
+		<AccessibilityPane
+			floating
+			slides={vm.displaySlides}
+			onnavigate={(slideIndex, elementId) => {
+				viewer.goTo(slideIndex);
+				if (elementId) {
+					editor.select(elementId);
+				}
+			}}
+			onclose={() => (vm.chromeUi.accessibilityOpen = false)}
 		/>
 	{/if}
 	{#if showToolbar && vm.chromeVisible && customization.isPanelVisible('statusBar')}

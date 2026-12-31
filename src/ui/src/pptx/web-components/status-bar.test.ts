@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { PptxSlide } from 'ooxml-core/pptx';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resolveStatusBarSave, statusBarViewMode } from '../render';
+import {
+	DEFAULT_VIEWER_OPTIONS,
+	resolveStatusBarSave,
+	slidesToCheck,
+	statusBarViewMode,
+} from '../render';
 import type { StatusBarViewState } from '../render';
 import { labelNameMismatches } from '../../test-support/label-in-name';
 import { translationsEn } from '../i18n';
@@ -138,6 +144,73 @@ describe('pptx-ui-status-bar', () => {
 		expect(
 			host.shadowRoot!.querySelector('[data-item="save"]')!.classList.contains('saving'),
 		).toBeTruthy();
+	});
+});
+
+describe('accessibility status', () => {
+	const slide = (title: string): PptxSlide =>
+		({
+			id: title || 'untitled',
+			slideNumber: 1,
+			elements: title
+				? [
+						{
+							id: 't',
+							type: 'text',
+							x: 0,
+							y: 0,
+							width: 9,
+							height: 9,
+							text: title,
+							placeholderType: 'title',
+						},
+					]
+				: [{ id: 'p', type: 'image', x: 0, y: 0, width: 9, height: 9 }],
+		}) as unknown as PptxSlide;
+	const item = (host: HTMLElement) =>
+		host.shadowRoot!.querySelector<HTMLButtonElement>('[data-item="accessibility"]');
+
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it('checks the slides once the work pauses, again after an edit, and opens the findings', async () => {
+		const host = mount({ accessibilitySlides: [slide('')] });
+		expect(item(host)).toBeNull();
+		await vi.advanceTimersByTimeAsync(1100);
+		expect(item(host)!.textContent).toBe('pptx.statusBar.accessibilityInvestigate');
+		const request = vi.fn();
+		host.addEventListener('status-request', request);
+		item(host)!.click();
+		expect(request.mock.calls[0]![0].detail).toStrictEqual({ id: 'accessibility' });
+		host.state = { ...host.state, accessibilitySlides: [slide('Results')] };
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(item(host)!.textContent).toBe('pptx.statusBar.accessibilityGood');
+	});
+
+	it('shows nothing while the option is off, and stops with the bar', async () => {
+		const host = mount({ accessibilitySlides: [slide('')] });
+		await vi.advanceTimersByTimeAsync(1100);
+		const { accessibilitySlides: _slides, ...off } = host.state;
+		host.state = off;
+		expect(item(host)).toBeNull();
+		host.state = { ...off, accessibilitySlides: [slide('')] };
+		host.remove();
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(item(host)).toBeNull();
+		document.body.append(host);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(item(host)).not.toBeNull();
+	});
+
+	it('leaves out the slides when the option is off or there is no pane', () => {
+		const slides = [slide('')];
+		const options = (showAccessibilityStatus: boolean) => ({
+			accessibility: { ...DEFAULT_VIEWER_OPTIONS.accessibility, showAccessibilityStatus },
+		});
+		expect(slidesToCheck(slides, options(true), true)).toBe(slides);
+		expect(slidesToCheck(slides, options(false), true)).toBeUndefined();
+		expect(slidesToCheck(slides, options(true), false)).toBeUndefined();
+		expect(slidesToCheck([], options(true), true)).toBeUndefined();
 	});
 });
 

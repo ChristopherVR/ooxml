@@ -1780,7 +1780,7 @@ Utilisez la prop/entrée/option customization ou `setCustomization` / `updateCus
 | `primaryToolbar`     | La ligne au-dessus des onglets du ruban (affichage des diapositives et de l’inspecteur, Présenter, paramètres, plus).   |
 | `selectionPane`      | Le Volet Sélection et Affichage > Volet Sélection.                                                                      |
 | `findReplace`        | Le panneau Rechercher et remplacer, Accueil > Rechercher / Remplacer et leurs raccourcis.                               |
-| `accessibilityPane`  | Le panneau du vérificateur d'accessibilité, Révision > Vérifier l'accessibilité et Aide > Vérificateur d'accessibilité. |
+| `accessibilityPane`  | Le panneau du vérificateur d'accessibilité, Révision > Vérifier l'accessibilité et Aide > Vérificateur d'accessibilité, ainsi que le résultat d'accessibilité dans la barre d'état. |
 | `comparePane`        | Le panneau Comparer et Révision > Comparer.                                                                             |
 
 ### Fonctionnalités (`disabledFeatures`) {#features-disabledfeatures}

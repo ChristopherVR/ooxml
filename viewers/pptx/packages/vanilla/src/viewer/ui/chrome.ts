@@ -423,6 +423,7 @@ export function buildViewerChrome(
 					doc,
 					t,
 					{
+						openAccessibility: options.ribbonHandlers.nav.openAccessibility,
 						toggleNotes: options.ribbonHandlers.nav.toggleNotes,
 						normalView: options.ribbonHandlers.nav.normalView,
 						openSlideSorter: options.ribbonHandlers.nav.openSlideSorter,

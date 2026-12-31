@@ -236,7 +236,11 @@ export interface ShortcutReferenceItem {
 	shortcut: string;
 }
 
-/** An accessibility audit finding (missing alt text, reading order issues, etc.). */
+/**
+ * An accessibility audit finding (missing alt text, reading order issues, etc.).
+ *
+ * @deprecated The viewer no longer uses it: `collectAccessibilityIssues` returns the core's type.
+ */
 export interface AccessibilityIssue {
 	slideIndex: number;
 	elementId?: string;

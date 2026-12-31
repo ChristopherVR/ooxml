@@ -93,8 +93,8 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 				padding: 0.75rem;
 				font-family: system-ui, sans-serif;
 				font-size: 0.875rem;
-				color: #1f2937;
-				background: #ffffff;
+				color: var(--pptx-foreground, #1f2937);
+				background: var(--pptx-background, #ffffff);
 			}
 
 			.pptx-ng-a11y-panel__header {
@@ -116,15 +116,15 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 				text-align: center;
 				font-size: 0.75rem;
 				font-weight: 600;
-				color: #374151;
-				background: #e5e7eb;
+				color: var(--pptx-foreground, #1f2937);
+				background: var(--pptx-muted, #e5e7eb);
 				border-radius: 999px;
 			}
 
 			.pptx-ng-a11y-panel__empty {
 				padding: 1.5rem 0.5rem;
 				text-align: center;
-				color: #047857;
+				color: var(--pptx-muted-foreground, #6b7280);
 			}
 
 			.pptx-ng-a11y-panel__empty-title {
@@ -135,7 +135,7 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 			.pptx-ng-a11y-panel__empty-hint {
 				margin: 0;
 				font-size: 0.8125rem;
-				color: #6b7280;
+				color: var(--pptx-muted-foreground, #6b7280);
 			}
 
 			.pptx-ng-a11y-panel__groups {
@@ -153,24 +153,13 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 				font-weight: 600;
 				text-transform: uppercase;
 				letter-spacing: 0.03em;
-			}
-
-			.pptx-ng-a11y-group[data-severity='error'] .pptx-ng-a11y-group__label {
-				color: #b91c1c;
-			}
-
-			.pptx-ng-a11y-group[data-severity='warning'] .pptx-ng-a11y-group__label {
-				color: #b45309;
-			}
-
-			.pptx-ng-a11y-group[data-severity='tip'] .pptx-ng-a11y-group__label {
-				color: #1d4ed8;
+				color: var(--pptx-muted-foreground, #6b7280);
 			}
 
 			.pptx-ng-a11y-group__count {
 				font-size: 0.6875rem;
 				font-weight: 600;
-				color: #6b7280;
+				color: var(--pptx-muted-foreground, #6b7280);
 			}
 
 			.pptx-ng-a11y-group__list {
@@ -190,15 +179,15 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 				padding: 0.5rem 0.625rem;
 				text-align: left;
 				color: inherit;
-				background: #f9fafb;
-				border: 1px solid #e5e7eb;
+				background: var(--pptx-card, #f9fafb);
+				border: 1px solid var(--pptx-border, #e5e7eb);
 				border-left-width: 3px;
 				border-radius: 0.375rem;
 				cursor: pointer;
 			}
 
 			.pptx-ng-a11y-issue__button:hover {
-				background: #f3f4f6;
+				background: var(--pptx-muted, #f3f4f6);
 			}
 
 			.pptx-ng-a11y-issue__button:focus-visible {
@@ -223,12 +212,12 @@ import type { AccessibilityIssueGroup } from './accessibility-helpers';
 			}
 
 			.pptx-ng-a11y-issue__message {
-				color: #374151;
+				color: var(--pptx-foreground, #1f2937);
 			}
 
 			.pptx-ng-a11y-issue__slide {
 				font-size: 0.75rem;
-				color: #6b7280;
+				color: var(--pptx-muted-foreground, #6b7280);
 			}
 		`,
 	],

@@ -5,7 +5,7 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { createSaveProgressController } from 'ooxml-ui/pptx';
 import type { DocumentSaveMeta } from 'ooxml-ui/pptx';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n';
 import { registerPptxWebControls } from '../../../../../../src/ui/src/pptx/web-components';
@@ -80,6 +80,20 @@ describe('statusBarComponent adapter', () => {
 			button(key).click();
 		}
 		expect(seen).toStrictEqual(Object.keys(outputs));
+	});
+
+	it('checks the slides while the user works and asks for the findings', async () => {
+		vi.useFakeTimers();
+		try {
+			const { fixture, root } = open({ accessibilitySlides: [{ id: 's1', elements: [] }] });
+			let asked = 0;
+			fixture.componentInstance.openAccessibility.subscribe(() => asked++);
+			await vi.advanceTimersByTimeAsync(1100);
+			root.querySelector<HTMLButtonElement>('[data-item="accessibility"]')!.click();
+			expect(asked).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('hides notes, slide show and zoom through hiddenActions', () => {

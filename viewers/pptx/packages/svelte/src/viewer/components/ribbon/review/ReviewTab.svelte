@@ -38,7 +38,7 @@
 		useCommentReadController,
 	} from '../../../state/comment-read-state.svelte';
 	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
-	import ReviewAccessibilityPanel from './ReviewAccessibilityPanel.svelte';
+	import AccessibilityPane from './AccessibilityPane.svelte';
 
 	const {
 		chromeUi,
@@ -64,10 +64,15 @@
 	const readController = useCommentReadController();
 	const read = useCommentRead();
 
-	let activePanel = $state<'accessibility' | null>(null);
-
-	function setPanel(panel: 'accessibility' | null): void {
-		activePanel = panel;
+	// The viewer shows the pane; without one around it (the phone menu) this tab does.
+	let localPane = $state(false);
+	const paneOpen = $derived(chromeUi ? chromeUi.accessibilityOpen : localPane);
+	function togglePane(): void {
+		if (chromeUi) {
+			chromeUi.accessibilityOpen = !chromeUi.accessibilityOpen;
+		} else {
+			localPane = !localPane;
+		}
 	}
 	// Previous / Next / Delete walk the whole deck; the cursor follows the user's own picks too.
 	let activeCommentId = $state<string | null>(null);
@@ -108,7 +113,7 @@
 			proofing: customization.resolved.proofing,
 			canSpellCheck: Boolean(onspellcheckchange),
 			canAccessibility: true,
-			accessibilityOpen: activePanel === 'accessibility',
+			accessibilityOpen: paneOpen,
 			canLanguage: Boolean(onlanguage),
 			canCompare: Boolean(oncompare),
 			canComments: Boolean(editor && chromeUi),
@@ -159,7 +164,7 @@
 				onspellcheckchange?.(!spellCheck);
 				break;
 			case 'review.accessibility.check':
-				setPanel(activePanel === 'accessibility' ? null : 'accessibility');
+				togglePane();
 				break;
 			case 'review.language.language':
 				onlanguage?.();
@@ -182,22 +187,8 @@
 <div class="pptx-svelte-review-shell">
 	<pptx-ui-ribbon-section {groups} oncommand-request={request}></pptx-ui-ribbon-section>
 
-	{#if activePanel && customization.isPanelVisible('accessibilityPane')}
-		<!-- Named after the panel, never after the tab: the cross-binding ribbon
-		     inventory treats a `role="dialog"` carrying the ACTIVE TAB's name as a
-		     backstage overlay and reads the tab's controls out of it instead of
-		     out of the ribbon row. -->
-		<div class="pptx-svelte-review-panel" role="dialog" aria-label={t('pptx.accessibility.title')}>
-			<button
-				type="button"
-				class="pptx-svelte-review-close"
-				aria-label={t('pptx.common.close')}
-				onclick={() => setPanel(null)}
-			>
-				x
-			</button>
-			<ReviewAccessibilityPanel {slides} {onnavigate} />
-		</div>
+	{#if localPane && customization.isPanelVisible('accessibilityPane')}
+		<AccessibilityPane {slides} {onnavigate} onclose={() => (localPane = false)} />
 	{/if}
 </div>
 
@@ -207,31 +198,5 @@
 		display: flex;
 		align-items: stretch;
 		min-width: 0;
-	}
-	.pptx-svelte-review-panel {
-		position: absolute;
-		z-index: 40;
-		top: calc(100% + 8px);
-		left: 0;
-		display: flex;
-		gap: 12px;
-		width: min(920px, calc(100vw - 32px));
-		max-height: min(520px, calc(100vh - 180px));
-		padding: 12px;
-		overflow: auto;
-		border: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
-		border-radius: var(--pptx-radius, var(--office-radius, 4px));
-		background: var(--pptx-card, var(--office-surface, #f3f4f6));
-		box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
-	}
-	.pptx-svelte-review-close {
-		position: absolute;
-		top: 6px;
-		right: 8px;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
-		font: inherit;
 	}
 </style>

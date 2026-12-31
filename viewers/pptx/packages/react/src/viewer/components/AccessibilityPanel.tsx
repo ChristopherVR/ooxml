@@ -1,7 +1,13 @@
-import React from 'react';
+import {
+	collectAccessibilityIssues,
+	groupIssuesBySeverity,
+	issueTrackKey,
+	issueTypeLabel,
+} from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
+import React, { useMemo } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
-import type { AccessibilityIssue } from '../types';
 import { cn } from '../utils';
 
 /**
@@ -10,10 +16,12 @@ import { cn } from '../utils';
 interface AccessibilityPanelProps {
 	/** Whether the panel is visible. */
 	isOpen: boolean;
-	/** List of accessibility issues detected in the presentation. */
-	issues: AccessibilityIssue[];
+	/** The deck to check; the findings follow its edits while the panel is open. */
+	slides: readonly PptxSlide[];
 	/** Callback invoked when the user closes the panel. */
 	onClose: () => void;
+	/** Goes to the slide of a finding. */
+	onSelectSlide: (slideIndex: number) => void;
 	/** Whether reduced motion mode is currently active. */
 	reducedMotion?: boolean;
 	/** Callback invoked when the user toggles reduced motion. */
@@ -24,8 +32,8 @@ interface AccessibilityPanelProps {
  * Floating panel that displays accessibility checker results and
  * provides a toggle for reduced motion mode.
  *
- * Each issue is rendered with a severity-based colour indicator
- * (error = red dot, warning = amber triangle, info = info icon).
+ * The findings are the shared checker's, grouped by severity; choosing one
+ * goes to its slide.
  * When there are no issues, a success message is shown instead.
  *
  * @param props - {@link AccessibilityPanelProps}
@@ -33,12 +41,17 @@ interface AccessibilityPanelProps {
  */
 export function AccessibilityPanel({
 	isOpen,
-	issues,
+	slides,
 	onClose,
+	onSelectSlide,
 	reducedMotion,
 	onToggleReducedMotion,
 }: AccessibilityPanelProps): React.ReactElement | null {
 	const { t } = useTranslation();
+	const issues = useMemo(
+		() => (isOpen ? collectAccessibilityIssues(slides) : []),
+		[isOpen, slides],
+	);
 
 	if (!isOpen) {
 		return null;
@@ -100,41 +113,38 @@ export function AccessibilityPanel({
 
 			{/* Scrollable issue list */}
 			<div
-				role='list'
+				role='region'
 				aria-label={t('pptx.accessibility.issuesList')}
 				className='max-h-72 overflow-y-auto p-2 space-y-1'
 			>
 				{issues.length === 0 ? (
-					<div role='listitem' className='text-center text-xs text-muted-foreground py-4'>
+					<div className='text-center text-xs text-muted-foreground py-4'>
 						{t('pptx.accessibility.noIssues')}
 					</div>
 				) : (
-					issues.map((issue, idx) => (
-						<div
-							key={idx}
-							role='listitem'
-							className={cn(
-								'flex items-start gap-2 rounded px-2 py-1.5 text-xs',
-								/* Severity-based background and text colouring */
-								issue.severity === 'error'
-									? 'bg-red-900/30 text-red-300'
-									: issue.severity === 'warning'
-										? 'bg-amber-900/30 text-amber-300'
-										: 'bg-muted/50 text-muted-foreground',
-							)}
-						>
-							{/* Severity indicator icon */}
-							<span className='shrink-0 mt-0.5' aria-hidden='true'>
-								{issue.severity === 'error' ? '●' : issue.severity === 'warning' ? '▲' : 'ℹ'}
-							</span>
-							<span>
-								{issue.severity === 'error'
-									? t('pptx.accessibility.error')
-									: issue.severity === 'warning'
-										? t('pptx.accessibility.warning')
-										: t('pptx.accessibility.info')}
-								{issue.message}
-							</span>
+					groupIssuesBySeverity(issues, t).map((group) => (
+						<div key={group.severity} role='list' aria-label={group.label} className='space-y-1'>
+							<div
+								aria-hidden='true'
+								className='px-2 pt-1 text-[11px] font-semibold text-muted-foreground'
+							>
+								{group.label} ({group.issues.length})
+							</div>
+							{group.issues.map((issue, index) => (
+								<div key={issueTrackKey(issue, index)} role='listitem'>
+									<button
+										type='button'
+										onClick={() => onSelectSlide(issue.slideIndex)}
+										className='flex w-full flex-col gap-0.5 rounded px-2 py-1.5 text-left text-xs text-foreground hover:bg-muted'
+									>
+										<strong className='font-semibold'>{issueTypeLabel(issue.type, t)}</strong>
+										<span>{issue.message}</span>
+										<span className='text-muted-foreground'>
+											{t('pptx.notes.slideN', { n: issue.slideIndex + 1 })}
+										</span>
+									</button>
+								</div>
+							))}
 						</div>
 					))
 				)}

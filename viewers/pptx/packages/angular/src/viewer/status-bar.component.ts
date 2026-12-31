@@ -30,6 +30,7 @@ import type {
 	StatusBarViewState,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 import { map, merge, startWith } from 'rxjs';
 
 import type { AutosaveStatus } from './autosave.service';
@@ -58,6 +59,8 @@ export class StatusBarComponent {
 	readonly saveProgress = input<SaveProgressState | undefined>(undefined);
 	/** The deck's webfont download; shown while it runs after the deck is on screen. */
 	readonly fontProgress = input<DeckWebfontProgress | null>(null);
+	/** The slides whose accessibility the bar checks while the user works, see `slidesToCheck`. */
+	readonly accessibilitySlides = input<readonly PptxSlide[] | undefined>(undefined);
 	readonly notesOpen = input<boolean>(false);
 	readonly zoomPercent = input<number>(100);
 	/** True when the slide-sorter overlay is open (active-state styling). */
@@ -67,6 +70,7 @@ export class StatusBarComponent {
 	/** Toolbar buttons the host wants hidden (notes/fullscreen/zoom independently). */
 	readonly hiddenActions = input<ToolbarActionId[]>([]);
 
+	readonly openAccessibility = output<void>();
 	readonly toggleNotes = output<void>();
 	readonly normalView = output<void>();
 	readonly openSorter = output<void>();
@@ -86,6 +90,7 @@ export class StatusBarComponent {
 	);
 
 	private readonly intents: StatusBarIntentHandlers = {
+		accessibility: () => this.openAccessibility.emit(),
 		notes: () => this.toggleNotes.emit(),
 		normal: () => this.normalView.emit(),
 		sorter: () => this.openSorter.emit(),
@@ -109,6 +114,7 @@ export class StatusBarComponent {
 			autosave: this.autosaveStatus(),
 			saveProgress: this.saveProgressView(),
 			fontProgress: this.fontProgress(),
+			accessibilitySlides: this.accessibilitySlides(),
 			zoomPercent: this.zoomPercent(),
 			notesExpanded: this.notesOpen(),
 			viewMode: this.presenting() ? 'slideShow' : this.sorterActive() ? 'sorter' : 'normal',

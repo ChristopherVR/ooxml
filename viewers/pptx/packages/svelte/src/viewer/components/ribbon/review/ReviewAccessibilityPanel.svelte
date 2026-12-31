@@ -13,8 +13,8 @@
 	 * It used to be inlined in the tab, which left the tab owning both a ribbon
 	 * group and a results view and pushed it past the file-size budget the
 	 * moment the Review group grew to React's control set. The checking and
-	 * grouping functions already live in `pptx-viewer-shared`, so this file is
-	 * only "run the audit, then let a click on an issue navigate to it".
+	 * grouping functions already live in `pptx-viewer-shared`, so this file only
+	 * shows the findings, which follow the edits, and navigates to the chosen one.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
 
@@ -29,18 +29,12 @@
 	} = $props();
 	const t = useTranslator();
 
-	let hasRun = $state(false);
-	let issues = $state.raw<ReturnType<typeof collectAccessibilityIssues>>([]);
+	const issues = $derived(collectAccessibilityIssues(slides));
 	// The severity headings and type labels come from the shared key maps: this
 	// panel used to rebuild the key from the ENGLISH label
 	// (`pptx.accessibility.severity${group.label}`), which silently breaks the
 	// moment that label is translated.
 	const groups = $derived(groupIssuesBySeverity(issues, t));
-
-	function runCheck(): void {
-		issues = collectAccessibilityIssues(slides);
-		hasRun = true;
-	}
 
 	function severityIcon(severity: 'error' | 'warning' | 'tip'): string {
 		return severity === 'tip' ? 'i' : '!';
@@ -53,46 +47,43 @@
 			<span class="pptx-svelte-review-eyebrow">{t('pptx.ribbon.tab.review')}</span>
 			<h3>{t('pptx.accessibility.title')}</h3>
 		</div>
-		<button type="button" onclick={runCheck}>{t('pptx.review.accessibilityCheck')}</button>
 	</div>
 
-	{#if hasRun}
-		<p class="pptx-svelte-review-summary" aria-live="polite">
-			{t('pptx.accessibility.issueCount', { count: countAccessibilityIssues(issues) })}
-		</p>
-		{#if issues.length === 0}
-			<div class="pptx-svelte-review-success" role="status">
-				<strong>{t('pptx.accessibility.noIssuesFound')}</strong>
-				<span>{t('pptx.accessibility.noIssuesHint')}</span>
-			</div>
-		{:else}
-			<div class="pptx-svelte-review-list" aria-label={t('pptx.accessibility.issuesList')}>
-				{#each groups as group (group.severity)}
-					<section class="pptx-svelte-review-group">
-						<h4>{group.label}</h4>
-						{#each group.issues as issue, index (issueTrackKey(issue, index))}
-							<button
-								type="button"
-								class={`pptx-svelte-review-issue pptx-svelte-review-${issue.severity}`}
-								onclick={() => onnavigate(issue.slideIndex, issue.elementId)}
-							>
-								<span class="pptx-svelte-review-icon" aria-hidden="true">
-									{severityIcon(issue.severity)}
-								</span>
-								<span class="pptx-svelte-review-copy">
-									<strong>{issueTypeLabel(issue.type, t)}</strong>
-									<span>{issue.message}</span>
-									<small>
-										{t('pptx.zoom.slideNumber', { number: String(issue.slideIndex + 1) })}.
-										{issue.suggestion}
-									</small>
-								</span>
-							</button>
-						{/each}
-					</section>
-				{/each}
-			</div>
-		{/if}
+	<p class="pptx-svelte-review-summary" aria-live="polite">
+		{t('pptx.accessibility.issueCount', { count: countAccessibilityIssues(issues) })}
+	</p>
+	{#if issues.length === 0}
+		<div class="pptx-svelte-review-success" role="status">
+			<strong>{t('pptx.accessibility.noIssuesFound')}</strong>
+			<span>{t('pptx.accessibility.noIssuesHint')}</span>
+		</div>
+	{:else}
+		<div class="pptx-svelte-review-list" aria-label={t('pptx.accessibility.issuesList')}>
+			{#each groups as group (group.severity)}
+				<section class="pptx-svelte-review-group">
+					<h4>{group.label}</h4>
+					{#each group.issues as issue, index (issueTrackKey(issue, index))}
+						<button
+							type="button"
+							class={`pptx-svelte-review-issue pptx-svelte-review-${issue.severity}`}
+							onclick={() => onnavigate(issue.slideIndex, issue.elementId)}
+						>
+							<span class="pptx-svelte-review-icon" aria-hidden="true">
+								{severityIcon(issue.severity)}
+							</span>
+							<span class="pptx-svelte-review-copy">
+								<strong>{issueTypeLabel(issue.type, t)}</strong>
+								<span>{issue.message}</span>
+								<small>
+									{t('pptx.zoom.slideNumber', { number: String(issue.slideIndex + 1) })}.
+									{issue.suggestion}
+								</small>
+							</span>
+						</button>
+					{/each}
+				</section>
+			{/each}
+		</div>
 	{/if}
 </section>
 
@@ -120,21 +111,6 @@
 	.pptx-svelte-review h3 {
 		margin: 1px 0 0;
 		font-size: 13px;
-	}
-	.pptx-svelte-review-heading button {
-		height: 28px;
-		padding: 0 10px;
-		border: none;
-		border-radius: var(--pptx-radius, var(--office-radius, 4px));
-		background: var(--pptx-primary, var(--office-accent, #2563eb));
-		color: var(--pptx-primary-foreground, var(--office-accent-foreground, #ffffff));
-		cursor: pointer;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
-	}
-	.pptx-svelte-review-heading button:hover {
-		filter: brightness(1.12);
 	}
 	.pptx-svelte-review-summary {
 		margin: 0;

@@ -2,6 +2,7 @@
 import { createSaveProgressController, registerPptxWebControls } from 'ooxml-ui/pptx';
 import type { DocumentSaveMeta } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
+import type { PptxSlide } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -101,6 +102,22 @@ describe('react StatusBar adapter', () => {
 			mount({ autosaveStatus: { state: 'saved', timestamp: Date.now() } }).q('[data-item="save"]')
 				.textContent,
 		).toContain('just now');
+	});
+
+	it('checks the slides while the user works and opens the findings', async () => {
+		vi.useFakeTimers();
+		try {
+			const onOpenAccessibility = vi.fn<() => void>();
+			const slides = [{ id: 's1', elements: [] } as unknown as PptxSlide];
+			const { q, render } = mount({ accessibilitySlides: slides, onOpenAccessibility });
+			await vi.advanceTimersByTimeAsync(1100);
+			q('[data-item="accessibility"]').click();
+			expect(onOpenAccessibility).toHaveBeenCalledOnce();
+			render({});
+			expect(q('[data-item="accessibility"]')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('routes each control to its native handler exactly once', () => {

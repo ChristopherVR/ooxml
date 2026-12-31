@@ -8,7 +8,7 @@ import { isPanelVisible } from 'ooxml-ui/pptx';
  */
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
-import type { AccessibilityIssue, CanvasSize, SlideSectionGroup } from '../types';
+import type { CanvasSize, SlideSectionGroup } from '../types';
 import { AccessibilityPanel } from './AccessibilityPanel';
 import { NotesPageView } from './NotesPageView';
 import type { NotesPageViewProps } from './NotesPageView';
@@ -37,7 +37,6 @@ export interface ViewerOverlaysProps {
 	/** Master/layout elements drawn beneath the slide's own, in Reading View. */
 	templateElements: PptxElement[];
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
-	accessibilityIssues: AccessibilityIssue[];
 	slides: PptxSlide[];
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
@@ -87,7 +86,6 @@ export function ViewerOverlays({
 	notesPage,
 	templateElements,
 	templateElementsBySlideId,
-	accessibilityIssues,
 	slides,
 	activeSlideIndex,
 	canvasSize,
@@ -137,8 +135,9 @@ export function ViewerOverlays({
 			{isAccessibilityPanelOpen && isPanelVisible(customization, 'accessibilityPane') && (
 				<AccessibilityPanel
 					isOpen={isAccessibilityPanelOpen}
-					issues={accessibilityIssues}
+					slides={slides}
 					onClose={onCloseAccessibility}
+					onSelectSlide={setActiveSlideIndex}
 					reducedMotion={reducedMotion}
 					onToggleReducedMotion={onToggleReducedMotion}
 				/>

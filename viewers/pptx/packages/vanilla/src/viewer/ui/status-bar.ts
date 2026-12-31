@@ -11,11 +11,13 @@ import type {
 	StatusBarAutosave,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { RibbonNavState } from './ribbon/ribbon-types';
 
 export interface StatusBarHandlers {
+	openAccessibility(): void;
 	toggleNotes(): void;
 	/** Return to the normal editing view (exit presentation + close slide sorter). */
 	normalView(): void;
@@ -39,6 +41,8 @@ export interface StatusBar {
 	setDirty(dirty: boolean): void;
 	/** Reflect the deck's webfont download, shown while it runs after the deck is on screen. */
 	setFontProgress(progress: DeckWebfontProgress | null): void;
+	/** The slides to check while the user works, see `slidesToCheck`; undefined shows no result. */
+	setAccessibilitySlides(slides: readonly PptxSlide[] | undefined): void;
 	/** Reflect presentation state so the Normal / Slide Show buttons show the
 	    active view (derived, not hardcoded). */
 	setPresenting(presenting: boolean): void;
@@ -72,6 +76,7 @@ export function createStatusBar(
 	let autosave: StatusBarAutosave | undefined;
 	let saveProgress: SaveProgressStatus | undefined;
 	let fontProgress: DeckWebfontProgress | null = null;
+	let accessibilitySlides: readonly PptxSlide[] | undefined;
 	let nav = { current: 0, total: 0, zoomPercent: 100 };
 	let notesExpanded = false;
 	let presenting = false;
@@ -84,6 +89,7 @@ export function createStatusBar(
 			autosave,
 			saveProgress,
 			fontProgress,
+			accessibilitySlides,
 			zoomPercent: nav.zoomPercent,
 			notesExpanded,
 			// The slide-sorter overlay is modal and self-dismissing, so it is not
@@ -95,6 +101,7 @@ export function createStatusBar(
 	};
 	el.addEventListener('status-request', (event) =>
 		dispatchStatusBarIntent(event, {
+			accessibility: handlers.openAccessibility,
 			notes: handlers.toggleNotes,
 			normal: handlers.normalView,
 			sorter: handlers.openSlideSorter,
@@ -130,6 +137,10 @@ export function createStatusBar(
 		},
 		setFontProgress(next) {
 			fontProgress = next;
+			sync();
+		},
+		setAccessibilitySlides(next) {
+			accessibilitySlides = next;
 			sync();
 		},
 		setPresenting(next) {

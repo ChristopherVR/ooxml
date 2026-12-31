@@ -6,6 +6,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type { DeckWebfontProgress, SaveProgressState } from 'ooxml-ui/pptx';
 import type { PptxUiStatusBarElement } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 import React, { useEffect, useRef } from 'react';
 
 import type { AutosaveStatus } from '../hooks/useAutosave';
@@ -20,6 +21,10 @@ export interface StatusBarProps {
 	saveProgress?: SaveProgressState | undefined;
 	/** The deck's webfont download; shown while it runs after the deck is on screen. */
 	fontProgress?: DeckWebfontProgress | null | undefined;
+	/** The slides whose accessibility the bar checks while the user works, see `slidesToCheck`. */
+	accessibilitySlides?: readonly PptxSlide[] | undefined;
+	/** Opens the Accessibility pane. */
+	onOpenAccessibility?: (() => void) | undefined;
 	/** Current zoom scale (0-1+ range, e.g. 1.0 = 100%). */
 	scale?: number;
 	/** Callback to zoom in. */
@@ -67,6 +72,7 @@ export function StatusBar(p: StatusBarProps): React.ReactElement {
 			autosave: p.autosaveStatus,
 			saveProgress: p.saveProgress ? saveProgressStatus(p.saveProgress, t) : undefined,
 			fontProgress: p.fontProgress,
+			accessibilitySlides: p.accessibilitySlides,
 			zoomPercent: p.scale !== undefined && !p.hideZoomControls ? p.scale * 100 : undefined,
 			notesExpanded: p.isNotesExpanded,
 			viewMode: statusBarViewMode(p.mode),
@@ -86,6 +92,7 @@ export function StatusBar(p: StatusBarProps): React.ReactElement {
 		}
 		const request = (event: Event) =>
 			dispatchStatusBarIntent(event, {
+				accessibility: p.onOpenAccessibility,
 				notes: p.onToggleNotes,
 				normal: () => p.onSetMode?.('edit'),
 				sorter: p.onToggleSlideSorter,

@@ -1814,7 +1814,7 @@ Verwenden Sie die Prop, den Input oder die Option `customization` oder `setCusto
 | `primaryToolbar`     | Die Zeile über den Menübandregistern (Umschalter für Folien und Inspektor, Präsentieren, Einstellungen, Mehr).       |
 | `selectionPane`      | Der Auswahlbereich und Ansicht > Auswahlbereich.                                                                     |
 | `findReplace`        | Der Bereich Suchen und Ersetzen, Start > Suchen / Ersetzen und ihre Tastenkürzel.                                    |
-| `accessibilityPane`  | Der Bereich der Barrierefreiheitsprüfung, Überprüfen > Barrierefreiheit prüfen und Hilfe > Barrierefreiheitsprüfung. |
+| `accessibilityPane`  | Der Bereich der Barrierefreiheitsprüfung, Überprüfen > Barrierefreiheit prüfen und Hilfe > Barrierefreiheitsprüfung sowie das Ergebnis der Prüfung in der Statusleiste. |
 | `comparePane`        | Der Bereich Vergleichen und Überprüfen > Vergleichen.                                                                |
 
 ### Funktionen (`disabledFeatures`) {#features-disabledfeatures}

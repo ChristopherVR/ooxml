@@ -54,6 +54,9 @@ export const translationsEn: Record<string, string> = {
 	'pptx.statusBar.zoomIn': 'Zoom in',
 	'pptx.statusBar.zoomOut': 'Zoom out',
 	'pptx.statusBar.zoomToFit': 'Zoom to fit',
+	'pptx.statusBar.accessibilityGood': 'Accessibility: Good to go',
+	'pptx.statusBar.accessibilityInvestigate': 'Accessibility: Investigate',
+	'pptx.statusBar.showAccessibility': 'Show the accessibility results',
 
 	// Autosave
 	'pptx.autosave.saving': 'Saving…',

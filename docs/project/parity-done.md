@@ -7044,6 +7044,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Visio 16 reads every value set here on a stencil shape, a group and a shape in a group, and what
       we show where nothing is set is what Visio holds.
 
+- [x] **P2** PowerPoint's "Show accessibility status in the status bar" (File > Options >
+      Accessibility) works in all five viewers: the status bar checks the slides once the work pauses
+      and a click opens the findings. The checker finds a title by its placeholder instead of the
+      element's id, so slides from real files are no longer all reported as missing one; it skips
+      pictures marked as decorative and compares text with the shape under it. Limits: Vanilla's open
+      pane keeps the findings it was opened with; not compared with PowerPoint's own results.
+      Evidence: `src/core/pptx/core/utils/accessibility-checker.test.ts`,
+      `src/ui/src/pptx/web-components/status-bar.test.ts`, a status bar test per viewer and
+      `e2e/pptx/accessibility-status.spec.ts`.
+
+- [x] **P2** Excel's band along the active row and column is drawn on the pages of Page Layout view
+      too. Evidence: `src/ui/src/xlsx/page-views/page-views.test.ts`.
+
 - [x] **P2** File > Options > Accessibility works in Excel, Word and Visio: the checker can run while
       the user works and report in the status bar (which opens the results), sounds, ScreenTip style
       and shortcut keys, reduced motion, a thicker focus outline and, in Excel, function ScreenTips, a

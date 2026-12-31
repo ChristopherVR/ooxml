@@ -105,8 +105,6 @@ describe('reviewTab', () => {
 		) as HTMLButtonElement;
 		accessibilityButton.click();
 		flushSync();
-		(target.querySelector('.pptx-svelte-review-heading button') as HTMLButtonElement).click();
-		flushSync();
 
 		expect(target.textContent).toContain('Missing alt text');
 		const issue = target.querySelector('.pptx-svelte-review-issue') as HTMLButtonElement;
@@ -142,8 +140,6 @@ describe('reviewTab', () => {
 			button.textContent?.includes('Check Accessibility'),
 		) as HTMLButtonElement;
 		accessibilityButton.click();
-		flushSync();
-		(target.querySelector('.pptx-svelte-review-heading button') as HTMLButtonElement).click();
 		flushSync();
 
 		expect(target.textContent).toContain('No issues found');

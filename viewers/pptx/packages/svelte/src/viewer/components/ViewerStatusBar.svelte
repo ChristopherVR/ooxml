@@ -5,7 +5,7 @@
 	 * file under the repo's file-size budget; state stays owned by the viewer's
 	 * composition bag.
 	 */
-	import { isActionHidden } from 'ooxml-ui/pptx';
+	import { isActionHidden, slidesToCheck } from 'ooxml-ui/pptx';
 	import type { CollaborationConfig, ToolbarActionId } from 'ooxml-ui/pptx';
 
 	import CollaborationStatusIndicator from '../collab/components/CollaborationStatusIndicator.svelte';
@@ -31,7 +31,7 @@
 
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
-	const { loader, viewer, editor, parityUi, collab, dialogs, autosaveCtl } = vm;
+	const { loader, viewer, editor, parityUi, collab, dialogs, autosaveCtl, chromeUi } = vm;
 	const saveProgress = controllerState(vm.saveProgress);
 </script>
 
@@ -57,6 +57,11 @@
 		lastSavedAt={autosaveCtl.lastSavedAt}
 		saveProgress={saveProgress.current}
 		fontProgress={loader.fontProgress}
+		accessibilitySlides={slidesToCheck(
+			vm.displaySlides,
+			vm.optionsState.options,
+			customization.isPanelVisible('accessibilityPane'),
+		)}
 		showNotes={showNotes && loader.slides.length > 0 && !isActionHidden('notes', hiddenActions)}
 		hideZoom={isActionHidden('zoom', hiddenActions)}
 		hideFullscreen={isActionHidden('fullscreen', hiddenActions)}
@@ -67,6 +72,7 @@
 		onzoomout={() => viewer.zoomOut(vm.effectivePercent)}
 		onzoomfit={() => viewer.zoomToFit()}
 		onfullscreen={vm.onFullscreenToggle}
+		onaccessibility={() => (chromeUi.accessibilityOpen = !chromeUi.accessibilityOpen)}
 		onnotestoggle={vm.onNotesToggle}
 		onnormal={() => {
 			if (viewer.isFullscreen) {

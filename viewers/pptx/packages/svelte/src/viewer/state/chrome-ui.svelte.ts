@@ -34,6 +34,9 @@ export class ChromeUiState {
 		},
 	});
 
+	/** Whether the Accessibility pane is open (Review > Check Accessibility, or the status bar). */
+	accessibilityOpen = $state(false);
+
 	toggleSidebar(): void {
 		this.sidebarCollapsed = !this.sidebarCollapsed;
 	}

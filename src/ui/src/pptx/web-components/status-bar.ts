@@ -1,8 +1,10 @@
 import { defineElement } from '../../registry';
+import { AccessibilityWatch, type AccessibilityStatus } from '../../chrome/accessibility-watch';
 import { defineStatusBar } from '../../chrome/status-bar';
 import type { OfficeStatusBarState, OfficeStatusButton } from '../../chrome/status-bar';
 import { registerIcon } from '../../icons';
 
+import { collectAccessibilityIssues } from '../render/accessibility-issues';
 import type { StatusBarControlId, StatusBarIntent, StatusBarViewState } from '../render';
 import { attachControlStyles } from './control-styles';
 import { bridgeCss } from './office-token-bridge';
@@ -19,10 +21,17 @@ declare global {
 }
 
 const ICON_PREFIX = 'pptx:status-';
+const ACCESSIBILITY_TEXT: Record<AccessibilityStatus, string> = {
+	good: 'pptx.statusBar.accessibilityGood',
+	investigate: 'pptx.statusBar.accessibilityInvestigate',
+};
 const EMPTY_STATE: StatusBarViewState = { slideCount: 0, activeSlideIndex: 0, saveText: '' };
 
 /** The pptx model (slide counter, views, i18n keys) resolved into the shared bar's state. */
-export function officeStatusBarState(state: StatusBarViewState): OfficeStatusBarState {
+export function officeStatusBarState(
+	state: StatusBarViewState,
+	accessibility?: AccessibilityStatus,
+): OfficeStatusBarState {
 	const t = state.translate ?? ((key: string) => key);
 	const count = Math.max(0, state.slideCount);
 	const views = state.showViewModes !== false;
@@ -47,6 +56,17 @@ export function officeStatusBarState(state: StatusBarViewState): OfficeStatusBar
 						: t('pptx.statusBar.noSlides'),
 			},
 			{ id: 'language', text: t('pptx.statusBar.language'), narrowHide: true },
+			...(accessibility
+				? [
+						{
+							id: 'accessibility',
+							text: t(ACCESSIBILITY_TEXT[accessibility]),
+							title: t('pptx.statusBar.showAccessibility'),
+							action: true,
+							narrowHide: true,
+						},
+					]
+				: []),
 			{ id: 'save', text: state.saveText, tone: state.saveKind, narrowHide: true },
 			// The deck is already shown; its webfonts are still on their way.
 			...(state.fontText
@@ -95,7 +115,8 @@ export function officeStatusBarState(state: StatusBarViewState): OfficeStatusBar
  * `pptx-ui-status-bar`: the shared `office-ui-status-bar` in controlled mode under its published
  * pptx contract. Hosts set a `StatusBarViewState` and own every effect; activation emits one
  * bubbling, composed `status-request` `{ id }`. The `collaboration` slot holds the host's
- * connection indicator.
+ * connection indicator. While the state names slides to check, the bar checks them in the pauses of
+ * the work and shows the result; activating that asks for the findings (`accessibility`).
  */
 export function definePptxStatusBar(registry: CustomElementRegistry): void {
 	if (registry.get('pptx-ui-status-bar')) {
@@ -107,11 +128,24 @@ export function definePptxStatusBar(registry: CustomElementRegistry): void {
 	defineStatusBar(registry);
 	const Base = registry.get('office-ui-status-bar') as unknown as new () => HTMLElement & {
 		connectedCallback(): void;
+		disconnectedCallback(): void;
 	};
 	const setShared = Object.getOwnPropertyDescriptor(Base.prototype, 'state')!.set!;
 	class PptxStatusBar extends Base {
 		static activateEvent = 'status-request';
 		#model: StatusBarViewState = EMPTY_STATE;
+		#accessibility: AccessibilityStatus | undefined;
+		readonly #watch = new AccessibilityWatch({
+			revision: () => this.#model.accessibilitySlides,
+			check: () =>
+				collectAccessibilityIssues(this.#model.accessibilitySlides ?? []).filter(
+					({ severity }) => severity !== 'tip',
+				).length,
+			show: (status) => {
+				this.#accessibility = status;
+				this.#render();
+			},
+		});
 		constructor() {
 			super();
 			if (this.shadowRoot) {
@@ -124,6 +158,10 @@ export function definePptxStatusBar(registry: CustomElementRegistry): void {
 			// add attributes, so the first sync waits for connection.
 			this.#sync();
 		}
+		override disconnectedCallback(): void {
+			super.disconnectedCallback();
+			this.#watch.stop();
+		}
 		get state(): StatusBarViewState {
 			return this.#model;
 		}
@@ -132,7 +170,12 @@ export function definePptxStatusBar(registry: CustomElementRegistry): void {
 			this.#sync();
 		}
 		#sync(): void {
-			setShared.call(this, officeStatusBarState(this.#model));
+			this.#render();
+			this.#watch.enabled = this.isConnected && this.#model.accessibilitySlides !== undefined;
+			this.#watch.touch();
+		}
+		#render(): void {
+			setShared.call(this, officeStatusBarState(this.#model, this.#accessibility));
 		}
 	}
 	defineElement(registry, 'pptx-ui-status-bar', PptxStatusBar);

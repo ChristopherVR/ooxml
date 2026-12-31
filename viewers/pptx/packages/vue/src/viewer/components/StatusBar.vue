@@ -13,6 +13,7 @@ import {
 	statusBarViewMode,
 } from 'ooxml-ui/pptx';
 import type { DeckWebfontProgress, SaveProgressState, ToolbarActionId } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 import { computed, useSlots } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -33,6 +34,8 @@ const props = defineProps<{
 	saveProgress?: SaveProgressState;
 	/** The deck's webfont download, shown while it runs after the deck is on screen. */
 	fontProgress?: DeckWebfontProgress | null;
+	/** The slides whose accessibility the bar checks while the user works, see `slidesToCheck`. */
+	accessibilitySlides?: readonly PptxSlide[];
 	/** Current zoom scale (1 = 100%). */
 	scale?: number;
 	/** Whether the notes panel is expanded. */
@@ -55,6 +58,7 @@ const emit = defineEmits<{
 	'zoom-in': [];
 	'zoom-out': [];
 	'zoom-to-fit': [];
+	'open-accessibility': [];
 	'toggle-notes': [];
 	'set-mode': [mode: 'edit' | 'present'];
 	'toggle-slide-sorter': [];
@@ -72,6 +76,7 @@ const state = computed(() =>
 			? saveProgressStatus(props.saveProgress, (key) => t(key, { percent: '{percent}' }))
 			: undefined,
 		fontProgress: props.fontProgress,
+		accessibilitySlides: props.accessibilitySlides,
 		zoomPercent: props.scale === undefined ? undefined : props.scale * 100,
 		notesExpanded: props.isNotesExpanded,
 		viewMode: statusBarViewMode(props.mode),
@@ -83,6 +88,7 @@ const state = computed(() =>
 
 function request(event: Event): void {
 	dispatchStatusBarIntent(event, {
+		accessibility: () => emit('open-accessibility'),
 		notes: () => emit('toggle-notes'),
 		normal: () => emit('set-mode', 'edit'),
 		sorter: () => emit('toggle-slide-sorter'),

@@ -1,5 +1,6 @@
 import { createSaveProgressController } from 'ooxml-ui/pptx';
 import type { DocumentSaveMeta } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -8,6 +9,7 @@ import { createStatusBar } from './status-bar';
 
 function makeHandlers(): StatusBarHandlers {
 	return {
+		openAccessibility: vi.fn(),
 		toggleNotes: vi.fn(),
 		normalView: vi.fn(),
 		openSlideSorter: vi.fn(),
@@ -81,9 +83,11 @@ describe('createStatusBar', () => {
 			button(`pptx.statusBar.${key}`).click();
 		}
 		fit().click();
-		for (const fn of Object.values(handlers)) {
+		const { openAccessibility, ...clicked } = handlers;
+		for (const fn of Object.values(clicked)) {
 			expect(fn).toHaveBeenCalledOnce();
 		}
+		expect(openAccessibility).not.toHaveBeenCalled();
 	});
 
 	it('keeps the Notes, Normal and Slide Show pressed state in sync', () => {
@@ -117,6 +121,23 @@ describe('createStatusBar', () => {
 		const bar = createStatusBar(document, t, makeHandlers(), undefined, collab);
 		expect(bar.el.contains(collab)).toBeTruthy();
 		expect(collab.slot).toBe('collaboration');
+	});
+});
+
+describe('createStatusBar accessibility status', () => {
+	it('checks the slides while the user works and opens the findings', async () => {
+		vi.useFakeTimers();
+		try {
+			const { bar, root, handlers } = open();
+			bar.setAccessibilitySlides([{ id: 's1', elements: [] } as unknown as PptxSlide]);
+			await vi.advanceTimersByTimeAsync(1100);
+			root.querySelector<HTMLButtonElement>('[data-item="accessibility"]')!.click();
+			expect(handlers.openAccessibility).toHaveBeenCalledOnce();
+			bar.setAccessibilitySlides(undefined);
+			expect(root.querySelector('[data-item="accessibility"]')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

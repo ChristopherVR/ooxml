@@ -72,6 +72,19 @@ function openLive() {
 }
 
 describe('statusBar adapter', () => {
+	it('checks the slides while the user works and opens the findings', async () => {
+		vi.useFakeTimers();
+		try {
+			const onaccessibility = vi.fn();
+			const { root } = open({ accessibilitySlides: [{ id: 's1', elements: [] }], onaccessibility });
+			await vi.advanceTimersByTimeAsync(1100);
+			root.querySelector<HTMLButtonElement>('[data-item="accessibility"]')!.click();
+			expect(onaccessibility).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('renders the counter, zoom percent and save state', () => {
 		const { root, button } = open({ current: 2, zoomPercent: 125, isDirty: true });
 		expect(root.querySelector('[data-item="counter"]')!.textContent).toBe('Slide 3 of 7');

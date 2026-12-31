@@ -1576,7 +1576,7 @@ Use la prop, entrada u opción `customization`, o `setCustomization` / `updateCu
 | `primaryToolbar`     | La fila sobre las pestañas de la cinta (mostrar diapositivas e inspector, Presentar, configuración, más).            |
 | `selectionPane`      | El Panel de selección y Vista > Panel de selección.                                                                  |
 | `findReplace`        | El panel Buscar y reemplazar, Inicio > Buscar / Reemplazar y sus métodos abreviados.                                 |
-| `accessibilityPane`  | El panel del comprobador de accesibilidad, Revisar > Comprobar accesibilidad y Ayuda > Comprobador de accesibilidad. |
+| `accessibilityPane`  | El panel del comprobador de accesibilidad, Revisar > Comprobar accesibilidad y Ayuda > Comprobador de accesibilidad, y el resultado de accesibilidad en la barra de estado. |
 | `comparePane`        | El panel Comparar y Revisar > Comparar.                                                                              |
 
 ### Funciones (`disabledFeatures`) {#features-disabledfeatures}

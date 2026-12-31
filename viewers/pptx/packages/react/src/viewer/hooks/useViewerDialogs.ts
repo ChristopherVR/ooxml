@@ -29,7 +29,6 @@ export type { UseViewerDialogsInput, ViewerDialogsResult } from './viewer-dialog
 export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsResult {
 	const {
 		mode,
-		slides,
 		activeSlide,
 		canvasSize,
 		customShows,
@@ -39,7 +38,6 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		setActiveCustomShowId,
 		setGuides,
 		setPresentationProperties,
-		setAccessibilityIssues,
 		setIsAccessibilityPanelOpen,
 		setMode,
 		setPreMasterMode,
@@ -232,31 +230,7 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 	}, []);
 
 	// ── Accessibility ─────────────────────────────────────────────────
-	const handleRunAccessibilityCheck = () => {
-		const issues: Array<{
-			slideIndex: number;
-			elementId: string;
-			severity: 'error' | 'warning' | 'info';
-			message: string;
-		}> = [];
-		slides.forEach((slide, si) => {
-			for (const el of slide.elements) {
-				if ((el.type === 'image' || el.type === 'picture') && !('altText' in el && el.altText)) {
-					issues.push({
-						slideIndex: si,
-						elementId: el.id,
-						severity: 'warning',
-						message: 'Image missing alt text',
-					});
-				}
-			}
-		});
-		if (issues.length > 0) {
-			console.info(`[Accessibility] Found ${issues.length} issue(s):`, issues);
-		}
-		setAccessibilityIssues(issues);
-		setIsAccessibilityPanelOpen(true);
-	};
+	const handleRunAccessibilityCheck = () => setIsAccessibilityPanelOpen(true);
 
 	return {
 		isSmartArtDialogOpen,

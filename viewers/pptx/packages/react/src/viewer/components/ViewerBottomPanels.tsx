@@ -1,5 +1,5 @@
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
-import { isPanelVisible, observeElementHeight } from 'ooxml-ui/pptx';
+import { isPanelVisible, observeElementHeight, slidesToCheck } from 'ooxml-ui/pptx';
 import type { DeckWebfontProgress, SaveProgressState } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 /**
@@ -17,6 +17,7 @@ import { ResizeHandle } from './ResizeHandle';
 import { SlideNotesPanel } from './SlideNotesPanel';
 import { StatusBar } from './StatusBar';
 import { useViewerCustomizationContext } from './viewer-customization-context';
+import { useViewerOptionsContext } from './viewer-options-context';
 import { ViewerRegion, useRegionRenderer } from './ViewerRegion';
 
 /* ------------------------------------------------------------------ */
@@ -40,6 +41,8 @@ export interface ViewerBottomPanelsProps {
 	fontProgress?: DeckWebfontProgress | null;
 	onToggleNotes: () => void;
 	onUpdateNotes: (text: string, segments?: TextSegment[], slideId?: string) => void;
+	/** Opens the Accessibility pane from the status bar. */
+	onOpenAccessibility?: () => void;
 	/** Optional collaboration status indicator rendered in the status bar row. */
 	collaborationSlot?: React.ReactNode;
 	/** Height of the notes panel in pixels (for resizable panels). */
@@ -93,6 +96,7 @@ export function ViewerBottomPanels({
 	fontProgress,
 	onToggleNotes,
 	onUpdateNotes,
+	onOpenAccessibility,
 	collaborationSlot,
 	notesPanelHeight,
 	onResizeBottom,
@@ -110,6 +114,7 @@ export function ViewerBottomPanels({
 }: ViewerBottomPanelsProps): React.ReactElement {
 	const { isHidden } = useToolbarVisibility(hiddenActions);
 	const customization = useViewerCustomizationContext();
+	const viewerOptions = useViewerOptionsContext();
 	const showNotes = isPanelVisible(customization, 'notes');
 	const notesRenderer = useRegionRenderer('notes');
 	const statusBarRenderer = useRegionRenderer('statusBar');
@@ -174,6 +179,12 @@ export function ViewerBottomPanels({
 					autosaveStatus={autosaveStatus}
 					saveProgress={saveProgress}
 					fontProgress={fontProgress}
+					accessibilitySlides={slidesToCheck(
+						allSlides ?? [],
+						viewerOptions,
+						isPanelVisible(customization, 'accessibilityPane'),
+					)}
+					onOpenAccessibility={onOpenAccessibility}
 					scale={scale}
 					onZoomIn={onZoomIn}
 					onZoomOut={onZoomOut}

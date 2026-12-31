@@ -173,7 +173,7 @@ export class OfficeUiStatusBar extends OfficeElement {
 							spec.action
 								? html`<button
 										type="button"
-										class="item text-action"
+										class="item text-action${spec.narrowHide ? ' narrow-hide' : ''}"
 										data-item=${spec.id}
 										title=${ifDefined(spec.title)}
 										@click=${() => this.activate(spec.id)}

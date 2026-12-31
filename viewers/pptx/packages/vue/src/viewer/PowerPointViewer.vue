@@ -60,6 +60,7 @@ import {
 	createCloudDocumentController,
 	clearAutosaveSnapshots,
 	deleteAutosaveSnapshot,
+	slidesToCheck,
 	shouldDiscardAutosaveOnSuccessfulSave,
 	clearClosedAutosaveSnapshot,
 	INSPECTOR_PANEL_DEFAULT_WIDTH,
@@ -3302,6 +3303,9 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:last-saved-at="autosave.lastSavedAt.value"
 				:save-progress="saveProgressState"
 				:font-progress="fontProgress"
+				:accessibility-slides="
+					slidesToCheck(slides, viewerOptions, canEdit && panelVisible('accessibilityPane'))
+				"
 				:scale="zoom"
 				:mode="chromeMode"
 				:is-notes-expanded="notesExpanded"
@@ -3310,6 +3314,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				@zoom-in="zoomIn"
 				@zoom-out="zoomOut"
 				@zoom-to-fit="zoomReset"
+				@open-accessibility="showA11y = !showA11y"
 				@toggle-notes="notesExpanded = !notesExpanded"
 				@toggle-slide-sorter="deckViews.showSorter.value = true"
 				@set-mode="

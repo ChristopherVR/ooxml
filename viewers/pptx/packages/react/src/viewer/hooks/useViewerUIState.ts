@@ -13,7 +13,6 @@ import type { FormatPaneController } from 'ooxml-ui/pptx';
 import { useState } from 'react';
 
 import type {
-	AccessibilityIssue,
 	CanvasContextMenuState,
 	DrawingTool,
 	ElementContextMenuState,
@@ -61,8 +60,6 @@ export interface ViewerUIState {
 	setIsShortcutHelpOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	isAccessibilityPanelOpen: boolean;
 	setIsAccessibilityPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
-	accessibilityIssues: AccessibilityIssue[];
-	setAccessibilityIssues: React.Dispatch<React.SetStateAction<AccessibilityIssue[]>>;
 	contextMenuState: ElementContextMenuState | null;
 	setContextMenuState: React.Dispatch<React.SetStateAction<ElementContextMenuState | null>>;
 	/** The empty-canvas (no element hit) right-click menu; mutually exclusive with `contextMenuState`. */
@@ -160,7 +157,6 @@ export function useViewerUIState(inspectorInitiallyOpen?: boolean): ViewerUIStat
 	const [showOutlineView, setShowOutlineView] = useState(false);
 	const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false);
 	const [isAccessibilityPanelOpen, setIsAccessibilityPanelOpen] = useState(false);
-	const [accessibilityIssues, setAccessibilityIssues] = useState<AccessibilityIssue[]>([]);
 
 	// ── Misc State ────────────────────────────────────────────────────
 	const [contextMenuState, setContextMenuState] = useState<ElementContextMenuState | null>(null);
@@ -224,8 +220,6 @@ export function useViewerUIState(inspectorInitiallyOpen?: boolean): ViewerUIStat
 		setIsShortcutHelpOpen,
 		isAccessibilityPanelOpen,
 		setIsAccessibilityPanelOpen,
-		accessibilityIssues,
-		setAccessibilityIssues,
 		contextMenuState,
 		setContextMenuState,
 		canvasContextMenuState,

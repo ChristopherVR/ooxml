@@ -78,6 +78,7 @@ import {
 	resolveCollaborationConfig,
 	alertNoticeDialog,
 	promptNameDialog,
+	slidesToCheck,
 	viewerOptionsToPreferences,
 	viewerPreferencesFromViewProperties,
 	viewPropertiesPatchFromPreferences,
@@ -1005,11 +1006,13 @@ const noopClose = (): void => undefined;
 						[autosaveStatus]="autosave.status()"
 						[saveProgress]="saveProgressState()"
 						[fontProgress]="loader.fontProgress()"
+						[accessibilitySlides]="accessibilityStatusSlides()"
 						[notesOpen]="mobileSheetSvc.showNotes()"
 						[zoomPercent]="zoomSvc.zoomPercent()"
 						[sorterActive]="showSorter()"
 						[presenting]="presentationMode.presenting()"
 						[hiddenActions]="effectiveHiddenActions()"
+						(openAccessibility)="inspectorPanel.togglePanel('accessibility')"
 						(toggleNotes)="mobileSheetSvc.toggleNotes()"
 						(normalView)="showSorter.set(false)"
 						(openSorter)="showSorter.set(true)"
@@ -2159,6 +2162,14 @@ export class PowerPointViewerComponent
 	private readonly googleWebfonts = inject(GoogleWebfontsService);
 	protected readonly collab = inject(CollaborationService);
 	protected readonly accessibility = inject(AccessibilityService);
+	/** File > Options > Accessibility: what the status bar checks while the user works. */
+	protected readonly accessibilityStatusSlides = computed(() =>
+		slidesToCheck(
+			this.accessibility.slides(),
+			this.viewerOpts.options(),
+			this.customizationService.panelVisible('accessibilityPane'),
+		),
+	);
 	protected readonly autosave = inject(AutosaveService);
 	protected readonly recoveryOffer = inject(AutosaveRecoveryService);
 	protected readonly print = inject(PrintService);

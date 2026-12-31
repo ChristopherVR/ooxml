@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { createSaveProgressController } from 'ooxml-ui/pptx';
 import type { DocumentSaveMeta } from 'ooxml-ui/pptx';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 
 import StatusBar from './StatusBar.vue';
@@ -47,6 +47,22 @@ describe('statusBar adapter', () => {
 		expect(wrapper.emitted('zoom-in')).toHaveLength(1);
 		expect(wrapper.emitted('zoom-out')).toHaveLength(1);
 		expect(wrapper.emitted('zoom-to-fit')).toHaveLength(1);
+	});
+
+	it('checks the slides while the user works and asks for the findings', async () => {
+		vi.useFakeTimers();
+		try {
+			const { wrapper, root } = open({ accessibilitySlides: [{ id: 's1', elements: [] }] });
+			// The bar only checks while it is on the page.
+			document.body.append(wrapper.element);
+			await wrapper.setProps({ isDirty: true });
+			await vi.advanceTimersByTimeAsync(1100);
+			root.querySelector<HTMLButtonElement>('[data-item="accessibility"]')!.click();
+			expect(wrapper.emitted('open-accessibility')).toHaveLength(1);
+			wrapper.unmount();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('emits set-mode, notes and sorter intents', () => {

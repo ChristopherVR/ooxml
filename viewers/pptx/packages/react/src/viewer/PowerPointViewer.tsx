@@ -1244,16 +1244,6 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setSlides: state.setSlides,
 			setGuides: state.setGuides,
 			setPresentationProperties: state.setPresentationProperties,
-			setAccessibilityIssues: state.setAccessibilityIssues as unknown as React.Dispatch<
-				React.SetStateAction<
-					Array<{
-						slideIndex: number;
-						elementId: string;
-						severity: 'error' | 'warning' | 'info';
-						message: string;
-					}>
-				>
-			>,
 			setIsAccessibilityPanelOpen: state.setIsAccessibilityPanelOpen,
 			setMode: state.setMode,
 			setPreMasterMode: state.setPreMasterMode,
@@ -2161,6 +2151,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 												fontProgress={state.fontProgress}
 												onToggleNotes={() => state.setIsSlideNotesCollapsed((p) => !p)}
 												onUpdateNotes={propertyHandlers.handleUpdateNotes}
+												onOpenAccessibility={dialogs.handleRunAccessibilityCheck}
 												collaborationSlot={
 													collaboration && shareAvailable ? <CollaborationStatusStrip /> : undefined
 												}
@@ -2385,7 +2376,6 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					onCloseNotesPage={() => state.setShowNotesPage(false)}
 					templateElements={state.templateElements}
 					templateElementsBySlideId={state.templateElementsBySlideId}
-					accessibilityIssues={state.accessibilityIssues}
 					slides={slides}
 					activeSlideIndex={activeSlideIndex}
 					canvasSize={canvasSize}

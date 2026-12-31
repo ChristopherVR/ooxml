@@ -28,6 +28,7 @@ import {
 	isFeatureEnabled,
 	isPendingSlide,
 	pendingSlidesIntact,
+	slidesToCheck,
 	isPanelVisible,
 	loadDeckWebfontOutlines,
 	loadPresenterSessionDeck,
@@ -411,6 +412,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** Tags in-flight webfont resolutions; only the newest deck may apply its result. */
 	private webfontsToken = 0;
 	private detachFontDownloads: (() => void) | null = null;
+	private detachAccessibilityStatus: (() => void) | null = null;
 	private detachExternalContentOption: (() => void) | null = null;
 	/** The current deck's fonts in the module-wide glyph-outline cache; released on destroy. */
 	private readonly outlineFonts = createEmbeddedOutlineFontsSlot(glyphOutlineFontCache);
@@ -1075,6 +1077,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			}
 		});
 		this.store.subscribe((state, previous) => {
+			if (state.slides !== previous.slides) {
+				this.syncAccessibilityStatus();
+			}
+		});
+		this.store.subscribe((state, previous) => {
 			if (this.presenterSession.getSnapshot().role === 'presenter') {
 				this.presenterSession.updateSnapshot({ slideIndex: state.currentSlide });
 			}
@@ -1220,6 +1227,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			(o) => o.trust.allowExternalContent,
 			() => this.redrawLinkedContent(),
 		);
+		// Accessibility > "Show accessibility status in the status bar".
+		this.detachAccessibilityStatus = this.optionsController.optionsStore.subscribeSelector(
+			(o) => o.accessibility.showAccessibilityStatus,
+			() => this.syncAccessibilityStatus(),
+		);
+		this.syncAccessibilityStatus();
 		// Trust Center > "Download fonts" applies to the open deck at once: off
 		// removes the managed webfont `<link>`, on adds it back.
 		this.detachFontDownloads = this.optionsController.optionsStore.subscribeSelector(
@@ -1923,6 +1936,16 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			store: this.store,
 			editor: this.editor,
 		});
+	}
+
+	private syncAccessibilityStatus(): void {
+		this.lifecycle.chrome.statusBar?.setAccessibilitySlides(
+			slidesToCheck(
+				this.store.get().slides,
+				this.optionsController.getOptions(),
+				isPanelVisible(this.customization.getResolved(), 'accessibilityPane'),
+			),
+		);
 	}
 
 	/** Run the shared WCAG checks against the live deck and show the results. */
@@ -3086,6 +3109,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.detachSignatureWarning?.();
 		this.detachOutlineFonts?.();
 		this.detachFontDownloads?.();
+		this.detachAccessibilityStatus?.();
 		this.detachExternalContentOption?.();
 		this.loading.invalidate();
 		this.editor.destroy();
@@ -3247,6 +3271,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// Re-apply option-driven chrome behavior (ribbon visibility, ScreenTips,
 		// quick access) against the freshly mounted chrome.
 		this.optionsController.applyAll();
+		this.syncAccessibilityStatus();
 		this.commentRead?.sync();
 	}
 }

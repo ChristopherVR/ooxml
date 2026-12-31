@@ -210,16 +210,6 @@ export function useViewerBuildingBlocksState(
 		setSlides: state.setSlides,
 		setGuides: state.setGuides,
 		setPresentationProperties: state.setPresentationProperties,
-		setAccessibilityIssues: state.setAccessibilityIssues as unknown as React.Dispatch<
-			React.SetStateAction<
-				Array<{
-					slideIndex: number;
-					elementId: string;
-					severity: 'error' | 'warning' | 'info';
-					message: string;
-				}>
-			>
-		>,
 		setIsAccessibilityPanelOpen: state.setIsAccessibilityPanelOpen,
 		setMode: state.setMode,
 		setPreMasterMode: state.setPreMasterMode,

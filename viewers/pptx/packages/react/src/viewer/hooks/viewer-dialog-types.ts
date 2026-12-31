@@ -53,17 +53,6 @@ export interface UseViewerDialogsInput {
 	>;
 	/** Setter for presentation-level properties. */
 	setPresentationProperties: React.Dispatch<React.SetStateAction<PptxPresentationProperties>>;
-	/** Setter for accessibility issue results. */
-	setAccessibilityIssues: React.Dispatch<
-		React.SetStateAction<
-			Array<{
-				slideIndex: number;
-				elementId: string;
-				severity: 'error' | 'warning' | 'info';
-				message: string;
-			}>
-		>
-	>;
 	/** Setter to open/close the accessibility panel. */
 	setIsAccessibilityPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	/** Setter for the viewer mode. */
@@ -223,6 +212,6 @@ export interface ViewerDialogsResult {
 
 	// ── Accessibility ─────────────────────────────────────────────────
 
-	/** Runs an accessibility check across all slides and opens the results panel. */
+	/** Opens the panel with the accessibility findings of the deck. */
 	handleRunAccessibilityCheck: () => void;
 }

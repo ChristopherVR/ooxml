@@ -114,7 +114,10 @@ const TITLE_BAR = `:host {
 }
 @media (max-width: 767px), (max-width: 1023px) and (max-height: 520px) { :host { display: none !important; } }`;
 
-/** The pptx look of the shared status bar: tokens only, sized by the shared chrome metrics. */
+/**
+ * The pptx look of the shared status bar, sized by the shared chrome metrics. The host paints the
+ * bar itself, where the colour tokens below do not reach (`bridgeCss` puts them on its children).
+ */
 const STATUS_BAR = `:host {
 	--office-status-bar-height: ${STATUS_BAR_METRICS.height}px;
 	--office-status-bar-separator-opacity: 0.6;
@@ -125,6 +128,8 @@ const STATUS_BAR = `:host {
 	--office-control-height-xs: 24px;
 	--office-icon-stroke: 1.45;
 	line-height: 1.2;
+	background: var(--_office-look-clear, color-mix(in srgb, var(--pptx-secondary, #1e1e2e) 50%, transparent));
+	border-top-color: var(--_office-look-clear, var(--pptx-border, #33334d));
 }`;
 
 /**

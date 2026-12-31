@@ -8,6 +8,9 @@
  * {@link dispatchStatusBarIntent} routes the view's requests, so the gating and
  * the save rule are written once.
  */
+import type { PptxSlide } from 'ooxml-core/pptx';
+
+import type { ViewerOptions } from './options/viewer-options';
 import { isActionHidden } from './toolbar-actions';
 import type { ToolbarActionId } from './toolbar-actions';
 import type { SaveProgressStatus } from './controller/save-progress-controller';
@@ -17,6 +20,7 @@ export type StatusBarTranslate = (key: string, params?: Record<string, string | 
 
 /** Public intent ids. Hosts map them to their native handlers. */
 export type StatusBarControlId =
+	| 'accessibility'
 	| 'notes'
 	| 'normal'
 	| 'sorter'
@@ -53,6 +57,8 @@ export interface StatusBarViewState {
 	fontText?: string;
 	/** The families being downloaded, for the item's tooltip. */
 	fontTitle?: string;
+	/** The slides to check while the user works, see {@link slidesToCheck}; omit to show no result. */
+	accessibilitySlides?: readonly PptxSlide[];
 	translate?: StatusBarTranslate;
 }
 
@@ -146,8 +152,23 @@ export interface StatusBarHostState {
 	 * shown while it runs after the deck is already on screen.
 	 */
 	fontProgress?: DeckWebfontProgress | null | undefined;
+	/** The slides to check while the user works, see {@link slidesToCheck}. */
+	accessibilitySlides?: readonly PptxSlide[] | undefined;
 	/** Clock for the "Saved n minutes ago" text; defaults to now. */
 	now?: number;
+}
+
+/**
+ * File > Options > Accessibility > "Show accessibility status in the status bar": the slides the
+ * bar checks, or none while the option is off or the viewer has no pane for the findings.
+ */
+export function slidesToCheck(
+	slides: readonly PptxSlide[],
+	options: Pick<ViewerOptions, 'accessibility'>,
+	paneAvailable: boolean,
+): readonly PptxSlide[] | undefined {
+	const shown = options.accessibility.showAccessibilityStatus && paneAvailable;
+	return shown && slides.length > 0 ? slides : undefined;
 }
 
 /** The status bar's state for a host: save text, gating and translation in one place. */
@@ -185,6 +206,7 @@ export function statusBarState(host: StatusBarHostState): StatusBarViewState {
 					fontTitle: host.fontProgress.families.join(', '),
 				}
 			: {}),
+		...(host.accessibilitySlides ? { accessibilitySlides: host.accessibilitySlides } : {}),
 		translate: host.translate,
 	};
 }

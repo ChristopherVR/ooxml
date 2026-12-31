@@ -7,6 +7,7 @@
 	 */
 	import { dispatchStatusBarIntent, saveProgressStatus, statusBarState } from 'ooxml-ui/pptx';
 	import type { DeckWebfontProgress, SaveProgressState } from 'ooxml-ui/pptx';
+	import type { PptxSlide } from 'pptx-viewer-core';
 	import type { Snippet } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
@@ -21,6 +22,7 @@
 		lastSavedAt,
 		saveProgress,
 		fontProgress = null,
+		accessibilitySlides,
 		showNotes = false,
 		notesExpanded = false,
 		isFullscreen = false,
@@ -29,6 +31,7 @@
 		onzoomout,
 		onzoomfit,
 		onfullscreen,
+		onaccessibility,
 		onnotestoggle,
 		onnormal,
 		onslidesorter,
@@ -47,6 +50,8 @@
 		saveProgress?: SaveProgressState;
 		/** The deck's webfont download; shown while it runs after the deck is on screen. */
 		fontProgress?: DeckWebfontProgress | null;
+		/** The slides whose accessibility the bar checks while the user works, see `slidesToCheck`. */
+		accessibilitySlides?: readonly PptxSlide[];
 		showNotes?: boolean;
 		notesExpanded?: boolean;
 		isFullscreen?: boolean;
@@ -55,6 +60,7 @@
 		onzoomout: () => void;
 		onzoomfit: () => void;
 		onfullscreen: () => void;
+		onaccessibility?: () => void;
 		onnotestoggle?: () => void;
 		onnormal?: () => void;
 		onslidesorter?: () => void;
@@ -76,6 +82,7 @@
 				: undefined,
 			saveProgress: saveProgress ? saveProgressStatus(saveProgress, t) : undefined,
 			fontProgress,
+			accessibilitySlides,
 			zoomPercent: hideZoom ? undefined : zoomPercent,
 			notesExpanded,
 			// "Normal" is active whenever neither the slide sorter nor the slideshow is up.
@@ -86,6 +93,7 @@
 	);
 	function request(event: Event): void {
 		dispatchStatusBarIntent(event, {
+			accessibility: onaccessibility,
 			notes: onnotestoggle,
 			normal: onnormal,
 			sorter: onslidesorter,
