@@ -86,8 +86,8 @@ export function savedShapeGradient(
 		number(cells, 'UseGroupGradient', NaN) !== 0
 	)
 		return reject();
-	// Visio uses only the first ten active stop rows. Do not sort stop positions:
-	// coincident stops are meaningful and decreasing positions are malformed.
+	// Visio uses only the first ten active stop rows, and of these the ones before the first that goes
+	// back. Do not sort stop positions: coincident stops are meaningful.
 	if (rows.length < 2) return reject();
 	const stops: VisioLinearGradient['stops'] = [];
 	for (const row of rows) {
@@ -98,7 +98,6 @@ export function savedShapeGradient(
 			!Number.isFinite(offset) ||
 			offset < 0 ||
 			offset > 1 ||
-			offset < (stops.at(-1)?.offset ?? 0) ||
 			!Number.isFinite(transparency) ||
 			transparency < 0 ||
 			transparency > 1 ||
@@ -108,8 +107,10 @@ export function savedShapeGradient(
 			return reject();
 		const color = resolveColor(row.cells);
 		if (!color) return reject();
+		if (offset < (stops.at(-1)?.offset ?? 0)) break;
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
+	if (stops.length < 2) return reject();
 	const bounds = [area.x, area.y, width, height] as const;
 	const spanned = <T extends VisioFillGradient>(gradient: T | undefined): T | undefined =>
 		gradient && { ...gradient, bounds, ...(beside && { inside: true }) };
@@ -169,6 +170,15 @@ function turnOf([a, b, c, d]: VisioMatrix): VisioMatrix | undefined {
 
 const hasSection = (sheet: Sheet | undefined, name: string) =>
 	[...(sheet?.sections.values() ?? [])].some((section) => section.name === name);
+
+/** Whether the second stop of a gradient goes back: Visio then has one stop left, and paints nothing. */
+export function secondStopGoesBack(sheet: Sheet, paint: 'Fill' | 'Line'): boolean {
+	if (number(sheet.cells, `${paint}GradientEnabled`, 0) !== 1) return false;
+	const [first, second] = sectionRows(sheet, `${paint}Gradient`).map((row) =>
+		number(row.cells, 'GradientStopPosition', NaN),
+	);
+	return second! < first!;
+}
 
 /**
  * The only stop of a gradient where no theme gives the others: Visio 16 paints with its color. A

@@ -6,7 +6,7 @@ import {
 	visioGradientArea,
 } from './gradient-area';
 import { visioPageGeometryScale } from './page-scale';
-import { onlyStop, savedShapeGradient } from './saved-fill-gradient';
+import { onlyStop, savedShapeGradient, secondStopGoesBack } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
 import { clampUnitInterval } from '../color/color-primitives';
@@ -116,7 +116,9 @@ export function shapeStyle(
 	// Visio paints a fill gradient that is on over any fill pattern, 0 (no fill) included. A line
 	// gradient needs a line: LinePattern 0 draws nothing.
 	const stop = (paint: 'Fill' | 'Line') =>
-		rootThemeSelected(cells, resources) ? onlyStop(sheet, paint, resources.rootSheet) : undefined;
+		(rootThemeSelected(cells, resources)
+			? onlyStop(sheet, paint, resources.rootSheet)
+			: undefined) ?? (secondStopGoesBack(sheet, paint) ? 'none' : undefined);
 	const fillStop = stop('Fill'),
 		lineStop = stop('Line');
 	const saved = (paint: 'Fill' | 'Line', turned?: VisioMatrix) =>

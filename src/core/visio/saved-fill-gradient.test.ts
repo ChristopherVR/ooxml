@@ -259,7 +259,6 @@ describe('saved horizontal fill gradients', () => {
 	});
 	it.each([
 		stop(0, 0),
-		stop(0, 0.8) + stop(1, 0.2),
 		stop(0, 0) + stop(1, 1) + row(2, '', ''),
 		stop(0, -0.1) + stop(1, 1),
 		stop(0, 0) + stop(1, 1.1),
