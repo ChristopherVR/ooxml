@@ -181,7 +181,7 @@ export function estimatePageSvgBytes(
 	reserve(8192 + page.name.length * 36);
 	for (const note of model.diagnostics) reserve(384 + note.message.length * 36);
 	const images = new Map<Uint8Array, Set<string>>();
-	const fontLength = (family: string) => visioFontStack(family).length;
+	const fontLength = (family: string, fallback?: string) => visioFontStack(family, fallback).length;
 	const stopCounter = new VisioGradientStopCounter();
 	const strands = visioCompoundBudget();
 	const stack: VisioShape[] = [];

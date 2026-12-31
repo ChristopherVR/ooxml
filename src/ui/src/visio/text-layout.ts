@@ -150,6 +150,7 @@ export class TextLayoutBudget {
 			text.length <= 256
 				? JSON.stringify([
 						run.fontFamily,
+						run.fallbackFont,
 						run.fontSize,
 						run.bold,
 						run.italic,
@@ -202,7 +203,7 @@ function referenceMeasurer(): ReferenceTextMeasurer | null {
 	return canvas;
 }
 const cssFont = (run: VisioTextRun, bold: boolean | undefined) => (px: number) =>
-	`${run.italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
+	`${run.italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily, run.fallbackFont)}`;
 
 const boldExtras = new Map<string, number>();
 /**

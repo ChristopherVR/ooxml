@@ -75,8 +75,8 @@ describe('fonts named after one of their styles', () => {
 		});
 	});
 	it('writes the rules for a picture that stands on its own', () => {
-		const lists = ['Rockwell Nova Cond', 'Bahnschrift Light Condensed', 'Arial'].map(
-			visioFontStack,
+		const lists = ['Rockwell Nova Cond', 'Bahnschrift Light Condensed', 'Arial'].map((family) =>
+			visioFontStack(family),
 		);
 		const rules = namedFaceRules([...lists, lists[0]!])
 			.split('@font-face')

@@ -1,4 +1,4 @@
-import type { VisioShape, VisioStyle } from '../model';
+import type { VisioShape, VisioStyle, VisioTextRun } from '../model';
 import { visioHidesMembers } from '../visibility';
 import {
 	visioRenderedGradientStopCount,
@@ -81,7 +81,7 @@ export function visioOutlineSvgBytes(
 export function visioShapeSvgBytes(
 	shape: VisioShape,
 	images: Map<Uint8Array, Set<string>>,
-	fontLength: (family: string) => number,
+	fontLength: (family: string, fallback?: string) => number,
 	stopCounter?: VisioGradientStopCounter,
 	pattern = false,
 	/** What is left of the limit of a page for compound lines, whose outlines are counted as drawn. */
@@ -118,7 +118,10 @@ export function visioShapeSvgBytes(
 	if (shape.foreignVector)
 		bytes += inspectForeignVectorResource(shape.foreignVector.vector).svgBytes;
 	if (text.hidden || !text.plainText) return bytes;
-	const runs = text.runs.length
+	const runs: readonly Pick<
+		VisioTextRun,
+		'text' | 'fontFamily' | 'fallbackFont' | 'color' | 'fontScale'
+	>[] = text.runs.length
 		? text.runs
 		: [{ text: text.plainText, fontFamily: text.fontFamily, color: text.color }];
 	// Every character could be wrapped separately. Repeating long font/style values must be bounded.
@@ -126,10 +129,13 @@ export function visioShapeSvgBytes(
 	for (const run of runs) {
 		characters += run.text.length;
 		// The painted font-family is the substitute list, not the bare family.
-		bytes += run.text.length * (512 + fontLength(run.fontFamily) * 6 + run.color.length * 6);
+		const listed = fontLength(run.fontFamily, run.fallbackFont);
+		bytes += run.text.length * (512 + listed * 6 + run.color.length * 6);
 		// Condensed and expanded letters are drawn in text elements of their own.
-		if ('fontScale' in run && run.fontScale)
-			bytes += run.text.length * (1024 + (fontLength(text.fontFamily) + text.color.length) * 6);
+		if (run.fontScale)
+			bytes +=
+				run.text.length *
+				(1024 + (fontLength(text.fontFamily, text.fallbackFont) + text.color.length) * 6);
 	}
 	const lineCount = Math.min(5000, characters + (text.paragraphs?.length ?? 1));
 	bytes += lineCount * (640 + (text.backgroundColor ? 512 + text.backgroundColor.length * 6 : 0));

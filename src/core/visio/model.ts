@@ -216,6 +216,8 @@ export interface VisioStyle {
 export interface VisioTextRun {
 	text: string;
 	fontFamily: string;
+	/** Another font the text names, `Char.AsianFont` or `ComplexScriptFont`, for when it is missing. */
+	fallbackFont?: string;
 	fontSize: number;
 	color: string;
 	/** Native character color alpha, including a single colored layer override. */
@@ -358,6 +360,7 @@ export interface VisioText {
 	/** Text fields (<fld>), in text order. Omitted when the text has none. */
 	fields?: VisioTextField[];
 	fontFamily: string;
+	fallbackFont?: string;
 	fontSize: number;
 	color: string;
 	opacity?: number;

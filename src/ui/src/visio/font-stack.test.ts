@@ -44,6 +44,30 @@ describe('visioFontStack', () => {
 		expect(drawingFontFamily(visioFontStack('Palatino'))).toBe('Palatino');
 	});
 
+	it('asks for the other font of the text before Calibri', () => {
+		const calibri = visioFontStack('Calibri');
+		const stack = visioFontStack('Private Face', 'Times New Roman');
+		expect(stack).toMatch(/^"Private Face", "Times New Roman", .*"Tinos"/u);
+		expect(stack.endsWith(calibri)).toBe(true);
+		expect(visioFontStack('Private Face', 'Other Face')).toBe(
+			`"Private Face", "Other Face", ${calibri}`,
+		);
+		expect(visioFontStack('Private Face', 'A" b;$&')).toBe(`"Private Face", "A b;$&", ${calibri}`);
+		// Not for a font with a copy of its own, nor for Calibri itself.
+		for (const family of ['Calibri', 'Cambria', 'Arial', 'Helvetica'])
+			expect(visioFontStack(family, 'Times New Roman')).toBe(visioFontStack(family));
+	});
+
+	it('finds the fonts of such a list again for a PDF', () => {
+		const stack = visioFontStack('Private Face', 'Times New Roman');
+		expect(drawingFontFamily(stack)).toBe('Private Face');
+		expect(namedFontFamily(stack)).toBe('Private Face');
+		const inPdf = (...names: string[]) => pdfFontFamily(stack, new Set(names));
+		expect(inPdf('Private Face', 'Times New Roman')).toBe('Private Face');
+		expect(inPdf('Calibri', 'Times New Roman')).toBe('Times New Roman');
+		expect(inPdf('Calibri')).toBe('Calibri');
+	});
+
 	it('asks for Calibri before a name that a browser on Windows takes for another font', () => {
 		expect(visioFontStack('Helvetica')).toBe(
 			'"Calibri", "Carlito", "Calibri (like)", "Helvetica", "Liberation Sans", "Arimo", "Arial", sans-serif',

@@ -64,10 +64,23 @@ const calibriStack = (): string[] => [
  * family. A reader without the Office font gets the clone, installed or loaded by the webfont
  * fallback (`googleFonts`), so line breaks follow the saved metrics instead of the browser's
  * default face. Visio itself draws every font it does not find in Calibri, so a family that comes
- * with neither Windows nor Office falls back to that. Painting and the canvas measurer must use the
+ * with neither Windows nor Office falls back to that, after the other font the text names
+ * (`fallback`), if it does. Painting and the canvas measurer must use the
  * same list, or wrapping and the drawn glyphs disagree.
  */
-export function visioFontStack(family: string): string {
+export function visioFontStack(family: string, fallback?: string): string {
+	const stack = ownStack(family);
+	const calibri = `"${MISSING_FONT}"`;
+	// Only a list that ends in Calibri behind the family is one of a font that may be missing.
+	if (!fallback || isAliased(family) || !stack.includes(calibri, 1)) return stack;
+	const copies = hasDirectSubstitution(fallback)
+		? getSubstituteFonts(fallback).filter((name) => !/^(?:sans-)?serif$|^monospace$/u.test(name))
+		: [];
+	const second = buildFontFamilyString(fallback, copies);
+	return stack.replace(calibri, (first) => `${second}, ${first}`);
+}
+
+function ownStack(family: string): string {
 	if (isAliased(family)) {
 		const [first, ...others] = calibriStack();
 		return withStandIns(
@@ -116,7 +129,15 @@ function fontStack(family: string): string {
  */
 export function drawingFontFamily(value: string): string {
 	const own = namedFontFamily(value);
-	return visioFontStack(own) === value ? own : value;
+	return visioFontStack(own) === value || fallbackOf(value) ? own : value;
+}
+
+/** The other font a painted list was made with. */
+function fallbackOf(value: string): string | undefined {
+	const [own = '', ...names] = [...value.matchAll(/"([^"]+)"/gu)].map(([, name]) => name!);
+	return visioFontStack(own) === value
+		? undefined
+		: names.find((name) => visioFontStack(own, name) === value);
 }
 
 /** The family a painted list was made for (`visioFontStack`), which is not always its first one. */
@@ -127,12 +148,15 @@ export function namedFontFamily(value: string): string {
 
 /**
  * The family text goes by in a PDF with these `fonts`: the drawing's own where one of them is named so,
- * else Calibri (or its clone) for a font that Visio draws in Calibri where it is missing.
+ * else the other font the text names, or Calibri (or its clone), for one that Visio draws in Calibri
+ * where it is missing.
  */
 export function pdfFontFamily(value: string, fonts: { has(family: string): boolean }): string {
 	const family = drawingFontFamily(value);
 	if (family === value || fonts.has(family) || !missingFontFamily(family)) return family;
-	return calibriStack().find((name) => fonts.has(name)) ?? MISSING_FONT;
+	return (
+		[fallbackOf(value), ...calibriStack()].find((name) => name && fonts.has(name)) ?? MISSING_FONT
+	);
 }
 
 /** Calibri for a font that is drawn in it where it is missing, as in Visio. */

@@ -50,6 +50,7 @@ const exact = (width: number, room: number) => width < room - ROUNDING;
 
 const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.fontFamily === b.fontFamily &&
+	a.fallbackFont === b.fallbackFont &&
 	a.fontSize === b.fontSize &&
 	a.color === b.color &&
 	a.opacity === b.opacity &&

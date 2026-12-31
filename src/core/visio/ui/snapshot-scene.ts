@@ -13,6 +13,7 @@ import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
 const RUN_EXTRAS = [
+	'fallbackFont',
 	'letterSpacing',
 	'fontScale',
 	'position',

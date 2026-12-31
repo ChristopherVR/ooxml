@@ -320,8 +320,16 @@ function runStyle(
 ): Omit<VisioTextRun, 'text'> {
 	const bits = number(cells, 'Style', 0, report);
 	const transparency = clampUnitInterval(number(cells, 'ColorTrans', 0, report));
+	const fontFamily = fontOf(cells, resources, themeCells).family;
+	// Visio looks for the font, then for these two, whatever the letters are (`second-font-native.md`).
+	// 0 is none, not the first font of the drawing.
+	const fallbackFont = ['AsianFont', 'ComplexScriptFont']
+		.map((name) => cells.get(name)?.value)
+		.map((value) => (value === '0' ? undefined : literalFont(value, resources)))
+		.find((name) => name && name.toLowerCase() !== fontFamily.toLowerCase());
 	return {
-		fontFamily: fontOf(cells, resources, themeCells).family,
+		fontFamily,
+		...(fallbackFont ? { fallbackFont } : {}),
 		fontSize: Math.max(0.001, number(cells, 'Size', 10 / 72, report)),
 		color: color(cells, 'Color', '#000000', resources, report),
 		...(transparency > 0 ? { opacity: 1 - Math.round(transparency * 255) / 255 } : {}),

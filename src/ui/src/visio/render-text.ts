@@ -93,7 +93,7 @@ export function renderText(
 	// Painted as measured (`measureBrowserText`): plain advances, as Visio draws text.
 	node.style.fontKerning = 'none';
 	node.style.fontVariantLigatures = 'none';
-	node.setAttribute('font-family', visioFontStack(text.fontFamily));
+	node.setAttribute('font-family', visioFontStack(text.fontFamily, text.fallbackFont));
 	node.setAttribute('font-size', String(text.fontSize));
 	node.setAttribute('fill', safeColor(text.color));
 	const effects = [

@@ -110,7 +110,10 @@ export function letterLinePieces(run: VisioTextRun): { text: string; lines: Visi
 const ARIAL_LINES: VisioLetterLines = [0.106, 0.073, 0.234, 0.05, 0.832, 0.251, 0.276];
 
 const sameFace = (a: VisioTextRun, b: VisioTextRun): boolean =>
-	a.fontFamily === b.fontFamily && a.bold === b.bold && a.italic === b.italic;
+	a.fontFamily === b.fontFamily &&
+	a.fallbackFont === b.fallbackFont &&
+	a.bold === b.bold &&
+	a.italic === b.italic;
 
 /**
  * Whether how a text is drawn depends on more of its fonts than their advances: it mixes fonts, a

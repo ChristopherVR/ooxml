@@ -73,7 +73,7 @@ export function appendRuns(
 		for (const piece of sizedPieces(run, budget)) {
 			const span = svgElement('tspan');
 			span.textContent = piece.text;
-			span.setAttribute('font-family', visioFontStack(run.fontFamily));
+			span.setAttribute('font-family', visioFontStack(run.fontFamily, run.fallbackFont));
 			const size = runDisplaySize(run) * piece.scale;
 			span.setAttribute('font-size', String(size));
 			// The letters of a scaled run are drawn in a stretched text element, the spacing is not scaled.
