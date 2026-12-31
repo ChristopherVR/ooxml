@@ -37,4 +37,10 @@ describe('design advance widths', () => {
 		expect(designTextWidthEm('H', 'Roboto')).toBeCloseTo(1462 / 2048, 3);
 		expect(designTextWidthEm('H', 'Roboto', true)).toBeCloseTo(0.706, 3);
 	});
+
+	it('knows the serif and humanist faces decks are often set in', () => {
+		expect(designTextWidthEm('H', 'Cambria')).toBeCloseTo(1406 / 2048, 3);
+		for (const family of ['Georgia', 'Trebuchet MS'])
+			expect(designTextWidthEm('H', family, true)).toBeGreaterThan(designTextWidthEm('H', family)!);
+	});
 });

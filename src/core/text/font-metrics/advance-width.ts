@@ -1,4 +1,5 @@
 import { DESIGN_ADVANCES } from './design-advances.generated';
+import { BROWSER_DESIGN_ADVANCES } from './design-advances-browser.generated';
 import { POWERPOINT_DESIGN_ADVANCES } from './design-advances-powerpoint.generated';
 
 const FIRST = 32;
@@ -10,12 +11,10 @@ function advances(family: string, bold: boolean): readonly number[] | undefined 
 	const known = decoded.get(key);
 	if (known) return known;
 	// Visio's measurements first, then the fonts measured through PowerPoint (cloud fonts, and the
-	// fonts PowerPoint draws with a look-alike).
-	const table = Object.hasOwn(DESIGN_ADVANCES, name)
-		? DESIGN_ADVANCES[name]
-		: Object.hasOwn(POWERPOINT_DESIGN_ADVANCES, name)
-			? POWERPOINT_DESIGN_ADVANCES[name]
-			: undefined;
+	// fonts PowerPoint draws with a look-alike), then the rest as a browser measures them.
+	const table = [DESIGN_ADVANCES, POWERPOINT_DESIGN_ADVANCES, BROWSER_DESIGN_ADVANCES].find(
+		(tables) => Object.hasOwn(tables, name),
+	)?.[name];
 	if (!table) return undefined;
 	const values = (bold ? table.bold : table.regular).split(' ').map(Number);
 	decoded.set(key, values);
