@@ -240,6 +240,8 @@ export interface TablePptxElement extends PptxElementBase {
 	altText?: string | undefined;
 	/** Accessibility title from `p:nvGraphicFramePr/p:cNvPr/@title`. */
 	title?: string | undefined;
+	/** `p:nvPr/p:ph` a new table is written with, when it fills a content placeholder. */
+	placeholderXml?: import('./common').XmlObject | undefined;
 	/**
 	 * Unrecognised extensions captured from `a:graphicData/a:extLst` so they
 	 * round-trip losslessly. See {@link PptxGraphicFrameExtension}.
@@ -260,6 +262,8 @@ export interface ChartPptxElement extends PptxElementBase {
 	altText?: string | undefined;
 	/** Accessibility title from `p:nvGraphicFramePr/p:cNvPr/@title`. */
 	title?: string | undefined;
+	/** `p:nvPr/p:ph` a new chart is written with, when it fills a content placeholder. */
+	placeholderXml?: import('./common').XmlObject | undefined;
 	/** Unrecognised graphicFrame extLst extensions, captured verbatim for round-trip. */
 	extensionXml?: PptxGraphicFrameExtension[] | undefined;
 }

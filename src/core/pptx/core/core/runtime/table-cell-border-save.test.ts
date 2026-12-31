@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { tableCellBorderStyle } from '../../builders/sdk/table-border-input';
 import type { XmlObject } from '../../types';
 import { writeCellEdgeBorders } from './table-cell-border-save';
 
@@ -18,6 +19,31 @@ describe('writeCellEdgeBorders', () => {
 		const tcPr: XmlObject = { 'a:lnL': { '@_w': '12700', 'a:solidFill': {} } };
 		writeCellEdgeBorders(tcPr, { borderLeftColor: 'transparent' }, EMU_PER_PX);
 		expect(tcPr['a:lnL']).toEqual({ '@_w': '12700', 'a:noFill': '' });
+	});
+
+	it('writes the theme colour a new line stands for', () => {
+		const tcPr: XmlObject = {};
+		const border = { color: '#EEEEEE', themeColorRef: { scheme: 'bg2' as const, lumMod: 0.9 } };
+		writeCellEdgeBorders(
+			tcPr,
+			tableCellBorderStyle({ bottom: { ...border, width: 1 } }),
+			EMU_PER_PX,
+		);
+		expect(tcPr['a:lnB']).toEqual({
+			'@_w': '9525',
+			'a:solidFill': { 'a:schemeClr': { '@_val': 'bg2', 'a:lumMod': { '@_val': '90000' } } },
+		});
+	});
+
+	it('keeps the theme colour of a line whose colour did not change', () => {
+		const themed = { 'a:schemeClr': { '@_val': 'bg2' } };
+		const tcPr: XmlObject = { 'a:lnB': { 'a:solidFill': themed } };
+		const save = (color: string) =>
+			writeCellEdgeBorders(tcPr, { borderBottomColor: color }, EMU_PER_PX, () => '#EEEEEE');
+		save('#eeeeee');
+		expect(tcPr['a:lnB']).toEqual({ 'a:solidFill': themed });
+		save('#FF0000');
+		expect(tcPr['a:lnB']).toEqual({ 'a:solidFill': { 'a:srgbClr': { '@_val': 'FF0000' } } });
 	});
 
 	it('replaces a preset dash with a custom one, before the join and line ends', () => {

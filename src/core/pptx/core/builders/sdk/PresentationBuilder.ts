@@ -16,7 +16,7 @@ import { escAttr, escText } from '../../ppt/pptx/xml-utils';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxData } from '../../types/presentation';
 import { SlideBuilder } from './SlideBuilder';
-import { generateLayoutXml } from './layout-operations';
+import { generateLayoutXml, type LayoutDefinition } from './layout-operations';
 import { newPresentationAppXml } from './presentation-app-properties';
 import { standardLayoutPlaceholders } from './standard-layout-placeholders';
 import type { PresentationOptions } from './types';
@@ -238,12 +238,7 @@ ${slideRels}
 </Relationships>`;
 }
 
-function slideMasterXml(layoutCount: number): string {
-	const layoutRefs = Array.from(
-		{ length: layoutCount },
-		(_, i) => `    <p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`,
-	).join('\n');
-
+function slideMasterXml(layoutRefs: string): string {
 	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -451,11 +446,21 @@ export async function buildBlankPresentationArchive(
 		major: options?.theme?.fonts?.majorFont,
 		minor: options?.theme?.fonts?.minorFont,
 	});
-	const layoutCount = STANDARD_LAYOUTS.length;
+	const design = options?.design;
+	const layouts: LayoutDefinition[] =
+		design?.layouts ??
+		STANDARD_LAYOUTS.map((layout) => ({
+			...layout,
+			placeholders: standardLayoutPlaceholders(layout.type, width / 9525, height / 9525),
+		}));
+	const layoutCount = layouts.length;
+	const layoutRefs = layouts
+		.map((_, i) => `    <p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`)
+		.join('\n');
 	const initialSlideCount = Math.max(0, options?.initialSlideCount ?? 0);
 
 	// The "Blank" layout is index 7 (1-based) in STANDARD_LAYOUTS
-	const blankLayoutIdx = STANDARD_LAYOUTS.findIndex((l) => l.type === 'blank') + 1 || 7;
+	const blankLayoutIdx = layouts.findIndex((l) => l.type === 'blank') + 1 || 7;
 
 	// Build the ZIP
 	const zip = new JSZip();
@@ -467,19 +472,11 @@ export async function buildBlankPresentationArchive(
 		presentationXml(width, height, initialSlideCount, options?.firstSlideNumber),
 	);
 	zip.file('ppt/_rels/presentation.xml.rels', presentationRelsXml(layoutCount, initialSlideCount));
-	zip.file('ppt/slideMasters/slideMaster1.xml', slideMasterXml(layoutCount));
+	zip.file('ppt/slideMasters/slideMaster1.xml', (design?.masterXml ?? slideMasterXml)(layoutRefs));
 	zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', slideMasterRelsXml(layoutCount));
 
 	for (let i = 0; i < layoutCount; i++) {
-		const layout = at(STANDARD_LAYOUTS, i);
-		zip.file(
-			`ppt/slideLayouts/slideLayout${i + 1}.xml`,
-			generateLayoutXml({
-				name: layout.name,
-				type: layout.type,
-				placeholders: standardLayoutPlaceholders(layout.type, width / 9525, height / 9525),
-			}),
-		);
+		zip.file(`ppt/slideLayouts/slideLayout${i + 1}.xml`, generateLayoutXml(at(layouts, i)));
 		zip.file(`ppt/slideLayouts/_rels/slideLayout${i + 1}.xml.rels`, slideLayoutRelsXml());
 	}
 
@@ -552,11 +549,12 @@ export class PresentationBuilder {
 		const data = await handler.load(buffer);
 
 		// Slide builder factory
+		const layouts = options?.design?.layouts ?? STANDARD_LAYOUTS;
 		const createSlide = (layoutName?: string): SlideBuilder => {
 			const slideNum = data.slides.length + 1;
-			const layoutIdx = STANDARD_LAYOUTS.findIndex((l) => l.name === layoutName) + 1 || 7; // default: Blank
+			const layoutIdx = layouts.findIndex((l) => l.name === layoutName) + 1 || 7; // default: Blank
 			const layoutPath = `ppt/slideLayouts/slideLayout${layoutIdx}.xml`;
-			const resolvedName = layoutName ?? STANDARD_LAYOUTS[layoutIdx - 1]?.name ?? 'Blank';
+			const resolvedName = layoutName ?? layouts[layoutIdx - 1]?.name ?? 'Blank';
 			return new SlideBuilder(slideNum, layoutPath, resolvedName, handler, options?.shapeDefaults);
 		};
 

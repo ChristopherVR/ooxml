@@ -98,12 +98,20 @@ export interface PptxTableCellStyle {
 	borderRightWidth?: number | undefined;
 	/** Top border color as hex. */
 	borderTopColor?: string | undefined;
+	/** Theme colour the top border of a new cell is saved as, in place of its hex. */
+	borderTopColorRef?: PptxThemeColorRef | undefined;
 	/** Bottom border color as hex. */
 	borderBottomColor?: string | undefined;
+	/** Theme colour the bottom border of a new cell is saved as, in place of its hex. */
+	borderBottomColorRef?: PptxThemeColorRef | undefined;
 	/** Left border color as hex. */
 	borderLeftColor?: string | undefined;
+	/** Theme colour the left border of a new cell is saved as, in place of its hex. */
+	borderLeftColorRef?: PptxThemeColorRef | undefined;
 	/** Right border color as hex. */
 	borderRightColor?: string | undefined;
+	/** Theme colour the right border of a new cell is saved as, in place of its hex. */
+	borderRightColorRef?: PptxThemeColorRef | undefined;
 	align?: TextStyle['align'] | undefined;
 	vAlign?: 'top' | 'middle' | 'bottom' | undefined;
 	/** Text direction from `a:tcPr/@vert` (spec values from CT_TextVerticalType). */

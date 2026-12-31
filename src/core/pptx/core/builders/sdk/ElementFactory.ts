@@ -162,6 +162,9 @@ function mapTextStyleInput(opts?: Partial<TextStyleInput>): Partial<TextStyle> {
 	return ts;
 }
 
+/** Required id of an `a:fld` (a GUID); PowerPoint repeats one per kind of field. */
+const SLIDE_NUMBER_FIELD = '{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}';
+
 function buildTextSegments(
 	input: string | TextSegmentInput[],
 	baseStyle?: Partial<TextStyleInput>,
@@ -185,6 +188,8 @@ function buildTextSegments(
 	return input.map((seg) => ({
 		text: seg.text,
 		style: { ...base, ...mapTextStyleInput(seg.style) } as TextStyle,
+		...(seg.level ? { paragraphLevel: seg.level } : {}),
+		...(seg.field ? { fieldType: seg.field, fieldGuid: SLIDE_NUMBER_FIELD } : {}),
 	}));
 }
 

@@ -7,19 +7,24 @@
  * @module runtime/table-cell-border-save
  */
 
+import { themeColorRefToSolidFill } from '../../color/theme-color-ref';
 import type {
 	PptxCustomDashSegment,
 	PptxTableCellStyle,
 	StrokeDashType,
 	XmlObject,
 } from '../../types';
+import type { PptxThemeColorRef } from '../../types/color-ref';
+import { colorsEqual } from '../../utils/color-xml-preservation';
 import { applyDrawingLineDash } from '../../utils/drawing-line-dash';
 import { LN_CHILD_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
+import type { ColorXmlResolver } from './table-cell-save-helpers';
 
 interface CellEdge {
 	xmlKey: 'a:lnL' | 'a:lnR' | 'a:lnT' | 'a:lnB';
 	width: number | undefined;
 	color: string | undefined;
+	ref: PptxThemeColorRef | undefined;
 	dash: string | undefined;
 	segments: PptxCustomDashSegment[] | undefined;
 }
@@ -30,6 +35,7 @@ function cellEdges(style: PptxTableCellStyle): CellEdge[] {
 			xmlKey: 'a:lnT',
 			width: style.borderTopWidth,
 			color: style.borderTopColor,
+			ref: style.borderTopColorRef,
 			dash: style.borderTopDash,
 			segments: style.borderTopDashSegments,
 		},
@@ -37,6 +43,7 @@ function cellEdges(style: PptxTableCellStyle): CellEdge[] {
 			xmlKey: 'a:lnB',
 			width: style.borderBottomWidth,
 			color: style.borderBottomColor,
+			ref: style.borderBottomColorRef,
 			dash: style.borderBottomDash,
 			segments: style.borderBottomDashSegments,
 		},
@@ -44,6 +51,7 @@ function cellEdges(style: PptxTableCellStyle): CellEdge[] {
 			xmlKey: 'a:lnL',
 			width: style.borderLeftWidth,
 			color: style.borderLeftColor,
+			ref: style.borderLeftColorRef,
 			dash: style.borderLeftDash,
 			segments: style.borderLeftDashSegments,
 		},
@@ -51,6 +59,7 @@ function cellEdges(style: PptxTableCellStyle): CellEdge[] {
 			xmlKey: 'a:lnR',
 			width: style.borderRightWidth,
 			color: style.borderRightColor,
+			ref: style.borderRightColorRef,
 			dash: style.borderRightDash,
 			segments: style.borderRightDashSegments,
 		},
@@ -85,6 +94,7 @@ export function writeCellEdgeBorders(
 	tcPr: XmlObject,
 	style: PptxTableCellStyle,
 	emuPerPx: number,
+	resolveColorXml?: ColorXmlResolver,
 ): void {
 	for (const edge of cellEdges(style)) {
 		if (edge.width === undefined && edge.color === undefined && edge.dash === undefined) {
@@ -95,13 +105,19 @@ export function writeCellEdgeBorders(
 		if (edge.width !== undefined) {
 			ln['@_w'] = String(Math.round(edge.width * emuPerPx));
 		}
-		if (edge.color) {
+		const own = ln['a:solidFill'] as XmlObject | undefined;
+		// A line that kept its colour keeps its markup too, such as a theme colour.
+		const kept = !edge.ref && own && colorsEqual(resolveColorXml?.(own), edge.color);
+		if (edge.color && !kept) {
 			delete ln['a:noFill'];
 			delete ln['a:solidFill'];
 			delete ln['a:gradFill'];
 			delete ln['a:pattFill'];
 			if (edge.color === 'transparent' || edge.color === 'none') ln['a:noFill'] = '';
-			else ln['a:solidFill'] = { 'a:srgbClr': { '@_val': edge.color.replace('#', '') } };
+			else
+				ln['a:solidFill'] = edge.ref
+					? themeColorRefToSolidFill(edge.ref)
+					: { 'a:srgbClr': { '@_val': edge.color.replace('#', '') } };
 		}
 		writeEdgeDash(ln, edge);
 		tcPr[edge.xmlKey] = reorderObjectKeys(ln, LN_CHILD_ORDER);

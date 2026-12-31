@@ -66,6 +66,7 @@ function edgeStyle(
 	const out: Record<string, unknown> = {};
 	if (input.width !== undefined) out[`${prefix}Width`] = input.width;
 	if (input.color !== undefined) out[`${prefix}Color`] = input.color;
+	if (input.themeColorRef) out[`${prefix}ColorRef`] = input.themeColorRef;
 	if (Array.isArray(input.dash)) {
 		out[`${prefix}Dash`] = 'custom';
 		out[`${prefix}DashSegments`] = borderDashSegments(edge, input.dash, input.width);

@@ -213,7 +213,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					: undefined,
 			)
 			.withWarnings(this.compatibilityService.getWarnings())
-			.withThemeColorMap(withColorMapAliases(this.themeColorMap, this.masterClrMaps.values().next().value))
+			.withThemeColorMap(
+				withColorMapAliases(this.themeColorMap, this.masterClrMaps.values().next().value),
+			)
 			.withTheme(this.buildThemeObject())
 			.withThemeOptions(themeOptions.length > 0 ? themeOptions : undefined)
 			.withThemeVariants(themeVariants.length > 0 ? themeVariants : undefined)

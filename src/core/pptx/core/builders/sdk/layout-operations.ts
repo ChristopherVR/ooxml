@@ -16,6 +16,7 @@ import { escAttr } from '../../ppt/pptx/xml-utils';
 import { PptxHandler } from '../../PptxHandler';
 import type { PptxData, PptxLayoutOption } from '../../types/presentation';
 import { at } from '../../../../geometry/indexed';
+import { finiteNumberText } from '../../../../units/finite';
 
 import { nextMasterLayoutId } from './master-layout-ids';
 
@@ -44,6 +45,8 @@ export interface PlaceholderDefinition {
 	idx?: number;
 	/** Optional display name for the placeholder. */
 	name?: string;
+	/** Markup for the text body in place of an empty one: `a:bodyPr`, `a:lstStyle` and paragraphs. */
+	textXml?: string;
 }
 
 /**
@@ -71,6 +74,12 @@ export interface LayoutDefinition {
 	placeholders?: PlaceholderDefinition[];
 	/** Background colour hex (e.g. "#F5F5F5"). Uses master background if omitted. */
 	backgroundColor?: string;
+	/** Markup for the background (`p:bg`) in place of `backgroundColor`, such as a theme colour. */
+	backgroundXml?: string;
+	/** Markup for shapes drawn behind the placeholders (`p:sp`), with ids from 100. */
+	shapesXml?: string;
+	/** Leaves out the shapes of the master (`showMasterSp="0"`). */
+	hideMasterShapes?: boolean;
 }
 
 /**
@@ -105,7 +114,7 @@ function pxToEmu(px: number): number {
 /**
  * Build the XML for a single placeholder `<p:sp>` element.
  */
-function placeholderSpXml(ph: PlaceholderDefinition, shapeId: number): string {
+export function placeholderSpXml(ph: PlaceholderDefinition, shapeId: number): string {
 	const name =
 		ph.name ?? `${ph.type.charAt(0).toUpperCase() + ph.type.slice(1)} Placeholder ${shapeId - 1}`;
 	const x = pxToEmu(ph.x);
@@ -117,7 +126,7 @@ function placeholderSpXml(ph: PlaceholderDefinition, shapeId: number): string {
 
 	return `      <p:sp>
         <p:nvSpPr>
-          <p:cNvPr id="${shapeId}" name="${escAttr(name)}"/>
+          <p:cNvPr id="${finiteNumberText(shapeId)}" name="${escAttr(name)}"/>
           <p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>
           <p:nvPr><p:ph type="${escAttr(ph.type)}"${idxAttr}/></p:nvPr>
         </p:nvSpPr>
@@ -125,9 +134,7 @@ function placeholderSpXml(ph: PlaceholderDefinition, shapeId: number): string {
           <a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
         </p:spPr>
         <p:txBody>
-          <a:bodyPr/>
-          <a:lstStyle/>
-          <a:p><a:endParaRPr lang="en-US"/></a:p>
+          ${ph.textXml ?? '<a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p>'}
         </p:txBody>
       </p:sp>`;
 }
@@ -167,9 +174,9 @@ export function generateLayoutXml(definition: LayoutDefinition): string {
 	// Anything else is rejected by PowerPoint's loader, so an unusable value
 	// falls back to the master background (the same result as omitting the
 	// option) rather than being escaped into a well-formed but invalid package.
-	let bgXml = '';
+	let bgXml = definition.backgroundXml ?? '';
 	const hex = normalizeSrgbHex(definition.backgroundColor);
-	if (hex) {
+	if (hex && !bgXml) {
 		bgXml = `    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>\n`;
 	}
 
@@ -177,12 +184,12 @@ export function generateLayoutXml(definition: LayoutDefinition): string {
 <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
   xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
-  type="${escAttr(layoutType)}" preserve="1">
+  type="${escAttr(layoutType)}"${definition.hideMasterShapes ? ' showMasterSp="0"' : ''} preserve="1">
   <p:cSld name="${escAttr(definition.name)}">
 ${bgXml}    <p:spTree>
       <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
       <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-${phShapes}
+${definition.shapesXml ?? ''}${phShapes}
     </p:spTree>
   </p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>

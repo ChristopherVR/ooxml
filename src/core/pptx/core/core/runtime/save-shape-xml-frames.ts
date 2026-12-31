@@ -67,7 +67,7 @@ export function buildTableGraphicFrameXml(el: TablePptxElement, emuPerPx: number
 			'p:cNvGraphicFramePr': {
 				'a:graphicFrameLocks': { '@_noGrp': '1' },
 			},
-			'p:nvPr': {},
+			'p:nvPr': el.placeholderXml ? { 'p:ph': el.placeholderXml } : {},
 		},
 		'p:xfrm': {
 			'a:off': { '@_x': offX, '@_y': offY },
@@ -105,7 +105,7 @@ export function buildChartGraphicFrameXml(
 		'p:nvGraphicFramePr': {
 			'p:cNvPr': { '@_id': '0', '@_name': el.name || 'Chart' },
 			'p:cNvGraphicFramePr': {},
-			'p:nvPr': {},
+			'p:nvPr': el.placeholderXml ? { 'p:ph': el.placeholderXml } : {},
 		},
 		'p:xfrm': {
 			'a:off': { '@_x': offX, '@_y': offY },
