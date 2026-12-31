@@ -22,6 +22,24 @@ test('main CI finishes the running push and plans from the last green commit', (
 	assert.doesNotMatch(workflow.replace(planJob, ''), /actions: read/u);
 });
 
+test('the nightly run is skipped on forks, and only the nightly run', () => {
+	const jobs = [
+		...workflow
+			.slice(workflow.search(/^jobs:/m))
+			.matchAll(/^  ([\w-]+):\r?\n([\s\S]*?)(?=^  [\w-]+:|(?![\s\S]))/gm),
+	];
+	assert.equal(jobs[0]?.[1], 'plan');
+	assert.match(
+		jobs[0][2],
+		/^    if: github\.event_name != 'schedule' \|\| github\.repository == 'ChristopherVR\/ooxml'$/mu,
+	);
+	// A job without the plan in its needs would still start on a fork's schedule.
+	for (const [, name, body] of jobs.slice(1)) {
+		const needs = body.match(/^    needs:\s*(\[[^\]]*\]|[\w-]+)/m)?.[1] ?? '';
+		assert.match(needs, /\bplan\b/u, `${name} needs the plan`);
+	}
+});
+
 /** Runs the browser-suite step with a fake `bun` whose attempts behave as `outcomes` says. */
 function runBrowserStep(outcomes) {
 	const command = browserJob.match(
