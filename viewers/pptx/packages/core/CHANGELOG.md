@@ -6,6 +6,24 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.1.4](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-core@5.1.4) - 2027-01-01
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
+- **deps:** Require patched node-forge versions ([3bc3d17](https://github.com/ChristopherVR/ooxml/commit/3bc3d176be3feab9bf42c9664555c5e45de10e46))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
+### Dependencies
+
+- **deps:** Bump emf-converter to 5.1.1 ([5f7daea](https://github.com/ChristopherVR/ooxml/commit/5f7daeaf3b14d01bb40508d64a526c3daf5fe8bc))
+- **deps:** Bump emf-converter to 5.1.2 ([a3c66d6](https://github.com/ChristopherVR/ooxml/commit/a3c66d6500243a2a2ebabeab91eec3c29c2109ce))
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
 ## [5.1.3](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-viewer-core@5.1.3) - 2026-12-31
 
 ### Bug Fixes

@@ -7,6 +7,10 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-01
+
+_Releases: docx-viewer-mcp@2.6.1, docx-core@2.5.2, docx-react-viewer@2.14.3, docx-vue-viewer@2.14.3, docx-angular-viewer@2.14.3, docx-svelte-viewer@2.14.3, docx-solid-viewer@2.14.3, docx-vanilla-viewer@2.14.3_
+
 ## 2026-12-31
 
 _Releases: docx-viewer-mcp@2.6.0, docx-core@2.5.1, docx-react-viewer@2.14.2, docx-vue-viewer@2.14.2, docx-angular-viewer@2.14.2, docx-svelte-viewer@2.14.2, docx-solid-viewer@2.14.2, docx-vanilla-viewer@2.14.2_

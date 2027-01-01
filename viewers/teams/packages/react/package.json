@@ -1,6 +1,6 @@
 {
 	"name": "openteams-react-viewer",
-	"version": "3.1.1",
+	"version": "3.1.2",
 	"description": "OpenTeams for React. Embed channels, chat, shared files and calls with your own server and optional AI message drafts.",
 	"keywords": [
 		"chat",

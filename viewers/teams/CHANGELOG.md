@@ -7,6 +7,19 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-01
+
+_Releases: openteams-react-viewer@3.1.2, openteams-vue-viewer@3.1.2, openteams-angular-viewer@3.1.2, openteams-svelte-viewer@3.1.3, openteams-solid-viewer@3.1.2, openteams-vanilla-viewer@2.3.2, openteams-server@2.1.7_
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 30 updates ([fdb09d8](https://github.com/ChristopherVR/ooxml/commit/fdb09d848ae0ec1172d8484e659025d318e662db))
+- **deps:** Merge the production group of 30 updates ([9363c46](https://github.com/ChristopherVR/ooxml/commit/9363c465279b22f689772e85de10b35a46c87a9e))
+
 ## 2026-12-31
 
 _Releases: openteams-react-viewer@3.1.1, openteams-vue-viewer@3.1.1, openteams-angular-viewer@3.1.1, openteams-svelte-viewer@3.1.2, openteams-solid-viewer@3.1.1, openteams-vanilla-viewer@2.3.1, openteams-server@2.1.6_

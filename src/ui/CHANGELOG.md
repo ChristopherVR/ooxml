@@ -6,6 +6,23 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.9.1) - 2027-01-01
+
+### Bug Fixes
+
+- **visio:** Keep enlarged EMF hairlines one pixel wide ([d2a1d5c](https://github.com/ChristopherVR/ooxml/commit/d2a1d5c59aae8cdeeac2e158edc5addb1e2f9659))
+- **docx:** Align shared table rows after a co-author leaves ([c106705](https://github.com/ChristopherVR/ooxml/commit/c1067055d31e67b02d8c355551ab350d2fa25ba5))
+- **visio:** Report data links lost during a shared refresh ([d769fc2](https://github.com/ChristopherVR/ooxml/commit/d769fc2338aab41a1585a911eec27df71cfbab54))
+- **docx:** Keep shared table repairs stable through later edits ([f18136e](https://github.com/ChristopherVR/ooxml/commit/f18136e823b42c4677a39c2d7f86d20ca3ff474e))
+
+### Other
+
+- Integrate collaboration fixes and Visio pen widths ([abcc042](https://github.com/ChristopherVR/ooxml/commit/abcc0427e738644c8b68170bd9af9005410548bc))
+
+### Testing
+
+- **visio:** Wait for the shared drawing before checking a refresh ([4adb773](https://github.com/ChristopherVR/ooxml/commit/4adb773fcc9e6b19fc9991ed09f50fffd9788978))
+
 ## [3.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.9.0) - 2026-12-31
 
 ### Features

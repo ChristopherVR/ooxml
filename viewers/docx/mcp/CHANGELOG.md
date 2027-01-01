@@ -6,6 +6,8 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.6.1) - 2027-01-01
+
 ## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.6.0) - 2026-12-31
 
 ### Features

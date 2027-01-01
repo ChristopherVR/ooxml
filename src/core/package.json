@@ -1,6 +1,6 @@
 {
 	"name": "ooxml-core",
-	"version": "3.10.0",
+	"version": "3.10.1",
 	"description": "Pure TypeScript engine for Word, Excel, PowerPoint and Visio. Read, edit and write Office files with native document tools for AI agents.",
 	"keywords": [
 		"charts",

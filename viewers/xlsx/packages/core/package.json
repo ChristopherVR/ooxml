@@ -1,6 +1,6 @@
 {
 	"name": "@christophervr/xlsx-core",
-	"version": "2.2.2",
+	"version": "2.2.3",
 	"description": "TypeScript Excel engine for Node.js and the browser. Read, calculate, edit and save XLSX workbooks with formulas, formats and charts.",
 	"keywords": [
 		"excel",

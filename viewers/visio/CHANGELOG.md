@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-01
+
+_Releases: visio-viewer-mcp@2.3.1, visio-core@2.3.3, visio-react-viewer@2.7.3, visio-vue-viewer@2.7.3, visio-angular-viewer@2.7.3, visio-svelte-viewer@2.7.3, visio-solid-viewer@2.7.3, visio-vanilla-viewer@2.7.3_
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## 2026-12-31
 
 _Releases: visio-viewer-mcp@2.3.0, visio-core@2.3.2, visio-react-viewer@2.7.2, visio-vue-viewer@2.7.2, visio-angular-viewer@2.7.2, visio-svelte-viewer@2.7.2, visio-solid-viewer@2.7.2, visio-vanilla-viewer@2.7.2_

@@ -1,6 +1,6 @@
 {
 	"name": "xlsx-svelte-viewer",
-	"version": "2.7.2",
+	"version": "2.7.3",
 	"description": "Excel editor for Svelte 5. Edit XLSX files in the browser with formula recalculation, charts and reviewable AI suggestions.",
 	"keywords": [
 		"editor",
@@ -66,7 +66,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@christophervr/xlsx-core": "^2.2.2",
+		"@christophervr/xlsx-core": "^2.2.3",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
 	},

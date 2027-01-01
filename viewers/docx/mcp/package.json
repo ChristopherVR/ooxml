@@ -1,6 +1,6 @@
 {
 	"name": "docx-viewer-mcp",
-	"version": "2.6.0",
+	"version": "2.6.1",
 	"description": "Word MCP server for AI agents. Inspect DOCX files, draft reports with tables and lists, suggest tracked edits and fill forms.",
 	"homepage": "https://christophervr.github.io/ooxml/docx/",
 	"bugs": {

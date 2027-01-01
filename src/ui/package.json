@@ -1,6 +1,6 @@
 {
 	"name": "ooxml-ui",
-	"version": "3.9.0",
+	"version": "3.9.1",
 	"description": "Web components for OOXML Office. Embed Word, Excel, PowerPoint, Visio and OpenTeams with shared ribbons, dialogs and themes.",
 	"keywords": [
 		"custom-elements",

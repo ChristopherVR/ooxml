@@ -7,6 +7,18 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-01
+
+_Releases: xlsx-viewer-mcp@2.3.1, @christophervr/xlsx-core@2.2.3, @christophervr/xlsx-react-viewer@2.7.3, xlsx-vue-viewer@2.7.3, xlsx-angular-viewer@2.7.3, xlsx-svelte-viewer@2.7.3, xlsx-solid-viewer@2.7.3, xlsx-vanilla-viewer@2.7.3_
+
+### Bug Fixes
+
+- **ui:** Keep an account's name out of the stored user name ([5107801](https://github.com/ChristopherVR/ooxml/commit/5107801a5e59e8eedaa6cac4c68236f73726b315))
+
+### Documentation
+
+- Refresh the Office overview and all 42 npm package pages ([fd0481b](https://github.com/ChristopherVR/ooxml/commit/fd0481b07cafee8171c2321ef4c375595783412e))
+
 ## 2026-12-31
 
 _Releases: xlsx-viewer-mcp@2.3.0, @christophervr/xlsx-core@2.2.2, @christophervr/xlsx-react-viewer@2.7.2, xlsx-vue-viewer@2.7.2, xlsx-angular-viewer@2.7.2, xlsx-svelte-viewer@2.7.2, xlsx-solid-viewer@2.7.2, xlsx-vanilla-viewer@2.7.2_

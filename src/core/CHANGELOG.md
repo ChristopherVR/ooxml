@@ -6,6 +6,33 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.10.1) - 2027-01-01
+
+### Bug Fixes
+
+- **pptx:** Keep __proto__ keys of a JSON deck as ordinary entries ([edbaec5](https://github.com/ChristopherVR/ooxml/commit/edbaec52c5c13a09e4a076ef23041f50fa7025bb))
+- **xlsx:** Restore shared sheet names on undo after a rename ([742ea25](https://github.com/ChristopherVR/ooxml/commit/742ea255b9faf62412042d294b68ea84d802564c))
+- **visio:** Keep enlarged EMF hairlines one pixel wide ([d2a1d5c](https://github.com/ChristopherVR/ooxml/commit/d2a1d5c59aae8cdeeac2e158edc5addb1e2f9659))
+- **visio:** Keep shared data links through refresh and import ([04ce684](https://github.com/ChristopherVR/ooxml/commit/04ce684d39d14fc853a78fde40ea11ad60dfc2a7))
+- **xlsx:** Restore references after a shared sheet rename ([658a378](https://github.com/ChristopherVR/ooxml/commit/658a37850a21a8e3445738ba4a44fe05eaee014a))
+- **docx:** Align shared table rows after a co-author leaves ([c106705](https://github.com/ChristopherVR/ooxml/commit/c1067055d31e67b02d8c355551ab350d2fa25ba5))
+- **xlsx:** Keep references off a reused tab during deletion ([2afe20c](https://github.com/ChristopherVR/ooxml/commit/2afe20cd9a5a232b04b4eb66d5cee34c59aee1dc))
+- **xlsx:** Follow shared formula targets across tab collisions ([d7dec48](https://github.com/ChristopherVR/ooxml/commit/d7dec48bdd2c011d7fb84287a9c965a14de43bd8))
+- **visio:** Report data links lost during a shared refresh ([d769fc2](https://github.com/ChristopherVR/ooxml/commit/d769fc2338aab41a1585a911eec27df71cfbab54))
+- **docx:** Keep shared table repairs stable through later edits ([f18136e](https://github.com/ChristopherVR/ooxml/commit/f18136e823b42c4677a39c2d7f86d20ca3ff474e))
+
+### Other
+
+- Integrate collaboration fixes and Visio pen widths ([abcc042](https://github.com/ChristopherVR/ooxml/commit/abcc0427e738644c8b68170bd9af9005410548bc))
+
+### Performance
+
+- **xlsx:** Trim whitespace from loader and collaboration bundles ([fc5a314](https://github.com/ChristopherVR/ooxml/commit/fc5a3146896f3b86a8217642046c6c69de159e99))
+
+### Testing
+
+- **xlsx:** Cover a third editor during shared sheet recovery ([e70fa2b](https://github.com/ChristopherVR/ooxml/commit/e70fa2b80192400aa6b2aabf4b3bc1f83f6d823d))
+
 ## [3.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.10.0) - 2026-12-31
 
 ### Features

@@ -1,6 +1,6 @@
 {
 	"name": "visio-core",
-	"version": "2.3.2",
+	"version": "2.3.3",
 	"description": "TypeScript Visio engine for Node.js and the browser. Read and write VSDX drawings, inspect pages and connectors and edit shapes.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {

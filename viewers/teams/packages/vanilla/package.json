@@ -1,6 +1,6 @@
 {
 	"name": "openteams-vanilla-viewer",
-	"version": "2.3.1",
+	"version": "2.3.2",
 	"description": "OpenTeams for plain JavaScript. Embed channels, chat, shared files and calls with your own server and optional AI message drafts.",
 	"keywords": [
 		"chat",
