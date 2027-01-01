@@ -179,6 +179,16 @@ describe('pptx json converter', () => {
 		expect(decoded).toStrictEqual(original);
 	});
 
+	it('keeps a __proto__ key as an ordinary entry in both directions', () => {
+		const source = JSON.parse('{"__proto__":{"hidden":true},"$a":1}') as object;
+		const encoded = encodeJsonValue(source) as object;
+		expect(JSON.stringify(encoded)).toBe('{"__proto__":{"hidden":true},"$$a":1}');
+		const decoded = decodeJsonValue(encoded) as object;
+		expect(Object.getPrototypeOf(decoded)).toBe(Object.prototype);
+		expect('hidden' in decoded).toBe(false);
+		expect(JSON.stringify(decoded)).toBe(JSON.stringify(source));
+	});
+
 	it('overlays imported data onto a base presentation', () => {
 		const base = {
 			slides: [{ id: 'blank', elements: [] }],

@@ -104,15 +104,15 @@ export function encodeJsonValue(value: unknown, stats?: JsonAssetAccumulator): u
 	}
 	if (typeof value === 'object') {
 		const source = value as Record<string, unknown>;
-		const encoded: Record<string, unknown> = {};
-		for (const [key, entry] of Object.entries(source)) {
-			if (entry === undefined) {
-				continue;
-			}
-			const safeKey = key.startsWith('$') ? `$${key}` : key;
-			encoded[safeKey] = encodeJsonValue(entry, stats);
-		}
-		return encoded;
+		// Built from entries, so that a key such as `__proto__` is a key like any other.
+		return Object.fromEntries(
+			Object.entries(source)
+				.filter(([, entry]) => entry !== undefined)
+				.map(([key, entry]) => [
+					key.startsWith('$') ? `$${key}` : key,
+					encodeJsonValue(entry, stats),
+				]),
+		);
 	}
 	// Functions/symbols/bigints have no place in the model; drop them the same
 	// way JSON.stringify would.
@@ -136,10 +136,12 @@ export function decodeJsonValue(value: unknown): unknown {
 	if (isBytesTag(source)) {
 		return base64ToBytes(source[BYTES_TAG] as string);
 	}
-	const decoded: Record<string, unknown> = {};
-	for (const [key, entry] of Object.entries(source)) {
-		const originalKey = key.startsWith('$$') ? key.slice(1) : key;
-		decoded[originalKey] = decodeJsonValue(entry);
-	}
-	return decoded;
+	// Built from entries: assigning to a key `__proto__` of the document would replace the
+	// prototype of the decoded object instead of adding an entry.
+	return Object.fromEntries(
+		Object.entries(source).map(([key, entry]) => [
+			key.startsWith('$$') ? key.slice(1) : key,
+			decodeJsonValue(entry),
+		]),
+	);
 }
