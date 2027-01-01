@@ -94,6 +94,8 @@ export function deleteSharedRows(
 	first: number,
 	last: number,
 ): Transaction {
+	const source = sourceRow(at.table);
+	if (first <= source && source <= last) tr.setMeta('docx-deleted-source-row', at.table.attrs.id);
 	return marked(tr.delete(startOf(at, first), startOf(at, last + 1)), at);
 }
 

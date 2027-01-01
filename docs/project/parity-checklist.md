@@ -1177,8 +1177,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       link: it notifies nobody. A row added in a Yjs room while a column is deleted can stay too
       wide if someone typed in its cell in that column. Two people who fill the same gap
       independently can leave extra cells if both edit them. A row from an older editor, or one
-      whose source row is gone, can stay short or long. In a step session the row's author still
-      has to receive the column change to adjust the row.
+      whose source row was deleted before the edits met, can stay short or long. In a step
+      session the row's author still has to receive the column change to adjust the row.
       What is typed in a row, column, table or paragraph that somebody deletes at that moment is
       deleted with it, without a notice. An undo of a table insertion cannot warn about text that
       has yet to arrive. When two people together delete all rows of a table in a room, undo does not

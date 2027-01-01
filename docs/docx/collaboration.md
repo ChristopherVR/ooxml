@@ -179,9 +179,10 @@ file omit redundant empty cells. The same applies to an empty cell in the delete
 keeps these cells so text sent late can still arrive.
 
 If both people type into separate copies of a missing cell, the new row can stay wider than the
-grid. The same can happen when a deleted column's new cell receives text. The new row needs at
-least one surviving cell in its source row to identify the columns. Rows made in older editors lack
-those references. In a step session the editor that added the row still makes the correction.
+grid. The same can happen when a deleted column's new cell receives text. To identify its columns,
+a new row needs at least one cell in its source row when the two edits meet. You can delete the
+source row afterwards. Rows made in older editors lack those references. In a step session the
+editor that added the row still makes the correction.
 
 In the document body, Undo asks before removing an added row, column or table where another
 person has typed. Cancel keeps the cells and leaves the undo and redo history in place. A change

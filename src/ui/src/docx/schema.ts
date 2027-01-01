@@ -401,6 +401,8 @@ export const schema = new Schema({
 				sourceCellKey: { default: '' },
 				/** For cells of a row added in a Yjs room, the source cell naming this column. */
 				sharedColumn: { default: null },
+				/** The room kept this blank for late edits when its source row was removed. */
+				sharedOmitted: { default: null },
 				colspan: { default: 1 },
 				rowspan: { default: 1 },
 				/** First-paragraph ids (JSON) of the continuation cells a vertical merge has below this cell. */

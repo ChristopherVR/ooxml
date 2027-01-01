@@ -3213,10 +3213,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** In a rectangular body table in a Yjs room, a new row gains the missing cell of a
       column a co-author adds at the same time, or loses the empty cell of one they delete. Another
       editor can finish the change after the row's author leaves. Editors that fill the same gap
-      independently hide redundant empty cells. Text sent late still arrives. The result survives
-      saving and reopening
+      independently hide redundant empty cells. After the edits meet, removing the source row
+      leaves the table aligned. Text sent late still arrives, even across a later deletion of the
+      columns on either side. The result survives saving and reopening
       (`src/core/docx/shared-content/table-columns.ts`, `src/core/docx/ui/yjs-table-projection.ts`,
-      `src/ui/src/docx/collaboration-table-crossings.test.ts`). Word 16 saved and reopened four
+      `src/ui/src/docx/collaboration-table-crossings.test.ts`,
+      `src/ui/src/docx/collaboration-table-projection.test.ts`). Word 16 saved and reopened four
       files with the same three rows of three cells and all the expected text. The row author
       stayed connected, disconnected, rejoined or was replaced by a new client with the same name.
 - [x] **P1** Text copied in the Word editor brings its footnotes and endnotes into another document,

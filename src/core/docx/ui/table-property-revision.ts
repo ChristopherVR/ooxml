@@ -45,6 +45,7 @@ const NOT_PROPERTIES = new Set([
 	'tablePropertiesKnown',
 	'sourceCellKey',
 	'sharedColumn',
+	'sharedOmitted',
 	'colspan',
 	'rowspan',
 	'continueKeys',

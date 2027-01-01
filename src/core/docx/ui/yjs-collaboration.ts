@@ -11,7 +11,12 @@ import { wordInlinePropertyCodec } from './inline-run-properties';
 import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
 import { seedRoom, type WriteAlongside } from './yjs-room-seed';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
-import { projectRoomTables, roomSelection, roomBody } from './yjs-table-projection';
+import {
+	projectRoomTables,
+	roomSelection,
+	roomBody,
+	deleteAcrossBlanks,
+} from './yjs-table-projection';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { undoRemovesPeerTableText } from './yjs-table-undo';
 import { jsonFields } from './json-values';
@@ -286,7 +291,10 @@ export class WordYjsCollaboration {
 									const { store, clientID } = transaction.doc;
 									const clock = Y.getState(store, clientID);
 									const full = roomBody(view.state)?.doc ?? doc;
-									if (writes) renewMovedBlocks(this.fragment, full, binding.mapping, this.placed);
+									if (writes) {
+										deleteAcrossBlanks(view.state, this.fragment, binding.mapping);
+										renewMovedBlocks(this.fragment, full, binding.mapping, this.placed);
+									}
 									this.placed.clear();
 									write.call(binding, full);
 									alignSelection();

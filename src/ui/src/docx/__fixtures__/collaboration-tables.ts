@@ -37,7 +37,7 @@ const cell = (id: string) => ({
 	paragraphs: [{ type: 'paragraph' as const, id, runs: [{ text: id }] }],
 	widthTwips: 1500,
 });
-function mount(shortRow = false): DocxEditorElement {
+function mount(shortRow = false, wide = false): DocxEditorElement {
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	document.body.append(editor);
 	editors.push(editor);
@@ -48,8 +48,10 @@ function mount(shortRow = false): DocxEditorElement {
 			{
 				type: 'table',
 				id: 't1',
-				rows: [[cell('a1'), cell('b1')], shortRow ? [cell('a2')] : [cell('a2'), cell('b2')]],
-				grid: [1500, 1500],
+				rows: wide
+					? [1, 2].map((index) => ['a', 'b', 'c', 'd'].map((col) => cell(col + index)))
+					: [[cell('a1'), cell('b1')], shortRow ? [cell('a2')] : [cell('a2'), cell('b2')]],
+				grid: wide ? [1500, 1500, 1500, 1500] : [1500, 1500],
 			} as unknown as Table,
 			{ type: 'paragraph', id: 'after', runs: [{ text: 'After' }] },
 		],
