@@ -143,9 +143,15 @@ export function parseTransform(value: string | null): PdfSceneMatrix[] {
 	return out;
 }
 
+/**
+ * How far up an inherited attribute is looked for. A Visio page may nest 65 shapes, each a group, and
+ * has more around and inside them; a limit keeps the work for a deep drawing of many shapes bounded.
+ */
+const MAX_ANCESTORS = 128;
+
 /** The attribute on the element or the nearest ancestor that sets it (inherited properties). */
 export function inherited(element: Element, name: string): string | null {
-	for (let node: Element | null = element, depth = 0; node && depth < 64; depth++) {
+	for (let node: Element | null = element, depth = 0; node && depth < MAX_ANCESTORS; depth++) {
 		const value = node.getAttribute(name);
 		if (value !== null) return value;
 		node = node.parentElement;

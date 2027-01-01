@@ -19,3 +19,10 @@ it('paints a shape by what the groups around it say', async () => {
 		),
 	).toBe(own);
 });
+
+it('finds the paint around a deeply nested shape, and stops somewhere', async () => {
+	const nested = (depth: number) =>
+		content(`<g fill="#ff0000">${'<g>'.repeat(depth)}${path('')}${'</g>'.repeat(depth)}</g>`);
+	expect(await nested(80)).toContain('1 0 0 rg');
+	expect(await nested(400)).toContain('0 0 0 rg');
+});
