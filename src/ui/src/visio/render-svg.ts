@@ -27,6 +27,7 @@ import {
 	childScene,
 	drawSceneMembers,
 	placedShadow,
+	PICTURE_LINE_WIDTH,
 	solidRender,
 	type Scene,
 	readVisioTransform,
@@ -98,6 +99,11 @@ export interface RenderOptions {
 	zoomed?: boolean;
 	/** Of a page drawn as a picture: the width of a pixel in inches, the least a line is drawn at. */
 	hairline?: number | undefined;
+	/**
+	 * The least width of a line in an embedded metafile, in inches at the size it is shown. Default
+	 * 0.25 pt (`PICTURE_LINE_WIDTH`); 0 keeps the widths the picture has, which can be too thin to see.
+	 */
+	pictureLineWidth?: number | undefined;
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
 	/** False leaves the blur, sharpening and noise reduction of pictures out, as in a small icon. */
@@ -238,6 +244,11 @@ function renderPageCore(
 		shade: 0,
 		cut: 0,
 	};
+	// No line of a page drawn as a picture is thinner than its pixels.
+	context.resources.pictureLineWidth = Math.max(
+		options.pictureLineWidth ?? PICTURE_LINE_WIDTH,
+		options.hairline ?? 0,
+	);
 	try {
 		for (const layer of pages) {
 			// Each page (and background page) jumps by its own LineJumpCode and style.

@@ -93,10 +93,10 @@ export function renderImage(
 	// Worked out already, as after an edit elsewhere on the page.
 	if (resources.hold && hasVisioPictureFilter(image))
 		image = picturePainter()?.readyPicture(image, resources.hold) ?? image;
-	const url = resources.imageUrl(image);
-	const node = resources.portable ? svgElement('use') : svgElement('image');
 	const width = image.width ?? shape.width,
 		height = image.height ?? shape.height;
+	const url = resources.imageUrl(image, width, height);
+	const node = resources.portable ? svgElement('use') : svgElement('image');
 	const x = image.x ?? 0,
 		y = image.y ?? 0;
 	if (resources.portable) node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);

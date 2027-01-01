@@ -1,6 +1,6 @@
 import { pictureUrl } from 'ooxml-core/opc';
 import type { VisioImage, VisioStyle } from 'ooxml-core/visio';
-import { shadowHatch } from 'ooxml-core/visio/ui';
+import { PICTURE_LINE_WIDTH, shadowHatch, widenPictureLines } from 'ooxml-core/visio/ui';
 import { picturePainter } from './picture-filter';
 import type { FilterHold } from './picture-filter-store';
 import { svgElement, uniqueId } from './render-svg';
@@ -50,8 +50,12 @@ export class RenderResources {
 		if (!this.#hatches.has(key)) this.#hatches.set(key, shadowHatch(style, color));
 		return this.#hatches.get(key);
 	}
-	imageUrl(image: VisioImage): string {
+	/** The least width of a line in a metafile, in inches (`RenderOptions.pictureLineWidth`). */
+	pictureLineWidth = PICTURE_LINE_WIDTH;
+	/** `width` and `height` are the inches it is shown at, where that decides how it is drawn. */
+	imageUrl(image: VisioImage, width = 0, height = 0): string {
 		if (this.disposed) throw new Error('Render resources have been disposed.');
+		image = this.#visibleLines(image, width, height);
 		let types = this.#images.get(image.bytes);
 		if (!types) {
 			types = new Map();
@@ -70,6 +74,23 @@ export class RenderResources {
 			types.set(image.mimeType, url);
 		}
 		return url;
+	}
+	#widened = new Map<Uint8Array, Map<number, VisioImage>>();
+	/** A metafile with its thinnest lines made wide enough to see. Equal sizes share a picture. */
+	#visibleLines(image: VisioImage, width: number, height: number): VisioImage {
+		if (image.sourceMimeType !== 'image/x-emf' || image.mimeType !== 'image/svg+xml') return image;
+		const scale = Math.sqrt((width / image.pixelWidth) * (height / image.pixelHeight));
+		// Two digits are enough for a width, and let pictures of nearly one size be the same.
+		const least = Number((this.pictureLineWidth / scale).toPrecision(2));
+		if (!(least > 0 && least < Infinity)) return image;
+		const sizes = this.#widened.get(image.bytes) ?? new Map<number, VisioImage>();
+		this.#widened.set(image.bytes, sizes);
+		let wide = sizes.get(least);
+		if (!wide) {
+			const bytes = widenPictureLines(image.bytes, least);
+			sizes.set(least, (wide = bytes === image.bytes ? image : { ...image, bytes }));
+		}
+		return wide.bytes === image.bytes ? image : { ...image, bytes: wide.bytes };
 	}
 	/** An exported page can use the same shaded surface many times. */
 	bevelUrl(href: string): string {
@@ -105,6 +126,7 @@ export class RenderResources {
 			for (const types of this.#images.values())
 				for (const url of types.values()) URL.revokeObjectURL(url);
 		this.#images.clear();
+		this.#widened.clear();
 		this.#bevels.clear();
 		this.#markers.clear();
 		this.#gradients.clear();

@@ -37,6 +37,11 @@ export interface SvgExportOptions {
 	 * of the page. No solid line is thinner.
 	 */
 	hairline?: number;
+	/**
+	 * The least width of a line in an embedded metafile, in inches at the size it is shown, up to an
+	 * inch. Default 0.25 pt; 0 keeps the widths the picture has, which can be too thin to see.
+	 */
+	pictureLineWidth?: number;
 }
 export interface SvgExportResult {
 	readonly svg: string;
@@ -88,7 +93,12 @@ export function writePageSvg(
 	let page = model.pages[pageIndex]!;
 	// Keep drawing dimensions consistent even if host DOM/serializer hooks mutate the source.
 	const { width, height } = page;
-	const { hairline } = options;
+	const { hairline, pictureLineWidth } = options;
+	if (
+		pictureLineWidth !== undefined &&
+		!(typeof pictureLineWidth === 'number' && pictureLineWidth >= 0 && pictureLineWidth <= 1)
+	)
+		throw new Error('SVG pictureLineWidth must be a number of inches from 0 to 1.');
 	if (hairline !== undefined)
 		// Not NaN either, nor a number given as text.
 		if (typeof hairline !== 'number' || !(hairline >= 1e-6 && hairline <= Math.max(width, height)))
@@ -99,7 +109,7 @@ export function writePageSvg(
 	model = picturePainter()?.paintedScene(model, pageIndex, size, paintedBytes ?? maxBytes) ?? model;
 	page = model.pages[pageIndex]!;
 	const firstId = lastUniqueId();
-	const rendered = renderPage(model, page, { static: true, hairline });
+	const rendered = renderPage(model, page, { static: true, hairline, pictureLineWidth });
 	try {
 		const { svg } = rendered;
 		svg.setAttribute('width', `${width}in`);

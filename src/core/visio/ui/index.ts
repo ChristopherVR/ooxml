@@ -148,3 +148,4 @@ export * from './sample-drawing';
 export * from './master-drop';
 export * from './templates';
 export { mergeVisioRuleResults, type VisioCheckedRule } from '../validation-issues';
+export { PICTURE_LINE_WIDTH, widenPictureLines } from './picture-lines';

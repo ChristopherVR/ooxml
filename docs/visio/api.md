@@ -438,7 +438,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Static SVG export
 
-`exportPageSvg(model, pageIndex, { maxBytes, output, hairline })` and each mounted/native handle's
+`exportPageSvg(model, pageIndex, { maxBytes, output, hairline, pictureLineWidth })` and each mounted/native handle's
 `exportSvg()` return a current-page snapshot without changing the document,
 selection or viewport. Export includes supported backgrounds, embedded raster
 resources and visible compatibility notes in SVG description/metadata. SVG export
@@ -451,6 +451,11 @@ It is a number from 1e-6 to the longer side of the page; anything else throws. `
 from a host that keeps the CSS property `--vv-hairline` on the SVG at the width of a screen pixel in inches, and
 then keeps thin lines a pixel wide at every zoom: a line under one and a half pixels becomes one. The optional
 `--vv-pixel` is that pixel as a CSS length, for a screen with more than one pixel to a CSS pixel; without it one CSS pixel is used.
+
+Old metafile pictures, such as the firewalls and servers of network stencils, have lines far thinner than a
+pixel, which Windows always painted a pixel wide. `pictureLineWidth` is the least width of a line in an embedded
+metafile, in inches at the size the picture is shown. The default is 0.25 pt (`0.25 / 72`); 0 keeps the widths of
+the picture, and a wider value makes small and dense pictures run together. `renderPage` takes it too.
 
 The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not
