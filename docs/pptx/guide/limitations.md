@@ -82,6 +82,17 @@ See [Runtime Environments](/guide/runtime-environments) for where each part of `
 Slides render as HTML/CSS rather than Canvas, giving sharp text at any zoom, native accessibility, and DOM interactivity. The tradeoff is that a few PowerPoint effects have no exact CSS equivalent and are approximated.
 :::
 
+### Editing while a deck opens
+
+For presentations of 40 slides or more, Find covers the slides already loaded. Replace,
+deck-wide commands, Save, print and export wait for the whole presentation. If loading fails,
+the editor can offer a separate copy of the loaded slides only if that copy opens successfully.
+
+[Recovery during loading](/react/props#session-restore) requires the same tab, available
+browser storage and local AutoRecover. Edits made since the last successful write may be lost.
+The early edits do not appear in Version History or carry undo history across a reload. This
+feature excludes host storage, protected presentations and files with macros.
+
 ### Visual effect approximations
 
 | Effect                                                                                      | Status                             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

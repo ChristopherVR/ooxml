@@ -10,6 +10,97 @@ const PROGRESS = '[data-pptx-loading-slides]';
 
 test.describe.configure({ timeout: 90_000 });
 
+/** Wait for the tab's write to commit before destroying the page. No viewer APIs are involved. */
+async function waitForEdit(page: Page, fileName: string, text: string): Promise<void> {
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					({ name, edit }) =>
+						new Promise<boolean>((resolve) => {
+							const key = sessionStorage.getItem('pptx-viewer-session-tab');
+							if (!key) return resolve(false);
+							const request = indexedDB.open('pptx-viewer-session');
+							request.onerror = () => resolve(false);
+							request.onsuccess = () => {
+								const db = request.result;
+								const read = db.transaction('openDeck').objectStore('openDeck').get(key);
+								db.close();
+								read.onerror = () => resolve(false);
+								read.onsuccess = () =>
+									resolve(
+										read.result?.fileName === name && read.result?.progressive?.includes(edit),
+									);
+							};
+						}),
+					{ name: fileName, edit: text },
+				),
+			{ timeout: 15_000 },
+		)
+		.toBe(true);
+}
+
+test('refresh during File > Open resumes the picked deck with early edits and all later slides', async ({
+	page,
+}) => {
+	const bytes = await makePptxOpeningDeck(PPTX_OPEN_LARGE);
+	await page.goto('/?sample=1');
+	await expect(page.getByText(/\b1 of 7\b/u).first()).toBeVisible({ timeout: 45_000 });
+	await page
+		.getByRole('toolbar', { name: 'Presentation toolbar' })
+		.getByRole('tab', { name: 'File', exact: true })
+		.click();
+	const backstage = page.getByRole('dialog', { name: 'File' });
+	await backstage
+		.getByRole('button', { name: /^open$/iu })
+		.first()
+		.click();
+	const [picker] = await Promise.all([
+		page.waitForEvent('filechooser'),
+		backstage
+			.getByRole('button', { name: /browse this device/iu })
+			.first()
+			.click(),
+	]);
+	// Leave time for a real edit even on fast machines. A refresh removes this delay.
+	await page.evaluate(() => {
+		const idle = window.requestIdleCallback.bind(window);
+		window.requestIdleCallback = (callback, options) =>
+			idle((time) => {
+				if (document.querySelector('[data-pptx-loading-slides]'))
+					window.setTimeout(() => callback(time), 150);
+				else callback(time);
+			}, options);
+	});
+	await picker.setFiles({
+		name: 'picked.pptx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		buffer: Buffer.from(bytes),
+	});
+	const title = page
+		.locator(CANVAS_ELEMENT)
+		.getByText('Deck slide 1 shape 1', { exact: true })
+		.first();
+	await title.dblclick();
+	const editor = page.locator('[data-inline-editor]');
+	await editor.press('End');
+	await editor.press('Z');
+	await waitForEdit(page, 'picked.pptx', 'Deck slide 1 shape 1Z');
+	await expect(page.locator(PROGRESS)).toBeVisible();
+	await page.reload();
+	await expect(
+		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true }).first(),
+	).toBeVisible({ timeout: 45_000 });
+	await expect(page.locator(PROGRESS)).toBeHidden({ timeout: 45_000 });
+	await goToSlide(page, PPTX_OPEN_LARGE);
+	await expect(
+		page
+			.locator(CANVAS_ELEMENT)
+			.getByText(`Deck slide ${PPTX_OPEN_LARGE} shape 1`, { exact: true })
+			.first(),
+	).toBeVisible();
+});
+
 /** The rail of a long deck draws only the rows in view: scroll to slide `number`'s and click it. */
 async function goToSlide(page: Page, number: number): Promise<void> {
 	await page
@@ -96,8 +187,20 @@ test('an edited deck whose last slide is damaged stays open and is offered as a 
 	// The failure does not end the edit. Only React edits inside the element, so leave it first.
 	await expect(editor).toHaveText('Deck slide 1 shape 1Z');
 	await editor.blur();
+	const edited = page
+		.locator(CANVAS_ELEMENT)
+		.getByText('Deck slide 1 shape 1Z', { exact: true })
+		.first();
+	await expect(edited).toBeVisible();
+	await edited.dblclick();
+	await editor.press('End');
+	await editor.press('X');
+	await editor.blur();
+	await waitForEdit(page, 'damaged.pptx', 'Deck slide 1 shape 1ZX');
+	await page.reload();
+	await expect(notice).toBeVisible({ timeout: 45_000 });
 	await expect(
-		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true }).first(),
+		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1ZX', { exact: true }).first(),
 	).toBeVisible();
 	const download = page.waitForEvent('download');
 	await notice.getByRole('button').click();

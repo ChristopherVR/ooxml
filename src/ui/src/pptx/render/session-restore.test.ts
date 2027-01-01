@@ -1,8 +1,9 @@
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { probeAutosaveRecovery } from './autosave-recovery';
 import { getAutosaveSnapshot, saveAutosaveSnapshot } from './autosave-store';
+import { sessionFor, writeSessionEdits } from './session-record';
 import {
 	forgetSessionDeck,
 	getSessionTabId,
@@ -70,6 +71,7 @@ describe('session-restore', () => {
 	});
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		delete g.indexedDB;
 		delete g.IDBKeyRange;
 		delete g.sessionStorage;
@@ -116,6 +118,64 @@ describe('session-restore', () => {
 		await forgetSessionDeck();
 
 		await expect(loadSessionDeck()).resolves.toBeNull();
+	});
+
+	it('never installs a slow draft over a newer open with the same name and bytes', async () => {
+		const first = deck(1);
+		const second = deck(1);
+		await rememberSessionDeck('slides.pptx', first);
+		const previous = sessionFor(first)!;
+		const slow = writeSessionEdits(first, previous, 'old', () => true);
+		await rememberSessionDeck('slides.pptx', second);
+		expect(await slow).toBe(false);
+		expect(await writeSessionEdits(first, previous, 'stale', () => true)).toBe(false);
+		const current = sessionFor((await loadSessionDeck())!.data)!;
+		expect(current.version).not.toBe(previous.version);
+		expect(current.progressive).toBeUndefined();
+	});
+
+	it('keeps the last valid draft on quota failure, opt-out, changed bytes or a different tab', async () => {
+		const data = deck(1);
+		await rememberSessionDeck('slides.pptx', data);
+		const link = sessionFor(data)!;
+		const write = (value: string, allow = () => true) =>
+			writeSessionEdits(data, link, value, allow);
+		expect(await write('first')).toBe(true);
+		const quota = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+			throw new DOMException('No room', 'QuotaExceededError');
+		});
+		expect(await write('second')).toBe(false);
+		expect(quota).toHaveBeenCalledOnce();
+		let enabled = true;
+		const pending = write('forbidden', () => enabled);
+		enabled = false;
+		expect(await pending).toBe(false);
+		data[2] = 99;
+		expect(await write('mutated')).toBe(false);
+		data[2] = 1;
+		const original = g.sessionStorage;
+		g.sessionStorage = makeSessionStorageStub();
+		expect(await write('other tab')).toBe(false);
+		expect(await restoreSessionDeck()).toBeNull();
+		g.sessionStorage = original;
+		const stored = await loadSessionDeck();
+		expect(stored?.data).toEqual(deck(1));
+		expect(sessionFor(stored?.data)?.progressive).toBe('first');
+	});
+
+	it('keeps the latest of overlapping edits and forgets only the outgoing presentation', async () => {
+		const data = deck(1);
+		await rememberSessionDeck('old.pptx', data);
+		const link = sessionFor(data)!;
+		const writes = await Promise.all(
+			['a', 'b'].map((edit) => writeSessionEdits(data, link, edit, () => true)),
+		);
+		expect(writes).toEqual([false, true]);
+		const restored = await loadSessionDeck();
+		await rememberSessionDeck('old.pptx', restored!.data);
+		expect(sessionFor((await loadSessionDeck())?.data)?.progressive).toBe('b');
+		await Promise.all([forgetSessionDeck(), rememberSessionDeck('new.pptx', deck(2))]);
+		expect((await loadSessionDeck())?.fileName).toBe('new.pptx');
 	});
 
 	it('ignores an empty deck', async () => {

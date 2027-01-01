@@ -317,7 +317,14 @@ const recovered = new WeakSet<object>();
 
 /** A recovery snapshot cannot establish that the original project and signatures survived. */
 export function isRecoveredPresentation(input: unknown): boolean {
-	return !!input && typeof input === 'object' && recovered.has(input);
+	if (!input || typeof input !== 'object') return false;
+	return (
+		recovered.has(input) ||
+		(input instanceof Uint8Array &&
+			input.byteOffset === 0 &&
+			input.byteLength === input.buffer.byteLength &&
+			recovered.has(input.buffer))
+	);
 }
 
 /**
@@ -329,6 +336,9 @@ export function acceptAutosaveRecovery<T extends Pick<AutosaveRecord, 'data'>>(
 ): Uint8Array {
 	const bytes = record.data instanceof Uint8Array ? record.data : new Uint8Array(record.data);
 	recovered.add(bytes);
+	// The viewer accepts the same bytes as a buffer or a view. Never mark a larger backing store.
+	if (!bytes.byteOffset && bytes.byteLength === bytes.buffer.byteLength)
+		recovered.add(bytes.buffer);
 	return bytes;
 }
 

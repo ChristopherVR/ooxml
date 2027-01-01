@@ -43,7 +43,7 @@ describeLiveChanges({
 		});
 		fixture?.detectChanges();
 	},
-	async mount({ content, onLiveStatus, canEdit, fileName, autosave, storage }) {
+	async mount({ content, onLiveStatus, canEdit, fileName, filePath, autosave, storage }) {
 		// One test mounts two viewers, one after the other.
 		TestBed.resetTestingModule();
 		TestBed.configureTestingModule({ providers: [provideTranslateService()] });
@@ -57,6 +57,7 @@ describeLiveChanges({
 			autosaveInput: autosave,
 			canEditInput: canEdit,
 			hostFileName: fileName,
+			hostFilePath: filePath,
 			hostStorage: storage,
 			content,
 		};

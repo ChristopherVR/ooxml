@@ -27,10 +27,13 @@ import {
 	settlePendingSlides,
 } from '../render/controller/progressive-deck-controller';
 import type { ProgressiveDeckController } from '../render/controller/progressive-deck-controller';
+import { sessionFor } from '../render/session-record';
 import { partitionTemplateElements } from '../render/template-editing';
 import type { IncompleteDeckCopy } from './incomplete-deck-copy';
 import { resolveTableCellImageUrls, resolveTextFillBlipUrls } from './lazy-image-resolution';
 import { attachProgressiveChrome } from './progressive-chrome';
+import { sameSettings } from './progressive-edits';
+import { progressiveRecovery } from './progressive-recovery';
 import { resolveImageUrls } from './resolve-image-urls';
 import { resolveMediaUrls } from './resolve-media-urls';
 
@@ -52,6 +55,8 @@ export interface ProgressiveAssets {
 /** The deck as it opens: parsed slides in place, placeholders for the rest. */
 export interface ProgressiveOpening extends ProgressiveAssets {
 	controller: ProgressiveDeckController;
+	/** These edits survived a refresh. The presentation is unsaved. */
+	recovered?: boolean;
 	slides: PptxSlide[];
 	activeSlideIndex: number;
 	width: number;
@@ -84,6 +89,8 @@ export interface ProgressiveOpenHost {
 	isBusy?(): boolean;
 	/** The user has changed something in the deck that opened, or is typing in it. */
 	isEdited(): boolean;
+	/** The live AutoRecover policy and edit rights, before the whole-deck save gate. */
+	sessionRecovery?(): boolean;
 	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
 	copy?(): IncompleteDeckCopy;
 }
@@ -116,6 +123,7 @@ export interface ProgressiveOpenSession {
 
 interface SessionOptions {
 	handler: PptxHandler;
+	source?: unknown;
 	host: ProgressiveOpenHost;
 	getRoot(): HTMLElement | null | undefined;
 	translate: Translator;
@@ -130,7 +138,8 @@ interface SessionOptions {
 
 export function createProgressiveOpenSession(options: SessionOptions): ProgressiveOpenSession {
 	const { handler, host, total, first, blobUrls, checkCurrent } = options;
-	const controller = createProgressiveDeckController(total);
+	let recovery: ReturnType<typeof progressiveRecovery>;
+	const controller = createProgressiveDeckController(total, () => recovery?.request());
 	let templates: Record<string, PptxElement[]> = {};
 	let mediaUrls = new Map<string, string>();
 	/** Parsed, but not handed to the binding yet: `controller.arrived` holds what it shows. */
@@ -166,6 +175,11 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			checkCurrent();
 		}
 	};
+	const hasEdits = () =>
+		Boolean(recovery?.draft) ||
+		host.isEdited() ||
+		isTyping(options.getRoot()) ||
+		Boolean(host.copy && !sameSettings(host.copy().settings, given));
 
 	return {
 		async arrive({ slide, index, width, height, theme, outline }) {
@@ -178,7 +192,8 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			const split = partitionTemplateElements(slides);
 			const content = split.slides[0];
 			if (!content) return;
-			Object.assign(templates, split.templateElementsBySlideId);
+			if (!recovery?.draft?.templates[content.id])
+				Object.assign(templates, split.templateElementsBySlideId);
 			for (const [path, value] of media) mediaUrls.set(path, value);
 			waiting.push([index, content]);
 			if (opened) {
@@ -193,29 +208,54 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			if (index < first || !host.allowed()) return;
 			opened = true;
 			const assets = takeAssets();
-			const settings = outline?.settings ?? {};
-			given = settings;
+			recovery = progressiveRecovery(
+				options.source,
+				handler,
+				host,
+				controller,
+				outline,
+				width,
+				height,
+			);
+			const draft = recovery?.draft;
+			const pending = placeholders(total, outline);
+			const initial = draft?.apply(pending) ?? pending;
+			given = outline?.settings ?? {};
 			host.open({
 				...assets,
 				controller,
-				settings,
-				slides: fill(placeholders(total, outline)),
-				activeSlideIndex: first,
+				...(draft && { recovered: true, templates: { ...assets.templates, ...draft.templates } }),
+				settings: draft?.settings ?? given,
+				slides: fill(initial),
+				activeSlideIndex: Math.min(first, initial.length - 1),
 				width,
 				height,
 				theme,
 			});
+			// A binding can rebuild its chrome while installing the editor.
 			const root = options.getRoot();
+			recovery?.watch(root);
 			if (root) {
 				attachProgressiveChrome(root, controller, options.translate, async () => {
 					const { saveIncompleteDeckCopy } = await import('./incomplete-deck-copy');
-					return host.copy && saveIncompleteDeckCopy(handler, host.copy());
+					const copy = host.copy?.();
+					if (!copy) return;
+					const picked = !copy.storage && sessionFor(options.source)?.fileName;
+					return saveIncompleteDeckCopy(handler, picked ? { ...copy, sourceName: picked } : copy);
 				});
 			}
 		},
 		async settle(loaded) {
 			if (!opened) return undefined;
 			await idle();
+			// The reader skips an absent slide part. Treat that like a parse failure here:
+			// a completed edit must never turn the surviving slides into the entire file.
+			const parsed = controller.arrived.size + waiting.length;
+			if (parsed < total && hasEdits()) {
+				throw new Error(options.translate('pptx.viewer.deckIncomplete', { loaded: parsed, total }));
+			}
+			// Include the last keystrokes before the normal AutoRecover timer takes over.
+			recovery?.capture();
 			settled = true;
 			const assets = takeAssets();
 			return {
@@ -234,16 +274,11 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 			} catch {
 				return false;
 			}
-			if (
-				!host.isEdited() &&
-				!isTyping(options.getRoot()) &&
-				(!host.copy || sameSettings(host.copy().settings, given))
-			) {
-				return false;
-			}
+			if (!hasEdits()) return false;
 			const assets = takeAssets();
 			controller.keep(release);
 			host.fill((slides, stored) => markMissingSlides(fill(slides, stored)), assets);
+			recovery?.request();
 			return true;
 		},
 		dispose() {
@@ -277,21 +312,4 @@ function isTyping(root: HTMLElement | null | undefined): boolean {
 			field instanceof HTMLInputElement ||
 			(field instanceof HTMLElement && field.isContentEditable))
 	);
-}
-
-/**
- * Not every binding calls a change of these an edit. The view toggles are none anywhere, and some
- * bindings write the seeded recent colours straight back.
- */
-function sameSettings(a: PptxDeckSettings, b: PptxDeckSettings): boolean {
-	const text = (settings: PptxDeckSettings) =>
-		JSON.stringify([
-			settings.sections ?? [],
-			settings.customShows ?? [],
-			{ ...settings.presentationProperties, mruColors: undefined },
-			settings.coreProperties ?? {},
-			settings.appProperties ?? {},
-			settings.customProperties ?? [],
-		]);
-	return text(a) === text(b);
 }

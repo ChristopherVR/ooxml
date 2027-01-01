@@ -23,6 +23,19 @@
 
 import type { DocumentStorage } from 'ooxml-core/embedding';
 
+import {
+	openDb,
+	hasIndexedDb,
+	toBytes,
+	writeRecord,
+	STORE_NAME,
+	MAX_AGE_MS,
+	type SessionDeckRecord,
+	startSession,
+	bindSession,
+	forgetSession,
+	sessionFor,
+} from './session-record';
 import { getAutosaveSnapshot } from './autosave-store';
 import { getSessionTabId } from './session-tab';
 import {
@@ -33,14 +46,6 @@ import {
 
 export { getSessionTabId } from './session-tab';
 
-/** IndexedDB database name. Kept identical across bindings. */
-const DB_NAME = 'pptx-viewer-session';
-const DB_VERSION = 1;
-const STORE_NAME = 'openDeck';
-
-/** Records older than this are abandoned (the tab that wrote them is gone). */
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
 /** A deck remembered for the current tab. */
 export interface SessionDeck {
 	/** File name the deck was opened under, used as the autosave key. */
@@ -49,79 +54,6 @@ export interface SessionDeck {
 	data: Uint8Array;
 	/** When these bytes were remembered (epoch ms). */
 	timestamp: number;
-}
-
-interface SessionDeckRecord extends SessionDeck {
-	key: string;
-	recovered?: boolean;
-}
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-function hasIndexedDb(): boolean {
-	return typeof indexedDB !== 'undefined';
-}
-
-function openDb(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const request = indexedDB.open(DB_NAME, DB_VERSION);
-		request.onupgradeneeded = () => {
-			const db = request.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) {
-				db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-			}
-		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
-	});
-}
-
-/** Normalise a stored `data` field back to bytes, or `null` if unusable. */
-function toBytes(value: unknown): Uint8Array | null {
-	if (value instanceof Uint8Array) {
-		return value;
-	}
-	if (value instanceof ArrayBuffer) {
-		return new Uint8Array(value);
-	}
-	return null;
-}
-
-/** Only abandoned sessions are eligible for eviction, even under quota pressure. */
-function writeRecord(record: SessionDeckRecord): Promise<boolean> {
-	return openDb().then(
-		(db) =>
-			new Promise<boolean>((resolve, reject) => {
-				const tx = db.transaction(STORE_NAME, 'readwrite');
-				const store = tx.objectStore(STORE_NAME);
-				const cutoff = Date.now() - MAX_AGE_MS;
-				const cursorReq = store.openCursor();
-				cursorReq.onsuccess = () => {
-					const cursor = cursorReq.result;
-					if (!cursor) {
-						return;
-					}
-					const value = cursor.value as Partial<SessionDeckRecord>;
-					const stale = typeof value.timestamp !== 'number' || value.timestamp < cutoff;
-					if (value.key !== record.key && stale) {
-						cursor.delete();
-					}
-					cursor.continue();
-				};
-				store.put(record);
-				tx.oncomplete = () => {
-					db.close();
-					resolve(true);
-				};
-				tx.onerror = () => {
-					db.close();
-					reject(tx.error);
-				};
-				tx.onabort = tx.onerror;
-			}),
-	);
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +80,7 @@ export async function rememberSessionDeck(fileName: string, data: Uint8Array): P
 		...(isRecoveredPresentation(data) && { recovered: true }),
 	};
 	try {
+		if (!startSession(data, record)) return true;
 		return await writeRecord(record);
 	} catch {
 		return false;
@@ -174,17 +107,23 @@ export async function loadSessionDeck(): Promise<SessionDeck | null> {
 				resolve(undefined);
 			};
 		});
-		if (!record) {
+		if (!record || record.key !== key || key !== getSessionTabId()) {
 			return null;
 		}
 		const data = toBytes(record.data);
 		const timestamp = typeof record.timestamp === 'number' ? record.timestamp : 0;
-		if (!data || data.byteLength === 0 || Date.now() - timestamp > MAX_AGE_MS) {
+		if (
+			!data ||
+			data.byteLength === 0 ||
+			!Number.isFinite(timestamp) ||
+			Date.now() - timestamp > MAX_AGE_MS
+		) {
 			return null;
 		}
+		bindSession(data, record);
 		return {
 			fileName: typeof record.fileName === 'string' ? record.fileName : '',
-			data: record.recovered ? acceptAutosaveRecovery({ data }) : data,
+			data: record.recovered || record.progressive ? acceptAutosaveRecovery({ data }) : data,
 			timestamp,
 		};
 	} catch {
@@ -194,12 +133,17 @@ export async function loadSessionDeck(): Promise<SessionDeck | null> {
 
 /** Forget this tab's deck (the host closed it, or handed the tab to another flow). */
 export async function forgetSessionDeck(): Promise<void> {
+	const stillClosed = forgetSession();
 	const key = getSessionTabId(false);
 	if (!key || !hasIndexedDb()) {
 		return;
 	}
 	try {
 		const db = await openDb();
+		if (!stillClosed()) {
+			db.close();
+			return;
+		}
 		await new Promise<void>((resolve) => {
 			const tx = db.transaction(STORE_NAME, 'readwrite');
 			tx.objectStore(STORE_NAME).delete(key);
@@ -207,7 +151,7 @@ export async function forgetSessionDeck(): Promise<void> {
 				db.close();
 				resolve();
 			};
-			tx.onerror = () => {
+			tx.onabort = tx.onerror = () => {
 				db.close();
 				resolve();
 			};
@@ -239,7 +183,10 @@ export async function restoreSessionDeck(
 			snapshot.tabId === getSessionTabId() &&
 			bytes &&
 			bytes.byteLength > 0 &&
-			snapshot.timestamp > deck.timestamp
+			snapshot.timestamp > deck.timestamp &&
+			// A demo remembers the bytes we return immediately. A damaged later snapshot
+			// must not erase the last opening that still has the original and its edits.
+			(!sessionFor(deck.data)?.progressive || (await opensAsPresentation(bytes)))
 		) {
 			return {
 				fileName: deck.fileName,
@@ -251,4 +198,20 @@ export async function restoreSessionDeck(
 		// Autosave store unavailable: the remembered bytes still stand.
 	}
 	return deck;
+}
+
+async function opensAsPresentation(bytes: Uint8Array): Promise<boolean> {
+	const { PptxHandler } = await import('ooxml-core/pptx');
+	const check = new PptxHandler();
+	try {
+		let expected = 0;
+		const loaded = await check.load(Uint8Array.from(bytes).buffer, {
+			onSlideLoaded({ total }) {
+				expected = total;
+			},
+		});
+		return expected > 0 && loaded.slides.length === expected;
+	} finally {
+		check.dispose();
+	}
 }

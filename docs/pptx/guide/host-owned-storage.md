@@ -87,6 +87,10 @@ empty. The housekeeping of Options > Save ("Delete cached files", "clear cache o
 "cache retention" sweep) clears the host's copies only when it provides `listRecovery`. Without it
 the viewer leaves the host's copies alone, and retention is the host's job.
 
+While a presentation is still loading, the viewer sends no partial presentation to these
+methods. The [tab's early edits](/react/props#session-restore) are available only for a
+locally remembered deck opened without `storage`. A host's Recent files stay in its own store.
+
 ## Live changes
 
 A storage with `live` tells the viewer when somebody else stored the open file. The OneDrive provider

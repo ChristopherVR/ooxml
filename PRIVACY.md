@@ -1032,7 +1032,13 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 - **PowerPoint:** autosave and recovery snapshots, the session, presenter and audience state in
   IndexedDB (`pptx-viewer-autosave`, `pptx-viewer-session`, `pptx-viewer-presentation`,
   `pptx-viewer-audience`). Local snapshots can include the existing tab identifier so only that
-  session automatically reopens them. A remembered deck records whether it came from recovery
+  session automatically reopens them. With local AutoRecover on, a remembered presentation
+  can include changes made while the remaining slides load or after a load fails, including
+  unfinished text, speaker notes, changed slides and document properties. These changes share
+  the original's per-tab record in `pptx-viewer-session`. Records older than 24 hours are
+  ignored. Clearing cached files removes this tab's local record. The editor skips these extra
+  writes for host storage, password-protected presentations and files with macros.
+  A remembered deck records whether it came from recovery
   so saves keep the original separate. A host that sets the viewer's `presenterSession` option takes over the
   audience-window hand-off: the deck bytes go to its `storeDeck` hook instead of
   `pptx-viewer-presentation`, and the presenter's slide-show state (slide, pointer, blackout, ink,

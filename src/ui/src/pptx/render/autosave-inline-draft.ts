@@ -14,7 +14,7 @@
  *
  * @module render/autosave-inline-draft
  */
-import { hasTextProperties, markSlideOrigin } from 'ooxml-core/pptx';
+import { hasTextProperties, markSlideOrigin, slideOrigin } from 'ooxml-core/pptx';
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { CollaborationLivePatcher } from './collaboration-live-patch';
@@ -34,6 +34,13 @@ export interface InlineTextDraftSink {
 	noteInlineDraft(draft: InlineTextDraft | null): void;
 }
 
+/** An opening editor has no serialiser yet. Key its live draft by the exact slide on screen. */
+const pending = new WeakMap<PptxSlide, InlineTextDraft>();
+
+export function pendingInlineDraft(slide: PptxSlide): InlineTextDraft | undefined {
+	return pending.get(slideOrigin(slide) ?? slide);
+}
+
 /**
  * Report one keystroke of inline text: the collaboration preview and the
  * autosave draft. `elementId` null (the editor closed) clears the draft.
@@ -48,7 +55,13 @@ export function reportInlineTextDraft(
 	text: string,
 ): void {
 	publishLiveInlineText(targets.livePatcher, slide, elementId, text);
-	targets.autosave?.noteInlineDraft(elementId ? { slideId: slide?.id, elementId, text } : null);
+	const draft = elementId ? { slideId: slide?.id, elementId, text } : null;
+	if (slide) {
+		const shown = slideOrigin(slide) ?? slide;
+		if (draft) pending.set(shown, draft);
+		else pending.delete(shown);
+	}
+	targets.autosave?.noteInlineDraft(draft);
 }
 
 /**

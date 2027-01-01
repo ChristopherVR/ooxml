@@ -347,7 +347,7 @@ remember the open deck **per browser tab** and hand it back on the next load:
 ```ts
 import { rememberSessionDeck, restoreSessionDeck } from 'ooxml-ui/pptx';
 
-// After the host loads a deck:
+// Remember this exact byte array before handing it to the viewer.
 await rememberSessionDeck(file.name, bytes);
 
 // On mount, before falling back to your file picker:
@@ -361,11 +361,16 @@ if (deck) {
 - **Scope is one browser tab.** The record is keyed by an id held in `sessionStorage`, so a refresh
   reopens the deck while a brand-new tab still starts empty, and two tabs holding different decks
   never steal each other's content.
-- **Edits are not lost.** `restoreSessionDeck()` prefers a newer autosave snapshot of the same
-  `fileName`, so a refresh mid-edit comes back with the edited deck rather than the bytes it was
-  opened with.
+- **Restoring edits.** `restoreSessionDeck()` prefers a newer AutoRecover snapshot for this tab
+  and file. Pass the returned `data` directly to the viewer so it recognises a recovered copy.
+- **During loading.** With local AutoRecover enabled, the editor records early changes alongside
+  the remembered bytes. On reload it reapplies the changes and reads the remaining slides from
+  the original. A second failure keeps the edited slides open under the incomplete-copy rules.
+  This also covers edits made after loading failed. The regular `onLoad`, save and autosave
+  callbacks still wait for the whole deck.
 - **The viewer's own File ▸ Open is covered.** Opening a deck from the backstage (or from Recent)
-  swaps it inside the viewer without notifying the host, so those paths record it themselves.
+  swaps it inside the viewer without notifying the host. Local opens record the file as soon
+  as the editor opens. A host's Recent entry stays in its own storage.
 - `forgetSessionDeck()` drops the record. Every call is best-effort: a blocked IndexedDB or a
   partitioned `sessionStorage` degrades to "nothing to restore", never to a thrown error.
 

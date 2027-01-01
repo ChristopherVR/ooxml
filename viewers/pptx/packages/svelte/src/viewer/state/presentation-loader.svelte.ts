@@ -78,6 +78,8 @@ export interface EarlyOpenHost {
 	isBusy(): boolean;
 	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
 	isEdited(): boolean;
+	sessionRecovery?(): boolean;
+	recovered?(): void;
 	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
 	copy(): IncompleteDeckCopy;
 	/** The load failed with this message, but the edited slides stay open. */
@@ -310,6 +312,9 @@ export class PresentationLoader {
 		this.loadCount += 1;
 		// Seeds the editor now, so the next batch of slides finds this deck in it.
 		flushSync();
+		if (opening.recovered) {
+			this.earlyOpen?.recovered?.();
+		}
 	}
 
 	#absorb(rewrite: ProgressiveRewrite, assets: ProgressiveAssets, whole = false): void {
@@ -414,6 +419,7 @@ export class PresentationLoader {
 					allowed: earlyOpen.allowed,
 					isBusy: earlyOpen.isBusy,
 					isEdited: earlyOpen.isEdited,
+					sessionRecovery: () => earlyOpen.sessionRecovery?.() ?? false,
 					copy: earlyOpen.copy,
 					open: (opening) => this.#openEarly(opening, loadBlobUrls),
 					fill: (rewrite, assets) => this.#absorb(rewrite, assets),

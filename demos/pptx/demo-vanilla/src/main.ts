@@ -121,10 +121,6 @@ function rememberSource(source: PptxViewerSource, name: string): void {
 	if (parsePresentationSessionId(window.location.hash)) {
 		return;
 	}
-	if (source instanceof File) {
-		void source.arrayBuffer().then((buf) => rememberSessionDeck(name, new Uint8Array(buf)));
-		return;
-	}
 	if (source instanceof Uint8Array) {
 		void rememberSessionDeck(name, source);
 		return;
@@ -220,22 +216,36 @@ function showLanding(): void {
 	viewer = null;
 	document.title = 'pptx-vanilla-viewer demo';
 	app.replaceChildren();
+	let selection = 0;
 	app.append(
 		createDropzone({
 			onFile: (file) => {
 				dropSampleParam();
-				openViewer(file, file.name);
+				const picked = ++selection;
+				// Remember and open the same source. A second read could finish after a newer open.
+				void file.arrayBuffer().then(
+					(buffer) => {
+						if (selection === picked && !viewer) openViewer(new Uint8Array(buffer), file.name);
+					},
+					() => {
+						if (selection === picked && !viewer) showError(t('demo.viewer.loadError'));
+					},
+				);
 			},
 			onNewPresentation: () => {
+				const picked = ++selection;
 				dropSampleParam();
 				void (async () => {
 					const { handler, data } = await PptxHandler.createBlank({
 						title: 'Untitled Presentation',
 						initialSlideCount: 1,
 					});
-					const bytes = await handler.save(data.slides);
-					handler.dispose();
-					openViewer(bytes, 'Untitled Presentation');
+					try {
+						const bytes = await handler.save(data.slides);
+						if (selection === picked && !viewer) openViewer(bytes, 'Untitled Presentation');
+					} finally {
+						handler.dispose();
+					}
 				})();
 			},
 		}),

@@ -246,6 +246,17 @@ instead. Use **Insert > Image** to choose an external image file in that case.
 - If you close the tab with unsaved changes and come back, a **Recover unsaved changes?** prompt offers **Restore** and **Discard**.
 - **Version History** (in the **"..."** overflow menu) lists the stored recovery snapshot with its time and size, and lets you restore or delete it.
 
+### Refreshing while a presentation opens
+
+In the demos, you can start editing a presentation of 40 slides or more while the rest loads.
+With **AutoSave** on, refreshing the same tab reopens the chosen file and restores the latest
+edits the browser has recorded, including text you were still typing. Save the recovered
+presentation as a copy once all the slides have loaded.
+
+If loading fails again, you can keep working on the slides that opened. **Save the loaded
+slides as a copy** creates a file ending in `-incomplete.pptx` when the file can be read back.
+That copy leaves out every slide that failed to load. Keep the original.
+
 ::: warning Autosave is not a file save
 Autosave keeps a recovery copy inside your browser only. To produce an actual `.pptx` file, use the **Save** button in the title bar or **File > Save**; the file downloads to your device. See [Exporting](/user/exporting).
 :::

@@ -121,6 +121,7 @@ import {
 	onBeforeUnmount,
 	onMounted,
 	provide,
+	nextTick,
 	ref,
 	shallowRef,
 	watch,
@@ -548,8 +549,18 @@ const deck = useLoadContent(() => activeContent.value, {
 			autosave.isDirty.value ||
 			Boolean(inlineEdit.inlineEditingElementId.value) ||
 			mergeCrop.cropActive.value,
+		sessionRecovery: () => autosaveActive.value && !cloudView.value.storage,
 		copyTo: () => ({ sourceName: documentPath(), storage: cloudView.value.storage }),
-		opened: (index) => {
+		opened: (index, recovered) => {
+			if (recovered) {
+				// The loading watcher first clears the outgoing deck's unsaved state.
+				const restored = slides.value;
+				void nextTick(() => {
+					if (slides.value === restored && deckLoading.value) {
+						autosave.isDirty.value = true;
+					}
+				});
+			}
 			activeSlideIndex.value = index;
 			selection.selectedElementIds.value = [];
 			history.clearHistory();
@@ -560,7 +571,12 @@ const deck = useLoadContent(() => activeContent.value, {
 			autosave.isDirty.value = false;
 		},
 		incomplete: (message) => emit('error', message),
-		partialLoad: (state) => emit('partial-load', state),
+		partialLoad: (state) => {
+			if (state === 'editable') {
+				replacement.editable(!cloudView.value.storage);
+			}
+			emit('partial-load', state);
+		},
 		rewriteHistory: (map) => history.rewriteHistory(map),
 	},
 	onDeckShown: () => {

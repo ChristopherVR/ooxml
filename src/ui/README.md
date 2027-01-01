@@ -364,6 +364,8 @@ Only what every Office product needs lives in the shared entries. Product ribbon
 
 ## Privacy and network use
 
+With local AutoRecover on, PowerPoint keeps early edits to a remembered deck alongside the original in this tab's IndexedDB record, including text still being typed. Setting `autosave: false` or supplying `storage` disables these extra writes.
+
 The elements render and edit locally and collect no analytics or telemetry. Code the editors load on demand (dialogs, galleries, workers, equation and theme codecs, Visio's TIFF and metafile decoders, Excel's non-English dictionaries and `FILTERXML` support) comes from the app's own origin and carries no document data. Beyond that, a request leaves the device only in these cases:
 
 - **Fonts that are neither installed nor embedded.** PowerPoint (`ooxml-ui/pptx`) downloads them from Google Fonts by default; turn it off with `googleFonts: false` or point it at your mirror with `googleFonts: { baseUrl }`. `<docx-editor>`, `<xlsx-editor>` and `<visio-viewer>` take the same `googleFonts` value but download nothing unless the host sets it or the reader turns on File > Options > Trust Center > "Download fonts that are not installed or embedded" (off by default; a host value locks it). Only public catalogue family names are sent, never the file or its text. See [font loading](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/font-loading.md).

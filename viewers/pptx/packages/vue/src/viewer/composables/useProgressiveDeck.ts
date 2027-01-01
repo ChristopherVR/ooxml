@@ -26,10 +26,11 @@ export interface EarlyOpenOptions {
 	isBusy: () => boolean;
 	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
 	isEdited: () => boolean;
+	sessionRecovery?: () => boolean;
 	/** What a copy of the loaded slides needs besides the deck itself. */
 	copyTo: () => Pick<IncompleteDeckCopy, 'sourceName' | 'storage'>;
 	/** The editor opened on this slide. */
-	opened: (activeSlideIndex: number) => void;
+	opened: (activeSlideIndex: number, recovered?: boolean) => void;
 	/** The open deck will never be whole and is gone: forget its undo steps and edits. */
 	abandoned: () => void;
 	/** The load failed with this message, but the edited slides stay open. */

@@ -53,7 +53,7 @@ export interface OpenReplacement<T> {
 	read: () => T | null | undefined | Promise<T | null | undefined>;
 	/** Loads what was read. */
 	load: (file: T) => unknown;
-	/** What this browser tab reopens after a refresh, once the presentation has loaded. */
+	/** What this browser tab reopens after a refresh, once the presentation is on screen. */
 	remember?: (file: T) => { fileName: string; data: Uint8Array };
 }
 
@@ -102,6 +102,8 @@ export interface DeckReplacement {
 	create: (request: NewReplacement) => Promise<void>;
 	/** Every load calls this as it starts, whoever asked for it. */
 	loadStarted: () => void;
+	/** File > Open has opened the editor while slides still parse. Only remember its source. */
+	editable: (local?: boolean) => void;
 	/** Every load calls this when the whole presentation is there, never after a failure. */
 	loaded: () => void;
 }
@@ -119,8 +121,9 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 	let loads = 0;
 	let asking = false;
 	/** The tab's deck after a refresh: of the load asked for here, then of the one that runs. */
-	let requested: (() => void) | undefined;
-	let loading: (() => void) | undefined;
+	type Opening = { remember?: () => void; complete?: () => void };
+	let requested: Opening | undefined;
+	let loading: Opening | undefined;
 	/** The load that starts next is one of {@link DeckReplacement.showStored}. */
 	let isStored = false;
 	const noticeAfter = (): Element | null => {
@@ -174,12 +177,12 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 				loads += 1;
 				opened = true;
 				options.live?.loading();
-				requested =
-					remember &&
-					(() => {
+				requested = remember && {
+					remember: () => {
 						const { fileName, data } = remember(file);
 						void rememberSessionDeck(fileName, data);
-					});
+					},
+				};
 				await load(file);
 			}
 		});
@@ -197,8 +200,13 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			if (!isStored) clearSaveNotice(noticeAfter());
 			isStored = false;
 		},
+		editable(local = true) {
+			if (local) loading?.remember?.();
+			if (loading) delete loading.remember;
+		},
 		loaded() {
-			loading?.();
+			replacement.editable();
+			loading?.complete?.();
 			loading = undefined;
 			options.live?.loaded();
 		},
@@ -213,7 +221,8 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			open({
 				read: () => readBackstageRecentFile(key, storage),
 				load,
-				remember: (data) => ({ fileName: key, data }),
+				// A host's Recent entry belongs to its storage, never to a browser session.
+				...(storage ? {} : { remember: (data: Uint8Array) => ({ fileName: key, data }) }),
 			}),
 		async restoreVersion(bytes, load) {
 			if (!(await open({ read: () => bytes, load }))) {
@@ -247,9 +256,11 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			isStored = true;
 			// A binding may rebuild its whole view for a load, and only then has a place for a notice.
 			const shown = new Promise<void>((resolve) => {
-				requested = () => {
-					stored!.goTo(slide);
-					resolve();
+				requested = {
+					complete: () => {
+						stored!.goTo(slide);
+						resolve();
+					},
 				};
 			});
 			await stored!.load(bytes);

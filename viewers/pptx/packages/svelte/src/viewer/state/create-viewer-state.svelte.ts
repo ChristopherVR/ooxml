@@ -331,7 +331,16 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			storage: options.getStorage?.(),
 		}),
 		incomplete: (message) => options.onerror?.(message),
-		partialLoad: (state) => options.onpartialload?.(state),
+		sessionRecovery: () => collabCluster.autosaveActive && !options.getStorage?.(),
+		recovered: () => {
+			editor.dirty = true;
+		},
+		partialLoad: (state) => {
+			if (state === 'editable') {
+				replacement.editable(!options.getStorage?.());
+			}
+			options.onpartialload?.(state);
+		},
 		abandoned: () => editor.setSlides([]),
 		absorb: (rewrite, assets, whole) => absorbArrivedSlides(editor, loader, rewrite, assets, whole),
 	};

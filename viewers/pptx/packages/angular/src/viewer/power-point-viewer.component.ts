@@ -3313,8 +3313,19 @@ export class PowerPointViewerComponent
 				storage: this.storage(),
 			}),
 			incomplete: (message) => this.error.emit(message),
-			partialLoad: (state) => this.partialLoad.emit(state),
-			opened: () => this.seedEditor(),
+			sessionRecovery: () => this.autosaveActivation().active && !this.storage(),
+			partialLoad: (state) => {
+				if (state === 'editable') {
+					this.fileIO.replacement.editable(!this.storage());
+				}
+				this.partialLoad.emit(state);
+			},
+			opened: (recovered) => {
+				this.seedEditor();
+				if (recovered) {
+					this.editor.dirty.set(true);
+				}
+			},
 			abandoned: () => {
 				this.editorSeed = this.loader.slides();
 				this.editor.setSlides([]);

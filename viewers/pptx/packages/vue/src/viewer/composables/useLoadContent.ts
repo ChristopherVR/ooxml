@@ -509,6 +509,7 @@ export function useLoadContent(
 					allowed: earlyOpen.allowed,
 					isBusy: earlyOpen.isBusy,
 					isEdited: earlyOpen.isEdited,
+					sessionRecovery: () => earlyOpen.sessionRecovery?.() ?? false,
 					copy: () => ({
 						slides: buildSaveSlides(slides.value, templateElementsBySlideId.value),
 						settings: {
@@ -534,7 +535,7 @@ export function useLoadContent(
 						installSettings(opening.settings);
 						compatibilityWarnings.value = [];
 						progressive.opened(opening.controller);
-						earlyOpen.opened(opening.activeSlideIndex);
+						earlyOpen.opened(opening.activeSlideIndex, opening.recovered);
 						options.onDeckShown?.();
 						loading.value = false;
 					},

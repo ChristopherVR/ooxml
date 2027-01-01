@@ -589,6 +589,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			shouldOpenProtectedView: () => this.optionsController?.isProtectedView() ?? false,
 			setEditableForLoad: (editable) => this.setEditable(editable),
 			onLoaded: () => this.replacement.loaded(),
+			onEditable: () => this.replacement.editable(!this.documentView().storage),
+			sessionRecovery: () =>
+				Boolean(this.sessions?.isAutosavePreferred()) &&
+				this.store.get().editable &&
+				Boolean(this.autosaveFilePath()) &&
+				!this.documentView().storage,
 		});
 		this.stageRedraw = createStageRedrawHold({
 			container: this.container,

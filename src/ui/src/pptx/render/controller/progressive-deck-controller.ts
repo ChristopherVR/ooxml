@@ -261,7 +261,10 @@ export interface ProgressiveDeckController extends PptxController<ProgressiveDec
 const unfinished = () => new Error('The presentation did not finish loading.');
 
 /** One controller per load; create it with the slide count `onSlideLoaded` reports. */
-export function createProgressiveDeckController(total: number): ProgressiveDeckController {
+export function createProgressiveDeckController(
+	total: number,
+	changed?: () => void,
+): ProgressiveDeckController {
 	const store = createControllerStore<ProgressiveDeckState>({
 		parsed: 0,
 		total,
@@ -292,7 +295,10 @@ export function createProgressiveDeckController(total: number): ProgressiveDeckC
 		arrived,
 		acceptSlides(current, next) {
 			const state = store.getSnapshot();
-			if (pendingSlidesIntact(next)) return fillPendingSlides(next, arrived) as PptxSlide[];
+			if (pendingSlidesIntact(next)) {
+				if (current !== next && !state.complete) changed?.();
+				return fillPendingSlides(next, arrived) as PptxSlide[];
+			}
 			store.set({ ...state, refused: state.refused + 1 });
 			return current;
 		},

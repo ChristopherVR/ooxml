@@ -178,6 +178,7 @@ export interface UseLoadContentInput {
 				isBusy: () => boolean;
 				/** The user changed the deck: when its load fails it stays open. */
 				isEdited: () => boolean;
+				sessionRecovery?: () => boolean;
 				/** What a copy of the loaded slides is written from. */
 				copy: () => IncompleteDeckCopy;
 				/** The load failed with this message, but the edited slides stay open. */
@@ -476,6 +477,7 @@ export function useLoadContent({
 					allowed: () => earlyOpenRef.current?.allowed() ?? false,
 					isBusy: () => earlyOpenRef.current?.isBusy() ?? false,
 					isEdited: () => earlyOpenRef.current?.isEdited() ?? false,
+					sessionRecovery: () => earlyOpenRef.current?.sessionRecovery?.() ?? false,
 					copy: () => earlyOpenRef.current?.copy() ?? { slides: [], settings: {} },
 					open(opening) {
 						releasePrevious(opening.mediaUrls);
@@ -484,6 +486,9 @@ export function useLoadContent({
 						installSettings(opening.settings);
 						setGuides([]);
 						showDeck(opening);
+						if (opening.recovered) {
+							setIsDirty(true);
+						}
 						progressiveDeckRef.current = opening.controller;
 						setDeckLoading(true);
 						setLoading(false);

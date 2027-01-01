@@ -4,10 +4,12 @@ import type { createModifyVerifier, PptxHandler } from 'pptx-viewer-core';
 export interface LiveChangesMountOptions {
 	content: Uint8Array;
 	fileName: string;
+	filePath?: string;
+	googleFonts?: boolean;
 	autosave: boolean;
 	canEdit: boolean;
-	storage: DocumentStorage;
-	onLiveStatus: (status: LiveStatus) => void;
+	storage?: DocumentStorage;
+	onLiveStatus?: (status: LiveStatus) => void;
 }
 
 export interface LiveChangesViewer {

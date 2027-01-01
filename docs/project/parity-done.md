@@ -5570,6 +5570,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`automation/__tests__/tools/hyperlink-tools.test.ts`). How PowerPoint counts links that
       touch or go over a line break was not measured.
 
+- [x] **P1** Refreshing a tab while a long PowerPoint deck opens brings back the chosen file.
+      With local session restore and AutoRecover enabled, the original and the latest early edits
+      share one record. Reload fills the remaining slides from the original. If parsing fails
+      again, the edited slides stay open with the same incomplete-copy notice and Save stays
+      blocked. This also recovers changes made after the failure. The five viewers share
+      `loader/progressive-recovery.ts`. Evidence includes a real 40-slide package saved and read
+      back in `progressive-session-recovery.test.ts`, invalid slide mappings in
+      `progressive-edits.test.ts`, tab isolation and quota failures in `session-restore.test.ts`,
+      Undo and opt-out in `progressive-session-contract.mjs`, and the 180-slide refresh and
+      damaged-file cases in `e2e/pptx/progressive-editing.spec.ts` across all five bindings.
+
 - [x] **P2** While a deck still loads, a refused edit leaves no undo step and keeps Redo in Vue,
       Angular and plain JavaScript too: an insert or a paste on a slide that has not parsed, and in
       plain JavaScript a change of its background, transition, comments or notes

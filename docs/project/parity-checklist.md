@@ -1828,11 +1828,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       back before it is delivered. A collaboration room is joined
       only once the deck is whole, and a deck opened to join a room, one marked final or
       password-protected against changes, and the headless building blocks still open whole. The
-      tests are `*progressive*.test.ts` and `e2e/pptx/progressive-editing.spec.ts`. Still open: a page
-      that is refreshed while a deck still loads comes back with the one before it; deck-wide commands and Replace cannot run
-      before the end, and Find covers only the
-      slides parsed so far; and an incomplete deck keeps no crash-recovery snapshot, and has no copy when
-      the package itself cannot be read back.
+      tests are `*progressive*.test.ts` and `e2e/pptx/progressive-editing.spec.ts`. A refresh can
+      recover the tab's early edits even after a failed load (see the completed list). Deck-wide
+      commands and Replace still wait for the end. Find covers only the slides parsed so far.
+      An incomplete deck still has no downloadable copy when the package itself cannot be read back.
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, WordArt with vertical text, 3-D,

@@ -8,6 +8,7 @@ import { translationsEn } from 'ooxml-ui/pptx/i18n';
 
 import { sharedFile } from '../../../../../src/ui/src/files/__fixtures__/shared-file';
 import { ribbonTabButtons } from '../../../../../src/ui/src/pptx/web-components/ribbon-tabs';
+import { describeProgressiveRecovery } from './progressive-session-contract.mjs';
 
 const PICTURE =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -94,6 +95,7 @@ function pickNext(bytes) {
 }
 
 export function describeLiveChanges({ mount, settle, Handler, JSZip, createModifyVerifier }) {
+	describeProgressiveRecovery({ mount, settle, Handler });
 	let open;
 	let last;
 	const until = async (check, what) => {

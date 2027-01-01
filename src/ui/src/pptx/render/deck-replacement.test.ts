@@ -131,6 +131,16 @@ describe('File > Open', () => {
 describe('the deck this tab reopens after a refresh', () => {
 	const remember = () => vi.fn(() => ({ fileName: 'picked.pptx', data: new Uint8Array([1]) }));
 
+	it('remembers a picked presentation when it opens for editing without announcing the whole deck', async () => {
+		const { replacement, read } = setup();
+		const remembered = remember();
+		await replacement.open({ read, load: replacement.loadStarted, remember: remembered });
+		replacement.editable();
+		expect(remembered).toHaveBeenCalledExactlyOnceWith('file');
+		replacement.loaded();
+		expect(remembered).toHaveBeenCalledOnce();
+	});
+
 	it('is remembered once the presentation asked for has loaded', async () => {
 		const { replacement, read } = setup();
 		const remembered = remember();
@@ -140,6 +150,15 @@ describe('the deck this tab reopens after a refresh', () => {
 		replacement.loaded();
 		replacement.loaded();
 		expect(remembered).toHaveBeenCalledExactlyOnceWith('file');
+	});
+
+	it('does not copy a host-owned opening into the local session, even when it finishes', async () => {
+		const { replacement, read } = setup();
+		const remembered = remember();
+		await replacement.open({ read, load: replacement.loadStarted, remember: remembered });
+		replacement.editable(false);
+		replacement.loaded();
+		expect(remembered).not.toHaveBeenCalled();
 	});
 
 	it('is not one that was dropped, or whose load failed', async () => {

@@ -1421,7 +1421,13 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				allowed: () => !collaboration,
 				isBusy: hasHeldEdit,
 				incomplete: (message) => onError?.(message),
-				onPartialLoad: (state) => onPartialLoad?.(state),
+				sessionRecovery: () => autosaveActivation.active && !storage,
+				onPartialLoad: (phase) => {
+					if (phase === 'editable') {
+						deckReplacement.editable(!storage);
+					}
+					onPartialLoad?.(phase);
+				},
 			},
 			// Host `googleFonts` first, else Trust Center > "Download fonts"; read per render, so the
 			// managed webfont link follows the option and the next load never sees a stale value.

@@ -75,6 +75,8 @@ export interface LoadingControllerDeps {
 	shouldOpenProtectedView?: () => boolean;
 	/** The whole presentation has loaded. */
 	onLoaded?: () => void;
+	onEditable?: () => void;
+	sessionRecovery?: () => boolean;
 	/**
 	 * Apply the editable state a completed load resolves to, through the
 	 * central editable gate (`PptxViewer.setEditable`), so Protected View
@@ -385,7 +387,12 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			translate: deps.getTranslator(),
 			initialSlide: options.initialSlide,
 			source,
-			onPartialLoad: (state) => options.onPartialLoad?.(state),
+			onPartialLoad: (state) => {
+				if (state === 'editable') {
+					deps.onEditable?.();
+				}
+				options.onPartialLoad?.(state);
+			},
 			editor: {
 				blobUrls: loadBlobUrls,
 				allowed: () => !backingSession && Boolean(deps.getEditor()) && !deps.isCollaborating?.(),
@@ -394,6 +401,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 					store.get().deckStyleHeld ||
 					(deps.getEditor()?.hasActivePointerInteraction() ?? false),
 				isEdited: () => store.get().dirty,
+				sessionRecovery: () => deps.sessionRecovery?.() ?? false,
 				copy: () => {
 					const state = store.get();
 					return {
@@ -425,6 +433,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 							templateElementsBySlideId: opening.templates,
 							mediaDataUrls: new Map(opening.mediaUrls),
 							currentSlide: opening.activeSlideIndex,
+							dirty: Boolean(opening.recovered),
 							deckLoading: true,
 						},
 						origin,

@@ -84,6 +84,7 @@ export function createProgressiveSlidePreview(options: PreviewOptions) {
 					checkCurrent();
 					session = createProgressiveOpenSession({
 						handler,
+						source: options.source,
 						host: {
 							...editor,
 							open(opening) {

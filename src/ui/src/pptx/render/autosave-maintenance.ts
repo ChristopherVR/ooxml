@@ -13,6 +13,7 @@ import { hostRecoveryStore } from './autosave-host-store';
 import { deleteAutosaveSnapshot, listAutosaveSnapshots } from './autosave-store';
 import type { ViewerOptions } from './options/viewer-options';
 import { resolveExpiredAutosaveSnapshots } from './options/viewer-options-apply';
+import { forgetSessionDeck } from './session-restore';
 
 /** True when the active recovery store can enumerate its copies (IndexedDB, or a host with `listRecovery`). */
 export function canSweepAutosaveSnapshots(storage?: DocumentStorage | null): boolean {
@@ -25,6 +26,8 @@ export async function clearAutosaveSnapshots(storage?: DocumentStorage | null): 
 	if (!canSweepAutosaveSnapshots(storage)) {
 		return 0;
 	}
+	// An opening deck keeps its edits with this tab's original, outside Version History.
+	if (!storage) await forgetSessionDeck();
 	const snapshots = await listAutosaveSnapshots(storage);
 	const deleted = await Promise.all(
 		snapshots.map((entry) => deleteAutosaveSnapshot(entry.key, storage, entry)),

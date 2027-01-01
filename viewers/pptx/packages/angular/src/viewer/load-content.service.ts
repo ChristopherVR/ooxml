@@ -98,6 +98,7 @@ export interface EarlyOpenHost {
 	isBusy(): boolean;
 	/** The user changed the deck, or is typing in it: when its load fails it stays open. */
 	isEdited(): boolean;
+	sessionRecovery?(): boolean;
 	/** The edited deck, for a copy of the slides that loaded once the load has failed. */
 	copy(): IncompleteDeckCopy;
 	/** The load failed with this message, but the edited slides stay open. */
@@ -105,7 +106,7 @@ export interface EarlyOpenHost {
 	/** The viewer's `partialLoad` output. */
 	partialLoad?(state: PartialLoadState): void;
 	/** The loader holds the opening deck: seed the editor from it now. */
-	opened(): void;
+	opened(recovered?: boolean): void;
 	/** The open deck will never be whole: empty the editor. */
 	abandoned(): void;
 	/** Bring the edited deck and its undo states up to date; `whole` once the load finished. */
@@ -447,7 +448,7 @@ export class LoadContentService {
 		this.markDeckLoad();
 		this.progressive = opening.controller;
 		this.deckLoading.set(true);
-		this.earlyOpen?.opened();
+		this.earlyOpen?.opened(opening.recovered);
 		this.loading.set(false);
 	}
 
@@ -706,6 +707,7 @@ export class LoadContentService {
 					allowed: () => untracked(() => earlyOpen.allowed()),
 					isBusy: () => untracked(() => earlyOpen.isBusy()),
 					isEdited: () => untracked(() => earlyOpen.isEdited()),
+					sessionRecovery: () => untracked(() => earlyOpen.sessionRecovery?.() ?? false),
 					copy: () => untracked(() => earlyOpen.copy()),
 					open: (opening) => this.openEarly(opening, loadBlobUrls),
 					fill: (rewrite, assets) => this.absorb(rewrite, assets),
