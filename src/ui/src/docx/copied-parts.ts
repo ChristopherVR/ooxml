@@ -136,17 +136,39 @@ export function keepReceived(html: string, parts: CopiedParts): void {
 /** What is dragged in this editor. */
 export const keptDrag = (): CopiedParts | undefined => drag;
 
-function find<T>(key: string, of: (parts: CopiedParts) => ReadonlyMap<string, T>): T | undefined {
-	// The one that is pasted is the last: what another window sent is only for its own paste.
-	const all = [...kept.values()].reverse();
-	for (const [at, parts] of all.entries()) {
-		const found = at && parts.foreign ? undefined : of(parts).get(key);
-		if (found) return found;
+/** A view can use a foreign drawing or image only with the copy it came with. */
+export function copiedMedia(allowed: () => boolean) {
+	let token = '';
+	const selected = () => {
+		const parts = kept.get(token);
+		return parts && (!parts.foreign || allowed()) ? parts : undefined;
+	};
+	function find<T>(key: string, of: (parts: CopiedParts) => ReadonlyMap<string, T>): T | undefined {
+		if (token) {
+			const parts = selected();
+			return parts && of(parts).get(key);
+		}
+		// Imported content and local drags can have no markup naming the copy.
+		for (const parts of [...kept.values()].reverse()) {
+			if (parts.foreign) continue;
+			const found = of(parts).get(key);
+			if (found) return found;
+		}
+		return undefined;
 	}
-	return undefined;
+	return {
+		from(html: string) {
+			token = tokenOf(html);
+			return html;
+		},
+		clear() {
+			token = '';
+		},
+		canUse: () => !token || !!selected(),
+		image: (stamp: string) => find(stamp, ({ images }) => images),
+		drawing: (id: string) => find(id, ({ drawings }) => drawings),
+	};
 }
-export const copiedImage = (stamp: string) => find(stamp, ({ images }) => images);
-export const copiedDrawing = (token: string) => find(token, ({ drawings }) => drawings);
 
 export type PasteTools = typeof import('./pasted-parts');
 let tools: PasteTools | undefined;

@@ -2,6 +2,7 @@
 // Text copied in one window and pasted in another: the clipboard carries what the text names, and a
 // page that puts something else there can do no harm with it.
 import { newChartImage, newDocxChart, type InlineImage, type Paragraph } from 'ooxml-core/docx';
+import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +15,7 @@ import {
 	targetPackage,
 } from './__fixtures__/copied-text';
 import { openPackage, setUpEditors } from './__fixtures__/picture-stories';
-import { COPY_ATTRIBUTE, copiedParts, keepReceived } from './copied-parts';
+import { COPY_ATTRIBUTE, copiedParts, keepReceived, newToken } from './copied-parts';
 import { packCopy } from './copied-transfer';
 import { readCopy } from './received-copy';
 
@@ -94,7 +95,7 @@ describe('a copy for another window', () => {
 		expect(data).not.toMatch(/word\/|media\/|sourcePartName/);
 	});
 
-	it('brings a chart that can be edited', async () => {
+	it('brings an editable chart only for the paste that names its copy', async () => {
 		const { from, to } = await open();
 		const { unsupported, widthPx, heightPx, chart } = newChartImage(newDocxChart());
 		const { state } = from.view;
@@ -104,13 +105,21 @@ describe('a copy for another window', () => {
 		});
 		from.view.dispatch(state.tr.insert(placeOf(from.view, 'Source end') + 'Source'.length, node));
 		const { html, data } = send(from.view, 'Source', ' end');
-		await receive(to.view, 'Target end', html, data);
+		// Its drawing token is unknown to the local editor as well.
+		const local = /drawing#([\d-]+)/.exec(html)![1]!;
+		const token = newToken();
+		await receive(to.view, 'Target end', html.replace(local, token), data!.replace(local, token));
 		const { model } = await to.save();
 		const images = (model.blocks as Paragraph[]).flatMap(({ runs }) =>
 			(runs ?? []).flatMap((run): InlineImage[] => (run.image ? [run.image] : [])),
 		);
 		expect(images).toHaveLength(1);
 		expect(images[0]!.chart).toBeDefined();
+		// An imported slice can go straight to the transforms without another HTML parse.
+		const placeholder = node.type.create({ relId: `drawing#${token}` });
+		let slice = new Slice(Fragment.from(placeholder), 0, 0);
+		to.view.someProp('transformPasted', (change) => void (slice = change(slice, to.view, false)));
+		expect(slice.size).toBe(0);
 	});
 });
 

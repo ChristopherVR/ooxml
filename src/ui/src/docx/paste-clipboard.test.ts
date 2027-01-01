@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // The Paste command asks the browser for the clipboard instead of receiving a paste event.
+import { newChartImage, newDocxChart } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
 	blocksText,
@@ -33,20 +35,24 @@ afterEach(() => {
 const TARGET = ['target one', 'target two'];
 const TEXT = 'First1 second';
 
-async function open() {
-	const from = await openPackage(await sourcePackage());
-	const target = await openPackage(await targetPackage());
-	const local = copyText(from.view, 'First', ' second');
-	const data = packCopy(copiedParts(local)!, from.view.state.selection.content())!;
+function windowCopy(view: EditorView, first: string, last: string) {
+	const local = copyText(view, first, last);
+	const data = packCopy(copiedParts(local)!, view.state.selection.content())!;
 	// A copy made in a different window has a token this page has never kept.
 	const html = local.replace(
 		new RegExp(`${COPY_ATTRIBUTE}="[^"]+"`),
 		`${COPY_ATTRIBUTE}="${newToken()}"`,
 	);
+	return { local, html, data };
+}
+
+async function open() {
+	const from = await openPackage(await sourcePackage());
+	const target = await openPackage(await targetPackage());
 	const { view } = target;
 	const pos = placeOf(view, 'Target end') + 'Target end'.length;
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
-	return { ...target, from, local, html, data };
+	return { ...target, from, ...windowCopy(from.view, 'First', ' second') };
 }
 
 function clipboard(read: () => Promise<unknown>) {
@@ -147,6 +153,51 @@ it('honours the opt-out even after this page has received the copy', async () =>
 	const { model } = await save();
 	expect(notesShown(model)).toEqual([...TARGET, 'source one']);
 	expect(blocksText(model.blocks)).toContain(TEXT);
+});
+
+it.each([
+	['another document', targetPackage],
+	['a document with the same picture', sourcePackage],
+] as const)('keeps cached pictures and charts out of %s after opt-out', async (_name, target) => {
+	const from = await openPackage(await sourcePackage());
+	const { editor, view, picturePositions, save } = await openPackage(await target());
+	const { state } = from.view;
+	const image = state.schema.nodes.image!;
+	const { unsupported, widthPx, heightPx, chart } = newChartImage(newDocxChart());
+	from.view.dispatch(
+		state.tr.insert(placeOf(from.view, 'Source end') + 'Source'.length, [
+			image.create({
+				partName: 'word/media/note.png',
+				contentType: 'image/png',
+				widthPx: 16,
+				heightPx: 8,
+			}),
+			image.create({ unsupported, widthPx, heightPx, chart: JSON.stringify(chart) }),
+		]),
+	);
+	const { html, local, data } = windowCopy(from.view, 'Source', ' end');
+	const foreign = item({ 'text/html': html, [COPY_FORMAT]: data });
+	clipboard(async () => [foreign]);
+	expect(await pasteClipboard(view)).toBe(true);
+	expect(picturePositions()).toHaveLength(2);
+	editor.customization = { copyBetweenWindows: false };
+	foreign.getType.mockClear();
+	expect(await pasteClipboard(view)).toBe(true);
+	expect(foreign.getType).not.toHaveBeenCalledWith(COPY_FORMAT);
+	expect(picturePositions()).toHaveLength(2);
+	expect(view.state.doc.textContent).toContain('Source endSource end');
+	// This page also has a local copy with the same picture stamp and drawing token.
+	clipboard(async () => [item({ 'text/html': local })]);
+	expect(await pasteClipboard(view)).toBe(true);
+	expect(picturePositions()).toHaveLength(4);
+	clipboard(async () => [foreign]);
+	expect(await pasteClipboard(view)).toBe(true);
+	expect(picturePositions()).toHaveLength(4);
+	editor.customization = { copyBetweenWindows: true };
+	expect(await pasteClipboard(view)).toBe(true);
+	expect(picturePositions()).toHaveLength(6);
+	const { model } = await save();
+	expect(blocksText(model.blocks).match(/\[picture\]/g)).toHaveLength(6);
 });
 
 it('checks the size of the optional representation before decoding it', async () => {

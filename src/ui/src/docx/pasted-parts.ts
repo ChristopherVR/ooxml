@@ -228,7 +228,7 @@ export function referencesInto(
 	story: boolean,
 ): PastedReferences | undefined {
 	const source: object | undefined = specOf(view, 'pasteSource')?.();
-	const media: PasteMedia | undefined = specOf(view, 'pasteMedia');
+	const media: PasteMedia | undefined = specOf(view, 'pasteMedia')?.(from);
 	if (!from.model || !source || !media) return undefined;
 	const { doc } = view.state;
 	const own = from.source === source;

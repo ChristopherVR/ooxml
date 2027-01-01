@@ -21,14 +21,14 @@ import {
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
-	copiedDrawing,
-	copiedImage,
+	copiedMedia,
 	copiedNotes,
 	copyOrigin,
 	COPY_ATTRIBUTE,
 	COPY_FORMAT,
 	keepCopy,
 	pasteTools,
+	type CopiedParts,
 } from './copied-parts';
 import { loadPasteTools } from './paste-tools';
 import { copyDrawing, DRAWING, picturesIn } from './drawing-copy';
@@ -62,6 +62,8 @@ const stamp = (bytes: Uint8Array) => `${crc32(bytes) >>> 0}-${bytes.length}`;
 
 export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	const base = DOMSerializer.fromSchema(schema);
+	const sharesCopies = () => host.sharesCopies?.() ?? false;
+	const pasted = copiedMedia(sharesCopies);
 	let copy: ReturnType<typeof keepCopy> | undefined;
 	let copied: Slice | undefined;
 	let wholeControls: ReadonlySet<string> = new Set();
@@ -98,8 +100,13 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		return Boolean(own && !isImportedName(partName) && stamp(own) === mark);
 	};
 	/** Brings the copied image `mark` into this document; its part, or undefined. */
-	const bring = (partName: string, contentType: string, mark: string): string | undefined => {
-		const bytes = copiedImage(mark);
+	const bring = (
+		partName: string,
+		contentType: string,
+		mark: string,
+		from?: CopiedParts,
+	): string | undefined => {
+		const bytes = from ? from.images.get(mark) : pasted.image(mark);
 		if (!bytes || !/^image\/[\w.+-]+$/.test(contentType)) return undefined;
 		// Pasted again, it is the image that is here already.
 		for (const [name, part] of host.pendingMedia) if (part.bytes === bytes) return name;
@@ -121,6 +128,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	const media: PasteMedia = { has, bring };
 	/** The pasted picture as this document can show and save it, or undefined. */
 	const adopt = (node: ProseMirrorNode): ProseMirrorNode | undefined => {
+		if (!pasted.canUse()) return undefined;
 		const { relId, partName, contentType, pictureFill } = node.attrs;
 		const [id, mark] = String(relId).split('#') as [string, string];
 		const make = (attrs: object) => node.type.create({ ...node.attrs, ...attrs }, null, node.marks);
@@ -147,7 +155,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		fragment.forEach((node) => {
 			const id = node.type === schema.nodes.image ? String(node.attrs.relId) : '';
 			const next = id.startsWith(`${DRAWING}#`)
-				? (pasteTools()?.pastedDrawing(node, copiedDrawing(id.slice(DRAWING.length + 1)), {
+				? (pasteTools()?.pastedDrawing(node, pasted.drawing(id.slice(DRAWING.length + 1)), {
 						view,
 						model: host.model(),
 						source: host.source(),
@@ -219,9 +227,13 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	/** Whether the code of a paste was asked for ahead of it. */
 	let asked = false;
 	return new Plugin({
-		pasteMedia: media,
+		// Notes can be transformed after the drawing pass has finished. Use their own copy.
+		pasteMedia: (from: CopiedParts): PasteMedia => ({
+			has,
+			bring: (name, type, mark) => bring(name, type, mark, from),
+		}),
 		pasteSource: () => host.source(),
-		sharesCopies: () => host.sharesCopies?.(),
+		sharesCopies,
 		state: {
 			init: () => null,
 			apply: (tr) => {
@@ -233,7 +245,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 			// After ProseMirror's own listener, which writes the text and the HTML.
 			const send = (event: ClipboardEvent) => {
 				const text =
-					event.defaultPrevented && copy && copied && host.sharesCopies?.()
+					event.defaultPrevented && copy && copied && sharesCopies()
 						? pasteTools()?.packCopy(copy.parts, copied)
 						: undefined;
 				copied = undefined;
@@ -302,14 +314,20 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				reportMissing(true);
 				return true;
 			},
-			transformPasted: (slice, view) => {
-				if (!view.editable) return slice;
-				const missing = new Set<'unknown' | 'unwritable'>();
-				const content = adoptAll(slice.content, view, (reason) => missing.add(reason));
-				if (missing.size) reportMissing(missing.has('unwritable'));
-				return missing.size || !content.eq(slice.content)
-					? new Slice(content, slice.openStart, slice.openEnd)
-					: slice;
+			transformPastedHTML: pasted.from,
+			transformPasted: (slice, view, plain) => {
+				try {
+					if (!view.editable) return slice;
+					if (plain || view.dragging) pasted.clear();
+					const missing = new Set<'unknown' | 'unwritable'>();
+					const content = adoptAll(slice.content, view, (reason) => missing.add(reason));
+					if (missing.size) reportMissing(missing.has('unwritable'));
+					return missing.size || !content.eq(slice.content)
+						? new Slice(content, slice.openStart, slice.openEnd)
+						: slice;
+				} finally {
+					pasted.clear();
+				}
 			},
 		},
 	});
