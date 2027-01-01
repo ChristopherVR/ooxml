@@ -8,7 +8,11 @@ export {
 } from '../edit/group-drawings';
 export { drawingHasChart, drawingHasSharedMember } from '../edit/group-tree';
 export { sharedPictureAccepted } from '../media-part';
-export { OBJECT_UPDATE_REFUSED, sharedObjectAccepted } from '../share/object-share';
+export {
+	OBJECT_UPDATE_PENDING,
+	OBJECT_UPDATE_REFUSED,
+	sharedObjectAccepted,
+} from '../share/object-share';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

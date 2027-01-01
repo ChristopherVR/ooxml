@@ -40,6 +40,126 @@ async function room() {
 	return { a, b, bytes, media, objects, key, entry };
 }
 
+async function delayed() {
+	const existing = await room();
+	const { a, b, media, key, objects, entry } = existing;
+	const next = await saveXlsx(createWorkbook({ sheets: ['Later'] }));
+	const file = new PictureBridge(a.edit.workbook, media, false).hashOfDocument(next);
+	const waiting = { ...entry, file };
+	objects.set(key, waiting);
+	sync(a, b);
+	const arrive = () => {
+		media.set(`object:${file}`, next);
+		sync(a, b);
+	};
+	return { ...existing, next, waiting, arrive };
+}
+
+const carried = (p: Peer, index = 0) => {
+	const object = drawings(p)[index];
+	return object?.kind === 'embeddedObject' && p.edit.workbook.source?.parts.get(object.partName);
+};
+
+it('preserves a move made while the replacement file is in transit', async () => {
+	const { a, b, bytes, objects, key, next, waiting, arrive } = await delayed();
+	b.edit.setDrawingAnchor(0, 0, moved);
+	sync(a, b);
+	expect(objects.get(key)).toEqual(waiting);
+	expect(drawings(a)[0]?.anchor).toEqual(moved);
+	expect(carried(a)).toEqual(bytes);
+	a.edit.setComment(0, { row: 1, col: 2 }, 'Keep the move', 'Ann');
+	sync(a, b);
+	arrive();
+	for (const p of [a, b, peer(createWorkbook(), a, 3)]) {
+		expect(drawings(p)).toHaveLength(1);
+		expect(drawings(p)[0]?.anchor).toEqual(moved);
+		expect(carried(p)).toEqual(next);
+	}
+	expect(b.room.undo()).toBe(true);
+	sync(a, b);
+	expect(drawings(a)[0]?.anchor).toEqual(anchor);
+	expect(carried(a)).toEqual(next);
+});
+
+it('keeps a pending file deleted on arrival and restores its latest bytes on undo', async () => {
+	const { a, b, objects, arrive, next } = await delayed();
+	b.edit.deleteDrawing(0, 0);
+	sync(a, b);
+	expect(objects.size).toBe(0);
+	arrive();
+	for (const p of [a, b, peer(createWorkbook(), b, 3)]) expect(drawings(p)).toHaveLength(0);
+	expect(b.room.undo()).toBe(true);
+	sync(a, b);
+	for (const p of [a, b]) expect(carried(p)).toEqual(next);
+	expect(b.room.redo()).toBe(true);
+	sync(a, b);
+	expect(drawings(a)).toHaveLength(0);
+});
+
+it('refuses a stale file edit until the pending attachment arrives, without minting another key', async () => {
+	const { a, b, objects, bytes, arrive, next } = await delayed();
+	const update = { bytes: await saveXlsx(createWorkbook({ sheets: ['New'] })), preview };
+	const before = b.edit.workbook.source?.parts.size;
+	expect(() => b.edit.replaceEmbeddedObject(0, 0, update)).toThrow(
+		'latest shared file is unavailable',
+	);
+	expect(b.edit.workbook.source?.parts.size).toBe(before);
+	expect(carried(b)).toEqual(bytes);
+	expect(b.room.canUndo()).toBe(false);
+	expect(objects.size).toBe(3);
+	arrive();
+	expect(carried(b)).toEqual(next);
+	b.edit.replaceEmbeddedObject(0, 0, update);
+	sync(a, b);
+	expect(objects.size).toBe(3);
+	for (const p of [a, b, peer(createWorkbook(), a, 3)]) {
+		expect(drawings(p)).toHaveLength(1);
+		expect(carried(p)).toEqual(update.bytes);
+		expect(p.errors).toEqual([]);
+	}
+});
+
+it('undoes a delete before a late preview arrives and keeps a second file independent', async () => {
+	const { a, b, media, objects, entry, key, bytes } = await room();
+	const newer = encodePng(1, 1, Uint8Array.of(4, 5, 6));
+	const staging = createWorkbook();
+	staging.source = { parts: new Map([['xl/media/new.png', newer]]) };
+	const hash = new PictureBridge(staging, media, false).hashOfPart(
+		'xl/media/new.png',
+		'image/png',
+	)!;
+	objects.set(key, { ...entry, preview: hash });
+	sync(a, b);
+	const second = await saveXlsx(createWorkbook({ sheets: ['Other'] }));
+	insert(b, second);
+	b.edit.deleteDrawing(0, 0);
+	sync(a, b);
+	expect(carried(a)).toEqual(second);
+	expect(b.room.undo()).toBe(true);
+	sync(a, b);
+	for (const p of [a, b]) {
+		expect(drawings(p)).toHaveLength(2);
+		expect(carried(p)).toEqual(bytes);
+		expect(carried(p, 1)).toEqual(second);
+	}
+	expect(() => b.edit.replaceEmbeddedObject(0, 0, { bytes, preview })).toThrow('Save a copy');
+	b.edit.setDrawingAnchor(0, 1, moved);
+	sync(a, b);
+	media.set(hash, { t: 'image/png', b: newer });
+	sync(a, b);
+	for (const p of [a, b, peer(createWorkbook(), b, 3)]) {
+		const book = await loadXlsx(await saveXlsx(p.edit.workbook));
+		const [first, other] = book.sheets[0]!.drawings;
+		expect(
+			first?.kind === 'embeddedObject' && book.source?.parts.get(first.previewPartName),
+		).toEqual(newer);
+		expect(other?.anchor).toEqual(moved);
+		expect(other?.kind === 'embeddedObject' && book.source?.parts.get(other.partName)).toEqual(
+			second,
+		);
+	}
+});
+
 /** A file with distinct parts containing the same document, as repeated pastes produce. */
 function copies(bytes: Uint8Array, count: number) {
 	const book = createWorkbook();
@@ -61,6 +181,41 @@ function copies(bytes: Uint8Array, count: number) {
 	}
 	return book;
 }
+
+it.each([1, 2])(
+	'reconciles two inserts for the last slot when editor %i frees capacity',
+	async (who) => {
+		const bytes = await saveXlsx(createWorkbook());
+		const a = peer(copies(bytes, 511), undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		const one = await saveXlsx(createWorkbook({ sheets: ['First'] }));
+		const two = await saveXlsx(createWorkbook({ sheets: ['Second'] }));
+		insert(a, one);
+		insert(b, two);
+		sync(a, b);
+		const c = peer(createWorkbook(), a, 3);
+		a.edit.setDrawingAnchor(0, 1, moved);
+		sync(a, b, c);
+		expect(drawings(b).at(-1)).not.toHaveProperty('localOnly');
+		expect(() => b.edit.replaceEmbeddedObject(0, 512, { bytes, preview })).toThrow('Save a copy');
+		(who === 1 ? a : b).edit.deleteDrawing(0, 0);
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			expect(drawings(p)).toHaveLength(512);
+			expect(carried(p, 510)).toEqual(one);
+			expect(carried(p, 511)).toEqual(two);
+			expect(drawings(p)[0]?.anchor).toEqual(moved);
+			expect(drawings(p).at(-1)).not.toHaveProperty('localOnly');
+			expect(p.errors).toEqual([]);
+		}
+		b.edit.replaceEmbeddedObject(0, 511, { bytes, preview });
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			expect(drawings(p)).toHaveLength(512);
+			expect(carried(p, 511)).toEqual(bytes);
+		}
+	},
+);
 
 it.each([
 	{ connected: true, copy: false },
@@ -116,12 +271,34 @@ it('holds back extra objects already present on opening a shared file', async ()
 	expect([...a.errors, ...b.errors, ...a.leftOut, ...b.leftOut]).toEqual([]);
 });
 
-it('rejects an edit that would push an existing file past the shared sheet limit', async () => {
+async function paddedWorkbook(size: number) {
 	const zip = await openZip(await saveXlsx(createWorkbook()), { label: 'Attachment' });
-	const padded = (size: number) =>
-		zip.file('xl/data.bin', new Uint8Array(size)).generateAsync({ type: 'uint8array' });
-	const small = await padded(1024 * 1024);
-	const large = await padded(3 * 1024 * 1024);
+	return zip.file('xl/data.bin', new Uint8Array(size)).generateAsync({ type: 'uint8array' });
+}
+
+it('applies a concurrently added file after a smaller replacement frees enough bytes', async () => {
+	const a = peer(copies(await paddedWorkbook(1024 * 1024), 31), undefined, 1);
+	const b = peer(createWorkbook(), a, 2);
+	insert(a, await paddedWorkbook(448 * 1024));
+	const second = await paddedWorkbook(512 * 1024);
+	insert(b, second);
+	for (const p of [a, b]) expect(sharedWorkbook(p.doc).parts.objects.size).toBe(3 * 32);
+	sync(a, b);
+	expect(drawings(a)).toHaveLength(32);
+	const small = await saveXlsx(createWorkbook());
+	a.edit.replaceEmbeddedObject(0, 0, { bytes: small, preview });
+	sync(a, b);
+	for (const p of [a, b]) {
+		expect(drawings(p)).toHaveLength(33);
+		expect(carried(p)).toEqual(small);
+		expect(carried(p, 32)).toHaveLength(second.length);
+		expect(p.errors).toEqual([]);
+	}
+});
+
+it('rejects an edit that would push an existing file past the shared sheet limit', async () => {
+	const small = await paddedWorkbook(1024 * 1024);
+	const large = await paddedWorkbook(3 * 1024 * 1024);
 	const a = peer(copies(small, 31));
 	const count = sharedWorkbook(a.doc).media.size;
 	insert(a, large);
@@ -270,26 +447,14 @@ describe('data an embedded document can carry', () => {
 	});
 
 	it('retains a valid object while a new package is missing, then applies its bytes', async () => {
-		const { a, b, bytes, media, objects, key, entry } = await room();
-		const next = await saveXlsx(createWorkbook({ sheets: ['Later'] }));
-		const bridge = new PictureBridge(a.edit.workbook, media, false);
-		const file = bridge.hashOfDocument(next);
-		objects.set(key, { ...entry, file });
-		sync(a, b);
-		const carried = () => {
-			const object = drawings(b)[0];
-			return (
-				object?.kind === 'embeddedObject' && b.edit.workbook.source?.parts.get(object.partName)
-			);
-		};
-		expect(carried()).toEqual(bytes);
+		const { a, b, bytes, next, waiting, key, arrive } = await delayed();
+		expect(carried(b)).toEqual(bytes);
 		b.edit.setComment(0, { row: 1, col: 2 }, 'Keep the new object', 'Ann');
-		expect(sharedWorkbook(b.doc).parts.objects.get(key)).toEqual({ ...entry, file });
+		expect(sharedWorkbook(b.doc).parts.objects.get(key)).toEqual(waiting);
 		a.edit.setCellValue(0, 2, 0, 7);
 		sync(a, b);
-		media.set(`object:${file}`, next);
-		sync(a, b);
-		expect(carried()).toEqual(next);
+		arrive();
+		expect(carried(b)).toEqual(next);
 		expect(b.errors).toEqual([]);
 	});
 

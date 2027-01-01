@@ -4,13 +4,14 @@ import {
 	embeddableOfficePackageFormat,
 	isShareableOfficePackage,
 } from '../../opc/embeddable-office-package';
+import { sharedWeakMap } from '../../opc/shared-state';
 import type { PartSpec } from '../collab/keyed';
 import type { PictureMedia } from '../collab/picture-spec';
 import type { EmbeddedObjectUpdate } from '../edit/local-object';
 import { newAssetPart, sharedPictureAccepted } from '../media-part';
 import type { DrawingObject, EmbeddedDocumentObject, Workbook } from '../model';
 import { matchesOfficePackage } from '../read/local-object';
-import { hasOnly, isAnchor, isOneOf, isRecord } from './checks';
+import { hasOnly, isAnchor, isOneOf, isRecord, sameJson } from './checks';
 import { isXmlText } from './shape-grammar';
 
 /** Leave room for the preview and the rest of the edit under the transport's 32 MiB limit. */
@@ -39,7 +40,7 @@ class SheetAllowance {
 export interface ObjectMedia extends PictureMedia {
 	workbook: Workbook;
 	hashOfDocument: (bytes: Uint8Array) => string;
-	documentOfHash: (hash: string, limit: number) => Uint8Array | undefined;
+	documentOfHash: (hash: string, limit: number) => Uint8Array | 'limit' | undefined;
 }
 
 export const isObjectDrawing = (drawing: DrawingObject): drawing is EmbeddedDocumentObject =>
@@ -49,6 +50,27 @@ export const isObjectDrawing = (drawing: DrawingObject): drawing is EmbeddedDocu
 const checked = new WeakMap<Uint8Array, Map<string, boolean>>();
 /** Restore the part of this particular copy on undo, even when several copies have the same bytes. */
 const versions = new WeakMap<EmbeddedDocumentObject, Map<string, string>>();
+/** The drawing still belongs to the room, even when we can only show an older copy. */
+const pending = sharedWeakMap<EmbeddedDocumentObject, 'unavailable' | 'limit'>(
+	'xlsx.pendingObjects.v1',
+);
+
+function hold(
+	local: EmbeddedDocumentObject | undefined,
+	reason: 'unavailable' | 'limit',
+	entry?: SharedObject,
+): EmbeddedDocumentObject | false {
+	if (!local) return false;
+	const item =
+		entry && !sameJson(local.anchor, entry.anchor)
+			? { ...local, anchor: structuredClone(entry.anchor) }
+			: local;
+	const files = versions.get(local);
+	if (files && item !== local) versions.set(item, files);
+	pending.set(item, reason);
+	return item;
+}
+
 function accepts(bytes: Uint8Array | undefined, extension: string): bytes is Uint8Array {
 	if (!bytes?.length || bytes.length > MAX_DOCUMENT_BYTES) return false;
 	let results = checked.get(bytes);
@@ -166,7 +188,7 @@ export function sharedObjectAccepted(
 	const sheet = workbook.sheets.find((s) => s.drawings.includes(object));
 	const space = new SheetAllowance();
 	for (const other of sheet?.drawings ?? []) {
-		if (other === object || !isObjectDrawing(other)) continue;
+		if (other === object || !isObjectDrawing(other) || pending.get(other) === 'limit') continue;
 		const entry = details(workbook, other);
 		if (entry && !space.take(entry.bytes)) return false;
 	}
@@ -175,6 +197,8 @@ export function sharedObjectAccepted(
 
 export const OBJECT_UPDATE_REFUSED =
 	'This change to the embedded file cannot be shared. Save a copy to keep your edits.';
+export const OBJECT_UPDATE_PENDING =
+	'The latest shared file is unavailable. Save a copy to keep your edits or try again later.';
 
 /** Turning a shared object into a local one would delete it for the other authors. */
 export function checkSharedObjectUpdate(
@@ -182,6 +206,7 @@ export function checkSharedObjectUpdate(
 	object: EmbeddedDocumentObject,
 	update: EmbeddedObjectUpdate,
 ): void {
+	if (pending.has(object)) throw new RangeError(OBJECT_UPDATE_PENDING);
 	if (details(workbook, object) && !sharedObjectAccepted(workbook, object, update))
 		throw new RangeError(OBJECT_UPDATE_REFUSED);
 }
@@ -199,18 +224,31 @@ export function objectSpec(media: ObjectMedia): PartSpec<EmbeddedDocumentObject>
 			picture: { partName: string; contentType: string };
 		}
 	>();
-	return {
-		admit: (raw) => {
-			if (!incoming.limit || !isSharedObject(raw)) return false;
+	const spec: PartSpec<EmbeddedDocumentObject> = {
+		admit: (raw, local) => {
+			if (!incoming.limit) spec.overLimit = true;
+			if (!incoming.limit && !local) return false;
+			if (!isSharedObject(raw)) return hold(local, 'unavailable');
+			if (!incoming.limit) return hold(local, 'limit', raw);
 			const bytes = media.documentOfHash(raw.file, incoming.limit);
-			if (!accepts(bytes, raw.extension)) return false;
+			if (bytes === 'limit') {
+				spec.overLimit ||= incoming.limit < MAX_DOCUMENT_BYTES;
+				return hold(local, 'limit', raw);
+			}
+			if (!accepts(bytes, raw.extension)) return hold(local, 'unavailable', raw);
 			const picture = media.partOfHash(raw.preview);
-			if (!picture || !incoming.take(bytes)) return false;
+			if (!picture || !incoming.take(bytes)) return hold(local, 'unavailable', raw);
+			if (local) {
+				pending.delete(local);
+				offered.add(local);
+			}
 			prepared.set(raw, { entry: raw, bytes, picture });
 			return true;
 		},
 		encode: (object) => {
 			if (object.localOnly) return undefined;
+			// The binding skips pending items. A new binding can offer the file again.
+			pending.delete(object);
 			const entry = details(workbook, object);
 			// A workbook opened from disk may already be full. The list filter and keyed
 			// writer ask about the same drawing twice. Charge it once, before publishing bytes.
@@ -267,4 +305,5 @@ export function objectSpec(media: ObjectMedia): PartSpec<EmbeddedDocumentObject>
 		natural: (raw) => (isRecord(raw) && isXmlText(raw.name, 255) ? raw.name : undefined),
 		recall: true,
 	};
+	return spec;
 }

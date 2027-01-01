@@ -21,7 +21,7 @@ import {
 } from '../shared-view';
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
-import { collectDirty, emptyDirty, isDirty, mayRename } from './dirty';
+import { collectDirty, emptyDirty, isDirty, mayRename, sheetDirty } from './dirty';
 import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
@@ -406,14 +406,28 @@ export function bindWorkbookSession(
 		type.observeDeep(observer);
 		return () => type.unobserveDeep(observer);
 	});
-	const onMedia = (): void => {
-		if (awaiting) dirty.all = true;
+	const onMedia = (_event: Y.YMapEvent<unknown>, { origin }: Y.Transaction): void => {
+		if (awaiting && origin !== XLSX_EDIT_ORIGIN && origin !== XLSX_SYNC_ORIGIN) dirty.all = true;
 	};
 	shared.media.observe(onMedia);
 	observers.push(() => shared.media.unobserve(onMedia));
 	const afterTransaction = (transaction: Y.Transaction): void => {
 		const { origin } = transaction;
-		if (disposed || origin === XLSX_EDIT_ORIGIN || origin === XLSX_SYNC_ORIGIN) return;
+		if (disposed) return;
+		if (origin === XLSX_EDIT_ORIGIN || origin === XLSX_SYNC_ORIGIN) {
+			// Only a file list that overflowed can gain an item from our own deletion
+			// or smaller replacement. No other editor needs to change it to make it fit.
+			if (!settled || !awaiting) return;
+			let retry = false;
+			for (const key of changedKeys(transaction, shared.parts.objects)) {
+				if (!key || key.endsWith('@')) continue;
+				const sheet = key.split('/')[0]!;
+				if (!keys.ids(sheet, 'objects').overLimit) continue;
+				sheetDirty(dirty, sheet).parts.add('objects');
+				retry = true;
+			}
+			if (!retry) return;
+		}
 		const changed = changedKeys(transaction, shared.parts.pivots);
 		// A definition that lost to the one held here changes no value, so nothing is marked.
 		if (!isDirty(dirty) && !changed.size) return;

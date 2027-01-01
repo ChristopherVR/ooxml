@@ -76,11 +76,15 @@ const chartsOf = (sheet: Worksheet): ChartObject[] =>
 	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
 
 /** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
-function kitList(sheet: Worksheet, part: KitList, media: PartHost['media']) {
+function kitList(sheet: Worksheet, part: KitList, host: PartHost) {
 	const list = drawingShareState.kit?.lists[part];
 	if (!list) return undefined;
+	const { media } = host;
+	const ids = host.ids(part);
 	const spec = list.spec({ ...media, image: pictureSpec(media), chart: chartSpec });
-	const items = sheet.drawings.filter((d) => list.is(d) && spec.encode(d) !== undefined);
+	const items = sheet.drawings.filter(
+		(d) => list.is(d) && (ids.pendingKey(d) !== undefined || spec.encode(d) !== undefined),
+	);
 	return { items, spec };
 }
 
@@ -109,7 +113,7 @@ export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	put('pivots', () => sheet.pivotTables ?? [], pivotSpec);
 	put('pictures', () => picturesOf(sheet, host.media), pictureSpec(host.media));
 	for (const part of KIT_LISTS) {
-		const list = wants(part) ? kitList(sheet, part, host.media) : undefined;
+		const list = wants(part) ? kitList(sheet, part, host) : undefined;
 		if (!list) continue;
 		const store = host.store(part);
 		const ids = host.ids(part);
@@ -210,7 +214,7 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	const pictures = picturesOf(sheet, host.media);
 	swap('pictures', pictures, pictureSpec(host.media), slots(pictures));
 	for (const part of KIT_LISTS) {
-		const list = wants(part) ? kitList(sheet, part, host.media) : undefined;
+		const list = wants(part) ? kitList(sheet, part, host) : undefined;
 		if (!list) continue;
 		swap(part, list.items, list.spec, slots(list.items));
 		host.ids(part).read = true;

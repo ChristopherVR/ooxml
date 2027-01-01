@@ -7,7 +7,13 @@ import {
 	type EmbeddedDocumentObject,
 	type Workbook,
 } from 'ooxml-core/xlsx';
-import { OBJECT_UPDATE_REFUSED, sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
+import {
+	OBJECT_UPDATE_PENDING,
+	OBJECT_UPDATE_REFUSED,
+	sheetLocked,
+	target,
+	type EditorContext,
+} from 'ooxml-core/xlsx/ui';
 import {
 	fittedObjectSize,
 	openOfficeObject,
@@ -100,8 +106,11 @@ export async function openEmbeddedObject(
 					: { anchor: pixelBoxToAnchor(sheet, resized, metrics, drawing.anchor) }),
 			});
 		} catch (error) {
-			if (error instanceof RangeError && error.message === OBJECT_UPDATE_REFUSED)
-				throw new RangeError(ctx.t(OBJECT_UPDATE_REFUSED), { cause: error });
+			if (
+				error instanceof RangeError &&
+				(error.message === OBJECT_UPDATE_REFUSED || error.message === OBJECT_UPDATE_PENDING)
+			)
+				throw new RangeError(ctx.t(error.message), { cause: error });
 			throw error;
 		}
 		const next = session.workbook.sheets[s]?.drawings[index];

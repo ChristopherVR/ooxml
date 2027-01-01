@@ -784,6 +784,14 @@ export const NAVIGATION_STRINGS: Translations = {
 		'このオブジェクトはこのデバイスにのみ存在します。共同編集者には表示されません。',
 		'이 개체는 이 장치에만 있습니다. 공동 작업자에게는 표시되지 않습니다.',
 	],
+	'The latest shared file is unavailable. Save a copy to keep your edits or try again later.': [
+		'La dernière version partagée du fichier est indisponible. Enregistrez une copie pour conserver vos modifications ou réessayez plus tard.',
+		'Die neueste freigegebene Datei ist nicht verfügbar. Speichern Sie eine Kopie, um Ihre Änderungen zu behalten, oder versuchen Sie es später erneut.',
+		'La última versión compartida del archivo no está disponible. Guarda una copia para conservar los cambios o inténtalo de nuevo más tarde.',
+		'最新的共享文件暂时不可用。请保存副本以保留所做的编辑，或稍后重试。',
+		'最新の共有ファイルを利用できません。編集内容を残すにはコピーを保存するか、後でもう一度お試しください。',
+		'최신 공유 파일을 사용할 수 없습니다. 편집 내용을 유지하려면 복사본을 저장하거나 나중에 다시 시도하세요.',
+	],
 	'This change to the embedded file cannot be shared. Save a copy to keep your edits.': [
 		'Cette modification du fichier incorporé ne peut pas être partagée. Enregistrez une copie pour conserver vos modifications.',
 		'Diese Änderung der eingebetteten Datei kann nicht geteilt werden. Speichern Sie eine Kopie, um Ihre Änderungen zu behalten.',

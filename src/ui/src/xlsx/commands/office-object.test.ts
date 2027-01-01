@@ -2,7 +2,13 @@
 import type { OpenEmbeddedDocumentDetail } from 'ooxml-core/embedding';
 import { encodePng } from 'ooxml-core/drawingml';
 import { createEditSession, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
+import {
+	bindWorkbookSession,
+	sharedWorkbook,
+	type WorkbookCollabHost,
+} from 'ooxml-core/xlsx/collab';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 import { localObjectCommands } from './local-object';
 import { insertOfficeObject, openEmbeddedObject } from './office-object';
 import { createTestContext } from './test-support';
@@ -84,6 +90,43 @@ it('refuses an edit once the object is deleted', async () => {
 	await expect(opened[0]!.update!(await withText(opened[0]!.bytes, 'Late'))).rejects.toThrow(
 		'Save a copy to keep your edits.',
 	);
+});
+
+it('tells the embedded editor when a newer shared file is still unavailable', async () => {
+	const { ctx, insert, opened, file } = editor();
+	const doc = new Y.Doc();
+	const room = bindWorkbookSession(
+		{
+			doc,
+			synced: true,
+			canWrite: () => true,
+			on: () => () => undefined,
+			updatePresence: () => undefined,
+			peers: () => [],
+		} as unknown as WorkbookCollabHost,
+		ctx.session()!,
+	);
+	try {
+		ctx.isCollaborating = () => true;
+		await insert();
+		const initial = file();
+		const { objects } = sharedWorkbook(doc).parts;
+		const key = [...objects.keys()].find((name) => !/[@+]$/.test(name))!;
+		const item = objects.get(key) as Record<string, unknown>;
+		objects.set(key, { ...item, file: 'f'.repeat(64) });
+		const edited = await withText(opened[0]!.bytes, 'Pending');
+		await expect(opened[0]!.update!(edited)).rejects.toThrow(
+			'The latest shared file is unavailable',
+		);
+		expect(file()).toEqual(initial);
+		expect(objects.size).toBe(3);
+		objects.set(key, item);
+		await opened[0]!.update!(edited);
+		expect(file()).toEqual(edited);
+	} finally {
+		room.dispose();
+		doc.destroy();
+	}
 });
 
 it('inserts and edits a shareable object without a local-only warning', async () => {

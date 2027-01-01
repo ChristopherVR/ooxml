@@ -68,11 +68,11 @@ export class PictureBridge {
 	};
 
 	/** Match the bytes to their reference before the drawing reader checks the package itself. */
-	documentOfHash = (hash: string, limit: number): Uint8Array | undefined => {
+	documentOfHash = (hash: string, limit: number): Uint8Array | 'limit' | undefined => {
 		const bytes = this.media.get(`object:${hash}`);
-		return bytes instanceof Uint8Array && bytes.length <= limit && hashOf(bytes) === hash
-			? bytes
-			: undefined;
+		if (!(bytes instanceof Uint8Array)) return undefined;
+		if (bytes.length > limit) return 'limit';
+		return hashOf(bytes) === hash ? bytes : undefined;
 	};
 
 	/** The shared reference of a picture cell, or undefined for any other cell. */
