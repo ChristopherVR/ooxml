@@ -37,6 +37,17 @@ const styleIds = (sheet: Element) =>
 	);
 const members = (shape: Element | undefined) =>
 	children(child(shape, 'Shapes'), 'Shape').filter((member) => !deleted(member));
+/** The master shapes deleted from the instance a shape is in: its own list names those of inner groups, too. */
+function removedMembers(shape: Element | undefined): ReadonlySet<string | undefined> {
+	let instance = shape;
+	while (instance?.localName === 'Shape' && attribute(instance, 'Master') === undefined)
+		instance = instance.parentNode?.parentNode as Element | undefined;
+	return new Set(
+		children(child(instance, 'Shapes'), 'Shape')
+			.filter(deleted)
+			.map((member) => attribute(member, 'MasterShape')),
+	);
+}
 
 /**
  * What the shapes of these pages draw, as far as a straight connector ends on it: the geometry that
@@ -128,6 +139,7 @@ export async function outlineReaders(
 			shape: Element,
 			master: Element | undefined,
 			parent: VisioMatrix,
+			removed: ReadonlySet<string | undefined>,
 			frame?: VisioMatrix,
 		) => {
 			check();
@@ -170,18 +182,26 @@ export async function outlineReaders(
 			}
 			// The members of a stencil shape are its master's, with what the page says of each.
 			const inherited = new Map(
-				members(master).map((member) => [attribute(member, 'ID') ?? '', member]),
+				members(master)
+					.map((member) => [attribute(member, 'ID') ?? '', member] as const)
+					.filter(([id]) => !removed.has(id)),
 			);
 			for (const member of shape === master ? [] : children(child(shape, 'Shapes'), 'Shape')) {
 				const from = attribute(member, 'MasterShape');
 				const own = attribute(member, 'Master');
 				const source = own !== undefined ? masters.get(own) : from && inherited.get(from);
 				if (own === undefined && from) inherited.delete(from);
-				if (!deleted(member)) visit(member, source || undefined, place);
+				if (!deleted(member))
+					visit(
+						member,
+						source || undefined,
+						place,
+						own === undefined ? removed : removedMembers(member),
+					);
 			}
-			for (const member of inherited.values()) visit(member, member, place);
+			for (const member of inherited.values()) visit(member, member, place, removed);
 		};
-		visit(top, masterOf(top), at, problem ? undefined : at);
+		visit(top, masterOf(top), at, removedMembers(top), problem ? undefined : at);
 		return result;
 	}
 
