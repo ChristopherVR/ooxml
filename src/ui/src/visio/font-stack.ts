@@ -38,10 +38,14 @@ const NOT_INSTALLED = new Set([
 const ALIASED = new Set(['helvetica', 'times', 'courier', 'ms sans serif', 'ms serif']);
 const isAliased = (family: string): boolean =>
 	ALIASED.has(family.trim().toLowerCase()) && !isHostFontFamily(family.trim());
-/** Free copies of a font with the same widths, which need no other stand-in in front of them. */
-const COPIES = '"(?:Carlito|Caladea|Gelasio)"';
+/**
+ * Free copies of a font with the same widths, which need no other stand-in in front of them. The list
+ * of a light or semibold Segoe UI has that font itself before its copy.
+ */
+const COPIES =
+	'"(?:Carlito|Caladea|Gelasio|Liberation Sans Narrow|Selawik)"|(?:"Segoe UI", )?"Selawik (?:Light|Semibold)"';
 const LEADING = new RegExp(
-	`^(?:"[^"]+ \\(face\\)", )?("[^"]+")(?:, "[^"]+ \\(face\\)")?(?:, ${COPIES})?`,
+	`^(?:"[^"]+ \\(face\\)", )?("[^"]+")(?:, "[^"]+ \\(face\\)")?(?:, (?:${COPIES}))?`,
 	'u',
 );
 /** The list with a common font in the right width behind the drawing's own font and behind Calibri. */

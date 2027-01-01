@@ -125,6 +125,25 @@ describe('fonts that the reader does not have', () => {
 		);
 		expect(drawingFontFamily(visioFontStack('Verdana'))).toBe('Verdana');
 	});
+	it('stands behind the free copies of Arial Narrow and Segoe UI too', () => {
+		expect(visioFontStack('Arial Narrow')).toMatch(
+			/^"Arial Narrow", "Arial Narrow \(face\)", "Liberation Sans Narrow", "Arial Narrow \(like\)", /,
+		);
+		expect(visioFontStack('Segoe UI')).toMatch(/^"Segoe UI", "Selawik", "Segoe UI \(like\)", /);
+		for (const weight of ['Light', 'Semibold']) {
+			const stack = visioFontStack(`Segoe UI ${weight}`);
+			expect(stack.split(', ').slice(0, 5)).toEqual([
+				`"Segoe UI ${weight}"`,
+				`"Segoe UI ${weight} (face)"`,
+				'"Segoe UI"',
+				`"Selawik ${weight}"`,
+				`"Segoe UI ${weight} (like)"`,
+			]);
+			expect(drawingFontFamily(stack)).toBe(`Segoe UI ${weight}`);
+		}
+		// Selawik has no copy of the black one, which is wider.
+		expect(visioFontStack('Segoe UI Black')).toMatch(/ \(face\)", "Segoe UI Black \(like\)", /);
+	});
 	it('draws a font that Windows does not bring as Visio does, in Calibri', () => {
 		expect(standInFaces('Some Font')).toEqual([]);
 		expect(visioFontStack('Some Font')).toMatch(/"Calibri", "Carlito", "Calibri \(like\)"/);
