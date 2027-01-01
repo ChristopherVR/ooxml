@@ -270,6 +270,7 @@ export function writeWorkbook(
 	const full = scope.kind === 'all' || known.some((key) => key === undefined || !sheets.has(key));
 	if (full) setIfChanged(meta, 'date1904', workbook.date1904);
 	const keyList = workbook.sheets.map((sheet) => keys.resolve(sheet, entries, sheets, full));
+	const first = full && meta.doc ? Y.getState(meta.doc.store, meta.doc.clientID) : undefined;
 
 	if (full) {
 		const live = new Set(keyList);
@@ -281,7 +282,11 @@ export function writeWorkbook(
 			meta.set(LAST_VISIBLE, { sheet: visible[0], writer: meta.doc?.clientID });
 		else if (visible.length > before && visible.length > 1) meta.delete(LAST_VISIBLE);
 		keys.keepOnly(live);
-		for (const key of [...sheets.keys()]) if (!live.has(key)) sheets.delete(key);
+		for (const key of [...sheets.keys()])
+			if (!live.has(key)) {
+				sheets.delete(key);
+				meta.delete('rename:' + key);
+			}
 		for (const map of [...LIST_PARTS.map((part) => shared.parts[part]), shared.stack])
 			for (const key of [...map.keys()])
 				if (!live.has(key.slice(0, key.indexOf('/')))) map.delete(key);
@@ -322,6 +327,15 @@ export function writeWorkbook(
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 	if (!cellsOnly) noteNames({ shared, keys });
+	// Bound the writes of a rename so Undo of a concurrent deletion can distinguish
+	// automatic reference changes from formulas someone typed afterwards.
+	if (first !== undefined) {
+		const old = new Map(entries.map(({ key, name }) => [key, name]));
+		keyList.forEach((key, i) => {
+			const name = workbook.sheets[i]!.name;
+			if (old.has(key) && old.get(key) !== name) meta.set('rename:' + key, { name, first });
+		});
+	}
 }
 
 /** Republish only the elected sheet. The rest of the local workbook may already be stale. */
@@ -511,6 +525,17 @@ function writeCells(
 			if (isRecord(known) && jsonEqual(value, withoutResult(known))) return key;
 		}
 		if (!jsonEqual(value, known)) {
+			// A structural edit can refresh a result on another sheet. As with a deferred
+			// calculation, keep ownership of the formula with the edit that wrote it.
+			if (
+				!ranges &&
+				value?.f !== undefined &&
+				isRecord(known) &&
+				jsonEqual(withoutResult(value), withoutResult(known))
+			) {
+				writeSettledCell(cells, key, value);
+				return key;
+			}
 			if (!sameContent(value, known)) written.add(key);
 			setIfChanged(cells, key, value);
 			cells.delete(cacheKey(key));

@@ -1,9 +1,10 @@
 import * as Y from 'yjs';
+import { renameSheetInFormula } from '../edit/deps';
 import type { Workbook } from '../model';
 import { sheetNameProblem } from '../workbook';
 import type { UndoneStep } from './pivot-merges';
 import { changedKeys, childMap, isRecord, LAST_VISIBLE, type SharedWorkbook } from './schema';
-import type { SheetKeys } from './sheets';
+import { sheetEntries, type SheetKeys } from './sheets';
 
 function capture(deletions: UndoneStep['deletions'], item: Y.Item): void {
 	const ranges = deletions.clients.get(item.id.client) ?? [];
@@ -69,15 +70,17 @@ export function holdDeletedSheet(shared: SharedWorkbook, key: string, transactio
  * and resolve name collisions in key order.
  */
 export function restoreDeletedSheetNames(
-	sheets: Y.Map<unknown>,
+	shared: SharedWorkbook,
 	transaction: Y.Transaction,
 	step: UndoneStep,
 ): void {
-	const missing = new Set<Y.Map<unknown>>();
+	const { sheets } = shared;
+	const missing = new Map<Y.Map<unknown>, string>();
+	const restored = new Map<string, string>();
 	for (const key of changedKeys(transaction, sheets)) {
 		const sheet = key === null ? undefined : childMap(sheets, key);
 		const props = sheet && childMap(sheet, 'props');
-		if (props && !props.has('name')) missing.add(props);
+		if (props && key !== null && !props.has('name')) missing.set(props, key);
 	}
 	if (!missing.size) return;
 
@@ -98,7 +101,10 @@ export function restoreDeletedSheetNames(
 		if (!(content instanceof Y.ContentType) || !(content.type instanceof Y.Map)) return;
 		const props = content.type as Y.Map<unknown>;
 		const name: unknown = item.content.getContent().at(-1);
-		if (!missing.delete(props) || typeof name !== 'string' || sheetNameProblem(name)) return;
+		const key = missing.get(props);
+		if (!key || typeof name !== 'string' || sheetNameProblem(name)) return;
+		missing.delete(props);
+		restored.set(key, name);
 		capture(names, item);
 	});
 	if (!names.clients.size) return;
@@ -111,4 +117,79 @@ export function restoreDeletedSheetNames(
 	} finally {
 		retry.destroy();
 	}
+	for (const entry of sheetEntries(sheets)) {
+		const old = restored.get(entry.key);
+		if (old) restoreReferences(shared, transaction, step, entry.key, old, entry.name);
+	}
+}
+
+/** Only consider cells and names actually rewritten by the deletion. If the
+ * concurrent rename won, the formula must still be exactly its automatic rewrite.
+ * The tab's display name can now have a suffix because its old name was reused. */
+function restoreReferences(
+	{ sheets, names, meta }: SharedWorkbook,
+	transaction: Y.Transaction,
+	step: UndoneStep,
+	key: string,
+	old: string,
+	name: string,
+) {
+	const marker = meta._map.get('rename:' + key);
+	const note = meta.get('rename:' + key);
+	const renamed =
+		marker &&
+		isRecord(note) &&
+		typeof note.name === 'string' &&
+		!sheetNameProblem(note.name) &&
+		typeof note.first === 'number' &&
+		Number.isSafeInteger(note.first) &&
+		note.first >= 0
+			? { ...marker.id, first: note.first, name: note.name }
+			: undefined;
+	if (!renamed && old === name) return;
+	const maps = new Set([names]);
+	for (const sheet of sheets.values()) {
+		const cells = sheet instanceof Y.Map && childMap(sheet, 'cells');
+		if (cells) maps.add(cells);
+	}
+	Y.iterateDeletedStructs(transaction, step.deletions, (item) => {
+		if (
+			!(item instanceof Y.Item) ||
+			!(item.parent instanceof Y.Map) ||
+			!maps.has(item.parent) ||
+			!item.parentSub ||
+			!(item.content instanceof Y.ContentAny) ||
+			Y.isDeleted(step.insertions, item.id)
+		)
+			return;
+		const before: unknown = item.content.getContent().at(-1);
+		const map = item.parent;
+		const current = map.get(item.parentSub);
+		const id = map._map.get(item.parentSub)?.id;
+		if (
+			!id ||
+			!isRecord(before) ||
+			typeof before.f !== 'string' ||
+			before.f.length > 32767 ||
+			!isRecord(current) ||
+			typeof current.f !== 'string'
+		)
+			return;
+		const restored =
+			id.client === transaction.doc.clientID &&
+			id.clock >= (transaction.beforeState.get(id.client) ?? 0);
+		if (!restored) {
+			if (
+				!renamed ||
+				id.client !== renamed.client ||
+				id.clock < renamed.first ||
+				id.clock >= renamed.clock ||
+				before.f === current.f ||
+				renameSheetInFormula(before.f, old, renamed.name) !== current.f
+			)
+				return;
+		}
+		const formula = old === name ? before.f : renameSheetInFormula(before.f, old, name);
+		if (formula !== current.f) map.set(item.parentSub, { ...current, f: formula });
+	});
 }
