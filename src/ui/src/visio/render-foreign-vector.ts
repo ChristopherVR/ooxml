@@ -88,7 +88,13 @@ export function renderForeignVector(
 		] as const)
 			path.setAttribute(name, String(value));
 		if (placed && paint.stroke !== 'none') {
-			const pen = visioForeignPen(item.commands, world, paint.strokeWidth, placed.context);
+			const pen = visioForeignPen(
+				item.commands,
+				world,
+				paint.strokeWidth,
+				placed.context,
+				paint.hairline,
+			);
 			for (const name in pen.attributes) path.setAttribute(name, pen.attributes[name]!);
 			if (pen.style && !pens.get(pen.style)?.push(path)) pens.set(pen.style, [path]);
 		}

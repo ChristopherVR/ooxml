@@ -2,12 +2,90 @@ import { convertMetafileToSvgTree } from 'emf-converter';
 import { describe, expect, it, vi } from 'vitest';
 import { convertVisioMetafile, type VisioMetafileTreeConverter } from './convert-metafile';
 import { emf, record, setWord } from './emf-admission.test-fixtures';
+import { validateVisioForeignVector, type VisioForeignVectorNode } from './foreign-vector';
+
+function pens(items: readonly VisioForeignVectorNode[]): boolean[] {
+	return items.flatMap((item) =>
+		item.kind === 'group'
+			? pens(item.items)
+			: item.paint.stroke === 'none'
+				? []
+				: [!!item.paint.hairline],
+	);
+}
 const tree = () => ({
 	tag: 'svg',
 	attrs: { xmlns: 'http://www.w3.org/2000/svg', width: 100, height: 100, viewBox: '0 0 100 100' },
 	children: [],
 });
 describe('bounded package conversion adapter', () => {
+	it('preserves the selected zero-width pen through clips, fills, restore and handle reuse', async () => {
+		const line = (y: number) => [record(27, [0, y]), record(54, [90, y])];
+		const select = (id: number) => record(37, [id]);
+		const input = emf([
+			record(38, [1, 0, 0, 0, 0]),
+			record(38, [2, 0, 1, 0, 0]),
+			record(38, [3, 5, 0, 0, 0]),
+			select(1),
+			...line(5),
+			record(33),
+			record(30, [0, 0, 80, 80]),
+			select(3),
+			record(43, [10, 10, 20, 20]),
+			select(2),
+			...line(25),
+			select(0x80000008),
+			record(43, [10, 30, 20, 40]),
+			record(34, [-1]),
+			record(43, [10, 50, 20, 60]),
+			select(0x80000007),
+			...line(65),
+			record(40, [1]),
+			record(38, [1, 0, 1, 0, 0]),
+			select(1),
+			...line(75),
+		]);
+		const before = input.slice();
+		const result = await convertVisioMetafile(input, convertMetafileToSvgTree);
+		expect(result.status).toBe('ok');
+		if (result.status !== 'ok') return;
+		expect(input).toEqual(before);
+		const copy = validateVisioForeignVector(structuredClone(result.vector));
+		expect(pens(copy.items)).toEqual([true, false, true, false, false]);
+	});
+	it('takes explicit pen widths from the converter and avoids guessing when paths are missing', async () => {
+		const input = emf([
+			record(38, [1, 0, 0, 0, 0]),
+			record(37, [1]),
+			record(27, [5, 5]),
+			record(54, [50, 5]),
+			record(37, [0x80000007]),
+			record(54, [50, 40]),
+		]);
+		const path = (attrs = {}) => ({
+			tag: 'path',
+			attrs: { d: 'M 5 5 L 50 5', stroke: '#000000', ...attrs },
+		});
+		const marked = path({ 'vector-effect': 'non-scaling-stroke' });
+		for (const [children, expected] of [
+			[[path()], [false]],
+			[[marked], [true]],
+			[
+				[path(), marked],
+				[false, true],
+			],
+			[
+				[path({ 'stroke-width': 2 }), path()],
+				[false, false],
+			],
+		] as const) {
+			const convert = vi.fn<VisioMetafileTreeConverter>(async () => ({ ...tree(), children }));
+			const result = await convertVisioMetafile(input, convert);
+			expect(convert.mock.calls[0]?.[1].nonScalingHairlines).toBe(true);
+			expect(result.status).toBe('ok');
+			if (result.status === 'ok') expect(pens(result.vector.items)).toEqual(expected);
+		}
+	});
 	it('copies only the selected input view and passes fixed safe converter options', async () => {
 		const source = emf([record(43, [0, 0, 20, 20])]);
 		const padded = new Uint8Array(source.length + 8);

@@ -1,4 +1,4 @@
-import { inspectVisioEmfAdmission } from './emf-admission';
+import { inspectEmf } from './emf-admission';
 import { emfInputView } from './emf-admission-input';
 import { emfFrameSize } from './metafile-played';
 import {
@@ -9,6 +9,7 @@ import {
 	sanitizeVisioForeignVectorTree,
 	VisioForeignVectorError,
 	type VisioForeignVector,
+	type VisioForeignVectorNode,
 } from './foreign-vector';
 
 /** Trusted package function, normally emf-converter's browser convertMetafileToSvgTree.
@@ -26,6 +27,7 @@ export interface VisioMetafileTreeConverter {
 			maxHeight: number;
 			maxCanvasDimension: number;
 			exactRasterOps?: boolean;
+			nonScalingHairlines?: boolean;
 			maxRecords?: number;
 			timeoutMs?: number;
 			includeSize: true;
@@ -79,7 +81,8 @@ export async function convertVisioMetafile(
 	// between inspection and the converter's first asynchronous continuation.
 	const bytes = new Uint8Array(source.byteLength);
 	bytes.set(new Uint8Array(source.buffer, source.byteOffset, source.byteLength));
-	const admission = inspectVisioEmfAdmission(bytes, VISIO_EMF_CONVERSION_LIMITS);
+	const hairlines: boolean[] = [];
+	const admission = inspectEmf(bytes, VISIO_EMF_CONVERSION_LIMITS, hairlines);
 	if (admission.status !== 'admitted') {
 		const note = admission.diagnostics[0];
 		return {
@@ -105,6 +108,7 @@ export async function convertVisioMetafile(
 			maxHeight: maxDimension,
 			maxCanvasDimension: maxDimension,
 			exactRasterOps: false,
+			nonScalingHairlines: true,
 			timeoutMs,
 			includeSize: true,
 			idPrefix: 'visio-emf-',
@@ -136,7 +140,7 @@ export async function convertVisioMetafile(
 				code: 'dimension-mismatch',
 				message: 'Converter output differs from the frame of the EMF.',
 			};
-		return { status: 'ok', vector };
+		return { status: 'ok', vector: withLegacyHairlines(vector, hairlines) };
 	} catch (error) {
 		return {
 			status:
@@ -147,4 +151,29 @@ export async function convertVisioMetafile(
 			message: 'Metafile conversion failed or produced inadmissible vector output.',
 		};
 	}
+}
+
+/**
+ * emf-converter 5.1.3 draws the admitted solid primitives in record order, one stroke
+ * per non-null pen. It writes both widths 0 and 1 as 1. Use the preflight selections
+ * only for that output shape. Newer explicit markers take precedence over the whole list.
+ */
+function withLegacyHairlines(vector: VisioForeignVector, hairlines: boolean[]): VisioForeignVector {
+	if (!hairlines.includes(true)) return vector;
+	let index = 0;
+	let matches = true;
+	function mark(item: VisioForeignVectorNode): VisioForeignVectorNode {
+		if (item.kind === 'group')
+			return Object.freeze({ ...item, items: Object.freeze(item.items.map(mark)) });
+		const { paint } = item;
+		if (paint.stroke === 'none') return item;
+		if (paint.hairline) matches = false;
+		if (!hairlines[index++]) return item;
+		if (paint.strokeWidth !== 1) matches = false;
+		return Object.freeze({ ...item, paint: Object.freeze({ ...paint, hairline: true as const }) });
+	}
+	const items = vector.items.map(mark);
+	return matches && index === hairlines.length
+		? Object.freeze({ ...vector, items: Object.freeze(items) })
+		: vector;
 }

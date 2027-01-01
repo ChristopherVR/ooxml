@@ -19,9 +19,22 @@ export function inspectVisioEmfAdmission(
 	input: Uint8Array,
 	options: VisioEmfAdmissionOptions = {},
 ): VisioEmfAdmissionResult {
+	return inspectEmf(input, options);
+}
+
+/** Conversion can retain the pen selected for each stroke during the same bounded scan. */
+export function inspectEmf(
+	input: Uint8Array,
+	options: VisioEmfAdmissionOptions,
+	hairlines?: boolean[],
+): VisioEmfAdmissionResult {
 	const snapshot = emfInputOptions(options);
 	const view = snapshot === null ? null : emfInputView(input);
-	const c = new EmfAdmissionContext(view ?? new DataView(new ArrayBuffer(0)), snapshot ?? {});
+	const c = new EmfAdmissionContext(
+		view ?? new DataView(new ArrayBuffer(0)),
+		snapshot ?? {},
+		hairlines,
+	);
 	if (snapshot === null) {
 		c.emit('invalid', 'limits', 'Options must contain only plain own numeric data properties.');
 		return c.result();

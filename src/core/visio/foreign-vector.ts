@@ -42,6 +42,7 @@ const PAINT = [
 	'stroke',
 	'fill-rule',
 	'stroke-width',
+	'vector-effect',
 	'stroke-miterlimit',
 	'stroke-linecap',
 	'stroke-linejoin',

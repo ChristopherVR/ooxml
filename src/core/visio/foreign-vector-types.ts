@@ -11,6 +11,8 @@ export interface VisioForeignVectorPaint {
 	readonly stroke: string;
 	readonly fillRule: VisioForeignVectorRule;
 	readonly strokeWidth: number;
+	/** A zero-width GDI pen has a one-unit fallback width and stays a pixel wide on screen. */
+	readonly hairline?: true;
 	readonly strokeMiterlimit: number;
 	readonly strokeLinecap: 'butt' | 'round' | 'square';
 	readonly strokeLinejoin: 'miter' | 'round' | 'bevel';

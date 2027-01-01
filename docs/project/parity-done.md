@@ -6690,6 +6690,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `e2e/visio/picture-adjust-native.spec.ts` (page, SVG and the pixels in the PDF), recorded from
       Visio 16 (`picture-adjust-native.md`).
 
+- [x] **P3** In a classic EMF drawn as shapes, a zero-width pen stays one pixel wide on screen
+      and in raster export when the picture is enlarged. A one-unit pen grows with the picture.
+      `src/ui/src/visio/metafile-lines-native.test.ts` checks Visio 16's measurements at 96 and
+      192 pixels per inch. `e2e/visio/metafile-lines-native.spec.ts` measures the ink in Chromium.
+      `src/core/visio/convert-metafile.test.ts` covers clipping, null pens, saved state and reused
+      handles. Plain SVG and print keep their existing widths.
+
 - [x] **P2** Thin lines of a metafile picture that is shown smaller than it was drawn stay at least a
       pixel wide, as in Visio 16, on the page at every zoom and in PNG export, also in a picture that
       is stretched unevenly or turned; they used to fade to grey. SVG, PDF and print keep the true

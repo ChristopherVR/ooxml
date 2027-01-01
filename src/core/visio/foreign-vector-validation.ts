@@ -129,9 +129,12 @@ function validate(value: unknown, limits: VisioForeignVectorLimits): VisioForeig
 	}
 	function literalPaint(input: unknown): VisioForeignVectorPaint {
 		const fields = Object.keys(PAINT) as (keyof typeof PAINT)[];
-		const value = data(input, fields);
-		if (Object.keys(value).length !== fields.length) unsafe('Missing normalized paint field.');
+		const value = data(input, [...fields, 'hairline']);
 		const attrs: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+		if (Object.hasOwn(value, 'hairline')) {
+			if (value.hairline !== true) unsafe('Invalid normalized hairline.');
+			attrs['vector-effect'] = 'non-scaling-stroke';
+		}
 		for (const field of fields) {
 			if (value[field] === undefined) unsafe('Missing normalized paint value.');
 			if (

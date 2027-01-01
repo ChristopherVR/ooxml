@@ -88,6 +88,23 @@ describe('the pen of a line too thin for its dashes', () => {
 });
 
 describe('the pen of a line in a metafile picture', () => {
+	it('keeps a zero-width stroke one device pixel wide at high density and in raster output', () => {
+		const screen = visioForeignPen(bend, uneven, 1, canvas, true);
+		expect(screen.attributes['vector-effect']).toBe('non-scaling-stroke');
+		expect(widthOf(screen.style, { '--vv-pixel': 0.5 })).toBe(0.5);
+		const raster = { static: true, hairline: 0.001 };
+		expect(visioForeignPen(upright, even, 1, raster, true).attributes).toEqual({
+			'stroke-width': '0.5',
+		});
+		expect(visioForeignPen(bend, uneven, 1, raster, true).attributes).toEqual({
+			'stroke-width': '1',
+			'vector-effect': 'non-scaling-stroke',
+		});
+		expect(visioForeignPen(bend, uneven, 1, file, true)).toEqual({
+			attributes: { 'stroke-width': '1' },
+			style: '',
+		});
+	});
 	it('is widened in its own units in an even picture', () => {
 		expect(visioForeignPen(upright, even, 1, canvas)).toEqual({
 			attributes: { 'stroke-width': '1' },

@@ -2466,10 +2466,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P3** A pen of width 0 in a metafile picture grows when the picture is enlarged, because the converter
-      writes it as wide as a pen of width 1; in Visio it stays one pixel (`metafile-lines-native.md`). A thick
-      pen of a picture stretched unevenly keeps two widths, where Visio draws one pixel while the narrower is
-      under one and a half.
+- [ ] **P3** When a metafile picture is stretched unevenly, a thick pen keeps two widths.
+      Visio draws the whole stroke one pixel wide while the narrower side is under one and a half
+      pixels (`metafile-lines-native.md`).
 
 - [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more

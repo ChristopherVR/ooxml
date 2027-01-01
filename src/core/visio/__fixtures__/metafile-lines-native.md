@@ -32,8 +32,11 @@ What we do:
 - Very fine dashed lines are widened too; see [thin lines of shapes](thin-lines-native.md).
 - Where nobody sets `--vv-hairline`, as in a page that a host draws with `renderPage`, lines keep their saved width.
 - An SVG, a vector PDF page and a print keep the true width. An SVG has it in the plain `stroke-width` attribute.
-- Left: a pen of width 0 comes from the converter as a unit wide and grows with an enlarged picture. A thick pen of an uneven
-  picture keeps its two widths where Visio falls back to one pixel.
+- In a classic EMF drawn as shapes, a pen of width 0 stays one pixel wide when enlarged. At 96 and 192 pixels per inch
+  the neighbouring pen of width 1 grows to about 1.5 and 3 pixels in the enlarged crop. The screen and raster tests use
+  the two recorded pens at each resolution.
+- A thick pen in a picture stretched unevenly still keeps its two widths where Visio falls back to one pixel.
+  A metafile kept as an SVG image has no access to the zoom of its placement.
 
 ![Visio 16, the renderer before the fix and after it](metafile-lines-native.png)
 
