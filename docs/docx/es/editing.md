@@ -90,7 +90,9 @@ Un salto de sección no se copia, solo el texto que lo rodea. Una lista nunca se
 
 SmartArt, WordArt guardado por Word 2003, un cuadro con sombra y un grupo con una imagen no se pegan en otro documento, y un mensaje lo indica. En su propio documento puede moverlos arrastrándolos o con Cortar y Pegar, y copiar todos salvo SmartArt.
 
-Entre pestañas, y después de volver a cargar la página, use Ctrl+C y Ctrl+V (Comando en Mac): el botón Pegar de la cinta pega allí el texto, con la referencia de nota como su número y sin comentarios, marcadores ni listas. Lo mismo ocurre con un texto de más de unos 32 millones de caracteres con sus imágenes. Las imágenes que no sean PNG, JPEG y SVG, y los dibujos que nombran un archivo de su dispositivo, no pasan a otra pestaña. Una aplicación que incruste el editor puede desactivar esto con [`copyBetweenWindows`](./api.md).
+Entre pestañas o después de volver a cargar la página, **Pegar** en la cinta o en el menú contextual conserva las notas, los comentarios, los marcadores y las listas cuando el navegador ofrece el formato de portapapeles del editor. Algunos navegadores solo entregan todo lo copiado con Ctrl+C al pulsar Ctrl+V. Si solo aparece el número de una nota, deshaga el pegado y pulse Ctrl+V (Comando+V en Mac).
+
+Los datos adicionales se omiten si superan unos 32 millones de caracteres, incluidas las imágenes. Las imágenes que no sean PNG, JPEG y SVG, y los dibujos que nombran un archivo de su dispositivo, no pasan a otra pestaña. Una aplicación que incruste el editor puede desactivar esto con [`copyBetweenWindows`](./api.md).
 
 ## Campos en texto pegado y arrastrado {#fields-in-pasted-and-dragged-text}
 

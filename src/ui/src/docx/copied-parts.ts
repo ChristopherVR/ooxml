@@ -5,6 +5,7 @@ import type { Comment, DocumentModel, InlineImage } from 'ooxml-core/docx';
 import { pastedCommentsOf, restoreNoteParts, type CutRanges } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 
 export interface CopiedDrawing {
 	image: InlineImage;
@@ -100,17 +101,29 @@ export const copiedNotes = ({
 }: CopiedParts): Pick<DocumentModel, 'footnotes' | 'endnotes'> =>
 	restoreNoteParts(doc.attrs.noteParts, model ?? {});
 
-const tokenOf = (html: string) => / data-docx-copy="([\d-]+)"/.exec(html)?.[1] ?? '';
+const tokenOf = (html: string) => / data-docx-copy="(\d+-\d+-\d+)"/.exec(html)?.[1] ?? '';
+
+/** The host can turn off both reading and writing copies between windows at any time. */
+export const sharesCopies = (view: EditorView): boolean =>
+	view.state.plugins.some(({ spec }) => spec.sharesCopies?.());
 
 /** What the clipboard's `html` was copied from, when that was on this page or has been received. */
-export function copiedParts(html: string): CopiedParts | undefined {
+export function copiedParts(html: string, view?: EditorView): CopiedParts | undefined {
 	const token = tokenOf(html);
 	const found = kept.get(token);
+	if (found?.foreign && view && !sharesCopies(view)) return undefined;
 	if (found) {
 		kept.delete(token);
 		kept.set(token, found);
 	}
 	return found;
+}
+
+/** Both paste routes use the page's copy first. Only a named, unknown copy needs more data. */
+export function copyOrigin(view: EditorView, html: string): 'known' | 'clipboard' | undefined {
+	if (!tokenOf(html)) return undefined;
+	if (copiedParts(html, view)) return 'known';
+	return sharesCopies(view) ? 'clipboard' : undefined;
 }
 
 /** Keeps `parts`, which another window sent with `html`, for the pastes of it. */

@@ -33,6 +33,8 @@ async function readClipboardItems(clipboard: Clipboard): Promise<ClipboardItems>
 export interface ClipboardContents {
 	html: string | null;
 	text: string | null;
+	/** An optional custom format from the same clipboard item as the HTML. */
+	custom?: Blob;
 	rtf?: { html: string; text: string };
 	/** The clipboard's picture, read only when it is asked for. */
 	picture?: File;
@@ -45,14 +47,27 @@ const CLIPBOARD_PICTURES = ['image/svg+xml', 'image/png'];
  * What the clipboard holds as HTML and as text, or `null` when the browser has no clipboard
  * API, and with `pictures` its picture too. Throws when it refuses to read (a denied permission).
  */
-export async function readClipboardContents(pictures = false): Promise<ClipboardContents | null> {
+export async function readClipboardContents(
+	pictures = false,
+	customForHtml?: (html: string) => string | undefined,
+): Promise<ClipboardContents | null> {
 	const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
 	if (!clipboard) return null;
 	if (!clipboard.read) return { html: null, text: await clipboard.readText() };
 	const contents: ClipboardContents = { html: null, text: null };
 	for (const item of await readClipboardItems(clipboard)) {
-		if (contents.html === null && item.types.includes('text/html'))
+		if (contents.html === null && item.types.includes('text/html')) {
 			contents.html = await (await item.getType('text/html')).text();
+			const format = customForHtml?.(contents.html);
+			const custom = format && [format, `web ${format}`].find((key) => item.types.includes(key));
+			if (custom) {
+				try {
+					contents.custom = await item.getType(custom);
+				} catch {
+					// A refused custom representation still leaves the HTML and text.
+				}
+			}
+		}
 		if (contents.text === null && item.types.includes('text/plain'))
 			contents.text = await (await item.getType('text/plain')).text();
 		const type = item.types.find((key) => key === 'text/rtf' || key === 'application/rtf');

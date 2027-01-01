@@ -151,6 +151,10 @@ and pages that you let read it, can read.
   they are on is selected (with their replies, authors and dates), its bookmarks, the definitions of
   its styles and lists, and its shapes, text boxes, charts (with the values they show, not their
   workbook) and pictures.
+- When the browser uses the asynchronous clipboard API it can label this format
+  `web application/x-ooxml-docx-copy+json`. The ribbon and context menu ask for it during
+  **Paste** only when the same clipboard item contains HTML marked as a copy the page does
+  not already have. **Keep Text Only** skips it. The browser can refuse access.
 - The rest of the document, its name and its properties are not in it. Pictures lose the text, camera
   and location data stored in their file; one of a kind other than PNG, JPEG or SVG, a picture linked
   to a file or web address, and a drawing that names a folder or file on the device are left out.

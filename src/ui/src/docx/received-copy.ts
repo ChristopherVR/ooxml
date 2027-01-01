@@ -126,9 +126,12 @@ async function assertUsable(
 	await saveDocx({ ...model, blocks }, media);
 }
 
-/** The copy that another window packed as `text`; undefined when it is none that may be used. */
-export async function readCopy(text: string): Promise<CopiedParts | undefined> {
+/** Clipboard events supply text and the async API a blob. Both need the same checks. */
+export async function readCopy(input: string | Blob): Promise<CopiedParts | undefined> {
 	try {
+		// One UTF-16 code unit takes at most three bytes of UTF-8.
+		if (typeof input !== 'string' && input.size > 3 * MAX_LENGTH) return undefined;
+		const text = typeof input === 'string' ? input : await input.text();
 		const data = parseClipboardData(text, MAX_LENGTH);
 		if (!isFields(data) || data.version !== VERSION) return undefined;
 		const images = new Map<string, Uint8Array>();

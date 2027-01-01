@@ -57,7 +57,9 @@ Un saut de section n'est pas copié, seul le texte qui l'entoure l'est. Une list
 
 SmartArt, un WordArt enregistré par Word 2003, une zone avec ombre et un groupe contenant une image ne sont pas collés dans un autre document, et un message le signale. Dans leur propre document, vous pouvez les déplacer par glissement ou avec Couper et Coller, et copier tous sauf SmartArt.
 
-Entre onglets, et après rechargement de la page, utilisez Ctrl+C et Ctrl+V (Commande sur Mac) : le bouton Coller du ruban y colle le texte, avec l'appel de note sous forme de numéro et sans commentaires, signets ni listes. Il en va de même pour un texte de plus d'environ 32 millions de caractères avec ses images. Les images autres que PNG, JPEG et SVG, et les dessins qui nomment un fichier de votre appareil, ne passent pas dans un autre onglet. Une application qui intègre l'éditeur peut désactiver cela avec [`copyBetweenWindows`](./api.md).
+Entre onglets ou après rechargement de la page, **Coller** dans le ruban ou le menu contextuel conserve les notes, les commentaires, les signets et les listes lorsque le navigateur fournit le format de presse-papiers de l'éditeur. Certains navigateurs transmettent l'intégralité du contenu copié avec Ctrl+C uniquement avec Ctrl+V. Si seul le numéro d'une note apparaît, annulez le collage et appuyez sur Ctrl+V (Commande+V sur Mac).
+
+Les données supplémentaires sont omises si elles dépassent environ 32 millions de caractères, images comprises. Les images autres que PNG, JPEG et SVG, et les dessins qui nomment un fichier de votre appareil, ne passent pas dans un autre onglet. Une application qui intègre l'éditeur peut désactiver cela avec [`copyBetweenWindows`](./api.md).
 
 ## Champs dans le texte collé et glissé {#fields-in-pasted-and-dragged-text}
 

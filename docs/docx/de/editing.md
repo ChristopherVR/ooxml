@@ -57,7 +57,9 @@ Ein Abschnittsumbruch wird nicht kopiert, nur der Text darum herum. Eine Liste s
 
 SmartArt, mit Word 2003 gespeichertes WordArt, ein Feld mit Schatten und eine Gruppe mit einem Bild werden nicht in ein anderes Dokument eingefügt; eine Meldung weist darauf hin. Im eigenen Dokument können Sie sie durch Ziehen oder mit Ausschneiden und Einfügen verschieben und alle außer SmartArt kopieren.
 
-Zwischen Tabs und nach erneutem Laden der Seite verwenden Sie Strg+C und Strg+V (Befehlstaste auf dem Mac): Die Schaltfläche Einfügen im Menüband fügt dort den Text ein, mit einem Notizverweis als Nummer und ohne Kommentare, Textmarken und Listen. Gleiches gilt für Text, der mit seinen Bildern mehr als etwa 32 Millionen Zeichen umfasst. Bilder außer PNG, JPEG und SVG sowie Zeichnungen, die eine Datei auf Ihrem Gerät nennen, gelangen nicht in einen anderen Tab. Eine Anwendung, die den Editor einbettet, kann dies mit [`copyBetweenWindows`](./api.md) abschalten.
+Zwischen Tabs und nach erneutem Laden der Seite übernimmt **Einfügen** im Menüband oder Kontextmenü Fuß- und Endnoten, Kommentare, Textmarken und Listen, wenn der Browser das Zwischenablageformat des Editors bereitstellt. Manche Browser geben mit Strg+C kopierte Inhalte nur über Strg+V vollständig weiter. Wenn nur die Nummer der Fußnote erscheint, machen Sie den Vorgang rückgängig und drücken Sie Strg+V (Befehlstaste+V auf dem Mac).
+
+Die Zusatzdaten entfallen, wenn sie einschließlich der Bilder mehr als etwa 32 Millionen Zeichen umfassen. Bilder außer PNG, JPEG und SVG sowie Zeichnungen, die eine Datei auf Ihrem Gerät nennen, gelangen nicht in einen anderen Tab. Eine Anwendung, die den Editor einbettet, kann dies mit [`copyBetweenWindows`](./api.md) abschalten.
 
 ## Felder in eingefügtem und gezogenem Text {#fields-in-pasted-and-dragged-text}
 

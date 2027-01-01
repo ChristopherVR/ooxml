@@ -1085,10 +1085,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word's own HTML stay text there, and those of text copied in this editor are left out, as in
       Word. Text copied in this editor does not bring a section break or a table style, its lists
       never join one of the target, and a control loses its data binding. In a shared document a
-      missing style is not added. Between tabs the ribbon's Paste brings only the text; Ctrl+V
-      brings all. Paste Special adds a copied PNG or SVG picture. Open: local picture references
-      without clipboard bytes cannot be recovered, and the formats a browser does not expose (OLE
-      objects, metafiles, Paste Link).
+      missing style is not added. Between tabs the browser can hide the editor's custom format
+      from Paste after Ctrl+C (observed in Chromium 161), leaving note numbers as text. Use
+      Ctrl+V for that copy. Paste Special adds a copied PNG or SVG picture. Local picture
+      references without clipboard bytes cannot be recovered. Browsers may also withhold
+      OLE objects, metafiles and Paste Link.
 
 - [ ] **P2** A shape, group, text box, WordArt or chart that is copied or cut in the Word editor is
       pasted as itself, with its text, pictures and comment, in the same document, in another editor

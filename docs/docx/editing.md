@@ -110,9 +110,12 @@ SmartArt, WordArt saved by Word 2003, a box with a shadow and a group with a pic
 another document, and a message says so. In their own document you can move them, by dragging or with
 Cut and Paste, and copy all of them but SmartArt.
 
-Between tabs, and after the page is loaded again, use Ctrl+C and Ctrl+V (Command on a Mac): the
-ribbon's Paste button pastes the text there, with a note reference as its number and without comments,
-bookmarks and lists. So does a text of more than about 32 million characters with its pictures.
+Between tabs or after reloading the page, **Paste** on the ribbon or context menu keeps notes,
+comments, bookmarks and lists when the browser supplies the editor's clipboard format. Some
+browsers make a copy from Ctrl+C available in full only to Ctrl+V. If you get a note number
+as text, undo the paste and try Ctrl+V (Command+V on a Mac).
+
+The extra data is left out if it exceeds about 32 million characters including pictures.
 Pictures other than PNG, JPEG and SVG, and drawings that name a file on your device, do not go to
 another tab. An application that embeds the editor can turn this off with
 [`copyBetweenWindows`](./api.md).

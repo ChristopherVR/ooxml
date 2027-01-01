@@ -24,7 +24,7 @@ import {
 	copiedDrawing,
 	copiedImage,
 	copiedNotes,
-	copiedParts,
+	copyOrigin,
 	COPY_ATTRIBUTE,
 	COPY_FORMAT,
 	keepCopy,
@@ -221,6 +221,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	return new Plugin({
 		pasteMedia: media,
 		pasteSource: () => host.source(),
+		sharesCopies: () => host.sharesCopies?.(),
 		state: {
 			init: () => null,
 			apply: (tr) => {
@@ -265,12 +266,10 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				paste: (view, event) => {
 					if (!view.editable) return false;
 					const html = event.clipboardData?.getData('text/html') ?? '';
-					const known = copiedParts(html);
+					const origin = copyOrigin(view, html);
 					const sent =
-						known || !host.sharesCopies?.() || !html.includes(COPY_ATTRIBUTE)
-							? undefined
-							: event.clipboardData?.getData(COPY_FORMAT);
-					if (!sent && (pasteTools() || !known)) return false;
+						origin === 'clipboard' ? event.clipboardData?.getData(COPY_FORMAT) : undefined;
+					if (!sent && (pasteTools() || origin !== 'known')) return false;
 					event.preventDefault();
 					waiting.paste(view, html, event, sent);
 					return true;

@@ -3264,6 +3264,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `copied-transfer.ts`; `copied-text.test.ts`, `copied-transfer.test.ts`,
       `copied-notes.spec.ts`, `copied-between-windows.spec.ts`). Files saved after such pastes were
       opened in Word (2026-12-27). Off with `customization.copyBetweenWindows: false`.
+- [x] **P1** Ribbon and context-menu Paste keep a footnote copied in another window when the
+      browser supplies the editor's custom format with the HTML. Both clipboard APIs use the
+      same checks. The destination keeps its own notes even when the source uses the same IDs.
+      Tests cover the format with and without the `web` prefix, Undo, Redo, files reopened with
+      `loadDocx`, permission denial, the host opt-out and edits during the read
+      (`src/ui/src/docx/paste-clipboard.test.ts`, `src/ui/src/docx/paste-tools.ts`).
 - [x] **P2** Enter in the paragraph that ends a section, or several paragraphs pasted into it, keeps
       the section break behind the last of them, as in Word (`section-end-edits.test.ts`).
 - [x] **P1** WordArt from Word 2003, SmartArt, text boxes with a shadow or effects and groups with a

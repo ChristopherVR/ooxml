@@ -3,8 +3,8 @@
 import { Slice } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { COPY_ATTRIBUTE, keepReceived } from './copied-parts';
-import { loadPasteTools } from './paste-tools';
+import { COPY_ATTRIBUTE } from './copied-parts';
+import { prepareCopy } from './paste-tools';
 import { pasteOptionsFor } from './paste-options';
 
 interface Place {
@@ -79,14 +79,11 @@ export function waitingPastes(host: {
 			const source = host.source();
 			const text = event.clipboardData?.getData('text/plain') ?? '';
 			places.add(at);
+			const current = () => !view.isDestroyed && view.editable && host.source() === source;
 			const run = async () => {
-				const tools = await loadPasteTools();
-				if (!tools) host.incomplete();
-				const parts = sent && (await tools?.readCopy(sent));
-				if (parts) keepReceived(html, parts);
+				await prepareCopy(view, html, sent, current, host.incomplete);
 				places.delete(at);
-				if (!view.isDestroyed && view.editable && host.source() === source)
-					put(view, html, text, event, at);
+				if (current()) put(view, html, text, event, at);
 			};
 			// In their order, whatever takes longer; one that fails is reported and stops no other.
 			last = last.then(run, run);

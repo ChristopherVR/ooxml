@@ -119,7 +119,9 @@ dragged within the open document stays a field there; between the body and a hea
 it leaves its result as text. Merge Formatting follows Microsoft's description: it keeps
 emphasis that is on a part of the text and takes the formatting before the caret. Text copied in
 one document brings its notes, comments, bookmarks, styles, lists and drawings into another, also in
-another browser tab (`copied-notes.spec.ts`, `copied-between-windows.spec.ts`, and [Copy text to another document](/editing#copy-text-to-another-document)
+another browser tab. Ribbon and context-menu Paste can use the editor's custom format when the
+browser makes it available alongside the HTML (`copied-notes.spec.ts`, `copied-between-windows.spec.ts`,
+`paste-clipboard.test.ts`, and [Copy text to another document](/editing#copy-text-to-another-document)
 for the limits). Headers, footers and notes take the styles and pictures too; the notes of Word's own
 HTML stay text there, and those of text copied in this editor are left out, as in Word. Paste
 Special offers a copied PNG or SVG picture. Pictures Word refers to by local path only cannot be
