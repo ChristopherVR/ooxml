@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import JSZip from 'jszip';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 import { newDocument } from './helpers';
 
@@ -72,6 +73,67 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 			);
 		});
 		expect(notes).toEqual([['The note of the target'], ['The note of the source']]);
+	});
+
+for (const mode of ['web item', 'ribbon Copy fallback'] as const)
+	test(`ribbon Paste imports another window's footnote from a ${mode}`, async ({
+		page,
+		context,
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		const source = await open(page, 'vanilla', 'Source', 'Note from the source');
+		await page.keyboard.press('Control+a');
+		await expect.poll(async () => Object.keys(await clipboard(source, 'copy'))).toContain(FORMAT);
+		if (mode === 'ribbon Copy fallback') {
+			await page.evaluate(() => {
+				const exec = document.execCommand.bind(document);
+				document.execCommand = (command, ...args) =>
+					command === 'copy' ? false : exec(command, ...args);
+			});
+			await page.locator('docx-editor').getByRole('button', { name: 'Copy', exact: true }).click();
+		} else {
+			const data = await clipboard(source, 'copy');
+
+			// Chromium keeps event clipboard formats separate from web custom formats.
+			// Supply the source editor's actual selection through the asynchronous API.
+			await page.evaluate(
+				async ({ data, format }) => {
+					const part = (type: string) => new Blob([data[type]!], { type });
+					await navigator.clipboard.write([
+						new ClipboardItem({
+							'text/plain': part('text/plain'),
+							'text/html': part('text/html'),
+							[`web ${format}`]: part(format),
+						}),
+					]);
+				},
+				{ data, format: FORMAT },
+			);
+		}
+		await expect
+			.poll(() =>
+				page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types)),
+			)
+			.toContain(`web ${FORMAT}`);
+
+		const other = await context.newPage();
+		const target = await open(other, 'react', 'Target', 'Note from the target');
+		await other.keyboard.press('Control+End');
+		const editor = other.locator('docx-editor');
+		await editor.getByRole('button', { name: 'Paste', exact: true }).click();
+		await expect(target).toContainText('Source');
+		await expect(target.locator('[data-docx-note-id]')).toHaveText(['1', '2']);
+		const bytes = await editor.evaluate(async (element) =>
+			Array.from(await (element as DocxEditorElement).saveBytes()),
+		);
+		const saved = await JSZip.loadAsync(new Uint8Array(bytes));
+		const notes = await saved.file('word/footnotes.xml')!.async('string');
+		expect(notes).toContain('Note from the source');
+		expect(notes).toContain('Note from the target');
+
+		await other.keyboard.press('Control+z');
+		await expect(target.locator('[data-docx-note-id]')).toHaveText(['1']);
+		await expect(target).not.toContainText('Source');
 	});
 
 test('a host keeps what copied text names in the page', async ({ page }) => {
