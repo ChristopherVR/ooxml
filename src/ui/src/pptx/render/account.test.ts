@@ -13,7 +13,8 @@ import {
 import { deleteAutosaveSnapshot, listAutosaveSnapshots } from './autosave-store';
 import { clearStoredViewerPrefs, writeStoredViewerPrefs } from './viewer-prefs-storage';
 
-vi.mock(import('./autosave-store'), () => ({
+vi.mock(import('./autosave-store'), async (importOriginal) => ({
+	...(await importOriginal()),
 	listAutosaveSnapshots: vi.fn(),
 	deleteAutosaveSnapshot: vi.fn(),
 }));

@@ -90,7 +90,8 @@ describe('context menu items', () => {
 });
 
 describe('context menu state from a view', () => {
-	const table = schema.nodes.table.createAndFill()!;
+	const cell = schema.nodes.tableCell.createAndFill()!;
+	const table = schema.node('table', undefined, [schema.node('tableRow', undefined, [cell])]);
 	const doc = schema.node('doc', undefined, [
 		schema.node('paragraph', undefined, [schema.text('outside')]),
 		table,
@@ -105,7 +106,7 @@ describe('context menu state from a view', () => {
 
 	it('detects the table from the selection and reflects read-only', () => {
 		expect(menuStateFromView(view(2), false).inTable).toBe(false);
-		const inside = doc.child(0).nodeSize + 3;
+		const inside = TextSelection.atEnd(doc).from;
 		expect(menuStateFromView(view(inside), false).inTable).toBe(true);
 		expect(menuStateFromView(view(inside, false), false).readOnly).toBe(true);
 		expect(menuStateFromView(view(inside), true).readOnly).toBe(true);
