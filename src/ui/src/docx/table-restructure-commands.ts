@@ -14,6 +14,7 @@ import {
 	insertRow,
 	isSharedDocument,
 	mergeCells,
+	wordYjsPluginKey,
 	tableGrid,
 	type GridRect,
 	type IdFactory,
@@ -300,9 +301,12 @@ function tableTransaction(
 	if (!replacement) return;
 	if (isSharedDocument(view.state) && outcome !== 'table') {
 		const { tr } = view.state;
-		if (action === 'rowBefore') return insertSharedRow(tr, ctx, replacement, ctx.rect.firstRow);
+		const room = !!wordYjsPluginKey.getState(view.state);
+		if (action === 'rowBefore')
+			return insertSharedRow(tr, ctx, replacement, ctx.rect.firstRow, room);
 		// A shared table has no merged cells.
-		if (action === 'rowAfter') return insertSharedRow(tr, ctx, replacement, ctx.rect.lastRow + 1);
+		if (action === 'rowAfter')
+			return insertSharedRow(tr, ctx, replacement, ctx.rect.lastRow + 1, room);
 		if (action === 'columnBefore' || action === 'columnAfter')
 			return insertSharedColumn(tr, ctx, replacement);
 	}

@@ -112,11 +112,20 @@ function choice<T extends string>(value: unknown, choices: readonly T[], fallbac
 	return value as T;
 }
 export function paint(attrs: RecordValue): VisioForeignVectorPaint {
+	const stroke = literal(attrs.stroke, 'none');
+	const strokeWidth = scalar(attrs['stroke-width'] === undefined ? 1 : attrs['stroke-width'], 1024);
+	const effect = attrs['vector-effect'];
+	if (
+		effect !== undefined &&
+		(effect !== 'non-scaling-stroke' || stroke === 'none' || strokeWidth !== 1)
+	)
+		unsafe('Only a one-pixel hairline can have a vector effect.');
 	return Object.freeze({
 		fill: literal(attrs.fill, '#000000'),
-		stroke: literal(attrs.stroke, 'none'),
+		stroke,
 		fillRule: rule(attrs['fill-rule']),
-		strokeWidth: scalar(attrs['stroke-width'] === undefined ? 1 : attrs['stroke-width'], 1024),
+		strokeWidth,
+		...(effect !== undefined && { hairline: true as const }),
 		strokeMiterlimit: scalar(
 			attrs['stroke-miterlimit'] === undefined ? 4 : attrs['stroke-miterlimit'],
 			1024,

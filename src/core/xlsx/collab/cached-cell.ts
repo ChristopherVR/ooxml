@@ -1,4 +1,5 @@
 import type * as Y from 'yjs';
+import type { SheetFormulas } from './sheet-formulas';
 import type { CellEntry } from './codec';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 
@@ -25,10 +26,20 @@ export function readSharedCell(cells: Y.Map<unknown>, address: string): unknown 
 	return { ...content(base), v: cache['v'], t: cache['t'], d: cache['d'] };
 }
 
-export function writeSettledCell(cells: Y.Map<unknown>, address: string, entry: CellEntry): void {
+export function writeSettledCell(
+	cells: Y.Map<unknown>,
+	address: string,
+	entry: CellEntry,
+	formulas: SheetFormulas,
+): void {
 	const base = cells.get(address);
 	if (!isRecord(base) || (base['f'] === undefined && base['v'] !== '#BUSY!')) return;
+	const current = formulas.read(base);
+	if (!isRecord(current)) return;
 	const { v, t, d, ...rest } = entry;
-	if (jsonEqual(rest, content(base)) && !jsonEqual(entry, readSharedCell(cells, address)))
+	if (
+		jsonEqual(rest, content(current)) &&
+		!jsonEqual(entry, formulas.read(readSharedCell(cells, address)))
+	)
 		setIfChanged(cells, cacheKey(address), { base, v, t, d });
 }

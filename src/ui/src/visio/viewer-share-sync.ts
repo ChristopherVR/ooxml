@@ -1,5 +1,5 @@
 import type { CollabSession } from 'ooxml-core/collab';
-import type { DrawingBinding, DrawingEditor } from 'ooxml-core/visio/collab';
+import type { DrawingBinding, DrawingEditor, DataLinkConflict } from 'ooxml-core/visio/collab';
 import type { ViewerController } from './controller';
 
 export type Collab = typeof import('ooxml-core/collab');
@@ -13,6 +13,8 @@ export interface DrawingSyncOptions {
 	fail(message: string): void;
 	/** Something a collaborator sent is not in the drawing. */
 	leftOut?(): void;
+	/** A shared refresh left these shapes with cached values and no unique match. */
+	unlinked?(links: readonly DataLinkConflict[]): void;
 }
 
 /** The DOM-free editor the shared-drawing binding drives, over a viewer controller. */
@@ -95,6 +97,7 @@ export class DrawingSync {
 			seed: !options.join,
 			onError: (error) => options.fail(error instanceof Error ? error.message : String(error)),
 			onLeftOut: () => options.leftOut?.(),
+			onDataLinkConflicts: (links) => options.unlinked?.(links),
 		});
 		controller.setSharedHistory(this.#binding);
 		this.#stops.push(this.#binding.onHistoryChange(() => controller.refreshHistory()));

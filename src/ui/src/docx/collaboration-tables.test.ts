@@ -1,104 +1,30 @@
 // @vitest-environment jsdom
 // Rows and columns that two people add to one table, or take out of it, at the same time, in a Yjs
 // room and in a step session: both have the same table, it is a whole one, and no text is lost.
-import { afterEach, describe, expect, it } from 'vitest';
-import * as Y from 'yjs';
-import type { Node } from 'prosemirror-model';
-import { TextSelection } from 'prosemirror-state';
-import {
-	createCollabSession,
-	createMemoryHub,
-	transportProvider,
-	type CollabSession,
-} from 'ooxml-core/collab';
-import { createDocument, loadDocx, type Table } from 'ooxml-core/docx';
+import { describe, expect, it } from 'vitest';
+import { createMemoryHub } from 'ooxml-core/collab';
+import { loadDocx, type Table } from 'ooxml-core/docx';
 import { loadWordTableTools, wordYjsPluginKey } from 'ooxml-core/docx/ui';
-import { CollaborationAuthority, DocxEditorElement } from './index';
+import { CollaborationAuthority, type DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
-import { editorBindings, runRibbonCommand } from './editor-commands';
+import { runRibbonCommand } from './editor-commands';
 import { modelToDoc } from './model-adapter';
-import {
-	canExecuteTableCommand,
-	executeTableCommand,
-	tableCommandUnavailableReason,
-	type TableCommand,
-} from './table-commands';
+import { canExecuteTableCommand, tableCommandUnavailableReason } from './table-commands';
 import { applyColumnMove } from './table-resize-edit';
 
-const editors: DocxEditorElement[] = [];
-const sessions: CollabSession[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		editor.stopCollaboration(true);
-		editor.remove();
-	}
-	for (const session of sessions.splice(0)) session.destroy();
-});
-const viewOf = (editor: DocxEditorElement) =>
-	(editor as unknown as { core: EditorCore }).core.view!;
-
-const cell = (id: string) => ({
-	paragraphs: [{ type: 'paragraph' as const, id, runs: [{ text: id }] }],
-	widthTwips: 1500,
-});
-function mount(): DocxEditorElement {
-	const editor = document.createElement('docx-editor') as DocxEditorElement;
-	document.body.append(editor);
-	editors.push(editor);
-	editor.documentModel = {
-		...createDocument(),
-		blocks: [
-			{ type: 'paragraph', id: 'before', runs: [{ text: 'Before' }] },
-			{
-				type: 'table',
-				id: 't1',
-				rows: [
-					[cell('a1'), cell('b1')],
-					[cell('a2'), cell('b2')],
-				],
-				grid: [1500, 1500],
-			} as unknown as Table,
-			{ type: 'paragraph', id: 'after', runs: [{ text: 'After' }] },
-		],
-	};
-	return editor;
-}
-
-function tableOf(editor: DocxEditorElement): Node | undefined {
-	const found: Node[] = [];
-	viewOf(editor).state.doc.descendants((node) => {
-		if (node.type.name === 'table') found.push(node);
-		return !found.length;
-	});
-	return found[0];
-}
-/** The rows as text: cells apart by `|`, an empty one as `-`. */
-const rowsOf = (editor: DocxEditorElement): string[] =>
-	tableOf(editor)?.children.map((row) =>
-		row.children.map((item) => item.textContent || '-').join('|'),
-	) ?? [];
-const run = (editor: DocxEditorElement, at: string, command: TableCommand) => {
-	caretIn(editor, at);
-	expect(executeTableCommand(viewOf(editor), command)).toBe(true);
-};
-/** Puts the caret at the start of the text block that says `text`. */
-function caretIn(editor: DocxEditorElement, text: string): void {
-	const view = viewOf(editor);
-	let at: number | undefined;
-	view.state.doc.descendants((node, pos) => {
-		if (node.isTextblock && node.textContent === text) at ??= pos + 1;
-	});
-	if (at === undefined) throw new Error(`no ${text}`);
-	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-}
-const type = (editor: DocxEditorElement, at: string, text: string) => {
-	caretIn(editor, at);
-	viewOf(editor).dispatch(viewOf(editor).state.tr.insertText(text));
-};
-const press = (editor: DocxEditorElement, key: 'Mod-z' | 'Mod-y') => {
-	const view = viewOf(editor);
-	editorBindings[key]!(view.state, view.dispatch, view);
-};
+import {
+	enterRoom,
+	viewOf,
+	mount,
+	tableOf,
+	rowsOf,
+	run,
+	caretIn,
+	type,
+	press,
+	setUpTableEditors,
+} from './__fixtures__/collaboration-tables';
+setUpTableEditors();
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 interface Pair {
@@ -110,23 +36,9 @@ interface Pair {
 function yjsPair(turned = false): Pair {
 	let online = true;
 	const hub = createMemoryHub({ filter: () => online });
-	const enter = (id: number) => {
-		const doc = new Y.Doc();
-		doc.clientID = id;
-		const session = createCollabSession({
-			doc,
-			roomId: 'tables',
-			provider: transportProvider({ transport: hub.createTransport('tables') }),
-			user: { name: `user ${id}` },
-			heartbeatMs: 0,
-			teardown: false,
-		});
-		sessions.push(session);
-		return session;
-	};
 	const [first, second] = [
-		enter(turned ? 6_000_002 : 6_000_001),
-		enter(turned ? 6_000_001 : 6_000_002),
+		enterRoom(hub, turned ? 6_000_002 : 6_000_001),
+		enterRoom(hub, turned ? 6_000_001 : 6_000_002),
 	];
 	const [a, b] = [mount(), mount()];
 	a.startYjsCollaboration(first, { documentId: 'source', initializeIfEmpty: true });

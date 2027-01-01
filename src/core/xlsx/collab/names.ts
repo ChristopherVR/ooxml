@@ -3,6 +3,7 @@
 import type * as Y from 'yjs';
 import { type DefinedName, NAME_EXTRA_ATTRIBUTES, type Workbook, type Worksheet } from '../model';
 import { isNameText } from '../name-text';
+import type { SheetFormulas } from './sheet-formulas';
 import { isRecord, setIfChanged } from './schema';
 import { isText, optional } from './setting-checks';
 
@@ -54,15 +55,16 @@ export function writeNames(
 	names: Y.Map<unknown>,
 	list: readonly DefinedName[],
 	sheetKeyAt: (index: number) => string | undefined,
+	formulas: SheetFormulas,
 ): void {
 	const keys = new Set<string>();
 	for (const name of list) {
 		const scope = name.localSheet === undefined ? undefined : sheetKeyAt(name.localSheet);
 		if (name.localSheet !== undefined && scope === undefined) continue;
 		const [key, entry] = entryOf(name, scope) ?? [];
-		if (key === undefined) continue;
+		if (key === undefined || !entry) continue;
 		keys.add(key);
-		setIfChanged(names, key, entry);
+		setIfChanged(names, key, formulas.write(entry, names.get(key)));
 	}
 	for (const key of [...names.keys()])
 		if (!keys.has(key) && checked(names.get(key), key)) names.delete(key);
@@ -86,11 +88,12 @@ export function restoreSheetNames(
 export function readNames(
 	names: Y.Map<unknown>,
 	sheetIndexOf: (key: string) => number | undefined,
+	formulas: SheetFormulas,
 	refuse?: () => void,
 ): DefinedName[] {
 	const out: DefinedName[] = [];
 	for (const key of [...names.keys()].sort()) {
-		const raw = checked(names.get(key), key);
+		const raw = checked(formulas.read(names.get(key)), key);
 		if (!raw) {
 			refuse?.();
 			continue;

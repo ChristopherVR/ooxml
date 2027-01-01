@@ -25,6 +25,7 @@ export interface LinkedPeer {
 	binding: DrawingBinding;
 	side: ReturnType<typeof makeEditor>;
 	errors: unknown[];
+	conflicts: { recordsetId: string; pageId: string; shapeId: string }[][];
 }
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -68,6 +69,7 @@ export async function linkedPeers(
 		if (peers[0]) Y.applyUpdate(doc, Y.encodeStateAsUpdate(peers[0].session.doc), 'network');
 		const side = makeEditor(seed);
 		const errors: unknown[] = [];
+		const conflicts: LinkedPeer['conflicts'] = [];
 		doc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin !== 'network' && link !== 'offline') deliver(update, doc);
 		});
@@ -79,13 +81,14 @@ export async function linkedPeers(
 			side.editor,
 			{
 				onError: (error) => errors.push(error),
+				onDataLinkConflicts: (links) => conflicts.push([...links]),
 				schedule: (run) => {
 					if (link === 'late' && replaying !== doc) held.push({ doc, run });
 					else setImmediate(run);
 				},
 			},
 		);
-		peers.push({ session: { doc }, binding, side, errors });
+		peers.push({ session: { doc }, binding, side, errors, conflicts });
 		await settle(peers);
 	}
 	return {

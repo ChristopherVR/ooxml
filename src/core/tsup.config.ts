@@ -813,6 +813,8 @@ const configs: Options[] = [
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/loader-chunks/[name]-[hash]';
 			options.minifySyntax = true;
+			// Share the formula tokenizer with collaboration and keep the entry within its byte budget.
+			options.minifyWhitespace = true;
 		},
 	},
 	// Share the workbook code between Excel's model, UI and PDF entries and keep

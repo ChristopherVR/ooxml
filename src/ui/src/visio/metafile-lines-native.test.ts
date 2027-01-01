@@ -47,17 +47,37 @@ describe('the lines of a metafile picture', () => {
 	it('are as wide on the screen as Visio draws them, at each size and zoom', () => {
 		const svg = render({ zoomed: true });
 		for (const { picture, dpi, pixelsPerUnit, pens } of native.measured) {
-			// A pen of no width that is enlarged is a unit wide in what the converter writes.
-			if (!pixelsPerUnit || picture === 'enlarged') continue;
+			if (!pixelsPerUnit) continue;
 			const scale = pixelsPerUnit / dpi;
-			penLines(svg, picture).forEach((path, index) => {
+			const paths = penLines(svg, picture);
+			pens.forEach((recorded, index) => {
 				// Visio draws all of an uneven line a pixel wide while its narrow side is under 1.5.
-				if (picture === 'wide' && native.pens[index]! > 1 && pens[index] === 1) return;
-				const width = drawn(path, dpi, scale);
-				expect(Math.abs(width - pens[index]!), `${picture} ${dpi} ${index}`).toBeLessThan(0.15);
+				if (picture === 'wide' && native.pens[index]! > 1 && recorded === 1) return;
+				const width = drawn(paths[index]!, dpi, scale);
+				expect(Math.abs(width - recorded), `${picture} ${dpi} ${index}`).toBeLessThan(0.15);
 			});
 		}
 	});
+
+	it.each([96, 192])(
+		'distinguish a hairline from a one-unit pen in an enlarged picture at %s dpi',
+		(dpi) => {
+			const { svg: text } = exportPageSvg(drawing, 0, { hairline: 1 / dpi });
+			const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+			const { pixelsPerUnit, pens } = native.measured.find(
+				(item) => item.picture === 'enlarged' && item.dpi === dpi,
+			)!;
+			const paths = penLines(svg, 'enlarged');
+			pens.forEach((recorded, index) => {
+				const path = paths[index]!;
+				const scale =
+					path.getAttribute('vector-effect') === 'non-scaling-stroke' ? 1 : pixelsPerUnit!;
+				expect(Math.abs(Number(path.getAttribute('stroke-width')) * scale - recorded)).toBeLessThan(
+					0.15,
+				);
+			});
+		},
+	);
 
 	it('keep their width in an exported page, in plain SVG', () => {
 		const { svg } = exportPageSvg(drawing, 0);
@@ -108,8 +128,10 @@ describe('the lines of a metafile picture', () => {
 		const own = [...picture.querySelectorAll('path')].filter(
 			(path) => path.style.strokeWidth && path.style.strokeWidth !== 'inherit',
 		);
-		// The pens of 2, 5, 10 and 20 units.
-		expect(own).toHaveLength(4);
+		// The hairline and the pens of 2, 5, 10 and 20 units. All 93 unit pens share a style.
+		expect(own).toHaveLength(5);
+		expect(own[0]!.getAttribute('vector-effect')).toBe('non-scaling-stroke');
+		expect(picture.querySelectorAll('path[style*="inherit"]')).toHaveLength(93);
 	});
 
 	it('are at least a pixel wide in a page that becomes a picture', () => {

@@ -31,7 +31,7 @@ export class EmfAdmissionContext {
 	readonly limits: { -readonly [K in keyof typeof VISIO_EMF_ADMISSION_LIMITS]: number };
 	readonly diagnostics: VisioEmfAdmissionDiagnostic[] = [];
 	readonly inventory = new Map<number, number>();
-	readonly objects = new Map<number, { kind: 'pen' | 'brush'; width: number }>();
+	readonly objects = new Map<number, { kind: 'pen' | 'brush'; width: number; nullPen: boolean }>();
 	readonly stack: EmfState[] = [];
 	readonly metrics: VisioEmfAdmissionMetrics = {
 		records: 0,
@@ -79,6 +79,7 @@ export class EmfAdmissionContext {
 	constructor(
 		readonly view: DataView,
 		options: VisioEmfAdmissionOptions,
+		private readonly hairlines?: boolean[],
 	) {
 		this.limits = { ...VISIO_EMF_ADMISSION_LIMITS };
 		if (!options || typeof options !== 'object') {
@@ -214,7 +215,10 @@ export class EmfAdmissionContext {
 		this.charge(8);
 	}
 	draw(points: number): void {
-		const width = this.objects.get(this.state.pen)?.width ?? 1;
+		const pen = this.objects.get(this.state.pen);
+		const width = pen?.width ?? 1;
+		// NULL_PEN (stock object 8) and PS_NULL contribute no stroke to the converter tree.
+		if (this.state.pen !== 0x80000008 && !pen?.nullPen) this.hairlines?.push(width === 0);
 		if (width > 0 && this.state.mapMode === 8) {
 			for (const scale of [
 				this.state.viewportWidth / this.state.windowWidth,

@@ -11,6 +11,12 @@ import { wordInlinePropertyCodec } from './inline-run-properties';
 import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
 import { seedRoom, type WriteAlongside } from './yjs-room-seed';
 import { addPlacedBlocks, renewMovedBlocks } from './yjs-moved-blocks';
+import {
+	projectRoomTables,
+	roomSelection,
+	roomBody,
+	deleteAcrossBlanks,
+} from './yjs-table-projection';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { undoRemovesPeerTableText } from './yjs-table-undo';
 import { jsonFields } from './json-values';
@@ -220,6 +226,9 @@ export class WordYjsCollaboration {
 		if (wordInlinePropertyCodec(schema) !== this.roomFormat)
 			throw new Error('Unsupported Word collaboration schema for this room format.');
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
+		const tables = projectRoomTables(
+			this.sharedInlineComments ? this.comments.inlineAnchors.project(doc, mapping) : doc,
+		);
 		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
 		const attributes: Node['attrs'] = {
 			...this.sourceAttributes,
@@ -231,11 +240,11 @@ export class WordYjsCollaboration {
 		return {
 			doc: schema.topNodeType.create(
 				{ ...attributes, ...pageCorrections(attributes), commentThreads: null },
-				(this.sharedInlineComments ? this.comments.inlineAnchors.project(doc, mapping) : doc)
-					.content,
+				tables.doc.content,
 			),
 			plugins: [
 				ySyncPlugin(this.fragment, { mapping }),
+				tables.plugin,
 				wordYjsDocumentAttributes(
 					this.attributes,
 					() => this.session.canWrite(),
@@ -252,7 +261,7 @@ export class WordYjsCollaboration {
 						apply: (tr, value, oldState, state) => {
 							if (!isWordYjsRemoteTransaction(tr)) addPlacedBlocks(tr, this.placed);
 							const binding = ySyncPluginKey.getState(state)?.binding;
-							if (binding) this.previousSelection = getRelativeSelection(binding, oldState);
+							if (binding) this.previousSelection = roomSelection(binding, oldState);
 							return value;
 						},
 					},
@@ -269,6 +278,11 @@ export class WordYjsCollaboration {
 						const originalVisibility = binding?._isDomSelectionInView;
 						if (binding && options.selectionVisible)
 							binding._isDomSelectionInView = () => options.selectionVisible!(view);
+						const alignSelection = () => {
+							if (binding && roomBody(view.state))
+								binding.beforeTransactionSelection = roomSelection(binding, view.state);
+						};
+						this.session.doc.on('beforeAllTransactions', alignSelection);
 						const write = binding?._prosemirrorChanged;
 						if (binding && write)
 							binding._prosemirrorChanged = (doc: Node) =>
@@ -276,9 +290,14 @@ export class WordYjsCollaboration {
 									const writes = this.session.canWrite();
 									const { store, clientID } = transaction.doc;
 									const clock = Y.getState(store, clientID);
-									if (writes) renewMovedBlocks(this.fragment, doc, binding.mapping, this.placed);
+									const full = roomBody(view.state)?.doc ?? doc;
+									if (writes) {
+										deleteAcrossBlanks(view.state, this.fragment, binding.mapping);
+										renewMovedBlocks(this.fragment, full, binding.mapping, this.placed);
+									}
 									this.placed.clear();
-									write.call(binding, doc);
+									write.call(binding, full);
+									alignSelection();
 									// Here, not after: undo leaves a paragraph with a text it did not put in.
 									if (writes) seedNewParagraphText(transaction, clock);
 								}, ySyncPluginKey);
@@ -302,6 +321,7 @@ export class WordYjsCollaboration {
 							destroy: () => {
 								if (this.view === view) this.view = undefined;
 								unguard();
+								this.session.doc.off('beforeAllTransactions', alignSelection);
 								if (binding && write) binding._prosemirrorChanged = write;
 								if (binding && originalVisibility)
 									binding._isDomSelectionInView = originalVisibility;

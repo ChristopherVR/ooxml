@@ -157,6 +157,7 @@ export function inspectEmfObjectRecord(c: Context): boolean {
 			'object-limit',
 			'Aggregate object creation budget exceeded.',
 		);
+		const style = c.u32(12);
 		const valid = handle > 0 && handle < (c.header?.declaredHandles ?? 0) && !c.objects.has(handle);
 		if (c.semanticStateKnown && !valid)
 			c.emit(
@@ -165,9 +166,12 @@ export function inspectEmfObjectRecord(c: Context): boolean {
 				'Object handle is reserved, duplicated, or outside the declared table.',
 			);
 		if (valid && !c.budgetExceeded && c.charge(8))
-			c.objects.set(handle, { kind: t === 38 ? 'pen' : 'brush', width: t === 38 ? c.i32(16) : 0 });
+			c.objects.set(handle, {
+				kind: t === 38 ? 'pen' : 'brush',
+				width: t === 38 ? c.i32(16) : 0,
+				nullPen: t === 38 && style === 5,
+			});
 		c.metrics.peakLiveObjects = Math.max(c.metrics.peakLiveObjects, c.objects.size);
-		const style = c.u32(12);
 		if (t === 38) {
 			if (![0, 5].includes(style))
 				c.emit(
@@ -179,7 +183,6 @@ export function inspectEmfObjectRecord(c: Context): boolean {
 			if (width < 0 || c.i32(20) !== 0)
 				c.emit('invalid', 'parameter', 'Pen width must be nonnegative with zero Y component.');
 			c.bound(width, c.limits.maxPenWidth, 'coordinate-limit', 'Pen width exceeds budget.');
-			// A zero width is a device hairline, not zero geometry. Conversion remains disabled.
 			inspectEmfColor(c, c.u32(24));
 		} else {
 			if (![0, 1].includes(style))

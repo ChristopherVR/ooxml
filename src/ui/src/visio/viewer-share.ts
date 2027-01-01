@@ -57,7 +57,7 @@ export class ViewerShare {
 	onChange: (state: CollaborationState) => void = () => {};
 	/** Called with the failure of a declarative join. */
 	onError: (error: Error) => void = () => {};
-	/** Called with a translated message when something a collaborator sent was left out. */
+	/** Called when a shared change needs a non-blocking notice. */
 	onLeftOut: (message: string) => void = () => {};
 	/** File > Share > Share with people: the element opens the Share dialog. */
 	onOpen: () => void = () => {};
@@ -186,6 +186,23 @@ export class ViewerShare {
 		const sync = new DrawingSync(drawing, session, this.controller, {
 			join: options.intent === 'join',
 			fail: (message) => this.#say(message),
+			unlinked: (links) => {
+				const doc = this.controller.state.document;
+				const targets = links.slice(0, 3).map(({ recordsetId, pageId, shapeId }) => {
+					const table =
+						doc?.dataRecordsets?.find((set) => set.id === recordsetId)?.name.slice(0, 64) ||
+						'table ' + recordsetId;
+					const page =
+						doc?.pages.find((item) => item.id === pageId)?.name.slice(0, 64) || 'page ' + pageId;
+					return `Shape ${shapeId} on ${page} (${table})`;
+				});
+				const more =
+					links.length > targets.length ? ` and ${links.length - targets.length} more` : '';
+				const verb = links.length === 1 ? 'was' : 'were';
+				this.onLeftOut(
+					`${targets.join(', ')}${more} ${verb} left unlinked. A shared refresh found no unique match. The last values were kept. Check the identifiers and link again.`,
+				);
+			},
 			leftOut: () =>
 				this.onLeftOut(translateCollabText(collab.LEFT_OUT_MESSAGE, this.locale() || undefined)),
 		});

@@ -591,10 +591,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       lose their move and size setting and sit above other drawings. Two people who group one shape
       at once leave it in both groups. A text box's formula link does not follow inserted rows
       (`docs/shared/collab.md`).
-- [ ] **P2** Shared workbooks: undoing the adding, deleting or renaming of a sheet can leave people
-      with different sheets. In a room begun by an earlier
-      version, undoing a sheet deletion while another person sets its background can leave the
-      background with one person.
+- [ ] **P2** In a shared workbook begun by an earlier version, undoing a sheet deletion
+      while another person sets its background can leave the background with one person.
+      A formula written by an older editor can follow the wrong tab if its name is reused.
+      Tracking a reference by sheet identity does not cover 3D or external references
+      (`docs/xlsx/collaboration.md`).
 
 ### Ribbon
 
@@ -1174,8 +1175,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       they could take a co-author's text away, and so do row and column commands in a table with
       merged cells. The ribbon's table commands do nothing for a table in a header or note during a
       session. Mail merge, themes and reference tables stay off. A mention is a name with a mail
-      link: it notifies nobody. A new row that crosses a co-author's column change is put right by
-      the editor of the person who made it, and stays a cell short or long if that editor is gone.
+      link: it notifies nobody. A row added in a Yjs room while a column is deleted can stay too
+      wide if someone typed in its cell in that column. Two people who fill the same gap
+      independently can leave extra cells if both edit them. A row from an older editor, or one
+      whose source row was deleted before the edits met, can stay short or long. In a step
+      session the row's author still has to receive the column change to adjust the row.
       What is typed in a row, column, table or paragraph that somebody deletes at that moment is
       deleted with it, without a notice. An undo of a table insertion cannot warn about text that
       has yet to arrive. When two people together delete all rows of a table in a room, undo does not
@@ -2467,10 +2471,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P3** A pen of width 0 in a metafile picture grows when the picture is enlarged, because the converter
-      writes it as wide as a pen of width 1; in Visio it stays one pixel (`metafile-lines-native.md`). A thick
-      pen of a picture stretched unevenly keeps two widths, where Visio draws one pixel while the narrower is
-      under one and a half.
+- [ ] **P3** When a metafile picture is stretched unevenly, a thick pen keeps two widths.
+      Visio draws the whole stroke one pixel wide while the narrower side is under one and a half
+      pixels (`metafile-lines-native.md`).
 
 - [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
       two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more
@@ -2538,7 +2541,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`collab/comments.test.ts`, `collab/data-links.test.ts`). Earlier releases still write the
       entire recordsets part and can lose concurrent link changes. A comment such a release
       deletes can come back, and a comment it adds at the same time as another change can be
-      lost. Concurrent changes to recordset definitions and cached data still merge per part.
+      lost. For a recordset imported here, competing refreshes still keep one version of the
+      definition and cache. Unusual recordset layouts still share the whole parts. A concurrent
+      link updates existing Shape Data fields, but newly added columns need another refresh.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its

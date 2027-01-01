@@ -19,6 +19,7 @@ export {
 	type DrawingEditor,
 } from './bind';
 export { composeDrawing, type ComposedDrawing } from './compose';
+export type { DataLinkConflict } from './recordsets';
 export type { DrawingChanges } from './compare-drawings';
 export type { DrawingLink } from './drawing-link';
 export { applyFixups } from './fixups';

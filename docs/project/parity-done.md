@@ -1628,6 +1628,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P2** When one person renames a sheet while another deletes it, Undo of the deletion
+      restores the sheet under the name it had when deleted. Both editors and people joining
+      later see the same tabs and save the same data. Checked both client and sync orders,
+      repeated Undo and Redo, name and id collisions and save and reopen with and without
+      the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`). A third editor can
+      rename the other tab before or during recovery. Excel 16 opened both editors' files
+      and both late joiners' files with the original tab names and cell values, without repair.
+      In 12 workbooks saved during deletion and 12 after Undo, Excel 16 recalculated a
+      direct reference and a defined name as `#REF!` and then with the restored value. A new
+      reference to a replacement tab kept its own value whichever tab received the suffix
+      (`src/core/xlsx/collab/sheet-undo-formulas.test.ts`).
+
 - [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
       no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
       the same decoder PDF export uses) and the file keeps its TIFF. In Excel: pictures and picture
@@ -3198,6 +3210,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** In a rectangular body table in a Yjs room, a new row gains the missing cell of a
+      column a co-author adds at the same time, or loses the empty cell of one they delete. Another
+      editor can finish the change after the row's author leaves. Editors that fill the same gap
+      independently hide redundant empty cells. After the edits meet, removing the source row
+      leaves the table aligned. Text sent late still arrives, even across a later deletion of the
+      columns on either side. The result survives saving and reopening
+      (`src/core/docx/shared-content/table-columns.ts`, `src/core/docx/ui/yjs-table-projection.ts`,
+      `src/ui/src/docx/collaboration-table-crossings.test.ts`,
+      `src/ui/src/docx/collaboration-table-projection.test.ts`). Word 16 saved and reopened four
+      files with the same three rows of three cells and all the expected text. The row author
+      stayed connected, disconnected, rejoined or was replaced by a new client with the same name.
 - [x] **P1** Text copied in the Word editor brings its footnotes and endnotes into another document,
       on the same page or in another browser tab, as new notes with their formatting, links,
       pictures and tables. Comments with replies, whole bookmarks, tracked changes, lists and
@@ -5917,6 +5940,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       limit of 16 million pixels. The 2,400 by 2,400 pixel bitmap of 17 MB that was refused before
       opens and is drawn at its size. Evidence: `src/core/visio/large-picture.test.ts`.
 
+- [x] **P1** Current peers keep both imported tables when they choose the same numbers offline
+      or before a remote edit reaches the drawing. A shape linked during a refresh follows its
+      unique key if the rows move. An ambiguous or missing match leaves the values unlinked.
+      The viewer identifies the affected shapes once per conflict (`viewer-share.test.ts`).
+      Both client orders, another refresh, a new reader and import undo are covered in
+      `collab/recordsets.test.ts` and `collab/recordset-history.test.ts`
+      ([shared data checks](../visio/parity.md#shared-data-links)). Visio 16 retained both
+      tables and their links or the reordered row link after saving and reopening all eight drawings.
+
 - [x] **P1** Two people can link different shapes to an existing recordset while disconnected
       or waiting for a drawing to update. Both links survive a refresh and a new peer joining.
       Each person can undo their own links, and the links follow renumbered pages and shapes.
@@ -6683,6 +6715,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and in PDF. Evidence: `src/core/visio/picture-cells.test.ts` and
       `e2e/visio/picture-adjust-native.spec.ts` (page, SVG and the pixels in the PDF), recorded from
       Visio 16 (`picture-adjust-native.md`).
+
+- [x] **P3** In a classic EMF drawn as shapes, a zero-width pen stays one pixel wide on screen
+      and in raster export when the picture is enlarged. A one-unit pen grows with the picture.
+      `src/ui/src/visio/metafile-lines-native.test.ts` checks Visio 16's measurements at 96 and
+      192 pixels per inch. `e2e/visio/metafile-lines-native.spec.ts` measures the ink in Chromium.
+      `src/core/visio/convert-metafile.test.ts` covers clipping, null pens, saved state and reused
+      handles. Plain SVG and print keep their existing widths.
 
 - [x] **P2** Thin lines of a metafile picture that is shown smaller than it was drawn stay at least a
       pixel wide, as in Visio 16, on the page at every zoom and in PNG export, also in a picture that

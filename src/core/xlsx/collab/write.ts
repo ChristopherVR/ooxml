@@ -16,6 +16,7 @@ import { filledCells, isPivotFill } from '../pivot/output-marks';
 import { PictureBridge } from './cell-pictures';
 import { encodeCell, withoutResult } from './codec';
 import { cacheAddress, cacheKey, readSharedCell, writeSettledCell } from './cached-cell';
+import { SheetFormulas } from './sheet-formulas';
 import { writeLines } from './lines';
 import { restoreSheetNames, writeNames } from './names';
 import {
@@ -121,6 +122,7 @@ export function writeDeferredCalculation(
 	workbook: Workbook,
 ): void {
 	const entries = sheetEntries(shared.sheets);
+	const formulas = new SheetFormulas(entries);
 	const styles = new StyleBridge(
 		workbook,
 		shared.styles,
@@ -135,7 +137,7 @@ export function writeDeferredCalculation(
 		if (!cells) continue;
 		forEachCell(sheet, (cell, row, col) => {
 			const entry = encodeCell(cell, styles.keyOf, pictures.refOf);
-			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry);
+			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry, formulas);
 		});
 	}
 }
@@ -270,6 +272,7 @@ export function writeWorkbook(
 	const full = scope.kind === 'all' || known.some((key) => key === undefined || !sheets.has(key));
 	if (full) setIfChanged(meta, 'date1904', workbook.date1904);
 	const keyList = workbook.sheets.map((sheet) => keys.resolve(sheet, entries, sheets, full));
+	const formulas = new SheetFormulas(entries, { workbook, keys: keyList });
 
 	if (full) {
 		const live = new Set(keyList);
@@ -301,7 +304,7 @@ export function writeWorkbook(
 		}
 		writeProps(map, sheet, settings);
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
-		writeContents({ shared, keys, styles, pictures, results }, sheet, key, map, ranges);
+		writeContents({ shared, keys, styles, pictures, results, formulas }, sheet, key, map, ranges);
 	});
 	// A slicer can filter a PivotTable of a later sheet, so all of those have their keys by now.
 	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
@@ -320,7 +323,7 @@ export function writeWorkbook(
 	if (!cellsOnly && shares(shared, 'look'))
 		kit?.writeLook(workbook, lookHost(shared, keyList, pictures), full);
 	writeOrder(sheets, keyList, entries);
-	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
+	writeNames(shared.names, workbook.definedNames, (index) => keyList[index], formulas);
 	if (!cellsOnly) noteNames({ shared, keys });
 }
 
@@ -348,7 +351,12 @@ export function restoreVisibleSheet(
 		true,
 	);
 	const pictures = new PictureBridge(workbook, shared.media, true);
-	writeContents({ shared, keys, styles, pictures, results }, sheet, key, map);
+	writeContents(
+		{ shared, keys, styles, pictures, results, formulas: new SheetFormulas(entries) },
+		sheet,
+		key,
+		map,
+	);
 	const sheetKeys = workbook.sheets.map((_, i) => (i === index ? key : undefined));
 	if (shares(shared, 'slicers')) writeSlicers(workbook, slicerHost(shared, keys, sheetKeys));
 	writeStacks(shared, keys, workbook, sheetKeys, index);
@@ -366,12 +374,14 @@ function writeContents(
 		styles,
 		pictures,
 		results,
+		formulas,
 	}: {
 		shared: SharedWorkbook;
 		keys: SheetKeys;
 		styles: StyleBridge;
 		pictures: PictureBridge;
 		results: boolean;
+		formulas: SheetFormulas;
 	},
 	sheet: Worksheet,
 	key: string,
@@ -394,6 +404,7 @@ function writeContents(
 		pictures.refOf,
 		ranges,
 		results,
+		formulas,
 		ranges ? [] : releasedAreas(shared, keys, key, sheet),
 	);
 	writeSheetParts(
@@ -488,6 +499,7 @@ function writeCells(
 	refOf: PictureBridge['refOf'],
 	ranges: CellRange[] | undefined,
 	results: boolean,
+	formulas: SheetFormulas,
 	released: readonly CellRange[],
 ): ReadonlySet<string> {
 	const written = new Set<string>();
@@ -503,7 +515,8 @@ function writeCells(
 		const key = formatAddress({ row, col });
 		const cell = getCell(sheet, row, col);
 		let value = cell && encodeCell(cell, keyOf, refOf);
-		const known = readSharedCell(cells, key);
+		const raw = readSharedCell(cells, key);
+		const known = formulas.read(raw);
 		// Each peer draws these itself; see `pivotFills`.
 		if (isPivotFill(sheet, key, cell) && !hasContent(known)) return key;
 		if (!results && value?.f !== undefined) {
@@ -512,7 +525,7 @@ function writeCells(
 		}
 		if (!jsonEqual(value, known)) {
 			if (!sameContent(value, known)) written.add(key);
-			setIfChanged(cells, key, value);
+			setIfChanged(cells, key, value && formulas.write(value, raw));
 			cells.delete(cacheKey(key));
 		} else if (hasContent(value) && retyped(row, col)) cells.set(key, value);
 		return key;

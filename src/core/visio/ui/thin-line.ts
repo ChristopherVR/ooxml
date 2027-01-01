@@ -113,6 +113,7 @@ export function visioForeignPen(
 	matrix: VisioMatrix,
 	width: number,
 	{ static: still, zoomed, hairline = 0 }: VisioLineContext,
+	zeroWidth = false,
 ): VisioThinLine {
 	const pen = visioPenScale(commands, matrix);
 	// Lines of one pen come to the same text, whatever way they run.
@@ -124,8 +125,14 @@ export function visioForeignPen(
 	// stretched unevenly. A wide pen stays an ellipse there; under a pixel that does not show.
 	const measured = pen.kind === 'line' || (pen.kind === 'mixed' && inches < (hairline || 1 / 96));
 	const unscaled = { 'vector-effect': 'non-scaling-stroke' };
+	if (zeroWidth && !still && zoomed)
+		return { attributes: { ...plain, ...unscaled }, style: 'stroke-width: var(--vv-pixel, 1px)' };
 	if (still) {
 		if (!hairline) return { attributes: plain, style: '' };
+		if (zeroWidth)
+			return pen.kind === 'even'
+				? { attributes: { 'stroke-width': String(hairline / scale) }, style: '' }
+				: { attributes: { ...unscaled, 'stroke-width': '1' }, style: '' };
 		return measured
 			? {
 					attributes: { ...unscaled, 'stroke-width': String(pixelWide(inches / hairline, 1)) },

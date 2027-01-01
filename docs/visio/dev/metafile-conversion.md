@@ -69,6 +69,13 @@ This section describes the vector path, for metafiles simple enough to become sh
 - Conversion output ceilings: 2048 nodes, 20,000 path operands, 10,000 commands and 256 KiB characters, including bounded expansion
 - Retained output bounds do not constitute a peak converter heap limit. Browser workers provide termination, not a hard memory quota. Narrow input admission and the fixed converter options constrain this exposure
 
+When the converter marks a one-unit stroke with `vector-effect="non-scaling-stroke"`, the scene stores a
+hairline flag. The converter in the lockfile writes the same width for zero and one. For that version, the
+bounded scan records which strokes used a zero-width pen. The adapter uses these selections only when
+the number of strokes matches, the candidate paths have width one and the output has no explicit
+hairlines. A fill or a null pen contributes no stroke. The screen and raster renderers apply the pixel
+width at each placement, so an enlarged crop can share its scene with a smaller copy.
+
 Failure of both paths omits the asset with a diagnostic while preserving the rest of the drawing. Successful output reports the limited primitive subset explicitly; it does not establish Microsoft Visio visual fidelity. Cached image placement, opacity, shape transforms, master inheritance and local replacement remain core-owned.
 
 Generated tests cover admission, failure, deduplication, limits, placement and inheritance. The packed worker and browser tests render classic EMF with balanced SaveDC/RestoreDC records. In a Visio 16.0 automation probe, a bounded EMF with a custom brush and rectangle rendered after VSDX reopen. Broader record coverage and a visual comparison corpus remain open.

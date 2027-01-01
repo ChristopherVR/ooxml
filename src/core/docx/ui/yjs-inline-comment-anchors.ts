@@ -6,6 +6,8 @@ import {
 	relativePositionToAbsolutePosition,
 	ySyncPluginKey,
 } from 'y-prosemirror';
+import type { Mapping as PositionMap } from 'prosemirror-transform';
+import { roomBody } from './yjs-table-projection';
 import { commentIdsFromNode } from './comment-anchors';
 import { commentSelectionRange } from './comment-selection';
 
@@ -27,10 +29,20 @@ export class WordYjsInlineCommentAnchors {
 		this.ranges = fragment.doc!.getMap('docx:comments:inline-anchors');
 	}
 
-	private capture(doc: Node, from: number, to: number, mapping: Mapping): AnchorRange[] {
+	private capture(
+		doc: Node,
+		from: number,
+		to: number,
+		mapping: Mapping,
+		full?: PositionMap,
+	): AnchorRange[] {
 		const ranges: AnchorRange[] = [];
 		const relative = (pos: number, assoc: number): number[] => {
-			const position = absolutePositionToRelativePosition(pos, this.fragment, mapping);
+			const position = absolutePositionToRelativePosition(
+				full?.map(pos) ?? pos,
+				this.fragment,
+				mapping,
+			);
 			const absolute = Y.createAbsolutePositionFromRelativePosition(position, this.fragment.doc!);
 			if (!absolute) throw new Error('Cannot resolve an inline comment anchor.');
 			return Array.from(
@@ -63,7 +75,13 @@ export class WordYjsInlineCommentAnchors {
 		const binding = ySyncPluginKey.getState(state)?.binding;
 		if (!binding || binding.type !== this.fragment) return false;
 		const selection = commentSelectionRange(state.doc, state.selection.from, state.selection.to);
-		const ranges = this.capture(state.doc, selection.from, selection.to, binding.mapping);
+		const ranges = this.capture(
+			state.doc,
+			selection.from,
+			selection.to,
+			binding.mapping,
+			roomBody(state)?.mapping,
+		);
 		if (!ranges.length) return false;
 		this.ranges.set(id, ranges);
 		return true;
@@ -77,38 +95,39 @@ export class WordYjsInlineCommentAnchors {
 		const ranges = positions.flatMap((pos) => {
 			const node = state.doc.nodeAt(pos);
 			if (!node || !supported(node)) return [];
-			return this.capture(state.doc, pos, pos + node.nodeSize, binding.mapping);
+			return this.capture(
+				state.doc,
+				pos,
+				pos + node.nodeSize,
+				binding.mapping,
+				roomBody(state)?.mapping,
+			);
 		});
 		if (ranges.length) this.ranges.set(id, ranges);
 	}
 
-	project(doc: Node, mapping: Mapping): Node {
+	project(doc: Node, mapping: Mapping, visible?: PositionMap): Node {
 		const markType = doc.type.schema.marks.inlineCommentAnchors;
 		if (!markType) return doc;
 		const idsAt = new Map<number, string[]>();
 		for (const [id, ranges] of this.ranges) {
 			if (this.deleted.get(id)) continue;
 			for (const range of ranges) {
-				const from = relativePositionToAbsolutePosition(
+				const start = relativePositionToAbsolutePosition(
 					this.fragment.doc!,
 					this.fragment,
 					Y.decodeRelativePosition(Uint8Array.from(range.from)),
 					mapping,
 				);
-				const to = relativePositionToAbsolutePosition(
+				const end = relativePositionToAbsolutePosition(
 					this.fragment.doc!,
 					this.fragment,
 					Y.decodeRelativePosition(Uint8Array.from(range.to)),
 					mapping,
 				);
-				if (
-					from === null ||
-					to === null ||
-					to - from !== 1 ||
-					!doc.nodeAt(from) ||
-					!supported(doc.nodeAt(from)!)
-				)
-					continue;
+				if (start === null || end === null || end - start !== 1) continue;
+				const from = visible?.map(start) ?? start;
+				if (!doc.nodeAt(from) || !supported(doc.nodeAt(from)!)) continue;
 				idsAt.set(from, [...new Set([...(idsAt.get(from) ?? []), id])].sort());
 			}
 		}
@@ -139,7 +158,7 @@ export class WordYjsInlineCommentAnchors {
 			appendTransaction: (_transactions, _old, state) => {
 				const binding = ySyncPluginKey.getState(state)?.binding;
 				if (!binding) return;
-				const doc = this.project(state.doc, binding.mapping);
+				const doc = this.project(state.doc, binding.mapping, roomBody(state)?.mapping.invert());
 				if (doc.eq(state.doc)) return;
 				const tr = state.tr;
 				state.doc.descendants((node, pos) => {

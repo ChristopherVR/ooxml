@@ -13,6 +13,32 @@ const first = (d: string) =>
 	(sanitize(root([path(d)])).items[0] as VisioForeignVectorPath).commands;
 
 describe('bounded foreign vector normalization', () => {
+	it('keeps only the single supported hairline effect across the worker boundary', () => {
+		const attrs = { stroke: '#abcdef', 'vector-effect': 'non-scaling-stroke' };
+		const scene = sanitize(root([path(undefined, attrs)]));
+		const item = validate(structuredClone(scene)).items[0] as VisioForeignVectorPath;
+		expect(item.paint).toMatchObject({ strokeWidth: 1, hairline: true });
+		expect(Object.isFrozen(item.paint)).toBe(true);
+		for (const change of [
+			{ 'vector-effect': 'fixed-position' },
+			{ 'vector-effect': 'non-scaling-stroke;fill:red' },
+			{ stroke: 'none' },
+			{ 'stroke-width': 2 },
+		])
+			expect(() => sanitize(root([path(undefined, { ...attrs, ...change })]))).toThrow(
+				VisioForeignVectorError,
+			);
+		for (const change of [
+			{ hairline: false },
+			{ hairline: 1 },
+			{ hairline: undefined },
+			{ strokeWidth: 2 },
+			{ stroke: 'none' },
+		])
+			expect(() =>
+				validate({ ...scene, items: [{ ...item, paint: { ...item.paint, ...change } }] }),
+			).toThrow(VisioForeignVectorError);
+	});
 	it('copies and deeply freezes the scene without mutating or freezing converter input', () => {
 		const input = root(),
 			before = structuredClone(input),

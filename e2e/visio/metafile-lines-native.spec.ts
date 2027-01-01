@@ -48,7 +48,7 @@ test('thin lines of a metafile picture stay as dark as in Visio at every zoom', 
 		await blank.setViewportSize({ width: 1700, height: 1300 });
 		await blank.setContent(`<body style="margin:0;background:#fff">${markup}</body>`);
 		const picture = (await blank.locator('svg').first().screenshot()).toString('base64');
-		const darkness = await blank.evaluate(
+		const { darkness, pens } = await blank.evaluate(
 			async ({ picture, pictures, inch }) => {
 				const image = new Image();
 				image.src = `data:image/png;base64,${picture}`;
@@ -58,7 +58,7 @@ test('thin lines of a metafile picture stay as dark as in Visio at every zoom', 
 				canvas.height = image.height;
 				const context = canvas.getContext('2d')!;
 				context.drawImage(image, 0, 0);
-				return pictures.map(({ x, y, width, height }) => {
+				const darkness = pictures.map(({ x, y, width, height }) => {
 					// Units 620 to 940 across and 60 to 220 down, out of 1000 by 500.
 					const at = (across: number, down: number) => [
 						Math.round((x + (across / 1000 - 0.5) * width) * inch),
@@ -71,6 +71,16 @@ test('thin lines of a metafile picture stay as dark as in Visio at every zoom', 
 					for (let index = 1; index < data.length; index += 4) sum += 1 - data[index]! / 255;
 					return sum / (data.length / 4);
 				});
+				// The enlarged picture starts at 0.2 inches and is cropped from 16 inches.
+				// Measure the ink across the first two upright lines, as in the native recording.
+				const pens = [50, 110].map((unit) => {
+					const x = Math.round((0.2 + (unit / 1000) * 16) * inch);
+					const { data } = context.getImageData(x - 8, Math.round(4.5 * inch), 16, 1);
+					let width = 0;
+					for (let index = 1; index < data.length; index += 4) width += 1 - data[index]! / 255;
+					return width;
+				});
+				return { darkness, pens };
 			},
 			{
 				picture,
@@ -79,6 +89,15 @@ test('thin lines of a metafile picture stay as dark as in Visio at every zoom', 
 			},
 		);
 		await blank.close();
+		const enlarged = native.measured.find(
+			(item) => item.picture === 'enlarged' && item.dpi === 96 * zoom,
+		);
+		if (enlarged)
+			enlarged.pens.forEach((expected, index) => {
+				expect(Math.abs(pens[index]! - expected), `pen ${index} at zoom ${zoom}`).toBeLessThan(
+					0.15,
+				);
+			});
 		for (const [index, width] of [4, 2, 4].entries()) {
 			const visio = VISIO_DARKNESS.get(Number(((width * 96 * zoom) / 1000).toFixed(3)))!;
 			expect(Math.abs(darkness[index]! - visio), `${zoom} ${index}`).toBeLessThan(0.04);
