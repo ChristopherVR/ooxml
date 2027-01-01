@@ -400,7 +400,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Statischer SVG-Export {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes, output, hairline })` und das `exportSvg()` jedes
+`exportPageSvg(model, pageIndex, { maxBytes, output, hairline, pictureLineWidth })` und das `exportSvg()` jedes
 eingehängten bzw. nativen Handles liefern einen Snapshot der aktuellen Seite,
 ohne Dokument, Auswahl oder Viewport zu ändern. Der Export umfasst unterstützte
 Hintergründe, eingebettete Rasterressourcen und sichtbare Kompatibilitätshinweise
@@ -415,6 +415,11 @@ nimmt `zoomed: true` von einem Host an, der die CSS-Eigenschaft `--vv-hairline` 
 Bildschirmpixels in Zoll hält; dünne Linien bleiben dann bei jedem Zoom einen Pixel breit: Eine Linie unter
 eineinhalb Pixeln wird einen Pixel breit. Optional ist `--vv-pixel` dieser Pixel als CSS-Länge, für Bildschirme mit mehr
 als einem Pixel je CSS-Pixel; ohne die Angabe gilt ein CSS-Pixel.
+
+`pictureLineWidth` ist die kleinste Breite einer Linie in einer eingebetteten Metadatei, in Zoll bei der Größe, in der
+das Bild gezeigt wird. Standard ist 0,25 pt (`0.25 / 72`); 0 behält die Breiten des Bildes, und bei einem größeren Wert
+laufen die Linien kleiner, dichter Bilder ineinander. Auch `renderPage` nimmt die Option an. Ein Export, der damit
+seine Obergrenze überschreiten würde, behält die Breiten der Bilder.
 
 Die UTF-8-Obergrenze beträgt 16 MiB; Aufrufer können sie senken. Konservative
 Vorabprüfungen können Inhalte ablehnen, deren spätere Serialisierung kleiner

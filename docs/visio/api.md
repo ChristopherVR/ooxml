@@ -456,6 +456,8 @@ Old metafile pictures, such as the firewalls and servers of network stencils, ha
 pixel, which Windows always painted a pixel wide. `pictureLineWidth` is the least width of a line in an embedded
 metafile, in inches at the size the picture is shown. The default is 0.25 pt (`0.25 / 72`); 0 keeps the widths of
 the picture, and a wider value makes small and dense pictures run together. `renderPage` takes it too.
+A metafile is written once for each width its lines need. An export that would pass its byte limit that way keeps
+the widths of the pictures.
 
 The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not
