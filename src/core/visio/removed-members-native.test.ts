@@ -17,6 +17,16 @@ it('leaves out the members that were deleted from an instance, at every level', 
 	]);
 });
 
+it('keeps a shape added to an instance with the number of a member that was deleted', async () => {
+	// After the glass was deleted from its window, the shape drawn there got its number.
+	const file = new URL('./__fixtures__/removed-members-added-native.vsdx', import.meta.url);
+	const [instance] = (await parseVsdx(readFileSync(file))).pages[0]!.shapes;
+	expect(names(instance!)).toBe('A(panel knob window(frame own))');
+	const own = instance!.children[2]!.children[1]!;
+	expect(own.geometry).toHaveLength(1);
+	expect(own.text.plainText).toBe('');
+});
+
 it('leaves out the members of a group that the instance does not name', async () => {
 	const inner = shape('7', `<Shapes>${shape('8')}${shape('9')}</Shapes>`, 'Type="Group"');
 	const master = shape('5', `<Shapes>${shape('6')}${inner}</Shapes>`, 'Type="Group"');

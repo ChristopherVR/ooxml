@@ -13,5 +13,9 @@ What Visio 16.0 (build 20625) writes when a member of a group is deleted from an
 
 Before, a mark was only looked for in the group the member was in, so members of inner groups were drawn again.
 
-`removed-members-native.vsdx` was made with Visio 16.0 (build 20625) and contains no third-party content. Only output was
+In `removed-members-added-native.vsdx` the glass was deleted, the drawing saved and opened again, and a shape drawn in the
+window. Visio gave it the number the glass had had. It has no `MasterShape` either, but the mark says that the glass is
+gone, so it is a shape of its own.
+
+Both drawings were made with Visio 16.0 (build 20625) and contain no third-party content. Only output was
 measured; no Visio binary was inspected.

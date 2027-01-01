@@ -153,16 +153,22 @@ function mergeShape(
 		)
 			replacements.set(masterShape, candidate);
 	}
+	// Visio numbers the members in this order. One without a name for its master shape is the one its
+	// number falls on: a member that was replaced.
+	const unnamed = new Map<number, RawShape>();
+	for (const shape of local.children)
+		if (
+			!shape.attributes.has('Master') &&
+			!shape.attributes.has('MasterShape') &&
+			!unnamed.has(Number(shape.id))
+		)
+			unnamed.set(Number(shape.id), shape);
 	let last = Number(local.id);
 	for (const original of base.children) {
-		// Visio numbers the members in this order. One without a name for its master shape is the one its
-		// number falls on: a member that was replaced.
+		// A shape the user added can have the number of a member that was deleted.
 		const replacement =
 			replacements.get(original.id) ??
-			local.children.find(
-				({ id, attributes }) =>
-					Number(id) === last + 1 && !attributes.has('Master') && !attributes.has('MasterShape'),
-			);
+			(removed.has(original.id) ? undefined : unnamed.get(last + 1));
 		if (replacement) {
 			used.add(replacement);
 			if (replacement.deleted) continue;
