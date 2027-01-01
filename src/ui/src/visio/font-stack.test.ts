@@ -3,6 +3,7 @@ import native from '../../../core/visio/__fixtures__/missing-font-native.json';
 import { nameHostFonts } from '../fonts/font-set-events';
 import {
 	drawingFontFamily,
+	fontStackLength,
 	namedFontFamily,
 	pdfFontFamily,
 	primaryFontFamily,
@@ -185,6 +186,41 @@ describe('visioFontStack with the fonts of the reader', () => {
 			expect(stacks.drawingFontFamily(again[0]!)).toBe('Host Face');
 		},
 	);
+});
+
+describe('fontStackLength', () => {
+	it('counts what a list takes in a file, which the added names do not push past the plain list', () => {
+		const second = [
+			undefined,
+			'MS PGothic',
+			'\uff2d\uff33 \uff30\u30b4\u30b7\u30c3\u30af',
+			'Arial',
+		];
+		for (const family of [
+			'Calibri',
+			'Arial Narrow',
+			'Segoe UI Light',
+			'Franklin Gothic Demi Cond',
+			'Bahnschrift SemiBold SemiConden',
+			'Bodoni MT Poster Compressed',
+			'\uff2d\uff33 \u30b4\u30b7\u30c3\u30af',
+			'A&B',
+			'X',
+		])
+			for (const fallback of second) {
+				const stack = visioFontStack(family, fallback);
+				const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+				text.setAttribute('font-family', stack);
+				const written = new TextEncoder().encode(
+					new XMLSerializer().serializeToString(text),
+				).length;
+				const empty = '<text xmlns="http://www.w3.org/2000/svg" font-family=""/>'.length;
+				const length = fontStackLength(family, fallback);
+				expect(length * 6, stack).toBeGreaterThanOrEqual(written - empty - 6);
+				const plain = visioFontStack(family).replace(/"[^"]+ \((?:face|like)\)", /gu, '');
+				expect(length, stack).toBeLessThanOrEqual(plain.length);
+			}
+	});
 });
 
 describe('primaryFontFamily', () => {

@@ -198,6 +198,15 @@ export function missingFontFamily(family: string): string | undefined {
 /** Whether a font of that name is drawn in Calibri even where the browser says it has one. */
 export { isAliased as isWindowsFontAlias };
 
+/**
+ * How much of an exported file the list for a run takes, in characters of up to six bytes, as the
+ * estimate of its size counts them. Most are one byte, and a list can hold a dozen names.
+ */
+export function fontStackLength(family: string, fallback?: string): number {
+	const written = visioFontStack(family, fallback).replace(/[&<>"']/gu, '&quot;');
+	return Math.ceil(new TextEncoder().encode(written).length / 6);
+}
+
 /** The first family of a CSS `font-family` list, unquoted (the drawing's own family). */
 export function primaryFontFamily(value: string): string {
 	const trimmed = value.trim().replace(/^"[^"]+ \(face\)", /u, '');

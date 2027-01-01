@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
+import {
+	estimatePageSvgBytes,
+	exportPageSvg,
+	MAX_SVG_EXPORT_BYTES,
+	writePageSvg,
+} from './export-svg';
+import { createPrintSnapshot } from './print-snapshot';
+import { exportDocumentPdfDetailed } from './viewer-pdf';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import { RenderResources } from './render-resources';
@@ -303,6 +310,38 @@ describe('embedded raster resources and export bounds', () => {
 		delete model.pages[0]!.shapes[0]!.style.fillGradient!.interpolation;
 		expect(() => exportPageSvg(model, 0, { maxBytes: 64_000 })).not.toThrow();
 	});
+	it.each([
+		['Calibri', undefined, 92],
+		['Private Face', 'MS PGothic', 88],
+		['Franklin Gothic Demi Cond', 'MS PGothic', 86],
+	])(
+		'exports a page full of text in %s, whose list of fonts is long',
+		async (fontFamily, fallbackFont, count) => {
+			const model = scene();
+			const page = model.pages[0]!;
+			const shape = page.shapes[0]!;
+			const run = {
+				text: 'word '.repeat(20),
+				fontFamily,
+				...(fallbackFont && { fallbackFont }),
+				fontSize: 1 / 12,
+				color: '#000000',
+				bold: false,
+				italic: false,
+				underline: false,
+			};
+			shape.text = { ...shape.text, plainText: run.text, fontFamily, runs: [run], paragraphs: [] };
+			page.shapes = Array.from({ length: count }, (_, i) => ({ ...shape, id: `text${i}` }));
+			page.connectors = [];
+			model.pages = [page];
+			const { byteLength } = exportPageSvg(model);
+			expect(byteLength).toBeLessThan(estimatePageSvgBytes(model, page, MAX_SVG_EXPORT_BYTES));
+			expect(byteLength).toBeLessThan(1_000_000);
+			expect(writePageSvg(model, 0, { output: 'print' }, 0).byteLength).toBeLessThan(1_000_000);
+			expect(createPrintSnapshot(model, { pageIndices: [0] }).pages).toHaveLength(1);
+			expect((await exportDocumentPdfDetailed(document, model)).blob.size).toBeGreaterThan(0);
+		},
+	);
 	/** A page of shapes that are each drawn with these long outlines. */
 	const longOutlines = (count: number, sections = 1) => {
 		const model = scene();
@@ -409,7 +448,7 @@ describe('embedded raster resources and export bounds', () => {
 	it('preflights repeated text-style amplification', () => {
 		const model = scene(),
 			text = model.pages[0]!.shapes[0]!.text;
-		text.plainText = 'x'.repeat(4000);
+		text.plainText = 'x'.repeat(12_000);
 		text.fontFamily = 'f'.repeat(1024);
 		const create = vi.spyOn(document, 'createElementNS');
 		expect(() => exportPageSvg(model)).toThrow('amplification');

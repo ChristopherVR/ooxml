@@ -12,7 +12,7 @@ import {
 	type VisioOutput,
 	visioPatternShapes,
 } from 'ooxml-core/visio/ui';
-import { visioFontStack } from './font-stack';
+import { fontStackLength } from './font-stack';
 import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
@@ -181,7 +181,6 @@ export function estimatePageSvgBytes(
 	reserve(8192 + page.name.length * 36);
 	for (const note of model.diagnostics) reserve(384 + note.message.length * 36);
 	const images = new Map<Uint8Array, Set<string>>();
-	const fontLength = (family: string, fallback?: string) => visioFontStack(family, fallback).length;
 	const stopCounter = new VisioGradientStopCounter();
 	const strands = visioCompoundBudget();
 	const stack: VisioShape[] = [];
@@ -192,8 +191,8 @@ export function estimatePageSvgBytes(
 		stack.push(...shape.children);
 		if (!shape.hidden)
 			for (const pattern of visioPatternShapes(shape))
-				reserve(visioShapeSvgBytes(pattern, images, fontLength, stopCounter, true, strands));
-		reserve(visioShapeSvgBytes(shape, images, fontLength, stopCounter, false, strands));
+				reserve(visioShapeSvgBytes(pattern, images, fontStackLength, stopCounter, true, strands));
+		reserve(visioShapeSvgBytes(shape, images, fontStackLength, stopCounter, false, strands));
 	}
 	return maxBytes - remaining;
 }

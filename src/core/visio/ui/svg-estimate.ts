@@ -76,7 +76,8 @@ export function visioOutlineSvgBytes(
  * The most bytes one shape can take in a page's SVG, without its members and custom patterns. An
  * estimate that keeps nothing; the export also measures the page itself before it writes it.
  * `images` holds the pictures counted already, which are written once, and `fontLength` gives the
- * length of the font list painted for a family. `pattern` marks one of `visioPatternShapes`.
+ * length of the font list painted for a family, in characters of up to six bytes each. `pattern`
+ * marks one of `visioPatternShapes`.
  */
 export function visioShapeSvgBytes(
 	shape: VisioShape,
