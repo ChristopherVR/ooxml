@@ -244,10 +244,18 @@ describe('the collaboration contract on the share controller', () => {
 					rows: [['Web']],
 				},
 			]);
-			a.share.want({ session: mine });
-			await until(() => a.share.active && theirs.doc.getMap('visio:pages').size > 0);
-			b.share.want({ session: theirs });
-			await until(() => !!b.controller.state.document?.dataRecordsets?.length);
+			// Sharing the first linked drawing loads the recordset code on demand.
+			const loaded = new Promise<void>((resolve) => {
+				const stop = b.controller.onEvent((event) => {
+					if (event !== 'document-load') return;
+					stop();
+					resolve();
+				});
+			});
+			await a.share.start({ session: mine });
+			await b.share.start({ session: theirs, intent: 'join' });
+			await loaded;
+			expect(b.controller.state.document?.dataRecordsets?.[0]?.rows[0]?.values).toEqual(['Web']);
 			const cache = () => mine.doc.getMap('visio:parts').get('visio/data/data1.xml');
 			const before = cache();
 			blocked = true;
