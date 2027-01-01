@@ -1,4 +1,4 @@
-import { displayText } from '../display-text';
+import { filterText } from '../display-text';
 import { getCell } from '../cells';
 import {
 	compileAutoFilter,
@@ -65,7 +65,7 @@ export function tableColumnTexts(
 	for (let row = bounds.start.row + 1; row <= bounds.end.row; row++)
 		texts.push({
 			row,
-			text: displayText(workbook, getCell(sheet, row, bounds.start.col + offset)),
+			text: filterText(workbook, getCell(sheet, row, bounds.start.col + offset)),
 		});
 	return texts;
 }

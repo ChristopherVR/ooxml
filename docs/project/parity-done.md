@@ -763,10 +763,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       on Excel's screen and in its PDF (`xlsx/layout/cf-stop.test.ts`); Excel 16.0 build 20625,
       2026-12-27.
 
-- [x] **P2** Sorts, filter criteria, theme tints and frozen panes match results recorded from Excel,
-      apart from the two differences the checklist names (`xlsx/edit/behaviour-excel.test.ts`,
-      `xlsx/filter-menu.test.ts`); a table slicer has one item for texts that differ only in case
-      (`xlsx/slicer/edit.test.ts`); Excel 16.0 build 20625, 2026-12-27.
+- [x] **P2** Value, custom-list and left-to-right sorts (including hidden columns), filter criteria,
+      theme tints and frozen panes match the recorded cases in `xlsx/edit/behaviour-excel.test.ts`
+      and `xlsx/filter-menu.test.ts`. A table slicer has one item for texts that differ only in
+      case (`xlsx/slicer/edit.test.ts`, Excel 16.0 build 20625, 2026-12-27). Cell colour, font
+      colour and icon sorts match the recorded row order for one or several levels, On Top and
+      On Bottom (`xlsx/edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
+
+- [x] **P2** Worksheet AutoFilter literal equality, blanks and nonblanks use the displayed value.
+      Across nine rows with different formats, text, a formula and an empty cell, `=10 OR >100`
+      shows IDs 1, 5, 8 and 9, and nonblanks show 1, 2, 3, 5, 8 and 9. Clear restores the rows
+      excluded by those criteria after reopening. A manually hidden match stays hidden in the
+      editor. Excel 16.0 build 20625 recordings on 2027-01-01 also cover wildcards, typed inequality,
+      errors and year, month and day groups stored in `xlrd2`. Excel reopened, reapplied and cleared
+      the standard date groups written by the editor (`xlsx/edit/filter-display-excel.test.ts`,
+      `xlsx/write/filter-date-groups-excel.test.ts`, `src/ui/src/xlsx/dialogs/custom-autofilter.test.ts`,
+      `e2e/xlsx/filter-dropdown.spec.ts`).
 
 - [x] **P2** With active filter criteria, Shift Up deletes the visible rows whole after asking, and
       deleting whole rows keeps the hidden ones: 162 and 49 recorded cases plus 45 whole-row

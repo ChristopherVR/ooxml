@@ -47,6 +47,7 @@ export * from './commands/util';
 export * from './context-menu/items';
 export * from './context';
 export * from './dialogs';
+export { dateFilterEditor } from './dialogs/filter-dates';
 export * from './dialogs/format-cells/number-categories';
 export * from './dialogs/format-cells/types';
 export * from './dialogs/insert-chart-model';

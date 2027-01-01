@@ -3,7 +3,7 @@
 import { getCell } from './cells';
 import { shownConditionalFormats } from './conditional-extensions';
 import { showsIconSet } from './conditional-icons';
-import { displayText } from './display-text';
+import { filterText, trimFilterText } from './display-text';
 import { inDateGroup, inDynamicPeriod, todaySerial } from './filter-dynamic';
 import { compileWildcard } from './formula/functions/wildcard';
 import { compareText } from './formula/text-compare';
@@ -16,9 +16,11 @@ import {
 	type Cell,
 	type CustomFilterCondition,
 	isCellError,
+	isErrorCode,
 	type Workbook,
 	type Worksheet,
 } from './model';
+import { dateTimeParts } from './numfmt/format';
 import { styleAt } from './styles';
 
 export interface FilterEvalOptions {
@@ -61,10 +63,14 @@ function wildcardTest(pattern: string): ((text: string) => boolean) | undefined 
  * compares numbers with numbers, texts with texts and logicals with logicals only, so `> 10` never
  * shows a text (measured, `behaviour-excel.test.ts`).
  */
-function comparison(operand: string): (value: Cell['value']) => number | undefined {
+function comparison(
+	operand: string,
+	wild: ReturnType<typeof wildcardTest>,
+): (value: Cell['value']) => number | undefined {
 	// A pattern only says whether a text matches: every other text counts as greater (measured).
-	const wild = wildcardTest(operand);
-	if (wild) return (value) => (typeof value === 'string' ? (wild(value) ? 0 : 1) : undefined);
+	if (wild)
+		return (value) =>
+			typeof value === 'string' ? (wild(trimFilterText(value)) ? 0 : 1) : undefined;
 	// `Number` alone would take the text `0x10` for 16.
 	const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(operand.trim())
 		? Number(operand)
@@ -82,29 +88,26 @@ function conditionTest(
 	condition: CustomFilterCondition,
 ): (cell: Cell | undefined) => boolean {
 	const { operator, value: operand } = condition;
-	const blank = (cell: Cell | undefined) =>
-		cell?.value === null || cell?.value === undefined || cell.value === '';
-	if (operand === ' ' && (operator === 'notEqual' || operator === 'equal'))
-		return operator === 'notEqual' ? (cell) => !blank(cell) : blank;
-	const order = comparison(operand);
-	if (operator === 'equal' || operator === 'notEqual') {
-		const wild = !!wildcardTest(operand);
-		const lower = operand.toLowerCase();
-		return (cell) => {
-			const value = cell?.value ?? null;
-			let hit = order(value) === 0;
-			if (!wild) {
-				if (blank(cell)) return operator === 'notEqual' ? operand !== '' : operand === '';
-				// `=` also takes what a cell shows (`12 kg`, a text that reads like the number). `<>` hides
-				// the values only: `<>12 kg` keeps a 12 shown that way (measured). An error is what it shows.
-				if (operator === 'equal' || isCellError(value))
-					hit ||= displayText(workbook, cell).toLowerCase() === lower;
-			}
-			return operator === 'equal' ? hit : !hit;
-		};
+	const wild = wildcardTest(operand);
+	if (!wild && (operator === 'equal' || operator === 'notEqual')) {
+		// Excel writes an empty string for blanks and a single space for nonblanks.
+		// Both use the displayed text, including a number hidden by its format.
+		if (/^ *$/.test(operand))
+			return (cell) => (filterText(workbook, cell) === '') === (operator === 'equal');
+		// A literal matches what the cell shows. For example, 10.01 shown as 10
+		// matches "10", while 10 shown as 10.00 does not.
+		if (operator === 'equal')
+			return (cell) => compareText(filterText(workbook, cell), operand) === 0;
+		// <> compares typed values, so <>#N/A keeps a text reading "#N/A".
+		const error = operand.toUpperCase();
+		if (isErrorCode(error))
+			return (cell) => !isCellError(cell?.value) || cell.value.error !== error;
 	}
+	const order = comparison(operand, wild);
 	return (cell) => {
 		const cmp = order(cell?.value ?? null);
+		if (operator === 'equal') return cmp === 0;
+		if (operator === 'notEqual') return cmp !== 0;
 		if (cmp === undefined) return false;
 		switch (operator) {
 			case 'lessThan':
@@ -246,11 +249,14 @@ export function compileAutoFilter(
 			const groups = column.dateGroups ?? [];
 			tests.push((row) => {
 				const cell = cellOf(row);
-				const text = displayText(workbook, cell);
+				const text = filterText(workbook, cell);
 				if (text === '') return !!column.blank;
 				if (values.has(text.toLowerCase())) return true;
 				const n = numeric(cell);
-				return n !== undefined && groups.some((g) => inDateGroup(g, n, workbook.date1904));
+				if (n === undefined || !groups.length) return false;
+				// The same serial shown as General is outside the calendar tree.
+				const parts = dateTimeParts(styleAt(workbook, cell?.styleId).numFmt, n);
+				return !!parts && groups.some((g) => inDateGroup(g, n, workbook.date1904));
 			});
 		}
 	}

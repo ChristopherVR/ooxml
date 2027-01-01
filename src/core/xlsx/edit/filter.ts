@@ -1,5 +1,5 @@
 import { type CellAddress, type CellRange, normalizeRange, rangeContains } from '../address';
-import { displayText } from '../display-text';
+import { filterText } from '../display-text';
 import { getCell } from '../cells';
 import type { AutoFilter, AutoFilterColumn, FilterCriteria, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
@@ -159,7 +159,7 @@ export function setColumnCriteria(
 					let blank = false;
 					for (let row = bounds.start.row + 1; row <= bounds.end.row; row++) {
 						if (!match(row)) continue;
-						const text = displayText(ctx.workbook, getCell(sheet, row, col));
+						const text = filterText(ctx.workbook, getCell(sheet, row, col));
 						if (text === '') blank = true;
 						else kept.add(text);
 					}

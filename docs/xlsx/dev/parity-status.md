@@ -206,18 +206,35 @@ Excel options, interactions or visual details in that area are implemented.
    `excel-structural-shifts.json`. Native reopen, totals and adjacent content need comparison.
    File > Options >
    Advanced > Edit Custom Lists adds, edits, deletes and imports lists from cells
-   (`backstage/options-custom-lists.ts`). Not done: custom lists persist in browser localStorage
+   (`backstage/options-custom-lists.ts`). Custom lists persist in browser localStorage
    (`dialogs/custom-lists.ts`, session memory when it is blocked) unless the host stores them
-   (`customization.customLists`); hidden
-   columns are skipped but not checked against Excel when sorting left to right.
+   (`customization.customLists`).
    Sorting on cell colour (direct, tinted theme and conditional-format fills), font colour and
    icon, On Top and On Bottom, alone or with further levels, gives the row order Excel 16 gives
    (`edit/sort-colors-excel.test.ts`, recorded by `scripts/office/xlsx/record-xlsx-sort-colors.ps1`;
    Excel's sort formats pair `fgColor` with an automatic `bgColor`, read as the fill since
    2026-12-05, and a tinted theme fill matches the RGB Excel saved within the measured tint error).
    A colour level picked from a tinted theme colour is saved as our resolved RGB, up to 3 steps off
-   Excel's. Value, custom-list and left-to-right sorts and the filter criteria were checked against
-   the ECMA-376 semantics and unit tests, not against real Excel row results.
+   Excel's. Excel 16 recordings cover value, custom-list and left-to-right sorts, hidden columns
+   and mixed-type filters (`edit/behaviour-excel.test.ts`).
+
+   Worksheet AutoFilter literal equality and blank tests use formatted text without surrounding
+   ASCII spaces. Wildcards match text cells. Numeric comparisons and Does Not Equal use typed
+   values, so `<>10` keeps a text reading `10` and `<>#N/A` keeps a text reading `#N/A`.
+   The date picker saves one or two days joined by Or as calendar groups. A day in a mixed
+   condition uses its first displayed date label, preserving an existing label on reopen.
+   Year, month and day groups in Excel's `xlrd2` extension also load when the list contains
+   only calendar groups. Excel 16.0 build 20625, 2027-01-01
+   (`edit/filter-display-excel.test.ts`, `write/filter-date-groups-excel.test.ts`,
+   `src/ui/src/xlsx/dialogs/custom-autofilter.test.ts`, `e2e/xlsx/filter-dropdown.spec.ts`).
+
+   One saved hidden bit covers both filtering and manual hiding. A hidden row that matches the
+   criteria stays hidden on Reapply and Clear in the editor. Excel showed a manually hidden match
+   on Reapply in the recorded workbook. If the original visibility and saved criteria disagree,
+   the editor can still mistake a filtered row for a manually hidden one. Two observed causes
+   are a COM filter on the error `#NAME?` saved as an unescaped wildcard and a short date stored
+   as built-in format 14 (`yyyy-mm-dd` on the recorded machine and `m/d/yyyy` in the filter).
+
 9. Functions. 523 functions are implemented (`docs/xlsx/functions.md`). The 14 external
    integrations (`CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`,
    `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `WEBSERVICE`, `STOCKHISTORY`, `RTD`, `IMAGE`,

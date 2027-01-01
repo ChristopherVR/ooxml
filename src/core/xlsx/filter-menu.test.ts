@@ -30,7 +30,7 @@ function setup() {
 const hidden = (sheet: ReturnType<typeof setup>['sheet']) =>
 	[1, 2, 3, 4].filter((r) => sheet.rowInfo.get(r)?.hidden);
 
-// Recorded in Excel 16.0 build 20625: `<>` compares values, `=` what a cell shows as well.
+// Recorded in Excel 16.0 build 20625. `<>` compares values, `=` what a cell shows.
 it.each([
 	['notEqual', '12 kg', [12, 'x', '12 kg'], [3]],
 	['notEqual', '12', [12, 'x', '12'], [1]],
@@ -74,6 +74,18 @@ describe('filter menu model', () => {
 		expect(model.values.map((v) => v.text)).toEqual(['a', 'b']);
 		session.setFilterCriteria(0, 0, checklistCriteria(model, new Set(['b']), false)!);
 		expect(hidden(sheet)).toEqual([2]);
+	});
+
+	it('groups padded labels and spaces consistently with the filter it applies', () => {
+		const { workbook, session, sheet } = setup();
+		session.setRangeValues(0, { row: 1, col: 0 }, [[' b'], ['b '], ['  '], [null]]);
+		session.setFilterCriteria(0, 0, customFilter([{ op: 'notEquals', value: '' }], false));
+		const column = sheet.autoFilter!.columns![0]!;
+		expect(column.custom?.conditions).toEqual([{ operator: 'notEqual', value: ' ' }]);
+		expect(hidden(sheet)).toEqual([3, 4]);
+		const model = filterMenuModel(workbook, sheet, sheet.autoFilter!, 0);
+		expect(model.values).toEqual([{ text: 'b', checked: true }]);
+		expect(model.blanks).toEqual({ checked: false });
 	});
 
 	it('reflects other columns and the own criteria in the checklist', () => {

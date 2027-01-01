@@ -553,14 +553,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
       blocked) or in the host's own profile (`customization.customLists`;
-      `src/ui/src/xlsx/dialogs/custom-lists.test.ts`), so roaming needs a host. Value, custom-list
-      and left-to-right sorts (hidden columns included), filter criteria and tinted colours match
-      results recorded from Excel 16 (`edit/behaviour-excel.test.ts`). Still different: `equals`
-      with a number also matches the value where Excel matches only the text a cell shows (10 shown
-      as 10.00), and cells shown empty by their number format do not count as blank for `=`. Sorting
-      on cell colour (direct, theme and conditional-format fills), font colour and icon, On Top and
-      On Bottom, one or several levels, now gives the row order Excel 16 gives
-      (`edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
+      `src/ui/src/xlsx/dialogs/custom-lists.test.ts`), so roaming needs a host.
+
+- [ ] **P2** A saved worksheet AutoFilter can leave rows hidden after Clear when the saved result
+      disagrees with the criterion. Excel 16 can initially filter on the error `#NAME?` through COM
+      and then treat the saved `?` as a wildcard on Reapply. A literal date can also differ when
+      the source machine uses another short date for built-in number format 14. The file has only
+      one hidden bit for manual and filtered rows. See `docs/xlsx/dev/parity-status.md`.
 
 - [ ] **P1** ActiveX events and expression assignments do not run. ActiveX controls show their saved
       picture and the reason. The macro runtime can route control events to document modules

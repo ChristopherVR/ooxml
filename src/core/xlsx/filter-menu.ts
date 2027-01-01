@@ -7,7 +7,7 @@ import {
 	compileAutoFilter,
 	type FilterEvalOptions,
 } from './filter-criteria';
-import { displayText } from './display-text';
+import { filterText } from './display-text';
 import { compareText } from './formula/text-compare';
 import { shownConditionalFormats } from './conditional-extensions';
 import { createConditionalFormatEvaluator } from './layout/cf-evaluator';
@@ -151,7 +151,7 @@ export function filterMenuModel(
 		const cell = getCell(sheet, row, col);
 		const cf = formatAt?.(row, col);
 		const checked = own(row);
-		const text = displayText(workbook, cell);
+		const text = filterText(workbook, cell);
 		if (text === '') blanks = { checked: (blanks?.checked ?? false) || checked };
 		else {
 			// One entry for texts that differ only in case, as the criteria match them.
@@ -264,6 +264,8 @@ const escapeWildcards = (text: string): string => text.replace(/[~*?]/g, '~$&');
 /** One dialog row as a stored condition (wildcards carry begins / ends / contains). */
 export function encodeCondition(op: CustomOperator, value: string): CustomFilterCondition {
 	const direct = FILE_OPERATOR[op];
+	// Excel stores the dialog's empty Does Not Equal operand as a single space.
+	if (direct === 'notEqual' && value === '') return { operator: direct, value: ' ' };
 	if (direct) return { operator: direct, value };
 	const safe = escapeWildcards(value);
 	const negated = op.startsWith('not');

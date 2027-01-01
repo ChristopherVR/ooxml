@@ -50,6 +50,26 @@ it('has one item for texts that differ only in case, and the blanks last', () =>
 	expect(items().filter(([, selected]) => selected)).toEqual([['apple', true]]);
 });
 
+it('keeps table filters and slicer labels together for padded values and blanks', () => {
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	edit.setRangeValues(0, { row: 0, col: 0 }, [['Name'], [' apple'], ['apple '], [' '], [null]]);
+	edit.createTable(0, { start: { row: 0, col: 0 }, end: { row: 4, col: 0 } }, true);
+	edit.insertSlicer(0, { kind: 'table', table: 'Table1', column: 'Name' });
+	edit.setFilterCriteria(
+		0,
+		0,
+		{ custom: { conditions: [{ operator: 'equal', value: 'apple' }] } },
+		'Table1',
+	);
+	const items = slicerItems(wb, wb.slicers!.caches[0]!);
+	expect(items.map(({ label, selected }) => [label, selected])).toEqual([
+		['apple', true],
+		['(blank)', false],
+	]);
+	expect([1, 2, 3, 4].filter((row) => wb.sheets[0]!.rowInfo.get(row)?.hidden)).toEqual([3, 4]);
+});
+
 it('clicking a table slicer item filters rows, saves the filter and reloads it', async () => {
 	const wb = await loadXlsx(fixture('table'));
 	const edit = createEditSession(wb);

@@ -1,5 +1,6 @@
 import { elements, first, NS, type XmlElement } from '../../xml/index';
 import { isX14IconSet } from '../conditional-icons';
+import { RICH_TYPES_NS } from '../rich-values';
 import type {
 	AutoFilterColumn,
 	DateGroupItem,
@@ -45,6 +46,44 @@ function readDateGroup(node: XmlElement): DateGroupItem | undefined {
 	return item;
 }
 
+/**
+ * Excel 16 also stores calendar picks in xlrd2. Only interpret a list made
+ * entirely of calendar groups. The saved column XML retains the extension.
+ */
+function extendedDateGroups(column: XmlElement): DateGroupItem[] | undefined {
+	const list = xFirst(column, 'extLst');
+	if (!list || elements(column).length !== 1) return undefined;
+	const ext = xChildren(list, 'ext').find(
+		(node) => att(node, 'uri')?.toUpperCase() === '{1AD28BCE-077C-4C59-8B6E-1921CE8616D4}',
+	);
+	const rich = first(ext, 'filterColumn', RICH_TYPES_NS);
+	const filters = first(rich, 'filters', RICH_TYPES_NS);
+	if (
+		!ext ||
+		!rich ||
+		!filters ||
+		elements(ext).length !== 1 ||
+		elements(rich).length !== 1 ||
+		boolAttr(filters, 'blank')
+	)
+		return undefined;
+	const groups: DateGroupItem[] = [];
+	for (const child of elements(filters)) {
+		if (
+			child.namespaceURI !== RICH_TYPES_NS ||
+			child.localName !== 'dateGroupItem' ||
+			elements(child).length
+		)
+			return undefined;
+		const group = readDateGroup(child);
+		if (!group || !['year', 'month', 'day'].includes(group.grouping)) return undefined;
+		if (group.grouping !== 'year' && group.month === undefined) return undefined;
+		if (group.grouping === 'day' && group.day === undefined) return undefined;
+		groups.push(group);
+	}
+	return groups.length ? groups : undefined;
+}
+
 /** The one `x14` element in the choice of an `mc:AlternateContent`, when it has that name. */
 export function x14Choice(alternate: XmlElement | undefined, name: string): XmlElement | undefined {
 	if (alternate?.namespaceURI !== NS.mc || alternate.localName !== 'AlternateContent')
@@ -81,6 +120,9 @@ export function readFilterColumn(
 			.map(readDateGroup)
 			.filter((g): g is DateGroupItem => g !== undefined);
 		if (groups.length) entry.dateGroups = groups;
+	} else {
+		const groups = extendedDateGroups(column);
+		if (groups) entry.dateGroups = groups;
 	}
 	const custom = xFirst(column, 'customFilters');
 	if (custom) {

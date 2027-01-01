@@ -13,3 +13,17 @@ export function displayText(workbook: Workbook, cell: Cell | undefined): string 
 		date1904: workbook.date1904,
 	}).text;
 }
+
+/** AutoFilter ignores surrounding ASCII spaces, but keeps tabs and nonbreaking spaces. */
+export function trimFilterText(text: string): string {
+	let start = 0;
+	let end = text.length;
+	while (text[start] === ' ') start++;
+	while (end > start && text[end - 1] === ' ') end--;
+	return text.slice(start, end);
+}
+
+/** What the value list, custom equality and the blank item match. */
+export function filterText(workbook: Workbook, cell: Cell | undefined): string {
+	return trimFilterText(displayText(workbook, cell));
+}

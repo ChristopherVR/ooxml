@@ -8,7 +8,7 @@ import {
 	type CustomOperator,
 	type FilterColumnKind,
 } from 'ooxml-core/xlsx';
-import { target } from 'ooxml-core/xlsx/ui';
+import { dateFilterEditor, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { dateInputToSerial, serialToDateInput } from './filter-dates';
 import { el, field, radios, select, text } from './fields';
@@ -60,7 +60,8 @@ export function openCustomAutoFilter(
 	const column = filter.columns?.find((c) => c.offset === offset);
 	const kind = props.kind ?? 'text';
 	const head = displayText(t.workbook, getCell(t.ws, filter.range.start.row, col));
-	const rows = (column?.custom?.conditions ?? []).map(decodeCondition);
+	const dates = kind === 'date' ? dateFilterEditor(t.workbook, t.ws, filter, col) : undefined;
+	const rows = dates?.rows ?? (column?.custom?.conditions ?? []).map(decodeCondition);
 	const first: { op: CustomOperator; value: string } = rows[0] ?? {
 		op: props.between ? 'greaterThanOrEqual' : (props.operator ?? 'equals'),
 		value: '',
@@ -77,7 +78,10 @@ export function openCustomAutoFilter(
 		const value = el(ctx, 'input', 'xve-input');
 		value.type = date ? 'date' : 'text';
 		value.setAttribute('aria-label', ctx.t('Value'));
-		value.value = initial ? (date ? serialToDateInput(initial.value) : initial.value) : '';
+		if (initial)
+			value.value = date
+				? serialToDateInput(initial.value, t.workbook.date1904) || initial.value
+				: initial.value;
 		return { op, value };
 	};
 	const a = build(first);
@@ -128,7 +132,12 @@ export function openCustomAutoFilter(
 					entries.push({ op: part.op.value as CustomOperator, value: String(serial) });
 				} else entries.push({ op: part.op.value as CustomOperator, value: part.value.value });
 			}
-			t.session.setFilterCriteria(t.sheet, col, customFilter(entries, join.get() === 'and'));
+			const and = join.get() === 'and';
+			t.session.setFilterCriteria(
+				t.sheet,
+				col,
+				dates?.criteria(entries, and) ?? customFilter(entries, and),
+			);
 			return true;
 		},
 	});

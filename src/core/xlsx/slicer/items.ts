@@ -4,7 +4,7 @@ import type { CellValue, PivotTable, SlicerCache, Table, Workbook, Worksheet } f
 import { pivotItemLabel, pivotItems, pivotValueKey } from '../pivot/data';
 import { hiddenItemKeys, itemsWithData } from '../pivot/item-filters';
 import { compileAutoFilter } from '../filter-rows';
-import { displayText } from '../display-text';
+import { filterText } from '../display-text';
 import { tableAutoFilter, tableFilterBounds } from './table-filter';
 
 /** Excel's four slicer button states. */
@@ -68,13 +68,13 @@ function tableItems(workbook: Workbook, target: Extract<SlicerTarget, { kind: 't
 	for (let row = bounds.start.row + 1; row <= bounds.end.row; row++) {
 		const cell = getCell(sheet, row, col);
 		const value = cell?.value ?? null;
-		const text = displayText(workbook, cell);
+		const text = filterText(workbook, cell);
 		const visible = !matches || matches(row);
 		const known = seen.get(text.toLowerCase());
 		if (known) known.hasData ||= visible;
 		// The empty text of a formula is blank here, though a sort takes it for a text.
 		else
-			seen.set(text.toLowerCase(), { text, value: value === '' ? null : value, hasData: visible });
+			seen.set(text.toLowerCase(), { text, value: text === '' ? null : value, hasData: visible });
 	}
 	const chosen = column.filter;
 	const values = new Set(chosen?.values.map((value) => value.toLowerCase()));

@@ -3,11 +3,17 @@ import { parseRange } from './address';
 import { putCell } from './cells';
 import { compileAutoFilter } from './filter-criteria';
 import { dateToSerial } from './numfmt/date';
-import type { AutoFilterColumn, CellValue } from './model';
+import type { AutoFilterColumn, CellValue, DateGroupItem } from './model';
 import { createWorkbook } from './workbook';
 
-function visible(values: CellValue[], column: Omit<AutoFilterColumn, 'offset'>, today?: number) {
+function visible(
+	values: CellValue[],
+	column: Omit<AutoFilterColumn, 'offset'>,
+	today?: number,
+	numFmt?: string,
+) {
 	const workbook = createWorkbook();
+	if (numFmt) workbook.styles[0]!.numFmt = numFmt;
 	const sheet = workbook.sheets[0]!;
 	putCell(sheet, 0, 0, { value: 'H' });
 	values.forEach((value, i) => putCell(sheet, i + 1, 0, { value }));
@@ -29,12 +35,10 @@ describe('filter criteria evaluation', () => {
 		const d = (y: number, m: number, day: number) =>
 			dateToSerial(new Date(Date.UTC(y, m - 1, day)));
 		const values = [d(2024, 3, 5), d(2024, 4, 1), d(2023, 3, 5)];
-		expect(
-			visible(values, { values: [], dateGroups: [{ year: 2024, month: 3, grouping: 'month' }] }),
-		).toEqual([values[0]]);
-		expect(visible(values, { values: [], dateGroups: [{ year: 2024, grouping: 'year' }] })).toEqual(
-			[values[0], values[1]],
-		);
+		const dates = (group: DateGroupItem) =>
+			visible(values, { values: [], dateGroups: [group] }, undefined, 'yyyy-mm-dd');
+		expect(dates({ year: 2024, month: 3, grouping: 'month' })).toEqual([values[0]]);
+		expect(dates({ year: 2024, grouping: 'year' })).toEqual([values[0], values[1]]);
 	});
 
 	it('evaluates number comparisons joined by and / or', () => {
