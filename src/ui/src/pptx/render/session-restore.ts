@@ -35,6 +35,7 @@ import {
 	bindSession,
 	forgetSession,
 	sessionFor,
+	watchSession,
 } from './session-record';
 import { getAutosaveSnapshot } from './autosave-store';
 import { getSessionTabId } from './session-tab';
@@ -80,7 +81,7 @@ export async function rememberSessionDeck(fileName: string, data: Uint8Array): P
 		...(isRecoveredPresentation(data) && { recovered: true }),
 	};
 	try {
-		if (!startSession(data, record)) return true;
+		startSession(data, record);
 		return await writeRecord(record);
 	} catch {
 		return false;
@@ -89,6 +90,7 @@ export async function rememberSessionDeck(fileName: string, data: Uint8Array): P
 
 /** The deck remembered for this tab, or `null` when there is nothing to restore. */
 export async function loadSessionDeck(): Promise<SessionDeck | null> {
+	const current = watchSession();
 	const key = getSessionTabId(false);
 	if (!key || !hasIndexedDb()) {
 		return null;
@@ -107,7 +109,7 @@ export async function loadSessionDeck(): Promise<SessionDeck | null> {
 				resolve(undefined);
 			};
 		});
-		if (!record || record.key !== key || key !== getSessionTabId()) {
+		if (!current() || !record || record.key !== key || key !== getSessionTabId()) {
 			return null;
 		}
 		const data = toBytes(record.data);
@@ -171,7 +173,9 @@ export async function forgetSessionDeck(): Promise<void> {
 export async function restoreSessionDeck(
 	storage?: DocumentStorage | null,
 ): Promise<SessionDeck | null> {
+	const current = watchSession();
 	const deck = await loadSessionDeck();
+	if (!current()) return null;
 	if (!deck?.fileName) {
 		return deck;
 	}
@@ -188,6 +192,7 @@ export async function restoreSessionDeck(
 			// must not erase the last opening that still has the original and its edits.
 			(!sessionFor(deck.data)?.progressive || (await opensAsPresentation(bytes)))
 		) {
+			if (!current()) return null;
 			return {
 				fileName: deck.fileName,
 				data: takeAutosaveRecovery({ ...snapshot, data: bytes }, storage),
@@ -197,7 +202,7 @@ export async function restoreSessionDeck(
 	} catch {
 		// Autosave store unavailable: the remembered bytes still stand.
 	}
-	return deck;
+	return current() ? deck : null;
 }
 
 async function opensAsPresentation(bytes: Uint8Array): Promise<boolean> {

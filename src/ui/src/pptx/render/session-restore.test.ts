@@ -178,6 +178,118 @@ describe('session-restore', () => {
 		expect((await loadSessionDeck())?.fileName).toBe('new.pptx');
 	});
 
+	async function retainDraft() {
+		const bytes = deck(1);
+		await rememberSessionDeck('A.pptx', bytes);
+		const first = sessionFor(bytes)!;
+		expect(await writeSessionEdits(bytes, first, 'edit A', () => true)).toBe(true);
+		const retained = (await restoreSessionDeck())!.data;
+		return { bytes, first, retained };
+	}
+
+	it('remembers a retained draft again after another opening and accepts only its new edits', async () => {
+		const { bytes, first, retained } = await retainDraft();
+		const other = deck(2);
+		await rememberSessionDeck('B.pptx', other);
+		const late = writeSessionEdits(other, sessionFor(other)!, 'edit B', () => true);
+		expect(await rememberSessionDeck('A.pptx', retained)).toBe(true);
+		expect(await late).toBe(false);
+		const reopened = await restoreSessionDeck();
+		expect(reopened).toMatchObject({ fileName: 'A.pptx', data: bytes });
+		// The draft still names this source, but the old editor no longer owns it.
+		expect(sessionFor(reopened?.data)).toMatchObject({
+			version: first.version,
+			progressive: 'edit A',
+		});
+		expect(await writeSessionEdits(bytes, first, 'obsolete', () => true)).toBe(false);
+		expect(await writeSessionEdits(retained, sessionFor(retained)!, 'new A', () => true)).toBe(
+			true,
+		);
+		expect(sessionFor((await loadSessionDeck())?.data)?.progressive).toBe('new A');
+	});
+
+	it('remembers the retained bytes after Forget without bringing the deleted draft back', async () => {
+		const { bytes, retained } = await retainDraft();
+		const stale = sessionFor(retained)!;
+		const read = loadSessionDeck();
+		await forgetSessionDeck();
+		expect(await read).toBeNull();
+		expect(await loadSessionDeck()).toBeNull();
+		expect(await rememberSessionDeck('A.pptx', retained)).toBe(true);
+		const reopened = await restoreSessionDeck();
+		expect(reopened).toMatchObject({ fileName: 'A.pptx', data: bytes });
+		expect(sessionFor(reopened?.data)?.progressive).toBeUndefined();
+		expect(await writeSessionEdits(retained, stale, 'obsolete', () => true)).toBe(false);
+		expect(await writeSessionEdits(retained, sessionFor(retained)!, 'fresh', () => true)).toBe(
+			true,
+		);
+		expect(sessionFor((await loadSessionDeck())?.data)?.progressive).toBe('fresh');
+	});
+
+	it('does not attach old edits when a retained array now contains a different file', async () => {
+		const { first, retained } = await retainDraft();
+		retained.set(deck(3));
+		await rememberSessionDeck('A.pptx', retained);
+		const reopened = await loadSessionDeck();
+		expect(reopened?.data).toEqual(deck(3));
+		expect(sessionFor(reopened?.data)?.version).not.toBe(first.version);
+		expect(sessionFor(reopened?.data)?.progressive).toBeUndefined();
+	});
+
+	it('does not roll back a newer draft when a host remembers an older view of this opening', async () => {
+		const { bytes, first, retained } = await retainDraft();
+		await writeSessionEdits(bytes, first, 'newer', () => true);
+		await rememberSessionDeck('A.pptx', retained);
+		expect(sessionFor(retained)?.progressive).toBe('newer');
+		expect(sessionFor((await loadSessionDeck())?.data)?.progressive).toBe('newer');
+	});
+
+	it('reports a blocked re-open and leaves the other saved file intact', async () => {
+		const { retained } = await retainDraft();
+		await rememberSessionDeck('B.pptx', deck(2));
+		vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => {
+			throw new DOMException('Storage disabled', 'SecurityError');
+		});
+		expect(await rememberSessionDeck('A.pptx', retained)).toBe(false);
+		expect((await loadSessionDeck())?.fileName).toBe('B.pptx');
+		expect(await rememberSessionDeck('A.pptx', retained)).toBe(true);
+		expect((await loadSessionDeck())?.fileName).toBe('A.pptx');
+	});
+
+	it('allows only the newest overlapping open even when it reuses a retained draft', async () => {
+		const { bytes, retained } = await retainDraft();
+		const first = rememberSessionDeck('A.pptx', retained);
+		const other = rememberSessionDeck('A.pptx', deck(2));
+		const newest = rememberSessionDeck('A.pptx', retained);
+		expect(await Promise.all([first, other, newest])).toEqual([false, false, true]);
+		const restored = await restoreSessionDeck();
+		expect(restored?.data).toEqual(bytes);
+		expect(sessionFor(restored?.data)?.progressive).toBe('edit A');
+	});
+
+	it('does not attach the old draft to a renamed source', async () => {
+		const { retained } = await retainDraft();
+		await rememberSessionDeck('renamed.pptx', retained);
+		const restored = await restoreSessionDeck();
+		expect(restored?.fileName).toBe('renamed.pptx');
+		expect(sessionFor(restored?.data)?.progressive).toBeUndefined();
+	});
+
+	it('drops a restore superseded while waiting for the host to check for a newer copy', async () => {
+		await retainDraft();
+		const restored = await restoreSessionDeck({
+			save: async () => undefined,
+			readRecovery: async () => {
+				await rememberSessionDeck('B.pptx', deck(2));
+				return undefined;
+			},
+			writeRecovery: async () => undefined,
+			clearRecovery: async () => undefined,
+		});
+		expect(restored).toBeNull();
+		expect((await loadSessionDeck())?.fileName).toBe('B.pptx');
+	});
+
 	it('ignores an empty deck', async () => {
 		await expect(rememberSessionDeck('empty.pptx', new Uint8Array())).resolves.toBeFalsy();
 		await expect(loadSessionDeck()).resolves.toBeNull();

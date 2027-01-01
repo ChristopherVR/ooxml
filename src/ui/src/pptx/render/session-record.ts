@@ -23,25 +23,42 @@ interface SessionLink {
 	key: string;
 	version: string;
 	fileName: string;
-	progressive?: string;
+	draft?: { original: Uint8Array; progressive: string };
+	readonly progressive: string | undefined;
 	pending?: string;
 	sequence: number;
 }
-const sources = new WeakMap<object, SessionLink>();
+let sources = new WeakMap<object, SessionLink>();
 let active: SessionLink | undefined;
+let revision = 0;
 
 function current(record: Pick<SessionDeckRecord, 'version' | 'key'>): boolean {
-	return !!active && record.version === active.version && record.key === getSessionTabId();
+	return (
+		!!active &&
+		record.version === active.version &&
+		record.key === active.key &&
+		active.key === getSessionTabId()
+	);
+}
+
+/** A new open or an explicit Forget supersedes any restore still awaiting storage. */
+export function watchSession(): () => boolean {
+	const started = revision;
+	const key = getSessionTabId();
+	return () => started === revision && key === getSessionTabId();
 }
 
 export function forgetSession(): () => boolean {
+	revision++;
 	active = undefined;
-	return () => !active;
+	sources = new WeakMap();
+	return watchSession();
 }
 
 export function bindSession(
 	data: Uint8Array,
 	record: Partial<SessionDeckRecord>,
+	draft?: SessionLink['draft'],
 ): SessionLink | undefined {
 	const { key, version, fileName, progressive } = record;
 	if (
@@ -51,7 +68,27 @@ export function bindSession(
 		key !== getSessionTabId()
 	)
 		return;
-	const link = { key, version, fileName, progressive, sequence: 0 };
+	const link: SessionLink = {
+		key,
+		version,
+		fileName,
+		sequence: 0,
+		get progressive() {
+			return this.draft?.progressive;
+		},
+	};
+	if (draft) {
+		link.draft = draft;
+	} else if (progressive) {
+		// A host can retain or modify the returned array. Share the committed draft and
+		// its private byte comparison copy between unchanged views of the same source.
+		const saved =
+			current({ key, version }) && active?.fileName === fileName ? active.draft : undefined;
+		link.draft =
+			saved?.progressive === progressive && sameBytes(saved.original, data)
+				? saved
+				: { original: new Uint8Array(data), progressive };
+	}
 	sources.set(data, link);
 	if (!data.byteOffset && data.byteLength === data.buffer.byteLength)
 		sources.set(data.buffer, link);
@@ -70,21 +107,25 @@ export function sessionFor(source: unknown): SessionLink | undefined {
 	return link?.key === getSessionTabId() ? link : undefined;
 }
 
-export function startSession(data: Uint8Array, record: SessionDeckRecord): boolean {
+export function startSession(data: Uint8Array, record: SessionDeckRecord): void {
 	const prior = sessionFor(data);
-	// The demo hands a restored source straight back. Keep its edits across repeated refreshes.
+	// A retained source may no longer be in the tab's one storage slot. Restore its
+	// source nonce (the draft names it), but always give this opening a new writer.
+	let draft: SessionLink['draft'];
 	if (
-		prior &&
+		prior?.draft &&
 		prior.key === record.key &&
 		prior.fileName === record.fileName &&
-		prior.progressive
+		sameBytes(prior.draft.original, record.data)
 	) {
-		if (!active || current(prior)) active = prior;
-		return false;
+		draft = prior.draft;
+		record.version = prior.version;
+		record.progressive = draft.progressive;
+	} else {
+		record.version = secureRandomToken(16);
 	}
-	record.version = secureRandomToken(16);
-	active = bindSession(data, record);
-	return true;
+	revision++;
+	active = bindSession(data, record, draft);
 }
 
 /**
@@ -112,7 +153,7 @@ export async function writeSessionEdits(
 			const tx = db.transaction(STORE_NAME, 'readwrite');
 			const store = tx.objectStore(STORE_NAME);
 			const read = store.get(link.key);
-			let written = false;
+			let written: Uint8Array | undefined;
 			read.onsuccess = () => {
 				const record = read.result as SessionDeckRecord | undefined;
 				const bytes = toBytes(record?.data);
@@ -131,15 +172,18 @@ export async function writeSessionEdits(
 				try {
 					if (!allowed()) return;
 					store.put({ ...record, timestamp, progressive });
-					written = true;
+					written = bytes;
 				} catch {
 					tx.abort();
 				}
 			};
 			tx.oncomplete = () => {
 				db.close();
-				if (written) link.progressive = progressive;
-				resolve(written);
+				if (written && active === link) {
+					if (link.draft) link.draft.progressive = progressive;
+					else link.draft = { original: written, progressive };
+				}
+				resolve(!!written && active === link);
 			};
 			tx.onabort = tx.onerror = () => {
 				db.close();
@@ -188,10 +232,11 @@ export function toBytes(value: unknown): Uint8Array | null {
 
 /** Only abandoned sessions are eligible for eviction, even under quota pressure. */
 export function writeRecord(record: SessionDeckRecord): Promise<boolean> {
+	const owner = active;
 	return openDb().then(
 		(db) =>
 			new Promise<boolean>((resolve, reject) => {
-				if (!current(record)) {
+				if (owner !== active || !current(record)) {
 					db.close();
 					resolve(false);
 					return;

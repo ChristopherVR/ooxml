@@ -371,8 +371,11 @@ if (deck) {
 - **The viewer's own File ▸ Open is covered.** Opening a deck from the backstage (or from Recent)
   swaps it inside the viewer without notifying the host. Local opens record the file as soon
   as the editor opens. A host's Recent entry stays in its own storage.
-- `forgetSessionDeck()` drops the record. Every call is best-effort: a blocked IndexedDB or a
-  partitioned `sessionStorage` degrades to "nothing to restore", never to a thrown error.
+- **Reopening a deck.** A host can remember the same returned array again after opening another
+  deck. Early edits follow that array only while the name and bytes still match.
+  `forgetSessionDeck()` clears the record and detaches those edits from retained arrays.
+- Storage is best-effort. If IndexedDB or `sessionStorage` is unavailable,
+  `rememberSessionDeck()` returns `false` and a restore can return `null`.
 
 All five demo apps use exactly this flow, which is why a refresh keeps the presentation on screen.
 
