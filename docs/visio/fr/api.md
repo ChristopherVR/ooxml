@@ -379,6 +379,10 @@ intégrées et le texte et la mise en page restent approximatifs. Les dimensions
 préservées ; les rastériseurs en aval doivent plafonner leurs dimensions de sortie et la surface en pixels
 avant d'allouer une surface d'image. Cette fonction écrit uniquement du SVG ; Fichier > Exporter dans le visualiseur écrit des pages-images en PNG et PDF. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille via un cadre masqué ; le découpage d'impression de Visio et les paramètres d'imprimante enregistrés ne sont pas appliqués.
 
+Ce que la plupart des formes d'une page ont en commun (attributs de remplissage, de trait et de police) figure une seule fois, sur
+le groupe qui entoure la page, et une forme ne porte que ce qui diffère. Pour lire la couleur ou la police d'une forme dans le
+SVG exporté, utilisez `getComputedStyle` plutôt que ses attributs.
+
 ### Ce qu'un export omet {#what-an-export-leaves-out}
 
 Un calque a un indicateur Visible et un indicateur Imprimer, et une forme peut être marquée `NonPrinting`
