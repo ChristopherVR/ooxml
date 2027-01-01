@@ -1,20 +1,23 @@
 import type { NurbsControl, NurbsPoint } from './nurbs';
 
-// Knot insertion preserves the curve. Positive-weight rational Bezier curves stay
-// inside the Euclidean control hull, so hull-to-segment distance bounds deviation.
-// https://pages.mtu.edu/~shene/COURSES/cs3621/NOTES/spline/NURBS-knot-insert.html
+// Each span of the curve is a Bezier, whose points de Boor's algorithm gives. Positive-weight rational
+// Bezier curves stay inside the Euclidean control hull, so hull-to-segment distance bounds deviation.
 // https://pages.mtu.edu/~shene/COURSES/cs3621/NOTES/spline/B-spline/bspline-curve-prop.html
 // This remains floating-point approximation, not a numerical certification.
 type Homogeneous = readonly [number, number, number];
+/**
+ * Takes work from what all curves of a drawing may take together. False where the drawing has none left:
+ * the curve is then left out, before the work is done.
+ */
+export type CurveWork = (units: number) => boolean | void;
 const CURVE_TOLERANCE = 0.0001;
 /**
  * A curve with too many segments for that, such as a circle over a metre wide in a plan to scale, is
- * sampled more coarsely in steps, up to this.
+ * sampled more coarsely, up to this.
  */
 const MAX_TOLERANCE = CURVE_TOLERANCE * 4 ** 8;
 const MAX_WORK = 2_000_000;
 const MAX_SEGMENTS = 2048;
-const MAX_REFINED_CONTROLS = 6400;
 const MAX_DEPTH = 20;
 const failure = Symbol('curve-limit');
 const tooMany = Symbol('curve-segments');
@@ -37,55 +40,58 @@ function distance(p: NurbsPoint, a: NurbsPoint, b: NurbsPoint): number {
  */
 export function flattenNurbs(
 	controls: readonly NurbsControl[],
-	sourceKnots: readonly number[],
+	knots: readonly number[],
 	degree: number,
 	consume: () => void,
-	consumeWork: (units: number) => void,
+	consumeWork: CurveWork,
 	periodic = false,
 	from?: NurbsPoint,
 	cubic = false,
-	tolerance = CURVE_TOLERANCE,
 ): { points: NurbsPoint[]; tolerance: number } | undefined {
 	let work = 0;
 	const charge = (units: number) => {
-		consumeWork(units);
-		if ((work += units) > MAX_WORK) throw failure;
+		if (consumeWork(units) === false || (work += units) > MAX_WORK) throw failure;
 	};
 	try {
-		charge(controls.length + sourceKnots.length);
-		let points: Homogeneous[] = controls.map((p) => [p.x * p.weight, p.y * p.weight, p.weight]);
-		let knots = [...sourceKnots];
-		const uStart = sourceKnots[degree]!;
-		const uEnd = sourceKnots[controls.length]!;
-		// Expand each active knot to degree multiplicity. Refined spans are Beziers.
-		// Periodic curves also refine their domain endpoints uStart and uEnd.
-		const refineKnots = periodic
-			? [...new Set(knots.slice(degree, -degree))]
-			: [...new Set(knots.slice(degree + 1, -degree - 1))];
-		for (const u of refineKnots) {
-			charge(knots.length);
-			let multiplicity = knots.filter((k) => k === u).length;
-			while (multiplicity < degree) {
-				charge(points.length + knots.length + degree * 4);
-				if (points.length >= MAX_REFINED_CONTROLS) throw failure;
-				let span = degree;
-				const maxSpan = periodic ? knots.length - 2 : points.length - 1;
-				while (span < maxSpan && knots[span + 1]! <= u) span++;
-				const next: Homogeneous[] = new Array(points.length + 1);
-				for (let i = 0; i <= span - degree; i++) next[i] = points[i]!;
-				for (let i = span - multiplicity; i < points.length; i++) next[i + 1] = points[i]!;
-				for (let i = span - degree + 1; i <= span - multiplicity; i++) {
-					const alpha = (u - knots[i]!) / (knots[i + degree]! - knots[i]!);
+		charge(controls.length + knots.length);
+		const points: Homogeneous[] = controls.map((p) => [p.x * p.weight, p.y * p.weight, p.weight]);
+		/** A control point of the Bezier of a span, by de Boor: `ends` of its parameters are the end. */
+		const bezierPoint = (span: number, ends: number): Homogeneous => {
+			const row = points.slice(span - degree, span + 1);
+			for (let r = 1; r <= degree; r++)
+				for (let i = degree; i >= r; i--) {
+					const low = knots[span - degree + i]!,
+						high = knots[span + 1 + i - r]!;
+					const alpha = ((r <= ends ? knots[span + 1]! : knots[span]!) - low) / (high - low);
 					if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) throw failure;
-					next[i] = blend(points[i - 1]!, points[i]!, alpha);
+					row[i] = blend(row[i - 1]!, row[i]!, alpha);
 				}
-				knots = [...knots.slice(0, span + 1), u, ...knots.slice(span + 1)];
-				points = next;
-				multiplicity++;
-			}
+			return row[degree]!;
+		};
+		const beziers: Homogeneous[][] = [];
+		for (let span = degree; span < controls.length; span++) {
+			charge(1);
+			if (knots[span + 1]! <= knots[span]!) continue;
+			charge((degree * (degree + 1) ** 2) / 2);
+			beziers.push(Array.from({ length: degree + 1 }, (_, j) => bezierPoint(span, j)));
 		}
-		const output: NurbsPoint[] = [];
+		if (!beziers.length) return undefined;
+		const startPoint = project(beziers[0]![0]!);
+		// Visio moves the first point of a cubic Bezier. A curve of another kind it draws as lines.
+		if (
+			periodic &&
+			from &&
+			degree === 3 &&
+			controls.every(({ weight }) => weight === controls[0]!.weight)
+		) {
+			const weight = beziers[0]![0]![2];
+			beziers[0]![0] = [from.x * weight, from.y * weight, weight];
+		}
 		const maxOutput = periodic ? MAX_SEGMENTS + 1 : MAX_SEGMENTS;
+		let output: NurbsPoint[] = [],
+			tolerance = CURVE_TOLERANCE,
+			/** How many of the Beziers are drawn. */
+			done = 0;
 		const subdivide = (h: readonly Homogeneous[], depth: number): void => {
 			charge(h.length);
 			const p = h.map(project),
@@ -110,6 +116,7 @@ export function flattenNurbs(
 			if (depth >= 2 && flat) {
 				if (output.length >= maxOutput) throw tooMany;
 				output.push(b);
+				done += 2 ** -depth;
 				return;
 			}
 			if (depth >= MAX_DEPTH) throw failure;
@@ -125,59 +132,26 @@ export function flattenNurbs(
 			subdivide(left, depth + 1);
 			subdivide(right.reverse(), depth + 1);
 		};
-		let startPoint: NurbsPoint | undefined;
-		for (let span = degree; span < points.length; span++) {
-			charge(1);
-			if (
-				knots[span + 1]! > knots[span]! &&
-				(!periodic || (knots[span]! >= uStart && knots[span + 1]! <= uEnd))
-			) {
-				const segment = points.slice(span - degree, span + 1);
-				if (periodic && !startPoint) {
-					const first = project(segment[0]!);
-					if (
-						!Number.isFinite(first.x) ||
-						!Number.isFinite(first.y) ||
-						Math.abs(first.x) > 1e9 ||
-						Math.abs(first.y) > 1e9
-					)
-						throw failure;
-					startPoint = first;
-					if (!from) output.push(first);
-					// Visio moves the first point of a cubic Bezier. A curve of another kind it draws as lines.
-					else if (degree === 3 && controls.every(({ weight }) => weight === controls[0]!.weight)) {
-						const weight = segment[0]![2];
-						segment[0] = [from.x * weight, from.y * weight, weight];
-					}
-				}
-				subdivide(segment, 0);
+		for (;;) {
+			output = periodic && !from ? [startPoint] : [];
+			done = 0;
+			try {
+				for (const bezier of beziers) subdivide(bezier, 0);
+				break;
+			} catch (error) {
+				if (error !== tooMany || tolerance >= MAX_TOLERANCE) throw error;
+				// The segments grow with the root of the accuracy, so the part drawn tells how far it is off.
+				const steps = Math.max(1, Math.floor(Math.log2(beziers.length / done)));
+				tolerance = Math.min(MAX_TOLERANCE, tolerance * 4 ** steps);
 			}
 		}
-		if (output.length) {
-			if (periodic) {
-				if (output.length < 2 || !startPoint) return undefined;
-				output[output.length - 1] = { x: startPoint.x, y: startPoint.y };
-			} else {
-				const last = controls.at(-1)!;
-				output[output.length - 1] = { x: last.x, y: last.y };
-			}
-		}
+		if (periodic && output.length < 2) return undefined;
+		const last = periodic ? startPoint : controls.at(-1)!;
+		output[output.length - 1] = { x: last.x, y: last.y };
 		const drawn = (output.length - (periodic && !from ? 1 : 0)) / (cubic ? degree : 1);
 		for (let i = 0; i < drawn; i++) consume();
-		return output.length ? { points: output, tolerance } : undefined;
+		return { points: output, tolerance };
 	} catch (error) {
-		if (error === tooMany && tolerance < MAX_TOLERANCE)
-			return flattenNurbs(
-				controls,
-				sourceKnots,
-				degree,
-				consume,
-				consumeWork,
-				periodic,
-				from,
-				cubic,
-				tolerance * 4,
-			);
 		if (error === failure || error === tooMany) return undefined;
 		throw error;
 	}

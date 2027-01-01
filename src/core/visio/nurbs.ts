@@ -1,4 +1,4 @@
-import { flattenNurbs } from './nurbs-flatten';
+import { flattenNurbs, type CurveWork } from './nurbs-flatten';
 import type { Report } from './sheet';
 
 export type NurbsPoint = { x: number; y: number };
@@ -10,6 +10,8 @@ const fmt = (p: Point) => `${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 /** Knots closer than this share of the parameter range are one knot. */
 const KNOT_ROUNDING = 1e-9;
 export const MAX_CONTROLS = 512;
+export const CURVE_OMITTED =
+	'NURBS subdivision exceeded its numeric, depth, segment or work bound; its geometry section was omitted.';
 /** Validate and expand Visio's compact n+1 knot sequence before shared bounded sampling. */
 export function normalizedNurbs(
 	controls: NurbsControl[],
@@ -18,7 +20,7 @@ export function normalizedNurbs(
 	report: Report,
 	consume: () => void,
 	kind = 'NURBSTo',
-	consumeWork: (units: number) => void = () => {},
+	consumeWork: CurveWork = () => {},
 	from?: NurbsPoint,
 ): string | undefined {
 	const straight = () => {
@@ -121,10 +123,7 @@ export function normalizedNurbs(
 		!!letter,
 	);
 	if (!flattened) {
-		report(
-			'geometry-limit',
-			'NURBS subdivision exceeded its numeric, depth, segment or work bound; its geometry section was omitted.',
-		);
+		report('geometry-limit', CURVE_OMITTED);
 		return;
 	}
 	const { points, tolerance } = flattened;

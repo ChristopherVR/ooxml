@@ -1,4 +1,5 @@
-import { MAX_CONTROLS, normalizedNurbs } from './nurbs';
+import { CURVE_OMITTED, MAX_CONTROLS, normalizedNurbs } from './nurbs';
+import type { CurveWork } from './nurbs-flatten';
 import type { PolylineBudget } from './polyline-budget';
 import { number, type Report, type Row } from './sheet';
 
@@ -12,6 +13,8 @@ const MAX_POINTS = 256;
 /** A polyline costs one segment per vertex, and its text up to 48 characters with full digits. */
 const MAX_VERTICES = 4096;
 const MAX_POLYLINE_TEXT = 200_000;
+/** Characters of a curve that take as long to read as one unit of its work. */
+const TEXT_PER_WORK = 8;
 // Keep digit runs separated by a required decimal point to avoid quadratic backtracking.
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 type Point = { x: number; y: number };
@@ -28,12 +31,17 @@ function isLong(text: string): boolean {
 	return true;
 }
 
-function literalData(row: Row, report: Report, budget?: PolylineBudget): number[] | undefined {
-	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
-	const cell = row.cells.get(polyline ? 'A' : 'E');
+/** The text with the points of a row, if it has any. */
+function pointText(row: Row): string | undefined {
+	const cell = row.cells.get(row.type === 'NURBSTo' ? 'E' : 'A');
 	// The value holds the points as Visio last worked them out. The formula may name other cells
 	// (`Width*0.5`, `Controls.Row_1`), or be `Inh`; it is read only when there is no such value.
-	const text = [cell?.value, cell?.formula].find((source) => source?.includes('('));
+	return [cell?.value, cell?.formula].find((source) => source?.includes('('));
+}
+
+function literalData(row: Row, report: Report, budget?: PolylineBudget): number[] | undefined {
+	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
+	const text = pointText(row);
 	const long = polyline && !!text && text.length <= MAX_POLYLINE_TEXT && isLong(text);
 	if (!text || text.length > (long ? MAX_POLYLINE_TEXT : MAX_TEXT)) {
 		report(
@@ -103,12 +111,18 @@ export function geometryRow(
 	height: number,
 	report: Report,
 	consume: () => void,
-	consumeWork: (units: number) => void = () => {},
+	consumeWork: CurveWork = () => {},
 	polylines?: PolylineBudget,
 	/** Whether a line or curve ends where this row starts, and not a MoveTo. */
 	joined = false,
 ): string | undefined {
 	if (row.type !== 'PolylineTo' && row.type !== 'PolyLineTo' && row.type !== 'NURBSTo') return;
+	// A curve in a master is read again for each shape that uses it, so its text is work too.
+	const text = row.type === 'NURBSTo' ? (pointText(row)?.length ?? 0) : 0;
+	if (text && consumeWork(Math.ceil(text / TEXT_PER_WORK)) === false) {
+		report('geometry-limit', CURVE_OMITTED);
+		return;
+	}
 	const values = literalData(row, report, polylines);
 	if (!values) return;
 	const invalid = (message: string) => {

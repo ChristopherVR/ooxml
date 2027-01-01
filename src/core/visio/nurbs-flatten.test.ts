@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizedNurbs } from './nurbs';
-import { pathPoints } from './test-fixtures';
+import { parseVsdx } from './parser';
+import { cell, fixture, pathPoints, row, section, shape } from './test-fixtures';
 
 // Independently generated Bernstein coefficients of k*product(t-j/16), j=0..16,
 // scaled so y(1/64)=1. Fixed quarter/midpoint probes previously missed every loop.
@@ -14,7 +15,7 @@ function curve(
 	ys: number[],
 	knots: number[],
 	degree: number,
-	work: (n: number) => void = () => {},
+	work: (n: number) => boolean | void = () => {},
 ) {
 	const notes: string[] = [];
 	const path = normalizedNurbs(
@@ -117,5 +118,88 @@ describe('control-hull bounded NURBS flattening', () => {
 		expect(result.path).toBeDefined();
 		expect(result.points.every((p) => p.every(Number.isFinite))).toBe(true);
 		expect(nearest(result.points, 0.5, 0.5)).toBeLessThanOrEqual(0.000101);
+	});
+	it('leaves a curve out, and stops, once the drawing has no work left', () => {
+		let refused = 0;
+		const { path, notes } = curve(ALIAS, [...Array<number>(18).fill(0), 1], 17, () => {
+			refused++;
+			return false;
+		});
+		expect({ path, notes, refused }).toEqual({
+			path: undefined,
+			notes: ['geometry-limit'],
+			refused: 1,
+		});
+	});
+});
+
+describe('many curves in one drawing', () => {
+	const numbers = (points: number[][]) => points.map((point) => point.join(',')).join(',');
+	/** A cubic wave through `count` control points. */
+	const wave = (count: number) => {
+		const inner = Array.from({ length: count - 2 }, (_, i) => [
+			(i + 1) / count,
+			(i + 1) % 2,
+			Math.max(0, i - 2),
+			1,
+		]);
+		return {
+			start: [0, 0],
+			end: [1, 0],
+			a: count - 4,
+			formula: `NURBS(${count - 3},3,1,1,${numbers(inner)})`,
+		};
+	};
+	/** A circle as CAD programs write it: four quarters with weights. */
+	const circle = (r: number) => {
+		const side = Math.SQRT1_2;
+		const inner = [
+			[r, r, 0, side],
+			[0, r, 0, 1],
+			[-r, r, 1, side],
+			[-r, 0, 1, 1],
+			[-r, -r, 2, side],
+			[0, -r, 2, 1],
+			[r, -r, 3, side],
+		];
+		return { start: [r, 0], end: [r, 0], a: 3, formula: `NURBS(4,2,1,1,${numbers(inner)})` };
+	};
+	const open = async (count: number, { start, end, a, formula }: ReturnType<typeof wave>) => {
+		const outline = section(
+			'Geometry',
+			row(1, 'MoveTo', cell('X', start[0]!) + cell('Y', start[1]!)) +
+				row(
+					2,
+					'NURBSTo',
+					cell('X', end[0]!) +
+						cell('Y', end[1]!) +
+						cell('A', a) +
+						cell('B', 1) +
+						cell('C', 0) +
+						cell('D', 1) +
+						cell('E', formula),
+				),
+		);
+		const shapes = Array.from({ length: count }, (_, i) => shape(String(i + 1), outline));
+		const model = await parseVsdx(
+			await fixture({ pages: [{ id: '0', contents: `<Shapes>${shapes.join('')}</Shapes>` }] }),
+		);
+		return {
+			drawn: model.pages[0]!.shapes.filter(({ geometry }) => geometry.length).length,
+			left: model.diagnostics.filter(({ code }) => code === 'geometry-limit').length,
+		};
+	};
+
+	it.each([
+		['long cubic curves', 20, wave(320)],
+		['circles of 1,000 inches', 170, circle(1000)],
+	])('draws all %s', async (_, count, one) => {
+		expect(await open(count, one)).toEqual({ drawn: count, left: 0 });
+	});
+	it('opens with the curves past the limit left out', async () => {
+		const { drawn, left } = await open(340, circle(100));
+		expect(drawn).toBeGreaterThan(300);
+		expect(left).toBe(340 - drawn);
+		expect(left).toBeGreaterThan(0);
 	});
 });

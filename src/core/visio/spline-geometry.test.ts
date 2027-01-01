@@ -184,9 +184,9 @@ describe('cached contiguous Visio spline sequences', () => {
 				{ id: '0', contents: `<Shapes>${shape('1', section('Geometry', quadratic))}</Shapes>` },
 			],
 		});
-		await expect(parseVsdx(bytes, { maxCurveWork: 1 })).rejects.toMatchObject({
-			code: 'CURVE_WORK_LIMIT',
-		});
+		const spent = await parseVsdx(bytes, { maxCurveWork: 1 });
+		expect(spent.pages[0]!.shapes[0]!.geometry).toEqual([]);
+		expect(spent.diagnostics.map(({ code }) => code)).toContain('geometry-limit');
 		await expect(parseVsdx(bytes, { maxCurveWork: 0 })).rejects.toMatchObject({
 			code: 'INVALID_LIMIT',
 		});

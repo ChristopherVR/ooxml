@@ -1,4 +1,5 @@
 import { normalizedNurbs, type NurbsControl } from './nurbs';
+import type { CurveWork } from './nurbs-flatten';
 import { number, type Row, type Report } from './sheet';
 
 // Microsoft defines one cached control point per row, with implicit unit weights:
@@ -17,7 +18,7 @@ export function splineGeometry(
 	startY: number,
 	report: Report,
 	consume: () => void,
-	consumeWork: (units: number) => void = () => {},
+	consumeWork: CurveWork = () => {},
 ): SplineResult | undefined {
 	const invalid = (message: string) => {
 		report('invalid-spline', `${message}; its geometry section was omitted.`);

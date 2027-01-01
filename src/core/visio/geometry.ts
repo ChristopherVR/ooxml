@@ -1,6 +1,7 @@
 import { splineGeometry } from './spline-geometry';
 import type { PolylineBudget } from './polyline-budget';
 import { geometryRow } from './complex-geometry';
+import type { CurveWork } from './nurbs-flatten';
 import { clipInfiniteLine, type InfiniteLineFrame } from './infinite-line';
 import { roundCorners } from './rounded-corners';
 import type { VisioGeometry, VisioGeometryEnd, VisioMatrix } from './model';
@@ -144,7 +145,7 @@ export function geometryPaths(
 	height: number,
 	report: Report,
 	consume: () => void,
-	consumeWork: (units: number) => void = () => {},
+	consumeWork: CurveWork = () => {},
 	frame?: InfiniteLineFrame,
 	polylines?: PolylineBudget,
 ): VisioGeometry[] {
