@@ -3,8 +3,13 @@
 import type { Node } from 'prosemirror-model';
 import { cellKeyOf } from '../ui/table-slots';
 
+/** Cells in the same column share this local identity and its last known grid width. */
+export interface Column {
+	width?: number;
+}
+
 /** One change of a row: insert a cell like `like` before `index` or remove the cell there. */
-export type Change = { index: number; like?: Node; column?: number };
+export type Change = { index: number; like?: Node; column?: Column };
 
 export const isEmpty = (cell: Node) =>
 	cell.childCount === 1 &&

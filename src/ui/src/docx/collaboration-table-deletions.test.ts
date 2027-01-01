@@ -229,5 +229,23 @@ it.each(['deleteRow', 'deleteColumn'] as const)(
 		await check(['a1|b1', 'a2|b2'], a, b, reader);
 		const { model } = await loadDocx(await reader.saveBytes());
 		expect(model.blocks.find((block) => block.type === 'table')?.grid).toEqual([900, 2100]);
+		if (!rows) {
+			// An intervening insertion changes the position of both original columns.
+			press(a, 'Mod-y');
+			await agree(['b1', 'b2'], a, b, reader);
+			run(reader, 'b1', 'columnBefore');
+			type(reader, '', 'New');
+			await settle(a, b, reader);
+			const [width] = JSON.parse(tableOf(reader)!.attrs.grid);
+			expect(width).toBeGreaterThan(0);
+			press(a, 'Mod-z');
+			await agree(['New|a1|b1', '-|a2|b2'], a, b, reader);
+			const reopened = await loadDocx(await reader.saveBytes());
+			expect(reopened.model.blocks.find((block) => block.type === 'table')?.grid).toEqual([
+				width,
+				900,
+				2100,
+			]);
+		}
 	},
 );

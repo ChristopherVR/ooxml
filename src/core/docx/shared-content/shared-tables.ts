@@ -5,20 +5,24 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { isEmpty, plain, columnSource, columnChanges, type Change } from './table-columns';
+import {
+	isEmpty,
+	plain,
+	columnSource,
+	columnChanges,
+	type Change,
+	type Column,
+} from './table-columns';
 import { cellKeyOf as keyOf } from '../ui/table-slots';
 import { parseJson } from '../ui/parse-json';
 import { RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from '../ui/table-structure-guard';
 import { UNRECORDED_META } from '../ui/unrecorded-meta';
 
 interface Known {
-	/** The column of each cell, as a number that stays when columns come and go. */
-	columns: Map<string, number>;
-	next: number;
+	/** The column of each cell, which stays when other columns come and go. */
+	columns: Map<string, Column>;
 	/** The cells of the rows this person made or took out. */
 	own: Set<string>;
-	/** The last grid before a local column edit, indexed by stable column number. */
-	widths?: Map<number, number>;
 }
 
 /** Keeps the tables of one session straight. It outlives the view, as the session does. */
@@ -66,28 +70,15 @@ export class SharedTables {
 			table = after.children.find(match);
 		if (!table || !old) return;
 		let known = this.tables.get(id);
-		if (!known) this.tables.set(id, (known = { columns: new Map(), next: 0, own: new Set() }));
-		const [earlier, rows] = [old.children, table.children];
-		for (const version of [earlier, rows]) numberColumns(known, version);
-		if (old.attrs.grid !== table.attrs.grid) {
-			const grid = parseJson(old.attrs.grid);
-			const first = old.firstChild;
-			if (first && Array.isArray(grid) && first.childCount === grid.length) {
-				const widths = new Map<number, number>();
-				for (const [index, cell] of first.children.entries()) {
-					const column = known.columns.get(keyOf(cell));
-					if (column !== undefined && isWidth(grid[index])) widths.set(column, grid[index]);
-				}
-				known.widths = widths;
-			}
-		}
-		// A row taken out is this person's to put right too, once they undo that.
-		for (const [some, others] of [
-			[rows, earlier],
-			[earlier, rows],
+		if (!known) this.tables.set(id, (known = { columns: new Map(), own: new Set() }));
+		for (const [version, other] of [
+			[old, table],
+			[table, old],
 		] as const) {
-			const keys = new Set(others.flatMap((row) => row.children.map(keyOf)));
-			for (const row of some)
+			matchColumns(known.columns, version);
+			// A row taken out is this person's to put right too, once they undo that.
+			const keys = new Set(other.children.flatMap((row) => row.children.map(keyOf)));
+			for (const row of version.children)
 				if (row.children.every((cell) => !keys.has(keyOf(cell))))
 					for (const cell of row.children) known.own.add(keyOf(cell));
 		}
@@ -108,7 +99,7 @@ export class SharedTables {
 					if (row.firstChild?.attrs.sharedColumn) {
 						if (source) applyChanges(tr, pos, index, row, columnChanges(row, source), newId);
 					} else if (known && model && isOwn(row, known)) {
-						applyChanges(tr, pos, index, row, changesOf(row, model, known), newId, known);
+						applyChanges(tr, pos, index, row, changesOf(row, model, known.columns), newId, known);
 					}
 				}
 				settleGrid(tr, pos, known);
@@ -152,21 +143,23 @@ function applyChanges(
 	}
 }
 
-/** Gives each column of the full rows the number that one of its cells has, or a new one. */
-function numberColumns(known: Known, rows: readonly Node[]): void {
+/** Reuse the column of a known cell or give this position a new one. */
+function matchColumns(columns: Known['columns'], table: Node): void {
+	const rows = table.children;
+	const grid = parseJson(table.attrs.grid);
 	const width = Math.max(...rows.map((row) => row.childCount));
 	const full = rows.filter((row) => row.childCount === width);
-	for (let column = 0; column < width; column++) {
-		const keys = full.map((row) => keyOf(row.child(column)));
-		const number = keys.map((key) => known.columns.get(key)).find((item) => item !== undefined);
-		for (const key of keys) known.columns.set(key, number ?? known.next);
-		if (number === undefined) known.next++;
+	for (let index = 0; index < width; index++) {
+		const keys = full.map((row) => keyOf(row.child(index)));
+		const column: Column = keys.map((key) => columns.get(key)).find(Boolean) ?? {};
+		if (Array.isArray(grid) && grid.length === width && isWidth(grid[index]))
+			column.width = grid[index];
+		for (const key of keys) columns.set(key, column);
 	}
 }
 
 /** What makes `row` have the columns of `model`, first to last. */
-function changesOf(row: Node, model: Node, known: Known): Change[] {
-	const { columns } = known;
+function changesOf(row: Node, model: Node, columns: Known['columns']): Change[] {
 	const wanted = new Set(model.children.map((cell) => columns.get(keyOf(cell))));
 	const held = new Set(row.children.map((cell) => columns.get(keyOf(cell))));
 	const changes: Change[] = [];
@@ -178,9 +171,9 @@ function changesOf(row: Node, model: Node, known: Known): Change[] {
 			const cell = row.child(at),
 				key = keyOf(cell);
 			const column = columns.get(key);
-			if (column !== undefined && wanted.has(column)) break;
+			if (column && wanted.has(column)) break;
 			// A column that is gone; what was written in its cell stays.
-			if (column !== undefined) {
+			if (column) {
 				if (isEmpty(cell)) changes.push({ index: at });
 			} else cells.push(key);
 		}
@@ -189,18 +182,17 @@ function changesOf(row: Node, model: Node, known: Known): Change[] {
 	let free = own();
 	for (const cell of model.children) {
 		const key = keyOf(cell);
-		const column = columns.get(key);
-		if (column !== undefined && held.has(column)) {
+		const column = columns.get(key) ?? {};
+		if (held.has(column)) {
 			at++;
 			free = own();
 			continue;
 		}
-		const number = column ?? known.next++;
-		columns.set(key, number);
+		columns.set(key, column);
 		// Somebody who had the row already added the column to it as well.
 		const pair = free.shift();
-		if (pair) columns.set(pair, number);
-		else changes.push({ index: at, like: cell, column: number });
+		if (pair) columns.set(pair, column);
+		else changes.push({ index: at, like: cell, column });
 	}
 	return changes;
 }
@@ -223,17 +215,20 @@ const isWidth = (item: unknown): item is number => Number.isSafeInteger(item) &&
 function settleGrid(tr: Transaction, pos: number, known?: Known): void {
 	const table = tr.doc.nodeAt(pos);
 	if (!table) return;
-	const width = table.firstChild?.childCount ?? 0;
-	if (!width || !table.children.every((row) => row.childCount === width && plain(row))) return;
+	const cells = table.firstChild?.children;
+	if (
+		!cells?.length ||
+		!table.children.every((row) => row.childCount === cells.length && plain(row))
+	)
+		return;
 	// Undoing competing writes to the grid can clear the attribute altogether.
 	// Rebuild from the surviving cells only if the table used to have a grid.
-	const grid = known?.widths && table.attrs.grid == null ? [] : parseJson(table.attrs.grid);
-	if (!Array.isArray(grid) || grid.length === width) return;
+	const prior = (cell: Node) => known?.columns.get(keyOf(cell))?.width;
+	const grid = table.attrs.grid == null && cells.some(prior) ? [] : parseJson(table.attrs.grid);
+	if (!Array.isArray(grid) || grid.length === cells.length) return;
 	const usual = grid.find(isWidth) ?? 1440;
-	const widths = table.firstChild!.children.map((cell) => {
-		if (isWidth(cell.attrs.widthTwips)) return cell.attrs.widthTwips;
-		const column = known?.columns.get(keyOf(cell));
-		return column === undefined ? usual : (known?.widths?.get(column) ?? usual);
-	});
+	const widths = cells.map((cell) =>
+		isWidth(cell.attrs.widthTwips) ? cell.attrs.widthTwips : (prior(cell) ?? usual),
+	);
 	tr.setNodeAttribute(pos, 'grid', JSON.stringify(widths));
 }
