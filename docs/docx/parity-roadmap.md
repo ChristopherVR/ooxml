@@ -93,6 +93,9 @@ are cached on insertion. See `table-tabs.spec.ts`,
 In a [Yjs room](/collaboration), a new row can follow a simultaneous column insertion or
 deletion even after its author leaves. The editor keeps occupied cells in the new row, which can
 leave an extra cell if its column was deleted. See `collaboration-table-crossings.test.ts`.
+If two people delete different rows or columns and together empty a body table, each can
+undo their own deletion. This requires updated editors throughout the room.
+See `collaboration-table-deletions.test.ts`.
 
 Print Layout and PDF use Word's AutoFit rules for leading and trailing gaps (twips,
 percentages and gaps without a width), for merged cells whose preferred width differs from

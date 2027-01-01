@@ -221,6 +221,16 @@ function keptByTracking(
 
 const pasteId = () => `dve-comment-paste-${Date.now().toString(36)}-${++pasteSerial}`;
 
+// The room can commit the threads once it has written this exact editor
+// state, before an isolated command closes its undo step.
+const pendingThreads = new WeakMap<EditorState, () => void>();
+export function commitPendingComments(state: EditorState): void {
+	const commit = pendingThreads.get(state);
+	if (!commit) return;
+	pendingThreads.delete(state);
+	commit();
+}
+
 /**
  * Deletes and copies comments with their text (see the top of this file), keeping the threads in
  * the document or, given a `store`, in the store.
@@ -267,13 +277,15 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 					committed = change;
 					// After the view and the room have taken the edit, as part of its undo step.
 					const state = view.state;
-					queueMicrotask(() => {
+					pendingThreads.set(state, () => {
 						const paste =
 							change.inline.size && !view.isDestroyed && view.state.doc === state.doc
 								? { state, positions: change.inline }
 								: undefined;
 						store.commit(change.next, change.previous, paste);
 					});
+					// Also support a store without a synchronous body binding.
+					queueMicrotask(() => commitPendingComments(state));
 				},
 			};
 		},

@@ -1,8 +1,14 @@
-// An editor can already see a redundant blank while a co-author is typing into
-// it offline. Omit the blank from the view and file. Keep the same node in the
-// room so late edits to it can still arrive.
+// Omit redundant blanks and tables emptied by concurrent row or column
+// deletions from the view and file. Keep their nodes in the room so late
+// typing and either author's undo can still reach them.
 import type { Node } from 'prosemirror-model';
-import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
+import {
+	Plugin,
+	PluginKey,
+	Selection,
+	type EditorState,
+	type Transaction,
+} from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 import { getRelativeSelection, ySyncPluginKey } from 'y-prosemirror';
@@ -16,28 +22,43 @@ import {
 import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 import { cellKeyOf } from './table-slots';
 import { UNRECORDED_META } from './unrecorded-meta';
+import { hideRestorations } from './yjs-table-undo';
 
 interface Hidden {
 	at: number;
-	cell: Node;
+	node: Node;
+	copy?: boolean;
 }
 interface Projection {
 	hidden: Hidden[];
 	full: Transform;
 	crossed: boolean;
+	placeholder: Node | undefined;
 }
 const key = new PluginKey<Projection | null>('word-table-projection');
 export const roomBody = (state: EditorState) => key.getState(state)?.full;
 
-/** The binding's relative positions count the hidden cells too. */
+/** Both the binding and presence count the hidden cells and tables too. */
+export function roomCursor(state: EditorState) {
+	const projection = key.getState(state);
+	if (!projection) return state.selection;
+	// Mapping the caret into a body with no textblock selects the entire
+	// document. Keep a cursor at the start for when the first row returns.
+	if (projection.placeholder && state.selection.empty)
+		return { anchor: 0, head: 0, jsonID: 'text' };
+	const { full } = projection;
+	return state.selection.map(full.doc, full.mapping);
+}
+
 export function roomSelection(
 	binding: Parameters<typeof getRelativeSelection>[0],
 	state: EditorState,
 ) {
-	const full = roomBody(state);
-	if (!full) return getRelativeSelection(binding, state);
-	const selection = state.selection.map(full.doc, full.mapping);
-	return getRelativeSelection(binding, { selection } as EditorState);
+	const selection = roomCursor(state);
+	return getRelativeSelection(
+		binding,
+		selection === state.selection ? state : ({ selection } as EditorState),
+	);
 }
 
 /** With no source, only hide blanks already omitted when it was removed.
@@ -61,11 +82,20 @@ function priorBlanks(row: Node): Change[] {
 	return changes;
 }
 
+const emptyTable = (node: Node) =>
+	node.type.name === 'table' && node.children.every((row) => !row.childCount);
+
 /** Opening, saving and receiving the room body all start from the complete rows. */
-function hideBlanks(tr: Transform) {
+function project(tr: Transform, fragment?: Y.XmlFragment) {
+	const copies = fragment ? hideRestorations(tr, fragment) : 0;
 	const doc = tr.doc;
+	const emptyTables: Hidden[] = [];
 	doc.forEach((table, start) => {
 		if (table.type.name !== 'table') return;
+		if (emptyTable(table)) {
+			emptyTables.push({ at: start, node: table });
+			return;
+		}
 		const source = columnSource(table);
 		const names = new Set(source?.children.map(cellKeyOf));
 		table.forEach((row, offset) => {
@@ -79,11 +109,17 @@ function hideBlanks(tr: Transform) {
 			// Work backwards so adjacent blanks keep their order when restored.
 			for (const { index, like } of changes.sort((a, b) => b.index - a.index)) {
 				if (like) continue;
-				const at = tr.mapping.map(positions.posAtIndex(index));
+				const at = tr.mapping.slice(copies).map(positions.posAtIndex(index));
 				tr.delete(at, at + row.child(index).nodeSize);
 			}
 		});
 	});
+	// Adjacent tables can occupy the same gap. Restore the rightmost one first.
+	for (const { at, node } of emptyTables.reverse()) {
+		const start = tr.mapping.slice(copies).map(at);
+		tr.delete(start, start + node.nodeSize);
+	}
+	return copies;
 }
 
 /** Carry the blanks along through edits. A row taken out loses its blanks too. */
@@ -92,41 +128,70 @@ function track(
 	prior: Projection | null,
 	repair: boolean,
 	removed?: string,
+	copies = 0,
 ): Projection | null {
 	if (!tr.docChanged || (!repair && !prior)) return prior;
 	let hidden = prior?.hidden ?? [];
+	let placeholder = prior?.placeholder;
 	let crossed = false;
 	tr.mapping.maps.forEach((map, index) => {
-		hidden = hidden.flatMap(({ at, cell }) => {
+		hidden = hidden.flatMap<Hidden>(({ at, node, copy }) => {
 			const mapped = map.mapResult(at, -1);
+			if (copy)
+				return mapped.deletedBefore && index >= copies ? [] : [{ at: mapped.pos, node, copy }];
+			// An edit across the entire gap also removes the empty table.
+			if (node.type.name === 'table') return mapped.deletedAcross ? [] : [{ at: mapped.pos, node }];
 			// Deleting two visible columns may span a hidden cell between them.
 			// Retain the hidden cell unless the row itself was removed.
 			if (mapped.deletedAcross && map.mapResult(tr.docs[index]!.resolve(at).before()).deletedAfter)
 				return [];
 			if (mapped.deletedAcross) crossed = true;
-			return [{ at: mapped.pos, cell }];
+			return [{ at: mapped.pos, node }];
 		});
 		if (repair)
 			map.forEach((from, to, start, end) => {
-				const cell = tr.docs[index]!.nodeAt(from);
-				if (
-					start === end &&
-					cell?.type.name === 'tableCell' &&
-					cell.attrs.sharedColumn &&
-					cell.nodeSize === to - from
-				)
-					hidden.push({ at: start, cell });
+				const node = tr.docs[index]!.nodeAt(from);
+				if (!node || node.nodeSize !== to - from) return;
+				if (index < copies) hidden.push({ at: start, node, copy: true });
+				else if (emptyTable(node)) {
+					// Removing the very last block makes ProseMirror supply a paragraph
+					// for the caret. Leave it out of the room until somebody edits it.
+					if (start !== end) placeholder = (tr.docs[index + 1] ?? tr.doc).firstChild ?? undefined;
+					hidden.push({ at: start, node });
+				} else if (start === end && node.type.name === 'tableCell' && node.attrs.sharedColumn)
+					hidden.push({ at: start, node });
 			});
 	});
 	if (!hidden.length) return null;
 	const full = new Transform(tr.doc);
 	for (const entry of hidden.sort((a, b) => b.at - a.at)) {
-		const { at, cell } = entry;
-		if (removed && tr.doc.resolve(at).node(-1).attrs.id === removed)
-			entry.cell = cell.type.create({ ...cell.attrs, sharedOmitted: true }, cell.content);
-		full.insert(at, entry.cell);
+		if (entry.copy) continue;
+		const { at, node } = entry;
+		if (
+			removed &&
+			node.type.name === 'tableCell' &&
+			tr.doc.resolve(at).node(-1).attrs.id === removed
+		)
+			entry.node = node.type.create({ ...node.attrs, sharedOmitted: true }, node.content);
+		full.insert(at, entry.node);
 	}
-	return { hidden, full, crossed };
+	// Apply subsequent edits to both restorations. Redo can remove either
+	// copy, and deleting the visible one takes its twin out too.
+	for (const entry of hidden) {
+		if (!entry.copy) continue;
+		const at = full.mapping.map(entry.at, -1);
+		const visible = full.doc.resolve(at).nodeBefore;
+		// Keep the binding's exact node for unchanged copies. Replacing an
+		// empty paragraph can create a spurious edit and clear Redo.
+		if (visible?.type === entry.node.type)
+			full.insert(at, visible.eq(entry.node) ? entry.node : visible);
+	}
+	if (placeholder && tr.doc.childCount === 1 && tr.doc.firstChild === placeholder) {
+		// Several adjacent empty tables can put the placeholder between them.
+		const at = full.mapping.map(0);
+		full.delete(at, at + placeholder.nodeSize);
+	} else placeholder = undefined;
+	return { hidden, full, crossed, placeholder };
 }
 
 /** A visible range deletion can be two disjoint deletions in the room.
@@ -140,7 +205,8 @@ export function deleteAcrossBlanks(
 	const projection = key.getState(state);
 	if (!projection?.crossed) return;
 	const { full } = projection;
-	for (const { at, cell } of projection.hidden) {
+	for (const { at, node: cell, copy } of projection.hidden) {
+		if (copy || cell.type.name !== 'tableCell') continue;
 		const pos = full.doc.resolve(full.mapping.map(at, -1));
 		const table = fragment.get(pos.index(0));
 		if (
@@ -179,15 +245,15 @@ export function deleteAcrossBlanks(
 }
 
 const incoming = (tr: Transaction) => tr.docChanged && tr.getMeta(ySyncPluginKey)?.isChangeOrigin;
-export function projectRoomTables(doc: Node) {
+export function projectRoomTables(doc: Node, fragment?: Y.XmlFragment) {
 	const initial = new Transform(doc);
-	hideBlanks(initial);
+	const copies = project(initial, fragment);
 	return {
 		doc: initial.doc,
 		plugin: new Plugin({
 			key,
 			state: {
-				init: () => track(initial, null, true),
+				init: () => track(initial, null, true, undefined, copies),
 				apply: (tr, prior) =>
 					incoming(tr)
 						? null
@@ -196,15 +262,19 @@ export function projectRoomTables(doc: Node) {
 								prior,
 								tr.getMeta(RESTRUCTURE_TABLE_META) && tr.getMeta(UNRECORDED_META),
 								tr.getMeta('docx-deleted-source-row'),
+								tr.getMeta(key),
 							),
 			},
 			// Project incoming changes even for a read-only participant.
 			appendTransaction: (transactions, _before, state) => {
 				if (!transactions.some(incoming)) return;
 				const tr = state.tr;
-				hideBlanks(tr);
+				const copies = project(tr, fragment);
+				if (tr.docChanged && state.doc.children.every(emptyTable))
+					tr.setSelection(Selection.atStart(tr.doc));
 				if (tr.docChanged)
 					return tr
+						.setMeta(key, copies)
 						.setMeta(RESTRUCTURE_TABLE_META, true)
 						.setMeta(UNRECORDED_META, true)
 						.setMeta('dve-remote', true)

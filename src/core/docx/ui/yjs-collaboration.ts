@@ -7,6 +7,7 @@ import * as Y from 'yjs';
 import { WordYjsMedia } from './yjs-media';
 import type { Comment, PendingMediaPart } from '../model';
 import { WordYjsComments } from './yjs-comments';
+import { commitPendingComments } from './comment-lifecycle';
 import { wordInlinePropertyCodec } from './inline-run-properties';
 import { seedEmptyParagraphText, seedNewParagraphText } from './yjs-bootstrap';
 import { seedRoom, type WriteAlongside } from './yjs-room-seed';
@@ -208,8 +209,8 @@ export class WordYjsCollaboration {
 		session.doc.on('afterTransaction', this.ensureTextContainers);
 	}
 
-	/** The comment update follows its text edit in a microtask. Only this synchronous
-	 * transaction can exceed the typing interval. Explicit capture breaks still apply. */
+	/** A note or deferred thread update can follow its text outside the typing interval.
+	 * Extend capture only for this transaction. Explicit capture breaks still apply. */
 	private commitWithText(action: (transaction: Y.Transaction) => void): void {
 		const timeout = this.undoManager.captureTimeout;
 		try {
@@ -228,6 +229,7 @@ export class WordYjsCollaboration {
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
 		const tables = projectRoomTables(
 			this.sharedInlineComments ? this.comments.inlineAnchors.project(doc, mapping) : doc,
+			this.fragment,
 		);
 		const lists = this.lists.map((list) => [list.attribute, list.value()] as const);
 		const attributes: Node['attrs'] = {
@@ -297,6 +299,7 @@ export class WordYjsCollaboration {
 									}
 									this.placed.clear();
 									write.call(binding, full);
+									if (writes) commitPendingComments(view.state);
 									alignSelection();
 									// Here, not after: undo leaves a paragraph with a text it did not put in.
 									if (writes) seedNewParagraphText(transaction, clock);

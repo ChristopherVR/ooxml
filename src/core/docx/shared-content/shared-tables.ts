@@ -17,6 +17,8 @@ interface Known {
 	next: number;
 	/** The cells of the rows this person made or took out. */
 	own: Set<string>;
+	/** The last grid before a local column edit, indexed by stable column number. */
+	widths?: Map<number, number>;
 }
 
 /** Keeps the tables of one session straight. It outlives the view, as the session does. */
@@ -67,6 +69,18 @@ export class SharedTables {
 		if (!known) this.tables.set(id, (known = { columns: new Map(), next: 0, own: new Set() }));
 		const [earlier, rows] = [old.children, table.children];
 		for (const version of [earlier, rows]) numberColumns(known, version);
+		if (old.attrs.grid !== table.attrs.grid) {
+			const grid = parseJson(old.attrs.grid);
+			const first = old.firstChild;
+			if (first && Array.isArray(grid) && first.childCount === grid.length) {
+				const widths = new Map<number, number>();
+				for (const [index, cell] of first.children.entries()) {
+					const column = known.columns.get(keyOf(cell));
+					if (column !== undefined && isWidth(grid[index])) widths.set(column, grid[index]);
+				}
+				known.widths = widths;
+			}
+		}
 		// A row taken out is this person's to put right too, once they undo that.
 		for (const [some, others] of [
 			[rows, earlier],
@@ -97,7 +111,7 @@ export class SharedTables {
 						applyChanges(tr, pos, index, row, changesOf(row, model, known), newId, known);
 					}
 				}
-				settleGrid(tr, pos);
+				settleGrid(tr, pos, known);
 			}
 			if (tr.steps.length === count) this.reconciled.add(node);
 		});
@@ -203,18 +217,23 @@ function blankLike(cell: Node, id: string, sharedColumn: string | null): Node {
 	);
 }
 
+const isWidth = (item: unknown): item is number => Number.isSafeInteger(item) && Number(item) > 0;
+
 /** Two people who change the columns of a table at once each say how wide all of them are. */
-function settleGrid(tr: Transaction, pos: number): void {
+function settleGrid(tr: Transaction, pos: number, known?: Known): void {
 	const table = tr.doc.nodeAt(pos);
 	if (!table) return;
 	const width = table.firstChild?.childCount ?? 0;
 	if (!width || !table.children.every((row) => row.childCount === width && plain(row))) return;
-	const grid = parseJson(table.attrs.grid);
+	// Undoing competing writes to the grid can clear the attribute altogether.
+	// Rebuild from the surviving cells only if the table used to have a grid.
+	const grid = known?.widths && table.attrs.grid == null ? [] : parseJson(table.attrs.grid);
 	if (!Array.isArray(grid) || grid.length === width) return;
-	const isWidth = (item: unknown) => Number.isSafeInteger(item) && Number(item) > 0;
-	const usual: unknown = grid.find(isWidth) ?? 1440;
-	const widths = table.firstChild!.children.map(({ attrs }): unknown =>
-		isWidth(attrs.widthTwips) ? attrs.widthTwips : usual,
-	);
+	const usual = grid.find(isWidth) ?? 1440;
+	const widths = table.firstChild!.children.map((cell) => {
+		if (isWidth(cell.attrs.widthTwips)) return cell.attrs.widthTwips;
+		const column = known?.columns.get(keyOf(cell));
+		return column === undefined ? usual : (known?.widths?.get(column) ?? usual);
+	});
 	tr.setNodeAttribute(pos, 'grid', JSON.stringify(widths));
 }

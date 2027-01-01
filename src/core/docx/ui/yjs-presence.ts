@@ -2,7 +2,7 @@ import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import type { DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import { yCursorPlugin, yCursorPluginKey, ySyncPluginKey } from 'y-prosemirror';
-import { roomBody } from './yjs-table-projection';
+import { roomBody, roomCursor } from './yjs-table-projection';
 import type { CollabSession } from '../../collab/index';
 
 export interface WordYjsPresenceOptions {
@@ -18,10 +18,7 @@ export function wordYjsPresencePlugin(
 ): Plugin {
 	const cursor: Plugin<DecorationSet> = yCursorPlugin(session.awareness, {
 		...options,
-		getSelection(state: EditorState) {
-			const full = roomBody(state);
-			return full ? state.selection.map(full.doc, full.mapping) : state.selection;
-		},
+		getSelection: roomCursor,
 	});
 	const field = cursor.spec.state!;
 	// Awareness updates rebuild decorations in room coordinates. Let the

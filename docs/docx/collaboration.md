@@ -191,9 +191,20 @@ already arrived in the editor. It cannot see typing still on another device. A h
 `WordYjsCollaboration.undo()` directly gets `false` for this case unless it supplies a callback
 that can offer the user the choice to proceed.
 
+When two people in a Yjs room delete the last rows or columns of a body table between
+them, the table disappears from the editor and the saved file. Either person can choose
+Undo to bring back their own cells and text. If both undo, the rows or columns return in
+their original order. Everyone in the room needs an updated editor. An older version can
+remove a table with no rows from the room before anyone can undo.
+
+If the deleted ranges overlap, either person's Undo restores the shared part. For
+example, if you delete rows 1 and 2 while a co-author deletes rows 2 and 3, your Undo
+brings back rows 1 and 2. If your co-author also undoes, row 3 returns and row 2 appears
+once. If you edit separate copies of row 2 while offline, the editor keeps both versions
+when the edits differ.
+
 With Track Changes on, an added or deleted row and an added column are recorded
-as in a document of one person. When two people each delete one of the last two columns, the table
-has no cell left: the file is saved without it, and undoing either change brings that column back.
+as in a document of one person.
 
 Merging, splitting and moving cells stay off, with their reason, and so do the row and column
 commands of a table with merged cells. Merging moves text from one cell to another, and what a

@@ -3226,6 +3226,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** In a Yjs room, two people can undo deletions that together removed
+      every row or column of a rectangular body table. Each Undo restores that person's
+      cells and text in place. The editor and saved file omit the table while it is empty.
+      For overlapping ranges the first Undo also restores the shared part. Identical
+      restorations appear once. Different offline edits to the same row stay visible.
+      Tests use the editor commands in both client orders, a new reader, a delayed row,
+      comments, repeated Undo and Redo, and saved DOCX files reopened with `loadDocx`
+      (`src/ui/src/docx/collaboration-table-deletions.test.ts`,
+      `src/ui/src/docx/collaboration-table-overlap.test.ts`,
+      `src/core/docx/ui/yjs-table-projection.ts`). All participants need an updated editor.
 - [x] **P1** In a rectangular body table in a Yjs room, a new row gains the missing cell of a
       column a co-author adds at the same time, or loses the empty cell of one they delete. Another
       editor can finish the change after the row's author leaves. Editors that fill the same gap

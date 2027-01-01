@@ -76,6 +76,25 @@ const run = (editor: DocxEditorElement, at: string, command: TableCommand) => {
 	caretIn(editor, at);
 	expect(executeTableCommand(viewOf(editor), command)).toBe(true);
 };
+
+export function deleteRange(
+	editor: DocxEditorElement,
+	first: string,
+	last: string,
+	command: 'deleteRow' | 'deleteColumn',
+) {
+	caretIn(editor, first);
+	const view = viewOf(editor);
+	const from = view.state.selection.from;
+	caretIn(editor, last);
+	view.dispatch(
+		view.state.tr.setSelection(
+			TextSelection.create(view.state.doc, from, view.state.selection.from + 1),
+		),
+	);
+	expect(executeTableCommand(view, command)).toBe(true);
+}
+
 /** Puts the caret at the start of the text block that says `text`. */
 function caretIn(editor: DocxEditorElement, text: string): void {
 	const view = viewOf(editor);

@@ -304,7 +304,9 @@ export const schema = new Schema({
 		equation: equationNodeSpec,
 		ruby: rubyNodeSpec,
 		table: {
-			content: 'tableRow+',
+			// Concurrent row deletions can leave no rows. Rejecting that state makes
+			// y-prosemirror delete the table itself, so neither author can undo.
+			content: 'tableRow*',
 			group: 'block',
 			attrs: {
 				id: { default: '' },

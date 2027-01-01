@@ -1185,8 +1185,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       session the row's author still has to receive the column change to adjust the row.
       What is typed in a row, column, table or paragraph that somebody deletes at that moment is
       deleted with it, without a notice. An undo of a table insertion cannot warn about text that
-      has yet to arrive. When two people together delete all rows of a table in a room, undo does not
-      bring it back. In a step session a tracked deletion replaces the text, so what a co-author
+      has yet to arrive. An older editor can remove a table with no rows from the room and prevent
+      Undo. In a step session a tracked deletion replaces the text, so what a co-author
       types there at that moment is lost; a single step of more than 1,000,000 characters cannot be
       sent; and a server or editors of an earlier version can still lose a change that crosses
       another one, and two such editors can go on correcting each other. In a room, deleting a

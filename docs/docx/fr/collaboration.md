@@ -99,7 +99,34 @@ Les éditeurs en lecture seule et les rôles de lecteur reçoivent les mises à 
 
 Les deux modes partagent les en-têtes, pieds de page et la mise en page entrée par entrée : le texte de chaque en-tête ou pied de page, celui qu'affiche une section, chaque saut de section et chaque réglage d'une section. La taille et l'orientation d'une page comptent pour un seul réglage, de même que la numérotation des lignes. Les modifications d'entrées différentes sont toutes conservées. De deux modifications simultanées d'une même entrée, une seule reste, la même pour tous, sauf dans le texte d'un en-tête, d'un pied de page ou d'une note : ce que plusieurs personnes y écrivent en même temps est assemblé lettre par lettre, avec la mise en forme et les cellules de tableau, comme dans le corps. Un en-tête utilisé par plusieurs sections a un seul texte dans toutes. Une nouvelle partie d'en-tête ou de pied de page reçoit un nom aléatoire (`word/header1839201746.xml`), de sorte que les parties créées en même temps restent distinctes. L'annulation ne reprend que ses propres modifications : d'un nouveau paragraphe dans une note ou un en-tête, ce que d'autres y ont écrit reste. Quand une personne modifie les lignes ou colonnes d'un tableau d'un en-tête, d'un pied de page ou d'une note pendant qu'une autre y écrit, les deux sont conservés ; de deux qui modifient les lignes en même temps, une disposition l'emporte, et le texte des nouvelles cellules de l'autre se trouve dans la dernière cellule. Un en-tête, pied de page ou note ouvert reste ouvert et montre ce qu'un coauteur y a changé.
 
-Dans un tableau sans cellules fusionnées, des lignes et des colonnes peuvent être ajoutées et supprimées pendant que d'autres modifient aussi, même au même endroit en même temps. Seules leurs propres cellules sont insérées ou retirées, si bien que ce qu'un coauteur saisit dans les autres reste. Une ligne qu'une personne ajoute pendant qu'une autre ajoute ou supprime une colonne reçoit la cellule qui lui manque, ou perd la cellule vide en trop : l'éditeur de la personne qui a ajouté la ligne s'en charge dès qu'il a les deux modifications. Si cet éditeur est parti entre-temps, la ligne reste avec une cellule de moins ou de plus, ce que le fichier peut contenir. Ce qu'un coauteur saisit à ce moment-là dans une ligne, une colonne ou un tableau que quelqu'un supprime est supprimé avec, comme dans un paragraphe du corps, et annuler la suppression rétablit ce que voyait la personne qui supprimait. Annuler une ligne ou une colonne ajoutée retire le texte que d'autres y ont saisi. Avec le suivi des modifications activé, une ligne ajoutée ou supprimée et une colonne ajoutée sont enregistrées comme dans un document à une seule personne. Quand deux personnes suppriment chacune l'une des deux dernières colonnes, le tableau n'a plus de cellule : le fichier est enregistré sans lui, et annuler l'une des deux modifications rétablit la colonne correspondante.
+Dans un tableau sans cellules fusionnées, chacun peut ajouter ou supprimer des lignes et des
+colonnes pendant que les autres modifient le tableau. Le texte des cellules restantes est conservé.
+Si une personne écrit dans une cellule pendant qu'une autre la supprime, annuler la suppression
+rétablit le texte que voyait la personne qui l'a supprimée.
+
+Dans une salle Yjs, lorsqu'une personne ajoute une ligne pendant qu'une autre ajoute ou supprime
+une colonne, tout éditeur disposant de droits d'écriture peut compléter la ligne. Une cellule
+vide en trop reste dans la salle pour recevoir les modifications tardives. Elle disparaît de
+l'affichage et du fichier tant qu'elle reste vide. Dans une session par étapes, c'est l'éditeur
+qui a ajouté la ligne qui la corrige.
+
+Avant d'annuler l'ajout d'une ligne, d'une colonne ou d'un tableau où un coauteur a écrit,
+l'éditeur demande confirmation. Il ne peut détecter que le texte déjà reçu. Avec le suivi
+des modifications activé, les insertions et suppressions de lignes ainsi que les insertions
+de colonnes sont enregistrées comme dans un document à un seul auteur.
+
+Dans une salle Yjs, si deux personnes suppriment chacune l'une des deux dernières lignes ou
+colonnes d'un tableau du corps du document, le tableau disparaît de l'éditeur et du fichier
+enregistré. Chacune peut choisir **Annuler** pour récupérer ses cellules et leur texte.
+Si les deux annulent, les lignes ou colonnes reprennent leur ordre initial. Tous les participants
+doivent utiliser un éditeur à jour. Une version antérieure peut supprimer de la salle un tableau
+sans lignes avant que quiconque puisse annuler.
+
+Si les plages supprimées se chevauchent, la première annulation rétablit aussi leur partie
+commune. Par exemple, si vous supprimez les lignes 1 et 2 pendant qu'un coauteur supprime
+les lignes 2 et 3, votre annulation rétablit les lignes 1 et 2. Si le coauteur annule aussi,
+la ligne 3 revient et la ligne 2 n'apparaît qu'une fois. Si vous modifiez chacun votre copie
+de la ligne 2 hors ligne, l'éditeur conserve les deux versions lorsqu'elles diffèrent.
 
 La fusion, le fractionnement et le déplacement de cellules restent désactivés, avec leur motif, comme les commandes de lignes et de colonnes d'un tableau à cellules fusionnées. La fusion déplace du texte d'une cellule à une autre, et ce qu'un coauteur saisirait entre-temps dans la première serait perdu. Le fractionnement laisse des cellules de largeurs différentes, dont les lignes et colonnes ne concordent plus quand deux personnes les modifient en même temps.
 
