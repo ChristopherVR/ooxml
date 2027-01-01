@@ -2586,6 +2586,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       and endpoints but a different frame. Visio 16 gave it a guarded width of 0.25 in
       ([guarded move checks](../visio/parity.md#moving-on-one-axis-with-a-guarded-redirect)).
 
+- [ ] **P2** A straight connector that was bent by hand is drawn with its bend, but moving it or one of its
+      ends here makes it a straight line again and the bend is gone from the file.
+
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in
       `edit-stencil-line.test.ts`). Custom connector masters still
