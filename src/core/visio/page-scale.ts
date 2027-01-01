@@ -88,6 +88,8 @@ export function normalizeVisioPageGeometry(
 				gradient.start = [distance(gradient.start[0], ratio), distance(gradient.start[1], ratio)];
 				gradient.end = [distance(gradient.end[0], ratio), distance(gradient.end[1], ratio)];
 			}
+			if (gradient && 'turn' in gradient && gradient.turn)
+				gradient.turn = matrix(gradient.turn, ratio);
 			if (gradient?.bounds) {
 				const [x, y, width, height] = gradient.bounds;
 				gradient.bounds = [

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { parseVsdx } from './parser';
 import { editVsdx } from './edit';
-import { cell, fixture, shape, rectangle } from './test-fixtures';
+import { cell, fixture, row, section, shape, rectangle } from './test-fixtures';
 import { normalizeVisioPageGeometry, scaleVisioGeometryPath } from './page-scale';
 import { assertViewableDocument } from './ui/scene-validation';
 import { visioPageEditToDrawing } from './ui/page-edit';
@@ -50,6 +50,55 @@ describe('page drawing coordinates to paper inches', () => {
 		const rotated = model.pages[0]!.shapes[0]!;
 		expect(rotated.rotation).toEqual({ pinX: 1.5, pinY: 2.5, angle: Math.PI / 6 });
 		expect(rotated.transform[4]).not.toBe(rotated.rotation!.pinX);
+	});
+	it.each([20, 63_360])('spans a gradient over its group alike at 1:%i', async (scale) => {
+		const stops = ['#ff0000', '#0000ff'].map((color, index) =>
+			row(
+				index,
+				'',
+				cell('GradientStopPosition', index) +
+					cell('GradientStopColor', color) +
+					cell('GradientStopColorTrans', 0),
+			),
+		);
+		const gradient =
+			['FillPattern', 'FillGradientEnabled', 'RotateGradientWithShape', 'UseGroupGradient']
+				.map((name) => cell(name, 1))
+				.join('') +
+			cell('FillGradientDir', 10) +
+			section('FillGradient', stops.join(''));
+		const drawn = async (drawingScale: number) => {
+			const size = (name: string, value: number) => cell(name, value * drawingScale);
+			const box = (x: number, y: number) =>
+				size('Width', 1) + size('Height', 0.5) + size('PinX', x) + size('PinY', y);
+			const members = [
+				shape('2', box(0.5, 0.25) + rectangle),
+				shape('3', box(2, 1.5) + cell('Angle', 0.5) + gradient + rectangle),
+			];
+			const model = await parseVsdx(
+				await fixture({
+					pages: [
+						{
+							id: '0',
+							pageCells:
+								size('PageWidth', 8) +
+								size('PageHeight', 6) +
+								cell('DrawingScale', drawingScale) +
+								cell('PageScale', 1),
+							contents: `<Shapes>${shape('1', `${box(3, 3)}<Shapes>${members.join('')}</Shapes>`, 'Type="Group"')}</Shapes>`,
+						},
+					],
+				}),
+			);
+			assertViewableDocument(model);
+			return model.pages[0]!.shapes[0]!.children[1]!.style.fillGradient!;
+		};
+		const [full, scaled] = [await drawn(1), await drawn(scale)];
+		expect(full).toMatchObject({ turn: expect.any(Array), bounds: expect.any(Array) });
+		for (const name of ['turn', 'bounds'] as const)
+			(full as never as Record<string, number[]>)[name]!.forEach((value, index) =>
+				expect((scaled as never as Record<string, number[]>)[name]![index]).toBeCloseTo(value, 6),
+			);
 	});
 	it.each(['pinX', 'pinY', 'angle'] as const)(
 		'rejects a nonfinite source rotation %s',
