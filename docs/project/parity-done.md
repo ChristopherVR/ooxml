@@ -1848,7 +1848,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Redo reach other editors and people who join later. `xlsx/collab/share-objects.test.ts`
       checks concurrent changes, distinct copies, older rooms and save and reopen.
       `xlsx/collab/share-object-checks.test.ts` checks malformed entries, delayed files and
-      per-sheet limits, including a paste after 512 files. `src/ui/src/xlsx/collaboration.test.ts`
+      moves and deletions while a file is arriving and per-sheet limits, including two
+      people filling the last slot at once. `src/ui/src/xlsx/collaboration.test.ts`
       checks two editors in the same room. `e2e/xlsx/embedded-object.spec.ts` checks a
       paste, remote edit and local Undo across two tabs. Excel 16 reopened and resaved files from three
       editors after concurrent edits and pastes. All three kept the edited workbook and both
@@ -3241,9 +3242,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/collaboration-table-restorations.test.ts`,
       `src/core/docx/ui/yjs-table-projection.ts`). All participants need an updated editor.
       `e2e/docx/collaboration-table-undo.spec.ts` exercises paused delivery, the ribbon
-      and Ctrl+Z in three pairs of editors. Word 16 reopened and resaved 12 files from
-      complementary and overlapping deletions before Undo and after each author's Undo.
-      Column counts, widths and cell contents matched at each step.
+      and Ctrl+Z in three pairs of editors. Word 16 reopened and resaved 16 files, including
+      complementary and overlapping deletions before Undo and after each author's Undo,
+      divergent offline edits and insertions before a restored row. Column counts, widths
+      and cell contents matched at each step.
 - [x] **P1** In a rectangular body table in a Yjs room, a new row gains the missing cell of a
       column a co-author adds at the same time, or loses the empty cell of one they delete. Another
       editor can finish the change after the row's author leaves. Editors that fill the same gap
@@ -5584,8 +5586,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `progressive-edits.test.ts`, tab isolation and quota failures in `session-restore.test.ts`,
       Undo and opt-out in `progressive-session-contract.mjs`, and the 180-slide refresh and
       damaged-file cases in `e2e/pptx/progressive-editing.spec.ts` across all five bindings.
-      Desktop PowerPoint 16 opened and resaved each viewer's recovered 180-slide file and
-      179-slide incomplete copy. The text of every shape survived both saves.
+      Desktop PowerPoint 16 opened and resaved each viewer's recovered 180-slide file,
+      its 181-slide version with a duplicate, and the 179-slide incomplete copy. The text of
+      every shape survived both saves.
 
 - [x] **P2** While a deck still loads, a refused edit leaves no undo step and keeps Redo in Vue,
       Angular and plain JavaScript too: an insert or a paste on a slide that has not parsed, and in

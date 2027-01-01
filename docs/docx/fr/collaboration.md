@@ -134,6 +134,11 @@ modifications différentes à une colonne rétablie hors ligne, l'éditeur conse
 colonnes entières. Les cellules inchangées de cette colonne apparaissent deux fois pour
 que les colonnes à leur droite restent alignées.
 
+L'éditeur met à jour la grille du tableau juste après l'annulation. Si votre code lance une
+commande de colonne aussitôt après avoir annulé une suppression de colonne en mode collaboratif,
+attendez d'abord une microtâche (`await Promise.resolve()`). Sinon, l'éditeur peut refuser la
+commande. Les clics et les frappes distincts laissent déjà le temps à cette mise à jour.
+
 La fusion, le fractionnement et le déplacement de cellules restent désactivés, avec leur motif, comme les commandes de lignes et de colonnes d'un tableau à cellules fusionnées. La fusion déplace du texte d'une cellule à une autre, et ce qu'un coauteur saisirait entre-temps dans la première serait perdu. Le fractionnement laisse des cellules de largeurs différentes, dont les lignes et colonnes ne concordent plus quand deux personnes les modifient en même temps.
 
 Un éditeur d'une version antérieure dans la même session a chaque en-tête, pied de page et note en entier. Ce qui y est écrit pendant qu'il écrit dans le même peut ne conserver qu'une version, comme avant ; ce qu'il écrit après avoir le texte des autres est conservé, et tout le monde voit la même chose.

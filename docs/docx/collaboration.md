@@ -208,6 +208,11 @@ row or column stays in place. If you and a co-author make different offline edit
 to a restored column, the editor keeps both complete columns. Unchanged cells
 in that column appear twice so the columns to their right stay aligned.
 
+The editor updates the table grid just after Undo returns. If your code issues a column
+command immediately after undoing a shared column deletion, wait one microtask
+(`await Promise.resolve()`) first. Otherwise the editor can refuse the command.
+Separate clicks and keystrokes already allow time for this update.
+
 With Track Changes on, an added or deleted row and an added column are recorded
 as in a document of one person.
 
