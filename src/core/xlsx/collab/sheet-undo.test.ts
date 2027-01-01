@@ -87,6 +87,28 @@ it('saves both tabs for existing editors and late joiners with or without the or
 		expect(contents(await loadXlsx(await saveXlsx(p.edit.workbook)))).toEqual(original);
 });
 
+it.each([false, true])(
+	'keeps an independent rename by a third editor (late delivery %s)',
+	(late) => {
+		const a = peer(book(), undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		const c = peer(createWorkbook(), a, 3);
+		a.edit.renameSheet(0, 'New');
+		b.edit.deleteSheet(0);
+		c.edit.renameSheet(1, 'Kept');
+		if (late) sync(a, b);
+		else sync(c, b, a);
+		expect(b.room.undo()).toBe(true);
+		sync(a, b, c);
+		const reader = peer(createWorkbook(), c, 4);
+		const kept = ['Kept', 2, 'visible', 'Two data'];
+		check([a, b, c, reader], [original[0]!, kept]);
+		expect(b.room.redo()).toBe(true);
+		sync(reader, c, b, a);
+		check([a, b, c, reader], [kept]);
+	},
+);
+
 it('resolves a reused name and numeric id by key and keeps both sheets', () => {
 	const a = peer(book(), undefined, 1);
 	const b = peer(createWorkbook(), a, 2);

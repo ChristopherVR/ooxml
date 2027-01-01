@@ -1632,7 +1632,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       restores the sheet under the name it had when deleted. Both editors and people joining
       later see the same tabs and save the same data. Checked both client and sync orders,
       repeated Undo and Redo, name and id collisions and save and reopen with and without
-      the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`).
+      the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`). A third editor can
+      rename the other tab before or during recovery. Excel 16 opened both editors' files
+      and both late joiners' files with the original tab names and cell values, without repair.
 
 - [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
       no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
