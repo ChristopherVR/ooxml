@@ -6,9 +6,11 @@
  */
 export const PICTURE_LINE_WIDTH = 0.25 / 72;
 
-const STROKED = /<[a-z]+\b[^>]*\sstroke="(?!none")[^>]*>/gi;
+// Each stops at the next tag, bracket or quote, or a damaged picture could take minutes.
+const TAG = /<[a-z][^<>]*>/gi;
+const STROKED = /\sstroke="(?!none")/;
 const WIDTH = /\sstroke-width="([^"]*)"/;
-const MATRIX = /\stransform="matrix\(([^)]*)\)"/;
+const MATRIX = /\stransform="matrix\(([^()"]*)\)"/;
 /** The thinnest line of each picture, as most have none that is too thin. */
 const thinnest = new WeakMap<Uint8Array, number>();
 
@@ -22,8 +24,9 @@ function scaleOf(tag: string): number {
 		.map(Number);
 	return Math.sqrt(Math.abs(a! * d! - b! * c!));
 }
-/** The width of a line in the units of the picture. */
+/** The width of a line in the units of the picture, and 0 for what is none. */
 const widthOf = (tag: string): number => {
+	if (!STROKED.test(tag)) return 0;
 	const width = WIDTH.exec(tag)?.[1];
 	return (width === undefined ? 1 : Number(width)) * scaleOf(tag);
 };
@@ -38,7 +41,7 @@ export function widenPictureLines(bytes: Uint8Array, least: number): Uint8Array 
 	const markup = new TextDecoder().decode(bytes);
 	if (known === undefined) {
 		let found = Infinity;
-		for (const [tag] of markup.matchAll(STROKED)) {
+		for (const [tag] of markup.matchAll(TAG)) {
 			const width = widthOf(tag);
 			if (width > 0 && width < found) found = width;
 		}
@@ -46,7 +49,7 @@ export function widenPictureLines(bytes: Uint8Array, least: number): Uint8Array 
 		if (found >= least) return bytes;
 	}
 	return new TextEncoder().encode(
-		markup.replace(STROKED, (tag) => {
+		markup.replace(TAG, (tag) => {
 			const width = widthOf(tag);
 			if (!(width > 0 && width < least)) return tag;
 			const wide = ` stroke-width="${Number((least / scaleOf(tag)).toPrecision(3))}"`;

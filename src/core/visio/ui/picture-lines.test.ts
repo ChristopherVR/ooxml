@@ -36,3 +36,13 @@ it('does not take text for a line', () => {
 	const picture = bytes('<svg><text> stroke="#000000" &lt;path stroke="#000000"&gt;</text></svg>');
 	expect(widenPictureLines(picture, 5)).toBe(picture);
 });
+
+it('reads a damaged picture in one go', () => {
+	for (const part of ['\ttransform="matrix((', '<a', ' stroke="x']) {
+		const started = performance.now();
+		const picture = bytes(`<a stroke="b" stroke-width="1"${part.repeat(50_000)}>`);
+		widenPictureLines(picture, 5);
+		// Milliseconds, and more than a minute if it began again at each part.
+		expect(performance.now() - started).toBeLessThan(3000);
+	}
+});
