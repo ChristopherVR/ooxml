@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import native from '../../../core/visio/__fixtures__/missing-font-native.json';
 import { nameHostFonts } from '../fonts/font-set-events';
 import {
@@ -68,6 +68,13 @@ describe('visioFontStack', () => {
 		expect(inPdf('Calibri')).toBe('Calibri');
 	});
 
+	it('finds them behind a face that stands before the name of its font too', () => {
+		const stack = visioFontStack('Bahnschrift Condensed', 'MS PGothic');
+		expect(stack).toMatch(/^"Bahnschrift Condensed \(face\)", .*"MS PGothic", /u);
+		expect(drawingFontFamily(stack)).toBe('Bahnschrift Condensed');
+		expect(pdfFontFamily(stack, new Set(['MS PGothic', 'Calibri']))).toBe('MS PGothic');
+	});
+
 	it('asks for Calibri before a name that a browser on Windows takes for another font', () => {
 		expect(visioFontStack('Helvetica')).toBe(
 			'"Calibri", "Carlito", "Calibri (like)", "Helvetica", "Liberation Sans", "Arimo", "Arial", sans-serif',
@@ -110,6 +117,74 @@ describe('visioFontStack', () => {
 	it('cannot be broken out of by a hostile family name', () => {
 		expect(visioFontStack('Arial" onload="x')).toMatch(/^"Arial onload=x", /u);
 	});
+});
+
+describe('visioFontStack with the fonts of the reader', () => {
+	/** A page whose canvas measures the `there` fonts otherwise than the generic ones. */
+	async function page(there: Set<string>) {
+		const fonts = new EventTarget();
+		Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+		const measured = vi
+			.spyOn(HTMLCanvasElement.prototype, 'getContext')
+			.mockImplementation(function () {
+				return {
+					font: '',
+					measureText(this: { font: string }) {
+						const first = /"([^"]+)"/u.exec(this.font)?.[1];
+						return { width: first !== undefined && there.has(first) ? 2 : 1 };
+					},
+				} as never;
+			} as never);
+		vi.resetModules();
+		return { fonts, measured, stacks: await import('./font-stack') };
+	}
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.resetModules();
+		delete (document as { fonts?: unknown }).fonts;
+	});
+
+	it('leaves letters that an installed font lacks to Calibri, as Visio does', async () => {
+		const { stacks, measured } = await page(new Set(['Gill Sans MT', 'Rockwell Nova Cond (face)']));
+		for (const family of ['Gill Sans MT', 'Rockwell Nova Cond']) {
+			const stack = stacks.visioFontStack(family, 'MS PGothic');
+			expect(stack).toBe(stacks.visioFontStack(family));
+			expect(stack).not.toContain('MS PGothic');
+			expect(stacks.drawingFontFamily(stack)).toBe(family);
+		}
+		const calls = measured.mock.calls.length;
+		stacks.visioFontStack('Gill Sans MT', 'MS PGothic');
+		// Nor does it ask for a font that has no such list.
+		stacks.visioFontStack('Arial', 'MS PGothic');
+		expect(measured).toHaveBeenCalledTimes(calls);
+		expect(stacks.visioFontStack('Missing', 'MS PGothic')).toMatch(/^"Missing", "MS PGothic", /u);
+	});
+
+	it.each(['loadingdone', 'ooxml-fontschange'])(
+		'drops the other font once the first one is there, before an editor hears %s',
+		async (event) => {
+			const there = new Set<string>();
+			const { fonts, stacks } = await page(there);
+			const painted = stacks.visioFontStack('Host Face', 'MS PGothic');
+			expect(painted).toContain('"MS PGothic"');
+			const again: string[] = [];
+			fonts.addEventListener(event, () =>
+				again.push(stacks.visioFontStack('Host Face', 'MS PGothic')),
+			);
+			there.add('Host Face');
+			fonts.dispatchEvent(new Event(event));
+			expect(again).toEqual([stacks.visioFontStack('Host Face')]);
+			// A list painted before that is still read back.
+			expect(stacks.drawingFontFamily(painted)).toBe('Host Face');
+			expect(stacks.namedFontFamily(painted)).toBe('Host Face');
+			expect(stacks.pdfFontFamily(painted, new Set(['MS PGothic']))).toBe('MS PGothic');
+			expect(stacks.pdfFontFamily(again[0]!, new Set(['Host Face']))).toBe('Host Face');
+			there.clear();
+			fonts.dispatchEvent(new Event(event));
+			expect(stacks.visioFontStack('Host Face', 'MS PGothic')).toBe(painted);
+			expect(stacks.drawingFontFamily(again[0]!)).toBe('Host Face');
+		},
+	);
 });
 
 describe('primaryFontFamily', () => {

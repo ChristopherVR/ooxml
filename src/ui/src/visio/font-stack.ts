@@ -5,8 +5,9 @@ import {
 	hasDirectSubstitution,
 	stripFontStyleSuffix,
 } from 'ooxml-core/text';
-import { isHostFontFamily } from '../fonts/font-set-events';
-import { useNamedFace, useStandIn } from './named-faces';
+import { isHostFontFamily, onFontSetChange } from '../fonts/font-set-events';
+import { isFontFamilyInstalledLocally } from '../fonts/webfonts-browser';
+import { namedFace, useNamedFace, useStandIn } from './named-faces';
 
 /** Distinct families remembered; a drawing uses a handful, so this only bounds hostile input. */
 const MAX_CACHED = 512;
@@ -39,6 +40,24 @@ const ALIASED = new Set(['helvetica', 'times', 'courier', 'ms sans serif', 'ms s
 const isAliased = (family: string): boolean =>
 	ALIASED.has(family.trim().toLowerCase()) && !isHostFontFamily(family.trim());
 /**
+ * Whether the browser has a font, by its name or as the face of ours that names it. Forgotten when a
+ * face loads or the host's fonts change; listening from the start, this hears that before an editor
+ * that paints again.
+ */
+const installed = new Map<string, boolean>();
+if (typeof document !== 'undefined') onFontSetChange(document.fonts, () => installed.clear());
+function isInstalled(family: string): boolean {
+	let known = installed.get(family);
+	if (known === undefined) {
+		const face = namedFace(family)?.family;
+		known =
+			isFontFamilyInstalledLocally(family.trim()) || (!!face && isFontFamilyInstalledLocally(face));
+		if (installed.size >= MAX_CACHED) installed.clear();
+		installed.set(family, known);
+	}
+	return known;
+}
+/**
  * Free copies of a font with the same widths, which need no other stand-in in front of them. The list
  * of a light or semibold Segoe UI has that font itself before its copy.
  */
@@ -69,14 +88,23 @@ const calibriStack = (): string[] => [
  * fallback (`googleFonts`), so line breaks follow the saved metrics instead of the browser's
  * default face. Visio itself draws every font it does not find in Calibri, so a family that comes
  * with neither Windows nor Office falls back to that, after the other font the text names
- * (`fallback`), if it does. Painting and the canvas measurer must use the
+ * (`fallback`), if it does. That other font is only for a family that is missing: where it is there,
+ * Visio takes the letters it lacks from Calibri. Painting and the canvas measurer must use the
  * same list, or wrapping and the drawn glyphs disagree.
  */
 export function visioFontStack(family: string, fallback?: string): string {
 	const stack = ownStack(family);
+	if (!fallback) return stack;
+	const both = stackWith(family, fallback);
+	return both === stack || isInstalled(family) ? stack : both;
+}
+
+/** The list for a `family` that is missing. It does not ask, so a painted list can be read back later. */
+function stackWith(family: string, fallback: string): string {
+	const stack = ownStack(family);
 	const calibri = `"${MISSING_FONT}"`;
 	// Only a list that ends in Calibri behind the family is one of a font that may be missing.
-	if (!fallback || isAliased(family) || !stack.includes(calibri, 1)) return stack;
+	if (isAliased(family) || !stack.includes(calibri, 1)) return stack;
 	const copies = hasDirectSubstitution(fallback)
 		? getSubstituteFonts(fallback).filter((name) => !/^(?:sans-)?serif$|^monospace$/u.test(name))
 		: [];
@@ -138,10 +166,9 @@ export function drawingFontFamily(value: string): string {
 
 /** The other font a painted list was made with. */
 function fallbackOf(value: string): string | undefined {
-	const [own = '', ...names] = [...value.matchAll(/"([^"]+)"/gu)].map(([, name]) => name!);
-	return visioFontStack(own) === value
-		? undefined
-		: names.find((name) => visioFontStack(own, name) === value);
+	const own = namedFontFamily(value);
+	const names = [...value.matchAll(/"([^"]+)"/gu)].map(([, name]) => name!);
+	return ownStack(own) === value ? undefined : names.find((name) => stackWith(own, name) === value);
 }
 
 /** The family a painted list was made for (`visioFontStack`), which is not always its first one. */
