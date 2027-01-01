@@ -114,6 +114,10 @@ export function textFieldDisplay(
 	const picture = format?.value ?? '';
 	const evaluated = formula ? evaluateVisioTextField(formula, context) : undefined;
 	const source = evaluated ?? cachedValue(value?.value, value?.unit);
+	// The text Visio saved for this very number is in its language; after an edit, or in a shape with
+	// a value or a unit of its own, it is out of date.
+	const outdated = (text: string) =>
+		(inherited && own) || !/\d/.test(text) || numbersIn(text) !== numbersIn(cached);
 	if (picture.startsWith('{{')) {
 		// Visio's timelines keep the serial day without the unit DATE: only the picture says it is a date.
 		const plain = source?.kind === 'number' && source.unit === 'scalar';
@@ -126,6 +130,9 @@ export function textFieldDisplay(
 					: undefined;
 		const text = serial === undefined ? undefined : pictureDateText(serial, picture, language);
 		if (plain || text !== undefined) return { text: text ?? cached, ...result };
+		// The same date in English, whose numbers tell whether the saved text is still that of the field.
+		const english = source?.kind === 'date' && !evaluated && formatVisioFieldValue(source, picture);
+		if (english && !outdated(english)) return { text: cached, ...result };
 	}
 	const local = (text: string | undefined) => text && localizeVisioNumber(text, context.locale);
 	const calculated = () => {
@@ -141,10 +148,6 @@ export function textFieldDisplay(
 			})
 		);
 	};
-	// The text Visio saved for this very number is in its language; after an edit, or in a shape with
-	// a value or a unit of its own, it is out of date.
-	const outdated = (text: string) =>
-		(inherited && own) || !/\d/.test(text) || numbersIn(text) !== numbersIn(cached);
 	// Native inherited fields keep the master's <fld> placeholder while overriding the
 	// instance's cached Value. Native string pictures include normal/lower/upper case.
 	// Other internal pictures still require explicit support before replacing stored text.

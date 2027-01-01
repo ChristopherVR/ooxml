@@ -29,6 +29,8 @@ const field = async (
 	language: string,
 	unit = '',
 	before?: string,
+	stored = 'stored',
+	formula = '',
 ) => {
 	const bytes = await fixture({
 		pages: [
@@ -36,7 +38,7 @@ const field = async (
 				id: '0',
 				contents: `<Shapes>${shape(
 					'1',
-					`<Section N="Field"><Row IX="0"><Cell N="Value" V="${value}"${unit && ` U="${unit}"`}/><Cell N="Format" V="${picture}" U="STR"/></Row></Section><Section N="Character">${row(0, before ?? language)}${row(1, language)}</Section><Text>${before === undefined ? '' : 'On '}<cp IX="1"/><fld IX="0">stored</fld></Text>`,
+					`<Section N="Field"><Row IX="0"><Cell N="Value" V="${value}"${unit && ` U="${unit}"`}${formula && ` F="${formula}"`}/><Cell N="Format" V="${picture}" U="STR"/></Row></Section><Section N="Character">${row(0, before ?? language)}${row(1, language)}</Section><Text>${before === undefined ? '' : 'On '}<cp IX="1"/><fld IX="0">${stored}</fld></Text>`,
 				)}</Shapes>`,
 			},
 		],
@@ -97,6 +99,18 @@ describe('dates saved as plain numbers', () => {
 			expect(await field('40463', picture, language)).toBe('stored');
 		},
 	);
+	it.each([
+		['de-DE', '{{d MMM yyyy}}', '12 Okt 2010'],
+		['fr-FR', '{{d MMM yyyy}}', '12 oct. 2010'],
+		['ru-RU', '{{MMMM yyyy}}', '\u041e\u043a\u0442\u044f\u0431\u0440\u044c 2010'],
+	])('keeps them for a date with its unit too: %s %s', async (language, picture, saved) => {
+		const shown = (value: string, text = saved, formula = '') =>
+			field(value, picture, language, 'DATE', undefined, text, formula);
+		expect(await shown('2010-10-12T00:00:00')).toBe(saved);
+		// Not the text of another date, nor one a formula gives now.
+		expect(await shown('2011-11-15T00:00:00')).toMatch(/Nov\w* 2011$/);
+		expect(await shown('2010-10-12T00:00:00', saved, 'NOW()')).toMatch(/^(?!.*2010).*\d{4}$/);
+	});
 	it.each(['1033', '2057', 'en-GB'])(
 		'writes English names for the language %s',
 		async (language) => {
