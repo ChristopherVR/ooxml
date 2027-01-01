@@ -104,6 +104,11 @@ export interface RenderOptions {
 	 * 0.25 pt (`PICTURE_LINE_WIDTH`); 0 keeps the widths the picture has, which can be too thin to see.
 	 */
 	pictureLineWidth?: number | undefined;
+	/**
+	 * @internal False shows each metafile as it is saved: an export without room for wider lines.
+	 * A function is told when a metafile got them.
+	 */
+	widenPictures?: false | (() => void);
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
 	/** False leaves the blur, sharpening and noise reduction of pictures out, as in a small icon. */
@@ -245,10 +250,11 @@ function renderPageCore(
 		cut: 0,
 	};
 	// No line of a page drawn as a picture is thinner than its pixels.
-	context.resources.pictureLineWidth = Math.max(
-		options.pictureLineWidth ?? PICTURE_LINE_WIDTH,
-		options.hairline ?? 0,
-	);
+	if (options.widenPictures) context.resources.onWidened = options.widenPictures;
+	context.resources.pictureLineWidth =
+		options.widenPictures === false
+			? 0
+			: Math.max(options.pictureLineWidth ?? PICTURE_LINE_WIDTH, options.hairline ?? 0);
 	try {
 		for (const layer of pages) {
 			// Each page (and background page) jumps by its own LineJumpCode and style.

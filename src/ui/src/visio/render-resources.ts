@@ -6,6 +6,11 @@ import type { FilterHold } from './picture-filter-store';
 import { svgElement, uniqueId } from './render-svg';
 
 const MAX_EMBEDDED_BYTES = 16 * 1024 * 1024;
+/** The copies of metafiles with wider lines on a page. Past either limit a metafile is shown as it is. */
+export const MAX_WIDENED_PICTURES = 100;
+const MAX_WIDENED_BYTES = 8 * 1024 * 1024;
+/** The `data:` URLs of these copies, as long as the core keeps a copy for the next time. */
+const widenedUrls = new WeakMap<Uint8Array, string>();
 /** One reference per shared core image resource, with explicit per-render disposal. */
 export class RenderResources {
 	#images = new Map<Uint8Array, Map<string, string>>();
@@ -55,6 +60,7 @@ export class RenderResources {
 	/** `width` and `height` are the inches it is shown at, where that decides how it is drawn. */
 	imageUrl(image: VisioImage, width = 0, height = 0): string {
 		if (this.disposed) throw new Error('Render resources have been disposed.');
+		const { bytes } = image;
 		image = this.#visibleLines(image, width, height);
 		let types = this.#images.get(image.bytes);
 		if (!types) {
@@ -69,14 +75,18 @@ export class RenderResources {
 				url = this.#embed(size, () => `data:${image.mimeType};base64,${base64(image.bytes)}`);
 			} else {
 				// An SVG picture gets an opaque-origin data: URL, so opening it in a tab runs nothing here.
-				url = pictureUrl(image.bytes, image.mimeType);
+				url = widenedUrls.get(image.bytes) ?? pictureUrl(image.bytes, image.mimeType);
+				if (image.bytes !== bytes) widenedUrls.set(image.bytes, url);
 			}
 			types.set(image.mimeType, url);
 		}
 		return url;
 	}
 	#widened = new Map<Uint8Array, Map<number, VisioImage>>();
-	/** A metafile with its thinnest lines made wide enough to see. Equal sizes share a picture. */
+	#copies = { count: 0, bytes: 0 };
+	/** Told when a metafile got wider lines. */
+	onWidened?: () => void;
+	/** A metafile with its thinnest lines made wide enough to see, within the limits. Equal sizes share it. */
 	#visibleLines(image: VisioImage, width: number, height: number): VisioImage {
 		if (image.sourceMimeType !== 'image/x-emf' || image.mimeType !== 'image/svg+xml') return image;
 		const scale = Math.sqrt((width / image.pixelWidth) * (height / image.pixelHeight));
@@ -87,7 +97,13 @@ export class RenderResources {
 		this.#widened.set(image.bytes, sizes);
 		let wide = sizes.get(least);
 		if (!wide) {
-			const bytes = widenPictureLines(image.bytes, least);
+			const { count, bytes: used } = this.#copies;
+			const room = count < MAX_WIDENED_PICTURES && used + image.bytes.length <= MAX_WIDENED_BYTES;
+			const bytes = room ? widenPictureLines(image.bytes, least) : image.bytes;
+			if (bytes !== image.bytes) {
+				this.#copies = { count: count + 1, bytes: used + bytes.length };
+				this.onWidened?.();
+			}
 			sizes.set(least, (wide = bytes === image.bytes ? image : { ...image, bytes }));
 		}
 		return wide.bytes === image.bytes ? image : { ...image, bytes: wide.bytes };

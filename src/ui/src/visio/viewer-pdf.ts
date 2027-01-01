@@ -23,6 +23,7 @@ import { loadVisioSolids, VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui'
 import { loadPicturePainter } from './picture-filter';
 import { bakeEffects } from './pdf-effect-pictures';
 import { bakePictureTones } from './pdf-picture-tone';
+import { MAX_WIDENED_PICTURES } from './render-resources';
 import { drawingFontFamily, namedFontFamily, pdfFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
 
@@ -180,7 +181,7 @@ async function exportPages(
 		const simpler = !archived && (await bakeEffects(doc, parsed, images, fontSet));
 		await bakePictureTones(doc, parsed, images);
 		if (parsed.querySelector(BLURRED_DASHES)) await loadVisioSolids().catch(() => undefined);
-		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
+		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE + MAX_WIDENED_PICTURES);
 		for (const href of hrefs) {
 			if (images.has(href)) continue;
 			const decoded = await decodePdfImage(doc, href);

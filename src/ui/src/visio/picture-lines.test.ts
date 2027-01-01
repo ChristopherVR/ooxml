@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
+import { createPrintSnapshot } from './print-snapshot';
 import { renderPage, type RenderOptions } from './render-svg';
 import { convertVisioMetafile } from './worker-metafile';
 
@@ -83,6 +84,45 @@ it('takes another width, none, or the pixels of a picture of the page', () => {
 		expect(() => exportPageSvg(model, 0, { pictureLineWidth } as never)).toThrow(
 			'pictureLineWidth',
 		);
+});
+
+/** A picture of this many bytes with a thin line, shown at many sizes. */
+const large = (bytes: number, sizes: number) => {
+	const line = picture(0.5).length - picture().length;
+	return drawing(
+		picture(...Array.from({ length: Math.ceil(bytes / line) }, () => 0.5)),
+		...Array.from({ length: sizes }, (_, index): [number, number] => [
+			0.3 + index * 0.02,
+			0.3 + index * 0.02,
+		]),
+	);
+};
+const symbols = (svg: string) => svg.match(/<symbol/g)!.length;
+
+it('writes a page whose metafile does not fit at every size as it is saved', () => {
+	// Each copy takes its room: some fit, and none within the lower limit of a host.
+	expect(symbols(exportPageSvg(large(300_000, 20), 0).svg)).toBeGreaterThan(10);
+	const plain = exportPageSvg(large(300_000, 20), 0, { maxBytes: 2_000_000 });
+	expect(symbols(plain.svg)).toBe(1);
+	expect(plain.byteLength).toBeLessThan(2_000_000);
+	const hairline = exportPageSvg(large(1_500_000, 40), 0, { hairline: 1 / 150 });
+	expect(hairline.byteLength).toBeLessThan(16 * 1024 * 1024);
+});
+
+it('prints pages that fit without the copies of their metafiles', () => {
+	const model = large(300_000, 20);
+	const snapshot = createPrintSnapshot(model, {
+		pageIndices: [0],
+		limits: { maxPageBytes: 2_000_000, maxTotalBytes: 2_000_000 },
+	});
+	expect(snapshot.pages[0]!.byteLength).toBeLessThan(2_000_000);
+});
+
+it('holds only so many copies of a metafile for a page', () => {
+	const copies = (bytes: number, sizes: number) => lines(large(bytes, sizes)).copies;
+	expect(copies(10, 150)).toBeLessThanOrEqual(101);
+	// Eight megabytes of copies, and the picture itself.
+	expect(copies(1_500_000, 40)).toBeLessThanOrEqual(7);
 });
 
 it('keeps the joints of a wall visible at each size, in a drawing made with Visio', async () => {

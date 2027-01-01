@@ -32,6 +32,22 @@ it('leaves a picture as it is where nothing is too thin', () => {
 	expect(widenPictureLines(picture, 2)).toBe(picture);
 });
 
+it('leaves a line that is a pixel wide at every size', () => {
+	const picture = bytes(
+		`<svg>${path('stroke="#000000" stroke-width="1" vector-effect="non-scaling-stroke"')}</svg>`,
+	);
+	expect(widenPictureLines(picture, 5)).toBe(picture);
+});
+
+it('keeps the widened picture for the same bytes in another array, and not without end', () => {
+	const markup = `<svg>${path('stroke="#000000" stroke-width="0.25"')}<!--${'x'.repeat(4_000_000)}--></svg>`;
+	const first = widenPictureLines(bytes(markup), 4);
+	expect(widenPictureLines(bytes(markup), 4)).toBe(first);
+	expect(widenPictureLines(bytes(markup), 5)).not.toBe(first);
+	for (let least = 6; least < 16; least++) widenPictureLines(bytes(markup), least);
+	expect(widenPictureLines(bytes(markup), 4)).not.toBe(first);
+});
+
 it('does not take text for a line', () => {
 	const picture = bytes('<svg><text> stroke="#000000" &lt;path stroke="#000000"&gt;</text></svg>');
 	expect(widenPictureLines(picture, 5)).toBe(picture);

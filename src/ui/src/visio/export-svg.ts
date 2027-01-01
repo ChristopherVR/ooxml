@@ -22,6 +22,7 @@ import {
 	visioHidesMembers,
 	visioShapeSvgBytes,
 } from 'ooxml-core/visio/ui';
+import type { RenderOptions } from './render-svg';
 
 export const MAX_SVG_EXPORT_BYTES = 16 * 1024 * 1024;
 export interface SvgExportOptions {
@@ -76,6 +77,7 @@ export function exportPageSvg(
 /**
  * @internal `exportPageSvg` with a limit on how large the file may get with blurred, sharpened or
  * denoised pictures in place of the plain ones: `maxBytes` unless told, and 0 leaves them plain.
+ * Metafiles with wider lines take no more than that either, and else are written as they are saved.
  */
 export function writePageSvg(
 	model: VisioDocument,
@@ -90,7 +92,7 @@ export function writePageSvg(
 	if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= model.pages.length)
 		throw new Error('The SVG export page index is out of range.');
 	model = visioOutputDocument(model, [pageIndex], options.output ?? 'screen');
-	let page = model.pages[pageIndex]!;
+	const page = model.pages[pageIndex]!;
 	// Keep drawing dimensions consistent even if host DOM/serializer hooks mutate the source.
 	const { width, height } = page;
 	const { hairline, pictureLineWidth } = options;
@@ -107,9 +109,36 @@ export function writePageSvg(
 	if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined')
 		throw new Error('SVG export requires a browser DOM and XMLSerializer.');
 	model = picturePainter()?.paintedScene(model, pageIndex, size, paintedBytes ?? maxBytes) ?? model;
-	page = model.pages[pageIndex]!;
+	let widened = false;
+	const write = (limit: number, widenPictures: false | (() => void)) =>
+		serializePage(model, pageIndex, { ...options, widenPictures }, limit);
+	try {
+		return write(paintedBytes || maxBytes, () => (widened = true));
+	} catch (error) {
+		if (!widened) throw error;
+		// Not in the estimate: a metafile is written once for each width its lines need.
+		return write(maxBytes, false);
+	}
+}
+
+type PageOptions = NonNullable<Parameters<typeof writePageSvg>[2]>;
+/** Draws the page and writes it as SVG of at most `maxBytes`. */
+function serializePage(
+	model: VisioDocument,
+	pageIndex: number,
+	options: PageOptions & Required<Pick<RenderOptions, 'widenPictures'>>,
+	maxBytes: number,
+): SvgExportResult {
+	const page = model.pages[pageIndex]!;
+	const { width, height } = page;
 	const firstId = lastUniqueId();
-	const rendered = renderPage(model, page, { static: true, hairline, pictureLineWidth });
+	const { hairline, pictureLineWidth, widenPictures } = options;
+	const rendered = renderPage(model, page, {
+		static: true,
+		hairline,
+		pictureLineWidth,
+		widenPictures,
+	});
 	try {
 		const { svg } = rendered;
 		svg.setAttribute('width', `${width}in`);
