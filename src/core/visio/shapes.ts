@@ -575,7 +575,8 @@ export function normalizeShapes(
 			};
 			// A group that is itself painted over its group leaves its members to that one.
 			const passesOn = depth > 0 && usesGroupGradient(paintSheet.cells);
-			if (!passesOn) spanGroupGradients(result, toPage, groupGradients.splice(outside));
+			if (!passesOn)
+				spanGroupGradients(result, toPage, groupGradients.splice(outside), context.checkTime);
 			else if (result.style.fillGradient ?? own?.style.fillGradient)
 				groupGradients.push({
 					toPage,

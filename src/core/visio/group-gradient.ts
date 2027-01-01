@@ -31,11 +31,13 @@ export function spanGroupGradients(
 	group: VisioShape,
 	toPage: VisioMatrix,
 	waiting: readonly WaitingGradient[],
+	/** Throws when the drawing takes too long: groups in groups each measure all their members. */
+	checkTime: () => void,
 ): void {
 	const back = waiting.length ? invertAffine(toPage) : undefined;
 	if (!back) return;
 	const area = (to: VisioMatrix): VisioGradientArea | undefined => {
-		const box = outlineBox(group, to);
+		const box = outlineBox(group, to, checkTime);
 		return box && { x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1] };
 	};
 	const inGroup = area(IDENTITY_AFFINE);
@@ -47,12 +49,20 @@ export function spanGroupGradients(
 	}
 }
 
-function outlineBox(shape: VisioShape, to: VisioMatrix): VisioBox | undefined {
+function outlineBox(
+	shape: VisioShape,
+	to: VisioMatrix,
+	checkTime: () => void,
+): VisioBox | undefined {
 	let box: VisioBox | undefined;
 	const add = (part: VisioBox | undefined) => {
 		if (part) box = joinVisioBoxes(box, part);
 	};
-	for (const { path } of shape.geometry) add(visioPathBox(path, to));
-	for (const child of shape.children) add(outlineBox(child, composeAffine(to, child.transform)));
+	for (const { path } of shape.geometry) {
+		checkTime();
+		add(visioPathBox(path, to));
+	}
+	for (const child of shape.children)
+		add(outlineBox(child, composeAffine(to, child.transform), checkTime));
 	return box;
 }
