@@ -47,7 +47,10 @@ Undo (Ctrl+Z, the ribbon and the Quick Access Toolbar) undoes only your own edit
 
 If you delete a sheet while someone else renames it, Undo brings the sheet back
 under the name you saw when you deleted it. If someone has reused that name, the
-editor adds a number to distinguish the tabs.
+editor adds a number to distinguish the tabs. In current editors, cell formulas and
+defined names that followed the rename show `#REF!` while the sheet is gone and
+refer to the restored sheet after Undo. You can still write new formulas that
+refer to the other tab.
 
 If two people each delete a different one of the last two visible sheets at the same time,
 everyone keeps the same remaining sheet. If the editor with that sheet is offline, editing,

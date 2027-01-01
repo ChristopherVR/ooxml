@@ -66,16 +66,53 @@ describe.each([
 			c.edit.setCellInput(1, 0, 0, '999');
 			c.edit.setCellInput(0, 4, 0, '=' + name + '!A1');
 			sync(a, b, c);
+			function removed(book: Workbook) {
+				const two = book.sheets[0]!;
+				expect(book.definedNames.find((n) => n.name === 'Amount')?.formula).toBe('#REF!');
+				expect(getCell(two, 1, 0)).toMatchObject({ formula: '#REF!', value: { error: '#REF!' } });
+				expect(getCell(two, 2, 0)?.value).toEqual({ error: '#REF!' });
+				expect(getCell(two, 4, 0)?.value).toBe(999);
+			}
+			for (const p of [a, b, c]) {
+				removed(p.edit.workbook);
+				removed(await loadXlsx(await saveXlsx(p.edit.workbook)));
+			}
 			expect(b.room.undo()).toBe(true);
 			sync(a, b, c);
 			for (const p of [a, b, c]) {
 				const book = p.edit.workbook;
-				check(book, name === 'One' ? "'One (2)'" : 'One');
+				const expected = name === 'One' ? "'One (2)'" : 'One';
+				check(book, expected);
+				check(await loadXlsx(await saveXlsx(book)), expected);
 				const two = book.sheets.find((sheet) => sheet.name === 'Two')!;
 				expect(getCell(two, 4, 0)).toMatchObject({ formula: name + '!A1', value: 999 });
 			}
+			expect(b.room.redo()).toBe(true);
+			sync(a, b, c);
+			for (const p of [a, b, c]) removed(p.edit.workbook);
+			expect(b.room.undo()).toBe(true);
+			sync(a, b, c);
+			check(c.edit.workbook, name === 'One' ? "'One (2)'" : 'One');
 		},
 	);
+	it('accepts a replacement entered in the old cell against a reused name', () => {
+		const { a, b } = pair(first, second);
+		const c = peer(createWorkbook(), a, 3);
+		c.edit.addSheet('Other');
+		c.edit.setCellInput(1, 0, 0, '123');
+		c.edit.setCellInput(0, 1, 0, '=Other!A1');
+		c.edit.setDefinedName({ name: 'Amount', formula: 'Other!$A$1' });
+		sync(a, b, c);
+		b.room.undo();
+		sync(a, b, c);
+		c.edit.setCellInput(2, 0, 0, '456');
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			const two = p.edit.workbook.sheets[1]!;
+			expect(getCell(two, 1, 0)).toMatchObject({ formula: 'Other!A1', value: 456 });
+			expect(getCell(two, 2, 0)?.value).toBe(456);
+		}
+	});
 	it('leaves explicit cell and name edits alone', () => {
 		const { a, b } = pair(first, second);
 		a.edit.setCellInput(0, 1, 0, '=6*7');

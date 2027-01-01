@@ -2,6 +2,7 @@ import * as Y from 'yjs';
 import { renameSheetInFormula } from '../edit/deps';
 import type { Workbook } from '../model';
 import { sheetNameProblem } from '../workbook';
+import { isSheetReference } from './sheet-formulas';
 import type { UndoneStep } from './pivot-merges';
 import { changedKeys, childMap, isRecord, LAST_VISIBLE, type SharedWorkbook } from './schema';
 import { sheetEntries, type SheetKeys } from './sheets';
@@ -127,26 +128,13 @@ export function restoreDeletedSheetNames(
  * concurrent rename won, the formula must still be exactly its automatic rewrite.
  * The tab's display name can now have a suffix because its old name was reused. */
 function restoreReferences(
-	{ sheets, names, meta }: SharedWorkbook,
+	{ sheets, names }: SharedWorkbook,
 	transaction: Y.Transaction,
 	step: UndoneStep,
 	key: string,
 	old: string,
 	name: string,
 ) {
-	const marker = meta._map.get('rename:' + key);
-	const note = meta.get('rename:' + key);
-	const renamed =
-		marker &&
-		isRecord(note) &&
-		typeof note.name === 'string' &&
-		!sheetNameProblem(note.name) &&
-		typeof note.first === 'number' &&
-		Number.isSafeInteger(note.first) &&
-		note.first >= 0
-			? { ...marker.id, first: note.first, name: note.name }
-			: undefined;
-	if (!renamed && old === name) return;
 	const maps = new Set([names]);
 	for (const sheet of sheets.values()) {
 		const cells = sheet instanceof Y.Map && childMap(sheet, 'cells');
@@ -170,7 +158,7 @@ function restoreReferences(
 			!id ||
 			!isRecord(before) ||
 			typeof before.f !== 'string' ||
-			before.f.length > 32767 ||
+			before.f.length > 8192 ||
 			!isRecord(current) ||
 			typeof current.f !== 'string'
 		)
@@ -179,17 +167,19 @@ function restoreReferences(
 			id.client === transaction.doc.clientID &&
 			id.clock >= (transaction.beforeState.get(id.client) ?? 0);
 		if (!restored) {
+			const ref = current.tab;
 			if (
-				!renamed ||
-				id.client !== renamed.client ||
-				id.clock < renamed.first ||
-				id.clock >= renamed.clock ||
+				!isSheetReference(ref) ||
+				ref[0] !== key ||
 				before.f === current.f ||
-				renameSheetInFormula(before.f, old, renamed.name) !== current.f
+				renameSheetInFormula(before.f, old, ref[1]) !== current.f
 			)
 				return;
 		}
 		const formula = old === name ? before.f : renameSheetInFormula(before.f, old, name);
-		if (formula !== current.f) map.set(item.parentSub, { ...current, f: formula });
+		if (formula !== current.f) {
+			const { tab: _tab, ...rest } = current;
+			map.set(item.parentSub, { ...rest, f: formula });
+		}
 	});
 }

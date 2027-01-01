@@ -55,7 +55,7 @@ export const touches = ({ all, list, sheets }: Dirty, ...lists: ListPart[]): boo
 export const mayRename = (dirty: Dirty): boolean =>
 	dirty.names || touches(dirty, 'tables', 'pivots');
 
-function sheetDirty(dirty: Dirty, key: string): SheetDirty {
+export function sheetDirty(dirty: Dirty, key: string): SheetDirty {
 	let entry = dirty.sheets.get(key);
 	if (!entry) {
 		entry = {
