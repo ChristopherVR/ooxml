@@ -12,17 +12,15 @@ export interface VisioTabSegment {
 }
 
 /**
- * The stop a tab whose text so far ends at `at` goes to, both from the origin of the stops. Visio
- * leaves out the stops past `end`, the right edge of the text (`tab-edge-native.md`).
+ * The stop a tab whose text so far ends at `at` goes to, both from the origin of the stops.
  */
 export function visioTabStop(
 	tabs: readonly VisioTabStop[],
 	at: number,
 	spacing = VISIO_DEFAULT_TAB_SPACING,
-	end = Infinity,
 ): VisioTabStop {
 	return (
-		tabs.find((stop) => stop.position > at + 1e-9 && stop.position <= end + 1e-9) ?? {
+		tabs.find((stop) => stop.position > at + 1e-9) ?? {
 			// A drawing may set the spacing to 0: its tabs take no room.
 			position: spacing > 0 ? (Math.floor(at / spacing + 1e-9) + 1) * spacing : at,
 			align: 'left',
@@ -72,7 +70,7 @@ export function visioTabStarts(
 	segments.forEach((segment, index) => {
 		const x =
 			index > 0
-				? visioTabPlace(visioTabStop(tabs, cursor, spacing, end), segment, cursor, end)
+				? visioTabPlace(visioTabStop(tabs, cursor, spacing), segment, cursor, end)
 				: start - origin;
 		starts.push(origin + x);
 		cursor = x + segment.width;

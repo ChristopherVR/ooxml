@@ -156,7 +156,7 @@ export function breakVisioLines(
 	/** The stop a tab at `at` goes to, both from where the line starts. */
 	const stopAfter = (at: number): VisioTabStop => {
 		const from = start(lines.length);
-		const next = visioTabStop(tabs, from + at, tabSpacing, from + room(lines.length));
+		const next = visioTabStop(tabs, from + at, tabSpacing);
 		return { ...next, position: next.position - from };
 	};
 	const tab = (run: VisioTextRun) => {
@@ -212,8 +212,12 @@ export function breakVisioLines(
 		if (line.runs.length) {
 			const at = line.width + line.hanging;
 			const text = { width, decimal: width };
-			const place = visioTabPlace(stopAfter(at), text, at, tabEnd());
-			if (!fits(place + width, room(lines.length))) wrap();
+			const next = stopAfter(at);
+			const place = visioTabPlace(next, text, at, tabEnd());
+			const limit = room(lines.length);
+			// A tab whose stop itself is past the room stays, and only the word goes to the next line.
+			const stays = next.align === 'left' && fits(at, limit) && !fits(next.position, limit);
+			if (!stays && !fits(place + width, limit)) wrap();
 		}
 		tab(waiting);
 		waiting = undefined;

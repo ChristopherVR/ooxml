@@ -6,8 +6,11 @@ Where Visio 16.0 (build 20625) puts text after a tab when the stop is close to t
 
 - At a centre, right or decimal stop, text that would go past the edge moves back until it ends there. It does not go to the
   next line as long as it fits behind the text before the tab. This holds for several words too.
-- A stop past the edge is left out, whatever its alignment. The next stop inside is taken, else the default spacing.
-- At a left stop, text that does not fit goes to the next line, as before.
+- A stop past the edge of the text box is left out, whatever its alignment. The next stop inside is taken, else the default
+  spacing.
+- A right indent leaves out no stops: text at a centre or right stop inside it ends at the indent, and text at a left stop
+  there goes to the start of the next line.
+- At a left stop before the edge, text that does not fit goes to the next line with its tab, as before.
 
 The boxes are 2.5 inches wide without margins, the text is in Arial, 10 pt.
 

@@ -1,5 +1,5 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
-import { visioParagraphInsets } from './paragraph-insets';
+import { visioLineMargin, visioParagraphInsets } from './paragraph-insets';
 import { laidOutPieces } from './run-measures';
 import type { VisioTabStop } from './shape-sections-types';
 import { VISIO_DEFAULT_TAB_SPACING, visioTabStop } from './tab-stops';
@@ -221,7 +221,10 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		const gap = bullet ? bulletGap(paragraph, hooks.measure(bullet.text, bullet), spacing) : 0;
 		const starts = [Math.min(startOfText + gap, Math.max(rest, end)), rest];
 		// The left indent is a tab stop too: that is how a hanging indent works.
-		const tabs = [...(paragraph.tabs ?? []), { position: indent, align: 'left' as const }].sort(
+		// Visio leaves out the stops past the right edge of the text box, not those in the right indent.
+		const edge = text.width - visioLineMargin(text.margins, rtl ? 'left' : 'right') - origin + 1e-9;
+		const stops = (paragraph.tabs ?? []).filter((stop) => stop.position <= edge);
+		const tabs = [...stops, { position: indent, align: 'left' as const }].sort(
 			(a, b) => a.position - b.position,
 		);
 		const start = (index: number) => starts[Math.min(index, 1)]!;
