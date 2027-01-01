@@ -313,6 +313,7 @@ export async function composeDrawing(
 		keys.reset(pageIds, shapeIds, masterIds);
 		keys.known = known;
 		keys.comments = undefined;
+		keys.tables = drawing.tables ?? new Map();
 		keys.recordsets.clear();
 		for (const [path, { data }] of cache) {
 			if (isCommentsPart(path)) keys.comments = data;

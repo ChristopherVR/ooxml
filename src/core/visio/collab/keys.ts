@@ -1,4 +1,5 @@
 import { masterScope } from './baseline';
+import type { Tables } from './recordsets';
 // The stable identity of pages, shapes and masters across peers. A local page, shape or master id
 // maps to a shared key; keys are minted by the peer that adds the item (never reused, so two peers
 // adding "shape 12" at once get two keys) or, while seeding an empty room, derived from the
@@ -18,6 +19,8 @@ export class DrawingKeys {
 	comments: Uint8Array | undefined;
 	/** Recordset parts this peer last wrote or applied, to identify the links it changed. */
 	readonly recordsets = new Map<string, Uint8Array>();
+	/** Stable table and row keys indexed by the numbers this editor currently sees. */
+	tables: Tables = new Map();
 	/** The part path of each page key in the local package. */
 	readonly pagePaths = new Map<string, string>();
 	/** The part path of each master key in the local package. */

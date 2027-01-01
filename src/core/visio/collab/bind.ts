@@ -225,17 +225,20 @@ export function bindDrawingSession(
 			fetchRepair();
 		}
 		if (shared.comments.size) await fetchComments();
-		const linked = shared.rowMaps.size || [...shared.parts.keys()].some(isRecordsetsPart);
+		const linked =
+			shared.recordsets.size ||
+			shared.rowMaps.size ||
+			[...shared.parts.keys()].some(isRecordsetsPart);
 		if (linked && !dataLinkMerging()) await loadConnectorRepair();
 		if (disposed) return;
 		const resolved = readSharedDrawing(shared);
 		if (!resolved) return;
 		// Give an older room its common baseline before two peers go offline and make edits.
 		if (linked && host.canWrite())
-			doc.transact(
-				() => dataLinkMerging()?.prepareLinks(shared, () => resolved),
-				VISIO_SYNC_ORIGIN,
-			);
+			doc.transact(() => {
+				dataLinkMerging()?.prepareLinks(shared, () => resolved);
+				dataLinkMerging()?.prepareTables(shared, resolved);
+			}, VISIO_SYNC_ORIGIN);
 		reportLeftOut();
 		// Persist renumbered ids (what every peer computes alike); the drawing itself is unchanged.
 		if (resolved.fixups.length && host.canWrite())

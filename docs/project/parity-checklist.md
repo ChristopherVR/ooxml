@@ -2537,7 +2537,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`collab/comments.test.ts`, `collab/data-links.test.ts`). Earlier releases still write the
       entire recordsets part and can lose concurrent link changes. A comment such a release
       deletes can come back, and a comment it adds at the same time as another change can be
-      lost. Concurrent changes to recordset definitions and cached data still merge per part.
+      lost. For a recordset imported here, competing refreshes still keep one version of the
+      definition and cache. Unusual recordset layouts still share the whole parts. A concurrent
+      link updates existing Shape Data fields, but newly added columns need another refresh.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
       `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its

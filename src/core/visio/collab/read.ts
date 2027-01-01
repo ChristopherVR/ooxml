@@ -8,6 +8,7 @@ import { isValidationPart, resolveIssueTargets } from './issue-targets';
 import { byPosition } from './order';
 import { dirName } from './package';
 import type { PieceEntry } from './pieces';
+import type { Tables } from './recordsets';
 import { type Fixup, assignIds, compare, fixedId, readRenum, renumRecord } from './read-ids';
 import {
 	type ResolvedConnect,
@@ -81,6 +82,7 @@ export interface ResolvedDrawing {
 	media: ResolvedMedia[];
 	/** Shared parts as base64, by path. */
 	parts: Map<string, string>;
+	tables?: Tables;
 	/** Changes whenever the rebuilt package would. */
 	signature: string;
 	/**
@@ -152,6 +154,11 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		shapes.set(shape, cells);
 		cellsByPage.set(page, shapes);
 	}
+	const parts = new Map<string, string>();
+	for (const [path, value] of shared.parts) if (typeof value === 'string') parts.set(path, value);
+	const data = shared.recordsets.size
+		? dataLinkMerging()?.resolveTables(shared, parts, cellsByPage, renum, fixups)
+		: undefined;
 	const renumByScope = new Map<string, Map<string, RenumEntry>>();
 	for (const [full, entry] of renum) {
 		const parts = split(full, 1);
@@ -245,12 +252,11 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 			connects: resolveConnects(connectsByPage.get(scope), resolved.shapes),
 		};
 	});
-	const parts = new Map<string, string>();
-	for (const [path, value] of shared.parts)
-		if (typeof value === 'string')
-			parts.set(path, isValidationPart(path) ? resolveIssueTargets(shared, value, pages) : value);
+	for (const [path, value] of parts)
+		if (isValidationPart(path)) parts.set(path, resolveIssueTargets(shared, value, pages));
 	commentMerging()?.resolveComments(shared, parts, pages);
-	if (shared.rowMaps.size) dataLinkMerging()?.resolveLinks(shared, parts, pages);
+	if (shared.rowMaps.size || data)
+		dataLinkMerging()?.resolveLinks(shared, parts, pages, data?.links);
 	const baseSignature = hashTexts([
 		pagesPath,
 		pagesOpen,
@@ -258,6 +264,7 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		mastersPath ?? '',
 		mastersOpen ?? '',
 		mastersClose ?? '',
+		...(data ? [...data.tables.values()].flatMap(({ key, entry }) => [key, ...entry.tokens]) : []),
 		...pages.map((p) => `${p.key}:${p.id}:${p.xml}`),
 		...finalMasters.flatMap((m) => [
 			m.key,
@@ -286,6 +293,7 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		masters: finalMasters,
 		media,
 		parts,
+		...(data && { tables: data.tables }),
 		signature,
 		baseSignature,
 		fixups,

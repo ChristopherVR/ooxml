@@ -68,15 +68,19 @@ export function syncMedia(ctx: WriteContext, snapshot: DrawingSnapshot): void {
 /** Writes every other part whole, last write wins; returns the number of deletions. */
 export function syncParts(ctx: WriteContext, snapshot: DrawingSnapshot): number {
 	const { shared, keys } = ctx;
+	const changedData = new Set<string>();
 	for (const [path, data] of snapshot.parts) {
 		const print = fingerprint(data);
 		if (keys.partPrints.get(path) === print) continue;
 		const part = toBase64(data);
-		ctx.write(shared.parts, path, part);
+		if (path.startsWith('visio/data/')) changedData.add(path);
+		// Keep ownership of a data part and its stamp together. Two imports can
+		// supply byte-identical relationships and still be undone independently.
+		if (changedData.has(path) && shared.parts.get(path) === part) shared.parts.set(path, part);
+		else ctx.write(shared.parts, path, part);
 		if (isValidationPart(path)) writeIssueTargets(shared, keys, data, part);
 		if (isRecordsetsPart(path)) {
 			dataLinkMerging()?.writeLinks(shared, keys, path, data, part, snapshot.pages);
-			keys.recordsets.set(path, data);
 		}
 		if (isCommentsPart(path)) {
 			commentMerging()?.writeComments(shared, keys, keys.comments, data, part);
@@ -89,12 +93,17 @@ export function syncParts(ctx: WriteContext, snapshot: DrawingSnapshot): number 
 		if (!snapshot.parts.has(path)) {
 			shared.parts.delete(path);
 			keys.partPrints.delete(path);
-			if (keys.recordsets.delete(path)) dataLinkMerging()?.clearLinks(shared, path);
+			if (path.startsWith('visio/data/')) changedData.add(path);
+			if (keys.recordsets.has(path)) dataLinkMerging()?.clearLinks(shared, path);
 			if (isCommentsPart(path)) {
 				for (const key of [...shared.comments.keys()]) shared.comments.delete(key);
 				keys.comments = undefined;
 			}
 			removed++;
 		}
+	if (changedData.size) dataLinkMerging()?.writeTables(shared, keys, snapshot.parts, changedData);
+	keys.recordsets.clear();
+	for (const [path, data] of snapshot.parts)
+		if (isRecordsetsPart(path)) keys.recordsets.set(path, data);
 	return removed;
 }

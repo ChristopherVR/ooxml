@@ -1,6 +1,6 @@
 // A row can feed several shapes, but a shape has only one row in each recordset. Keep its
 // RowMap under the recordset id and the two stable keys. Keep the complete part as well:
-// released writers know only that part, and other recordset settings still travel together.
+// released writers know only that part. See recordsets.ts for stable table and row identities.
 import { linkedRowNames } from '../shape-data-row-names';
 import { VISIO_NS } from '../sheet';
 import { type Find, element, findIn, findLocal } from './comments';
@@ -9,6 +9,7 @@ import { decoder, encoder, fromBase64, isRecordsetsPart, toBase64 } from './pack
 import type { ResolvedDrawing } from './read';
 import { setAttr } from './read-shapes';
 import { hashTexts, split } from './read-util';
+import { RECORDSETS } from './recordset-parts';
 import { attrOf, openOf, scanContainer, unescapeAttr } from './scan';
 import { type SharedDrawing, cellEntry, setIfChanged, str } from './schema';
 import type { DrawingSnapshot } from './snapshot';
@@ -47,7 +48,7 @@ function* sets(xml: string) {
 }
 
 /** An ambiguous or unaddressable part is safer left whole. */
-function links(bytes: Uint8Array | undefined, find: Find): Map<string, string> | undefined {
+export function links(bytes: Uint8Array | undefined, find: Find): Map<string, string> | undefined {
 	const result = new Map<string, string>();
 	if (!bytes) return result;
 	const xml = decoder.decode(bytes);
@@ -150,7 +151,7 @@ export function writeLinks(
 }
 
 /** Keep settings, unrecognised XML and untouched row markup in place. */
-function fill(xml: string, bySet: Map<string, Map<string, string>>): string {
+export function fill(xml: string, bySet: Map<string, Map<string, string>>): string {
 	let from = 0,
 		out = '';
 	for (const { id, rows, close } of sets(xml)) {
@@ -179,15 +180,17 @@ export function resolveLinks(
 	{ rowMaps }: SharedDrawing,
 	parts: Map<string, string>,
 	pages: ResolvedDrawing['pages'],
+	assignments?: Map<string, string>,
 ): void {
 	const targets = new Map(
 		pages.map((p) => [p.key, { id: p.id, shapes: new Map(p.shapes.map((s) => [s.key, s.id])) }]),
 	);
 	for (const [path, part] of parts) {
 		// A release without row maps wrote the part more recently. Respect its unlinks too.
-		if (!isRecordsetsPart(path) || rowMaps.get(path) !== hashTexts([part])) continue;
+		const current = path === RECORDSETS && assignments;
+		if (!isRecordsetsPart(path) || (!current && rowMaps.get(path) !== hashTexts([part]))) continue;
 		const bySet = new Map<string, Map<string, string>>();
-		for (const [key, value] of rowMaps) {
+		for (const [key, value] of current || rowMaps) {
 			if (!key.startsWith(path + '|')) continue;
 			const [id, p, s] = split(key.slice(path.length + 1), 2) ?? [];
 			const page = p && targets.get(p);

@@ -5925,6 +5925,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       limit of 16 million pixels. The 2,400 by 2,400 pixel bitmap of 17 MB that was refused before
       opens and is drawn at its size. Evidence: `src/core/visio/large-picture.test.ts`.
 
+- [x] **P1** Current peers keep both imported tables when they choose the same numbers offline
+      or before a remote edit reaches the drawing. A shape linked during a refresh follows its
+      unique key if the rows move. An ambiguous or missing match leaves the values unlinked.
+      Both client orders, another refresh, a new reader and import undo are covered in
+      `collab/recordsets.test.ts` and `collab/recordset-history.test.ts`
+      ([shared data checks](../visio/parity.md#shared-data-links)).
+
 - [x] **P1** Two people can link different shapes to an existing recordset while disconnected
       or waiting for a drawing to update. Both links survive a refresh and a new peer joining.
       Each person can undo their own links, and the links follow renumbered pages and shapes.
