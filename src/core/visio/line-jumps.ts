@@ -37,13 +37,35 @@ type Polyline = Point[];
 
 const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/g;
 
-/** The path of a route without its saved semicircles: each is part of the run that it lies on. */
+/** Whether the route runs straight on through a point, give or take what rounding does to it. */
+function runsOn(from: Point, through: Point, to: Point): boolean {
+	const [ax, ay] = [through.x - from.x, through.y - from.y];
+	const [bx, by] = [to.x - through.x, to.y - through.y];
+	return (
+		Math.abs(ax * by - ay * bx) <= 1e-4 * Math.hypot(ax + bx, ay + by) && ax * bx + ay * by >= 0
+	);
+}
+
+/**
+ * The path of a route without its saved semicircles: each is part of the run that it lies on. One that
+ * starts or ends where the route turns leaves that corner.
+ */
 function withoutCachedJumps(path: string): string {
 	return path.replace(
-		/ L (-?[\d.]+) (-?[\d.]+) A ([\d.]+) ([\d.]+) 0 [01] [01] (-?[\d.]+) (-?[\d.]+)(?= L )/g,
-		(match, x1: string, y1: string, rx: string, ry: string, x2: string, y2: string) => {
-			const chord = Math.hypot(Number(x2) - Number(x1), Number(y2) - Number(y1));
-			return rx === ry && Math.abs(chord - 2 * Number(rx)) < 1e-5 ? '' : match;
+		/(?<=(\S+) (\S+)) L (-?[\d.]+) (-?[\d.]+) A ([\d.]+) ([\d.]+) 0 [01] [01] (-?[\d.]+) (-?[\d.]+)(?= L (\S+) (\S+))/g,
+		(match, ...groups: string[]) => {
+			const at = (index: number): Point => ({
+				x: Number(groups[index]),
+				y: Number(groups[index + 1]),
+			});
+			const [before, start, radii, end, after] = [at(0), at(2), at(4), at(6), at(8)];
+			const chord = Math.hypot(end.x - start.x, end.y - start.y);
+			if (radii.x !== radii.y || Math.abs(chord - 2 * radii.x) >= 1e-5) return match;
+			const corners = [
+				...(runsOn(before, start, end) ? [] : [start]),
+				...(runsOn(start, end, after) ? [] : [end]),
+			];
+			return corners.map(({ x, y }) => ` L ${x} ${y}`).join('');
 		},
 	);
 }

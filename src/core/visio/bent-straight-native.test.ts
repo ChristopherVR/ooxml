@@ -94,3 +94,14 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('still takes back a saved jump of style %s'
 		expect(visioLineJumpPaths(page([quiet, other])).get(quiet)).toEqual([straight]);
 	}
 });
+
+it.each([
+	['ends', 'M 0 0 L 0 0.9 A 0.05 0.05 0 0 1 0 1 L 3 1'],
+	['starts', 'M 0 0 L 0 1 A 0.05 0.05 0 0 1 0.1 1 L 3 1'],
+])('keeps a corner of a route at which a saved jump %s', (_, saved) => {
+	for (const connectorRoute of ['right-angle', 'straight'] as const) {
+		const route = line('1', saved, [0, 0, 3, 1], { connectorRoute });
+		const quiet = { ...page([route]), layout: { lineJumpCode: 0 } } as VisioPage;
+		expect(visioLineJumpPaths(quiet, true).get(route)).toEqual(['M 0 0 L 0 1 L 3 1']);
+	}
+});
