@@ -5,12 +5,12 @@ import {
 	MAX_SVG_EXPORT_BYTES,
 	writePageSvg,
 } from './export-svg';
-import { createPrintSnapshot } from './print-snapshot';
-import { exportDocumentPdfDetailed } from './viewer-pdf';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import { RenderResources } from './render-resources';
 import { renderPage } from './render-svg';
+import { createPrintSnapshot } from './print-snapshot';
+import { exportDocumentPdfDetailed } from './viewer-pdf';
 import { rasterFixture } from './__fixtures__/raster-fixtures.mjs';
 
 const scene = () => structuredClone(demoDocument);
@@ -311,9 +311,9 @@ describe('embedded raster resources and export bounds', () => {
 		expect(() => exportPageSvg(model, 0, { maxBytes: 64_000 })).not.toThrow();
 	});
 	it.each([
-		['Calibri', undefined, 92],
-		['Private Face', 'MS PGothic', 88],
-		['Franklin Gothic Demi Cond', 'MS PGothic', 86],
+		['Calibri', undefined, 102],
+		['Private Face', 'MS PGothic', 97],
+		['Franklin Gothic Demi Cond', 'MS PGothic', 93],
 	])(
 		'exports a page full of text in %s, whose list of fonts is long',
 		async (fontFamily, fallbackFont, count) => {
