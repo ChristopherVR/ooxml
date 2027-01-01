@@ -1635,6 +1635,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`). A third editor can
       rename the other tab before or during recovery. Excel 16 opened both editors' files
       and both late joiners' files with the original tab names and cell values, without repair.
+      In six workbooks saved during deletion and six after Undo, Excel 16 recalculated a
+      direct reference and a defined name as `#REF!` and then with the restored value. A
+      new reference to a replacement tab kept its own value when the restored tab received a
+      suffix (`src/core/xlsx/collab/sheet-undo-formulas.test.ts`).
 
 - [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
       no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
@@ -3212,7 +3216,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       independently hide redundant empty cells. Text sent late still arrives. The result survives
       saving and reopening
       (`src/core/docx/shared-content/table-columns.ts`, `src/core/docx/ui/yjs-table-projection.ts`,
-      `src/ui/src/docx/collaboration-table-crossings.test.ts`).
+      `src/ui/src/docx/collaboration-table-crossings.test.ts`). Word 16 saved and reopened four
+      files with the same three rows of three cells and all the expected text. The row author
+      stayed connected, disconnected, rejoined or was replaced by a new client with the same name.
 - [x] **P1** Text copied in the Word editor brings its footnotes and endnotes into another document,
       on the same page or in another browser tab, as new notes with their formatting, links,
       pictures and tables. Comments with replies, whole bookmarks, tracked changes, lists and
