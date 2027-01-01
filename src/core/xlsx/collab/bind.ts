@@ -525,7 +525,7 @@ export function bindWorkbookSession(
 				else undoManager.redo();
 				if (undone) {
 					restoreUndone(transaction, undone);
-					restoreDeletedSheetNames(shared, transaction, undone);
+					restoreDeletedSheetNames(shared.sheets, transaction, undone);
 				}
 				undoManager[kind === 'undo' ? 'undoing' : 'redoing'] = true;
 			}, undoManager);

@@ -60,20 +60,6 @@ export function applyShared(
 	const pictures = new PictureBridge(workbook, shared.media, false);
 	const entries = sheetEntries(shared.sheets);
 	const formulas = new SheetFormulas(entries);
-	// A deletion can leave another editor's rename as the winning cell value.
-	// Re-read those cells even on the peer whose value did not change.
-	if (
-		!dirty.all &&
-		dirty.list &&
-		[...dirty.sheets].some(([key, part]) => part.full && !shared.sheets.has(key))
-	) {
-		for (const { key, map } of entries) {
-			const cells = childMap(map, 'cells');
-			if (cells)
-				for (const [address, raw] of cells)
-					if (isRecord(raw) && raw.tab) sheetDirty(dirty, key).cells.add(address);
-		}
-	}
 	let structural = false;
 	const completeList = entries.length === shared.sheets.size;
 	const listBefore = [...workbook.sheets];
@@ -88,6 +74,16 @@ export function applyShared(
 	if (dirty.all || dirty.list) {
 		if (!completeList) refuse?.({ part: 'sheets', field: 'entry' });
 		else structural = applyList(workbook, keys, entries);
+	}
+	// A restored tab can also change another tab's suffix. Re-read formulas
+	// referring to either tab even if their own Yjs entries did not change.
+	if (!dirty.all && structural) {
+		for (const { key, map } of entries) {
+			const cells = childMap(map, 'cells');
+			if (cells)
+				for (const [address, raw] of cells)
+					if (isRecord(raw) && raw.tabs) sheetDirty(dirty, key).cells.add(address);
+		}
 	}
 	const date1904 = shared.meta.get('date1904');
 	if (dirty.all && typeof date1904 === 'boolean') workbook.date1904 = date1904;

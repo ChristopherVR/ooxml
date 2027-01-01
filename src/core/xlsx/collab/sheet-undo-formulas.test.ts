@@ -5,6 +5,10 @@ import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { readSharedWorkbook } from './adapter';
+import { childMap, sharedWorkbook } from './schema';
+import { sheetEntries } from './sheets';
+import { SheetFormulas } from './sheet-formulas';
+import { writeSettledCell } from './cached-cell';
 import { peer, sync } from './test-support/peers';
 
 function pair(first: number, second: number) {
@@ -126,4 +130,82 @@ describe.each([
 			expect(getCell(two, 2, 0)?.value).toBe(67);
 		}
 	});
+});
+
+it.each([
+	['One', 0],
+	['One', 3],
+	['New tab', 0],
+	['New tab', 3],
+] as const)(
+	'keeps old and new references separate when reusing %s on client %i',
+	async (name, id) => {
+		const a = peer(createWorkbook({ sheets: [name, 'Two', 'Base'] }), undefined, 2);
+		const b = peer(createWorkbook(), a, 1);
+		const direct = "'" + name + "'!A1";
+		b.edit.setCellInput(0, 0, 0, '123');
+		b.edit.setCellInput(2, 0, 0, '7');
+		b.edit.setCellInput(1, 0, 0, '=' + direct);
+		b.edit.setCellInput(1, 1, 0, '=SUM(' + direct + ':A2)+5+Base!A1');
+		sync(a, b);
+		a.edit.renameSheet(0, 'Original');
+		b.edit.deleteSheet(0);
+		sync(a, b);
+		const c = peer(createWorkbook(), a, id);
+		c.edit.addSheet(name);
+		c.edit.setCellInput(2, 0, 0, '999');
+		c.edit.setCellInput(0, 2, 0, '=' + direct);
+		c.edit.setDefinedName({ name: 'Replacement', formula: direct });
+		c.edit.setCellInput(0, 3, 0, '=Replacement');
+		c.edit.setCellInput(0, 4, 0, '=SUM(' + direct + ':A2)+5+Base!A1');
+		c.edit.setCellInput(0, 5, 0, '=' + direct + '&"' + name + '!A1"&Base!A1');
+		sync(a, b, c);
+		const verify = (book: Workbook, restored: boolean) => {
+			const two = book.sheets.find((s) => s.name === 'Two')!;
+			const values = Array.from({ length: 6 }, (_, i) => getCell(two, i, 0)?.value);
+			const ref = { error: '#REF!' };
+			expect(values).toEqual([
+				restored ? 123 : ref,
+				restored ? 135 : ref,
+				999,
+				999,
+				1011,
+				'999' + name + '!A17',
+			]);
+		};
+		for (const replay of [b.room.undo, b.room.redo, b.room.undo]) {
+			expect(replay()).toBe(true);
+			sync(a, b, c);
+			const restored = replay === b.room.undo;
+			const fresh = peer(createWorkbook(), a, 4);
+			for (const p of [a, b, c, fresh]) {
+				verify(p.edit.workbook, restored);
+				verify(await loadXlsx(await saveXlsx(p.edit.workbook)), restored);
+			}
+			fresh.room.dispose();
+			fresh.doc.destroy();
+		}
+	},
+);
+it('keeps the shared reference through deferred calculation and ignores ambiguous tags', () => {
+	const a = peer(createWorkbook({ sheets: ['One', 'Two'] }), undefined, 1);
+	a.edit.setCellInput(1, 0, 0, '=One!A1+One!A1');
+	a.edit.setCellInput(1, 1, 0, '=A1');
+	const shared = sharedWorkbook(a.doc);
+	const entries = sheetEntries(shared.sheets);
+	const cells = childMap(entries[1]!.map, 'cells')!;
+	expect(cells.get('A2')).not.toHaveProperty('tabs');
+	expect(cells.get('A1')).toMatchObject({ tabs: [['one', entries[0]!.key]] });
+	writeSettledCell(cells, 'A1', { f: 'One!A1+One!A1', t: 'n', v: 8 }, new SheetFormulas(entries));
+	expect(getCell(readSharedWorkbook(a.doc).sheets[1]!, 0, 0)?.value).toBe(8);
+	for (const tabs of [
+		[
+			['one', entries[1]!.key],
+			['one', 'unknown'],
+		],
+		[['one', 'x'.repeat(129)]],
+	]) {
+		cells.set('A1', { f: 'One!A1+One!A1', tabs });
+		expect(getCell(readSharedWorkbook(a.doc).sheets[1]!, 0, 0)?.formula).toBe('One!A1+One!A1');
+	}
 });

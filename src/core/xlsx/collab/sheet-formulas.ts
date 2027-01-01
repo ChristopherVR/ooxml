@@ -1,66 +1,101 @@
-import { deleteSheetInFormula, renameSheetInFormula } from '../edit/deps';
+import { prefixText, safeTokens } from '../formula/ref-text';
+import { joinTokens } from '../formula/tokenizer';
+import type { Workbook } from '../model';
 import { sheetNameProblem } from '../workbook';
 import { isRecord } from './schema';
 import type { SheetEntry } from './sheets';
 
-type Rename = { key: string; from: string; to: string };
-
-export function isSheetReference(tab: unknown): tab is [string, string] {
-	return (
-		Array.isArray(tab) &&
-		tab.length === 2 &&
-		typeof tab[0] === 'string' &&
-		tab[0].length > 0 &&
-		tab[0].length <= 128 &&
-		typeof tab[1] === 'string' &&
-		!sheetNameProblem(tab[1])
-	);
-}
-
-/** The tab and a formula can have different winners in Yjs. Only an automatic
- * rewrite carries a sheet key. A later edit using the same name is independent. */
+/** Remember which tab a formula meant, even when two tabs later share a
+ * name. The plain formula remains readable by older editors. */
 export class SheetFormulas {
-	private readonly names: Map<string, string>;
-	private readonly renames: Rename[] = [];
+	private names?: Map<string, string>;
+	private keys?: Map<string, string>;
+	constructor(
+		private readonly entries: readonly SheetEntry[],
+		private readonly writing?: { workbook: Workbook; keys: readonly string[] },
+	) {}
 
-	constructor(entries: readonly SheetEntry[]) {
-		this.names = new Map(entries.map(({ key, name }) => [key, name]));
+	// Most cells have no sheet-qualified references. Build the corresponding
+	// index only when a formula first needs it.
+	private key(name: string) {
+		if (!this.keys) {
+			const next = this.writing;
+			this.keys = next
+				? new Map(next.keys.map((key, i) => [next.workbook.sheets[i]!.name.toLowerCase(), key]))
+				: new Map(this.entries.map(({ key, name }) => [name.toLowerCase(), key]));
+		}
+		return this.keys.get(name);
 	}
 
-	note(key: string, to: string) {
-		const from = this.names.get(key);
-		if (from && from !== to) this.renames.push({ key, from, to });
-	}
-
-	/** Keep the formula readable by older editors. Preserve its reference through
-	 * unrelated changes to a cell's format or result or a name's comment. */
 	write<T extends { f?: string }>(entry: T, raw: unknown) {
-		if (!entry.f || !isRecord(raw) || typeof raw.f !== 'string') return entry;
-		const before = this.read(raw);
-		if (!isRecord(before) || typeof before.f !== 'string' || before.f.length > 8192) return entry;
-		if (entry.f === before.f)
-			return isSheetReference(raw.tab) ? { ...entry, f: raw.f, tab: raw.tab } : entry;
-		for (const { key, from, to } of this.renames)
-			if (renameSheetInFormula(before.f, from, to) === entry.f) return { ...entry, tab: [key, to] };
-		return entry;
+		if (!entry.f?.includes('!') || entry.f.length > 8192) return entry;
+		if (isRecord(raw) && raw.tabs) {
+			const before = this.read(raw);
+			if (before !== raw && isRecord(before) && entry.f === before.f)
+				return { ...entry, f: raw.f, tabs: raw.tabs };
+		}
+		const tabs = new Map<string, string>();
+		for (const { prefix } of safeTokens(entry.f) ?? []) {
+			if (!prefix || prefix.book !== undefined || prefix.sheet2 !== undefined) continue;
+			const name = prefix.sheet.toLowerCase();
+			const key = this.key(name);
+			if (key) tabs.set(name, key);
+		}
+		return tabs.size ? { ...entry, tabs: [...tabs] } : entry;
 	}
 
 	read(raw: unknown): unknown {
 		if (
 			!isRecord(raw) ||
-			!isSheetReference(raw.tab) ||
+			!Array.isArray(raw.tabs) ||
 			typeof raw.f !== 'string' ||
 			raw.f.length > 8192
 		)
 			return raw;
-		const { tab, ...entry } = raw;
-		const [key, to] = tab;
-		const name = this.names.get(key);
-		if (name === to) return entry;
-		const f = !name ? deleteSheetInFormula(raw.f, to) : renameSheetInFormula(raw.f, to, name);
-		if (f === raw.f) return entry;
-		if ('n' in entry) return { ...entry, f };
-		// A cached result for a different tab must never become the value saved here.
+		const { tabs, ...entry } = raw;
+		// One key per distinct local sheet, bounded by the formula itself.
+		if (!tabs.length || tabs.length * 3 > raw.f.length) return raw;
+		this.names ??= new Map(this.entries.map(({ key, name }) => [key, name]));
+		const aliases = new Map<string, string | undefined>();
+		let changed = false;
+		for (const ref of tabs) {
+			if (!Array.isArray(ref) || ref.length !== 2) return raw;
+			const [from, key] = ref;
+			if (
+				typeof from !== 'string' ||
+				from.length > 31 ||
+				sheetNameProblem(from) ||
+				aliases.has(from) ||
+				typeof key !== 'string' ||
+				!key ||
+				key.length > 128
+			)
+				return raw;
+			const name = this.names.get(key);
+			if (name && sheetNameProblem(name)) return raw;
+			changed ||= name?.toLowerCase() !== from;
+			aliases.set(from, name);
+		}
+		if (!changed) return entry;
+		const tokens = safeTokens(raw.f);
+		if (!tokens) return entry;
+		let missing = false;
+		for (const token of tokens) {
+			const prefix = token.prefix;
+			if (!prefix || prefix.book !== undefined || prefix.sheet2 !== undefined) continue;
+			const from = prefix.sheet.toLowerCase();
+			if (!aliases.has(from)) continue;
+			const sheet = aliases.get(from);
+			if (sheet?.toLowerCase() === from) continue;
+			if (sheet)
+				token.text = prefixText({ ...prefix, sheet }) + token.text.slice(prefix.text.length);
+			else {
+				missing = true;
+				token.text = '#REF!';
+			}
+		}
+		const f = joinTokens(tokens);
+		if (!missing || 'n' in entry) return { ...entry, f };
 		const { v: _value, t: _type, ...rest } = entry;
 		return f === '#REF!' ? { ...rest, f, v: '#REF!', t: 'e' } : { ...rest, f };
 	}

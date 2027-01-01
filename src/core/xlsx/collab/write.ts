@@ -122,6 +122,7 @@ export function writeDeferredCalculation(
 	workbook: Workbook,
 ): void {
 	const entries = sheetEntries(shared.sheets);
+	const formulas = new SheetFormulas(entries);
 	const styles = new StyleBridge(
 		workbook,
 		shared.styles,
@@ -136,7 +137,7 @@ export function writeDeferredCalculation(
 		if (!cells) continue;
 		forEachCell(sheet, (cell, row, col) => {
 			const entry = encodeCell(cell, styles.keyOf, pictures.refOf);
-			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry);
+			if (entry) writeSettledCell(cells, formatAddress({ row, col }), entry, formulas);
 		});
 	}
 }
@@ -271,8 +272,7 @@ export function writeWorkbook(
 	const full = scope.kind === 'all' || known.some((key) => key === undefined || !sheets.has(key));
 	if (full) setIfChanged(meta, 'date1904', workbook.date1904);
 	const keyList = workbook.sheets.map((sheet) => keys.resolve(sheet, entries, sheets, full));
-	const formulas = new SheetFormulas(entries);
-	if (full) keyList.forEach((key, i) => formulas.note(key, workbook.sheets[i]!.name));
+	const formulas = new SheetFormulas(entries, { workbook, keys: keyList });
 
 	if (full) {
 		const live = new Set(keyList);
