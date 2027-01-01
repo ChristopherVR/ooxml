@@ -25,6 +25,7 @@ import {
 	parseColor,
 	parseTransform,
 	PdfFallback,
+	resolveCurrentColor,
 	urlId,
 	type Rgba,
 } from './pdf-svg-style';
@@ -311,7 +312,7 @@ export function collect(
 			)
 		)
 			drawSvgText(recorder, element, own, fonts, familyOf);
-		const value = inherited(element, 'fill') ?? '#000000';
+		const value = resolveCurrentColor(element, inherited(element, 'fill') ?? '#000000');
 		const known = urlId(value) ? null : parseColor(value);
 		const color = known && { ...known, a: known.a * own };
 		if (color) into.colors.push(color);
@@ -345,7 +346,7 @@ export function collect(
 			const stops = gradient.shading.stops.map((stop) => ({ ...stop, a: (stop.a ?? 1) * own }));
 			return { ...gradient, shading: { ...gradient.shading, stops } };
 		}
-		const color = parseColor(value);
+		const color = parseColor(resolveCurrentColor(element, value));
 		return color && { ...color, a: color.a * own };
 	};
 	const fill = name === 'line' ? null : paint(even ?? inherited(element, 'fill') ?? '#000000');
@@ -370,7 +371,9 @@ export function collect(
 /** The silhouette of letters: hollow ones (`data-letters`) are only their outline. */
 function letterPart(text: Element, segments: PathSegment[], matrix: readonly number[]) {
 	const part: SilhouettePart = { segments, matrix };
-	const outline = text.hasAttribute('data-letters') && parseColor(inherited(text, 'stroke'));
+	const outline =
+		text.hasAttribute('data-letters') &&
+		parseColor(resolveCurrentColor(text, inherited(text, 'stroke')));
 	if (outline) part.stroke = number(inherited(text, 'stroke-width'), 1);
 	if (!outline || number(inherited(text, 'fill-opacity'), 1) > 0) part.fill = 'nonzero';
 	return part;
