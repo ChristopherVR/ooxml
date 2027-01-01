@@ -12,12 +12,19 @@ import { readRelationships } from './prune-media';
 import { describeRelationship } from './relationship-allocator';
 import type { ShapeSpec } from './shape-model';
 
-function addChart({ id, relId, partName }: DocxChart, found: Set<string>): void {
+/** A story can release its own relationship even when another story keeps the same image. */
+class DrawingCounts extends Map<string, number> {
+	add(key: string): void {
+		this.set(key, (this.get(key) ?? 0) + 1);
+	}
+}
+
+function addChart({ id, relId, partName }: DocxChart, found: DrawingCounts): void {
 	found.add(`chart ${id} ${relId} ${partName}`);
 }
 
 /** Adds what the fills of a shape and the members of a group show to `found`. */
-function addShape({ fill, line, groupChildren }: ShapeSpec, found: Set<string>): void {
+function addShape({ fill, line, groupChildren }: ShapeSpec, found: DrawingCounts): void {
 	for (const paint of [fill, line?.fill])
 		if (paint?.kind === 'picture') found.add(`fill ${paint.relId ?? paint.linkRelId}`);
 	for (const { shape, picture, chart, textBoxContent } of groupChildren ?? []) {
@@ -28,7 +35,7 @@ function addShape({ fill, line, groupChildren }: ShapeSpec, found: Set<string>):
 	}
 }
 
-function addImage(image: InlineImage, found: Set<string>): void {
+function addImage(image: InlineImage, found: DrawingCounts): void {
 	const { partName, svgPartName, pictureFill, linkedPicture, relId, shape } = image;
 	const parts = [partName, svgPartName, pictureFill?.layer?.partName, linkedPicture?.url];
 	for (const name of parts) if (name) found.add(name);
@@ -39,7 +46,7 @@ function addImage(image: InlineImage, found: Set<string>): void {
 	if (image.textBoxContent) addBlocks(image.textBoxContent.blocks, found);
 }
 
-function addBlocks(blocks: readonly Block[], found: Set<string>): void {
+function addBlocks(blocks: readonly Block[], found: DrawingCounts): void {
 	for (const block of blocks)
 		if (block.type === 'paragraph') {
 			for (const { image } of block.runs) if (image) addImage(image, found);
@@ -48,8 +55,8 @@ function addBlocks(blocks: readonly Block[], found: Set<string>): void {
 				for (const cell of row) addBlocks(cell.sourceBlocks ?? cell.paragraphs, found);
 }
 
-function shownIn(model: DocumentModel): Set<string> {
-	const found = new Set<string>();
+function shownIn(model: DocumentModel): DrawingCounts {
+	const found = new DrawingCounts();
 	for (const blocks of documentBlockLists(model)) addBlocks(blocks, found);
 	return found;
 }
@@ -65,7 +72,8 @@ function losesDrawing(base: DocumentModel, model: DocumentModel): boolean {
 	const before = shownIn(base);
 	if (!before.size) return false;
 	const after = shownIn(model);
-	return [...before].some((drawing) => !after.has(drawing));
+	for (const [drawing, count] of before) if ((after.get(drawing) ?? 0) < count) return true;
+	return false;
 }
 
 /** Every value in quotes that can be a relationship id, in one pass over a part. */

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { history, undo } from 'prosemirror-history';
+import { history, redo, undo } from 'prosemirror-history';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectDocument, loadDocx, type DocumentModel } from 'ooxml-core/docx';
 import { trackChangesPlugin } from 'ooxml-core/docx/ui';
 import { inspectFixture } from '../../../core/docx/test-support/inspect-fixture';
+import { inspectVmlFixture } from '../../../core/docx/test-support/inspect-vml-fixture';
 import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import { inspectorActions } from './document-inspector-apply';
@@ -102,6 +103,24 @@ describe('Document Inspector removal', () => {
 			{ kind: 'revisions', count: 1 },
 		]);
 	});
+
+	it.each(['document', 'header', 'footer', 'footnotes', 'endnotes'] as const)(
+		'removes the hidden VML picture in %s as one undoable step with Track Changes on',
+		async (story) => {
+			const { view, state, actions } = await editor(true, await inspectVmlFixture(story));
+			const invisible = () => inspectDocument(state.model, ['invisibleContent'])[0]!.findings;
+			const original = view.state.doc;
+			expect(invisible()).toEqual([{ kind: 'invisibleObjects', count: 1 }]);
+			expect(actions.remove('invisibleContent')).toBe(true);
+			expect(invisible()).toEqual([]);
+			expect(found(state.model)).not.toContain('comments');
+			expect(undo(view.state, view.dispatch)).toBe(true);
+			expect(view.state.doc.eq(original)).toBe(true);
+			expect(invisible()).toEqual([{ kind: 'invisibleObjects', count: 1 }]);
+			expect(redo(view.state, view.dispatch)).toBe(true);
+			expect(invisible()).toEqual([]);
+		},
+	);
 
 	it('keeps a File > Info property edit through later edits', async () => {
 		const { view, state } = await editor();

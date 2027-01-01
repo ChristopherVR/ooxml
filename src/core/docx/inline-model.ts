@@ -115,7 +115,7 @@ export interface InlineImage {
 	title?: string;
 	/** Word's "Mark as decorative" (`adec:decorative` in the `wp:docPr` extensions). */
 	decorative?: true;
-	/** `wp:docPr/@hidden`: the object is not shown (an eye that is off in Word's Selection pane). */
+	/** An invisible object (`wp:docPr/@hidden` or `visibility:hidden` on a floating VML drawing). */
 	hidden?: true;
 	/** Whether the drawing has a `wp:anchor` and participates in page float layout. */
 	anchored?: boolean;

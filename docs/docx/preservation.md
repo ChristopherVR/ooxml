@@ -21,8 +21,8 @@ only the parts the edits reach:
   parts for edited style definitions and latent styles, the edited theme part, `docProps/core.xml`, `word/settings.xml` flags the
   editor owns, the chart and SmartArt parts that were edited, and the bound `customXml` item of an
   edited data-bound control.
-- `[Content_Types].xml` and the relationship parts change only to register a part or relationship the
-  save adds.
+- The save updates `[Content_Types].xml` and the relationship parts when it adds or removes
+  parts and links.
 - Every other entry is written back as it was read: same name, same bytes. A save of a model that
   did not change returns the original bytes.
 
@@ -45,9 +45,20 @@ comment parts):
 | `word/fontTable.xml` and embedded fonts (`word/fonts/*.odttf`)                                                                                                                                                  | Not used for rendering; kept with their relationships.                                                                      |
 | `word/settings.xml` (zoom, `w:extLst`, compatibility and protection elements)                                                                                                                                   | Only the flags the editor owns are patched (track changes, even/odd headers, hyphenation, ...).                             |
 | `word/theme/theme1.xml`, `word/webSettings.xml`, `docProps/custom.xml`, thumbnails                                                                                                                              | Core saves theme edits and keeps the other parts.                                                                           |
-| Pictures and other media that are not replaced                                                                                                                                                                  | A picture the user replaces gets a new part.                                                                                |
+| Pictures and other media still in use                                                                                                                                                                           | A picture the user replaces gets a new part.                                                                                |
 | Unknown parts and relationships of any type                                                                                                                                                                     | Anything the package holds that the editor has no reader for.                                                               |
 | Inside `document.xml`: `mc:AlternateContent`, extension lists (`w:extLst`), `w14:`/`w15:` markup, `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, bookmarks, field codes, unknown run and paragraph properties | In paragraphs and tables the user did not restructure. Edited paragraphs keep their unmodeled `w:pPr` and `w:rPr` children. |
+
+## Hidden floating pictures
+
+Open **File > Info > Check for Issues**, select **Invisible Content** and choose **Inspect**.
+**Remove All** removes hidden objects in one undoable step, including floating VML pictures
+whose own style sets `visibility:hidden`. It checks the body, headers, footers, footnotes and
+endnotes. Inline VML pictures stay in place because Word displays them even with that style.
+
+Saving drops the links the removed pictures used and deletes an image when nothing else
+refers to it. A visible copy keeps its link and the original image. If the editor cannot read
+the package relationships, it keeps the media to avoid deleting a shared image.
 
 ## Deleted charts
 

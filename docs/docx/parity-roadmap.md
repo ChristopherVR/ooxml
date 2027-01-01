@@ -81,6 +81,11 @@ Horizontal and vertical merges accept edits, including in repeated table headers
 continued across pages (`print-table-editing.spec.ts`). Caret placement at line and page
 boundaries is heuristic. Pagination is approximate.
 
+Inspect Document finds [hidden floating VML pictures](/preservation#hidden-floating-pictures)
+in the body, headers, footers and notes. It keeps inline pictures that Word displays even with
+`visibility:hidden`. Hidden members of groups, VML text boxes and picture fills still need
+inspection support. The editor can display a hidden object before removal.
+
 Table Design and Table Layout appear when the selection enters a table. On rectangular
 body tables, the tabs offer built-in styles, document styles, style look options,
 cell shading and borders, row and column sizing, AutoFit, cell alignment, margins,

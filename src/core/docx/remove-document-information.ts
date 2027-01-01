@@ -1,4 +1,4 @@
-// Inspect Document's Remove All, per category, matching what Word 16 saves after each:
+// What Inspect Document's Remove All does in each category.
 // - comments: every comment and its anchors go, and every tracked change is accepted
 //   (`WdRemoveDocInfoType` 1 and 2);
 // - properties: document properties, personal information and the attached template
@@ -7,7 +7,7 @@
 // - customXml: the custom XML data parts;
 // - headersFooters: every header and footer story is emptied (the parts stay, as in Word);
 // - collapsedHeadings: every heading is saved expanded;
-// - invisibleContent: objects formatted as invisible (`wp:docPr/@hidden`) are deleted;
+// - invisibleContent removes objects marked hidden, including floating VML pictures.
 // - hiddenText: runs of hidden (`w:vanish`) text are deleted, in text boxes too.
 import type {
 	Block,
@@ -175,8 +175,8 @@ const REMOVERS: Record<InspectionCategory, (model: DocumentModel) => DocumentMod
 };
 
 /**
- * The model with everything Inspect Document reports for `categories` removed. Saving it writes
- * what Word writes after Remove All; package parts that only held the information are deleted.
+ * The model with everything Inspect Document reports for `categories` removed. Saving it
+ * removes image parts that only the deleted pictures used.
  */
 export function removeDocumentInformation(
 	model: DocumentModel,

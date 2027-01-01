@@ -73,8 +73,8 @@ export function inlineSourceLookup(
 					source.equation?.omml === run.equation?.omml &&
 					source.equation?.display === run.equation?.display,
 			);
-		// Ink has no media: it is matched by its part's relationship, so a drawing inserted before
-		// it (a new stroke, Ink to Shape) never takes its markup, and new ink takes none.
+		// Ink has no media. Match the stroke by its relationship so a drawing inserted
+		// before the stroke never takes its markup.
 		const ink = run.image?.ink;
 		if (ink) {
 			const at = ink.relId
@@ -91,19 +91,21 @@ export function inlineSourceLookup(
 		if (run.image && !run.image.partName) return drawingSource(index);
 		if (!run.image?.partName) return index;
 		if (changed?.sources.has(index)) return changed.sources.get(index);
-		const candidates = (base ?? []).flatMap((source, at) =>
+		let candidates = (base ?? []).flatMap((source, at) =>
 			samePictureSource(source.image, run.image) ? [at] : [],
 		);
-		// Multiple drawings can share media but carry different unmodeled DrawingML. Without a
-		// stable drawing identity, removing one must not attach another drawing's XML to its peer.
-		if (
-			candidates.length > 1 &&
-			runs.filter((current) => samePictureSource(current.image, run.image)).length !==
-				candidates.length
-		)
-			throw new Error(
-				'Cannot safely match pictures sharing the same media after their count changes. The original DOCX package remains unchanged.',
-			);
+		if (candidates.length > 1) {
+			const remaining = runs.filter((current) => samePictureSource(current.image, run.image));
+			// Inspect Document drops every hidden copy. Match the visible originals in order
+			// so a surviving picture never inherits a hidden twin's markup.
+			if (remaining.length < candidates.length && remaining.every(({ image }) => !image?.hidden))
+				candidates = candidates.filter((at) => !base?.[at]?.image?.hidden);
+			// Otherwise the source of a removed copy is ambiguous. Never guess which XML to keep.
+			if (remaining.length !== candidates.length)
+				throw new Error(
+					'Cannot safely match pictures sharing the same media after their count changes. The original DOCX package remains unchanged.',
+				);
+		}
 		const source = candidates.find((at) => !usedPictures.has(at));
 		if (source !== undefined) usedPictures.add(source);
 		return source;

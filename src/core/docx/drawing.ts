@@ -36,7 +36,7 @@ import {
 	VML_NS,
 } from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
-import { parseVmlAbsoluteShape, vmlTransform } from './vml-shape';
+import { isVmlHidden, parseVmlAbsoluteShape, vmlTransform } from './vml-shape';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './text-box-source';
@@ -713,6 +713,8 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 			...picture,
 			widthPx,
 			heightPx,
+			// Word 16 still displays inline pictures styled with visibility:hidden.
+			...(floating && !signatureLine && isVmlHidden(style) && { hidden: true as const }),
 			...floating,
 			...(altText && { altText }),
 			...(title && { title }),

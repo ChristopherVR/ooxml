@@ -113,7 +113,7 @@ export async function relatedPackage(
 /** A story part (header, footer, notes, comments) of `root` holding `inner`. */
 export const storyPart = (
 	name: string,
-	kind: 'header' | 'footer' | 'footnotes' | 'comments',
+	kind: 'header' | 'footer' | 'footnotes' | 'endnotes' | 'comments',
 	root: string,
 	inner: string,
 	relationships: StoryRelationship[] = [],

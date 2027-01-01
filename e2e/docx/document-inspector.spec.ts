@@ -3,11 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 import type { DocxEditorElement } from 'docx-web-component';
 import { dialogByHeading, openSample, reopenDocument } from './helpers';
 import { inspectFixture } from '../../src/core/docx/test-support/inspect-fixture';
+import {
+	inspectVmlFixture,
+	invisiblePng,
+} from '../../src/core/docx/test-support/inspect-vml-fixture';
 
 /** Opens the inspector on the fixture and runs Inspect. */
-async function inspect(page: Page) {
+async function inspect(page: Page, fixture = inspectFixture) {
 	await openSample(page);
-	await reopenDocument(page, 'inspect.docx', await inspectFixture());
+	await reopenDocument(page, 'inspect.docx', await fixture());
 	const host = page.locator('docx-editor');
 	await host.locator('.dve-ribbon .file').click();
 	await host.locator('.dve-backstage .item', { hasText: /^Info$/ }).click();
@@ -33,6 +37,30 @@ async function inspect(page: Page) {
 	};
 	return { host, row, saved, close, undo };
 }
+
+test('Invisible Content removes the hidden floating VML picture and Undo restores it', async ({
+	page,
+}) => {
+	const { row, saved, close, undo } = await inspect(page, inspectVmlFixture);
+	const result = row('invisibleContent');
+	await expect(result).toContainText('Invisible objects');
+	await result.getByRole('button', { name: 'Remove All' }).click();
+	await expect(result).toHaveAttribute('data-state', 'clear');
+	await close();
+	const zip = await saved();
+	const xml = await zip.file('word/document.xml')!.async('string');
+	expect(xml.match(/<v:imagedata\b/g)).toHaveLength(3);
+	expect(xml).toContain('rIdInline');
+	expect(xml).toContain('rIdFloat');
+	expect(xml).toContain('rIdVisible');
+	expect(zip.file('word/media/rIdHidden.png')).toBeNull();
+	await undo(1);
+	const restored = await saved();
+	expect(await restored.file('word/document.xml')!.async('string')).toContain('rIdHidden');
+	expect(await restored.file('word/media/rIdHidden.png')!.async('uint8array')).toEqual(
+		invisiblePng,
+	);
+});
 
 test('File > Info > Check for Issues removes hidden text and personal information, undoably', async ({
 	page,

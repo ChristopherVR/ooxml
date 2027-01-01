@@ -3534,9 +3534,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/story-bookmarks.test.ts`.
 
 - [x] **P2** Inspect Document finds and removes Invisible Content (objects with `hidden` on their
-      `docPr`) in every story. Objects hidden inside a group or by VML are not found. Evidence:
+      `docPr`) in every story. Evidence:
       `src/core/docx/inspect-document.test.ts`, `src/core/docx/remove-document-information.test.ts`,
       `src/ui/src/docx/document-inspector.test.ts`.
+
+- [x] **P2** Inspect Document > Invisible Content removes floating VML pictures styled directly
+      with `visibility:hidden` in the body, headers, footers, footnotes and endnotes. Undo restores
+      them in one step. Saving drops unused relationships and deletes images with no remaining
+      references. Visible pictures sharing an image stay intact. Word 16.0.20625 rendered both
+      inline pictures and the visible float in PDF, omitting only the hidden float. The editor's
+      removal and save checks are in `src/core/docx/inspect-vml-pictures.test.ts`,
+      `src/ui/src/docx/document-inspector.test.ts` and `e2e/docx/document-inspector.spec.ts`.
 
 - [x] **P1** Review > Check Accessibility goes to a finding inside a text box and fixes it as in the
       body (alt text, header row, control title, readable text colour) where the box is edited in
