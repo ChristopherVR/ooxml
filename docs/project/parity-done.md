@@ -1849,7 +1849,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       checks concurrent changes, distinct copies, older rooms and save and reopen.
       `xlsx/collab/share-object-checks.test.ts` checks malformed entries, delayed files and
       per-sheet limits, including a paste after 512 files. `src/ui/src/xlsx/collaboration.test.ts`
-      checks two editors in the same room. Excel 16 reopened and resaved files from three
+      checks two editors in the same room. `e2e/xlsx/embedded-object.spec.ts` checks a
+      paste, remote edit and local Undo across two tabs. Excel 16 reopened and resaved files from three
       editors after concurrent edits and pastes. All three kept the edited workbook and both
       independent copies with their cell contents and positions.
 - [x] **P1** Excel Home font commands update the selected property on each rich-text run.
@@ -3236,6 +3237,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`src/ui/src/docx/collaboration-table-deletions.test.ts`,
       `src/ui/src/docx/collaboration-table-overlap.test.ts`,
       `src/core/docx/ui/yjs-table-projection.ts`). All participants need an updated editor.
+      `e2e/docx/collaboration-table-undo.spec.ts` exercises paused delivery, the ribbon
+      and Ctrl+Z in three pairs of editors. Word 16 reopened and resaved 12 files from
+      complementary and overlapping deletions before Undo and after each author's Undo.
+      Column counts, widths and cell contents matched at each step.
 - [x] **P1** In a rectangular body table in a Yjs room, a new row gains the missing cell of a
       column a co-author adds at the same time, or loses the empty cell of one they delete. Another
       editor can finish the change after the row's author leaves. Editors that fill the same gap

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	clickRibbonControl,
+	startSharing,
 	editor,
 	goToCell,
 	grid,
@@ -10,19 +11,6 @@ import {
 	part,
 	ribbon,
 } from './helpers';
-
-/** Shares the open workbook over a BroadcastChannel room, as collaboration.spec.ts does. */
-async function startSharing(page: Page, name: string, room: string) {
-	await editor(page).evaluate((node, author) => {
-		(node as unknown as { authorName: string }).authorName = author;
-	}, name);
-	await part(page, 'ribbon').locator('office-ui-ribbon-actions [part="share"]').click();
-	const dialog = editor(page).locator('office-ui-share-dialog');
-	await dialog.getByLabel('Session name').fill(room);
-	await dialog.getByRole('button', { name: 'Start sharing', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Stop sharing', exact: true })).toBeVisible();
-	await dialog.locator('.actions').getByRole('button', { name: 'Close', exact: true }).click();
-}
 
 interface View {
 	freeze?: { rows: number; cols: number };

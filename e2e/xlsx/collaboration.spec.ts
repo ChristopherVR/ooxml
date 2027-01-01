@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	FRAMEWORKS,
+	startSharing,
 	editor,
 	goToCell,
 	grid,
@@ -10,26 +11,6 @@ import {
 	part,
 	typeInActiveCell,
 } from './helpers';
-
-/**
- * Two windows of one browser share a workbook through the Share dialog. Without a server the editor
- * joins the room over a BroadcastChannel, which connects pages of one browser context, so each
- * pairing runs two pages built from different framework adapters in the same context.
- */
-async function startSharing(page: Page, name: string, room: string) {
-	await editor(page).evaluate((node, author) => {
-		(node as unknown as { authorName: string }).authorName = author;
-	}, name);
-	await part(page, 'ribbon').locator('office-ui-ribbon-actions [part="share"]').click();
-	// The Share dialog every product uses; Excel's author name is the suggested display name.
-	const dialog = editor(page).locator('office-ui-share-dialog');
-	await expect(dialog.getByLabel('Your name')).toHaveValue(name);
-	await dialog.getByLabel('Session name').fill(room);
-	await dialog.getByRole('button', { name: 'Start sharing', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Stop sharing', exact: true })).toBeVisible();
-	await dialog.locator('.actions').getByRole('button', { name: 'Close', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Stop sharing', exact: true })).toBeHidden();
-}
 
 /**
  * What the grid shows. The grid recycles hidden cell nodes (and hidden quadrants) that keep their
