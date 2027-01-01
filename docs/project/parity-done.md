@@ -1927,6 +1927,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (sampled previews) and Equation (an Office Math text box); desktop Excel 16 reopens and
       refreshes the PivotCharts and re-saves the equations without repair.
 
+- [x] **P1** Ctrl+C and Ctrl+V copy a selected embedded Office file within an Excel workbook.
+      Each paste has its own file, preview and undo step. The original and its copies can be
+      edited or deleted separately. Excel 16 opened and resaved the copies without repair.
+      With its 14.5 pt rows, the duplicate matched Excel's own size and 12 pt offset on each axis.
+      See `xlsx/edit/clipboard-object.test.ts`, `src/ui/src/xlsx/clipboard-object.test.ts`
+      and `e2e/xlsx/embedded-object.spec.ts` (all six bindings).
+
 - [x] **P1** Insert > 3D Models embeds a self-contained GLB 2.0 with a PNG preview. Insert > Object
       embeds an existing DOCX, XLSX or PPTX as a worksheet icon. The original bytes survive
       save and reopen, and the embedded Office file can be downloaded from its icon.

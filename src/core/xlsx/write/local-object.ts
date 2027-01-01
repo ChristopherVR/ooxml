@@ -8,7 +8,7 @@ import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { sameBytes } from '../../opc/diff-packages';
 import { NS, elements, first, parseXml } from '../../xml/index';
 import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout/anchors';
-import { createGridMetrics } from '../layout/metrics';
+import { createGridMetrics, objectGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject, Worksheet } from '../model';
 import type { PackageWriter, RelationshipSet } from './package-writer';
 import { attrs, escapeAttr, inlineFragment } from './xml-out';
@@ -54,7 +54,7 @@ export function embeddedObjectXml(
 		relation: RELATIONSHIP_TYPES.image,
 	});
 	if (!packageId || !previewId) return undefined;
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const metrics = objectGridMetrics(sheet);
 	const { from, to } = object.anchor.to
 		? object.anchor
 		: pixelBoxToAnchor(sheet, anchorToPixelBox(sheet, object.anchor, metrics), metrics, 'twoCell');

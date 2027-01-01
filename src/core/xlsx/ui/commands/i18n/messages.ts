@@ -7,6 +7,22 @@ export const MESSAGE_STRINGS: Translations = {
 	Cancel: ['Annuler', 'Abbrechen', 'Cancelar', '取消', 'キャンセル', '취소'],
 	Close: ['Fermer', 'Schließen', 'Cerrar', '关闭', '閉じる', '닫기'],
 	Yes: ['Oui', 'Ja', 'Sí', '是', 'はい', '예'],
+	'Select one embedded object and use Copy, then Paste.': [
+		'Sélectionnez un seul objet incorporé et choisissez Copier, puis Coller.',
+		'Wählen Sie ein eingebettetes Objekt aus und verwenden Sie Kopieren und dann Einfügen.',
+		'Seleccione un solo objeto incrustado y use Copiar y después Pegar.',
+		'请选择一个嵌入对象，先使用“复制”，再使用“粘贴”。',
+		'埋め込みオブジェクトを 1 つ選択し、コピーしてから貼り付けてください。',
+		'포함된 개체 하나를 선택하고 복사한 다음 붙여넣으세요.',
+	],
+	'This object cannot be copied.': [
+		'Impossible de copier cet objet.',
+		'Dieses Objekt kann nicht kopiert werden.',
+		'Este objeto no se puede copiar.',
+		'无法复制此对象。',
+		'このオブジェクトはコピーできません。',
+		'이 개체는 복사할 수 없습니다.',
+	],
 	'Copy cells first, then paste them.': [
 		"Copiez d'abord des cellules, puis collez-les.",
 		'Kopieren Sie zuerst Zellen, und fügen Sie sie dann ein.',

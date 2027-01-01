@@ -460,6 +460,11 @@ export interface EditSession {
 	recoverWorksheetModules?(): number;
 	/** Insert a local 3D model or Office document; returns its drawing index. */
 	insertLocalObject(sheet: number, input: import('./local-object').LocalObjectInsertion): number;
+	/** Capture the selected file. Each paste in this session returns an independent drawing index. */
+	copyEmbeddedObject(
+		sheet: number,
+		index: number,
+	): (sheet: number, at: CellAddress | { drawing: number }) => number;
 	/** Stores an embedded document that was edited, with the picture of its new content. */
 	replaceEmbeddedObject(
 		sheet: number,

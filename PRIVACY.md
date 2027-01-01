@@ -159,6 +159,14 @@ and pages that you let read it, can read.
 - What another page puts on the clipboard cannot stand for a note, comment or tracked change of the
   open document. That format is checked when it is pasted, and nothing it names is downloaded.
 
+## Copying embedded files in Excel
+
+Copying a single embedded Office file puts a generic label and an HTML marker on the system
+clipboard. The marker changes on each copy. The workbook session keeps the file, its name
+and the preview in memory. The clipboard contains no file bytes or cell values. Pasting in
+the same workbook makes another embedded file. In a shared workbook the usual sharing rules
+apply to the copy. A host can disable copying with `capabilities.copy: false`.
+
 ## Excel linked pictures
 
 A workbook can link a picture at a web address instead of embedding it.

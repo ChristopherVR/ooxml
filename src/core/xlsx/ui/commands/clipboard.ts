@@ -1,7 +1,7 @@
 // Home > Clipboard: Paste (with values / formulas / formatting / transpose / Paste Special), Cut,
 // Copy and Format Painter. The system clipboard belongs to the grid's `edit.*` commands; these
-// commands delegate to them when the grid registered them and also keep the core payload so the
-// paste variants can use it.
+// commands delegate to them when the grid registered them. Without a grid the paste variants use
+// the cell payload kept here.
 import { resolvePasteOptions, type ClipboardPayload, type PasteRequest } from '../../index';
 import type { Command } from '../commands';
 import type { EditorContext } from '../context';
@@ -27,12 +27,12 @@ export const clipState = (ctx: EditorContext): ClipState => {
 const delegated = (ctx: EditorContext, id: string): boolean => !!ctx.commands.get(id);
 
 function copy(ctx: EditorContext, cut: boolean): void {
+	const grid = cut ? 'edit.cut' : 'edit.copy';
+	// The grid may be copying an object. Never take a second copy of the cells behind it.
+	if (delegated(ctx, grid)) return void ctx.commands.run(grid);
 	const t = target(ctx);
 	if (!t) return;
-	const payload = cut ? t.session.cut(t.sheet, t.range) : t.session.copy(t.sheet, t.range);
-	clipState(ctx).payload = payload;
-	const grid = cut ? 'edit.cut' : 'edit.copy';
-	if (delegated(ctx, grid)) void ctx.commands.run(grid);
+	clipState(ctx).payload = cut ? t.session.cut(t.sheet, t.range) : t.session.copy(t.sheet, t.range);
 }
 
 /** Pastes the kept payload with a mode; falls back to the grid's system-clipboard paste. */

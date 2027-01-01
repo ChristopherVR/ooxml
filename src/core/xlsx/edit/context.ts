@@ -1,4 +1,4 @@
-import { MAX_COL, MAX_ROW, type CellRange, normalizeRange } from '../address';
+import { MAX_COL, MAX_ROW, type CellAddress, type CellRange, normalizeRange } from '../address';
 import { getCell, putCell, usedRange } from '../cells';
 import type { Cell, CellValue, DrawingObject, Workbook, Worksheet } from '../model';
 import { isCellError } from '../model';
@@ -58,6 +58,18 @@ export function sheetDrawingAt(
 ): DrawingObject | undefined {
 	const { drawings } = sheetAt(workbook, s);
 	return Number.isInteger(index) && index >= 0 ? drawings.at(index) : undefined;
+}
+
+export function checkPictureCell(at: CellAddress): void {
+	if (
+		!Number.isInteger(at.row) ||
+		!Number.isInteger(at.col) ||
+		at.row < 0 ||
+		at.col < 0 ||
+		at.row > MAX_ROW ||
+		at.col > MAX_COL
+	)
+		throw new RangeError('Invalid picture cell.');
 }
 
 /** The style a new cell at a position inherits: the row's format, else the column's. */

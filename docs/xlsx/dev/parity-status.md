@@ -149,6 +149,10 @@ Excel options, interactions or visual details in that area are implemented.
    rest of the list is in `docs/shared/collab.md`).
 7. Wider formula and clipboard differential coverage. VBA execution, Office.js add-in runtime,
    Power Query and unsupported file formats also prevent whole-product parity.
+   Copying a single embedded Office file works within a workbook. The two-cell anchors in
+   `edit/clipboard-object.test.ts` match an Excel 16 duplicate on a sheet with 14.5 pt rows.
+   Excel can recalculate automatic row heights on open, so the measured size can vary with
+   the default font. Cross-workbook copies, multiple objects and Cut remain open.
    Native Excel 16 workbook checks confirm that `COMPLEX` preserves tiny nonzero real and/or
    imaginary coefficients and uses fixed decimal text for fractions that fit its unsigned
    width. For complex operands, Excel 16 distinguishes logicals (`#VALUE!`), empty text

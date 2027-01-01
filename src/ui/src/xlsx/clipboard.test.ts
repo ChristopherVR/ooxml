@@ -210,6 +210,7 @@ describe.each(['internal', 'HTML'] as const)('1900 zero-date grid paste by %s', 
 
 		fixture.selection.set({ ranges: [range('A1')] });
 		const payload = clipboard.copy(false)!;
+		if (!('cells' in payload)) throw new Error('Expected a cell copy');
 		expect(payload.cells.data[0]?.[0]?.text).toBe('1/0/1900');
 		current = target;
 		fixture.selection.set({ ranges: [range('C3')] });

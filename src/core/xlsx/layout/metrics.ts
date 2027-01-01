@@ -148,10 +148,16 @@ export function createPrintGridMetrics(sheet: Worksheet, sizes: PrintGridSizes):
 	return gridMetrics(sheet, { zoom: 100 }, sizes);
 }
 
+/** Worksheet object markers use the file's row heights in points. Rounding to screen
+ * pixels for every row changes the height of an object as it crosses a row boundary. */
+export function objectGridMetrics(sheet: Worksheet): GridMetrics {
+	return gridMetrics(sheet, { zoom: 100 }, { row: (pt) => (pt > 0 ? (pt * 96) / 72 : 0) });
+}
+
 function gridMetrics(
 	sheet: Worksheet,
 	options: GridMetricsOptions,
-	print?: PrintGridSizes,
+	print?: Partial<PrintGridSizes>,
 ): GridMetrics {
 	const zoom = zoomPercent(options.zoom ?? sheet.view.zoom);
 	const mdw = options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;

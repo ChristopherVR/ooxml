@@ -63,7 +63,7 @@ import * as groups from './group-drawings';
 import * as order from './group-order';
 import * as arrange from './arrange-drawings';
 import * as drawings from './drawings';
-import { insertLocalObject, replaceEmbeddedObject } from './local-object';
+import { copyEmbeddedObject, insertLocalObject, replaceEmbeddedObject } from './local-object';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
 import { redrawPivots } from './pivot-redraw';
@@ -601,6 +601,7 @@ export function createEditSession(
 		recoverWorksheetModules: () => sheets.recoverWorksheetModules(ctx),
 		addWordArt: (s, anchor, value) => drawings.addWordArt(ctx, s, anchor, value),
 		insertLocalObject: (s, input) => insertLocalObject(ctx, s, input),
+		copyEmbeddedObject: (s, index) => copyEmbeddedObject(ctx, s, index),
 		replaceEmbeddedObject: (s, index, update) => replaceEmbeddedObject(ctx, s, index, update),
 		editWordArt: (s, index, value) => drawings.editWordArt(ctx, s, index, value),
 		editSmartArt: (s, index, edit) => xlsxSmartArtKit().editSmartArt(ctx, s, index, edit),

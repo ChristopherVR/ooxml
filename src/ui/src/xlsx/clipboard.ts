@@ -11,7 +11,11 @@ import {
 	type PasteRequest,
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { readClipboard, writeClipboard, type PasteData } from './system-clipboard';
 import { customizationOf } from './customization';
+import { copyObject, pasteObject, type CopiedObject } from './clipboard-object';
+
+type GridCopy = ClipboardPayload | CopiedObject;
 
 export interface ClipboardHost {
 	ctx: EditorContext;
@@ -40,11 +44,11 @@ export interface GridClipboard {
 	/** The marquee now shown, and a subscription to its changes (returns the unsubscribe function). */
 	marquee(): CopyMarquee | undefined;
 	onMarquee(listener: (marquee: CopyMarquee | undefined) => void): () => void;
-	copy(cut: boolean): ClipboardPayload | undefined;
+	copy(cut: boolean): GridCopy | undefined;
 	prepareNativeCopy(cut: boolean): void;
 	writeSystem(cut: boolean): Promise<boolean>;
 	pasteSystem(mode?: PasteRequest): Promise<boolean>;
-	paste(data: { html?: string; text?: string }, mode?: PasteRequest): boolean;
+	paste(data: PasteData, mode?: PasteRequest): boolean;
 	clearMarquee(): boolean;
 	internal(): ClipboardPayload | undefined;
 	destroy(): void;
@@ -54,9 +58,16 @@ const normalize = (text: string): string => text.replace(/\r\n/g, '\n').replace(
 
 export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const { ctx, sink } = host;
-	let internal: ClipboardPayload | undefined;
+	let internal: GridCopy | undefined;
 	let internalSheet = 0;
-	let pendingNative: ClipboardPayload | undefined;
+	let pendingNative: GridCopy | false | undefined;
+	let writing: GridCopy | undefined;
+	const releaseObject = ctx.onModelChange(() => {
+		if (internal && 'paste' in internal && internal.session !== ctx.session()) {
+			pendingNative = undefined;
+			internal = undefined;
+		}
+	});
 	let marquee = false;
 	let shown: CopyMarquee | undefined;
 	const listeners = new Set<(marquee: CopyMarquee | undefined) => void>();
@@ -76,15 +87,22 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const refused = (cut: boolean) =>
 		customizationOf(ctx).commands.has(cut ? 'edit.cut' : 'edit.copy');
 
-	const copy = (cut: boolean): ClipboardPayload | undefined => {
+	const copy = (cut: boolean): GridCopy | undefined => {
 		if (refused(cut)) return undefined;
 		const session = ctx.session();
 		const range = lastRange();
-		if (!session || !range) return undefined;
+		if (!session) return undefined;
 		const ranges = ctx.selection.get().ranges;
 		const sheet = ctx.activeSheet();
 		let payload: ClipboardPayload;
 		try {
+			const object = copyObject(ctx, session, cut);
+			if (object) {
+				clearMarquee();
+				internal = object;
+				return object;
+			}
+			if (!range) return undefined;
 			// Several areas copy when they share rows or columns (Excel's rule); they cannot be cut.
 			if (ranges.length > 1 && cut) throw new RangeError(CUT_MULTIPLE);
 			payload =
@@ -107,7 +125,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const clearMarquee = (): boolean => {
 		if (!marquee) return false;
 		marquee = false;
-		if (internal?.cut) internal = { ...internal, cut: false };
+		if (internal && 'cells' in internal && internal.cut) internal = { ...internal, cut: false };
 		setMarquee(undefined, internalSheet);
 		return true;
 	};
@@ -135,9 +153,23 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		}
 	};
 
-	const paste = (data: { html?: string; text?: string }, mode: PasteRequest = 'all'): boolean => {
+	const pasteInternal = (mode: PasteRequest): boolean => {
+		if (!internal) return false;
+		return 'paste' in internal ? pasteObject(ctx, internal, mode) : apply(internal, mode);
+	};
+
+	const paste = (data: PasteData, mode: PasteRequest = 'all'): boolean => {
+		// A quick Ctrl+V in Page Layout can still see the previous system clipboard item.
+		if (writing && writing === internal) return pasteInternal(mode);
 		const text = data.text ?? '';
-		if (internal && (text === '' || normalize(text) === normalize(internal.tsv)))
+		const marker = data.html?.match(/<span\s+(data-xlsx-object="\d{1,10}(?:-\d{1,10}){3}")/i)?.[1];
+		if (marker)
+			return !!internal && 'paste' in internal && marker === internal.marker && pasteInternal(mode);
+		if (
+			internal &&
+			'cells' in internal &&
+			(text === '' || normalize(text) === normalize(internal.tsv))
+		)
 			return apply(internal, mode);
 		const workbook = ctx.workbook();
 		if (data.html && workbook) {
@@ -161,8 +193,8 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		const payload = pendingNative ?? copy(event.type === 'cut');
 		pendingNative = undefined;
 		sink.value = '';
-		if (!payload || !event.clipboardData) return;
 		event.preventDefault();
+		if (!payload || !event.clipboardData) return;
 		event.clipboardData.setData('text/plain', payload.tsv);
 		event.clipboardData.setData('text/html', payload.html);
 	};
@@ -205,9 +237,9 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		copy,
 		clearMarquee,
 		paste,
-		internal: () => internal,
+		internal: () => (internal && 'cells' in internal ? internal : undefined),
 		prepareNativeCopy(cut) {
-			pendingNative = copy(cut);
+			pendingNative = copy(cut) ?? false;
 			if (!pendingNative) return;
 			// A non-empty selection in the focused textarea makes every browser fire copy / cut.
 			sink.value = pendingNative.tsv || ' ';
@@ -218,54 +250,34 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			// gate; `copy` refuses it.
 			const payload = copy(cut);
 			if (!payload) return false;
-			const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+			writing = payload;
 			try {
-				if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
-					await clipboard.write([
-						new ClipboardItem({
-							'text/plain': new Blob([payload.tsv], { type: 'text/plain' }),
-							'text/html': new Blob([payload.html], { type: 'text/html' }),
-						}),
-					]);
-					return true;
-				}
-				if (clipboard?.writeText) {
-					await clipboard.writeText(payload.tsv);
-					return true;
-				}
-			} catch {
-				// Fall through to the internal clipboard only.
+				return await writeClipboard(payload);
+			} finally {
+				if (writing === payload) writing = undefined;
 			}
-			return false;
 		},
 		async pasteSystem(mode = 'all') {
-			const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+			const session = ctx.session();
+			if (writing && writing === internal) return pasteInternal(mode);
+			let data: PasteData | undefined;
 			try {
-				if (clipboard?.read) {
-					const items = await clipboard.read();
-					let html = '';
-					let text = '';
-					for (const item of items) {
-						if (!html && item.types.includes('text/html'))
-							html = await (await item.getType('text/html')).text();
-						if (!text && item.types.includes('text/plain'))
-							text = await (await item.getType('text/plain')).text();
-					}
-					return paste({ html, text }, mode);
-				}
-				if (clipboard?.readText) return paste({ text: await clipboard.readText() }, mode);
+				data = await readClipboard();
 			} catch {
-				if (internal) return apply(internal, mode);
+				if (session !== ctx.session()) return false;
+				if (internal) return pasteInternal(mode);
 				ctx.toast(
 					ctx.t("The browser didn't allow access to the clipboard. Use Ctrl+V to paste."),
 					'warning',
 				);
 				return false;
 			}
-			if (internal) return apply(internal, mode);
-			return false;
+			if (session !== ctx.session()) return false;
+			return data ? paste(data, mode) : pasteInternal(mode);
 		},
 		destroy() {
+			releaseObject();
+			internal = pendingNative = writing = undefined;
 			detachSink();
 			for (const detach of [...attached]) detach();
 			listeners.clear();

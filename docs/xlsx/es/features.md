@@ -112,6 +112,8 @@ tratan como vacías.
 
 ## Modelos 3D y objetos
 
+Seleccione un archivo de Office incrustado y pulse Ctrl+C y luego Ctrl+V para colocar una copia a su lado. Para elegir la ubicación, seleccione una celda de cualquier hoja del mismo libro antes de pegar. Cada copia conserva su propio archivo y su vista previa. Puede editar, eliminar o deshacer cada copia por separado.
+
 Inserte un modelo local GLB, OBJ, STL, PLY o 3MF (los que no son GLB se convierten a GLB en el navegador; con un OBJ, seleccione también su MTL y sus imágenes; FBX no es compatible) o una hoja de cálculo, una presentación, un documento o un dibujo de Visio, nuevos o existentes (XLSX, PPTX, DOCX, VSDX), que muestran su contenido o un icono. El libro conserva el modelo nativo, que se puede editar en Excel. El navegador muestra la imagen o el icono guardados y permite descargar el archivo Office incrustado. Con un doble clic se abre en el editor que proporcione su página. La edición 3D interactiva, los modelos de catálogo, la vinculación de archivos y la activación OLE in situ requieren Excel.
 
 **PivotChart** en la pestaña Insertar crea un gráfico de columnas agrupadas a partir de un rango, una tabla de Excel o la tabla dinámica bajo la celda activa. Actualizar la tabla dinámica o cambiar sus campos y filtros admitidos actualiza el gráfico. Los botones de campo del gráfico abren la misma configuración y los mismos filtros de elementos que la tabla dinámica. Diseño de gráfico > Botones de campo permite mostrar u ocultar todos los botones o solo los de filtro de informe, eje, leyenda o valor. La proyección se limita a 128 series y 50.000 puntos en caché. Los gráficos importados con contenido no admitido conservan sus partes originales.

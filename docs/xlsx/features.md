@@ -179,6 +179,10 @@ treated as empty.
 
 ## 3D Models and Object
 
+Select one embedded Office file and press Ctrl+C, then Ctrl+V to place a copy beside it.
+To choose a location, select a cell on any sheet in the same workbook before pasting.
+Each copy keeps its own file and preview. You can edit, delete or undo each copy separately.
+
 Insert a local GLB, OBJ, STL, PLY or 3MF model, or a new or existing worksheet,
 presentation, document or Visio drawing (XLSX, PPTX, DOCX, VSDX) that shows its content or an icon.
 For an OBJ, select its MTL file and pictures with it. A model that is not a GLB is converted to

@@ -609,9 +609,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P1** Insert still needs stock models, interactive 3D controls, desktop OLE activation and
       link-to-file (a page does not know a file's path; it needs a host that supplies one). Embedded
-      objects do not reach the others in a shared workbook (the editor says so), and copying one
-      with Ctrl+C and Ctrl+V makes no second object. The model formats left are under PowerPoint's
-      Insert line.
+      objects do not reach the others in a shared workbook (the editor says so). The model formats
+      left are under PowerPoint's Insert line.
+
+- [ ] **P2** Excel can copy one embedded Office file within a workbook. Cut, multiple objects,
+      Paste Special and moving an object through the clipboard to another workbook remain open.
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a table

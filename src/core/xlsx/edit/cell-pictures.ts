@@ -1,23 +1,18 @@
-import { MAX_COL, MAX_ROW, type CellAddress } from '../address';
+import type { CellAddress } from '../address';
 import { getCell } from '../cells';
 import { pictureAnchorAt } from '../layout/anchors';
 import { cellError, type ImageObject } from '../model';
 import { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture } from '../rich-values';
 import { clearContents } from './cell-values';
 import { newMediaPart } from './images';
-import { ensureCell, pruneCell, sheetAt, sheetDrawingAt, type EditContext } from './context';
-
-function checkAddress(at: CellAddress): void {
-	if (
-		!Number.isInteger(at.row) ||
-		!Number.isInteger(at.col) ||
-		at.row < 0 ||
-		at.col < 0 ||
-		at.row > MAX_ROW ||
-		at.col > MAX_COL
-	)
-		throw new RangeError('Invalid picture cell.');
-}
+import {
+	checkPictureCell,
+	ensureCell,
+	pruneCell,
+	sheetAt,
+	sheetDrawingAt,
+	type EditContext,
+} from './context';
 
 const rangeAt = (at: CellAddress) => ({ start: at, end: at });
 const cellScope = (sheet: number, at: CellAddress) => ({
@@ -50,7 +45,7 @@ export function addCellPicture(
 	bytes: Uint8Array,
 	altText = '',
 ): boolean {
-	checkAddress(at);
+	checkPictureCell(at);
 	sheetAt(ctx.workbook, s);
 	const info = cellPictureInfo(bytes);
 	if (!info) return false;
@@ -80,7 +75,7 @@ export function placePictureInCell(
 	const bytes = ctx.workbook.source?.parts.get(partName);
 	if (!bytes || !cellPictureInfo(bytes)) return undefined;
 	const at = { row: anchor.from.row, col: anchor.from.col };
-	checkAddress(at);
+	checkPictureCell(at);
 	const sheet = sheetAt(ctx.workbook, s);
 	ctx.run(
 		'Place picture in cell',
