@@ -775,10 +775,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       shows IDs 1, 5, 8 and 9, and nonblanks show 1, 2, 3, 5, 8 and 9. Clear restores the rows
       excluded by those criteria after reopening. A manually hidden match stays hidden in the
       editor. Excel 16.0 build 20625 recordings on 2027-01-01 also cover wildcards, typed inequality,
-      errors and year, month and day groups stored in `xlrd2`. Excel reopened, reapplied and cleared
-      the standard date groups written by the editor (`xlsx/edit/filter-display-excel.test.ts`,
+      errors and year, month and day groups stored in `xlrd2`. After export, Excel reapplied
+      all 73 filters to the same rows as its own files, including the standard date groups.
+      Fresh filters in the editor matched 70 of 73. Three comparisons used a regional short
+      date for built-in format 14. See `xlsx/edit/filter-display-excel.test.ts`,
       `xlsx/write/filter-date-groups-excel.test.ts`, `src/ui/src/xlsx/dialogs/custom-autofilter.test.ts`,
-      `e2e/xlsx/filter-dropdown.spec.ts`).
+      and `e2e/xlsx/filter-dropdown.spec.ts`.
 
 - [x] **P2** With active filter criteria, Shift Up deletes the visible rows whole after asking, and
       deleting whole rows keeps the hidden ones: 162 and 49 recorded cases plus 45 whole-row
@@ -3553,9 +3555,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Inspect Document > Invisible Content removes floating VML pictures styled directly
       with `visibility:hidden` in the body, headers, footers, footnotes and endnotes. Undo restores
       them in one step. Saving drops unused relationships and deletes images with no remaining
-      references. Visible pictures sharing an image stay intact. Word 16.0.20625 rendered both
-      inline pictures and the visible float in PDF, omitting only the hidden float. The editor's
-      removal and save checks are in `src/core/docx/inspect-vml-pictures.test.ts`,
+      references. Visible pictures sharing an image stay intact. On 2027-01-01, Word 16.0.20625
+      found one invisible object in the hidden floating sample. Remove All deleted the picture
+      and its image part. Reinspection after Save As found none. The visible float and both
+      inline pictures passed inspection and rendered in PDF. The editor's removal and save
+      checks are in `src/core/docx/inspect-vml-pictures.test.ts`,
       `src/ui/src/docx/document-inspector.test.ts` and `e2e/docx/document-inspector.spec.ts`.
 
 - [x] **P1** Review > Check Accessibility goes to a finding inside a text box and fixes it as in the

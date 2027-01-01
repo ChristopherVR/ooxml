@@ -1137,8 +1137,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (what Word does there is not measured). Collapsed Headings (`w15:collapsed`, any paragraph) is
       a category of the dialog and its removal is one undoable step. Invisible Content still misses
       hidden members of groups and hidden VML text boxes and picture fills. Hidden objects can still
-      appear in the editor. Word's own removal of directly hidden floating VML pictures remains
-      unverified. Hidden paragraph marks stay when their text goes (Word's result is not measured).
+      appear in the editor. Hidden paragraph marks stay when their text goes. Word's result for
+      those marks has yet to be measured.
       A chart, diagram or embedded object that only a removed comment used stays in the file as an
       unused part, and the glossary is not scrubbed.
 
