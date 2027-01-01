@@ -49,53 +49,96 @@ export function undoRemovesPeerTableText(manager: Y.UndoManager): boolean {
 	return false;
 }
 
-// Yjs restores an item immediately before the one it undoes. Follow this
-// link across Redo and Undo, without retaining a separate history in the room.
-function original(parent: Y.XmlElement, index: number) {
-	let item = parent.get(index)?._item;
-	while (item?.rightOrigin) {
-		const prior = Y.getItem(parent.doc!.store, item.rightOrigin);
-		if (!prior.deleted || prior.parent !== item.parent) break;
-		item = prior;
-	}
-	return item;
+interface Restored {
+	node: Node;
+	at: number;
+	index: number;
 }
 
-/** Two authors undoing overlapping deletions each restore the shared part.
- * Show it once only if both versions still agree, down to their cell ids,
- * and both came from the same deleted item. Keep divergent edits visible. */
-export function hideRestorations(tr: Transform, fragment: Y.XmlFragment) {
-	const copies: { at: number; node: Node }[] = [];
+/** Yjs restores an item immediately before the one it undoes. Follow this
+ * link across Redo and Undo. New siblings can separate two restorations. */
+function restored(parent: Node, element: Y.XmlElement, start: number) {
+	const groups = new Map<Y.Item, Restored[]>();
+	if (element.length !== parent.childCount) return groups.values();
+	const children = element.toArray();
+	parent.forEach((node, offset, index) => {
+		const current = children[index]?._item;
+		let item = current;
+		while (item?.rightOrigin) {
+			const prior = Y.getItem(element.doc!.store, item.rightOrigin);
+			if (!prior.deleted || prior.parent !== item.parent) break;
+			item = prior;
+		}
+		if (!item?.deleted) return;
+		let group = groups.get(item);
+		if (!group) groups.set(item, (group = []));
+		const copy = { node, at: start + offset, index };
+		// A new sibling inserted before this copy must stay to its left,
+		// even if a peer's restoration precedes them both in the room.
+		const previous = children[index - 1]?._item;
+		if (previous && current && Y.compareIDs(previous.rightOrigin, current.id)) group.unshift(copy);
+		else group.push(copy);
+	});
+	return groups.values();
+}
+
+/** One editor can have inserted a column into a restored row. Show the
+ * wider version only if it includes every original cell and its contents. */
+function includesRow(row: Node, other: Node) {
+	if (!other.childCount || !row.sameMarkup(other)) return false;
+	let index = 0;
+	for (const cell of row.children) {
+		if (!cell.attrs.sourceCellKey) return false;
+		if (index < other.childCount && cell.eq(other.child(index))) index++;
+	}
+	return index === other.childCount;
+}
+
+export interface Mirror {
+	at: number;
+	node: Node;
+}
+
+/** Show an unchanged restoration once. For a column with divergent edits
+ * keep both versions throughout the table, including in unedited rows. */
+export function hideRestorations(tr: Transform, fragment: Y.XmlFragment): Mirror[] {
+	const copies: { remove: Restored; keep: Restored }[] = [];
 	tr.doc.forEach((table, start, block) => {
 		if (table.type.name !== 'table') return;
-		const copy = (parent: Node, index: number, at: number, row?: number) => {
-			if (!index) return false;
-			const node = parent.child(index),
-				previous = parent.child(index - 1);
-			const cell = row === undefined ? node.firstChild : node;
-			const before = row === undefined ? previous.firstChild : previous;
-			if (
-				!cell?.attrs.sourceCellKey ||
-				cell.attrs.sourceCellKey !== before?.attrs.sourceCellKey ||
-				!node.eq(previous)
-			)
-				return false;
-			const element = fragment.get(block);
-			if (!(element instanceof Y.XmlElement) || element.getAttribute('id') !== table.attrs.id)
-				return false;
-			const owner = row === undefined ? element : element.get(row);
-			if (!(owner instanceof Y.XmlElement) || owner.length !== parent.childCount) return false;
-			const first = original(owner, index - 1);
-			if (!first?.deleted || original(owner, index) !== first) return false;
-			copies.push({ at, node });
-			return true;
-		};
+		const element = fragment.get(block);
+		if (!(element instanceof Y.XmlElement) || element.getAttribute('id') !== table.attrs.id) return;
+		const hidden = new Set<number>();
+		for (const group of restored(table, element, start + 1)) {
+			if (group.length < 2) continue;
+			const keep = group.reduce((a, b) => (a.node.childCount >= b.node.childCount ? a : b));
+			for (const remove of group) {
+				if (remove === keep || !includesRow(keep.node, remove.node)) continue;
+				hidden.add(remove.index);
+				copies.push({ remove, keep });
+			}
+		}
+		const columns = new Map<number, typeof copies>();
+		const rows = element.toArray();
 		table.forEach((row, offset, index) => {
-			const at = start + offset + 1;
-			if (!copy(table, index, at))
-				row.forEach((_cell, inside, column) => copy(row, column, at + 1 + inside, index));
+			const owner = rows[index];
+			if (hidden.has(index) || !(owner instanceof Y.XmlElement)) return;
+			for (const [keep, ...others] of restored(row, owner, start + offset + 2)) {
+				if (!keep?.node.attrs.sourceCellKey) continue;
+				for (const remove of others) {
+					if (keep.node.attrs.sourceCellKey !== remove.node.attrs.sourceCellKey) continue;
+					let cells = columns.get(remove.index);
+					if (!cells) columns.set(remove.index, (cells = []));
+					cells.push({ remove, keep });
+				}
+			}
 		});
+		for (const cells of columns.values())
+			if (cells.every(({ keep, remove }) => keep.node.eq(remove.node))) copies.push(...cells);
 	});
-	for (const { at, node } of copies.reverse()) tr.delete(at, at + node.nodeSize);
-	return copies.length;
+	const mirrors: Mirror[] = [];
+	for (const { remove, keep } of copies.sort((a, b) => b.remove.at - a.remove.at)) {
+		tr.delete(remove.at, remove.at + remove.node.nodeSize);
+		mirrors.push({ at: tr.mapping.map(keep.at), node: keep.node });
+	}
+	return mirrors;
 }

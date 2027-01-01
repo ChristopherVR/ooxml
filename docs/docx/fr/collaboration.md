@@ -128,6 +128,12 @@ les lignes 2 et 3, votre annulation rétablit les lignes 1 et 2. Si le coauteur 
 la ligne 3 revient et la ligne 2 n'apparaît qu'une fois. Si vous modifiez chacun votre copie
 de la ligne 2 hors ligne, l'éditeur conserve les deux versions lorsqu'elles diffèrent.
 
+Vous pouvez insérer une ligne ou une colonne à côté de celle que vous avez rétablie
+avant de vous reconnecter. L'ajout reste en place. Si vous et un coauteur apportez des
+modifications différentes à une colonne rétablie hors ligne, l'éditeur conserve les deux
+colonnes entières. Les cellules inchangées de cette colonne apparaissent deux fois pour
+que les colonnes à leur droite restent alignées.
+
 La fusion, le fractionnement et le déplacement de cellules restent désactivés, avec leur motif, comme les commandes de lignes et de colonnes d'un tableau à cellules fusionnées. La fusion déplace du texte d'une cellule à une autre, et ce qu'un coauteur saisirait entre-temps dans la première serait perdu. Le fractionnement laisse des cellules de largeurs différentes, dont les lignes et colonnes ne concordent plus quand deux personnes les modifient en même temps.
 
 Un éditeur d'une version antérieure dans la même session a chaque en-tête, pied de page et note en entier. Ce qui y est écrit pendant qu'il écrit dans le même peut ne conserver qu'une version, comme avant ; ce qu'il écrit après avoir le texte des autres est conservé, et tout le monde voit la même chose.

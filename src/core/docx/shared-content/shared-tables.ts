@@ -71,16 +71,14 @@ export class SharedTables {
 		if (!table || !old) return;
 		let known = this.tables.get(id);
 		if (!known) this.tables.set(id, (known = { columns: new Map(), own: new Set() }));
-		for (const [version, other] of [
-			[old, table],
-			[table, old],
-		] as const) {
-			matchColumns(known.columns, version);
-			// A row taken out is this person's to put right too, once they undo that.
-			const keys = new Set(other.children.flatMap((row) => row.children.map(keyOf)));
-			for (const row of version.children)
-				if (row.children.every((cell) => !keys.has(keyOf(cell))))
-					for (const cell of row.children) known.own.add(keyOf(cell));
+		const earlier = matchColumns(known.columns, old);
+		const now = matchColumns(known.columns, table);
+		for (const key of [...earlier, ...now]) {
+			// A column edit makes these rows the source. Do not fit them
+			// back to a peer's older row while the peer is filling the gap.
+			if (old.childCount === table.childCount) known.own.delete(key);
+			// A row taken out is this author's to repair too, once they undo.
+			else if (earlier.has(key) !== now.has(key)) known.own.add(key);
 		}
 	}
 
@@ -144,7 +142,7 @@ function applyChanges(
 }
 
 /** Reuse the column of a known cell or give this position a new one. */
-function matchColumns(columns: Known['columns'], table: Node): void {
+function matchColumns(columns: Known['columns'], table: Node) {
 	const rows = table.children;
 	const grid = parseJson(table.attrs.grid);
 	const width = Math.max(...rows.map((row) => row.childCount));
@@ -156,6 +154,7 @@ function matchColumns(columns: Known['columns'], table: Node): void {
 			column.width = grid[index];
 		for (const key of keys) columns.set(key, column);
 	}
+	return new Set(rows.flatMap((row) => row.children.map(keyOf)));
 }
 
 /** What makes `row` have the columns of `model`, first to last. */

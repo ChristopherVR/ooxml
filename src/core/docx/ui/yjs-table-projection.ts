@@ -22,12 +22,12 @@ import {
 import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 import { cellKeyOf } from './table-slots';
 import { UNRECORDED_META } from './unrecorded-meta';
-import { hideRestorations } from './yjs-table-undo';
+import { hideRestorations, type Mirror } from './yjs-table-undo';
 
 interface Hidden {
 	at: number;
 	node: Node;
-	copy?: boolean;
+	copy?: Mirror;
 }
 interface Projection {
 	hidden: Hidden[];
@@ -87,7 +87,7 @@ const emptyTable = (node: Node) =>
 
 /** Opening, saving and receiving the room body all start from the complete rows. */
 function project(tr: Transform, fragment?: Y.XmlFragment) {
-	const copies = fragment ? hideRestorations(tr, fragment) : 0;
+	const copies = fragment ? hideRestorations(tr, fragment) : [];
 	const doc = tr.doc;
 	const emptyTables: Hidden[] = [];
 	doc.forEach((table, start) => {
@@ -109,14 +109,14 @@ function project(tr: Transform, fragment?: Y.XmlFragment) {
 			// Work backwards so adjacent blanks keep their order when restored.
 			for (const { index, like } of changes.sort((a, b) => b.index - a.index)) {
 				if (like) continue;
-				const at = tr.mapping.slice(copies).map(positions.posAtIndex(index));
+				const at = tr.mapping.slice(copies.length).map(positions.posAtIndex(index));
 				tr.delete(at, at + row.child(index).nodeSize);
 			}
 		});
 	});
 	// Adjacent tables can occupy the same gap. Restore the rightmost one first.
 	for (const { at, node } of emptyTables.reverse()) {
-		const start = tr.mapping.slice(copies).map(at);
+		const start = tr.mapping.slice(copies.length).map(at);
 		tr.delete(start, start + node.nodeSize);
 	}
 	return copies;
@@ -128,7 +128,7 @@ function track(
 	prior: Projection | null,
 	repair: boolean,
 	removed?: string,
-	copies = 0,
+	copies: readonly Mirror[] = [],
 ): Projection | null {
 	if (!tr.docChanged || (!repair && !prior)) return prior;
 	let hidden = prior?.hidden ?? [];
@@ -137,8 +137,12 @@ function track(
 	tr.mapping.maps.forEach((map, index) => {
 		hidden = hidden.flatMap<Hidden>(({ at, node, copy }) => {
 			const mapped = map.mapResult(at, -1);
-			if (copy)
-				return mapped.deletedBefore && index >= copies ? [] : [{ at: mapped.pos, node, copy }];
+			if (copy) {
+				const visible = map.mapResult(copy.at);
+				return visible.deletedAfter
+					? []
+					: [{ at: mapped.pos, node, copy: { at: visible.pos, node: copy.node } }];
+			}
 			// An edit across the entire gap also removes the empty table.
 			if (node.type.name === 'table') return mapped.deletedAcross ? [] : [{ at: mapped.pos, node }];
 			// Deleting two visible columns may span a hidden cell between them.
@@ -152,7 +156,7 @@ function track(
 			map.forEach((from, to, start, end) => {
 				const node = tr.docs[index]!.nodeAt(from);
 				if (!node || node.nodeSize !== to - from) return;
-				if (index < copies) hidden.push({ at: start, node, copy: true });
+				if (copies[index]) hidden.push({ at: start, node, copy: copies[index] });
 				else if (emptyTable(node)) {
 					// Removing the very last block makes ProseMirror supply a paragraph
 					// for the caret. Leave it out of the room until somebody edits it.
@@ -180,11 +184,11 @@ function track(
 	for (const entry of hidden) {
 		if (!entry.copy) continue;
 		const at = full.mapping.map(entry.at, -1);
-		const visible = full.doc.resolve(at).nodeBefore;
+		const visible = full.doc.nodeAt(full.mapping.map(entry.copy.at));
 		// Keep the binding's exact node for unchanged copies. Replacing an
 		// empty paragraph can create a spurious edit and clear Redo.
 		if (visible?.type === entry.node.type)
-			full.insert(at, visible.eq(entry.node) ? entry.node : visible);
+			full.insert(at, visible.eq(entry.copy.node) ? entry.node : visible);
 	}
 	if (placeholder && tr.doc.childCount === 1 && tr.doc.firstChild === placeholder) {
 		// Several adjacent empty tables can put the placeholder between them.

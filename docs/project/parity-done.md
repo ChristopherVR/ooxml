@@ -3231,11 +3231,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       every row or column of a rectangular body table. Each Undo restores that person's
       cells and text in place. The editor and saved file omit the table while it is empty.
       For overlapping ranges the first Undo also restores the shared part. Identical
-      restorations appear once. Different offline edits to the same row stay visible.
+      restorations appear once even after an offline insertion. Different offline edits
+      to the same row or column stay visible as complete rows or columns. Adding a
+      column to overlapping restored rows leaves one new cell per row.
       Tests use the editor commands in both client orders, a new reader, a delayed row,
       comments, repeated Undo and Redo, and saved DOCX files reopened with `loadDocx`
       (`src/ui/src/docx/collaboration-table-deletions.test.ts`,
       `src/ui/src/docx/collaboration-table-overlap.test.ts`,
+      `src/ui/src/docx/collaboration-table-restorations.test.ts`,
       `src/core/docx/ui/yjs-table-projection.ts`). All participants need an updated editor.
       `e2e/docx/collaboration-table-undo.spec.ts` exercises paused delivery, the ribbon
       and Ctrl+Z in three pairs of editors. Word 16 reopened and resaved 12 files from

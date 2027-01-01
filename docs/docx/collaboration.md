@@ -203,6 +203,11 @@ brings back rows 1 and 2. If your co-author also undoes, row 3 returns and row 2
 once. If you edit separate copies of row 2 while offline, the editor keeps both versions
 when the edits differ.
 
+You can insert a row or column beside a restored one before reconnecting. The new
+row or column stays in place. If you and a co-author make different offline edits
+to a restored column, the editor keeps both complete columns. Unchanged cells
+in that column appear twice so the columns to their right stay aligned.
+
 With Track Changes on, an added or deleted row and an added column are recorded
 as in a document of one person.
 
