@@ -32,6 +32,28 @@ it('keeps the bends of a straight connector, as Visio does', async () => {
 	});
 });
 
+it('puts line jumps on a bent connector and where others cross it, as Visio does', async () => {
+	const bytes = readFileSync(
+		new URL('./__fixtures__/bent-straight-jumps-native.vsdx', import.meta.url),
+	);
+	const page = (await parseVsdx(bytes)).pages[0]!;
+	// Half a circle is the same arc as the large and as the small one.
+	const rounded = (path: string) =>
+		path
+			.replace(/ 0 1 ([01]) /g, ' 0 0 $1 ')
+			.replace(/-?\d+\.\d+/g, (value) => String(Math.round(Number(value) * 1000) / 1000));
+	const drawn = visioLineJumpPaths(page);
+	const jumping = page.shapes.filter(({ geometry }) => geometry[0]!.path.includes('A'));
+	expect(jumping.map(({ name }) => name)).toEqual(['Bent', 'Level', 'Sloping']);
+	// The saved jumps are those that Visio drew.
+	for (const shape of jumping)
+		expect(rounded(drawn.get(shape)![0]!)).toBe(rounded(shape.geometry[0]!.path));
+	// Without jumps on the page, the saved ones go and the bend stays.
+	const quiet = { ...page, layout: { ...page.layout, lineJumpCode: 0 } };
+	const bent = page.shapes[0]!;
+	expect(visioLineJumpPaths(quiet, true).get(bent)).toEqual(['M 0 0 L 3.5 0.5 L 4 5']);
+});
+
 const line = (id: string, path: string, ends: readonly number[], jumps: Partial<VisioShape>) =>
 	({
 		id,

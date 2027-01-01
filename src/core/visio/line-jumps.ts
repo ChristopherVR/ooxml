@@ -37,18 +37,13 @@ type Polyline = Point[];
 
 const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/g;
 
-/** Replace the cached semicircles on a right-angle route with their original straight runs. */
+/** The path of a route without its saved semicircles: each is part of the run that it lies on. */
 function withoutCachedJumps(path: string): string {
 	return path.replace(
 		/ L (-?[\d.]+) (-?[\d.]+) A ([\d.]+) ([\d.]+) 0 [01] [01] (-?[\d.]+) (-?[\d.]+)(?= L )/g,
 		(match, x1: string, y1: string, rx: string, ry: string, x2: string, y2: string) => {
-			const dx = Math.abs(Number(x2) - Number(x1));
-			const dy = Math.abs(Number(y2) - Number(y1));
-			return rx === ry &&
-				Math.min(dx, dy) < 1e-6 &&
-				Math.abs(Math.max(dx, dy) - 2 * Number(rx)) < 1e-5
-				? ` L ${x2} ${y2}`
-				: match;
+			const chord = Math.hypot(Number(x2) - Number(x1), Number(y2) - Number(y1));
+			return rx === ry && Math.abs(chord - 2 * Number(rx)) < 1e-5 ? '' : match;
 		},
 	);
 }
@@ -300,7 +295,12 @@ export function visioLineJumpPaths(
 		const { begin, end } = shape.lineEnds;
 		if (![begin.x, begin.y, end.x, end.y].every(Number.isFinite)) continue;
 		const path = `M ${text(begin)} L ${text(end)}`;
-		if (geometry.path !== path && !isBent(geometry.path, begin, end)) result.set(shape, [path]);
+		if (geometry.path === path) continue;
+		if (!isBent(geometry.path, begin, end)) result.set(shape, [path]);
+		else if (enabled || rebuildRightAngleCaches) {
+			const route = withoutCachedJumps(geometry.path);
+			if (route !== geometry.path) result.set(shape, [route]);
+		}
 	}
 	if (shapes.length < 2 || !enabled) return result;
 	const lines: {
