@@ -168,12 +168,20 @@ An open header, footer or note stays open and shows what a co-author changed in 
 
 In a table without merged cells, rows and columns can be added and deleted while others edit too,
 in one place at once as well. Only their own cells are put in or taken out, so what a co-author
-types in the others stays. A row that one person adds while another adds or deletes a column gets
-the cell it lacks, or loses the empty one it has too many: the editor of the person who added the
-row sees to that as soon as it has both changes. If that editor is gone by then, the row stays one
-cell short or long, which the file can hold. What a co-author types at that moment in a row, column
-or table that somebody deletes is deleted with it, as in a paragraph of the body, and undoing the
-deletion brings back what the deleting person saw.
+types in the others stays. What a co-author types in an existing row, column or table at the moment
+somebody deletes it is deleted with it, as in a paragraph of the body. Undoing the deletion brings
+back what the deleting person saw.
+
+When one person adds a row to a rectangular body table while another adds or deletes a column,
+any editor with write access in a Yjs room can supply the missing cell. This works even after the
+person who added the row leaves. If two editors fill the gap independently, the view and the saved
+file omit redundant empty cells. The same applies to an empty cell in the deleted column. The room
+keeps these cells so text sent late can still arrive.
+
+If both people type into separate copies of a missing cell, the new row can stay wider than the
+grid. The same can happen when a deleted column's new cell receives text. The new row needs at
+least one surviving cell in its source row to identify the columns. Rows made in older editors lack
+those references. In a step session the editor that added the row still makes the correction.
 
 In the document body, Undo asks before removing an added row, column or table where another
 person has typed. Cancel keeps the cells and leaves the undo and redo history in place. A change

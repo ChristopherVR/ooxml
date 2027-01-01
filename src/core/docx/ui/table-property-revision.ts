@@ -44,6 +44,7 @@ const NOT_PROPERTIES = new Set([
 	'inheritedCellMargins',
 	'tablePropertiesKnown',
 	'sourceCellKey',
+	'sharedColumn',
 	'colspan',
 	'rowspan',
 	'continueKeys',

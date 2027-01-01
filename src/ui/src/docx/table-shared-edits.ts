@@ -1,6 +1,6 @@
 // Rows and columns that come and go while others edit the table too: only their own cells are put in
 // or taken out, so that whatever a co-author types in the others stays.
-import { RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from 'ooxml-core/docx/ui';
+import { cellKeyOf, RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { gridOf, widthForGrid } from './table-restructure';
@@ -30,14 +30,33 @@ function setWidths(tr: Transaction, { table, tablePos }: TableAt, grid?: readonl
 		tr.setNodeAttribute(tablePos, name, value);
 }
 
+// A cell in a new row names its column by the key in an existing row. Edits of
+// the column share that key with every peer, including one who never saw the old table.
+const sourceRow = (table: ProseMirrorNode) =>
+	table.children.findIndex(
+		(row) => row.childCount && row.children.every((cell) => !cell.attrs.sharedColumn),
+	);
+const inColumn = (cell: ProseMirrorNode, source: ProseMirrorNode) =>
+	cell.type.create({ ...cell.attrs, sharedColumn: cellKeyOf(source) }, cell.content);
+
 /** Puts the row at `row` of `next` in the table. */
 export function insertSharedRow(
 	tr: Transaction,
 	at: TableAt,
 	next: ProseMirrorNode,
 	row: number,
+	room: boolean,
 ): Transaction | undefined {
-	const added = next.maybeChild(row);
+	let added = next.maybeChild(row);
+	if (added && room) {
+		const index = sourceRow(at.table);
+		const source = index >= 0 ? at.table.child(index) : undefined;
+		if (source && added.childCount === source.childCount)
+			added = added.type.create(
+				added.attrs,
+				added.children.map((cell, i) => inColumn(cell, source.child(i))),
+			);
+	}
 	return added ? marked(tr.insert(startOf(at, row), added), at) : undefined;
 }
 
@@ -48,13 +67,22 @@ export function insertSharedColumn(
 	next: ProseMirrorNode,
 ): Transaction | undefined {
 	if (next.childCount !== at.table.childCount) return undefined;
+	const source = sourceRow(at.table);
+	const keys = new Set(source < 0 ? [] : at.table.child(source).children.map(cellKeyOf));
 	const key = (cell: ProseMirrorNode) => cell.firstChild?.attrs.id as unknown;
 	for (let row = next.childCount - 1; row >= 0; row--) {
 		const held = new Set(at.table.child(row).children.map(key));
 		const cells = next.child(row).children;
 		const index = cells.findIndex((cell) => !held.has(key(cell)));
 		if (index < 0 || cells.length !== held.size + 1) return undefined;
-		tr.insert(startOf(at, row, index), cells[index]!);
+		const newCell = cells[index]!;
+		// If the source row was removed, a new key from a different row would
+		// make all surviving cells look like deletions.
+		const tagged = at.table.child(row).children.some((cell) => keys.has(cell.attrs.sharedColumn));
+		tr.insert(
+			startOf(at, row, index),
+			tagged ? inColumn(newCell, next.child(source).child(index)) : newCell,
+		);
 	}
 	setWidths(tr, at, gridOf(next));
 	return marked(tr, at);

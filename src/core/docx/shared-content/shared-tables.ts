@@ -1,19 +1,15 @@
 // Rows and columns that several people add to one table, or take out of it, at the same time. A
-// column is a cell in each row, so a row made meanwhile lacks its cell or has one too many. Whoever
-// made the row puts that right once both changes are there: only they do, so it happens once. The
+// column is a cell in each row, so a row made meanwhile lacks its cell or has one too many. In a
+// room the cells of a new row name their columns. In a step session its author repairs it. The
 // widths of the columns are one value of the table, and are read from its cells again.
 import type { Node } from 'prosemirror-model';
 import { Plugin, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isEmpty, plain, columnSource, columnChanges, type Change } from './table-columns';
+import { cellKeyOf as keyOf } from '../ui/table-slots';
 import { parseJson } from '../ui/parse-json';
 import { RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from '../ui/table-structure-guard';
 import { UNRECORDED_META } from '../ui/unrecorded-meta';
-
-/** What stands for a cell whatever is typed in it. */
-const keyOf = (cell: Node): string =>
-	String(cell.attrs.sourceCellKey || cell.firstChild?.attrs.id || '');
-const isEmpty = (cell: Node): boolean =>
-	cell.childCount === 1 && cell.firstChild!.isTextblock && !cell.firstChild!.childCount;
 
 interface Known {
 	/** The column of each cell, as a number that stays when columns come and go. */
@@ -21,24 +17,12 @@ interface Known {
 	next: number;
 	/** The cells of the rows this person made or took out. */
 	own: Set<string>;
-	/** The rest of the table when those rows were last looked at. */
-	seen: string;
 }
-
-const rowsOf = (table: Node) =>
-	table.children.map((row, index) => ({
-		row,
-		index,
-		cells: row.children.map((cell) => ({ cell, key: keyOf(cell) })),
-	}));
-type Row = ReturnType<typeof rowsOf>[number];
-
-/** One change of a row: a cell like that of `like` before the cell at `index`, or that cell gone. */
-type Change = { index: number; like?: Node; column?: number };
 
 /** Keeps the tables of one session straight. It outlives the view, as the session does. */
 export class SharedTables {
 	private readonly tables = new Map<string, Known>();
+	private readonly reconciled = new WeakSet<Node>();
 
 	/** `canWrite`: whether this person may change the document. */
 	plugin(newId: (view: EditorView) => () => string, canWrite: () => boolean): Plugin {
@@ -49,7 +33,7 @@ export class SharedTables {
 					const id: unknown = tr.getMeta(SHARED_TABLE_META);
 					if (typeof id === 'string') this.changed(id, before.doc, state.doc);
 				}
-				if (this.tables.size && transactions.some((tr) => tr.docChanged)) settle?.();
+				if (transactions.some((tr) => tr.docChanged || tr.getMeta('word-yjs-status'))) settle?.();
 				return null;
 			},
 			view: (view) => {
@@ -57,7 +41,8 @@ export class SharedTables {
 					// Not within the change of somebody else, which goes to nobody.
 					queueMicrotask(() => {
 						if (view.isDestroyed || !canWrite()) return;
-						const tr = this.settled(view.state.tr, newId(view));
+						let ids: (() => string) | undefined;
+						const tr = this.settled(view.state.tr, () => (ids ??= newId(view))());
 						if (tr.docChanged)
 							view.dispatch(
 								tr
@@ -74,83 +59,91 @@ export class SharedTables {
 
 	/** Notes which columns the table has, and which of its rows are new, after an edit made here. */
 	private changed(id: string, before: Node, after: Node): void {
-		const [old, table] = [tableIn(before, id), tableIn(after, id)];
+		const match = (node: Node) => node.type.name === 'table' && node.attrs.id === id;
+		const old = before.children.find(match),
+			table = after.children.find(match);
 		if (!table || !old) return;
 		let known = this.tables.get(id);
-		if (!known)
-			this.tables.set(id, (known = { columns: new Map(), next: 0, own: new Set(), seen: '' }));
-		const [earlier, rows] = [rowsOf(old.node), rowsOf(table.node)];
+		if (!known) this.tables.set(id, (known = { columns: new Map(), next: 0, own: new Set() }));
+		const [earlier, rows] = [old.children, table.children];
 		for (const version of [earlier, rows]) numberColumns(known, version);
 		// A row taken out is this person's to put right too, once they undo that.
 		for (const [some, others] of [
 			[rows, earlier],
 			[earlier, rows],
 		] as const) {
-			const keys = new Set(others.flatMap(({ cells }) => cells.map(({ key }) => key)));
-			for (const { cells } of some)
-				if (cells.every(({ key }) => !keys.has(key)))
-					for (const { key } of cells) known.own.add(key);
+			const keys = new Set(others.flatMap((row) => row.children.map(keyOf)));
+			for (const row of some)
+				if (row.children.every((cell) => !keys.has(keyOf(cell))))
+					for (const cell of row.children) known.own.add(keyOf(cell));
 		}
 	}
 
-	/** `tr` with what the tables changed here lack or have too much. */
+	/** Even a fresh editor can repair a marked row without a local edit of the table. */
 	private settled(tr: Transaction, newId: () => string): Transaction {
-		for (const [id, known] of this.tables) {
-			const table = tableIn(tr.doc, id);
-			if (!table) continue;
-			this.settleRows(tr, known, table, newId);
-			settleGrid(tr, table.pos);
-		}
+		tr.doc.forEach((node, offset) => {
+			if (node.type.name !== 'table' || this.reconciled.has(node)) return;
+			const known = this.tables.get(node.attrs.id);
+			const source = columnSource(node);
+			const count = tr.steps.length;
+			if (known || source) {
+				const pos = tr.mapping.map(offset);
+				const rows = node.children;
+				const model = known && modelRow(rows, known);
+				for (const [index, row] of rows.entries()) {
+					if (row.firstChild?.attrs.sharedColumn) {
+						if (source) applyChanges(tr, pos, index, row, columnChanges(row, source), newId);
+					} else if (known && model && isOwn(row, known)) {
+						applyChanges(tr, pos, index, row, changesOf(row, model, known), newId, known);
+					}
+				}
+				settleGrid(tr, pos);
+			}
+			if (tr.steps.length === count) this.reconciled.add(node);
+		});
 		return tr;
 	}
+}
 
-	private settleRows(
-		tr: Transaction,
-		known: Known,
-		{ node, pos }: { node: Node; pos: number },
-		newId: () => string,
-	): void {
-		const rows = rowsOf(node);
-		const isOwn = (row: Row) => row.cells.some(({ key }) => known.own.has(key));
-		const count = (row: Row) => row.cells.filter(({ key }) => known.columns.has(key)).length;
-		const [model] = rows
-			.filter((row) => !isOwn(row) && count(row))
-			.sort((a, b) => count(b) - count(a));
-		if (!model) return;
-		const seen = JSON.stringify([
-			rows.map((row) => isOwn(row) && row.cells.length),
-			model.cells.map(({ key }) => key),
-		]);
-		if (seen === known.seen) return;
-		known.seen = seen;
-		for (const row of rows) {
-			if (!isOwn(row)) continue;
-			const changes = changesOf(row, model, known);
-			if (row.cells.length + changes.reduce((sum, { like }) => sum + (like ? 1 : -1), 0) < 1)
-				continue;
-			for (const { index, like, column } of changes.reverse()) {
-				// Whatever changed so far is behind the start of this table.
-				const start = tr.doc.resolve(pos + 1).posAtIndex(row.index);
-				const at = tr.doc.resolve(start + 1).posAtIndex(index);
-				if (!like) {
-					tr.delete(at, at + row.cells[index]!.cell.nodeSize);
-					continue;
-				}
-				const key = newId();
-				known.own.add(key);
-				known.columns.set(key, column!);
-				tr.insert(at, blankLike(like, key));
-			}
+const isOwn = (row: Node, known: Known) => row.children.some((cell) => known.own.has(keyOf(cell)));
+
+function modelRow(rows: readonly Node[], known: Known) {
+	const count = (row: Node) => row.children.filter((cell) => known.columns.has(keyOf(cell))).length;
+	return rows
+		.filter((row) => !isOwn(row, known) && count(row))
+		.sort((a, b) => count(b) - count(a))[0];
+}
+
+function applyChanges(
+	tr: Transaction,
+	pos: number,
+	rowIndex: number,
+	row: Node,
+	changes: Change[],
+	newId: () => string,
+	known?: Known,
+) {
+	if (changes.length >= row.childCount && changes.every((change) => !change.like)) return;
+	for (const { index, like, column } of changes.sort((a, b) => a.index - b.index).reverse()) {
+		const start = tr.doc.resolve(pos + 1).posAtIndex(rowIndex);
+		const at = tr.doc.resolve(start + 1).posAtIndex(index);
+		if (!like) {
+			tr.delete(at, at + row.child(index).nodeSize);
+			continue;
 		}
+		const key = newId();
+		known?.own.add(key);
+		known?.columns.set(key, column!);
+		tr.insert(at, blankLike(like, key, known ? null : keyOf(like)));
 	}
 }
 
 /** Gives each column of the full rows the number that one of its cells has, or a new one. */
-function numberColumns(known: Known, rows: readonly Row[]): void {
-	const width = Math.max(...rows.map(({ cells }) => cells.length));
-	const full = rows.filter(({ cells }) => cells.length === width);
+function numberColumns(known: Known, rows: readonly Node[]): void {
+	const width = Math.max(...rows.map((row) => row.childCount));
+	const full = rows.filter((row) => row.childCount === width);
 	for (let column = 0; column < width; column++) {
-		const keys = full.map(({ cells }) => cells[column]!.key);
+		const keys = full.map((row) => keyOf(row.child(column)));
 		const number = keys.map((key) => known.columns.get(key)).find((item) => item !== undefined);
 		for (const key of keys) known.columns.set(key, number ?? known.next);
 		if (number === undefined) known.next++;
@@ -158,28 +151,30 @@ function numberColumns(known: Known, rows: readonly Row[]): void {
 }
 
 /** What makes `row` have the columns of `model`, first to last. */
-function changesOf(row: Row, model: Row, known: Known): Change[] {
+function changesOf(row: Node, model: Node, known: Known): Change[] {
 	const { columns } = known;
-	const wanted = new Set(model.cells.map(({ key }) => columns.get(key)));
-	const held = new Set(row.cells.map(({ key }) => columns.get(key)));
+	const wanted = new Set(model.children.map((cell) => columns.get(keyOf(cell))));
+	const held = new Set(row.children.map((cell) => columns.get(keyOf(cell))));
 	const changes: Change[] = [];
 	let at = 0;
 	/** The cells of the row up to the next one of a column that both have. */
 	const own = () => {
-		const cells: { index: number; key: string; cell: Node }[] = [];
-		for (; at < row.cells.length; at++) {
-			const { key, cell } = row.cells[at]!;
+		const cells: string[] = [];
+		for (; at < row.childCount; at++) {
+			const cell = row.child(at),
+				key = keyOf(cell);
 			const column = columns.get(key);
 			if (column !== undefined && wanted.has(column)) break;
 			// A column that is gone; what was written in its cell stays.
 			if (column !== undefined) {
 				if (isEmpty(cell)) changes.push({ index: at });
-			} else cells.push({ index: at, key, cell });
+			} else cells.push(key);
 		}
 		return cells;
 	};
 	let free = own();
-	for (const { key, cell } of model.cells) {
+	for (const cell of model.children) {
+		const key = keyOf(cell);
 		const column = columns.get(key);
 		if (column !== undefined && held.has(column)) {
 			at++;
@@ -190,31 +185,21 @@ function changesOf(row: Row, model: Row, known: Known): Change[] {
 		columns.set(key, number);
 		// Somebody who had the row already added the column to it as well.
 		const pair = free.shift();
-		if (pair) columns.set(pair.key, number);
+		if (pair) columns.set(pair, number);
 		else changes.push({ index: at, like: cell, column: number });
 	}
-	return changes.sort((a, b) => a.index - b.index);
-}
-
-function tableIn(doc: Node, id: string): { node: Node; pos: number } | undefined {
-	let found: { node: Node; pos: number } | undefined;
-	doc.descendants((node, pos) => {
-		if (found || node.isTextblock) return false;
-		if (node.type.name === 'table' && node.attrs.id === id) found = { node, pos };
-		return !found;
-	});
-	return found;
+	return changes;
 }
 
 /** An empty cell formatted like `cell`. */
-function blankLike(cell: Node, id: string): Node {
+function blankLike(cell: Node, id: string, sharedColumn: string | null): Node {
 	const first = cell.firstChild!;
 	const paragraph = cell.type.schema.nodes.paragraph!;
 	const { align, style, direction } = first.attrs;
-	const attrs = first.type === paragraph ? { align, style, direction } : {};
+
 	return cell.type.create(
-		{ ...cell.attrs, sourceCellKey: id, contentControl: null },
-		paragraph.create({ ...attrs, id }),
+		{ ...cell.attrs, sourceCellKey: id, sharedColumn, contentControl: null },
+		paragraph.create({ align, style, direction, id }),
 	);
 }
 
@@ -222,13 +207,8 @@ function blankLike(cell: Node, id: string): Node {
 function settleGrid(tr: Transaction, pos: number): void {
 	const table = tr.doc.nodeAt(pos);
 	if (!table) return;
-	const plain = ({ attrs }: Node) => Number(attrs.colspan) === 1 && Number(attrs.rowspan) === 1;
 	const width = table.firstChild?.childCount ?? 0;
-	if (
-		!width ||
-		!table.children.every((row) => row.childCount === width && row.children.every(plain))
-	)
-		return;
+	if (!width || !table.children.every((row) => row.childCount === width && plain(row))) return;
 	const grid = parseJson(table.attrs.grid);
 	if (!Array.isArray(grid) || grid.length === width) return;
 	const isWidth = (item: unknown) => Number.isSafeInteger(item) && Number(item) > 0;

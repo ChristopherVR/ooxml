@@ -1174,8 +1174,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       they could take a co-author's text away, and so do row and column commands in a table with
       merged cells. The ribbon's table commands do nothing for a table in a header or note during a
       session. Mail merge, themes and reference tables stay off. A mention is a name with a mail
-      link: it notifies nobody. A new row that crosses a co-author's column change is put right by
-      the editor of the person who made it, and stays a cell short or long if that editor is gone.
+      link: it notifies nobody. A row added in a Yjs room while a column is deleted can stay too
+      wide if someone typed in its cell in that column. Two people who fill the same gap
+      independently can leave extra cells if both edit them. A row from an older editor, or one
+      whose source row is gone, can stay short or long. In a step session the row's author still
+      has to receive the column change to adjust the row.
       What is typed in a row, column, table or paragraph that somebody deletes at that moment is
       deleted with it, without a notice. An undo of a table insertion cannot warn about text that
       has yet to arrive. When two people together delete all rows of a table in a room, undo does not
