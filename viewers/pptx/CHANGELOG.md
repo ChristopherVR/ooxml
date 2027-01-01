@@ -9,10 +9,11 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2027-01-01
 
-_Releases: pptx-viewer-core@5.1.4, pptx-viewer-mcp@3.3.1, @christophervr/pptx-viewer@3.1.4, pptx-react-viewer@5.30.0, pptx-vue-viewer@5.30.0, pptx-angular-viewer@5.30.0, pptx-svelte-viewer@5.30.0, pptx-vanilla-viewer@4.31.0_
+_Releases: pptx-viewer-core@5.1.4, pptx-viewer-mcp@3.3.1, @christophervr/pptx-viewer@3.1.4, pptx-react-viewer@5.31.0, pptx-react-viewer@5.30.0, pptx-vue-viewer@5.31.0, pptx-vue-viewer@5.30.0, pptx-angular-viewer@5.31.0, pptx-angular-viewer@5.30.0, pptx-svelte-viewer@5.31.0, pptx-svelte-viewer@5.30.0, pptx-vanilla-viewer@4.32.0, pptx-vanilla-viewer@4.31.0_
 
 ### Features
 
+- **xlsx:** Share embedded documents across workbook editors ([b704526](https://github.com/ChristopherVR/ooxml/commit/b70452665b8fc7fd753f71093a7836fdb32b143b))
 - **automation:** Apply batches of Word edits, tracked or not ([c07f6a3](https://github.com/ChristopherVR/ooxml/commit/c07f6a380362f26973aa58f8c6b213fd76d70192))
 - **automation:** Review workbook edits one by one ([0213a07](https://github.com/ChristopherVR/ooxml/commit/0213a07616c55e7f7051335ff94154b5f978f62d))
 - **pptx:** Let a host drive drawing, the AI bridge and the top row ([1e6f435](https://github.com/ChristopherVR/ooxml/commit/1e6f4358184a3fdbc79c11fafa0e8f18925623a8))
@@ -25,6 +26,7 @@ _Releases: pptx-viewer-core@5.1.4, pptx-viewer-mcp@3.3.1, @christophervr/pptx-vi
 
 - **deps:** Update emf-converter to 5.1.3 ([99fca1c](https://github.com/ChristopherVR/ooxml/commit/99fca1c695cd2a9bbf740a118553e3002270a1aa))
 - **deps:** Require patched node-forge versions ([3bc3d17](https://github.com/ChristopherVR/ooxml/commit/3bc3d176be3feab9bf42c9664555c5e45de10e46))
+- **pptx:** Recover early edits when a long deck reloads ([d673861](https://github.com/ChristopherVR/ooxml/commit/d673861153efd970e3bb6cb74be2ca359ae0decb))
 - **automation:** Report all a workbook edit loses or cannot write ([56a8440](https://github.com/ChristopherVR/ooxml/commit/56a84402443fb3a1f40f0adaf8a2447aec1083da))
 - **automation:** Refuse Word edits that lose a comment or do nothing ([e21a4b4](https://github.com/ChristopherVR/ooxml/commit/e21a4b43e1a676be3d645c95f0b522600228b418))
 - **pptx:** Keep edits to layout artwork on their own slide ([a6bd028](https://github.com/ChristopherVR/ooxml/commit/a6bd028a2a61ce71ebe6fdc1cc52ca8f89bd0cec))

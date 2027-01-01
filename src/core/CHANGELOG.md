@@ -6,6 +6,28 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.11.0) - 2027-01-01
+
+### Features
+
+- **xlsx:** Share embedded documents across workbook editors ([b704526](https://github.com/ChristopherVR/ooxml/commit/b70452665b8fc7fd753f71093a7836fdb32b143b))
+
+### Bug Fixes
+
+- **xlsx:** Copy embedded office files within a workbook ([ae9217b](https://github.com/ChristopherVR/ooxml/commit/ae9217b845616b69d9728b43fdac7d92eb3be562))
+- **xlsx:** Enforce sheet limits before sharing embedded files ([4a58047](https://github.com/ChristopherVR/ooxml/commit/4a5804769b4470b45f219ea631db821de243c603))
+- **docx:** Restore rows when peers empty a shared table ([6d25726](https://github.com/ChristopherVR/ooxml/commit/6d25726ff45314d5f9fafacb6515149d86362952))
+- **xlsx:** Preserve edits while shared attachments are pending ([0556d93](https://github.com/ChristopherVR/ooxml/commit/0556d938a24665a668ace64a9ff3ee5b932323cc))
+- **docx:** Align shared table edits after overlapping undo ([1b3bcd1](https://github.com/ChristopherVR/ooxml/commit/1b3bcd1321894963666720b4749cba7b40d43157))
+- **docx:** Inspect hidden floating VML pictures ([ec96304](https://github.com/ChristopherVR/ooxml/commit/ec96304be7240925cb4eb5232cb709598758755a))
+- **xlsx:** Match displayed filter values and calendar dates ([41fac08](https://github.com/ChristopherVR/ooxml/commit/41fac0808eba24ea876e4540e08179bd66817090))
+- **xlsx:** Match japanese punctuation in the shared file notice ([32b00da](https://github.com/ChristopherVR/ooxml/commit/32b00da2950b1a0f58aa56e71d812b1e860dbdb6))
+
+### Performance
+
+- **docx:** Keep shared table widths with their columns ([9a37b7e](https://github.com/ChristopherVR/ooxml/commit/9a37b7e1e450223995c80a45ae67a74f3842bd7d))
+- **xlsx:** Read date groups without loading image decoders ([9970c60](https://github.com/ChristopherVR/ooxml/commit/9970c6048ab3827abc70fa7ba17289c01bfa3892))
+
 ## [3.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.10.1) - 2027-01-01
 
 ### Bug Fixes

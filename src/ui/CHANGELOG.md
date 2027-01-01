@@ -6,6 +6,35 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.10.0) - 2027-01-01
+
+### Features
+
+- **xlsx:** Share embedded documents across workbook editors ([b704526](https://github.com/ChristopherVR/ooxml/commit/b70452665b8fc7fd753f71093a7836fdb32b143b))
+
+### Bug Fixes
+
+- **xlsx:** Copy embedded office files within a workbook ([ae9217b](https://github.com/ChristopherVR/ooxml/commit/ae9217b845616b69d9728b43fdac7d92eb3be562))
+- **xlsx:** Enforce sheet limits before sharing embedded files ([4a58047](https://github.com/ChristopherVR/ooxml/commit/4a5804769b4470b45f219ea631db821de243c603))
+- **docx:** Restore rows when peers empty a shared table ([6d25726](https://github.com/ChristopherVR/ooxml/commit/6d25726ff45314d5f9fafacb6515149d86362952))
+- **pptx:** Recover early edits when a long deck reloads ([d673861](https://github.com/ChristopherVR/ooxml/commit/d673861153efd970e3bb6cb74be2ca359ae0decb))
+- **pptx:** Recover copied slides and later edits during opening ([f63c68c](https://github.com/ChristopherVR/ooxml/commit/f63c68c9edd815f6a468b8226ac6be6e5ed8c787))
+- **xlsx:** Preserve edits while shared attachments are pending ([0556d93](https://github.com/ChristopherVR/ooxml/commit/0556d938a24665a668ace64a9ff3ee5b932323cc))
+- **pptx:** Remember retained decks after changing sessions ([463f7da](https://github.com/ChristopherVR/ooxml/commit/463f7da698fb6202ae8b6c5aa8f2c68539bafc55))
+- **docx:** Align shared table edits after overlapping undo ([1b3bcd1](https://github.com/ChristopherVR/ooxml/commit/1b3bcd1321894963666720b4749cba7b40d43157))
+- **docx:** Keep footnotes supplied to the paste command ([9aaed8a](https://github.com/ChristopherVR/ooxml/commit/9aaed8a8e9b89ad6d2bb7b28ec0f4f10b67b656e))
+- **docx:** Inspect hidden floating VML pictures ([ec96304](https://github.com/ChristopherVR/ooxml/commit/ec96304be7240925cb4eb5232cb709598758755a))
+- **xlsx:** Match displayed filter values and calendar dates ([41fac08](https://github.com/ChristopherVR/ooxml/commit/41fac0808eba24ea876e4540e08179bd66817090))
+- **docx:** Respect the cross-window paste setting for cached pictures ([b70444a](https://github.com/ChristopherVR/ooxml/commit/b70444af51e72e4669b7423aaaadad3b6848677a))
+
+### Performance
+
+- **docx:** Keep shared table widths with their columns ([9a37b7e](https://github.com/ChristopherVR/ooxml/commit/9a37b7e1e450223995c80a45ae67a74f3842bd7d))
+
+### Testing
+
+- **ui:** Use a real table cell and preserve recovery defaults ([3aa6263](https://github.com/ChristopherVR/ooxml/commit/3aa626334890851e92c20ba9358ec359fda25a07))
+
 ## [3.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.9.1) - 2027-01-01
 
 ### Bug Fixes

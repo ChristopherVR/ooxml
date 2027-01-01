@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [4.32.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.32.0) - 2027-01-01
+
+### Features
+
+- **xlsx:** Share embedded documents across workbook editors ([b704526](https://github.com/ChristopherVR/ooxml/commit/b70452665b8fc7fd753f71093a7836fdb32b143b))
+
+### Bug Fixes
+
+- **pptx:** Recover early edits when a long deck reloads ([d673861](https://github.com/ChristopherVR/ooxml/commit/d673861153efd970e3bb6cb74be2ca359ae0decb))
+
 ## [4.31.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.31.0) - 2027-01-01
 
 ### Features
