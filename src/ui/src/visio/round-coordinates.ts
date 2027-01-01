@@ -12,8 +12,13 @@
 const OUTLINE = 5;
 /** Decimals of an inch for what places, or sizes, a whole shape or text. */
 const PLACE = 7;
-const LONG = /-?\d*\.\d{6,}(?:e[+-]?\d+)?/gi;
-const PLACES = ['x', 'y', 'width', 'height', 'font-size', 'stroke-width'];
+const LONG = /(?<!\d)-?\d*\.\d{6,}(?:e[+-]?\d+)?/gi;
+/**
+ * Decimals of an inch for the width of a line. One of 0.75 pt is a pixel wide at 96 dpi, and a browser
+ * draws a line of a pixel in another way than one that is wider by the least bit.
+ */
+const LINE = 9;
+const PLACES = ['x', 'y', 'width', 'height', 'font-size'];
 
 export function roundCoordinates(svg: SVGElement, root: SVGElement): void {
 	/** The largest scale at which a clip is used. */
@@ -28,6 +33,7 @@ export function roundCoordinates(svg: SVGElement, root: SVGElement): void {
 		// What a transform moves is measured outside of it.
 		if (transform) replace(element, 'transform', (value) => roundMoves(value, places(above)));
 		for (const name of PLACES) replace(element, name, (value) => shorten(value, places(scale)));
+		replace(element, 'stroke-width', (value) => shorten(value, finer(LINE, scale)));
 		roundOutline(element, scale);
 		if (element.localName !== 'foreignObject')
 			for (const child of element.children) stack.push([child, scale]);
@@ -50,8 +56,11 @@ function replace(element: Element, name: string, change: (value: string) => stri
 	}
 }
 
+/** A scale of nothing, or one beyond all measure, leaves the digits as they are. */
 const shorten = (value: string, decimals: number) =>
-	value.replace(LONG, (number) => String(Number(Number(number).toFixed(decimals)) + 0));
+	decimals <= 100
+		? value.replace(LONG, (number) => String(Number(Number(number).toFixed(decimals)) + 0))
+		: value;
 
 /** The decimals for a step that is `scale` times as large on the page. */
 const finer = (decimals: number, scale: number) =>

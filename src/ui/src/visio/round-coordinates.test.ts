@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import type { VisioForeignVectorMatrix } from 'ooxml-core/visio';
+import { demoDocument } from 'ooxml-core/visio/ui';
+import { exportPageSvg } from './export-svg';
 import { roundCoordinates } from './round-coordinates';
 
 const round = (content: string, defs = '') => {
@@ -74,4 +77,81 @@ it('rounds a clip as the shape it is used on, and no pattern', () => {
 		'M 0 0 L 2.123456789 1.987654321',
 		'M 0 0 L 2.123456789 1.987654321',
 	]);
+});
+
+it('draws a line that is a pixel wide no wider', () => {
+	const width = (inches: number) =>
+		Number(
+			round(`<path stroke-width="${inches}" d="M 0 0"/>`)
+				.querySelector('path')!
+				.getAttribute('stroke-width'),
+		);
+	expect(width(0.75 / 72)).toBe(0.010416667);
+	// A browser counts in single precision, and draws a line of up to a pixel in another way.
+	expect(Math.fround(width(0.75 / 72) * 96)).toBe(1);
+	expect(width(0.123456789012)).toBe(0.123456789);
+});
+
+it.each(['0 0 0 0', '1e-100 0 0 1e-100', '1e120 0 0 1e120', 'NaN 0 0 1'])(
+	'leaves the digits of an outline below a transform of %s',
+	(turn) => {
+		const d = 'M 0 0 L 2.123456789 1.987654321';
+		expect(outline(d, 'stroke-width="0.0123456789"', `transform="matrix(${turn} 1 1)"`)).toBe(d);
+	},
+);
+
+it.each([0, 1e-200])('exports a page with a picture part that is %s times its size', (scale) => {
+	const model = structuredClone(demoDocument);
+	const page = model.pages[0]!;
+	const shape = page.shapes[0]!;
+	const matrix: VisioForeignVectorMatrix = [scale, 0, 0, scale, 5, 5];
+	page.shapes = [shape];
+	shape.kind = 'foreign';
+	shape.geometry = [];
+	shape.foreignVector = {
+		x: 0,
+		y: 0,
+		width: 3,
+		height: 2,
+		opacity: 1,
+		vector: {
+			kind: 'vector',
+			width: 30,
+			height: 20,
+			clips: [],
+			items: [
+				{
+					kind: 'path',
+					matrix,
+					commands: [
+						{ command: 'M', values: [0, 0] },
+						{ command: 'L', values: [10.123456789, 0] },
+						{ command: 'L', values: [0, 10.123456789] },
+						{ command: 'Z', values: [] },
+					],
+					paint: {
+						fill: '#ff0000',
+						stroke: 'none',
+						fillRule: 'nonzero',
+						strokeWidth: 1,
+						strokeMiterlimit: 4,
+						strokeLinecap: 'butt',
+						strokeLinejoin: 'miter',
+						opacity: 1,
+						fillOpacity: 1,
+						strokeOpacity: 1,
+					},
+				},
+			],
+		},
+	};
+	expect(exportPageSvg(model).svg).toContain('10.123456789');
+});
+
+it('reads a long run of digits once', () => {
+	const d = `M 0.5 0 L ${'1'.repeat(150_000)} 1`;
+	const start = performance.now();
+	expect(outline(d)).toBe(d);
+	// A few milliseconds, and more than ten seconds when the search starts again at every digit.
+	expect(performance.now() - start).toBeLessThan(3000);
 });
