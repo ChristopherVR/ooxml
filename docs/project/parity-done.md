@@ -5930,7 +5930,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       unique key if the rows move. An ambiguous or missing match leaves the values unlinked.
       Both client orders, another refresh, a new reader and import undo are covered in
       `collab/recordsets.test.ts` and `collab/recordset-history.test.ts`
-      ([shared data checks](../visio/parity.md#shared-data-links)).
+      ([shared data checks](../visio/parity.md#shared-data-links)). Visio 16 retained both
+      tables and their links or the reordered row link after saving and reopening all eight drawings.
 
 - [x] **P1** Two people can link different shapes to an existing recordset while disconnected
       or waiting for a drawing to update. Both links survive a refresh and a new peer joining.

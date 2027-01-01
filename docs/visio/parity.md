@@ -8,7 +8,14 @@ moved row A from first to second while another person linked it. The other impor
 two tables that both started at ID 1. The saved models kept both tables and the intended
 links through another refresh. In `visio/collab/recordset-history.test.ts`, a third peer tested
 an existing link alongside two workbook imports, their connections and undo. These tests use
-local caches and the core reader. The native checks below cover the earlier link cases only.
+local caches and the core reader.
+
+Visio 16.0 build 20625 opened, saved and reopened eight drawings from the new readers.
+The two cases each ran with both client orders and both delivery modes. In the four
+reordered tables, shape 1 remained linked to A in row 2. In the four simultaneous imports,
+shape 1 kept Foo from the first table and shape 2 kept Bar from the second, regardless of
+which table received ID 1. The checks read the saved table IDs, row values and shape links
+through Visio's object model. They used cached data without an external connection.
 
 On 2026-12-30, two peers linked shapes 1 and 2 on page 0 to rows 1 and 2 of the same
 recordset. They worked in sequence, offline or with the remote rebuild delayed. Each
