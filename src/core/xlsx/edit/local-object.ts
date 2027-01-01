@@ -5,8 +5,10 @@ import { anchorKind, anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchor
 import { objectGridMetrics } from '../layout/metrics';
 import { pointsToPixels } from '../layout/units';
 import type { DrawingAnchor, Model3DObject, Worksheet } from '../model';
+import { newAssetPart, newMediaPart } from '../media-part';
 import { matchesOfficePackage } from '../read/local-object';
-import { newMediaPart } from './images';
+import { checkSharedObjectUpdate } from '../share/object-share';
+import { sharingWorkbook } from '../shared-view';
 import { checkPictureCell, sheetAt, sheetDrawingAt, type EditContext } from './context';
 import { checkAnchor } from './drawings';
 
@@ -48,7 +50,7 @@ function store<T>(
 	ctx: EditContext,
 	s: number,
 	label: string,
-	base: string,
+	base: 'embeddings/oleObject' | 'media/model3d',
 	extension: string,
 	input: { bytes: Uint8Array; preview: Uint8Array; anchor?: DrawingAnchor },
 	place: (sheet: Worksheet, parts: StoredParts) => T,
@@ -60,11 +62,8 @@ function store<T>(
 	if (!input.bytes.length || input.bytes.length > MAX_LOCAL_OBJECT_BYTES)
 		throw new RangeError('The selected file is too large.');
 	const [bytes, preview] = [input.bytes.slice(), input.preview.slice()];
-	const taken = new Set(Array.from(workbook.source?.parts.keys() ?? [], (p) => p.toLowerCase()));
-	let n = 1;
-	while (taken.has(`xl/${base}${n}.${extension}`.toLowerCase())) n++;
 	const parts: StoredParts = {
-		partName: `xl/${base}${n}.${extension}`,
+		partName: newAssetPart(workbook, base, extension),
 		previewPartName: newMediaPart(workbook, previewContentType),
 		previewContentType,
 		...(input.anchor ? { anchor: structuredClone(input.anchor) } : {}),
@@ -204,6 +203,7 @@ export function replaceEmbeddedObject(
 ): void {
 	const object = sheetDrawingAt(ctx.workbook, s, index);
 	if (object?.kind !== 'embeddedObject') throw new RangeError('The drawing is not an object.');
+	if (sharingWorkbook(ctx.workbook)) checkSharedObjectUpdate(ctx.workbook, object, update);
 	// The markup it was read with names the old parts.
 	const { sourceXml: _source, ...rest } = object;
 	const extension = object.partName.split('.').pop() ?? '';

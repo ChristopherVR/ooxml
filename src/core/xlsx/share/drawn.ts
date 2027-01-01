@@ -3,13 +3,14 @@
 import type { DrawingObject } from '../model';
 
 /** The lists whose readers and writers belong to the workbook entry (`kit.ts`). */
-export const KIT_LISTS = ['shapes', 'controls', 'diagrams'] as const;
+export const KIT_LISTS = ['shapes', 'controls', 'diagrams', 'objects'] as const;
 export type KitList = (typeof KIT_LISTS)[number];
 
 export type DrawnList = KitList | 'charts' | 'ink' | 'pictures' | 'slicers';
 
 export const DRAWN_LISTS: Partial<Record<DrawingObject['kind'], DrawnList>> = {
 	chart: 'charts',
+	embeddedObject: 'objects',
 	formControl: 'controls',
 	image: 'pictures',
 	ink: 'ink',

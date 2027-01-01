@@ -1,16 +1,25 @@
 // @vitest-environment jsdom
 import type { OpenEmbeddedDocumentDetail } from 'ooxml-core/embedding';
+import { encodePng } from 'ooxml-core/drawingml';
 import { createEditSession, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
 import { afterEach, expect, it, vi } from 'vitest';
 import { localObjectCommands } from './local-object';
 import { insertOfficeObject, openEmbeddedObject } from './office-object';
 import { createTestContext } from './test-support';
 
+const raster = vi.hoisted(() => ({ invalid: false }));
 vi.mock('../../picture-svg', () => ({
-	rasterizeSvg: async (svg: Uint8Array) => ({ png: svg, width: 1, height: 1 }),
+	rasterizeSvg: async (svg: Uint8Array) => ({
+		png: raster.invalid ? svg : encodePng(1, 1, Uint8Array.of(10, 20, 30)),
+		width: 1,
+		height: 1,
+	}),
 }));
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+	raster.invalid = false;
+	document.body.replaceChildren();
+});
 
 /** A workbook in a page that opens embedded files in an editor of its own. */
 function editor() {
@@ -77,7 +86,18 @@ it('refuses an edit once the object is deleted', async () => {
 	);
 });
 
-it('says once that a new or edited object is not shared', async () => {
+it('inserts and edits a shareable object without a local-only warning', async () => {
+	const { ctx, insert, opened, file } = editor();
+	ctx.isCollaborating = () => true;
+	await insert();
+	const edited = await withText(opened[0]!.bytes, 'Shared');
+	await opened[0]!.update!(edited);
+	expect(file()).toEqual(edited);
+	expect(ctx.toasts).toEqual([]);
+});
+
+it('warns once per editing session when the room cannot carry the preview', async () => {
+	raster.invalid = true;
 	const { ctx, insert, object, opened } = editor();
 	const told = {
 		message: 'This object is only on this device. Collaborators do not see it.',

@@ -587,7 +587,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Shared workbooks: ActiveX controls, 3D models, extended charts and linked pictures are
       not shared, nor are page breaks of custom views and theme effects with pictures. Links and
       macros of shapes, connector attachments, effect graphs, custom SmartArt definitions and the
-      formatting of single SmartArt nodes stay with their author. Form controls received from others
+      formatting of single SmartArt nodes stay with their author. Embedded Office files over
+      16 MiB or without a supported preview stay local. A peer reads up to 512 embedded files
+      totalling 32 MiB per sheet. Form controls received from others
       lose their move and size setting and sit above other drawings. Two people who group one shape
       at once leave it in both groups. A text box's formula link does not follow inserted rows
       (`docs/shared/collab.md`).
@@ -608,9 +610,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       stay without its mark (`xlsx/collab/pivot-merges.ts`).
 
 - [ ] **P1** Insert still needs stock models, interactive 3D controls, desktop OLE activation and
-      link-to-file (a page does not know a file's path; it needs a host that supplies one). Embedded
-      objects do not reach the others in a shared workbook (the editor says so). The model formats
-      left are under PowerPoint's Insert line.
+      link-to-file (a page does not know a file's path, so a host must supply it). The model
+      formats left are under PowerPoint's Insert line.
 
 - [ ] **P2** Excel can copy one embedded Office file within a workbook. Cut, multiple objects,
       Paste Special and moving an object through the clipboard to another workbook remain open.

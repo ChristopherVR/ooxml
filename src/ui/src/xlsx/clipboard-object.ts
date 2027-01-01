@@ -1,5 +1,6 @@
 import { resolvePasteOptions, type EditSession, type PasteRequest } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { warnLocalObject } from './commands/object-sharing';
 import { selectedDrawings, setDrawingSelection } from './drawing-selection';
 import { objectsLocked } from './grid/drawing-keys';
 import { escapeHtml } from './print-cell';
@@ -54,6 +55,8 @@ export function pasteObject(
 			: active;
 	try {
 		const index = copy.paste(sheet, destination);
+		const object = copy.session.workbook.sheets[sheet]?.drawings[index];
+		if (object?.kind === 'embeddedObject') warnLocalObject(ctx, object);
 		setDrawingSelection(ctx, [index]);
 		return true;
 	} catch (error) {

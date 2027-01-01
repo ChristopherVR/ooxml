@@ -56,14 +56,16 @@ import { StyleBridge, sharedStyleKey } from './styles';
 
 /** The entries of a list of one sheet. */
 const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): PrefixStore =>
-	new (isKitList(part) ? PlacedStore : PrefixStore)(shared.parts[part], sheetKey);
+	isKitList(part)
+		? new PlacedStore(shared.parts[part], sheetKey, part === 'objects')
+		: new PrefixStore(shared.parts[part], sheetKey);
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
 export const partHost = (
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	sheetKey: string,
-	media: PictureMedia,
+	media: PartHost['media'],
 	refuse?: (value: LeftOutValue) => void,
 ): PartHost => ({
 	store: (part) => listStore(shared, part, sheetKey),

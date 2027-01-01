@@ -152,7 +152,7 @@ export function bindWorkbookSession(
 	/** The panes of further windows that each undo step moved with its rows and columns. */
 	const panes = new WeakMap<UndoneStep, readonly PaneMove[]>();
 	let dirty = emptyDirty();
-	/** A picture was named whose bytes, sent by somebody else, are still on their way. */
+	/** A picture or embedded document was named whose bytes are still on their way. */
 	let awaiting = false;
 	/** The room is read again once the definitions of the SmartArt in it have loaded. */
 	let readAgain = false;
@@ -336,9 +336,13 @@ export function bindWorkbookSession(
 		} catch (error) {
 			options.onError?.(error);
 		}
-		awaiting = leftOut.some(
-			({ part, field }) => part === 'pictures' || part === 'shapes' || field === 'picture',
-		);
+		// An unrelated cell edit says nothing about previously missing media.
+		awaiting =
+			(awaiting && !pending.all) ||
+			leftOut.some(
+				({ part, field }) =>
+					part === 'pictures' || part === 'shapes' || part === 'objects' || field === 'picture',
+			);
 		const definitions = readAgain ? undefined : drawingShareState.kit?.pendingDiagrams();
 		void definitions?.then((loaded) => {
 			readAgain = false;

@@ -1,0 +1,232 @@
+// A worksheet object is a checked Office package with a checked raster preview. Their hashes
+// travel together, separately from the anchor. Paths and drawing XML belong to each local file.
+import {
+	embeddableOfficePackageFormat,
+	isShareableOfficePackage,
+} from '../../opc/embeddable-office-package';
+import type { PartSpec } from '../collab/keyed';
+import type { PictureMedia } from '../collab/picture-spec';
+import type { EmbeddedObjectUpdate } from '../edit/local-object';
+import { newAssetPart, sharedPictureAccepted } from '../media-part';
+import type { DrawingObject, EmbeddedDocumentObject, Workbook } from '../model';
+import { matchesOfficePackage } from '../read/local-object';
+import { hasOnly, isAnchor, isOneOf, isRecord } from './checks';
+import { isXmlText } from './shape-grammar';
+
+/** Leave room for the preview and the rest of the edit under the transport's 32 MiB limit. */
+const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024;
+const MAX_OBJECTS = 512;
+/** Reusing one tiny reference must not expand into unbounded duplicate files on save. */
+const MAX_SHEET_BYTES = 32 * 1024 * 1024;
+
+export interface ObjectMedia extends PictureMedia {
+	workbook: Workbook;
+	hashOfDocument: (bytes: Uint8Array) => string;
+	documentOfHash: (hash: string, limit: number) => Uint8Array | undefined;
+}
+
+export const isObjectDrawing = (drawing: DrawingObject): drawing is EmbeddedDocumentObject =>
+	drawing.kind === 'embeddedObject';
+
+// An immutable package is inspected only on first use, including after an undo.
+const checked = new WeakMap<Uint8Array, Map<string, boolean>>();
+/** Restore the part of this particular copy on undo, even when several copies have the same bytes. */
+const versions = new WeakMap<EmbeddedDocumentObject, Map<string, string>>();
+function accepts(bytes: Uint8Array | undefined, extension: string): bytes is Uint8Array {
+	if (!bytes?.length || bytes.length > MAX_DOCUMENT_BYTES) return false;
+	let results = checked.get(bytes);
+	if (!results) checked.set(bytes, (results = new Map()));
+	if (!results.has(extension)) results.set(extension, isShareableOfficePackage(bytes, extension));
+	return results.get(extension) === true;
+}
+
+const flag = isOneOf('0', '1', 'true', 'false');
+const PROPERTIES = {
+	altText: (v: unknown) => isXmlText(v, 32_767),
+	print: flag,
+	locked: flag,
+	disabled: flag,
+	uiObject: flag,
+	autoFill: flag,
+	autoLine: flag,
+	autoPict: flag,
+};
+
+/** A file may carry other attributes, even macros. They stay in that file. */
+function propertiesOf(object: EmbeddedDocumentObject): Record<string, string> {
+	const properties: Record<string, string> = {};
+	for (const [key, check] of Object.entries(PROPERTIES)) {
+		const value = object.properties?.[key];
+		if (value !== undefined && check(value)) properties[key] = value;
+	}
+	return properties;
+}
+
+type ObjectInfo = Pick<
+	EmbeddedDocumentObject,
+	'name' | 'progId' | 'anchor' | 'showContent' | 'properties'
+> & {
+	extension: string;
+};
+interface SharedObject extends ObjectInfo {
+	file: string;
+	preview: string;
+}
+
+const isHash = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/u.test(v);
+function isInfo(raw: unknown): raw is ObjectInfo {
+	if (!isRecord(raw)) return false;
+	const { anchor, name, properties, progId, extension } = raw;
+	if (!isXmlText(name, 255) || !isXmlText(progId, 64) || !isXmlText(extension, 4)) return false;
+	const format = embeddableOfficePackageFormat(extension);
+	return (
+		!!format &&
+		format.extension === extension &&
+		matchesOfficePackage(extension, format.mime, progId) &&
+		(raw.showContent === undefined || raw.showContent === true) &&
+		(properties === undefined || (isRecord(properties) && hasOnly(properties, PROPERTIES))) &&
+		isAnchor(anchor) &&
+		!!(anchor.ext || anchor.to) &&
+		Object.keys(anchor.from).length === 4 &&
+		(!anchor.to || Object.keys(anchor.to).length === 4) &&
+		(!anchor.ext || Object.keys(anchor.ext).length === 2)
+	);
+}
+
+function isSharedObject(raw: unknown): raw is SharedObject {
+	if (!isRecord(raw)) return false;
+	const { file, preview, ...info } = raw;
+	return (
+		isHash(file) &&
+		isHash(preview) &&
+		isInfo(info) &&
+		Object.keys(info).every((key) =>
+			['anchor', 'name', 'properties', 'progId', 'extension', 'showContent'].includes(key),
+		)
+	);
+}
+
+function details(
+	workbook: Workbook,
+	object: EmbeddedDocumentObject,
+	update?: EmbeddedObjectUpdate,
+) {
+	const { name, progId, showContent, partName, contentType, previewPartName } = object;
+	const anchor = update?.anchor ?? object.anchor;
+	const previewContentType = update ? 'image/png' : object.previewContentType;
+	const extension = partName.split('.').pop()?.toLowerCase() ?? '';
+	const properties = propertiesOf(object);
+	const info = {
+		anchor,
+		name,
+		progId,
+		extension,
+		...(showContent && { showContent }),
+		...(Object.keys(properties).length && { properties }),
+	};
+	const bytes = update?.bytes ?? workbook.source?.parts.get(partName);
+	const preview = update?.preview ?? workbook.source?.parts.get(previewPartName);
+	if (
+		!isInfo(info) ||
+		!matchesOfficePackage(partName, contentType, progId) ||
+		!preview ||
+		!sharedPictureAccepted(preview, previewContentType) ||
+		!accepts(bytes, extension)
+	)
+		return undefined;
+	return { info, bytes };
+}
+
+/** The editor's notice uses the same admission rules as the room. */
+export const sharedObjectAccepted = (workbook: Workbook, object: EmbeddedDocumentObject): boolean =>
+	details(workbook, object) !== undefined;
+
+export const OBJECT_UPDATE_REFUSED =
+	'This change to the embedded file cannot be shared. Save a copy to keep your edits.';
+
+/** Turning a shared object into a local one would delete it for the other authors. */
+export function checkSharedObjectUpdate(
+	workbook: Workbook,
+	object: EmbeddedDocumentObject,
+	update: EmbeddedObjectUpdate,
+): void {
+	if (sharedObjectAccepted(workbook, object) && !details(workbook, object, update))
+		throw new RangeError(OBJECT_UPDATE_REFUSED);
+}
+
+export function objectSpec(media: ObjectMedia): PartSpec<EmbeddedDocumentObject> {
+	const { workbook } = media;
+	let left = MAX_OBJECTS;
+	let remaining = MAX_SHEET_BYTES;
+	const prepared = new Map<
+		unknown,
+		{
+			entry: SharedObject;
+			bytes: Uint8Array;
+			picture: { partName: string; contentType: string };
+		}
+	>();
+	return {
+		admit: (raw) => {
+			if (left <= 0 || !isSharedObject(raw)) return false;
+			const bytes = media.documentOfHash(raw.file, Math.min(remaining, MAX_DOCUMENT_BYTES));
+			if (!accepts(bytes, raw.extension)) return false;
+			const picture = media.partOfHash(raw.preview);
+			if (!picture) return false;
+			remaining -= bytes.length;
+			left--;
+			prepared.set(raw, { entry: raw, bytes, picture });
+			return true;
+		},
+		encode: (object) => {
+			const entry = details(workbook, object);
+			if (!entry) return undefined;
+			const preview = media.hashOfPart(object.previewPartName, object.previewContentType);
+			if (!preview) return undefined;
+			// PlacedStore appends the anchor on read. Match its field order so two copies of
+			// the same file in an older room agree on the item's exact serialized identity.
+			const { anchor, ...info } = structuredClone(entry.info);
+			return { ...info, file: media.hashOfDocument(entry.bytes), preview, anchor };
+		},
+		decode: (raw, _refuse, local) => {
+			const ready = prepared.get(raw);
+			if (!ready) return undefined;
+			const { bytes, picture, entry } = ready;
+			const { file, preview, extension, ...info } = entry;
+			const previous = local && details(workbook, local);
+			const files = (local && versions.get(local)) ?? new Map<string, string>();
+			if (previous && local) files.set(media.hashOfDocument(previous.bytes), local.partName);
+			let partName = files.get(file);
+			if (!partName || !workbook.source?.parts.has(partName)) {
+				partName = newAssetPart(workbook, 'embeddings/oleObject', extension);
+				workbook.source ??= { parts: new Map() };
+				const copy = new Uint8Array(bytes);
+				checked.set(copy, checked.get(bytes)!);
+				workbook.source.parts.set(partName, copy);
+				files.set(file, partName);
+			}
+			const samePreview =
+				local && media.hashOfPart(local.previewPartName, local.previewContentType) === preview;
+			const result: EmbeddedDocumentObject = {
+				kind: 'embeddedObject',
+				...structuredClone(info),
+				partName,
+				contentType: embeddableOfficePackageFormat(extension)!.mime,
+				previewPartName: samePreview ? local.previewPartName : picture.partName,
+				previewContentType: picture.contentType,
+			};
+			if (local?.properties) {
+				const kept = Object.entries(local.properties).filter(
+					([key]) => !Object.hasOwn(PROPERTIES, key),
+				);
+				if (kept.length) result.properties = { ...Object.fromEntries(kept), ...info.properties };
+			}
+			if (samePreview && local?.sourceXml && partName === local.partName)
+				result.sourceXml = local.sourceXml;
+			versions.set(result, files);
+			return result;
+		},
+		natural: (raw) => (isRecord(raw) && isXmlText(raw.name, 255) ? raw.name : undefined),
+		recall: true,
+	};
+}

@@ -11,7 +11,9 @@ import {
 	type CollabSession,
 } from 'ooxml-core/collab';
 import { collabStrings } from 'ooxml-core/i18n';
-import { getCell } from 'ooxml-core/xlsx';
+import { encodePng } from 'ooxml-core/drawingml';
+import { embeddableOfficePackageFormat } from 'ooxml-core/opc';
+import { createWorkbook, getCell, loadXlsx, pictureAnchorAt, saveXlsx } from 'ooxml-core/xlsx';
 import { sanitizeXlsxPresence, type XlsxPresence } from 'ooxml-core/xlsx/collab';
 import { loadEditorStrings } from 'ooxml-core/xlsx/ui';
 import type { EditorCore } from './editor-core';
@@ -204,6 +206,80 @@ describe('<xlsx-editor> collaboration', () => {
 			['Ada', true],
 			['Bob', false],
 		]);
+	});
+
+	it('shares an embedded workbook without opening it and includes it in the other editor’s save', async () => {
+		const { a, b } = await pair();
+		const commands: unknown[] = [];
+		b.element.addEventListener('file-command', (event) => commands.push(event));
+		const preview = encodePng(1, 1, Uint8Array.of(4, 5, 6));
+		const bytes = await saveXlsx(createWorkbook());
+		const anchor = pictureAnchorAt({ row: 1, col: 2 }, 120, 80);
+		a.edit().insertLocalObject(0, {
+			kind: 'object',
+			name: 'Budget.xlsx',
+			format: embeddableOfficePackageFormat('xlsx')!,
+			anchor,
+			preview,
+			bytes,
+		});
+		await expect.poll(() => b.core.workbook?.sheets[0]?.drawings.length).toBe(1);
+		const changed = await saveXlsx(createWorkbook({ sheets: ['Changed'] }));
+		b.edit().replaceEmbeddedObject(0, 0, { bytes: changed, preview });
+		const attachment = async (side: ReturnType<typeof editor>) => {
+			const book = await loadXlsx(await side.element.saveBytes());
+			const drawing = book.sheets[0]?.drawings[0];
+			if (drawing?.kind !== 'embeddedObject') return undefined;
+			expect(drawing).toMatchObject({ name: 'Budget.xlsx', anchor });
+			expect(book.source?.parts.get(drawing.previewPartName)).toEqual(preview);
+			return book.source?.parts.get(drawing.partName);
+		};
+		await expect.poll(() => attachment(a)).toEqual(changed);
+		b.element.undo();
+		await expect.poll(() => attachment(a)).toEqual(bytes);
+		b.element.redo();
+		await expect.poll(() => attachment(a)).toEqual(changed);
+		a.edit().deleteDrawing(0, 0);
+		await expect.poll(() => attachment(b)).toBeUndefined();
+		expect(commands).toEqual([]);
+	});
+
+	it('pastes an independent file in the other editor and undoes the paste after a remote edit', async () => {
+		const { a, b } = await pair();
+		const preview = encodePng(1, 1, Uint8Array.of(10, 90, 125));
+		const bytes = await saveXlsx(createWorkbook());
+		a.edit().insertLocalObject(0, {
+			kind: 'object',
+			name: 'Report.xlsx',
+			format: embeddableOfficePackageFormat('xlsx')!,
+			anchor: pictureAnchorAt({ row: 1, col: 2 }, 120, 80),
+			preview,
+			bytes,
+		});
+		const files = (side: ReturnType<typeof editor>) =>
+			side.core.workbook!.sheets[0]!.drawings.map(
+				(object) =>
+					object.kind === 'embeddedObject' &&
+					side.core.workbook!.source?.parts.get(object.partName),
+			);
+		await expect.poll(() => files(b)).toEqual([bytes]);
+		b.core.ctx.selection.set({ drawing: 0 });
+		await b.core.ctx.commands.run('home.copy');
+		await b.core.ctx.commands.run('home.paste');
+		await expect.poll(() => files(a)).toEqual([bytes, bytes]);
+		const changed = await saveXlsx(createWorkbook({ sheets: ['Edited'] }));
+		a.edit().replaceEmbeddedObject(0, 0, { bytes: changed, preview });
+		await expect.poll(() => files(b)).toEqual([changed, bytes]);
+		b.element.undo();
+		await expect.poll(() => files(a)).toEqual([changed]);
+		b.element.redo();
+		await expect.poll(() => files(a)).toEqual([changed, bytes]);
+		const saved = await loadXlsx(await a.element.saveBytes());
+		const filesOnDisk = saved.sheets[0]!.drawings.map(
+			(d) => d.kind === 'embeddedObject' && saved.source?.parts.get(d.partName),
+		);
+		expect(filesOnDisk).toEqual([changed, bytes]);
+		expect(value(b, 0, 0)).toBe('seed');
 	});
 
 	it('undoes only this window edits, through the binding', async () => {

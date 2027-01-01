@@ -7,14 +7,14 @@ import {
 	type EmbeddedDocumentObject,
 	type Workbook,
 } from 'ooxml-core/xlsx';
-import { sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
+import { OBJECT_UPDATE_REFUSED, sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import {
 	fittedObjectSize,
-	objectText,
 	openOfficeObject,
 	pickOfficeObject,
 	type EditedObject,
 } from '../../office-object/index';
+import { warnLocalObject } from './object-sharing';
 
 const KINDS = ['xlsx', 'docx', 'pptx', 'vsdx'] as const;
 /** A new object is no larger than this, about a screen of cells. */
@@ -51,20 +51,10 @@ export async function insertOfficeObject(ctx: EditorContext): Promise<void> {
 		anchor: pictureAnchorAt(current.active, width, height),
 	});
 	ctx.selection.set({ drawing });
-	const shared = tellShared(ctx);
 	const object = current.ws.drawings[drawing];
-	if (picked.created && object?.kind === 'embeddedObject')
-		await openEmbeddedObject(ctx, object, shared);
-}
-
-/** A room does not carry embedded files: whether the person was told so. */
-function tellShared(ctx: EditorContext): boolean {
-	if (!ctx.isCollaborating?.()) return false;
-	ctx.toast(
-		objectText(ctx.locale())('This object is only on this device. Collaborators do not see it.'),
-		'warning',
-	);
-	return true;
+	if (object?.kind !== 'embeddedObject') return;
+	const told = warnLocalObject(ctx, object);
+	if (picked.created) await openEmbeddedObject(ctx, object, told);
 }
 
 /** Where `object` is now; a copy of it that shares its package is not mistaken for it. */
@@ -101,16 +91,22 @@ export async function openEmbeddedObject(
 		const metrics = createGridMetrics(sheet, { zoom: 100 });
 		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
 		const resized = { ...box, w: Math.max(1, box.w * scaleX), h: Math.max(1, box.h * scaleY) };
-		session.replaceEmbeddedObject(s, index, {
-			bytes: file,
-			preview,
-			...(scaleX === 1 && scaleY === 1
-				? {}
-				: { anchor: pixelBoxToAnchor(sheet, resized, metrics, drawing.anchor) }),
-		});
+		try {
+			session.replaceEmbeddedObject(s, index, {
+				bytes: file,
+				preview,
+				...(scaleX === 1 && scaleY === 1
+					? {}
+					: { anchor: pixelBoxToAnchor(sheet, resized, metrics, drawing.anchor) }),
+			});
+		} catch (error) {
+			if (error instanceof RangeError && error.message === OBJECT_UPDATE_REFUSED)
+				throw new RangeError(ctx.t(OBJECT_UPDATE_REFUSED), { cause: error });
+			throw error;
+		}
 		const next = session.workbook.sheets[s]?.drawings[index];
 		if (next?.kind === 'embeddedObject') shown = next;
-		told ||= tellShared(ctx);
+		told ||= warnLocalObject(ctx, shown);
 		return true;
 	};
 	await openOfficeObject(ctx.host, {

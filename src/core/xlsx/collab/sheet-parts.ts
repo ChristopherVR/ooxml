@@ -34,6 +34,7 @@ import { pivotSpec } from './pivot-spec';
 import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec';
 import type { ListPart } from './schema';
 import { drawingShareState } from '../share/state';
+import type { ObjectMedia } from '../share/object-share';
 import { KIT_LISTS, type KitList } from '../share/drawn';
 import { writeViews } from './view-spec';
 
@@ -41,8 +42,8 @@ import { writeViews } from './view-spec';
 export interface PartHost extends WriteOptions {
 	store: (part: ListPart) => PrefixStore;
 	ids: (part: ListPart) => PartIds;
-	/** The workbook's picture bytes by content hash (floating pictures). */
-	media: PictureMedia;
+	/** The workbook's picture and embedded package bytes by content hash. */
+	media: ObjectMedia;
 	/** Told about each value a peer wrote that reading left out. */
 	refuse?: (part: ListPart, field: string) => void;
 	/** Items of this peer that the room was not told of yet: reading leaves them. */
@@ -75,7 +76,7 @@ const chartsOf = (sheet: Worksheet): ChartObject[] =>
 	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
 
 /** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
-function kitList(sheet: Worksheet, part: KitList, media: PictureMedia) {
+function kitList(sheet: Worksheet, part: KitList, media: PartHost['media']) {
 	const list = drawingShareState.kit?.lists[part];
 	if (!list) return undefined;
 	const spec = list.spec({ ...media, image: pictureSpec(media), chart: chartSpec });

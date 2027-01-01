@@ -106,6 +106,22 @@ it('pastes the snapshot at the chosen cell on another sheet even after the sourc
 	expect(getCell(book.sheets[1]!, 6, 3)).toBeUndefined();
 });
 
+it('warns when a pasted copy cannot reach the other editors', async () => {
+	const { ctx, sheet, send, book } = await setup();
+	ctx.isCollaborating = () => true;
+	send('copy');
+	send('paste');
+	expect(ctx.toasts).toEqual([]);
+	const source = sheet.drawings[0]!;
+	if (source.kind !== 'embeddedObject') throw new Error('Missing file');
+	book.source!.parts.set(source.previewPartName, Uint8Array.of(7));
+	ctx.selection.set({ drawing: 0, drawings: [0] });
+	send('copy');
+	send('paste');
+	expect(sheet.drawings).toHaveLength(3);
+	expect(ctx.toasts).toEqual(['This object is only on this device. Collaborators do not see it.']);
+});
+
 it('respects copy capability, read-only mode and protection of objects', async () => {
 	const { ctx, clipboard, sheet, send, data } = await setup();
 	provideCustomization(ctx, () => resolveExcelCustomization({ capabilities: { copy: false } }));

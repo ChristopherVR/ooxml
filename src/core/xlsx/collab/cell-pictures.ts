@@ -50,7 +50,7 @@ export class PictureBridge {
 	private readonly parts: Map<string, string>;
 
 	constructor(
-		private readonly workbook: Workbook,
+		readonly workbook: Workbook,
 		private readonly media: Y.Map<unknown>,
 		private readonly writable: boolean,
 	) {
@@ -58,6 +58,22 @@ export class PictureBridge {
 		if (!parts) localParts.set(workbook, (parts = new Map()));
 		this.parts = parts;
 	}
+
+	/** Packages use their own namespace. A picture reference can never select one. */
+	hashOfDocument = (bytes: Uint8Array): string => {
+		const hash = hashOf(bytes);
+		const key = `object:${hash}`;
+		if (this.writable && !this.media.has(key)) this.media.set(key, new Uint8Array(bytes));
+		return hash;
+	};
+
+	/** Match the bytes to their reference before the drawing reader checks the package itself. */
+	documentOfHash = (hash: string, limit: number): Uint8Array | undefined => {
+		const bytes = this.media.get(`object:${hash}`);
+		return bytes instanceof Uint8Array && bytes.length <= limit && hashOf(bytes) === hash
+			? bytes
+			: undefined;
+	};
 
 	/** The shared reference of a picture cell, or undefined for any other cell. */
 	refOf = (cell: Cell): PictureRef | undefined => {

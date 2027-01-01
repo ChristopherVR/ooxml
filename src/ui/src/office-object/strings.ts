@@ -23,15 +23,6 @@ const TEXT = {
 		'オブジェクトの挿入',
 		'개체 삽입',
 	],
-	'This object is only on this device. Collaborators do not see it.': [
-		'This object is only on this device. Collaborators do not see it.',
-		'Cet objet se trouve uniquement sur cet appareil. Les collaborateurs ne le voient pas.',
-		'Dieses Objekt ist nur auf diesem Gerät. Mitwirkende sehen es nicht.',
-		'Este objeto solo está en este dispositivo. Los colaboradores no lo ven.',
-		'此对象仅保存在此设备上。协作者看不到它。',
-		'このオブジェクトはこのデバイスにのみ存在します。共同編集者には表示されません。',
-		'이 개체는 이 장치에만 있습니다. 공동 작업자에게는 표시되지 않습니다.',
-	],
 	'Create New': [
 		'Create New',
 		'Créer',

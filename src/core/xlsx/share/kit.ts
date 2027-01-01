@@ -9,6 +9,7 @@ import { controlSpec, isControl } from './control-share';
 import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { KitList } from './drawn';
 import type { ShapeCodecs } from './shape-node';
+import { isObjectDrawing, objectSpec, type ObjectMedia } from './object-share';
 import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
 import { applyLook, noteLook, startLook, writeLook } from './look';
 import { applyNamedStyles, writeNamedStyles } from './named-styles';
@@ -17,18 +18,19 @@ import { applyStack, canGroup, type StackHost, writeStack } from './stack';
 /** One list of drawings: which are in it, and how a room carries them. */
 export interface DrawingList {
 	is: (drawing: DrawingObject) => boolean;
-	spec: (codecs: ShapeCodecs) => PartSpec<DrawingObject>;
+	spec: (codecs: ShapeCodecs & ObjectMedia) => PartSpec<DrawingObject>;
 }
 
 const list = <T extends DrawingObject>(
 	is: (drawing: DrawingObject) => drawing is T,
-	spec: (codecs: ShapeCodecs) => PartSpec<T>,
+	spec: (codecs: ShapeCodecs & ObjectMedia) => PartSpec<T>,
 ): DrawingList => ({ is, spec: spec as unknown as DrawingList['spec'] });
 
 const LISTS: Record<KitList, DrawingList> = {
 	shapes: list(isShapeDrawing, shapeSpec),
 	controls: list(isControl, controlSpec),
 	diagrams: list(isDiagram, diagramSpec),
+	objects: list(isObjectDrawing, objectSpec),
 };
 
 const DRAWING_SHARE_KIT = {

@@ -15,6 +15,18 @@ export const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
 	'image/x-wmf': 'wmf',
 };
 
+/** Local files never take a package path from another workbook or from a peer. */
+export function newAssetPart(
+	workbook: Workbook,
+	base: 'embeddings/oleObject' | 'media/model3d',
+	extension: string,
+): string {
+	const taken = new Set(Array.from(workbook.source?.parts.keys() ?? [], (p) => p.toLowerCase()));
+	let n = 1;
+	while (taken.has(`xl/${base}${n}.${extension}`.toLowerCase())) n++;
+	return `xl/${base}${n}.${extension}`;
+}
+
 /** A media part name not used by the workbook's package yet (`xl/media/imageN.ext`). */
 export function newMediaPart(workbook: Workbook, contentType: string): string {
 	const ext =

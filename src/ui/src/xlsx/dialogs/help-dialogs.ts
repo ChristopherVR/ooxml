@@ -50,6 +50,7 @@ export const SUPPORTED_FEATURES = [
 	'Picture and shape formatting, sizing and alternative text',
 	'Print scaling, Print Titles, worksheet backgrounds and header and footer editing',
 	'Local 3D models and embedded Office files with static previews',
+	'Sharing supported embedded Office files up to 16 MB with PNG, JPEG or GIF previews up to 4 MB',
 	'Sparklines (create, format and clear)',
 	'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter',
 	'Calculated items, date report filters and timelines connected to several PivotTables',

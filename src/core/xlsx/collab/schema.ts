@@ -9,10 +9,12 @@
 //   xlsx:views (named sheet views by id, view-spec.ts), xlsx:slicers (slicers and timelines, by the
 //   sheet that draws them, slicer-spec.ts), xlsx:shapes (shapes, text boxes, WordArt, connectors
 //   and groups, share/shape-share.ts), xlsx:controls (form controls, share/control-share.ts),
-//   xlsx:diagrams (SmartArt, share/diagram-share.ts)
+//   xlsx:diagrams (SmartArt, share/diagram-share.ts), xlsx:objects (embedded Office documents,
+//   share/object-share.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
-//                Those last three have two values per item: what it is, and under `${item key}@` its
-//                place `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes
+//                Those last four have two values per item: what it is, and under `${item key}@` its
+//                place `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes.
+//                A document also has `${item key}+` for membership, since a content edit can resize it.
 //   xlsx:stack   `${sheetKey}/${list}:${item key}` -> number, the order in which the drawings of a
 //                sheet lie on each other, whatever list they are in (share/stack.ts)
 //   xlsx:look    theme, calculation and outline settings, background and header pictures, custom
@@ -23,7 +25,7 @@
 //   share ink (written by a later build), so ink of an older room's peers is never dropped;
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
 //   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines;
-//   `meta.shapes = 1`, `meta.controls = 1` and `meta.diagrams = 1` those lists, `meta.look = 1` the look
+//   `meta.shapes`, `meta.controls`, `meta.diagrams` and `meta.objects` those lists, `meta.look = 1` the look
 //   (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
@@ -33,7 +35,7 @@
 // A `cache:A1` entry in `cells` can overlay a settled calculation on a matching base cell.
 import * as Y from 'yjs';
 import { drawingShareState } from '../share/state';
-import { DRAWN_LISTS, KIT_LISTS } from '../share/drawn';
+import { DRAWN_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
 
 export const SCHEMA_VERSION = 1;
 
@@ -44,7 +46,7 @@ export const STYLES = 'xlsx:styles';
 export const NAMES = 'xlsx:names';
 export const SHEETS = 'xlsx:sheets';
 export const STACK = 'xlsx:stack';
-/** In-cell picture bytes by content hash (cell-pictures.ts); kept out of undo, never deleted. */
+/** Picture and embedded package bytes by content hash (cell-pictures.ts), kept out of undo. */
 export const MEDIA = 'xlsx:media';
 /** Workbook settings: document properties and structure protection (book.ts). */
 export const BOOK = 'xlsx:book';
@@ -93,7 +95,8 @@ export const STAMPS = [
 ] as const;
 export type Stamp = (typeof STAMPS)[number];
 
-export const isKitList = (name: string): boolean => (KIT_LISTS as readonly string[]).includes(name);
+export const isKitList = (name: string): name is KitList =>
+	(KIT_LISTS as readonly string[]).includes(name);
 
 const DRAWN: ReadonlySet<string> = new Set(Object.values(DRAWN_LISTS));
 /** Whether a list is one of drawings. */
@@ -101,7 +104,9 @@ export const isDrawnList = (list: string): boolean => DRAWN.has(list);
 
 /** Whether this peer can share `stamp`: some drawings need the workbook entry (`share/kit.ts`). */
 export const canShare = (stamp: Stamp): boolean =>
-	(stamp !== 'look' && !isKitList(stamp)) || drawingShareState.kit !== undefined;
+	isKitList(stamp)
+		? drawingShareState.kit?.lists[stamp] !== undefined
+		: stamp !== 'look' || drawingShareState.kit !== undefined;
 
 /** Whether the room's writers, and this one, share what `stamp` stands for. */
 export const shares = (shared: SharedWorkbook, stamp: Stamp): boolean =>

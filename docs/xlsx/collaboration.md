@@ -62,9 +62,15 @@ everyone keeps the same remaining sheet. If the editor with that sheet is offlin
 undo, redo and saving pause until that editor reconnects. Joining with a blank
 workbook cannot replace the shared sheets during that pause.
 
+Embedded XLSX, DOCX, PPTX and VSDX files travel in full, even those shown as icons.
+When one person moves an object while another edits its contents, everyone sees both changes.
+Whoever joins later can save the file with the workbook too. A file can be up to 16 MB with
+a PNG, JPEG or GIF preview up to 4 MB. Each editor reads up to 512 files totalling 32 MB
+per sheet. Earlier versions can remain in the room after a change or deletion.
+
 ## What is not shared
 
-When two people change the same item or setting at once, the last change wins, the same in every window. Zoom, Normal and Page Layout view, the scroll position and the selection are each person's own. ActiveX controls, embedded objects, SmartArt with a layout that is not one of Office's own, and pictures over 4 MB or in a format other than PNG, JPEG or GIF stay in each window and are saved from there (inserting such a picture or an object while sharing says that it is only on this device). The macro of a shape or button, the hyperlink of a shape, what a connector is attached to, and the formatting of single texts in SmartArt are never sent: they stay in the file that has them. Charts and pictures cannot be grouped or ungrouped while somebody in the workbook uses an older version. Row and column inserts and deletes travel as the cells they move, so a concurrent edit to a moved cell lands at its old address. A formula a collaborator typed with a sheet name that was renamed at the same time keeps the old name. The conflict rules are listed in the `ooxml` repository (`docs/shared/collab.md`).
+When two people change the same item or setting at once, the last change wins, the same in every window. Zoom, Normal and Page Layout view, the scroll position and the selection are each person's own. ActiveX controls, unsupported embedded objects, SmartArt with a layout that is not one of Office's own, and pictures over 4 MB or in a format other than PNG, JPEG or GIF stay in each window and are saved from there (inserting such a picture or an unsupported object while sharing says that it is only on this device). The macro of a shape or button, the hyperlink of a shape, what a connector is attached to, and the formatting of single texts in SmartArt are never sent: they stay in the file that has them. Charts and pictures cannot be grouped or ungrouped while somebody in the workbook uses an older version. Row and column inserts and deletes travel as the cells they move, so a concurrent edit to a moved cell lands at its old address. A formula a collaborator typed with a sheet name that was renamed at the same time keeps the old name. The conflict rules are listed in the `ooxml` repository (`docs/shared/collab.md`).
 
 ## What the host owns
 

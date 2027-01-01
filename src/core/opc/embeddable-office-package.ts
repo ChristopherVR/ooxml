@@ -1,4 +1,9 @@
 import { openZip } from './zip-limits';
+import { indexZipArchive, inflateZipEntry } from './zip-archive';
+import { decodeXmlBytes } from '../xml/decode';
+import { contentTypeForPart, parseContentTypes } from './content-types';
+import { parseRelationshipsPart, relationshipsPartFor } from './relationships';
+import { showsVba } from './vba-sign';
 import { officeFileExtension } from './vba-content-types';
 import { inspectVbaPackage, zipPackageReader } from './vba-part';
 
@@ -53,6 +58,52 @@ export function embeddableOfficePackageFormat(
 	extension: string,
 ): EmbeddableOfficePackage | undefined {
 	return findOfficePackageFormat(extension)?.format;
+}
+
+/**
+ * A room must check a package before accepting it, inside a synchronous transaction. Read only
+ * its bounded declarations, never any document content. Ambiguous packages stay with their owner.
+ */
+export function isShareableOfficePackage(bytes: Uint8Array, extension: string): boolean {
+	const candidate = findOfficePackageFormat(extension);
+	if (!candidate) return false;
+	try {
+		const zip = indexZipArchive(bytes, { maxInputBytes: MAX_LOCAL_OBJECT_BYTES });
+		const { mainPart, format } = candidate;
+		if (!zip?.entries.get(mainPart)?.uncompressedSize) return false;
+		const xml = (name: string) => {
+			const entry = zip.entries.get(name);
+			return (
+				entry &&
+				decodeXmlBytes(
+					inflateZipEntry(entry, {
+						limits: { maxEntryBytes: 1_048_576 },
+						verifyCrc: true,
+					}),
+				)
+			);
+		};
+		const types = parseContentTypes(xml('[Content_Types].xml'));
+		const mainType = contentTypeForPart(types, mainPart);
+		if (officeFileExtension(mainType) !== format.extension) return false;
+		const declaredTypes = [...types.defaults.values(), ...types.overrides.values()];
+		if (declaredTypes.some((type) => /activeX|macroEnabled|macrosheet/iu.test(type))) return false;
+		const root = xml('_rels/.rels');
+		const rels = xml(relationshipsPartFor(mainPart));
+		return (
+			!!root &&
+			!showsVba({
+				mainPart,
+				mainType,
+				root: parseRelationshipsPart(root),
+				relationships: rels === undefined ? [] : parseRelationshipsPart(rels),
+				names: zip.order,
+				declaredTypes,
+			})
+		);
+	} catch {
+		return false;
+	}
 }
 
 /** Admit local native Office package data as an embedded object. */

@@ -28,10 +28,15 @@ export interface PartSpec<T extends object> {
 	/** The plain JSON of an item; undefined leaves the item out of the shared state. */
 	encode: (item: T) => unknown;
 	/**
+	 * A bounded entry with attachments is checked before content matching. If its replacement
+	 * is incomplete, keep a known item on screen without publishing it over the pending entry.
+	 */
+	admit?: (raw: unknown) => boolean;
+	/**
 	 * The item of an entry, or undefined when the entry is malformed. A field left out of an item
 	 * that is otherwise kept is named to `refuse`.
 	 */
-	decode: (raw: unknown, refuse?: RefuseValue) => T | undefined;
+	decode: (raw: unknown, refuse?: RefuseValue, local?: T) => T | undefined;
 	/** When set, the entry key is derived from the content (at most one entry per key). */
 	fixedKey?: (encoded: unknown) => string;
 	/** Matches a copy to its entry when neither identity nor content do. */
@@ -118,16 +123,26 @@ export class PrefixStore {
 }
 
 const PLACE = '@';
+const MEMBER = '+';
 
 /**
  * A list of drawings with two values per item: `key` what it is, `key@` its place `{ i, a }` (the
  * order and the anchor). Someone moves a drawing, or inserts rows above it, while another person
- * changes its text: both stay. Without its place an item is not there, so a delete wins over an
- * edit made at the same time.
+ * changes its text: both stay. An embedded document can replace both values in one edit (new
+ * contents with a new size), so its separate membership key lets a simultaneous delete still win.
  */
 export class PlacedStore extends PrefixStore {
+	constructor(
+		map: Y.Map<unknown>,
+		sheetKey: string,
+		private readonly membership = false,
+	) {
+		super(map, sheetKey);
+	}
+
 	override *entries(): IterableIterator<[string, unknown]> {
 		for (const [key, content] of super.entries()) {
+			if (this.membership && this.get(key + MEMBER) !== true) continue;
 			const place = key.endsWith(PLACE) ? undefined : this.get(key + PLACE);
 			if (isRecord(place) && isRecord(content))
 				yield [key, { i: place.i, d: { ...content, anchor: place.a } }];
@@ -135,12 +150,13 @@ export class PlacedStore extends PrefixStore {
 	}
 
 	override has(key: string): boolean {
-		return super.has(key) || super.has(key + PLACE);
+		return super.has(key) || super.has(key + PLACE) || (this.membership && super.has(key + MEMBER));
 	}
 
 	override delete(key: string): void {
 		super.delete(key);
 		super.delete(key + PLACE);
+		if (this.membership) super.delete(key + MEMBER);
 	}
 
 	override setIfChanged(key: string, value: unknown): void {
@@ -148,6 +164,7 @@ export class PlacedStore extends PrefixStore {
 		const { anchor, ...content } = d;
 		super.setIfChanged(key, content);
 		super.setIfChanged(key + PLACE, { i, a: anchor });
+		if (this.membership) super.setIfChanged(key + MEMBER, true);
 	}
 }
 
@@ -161,6 +178,8 @@ export class PartIds {
 	readonly byKey = new Map<string, object>();
 	/** Items that left the list, for `recall`. */
 	readonly gone = new Map<string, object>();
+	/** An entry is present but its current contents could not be read. */
+	readonly incomplete = new Set<string>();
 	/** The entries were read: one that is not in `byKey` is left out here, not deleted here. */
 	read = false;
 
@@ -254,11 +273,13 @@ export function writeKeyed<T extends object>(
 	const existing = new Map<string, unknown>();
 	const position = new Map<string, number>();
 	for (const [key, raw] of map.entries())
-		if (isEntry(raw) && !keep?.has(key)) {
+		if (isEntry(raw) && !keep?.has(key) && !ids.incomplete.has(key)) {
 			existing.set(key, raw.d);
 			position.set(key, raw.i);
 		}
 	const list = items.flatMap((item) => {
+		const key = ids.byItem.get(item);
+		if (key !== undefined && ids.incomplete.has(key)) return [];
 		const encoded = spec.encode(item);
 		return encoded === undefined ? [] : [{ item, encoded }];
 	});
@@ -351,7 +372,8 @@ export function writeKeyed<T extends object>(
 		map.setIfChanged(key, { i: order[n] ?? n, d });
 	});
 	if (own) return;
-	for (const key of map.keys()) if (!used.has(key) && !keep?.has(key)) map.delete(key);
+	for (const key of map.keys())
+		if (!used.has(key) && !keep?.has(key) && !ids.incomplete.has(key)) map.delete(key);
 }
 
 /**
@@ -402,9 +424,20 @@ export function readKeyed<T extends object>(
 	};
 	const next: T[] = [];
 	const keep = new Map<string, T>();
+	ids.incomplete.clear();
 	for (const [key, entry] of entries) {
 		let counterpart = ids.byKey.get(key) as T | undefined;
 		if (counterpart && !unclaimed.has(counterpart)) counterpart = undefined;
+		if (spec.admit && !spec.admit(entry.d)) {
+			refuse?.('entry');
+			if (counterpart) {
+				ids.incomplete.add(key);
+				unclaimed.delete(counterpart);
+				keep.set(key, counterpart);
+				next.push(counterpart);
+			}
+			continue;
+		}
 		if (!counterpart) {
 			index();
 			const nat = naturalOf(spec, entry.d);
@@ -420,16 +453,15 @@ export function readKeyed<T extends object>(
 		)
 			item = counterpart;
 		else {
-			item = spec.decode(entry.d, refuse);
+			const localItem =
+				counterpart ??
+				(spec.recall ? ((ids.byKey.get(key) ?? ids.gone.get(key)) as T | undefined) : undefined);
+			item = spec.decode(entry.d, refuse, localItem);
 			if (!item) {
 				refuse?.('entry');
 				continue;
 			}
-			spec.adopt?.(
-				item,
-				counterpart ??
-					(spec.recall ? ((ids.byKey.get(key) ?? ids.gone.get(key)) as T | undefined) : undefined),
-			);
+			spec.adopt?.(item, localItem);
 		}
 		if (counterpart) unclaimed.delete(counterpart);
 		keep.set(key, item);
