@@ -4,12 +4,11 @@ import {
 } from '../drawingml/raster-image';
 import { embeddedPicture, type EmbeddedCellPicture } from './cells';
 import { type Cell, type CellError, type ErrorCode, isCellError, type Workbook } from './model';
+import { RICH_NS, RICH_REL_NS, RICH_TYPES_NS } from './rich-namespaces';
 
 export { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture };
+export { RICH_NS, RICH_REL_NS, RICH_TYPES_NS };
 
-export const RICH_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2017/richdata';
-export const RICH_REL_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2022/richvaluerel';
-export const RICH_TYPES_NS = 'http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2';
 export const RICH_METADATA = 'XLRICHVALUE';
 export const RICH_METADATA_EXT = '{3e2802c4-a4d2-4d8b-9148-e3be6c30e623}';
 export const RICH_PARTS = {

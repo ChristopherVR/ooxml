@@ -1,6 +1,6 @@
 import { elements, first, NS, type XmlElement } from '../../xml/index';
 import { isX14IconSet } from '../conditional-icons';
-import { RICH_TYPES_NS } from '../rich-values';
+import { RICH_TYPES_NS } from '../rich-namespaces';
 import type {
 	AutoFilterColumn,
 	DateGroupItem,
