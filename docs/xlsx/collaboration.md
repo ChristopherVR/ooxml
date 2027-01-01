@@ -45,6 +45,10 @@ While `collaboration` is set, a workbook opened later joins the same room; when 
 
 Undo (Ctrl+Z, the ribbon and the Quick Access Toolbar) undoes only your own edits while the workbook is shared; a collaborator's work is never reverted. When the connection drops, the editor says so and keeps your edits; they are sent when it returns, and a second notice confirms the reconnection.
 
+If you delete a sheet while someone else renames it, Undo brings the sheet back
+under the name you saw when you deleted it. If someone has reused that name, the
+editor adds a number to distinguish the tabs.
+
 If two people each delete a different one of the last two visible sheets at the same time,
 everyone keeps the same remaining sheet. If the editor with that sheet is offline, editing,
 undo, redo and saving pause until that editor reconnects. Joining with a blank

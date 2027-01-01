@@ -38,7 +38,7 @@ import {
 	shares,
 } from './schema';
 import { missingVisibleSheet, SheetKeys, sheetEntries } from './sheets';
-import { electedSheet, holdDeletedSheet } from './sheet-recovery';
+import { electedSheet, holdDeletedSheet, restoreDeletedSheetNames } from './sheet-recovery';
 import { noteNames } from './table-ids';
 import {
 	beginSharing,
@@ -523,7 +523,10 @@ export function bindWorkbookSession(
 			doc.transact((transaction) => {
 				if (kind === 'undo') undoManager.undo();
 				else undoManager.redo();
-				if (undone) restoreUndone(transaction, undone);
+				if (undone) {
+					restoreUndone(transaction, undone);
+					restoreDeletedSheetNames(shared.sheets, transaction, undone);
+				}
 				undoManager[kind === 'undo' ? 'undoing' : 'redoing'] = true;
 			}, undoManager);
 			const reverse = other.at(-1);

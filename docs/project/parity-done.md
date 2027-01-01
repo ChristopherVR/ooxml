@@ -1628,6 +1628,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P2** When one person renames a sheet while another deletes it, Undo of the deletion
+      restores the sheet under the name it had when deleted. Both editors and people joining
+      later see the same tabs and save the same data. Checked both client and sync orders,
+      repeated Undo and Redo, name and id collisions and save and reopen with and without
+      the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`).
+
 - [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
       no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
       the same decoder PDF export uses) and the file keeps its TIFF. In Excel: pictures and picture

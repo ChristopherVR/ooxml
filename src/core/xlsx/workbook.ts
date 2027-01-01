@@ -104,18 +104,25 @@ export const sheetByName = (workbook: Workbook, name: string): Worksheet | undef
 /** Characters Excel forbids in sheet names. */
 const INVALID_SHEET_CHARS = /[\\/?*[\]:]/;
 
-/** Why a sheet name is invalid, or `undefined` when it is acceptable. */
-export function validateSheetName(
-	workbook: Workbook,
-	name: string,
-	exceptIndex = -1,
-): string | undefined {
+/** Sheet name rules that do not depend on other tabs in the workbook. */
+export function sheetNameProblem(name: string): string | undefined {
 	if (!name.trim()) return 'A sheet name cannot be blank.';
 	if (name.length > 31) return 'A sheet name can have at most 31 characters.';
 	if (INVALID_SHEET_CHARS.test(name)) return 'A sheet name cannot contain \\ / ? * [ ] or :';
 	if (name.startsWith("'") || name.endsWith("'"))
 		return 'A sheet name cannot start or end with an apostrophe.';
 	if (name.toLowerCase() === 'history') return '"History" is reserved by Excel.';
+	return undefined;
+}
+
+/** Why a sheet name is invalid, or `undefined` when it is acceptable. */
+export function validateSheetName(
+	workbook: Workbook,
+	name: string,
+	exceptIndex = -1,
+): string | undefined {
+	const problem = sheetNameProblem(name);
+	if (problem) return problem;
 	const clash = workbook.sheets.findIndex(
 		(sheet, index) => index !== exceptIndex && sheet.name.toLowerCase() === name.toLowerCase(),
 	);

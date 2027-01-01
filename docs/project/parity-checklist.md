@@ -591,10 +591,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       lose their move and size setting and sit above other drawings. Two people who group one shape
       at once leave it in both groups. A text box's formula link does not follow inserted rows
       (`docs/shared/collab.md`).
-- [ ] **P2** Shared workbooks: undoing the adding, deleting or renaming of a sheet can leave people
-      with different sheets. In a room begun by an earlier
-      version, undoing a sheet deletion while another person sets its background can leave the
-      background with one person.
+- [ ] **P2** In a shared workbook begun by an earlier version, undoing a sheet deletion
+      while another person sets its background can leave the background with one person.
+      Undo of sheet changes by more than two editors remains unverified.
 
 ### Ribbon
 

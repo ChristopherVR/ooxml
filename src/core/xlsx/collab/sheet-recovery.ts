@@ -1,7 +1,15 @@
 import * as Y from 'yjs';
 import type { Workbook } from '../model';
-import { isRecord, LAST_VISIBLE, type SharedWorkbook } from './schema';
+import { sheetNameProblem } from '../workbook';
+import type { UndoneStep } from './pivot-merges';
+import { changedKeys, childMap, isRecord, LAST_VISIBLE, type SharedWorkbook } from './schema';
 import type { SheetKeys } from './sheets';
+
+function capture(deletions: UndoneStep['deletions'], item: Y.Item): void {
+	const ranges = deletions.clients.get(item.id.client) ?? [];
+	ranges.push({ clock: item.id.clock, len: item.length });
+	deletions.clients.set(item.id.client, ranges);
+}
 
 /** Only the writer with the elected sheet can still have its latest edits. */
 export function electedSheet(shared: SharedWorkbook, keys: SheetKeys, workbook: Workbook) {
@@ -39,9 +47,7 @@ export function holdDeletedSheet(shared: SharedWorkbook, key: string, transactio
 	const deleteSet = Y.createDeleteSet();
 	Y.iterateDeletedStructs(transaction, transaction.deleteSet, (item) => {
 		if (!(item instanceof Y.Item) || (item !== root && !Y.isParentOf(map, item))) return;
-		const ranges = deleteSet.clients.get(item.id.client) ?? [];
-		ranges.push({ clock: item.id.clock, len: item.length });
-		deleteSet.clients.set(item.id.client, ranges);
+		capture(deleteSet, item);
 	});
 	const history = new Y.UndoManager(shared.sheets, {
 		trackedOrigins: new Set([transaction.origin]),
@@ -54,4 +60,55 @@ export function holdDeletedSheet(shared: SharedWorkbook, key: string, transactio
 	});
 	history.removeTrackedOrigin(transaction.origin);
 	return { key, history };
+}
+
+/**
+ * A concurrent rename can stop Yjs restoring the name of a deleted sheet, even though the
+ * sheet and its cells came back. Only recover the name deleted by this step, and only in
+ * the copy of that exact props map. Normal sheet reads still reject incomplete entries
+ * and resolve name collisions in key order.
+ */
+export function restoreDeletedSheetNames(
+	sheets: Y.Map<unknown>,
+	transaction: Y.Transaction,
+	step: UndoneStep,
+): void {
+	const missing = new Set<Y.Map<unknown>>();
+	for (const key of changedKeys(transaction, sheets)) {
+		const sheet = key === null ? undefined : childMap(sheets, key);
+		const props = sheet && childMap(sheet, 'props');
+		if (props && !props.has('name')) missing.add(props);
+	}
+	if (!missing.size) return;
+
+	const names = Y.createDeleteSet();
+	Y.iterateDeletedStructs(transaction, step.deletions, (item) => {
+		if (
+			!(item instanceof Y.Item) ||
+			item.parentSub !== 'name' ||
+			item.redone ||
+			!(item.content instanceof Y.ContentAny) ||
+			!(item.parent instanceof Y.Map) ||
+			Y.isDeleted(step.insertions, item.id)
+		)
+			return;
+		const original = item.parent._item;
+		if (!original?.redone || !Y.isDeleted(step.deletions, original.id)) return;
+		const content = Y.getItem(transaction.doc.store, original.redone).content;
+		if (!(content instanceof Y.ContentType) || !(content.type instanceof Y.Map)) return;
+		const props = content.type as Y.Map<unknown>;
+		const name: unknown = item.content.getContent().at(-1);
+		if (!missing.delete(props) || typeof name !== 'string' || sheetNameProblem(name)) return;
+		capture(names, item);
+	});
+	if (!names.clients.size) return;
+	// Retry only those missing names. Let Yjs link the restored values to their originals
+	// so an earlier local rename can still be undone and redone.
+	const retry = new Y.UndoManager(sheets, { ignoreRemoteMapChanges: true });
+	try {
+		retry.undoStack.push({ deletions: names, insertions: Y.createDeleteSet(), meta: new Map() });
+		retry.undo();
+	} finally {
+		retry.destroy();
+	}
 }
