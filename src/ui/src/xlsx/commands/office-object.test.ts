@@ -96,6 +96,27 @@ it('inserts and edits a shareable object without a local-only warning', async ()
 	expect(ctx.toasts).toEqual([]);
 });
 
+it('warns when a valid file exceeds the shared sheet’s object limit', async () => {
+	const { ctx, insert, object, file } = editor();
+	await insert();
+	const first = object();
+	const book = ctx.workbook()!;
+	const bytes = file()!;
+	for (let n = 2; n <= 512; n++) {
+		const partName = `xl/embeddings/oleObject${n}.xlsx`;
+		book.source!.parts.set(partName, bytes);
+		book.sheets[0]!.drawings.push({ ...first, partName });
+	}
+	ctx.isCollaborating = () => true;
+	await insert();
+	expect(ctx.toasts).toEqual([
+		{
+			message: 'This object is only on this device. Collaborators do not see it.',
+			kind: 'warning',
+		},
+	]);
+});
+
 it('warns once per editing session when the room cannot carry the preview', async () => {
 	raster.invalid = true;
 	const { ctx, insert, object, opened } = editor();

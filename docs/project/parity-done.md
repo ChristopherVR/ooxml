@@ -1847,8 +1847,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and VSDX files, their icons or previews, moves, edits and deletions. Per-person Undo and
       Redo reach other editors and people who join later. `xlsx/collab/share-objects.test.ts`
       checks concurrent changes, distinct copies, older rooms and save and reopen.
-      `xlsx/collab/share-object-checks.test.ts` checks malformed entries and delayed files.
-      `src/ui/src/xlsx/collaboration.test.ts` checks two editors in the same room.
+      `xlsx/collab/share-object-checks.test.ts` checks malformed entries, delayed files and
+      per-sheet limits, including a paste after 512 files. `src/ui/src/xlsx/collaboration.test.ts`
+      checks two editors in the same room. Excel 16 reopened and resaved files from three
+      editors after concurrent edits and pastes. All three kept the edited workbook and both
+      independent copies with their cell contents and positions.
 - [x] **P1** Excel Home font commands update the selected property on each rich-text run.
       Runs without a font still follow the cell. Excel 16.0 build 20625 reopened the editor's
       `.xlsx` and showed both letters of `AB` bold at 18 pt with only A italic, matching

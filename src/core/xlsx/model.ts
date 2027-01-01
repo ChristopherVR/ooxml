@@ -796,6 +796,8 @@ export interface Model3DObject extends LocalAssetDrawing {
 
 export interface EmbeddedDocumentObject extends LocalAssetDrawing {
 	kind: 'embeddedObject';
+	/** Keep a refused attachment local while the workbook is open. The flag is not part of XLSX. */
+	localOnly?: true;
 	/** Show a preview of the document contents instead of a file icon. */
 	showContent?: true;
 	progId: string;

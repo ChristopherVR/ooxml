@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { officeObjectFormat } from '../../office-object/types';
 import { openZip } from '../../opc/zip-limits';
+import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import { loadXlsx } from '../read/index';
+import { sharedObjectAccepted } from '../share/object-share';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { PictureBridge } from './cell-pictures';
@@ -37,6 +39,101 @@ async function room() {
 	const entry = objects.get(key) as Record<string, string>;
 	return { a, b, bytes, media, objects, key, entry };
 }
+
+/** A file with distinct parts containing the same document, as repeated pastes produce. */
+function copies(bytes: Uint8Array, count: number) {
+	const book = createWorkbook();
+	createEditSession(book).insertLocalObject(0, {
+		kind: 'object',
+		name: 'copy',
+		format: officeObjectFormat('xlsx'),
+		bytes,
+		anchor,
+		preview,
+	});
+	const sheet = book.sheets[0]!;
+	const first = sheet.drawings[0];
+	if (first?.kind !== 'embeddedObject') throw new Error('Missing embedded document');
+	for (let n = 2; n <= count; n++) {
+		const partName = `xl/embeddings/oleObject${n}.xlsx`;
+		book.source!.parts.set(partName, bytes);
+		sheet.drawings.push({ ...first, name: `copy ${n}`, partName });
+	}
+	return book;
+}
+
+it.each([
+	{ connected: true, copy: false },
+	{ connected: false, copy: false },
+	{ connected: true, copy: true },
+])(
+	'keeps a 513th object local when a collaborator frees a slot (connected $connected, paste $copy)',
+	async ({ connected, copy }) => {
+		const bytes = await saveXlsx(createWorkbook());
+		const a = peer(copies(bytes, 512), undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		const { media, parts } = sharedWorkbook(a.doc);
+		const extra = await saveXlsx(createWorkbook({ sheets: ['Private'] }));
+		if (!connected) a.gate(false);
+		if (copy) a.edit.copyEmbeddedObject(0, 0)(0, { drawing: 0 });
+		else insert(a, extra);
+		const item = drawings(a).at(-1);
+		if (item?.kind !== 'embeddedObject') throw new Error('Missing local document');
+		expect(sharedObjectAccepted(a.edit.workbook, item)).toBe(false);
+		if (!connected) a.gate(true);
+		expect(media.size).toBe(2);
+		expect(parts.objects.size).toBe(3 * 512);
+		sync(a, b);
+		b.edit.deleteDrawing(0, 0);
+		sync(a, b);
+		expect(drawings(a)).toContain(item);
+		expect(drawings(a)).toHaveLength(512);
+		a.edit.setDrawingAnchor(0, drawings(a).indexOf(item), moved);
+		a.edit.replaceEmbeddedObject(0, drawings(a).indexOf(item), {
+			bytes: await saveXlsx(createWorkbook({ sheets: ['Edited locally'] })),
+			preview,
+		});
+		sync(a, b);
+		expect(drawings(b)).toHaveLength(511);
+		expect(drawings(a).at(-1)).toMatchObject({ localOnly: true, anchor: moved });
+		expect(media.size).toBe(2);
+		expect([...a.leftOut, ...b.leftOut]).toEqual([]);
+	},
+);
+
+it('holds back extra objects already present on opening a shared file', async () => {
+	const book = copies(await saveXlsx(createWorkbook()), 513);
+	const a = peer(book);
+	const b = peer(createWorkbook(), a);
+	expect(drawings(a)).toHaveLength(513);
+	expect(drawings(b)).toHaveLength(512);
+	expect(drawings(a).at(-1)).toMatchObject({ name: 'copy 513', localOnly: true });
+	expect(sharedWorkbook(a.doc).parts.objects.size).toBe(3 * 512);
+	a.edit.deleteDrawing(0, 0);
+	sync(a, b);
+	expect(drawings(a)).toHaveLength(512);
+	expect(drawings(b)).toHaveLength(511);
+	expect([...a.errors, ...b.errors, ...a.leftOut, ...b.leftOut]).toEqual([]);
+});
+
+it('rejects an edit that would push an existing file past the shared sheet limit', async () => {
+	const zip = await openZip(await saveXlsx(createWorkbook()), { label: 'Attachment' });
+	const padded = (size: number) =>
+		zip.file('xl/data.bin', new Uint8Array(size)).generateAsync({ type: 'uint8array' });
+	const small = await padded(1024 * 1024);
+	const large = await padded(3 * 1024 * 1024);
+	const a = peer(copies(small, 31));
+	const count = sharedWorkbook(a.doc).media.size;
+	insert(a, large);
+	expect(drawings(a).at(-1)).toMatchObject({ localOnly: true });
+	expect(() => a.edit.replaceEmbeddedObject(0, 0, { bytes: large, preview })).toThrow(
+		'cannot be shared',
+	);
+	expect(sharedWorkbook(a.doc).media.size).toBe(count);
+	expect(drawings(a)[0]).toMatchObject({ partName: 'xl/embeddings/oleObject1.xlsx' });
+	expect(drawings(a)[30]).toMatchObject({ name: 'copy 31' });
+	expect(sharedWorkbook(a.doc).parts.objects.size).toBe(3 * 31);
+});
 
 describe('data an embedded document can carry', () => {
 	it('leaves another local package and its preview intact when a peer adds and removes a file', async () => {
@@ -235,6 +332,7 @@ describe('data an embedded document can carry', () => {
 			expect(sharedWorkbook(a.doc).media.size).toBe(0);
 			const saved = await loadXlsx(await saveXlsx(a.edit.workbook));
 			const object = saved.sheets[0]!.drawings[0];
+			expect(object).not.toHaveProperty('localOnly');
 			expect(object?.kind === 'embeddedObject' && saved.source?.parts.get(object.partName)).toEqual(
 				bad,
 			);

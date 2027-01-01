@@ -7,7 +7,7 @@ import { pointsToPixels } from '../layout/units';
 import type { DrawingAnchor, Model3DObject, Worksheet } from '../model';
 import { newAssetPart, newMediaPart } from '../media-part';
 import { matchesOfficePackage } from '../read/local-object';
-import { checkSharedObjectUpdate } from '../share/object-share';
+import { checkSharedObjectUpdate, sharedObjectAccepted } from '../share/object-share';
 import { sharingWorkbook } from '../shared-view';
 import { checkPictureCell, sheetAt, sheetDrawingAt, type EditContext } from './context';
 import { checkAnchor } from './drawings';
@@ -76,7 +76,16 @@ function store<T>(
 			workbook.source ??= { parts: new Map() };
 			workbook.source.parts.set(parts.partName, bytes);
 			workbook.source.parts.set(parts.previewPartName, preview);
-			return place(sheet, parts);
+			const result = place(sheet, parts);
+			// Remember a refused insert or paste even while this editor is disconnected.
+			const inserted = typeof result === 'number' ? sheet.drawings[result] : undefined;
+			if (
+				inserted?.kind === 'embeddedObject' &&
+				sharingWorkbook(workbook) &&
+				!sharedObjectAccepted(workbook, inserted)
+			)
+				inserted.localOnly = true;
+			return result;
 		},
 		{ sheet: s },
 	);

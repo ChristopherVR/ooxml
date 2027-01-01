@@ -19,6 +19,23 @@ const MAX_OBJECTS = 512;
 /** Reusing one tiny reference must not expand into unbounded duplicate files on save. */
 const MAX_SHEET_BYTES = 32 * 1024 * 1024;
 
+/** Count package parts, including separate copies of the same file, as a save would. */
+class SheetAllowance {
+	private left = MAX_OBJECTS;
+	private remaining = MAX_SHEET_BYTES;
+
+	get limit(): number {
+		return this.left > 0 ? Math.min(this.remaining, MAX_DOCUMENT_BYTES) : 0;
+	}
+
+	take(bytes: Uint8Array): boolean {
+		if (bytes.length > this.limit) return false;
+		this.remaining -= bytes.length;
+		this.left--;
+		return true;
+	}
+}
+
 export interface ObjectMedia extends PictureMedia {
 	workbook: Workbook;
 	hashOfDocument: (bytes: Uint8Array) => string;
@@ -111,6 +128,7 @@ function details(
 	object: EmbeddedDocumentObject,
 	update?: EmbeddedObjectUpdate,
 ) {
+	if (object.localOnly) return undefined;
 	const { name, progId, showContent, partName, contentType, previewPartName } = object;
 	const anchor = update?.anchor ?? object.anchor;
 	const previewContentType = update ? 'image/png' : object.previewContentType;
@@ -137,9 +155,23 @@ function details(
 	return { info, bytes };
 }
 
-/** The editor's notice uses the same admission rules as the room. */
-export const sharedObjectAccepted = (workbook: Workbook, object: EmbeddedDocumentObject): boolean =>
-	details(workbook, object) !== undefined;
+/** Reserve space for the other drawings first. Growing the first must not displace the last. */
+export function sharedObjectAccepted(
+	workbook: Workbook,
+	object: EmbeddedDocumentObject,
+	update?: EmbeddedObjectUpdate,
+): boolean {
+	const candidate = details(workbook, object, update);
+	if (!candidate) return false;
+	const sheet = workbook.sheets.find((s) => s.drawings.includes(object));
+	const space = new SheetAllowance();
+	for (const other of sheet?.drawings ?? []) {
+		if (other === object || !isObjectDrawing(other)) continue;
+		const entry = details(workbook, other);
+		if (entry && !space.take(entry.bytes)) return false;
+	}
+	return space.take(candidate.bytes);
+}
 
 export const OBJECT_UPDATE_REFUSED =
 	'This change to the embedded file cannot be shared. Save a copy to keep your edits.';
@@ -150,14 +182,15 @@ export function checkSharedObjectUpdate(
 	object: EmbeddedDocumentObject,
 	update: EmbeddedObjectUpdate,
 ): void {
-	if (sharedObjectAccepted(workbook, object) && !details(workbook, object, update))
+	if (details(workbook, object) && !sharedObjectAccepted(workbook, object, update))
 		throw new RangeError(OBJECT_UPDATE_REFUSED);
 }
 
 export function objectSpec(media: ObjectMedia): PartSpec<EmbeddedDocumentObject> {
 	const { workbook } = media;
-	let left = MAX_OBJECTS;
-	let remaining = MAX_SHEET_BYTES;
+	const incoming = new SheetAllowance();
+	const outgoing = new SheetAllowance();
+	const offered = new Set<EmbeddedDocumentObject>();
 	const prepared = new Map<
 		unknown,
 		{
@@ -168,19 +201,24 @@ export function objectSpec(media: ObjectMedia): PartSpec<EmbeddedDocumentObject>
 	>();
 	return {
 		admit: (raw) => {
-			if (left <= 0 || !isSharedObject(raw)) return false;
-			const bytes = media.documentOfHash(raw.file, Math.min(remaining, MAX_DOCUMENT_BYTES));
+			if (!incoming.limit || !isSharedObject(raw)) return false;
+			const bytes = media.documentOfHash(raw.file, incoming.limit);
 			if (!accepts(bytes, raw.extension)) return false;
 			const picture = media.partOfHash(raw.preview);
-			if (!picture) return false;
-			remaining -= bytes.length;
-			left--;
+			if (!picture || !incoming.take(bytes)) return false;
 			prepared.set(raw, { entry: raw, bytes, picture });
 			return true;
 		},
 		encode: (object) => {
+			if (object.localOnly) return undefined;
 			const entry = details(workbook, object);
-			if (!entry) return undefined;
+			// A workbook opened from disk may already be full. The list filter and keyed
+			// writer ask about the same drawing twice. Charge it once, before publishing bytes.
+			if (!entry || (!offered.has(object) && !outgoing.take(entry.bytes))) {
+				object.localOnly = true;
+				return undefined;
+			}
+			offered.add(object);
 			const preview = media.hashOfPart(object.previewPartName, object.previewContentType);
 			if (!preview) return undefined;
 			// PlacedStore appends the anchor on read. Match its field order so two copies of
