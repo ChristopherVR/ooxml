@@ -773,7 +773,7 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Freigabe unterstützter eingebetteter Office-Dateien bis 16 MB mit einer PNG-, JPEG- oder GIF-Vorschau bis 4 MB',
 		'Compartir archivos de Office incrustados compatibles de hasta 16 MB con vistas previas PNG, JPEG o GIF de hasta 4 MB',
 		'共享支持的嵌入式 Office 文件（最大 16 MB），预览图为 PNG、JPEG 或 GIF 格式（最大 4 MB）',
-		'対応する埋め込み Office ファイル（最大 16 MB）と PNG、JPEG、GIF のプレビュー（最大 4 MB）の共有',
+		'対応する埋め込み Office ファイル (最大 16 MB) と PNG、JPEG、GIF のプレビュー (最大 4 MB) の共有',
 		'지원되는 포함된 Office 파일(최대 16MB)과 PNG, JPEG 또는 GIF 미리 보기(최대 4MB) 공유',
 	],
 	'This object is only on this device. Collaborators do not see it.': [
