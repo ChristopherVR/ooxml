@@ -17,13 +17,15 @@ const open = async (page: Page, framework: string, text: string, note: string) =
 				runs: [{ text: content }],
 			});
 			const noteReference = { kind: 'footnote' as const, id: '1' };
+			const paragraph = line('n1', note!);
+			const runs = [{ text: '', noteMark: noteReference.kind }, ...paragraph.runs];
 			host.documentModel = {
 				...host.documentModel!,
 				blocks: [
 					{ ...line('p1', text!), runs: [{ text: text! }, { text: '', noteReference }] },
 					line('p2', 'End'),
 				],
-				footnotes: [{ id: '1', blocks: [line('n1', note!)] }],
+				footnotes: [{ id: '1', blocks: [{ ...paragraph, runs }] }],
 			};
 		},
 		[text, note],
@@ -128,6 +130,7 @@ for (const mode of ['web item', 'ribbon Copy fallback'] as const)
 		);
 		const saved = await JSZip.loadAsync(new Uint8Array(bytes));
 		const notes = await saved.file('word/footnotes.xml')!.async('string');
+		expect(notes.match(/<w:footnoteRef\b/g)).toHaveLength(2);
 		expect(notes).toContain('Note from the source');
 		expect(notes).toContain('Note from the target');
 

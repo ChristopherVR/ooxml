@@ -3282,8 +3282,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       browser supplies the editor's custom format with the HTML. Both clipboard APIs use the
       same checks. The destination keeps its own notes even when the source uses the same IDs.
       Tests cover the format with and without the `web` prefix, Undo, Redo, files reopened with
-      `loadDocx`, permission denial, the host opt-out and edits during the read
-      (`src/ui/src/docx/paste-clipboard.test.ts`, `src/ui/src/docx/paste-tools.ts`).
+      `loadDocx`, permission denial, the host opt-out and edits during the read. Turning off
+      copies between windows also prevents reuse of previously pasted pictures and charts.
+      On 2027-01-01 Word 16.0.20625 opened and resaved six Chromium exports. The two notes
+      survived Paste and Redo. Only the destination note remained after Undo. See
+      `src/ui/src/docx/paste-clipboard.test.ts` and `e2e/docx/copied-between-windows.spec.ts`.
 - [x] **P2** Enter in the paragraph that ends a section, or several paragraphs pasted into it, keeps
       the section break behind the last of them, as in Word (`section-end-edits.test.ts`).
 - [x] **P1** WordArt from Word 2003, SmartArt, text boxes with a shadow or effects and groups with a
