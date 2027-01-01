@@ -1,3 +1,4 @@
+import { duplicateSlide } from 'ooxml-core/pptx';
 import type { PptxSlide } from 'ooxml-core/pptx';
 import { expect, it } from 'vitest';
 
@@ -50,6 +51,28 @@ it('remembers moves, explicit deletions, new slides and sections without seriali
 	})!;
 	expect(JSON.parse(next).removed).toEqual([1]);
 	expect(JSON.parse(next).order[1].index).toBe(0);
+});
+
+it('restores a copy independently even if the original was removed before refresh', () => {
+	// The new relationship and inherited slide id both collide with original slots.
+	const copy = duplicateSlide(edited, 2);
+	expect(copy.rId).toBe(positions[2]!.rId);
+	expect(copy.slideId).toBe(original.slideId);
+	const encoded = encodeEdits(source, arrived, {
+		slides: [copy, ...pending.slice(1)],
+		settings: {},
+	})!;
+	const reopened = decodeEdits(source, encoded)!.apply(pending);
+	expect(reopened[0]).toMatchObject({
+		id: copy.id,
+		sourceSlideId: original.id,
+		notes: 'changed',
+	});
+	expect(copy.rId).toBe(positions[2]!.rId);
+	expect(copy.slideId).toBe(original.slideId);
+	const again = encodeEdits(source, new Map(), { slides: reopened, settings: {} })!;
+	expect(JSON.parse(again).removed).toEqual([0]);
+	expect(decodeEdits(source, again)!.apply(pending)).toEqual(reopened);
 });
 
 it('refuses to write duplicated, unmapped or modified placeholders', () => {

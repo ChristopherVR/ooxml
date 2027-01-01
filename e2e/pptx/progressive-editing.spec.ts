@@ -77,6 +77,13 @@ test('refresh during File > Open resumes the picked deck with early edits and al
 		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 		buffer: Buffer.from(bytes),
 	});
+	// Duplicate assigns temporary package ids. A later inline edit must still be recorded.
+	await thumbnail(page, 1).first().click({ button: 'right' });
+	await page
+		.locator('pptx-ui-context-menu')
+		.getByRole('menuitem', { name: /^Duplicate/u })
+		.click();
+	await thumbnail(page, 1).first().click();
 	const title = page
 		.locator(CANVAS_ELEMENT)
 		.getByText('Deck slide 1 shape 1', { exact: true })
@@ -92,7 +99,9 @@ test('refresh during File > Open resumes the picked deck with early edits and al
 		page.locator(CANVAS_ELEMENT).getByText('Deck slide 1 shape 1Z', { exact: true }).first(),
 	).toBeVisible({ timeout: 45_000 });
 	await expect(page.locator(PROGRESS)).toBeHidden({ timeout: 45_000 });
-	await goToSlide(page, PPTX_OPEN_LARGE);
+	await thumbnail(page, 2).first().click();
+	await expect(title).toBeVisible();
+	await goToSlide(page, PPTX_OPEN_LARGE + 1);
 	await expect(
 		page
 			.locator(CANVAS_ELEMENT)

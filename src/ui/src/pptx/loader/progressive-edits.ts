@@ -85,9 +85,17 @@ export function encodeEdits(
 	const edits: PptxSlide[] = [];
 	const remaining = new Set(source.outline.slides.keys());
 	const order: Slot[] = [];
-	for (const slide of slides) {
-		const pending = pendingSlideIndex(slide);
-		const index = pending ?? positions.get(slide.id) ?? bySlideId.get(slide.slideId ?? '') ?? null;
+	for (const current of slides) {
+		const pending = pendingSlideIndex(current);
+		const known = pending ?? positions.get(current.id);
+		// Duplicate and Paste retain the package source for copying its parts. Their inherited
+		// slide id and temporary relationship can both belong to originals. Like a new blank
+		// slide, the copy gets its own package ids on save. Leave the live editor untouched.
+		const slide =
+			known === undefined && current.sourceSlideId && current.sourceSlideId !== current.id
+				? { ...current, rId: '', slideId: undefined }
+				: current;
+		const index = known ?? bySlideId.get(slide.slideId ?? '') ?? null;
 		const original = index === null ? undefined : arrived.get(index);
 		if (index !== null) {
 			const slot = source.outline.slides[index];

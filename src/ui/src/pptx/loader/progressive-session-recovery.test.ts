@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import JSZip from 'jszip';
-import { PptxHandler } from 'ooxml-core/pptx';
+import { PptxHandler, duplicateSlide } from 'ooxml-core/pptx';
 import type { PptxDeckSettings, PptxSlide } from 'ooxml-core/pptx';
+import { createSlidePaste, insertSlidePaste } from 'ooxml-core/pptx/editor/render/slide-operations';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -115,7 +116,12 @@ async function open(
 		handler.dispose();
 	});
 	await Promise.race([entered, done]);
+	function replace(next: PptxSlide[]) {
+		dirty = true;
+		slides = opening.controller.acceptSlides(slides, next);
+	}
 	return {
+		replace,
 		slides: () => slides,
 		settings: () => settings,
 		dirty: () => dirty,
@@ -124,11 +130,7 @@ async function open(
 		root,
 		edit(note: string) {
 			settings = { ...settings, coreProperties: { title: note } };
-			dirty = true;
-			slides = opening.controller.acceptSlides(slides, [
-				{ ...slides[0]!, notes: note },
-				...slides.slice(1),
-			]);
+			replace([{ ...slides[0]!, notes: note }, ...slides.slice(1)]);
 		},
 		finish() {
 			release();
@@ -174,6 +176,43 @@ it('reopens the original package with early edits and fills the remaining slides
 			const result = await read.load(Uint8Array.from(copy).buffer);
 			expect(result.slides).toHaveLength(total);
 			expect(result.slides[0]!.notes).toBe('Before refresh');
+		} finally {
+			read.dispose();
+		}
+	} finally {
+		await first.finish();
+	}
+});
+
+it('keeps duplicated and pasted slides and subsequent edits through refresh and save', async () => {
+	await rememberSessionDeck('talk.pptx', bytes);
+	const first = await open(bytes);
+	try {
+		const original = first.slides()[0]!;
+		const duplicate = { ...duplicateSlide(original, total + 1), notes: 'Duplicate' };
+		first.replace([original, duplicate, ...first.slides().slice(1)]);
+		const paste = createSlidePaste([{ ...original, notes: 'Pasted' }], 1);
+		first.replace(insertSlidePaste(first.slides(), paste));
+		first.edit('After both copies');
+		const reopened = await open(await recovered('After both copies'));
+		await reopened.finish();
+		const saved = await reopened.handler.save(reopened.slides());
+		const read = new PptxHandler();
+		try {
+			const { slides } = await read.load(Uint8Array.from(saved).buffer);
+			expect(slides).toHaveLength(total + 2);
+			expect(new Set(slides.map((slide) => slide.id)).size).toBe(total + 2);
+			expect(slides.slice(0, 3).map((slide) => slide.notes)).toEqual([
+				'After both copies',
+				'Pasted',
+				'Duplicate',
+			]);
+			expect(slides.slice(0, 4).map((slide) => slide.elements.at(-1))).toMatchObject([
+				{ text: 'Slide 1' },
+				{ text: 'Slide 1' },
+				{ text: 'Slide 1' },
+				{ text: 'Slide 2' },
+			]);
 		} finally {
 			read.dispose();
 		}

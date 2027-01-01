@@ -5575,11 +5575,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       share one record. Reload fills the remaining slides from the original. If parsing fails
       again, the edited slides stay open with the same incomplete-copy notice and Save stays
       blocked. This also recovers changes made after the failure. The five viewers share
-      `loader/progressive-recovery.ts`. Evidence includes a real 40-slide package saved and read
-      back in `progressive-session-recovery.test.ts`, invalid slide mappings in
+      `loader/progressive-recovery.ts`. Duplicate and Paste retain their own copies and any later
+      edits, including when the original slide was deleted. Evidence includes a real 40-slide
+      package saved and read back in `progressive-session-recovery.test.ts`, invalid mappings in
       `progressive-edits.test.ts`, tab isolation and quota failures in `session-restore.test.ts`,
       Undo and opt-out in `progressive-session-contract.mjs`, and the 180-slide refresh and
       damaged-file cases in `e2e/pptx/progressive-editing.spec.ts` across all five bindings.
+      Desktop PowerPoint 16 opened and resaved each viewer's recovered 180-slide file and
+      179-slide incomplete copy. The text of every shape survived both saves.
 
 - [x] **P2** While a deck still loads, a refused edit leaves no undo step and keeps Redo in Vue,
       Angular and plain JavaScript too: an insert or a paste on a slide that has not parsed, and in
