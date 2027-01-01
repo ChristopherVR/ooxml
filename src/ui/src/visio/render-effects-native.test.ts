@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument } from 'ooxml-core/visio';
-import { demoDocument } from 'ooxml-core/visio/ui';
+import { demoDocument, loadVisioSolids } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
 import evidence from '../../../core/visio/__fixtures__/glow-soft-edges-native.json';
 
@@ -10,6 +10,7 @@ let model: VisioDocument;
 beforeAll(async () => {
 	const file = '../core/visio/__fixtures__/glow-soft-edges-native.vsdx';
 	model = await parseVsdx(new Uint8Array(await readFile(resolve(process.cwd(), file))));
+	await loadVisioSolids();
 });
 
 const number = (node: Element | null, name: string) => Number(node?.getAttribute(name) ?? 0);
