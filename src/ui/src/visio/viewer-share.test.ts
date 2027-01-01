@@ -219,6 +219,65 @@ describe('the collaboration contract on the share controller', () => {
 		session.destroy();
 	});
 
+	it('names a shape left unlinked after a concurrent refresh, once', async () => {
+		let blocked = false;
+		const hub = createMemoryHub({ filter: () => !blocked });
+		const mine = hostSession(hub, 'Ada'),
+			theirs = hostSession(hub, 'Grace');
+		const a = window('Ada'),
+			b = window('Grace');
+		const said: string[] = [];
+		b.share.onLeftOut = (message) => said.push(message);
+		const columns = [{ name: 'Name', label: 'Name', type: 'string' as const }];
+		const pageId = '0',
+			recordsetId = '1';
+		try {
+			await a.controller.load(await createVsdx());
+			await a.controller.applyEdits([rect('1', 1)]);
+			await a.controller.applyEdits([
+				{
+					type: 'import-data-recordset',
+					pageId,
+					name: 'Servers',
+					primaryKey: 'Name',
+					columns,
+					rows: [['Web']],
+				},
+			]);
+			a.share.want({ session: mine });
+			await until(() => a.share.active && theirs.doc.getMap('visio:pages').size > 0);
+			b.share.want({ session: theirs });
+			await until(() => !!b.controller.state.document?.dataRecordsets?.length);
+			const cache = () => mine.doc.getMap('visio:parts').get('visio/data/data1.xml');
+			const before = cache();
+			blocked = true;
+			await a.controller.applyEdits([
+				{ type: 'refresh-data-recordset', pageId, recordsetId, columns, rows: [['Mail']] },
+			]);
+			await b.controller.applyEdits([
+				{ type: 'link-data-rows', pageId, recordsetId, links: [{ shapeId: '1', rowId: '1' }] },
+			]);
+			await until(() => cache() !== before && theirs.doc.getMap('visio:rowMaps').size > 1);
+			blocked = false;
+			mine.resync();
+			theirs.resync();
+			await until(
+				() => b.controller.state.document?.dataRecordsets?.[0]?.rows[0]?.values[0] === 'Mail',
+			);
+			expect(said).toHaveLength(1);
+			expect(said[0]).toMatch(/Shape 1.*Servers.*unique.*kept/i);
+			expect(said[0]).not.toEqual(LEFT_OUT_MESSAGE);
+			expect(b.share.active).toBe(true);
+			await a.controller.applyEdits([move('1', 5)]);
+			await until(() => pins(b).join() === '5');
+			expect(said).toHaveLength(1);
+		} finally {
+			a.share.stop();
+			b.share.stop();
+			mine.destroy();
+			theirs.destroy();
+		}
+	});
 	it('says, in the display language, that a picture of a collaborator was left out', async () => {
 		const hub = createMemoryHub();
 		const [mine, theirs] = [hostSession(hub, 'Ada'), hostSession(hub, 'Grace')];

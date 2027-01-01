@@ -9,6 +9,7 @@
 import type * as Y from 'yjs';
 import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
+import type { DataLinkConflict } from './recordsets';
 import { composeDrawing } from './compose';
 import {
 	commentMerging,
@@ -83,6 +84,8 @@ export interface DrawingBindingOptions {
 	 * room, for peers that can read it.
 	 */
 	onLeftOut?: (values: readonly LeftOutValue[]) => void;
+	/** Concurrent keyed links left unlinked with their cached values after a refresh. */
+	onDataLinkConflicts?: (links: readonly DataLinkConflict[]) => void;
 	/** Part of every key this peer mints; defaults to the Yjs client id. */
 	keyTag?: string;
 	/**
@@ -152,6 +155,7 @@ export function bindDrawingSession(
 
 	/** The media entries told to `onLeftOut`, with the value each had. */
 	let leftOut = new Map<string, unknown>();
+	const reportedLinks = new WeakSet<object>();
 	const reportLeftOut = (): void => {
 		const now = new Map([...shared.media].filter(([, value]) => !mediaEntry(value)));
 		const added = [...now].filter(
@@ -279,6 +283,8 @@ export function bindDrawingSession(
 			base: resolved.baseSignature,
 			pages: new Map(resolved.pages.map((page) => [page.key, page.contentSignature])),
 		};
+		if (!disposed && options.onDataLinkConflicts)
+			dataLinkMerging()?.reportConflicts(resolved, reportedLinks, options.onDataLinkConflicts);
 	};
 
 	const blocked = (): boolean => disposed || incompatible || !settled || editor.busy();

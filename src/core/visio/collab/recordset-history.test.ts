@@ -87,6 +87,40 @@ describe('shared imports, undo and older rooms', () => {
 			room.destroy();
 		}
 	});
+	it('does not report a valid refresh, ordinary lost row, deliberate unlink or removal', async () => {
+		const room = await linkedPeers(2, await seed(initial, link('1'), link('2')));
+		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
+		try {
+			for (const edit of [
+				refresh('1', moved),
+				{ type: 'unlink-data-rows' as const, pageId: '0', recordsetId: '1', shapeIds: ['1'] },
+				refresh('1', [['B', 'moved']]),
+				{ type: 'delete-data-recordset' as const, pageId: '0', recordsetId: '1' },
+			]) {
+				await room.edit(a, [edit]);
+				await room.settle();
+			}
+			expect(a.conflicts).toEqual([]);
+			expect(b.conflicts).toEqual([]);
+		} finally {
+			room.destroy();
+		}
+	});
+	it('ignores the former target of a link on a deleted shape', async () => {
+		const room = await linkedPeers(2, await seed(initial));
+		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
+		try {
+			await room.apart('offline', async () => {
+				await room.edit(a, [refresh('1', [['B', 'new']])]);
+				await room.edit(a, [{ type: 'delete-shape', pageId: '0', shapeId: '1' }]);
+				await room.edit(b, [link('1')]);
+			});
+			expect(a.conflicts).toEqual([]);
+			expect(b.conflicts).toEqual([]);
+		} finally {
+			room.destroy();
+		}
+	});
 	it('keeps a refresh of only the cache by a prior writer', async () => {
 		const room = await linkedPeers(2, await seed(initial), new Set([1]));
 		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
@@ -117,6 +151,7 @@ describe('shared imports, undo and older rooms', () => {
 			expect(await room.replay(a, 'undo')).toBe(true);
 			const undone = await shared(room);
 			expect(undone.sets ?? []).toEqual([]);
+			for (const peer of room.peers) expect(peer.conflicts).toEqual([]);
 			expect(undone.shapes[0]).toEqual([
 				['A', false],
 				['old', false],

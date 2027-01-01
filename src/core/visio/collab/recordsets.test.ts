@@ -134,6 +134,7 @@ describe('a link keeps the table and row chosen by its author', () => {
 			});
 			const joined = await shared(room);
 			expect(joined.sets![0]!.links).toEqual(target('1', '1'));
+			for (const peer of room.peers) expect(peer.conflicts).toEqual([]);
 			expect(joined.shapes[0]).toEqual([
 				['B', true],
 				['new b', true],
@@ -155,6 +156,7 @@ describe('a link keeps the table and row chosen by its author', () => {
 			});
 			const joined = await shared(room);
 			expect(joined.sets?.map((s) => s.links)).toEqual([target('1', '1'), []]);
+			for (const peer of room.peers) expect(peer.conflicts).toEqual([]);
 			expect(joined.shapes[0]).toEqual([
 				['A', true],
 				['old', true],
@@ -194,6 +196,20 @@ describe('a link keeps the table and row chosen by its author', () => {
 			room.destroy();
 		}
 	});
+	it('reports a batch of missed assignments once after a refresh removes a key', async () => {
+		const room = await linkedPeers(2, await seed(initial));
+		const [a, b] = room.peers as [LinkedPeer, LinkedPeer];
+		try {
+			await room.apart('late', async () => {
+				await room.edit(a, [refresh('1', [['', 'blank']])]);
+				await room.edit(b, [link('1'), link('2')]);
+			});
+			const expected = ['1', '2'].map((shapeId) => ({ recordsetId: '1', pageId, shapeId }));
+			for (const peer of room.peers) expect(peer.conflicts).toEqual([expected]);
+		} finally {
+			room.destroy();
+		}
+	});
 	it('does not guess which of two old rows sharing a key was meant', async () => {
 		const room = await linkedPeers(
 			2,
@@ -211,6 +227,8 @@ describe('a link keeps the table and row chosen by its author', () => {
 				await room.edit(a, [refresh('1', moved)]);
 			});
 			const joined = await shared(room);
+			for (const peer of room.peers)
+				expect(peer.conflicts).toEqual([[{ recordsetId: '1', pageId, shapeId: '1' }]]);
 			expect(joined.sets![0]!.links).toEqual([]);
 			expect(joined.shapes[0]).toEqual([
 				[' A ', false],
@@ -243,6 +261,10 @@ describe('a link keeps the table and row chosen by its author', () => {
 				]);
 				await room.edit(a, [refresh('1', moved)]);
 				expect((await shared(room)).shapes[0]).toEqual(joined.shapes[0]);
+				await room.edit(b, [{ type: 'rename-page', pageId, name: 'After' }]);
+				await room.settle();
+				for (const peer of room.peers)
+					expect(peer.conflicts).toEqual([[{ recordsetId: '1', pageId, shapeId: '1' }]]);
 			} finally {
 				room.destroy();
 			}

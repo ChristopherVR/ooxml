@@ -8,7 +8,7 @@ import { isValidationPart, resolveIssueTargets } from './issue-targets';
 import { byPosition } from './order';
 import { dirName } from './package';
 import type { PieceEntry } from './pieces';
-import type { Tables } from './recordsets';
+import type { Tables, PendingConflicts } from './recordsets';
 import { type Fixup, assignIds, compare, fixedId, readRenum, renumRecord } from './read-ids';
 import {
 	type ResolvedConnect,
@@ -83,6 +83,7 @@ export interface ResolvedDrawing {
 	/** Shared parts as base64, by path. */
 	parts: Map<string, string>;
 	tables?: Tables;
+	unlinked?: PendingConflicts;
 	/** Changes whenever the rebuilt package would. */
 	signature: string;
 	/**
@@ -293,7 +294,7 @@ export function readSharedDrawing(shared: SharedDrawing): ResolvedDrawing | unde
 		masters: finalMasters,
 		media,
 		parts,
-		...(data && { tables: data.tables }),
+		...(data && { tables: data.tables, unlinked: data.unlinked }),
 		signature,
 		baseSignature,
 		fixups,

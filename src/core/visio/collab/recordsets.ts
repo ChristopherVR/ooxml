@@ -40,6 +40,38 @@ interface Table {
 	rows: Rows;
 }
 export type Tables = Map<string, Table>;
+export type PendingConflicts = Map<object, { recordsetId: string; page: string; shape: string }>;
+export interface DataLinkConflict {
+	recordsetId: string;
+	pageId: string;
+	shapeId: string;
+}
+
+/** A Y.Map returns the same assignment until that link is changed. Report each
+ * once, with the final page and shape numbers of the drawing the editor accepted. */
+export function reportConflicts(
+	drawing: ResolvedDrawing,
+	seen: WeakSet<object>,
+	notify: (links: readonly DataLinkConflict[]) => void,
+) {
+	if (!drawing.unlinked?.size) return;
+	const ids = new Map(
+		drawing.pages.map((p) => [
+			p.key,
+			{ id: p.id, shapes: new Map(p.shapes.map((s) => [s.key, s.id])) },
+		]),
+	);
+	const added: DataLinkConflict[] = [];
+	for (const [assignment, { recordsetId, page, shape }] of drawing.unlinked) {
+		if (seen.has(assignment)) continue;
+		const p = ids.get(page);
+		const shapeId = p?.shapes.get(shape);
+		if (!p || !shapeId) continue;
+		seen.add(assignment);
+		added.push({ recordsetId, pageId: p.id, shapeId });
+	}
+	if (added.length) notify(added);
+}
 
 function capture(keys: DrawingKeys, parts: Map<string, Uint8Array>) {
 	const data = parts.get(RECORDSETS);
@@ -209,6 +241,7 @@ export function resolveTables(
 	const assignments = new Map<string, string>();
 	const counts = new Map<string, number>();
 	const byShape: ShapeAssignments = new Map();
+	const unlinked: PendingConflicts = new Map();
 	// Different peers receive these in different orders. Two tables may use a
 	// property of the same name on the same shape, so always visit them alike.
 	for (const key of [...recordsets.keys()].sort()) {
@@ -231,6 +264,12 @@ export function resolveTables(
 				rows: table?.rows,
 				index,
 				version: value.version,
+				...(table?.rows.primary &&
+					index === undefined &&
+					typeof value.version === 'string' &&
+					table.rows.version !== value.version && {
+						unlinked: () => unlinked.set(value, { recordsetId: table.id, page: p, shape: s }),
+					}),
 			});
 			byShape.set(shape, sources);
 		}
@@ -241,5 +280,5 @@ export function resolveTables(
 			);
 	}
 	for (const [shape, sources] of byShape) updateProperties(shape, sources);
-	return { tables, links: assignments };
+	return { tables, links: assignments, unlinked };
 }

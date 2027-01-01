@@ -85,6 +85,7 @@ export interface Assignment {
 	rows: Rows | undefined;
 	index: number | undefined;
 	version: unknown;
+	unlinked?: () => void;
 }
 export type ShapeAssignments = Map<Map<string, PieceEntry>, Assignment[]>;
 
@@ -112,13 +113,26 @@ export function updateProperties(cells: Map<string, PieceEntry>, sources: Assign
 		if (attrOf(tag, 'F') !== undefined || attrOf(tag, 'E') !== undefined) return;
 		const encoded = escapeAttr(value).replace(/[\r\n\t]/g, (c) => '&#' + c.charCodeAt(0) + ';');
 		cells.set(path, { ...cell, xml: setAttr(cell.xml, 'V', encoded) });
+		return true;
 	};
+	const retained = new Set<string>();
 	for (const property of stale) {
 		const path = 's/Property/r/' + property + '/c/';
 		const flag = cells.get(path + 'DataLinked')?.xml;
 		if (!flag || attrOf(openOf(flag), 'V') !== '1') continue;
 		const value = values.get(property);
-		if (value === undefined) set(path + 'DataLinked', '0');
-		else set(path + 'Value', value);
+		if (value !== undefined) set(path + 'Value', value);
+		else if (set(path + 'DataLinked', '0') && cells.has(path + 'Value')) retained.add(property);
 	}
+	// Another table can still supply some of the same fields.
+	if (retained.size)
+		for (const { properties, unlinked } of sources) {
+			if (
+				unlinked &&
+				Array.isArray(properties) &&
+				properties.length <= VISIO_DATA_LIMITS.maxColumns &&
+				properties.some((name) => retained.has(name))
+			)
+				unlinked();
+		}
 }
