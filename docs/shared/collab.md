@@ -296,11 +296,22 @@ The first product mapping that lives in its format area. It maps the spreadsheet
 - `xlsx:styles`: format key to resolved `CellStyle`. Style ids are indexes into one workbook's `styles` array, so two peers adding a format at once would both claim the next index. The shared table is content-addressed instead: the key is a 53-bit hash of the format's canonical JSON (`styleKey`), entries are immutable, and each peer interns what it reads into its own array. One copy per distinct format keeps it small; a cell carries only the key, and no key when it has the room's default format.
 - `xlsx:names`: `sheetKey!name` (lower case; empty sheet key for workbook scope) to `{ n, f, k?, h?, c? }`. A name has to be one a file can hold (`xlsx/name-text.ts`): one that reads as a cell, or holds a character XML cannot carry, is left as it is in the room, and one of a file stays with its peer.
 - `xlsx:book`: workbook settings, `props` (document properties) and `lock` (structure protection, below).
-- `xlsx:sheets`: sheet key to a `Y.Map` with `props` (name, sheetId, fractional `order`, state, tab colour, default row height and column width, and the sheet settings below), `cells` (`A1` to `{ v, t, f?, s?, a?, r?, d?, l? }`: value, type `n`/`s`/`b`/`e`, formula, format key, array range, rich text, dynamic-array and legacy-formula flags), `rows` (1-based row number to size/custom/hidden/format/outline), `cols` (`C:E` span to the same) and `merges` (`A1:B2` to `true`).
+- `xlsx:sheets`: sheet key to a `Y.Map` with `props` (name, sheetId, fractional `order`, state, tab colour, default row height and column width, and the sheet settings below), `cells` (`A1` to `{ v, t, f?, s?, a?, r?, d?, l?, tabs? }`: value, type `n`/`s`/`b`/`e`, formula, format key, array range, rich text, dynamic-array and legacy-formula flags, sheet references), `rows` (1-based row number to size/custom/hidden/format/outline), `cols` (`C:E` span to the same) and `merges` (`A1:B2` to `true`).
 
 A sheet key is minted by the peer that adds the sheet (`<clientId>-<n>`), never the name or index, so renames and moves keep it and concurrent adds never collide. Cell entries are plain JSON, so a cell is replaced atomically: concurrent edits to different cells both survive, edits to the same cell resolve to one value by Yjs ordering on every peer. An empty entry keeps an explicitly formatted blank cell that uses the room's default style. Spill results are not shared (every peer recomputes them); formula cells carry their cached value when they are written, and every peer recalculates after applying a change.
 
 **Deterministic conflict rules.** Names and sheetIds that collide after concurrent adds are made unique on read, in key order (`Sheet2`, `Sheet2 (2)`). Concurrent moves of different sheets both apply (orders are per sheet and a local move rewrites the fewest orders). Concurrent splits of one column span resolve, column by column, to the narrowest span (the most specific edit). Overlapping concurrent merges keep the first in row-major order. A deleted sheet wins over concurrent edits on it unless that would remove the last visible sheet.
+
+When Undo restores a sheet after a concurrent rename, Yjs can restore the cells without
+the name. The binding retries the missing name from the same deletion on the restored
+properties map. It still rejects a missing or invalid name in an unrelated update.
+
+For cell formulas and defined names, `tabs` pairs each distinct local sheet name in the
+formula with its sheet key. A reader can then use the tab's current name or `#REF!`
+after a deletion. This also keeps a new reference on a replacement tab if Undo gives that
+tab a suffix. The editor keeps the formula text for older readers. A formula without
+these pairs follows the names in its text. The pairs cover individual local sheets in
+formulas up to 8,192 characters (`xlsx/collab/sheet-formulas.ts`).
 
 When the number of visible sheets decreases, the editor writes the first remaining visible
 sheet's key and the writer's client ID together at `xlsx:meta["sheet:lastVisible"]`. If concurrent

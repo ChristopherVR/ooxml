@@ -593,8 +593,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`docs/shared/collab.md`).
 - [ ] **P2** In a shared workbook begun by an earlier version, undoing a sheet deletion
       while another person sets its background can leave the background with one person.
-      Undo with more than two editors is tested for a simultaneous rename and deletion
-      alongside a rename of a different tab. Other combinations remain unverified.
+      A formula written by an older editor can follow the wrong tab if its name is reused.
+      Tracking a reference by sheet identity does not cover 3D or external references
+      (`docs/xlsx/collaboration.md`).
 
 ### Ribbon
 

@@ -1635,10 +1635,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the original workbook (`src/core/xlsx/collab/sheet-undo.test.ts`). A third editor can
       rename the other tab before or during recovery. Excel 16 opened both editors' files
       and both late joiners' files with the original tab names and cell values, without repair.
-      In six workbooks saved during deletion and six after Undo, Excel 16 recalculated a
-      direct reference and a defined name as `#REF!` and then with the restored value. A
-      new reference to a replacement tab kept its own value when the restored tab received a
-      suffix (`src/core/xlsx/collab/sheet-undo-formulas.test.ts`).
+      In 12 workbooks saved during deletion and 12 after Undo, Excel 16 recalculated a
+      direct reference and a defined name as `#REF!` and then with the restored value. A new
+      reference to a replacement tab kept its own value whichever tab received the suffix
+      (`src/core/xlsx/collab/sheet-undo-formulas.test.ts`).
 
 - [x] **P2** TIFF pictures show in the browser in Excel and Word, as in PowerPoint. Browsers draw
       no TIFF, so the views draw a PNG of the picture's first image (`drawingml/browser-picture.ts`,
@@ -5943,6 +5943,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Current peers keep both imported tables when they choose the same numbers offline
       or before a remote edit reaches the drawing. A shape linked during a refresh follows its
       unique key if the rows move. An ambiguous or missing match leaves the values unlinked.
+      The viewer identifies the affected shapes once per conflict (`viewer-share.test.ts`).
       Both client orders, another refresh, a new reader and import undo are covered in
       `collab/recordsets.test.ts` and `collab/recordset-history.test.ts`
       ([shared data checks](../visio/parity.md#shared-data-links)). Visio 16 retained both
