@@ -32,6 +32,7 @@ import {
 	encodeXmlAttributeValue,
 	encodeXmlTextValue,
 } from '../../utils/xml-entities';
+import { allowTextMath } from '../../utils/text-math-markup';
 import { declareUsedNamespaces } from '../../utils/xml-namespace-declarations';
 import { preservesXmlWhitespace } from '../../utils/xml-whitespace';
 import { annotateOmmlSiblingOrder } from '../runtime/omml-sibling-order';
@@ -296,9 +297,12 @@ export class PptxRuntimeDependencyFactory implements IPptxRuntimeDependencyFacto
 		});
 		const build = builder.build.bind(builder);
 		// Every part the save path emits gets any extension prefix it uses
-		// declared on its root (see utils/xml-namespace-declarations).
+		// declared on its root (see utils/xml-namespace-declarations), and the
+		// one of an equation allowed there (see utils/text-math-markup).
 		builder.build = ((value: unknown) =>
-			declareUsedNamespaces(stripXmlOrderMarkers(build(value)))) as typeof builder.build;
+			allowTextMath(
+				declareUsedNamespaces(stripXmlOrderMarkers(build(value))),
+			)) as typeof builder.build;
 		return builder;
 	}
 

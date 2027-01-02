@@ -53,15 +53,12 @@ export function classifyParagraphChild(run: XmlObject): ParagraphChild | undefin
 	}
 	// The caller (`createParagraphsFromTextContent`) sets `__equationXml` to
 	// `segment.equationSourceXml` when present (the ORIGINAL top-level tag
-	// captured verbatim at parse time), falling back to `segment.equationXml`
-	// otherwise. Either way it is keyed by its own tag, so each branch here
-	// re-emits exactly the wrapper the source authored: an mc:AlternateContent
-	// equation keeps its Choice AND Fallback, and a bare a14:m equation stays a
-	// bare a14:m, rather than being collapsed to the inner math node either
-	// way. An edited (or freshly inserted) equation has no `equationSourceXml`
-	// and falls back to `equationXml`, freshly generated as `{ 'm:oMathPara':
-	// ... }` or `{ 'm:oMath': ... }` (see `convertLatexToOmml`), which re-emits
-	// as PowerPoint's own structure through the same branches.
+	// captured verbatim at parse time). It is keyed by its own tag, so each
+	// branch here re-emits exactly the wrapper the source authored: an
+	// mc:AlternateContent equation keeps its Choice AND Fallback, and a bare
+	// a14:m equation stays a bare a14:m, rather than being collapsed to the
+	// inner math node either way. An edited (or freshly inserted) equation has
+	// no `equationSourceXml`: `textMathMarkup` put it into an `a14:m`.
 	if (eqXml['mc:AlternateContent']) {
 		return { tag: 'mc:AlternateContent', value: eqXml['mc:AlternateContent'] as XmlObject };
 	}

@@ -2132,11 +2132,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Insert > Equation always adds a box to the slide: with the focus in the speaker notes,
       a new equation is added there with Alt+= only (`render/notes/notes-equation-edit.ts`). In a
       shared session an equation a co-author sent is saved without what is not part of an equation
-      (`src/core/math/plain-equation.ts`); the room keeps it whole.
+      (`src/core/math/plain-equation.ts`); the room keeps it whole. The plain notes field finds an
+      equation again for 100 steps of its undo, and for what was copied in that field last; an
+      `[Equation]` copied there and pasted elsewhere is text.
 
-- [ ] **P2** A new or changed equation is saved as `m:oMath` or `m:oMathPara` right in the
-      paragraph (`runtime/paragraph-child-assembly.ts`), where a file of PowerPoint has `a14:m`
-      inside `mc:AlternateContent`. It opens again here; what PowerPoint makes of it is not checked.
+- [ ] **P2** A new or changed equation is saved as `a14:m` in the paragraph, and the root of its
+      part (slide, layout, master or notes) says `mc:Ignorable="a14"`
+      (`src/core/pptx/core/utils/text-math-markup.ts`). That is what [MS-ODRAWXML] and the rules of
+      Markup Compatibility allow, but PowerPoint itself puts the whole shape into an
+      `mc:AlternateContent` with another shape as its fallback, which is not written: an application
+      that does not know `a14` shows the text without the equation. Such a file was not opened in
+      PowerPoint yet. Equations that a file came with are written as they were.
 
 - [ ] **P3** MathML pasted from a web page is an equation in the slide, a text box and the notes.
       Open: the text editor of a slide closes over an equation, pasted or not, and the text beside

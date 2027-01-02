@@ -1,6 +1,7 @@
 import { XmlObject, TextStyle, TextSegment } from '../../types';
 import type { BulletInfo } from '../../types';
 import { isRenderedBulletMarker } from '../../utils/rendered-bullet-marker';
+import { textMathMarkup } from '../../utils/text-math-markup';
 import { updateEndParagraphProperties } from './paragraph-insertion-style';
 import {
 	buildParagraphPropertiesXml,
@@ -243,15 +244,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// paragraph child from parse, keyed by its own tag; it takes
 				// priority over `equationXml` (the rendering-shaped content) so an
 				// unedited equation round-trips byte-for-byte. An edited or newly
-				// inserted equation carries no `equationSourceXml`, so it falls
-				// back to the freshly generated `equationXml`.
+				// inserted equation carries no `equationSourceXml`: its freshly
+				// generated `equationXml` goes into the `a14:m` a paragraph needs.
 				if (segment.equationXml && typeof segment.equationXml === 'object') {
 					const eqNode = {
 						__isEquation: true,
-						__equationXml: (segment.equationSourceXml ?? segment.equationXml) as Record<
-							string,
-							unknown
-						>,
+						__equationXml: segment.equationSourceXml ?? textMathMarkup(segment.equationXml),
 					} as unknown as XmlObject;
 					currentRuns.push(eqNode);
 					return;

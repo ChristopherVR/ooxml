@@ -59,6 +59,7 @@ export const WHITESPACE_PRESERVING_TAGS: ReadonlySet<string> = new Set([
 	// DrawingML / PresentationML text.
 	'a:t', // run text (issue #52: a lone-space run between two words)
 	'p:text', // legacy comment body
+	'm:t', // text of an equation: the spaces around a word, or a space on its own
 
 	// ChartML strings. `c:v` is a cache value: in a string cache it is the
 	// user's category / series label, and in a numeric cache the surrounding
