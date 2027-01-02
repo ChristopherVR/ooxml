@@ -1,3 +1,4 @@
+import { currentCategoryLevels } from 'ooxml-core/chart';
 import type { PptxChartAxisFormatting, PptxChartData } from 'ooxml-core/pptx';
 
 import { horizontalAxisY } from './chart-axis-crossing';
@@ -57,6 +58,8 @@ export function buildCartesianHorizontalAxis(
 		supportsDateScale && primaryAxis?.axisType === 'dateAx'
 			? buildDateAxisPlan(chartData, layout, primaryAxis, rangeAndY(primaryAxis))
 			: undefined;
+	// After an edit of the flat labels the saved axis has one level, so the parents go at once.
+	const categoryLevels = currentCategoryLevels(chartData.categories, chartData.categoryLevels);
 	const categoryPlan =
 		kind === 'scatter' || kind === 'bubble' || datePlan
 			? undefined
@@ -67,7 +70,7 @@ export function buildCartesianHorizontalAxis(
 					chartData.axes,
 					primaryAxis,
 					rangeAndY(primaryAxis),
-					chartData.categoryLevels,
+					categoryLevels,
 				);
 	const secondaryPlan = secondaryAxis
 		? secondaryAxis.axisType === 'dateAx'
@@ -79,7 +82,7 @@ export function buildCartesianHorizontalAxis(
 					chartData.axes,
 					secondaryAxis,
 					rangeAndY(secondaryAxis),
-					chartData.categoryLevels,
+					categoryLevels,
 				)
 		: undefined;
 	const sourceIndices =

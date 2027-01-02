@@ -65,11 +65,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       columns of labels ([done](parity-done.md)), but their placement was not compared with Office:
       the exact spacing, the order of the levels in a data table's header, which levels Office
       leaves out of a small chart, vertical label orientation, the separators Office draws between
-      parents, and a date axis forced onto several levels remain open. 3-D charts still join the
-      levels into one label. In the PowerPoint editor a data table and horizontal bars show the
-      innermost level only, a date axis reserves no room for the parent rows, and a small chart
-      drops none of them
-      (`src/ui/src/pptx/render/chart-category-labels.ts`). The worksheet does not reproduce
+      parents, and a date axis forced onto several levels remain open. 3-D and radar charts still
+      join the levels into one label. In the PowerPoint editor a data table and horizontal bars
+      show the innermost level only, a date axis reserves no room for the parent rows, and a small
+      chart drops none of them (`src/ui/src/pptx/render/chart-category-labels.ts`). The worksheet does not reproduce
       combinations with horizontal bars, radar, pie or doughnut
       plots faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).

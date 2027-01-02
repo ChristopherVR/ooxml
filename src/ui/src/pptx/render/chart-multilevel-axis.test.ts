@@ -2,6 +2,7 @@ import type { PptxChartData } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { buildPrimaryAxis } from './chart-axis-render';
+import { parentCategoryRowsHeight } from './chart-category-labels';
 import { buildDateAxisPlan } from './chart-date-axis';
 import { chartFontPx } from './chart-font';
 import { buildCartesianHorizontalAxis } from './chart-horizontal-axis';
@@ -56,6 +57,38 @@ function hierarchyData(): PptxChartData {
 }
 
 describe('multi-level category axes', () => {
+	const labelsOf = (chartData: PptxChartData) =>
+		buildCartesianHorizontalAxis(
+			chartData,
+			chartData.categories,
+			layout,
+			'line',
+			range,
+		).labels.flatMap((label) => (label.fill === '#123456' ? [label.text] : []));
+
+	it('starts a parent again under another ancestor', () => {
+		const chartData = hierarchyData();
+		chartData.categories = ['Jan', 'Feb', 'Jan', 'Feb'];
+		chartData.categoryLevels = [
+			chartData.categories,
+			['Q1', 'Q1', 'Q1', 'Q1'],
+			['2025', '2025', '2026', '2026'],
+		];
+		expect(labelsOf(chartData)).toStrictEqual([
+			...['Feb', 'Jan', 'Feb', 'Jan'],
+			...['Q1', 'Q1'],
+			...['2026', '2025'],
+		]);
+	});
+
+	it('shows an edited label and drops the parents the saved axis no longer has', () => {
+		const chartData = hierarchyData();
+		expect(parentCategoryRowsHeight(chartData)).toBeGreaterThan(0);
+		chartData.categories = ['Jan', 'May', 'Mar', 'Apr'];
+		expect(labelsOf(chartData)).toStrictEqual(['Apr', 'Mar', 'May', 'Jan']);
+		expect(parentCategoryRowsHeight(chartData)).toBe(0);
+	});
+
 	it('groups parent bands, reverses them, and keeps the top axis independent', () => {
 		const chartData = hierarchyData();
 		const plan = buildCartesianHorizontalAxis(

@@ -494,8 +494,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
 
 - [x] **P1** Ordinary charts keep parent labels when two categories have the same name.
-      The axis shows separate levels (see the next item), or the full path, such as North / 2026
-      and South / 2026, when it switches multi-level labels off. Excel 16 and Word 16 displayed
+      The axis shows separate levels (see the next item), or in Excel and Word the full path, such
+      as North / 2026 and South / 2026, when it switches multi-level labels off. PowerPoint's
+      editor and slide export then show the innermost level alone. Excel 16 and Word 16 displayed
       both parents before and after a native save and reopen. Both retained the two-column
       reference and the sparse parent labels. Tests cover live edits, transposed ranges,
       row deletion and copies of compact and tabular PivotCharts in
@@ -509,8 +510,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       draws them in bands instead of on a calendar scale. In a small chart the parents take at most
       a third of the chart area and leave the plot a quarter of it: long parents are shortened,
       then the outermost levels are left out, down to the innermost level alone. Charts with one
-      level are drawn as before. Limits: the spacing, the order of the header rows and the levels
-      left out are our own choice, not compared with Office. See
+      level are drawn as before. After an edit of a slide chart's categories, which saves one level,
+      the editor and the export show that one level. Limits: the spacing, the order of the header
+      rows and the levels left out are our own choice, not compared with Office, and one chart
+      draws at most 4,000 parents. See `src/core/chart/category-levels.test.ts`,
       `src/core/chart/render/chart-svg-category-levels.test.ts`, `category-source.test.ts` in the
       same folder and `src/core/pptx/converter/static-chart.test.ts`.
 

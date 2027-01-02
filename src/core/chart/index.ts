@@ -45,6 +45,7 @@ export * from './write-layout-formatting';
 export * from './model';
 export * from './model-analysis';
 export * from './data-cache';
+export { categoryRunStarts, currentCategoryLevels } from './category-levels';
 export {
 	CHART_POINTS_LIMITED,
 	MAX_CHART_BLANK_POINTS,

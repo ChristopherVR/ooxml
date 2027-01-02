@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
 import type { ChartPptxElement } from '../core/types/elements';
+import {
+	chartGridAddCategory,
+	chartGridRemoveCategory,
+	chartGridSetCategoryLabel,
+} from '../core/utils/chart-grid-operations';
 import { renderStaticChart } from './static-chart';
 import { usesStaticChart } from './static-chart-types';
 
@@ -44,4 +49,39 @@ it.each([false, true])('draws the parents of a multi-level axis (switched off: %
 	const svg = renderStaticChart(element, undefined) ?? '';
 	expect(svg.match(/>2026</g)).toHaveLength(2);
 	expect(svg.match(/>North</g) ?? []).toHaveLength(off ? 0 : 1);
+});
+
+it('starts a parent again under another ancestor', () => {
+	const element = chart('bar');
+	const months = ['Jan', 'Feb', 'Jan', 'Feb'];
+	Object.assign(element.chartData!, {
+		categories: months,
+		categoryLevels: [months, ['Q1', 'Q1', 'Q1', 'Q1'], ['2025', '2025', '2026', '2026']],
+		series: [{ name: 'Sales', values: [3, 5, 6, 7] }],
+	});
+	const svg = renderStaticChart(element, undefined) ?? '';
+	expect(svg.match(/>Q1</g)).toHaveLength(2);
+	expect(svg.match(/>202[56]</g)).toEqual(['>2025<', '>2026<']);
+});
+
+it('draws the edited categories, not the levels they had before', () => {
+	const element = chart('bar');
+	const data = Object.assign(element.chartData!, {
+		categories: ['Jan', 'Feb', 'Mar'],
+		categoryLevels: [
+			['Jan', 'Feb', 'Mar'],
+			['Q1', 'Q1', 'Q2'],
+		],
+		series: [{ name: 'Sales', values: [3, 5, 6] }],
+	});
+	const names = (chartData: typeof data | null) =>
+		(
+			renderStaticChart({ ...element, chartData: chartData! }, undefined)?.match(
+				/>[^<>]+(?=<\/text>)/g,
+			) ?? []
+		).filter((text) => /[a-z]/i.test(text));
+	expect(names(data)).toEqual(['>Jan', '>Feb', '>Mar', '>Q1', '>Q2']);
+	expect(names(chartGridRemoveCategory(data, 0))).toEqual(['>Feb', '>Mar']);
+	expect(names(chartGridSetCategoryLabel(data, 1, 'May'))).toEqual(['>Jan', '>May', '>Mar']);
+	expect(names(chartGridAddCategory(data))).toHaveLength(4);
 });

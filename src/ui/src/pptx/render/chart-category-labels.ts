@@ -1,3 +1,4 @@
+import { categoryRunStarts, currentCategoryLevels } from 'ooxml-core/chart';
 import type { PptxChartAxisFormatting, PptxChartData } from 'ooxml-core/pptx';
 
 import { chartAxisTextStyle } from './chart-axis-style';
@@ -11,11 +12,15 @@ interface LabelGroup {
 	end: number;
 }
 
-function groupedLabels(values: ReadonlyArray<string>): LabelGroup[] {
+/** The runs of one level; `starts` marks where each begins (`categoryRunStarts`). */
+function groupedLabels(
+	values: ReadonlyArray<string>,
+	starts: ReadonlyArray<boolean> | undefined,
+): LabelGroup[] {
 	const groups: LabelGroup[] = [];
 	values.forEach((text, index) => {
 		const previous = groups[groups.length - 1];
-		if (previous?.text === text) {
+		if (previous && !starts?.[index]) {
 			previous.end = index;
 		} else {
 			groups.push({ text, start: index, end: index });
@@ -33,10 +38,11 @@ function labelRow(axis: PptxChartAxisFormatting | undefined): { fontPx: number; 
 
 /** The height of the parent label rows under the leaf row of a multi-level category axis. */
 export function parentCategoryRowsHeight(
-	chartData: Pick<PptxChartData, 'axes' | 'categoryLevels'>,
+	chartData: Pick<PptxChartData, 'axes' | 'categories' | 'categoryLevels'>,
 ): number {
 	const axis = chartData.axes?.find((candidate) => candidate.axisType === 'catAx');
-	const rows = axis?.noMultiLevelLabels ? 1 : (chartData.categoryLevels?.length ?? 1);
+	const levels = currentCategoryLevels(chartData.categories, chartData.categoryLevels);
+	const rows = axis?.noMultiLevelLabels ? 1 : (levels?.length ?? 1);
 	return Math.max(0, rows - 1) * labelRow(axis).height;
 }
 
@@ -67,9 +73,10 @@ export function buildMultiLevelCategoryLabels(
 	// intended and crowds the plot: measured against PowerPoint the gap was 1.2px
 	// where it should be 17.6px.
 	const baselineShift = labelsAbove ? -0.2 * fontPx : 0.8 * fontPx;
-	return levels.flatMap((level, levelIndex) => {
-		const values = sourceIndices.map((sourceIndex) => level[sourceIndex] ?? '');
-		return groupedLabels(values).flatMap((group) => {
+	const shown = levels.map((level) => sourceIndices.map((sourceIndex) => level[sourceIndex] ?? ''));
+	const starts = categoryRunStarts(shown);
+	return shown.flatMap((values, levelIndex) =>
+		groupedLabels(values, starts[levelIndex]).flatMap((group) => {
 			if (!group.text || group.start % skip !== 0) {
 				return [];
 			}
@@ -85,6 +92,6 @@ export function buildMultiLevelCategoryLabels(
 					...chartAxisTextStyle(axis),
 				},
 			];
-		});
-	});
+		}),
+	);
 }

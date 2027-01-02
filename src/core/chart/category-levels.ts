@@ -53,6 +53,31 @@ export function categoryPaths(
 	});
 }
 
+/** `levels` while their leaves are still `categories`; an edit of the flat labels leaves them behind. */
+export const currentCategoryLevels = (
+	categories: readonly string[],
+	levels: string[][] | undefined,
+): string[][] | undefined =>
+	levels?.[0]?.length === categories.length &&
+	levels[0].every((label, index) => label === categories[index])
+		? levels
+		: undefined;
+
+/**
+ * Where a run starts in each of `levels` (leaf first) that repeat a parent over its run: where its
+ * label, or the label of a level above it, changes.
+ */
+export function categoryRunStarts(levels: readonly (readonly string[])[]): boolean[][] {
+	const starts: boolean[][] = [];
+	for (let depth = levels.length - 1; depth >= 0; depth--) {
+		const above = starts[depth + 1];
+		starts[depth] = levels[depth]!.map(
+			(label, index, level) => index === 0 || label !== level[index - 1] || above?.[index] === true,
+		);
+	}
+	return starts;
+}
+
 /** The sparse hierarchy of a rectangular worksheet range, with its original reference. */
 export function categoryLevelSource(
 	levels: readonly (readonly string[])[],

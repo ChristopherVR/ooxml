@@ -369,7 +369,7 @@ Excel options, interactions or visual details in that area are implemented.
     Excel 16 reopened and refreshed 15 edited workbooks covering series changes, plot
     types and multilevel row fields. Ordinary charts and PivotCharts show parent labels in
     separate rows or columns on category axes, in the header of a data table and in print.
-    Small charts leave out the outermost levels first. 3-D charts, and axes that switch
+    Small charts leave out the outermost levels first. 3-D and radar charts, and axes that switch
     multi-level labels off, use the full path in one label. Copying a sheet keeps the plotted
     PivotChart labels even when the report includes subtotals. The worksheet may omit or
     reorient overlays outside column, line and area combinations. The workbook keeps the
