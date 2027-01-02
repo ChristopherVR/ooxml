@@ -190,7 +190,9 @@ describe('read-only inherited transforms during local master moves', () => {
 		expect(page).toContain('<Cell N="LocPinX" V="5" U="IN" F="Inh"/>');
 		expect(page).toContain('<Row N="Offset"><Cell N="Value" V="5" F="Inh"/></Row>');
 	});
-	it('refuses inherited dimensions depending on another resized or deleted page shape in the batch', async () => {
+	// Visio 16 works the width out again after the resize. After the deletion it keeps the value and
+	// drops the formula, which is not written here.
+	it('follows a resized page shape with an inherited width, and refuses to delete that shape', async () => {
 		const template =
 			(pins + dimensions).replace(cell('Width', 3), cell('Width', 3, 'User.Size')) +
 			'<Section N="User"><Row N="Size">' +
@@ -202,10 +204,25 @@ describe('read-only inherited transforms during local master moves', () => {
 			cell('Value', 3, 'Sheet.2!Width') +
 			'</Row></Section>';
 		const sibling = shape('2', pins + dimensions + rectangle, 'Type="Shape"');
-		for (const edit of [
-			{ type: 'resize-shape' as const, pageId: '0', shapeId: '2', width: 4, height: 4 },
-			{ type: 'delete-shape' as const, pageId: '0', shapeId: '2' },
-		])
-			await refusal(await source(template, local, sibling), [move, edit]);
+		const bytes = await source(template, local, sibling);
+		const saved = await editVsdx(bytes, [
+			move,
+			{ type: 'resize-shape', pageId: '0', shapeId: '2', width: 2.5, height: 4 },
+		]);
+		const page = parseXml(
+			await (await JSZip.loadAsync(saved.bytes)).file('visio/pages/page1.xml')!.async('string'),
+		);
+		const cells = Array.from(
+			page.getElementsByTagName('Shape')[0]!.getElementsByTagName('Cell'),
+			(node) => ['N', 'V', 'F'].map((name) => node.getAttribute(name)),
+		);
+		expect(cells).toEqual([
+			['PinX', '5', null],
+			['PinY', '6', null],
+			['Width', '2.5', 'Inh'],
+			['LocPinX', '1.25', 'Inh'],
+			['Value', '2.5', 'Sheet.2!Width'],
+		]);
+		await refusal(bytes, [move, { type: 'delete-shape', pageId: '0', shapeId: '2' }]);
 	});
 });

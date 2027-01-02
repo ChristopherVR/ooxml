@@ -204,7 +204,7 @@ describe('source-backed geometry edit contract', () => {
 	] as const)('honors active protection %s', async (lock, command) => {
 		await expect(editVsdx(await source(existing(cell(lock, 1))), [command])).rejects.toThrow();
 	});
-	it.each(['GUARD(2)', 'SETATREF(User.X)', 'GUARD(SETATREF(User.X))'])(
+	it.each(['SETATREF(User.X)', 'GUARD(SETATREF(User.X))'])(
 		'does not overwrite protected or redirected PinX %s',
 		async (formula) => {
 			const target = shape(
@@ -218,6 +218,26 @@ describe('source-backed geometry edit contract', () => {
 			await expect(editVsdx(await source(target), [move()])).rejects.toThrow();
 		},
 	);
+	// As Visio 16: the guarded pin stays where it is and the other one moves.
+	it('moves a shape along the axis its guarded pin leaves free, and says when there is none', async () => {
+		const bytes = await source(
+			shape(
+				'1',
+				cell('PinX', 2, 'GUARD(2)') +
+					cell('PinY', 3) +
+					cell('Width', 2) +
+					cell('Height', 1) +
+					rectangle,
+			),
+		);
+		const saved = (await editVsdx(bytes, [move()])).bytes;
+		expect(await number(saved, '1', 'PinX')).toBe(2);
+		expect((await cache(saved, '1', 'PinX')).getAttribute('F')).toBe('GUARD(2)');
+		expect(await number(saved, '1', 'PinY')).toBe(6);
+		await expect(editVsdx(bytes, [move(5, 3)])).rejects.toMatchObject({
+			code: 'EDIT_PROTECTED_CELL',
+		});
+	});
 	it.each(['INDIRECT("Width")', 'EVALCELL("Width")'])(
 		'fails safely for affected or dynamic formula %s',
 		async (formula) => {

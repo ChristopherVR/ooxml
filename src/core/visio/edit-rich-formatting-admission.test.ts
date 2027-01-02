@@ -59,17 +59,27 @@ describe('rich formatting admission', () => {
 			]),
 		).rejects.toThrow(/guard|transform/i);
 	});
-	it.each(['Character.1.Size', 'Char.Size[2]'])(
-		'refuses affected mixed-row field dependencies: %s',
-		async (name) => {
-			const bytes = await source(
-				section('Character', row(0, '') + row(1, cell('Size', 0.3))) +
-					section('Field', row(0, cell('Value', 2, `${name}*2`))),
-				'<cp IX="1"/>A<fld IX="0">2</fld>',
-			);
-			await expect(editVsdx(bytes, [{ ...command, fontSize: 18 }])).rejects.toThrow(/dependenc/i);
-		},
-	);
+	const fieldOf = (name: string) =>
+		source(
+			section('Character', row(0, '') + row(1, cell('Size', 0.3))) +
+				section('Field', row(0, cell('Value', 2, `${name}*2`))),
+			'<cp IX="1"/>A<fld IX="0">2</fld>',
+		);
+	it('refuses a field that reads the size of a later run', async () => {
+		await expect(
+			editVsdx(await fieldOf('Char.Size[2]'), [{ ...command, fontSize: 18 }]),
+		).rejects.toThrow(/dependenc/i);
+	});
+	// Visio 16 does not know `Character.1.Size`: it opens the field as the number it was saved with,
+	// and shows that number after the size changed too.
+	it('keeps a field whose formula Visio drops, and the words it shows', async () => {
+		const page = await xml(
+			(await editVsdx(await fieldOf('Character.1.Size'), [{ ...command, fontSize: 18 }])).bytes,
+		);
+		expect(page).toContain('<Cell N="Value" V="2" F="Character.1.Size*2"/></Row>');
+		expect(page).toContain('A<fld IX="0">2</fld></Text>');
+		expect(page).toContain('<Cell N="Size" V="0.25" U="PT"/>');
+	});
 	it.each([
 		['duplicate', section('Character', '<Row IX="0"/><Row IX="0"/>'), '<cp IX="0"/>A'],
 		['noncanonical', section('Character', '<Row IX="01"/>'), '<cp IX="0"/>A'],

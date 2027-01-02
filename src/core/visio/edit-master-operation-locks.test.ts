@@ -179,7 +179,7 @@ describe('operation-specific proven master movement protection', () => {
 		for (const formula of ['UNKNOWN(1)', 'INDIRECT(&quot;User.Lock&quot;)', 'Sheet.1!User.Lock'])
 			await refuse(await source('LockAspect', 'template', cell('LockAspect', 1, formula)));
 	});
-	it('preserves GUARD on a read-only aspect lock but refuses guarded PinX', async () => {
+	it('preserves GUARD on a read-only aspect lock and on PinX, which stays as in Visio', async () => {
 		const bytes = await source('LockAspect', 'template', cell('LockAspect', 1, 'GUARD(1)'));
 		const result = await editVsdx(bytes, [move]);
 		const before = await JSZip.loadAsync(bytes),
@@ -187,14 +187,20 @@ describe('operation-specific proven master movement protection', () => {
 		expect(await after.file('visio/masters/master1.xml')!.async('uint8array')).toEqual(
 			await before.file('visio/masters/master1.xml')!.async('uint8array'),
 		);
-		await refuse(
-			await source(
-				'LockAspect',
-				'template',
-				cell('LockAspect', 1),
-				cell('PinX', 2, 'GUARD(2)') + cell('PinY', 3),
-			),
+		const guarded = await source(
+			'LockAspect',
+			'template',
+			cell('LockAspect', 1),
+			cell('PinX', 2, 'GUARD(2)') + cell('PinY', 3),
 		);
+		const page = await (
+			await JSZip.loadAsync((await editVsdx(guarded, [move])).bytes)
+		)
+			.file('visio/pages/page1.xml')!
+			.async('string');
+		expect(page).toContain('<Cell N="PinX" V="2" F="GUARD(2)"/><Cell N="PinY" V="6"/>');
+		// Nothing would move at all.
+		await refuse(guarded, [{ ...move, y: 3 }]);
 	});
 	it('retains non-master style protection policy without a master move certificate', async () => {
 		await refuse(await source('LockAspect', 'style', cell('LockAspect', 1), pins, false));
