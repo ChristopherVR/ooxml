@@ -7,6 +7,22 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-02
+
+_Releases: pptx-react-viewer@5.31.1, pptx-vue-viewer@5.31.1, pptx-angular-viewer@5.31.1, pptx-svelte-viewer@5.31.1, pptx-vanilla-viewer@4.32.1_
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+
+### Performance
+
+- **pdf:** Keep spaced metafile text as one element ([134d046](https://github.com/ChristopherVR/ooxml/commit/134d0463539ee78b64dfc677207af8bea8572777))
+
+### Testing
+
+- **pptx:** Give the session recovery test time on slow machines ([b8c8cc0](https://github.com/ChristopherVR/ooxml/commit/b8c8cc0f6d66b0a60aa20fce0eb1060342ba08d6))
+
 ## 2027-01-01
 
 _Releases: pptx-viewer-core@5.1.4, pptx-viewer-mcp@3.3.1, @christophervr/pptx-viewer@3.1.4, pptx-react-viewer@5.31.0, pptx-react-viewer@5.30.0, pptx-vue-viewer@5.31.0, pptx-vue-viewer@5.30.0, pptx-angular-viewer@5.31.0, pptx-angular-viewer@5.30.0, pptx-svelte-viewer@5.31.0, pptx-svelte-viewer@5.30.0, pptx-vanilla-viewer@4.32.0, pptx-vanilla-viewer@4.31.0_

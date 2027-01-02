@@ -6,6 +6,20 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.31.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.31.1) - 2027-01-02
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+
+### Performance
+
+- **pdf:** Keep spaced metafile text as one element ([134d046](https://github.com/ChristopherVR/ooxml/commit/134d0463539ee78b64dfc677207af8bea8572777))
+
+### Testing
+
+- **pptx:** Give the session recovery test time on slow machines ([b8c8cc0](https://github.com/ChristopherVR/ooxml/commit/b8c8cc0f6d66b0a60aa20fce0eb1060342ba08d6))
+
 ## [5.31.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.31.0) - 2027-01-01
 
 ### Features

@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.4](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.7.4) - 2027-01-02
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+
 ## [2.7.3](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.7.3) - 2027-01-01
 
 ### Documentation

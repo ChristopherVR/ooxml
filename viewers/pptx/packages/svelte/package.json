@@ -1,6 +1,6 @@
 {
 	"name": "pptx-svelte-viewer",
-	"version": "5.31.0",
+	"version": "5.31.1",
 	"description": "PowerPoint editor for Svelte 5. Edit and present PPTX slides in the browser with native charts, speaker notes and an optional AI assistant.",
 	"keywords": [
 		"office",

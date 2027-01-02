@@ -6,6 +6,44 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.10.1) - 2027-01-02
+
+### Bug Fixes
+
+- **visio:** Draw form controls ([56bd22b](https://github.com/ChristopherVR/ooxml/commit/56bd22b1c06bdaabff5700f16556acc5a0e77099))
+- **visio:** Keep the thin lines of embedded pictures visible ([278521c](https://github.com/ChristopherVR/ooxml/commit/278521c48a824a9d55fb821ce925f21dc8a69a59))
+- **visio:** Keep pages with many sizes of a metafile in their limits ([64c5f52](https://github.com/ChristopherVR/ooxml/commit/64c5f52ffacd03dd8b2386c784ba2cac2a68913b))
+- **visio:** Keep the width of fonts that the browser does not find ([36edfa1](https://github.com/ChristopherVR/ooxml/commit/36edfa1b3065398fae1196b8c5309c7eaca3b59d))
+- **visio:** Keep the width of bold text in fonts without a bold ([6eea818](https://github.com/ChristopherVR/ooxml/commit/6eea8189e923b8dd36bb00e85bc36ce63295c9a3))
+- **visio:** Draw a missing font in the other font its text names ([92a4a04](https://github.com/ChristopherVR/ooxml/commit/92a4a04d67a8ea3fed28f205e70c659ece87c0fc))
+- **visio:** Draw with the free copies of Arial Narrow and Segoe UI ([aaa9ec2](https://github.com/ChristopherVR/ooxml/commit/aaa9ec296fd3458028fa99b85f7d58d6bf13c743))
+- **visio:** Take letters an installed font lacks from Calibri ([61ae894](https://github.com/ChristopherVR/ooxml/commit/61ae894026deeb4803c0f64d573b7e738fbc0479))
+- **visio:** Export pages full of text in fonts with long lists ([24eea63](https://github.com/ChristopherVR/ooxml/commit/24eea63ae6f62bec419eb7ccb880d639ce6f12a8))
+- **visio:** Keep collaborators on a page that a font paints again ([ee500a6](https://github.com/ChristopherVR/ooxml/commit/ee500a6941505077b946a785c75ace84a2e865e5))
+- **visio:** Keep thin lines and odd scales right in a rounded SVG ([fcd9aca](https://github.com/ChristopherVR/ooxml/commit/fcd9aca6510210af2445eac4f4e0c573b897def5))
+- **pdf:** Find the paint around shapes in many nested groups ([55f53db](https://github.com/ChristopherVR/ooxml/commit/55f53db936fee5d4d3a970966e0404f4c501428f))
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+- **pptx:** Keep early edits that a busy machine applies late ([e9783cf](https://github.com/ChristopherVR/ooxml/commit/e9783cfbaa635a9508ec0e2c5a7f450df7e9c296))
+
+### Performance
+
+- **visio:** Leave out gradient stops between two of their own color ([ec229d6](https://github.com/ChristopherVR/ooxml/commit/ec229d696a8f59f8f5c0a799a62f492bf1181ff7))
+- **visio:** Write what the shapes of an exported page share once ([db7f684](https://github.com/ChristopherVR/ooxml/commit/db7f684a0b40d69bffaba112d47cb107ba420f49))
+- **visio:** Round the coordinates of an exported page ([de13d72](https://github.com/ChristopherVR/ooxml/commit/de13d72312b414906a9fe07e7cd1108482377001))
+
+### Refactor
+
+- **visio:** Pass the compact form of an SVG with its options ([e874584](https://github.com/ChristopherVR/ooxml/commit/e87458431e6ce58f2315e27dd1a436765ebc39b3))
+
+### Testing
+
+- **visio:** Load the solids module in the glow cap tests ([cc39e43](https://github.com/ChristopherVR/ooxml/commit/cc39e43d6c4aa974c13774124a95b0da4aea52b3))
+- **visio:** Export pages as full as those exported before ([66003d7](https://github.com/ChristopherVR/ooxml/commit/66003d78934c6930224a2fc56619f8e11ec8fbd5))
+
+### Styling
+
+- **visio:** Format the presence test ([ff65322](https://github.com/ChristopherVR/ooxml/commit/ff65322fefcd109a441e8cecfff051d4cc6eaa38))
+
 ## [3.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.10.0) - 2027-01-01
 
 ### Features

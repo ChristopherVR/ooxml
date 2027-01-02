@@ -6,6 +6,58 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.11.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.11.1) - 2027-01-02
+
+### Bug Fixes
+
+- **visio:** Draw large curves and curves with many points ([2beabaa](https://github.com/ChristopherVR/ooxml/commit/2beabaa538d9cedf73754a043a82a10e26bf752b))
+- **visio:** Keep a large curve that has to be sampled ([b60cc18](https://github.com/ChristopherVR/ooxml/commit/b60cc18b9ecae8a2640c08fa6fa4a227b243ce04))
+- **visio:** Draw elliptical arcs with a negative ratio or a ratio of 0 ([6c3916e](https://github.com/ChristopherVR/ooxml/commit/6c3916edf8ba700228d12dec14af247fd5a59bab))
+- **visio:** Keep the bends of a straight connector ([385d1d9](https://github.com/ChristopherVR/ooxml/commit/385d1d9fe612d128eba73eadbffadb7f4a9a82a5))
+- **visio:** Draw polylines and curves whose points are formulas ([f913271](https://github.com/ChristopherVR/ooxml/commit/f913271dbf0f74668b807c9fdc25f10672ab8580))
+- **visio:** Open drawings with many or large curves ([4da7d30](https://github.com/ChristopherVR/ooxml/commit/4da7d30be3ae3c663b5a71bee739ed786a1e8cc1))
+- **visio:** Draw line jumps on and over bent straight connectors ([fc4f796](https://github.com/ChristopherVR/ooxml/commit/fc4f7961292bc88805252829fedcfef46943ed26))
+- **visio:** Start dashes at the last piece of a quadratic curve ([d01a6e7](https://github.com/ChristopherVR/ooxml/commit/d01a6e7e9125361d5473bc78d75069c65c89a6cf))
+- **visio:** Keep the corner at which a saved line jump ends ([7703b3c](https://github.com/ChristopherVR/ooxml/commit/7703b3cb614d8af625c638c78763633fe7f035d5))
+- **visio:** Leave out members that were deleted from an instance ([7c1ec7b](https://github.com/ChristopherVR/ooxml/commit/7c1ec7b743e6cafe58745cd1798a16efe5f49ad7))
+- **visio:** Draw an instance inside another instance of its master ([d569e13](https://github.com/ChristopherVR/ooxml/commit/d569e1309c2d7a382c031e2d033f0d0203aee462))
+- **visio:** Use the colours of a theme made by the user ([9e0e0b3](https://github.com/ChristopherVR/ooxml/commit/9e0e0b3aaaa9fe2e4c7e7644907a4abdb043528c))
+- **visio:** End a gradient where its stops go back ([fe4b609](https://github.com/ChristopherVR/ooxml/commit/fe4b60982057e1c26438febaa2ff4462ebb3fd3b))
+- **visio:** Span gradients over the group a shape uses ([a72f63e](https://github.com/ChristopherVR/ooxml/commit/a72f63e0bd9f68ff68417bb7715b58d9f514c4c1))
+- **visio:** Draw form controls ([56bd22b](https://github.com/ChristopherVR/ooxml/commit/56bd22b1c06bdaabff5700f16556acc5a0e77099))
+- **visio:** Keep the thin lines of embedded pictures visible ([278521c](https://github.com/ChristopherVR/ooxml/commit/278521c48a824a9d55fb821ce925f21dc8a69a59))
+- **visio:** Read the lines of a damaged picture in one go ([a6bd0e0](https://github.com/ChristopherVR/ooxml/commit/a6bd0e01a3ea7dc62e9ae6b94891abe475d7bd92))
+- **visio:** Keep a shape that has the number of a deleted member ([5bce5a9](https://github.com/ChristopherVR/ooxml/commit/5bce5a984083a6582a9cc5834737887d75eeaa7f))
+- **visio:** Scale the matrix of a gradient that spans its group ([50e6385](https://github.com/ChristopherVR/ooxml/commit/50e63852af167948f274976c00bcc1a02b75517b))
+- **visio:** Stop measuring nested groups when time runs out ([21232fb](https://github.com/ChristopherVR/ooxml/commit/21232fb2000e088f74bd5566e3d9ac77de2fc986))
+- **visio:** End connectors at the members an instance still has ([631e10b](https://github.com/ChristopherVR/ooxml/commit/631e10bae8dc3b34ba473785f67f7775e1dadc4f))
+- **visio:** Keep pages with many sizes of a metafile in their limits ([64c5f52](https://github.com/ChristopherVR/ooxml/commit/64c5f52ffacd03dd8b2386c784ba2cac2a68913b))
+- **visio:** Give a text in a shape with a negative size its room ([b5c34b1](https://github.com/ChristopherVR/ooxml/commit/b5c34b1c36a858165827a17f934b5fcb027a1c1f))
+- **visio:** Write dates in the language of the text ([8da17cb](https://github.com/ChristopherVR/ooxml/commit/8da17cbfc13387ddf2413a960b207ca152c7ecbb))
+- **visio:** Keep the width of bold text in fonts without a bold ([6eea818](https://github.com/ChristopherVR/ooxml/commit/6eea8189e923b8dd36bb00e85bc36ce63295c9a3))
+- **visio:** Draw a missing font in the other font its text names ([92a4a04](https://github.com/ChristopherVR/ooxml/commit/92a4a04d67a8ea3fed28f205e70c659ece87c0fc))
+- **visio:** Keep text at a tab stop inside the right edge ([4d27d15](https://github.com/ChristopherVR/ooxml/commit/4d27d15de21e5b44ede9849dd6146118d1017640))
+- **visio:** Keep tab stops that lie in the right indent ([d7a5c44](https://github.com/ChristopherVR/ooxml/commit/d7a5c4416946928cee6ffa0e7b5cc0c102334e7c))
+- **visio:** Keep the saved text of dates in languages not known ([ac981f5](https://github.com/ChristopherVR/ooxml/commit/ac981f5b216f03965c4850c39586eea2cb23f178))
+- **visio:** Export pages full of text in fonts with long lists ([24eea63](https://github.com/ChristopherVR/ooxml/commit/24eea63ae6f62bec419eb7ccb880d639ce6f12a8))
+- **pdf:** Paint the shapes of an SVG by what their groups say ([5ffd366](https://github.com/ChristopherVR/ooxml/commit/5ffd366043ed11ad8c8326e60fa55e36ed01cfde))
+- **pdf:** Cast shadows in the current color of a group ([9606e70](https://github.com/ChristopherVR/ooxml/commit/9606e70209ab0c25021d9abdf491dd2c4ccb4c9c))
+- **pdf:** Find the paint around shapes in many nested groups ([55f53db](https://github.com/ChristopherVR/ooxml/commit/55f53db936fee5d4d3a970966e0404f4c501428f))
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+
+### Performance
+
+- **visio:** Write quadratic and straight curves as they are too ([b5f826e](https://github.com/ChristopherVR/ooxml/commit/b5f826e134396e60228e89f717cae3e67d55956d))
+- **pdf:** Keep spaced metafile text as one element ([134d046](https://github.com/ChristopherVR/ooxml/commit/134d0463539ee78b64dfc677207af8bea8572777))
+
+### Refactor
+
+- **visio:** Simplify the comparison and the units of field values ([66a33ce](https://github.com/ChristopherVR/ooxml/commit/66a33ce588b367f9e4b89c7cbe5ef72b1e931098))
+
+### Testing
+
+- **visio:** Check form controls in a drawing made with Visio ([f6e06f1](https://github.com/ChristopherVR/ooxml/commit/f6e06f16510a0d688a693cab96cb3f2316e2730c))
+
 ## [3.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.11.0) - 2027-01-01
 
 ### Features

@@ -1,6 +1,6 @@
 {
 	"name": "visio-vanilla-viewer",
-	"version": "2.7.3",
+	"version": "2.7.4",
 	"description": "Visio viewer and editor for plain JavaScript. Explore VSDX pages, inspect shape data, edit labels and review optional AI changes in the browser.",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {

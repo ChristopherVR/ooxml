@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2027-01-02
+
+_Releases: visio-react-viewer@2.7.4, visio-vue-viewer@2.7.4, visio-angular-viewer@2.7.4, visio-svelte-viewer@2.7.4, visio-solid-viewer@2.7.4, visio-vanilla-viewer@2.7.4_
+
+### Bug Fixes
+
+- **deps:** Update emf-converter to 5.3.0 ([2b02b48](https://github.com/ChristopherVR/ooxml/commit/2b02b48b1136f34147e3a377a993113a58a391df))
+
 ## 2027-01-01
 
 _Releases: visio-viewer-mcp@2.3.1, visio-core@2.3.3, visio-react-viewer@2.7.3, visio-vue-viewer@2.7.3, visio-angular-viewer@2.7.3, visio-svelte-viewer@2.7.3, visio-solid-viewer@2.7.3, visio-vanilla-viewer@2.7.3_
