@@ -1,7 +1,6 @@
 import { setTableLook, twips, type Table } from 'ooxml-core/docx';
 import { dispatchTableEdit } from './table-edit-transaction';
 import { DEFAULT_TABLE_LOOK, type WordTableTools } from 'ooxml-core/docx/ui';
-import { twipsFromPixels } from 'ooxml-core/units';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
 import { openColorGridPopover } from './ribbon-color-grid';
@@ -14,9 +13,10 @@ import {
 	type BorderPen,
 } from './table-border-commands';
 import type { EditorView } from 'prosemirror-view';
+import { columnsAt, textRoomAt } from './table-columns-now';
 import { paragraphIdFactory } from './table-commands';
 import { toggleTableDraw } from './table-draw';
-import { columnsDrawnAt } from './table-resize-hit';
+import { sizedTable } from './table-resize-edit';
 import { restructureWith } from './table-restructure-commands';
 import type { TableTabAction } from './table-ribbon';
 import { openTableStyles } from './table-style-gallery';
@@ -160,7 +160,6 @@ export function runTableTabAction(
 		case 'size':
 		case 'distributeColumns':
 		case 'distributeRows': {
-			const width = twipsFromPixels(core.contentWidth());
 			const value = action.key === 'size' ? Math.round(action.value * 1440) : undefined;
 			if (
 				action.key === 'distributeColumns' ||
@@ -171,10 +170,10 @@ export function runTableTabAction(
 						table,
 						minimumColumn,
 						maximumColumn,
-						width,
+						textRoomAt(core, view, pos),
 						value,
 						core.model.tableStyles,
-						columnsOnPage(core, view, pos),
+						columnsAt(core, tools, view, pos, table),
 					),
 				);
 			} else {
@@ -221,16 +220,6 @@ export function runTableTabAction(
 	}
 }
 
-/** The columns as they are drawn now, when that is not what the grid of the table says. */
-const columnsOnPage = (core: EditorCore, view: EditorView, pos: number) =>
-	columnsDrawnAt(
-		view,
-		pos,
-		view === core.view && core.pages.viewMode === 'print'
-			? core.shell.printLayout?.element
-			: undefined,
-	);
-
 /**
  * Distribute Rows or Columns on a merged table: the selected grid rows or columns, or the whole
  * table when the selection is one cell, share their total evenly (Word 16 gives each row the same
@@ -245,7 +234,7 @@ function distributeMerged(
 	const pos = tableTabContext(view.state)?.pos;
 	restructureWith(
 		view,
-		({ skeleton, rect, selected, tablePos }) => {
+		({ table, skeleton, rect, selected, tablePos }) => {
 			const whole = selected.length === 1;
 			if (key === 'distributeColumns') {
 				const last = (skeleton.grid?.length ?? 1) - 1;
@@ -259,7 +248,7 @@ function distributeMerged(
 				const range = whole
 					? { firstRow: 0, lastRow: skeleton.rows.length - 1, firstCol: 0, lastCol: last }
 					: rect;
-				const drawn = columnsOnPage(core, view, tablePos);
+				const drawn = columnsAt(core, tools, view, tablePos, sizedTable(table));
 				const evened = uneven
 					? tools.distributeRowCells(
 							drawn ? { ...skeleton, grid: drawn.map(twips) } : skeleton,
@@ -271,7 +260,7 @@ function distributeMerged(
 					skeleton,
 					whole ? 0 : rect.firstCol,
 					whole ? last : rect.lastCol,
-					twipsFromPixels(core.contentWidth()),
+					textRoomAt(core, view, tablePos),
 					undefined,
 					core.model.tableStyles,
 					drawn,

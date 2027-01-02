@@ -10,7 +10,9 @@ import { gridOf, slotsOf } from './table-restructure';
 /** How near a border counts, in screen pixels: a little inside the cell margin, off the text. */
 export const BORDER_REACH_PX = 3;
 /** Drawn columns this close to the stored grid (a pixel and a half) are the stored ones. */
-const SAME_WIDTH_TWIPS = 24;
+export const SAME_WIDTH_TWIPS = 24;
+/** One drawn column this close to the stored one (half a pixel) is that one, rounded. */
+const ROUNDING_TWIPS = 8;
 /** What a press resizes or selects itself. */
 const OWN_POINTER =
 	'button, a[href], input, textarea, select, img, svg, canvas, [role="button"], .dve-picture, .dve-print-picture';
@@ -121,8 +123,9 @@ export function borderAt(
 }
 
 /**
- * The table's grid columns in twips as they are drawn, or undefined when that is what its grid says
- * (AutoFit, a width in percent or a table of another editor can draw them otherwise).
+ * The table's grid columns in twips as they are drawn: those of its grid when they are the same
+ * (AutoFit, a width in percent or a table of another editor can draw them otherwise). Undefined
+ * only when what is drawn does not tell.
  */
 export function drawnColumns(
 	view: EditorView,
@@ -131,8 +134,11 @@ export function drawnColumns(
 	const stored = gridOf(hit.table);
 	const { tableLayout, widthPercent, layoutGrid } = hit.table.attrs;
 	// A fixed table has the columns of its layout, whatever view draws it.
-	if (tableLayout === 'fixed' && !widthPercent && stored)
-		return typeof layoutGrid === 'string' ? (JSON.parse(layoutGrid) as number[]) : undefined;
+	if (tableLayout === 'fixed' && !widthPercent && stored) {
+		const laidOut = typeof layoutGrid === 'string' ? (JSON.parse(layoutGrid) as number[]) : stored;
+		// A column that came or went leaves the layout grid behind until the next layout.
+		return laidOut.length === stored.length ? laidOut : stored;
+	}
 	const slots = slotsOf(hit.table);
 	const columns = stored?.length ?? Math.max(...slots.map((row) => row.at(-1)!.col + 1));
 	const spacing = readCellSpacingView(hit.table.attrs.cellSpacingView)?.twips ?? 0;
@@ -162,21 +168,24 @@ export function drawnColumns(
 		const total = shares.reduce((sum, share) => sum + share, 0);
 		for (const share of shares) widths.push(Math.max(1, Math.round((width * share) / total)));
 	});
-	const same = stored?.every((width, k) => Math.abs(width - widths[k]!) <= SAME_WIDTH_TWIPS);
+	if (stored?.every((width, k) => Math.abs(width - widths[k]!) <= SAME_WIDTH_TWIPS)) return stored;
 	// Columns too narrow for the space around their cells cannot be what is drawn.
-	return same || widths.some((width) => width <= 4 * spacing) ? undefined : widths;
+	if (widths.some((width) => width <= 4 * spacing)) return undefined;
+	return widths.map((width, k) => {
+		const own = stored?.[k] ?? width;
+		return Math.abs(width - own) <= ROUNDING_TWIPS ? own : width;
+	});
 }
 
 /**
- * The columns of the table at `tablePos` as `drawnColumns` gives them, for a command instead of a
- * pointer: from the drawn `pages` in Print Layout, or else from the editing surface. Undefined too
- * when no page with the table is drawn now.
+ * A drawn cell of the table at `tablePos`, for a command instead of a pointer: on the drawn `pages`
+ * in Print Layout, or else on the editing surface. Undefined when no page with the table is drawn.
  */
-export function columnsDrawnAt(
+export function drawnTableAt(
 	view: EditorView,
 	tablePos: number,
 	pages: HTMLElement | undefined,
-): number[] | undefined {
+): Pick<TableBorder, 'hit' | 'scale'> | undefined {
 	const surface = view.nodeDOM(tablePos);
 	const ids = new Set<unknown>();
 	for (const row of view.state.doc.nodeAt(tablePos)?.children ?? [])
@@ -190,7 +199,7 @@ export function columnsDrawnAt(
 			: [];
 	for (const cell of cells) {
 		const hit = hitCell(view, cell);
-		if (hit?.tablePos === tablePos) return drawnColumns(view, { hit, scale: pageScale(hit) });
+		if (hit?.tablePos === tablePos) return { hit, scale: pageScale(hit) };
 	}
 	return undefined;
 }

@@ -1,5 +1,5 @@
 import { fixedTableGrid } from './fixed-grid';
-import { OUTER_STROKES_TWIPS } from './fixed-grid-spacing';
+import { NOMINAL_TEXT_COLUMN_TWIPS, OUTER_STROKES_TWIPS } from './fixed-grid-spacing';
 import type { Table } from './model';
 import { newTableGridWidths, tableColumnCount } from './table-defaults';
 import { setTableGridWidths } from './table-properties-edit';
@@ -27,10 +27,31 @@ export function autoFitTable(table: Table, mode: TableAutoFit): Table {
 	return next;
 }
 
-/** Word lays the columns of a saved grid out in proportion when the table has a share of the text. */
-function fittedToShare(grid: Twips[] | undefined, width: number): Twips[] | undefined {
+/**
+ * The columns of a table that no page shows: its grid, in proportion to the width the table has of
+ * its own. A share of the text is one only with `roomTwips`, the width of the text column or cell
+ * the table stands in; where that is not known the saved grid is kept, which Word wrote as drawn.
+ * A table without a grid has the even columns that it is saved with.
+ */
+export function savedTableColumns(
+	table: Table,
+	roomTwips: number | undefined,
+	styles?: TableStyleCatalog,
+): Twips[] | undefined {
+	const space = tableCellSpacing(table, styles)?.[0] ?? 0;
+	const share = widthFraction(table.widthPercent);
+	const shares = share || table.rows.some((row) => row.some((cell) => cell.widthPercent));
+	if (roomTwips === undefined && shares) return table.grid;
+	const sized: Table = table.widthTwips || share ? { ...table, layout: 'fixed' } : table;
+	const grid = fixedTableGrid(sized, roomTwips, space);
+	if (!grid && roomTwips !== undefined)
+		return newTableGridWidths(table, table.widthTwips ?? roomTwips * (table.widthPercent ?? 1)).map(
+			twips,
+		);
+	// Word takes a grid it saved in proportion when the table has a share of the text.
+	const width = (share ?? 0) * ((roomTwips ?? 0) - OUTER_STROKES_TWIPS);
 	const total = grid?.reduce((sum, value) => sum + value, 0);
-	if (!total || !width || Math.abs(width / total - 1) < 0.01) return grid;
+	if (!total || width <= 0 || Math.abs(width / total - 1) < 0.01) return grid;
 	return grid!.map((value) => twips(Math.round((value * width) / total)));
 }
 
@@ -38,29 +59,25 @@ function fittedToShare(grid: Twips[] | undefined, width: number): Twips[] | unde
  * Sets the selected grid columns to a width, or divides their existing total evenly. Starts from the
  * columns as they are laid out, which the other ones keep (Word 16, `Column.Width`), and writes
  * every cell: a fixed-layout table is sized from its cells, so one that disagreed with the grid
- * would change the width that was asked for. `drawn` has the columns on the page; without a page the
- * stored ones count, fitted to the table's own width.
+ * would change the width that was asked for. `drawn` has the columns on the page, also when the grid
+ * says the same; without it `savedTableColumns` count, in a room of `roomTwips`.
  */
 export function resizeTableColumns(
 	table: Table,
 	first: number,
 	last: number,
-	contentWidthTwips: number,
+	roomTwips: number | undefined,
 	width?: number,
 	styles?: TableStyleCatalog,
 	drawn?: readonly number[],
 ): Table {
-	const fallback = table.widthTwips ?? contentWidthTwips * (table.widthPercent ?? 1);
+	const fallback =
+		table.widthTwips ?? (roomTwips ?? NOMINAL_TEXT_COLUMN_TWIPS) * (table.widthPercent ?? 1);
 	const space = tableCellSpacing(table, styles)?.[0] ?? 0;
-	const sized: Table =
-		table.widthTwips || table.widthPercent ? { ...table, layout: 'fixed' } : table;
 	const laidOut =
 		drawn?.length === tableColumnCount(table)
 			? drawn.map(twips)
-			: fittedToShare(
-					fixedTableGrid(sized, contentWidthTwips, space),
-					(widthFraction(table.widthPercent) ?? 0) * (contentWidthTwips - OUTER_STROKES_TWIPS),
-				);
+			: savedTableColumns(table, roomTwips, styles);
 	const columns = newTableGridWidths(laidOut ? { ...table, grid: laidOut } : table, fallback);
 	// The widths of the cells: the grid without the first row's cell spacing.
 	const added = space ? spacingAdditions(columns.length, space) : [];
@@ -69,8 +86,10 @@ export function resizeTableColumns(
 	if (first < 0 || last >= grid.length || !selected.length) return table;
 	const total = selected.reduce((sum, value) => sum + value, 0);
 	const even = Math.floor(total / selected.length);
-	for (let col = first; col <= last; col++)
-		grid[col] = width ?? Math.max(1, even + Number(col - first < total % selected.length));
+	// Columns that are even but for the rest of a division stay as they are.
+	if (width !== undefined || Math.max(...selected) - Math.min(...selected) > 1)
+		for (let col = first; col <= last; col++)
+			grid[col] = width ?? Math.max(1, even + Number(col - first < total % selected.length));
 	for (const [col, value] of added.entries()) grid[col] = grid[col]! + value;
 	const next = setTableGridWidths(table, grid, undefined, styles);
 	next.widthTwips = twips(grid.reduce((sum, value) => sum + value, 0));

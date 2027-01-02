@@ -114,7 +114,7 @@ export const rowsResizeReason = (core: EditorCore): LocalizationKey | undefined 
 const number = (value: unknown) => (typeof value === 'number' ? value : undefined);
 
 /** The model of a table node with what places it and sizes it. */
-function sizedTable(table: ProseMirrorNode): Table {
+export function sizedTable(table: ProseMirrorNode): Table {
 	const { attrs } = table;
 	const [widthTwips, widthPercent, indentTwips] = [
 		number(attrs.widthTwips),

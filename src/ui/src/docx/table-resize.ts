@@ -6,9 +6,11 @@
 import { loadWordTableTools, type ColumnDragMode, type WordTableTools } from 'ooxml-core/docx/ui';
 import { twipsFromPixels } from 'ooxml-core/units';
 import { TextSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
 import { translate, type LocalizationKey } from './localization';
+import { columnsNow, textRoomAt } from './table-columns-now';
 import { posInCell } from './table-gap-click';
 import {
 	applyColumnMove,
@@ -23,7 +25,7 @@ import {
 } from './table-resize-edit';
 import { fittedColumn } from './table-resize-fit';
 import { attachResizeGrips } from './table-resize-grips';
-import { borderAt, drawnColumns, type TableBorder } from './table-resize-hit';
+import { borderAt, type TableBorder } from './table-resize-hit';
 
 /** A press that moves less than this (CSS pixels) is a click. */
 const MIN_DRAG_PX = 2;
@@ -286,7 +288,10 @@ export async function startTableResize(
 
 /** The edit one drag makes, by how far the pointer is from where it started. */
 function dragOf(core: EditorCore, tools: WordTableTools, border: TableBorder) {
-	const { scale, hit, index } = border;
+	const { hit, index } = border;
+	const view = core.targetView();
+	const columns = border.kind === 'column' && view && columnsNow(core, tools, view, border);
+	const scale = columns ? columns.scale : border.scale;
 	const twips = (px: number) => Math.round((px / scale) * 15);
 	if (border.kind === 'row') {
 		const height = rowHeight(border);
@@ -299,8 +304,7 @@ function dragOf(core: EditorCore, tools: WordTableTools, border: TableBorder) {
 	// The columns of a right-to-left table grow to the left.
 	const direction = hit.rtl ? -1 : 1;
 	const edit = columnEdit(core, tools, tableOf(border));
-	const view = core.targetView();
-	const widths = view && drawnColumns(view, border);
+	const widths = columns ? columns.widths : undefined;
 	const rows = rowsOf(core, border);
 	const drag = (px: number, mode: ColumnDragMode): ColumnDrag => ({
 		edge: index,
@@ -343,12 +347,17 @@ function fitColumn(core: EditorCore, tools: WordTableTools, border: TableBorder)
 	const column = Math.max(0, border.index - 1);
 	const fitted = fittedColumn(view, at, column);
 	if (fitted === undefined) return;
-	const widths = drawnColumns(view, border) ?? columnsOf(at);
+	const widths = columnsNow(core, tools, view, border).widths ?? columnsOf(at);
 	const current = widths[column];
 	if (!current) return;
 	// The table grows no wider than the text column for it.
 	const others = widths.reduce((sum, width) => sum + width, 0) - current;
-	const room = at.nested ? current : twipsFromPixels(core.contentWidth()) - others;
+	const text = textRoomAt(core, view, at.tablePos);
+	const inText = view === core.view;
+	const room =
+		at.nested || (inText && text === undefined)
+			? current
+			: (text ?? storyRoom(core, view)) - others;
 	const width = Math.min(fitted, Math.max(current, room));
 	applyColumnMove(core, tools, at, {
 		edge: column + 1,
@@ -356,6 +365,12 @@ function fitColumn(core: EditorCore, tools: WordTableTools, border: TableBorder)
 		mode: 'table',
 		widths,
 	});
+}
+
+/** The width of an open header, footer, note or text box, at most that of the text. */
+function storyRoom(core: EditorCore, view: EditorView): number {
+	const text = core.contentWidth();
+	return twipsFromPixels(Math.min(view.dom.offsetWidth || text, text));
 }
 
 const columnsOf = ({ table }: TableAt): number[] => JSON.parse(String(table.attrs.grid ?? '[]'));

@@ -44,6 +44,27 @@ export function sectionsFromLayout(
 	});
 }
 
+/**
+ * The width of the text column a section gives its blocks, in twips. Undefined when its columns have
+ * different widths: which one a block stands in is known only once the pages are laid out.
+ */
+export function textColumnTwips(
+	section: SectionProperties,
+	gutterAtTop = false,
+): number | undefined {
+	const { count, equalWidth, widths, spacingTwips = 720 } = section.columns;
+	if (count > 1 && !equalWidth && widths?.length)
+		return widths.every(({ widthTwips }) => widthTwips === widths[0]!.widthTwips)
+			? widths[0]!.widthTwips
+			: undefined;
+	const text =
+		section.pageWidthTwips -
+		section.marginLeftTwips -
+		section.marginRightTwips -
+		(gutterAtTop ? 0 : (section.gutterTwips ?? 0));
+	return Math.max(1, (text - spacingTwips * (count - 1)) / Math.max(1, count));
+}
+
 /** The document's sections, creating one from the page settings for documents without any. */
 export function sectionsOf(model: DocumentModel): SectionProperties[] {
 	if (model.sections?.length) return model.sections;

@@ -3844,9 +3844,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** A column width typed on the Table Layout tab, and Distribute Columns, keep the other
       columns of an AutoFit or percentage table as wide as they are drawn; they jumped to the widths
       saved in the file. Word 16.0.20625 gives the same widths for `Column.Width` (2027-01-02: three
-      tables). Without a page, the saved widths are fitted to the table's width first. An AutoFit
-      table whose cells all have no width of their own is not fitted then. `table-tab-edits.test.ts`,
-      `table-typed-width.test.ts`.
+      tables). Draft draws each section as wide as the last one, so for a percentage table in another
+      section, and without a page, the saved widths count, fitted to the text column of the table's own
+      section. Where that column is not known (columns of different widths, a cell, another story) they
+      stay as saved. Without a page, an AutoFit table whose cells all have no width of their own is not
+      fitted. `table-tab-edits.test.ts`, `table-typed-width.test.ts`, `table-typed-width.spec.ts`.
 - [x] **P2** A line goes into a side of 18 pt or more beside a single picture (it took 36 pt). When its
       first word has no room there it starts below the picture from mode 15, and breaks before mode 15,
       as in Word; a paragraph pushed below a picture keeps its space before. Evidence: 87 documents

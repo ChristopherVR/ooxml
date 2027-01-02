@@ -118,10 +118,34 @@ describe('Word table contextual operations', () => {
 		const { widthPercent: _share, ...rest } = table;
 		const absolute: Table = { ...rest, widthTwips: twips(9000) };
 		expect(resizeTableColumns(absolute, 1, 1, 9360, 1280).grid).toEqual([2285, 1280, 3150, 2354]);
+		// A share of a text column nobody knows is not guessed: the saved grid stays.
+		expect(resizeTableColumns(table, 1, 1, undefined, 1280).grid).toEqual([1320, 1280, 1820, 1360]);
+		expect(resizeTableColumns(absolute, 1, 1, undefined, 1280).grid).toEqual([
+			2285, 1280, 3150, 2354,
+		]);
 		// Columns of another table do not count.
 		expect(resizeTableColumns(table, 1, 1, 9360, 1280, undefined, [1, 2]).grid).toEqual(
 			headless.grid,
 		);
+	});
+
+	it('leaves the other columns alone when a width is typed again, and even ones even', () => {
+		const row = [2337, 2338, 2337, 2338].map((value) => ({ ...width(value), paragraphs: [] }));
+		const grid = row.map((cell) => cell.widthTwips);
+		const table: Table = {
+			type: 'table',
+			id: 'table',
+			widthPercent: 1,
+			grid,
+			rows: [row, structuredClone(row)],
+		};
+		expect(resizeTableColumns(table, 0, 3, 9360).grid).toEqual(grid);
+		expect(resizeTableColumns(table, 0, 3, 9360, undefined, undefined, grid).grid).toEqual(grid);
+		let typed = table;
+		for (let time = 0; time < 10; time++)
+			typed = resizeTableColumns(typed, 1, 1, 9360, 1000 + time, undefined, typed.grid);
+		expect(typed.grid).toEqual([2337, 1009, 2337, 2338]);
+		expect(typed.rows[1]?.map((cell) => cell.widthTwips)).toEqual(typed.grid);
 	});
 
 	it('sizes the columns that a row leaves empty with the others', () => {
