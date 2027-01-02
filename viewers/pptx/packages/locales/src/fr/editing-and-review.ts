@@ -384,6 +384,7 @@ export const translations = {
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'Diapositive {{number}} : {{name}} (trop volumineux pour cette session)',
 	'pptx.compatibility.soundOnSlide': 'Diapositive {{number}} : son',
+	'pptx.compatibility.layoutOnSlide': 'Diapositive {{number}} : disposition',
 	'pptx.compatibility.collaborationValueRejected':
 		"Du contenu envoyé par un collaborateur a été ignoré, car il n'est pas autorisé ici, par exemple un lien ou un type de fichier non sécurisé.",
 	'pptx.slideImport.fontsLeftOut':

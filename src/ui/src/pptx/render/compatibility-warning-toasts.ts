@@ -42,6 +42,7 @@ interface Place {
 	readonly slide: number;
 	readonly name?: string | undefined;
 	readonly isSound?: true | undefined;
+	readonly isLayout?: true | undefined;
 	readonly tooLarge?: true | undefined;
 }
 
@@ -156,9 +157,10 @@ const isSame = (a: ToastMessagePart, b: ToastMessagePart): boolean =>
 	JSON.stringify(a) === JSON.stringify(b);
 
 /** A line of the details: which object it is about. */
-function placeLine({ slide, name, isSound, tooLarge }: Place): ToastMessagePart {
+function placeLine({ slide, name, isSound, isLayout, tooLarge }: Place): ToastMessagePart {
 	const params = { number: String(slide), name: name ?? '' };
 	if (isSound) return { key: 'pptx.compatibility.soundOnSlide', params };
+	if (isLayout) return { key: 'pptx.compatibility.layoutOnSlide', params };
 	if (!name) return { key: 'pptx.compare.slideNumber', params };
 	return { key: `pptx.compatibility.objectOnSlide${tooLarge ? 'TooLarge' : ''}`, params };
 }

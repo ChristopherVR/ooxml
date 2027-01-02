@@ -24,7 +24,8 @@ import { rememberRoomSlides, withPendingNotes } from './notes/pending-notes';
 
 /**
  * @internal Install media callbacks for this attachment, leaving any core policy intact on release.
- * `openDeck` gives the handler of the open file, whose parts others in the room can lack.
+ * `openDeck` gives the handler of the open file, whose parts and
+ * layouts others in the room can lack, and which gets the layouts it lacks itself.
  */
 export function configureViewerCollaborationMedia(
 	doc: YDocLike,
@@ -46,8 +47,11 @@ export function configureViewerCollaborationMedia(
 				}
 			: { localMediaUrl },
 	);
+	const deck = () =>
+		openDeck?.() as Partial<Pick<PptxHandler, 'copySource' | 'addSharedLayout'>> | null | undefined;
 	const releaseParts = attachRoomParts(doc, {
-		source: () => (openDeck?.() as Partial<Pick<PptxHandler, 'copySource'>> | null)?.copySource?.(),
+		source: () => deck()?.copySource?.(),
+		addLayout: async (layout) => deck()?.addSharedLayout?.(layout),
 		mayWrite: config?.role !== 'viewer',
 	});
 	return () => {

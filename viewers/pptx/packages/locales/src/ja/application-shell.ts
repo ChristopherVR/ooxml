@@ -284,6 +284,7 @@ export const translations = {
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'スライド {{number}}: {{name}} (このセッションには大きすぎます)',
 	'pptx.compatibility.soundOnSlide': 'スライド {{number}}: サウンド',
+	'pptx.compatibility.layoutOnSlide': 'スライド {{number}}: レイアウト',
 	'pptx.compatibility.collaborationValueRejected':
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
 	'pptx.slideImport.fontsLeftOut':

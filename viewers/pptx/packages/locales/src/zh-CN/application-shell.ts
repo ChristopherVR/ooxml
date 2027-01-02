@@ -260,6 +260,7 @@ export const translations = {
 	'pptx.compatibility.objectOnSlide': '幻灯片 {{number}}：{{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge': '幻灯片 {{number}}：{{name}}（对此会话来说太大）',
 	'pptx.compatibility.soundOnSlide': '幻灯片 {{number}}：声音',
+	'pptx.compatibility.layoutOnSlide': '幻灯片 {{number}}：版式',
 	'pptx.compatibility.collaborationValueRejected':
 		'协作者发送的内容因不允许在此使用（例如不安全的链接或文件类型）而被省略。',
 	'pptx.slideImport.fontsLeftOut':

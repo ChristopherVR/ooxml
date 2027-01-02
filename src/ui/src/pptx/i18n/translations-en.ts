@@ -4596,6 +4596,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'Slide {{number}}: {{name}} (too large for this session)',
 	'pptx.compatibility.soundOnSlide': 'Slide {{number}}: sound',
+	'pptx.compatibility.layoutOnSlide': 'Slide {{number}}: layout',
 	'pptx.compatibility.collaborationValueRejected':
 		'Content a collaborator sent was left out because it is not allowed here, such as an unsafe link or file type.',
 	'pptx.slideImport.fontsLeftOut':

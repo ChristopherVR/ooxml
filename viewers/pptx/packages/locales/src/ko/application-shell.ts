@@ -281,6 +281,7 @@ export const translations = {
 	'pptx.compatibility.objectOnSlide': '슬라이드 {{number}}: {{name}}',
 	'pptx.compatibility.objectOnSlideTooLarge': '슬라이드 {{number}}: {{name}} (이 세션에는 너무 큼)',
 	'pptx.compatibility.soundOnSlide': '슬라이드 {{number}}: 소리',
+	'pptx.compatibility.layoutOnSlide': '슬라이드 {{number}}: 레이아웃',
 	'pptx.compatibility.collaborationValueRejected':
 		'공동 작업자가 보낸 콘텐츠는 안전하지 않은 링크나 파일 형식처럼 여기에서 허용되지 않아 제외되었습니다.',
 	'pptx.slideImport.fontsLeftOut':

@@ -131,6 +131,7 @@ describe('objects of a shared deck whose data did not arrive', () => {
 			lost(code, { slide: 3, name: 'Film', tooLarge: true }),
 			lost(code, { slide: 4 }),
 			lost(code, { slide: 5, isSound: true }),
+			lost(code, { slide: 6, isLayout: true, tooLarge: true }),
 		]);
 
 		expect(toasts).toHaveLength(1);
@@ -141,6 +142,7 @@ describe('objects of a shared deck whose data did not arrive', () => {
 				{ key: 'pptx.compatibility.objectOnSlideTooLarge', params: { number: '3', name: 'Film' } },
 				{ key: 'pptx.compare.slideNumber', params: { number: '4', name: '' } },
 				{ key: 'pptx.compatibility.soundOnSlide', params: { number: '5', name: '' } },
+				{ key: 'pptx.compatibility.layoutOnSlide', params: { number: '6', name: '' } },
 			],
 		});
 	});

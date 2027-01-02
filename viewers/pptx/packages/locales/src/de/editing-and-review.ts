@@ -381,6 +381,7 @@ export const translations = {
 	'pptx.compatibility.objectOnSlideTooLarge':
 		'Folie {{number}}: {{name}} (zu groß für diese Sitzung)',
 	'pptx.compatibility.soundOnSlide': 'Folie {{number}}: Sound',
+	'pptx.compatibility.layoutOnSlide': 'Folie {{number}}: Layout',
 	'pptx.compatibility.collaborationValueRejected':
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
 	'pptx.slideImport.fontsLeftOut':
