@@ -145,9 +145,9 @@ Excel options, interactions or visual details in that area are implemented.
    report filter field; report captions in other languages;
    sparkline style galleries and
    individual source-range editing, Power Query execution, and the drawings the collaboration
-   mapping does not share yet (ActiveX controls, 3D models and other frames).
+   mapping does not share yet (ActiveX controls and other frames).
    Embedded XLSX, PPTX, DOCX and VSDX files travel with their icons or previews up to
-   16 MiB per file and 4 MiB per PNG, JPEG or GIF. See `docs/shared/collab.md` for the
+   16 MiB per file and 4 MiB per PNG, JPEG or GIF, and 3D models likewise. See `docs/shared/collab.md` for the
    limits per sheet and how concurrent edits merge.
 7. Wider formula and clipboard differential coverage. VBA execution, Office.js add-in runtime,
    Power Query and unsupported file formats also prevent whole-product parity.

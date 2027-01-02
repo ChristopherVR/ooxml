@@ -152,7 +152,9 @@ export function applyShared(
 			(full ||
 				part.parts.has(name) ||
 				// Without a number in `kept` any more, a rule has the one of its entry again.
-				(name === 'rules' && part.settings));
+				(name === 'rules' && part.settings) ||
+				// What embedded documents take of their limit is not left for 3D models.
+				(name === 'models' && part.parts.has('objects')));
 		if (wants('pivots')) reports = true;
 		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);

@@ -604,17 +604,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
       minimum margins of a printer driver) are not modelled; out of scope for a web editor.
-- [ ] **P2** Shared workbooks: ActiveX controls, 3D models, extended charts and linked pictures are
-      not shared, nor are page breaks of custom views and theme effects with pictures. Links and
-      macros of shapes, connector attachments, effect graphs, custom SmartArt definitions and the
-      formatting of single SmartArt nodes stay with their author. Embedded Office files over
-      16 MiB or without a supported preview stay local. A peer reads up to 512 embedded files
-      totalling 32 MiB per sheet. Form controls received from others
-      sit above other drawings in the saved file. Two people who group one shape at once leave it in
+- [ ] **P2** Shared workbooks: ActiveX controls, extended charts and linked pictures are not shared,
+      nor are page breaks of custom views and theme effects with pictures. Links and macros of
+      shapes, connector attachments, effect graphs, custom SmartArt definitions and the formatting
+      of single SmartArt nodes stay with their author. Embedded Office files over 16 MiB or without
+      a supported preview stay local, and 3D models likewise. A peer reads up to 512 of them
+      totalling 32 MiB per sheet. The camera, lights and rotation of a 3D model stay with the person
+      whose file has them; the others save the default scene. Form controls received from others sit
+      above other drawings in the saved file. Two people who group one shape at once leave it in
       both groups. When the cell a text box is linked to is deleted, whoever deleted it keeps the
-      link as `#REF!` and the others get the text without a link; a change of a box that is
-      in no group, made at the moment rows are inserted, can win with the link from before. Members
-      with an earlier release stretch every control when they insert rows, and do not move the links of
+      link as `#REF!` and the others get the text without a link; a change of a box that is in no
+      group, made at the moment rows are inserted, can win with the link from before. Members with
+      an earlier release stretch every control when they insert rows, and do not move the links of
       boxes in groups (`docs/shared/collab.md`).
 - [ ] **P2** A text box linked to a cell shows the text saved in the file, not the value the cell has
       now. Shapes and charts set to move but not size with cells, or to do neither, are still

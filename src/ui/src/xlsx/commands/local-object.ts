@@ -9,6 +9,7 @@ import {
 } from 'ooxml-core/xlsx/ui';
 import { loadDialog } from '../dialogs/on-demand';
 import { downloadBytes } from '../file-commands';
+import { warnLocalObject } from './object-sharing';
 
 const loadObjects = (ctx: EditorContext) => loadDialog(ctx, () => import('./office-object'));
 
@@ -56,6 +57,8 @@ async function insertModel(ctx: EditorContext): Promise<void> {
 			anchor,
 		});
 		ctx.selection.set({ drawing });
+		const model = current.ws.drawings[drawing];
+		if (model?.kind === 'model3d') warnLocalObject(ctx, model);
 	} catch {
 		ctx.toast(error, 'error');
 	}

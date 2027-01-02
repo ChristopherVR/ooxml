@@ -26,6 +26,7 @@ import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
+import { FILE_LISTS } from '../share/drawn';
 import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
@@ -344,7 +345,7 @@ export function bindWorkbookSession(
 			(awaiting && !pending.all) ||
 			leftOut.some(
 				({ part, field }) =>
-					part === 'pictures' || part === 'shapes' || part === 'objects' || field === 'picture',
+					['pictures', 'shapes', 'objects', 'models'].includes(part) || field === 'picture',
 			);
 		const definitions = readAgain ? undefined : drawingShareState.kit?.pendingDiagrams();
 		void definitions?.then((loaded) => {
@@ -422,12 +423,17 @@ export function bindWorkbookSession(
 			// or smaller replacement. No other editor needs to change it to make it fit.
 			if (!settled || !awaiting) return;
 			let retry = false;
-			for (const key of changedKeys(transaction, shared.parts.objects)) {
+			// Embedded documents and 3D models have one limit.
+			for (const key of FILE_LISTS.flatMap((list) => [
+				...changedKeys(transaction, shared.parts[list]),
+			])) {
 				if (!key || key.endsWith('@')) continue;
 				const sheet = key.split('/')[0]!;
-				if (!keys.ids(sheet, 'objects').overLimit) continue;
-				sheetDirty(dirty, sheet).parts.add('objects');
-				retry = true;
+				for (const list of FILE_LISTS) {
+					if (!keys.ids(sheet, list).overLimit) continue;
+					sheetDirty(dirty, sheet).parts.add(list);
+					retry = true;
+				}
 			}
 			if (!retry) return;
 		}

@@ -5,7 +5,7 @@ import { openZip } from '../../opc/zip-limits';
 import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import { loadXlsx } from '../read/index';
-import { sharedObjectAccepted } from '../share/object-share';
+import { sharedObjectAccepted } from '../share/asset-limit';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { PictureBridge } from './cell-pictures';

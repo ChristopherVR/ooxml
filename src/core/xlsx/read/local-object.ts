@@ -39,6 +39,8 @@ export function readModel3D(
 	const previewContentType = previewPartName ? source.contentType(previewPartName) : undefined;
 	if (!partName || !previewPartName || !previewContentType?.startsWith('image/')) return undefined;
 	const name = att(first(first(frame, 'nvGraphicFramePr', NS.xdr), 'cNvPr', NS.xdr), 'name');
+	const scale = first(first(model, 'trans', MODEL3D_URI), 'meterPerModelUnit', MODEL3D_URI);
+	const metersPerModelUnit = Number(att(scale, 'n')) / Number(att(scale, 'd'));
 	return {
 		kind: 'model3d',
 		name: name ?? '',
@@ -46,6 +48,7 @@ export function readModel3D(
 		partName,
 		previewPartName,
 		previewContentType,
+		...(metersPerModelUnit > 0 && metersPerModelUnit < Infinity ? { metersPerModelUnit } : {}),
 		sourceXml: selfContainedXml(anchorNode),
 	};
 }

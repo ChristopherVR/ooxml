@@ -12,7 +12,7 @@ export {
 	OBJECT_UPDATE_PENDING,
 	OBJECT_UPDATE_REFUSED,
 	sharedObjectAccepted,
-} from '../share/object-share';
+} from '../share/asset-limit';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

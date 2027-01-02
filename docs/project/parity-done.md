@@ -1735,6 +1735,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       rows and columns, moved cells and renamed and deleted sheets, with undo and when saved. Before,
       it did not, shared or not. In a shared workbook it moves once for everyone, only what changed
       is sent, and members of groups keep the macros each file has. Evidence: `xlsx/edit/text-links.test.ts`.
+- [x] **P2** Shared workbooks carry 3D models: the GLB file, its preview, name, scale and place,
+      within the limits of embedded files, with moves, deletes and undo. The editor says so when a
+      model stays on the device. Evidence: `src/core/xlsx/collab/share-models.test.ts` (saved files
+      are read back by our reader, not opened in Excel).
 - [x] **P2** When two people delete opposite sheets of a two-sheet workbook at once, the
       editors agree on one populated sheet and keep its shared key. A new arrival cannot seed a
       blank workbook while recovery is pending. `src/core/xlsx/collab/last-sheet.test.ts` and

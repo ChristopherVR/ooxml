@@ -776,6 +776,14 @@ export const NAVIGATION_STRINGS: Translations = {
 		'対応する埋め込み Office ファイル (最大 16 MB) と PNG、JPEG、GIF のプレビュー (最大 4 MB) の共有',
 		'지원되는 포함된 Office 파일(최대 16MB)과 PNG, JPEG 또는 GIF 미리 보기(최대 4MB) 공유',
 	],
+	'Sharing 3D models up to 16 MB': [
+		'Partage de modèles 3D jusqu’à 16 Mo',
+		'Freigabe von 3D-Modellen bis 16 MB',
+		'Compartir modelos 3D de hasta 16 MB',
+		'共享 3D 模型（最大 16 MB）',
+		'3D モデル (最大 16 MB) の共有',
+		'3D 모델(최대 16MB) 공유',
+	],
 	'This object is only on this device. Collaborators do not see it.': [
 		'Cet objet se trouve uniquement sur cet appareil. Les collaborateurs ne le voient pas.',
 		'Dieses Objekt ist nur auf diesem Gerät. Mitwirkende sehen es nicht.',

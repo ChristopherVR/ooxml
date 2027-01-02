@@ -37,7 +37,7 @@ import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec
 import { FormatStore } from './format-store';
 import type { ListPart } from './schema';
 import { drawingShareState } from '../share/state';
-import type { ObjectMedia } from '../share/object-share';
+import type { ObjectMedia, SheetFiles } from '../share/asset-share';
 import { KIT_LISTS, type KitList } from '../share/drawn';
 import { writeViews } from './view-spec';
 
@@ -120,12 +120,13 @@ function applyFormats(sheet: Worksheet, host: PartHost): boolean {
 }
 
 /** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
-function kitList(sheet: Worksheet, part: KitList, host: PartHost) {
+function kitList(part: KitList, host: PartHost, files: SheetFiles) {
 	const list = drawingShareState.kit?.lists[part];
 	if (!list) return undefined;
 	const { media } = host;
+	const { sheet } = files;
 	const ids = host.ids(part);
-	const spec = list.spec({ ...media, image: pictureSpec(media), chart: chartSpec });
+	const spec = list.spec({ ...media, files, image: pictureSpec(media), chart: chartSpec });
 	const items = sheet.drawings.filter(
 		(d) => list.is(d) && (ids.pendingKey(d) !== undefined || spec.encode(d) !== undefined),
 	);
@@ -161,8 +162,9 @@ export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	put('ink', () => inksOf(sheet), inkSpec);
 	put('pivots', () => sheet.pivotTables ?? [], pivotSpec);
 	put('pictures', () => picturesOf(sheet, host.media), pictureSpec(host.media));
+	const files: SheetFiles = { sheet };
 	for (const part of KIT_LISTS) {
-		const list = wants(part) ? kitList(sheet, part, host) : undefined;
+		const list = wants(part) ? kitList(part, host, files) : undefined;
 		if (!list) continue;
 		const store = host.store(part);
 		const ids = host.ids(part);
@@ -262,8 +264,9 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 	swap('ink', inks, inkSpec, slots(inks));
 	const pictures = picturesOf(sheet, host.media);
 	swap('pictures', pictures, pictureSpec(host.media), slots(pictures));
+	const files: SheetFiles = { sheet };
 	for (const part of KIT_LISTS) {
-		const list = wants(part) ? kitList(sheet, part, host) : undefined;
+		const list = wants(part) ? kitList(part, host, files) : undefined;
 		if (!list) continue;
 		swap(part, list.items, list.spec, slots(list.items));
 		host.ids(part).read = true;

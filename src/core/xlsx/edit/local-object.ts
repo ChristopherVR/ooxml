@@ -2,7 +2,11 @@ import { isSelfContainedGlb } from '../../drawingml/glb-import';
 import { MAX_LOCAL_OBJECT_BYTES, type EmbeddableOfficePackage } from '../../opc/index';
 import type { DrawingAnchor, Model3DObject, Worksheet } from '../model';
 import { newAssetPart, newMediaPart } from '../media-part';
-import { checkSharedObjectUpdate, sharedObjectAccepted } from '../share/object-share';
+import {
+	checkSharedObjectUpdate,
+	isAssetDrawing,
+	sharedObjectAccepted,
+} from '../share/asset-limit';
 import { sharingWorkbook } from '../shared-view';
 import { sheetAt, sheetDrawingAt, type EditContext } from './context';
 import { checkAnchor } from './drawings';
@@ -65,7 +69,7 @@ export function storeParts<T>(
 	// Remember a refused insert or paste even while this editor is disconnected.
 	const inserted = typeof result === 'number' ? sheet.drawings[result] : undefined;
 	if (
-		inserted?.kind === 'embeddedObject' &&
+		isAssetDrawing(inserted) &&
 		sharingWorkbook(workbook) &&
 		!sharedObjectAccepted(workbook, inserted)
 	)

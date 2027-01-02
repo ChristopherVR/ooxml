@@ -18,7 +18,9 @@ import { pointsToPixels } from '../layout/units';
 import { IMAGE_EXTENSIONS, PICTURE_TYPES } from '../media-part';
 import type { DrawingAnchor, EmbeddedDocumentObject, Workbook } from '../model';
 import { matchesOfficePackage } from '../read/local-object';
-import { OBJECT_UPDATE_PENDING, propertiesOf, sharedObjectPending } from '../share/object-share';
+import { OBJECT_UPDATE_PENDING } from '../share/asset-limit';
+import { pendingAsset } from '../share/asset-share';
+import { propertiesOf } from '../share/object-share';
 import { isXmlText } from '../share/shape-grammar';
 import { checkPictureCell, sheetAt, sheetDrawingAt, type EditContext } from './context';
 import { checkAnchor } from './drawings';
@@ -121,7 +123,7 @@ export function cutEmbeddedObjects(
 	// The clip would have an older file than the one this takes away from everyone.
 	for (const index of indices) {
 		const drawing = sheetDrawingAt(ctx.workbook, s, index);
-		if (drawing?.kind === 'embeddedObject' && sharedObjectPending(drawing))
+		if (drawing?.kind === 'embeddedObject' && pendingAsset(drawing))
 			throw new RangeError(OBJECT_UPDATE_PENDING);
 	}
 	const gone = [...new Set(indices)].sort((a, b) => b - a);

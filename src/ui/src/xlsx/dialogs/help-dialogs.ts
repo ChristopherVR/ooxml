@@ -51,6 +51,7 @@ export const SUPPORTED_FEATURES = [
 	'Print scaling, Print Titles, worksheet backgrounds and header and footer editing',
 	'Local 3D models and embedded Office files with static previews',
 	'Sharing supported embedded Office files up to 16 MB with PNG, JPEG or GIF previews up to 4 MB',
+	'Sharing 3D models up to 16 MB',
 	'Sparklines (create, format and clear)',
 	'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter',
 	'Calculated items, date report filters and timelines connected to several PivotTables',
