@@ -179,7 +179,11 @@ function attachTabs(start: keyof typeof TABS) {
 	const body = document.createElement('div');
 	root.append(row, body);
 	document.body.append(root);
-	const tabs = row.attachShadow({ mode: 'open' });
+	// Another file of this worker may have defined the real row, which has a shadow tree of its own.
+	const drawn = document.createElement('div');
+	row.append(drawn);
+	const tabs = drawn.attachShadow({ mode: 'open' });
+	Object.defineProperty(row, 'shadowRoot', { value: tabs });
 	tabs.innerHTML = Object.keys(TABS)
 		.map((tab) => `<button role="tab" data-tab="${tab}">${tab}</button>`)
 		.join('');

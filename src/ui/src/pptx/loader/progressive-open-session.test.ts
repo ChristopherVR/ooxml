@@ -141,8 +141,10 @@ it('holds the ribbon groups that need the whole deck until the binding finishes'
 	const deck = setup();
 	await deck.show(0);
 	const [design, font] = deck.root.querySelectorAll<HTMLElement>('[data-ribbon-group]');
-	expect(design?.inert).toBe(true);
-	expect(font?.inert).toBeFalsy();
+	// Greyed, and not inert: a press is answered (`progressive-commands`).
+	expect(design?.style.opacity).toBe('0.45');
+	expect(design?.inert).toBe(false);
+	expect(font?.style.opacity).toBe('');
 	expect(deck.root.querySelector('[data-pptx-loading-slides]')?.textContent).toContain('1');
 	const { controller } = deck.opening()!;
 	const saved = controller.whenComplete(() => 'saved');
@@ -154,7 +156,7 @@ it('holds the ribbon groups that need the whole deck until the binding finishes'
 	expect(controller.getSnapshot()).toMatchObject({ failed: false, complete: false });
 	controller.finish();
 	await expect(saved).resolves.toBe('saved');
-	expect(design?.inert).toBe(false);
+	expect(design?.style.opacity).toBe('');
 	expect(deck.root.querySelector('[data-pptx-loading-slides]')).toBeNull();
 });
 
@@ -238,7 +240,7 @@ it('keeps an edited deck whose load fails, says so and offers a copy', async () 
 	const alert = deck.root.querySelector('[role="alert"]')!;
 	expect(alert.textContent).toContain(String(TOTAL));
 	const [design] = deck.root.querySelectorAll<HTMLElement>('[data-ribbon-group]');
-	expect(design?.inert).toBe(true);
+	expect(design?.style.opacity).toBe('0.45');
 	const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	const button = alert.querySelector('button')!;
 	button.click();
