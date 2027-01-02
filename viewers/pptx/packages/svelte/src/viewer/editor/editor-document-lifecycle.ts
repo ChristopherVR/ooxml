@@ -36,8 +36,7 @@ import type { EditorState } from './editor-state.svelte';
 
 /**
  * Deck-level lifecycle for {@link EditorState}: adopting a freshly loaded
- * document, resetting, taking a remote (collaboration) snapshot, restoring an
- * undo snapshot, editing document metadata, and serialising back to bytes.
+ * document, resetting, restoring an undo snapshot, editing document metadata, and serialising back to bytes.
  *
  * These are free functions over the state rather than methods because
  * `EditorState` is already a facade over thirteen focused controllers, and
@@ -135,32 +134,6 @@ export function resetEditorSession(state: EditorState): void {
 	state.history.clear();
 	state.elementOps.resetNudge();
 	state.inkOps.setTool('select');
-}
-
-/**
- * Replace the working slides with a remote (collaboration) snapshot without
- * recording an undo step or touching the dirty flag: the granular reconcile
- * already merged the peer's change, and treating an incoming remote edit as
- * a local mutation would both pollute the undo stack and re-broadcast it.
- *
- * Selection is preserved when the selected element still exists so a remote
- * edit does not yank the local user's selection out from under them. Local
- * undo history is intentionally kept (see the collaboration module JSDoc):
- * shared defines no collaborative-undo semantics, so, matching React/Vue,
- * local undo may fight a concurrent remote edit.
- */
-export function applyRemoteEditorSlides(state: EditorState, slides: PptxSlide[]): void {
-	const partition = partitionTemplateElements(slides);
-	if (state.heldDeck) {
-		state.heldDeck.adopt({
-			slides: partition.slides,
-			templateElementsBySlideId: partition.templateElementsBySlideId,
-		});
-	} else {
-		state.slides = partition.slides;
-		state.templateElementsBySlideId = partition.templateElementsBySlideId;
-	}
-	state.selection.prune((id) => state.activeElements.some((element) => element.id === id));
 }
 
 /**

@@ -1653,11 +1653,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       them for an undo. Other saves leave them out (`save-picture-media.ts`, including orphaned
       caption tracks of a deleted video).
 
-- [ ] **P2** A shared PowerPoint deck does not share layouts, masters or themes: someone who joins
-      without the file saves slides on the layout of the same name in their own file, else on
-      another. Charts, tables and groups on notes pages are not in the shared model. View-only
-      participants cannot ask for missing parts, and when only a client of an earlier release has
-      the file, objects are saved from what the slide shows, with a notice. A joiner's repeated
+- [ ] **P2** In a shared PowerPoint deck, a layout that came from the room is missing from the
+      layout gallery and the master views until the file is saved and opened again. A joiner
+      without the file saves a slide on the layout of the same name in their own file, else on
+      another, when its layout is larger than the room takes (with a notice), when it cannot be sent
+      (an ActiveX control, an embedded object, over 12 MiB) or when only a client of an earlier
+      release brought the slide (both without one). Charts, tables and groups on notes pages are not in the shared
+      model. View-only participants cannot ask for missing parts and layouts, and when only a client
+      of an earlier release has the file, objects are saved from what the slide shows, with a
+      notice. A joiner's repeated
       saves can keep chart and diagram parts that are no longer used, an object deleted in a shared
       session stays in the owner's file, and an owner who has just rejoined may wait up to 6 s at a
       save. Shared parts are checked against their description, which does not stop somebody who may
@@ -1721,10 +1725,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** Somebody who joins a shared deck while a table, chart or group is still arriving sees none
       there until the rest of it has come, and a copy of the slide made at that moment lacks it.
-
-- [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a page whose own copy
-      of the presentation does not have that layout shows the slide without them, since the room
-      does not carry layouts (`render/room-layout-artwork.ts`).
 
 - [ ] **P2** Format pane: the Properties tab shows selection-aware collapsible sections in all five
       bindings, and Format Shape, Size and Position and Alt Text open it on their section. With

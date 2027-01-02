@@ -109,7 +109,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		return source instanceof Uint8Array ? source : new Uint8Array(source);
 	}
 	const collab = new CollaborationController({
-		getSlides: () => editor.committedRenderedSlides,
+		getSlides: () => editor.roomSlides.current,
 		applyRemoteSlides: (slides: PptxSlide[]) => {
 			editor.applyRemoteSlides(slides);
 			// Navigation is bounded by the viewer's slide count: a joiner's placeholder had one

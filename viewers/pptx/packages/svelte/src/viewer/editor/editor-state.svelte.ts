@@ -73,7 +73,6 @@ import { EditorCropController } from './editor-crop-controller.svelte';
 import type { LoadDocumentArgs } from './editor-document-lifecycle';
 import {
 	adoptDocumentParts,
-	applyRemoteEditorSlides,
 	loadEditorDocument,
 	resetEditorSession,
 	restoreEditorSnapshot,
@@ -94,6 +93,7 @@ import type { MasterViewTarget } from './editor-master-controller';
 import { EditorMasterCrudController } from './editor-master-crud';
 import { EditorOutlineController } from './editor-outline-controller.svelte';
 import { EditorPresentationMetadata } from './editor-presentation-metadata.svelte';
+import { EditorRoomSlides } from './editor-room-slides';
 import { EditorSectionController } from './editor-section-controller';
 import { EditorSelection, resolveSelectedElements } from './editor-selection.svelte';
 import { EditorSlidesController } from './editor-slides-controller';
@@ -485,6 +485,9 @@ export class EditorState {
 			: this.renderedSlides;
 	}
 
+	/** The deck as a shared session has it. */
+	readonly roomSlides = new EditorRoomSlides(this);
+
 	get hasClipboard(): boolean {
 		return this.clipboard !== null;
 	}
@@ -595,9 +598,9 @@ export class EditorState {
 		adoptDocumentParts(this, ...args);
 	}
 
-	/** Adopt a remote (collaboration) snapshot; see `applyRemoteEditorSlides`. */
+	/** Adopt a remote (collaboration) snapshot; see {@link EditorRoomSlides}. */
 	applyRemoteSlides(slides: PptxSlide[]): void {
-		applyRemoteEditorSlides(this, slides);
+		this.roomSlides.apply(slides);
 	}
 
 	reset(): void {

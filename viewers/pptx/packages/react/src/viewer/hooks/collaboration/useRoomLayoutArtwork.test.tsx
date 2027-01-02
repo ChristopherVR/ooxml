@@ -41,5 +41,11 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 		['s1', 'two'],
 		['s2', 'one'],
 	]);
+	// The layout came from the room: the slide has its path in this page's file from now on.
+	const arrived = [{ id: 'layout-arrived', type: 'picture' }] as unknown as PptxElement[];
+	handlerRef.current.followSlideLayout.mockResolvedValue(arrived);
+	await act(async () => setRoomSlides([slide('s1', 'two'), slide('s2', 'here')]));
+	await act(async () => vi.waitFor(() => expect(kept.s2).toStrictEqual(arrived)));
+	expect(kept.s1).toStrictEqual(artwork);
 	await act(async () => root.unmount());
 });

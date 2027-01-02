@@ -5631,6 +5631,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `viewers/pptx/packages/react/src/viewer/hooks/collaboration/useRoomLayoutArtwork.test.tsx`,
       `viewers/pptx/packages/vue/src/viewer/composables/useCollaborationWiring.test.ts`.
 
+- [x] **P2** Somebody who joins a shared deck without the file, or with an older copy, gets the
+      layouts of its slides with their master, theme and pictures: the slides show the artwork of
+      their own layout and are saved on it, however often, without a second copy. People who have
+      the file download nothing. Svelte now also reads the artwork of a layout that a co-author gave
+      a slide. Evidence: `src/core/pptx/editor/render/collaboration-layouts.test.ts`,
+      `src/core/pptx/core/carried/place-layout.test.ts`,
+      `viewers/pptx/packages/svelte/src/viewer/editor/editor-room-slides.svelte.test.ts` and the
+      tests of the entry above.
+
 - [x] **P2** Where a selection disagrees, a Format pane checkbox shows a dash, a slider hides its
       thumb, a colour box is crossed out, and the Home tab's Font and size boxes are empty. Some
       boxes a binding draws by itself still show the primary's value. Evidence:

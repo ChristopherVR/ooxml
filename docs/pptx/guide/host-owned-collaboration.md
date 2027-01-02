@@ -213,11 +213,13 @@ must enforce access control independently.
 ## Integration boundaries
 
 With a regular external session (without an overlay), only session ownership changes.
-The viewer owns `pptx:slides`, `pptx:assets` and `pptx:media` and their nested Yjs types.
+The viewer owns `pptx:slides`, `pptx:assets`, `pptx:media` and `pptx:parts` and their nested Yjs types.
 The room carries the bytes of the pictures and media the slides embed (`pptx:media`, at most
-16 MiB per room, 128 KiB in a peer-to-peer room), so a participant without the file still sees them; give all participants the
-same source PPTX for the masters, layouts and theme. Other application data can occupy
-separate Yjs keys. Do not independently reconcile complete slide snapshots from the host.
+16 MiB per room, 128 KiB in a peer-to-peer room), so a participant without the file still sees them.
+They also get the layouts the slides use, with their masters and themes, and the parts of charts
+and embedded files through `pptx:parts` from somebody who has them, within the same limit. Give all
+participants the same source PPTX when nobody who has it may be in the room, and for the layouts
+that no slide uses. Other application data can occupy separate Yjs keys. Do not independently reconcile complete slide snapshots from the host.
 
 Files inserted during the session, and what an element pasted from another presentation brings
 along (a chart's workbook, for example), count against the same budget. A file that no longer fits

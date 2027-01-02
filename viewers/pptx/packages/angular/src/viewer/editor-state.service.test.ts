@@ -208,6 +208,18 @@ describe('undo of Home > Layout and of New Slide from a layout', () => {
 				expect(svc.templateElementsBySlideId()['remote-new']).toStrictEqual(artwork),
 			);
 			expect(followSlideLayout.mock.calls).toStrictEqual([['remote-new', L2]]);
+			// The layout came from the room: the slide has its path in this page's file from now on.
+			const arrived = [element('layout-arrived')];
+			followSlideLayout.mockResolvedValue(arrived);
+			const here = 'ppt/slideLayouts/slideLayout12.xml';
+			svc.applyRemoteSlides(
+				rebuilt(svc.slides()).map((each) =>
+					each.id === 'remote-new' ? { ...each, layoutPath: here } : each,
+				),
+			);
+			await vi.waitFor(() =>
+				expect(svc.templateElementsBySlideId()['remote-new']).toStrictEqual(arrived),
+			);
 		});
 	});
 

@@ -45,5 +45,10 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 	options!.onRemoteSlides([added]);
 	await vi.waitFor(() => expect(kept.value).toStrictEqual({ s2: artwork }));
 	expect(followSlideLayout.mock.calls).toStrictEqual([['s2', 'two']]);
+	// The layout came from the room: the slide has its path in this page's file from now on.
+	const arrived = [{ id: 'layout-arrived', type: 'picture' }] as unknown as PptxElement[];
+	followSlideLayout.mockResolvedValue(arrived);
+	options!.onRemoteSlides([{ ...added, layoutPath: 'here' }]);
+	await vi.waitFor(() => expect(kept.value).toStrictEqual({ s2: arrived }));
 	scope.stop();
 });

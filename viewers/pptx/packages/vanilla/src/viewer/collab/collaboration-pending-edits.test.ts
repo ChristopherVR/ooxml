@@ -89,6 +89,14 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 		expect(store.get().templateElementsBySlideId).toStrictEqual({ s2: artwork }),
 	);
 	expect(source.followSlideLayout.mock.calls).toStrictEqual([['s2', layoutPath]]);
+	// The layout came from the room: the slide has its path in this page's file from now on.
+	const arrived = [{ id: 'layout-arrived', type: 'picture' }] as unknown as PptxElement[];
+	source.followSlideLayout.mockResolvedValue(arrived);
+	const here = 'ppt/slideLayouts/slideLayout12.xml';
+	sync.adoptSlides([slide('s1'), { ...slide('s2'), layoutPath: here }], config, true);
+	await vi.waitFor(() =>
+		expect(store.get().templateElementsBySlideId).toStrictEqual({ s2: arrived }),
+	);
 	doc.destroy();
 });
 
