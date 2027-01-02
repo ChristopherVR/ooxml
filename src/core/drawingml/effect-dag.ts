@@ -138,6 +138,9 @@ function readDagNode<N>(view: DrawingNodeView<N>, name: string, node: N): Drawin
 	}
 }
 
+/** Approximations listed for one DAG; each unknown member has a name of its own. */
+const MAX_NOTES = 32;
+
 /**
  * Interprets a DAG as one paint. The shape is the DAG's input; along the paint path list
  * effects are collected, colour operations accumulate in order and alpha multiplies.
@@ -160,7 +163,8 @@ export function interpretDrawingEffectDag<N>(
 		approximations: [],
 	};
 	const note = (text: string) => {
-		if (!paint.approximations.includes(text)) paint.approximations.push(text);
+		if (paint.approximations.length < MAX_NOTES && !paint.approximations.includes(text))
+			paint.approximations.push(text);
 	};
 	const containerAlpha = (container: DrawingEffectContainer<N>): number => {
 		let alpha = 1;

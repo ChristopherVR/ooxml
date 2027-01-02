@@ -239,7 +239,7 @@ describe('extractEffectDagStyle through the shared DAG interpretation', () => {
 	it('paints one list of effects when the graph would be too large', () => {
 		const extractor = new PptxEffectDagExtractor(makeContext());
 		const glow = { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } };
-		for (const count of [5, 500]) {
+		for (const count of [9, 500]) {
 			const style = extractor.extractEffectDagStyle({
 				'a:effectDag': { 'a:glow': Array.from({ length: count }, () => glow) },
 			});
@@ -248,6 +248,73 @@ describe('extractEffectDagStyle through the shared DAG interpretation', () => {
 			expect(style.effectDagApproximations).toContain(
 				'effect graph too large, painted as one list of effects',
 			);
+		}
+	});
+
+	it('refuses a graph by the size of the shape, and when glows feed glows', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const glow = { '@_rad': '95250', 'a:srgbClr': { '@_val': 'FF0000' } };
+		const blurred = { 'a:blur': { '@_rad': '952500' }, 'a:glow': glow };
+		const paints = (effectDag: XmlObject, px: number) =>
+			extractor.extractEffectDagStyle({
+				'a:xfrm': { 'a:ext': { '@_cx': String(px * 9525), '@_cy': String(px * 9525) } },
+				'a:effectDag': effectDag,
+			}).effectDagPaint?.graph !== undefined;
+		expect(paints(blurred, 100)).toBe(true);
+		expect(paints(blurred, 2000)).toBe(false);
+		expect(paints({ 'a:glow': [glow, glow, glow] }, 100)).toBe(true);
+		expect(paints({ '@_type': 'tree', 'a:glow': [glow, glow, glow] }, 100)).toBe(false);
+	});
+
+	it('keeps the graph of a line or a 3-D shape but names it as not painted', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const effectDag = {
+			'a:glow': { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } },
+			'a:outerShdw': { '@_dist': '9525', 'a:srgbClr': { '@_val': '0000FF' } },
+		};
+		const list = { 'a:effectLst': { 'a:glow': { '@_rad': '9525' } } };
+		for (const [properties, name] of [
+			[{ 'a:prstGeom': { '@_prst': 'bentConnector3' } }, 'a line'],
+			[{ 'a:sp3d': {} }, 'a 3-D shape'],
+			[{ 'a:ln': list }, 'a line with effects'],
+		] as const) {
+			const style = extractor.extractEffectDagStyle({ ...properties, 'a:effectDag': effectDag });
+			expect(style.effectDagPaint?.graph).toBeDefined();
+			expect(style.effectDagApproximations).toEqual([
+				`effect graph not painted on ${name}, painted as one list of effects`,
+				'sibling outputs composited as one paint',
+			]);
+		}
+	});
+
+	it('states the schema defaults beside a graph, for the list an edit turns it into', () => {
+		const style = new PptxEffectDagExtractor(makeContext()).extractEffectDagStyle({
+			'a:effectDag': {
+				'a:glow': { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } },
+				'a:outerShdw': { '@_dist': '9525', 'a:srgbClr': { '@_val': '0000FF' } },
+			},
+		});
+		expect(style).toMatchObject({ shadowOpacity: 1, shadowBlur: 0, glowOpacity: 1 });
+	});
+
+	it('reads the colours of a duotone in document order, whatever their kind', () => {
+		const parseColor = (node: XmlObject | undefined) => {
+			const [element, color] = Object.entries(node ?? {})[0] ?? [];
+			return `${element}:${(color as XmlObject | undefined)?.['@_val']}`;
+		};
+		const extractor = new PptxEffectDagExtractor(makeContext({ parseColor }));
+		const pairs: XmlObject[] = [
+			{ 'a:prstClr': { '@_val': 'black' }, 'a:schemeClr': { '@_val': 'accent1' } },
+			{ 'a:sysClr': { '@_val': 'windowText' }, 'a:srgbClr': { '@_val': 'FF0000' } },
+			{ 'a:hslClr': { '@_val': 'x' }, 'a:scrgbClr': { '@_val': 'y' } },
+		];
+		for (const duotone of pairs) {
+			const [color1, color2] = Object.entries(duotone).map(
+				([element, color]) => `${element}:${(color as XmlObject)['@_val']}`,
+			);
+			expect(
+				extractor.extractEffectDagStyle({ 'a:effectDag': { 'a:duotone': duotone } }).dagDuotone,
+			).toEqual({ color1, color2 });
 		}
 	});
 });

@@ -44,14 +44,11 @@ export interface EffectPaintGraphContext {
 	overlayColorHost: (fillOverlay: XmlObject) => XmlObject | undefined;
 }
 
-/** A grown silhouette is some forty primitives of a filter, so few of them are allowed. */
-const MAX_GLOWS = 4;
-
-/** The painter's graph, or `undefined` when it would be too much to paint for one shape. */
+/** The painter's graph; whether it is too much to paint is up to `planEffectGraph`. */
 export function buildEffectPaintGraph(
 	graph: DrawingEffectGraph<XmlObject>,
 	context: EffectPaintGraphContext,
-): { graph: EffectPaintGraph; approximations: string[] } | undefined {
+): { graph: EffectPaintGraph; approximations: string[] } {
 	const steps: EffectGraphStep[] = [];
 	const approximations = new Set(graph.approximations);
 	/** The painter's step for each step of the shared graph. */
@@ -63,6 +60,11 @@ export function buildEffectPaintGraph(
 			.map((values) => values.map(round))
 			.filter((values) => String(values) !== UNCHANGED)
 			.reduce((from, values) => add({ kind: 'matrix', input: from, values }), input);
+	/** No step for a blur or growth of nothing: each counts towards what a graph may cost. */
+	const blurred = (input: number, deviation: number) =>
+		deviation > 0 ? add({ kind: 'blur', input, deviation }) : input;
+	const grown = (input: number, radius: number) =>
+		radius === 0 ? input : add({ kind: 'grow', input, radius });
 	const px = (emu: number | undefined) => Math.max(0, emu ?? 0) / context.emuPerPx;
 	/** The matrix of a layer in the colour that `node` holds; without a colour it is not seen. */
 	const layerColor = (node: XmlObject | undefined, inverse = false): Matrix => {
@@ -91,31 +93,26 @@ export function buildEffectPaintGraph(
 					...(own.kind === 'outerShadow' && own.rotateWithShape === false && { onSlide: true }),
 				});
 				const deviation = (px(own.blurRadiusEmu) * SHADOW_BLUR_TO_CSS) / 2;
-				const soft = add({ kind: 'blur', input: moved, deviation: round(deviation) });
+				const soft = blurred(moved, round(deviation));
 				return inner ? add({ kind: 'mask', input: soft, mask: input }) : soft;
 			}
 			case 'glow': {
 				const radius = px(own.radiusEmu);
 				// Coloured after it is grown: growing lays copies over each other, which adds alpha up.
-				const grown = add({ kind: 'grow', input, radius: round(radius * GLOW_GROW_FRACTION) });
-				return add({
-					kind: 'blur',
-					input: matrices(grown, [layerColor(node.source)]),
-					deviation: round(radius * GLOW_SIGMA_FRACTION),
-				});
+				const silhouette = grown(input, round(radius * GLOW_GROW_FRACTION));
+				return blurred(
+					matrices(silhouette, [layerColor(node.source)]),
+					round(radius * GLOW_SIGMA_FRACTION),
+				);
 			}
 			case 'softEdge': {
 				const radius = px(own.radiusEmu);
-				const eroded = add({
-					kind: 'grow',
-					input,
-					radius: -round(radius * SOFT_EDGE_ERODE_FACTOR),
-				});
-				const deviation = round(radius * SOFT_EDGE_BLUR_FACTOR);
-				return add({ kind: 'mask', input, mask: add({ kind: 'blur', input: eroded, deviation }) });
+				const eroded = grown(input, -round(radius * SOFT_EDGE_ERODE_FACTOR));
+				const mask = blurred(eroded, round(radius * SOFT_EDGE_BLUR_FACTOR));
+				return mask === input ? input : add({ kind: 'mask', input, mask });
 			}
 			case 'blur':
-				return add({ kind: 'blur', input, deviation: round(px(own.radiusEmu)) });
+				return blurred(input, round(px(own.radiusEmu)));
 			case 'fillOverlay': {
 				const host = node.source && context.overlayColorHost(node.source);
 				if (!node.source || !OBJECT_DRAWING_VIEW.child(node.source, 'solidFill'))
@@ -225,13 +222,10 @@ export function buildEffectPaintGraph(
 				break;
 		}
 	}
-	const glows = steps.filter((step) => step.kind === 'grow' && step.radius > 0).length;
-	return glows > MAX_GLOWS
-		? undefined
-		: {
-				graph: { steps, output: at(graph.output) },
-				approximations: [...approximations],
-			};
+	return {
+		graph: { steps, output: at(graph.output) },
+		approximations: [...approximations],
+	};
 }
 
 function clampUnit(value: number): number {

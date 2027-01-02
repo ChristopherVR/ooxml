@@ -8,6 +8,11 @@
 // shadows and glows of all of them below and the inner shadows and overlays above: painted
 // literally, a translucent shape would be drawn once per sibling, and the last sibling's copy would
 // hide the inner shadow of the first.
+//
+// `a:blend` (20.1.8.11): "the container specifies the raw effects to blend while the blend mode
+// specifies how the effects are to be blended". So the mode applies between the effects of its
+// container, and one effect alone is blended with what the DAG has below it. This is read from the
+// specification, not compared with PowerPoint.
 import type { DrawingDagColorOp, DrawingDagNode, DrawingEffectContainer } from './effect-dag-model';
 import type { DrawingEffectFields } from './effect-read';
 import type { DrawingColor } from './types';
@@ -65,6 +70,9 @@ export const drawingEffectBlend = (value: string | undefined): DrawingEffectBlen
 /** Colour operations without a step: they need per-pixel tests or paint outside the shape. */
 const UNPAINTED_OPS: ReadonlySet<string> = new Set(['colorChange', 'alphaInverse', 'alphaOutset']);
 
+/** Colour operations that also change the alpha. */
+const ALPHA_OPS: ReadonlySet<string> = new Set(['alphaBiLevel', 'alphaCeiling', 'alphaFloor']);
+
 class EffectGraphLimit extends Error {}
 
 /** A result: the image an effect applied to, with what lies below and above it. */
@@ -80,58 +88,8 @@ const plain = (image: number): Output => ({
 	over: [],
 });
 
-const isConstantAlpha = (node: DrawingDagNode) =>
-	node.kind === 'alphaModFix' || node.kind === 'alphaReplace';
-
-/** Whether a node only recolours or fades the picture, or is the shape itself. */
-const isPlainStep = (node: DrawingDagNode, depth: number): boolean =>
-	node.kind === 'colorOp' ||
-	node.kind === 'unsupported' ||
-	isConstantAlpha(node) ||
-	(node.kind === 'reference' && node.ref === 'fillLine') ||
-	(node.kind === 'container' &&
-		depth < MAX_DEPTH &&
-		node.children.every((child) => isPlainStep(child, depth + 1)));
-
-/**
- * Whether one effect list cannot paint the DAG as written but the graph can: several effects, each
- * of its own (`sib`) or of the one before it (`tree`), a blend, an offset, a solid `a:fill`, a
- * reference to a container or an alpha mask. One effect, and containers that only hold colour and
- * alpha operations, stay with the one-paint interpretation.
- */
-export function drawingEffectDagNeedsGraph<N>(dag: DrawingEffectContainer<N>, depth = 0): boolean {
-	// Deeper than the graph goes: the caller learns that from `drawingEffectDagGraph`.
-	if (depth > MAX_DEPTH) return true;
-	const nested = (container: DrawingEffectContainer<N>) =>
-		drawingEffectDagNeedsGraph(container, depth + 1);
-	return dag.children.some((node, index) => {
-		// A list paints an effect of the shape itself, recoloured with it afterwards.
-		const alone = dag.type === 'tree' ? index === 0 : dag.children.length === 1;
-		const first = index === 1 && dag.type === 'tree' && dag.children[0]?.kind === 'reference';
-		if (!alone && !first && !isPlainStep(node, depth)) return true;
-		switch (node.kind) {
-			case 'container':
-				return nested(node);
-			case 'blend':
-				return (
-					node.container !== undefined &&
-					(drawingEffectBlend(node.blend) !== 'over' || nested(node.container))
-				);
-			case 'alphaMod':
-				return node.container?.children.some((child) => !isConstantAlpha(child)) ?? false;
-			case 'relativeOffset':
-				return node.tx !== 0 || node.ty !== 0;
-			case 'transform':
-				return node.offsetXEmu !== 0 || node.offsetYEmu !== 0;
-			case 'fill':
-				return node.color !== undefined;
-			case 'reference':
-				return node.ref !== '' && node.ref !== 'fillLine';
-			default:
-				return false;
-		}
-	});
-}
+const isSingle = (container: DrawingEffectContainer | undefined) =>
+	container?.children.length === 1;
 
 /** The steps that paint `dag`, or `undefined` when they would be more than a painter should run. */
 export function drawingEffectDagGraph<N>(
@@ -164,6 +122,16 @@ function buildGraph<N>(dag: DrawingEffectContainer<N>): DrawingEffectGraph<N> {
 		if (only && layers.length === 1) return only.image;
 		spend(layers.length);
 		return add({ kind: 'composite', layers });
+	};
+	/** How much `image` was faded, and the image before any fading and recolouring. */
+	const fadeOf = (image: number): { factor: number; image: number } => {
+		let factor = 1;
+		for (let node = nodes[image]; node; node = nodes[image]) {
+			if (node.kind === 'alpha') factor *= Math.min(1, node.amount);
+			else if (node.kind !== 'colorOp' || ALPHA_OPS.has(node.op.kind)) break;
+			image = node.input;
+		}
+		return { factor, image };
 	};
 	const layersOf = ({ under, base, over }: Output) => [...under, base, ...over];
 	const grouped = (layers: DrawingEffectGraphLayer[], blend: DrawingEffectBlend) =>
@@ -200,7 +168,13 @@ function buildGraph<N>(dag: DrawingEffectContainer<N>): DrawingEffectGraph<N> {
 			: { ...top, under: [...layersOf(below), ...top.under] };
 	};
 
-	const container = (own: DrawingEffectContainer<N>, input: number, depth: number): Output => {
+	/** `within` is the mode of an `a:blend` around the container: how its effects are combined. */
+	const container = (
+		own: DrawingEffectContainer<N>,
+		input: number,
+		depth: number,
+		within: DrawingEffectBlend = 'over',
+	): Output => {
 		if (depth > MAX_DEPTH) throw new EffectGraphLimit();
 		spend(1);
 		let result: Output | undefined;
@@ -208,10 +182,13 @@ function buildGraph<N>(dag: DrawingEffectContainer<N>): DrawingEffectGraph<N> {
 			const image = own.type === 'tree' && result ? composite(layersOf(result)) : input;
 			const output = apply(child, image, depth);
 			if (!output) continue;
-			const blend = child.kind === 'blend' ? drawingEffectBlend(child.blend) : 'over';
+			const alone = child.kind === 'blend' && isSingle(child.container);
+			const blend = alone ? drawingEffectBlend(child.blend) : within;
 			if (own.type === 'sib') result = stack(result, output, blend);
 			// A blend in a chain is laid over what the chain has so far.
-			else result = child.kind === 'blend' ? stack(plain(image), output, blend) : output;
+			else if (child.kind === 'blend' || (result && within !== 'over'))
+				result = stack(plain(image), output, blend);
+			else result = output;
 		}
 		result ??= plain(input);
 		if (own.name) named.set(own.name, result);
@@ -227,7 +204,15 @@ function buildGraph<N>(dag: DrawingEffectContainer<N>): DrawingEffectGraph<N> {
 			case 'container':
 				return container(node, input, depth + 1);
 			case 'blend':
-				return node.container && container(node.container, input, depth + 1);
+				return (
+					node.container &&
+					container(
+						node.container,
+						input,
+						depth + 1,
+						isSingle(node.container) ? 'over' : drawingEffectBlend(node.blend),
+					)
+				);
 			case 'effect': {
 				const { effect } = node;
 				if (effect.kind === 'reflection' || effect.kind === 'presetShadow') {
@@ -260,9 +245,14 @@ function buildGraph<N>(dag: DrawingEffectContainer<N>): DrawingEffectGraph<N> {
 				return plain(add({ kind: 'colorOp', input, op: node.op }));
 			case 'alphaModFix':
 				return plain(add({ kind: 'alpha', input, amount: node.amount }));
-			case 'alphaReplace':
-				// As in the one-paint interpretation: the alpha of an opaque shape.
-				return plain(add({ kind: 'alpha', input, amount: node.alpha }));
+			case 'alphaReplace': {
+				// The alpha of an opaque shape, or of one that was only faded since. A ceiling first
+				// would replace any alpha, and harden every soft edge with it.
+				const { factor, image } = fadeOf(input);
+				if (image !== 0 || factor < 0.02) approximations.add('alphaRepl multiplies the alpha');
+				const amount = factor < 0.02 ? node.alpha : node.alpha / factor;
+				return plain(add({ kind: 'alpha', input, amount }));
+			}
 			case 'alphaMod': {
 				if (!node.container) return plain(input);
 				const mask = composite(layersOf(container(node.container, input, depth + 1)));

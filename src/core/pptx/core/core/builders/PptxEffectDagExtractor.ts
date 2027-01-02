@@ -3,11 +3,10 @@ import {
 	readDrawingEffectContainer,
 	type DrawingDagColorOp,
 } from '../../../../drawingml/effect-dag';
-import {
-	drawingEffectDagGraph,
-	drawingEffectDagNeedsGraph,
-} from '../../../../drawingml/effect-dag-graph';
+import { drawingEffectDagGraph } from '../../../../drawingml/effect-dag-graph';
+import { drawingEffectDagNeedsGraph } from '../../../../drawingml/effect-dag-needs-graph';
 import type { DrawingEffectFields } from '../../../../drawingml/effect-read';
+import { planEffectGraph } from '../../../editor/render/effect-graph-plan';
 import { OBJECT_DRAWING_VIEW } from '../../color/object-drawing-view';
 import type { ShapeStyle, XmlObject } from '../../types';
 import { buildEffectDagTreeFromXml } from './effect-dag-containers';
@@ -35,6 +34,10 @@ export interface PptxEffectDagExtractorContext {
 export interface IPptxEffectDagExtractor {
 	extractEffectDagStyle(shapeProps: XmlObject): Partial<ShapeStyle>;
 }
+
+/** Presets that are only an outline. */
+const OPEN_PRESETS =
+	/^(?:line|lineInv|arc|(?:left|right)Brac(?:e|ket)|brac(?:e|ket)Pair|(?:straight|bent|curved)Connector\d)$/u;
 
 const VALID_FILL_OVERLAY_BLENDS = new Set(['over', 'mult', 'screen', 'darken', 'lighten']);
 
@@ -89,17 +92,21 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 			style.dagAlphaModFix = paint.opacity * 100;
 		}
 		const needsGraph = drawingEffectDagNeedsGraph(dag);
+		if (needsGraph) statesDefaults(style);
 		const steps = needsGraph ? drawingEffectDagGraph(dag) : undefined;
-		const painted =
+		const built =
 			steps &&
 			buildEffectPaintGraph(steps, {
 				...this.context,
 				overlayColorHost: (node) => fillOverlayColorHost(node, this.context),
 			});
+		const fits = built && planEffectGraph(built.graph, this.boxOf(shapeProps)) !== undefined;
 		// `loaded` is completed once every other effect of the shape is known.
-		style.effectDagPaint = { loaded: {}, ...(painted && { graph: painted.graph }) };
-		const simplified = painted?.approximations ?? [
-			...(needsGraph ? ['effect graph too large, painted as one list of effects'] : []),
+		style.effectDagPaint = { loaded: {}, ...(fits && { graph: built.graph }) };
+		const listed = fits && paintsListOnly(shapeProps);
+		const simplified = (fits && !listed && built.approximations) || [
+			...(needsGraph && !fits ? ['effect graph too large, painted as one list of effects'] : []),
+			...(listed ? [`effect graph not painted on ${listed}, painted as one list of effects`] : []),
 			...paint.approximations,
 			...unpainted,
 			...(paint.effects.some(({ effect }) => effect.kind === 'presetShadow')
@@ -111,6 +118,16 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 			style.effectDagApproximations = approximations;
 		}
 		return style;
+	}
+
+	/** The size of the shape, 0 by 0 when a placeholder takes it from its layout. */
+	private boxOf(shapeProps: XmlObject): { width: number; height: number } {
+		const size = childByLocalName(childByLocalName(shapeProps, 'xfrm') ?? {}, 'ext');
+		const length = (value: unknown) => {
+			const emu = Number(value ?? 0);
+			return Number.isFinite(emu) ? emu / this.context.emuPerPx : 0;
+		};
+		return { width: length(size?.['@_cx']), height: length(size?.['@_cy']) };
 	}
 
 	private effectStyle(effect: DrawingEffectFields, node: XmlObject): Partial<ShapeStyle> {
@@ -236,6 +253,34 @@ export function fillOverlayColorHost(
 	}
 	const stops = context.ensureArray(gsLst['a:gs']);
 	return stops.length > 0 ? stops[0] : undefined;
+}
+
+/**
+ * The schema defaults of the effects beside a graph. The painters and the writer have softer ones
+ * of their own, which would change these effects once another one is edited.
+ */
+function statesDefaults(style: Partial<ShapeStyle>): void {
+	if (style.shadowColor) {
+		style.shadowOpacity ??= 1;
+		style.shadowBlur ??= 0;
+	}
+	if (style.innerShadowColor) {
+		style.innerShadowOpacity ??= 1;
+		style.innerShadowBlur ??= 0;
+	}
+	if (style.glowColor) style.glowOpacity ??= 1;
+}
+
+/**
+ * What keeps the painters from using the graph of a shape (`effectGraphCandidate` in `ooxml-ui`),
+ * as far as its properties tell. The graph is kept: taking a bevel away brings it back.
+ */
+function paintsListOnly(shapeProps: XmlObject): string | undefined {
+	const preset = String(childByLocalName(shapeProps, 'prstGeom')?.['@_prst'] ?? '');
+	if (OPEN_PRESETS.test(preset)) return 'a line';
+	if (childByLocalName(shapeProps, 'sp3d')) return 'a 3-D shape';
+	const line = childByLocalName(shapeProps, 'ln');
+	return line && childByLocalName(line, 'effectLst') ? 'a line with effects' : undefined;
 }
 
 function childByLocalName(xml: XmlObject, name: string): XmlObject | undefined {

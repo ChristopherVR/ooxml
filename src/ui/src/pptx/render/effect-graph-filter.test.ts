@@ -58,13 +58,15 @@ describe('buildEffectGraphFilterMarkup', () => {
 		const steps = [
 			source,
 			{ kind: 'offset', input: 0, x: 1e12, y: -1e12 },
-			{ kind: 'blur', input: 1, deviation: 1e12 },
-			{ kind: 'grow', input: 2, radius: Number.POSITIVE_INFINITY },
-			{ kind: 'offset', input: 3, x: Number.NaN, y: 1e300, relativeX: 1e300 },
+			{ kind: 'grow', input: 1, radius: Number.POSITIVE_INFINITY },
+			{ kind: 'offset', input: 2, x: Number.NaN, y: 1e300, relativeX: -1e300 },
 		];
 		const markup = build(steps);
-		expect(markup).toContain('x="-1280" y="-1280" width="2760" height="2660"');
+		expect(markup).toContain('x="-100" y="-1280" width="1580" height="1480"');
 		expect(markup).not.toMatch(/NaN|Infinity|undefined/u);
+		// The blur alone would take the painter longer than one shape may.
+		expect(build([...steps, { kind: 'blur', input: 3, deviation: 1e12 }])).toBeUndefined();
+		expect(build(steps, 3, { width: Number.NaN, height: 100 })).toBeUndefined();
 	});
 
 	it('refuses malformed graphs and lets no text of one into the markup', () => {

@@ -25,6 +25,7 @@ import {
 import { relayoutSmartArt } from '../../../pptx/core/utils/smartart-relayout';
 import { originsOf } from '../../../pptx/core/utils/shared-model';
 import { slidePartMark } from '../../../pptx/core/utils/slide-part-mark';
+import { planEffectGraph } from '../../../pptx/editor/render/effect-graph-plan';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
 	configureCollaborationMedia,
@@ -820,5 +821,39 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { width: 0, strokeWidth: null, startAt: null, longest: 5_001 },
+	},
+	{
+		name: 'an effect graph from a peer that would hold the painter for seconds is not painted',
+		limits: { ms: 1_000, heapMb: 128 },
+		run() {
+			type Graph = Parameters<typeof planEffectGraph>[0];
+			const chain = (count: number, step: object) => [
+				{ kind: 'source' },
+				...Array.from({ length: count }, (_, input) => ({ ...step, input })),
+			];
+			const painted = (steps: object[], size = 200) =>
+				planEffectGraph({ steps, output: steps.length - 1 } as Graph, {
+					width: size,
+					height: size,
+				}) !== undefined;
+			const layers = Array.from({ length: 2_770 }, () => ({ image: 0, blend: 'mult' }));
+			return {
+				ordinary: painted(chain(2, { kind: 'blur', deviation: 4 })),
+				blurs: painted(chain(61, { kind: 'blur', deviation: 1 })),
+				hugeBlurs: painted(chain(3, { kind: 'blur', deviation: 1e12 })),
+				// Each of the copies that grow a silhouette paints the silhouette before it again.
+				glowsOfGlows: painted(chain(3, { kind: 'grow', radius: 5 })),
+				blends: painted([{ kind: 'source' }, { kind: 'composite', layers }]),
+				huge: painted(chain(1, { kind: 'blur', deviation: 4 }), 1e6),
+			};
+		},
+		expected: {
+			ordinary: true,
+			blurs: false,
+			hugeBlurs: false,
+			glowsOfGlows: false,
+			blends: false,
+			huge: false,
+		},
 	},
 ];

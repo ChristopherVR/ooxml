@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { parseXml } from '../xml/index';
 import { readDrawingEffectContainer } from './effect-dag';
-import { drawingEffectDagGraph, drawingEffectDagNeedsGraph } from './effect-dag-graph';
+import { drawingEffectDagGraph } from './effect-dag-graph';
+import { drawingEffectDagNeedsGraph } from './effect-dag-needs-graph';
 import { DOM_DRAWING_VIEW } from './node-view';
 
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -55,11 +56,43 @@ describe('drawingEffectDagGraph', () => {
 		expect(result?.output).toBe(4);
 	});
 
-	it('blends the layers of an a:blend with what lies below them', () => {
+	it('blends one effect of an a:blend with what lies below it', () => {
 		expect(layers(shadow + blend('mult', glow))).toEqual(['1', '2 mult', '0']);
 		expect(layers(blend('screen', '<a:grayscl/>'), TREE)).toEqual(['0', '1 screen']);
 		expect(layers(shadow + blend('over', glow))).toEqual(['1', '2', '0']);
 		expect(layers(shadow + blend('dodge', glow))).toEqual(['1', '2', '0']);
+	});
+
+	it('blends the effects of an a:blend with each other, and lays the result over the rest', () => {
+		// The shadow lies at the bottom of the container, so it has nothing to multiply with.
+		const two = graph(shadow + blend('mult', glow + inner));
+		expect(layers(shadow + blend('mult', glow + inner))?.filter((l) => l.includes('mult'))).toEqual(
+			['3 mult'],
+		);
+		expect(two?.approximations).toEqual([]);
+		const chain = graph(
+			`<a:blend blend="mult"><a:cont ${TREE}>${shadow}<a:grayscl/></a:cont></a:blend>`,
+		);
+		expect(
+			chain?.nodes.some(
+				(node) => node.kind === 'composite' && node.layers.some((l) => l.blend === 'mult'),
+			),
+		).toBe(true);
+	});
+
+	it('replaces a faded alpha, and says where it only multiplies', () => {
+		const amounts = (body: string) =>
+			graph(body, TREE)?.nodes.flatMap((node) => (node.kind === 'alpha' ? [node.amount] : []));
+		const faded = '<a:alphaModFix amt="40000"/><a:grayscl/><a:alphaRepl a="50000"/>';
+		expect(amounts(faded)).toEqual([0.4, 1.25]);
+		expect(graph(faded, TREE)?.approximations).toEqual([]);
+		for (const body of [
+			'<a:softEdge rad="9525"/><a:alphaRepl a="50000"/>',
+			'<a:alphaModFix amt="0"/><a:alphaRepl a="50000"/>',
+		]) {
+			expect(amounts(body)?.at(-1)).toBe(0.5);
+			expect(graph(body, TREE)?.approximations).toEqual(['alphaRepl multiplies the alpha']);
+		}
 	});
 
 	it('moves by lengths and by fractions of the box', () => {

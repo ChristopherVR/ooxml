@@ -74,6 +74,11 @@ describe('interpretDrawingEffectDag', () => {
 		]);
 	});
 
+	it('names a bounded number of unknown members', () => {
+		const members = Array.from({ length: 500 }, (_, i) => `<a:z${i}/>`).join('');
+		expect(interpretDrawingEffectDag(dag(members)).approximations).toHaveLength(32);
+	});
+
 	it('lets alphaRepl replace the alpha and names each approximation once', () => {
 		const paint = interpretDrawingEffectDag(
 			dag(
