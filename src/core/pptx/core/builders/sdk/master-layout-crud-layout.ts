@@ -12,6 +12,7 @@ import {
 	resolvePartPath,
 } from '../../../../opc/relationships';
 import { NS, buildXml, elements, parseXml } from '../../../../xml';
+import { removeContentTypeOverride } from '../../../../opc/package';
 import { clonePartGraph } from '../../../../opc/clone-part-graph';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
 import type { PptxHandler } from '../../PptxHandler';
@@ -24,7 +25,6 @@ import {
 	masterIndexFromPath,
 	relsPathFor,
 	reload,
-	removeContentTypeOverride,
 	removeLayoutFromMaster,
 	renamePart,
 	saveToZip,

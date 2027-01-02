@@ -11,6 +11,12 @@
  * @module sdk/master-layout-crud-xml
  */
 import JSZip from 'jszip';
+import {
+	getRelationshipId,
+	parseRelationships,
+	resolvePartPath,
+} from '../../../../opc/relationships';
+import { buildXml, parseXml, type XmlElement } from '../../../../xml';
 import { openPptxZip } from '../../utils/zip-open';
 
 import { escAttr } from '../../ppt/pptx/xml-utils';
@@ -108,10 +114,6 @@ export function countExistingMasters(zip: JSZip): number {
 	return count;
 }
 
-function escapeRegex(value: string): string {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 // ---------------------------------------------------------------------------
 // [Content_Types].xml
 // ---------------------------------------------------------------------------
@@ -127,51 +129,55 @@ export async function addMasterContentType(zip: JSZip, masterIndex: number): Pro
 	zip.file(ctPath, ctContent.replace('</Types>', `${override}\n</Types>`));
 }
 
-/** Remove one part's content-type override, if present. No-op otherwise. */
-export async function removeContentTypeOverride(zip: JSZip, partPath: string): Promise<void> {
-	const ctPath = '[Content_Types].xml';
-	const ctContent = await zip.file(ctPath)?.async('string');
-	if (!ctContent) {
-		return;
-	}
-	const re = new RegExp(`\\s*<Override PartName="/${escapeRegex(partPath)}"[^>]*/>`);
-	zip.file(ctPath, ctContent.replace(re, ''));
-}
-
 // ---------------------------------------------------------------------------
 // Master <-> layout wiring
 // ---------------------------------------------------------------------------
 
 /**
- * Remove one layout's relationship + `<p:sldLayoutId>` entry from its owning
- * master. Mirrors `addLayoutToSlideMaster` in layout-operations.ts in reverse.
+ * Take `target` out of `source`: its relationship, and its entry in the list of ids, which would
+ * lead to nothing. A save writes both with end tags, other programs without.
  */
-export async function removeLayoutFromMaster(
+async function removeListed(
+	zip: JSZip,
+	source: string,
+	target: string,
+	type: string,
+	entryName: 'sldLayoutId' | 'sldMasterId',
+): Promise<void> {
+	const relsPath = relsPathFor(source);
+	const [xml, relsXml] = await Promise.all(
+		[source, relsPath].map((path) => zip.file(path)?.async('string')),
+	);
+	if (!xml || !relsXml) return;
+	const ids = new Set<string>();
+	for (const { id, mode, target: to, type: kind } of parseRelationships(relsXml).values())
+		if (mode === 'Internal' && kind.endsWith(`/${type}`) && resolvePartPath(source, to) === target)
+			ids.add(id);
+	if (ids.size === 0) return;
+	const remove = (path: string, text: string, isOut: (node: XmlElement) => boolean): void => {
+		const doc = parseXml(text, { label: path });
+		for (const node of Array.from(doc.getElementsByTagNameNS('*', '*')))
+			if (isOut(node)) node.parentNode?.removeChild(node);
+		zip.file(path, buildXml(doc));
+	};
+	remove(
+		relsPath,
+		relsXml,
+		(node) => node.localName === 'Relationship' && ids.has(node.getAttribute('Id') ?? ''),
+	);
+	remove(
+		source,
+		xml,
+		(node) => node.localName === entryName && ids.has(getRelationshipId(node) ?? ''),
+	);
+}
+
+/** Remove one layout's relationship + `<p:sldLayoutId>` entry from its owning master. */
+export const removeLayoutFromMaster = (
 	zip: JSZip,
 	masterPath: string,
 	layoutPath: string,
-): Promise<void> {
-	const masterRelsPath = relsPathFor(masterPath);
-	const relsContent = await zip.file(masterRelsPath)?.async('string');
-	if (!relsContent) {
-		return;
-	}
-	const target = `../${layoutPath.replace(/^ppt\//, '')}`;
-	const match = relsContent.match(
-		new RegExp(`<Relationship Id="(rId\\d+)"[^>]*Target="${escapeRegex(target)}"[^>]*/>`),
-	);
-	if (!match) {
-		return;
-	}
-	zip.file(masterRelsPath, relsContent.replace(match[0], ''));
-
-	const masterContent = await zip.file(masterPath)?.async('string');
-	if (!masterContent) {
-		return;
-	}
-	const idRe = new RegExp(`\\s*<p:sldLayoutId[^>]*r:id="${match[1]}"[^>]*/>`);
-	zip.file(masterPath, masterContent.replace(idRe, ''));
-}
+): Promise<void> => removeListed(zip, masterPath, layoutPath, 'slideLayout', 'sldLayoutId');
 
 // ---------------------------------------------------------------------------
 // presentation.xml <-> master wiring
@@ -204,29 +210,8 @@ export async function addMasterToPresentation(zip: JSZip, masterPath: string): P
 }
 
 /** Remove a master's relationship + `<p:sldMasterId>` entry from `presentation.xml`. */
-export async function removeMasterFromPresentation(zip: JSZip, masterPath: string): Promise<void> {
-	const relsPath = 'ppt/_rels/presentation.xml.rels';
-	const relsContent = await zip.file(relsPath)?.async('string');
-	if (!relsContent) {
-		return;
-	}
-	const target = masterPath.replace(/^ppt\//, '');
-	const match = relsContent.match(
-		new RegExp(`<Relationship Id="(rId\\d+)"[^>]*Target="${escapeRegex(target)}"[^>]*/>`),
-	);
-	if (!match) {
-		return;
-	}
-	zip.file(relsPath, relsContent.replace(match[0], ''));
-
-	const presPath = 'ppt/presentation.xml';
-	const presContent = await zip.file(presPath)?.async('string');
-	if (!presContent) {
-		return;
-	}
-	const idRe = new RegExp(`\\s*<p:sldMasterId[^>]*r:id="${match[1]}"[^>]*/>`);
-	zip.file(presPath, presContent.replace(idRe, ''));
-}
+export const removeMasterFromPresentation = (zip: JSZip, masterPath: string): Promise<void> =>
+	removeListed(zip, 'ppt/presentation.xml', masterPath, 'slideMaster', 'sldMasterId');
 
 // ---------------------------------------------------------------------------
 // `p:cSld/@name` rewrite (shared by layout and master parts)

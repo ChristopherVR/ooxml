@@ -300,6 +300,13 @@ describe('master-layout-crud: slide masters', () => {
 				/^ppt\/slideMasters\/slideMaster\d+\.xml$/,
 			);
 			expect(masterParts).not.toContain(inserted.masterId);
+
+			// Nothing leads to it any more.
+			const zip = await JSZip.loadAsync(await result.handler.save(result.data.slides));
+			const text = (path: string) => zip.file(path)!.async('string');
+			expect((await text('ppt/presentation.xml')).match(/<p:sldMasterId\b/gu)).toHaveLength(1);
+			for (const path of ['ppt/_rels/presentation.xml.rels', '[Content_Types].xml'])
+				expect(await text(path)).not.toContain(inserted.masterId.replace(/^ppt\//u, ''));
 		});
 	});
 

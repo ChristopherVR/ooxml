@@ -6,6 +6,7 @@
  * @module sdk/master-layout-crud-master
  */
 import type JSZip from 'jszip';
+import { removeContentTypeOverride } from '../../../../opc/package';
 import { clonePart, clonePartGraph, relativePartTarget } from '../../../../opc/clone-part-graph';
 import type { Relationship } from '../../../../opc/relationships';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
@@ -27,7 +28,6 @@ import {
 	newMasterXmlFromSource,
 	relsPathFor,
 	reload,
-	removeContentTypeOverride,
 	removeMasterFromPresentation,
 	renamePart,
 	saveToZip,
