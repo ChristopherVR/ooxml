@@ -8,6 +8,8 @@ import * as Y from 'yjs';
 import type { CellRange } from '../address';
 import { isRecord, jsonEqual } from './schema';
 import { hash53 } from './styles';
+import { isFit } from '../share/checks';
+import { isGroup, isMovedLinks, splitLinks, withMovedLinks } from '../share/group-links';
 
 /** The writer's Yjs client, and its clock when the transaction began and now. */
 export interface WriteClocks {
@@ -41,6 +43,11 @@ export interface PartSpec<T extends object> {
 	decode: (raw: unknown, refuse?: RefuseValue, local?: T) => T | undefined;
 	/** When set, the entry key is derived from the content (at most one entry per key). */
 	fixedKey?: (encoded: unknown) => string;
+	/**
+	 * The fields, in the order, that tell whether two items are the same: those that every release
+	 * of a room writes. Without it that is the item as it is encoded.
+	 */
+	plain?: (encoded: unknown) => unknown;
 	/** Matches a copy to its entry when neither identity nor content do. */
 	natural?: (encoded: unknown) => string | undefined;
 	/**
@@ -126,16 +133,17 @@ export class PrefixStore {
 
 const PLACE = '@';
 const MEMBER = '+';
-const FIT = '~';
+const BESIDE = '~';
 
 /**
  * A list of drawings with two values per item: `key` what it is, `key@` its place `{ i, a }` (the
  * order and the anchor). Someone moves a drawing, or inserts rows above it, while another person
  * changes its text: both stay. An embedded document can replace both values in one edit (new
  * contents with a new size), so its separate membership key lets a simultaneous delete still win.
- * `key~` is how the drawing goes with the cells (`editAs`). Releases that do not know it skip that
+ * `key~` is what earlier releases cannot take in either of them: how a control goes with the cells
+ * (`editAs`) and where the links of the shapes in a group went (`group-links.ts`). They skip that
  * key, where they would refuse the item for one more field, and do not lose it when they move the
- * drawing, as they would in the place.
+ * drawing, as they would in the place. What a later release wrote there is ignored and left.
  */
 export class PlacedStore extends PrefixStore {
 	constructor(
@@ -151,9 +159,10 @@ export class PlacedStore extends PrefixStore {
 			if (this.membership && this.get(key + MEMBER) !== true) continue;
 			const place = key.endsWith(PLACE) ? undefined : this.get(key + PLACE);
 			if (!isRecord(place) || !isRecord(content)) continue;
-			const editAs = this.get(key + FIT);
-			const fit = editAs === undefined ? {} : { editAs };
-			yield [key, { i: place.i, d: { ...content, anchor: place.a, ...fit } }];
+			const beside = this.get(key + BESIDE);
+			const fit = isFit(beside) ? { editAs: beside } : {};
+			const now = withMovedLinks(content, beside);
+			yield [key, { i: place.i, d: { ...now, anchor: place.a, ...fit } }];
 		}
 	}
 
@@ -164,7 +173,7 @@ export class PlacedStore extends PrefixStore {
 	override delete(key: string): void {
 		super.delete(key);
 		super.delete(key + PLACE);
-		super.delete(key + FIT);
+		super.delete(key + BESIDE);
 		if (this.membership) super.delete(key + MEMBER);
 	}
 
@@ -175,13 +184,30 @@ export class PlacedStore extends PrefixStore {
 			super.setIfChanged(key + PLACE, { i: place.i, a: structuredClone(anchor) });
 	}
 
+	/** Whether the room has the drawing of this key, and nothing on how it goes with the cells. */
+	lacksFit(key: string): boolean {
+		return super.has(key) && !super.has(key + BESIDE);
+	}
+
+	/** Notes how the control of an entry goes with the cells, unless a later release has. */
+	noteFit(key: string, editAs: unknown): void {
+		const beside = this.get(key + BESIDE);
+		if (beside === undefined || isFit(beside)) super.setIfChanged(key + BESIDE, editAs);
+	}
+
 	override setIfChanged(key: string, value: unknown): void {
 		const { i, d } = value as { i: number; d: Record<string, unknown> };
 		const { anchor, editAs, ...content } = d;
-		super.setIfChanged(key, content);
+		const beside = this.get(key + BESIDE);
+		if (isGroup(content)) {
+			const isKnown = beside === undefined || isMovedLinks(beside);
+			const split = isKnown ? splitLinks(content, this.get(key), beside) : { content };
+			super.setIfChanged(key, split.content);
+			if (split.moved) super.setIfChanged(key + BESIDE, split.moved);
+			else if (isKnown) super.delete(key + BESIDE);
+		} else super.setIfChanged(key, content);
 		super.setIfChanged(key + PLACE, { i, a: anchor });
-		if (editAs === undefined) super.delete(key + FIT);
-		else super.setIfChanged(key + FIT, editAs);
+		if (editAs !== undefined) this.noteFit(key, editAs);
 		if (this.membership) super.setIfChanged(key + MEMBER, true);
 	}
 }
@@ -226,6 +252,10 @@ const isEntry = (raw: unknown): raw is Entry =>
 /** The natural key of an item. A peer can have written anything as one: only an object has a key. */
 const naturalOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string | undefined =>
 	isRecord(encoded) ? (spec.natural ?? spec.fixedKey)?.(encoded) : undefined;
+
+/** Equal for two items of equal content. */
+const textOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string =>
+	JSON.stringify(spec.plain ? spec.plain(encoded) : encoded);
 
 export function push<K, V>(index: Map<K, V[]>, key: K, value: V): void {
 	const list = index.get(key);
@@ -280,9 +310,9 @@ export interface WriteOptions {
 }
 
 /** Tables and PivotTables have a name of their own in a workbook; drawings often share one. */
-const ownKey = (encoded: unknown): string => {
+const ownKey = (encoded: unknown, text: string): string => {
 	const name = isRecord(encoded) && !('anchor' in encoded) ? nameOf(encoded) : undefined;
-	return `=${hash53(name?.toLowerCase() ?? JSON.stringify(encoded)).toString(36)}`;
+	return `=${hash53(name?.toLowerCase() ?? text).toString(36)}`;
 };
 
 /** Told about each value a peer wrote that reading left out: a field, or `entry` for a whole item. */
@@ -345,7 +375,7 @@ export function writeKeyed<T extends object>(
 		const loose = new Map<string, string[]>();
 		for (const [key, d] of existing) {
 			if (used.has(key)) continue;
-			push(exact, JSON.stringify(d), key);
+			push(exact, textOf(spec, d), key);
 			const nat = natural(d);
 			if (nat !== undefined) push(loose, nat, key);
 		}
@@ -361,7 +391,7 @@ export function writeKeyed<T extends object>(
 			list.forEach(({ encoded }, n) => {
 				if (keys[n] !== undefined) return;
 				const key =
-					pass === 'exact' ? take(exact, JSON.stringify(encoded)) : take(loose, natural(encoded));
+					pass === 'exact' ? take(exact, textOf(spec, encoded)) : take(loose, natural(encoded));
 				if (key !== undefined) {
 					used.add(key);
 					keys[n] = key;
@@ -383,7 +413,7 @@ export function writeKeyed<T extends object>(
 		const copies = new Map<string, number>();
 		const nextKey = (encoded: unknown): string => {
 			if (!own) return mint();
-			const base = ownKey(encoded);
+			const base = ownKey(encoded, textOf(spec, encoded));
 			const n = (copies.get(base) ?? 0) + 1;
 			copies.set(base, n);
 			return n > 1 ? `${base}.${n}` : base;
@@ -445,7 +475,7 @@ export function readKeyed<T extends object>(
 			if (held.has(item)) continue;
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
-			push(exact, JSON.stringify(encoded), item);
+			push(exact, textOf(spec, encoded), item);
 			// As in `writeKeyed`.
 			const nat = own?.has(item) && 'anchor' in item ? undefined : naturalOf(spec, encoded);
 			if (nat !== undefined) push(loose, nat, item);
@@ -485,7 +515,7 @@ export function readKeyed<T extends object>(
 			index();
 			const nat = naturalOf(spec, entry.d);
 			counterpart =
-				claim(exact?.get(JSON.stringify(entry.d))) ??
+				claim(exact?.get(textOf(spec, entry.d))) ??
 				claim(nat === undefined ? undefined : loose?.get(nat));
 		}
 		let item: T | undefined;

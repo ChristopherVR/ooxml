@@ -599,8 +599,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       totalling 32 MiB per sheet. Form controls received from others
       sit above other drawings in the saved file. Two people who group one shape at once leave it in
       both groups. When the cell a text box is linked to is deleted, whoever deleted it keeps the
-      link as `#REF!` and the others get the text without a link; a change of the box made at the
-      moment rows are inserted can win with the link from before (`docs/shared/collab.md`).
+      link as `#REF!` and the others get the text without a link; a change of a box that is
+      in no group, made at the moment rows are inserted, can win with the link from before. Members
+      with an earlier release stretch every control when they insert rows, and do not move the links of
+      boxes in groups (`docs/shared/collab.md`).
 - [ ] **P2** A text box linked to a cell shows the text saved in the file, not the value the cell has
       now. Shapes and charts set to move but not size with cells, or to do neither, are still
       moved and stretched with the rows and columns of the sheet (form controls are not).

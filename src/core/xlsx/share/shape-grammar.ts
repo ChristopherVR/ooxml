@@ -3,6 +3,7 @@
 // is not here stays with its peer: relationship ids, macros, links, connection ids, extensions and
 // effect graphs. A peer's shape is written into this peer's file only when all of it is in here.
 import { ST_SHAPE_TYPE_VALUES } from '../../geometry/preset-geometry-names';
+import { isCellLink } from './checks';
 
 /** One place among an element's children: the elements that may stand there, by rule name. */
 export interface Slot {
@@ -42,9 +43,7 @@ const TYPES: Record<string, (value: string) => boolean> = {
 	U: matches(/^\{[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\}$/i),
 	H: matches(/^[\da-f]{64}$/),
 	// A cell or a name, of this workbook.
-	R: matches(
-		/^=?(?:(?:'(?:[^'[\]:\\/?*]|''){1,64}'|[^\s'!"[\](),;:\\/?*|]{1,64})!)?[$.\w]{1,255}$/,
-	),
+	R: isCellLink,
 	t: (value) => isXmlText(value, 32_767),
 	P: (value) => (presets ??= new Set<string>(ST_SHAPE_TYPE_VALUES)).has(value),
 };

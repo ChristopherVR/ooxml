@@ -8,6 +8,7 @@ import { VML_CONTROL_TYPES } from '../read/form-button';
 import {
 	hasOnly,
 	isAnchor,
+	isFit,
 	isNumber,
 	isOneOf,
 	isRecord,
@@ -19,7 +20,6 @@ import { isXmlText } from './shape-grammar';
 
 const isCount = (v: unknown): boolean => isWhole(v, -2_147_483_648, 2_147_483_647);
 const isTrue = isOneOf(true);
-const isFit = isOneOf(undefined, 'oneCell', 'absolute');
 
 /** What travels of a control besides its place and how it goes with the cells. */
 const FIELDS: Partial<Record<keyof FormControlObject, (value: unknown) => boolean>> = {
@@ -57,7 +57,7 @@ const isSharedControl = (raw: unknown): raw is SharedControl => {
 	const { anchor, editAs, ...rest } = raw;
 	return (
 		isAnchor(anchor) &&
-		isFit(editAs) &&
+		(editAs === undefined || isFit(editAs)) &&
 		anchor.to !== undefined &&
 		rest.kind !== undefined &&
 		rest.controlType !== undefined &&
@@ -73,16 +73,24 @@ function encode(control: FormControlObject): SharedControl | undefined {
 	const { from, to } = control.anchor;
 	const steps = control.controlType === 'spin' || control.controlType === 'scroll';
 	const out: Record<string, unknown> = {
+		anchor: structuredClone({ from, to }),
 		// Without a caption a save would take the name for it, and without a step Excel takes 0.
 		caption: '',
 		...(steps && { step: 1 }),
 	};
 	for (const key of KEYS) if (control[key] !== undefined) out[key] = structuredClone(control[key]);
-	// Last, as `PlacedStore` reads them: equal entries are found by their text.
-	out.anchor = structuredClone({ from, to });
 	if (control.editAs) out.editAs = control.editAs;
 	return isSharedControl(out) ? out : undefined;
 }
+
+/** As an earlier release encodes it, or a room opened in both would have each control twice. */
+const plain = (raw: unknown): unknown => {
+	if (!isRecord(raw)) return raw;
+	const out: Record<string, unknown> = { anchor: raw.anchor, caption: '' };
+	if (raw.step !== undefined) out.step = raw.step;
+	for (const key of KEYS) if (raw[key] !== undefined) out[key] = raw[key];
+	return out;
+};
 
 /** Ids above those a file has; a save gives each new control one of the file's own. */
 let nextShapeId = 0x4000_0000;
@@ -97,6 +105,7 @@ export function controlSpec(): PartSpec<FormControlObject> {
 	let left = MAX_CONTROLS;
 	return {
 		encode,
+		plain,
 		decode: (raw) =>
 			left > 0 && isSharedControl(raw) && left--
 				? { ...structuredClone(raw), shapeId: nextShapeId++, vmlOnly: true, sourceXml: '' }

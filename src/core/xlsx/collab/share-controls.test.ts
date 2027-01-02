@@ -134,13 +134,16 @@ describe('sharing form controls', () => {
 		// What such a release reads: an entry without one more field, which it would refuse.
 		for (const key of fits) expect(map.get(key.slice(0, -1))).not.toHaveProperty('editAs');
 		first.doc.transact(() => fits.forEach((key) => map.delete(key)));
+		const b = peer(createWorkbook(), first, 2);
+		expect(named(b, 'Check Box 1').editAs).toBeUndefined();
 		const a = peer(await loadXlsx(bytes), first, 1);
-		const b = peer(createWorkbook(), a, 2);
 		expect(named(a, 'Check Box 1')).toMatchObject({ editAs: 'oneCell', shapeId: 1025 });
 		expect(named(a, 'Check Box 1').sourceXml).not.toBe('');
-		expect(named(b, 'Check Box 1').editAs).toBeUndefined();
-		// Whoever has the file brings it with the next edit of the drawings.
+		// Whoever has the file brings it, and not as an edit that can be undone.
+		sync(a, b);
+		expect(a.room.canUndo()).toBe(false);
 		a.edit.insertRows(0, 0, 1);
+		a.room.undo();
 		sync(a, b);
 		expect(named(b, 'Check Box 1').editAs).toBe('oneCell');
 		expect(controls(b)).toHaveLength(9);
@@ -152,6 +155,62 @@ describe('sharing form controls', () => {
 		sync(a, b);
 		for (const p of [a, b])
 			expect(named(p, 'Check Box 1')).toMatchObject({ editAs: 'oneCell', anchor: place(40, 2) });
+	});
+
+	it('has each control once when an earlier release begins to share them too', async () => {
+		const first = peer(await loadXlsx(bytes), undefined, 9);
+		first.room.dispose();
+		first.doc.transact(() => {
+			first.doc.getMap('xlsx:meta').delete('controls');
+			first.doc.getMap('xlsx:controls').clear();
+		});
+		const a = peer(await loadXlsx(bytes), first, 1);
+		// Such a release makes this key of the same check box.
+		const keys = [...a.doc.getMap<object>('xlsx:controls').keys()];
+		expect(keys.map((key) => key.split('/')[1])).toContain('=4xpi1yp4jl');
+		const other = await loadXlsx(bytes);
+		for (const control of controls(other)) delete control.editAs;
+		const b = peer(other, first, 2);
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(controls(p)).toHaveLength(9);
+			expect(named(p, 'Check Box 1').editAs).toBe('oneCell');
+		}
+	});
+
+	it('keeps a control of which a later release says something else', async () => {
+		const [a, b, c] = await room();
+		const map = a.doc.getMap<Record<string, unknown>>('xlsx:controls');
+		const key = [...map.keys()].find((name) => map.get(name)?.name === 'Check Box 1') ?? '';
+		a.doc.transact(() => map.set(`${key}~`, 'later'));
+		sync(a, b, c);
+		b.edit.insertRows(0, 0, 1);
+		c.edit.setDrawingAnchor(0, indexOf(c, 'Check Box 1'), place(30, 3));
+		sync(a, b, c);
+		for (const p of [a, b, c]) {
+			expect(controls(p)).toHaveLength(9);
+			expect(p.leftOut).toEqual([]);
+			expect(p.doc.getMap('xlsx:controls').get(`${key}~`)).toBe('later');
+		}
+	});
+
+	it('keeps the size for everyone while someone shows a view that hides its rows', async () => {
+		const [a, b, c] = await room();
+		const height = (p: Peer): number => {
+			const sheet = bookOf(p).sheets[0]!;
+			const grid = createGridMetrics(sheet, { zoom: 100 });
+			return Math.round(anchorToPixelBox(sheet, named(p, 'Check Box 1').anchor, grid, 0).h);
+		};
+		const before = height(b);
+		a.edit.setAutoFilter(0, { start: { row: 0, col: 0 }, end: { row: 40, col: 1 } });
+		a.edit.showNamedSheetView(0, a.edit.saveNamedSheetView(0, 'Mine'));
+		a.edit.filterColumn(0, 0, ['nothing like it']);
+		sync(a, b, c);
+		expect(height(b)).toBe(before);
+		a.edit.insertRows(0, named(a, 'Check Box 1').anchor.from.row + 1, 2);
+		a.edit.showNamedSheetView(0);
+		sync(a, b, c);
+		for (const p of [a, b, c]) expect(height(p)).toBe(before);
 	});
 
 	it('brings a deleted control back with its markup when that is undone', async () => {

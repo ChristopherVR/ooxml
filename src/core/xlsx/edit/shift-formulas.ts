@@ -92,7 +92,7 @@ export function rewriteSheetFormulas(
 ): void {
 	rewritePreservedFormulas(sheet, rewrite);
 	for (const drawing of sheet.drawings)
-		changeTextLinks(drawing, (link) => link && safe(rewrite, link, sheet.name));
+		changeTextLinks(drawing, (link) => safe(rewrite, link, sheet.name));
 	for (const control of sheet.drawings) {
 		if (control.kind !== 'formControl' || control.activeX) continue;
 		for (const key of ['linkedCell', 'listRange'] as const) {

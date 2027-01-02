@@ -216,6 +216,30 @@ export function beginSharing(
 	if (!bare && own.length) writeOwnItems(shared, keys, workbook, new Set(own));
 }
 
+/**
+ * What this peer knows of how controls go with the cells and a room of an earlier release does not
+ * say, as what writes it: never as part of an edit, whose undo would take it away for everybody.
+ */
+export function missingFits(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+): (() => void)[] {
+	if (!shares(shared, 'controls')) return [];
+	return workbook.sheets.flatMap((sheet) => {
+		const controls = sheet.drawings.filter((item) => item.kind === 'formControl' && item.editAs);
+		const sheetKey = controls.length ? keys.find(sheet, sheetEntries(shared.sheets)) : undefined;
+		if (sheetKey === undefined) return [];
+		const store = new PlacedStore(shared.parts.controls, sheetKey);
+		const { byItem } = keys.ids(sheetKey, 'controls');
+		return controls.flatMap((control) => {
+			const key = byItem.get(control);
+			if (key === undefined || control.kind !== 'formControl' || !store.lacksFit(key)) return [];
+			return [() => store.noteFit(key, control.editAs)];
+		});
+	});
+}
+
 /** Adds what this peer has of what `stamps` stand for; nothing of the room is replaced or deleted. */
 function writeOwnItems(
 	shared: SharedWorkbook,

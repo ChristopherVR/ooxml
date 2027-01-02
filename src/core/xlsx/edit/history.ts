@@ -11,6 +11,7 @@ import {
 	shiftEdgeCells,
 } from './history-refs';
 import { cloneCell } from './clone-cell';
+import { isGridPart, keepControlSizes } from './control-size';
 import { type RowInfoEntries, captureRowInfo, restoreRowInfo } from './history-rows';
 import { movePanes, type PaneMove } from '../freeze';
 
@@ -331,6 +332,33 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 	for (const [row, col, cell] of snapshot.cells) putCell(sheet, row, col, cloneCell(cell));
 }
 
+const holdsDrawings = (snapshot: Snapshot): boolean =>
+	['workbook', 'sheetList', 'sheet', 'refs', 'shift', 'carried'].includes(snapshot.kind) ||
+	(snapshot.kind === 'parts' && snapshot.parts.includes('drawings'));
+
+/**
+ * Puts snapshots back in turn. Where controls are is in those that hold the drawings; after the
+ * others, such as the height of a row, those that do not size with cells are fitted again.
+ */
+export function restoreSnapshots(workbook: Workbook, snapshots: readonly Snapshot[]): void {
+	const sized = new Set<number>();
+	for (const snapshot of snapshots)
+		if (
+			snapshot.kind === 'rowInfo' ||
+			(snapshot.kind === 'parts' && !holdsDrawings(snapshot) && snapshot.parts.some(isGridPart))
+		)
+			sized.add(snapshot.sheet);
+	let settle: (() => void) | undefined;
+	for (const snapshot of snapshots) {
+		if (holdsDrawings(snapshot)) {
+			settle?.();
+			settle = undefined;
+		} else if (sized.size) settle ??= keepControlSizes(workbook, (sheet) => sized.has(sheet));
+		restoreSnapshot(workbook, snapshot);
+	}
+	settle?.();
+}
+
 type Position = { sheet: number; row: number; col: number };
 
 /** Whether captured cells are in row-major order, as one capture of one range leaves them. */
@@ -479,10 +507,7 @@ export class History {
 	undo(workbook: Workbook): HistoryStep | undefined {
 		const step = this.done.pop();
 		if (!step) return undefined;
-		for (let i = step.entries.length - 1; i >= 0; i--) {
-			const entry = step.entries[i];
-			if (entry) restoreSnapshot(workbook, entry.before);
-		}
+		restoreSnapshots(workbook, step.entries.map(({ before }) => before).reverse());
 		this.undone.push(step);
 		return step;
 	}
@@ -490,7 +515,10 @@ export class History {
 	redo(workbook: Workbook): HistoryStep | undefined {
 		const step = this.undone.pop();
 		if (!step) return undefined;
-		for (const entry of step.entries) restoreSnapshot(workbook, entry.after);
+		restoreSnapshots(
+			workbook,
+			step.entries.map(({ after }) => after),
+		);
 		this.done.push(step);
 		return step;
 	}

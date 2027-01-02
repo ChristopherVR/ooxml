@@ -14,6 +14,8 @@
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
 //                Those last four have two values per item: what it is, and under `${item key}@` its
 //                place `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes.
+//                A control or a group can have a third under `${item key}~`, for what earlier
+//                releases cannot take in these (`PlacedStore`).
 //                A document also has `${item key}+` for membership, since a content edit can resize it.
 //   xlsx:stack   `${sheetKey}/${list}:${item key}` -> number, the order in which the drawings of a
 //                sheet lie on each other, whatever list they are in (share/stack.ts)

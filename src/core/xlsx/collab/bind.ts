@@ -44,6 +44,7 @@ import {
 	beginSharing,
 	deleteSharedCells,
 	isEmptyCell,
+	missingFits,
 	restoreVisibleSheet,
 	shareAll,
 	type WriteScope,
@@ -181,6 +182,8 @@ export function bindWorkbookSession(
 	const ownItems = new Set<unknown>();
 	/** Never in the transaction of an edit, which an undo takes back; `bare` just before one. */
 	const begin = (bare = false): void => {
+		const fits = missingFits(shared, keys, workbook);
+		if (fits.length) doc.transact(() => fits.forEach((note) => note()), XLSX_SYNC_ORIGIN);
 		const kinds = STAMPS.filter(
 			(stamp) =>
 				began.has(stamp) ||

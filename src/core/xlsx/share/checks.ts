@@ -40,9 +40,19 @@ export const sameJson = (a: unknown, b: unknown): boolean =>
 
 const REFERENCE =
 	/^=?(?:(?:'(?:[^'[\]:\\/?*]|''){1,64}'|[^\s'!"[\](),;:\\/?*|]{1,64})!)?(?:#REF!|[$.\w\p{L}\p{N}\\?]{1,255}(?::[$.\w]{1,16})?)$/u;
+/** How a control goes with the cells where it does not do both; see `FormControlObject`. */
+export const isFit = (v: unknown): v is 'oneCell' | 'absolute' =>
+	v === 'oneCell' || v === 'absolute';
+
 /** A cell, a range or a name of this workbook, as a formula names one: no other file, no DDE. */
 export const isReference = (value: unknown): value is string =>
 	typeof value === 'string' && REFERENCE.test(value);
+
+const CELL_LINK =
+	/^=?(?:(?:'(?:[^'[\]:\\/?*]|''){1,64}'|[^\s'!"[\](),;:\\/?*|]{1,64})!)?[$.\w]{1,255}$/;
+/** The cell or name of this workbook that a shape shows the text of. */
+export const isCellLink = (value: unknown): value is string =>
+	typeof value === 'string' && CELL_LINK.test(value);
 
 /** One of `words`. */
 export const isOneOf =

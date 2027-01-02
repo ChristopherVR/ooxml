@@ -82,6 +82,75 @@ describe('the cell a text box is linked to', () => {
 		expect(links(book)).toEqual(expected);
 	});
 
+	it.each<[string, (edit: EditSession) => unknown, string]>([
+		['inserted rows', (e) => e.insertRows(1, 0, 1), "'My data'!$C$4"],
+		['a name that needs no quotes', (e) => e.renameSheet(1, 'Data'), 'Data!$C$3'],
+		['a deleted sheet', (e) => e.deleteSheet(1), '#REF!'],
+		[
+			'another name and then inserted rows',
+			(e) => {
+				e.renameSheet(1, 'His data');
+				e.insertRows(1, 0, 1);
+			},
+			"'His data'!$C$4",
+		],
+	])('follows %s where the name of the sheet has quotes', async (_what, change, expected) => {
+		const edit = createEditSession(await loadXlsx(bytes));
+		edit.renameSheet(1, 'My data');
+		const book = await reloaded(edit.workbook);
+		change(createEditSession(book));
+		expect(links(book)).toEqual(['Sheet1!$A$5', '$B$2', expected]);
+	});
+
+	it('moves for the right shapes of a group in a group, whose macros stay', async () => {
+		const inner = createEditSession(await loadXlsx(bytes));
+		const at = (name: string) =>
+			inner.workbook.sheets[0]!.drawings.findIndex(
+				(d) => d.kind === 'unsupported' && d.shape?.name === name,
+			);
+		inner.groupDrawings(0, [at('Group'), at('None'), at('One')], 'Outer');
+		const file = await saveXlsx(inner.workbook);
+		const a = peer(await loadXlsx(file), undefined, 1);
+		const b = peer(await loadXlsx(file), a, 2);
+		const macros = attributes(b.edit.workbook, 'macro');
+		expect(macros).toHaveLength(3);
+		const before = links(b);
+		a.edit.insertRows(0, 0, 2);
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(links(p).sort()).toEqual(['$B$4', 'Other!$C$3', 'Sheet1!$A$7']);
+			expect(attributes(p.edit.workbook, 'macro')).toEqual(macros);
+		}
+		a.room.undo();
+		sync(a, b);
+		expect(links(b)).toEqual(before);
+		expect(attributes(b.edit.workbook, 'macro')).toEqual(macros);
+	});
+
+	it('leaves the contents of a group, or an earlier release would lose its macros', async () => {
+		const a = peer(await loadXlsx(bytes), undefined, 1);
+		const b = peer(await loadXlsx(bytes), a, 2);
+		const map = a.doc.getMap<Record<string, unknown>>('xlsx:shapes');
+		const group = [...map.keys()].find((key) => JSON.stringify(map.get(key)).includes('"g":'))!;
+		const contents = map.get(group);
+		a.edit.insertRows(0, 0, 2);
+		expect(map.get(group)).toBe(contents);
+		expect(map.get(`${group}~`)).toEqual({ $B$2: '$B$4' });
+		// Someone changes the group at the same moment, or later with such a release.
+		const index = b.edit.workbook.sheets[0]!.drawings.findIndex(
+			(d) => d.kind === 'unsupported' && d.shape?.kind === 'group',
+		);
+		b.edit.formatDrawing(0, index, { kind: 'altText', text: 'Other text' });
+		sync(a, b);
+		for (const p of [a, b]) expect(links(p)).toEqual(['Sheet1!$A$7', '$B$4', 'Other!$C$3']);
+		expect(JSON.stringify(a.doc.getMap('xlsx:shapes').get(group))).toContain('Other text');
+		// What nobody here understands is not applied.
+		a.doc.transact(() => map.set(`${group}~`, { $B$2: '[1]Sheet1!A1' }));
+		sync(a, b);
+		expect(links(b)).toEqual(['Sheet1!$A$7', '$B$2', 'Other!$C$3']);
+		expect([b.errors, b.leftOut]).toEqual([[], []]);
+	});
+
 	it('moves once for everyone in a room, and keeps the macros of who has them', async () => {
 		const a = peer(await loadXlsx(bytes), undefined, 1);
 		const b = peer(await loadXlsx(bytes), a, 2);

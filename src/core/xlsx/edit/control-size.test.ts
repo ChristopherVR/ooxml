@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { adoptWorkbook } from '../collab/live-adopt';
 import { anchorToPixelBox, type PixelBox } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import type { FormControlObject, Workbook } from '../model';
@@ -67,6 +68,78 @@ describe('how a form control goes with the cells', () => {
 		expect(moved).toEqual({ ...check, y: moved.y });
 		edit.setRowHeight(0, [named(book, 'Button 6').anchor.from.row + 1], 60);
 		expect(boxOf(book, 'Button 6').h).toBeGreaterThan(button.h);
+	});
+
+	it('stays as it is for everybody else when a sheet view hides its rows', () => {
+		const before = boxOf(book, 'Check Box 1');
+		const { anchor } = named(book, 'Check Box 1');
+		const row = anchor.from.row + 1;
+		edit.setAutoFilter(0, { start: { row: 0, col: 0 }, end: { row: 40, col: 1 } });
+		const view = edit.saveNamedSheetView(0, 'Mine');
+		edit.showNamedSheetView(0, view);
+		edit.filterColumn(0, 0, ['nothing like it']);
+		expect(book.sheets[0]?.rowInfo.get(row)?.hidden).toBe(true);
+		expect(named(book, 'Check Box 1').anchor).toEqual(anchor);
+		edit.showNamedSheetView(0);
+		expect(boxOf(book, 'Check Box 1')).toEqual(before);
+		// What is edited in a view is edited for everybody.
+		edit.showNamedSheetView(0, view);
+		edit.insertRows(0, row, 2);
+		edit.setRowHeight(0, [row], 60);
+		edit.showNamedSheetView(0);
+		expect(boxOf(book, 'Check Box 1')).toEqual(before);
+	});
+
+	it('comes back after a batch of edits is undone, or one fails', () => {
+		const anchors = () => structuredClone([named(book, 'Check Box 1'), named(book, 'Button 6')]);
+		const places = () => anchors().map(({ anchor }) => anchor);
+		const before = places();
+		const { row } = named(book, 'Check Box 1').anchor.from;
+		const sizes = (): void => {
+			edit.setRowHeight(0, [row + 1], 60);
+			edit.insertRows(0, row + 1, 1);
+			edit.setHidden(0, 'row', [row + 2], true);
+		};
+		edit.batch('Sizes', sizes);
+		const after = places();
+		expect(after).not.toEqual(before);
+		edit.undo();
+		expect(places()).toEqual(before);
+		edit.redo();
+		expect(places()).toEqual(after);
+		edit.undo();
+		expect(() =>
+			edit.batch('Sizes', () => {
+				sizes();
+				throw new Error('no');
+			}),
+		).toThrow('no');
+		expect(places()).toEqual(before);
+	});
+
+	it('can still be undone after others saved a version with more rows', async () => {
+		const row = named(book, 'Check Box 1').anchor.from.row + 1;
+		const { h } = boxOf(book, 'Check Box 1');
+		edit.setRowHeight(0, [row], 60);
+		const theirs = createEditSession(await loadXlsx(await saveXlsx(book)));
+		theirs.insertRows(0, 2, 3);
+		adoptWorkbook(edit, await loadXlsx(await saveXlsx(theirs.workbook)), { isCombined: false });
+		expect(boxOf(book, 'Check Box 1').h).toBe(h);
+		expect(edit.undo()).toBe(true);
+		expect(book.sheets[0]?.rowInfo.get(row + 3)?.height).not.toBe(60);
+		expect(boxOf(book, 'Check Box 1').h).toBe(h);
+	});
+
+	it('ends in the cell its anchor names when a row gets lower', () => {
+		const control = named(book, 'Check Box 1');
+		control.editAs = 'absolute';
+		const before = boxOf(book, 'Check Box 1');
+		const { row } = control.anchor.from;
+		edit.setRowHeight(0, [row], 90);
+		expect(control.anchor.to?.row).toBe(row);
+		edit.setRowHeight(0, [row], 15);
+		expect(boxOf(book, 'Check Box 1')).toEqual(before);
+		expect(control.anchor.to?.row).toBeGreaterThan(row);
 	});
 
 	it('leaves one that does not move where it is', () => {
