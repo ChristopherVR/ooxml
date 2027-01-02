@@ -1,7 +1,8 @@
 import { parseXml } from '../../xml/index';
 import type { DrawingObject } from '../model';
 import { buttonAssignment } from '../read/form-button';
-import { drawingMacroFrames, foreignAssignment } from './drawing-macros';
+import { drawingMacroFrames } from './drawing-frames';
+import { foreignAssignment } from './drawing-macros';
 
 /** A saved macro assignment that names no macro of this workbook. */
 export interface KeptMacro {

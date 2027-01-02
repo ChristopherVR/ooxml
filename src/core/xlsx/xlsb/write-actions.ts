@@ -2,9 +2,9 @@ import type JSZip from 'jszip';
 import { deepEqual } from '../../opc/model-equality';
 import { decodeXmlPartText } from '../../xml/decode';
 import { NS, buildXml, children, elements, first, type XmlElement } from '../../xml/index';
+import { drawingMacroFrames } from '../edit/drawing-frames';
 import {
 	drawingMacro,
-	drawingMacroFrames,
 	drawingMacroRename,
 	drawingWithMacro,
 	foreignAssignment,

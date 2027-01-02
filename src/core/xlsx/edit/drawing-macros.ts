@@ -1,10 +1,8 @@
-import { NS, buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
+import { NS, buildXml, parseXml, type XmlElement } from '../../xml/index';
 import type { DrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { buttonAssignment } from '../read/form-button';
-
-const frames = new Set(['sp', 'cxnSp', 'pic', 'graphicFrame', 'grpSp']);
-const anchors = new Set(['twoCellAnchor', 'oneCellAnchor', 'absoluteAnchor']);
+import { drawingMacroFrames } from './drawing-frames';
 
 const unavailable = 'The macro assigned to this drawing is unavailable.';
 
@@ -110,20 +108,6 @@ export function drawingWithMacro(drawing: DrawingObject, name: string | null): D
 	if (name) next.localMacro = name;
 	else delete next.localMacro;
 	return next;
-}
-
-/** Walk only actual DrawingML members. Extension payloads, alternate branches
- * and embedded documents can belong to another application or project. */
-export function drawingMacroFrames(root: XmlElement): XmlElement[] {
-	const result: XmlElement[] = [];
-	const pending = [root];
-	for (const node of pending) {
-		if (node.namespaceURI !== NS.xdr) continue;
-		if (frames.has(node.localName)) result.push(node);
-		if (node.localName === 'grpSp' || (node === root && anchors.has(node.localName)))
-			for (const child of elements(node)) pending.push(child);
-	}
-	return result;
 }
 
 /** The outer group XML is used on an ordinary save. Its members' XML is

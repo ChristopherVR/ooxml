@@ -3,7 +3,7 @@
 import { buildXml, parseXml } from '../../xml/index';
 import type { DrawingObject, UnsupportedDrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
-import { drawingMacroFrames } from './drawing-macros';
+import { drawingMacroFrames } from './drawing-frames';
 
 const LINKS = /\btextlink\s*=\s*(?:"([^"]+)"|'([^']+)')/g;
 
