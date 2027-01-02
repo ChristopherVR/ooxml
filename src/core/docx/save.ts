@@ -243,7 +243,11 @@ export async function saveDocx(
 	let carried: Block[] = [];
 	if (kept.length && (binding || pendingMedia)) {
 		const find = await import('#moved-drawings').then(
-			async ({ placeCarried, readMovedDrawings }): Promise<FindSourceDrawing | undefined> => {
+			async ({
+				inOnePlace,
+				placeCarried,
+				readMovedDrawings,
+			}): Promise<FindSourceDrawing | undefined> => {
 				const pasted = await placeCarried(zip, kept, pendingMedia ?? new Map());
 				carried = [...pasted].map(([id, { image }]) => ({
 					...{ type: 'paragraph', id, runs: [{ text: '', image }] },
@@ -254,7 +258,8 @@ export async function saveDocx(
 						stories: documentRevisionBlockLists,
 						isKept: isKeptDrawing,
 					}));
-				return pasted.size ? (image) => pasted.get(image.drawingId ?? '') ?? moved?.(image) : moved;
+				if (!pasted.size && !moved) return undefined;
+				return inOnePlace((image) => pasted.get(image.drawingId ?? '') ?? moved?.(image), kept);
 			},
 			// Offline: only a drawing that did move cannot be saved.
 			(cause) => () => {

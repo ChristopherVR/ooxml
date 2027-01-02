@@ -13,6 +13,8 @@ interface SourceDrawing {
 	image: InlineImage;
 	xml: string;
 	relationships: NonNullable<InlineImage['sourceRelationships']>;
+	/** Whether the drawing is still where it was read, so that another like it is a second one. */
+	inPlace?: boolean;
 }
 
 /** A part that a drawing brings into a package, and the parts that one names in turn. */
@@ -56,6 +58,10 @@ const isKeptGroup = ({ groupChildren, sourceOnly, lockedCanvas }: ShapeSpec): bo
 const holdsChart = ({ groupChildren }: ShapeSpec): boolean =>
 	(groupChildren ?? []).some(({ chart, shape }) => chart || (shape && holdsChart(shape)));
 
+/** Whether `image` has parts that two drawings cannot share: Word does not open such a file. */
+export const hasOwnParts = ({ chart, diagram, shape }: InlineImage): boolean =>
+	Boolean(chart || diagram || (shape && holdsChart(shape)));
+
 /** Whether no writer makes all of `image` anew: the model does not describe it, or not whole. */
 export const isKeptDrawing = ({ shape, ...image }: InlineImage): boolean =>
 	!image.partName &&
@@ -75,8 +81,7 @@ export const isKeptDrawing = ({ shape, ...image }: InlineImage): boolean =>
 
 /**
  * Whether the file can have a second drawing like the kept drawing `image`: SmartArt and charts have
- * parts, which two drawings cannot share (Word does not open such a file), and one that the model says
- * nothing of could be any of its kind.
+ * parts of their own, and one that the model says nothing of could be any of its kind.
  */
 export const isRepeatable = (image: InlineImage): boolean =>
-	isKeptDrawing(image) && !!image.shape && !holdsChart(image.shape) && !image.diagram;
+	isKeptDrawing(image) && !!image.shape && !hasOwnParts(image);

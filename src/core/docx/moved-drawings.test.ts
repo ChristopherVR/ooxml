@@ -163,4 +163,26 @@ describe('a chart of the file', () => {
 		const { model } = await loadDocx(saved);
 		expect(imageOf(model.blocks).chart?.partName).toBe(imageOf([first]).chart!.partName);
 	});
+
+	it.each([
+		['where it was and in another paragraph', true],
+		['in two other paragraphs', false],
+	])('is written once when a model has it %s', async (_name, stays) => {
+		const chart: TextRun = { text: '', image: newChartImage(newDocxChart()) };
+		const loaded = await loadDocx(
+			await saveDocx({ ...createDocument(), blocks: [added({ text: 'One' }, chart)] }),
+		);
+		const [first] = loaded.model.blocks as [Paragraph];
+		const again = added(...first.runs.filter(({ image }) => image));
+		const { body } = await parts(loaded, {
+			...loaded.model,
+			blocks: [
+				stays ? first : { ...first, runs: first.runs.filter(({ image }) => !image) },
+				{ ...again, id: 'second' },
+				...(stays ? [] : [{ ...again, id: 'third' }]),
+			],
+		});
+		// Word does not open a file where two drawings have the same chart part.
+		expect(body.match(/<c:chart /g)).toHaveLength(1);
+	});
 });

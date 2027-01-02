@@ -17,7 +17,7 @@ import { buildSignatureLineRun } from './signature-line';
 import { applyWebVideo } from './web-video';
 import { drawingKey } from './inline-source';
 import { deepEqual } from './deep-equal';
-import { isKeptDrawing, sourceDrawing } from './kept-drawing';
+import { hasOwnParts, isKeptDrawing, sourceDrawing } from './kept-drawing';
 import { applyWordArtWarp } from '../drawingml/word-art-write';
 import { buildTextBoxDrawing, patchTextBox, SHAPE_GRAPHIC_URI } from './write-text-box';
 import { blocksArePlainLines, writeTextBoxBlocks } from './write-text-box-blocks';
@@ -332,8 +332,9 @@ function writeImageRun(
 				? node
 				: createImageRun(doc, image, source.image, node, allocator, styles);
 		}
-		// What is known of a group is still a group.
-		if (!image.shape?.groupChildren) return writeDrawingText(doc, node, image);
+		// What is known of a group is still a group, but not of one with a chart.
+		if (!image.shape?.groupChildren || hasOwnParts(image))
+			return writeDrawingText(doc, node, image);
 	}
 	if (base && oldDrawing && image.textBoxEditable && base.textBoxEditable) {
 		patchTextBox(doc, oldDrawing, image, base);

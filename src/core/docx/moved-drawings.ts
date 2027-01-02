@@ -6,7 +6,7 @@ import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../op
 import { deepEqual } from './deep-equal';
 import { withoutBookmarks } from './drawing-stories';
 import type { InlineImage } from './inline-model';
-import type { CarriedSource, FindSourceDrawing } from './kept-drawing';
+import { hasOwnParts, type CarriedSource, type FindSourceDrawing } from './kept-drawing';
 import type { Block, DocumentModel, Paragraph, PendingMediaPart } from './model';
 import type { PackageContext } from './parse';
 import { placeCarriedParts } from './place-carried';
@@ -129,10 +129,33 @@ export async function readMovedDrawings(
 	// Two drawings that this model cannot tell apart look the same: the one that left its place moved.
 	const left = new Set(before.notIn(after));
 	const entries = [...sources]
-		.map(([image, source]) => ({ ...source, image }))
-		.sort((a, b) => Number(left.has(b.image)) - Number(left.has(a.image)));
+		.map(([image, source]) => ({ ...source, image, inPlace: !left.has(image) }))
+		.sort((a, b) => Number(a.inPlace) - Number(b.inPlace));
 	return (image) =>
 		entries.find((entry) => deepEqual(entry.image, image)) ??
 		entries.find((entry) => deepEqual(artwork(entry.image), artwork(image))) ??
 		entries.find((entry) => image.drawingId && entry.image.drawingId === image.drawingId);
+}
+
+/**
+ * `find` for a save with the `kept` drawings, which gives a chart or SmartArt to one place alone: a host
+ * can have put it in two, and a second drawing with the same parts is left out of the file.
+ */
+export function inOnePlace(
+	find: FindSourceDrawing,
+	kept: readonly InlineImage[],
+): FindSourceDrawing {
+	const places = new Map<object, number>();
+	for (const image of kept) {
+		const source = hasOwnParts(image) && find(image);
+		if (source) places.set(source, (places.get(source) ?? 0) + 1);
+	}
+	const given = new Set<object>();
+	return (image) => {
+		const source = find(image);
+		if (!source || (places.get(source) ?? 0) < 2) return source;
+		if (source.inPlace || given.has(source)) return undefined;
+		given.add(source);
+		return source;
+	};
 }
