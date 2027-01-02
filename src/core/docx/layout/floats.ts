@@ -1,7 +1,7 @@
 import type { LayoutColumns, LayoutFloat, LayoutPageGeometry, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
 import { pxToTwips, twipsToPx } from './units';
-import { floatExclusion, wrapSideWidths, wrapsText } from './wrap';
+import { floatExclusion, MIN_SIDE_WIDTH_PX, wrapSideWidths, wrapsText } from './wrap';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 import { holdOnPage, quarterTurned } from './turned-frame';
 
@@ -159,11 +159,8 @@ function fillsColumnFromTop(float: LayoutFloat, columnWidthPx: number | undefine
 	const left = (float.offsetXPx ?? 0) - sideLeft;
 	const right = (float.offsetXPx ?? 0) + (float.widthPx ?? 0) + sideRight;
 	const room = wrapSideWidths(float.wrapText, left, right, columnWidthPx);
-	return room.left < MIN_TEXT_SIDE_PX && room.right < MIN_TEXT_SIDE_PX;
+	return room.left < MIN_SIDE_WIDTH_PX && room.right < MIN_SIDE_WIDTH_PX;
 }
-
-/** Narrowest room Word sets text in beside a wrapped object (wrap.ts uses the same 36 pt). */
-const MIN_TEXT_SIDE_PX = 48;
 
 function verticalPageFrames(page: VerticalPage) {
 	return {

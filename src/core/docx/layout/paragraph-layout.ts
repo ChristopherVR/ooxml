@@ -191,6 +191,16 @@ export interface LineHole {
  * stage decides what to do with them (start a new page/column) since only it
  * knows the current page/column state.
  */
+/** The first word of a line that it has no room for beside the objects it was placed beside. */
+export interface LineStartWord {
+	widthPx: number;
+	/** The line's indents, from the column's edges. */
+	leftPx: number;
+	rightPx: number;
+	/** `breaksWordsBesideObjects` of the paragraph. */
+	breaks: boolean;
+}
+
 /**
  * Space taken from one line by wrapped floating pictures: insets from the line's left and right
  * (beyond the paragraph indents) and a gap to skip first (text below a picture). `yPx` is the
@@ -203,8 +213,8 @@ export type LineBoxFn = (
 	firstLine?: boolean,
 	/** How far down to retry a line a wrap contour blocks (a single line height of its text). */
 	stepPx?: number,
-	/** The line holds only the paragraph mark (an empty paragraph). */
-	markOnly?: boolean,
+	/** Moves the line down to where this word has room. */
+	word?: LineStartWord,
 ) => {
 	leftInsetPx: number;
 	rightInsetPx: number;
@@ -388,30 +398,18 @@ function measureParagraph(
 	const contourStepPx = lineBox
 		? Math.max(naturalGuess, ...fonts.map((font) => measurer.lineHeightOf(font)))
 		: undefined;
-	// A paragraph with no content: its only line is the paragraph mark.
-	const markOnly =
-		!!lineBox &&
-		!tokens
-			.slice(startIndex)
-			.some(
-				(token) =>
-					token.kind === 'object' ||
-					token.kind === 'tab' ||
-					token.kind === 'space' ||
-					(token.kind === 'word' && token.text.length > 0),
-			);
-	const boxFor = (lineIndex: number) => {
-		if (!boxes[lineIndex]) {
+	const boxFor = (lineIndex: number, word?: LineStartWord) => {
+		if (!boxes[lineIndex] || word) {
 			let gap = 0;
 			let ownBottomClampedWrap = false;
 			let clearsLegacyFloatingTable = false;
-			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx, markOnly);
+			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx, word);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
 				ownBottomClampedWrap ||= box.ownBottomClampedWrap === true;
 				clearsLegacyFloatingTable ||= box.clearsLegacyFloatingTable === true;
-				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx, markOnly);
+				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx, word);
 			}
 			boxes[lineIndex] = {
 				leftInsetPx: box?.leftInsetPx ?? 0,
@@ -476,6 +474,23 @@ function measureParagraph(
 						}))
 						.reverse()
 				: kept;
+	};
+	const besideObject = (lineIndex: number): boolean => {
+		const { leftInsetPx, rightInsetPx, holes } = boxFor(lineIndex);
+		return leftInsetPx > 0 || rightInsetPx > 0 || holes !== undefined;
+	};
+	/** Moves a line below the objects beside it when they leave its first word no room. */
+	const movedForWord = (lineIndex: number, widthPx: number): boolean => {
+		if (!besideObject(lineIndex)) return false;
+		const { gapBeforePx } = boxFor(lineIndex);
+		const firstLinePx = lineIndex === firstLineIndex ? firstLineExtraPx : 0;
+		const moved = boxFor(lineIndex, {
+			widthPx,
+			leftPx: leftIndent(lineIndex),
+			rightPx: rightPx + (rtl ? firstLinePx : 0),
+			breaks: paragraph.breaksWordsBesideObjects === true,
+		});
+		return moved.gapBeforePx > gapBeforePx + 1e-6;
 	};
 	/** Where the text before hole `index` of a line ends, or the line itself, from the line's start. */
 	const partEnd = (lineIndex: number, index: number): number => {
@@ -1094,6 +1109,15 @@ function measureParagraph(
 			if (tab.flush) flushTabLines.add(lines.length);
 		}
 		const lineIndex = lines.length;
+		/** Starts the line over below the objects beside it, when its first word has no room there. */
+		const startsLineBelow = (wordPx: number, beforeWordPx = lineWidthPx): boolean => {
+			if (jump || paragraph.wordWrap === false) return false;
+			if (!movedForWord(lineIndex, beforeWordPx + wordPx)) return false;
+			tokenIndex -= placed.length + 1;
+			placed = [];
+			lineWidthPx = 0;
+			return true;
+		};
 		const holes = boxFor(lineIndex).holes;
 		const hole = holes?.[passedHoles];
 		const limit = Math.max(partEnd(lineIndex, passedHoles) - (jump?.shiftPx ?? 0), marginReachPx);
@@ -1214,7 +1238,8 @@ function measureParagraph(
 			!jump &&
 			!hole &&
 			onlyLeadingTabs(kept) &&
-			wholeWordAdvancePx(tokenIndex, advance) > availableWidth(lineIndex);
+			wholeWordAdvancePx(tokenIndex, advance) >
+				availableWidth(lineIndex) - (besideObject(lineIndex) ? lineWidthPx : 0);
 		const breaksAfterTabs = !fits && overlongAfterTabs(placed.length);
 		const wouldFit =
 			fits ||
@@ -1321,6 +1346,8 @@ function measureParagraph(
 				token.glue === 'word' &&
 				placed.at(-1)?.token === tokens[tokenIndex - 1]
 			) {
+				if (carry === placed.length && startsLineBelow(wholeWordAdvancePx(tokenIndex, advance), 0))
+					continue;
 				const available = limit - lineWidthPx;
 				const measure = (text: string) => tokenWidth({ ...token, text });
 				const prefix = fittingWordPrefix(token.text, available, measure);
@@ -1359,6 +1386,7 @@ function measureParagraph(
 					tokenIndex = resume - 1;
 					continue;
 				}
+				if (startsLineBelow(wholeWordAdvancePx(tokenIndex, advance))) continue;
 				const prefix = fittingWordPrefix(token.text, available, (text) =>
 					tokenWidth({ ...token, text }),
 				);

@@ -3800,6 +3800,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and adds the bottom margin below (`docx/layout/table-layout.ts`). Evidence: Word 16.0.20625,
       modes 14 and 15; `table-layout.test.ts`.
 
+- [x] **P2** A line goes into a side of 18 pt or more beside a single picture (it took 36 pt). When its
+      first word has no room there it starts below the picture from mode 15, and breaks before mode 15,
+      as in Word; a paragraph pushed below a picture keeps its space before. Evidence: 87 documents
+      recorded from Word 16.0.20625 in modes 14 and 15, of which 80 match in every line
+      (`__fixtures__/narrow-wrap-sides`); `layout/narrow-wrap-sides.test.ts` (2027-01-02).
 - [x] **P2** Text fills a strip of 18 pt or more between wrapped pictures, and the strips beside
       several floating tables and text frames (`docx/layout/wrap.ts`). Evidence: Word 16.0.20625;
       `several-pictures-one-line.test.ts`.

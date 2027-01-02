@@ -370,6 +370,8 @@ export interface LayoutParagraph {
 	 * the tab stays on its line only when the first word after it ends before the page edge.
 	 */
 	pageEdgeRoomPx?: number;
+	/** Before mode 15, Word breaks a word that has no room beside an object instead of moving it below. */
+	breaksWordsBesideObjects?: true;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
 	/** Omit the width of the final aligned tab when centring or right-aligning a line. */

@@ -650,8 +650,8 @@ export class SectionFlow {
 		// top-and-bottom drawings) it would reach.
 		const lastLineClears =
 			(lastLineY: number, heightPx: number, useSide: boolean, clearedGap?: number): LineBoxFn =>
-			(yPx, guessPx, firstLine, stepPx, markOnly) => {
-				const box = boxes(yPx, guessPx, firstLine, stepPx, markOnly);
+			(yPx, guessPx, firstLine, stepPx, word) => {
+				const box = boxes(yPx, guessPx, firstLine, stepPx, word);
 				if (Math.abs(yPx - lastLineY) > 1e-6) return box;
 				if (clearedGap !== undefined)
 					return { ...box, gapBeforePx: clearedGap, clearsLegacyFloatingTable: true };

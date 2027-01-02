@@ -148,11 +148,11 @@ describe('one-sided picture wrapping', () => {
 
 	it('retries along the contour until the requested side has room', () => {
 		const line = lineBoxesFor([edge('left')], 0, 0, 600);
-		expect(line(0, 20, true, 20).gapBeforePx).toBe(60);
-		expect(line(60, 20, true, 20)).toMatchObject({
+		expect(line(0, 20, true, 20).gapBeforePx).toBe(40);
+		expect(line(40, 20, true, 20)).toMatchObject({
 			gapBeforePx: 0,
 			leftInsetPx: 0,
-			rightInsetPx: 540,
+			rightInsetPx: 560,
 		});
 	});
 

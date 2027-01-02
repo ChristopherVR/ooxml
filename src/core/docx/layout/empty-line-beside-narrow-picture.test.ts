@@ -62,7 +62,7 @@ const rowHeight = (sidePx: number, text: string) => {
 // M-51: the header's third cell is an empty paragraph holding a square picture with 19 pt on each
 // side. Word keeps the paragraph mark beside the picture once a side is 18 pt (24 px) wide, for
 // marks of 11, 18 and 36 pt alike (R-cote-etroit-2), so the row only reaches the picture's
-// bottom; a line with text still needs 36 pt (48 px) and moves below the picture.
+// bottom; a line of text goes there too, unless its first word has no room.
 describe('an empty paragraph beside a picture with narrow sides', () => {
 	it('keeps its mark beside the picture once a side is 18 pt wide', () => {
 		expect(rowHeight(25, '')).toBe(100);
@@ -73,7 +73,9 @@ describe('an empty paragraph beside a picture with narrow sides', () => {
 		expect(rowHeight(22, '')).toBe(120);
 	});
 
-	it('still moves a line with text below the picture', () => {
-		expect(rowHeight(25, 'x')).toBe(120);
+	it('keeps a word beside the picture where it fits, and moves a longer one below', () => {
+		expect(rowHeight(25, 'x')).toBe(100);
+		expect(rowHeight(22, 'x')).toBe(120);
+		expect(rowHeight(25, 'xxxx')).toBe(120);
 	});
 });

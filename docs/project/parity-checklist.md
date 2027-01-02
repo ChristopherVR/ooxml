@@ -1338,8 +1338,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or brackets; Acrobat is untested); and the Word UI has no right-to-left locale or mirrored
       chrome.
 
-- [ ] **P2** A line beside a single picture whose only free side is 18 to 36 pt wide moves below the
-      picture here (`MIN_SIDE_WIDTH_PX`, `layout/wrap.ts`); Word 16 fills that side from 18 pt.
+- [ ] **P3** Text beside an object with narrow sides differs from Word in mode 14 to the right of a
+      shape that wraps on the left only, in a tight side just under 18 pt, and beside a floating
+      table without a distance (its sides are about 5 pt narrower in Word); and in every mode below a
+      tight contour as wide as the column when its paragraph has space before. Recorded in
+      `__fixtures__/narrow-wrap-sides`.
 
 - [ ] **P2** Table AutoFit (`layout/table-autofit.ts`) is approximate in these cases: percentage
       columns mixed with fixed ones, above all with merged cells (159 of 240 random tables within 11

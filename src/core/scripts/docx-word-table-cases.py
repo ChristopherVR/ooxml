@@ -169,12 +169,13 @@ def main():
                 finally:
                     document.Close(0)
                 grids = saved_grids(saved)
-                case['grid'] = grids[0]
+                if grids:
+                    case['grid'] = grids[0]
                 if len(grids) > 1 and not case.get('draw'):
                     case['nestedGrid'] = grids[1]
                 if case.get('draw'):
                     case['pages'] = drawn_pages(source.with_suffix('.pdf'), line_colours)
-                print(name, case['grid'])
+                print(name, case.get('grid'))
     finally:
         word.Quit(0)
     target.write_text(as_json(recorded), encoding='utf8', newline='\n')

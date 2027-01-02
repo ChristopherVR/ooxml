@@ -230,3 +230,31 @@ export function pageDifferences(
 		...compare('text', word.texts, drawn.texts, () => tolerance),
 	];
 }
+
+/** The lines of text of a layout's body and tables in points: a part at each side of an object. */
+export function drawnLines(layout: LayoutResult): WordPage['texts'][] {
+	const inTables = drawnPages(layout);
+	return layout.pages.map((page, index) => {
+		const drawn: WordPage['texts'] = [];
+		for (const column of page.columns)
+			for (const block of column.blocks) {
+				if (block.kind !== 'paragraph') continue;
+				const left = page.marginLeftPx + column.xPx + (block.xPx ?? 0);
+				for (const line of block.lines) {
+					let endPx = Number.NEGATIVE_INFINITY;
+					for (const { text, xPx, widthPx } of line.fragments) {
+						if (xPx - endPx < 0.5) drawn.at(-1)![0] += text;
+						else if (text.trim())
+							drawn.push([
+								text,
+								(left + xPx) * PT,
+								(page.marginTopPx + block.yPx + line.yPx) * PT + ASCENT,
+							]);
+						else continue;
+						endPx = xPx + widthPx;
+					}
+				}
+			}
+		return [...drawn, ...inTables[index]!.texts].map(([text, x, y]) => [text.trim(), x, y]);
+	});
+}

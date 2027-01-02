@@ -1,4 +1,4 @@
-import type { LineBoxFn } from './paragraph-layout';
+import type { LineBoxFn, LineStartWord } from './paragraph-layout';
 import type { LayoutFloatBox, LayoutPageBox } from './result';
 import type { Point } from '../../geometry/element-transform';
 import { turnedPoints } from '../wrap-outline';
@@ -6,18 +6,12 @@ import { quarterTurned, roomOf } from './turned-frame';
 
 /** Word's default distance between wrapped text and a picture's sides (`distL`/`distR`, 1/8 in). */
 const SIDE_DISTANCE_PX = 12;
-/** Narrower than this, a side is left empty and the line moves below the picture. */
-const MIN_SIDE_WIDTH_PX = 48;
 /**
- * Word 16 fills a strip between two pictures, or the narrower side of a `bothSides` picture once
- * the wider side fits, starting at 18 pt (24 px).
+ * Narrower than 18 pt, a side or a strip between two pictures is left empty and the line moves
+ * below (Word 16, `__fixtures__/narrow-wrap-sides`: 17 and 18 pt, whatever the size of the text or
+ * the paragraph mark).
  */
-const STRIP_MIN_WIDTH_PX = 24;
-/**
- * An empty paragraph's mark goes beside a picture once the side is 18 pt wide, whatever the
- * mark's size (R-cote-etroit-2: sides of 17 and 18 pt, marks of 11, 18 and 36 pt; M-51).
- */
-const MARK_MIN_SIDE_WIDTH_PX = 24;
+export const MIN_SIDE_WIDTH_PX = 24;
 /** Word fills a side beside a floating table once it is wider than 18 pt (#594). */
 export const FLOATING_TABLE_MIN_SIDE_WIDTH_PX = 24;
 
@@ -38,7 +32,7 @@ export interface Exclusion {
 	bothSides?: boolean;
 	/** Only this side of the picture may contain text, even when it is narrower. */
 	textSide?: 'left' | 'right';
-	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
+	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 24 px (18 pt). */
 	minSideWidthPx?: number;
 	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
 	fromTable?: true;
@@ -244,6 +238,7 @@ export function wrapExclusions(
 				return {
 					...exclusion,
 					anchorFloatIndex: float.index,
+					...(exclusion.topAndBottom ? {} : { keepsSpaceBefore: true as const }),
 					...(belowOwnAnchorTop(float)
 						? { anchorBlockId: float.blockId, anchorOriginPx: float.originYPx }
 						: risesAboveOwnAnchor(float)
@@ -492,7 +487,7 @@ export function lineBoxesFor(
 	track?: { topPx: number; bottomPx: number; emptyMarkHeightPx?: number },
 	paragraphSpacing?: { id: string; beforePx: number },
 ): LineBoxFn {
-	return (yPx, heightPx, firstLine, stepPx, markOnly) => {
+	return (yPx, heightPx, firstLine, stepPx, word) => {
 		const top = topPx + yPx;
 		// A line that runs past the bottom margin is not placed on this page: it is laid out again
 		// where it lands. Wrapping it around this page's objects would change how many lines the
@@ -513,6 +508,14 @@ export function lineBoxesFor(
 		let besideWrappedDrawing = false;
 		const shared: { start: number; end: number }[] = [];
 		const beside: { start: number; end: number }[] = [];
+		const besideExclusions: Exclusion[] = [];
+		const line: PushedLine = {
+			top,
+			heightPx,
+			stepPx,
+			columnLeftPx,
+			beforePx: yPx <= 1e-6 ? (paragraphSpacing?.beforePx ?? 0) : 0,
+		};
 		for (const exclusion of exclusions) {
 			const overlapsLine =
 				exclusion.yPx < top + heightPx && exclusion.yPx + exclusion.heightPx > top;
@@ -530,24 +533,13 @@ export function lineBoxesFor(
 				pageSpanningWrap = true;
 			const { left, right } = wrapSideWidths(exclusion.textSide, start, end, columnWidthPx);
 			if (exclusion.textSide) restrictedSide = true;
-			const minSide =
-				exclusion.minSideWidthPx ?? (markOnly ? MARK_MIN_SIDE_WIDTH_PX : MIN_SIDE_WIDTH_PX);
-			const minStrip = exclusion.fromTextFrame
-				? minSide
-				: (exclusion.minSideWidthPx ?? STRIP_MIN_WIDTH_PX);
+			const minSide = exclusion.minSideWidthPx ?? MIN_SIDE_WIDTH_PX;
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
 			if (exclusion.textBox) overlappingTextBoxes++;
 			const tooNarrow = exclusion.fromTable
 				? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
-				// A first line pushed below a floating table keeps the paragraph's space before
-				// above it (R-avant-sous-flottant: tblpY 0 and 100 twips, 10 and 20 pt before; M-143),
-				// as below its own picture in a cell (R-cote-etroit D, G4, T30: 6 pt).
-				const keptSpacePx =
-					(exclusion.fromTable || exclusion.keepsSpaceBefore) && yPx <= 1e-6
-						? (paragraphSpacing?.beforePx ?? 0)
-						: 0;
 				// Word preserves the collapsed before-spacing below a preceding top-and-bottom
 				// picture when it displaces the first line (#817). Don't apply it again for a
 				// picture anchored in this paragraph, whether positioned now or on a prior pass.
@@ -559,21 +551,10 @@ export function lineBoxesFor(
 					!exclusion.fromTextFrame &&
 					!exclusion.fromTable;
 				const gap =
-					exclusion.contour && !exclusion.topAndBottom && stepPx
-						? contourStepGap(exclusion.contour, top, heightPx, stepPx, (band) => {
-								const room = wrapSideWidths(
-									exclusion.textSide,
-									band.start - columnLeftPx,
-									band.end - columnLeftPx,
-									columnWidthPx,
-								);
-								return Math.max(room.left, room.right) + 1e-6 < minSide;
-							})
-						: exclusion.yPx +
-							exclusion.heightPx -
-							top +
-							keptSpacePx +
-							(preserveBefore ? paragraphSpacing.beforePx : 0);
+					dropPast(exclusion, line, (from, to) => {
+						const room = wrapSideWidths(exclusion.textSide, from, to, columnWidthPx);
+						return Math.max(room.left, room.right) + 1e-6 < minSide;
+					}) + (preserveBefore ? paragraphSpacing.beforePx : 0);
 				if (gap > gapBeforePx) {
 					gapBeforePx = gap;
 					clearsLegacyFloatingTable =
@@ -583,13 +564,14 @@ export function lineBoxesFor(
 				}
 				continue;
 			}
-			minimumStripPx = Math.max(minimumStripPx, minStrip);
+			minimumStripPx = Math.max(minimumStripPx, minSide);
 			if (exclusion.fromTable) strictStrip = true;
 			if (!exclusion.fromTable && !exclusion.fromTextFrame) besideWrappedDrawing = true;
 			beside.push({ start, end });
+			besideExclusions.push(exclusion);
 			const bothFit = exclusion.fromTable
-				? Math.min(left, right) > minStrip + 1e-6
-				: Math.min(left, right) + 1e-6 >= minStrip;
+				? Math.min(left, right) > minSide + 1e-6
+				: Math.min(left, right) + 1e-6 >= minSide;
 			if (exclusion.bothSides && bothFit) {
 				shared.push({ start, end });
 				continue;
@@ -647,6 +629,12 @@ export function lineBoxesFor(
 			widestFreeSpanPx(beside, columnWidthPx) < minimumStripPx
 		)
 			gapBeforePx = Math.max(1, Math.ceil((closestBottomPx - top) / pitch - 1e-6)) * pitch;
+		if (word && beside.length && !gapBeforePx) {
+			const taken = (holes ?? []).map(({ startPx, endPx }) => ({ start: startPx, end: endPx }));
+			const strips = freeSpans(taken, leftInsetPx, columnWidthPx - rightInsetPx);
+			if (!wordFits(word, strips, columnWidthPx))
+				gapBeforePx = wordDrop(word, besideExclusions, strips.length, line, columnWidthPx);
+		}
 		return {
 			leftInsetPx,
 			rightInsetPx,
@@ -658,6 +646,78 @@ export function lineBoxesFor(
 			...(holes?.length ? { holes } : {}),
 		};
 	};
+}
+
+/** Whether one of the strips of a line holds the line's first word, beside the indents. */
+function wordFits(
+	{ widthPx, leftPx, rightPx }: LineStartWord,
+	strips: readonly { start: number; end: number }[],
+	columnWidthPx: number,
+): boolean {
+	return strips.some(
+		({ start, end }) =>
+			Math.min(end, columnWidthPx - rightPx) - Math.max(start, leftPx) + 1e-6 >= widthPx,
+	);
+}
+
+/** A line that an object pushes down. */
+interface PushedLine {
+	top: number;
+	heightPx: number;
+	stepPx: number | undefined;
+	columnLeftPx: number;
+	/** The paragraph's space before, on its first line. */
+	beforePx: number;
+}
+
+/**
+ * How far down a line goes to pass an object that `blocks` it, given the object's sides at the
+ * line. A paragraph's first line takes its space before along below an object that keeps it
+ * (R-avant-sous-flottant, M-143: floating tables; R-cote-etroit: pictures in cells;
+ * `__fixtures__/narrow-wrap-sides`: pictures in the body), and steps along a contour with it.
+ */
+function dropPast(
+	exclusion: Exclusion,
+	{ top, heightPx, stepPx, columnLeftPx, beforePx }: PushedLine,
+	blocks: (from: number, to: number) => boolean,
+	inSteps = false,
+): number {
+	const { contour } = exclusion;
+	const kept = exclusion.fromTable || exclusion.keepsSpaceBefore ? beforePx : 0;
+	if (contour && !exclusion.topAndBottom && stepPx)
+		return contourStepGap(contour, top - kept, heightPx + kept, stepPx + kept, (band) =>
+			blocks(band.start - columnLeftPx, band.end - columnLeftPx),
+		);
+	const down = exclusion.yPx + exclusion.heightPx - top + kept;
+	if (!inSteps || !stepPx) return down;
+	return Math.ceil(down / (stepPx + kept) - 1e-6) * (stepPx + kept);
+}
+
+/**
+ * How far down Word 16 retries a line whose first word has no room beside the objects it meets
+ * (`__fixtures__/narrow-wrap-sides`): past the nearest. Before mode 15 it breaks the word instead,
+ * except beside a contour and where pictures leave several strips, past which it goes in steps.
+ * 0 leaves the line where it is.
+ */
+function wordDrop(
+	word: LineStartWord,
+	beside: readonly Exclusion[],
+	strips: number,
+	line: PushedLine,
+	columnWidthPx: number,
+): number {
+	const blocked =
+		({ textSide }: Exclusion) =>
+		(from: number, to: number) => {
+			const room = wrapSideWidths(textSide, from, to, columnWidthPx);
+			const sides = [
+				{ start: 0, end: room.left },
+				{ start: columnWidthPx - room.right, end: columnWidthPx },
+			];
+			return !wordFits(word, sides, columnWidthPx);
+		};
+	if (word.breaks && strips < 2 && !beside.every(({ contour }) => contour)) return 0;
+	return Math.min(...beside.map((item) => dropPast(item, line, blocked(item), word.breaks)));
 }
 
 /** The strips from `from` to `to` that none of `occupied` covers, left to right. */

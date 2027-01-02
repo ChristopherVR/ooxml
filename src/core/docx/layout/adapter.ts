@@ -1119,7 +1119,9 @@ export function adaptDocumentModel(
 			id: paragraph.id,
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
 			...(halfAverageSqueeze ? { squeezeSpacesToHalfAverage: true as const } : {}),
-			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
+			...(compatibility.generation === 'modern'
+				? { usePictureRunFontForLeading: true }
+				: { breaksWordsBesideObjects: true }),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),
 			...(balancedSpaces !== undefined ? { balancedSpaces } : {}),
