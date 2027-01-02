@@ -2,6 +2,7 @@
 // and the width it takes unwrapped, memoised per block. And the width a fixed-width layout asks
 // for, which the printer scales down to the page as a browser does when printing.
 
+import { fixedGridWidth } from './css-grid';
 import type { EmailBlock } from './html-blocks';
 import { horizontalFrame } from './html-flow-style';
 import { paragraphItems, type LayoutContext } from './layout-blocks';
@@ -106,17 +107,19 @@ export function requiredWidth(blocks: readonly EmailBlock[], depth = 0): number 
 			const own = block.style.width;
 			let columns = 0;
 			for (const row of block.rows) {
-				const { gap = 0, wrap } = block.boxes ?? {};
+				const { gap = 0 } = block.boxes ?? {};
+				const wrap = block.boxes?.wrap ?? block.grid;
 				let sum = wrap ? 0 : gap * (row.cells.length - 1);
 				for (const cell of row.cells) {
 					const fixed = cell.style.width && 'pt' in cell.style.width ? cell.style.width.pt : 0;
 					const inner = Math.max(fixed, requiredWidth(cell.blocks, depth + 1));
 					const item = inner ? inner + horizontalFrame(cell.style) : 0;
-					// The boxes of a wrapping row need not fit side by side.
+					// The boxes of a wrapping row and the items of a grid need not fit side by side.
 					sum = wrap ? Math.max(sum, item) : sum + item;
 				}
 				columns = Math.max(columns, sum);
 			}
+			if (block.grid) columns = Math.max(columns, fixedGridWidth(block.grid));
 			width = Math.max(own && 'pt' in own ? own.pt : 0, columns);
 			if (width) width += horizontalFrame(block.style);
 		}

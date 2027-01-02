@@ -8,6 +8,7 @@ import type { EmailBlock, EmailHtmlFlow } from './html-blocks';
 import { Builder } from './html-builder';
 import { inlineColumns, isInlineBox, type StyledElement } from './html-columns';
 import { flexBlock } from './html-flex';
+import { gridBlock } from './html-grid';
 import { boxStyle, localPicture, spacing, type FlowContext } from './html-flow-style';
 import { drawing, image, placePicture } from './html-pictures';
 import { elementDeclarations, readEmailStyleSheet, type EmailStyleSheet } from './html-style';
@@ -124,8 +125,9 @@ function place(builder: Builder, element: StyledElement, parent: TextState): voi
 		return;
 	}
 	const display = box.display;
-	if (display === 'flex' || display === 'inline-flex') {
-		const row = flexBlock(node, text, box, context, blocksOf);
+	const grid = display === 'grid' || display === 'inline-grid';
+	if (grid || display === 'flex' || display === 'inline-flex') {
+		const row = (grid ? gridBlock : flexBlock)(node, text, box, context, blocksOf);
 		if (row) {
 			if (box.float && (row.kind === 'box' || row.kind === 'table')) {
 				row.style = { ...row.style, float: box.float };
@@ -134,8 +136,7 @@ function place(builder: Builder, element: StyledElement, parent: TextState): voi
 			return;
 		}
 	}
-	if (display === 'grid' || display === 'inline-grid')
-		context.simplified.add('Grid layouts are printed as one block under another.');
+	if (grid) context.simplified.add('Grids nested too deep are printed as one block under another.');
 	if (box.float) {
 		// A floated element is a box, whatever its kind.
 		const inner = new Builder(context);

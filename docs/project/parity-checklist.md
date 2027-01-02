@@ -124,13 +124,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
       pictures, solid, dashed, dotted and double borders, simple left and right floats, flex
-      rows and simple `<style>` rules (#702; 2026-12-17 evidence:
+      rows, grids and simple `<style>` rules (#702; 2026-12-17 evidence:
       `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`), with right-to-left text and
       joined Arabic letters (#1141), inline `<svg>` drawings (#1143; `<use>` of an element of the
       same drawing, with bounded depth and copies, a symbol scaled to its view box) and `<noscript>`
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
-      Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
-      as blocks), text wrapping inside a
+      Still open: Arabic mark positioning, SVG filters, masks and patterns, text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
       GIF, supported BMP and TIFF, EMF and WMF (web pictures are never fetched). TIFF pages after
       the first and BMP and TIFF inside SVG are skipped. An ordinary RTF `.msg` body keeps its paragraph and

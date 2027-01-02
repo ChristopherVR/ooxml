@@ -742,6 +742,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Wingdings, Wingdings 2, Wingdings 3 and Webdings. The dingbat mappings use the published
       WG2 N4384 source references. Word exposes these through Insert > Symbol > More Symbols.
 
+- [x] **P2** E-mail to PDF lays CSS grids out in rows and columns: track lists with lengths, shares,
+      `minmax()` and `repeat()` (`auto-fill` and `auto-fit` too), gaps, items on lines, spans and
+      named areas, and automatic placement along rows or columns. The layout turns a grid into a
+      table once it knows the width, so spans and page breaks are those of tables. The HTML export
+      keeps the same track lists. Limits: line names, `dense`, `subgrid`, `order` and `calc()` are not
+      read, an item over another is printed under it, and counts are bounded (50 columns, 1000 named
+      rows, 5000 items). Compared with the CSS specification, not with Outlook or a browser.
+      Evidence: `src/core/email/pdf-layout-grid.test.ts`, `src/core/email/html-export.test.ts`.
 - [x] **P2** E-mail to PDF breaks a flex row that wraps (`flex-wrap`) into lines, with its row and
       column gaps, its items growing into the room left on each line up to their `max-width`, and
       `justify-content` applied to every line (`email/layout-wrap.ts`). Boxes set side by side with

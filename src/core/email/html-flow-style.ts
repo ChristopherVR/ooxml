@@ -4,6 +4,7 @@
 import type { BoxState, TextState } from './computed-style';
 import type { EmailBackgroundImage } from './css-background';
 import type {
+	EmailBlock,
 	EmailBlockSpacing,
 	EmailBoxRow,
 	EmailBoxStyle,
@@ -77,6 +78,12 @@ export function boxRow(
 		...(rtl && { rtl }),
 		boxes,
 	};
+}
+
+/** An item of a grid as a block of its own, for one that stands under another. */
+export function itemBlocks({ blocks, style, height }: EmailTableCell): EmailBlock[] {
+	const own = { ...style, ...(height && { height }) };
+	return Object.keys(own).length ? [{ kind: 'box', blocks, style: own }] : blocks;
 }
 
 /** The horizontal padding, borders and margins of a box style. */

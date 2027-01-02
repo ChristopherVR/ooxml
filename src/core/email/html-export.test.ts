@@ -150,6 +150,16 @@ describe('exportEmailHtml', () => {
 		expect(sheet).toContain('.ooxml-email-body { overflow:visible;contain:none }');
 	});
 
+	it('keeps the track lists of a grid, without repetitions no page needs', async () => {
+		const style =
+			'display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px';
+		const html = await body(
+			`<div style="${style}">x</div><div style="grid-template-columns:repeat(99999, 1fr);width:min(1px, 2px);color:red">y</div>`,
+		);
+		expect(html).toContain(`<div style="${style}">x</div>`);
+		expect(html).toContain('<div style="color:red">y</div>');
+	});
+
 	it('compacts link targets and refuses values with an open quote', async () => {
 		const html = await body(
 			'<a href=" https://exa mple.test/\tx ">a</a><p style="font-family:&quot;a;color:red">b</p><p style="font-family:\'A B\', &quot;C\'s&quot;">c</p>',

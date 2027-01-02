@@ -13,7 +13,7 @@ import { EMAIL_TABLE_LIMITS, type BlocksOf } from './html-table';
 import type { HtmlNode } from './html-tree';
 
 /** The value of the last declaration of `name`, lower case. */
-const last = (declarations: Declarations, name: string) => {
+export const last = (declarations: Declarations, name: string) => {
 	for (let index = declarations.length - 1; index >= 0; index--)
 		if (declarations[index]![0] === name) return declarations[index]![1].trim().toLowerCase();
 	return undefined;
@@ -48,12 +48,29 @@ function flexItem(declarations: Declarations, size: number): FlexItem {
 	return item;
 }
 
-const VALIGN: Readonly<Record<string, EmailTableCell['valign']>> = {
+export const VALIGN: Readonly<Record<string, EmailTableCell['valign']>> = {
 	center: 'middle',
 	'flex-end': 'bottom',
 	end: 'bottom',
 	baseline: 'top',
 };
+
+/** `gap`, `row-gap` and `column-gap` in points. */
+export function gaps(declarations: Declarations, size: number): { gap: number; rowGap: number } {
+	let gap = 0;
+	let rowGap = 0;
+	for (const [name, value] of declarations) {
+		const property = /^(?:grid-)?(row-|column-)?gap$/.exec(name);
+		if (!property) continue;
+		const tokens = cssTokens(value);
+		const points = (token: string | undefined, before: number) =>
+			Math.min(Math.max(cssLength(token, size) ?? before, 0), 200);
+		if (property[1] !== 'column-') rowGap = points(tokens[0], rowGap);
+		if (property[1] !== 'row-')
+			gap = points(property[1] ? tokens[0] : (tokens[1] ?? tokens[0]), gap);
+	}
+	return { gap, rowGap };
+}
 
 /** The block of a flex container laid out in a row, or `undefined` to flow it as blocks. */
 export function flexBlock(
@@ -74,18 +91,7 @@ export function flexBlock(
 		return undefined;
 	const justify = last(declarations, 'justify-content') ?? '';
 	const alignItems = last(declarations, 'align-items') ?? '';
-	let gap = 0;
-	let rowGap = 0;
-	for (const [name, value] of declarations) {
-		const property = /^(row-|column-)?gap$/.exec(name);
-		if (!property) continue;
-		const tokens = cssTokens(value);
-		const points = (token: string | undefined, before: number) =>
-			Math.min(Math.max(cssLength(token, text.size) ?? before, 0), 200);
-		if (property[1] !== 'column-') rowGap = points(tokens[0], rowGap);
-		if (property[1] !== 'row-')
-			gap = points(property[1] ? tokens[0] : (tokens[1] ?? tokens[0]), gap);
-	}
+	const { gap, rowGap } = gaps(declarations, text.size);
 	const boxes: EmailBoxRow = { gap, rowGap };
 	const spread = /^space-(between|around|evenly)$/.exec(justify)?.[1];
 	if (spread) boxes.spread = spread as NonNullable<EmailBoxRow['spread']>;

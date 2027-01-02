@@ -27,6 +27,9 @@ const ATTRIBUTES = new Set(
 	).split(' '),
 );
 const FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'calc']);
+/** The functions of grid track lists, and repetitions no mail body needs. */
+const GRID_FUNCTIONS = new Set([...FUNCTIONS, 'repeat', 'minmax', 'fit-content', 'min']);
+const MANY_TRACKS = /repeat\(\s{0,8}\d{4,}/i;
 const MAX_DEPTH = 64;
 
 export const BODY_CLASS = 'ooxml-email-body';
@@ -48,7 +51,7 @@ function unbalancedQuotes(value: string): boolean {
 }
 
 /** A CSS value that cannot load, run or escape its declaration. */
-function safeValue(value: string): boolean {
+function safeValue(value: string, functions = FUNCTIONS): boolean {
 	if (
 		value.length > 1024 ||
 		/[\\<>{}@]|\/\*|expression|javascript:|vbscript:|binding|behavior/i.test(value) ||
@@ -56,7 +59,7 @@ function safeValue(value: string): boolean {
 	)
 		return false;
 	for (const call of value.matchAll(/([a-z-]*)\s*\(/gi))
-		if (!FUNCTIONS.has(call[1]!.toLowerCase())) return false;
+		if (!functions.has(call[1]!.toLowerCase())) return false;
 	return true;
 }
 
@@ -76,7 +79,10 @@ export function sanitizeStyle(style: string): string {
 	const out: string[] = [];
 	for (const [name, raw] of parseDeclarations(style)) {
 		const value = raw.replace(/(?<!\s)\s*!\s*important\s*$/i, '');
-		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || MOVING.test(name) || !safeValue(value)) continue;
+		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || MOVING.test(name)) continue;
+		const grid = name.startsWith('grid');
+		if (!safeValue(value, grid ? GRID_FUNCTIONS : FUNCTIONS) || (grid && MANY_TRACKS.test(value)))
+			continue;
 		if (negativeMargin(name, value)) continue;
 		out.push(`${name}:${value}`);
 	}

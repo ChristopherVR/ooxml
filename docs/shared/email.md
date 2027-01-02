@@ -135,6 +135,19 @@ An HTML body is laid out the way a browser prints it, in outline:
   and `justify-content` packing the items to the start, centre or end or spreading the room
   between them. With `flex-wrap`, items that do not fit go on to a next line, and each line shares
   its own room. A column direction flows as blocks.
+- **Grids.** `display: grid` (and `inline-grid`) is laid out in rows and columns:
+  `grid-template-columns` with lengths, percentages, `fr`, `auto`, `min-content`, `max-content`,
+  `minmax()`, `fit-content()` and `repeat()` with a count, `auto-fill` or `auto-fit`; fixed row
+  heights from `grid-template-rows` and `grid-auto-rows` (the least a row takes); `gap`;
+  `grid-column`, `grid-row` and `grid-area` with lines, negative lines and `span`; named areas; and
+  items without a place filling the free cells in order, along rows or, with
+  `grid-auto-flow: column`, down columns. Items take the alignment flex items do, and
+  `justify-content` places columns that do not fill the line. A grid without columns is a stack of
+  blocks. A row moves to the next page as one piece, as a table row does. An item set over another
+  is printed under it, so no text is hidden. At most 50 columns, 1000 named rows and 5000 items are
+  set in cells; the rest follows as blocks. Not read: the names of lines, `dense`, `subgrid`,
+  `order`, lengths that need the window (`vw`, `calc()`: such a track is sized by its content) and
+  `justify-items` for an item without a width, which fills its column.
 - **Columns of inline blocks.** Boxes side by side with `display: inline-block` or `inline-table`
   (the columns of a mail that stack on a phone) are laid out in lines like a wrapping flex row, with
   `text-align` placing each line and `vertical-align` each box; a space between them in the markup
@@ -247,7 +260,8 @@ description (reported as `remote-picture`). Embedded pictures are limited to 12 
 available, reported as `picture-budget`. The content of `<noscript>` is kept. The body is sanitised with an allow-list: no scripts,
 event handlers, forms, frames, objects, embeds, media, `base` or `meta` elements; links only to
 `http:`, `https:`, `mailto:`, `tel:` and in-page anchors; styles without `url()`, `expression()`,
-`@import`, escapes, unbalanced quotes or `!important`, and without what moves a box out of its
+`@import`, escapes, unbalanced quotes or `!important` (a grid's track list keeps `repeat()` and
+`minmax()`, but not a repetition of 1000 or more), and without what moves a box out of its
 place (`position`, `inset`, transforms, `zoom`, `z-index`, filters, negative margins); `id`s
 dropped. `<style>` rules with simple selectors are kept, sanitised and scoped to the body element.
 The body sits in its own box (`position:relative`, `overflow:auto`, `contain:paint`,
@@ -256,7 +270,7 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
 
 ## What is not supported
 
-- CSS layout beyond the above: grid (printed as one block under another), the margins of flex
+- CSS layout beyond the above: the margins of flex
   items, text wrapping inside a decorated box next to a float (the whole box is narrowed instead), absolute positioning, columns,
   `line-height`, `letter-spacing`, rounded corners and shadows are not applied. Background
   pictures on the web are not printed; their colour is.

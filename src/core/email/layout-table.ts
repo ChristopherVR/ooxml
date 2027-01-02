@@ -14,6 +14,7 @@ import {
 	type Borders,
 	type Frame,
 } from './layout-frame';
+import { gridTable } from './layout-grid';
 import { horizontalFrame } from './layout-intrinsic';
 import { moveOps, stackSlices, type Op, type Slice } from './layout-ops';
 import { boxLines } from './layout-wrap';
@@ -34,18 +35,27 @@ export function layoutTable(
 			...(index && boxes.rowGap ? [{ height: boxes.rowGap, ops: [] }] : []),
 			...layoutTable(line, x, width, background, context),
 		]);
+	if (table.grid)
+		return layoutTable(gridTable(table, table.grid, width, context), x, width, background, context);
 	const layout = grid(table);
 	const spacing = table.cellSpacing;
 	const frame = horizontalFrame(style, false) + spacing * (layout.columns + 1);
 	const available = width - (style.marginLeft ?? 0) - (style.marginRight ?? 0);
 	const own = style.width;
-	const natural = tableBox(table, layout, context);
+	const settled = table.widths?.reduce((sum, value) => sum + value, frame);
+	const natural =
+		settled === undefined
+			? tableBox(table, layout, context)
+			: { min: Math.min(settled, available), max: settled };
 	let outer = own ? ('pt' in own ? own.pt : (available * own.percent) / 100) : natural.max;
 	if (style.maxWidth) outer = Math.min(outer, style.maxWidth);
 	outer = Math.min(Math.max(outer, natural.min), available);
 	const inner = Math.max(outer - frame, layout.columns);
-	const { min, max, fixed, grow } = columnWidths(table, layout, context, inner);
-	const widths = distribute(min, max, fixed, inner, grow);
+	let widths = table.widths;
+	if (!widths) {
+		const { min, max, fixed, grow } = columnWidths(table, layout, context, inner);
+		widths = distribute(min, max, fixed, inner, grow);
+	}
 	const free = available - outer;
 	const left =
 		x +

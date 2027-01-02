@@ -4,6 +4,7 @@
 
 import type { Sides, TextAlign } from './computed-style';
 import type { EmailBackgroundImage } from './css-background';
+import type { EmailGrid, EmailGridPlace } from './css-grid';
 import type { CssWidth, EmailBorder } from './css-values';
 
 export type { CssWidth, EmailBorder } from './css-values';
@@ -103,6 +104,8 @@ export interface EmailTableCell {
 	height?: number;
 	/** A flex item's `flex-grow`: the room left in the row goes to growing cells in proportion. */
 	grow?: number;
+	/** The lines a grid item is put between; without them it goes where there is room. */
+	place?: EmailGridPlace;
 }
 
 export interface EmailTableRow {
@@ -137,6 +140,10 @@ export type EmailBlock =
 			rtl?: boolean;
 			/** The cells of its one row are boxes side by side, set in lines by the layout. */
 			boxes?: EmailBoxRow;
+			/** The cells of its one row are the items of a grid, set in rows and columns by the layout. */
+			grid?: EmailGrid;
+			/** The widths of its columns in points, when the layout of a grid has settled them. */
+			widths?: number[];
 	  } & EmailBlockSpacing);
 
 export type EmailTable = Extract<EmailBlock, { kind: 'table' }>;
