@@ -7,7 +7,7 @@ import { createPptxAiBridge, type PptxAiBridgePort } from '../ai/bridge-factory'
 import { reconcileSlidesInYDoc } from './collaboration-reconcile';
 import { configureViewerCollaborationMedia } from './collaboration-slide-publisher';
 import { readSlidesFromYDoc } from './collaboration-sync';
-import { editHostSlides, hostSlide, hostSlides } from './host-slides';
+import { hostSlide, HostSlides } from './host-slides';
 import { gateHostAiBridge } from './viewer-host-controls';
 
 const path = (index: number) => `ppt/slideLayouts/slideLayout${index}.xml`;
@@ -20,6 +20,7 @@ const slide = (id: string, layoutPath?: string): PptxSlide => ({
 	elements: [],
 	...(layoutPath && { layoutPath }),
 });
+const hostSlides = (slides: readonly PptxSlide[]) => new HostSlides(() => 1).slides(slides);
 const pathsOf = (slides: readonly PptxSlide[]) => slides.map(({ layoutPath }) => layoutPath);
 
 describe('the slides a host gets', () => {
@@ -46,7 +47,7 @@ describe('the slides a host gets', () => {
 describe('an edit of a host', () => {
 	it('puts the names back on kept slides and copies, and keeps a layout it chose', () => {
 		const slides = [slide('a', untold(7)), slide('b', path(7)), slide('c', untold(2))];
-		const next = editHostSlides(slides, (shown) => {
+		const next = new HostSlides(() => 1).edit(slides, (shown) => {
 			expect(pathsOf(shown)).toStrictEqual([path(7), path(7), path(2)]);
 			shown[0]!.notes = 'Edited in place';
 			return [
@@ -57,14 +58,16 @@ describe('an edit of a host', () => {
 		});
 		expect(pathsOf(next)).toStrictEqual([untold(7), path(7), untold(7), path(5)]);
 		expect(next[0]!.notes).toBe('Edited in place');
+		expect(next.flatMap((own) => Object.getOwnPropertySymbols(own))).toStrictEqual([]);
 	});
 });
 
 /** A page with the open deck `slides`, and the bridge its host gets. */
 function page(slides: PptxSlide[]) {
-	const state = { slides };
+	const state = { slides, load: 1 };
 	const bridge = createPptxAiBridge({
 		getSlides: () => state.slides,
+		getDeckLoad: () => state.load,
 		getCanvasSize: () => ({ width: 960, height: 540 }),
 		updateSlides: (update) => (state.slides = update(state.slides)),
 		...Object.fromEntries(
@@ -86,7 +89,9 @@ function page(slides: PptxSlide[]) {
 			].map((name) => [name, () => undefined]),
 		),
 	} as unknown as PptxAiBridgePort);
-	return { state, host: gateHostAiBridge(bridge, () => true) as Required<PptxAiBridge> };
+	const handle = new HostSlides(() => bridge.getDeckLoad());
+	const host = gateHostAiBridge(bridge, () => true, handle) as Required<PptxAiBridge>;
+	return { state, host, handle };
 }
 
 it("reads and edits whole decks through the host's bridge without the names", () => {
@@ -100,6 +105,134 @@ it("reads and edits whole decks through the host's bridge without the names", ()
 		return { ...data, slides: [...data.slides, { ...data.slides[0]!, id: 'copy' }] };
 	}, 'Copy');
 	expect(pathsOf(state.slides)).toStrictEqual([untold(7), untold(7)]);
+});
+
+/** What a host gives back after it kept it: the same objects, or what JSON makes of them. */
+const ways = [
+	['held', (slides: readonly PptxSlide[]) => [...slides]],
+	['JSON', (slides: readonly PptxSlide[]) => JSON.parse(JSON.stringify(slides)) as PptxSlide[]],
+] as const;
+
+describe.each(ways)('slides a host gives back later (%s)', (_way, pass) => {
+	it('keep the layout of the room when it has arrived under another path since', () => {
+		for (const read of ['handle', 'bridge', 'deck data'] as const) {
+			const { state, host, handle } = page([slide('a', untold(7)), slide('b', path(1))]);
+			const held = pass(
+				{
+					handle: () => handle.slides(state.slides),
+					bridge: () => host.getSlides(),
+					'deck data': () => host.getDeckData()!.slides,
+				}[read](),
+			);
+			state.slides = [slide('a', path(12)), slide('b', path(1))];
+			host.applySlidesUpdate(() => held.map((own) => ({ ...own, notes: 'Late' })), 'Edit');
+			expect(pathsOf(state.slides)).toStrictEqual([untold(7), path(1)]);
+			expect(state.slides[0]!.notes).toBe('Late');
+			state.slides = [slide('a', path(12)), slide('b', path(1))];
+			host.applyDeckData((data) => ({ ...data, slides: held }), 'Edit');
+			expect(pathsOf(state.slides)).toStrictEqual([untold(7), path(1)]);
+		}
+	});
+
+	it('keep it when they were removed in between', () => {
+		const { state, host } = page([slide('a', untold(7)), slide('b', path(1))]);
+		let held: PptxSlide[] = [];
+		host.applySlidesUpdate((slides) => {
+			held = pass(slides.slice(0, 1));
+			return slides.slice(1);
+		}, 'Remove');
+		expect(pathsOf(state.slides)).toStrictEqual([path(1)]);
+		host.applySlidesUpdate((slides) => [...held, ...slides], 'Put back');
+		expect(pathsOf(state.slides)).toStrictEqual([untold(7), path(1)]);
+	});
+
+	it('keep it when two rooms or two sessions gave one path to different layouts', () => {
+		const other = `room-layout:ffffffff~:${path(7)}`;
+		const { state, host } = page([slide('a', untold(7)), slide('b', other)]);
+		host.applySlidesUpdate((slides) => pass(slides), 'Edit');
+		expect(pathsOf(state.slides)).toStrictEqual([untold(7), other]);
+	});
+
+	it('stay on the own layout that was chosen for them', () => {
+		const { state, host } = page([slide('a', untold(7)), slide('b', path(7))]);
+		host.applySlidesUpdate((slides) => pass(slides), 'Edit');
+		expect(pathsOf(state.slides)).toStrictEqual([untold(7), path(7)]);
+		// Also after it had the mark of the room.
+		host.getSlides();
+		state.slides = [slide('a', path(7)), slide('b', path(7))];
+		const held = pass(host.getSlides());
+		host.applySlidesUpdate(() => held, 'Edit');
+		expect(pathsOf(state.slides)).toStrictEqual([path(7), path(7)]);
+	});
+});
+
+describe('a copy a host makes', () => {
+	const copyOf = (source: number, slides: PptxSlide[], pass = (own: PptxSlide) => own) => {
+		const { state, host } = page(slides);
+		host.applySlidesUpdate((own) => [...own, { ...pass(own[source]!), id: 'copy' }], 'Copy');
+		return state.slides.at(-1)!.layoutPath;
+	};
+	const json = (own: PptxSlide) => JSON.parse(JSON.stringify(own)) as PptxSlide;
+
+	it('has the layout of the slide it is of', () => {
+		const slides = [slide('a', untold(7)), slide('b', path(7)), slide('c', onItsWay)];
+		expect(copyOf(0, slides)).toBe(untold(7));
+		expect(copyOf(1, slides)).toBe(path(7));
+		expect(copyOf(2, slides)).toBe(onItsWay);
+	});
+
+	it('has the one that was shown when JSON hid its source and the slides do not agree', () => {
+		expect(copyOf(0, [slide('a', untold(7))], json)).toBe(untold(7));
+		expect(copyOf(1, [slide('a', untold(7)), slide('b', path(7))], json)).toBe(path(7));
+		const other = `room-layout:ffffffff~:${path(7)}`;
+		expect(copyOf(0, [slide('a', untold(7)), slide('b', other)], json)).toBe(path(7));
+	});
+});
+
+describe('a layout a host chooses', () => {
+	it('is the one the slide gets, also the own one of the path that stood in', () => {
+		const { state, host } = page([slide('a', untold(7))]);
+		const choose = (layoutPath: string) =>
+			host.applySlidesUpdate((slides) => slides.map((own) => ({ ...own, layoutPath })), 'Layout');
+		choose(path(2));
+		expect(pathsOf(state.slides)).toStrictEqual([path(2)]);
+		choose(path(7));
+		expect(pathsOf(state.slides)).toStrictEqual([path(7)]);
+	});
+});
+
+describe('what is remembered', () => {
+	it('ends with the document', () => {
+		const { state, host } = page([slide('a', untold(7))]);
+		const held = host.getSlides();
+		state.load = 2;
+		state.slides = [slide('a', path(1))];
+		host.applySlidesUpdate(() => held, 'Edit');
+		expect(pathsOf(state.slides)).toStrictEqual([path(7)]);
+	});
+
+	it('is the latest of a bounded number, and no endless name', () => {
+		const handle = new HostSlides(() => 1);
+		const restored = (id: string, index: number) =>
+			handle.edit([], () => [slide(id, path(index))])[0]!.layoutPath;
+		handle.slides([slide('first', untold(7))]);
+		handle.slides(Array.from({ length: 1999 }, (_, index) => slide(`s${index}`, untold(7))));
+		expect(restored('first', 7)).toBe(untold(7));
+		handle.slides([slide('first', untold(7))]);
+		handle.slides([slide('one more', untold(7))]);
+		expect(restored('first', 7)).toBe(untold(7));
+		expect(restored('s0', 7)).toBe(path(7));
+		const long = 'x'.repeat(2000);
+		handle.slides([slide(long, untold(7))]);
+		expect(restored(long, 7)).toBe(path(7));
+	});
+
+	it('does not depend on how often an edit runs', () => {
+		const handle = new HostSlides(() => 1);
+		const slides = [slide('a', untold(7)), slide('b', path(7))];
+		const edit = (own: PptxSlide[]) => [...own, { ...own[1]!, id: 'copy' }];
+		expect(handle.edit(slides, edit)).toStrictEqual(handle.edit(slides, edit));
+	});
 });
 
 it('are the same for two people in a room nobody described, and an edit renames nothing', () => {

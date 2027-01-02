@@ -193,3 +193,24 @@ test('gives the host its drawing tool and AI bridge without the viewer chrome', 
 	await act(async () => handle.current!.undo());
 	expect(handle.current!.getSlides()[0].elements[0].x).toBe(67);
 }, 20000);
+
+test('keeps the layout of the room on a slide the host held while it arrived', async () => {
+	await mount();
+	const bridge = handle.current!.getAiBridge();
+	const layout = (index: number) => `ppt/slideLayouts/slideLayout${index}.xml`;
+	const put = (layoutPath: string) =>
+		act(async () =>
+			bridge.applySlidesUpdate((slides) => slides.map((own) => ({ ...own, layoutPath })), 'Put'),
+		);
+	// The editor's own slides, with the names a host does not get to see.
+	const own = () => latest.slidesPaneProps.slides[0].layoutPath;
+	const untold = `room-layout:0a1b2c3d~:${layout(7)}`;
+	await put(untold);
+	expect(own()).toBe(untold);
+	const held = handle.current!.getSlides();
+	expect(held[0].layoutPath).toBe(layout(7));
+	await put(layout(2));
+	expect(own()).toBe(layout(2));
+	await act(async () => bridge.applySlidesUpdate(() => [...held], 'Late'));
+	expect(own()).toBe(untold);
+}, 20000);

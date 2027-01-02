@@ -177,6 +177,12 @@ describe('public deck element insertion', () => {
 			commitPendingText: vi.fn(),
 			toggleFullscreen: vi.fn(),
 			setEditable: vi.fn(),
+			aiBridge: {
+				getSlides: () => editor.slides,
+				getDeckLoad: () => 1,
+				applySlidesUpdate: (update: (own: PptxSlide[]) => PptxSlide[]) =>
+					editor.setSlides(update(editor.slides)),
+			} as unknown as DeckApiDeps['aiBridge'],
 		};
 		return { editor, viewer, deps, api: createDeckApi(deps) };
 	}
@@ -189,6 +195,12 @@ describe('public deck element insertion', () => {
 		expect(shown.layoutPath).toBe('ppt/slideLayouts/slideLayout7.xml');
 		expect(api.getSlide(0)).toBe(shown);
 		expect(api.getActiveSlide()).toBe(shown);
+		expect(editor.slides[0].layoutPath).toBe(mark);
+
+		// The layout arrives under another path; the host gives back what it held.
+		const held = api.getSlides();
+		editor.setSlides([{ ...held[0], layoutPath: 'ppt/slideLayouts/slideLayout12.xml' }]);
+		api.getAiBridge().applySlidesUpdate(() => [...held], 'Late');
 		expect(editor.slides[0].layoutPath).toBe(mark);
 	});
 

@@ -698,6 +698,12 @@ describe('public slides', () => {
 		expect(viewer.getSlide(0)).toBe(viewer.getSlides()[0]);
 		expect(viewer.getActiveSlide()).toBe(viewer.getSlides()[0]);
 		expect(store.get().slides[0]).toBe(own);
+
+		// The layout arrives under another path; the host gives back what it held.
+		const held = viewer.getSlides();
+		store.set({ slides: [{ ...own, layoutPath: 'ppt/slideLayouts/slideLayout12.xml' }] });
+		viewer.getAiBridge().applySlidesUpdate(() => [...held], 'Late');
+		expect(store.get().slides[0].layoutPath).toBe(own.layoutPath);
 	});
 });
 

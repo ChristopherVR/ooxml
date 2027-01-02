@@ -23,8 +23,7 @@ import {
 	clampZoomScale,
 	createDrawingControls,
 	gateHostAiBridge,
-	hostSlide,
-	hostSlides,
+	HostSlides,
 	gateViewerEdits,
 	isPendingSlide,
 	createCustomizationController,
@@ -545,15 +544,20 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	canMutateRef.current = canEdit && canInsertElement;
 	const { aiBridgeRef } = input;
 	const hostAiBridgeRef = useRef<PptxAiBridge | null>(null);
+	const [hostSlides] = useState(() => new HostSlides(() => aiBridgeRef.current?.getDeckLoad()));
 	const getAiBridge = useCallback((): PptxAiBridge => {
 		if (!hostAiBridgeRef.current) {
 			if (!aiBridgeRef.current) {
 				throw new Error('The viewer has not mounted yet.');
 			}
-			hostAiBridgeRef.current = gateHostAiBridge(aiBridgeRef.current, () => canMutateRef.current);
+			hostAiBridgeRef.current = gateHostAiBridge(
+				aiBridgeRef.current,
+				() => canMutateRef.current,
+				hostSlides,
+			);
 		}
 		return hostAiBridgeRef.current;
-	}, [aiBridgeRef]);
+	}, [aiBridgeRef, hostSlides]);
 
 	// ── Imperative handle ─────────────────────────────────────────
 	useImperativeHandle(
@@ -659,13 +663,13 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 					},
 					// -- Slide access --
 					getSlides() {
-						return hostSlides(slides);
+						return hostSlides.slides(slides);
 					},
 					getSlide(index: number) {
-						return hostSlide(slides[index]);
+						return hostSlides.slide(slides[index]);
 					},
 					getActiveSlide() {
-						return hostSlide(slides[activeSlideIndex]);
+						return hostSlides.slide(slides[activeSlideIndex]);
 					},
 					// -- Slide manipulation --
 					addSlide(afterIndex?: number) {
@@ -733,6 +737,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 				() => canEdit,
 			)),
 		[
+			hostSlides,
 			updateElements,
 			serializeSlides,
 			onContentChange,

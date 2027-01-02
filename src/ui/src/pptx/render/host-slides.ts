@@ -33,10 +33,13 @@ function keep<T extends object>(source: T, next: T): T {
 }
 
 /** The path of the layout of this file that stands in for the one of the room, if one does. */
-const standInPath = ({ layoutPath }: PptxSlide): string | undefined => {
+const standInPath = ({ layoutPath }: Pick<PptxSlide, 'layoutPath'>): string | undefined => {
 	const name = readRoomLayoutName(layoutPath);
 	return name?.isUntold ? name.path : undefined;
 };
+
+/** The path a host sees for it. */
+const pathFor = (slide: PptxSlide): string | undefined => standInPath(slide) ?? slide.layoutPath;
 
 /** `slide` for a host. */
 export function hostSlide<Slide extends PptxSlide | undefined>(slide: Slide): Slide {
@@ -44,36 +47,106 @@ export function hostSlide<Slide extends PptxSlide | undefined>(slide: Slide): Sl
 	return slide && layoutPath !== undefined ? keep(slide, { ...slide, layoutPath }) : slide;
 }
 
-/** The slides for a host: the same array when none of them is marked. */
-export function hostSlides(slides: readonly PptxSlide[]): readonly PptxSlide[] {
-	return slides.some((slide) => standInPath(slide) !== undefined)
-		? keep(slides, slides.map(hostSlide))
-		: slides;
-}
+/** What a slide was when an edit of a host got it, for as long as the host copies it with `...`. */
+const HANDED = Symbol('handed to the host');
+type Handed = PptxSlide & { [HANDED]?: { path: string | undefined; mark: string | undefined } };
+
+/** Marks that are remembered for one document, and how long one may be: a room can write any. */
+const MAX_MARKS = 2000;
+const MAX_MARK_LENGTH = 1000;
 
 /**
- * What `edit`, of a host, makes of `slides`. The marks it did not see are put back on the slides it
- * kept and on the copies it made, unless it gave them another layout.
+ * The slides of one viewer for its host: what reads hand out, and what an edit of the host makes of
+ * them. A slide the host gives back has the mark that the path it holds stood for:
+ *
+ * - One that comes from the slides the edit was given: the mark of that very slide, also for a copy.
+ *   A path the host put there itself is its choice, and stays.
+ * - Any other one, held since an earlier read or gone through JSON: the mark that its id had with
+ *   this path in the open document, also when the slide was removed or shows another layout since.
+ * - A new id the host does not say the source of: the mark all slides with this path share, if none
+ *   of them is on the layout of this file by choice. Else it gets the layout the host was shown.
  */
-export function editHostSlides(
-	slides: PptxSlide[],
-	edit: (slides: PptxSlide[]) => PptxSlide[],
-): PptxSlide[] {
-	const marks = new Map<string, string>();
-	const before = new Map(slides.map(({ id, layoutPath }) => [id, layoutPath]));
-	for (const slide of slides) {
-		const path = standInPath(slide);
-		if (path !== undefined) {
-			marks.set(path, slide.layoutPath!);
+export class HostSlides {
+	readonly #marks = new Map<string, string>();
+	#load: unknown;
+
+	/** `deckLoad` names the open document (`PptxAiBridge.getDeckLoad`): with it ends what is known. */
+	constructor(private readonly deckLoad: () => unknown) {}
+
+	/** `slide` for the host. */
+	slide<Slide extends PptxSlide | undefined>(slide: Slide): Slide {
+		if (slide) this.#note([slide]);
+		return hostSlide(slide);
+	}
+
+	/** The slides for the host: the same array when none of them is marked. */
+	slides(slides: readonly PptxSlide[]): readonly PptxSlide[] {
+		return this.#note(slides) ? keep(slides, slides.map(hostSlide)) : slides;
+	}
+
+	/** What `edit`, of the host, makes of `slides`. */
+	edit(slides: PptxSlide[], edit: (slides: PptxSlide[]) => PptxSlide[]): PptxSlide[] {
+		this.#note(slides);
+		if (this.#marks.size === 0) return edit(slides);
+		const now = new Map(slides.map((slide) => [slide.id, slide]));
+		/** By path: the mark of the slides there, or `undefined` when they do not agree. */
+		const shared = new Map<string, string | undefined>();
+		for (const slide of slides) {
+			const path = pathFor(slide);
+			if (path === undefined) continue;
+			const mark = standInPath(slide) === undefined ? undefined : slide.layoutPath;
+			shared.set(path, shared.has(path) && shared.get(path) !== mark ? undefined : mark);
 		}
+		const markOf = (slide: Handed): string | undefined => {
+			const { id, layoutPath: path, [HANDED]: handed } = slide;
+			if (path === undefined) return undefined;
+			if (handed) return handed.path === path ? handed.mark : undefined;
+			const own = now.get(id);
+			if (own && pathFor(own) === path) {
+				return own.layoutPath === path ? undefined : own.layoutPath;
+			}
+			const known = this.#marks.get(keyOf(id, path));
+			return known ?? (own ? undefined : shared.get(path));
+		};
+		const given = slides.map((slide): Handed => {
+			const path = pathFor(slide);
+			const mark = slide.layoutPath === path ? undefined : slide.layoutPath;
+			const next: Handed = { ...slide, [HANDED]: { path, mark } };
+			if (path !== undefined) next.layoutPath = path;
+			return next;
+		});
+		return edit(given).map((slide: Handed) => {
+			const mark = markOf(slide);
+			if (mark === undefined && !(HANDED in slide)) return slide;
+			const next: Handed = { ...slide };
+			delete next[HANDED];
+			if (mark !== undefined) next.layoutPath = mark;
+			return next;
+		});
 	}
-	if (marks.size === 0) {
-		return edit(slides);
+
+	/** Remember the marks of `slides`; whether there are any. */
+	#note(slides: readonly PptxSlide[]): boolean {
+		const load = this.deckLoad();
+		if (load !== this.#load) this.#marks.clear();
+		this.#load = load;
+		let isMarked = false;
+		for (const { id, layoutPath } of slides) {
+			const path = standInPath({ layoutPath });
+			if (path === undefined) continue;
+			isMarked = true;
+			const key = keyOf(id, path);
+			if (key.length + layoutPath!.length > MAX_MARK_LENGTH) continue;
+			// The latest last: the first is the one to forget.
+			this.#marks.delete(key);
+			this.#marks.set(key, layoutPath!);
+		}
+		for (const key of this.#marks.keys()) {
+			if (this.#marks.size <= MAX_MARKS) break;
+			this.#marks.delete(key);
+		}
+		return isMarked;
 	}
-	return edit(slides.map(hostSlide)).map((slide) => {
-		const mark = slide.layoutPath === undefined ? undefined : marks.get(slide.layoutPath);
-		// It was on that layout of this file before, and not for want of another.
-		const isOwn = before.get(slide.id) === slide.layoutPath;
-		return mark === undefined || isOwn ? slide : { ...slide, layoutPath: mark };
-	});
 }
+
+const keyOf = (id: string, path: string): string => `${path}\n${id}`;

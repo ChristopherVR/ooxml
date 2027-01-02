@@ -12,7 +12,7 @@ import { normalizePaletteHex } from 'ooxml-core/color';
 
 import type { PptxAiBridge } from '../ai/bridge';
 import type { PowerPointViewerAPI } from '../types';
-import { editHostSlides, hostSlides } from './host-slides';
+import { HostSlides } from './host-slides';
 import { DRAW_RIBBON_TOOLS } from './ribbon-draw-state';
 import type { RibbonDrawTool } from './ribbon-draw-state';
 
@@ -64,15 +64,19 @@ export function createDrawingControls(port: DrawingControlsPort): ViewerDrawingC
  * `bridge` for a host: the same object the built-in assistant uses, whose writes do nothing while
  * `canEdit()` is false. The assistant's own bridge turns editing on for a write the user approved;
  * a host asking through the handle has no such approval, so it is refused like `updateElement` is.
- * The slides it reads and edits are those the handle gives it (`host-slides`).
+ * The slides it reads and edits are those the handle gives it: both use one `host`.
  */
-export function gateHostAiBridge(bridge: PptxAiBridge, canEdit: () => boolean): PptxAiBridge {
-	const host: PptxAiBridge = {
+export function gateHostAiBridge(
+	bridge: PptxAiBridge,
+	canEdit: () => boolean,
+	host: HostSlides,
+): PptxAiBridge {
+	const gated: PptxAiBridge = {
 		...bridge,
-		getSlides: () => [...hostSlides(bridge.getSlides())],
+		getSlides: () => [...host.slides(bridge.getSlides())],
 		applySlidesUpdate(updater, label) {
 			if (canEdit()) {
-				bridge.applySlidesUpdate((slides) => editHostSlides(slides, updater), label);
+				bridge.applySlidesUpdate((slides) => host.edit(slides, updater), label);
 			}
 		},
 		updateElement(slideIndex, elementId, updates) {
@@ -87,17 +91,17 @@ export function gateHostAiBridge(bridge: PptxAiBridge, canEdit: () => boolean): 
 		},
 	};
 	if (bridge.getDeckData) {
-		host.getDeckData = () => {
+		gated.getDeckData = () => {
 			const data = bridge.getDeckData?.();
-			return data && { ...data, slides: [...hostSlides(data.slides)] };
+			return data && { ...data, slides: [...host.slides(data.slides)] };
 		};
 	}
 	if (bridge.applyDeckData) {
-		host.applyDeckData = (updater, label) => {
+		gated.applyDeckData = (updater, label) => {
 			if (canEdit()) {
 				bridge.applyDeckData?.((data) => {
 					let edited = data;
-					const slides = editHostSlides(data.slides, (shown) => {
+					const slides = host.edit(data.slides, (shown) => {
 						edited = updater({ ...data, slides: shown });
 						return edited.slides;
 					});
@@ -106,5 +110,5 @@ export function gateHostAiBridge(bridge: PptxAiBridge, canEdit: () => boolean): 
 			}
 		};
 	}
-	return host;
+	return gated;
 }

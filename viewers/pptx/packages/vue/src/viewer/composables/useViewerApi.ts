@@ -3,8 +3,7 @@ import {
 	clampZoomScale,
 	createDrawingControls,
 	gateHostAiBridge,
-	hostSlide,
-	hostSlides,
+	HostSlides,
 	gateViewerEdits,
 	isPendingSlide,
 	prepareElementForInsertion,
@@ -115,6 +114,7 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 		slides.value[index ?? activeSlideIndex.value];
 
 	let hostAiBridge: PptxAiBridge | undefined;
+	const host = new HostSlides(() => options.aiBridge.getDeckLoad());
 
 	return gateViewerEdits(
 		{
@@ -177,11 +177,11 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 				},
 			}),
 			getAiBridge: () =>
-				(hostAiBridge ??= gateHostAiBridge(options.aiBridge, () => options.canEdit.value)),
+				(hostAiBridge ??= gateHostAiBridge(options.aiBridge, () => options.canEdit.value, host)),
 			// -- Slide access --
-			getSlides: () => hostSlides(slides.value),
-			getSlide: (index: number) => hostSlide(slides.value[index]),
-			getActiveSlide: () => hostSlide(activeSlide.value),
+			getSlides: () => host.slides(slides.value),
+			getSlide: (index: number) => host.slide(slides.value[index]),
+			getActiveSlide: () => host.slide(activeSlide.value),
 			// -- Slide manipulation --
 			addSlide: (afterIndex?: number) => slideOps.addSlide(afterIndex),
 			deleteSlides: (indexes: number[]) => {

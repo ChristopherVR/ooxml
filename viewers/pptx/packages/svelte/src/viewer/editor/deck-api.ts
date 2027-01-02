@@ -4,8 +4,7 @@ import {
 	createBlankSlide,
 	createDrawingControls,
 	gateHostAiBridge,
-	hostSlide,
-	hostSlides,
+	HostSlides,
 	gateViewerEdits,
 	makeSlideId,
 	prepareElementForInsertion,
@@ -78,6 +77,7 @@ export function createDeckApi(deps: DeckApiDeps): DeckApi {
 		editor.renderedSlides[slideIndex]?.elements ?? [];
 
 	let hostAiBridge: PptxAiBridge | undefined;
+	const host = new HostSlides(() => deps.aiBridge.getDeckLoad());
 
 	return gateViewerEdits(
 		{
@@ -128,11 +128,12 @@ export function createDeckApi(deps: DeckApiDeps): DeckApi {
 				setColor: (color) => editor.inkOps.setColor(color),
 				setWidth: (width) => editor.inkOps.setWidth(width),
 			}),
-			getAiBridge: () => (hostAiBridge ??= gateHostAiBridge(deps.aiBridge, () => deps.canEdit())),
+			getAiBridge: () =>
+				(hostAiBridge ??= gateHostAiBridge(deps.aiBridge, () => deps.canEdit(), host)),
 
-			getSlides: () => hostSlides(editor.renderedSlides),
-			getSlide: (index) => hostSlide(editor.renderedSlides[index]),
-			getActiveSlide: () => hostSlide(editor.renderedSlides[viewer.current]),
+			getSlides: () => host.slides(editor.renderedSlides),
+			getSlide: (index) => host.slide(editor.renderedSlides[index]),
+			getActiveSlide: () => host.slide(editor.renderedSlides[viewer.current]),
 
 			addSlide: (afterIndex = editor.slides.length - 1) => {
 				const next = [...editor.slides];

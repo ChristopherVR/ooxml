@@ -27,8 +27,7 @@ import {
 	commitElementUpdateBatch,
 	createDrawingControls,
 	gateHostAiBridge,
-	hostSlide,
-	hostSlides,
+	HostSlides,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
@@ -2842,7 +2841,12 @@ export class PowerPointViewerComponent
 		// selection (see AiPanelStore); falls back to the whole active slide.
 		getFocusedTargets: () => this.aiPanelStore.getFocusedTargets(),
 	});
-	private readonly hostAiBridge = gateHostAiBridge(this.aiBridge, () => this.canEdit());
+	private readonly hostSlides = new HostSlides(() => this.loader.deckLoad());
+	private readonly hostAiBridge = gateHostAiBridge(
+		this.aiBridge,
+		() => this.canEdit(),
+		this.hostSlides,
+	);
 
 	/**
 	 * An audience window whose host hands the deck over itself (`presenterSession.loadDeck`, for
@@ -4801,17 +4805,17 @@ export class PowerPointViewerComponent
 
 	/** Get a read-only reference to all slides. */
 	getSlides(): readonly PptxSlide[] {
-		return hostSlides(this.displaySlides());
+		return this.hostSlides.slides(this.displaySlides());
 	}
 
 	/** Get a single slide by zero-based index. */
 	getSlide(index: number): PptxSlide | undefined {
-		return hostSlide(this.displaySlides()[index]);
+		return this.hostSlides.slide(this.displaySlides()[index]);
 	}
 
 	/** Get the currently active slide. */
 	getActiveSlide(): PptxSlide | undefined {
-		return hostSlide(this.displaySlides()[this.activeSlideIndex()]);
+		return this.hostSlides.slide(this.displaySlides()[this.activeSlideIndex()]);
 	}
 
 	/** Add a blank slide after the given index (or after the active slide). */

@@ -15,7 +15,7 @@
  */
 import { computed, signal, Injector, runInInjectionContext } from '@angular/core';
 import type { ElementInsertionTarget } from 'ooxml-ui/pptx';
-import { buildInlineTextCommitPatch } from 'ooxml-ui/pptx';
+import { buildInlineTextCommitPatch, HostSlides } from 'ooxml-ui/pptx';
 import { PptxHandler, createTextElement } from 'pptx-viewer-core';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -160,11 +160,14 @@ it('gives a host the layout path of the file where the room has an untold name',
 	const viewer = {
 		displaySlides: () => [own],
 		activeSlideIndex: () => 0,
+		hostSlides: new HostSlides(() => 1),
 	} as unknown as PowerPointViewerComponent;
 	const layoutPath = 'ppt/slideLayouts/slideLayout7.xml';
 	expect(api.getSlides.call(viewer)).toStrictEqual([{ ...own, layoutPath }]);
 	expect(api.getActiveSlide.call(viewer)).toBe(api.getSlide.call(viewer, 0));
 	expect(api.getSlide.call(viewer, 0)?.layoutPath).toBe(layoutPath);
+	// The bridge has to know what the handle gave out (`host-slides.test.ts` has the rule).
+	expect(source).toMatch(/gateHostAiBridge\(\s*this\.aiBridge,[^;]*this\.hostSlides,\s*\);/u);
 });
 
 describe('public insertion transaction', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PptxAiBridge } from '../ai/bridge';
 import type { RibbonDrawTool } from './ribbon-draw-state';
+import { HostSlides } from './host-slides';
 import { createDrawingControls, gateHostAiBridge } from './viewer-host-controls';
 
 function drawing(canEdit = true) {
@@ -66,7 +67,7 @@ describe('gateHostAiBridge', () => {
 	it('passes reads through and drops every write while the viewer may not edit', () => {
 		const own = bridge();
 		let canEdit = false;
-		const host = gateHostAiBridge(own, () => canEdit);
+		const host = gateHostAiBridge(own, () => canEdit, new HostSlides(() => 1));
 		writeAll(host);
 		expect(host.getSlides()).toStrictEqual([]);
 		for (const write of ['applySlidesUpdate', 'updateElement', 'applyTheme'] as const) {
@@ -84,6 +85,8 @@ describe('gateHostAiBridge', () => {
 
 	it('does not claim deck writes for a bridge without them', () => {
 		const { applyDeckData: _none, ...slidesOnly } = bridge();
-		expect(gateHostAiBridge(slidesOnly, () => true).applyDeckData).toBeUndefined();
+		expect(
+			gateHostAiBridge(slidesOnly, () => true, new HostSlides(() => 1)).applyDeckData,
+		).toBeUndefined();
 	});
 });

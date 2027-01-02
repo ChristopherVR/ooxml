@@ -1,3 +1,4 @@
+import type { PptxAiBridge } from 'ooxml-ui/pptx/ai/host';
 import { PptxHandler, createTextElement } from 'pptx-viewer-core';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,13 @@ function useHarness(initialSlides: PptxSlide[] = []) {
 		},
 		toggleSlideHidden: vi.fn(),
 		elementOps,
+		aiBridge: {
+			getSlides: () => slides.value,
+			getDeckLoad: () => 1,
+			applySlidesUpdate: (update: (own: PptxSlide[]) => PptxSlide[]) => {
+				slides.value = update(slides.value);
+			},
+		} as unknown as PptxAiBridge,
 	};
 	return { api: useViewerApi(options), options, permission, canEdit, slides, commitPendingText };
 }
@@ -88,6 +96,12 @@ it('gives a host the layout path of the file where the room has an untold name',
 	expect(api.getSlides()).toStrictEqual([{ ...own, layoutPath }]);
 	expect(api.getSlide(0)).toBe(api.getSlides()[0]);
 	expect(api.getActiveSlide()).toBe(api.getSlides()[0]);
+	expect(slides.value).toStrictEqual([own]);
+
+	// The layout arrives under another path; the host gives back what it held.
+	const held = api.getSlides();
+	slides.value = [{ ...own, layoutPath: 'ppt/slideLayouts/slideLayout12.xml' }];
+	api.getAiBridge().applySlidesUpdate(() => [...held], 'Late');
 	expect(slides.value).toStrictEqual([own]);
 });
 

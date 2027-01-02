@@ -71,8 +71,7 @@ import {
 	createCoachController,
 	createDrawingControls,
 	gateHostAiBridge,
-	hostSlide,
-	hostSlides,
+	HostSlides,
 	createNarrationController,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
@@ -430,6 +429,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private aiFocus: AiFocusController | null = null;
 	private aiBridge: PptxAiBridge | null = null;
 	private hostAiBridge: PptxAiBridge | null = null;
+	private readonly hostSlides = new HostSlides(() => this.store.get().deckLoad);
 	private contextMenu: ElementContextMenu | null = null;
 	/** The empty-canvas (no element hit) sibling of {@link contextMenu}. */
 	private canvasContextMenu: CanvasContextMenu | null = null;
@@ -1727,8 +1727,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** The host persisted `revision`: the document is clean only if it is still current. */
 	acknowledgeSave = (revision: number): PptxSaveAcknowledgement =>
 		this.editor.acknowledgeSave(revision);
-	getSlides = (): readonly PptxSlide[] => hostSlides(this.store.get().slides);
-	getSlide = (index: number): PptxSlide | undefined => hostSlide(this.store.get().slides[index]);
+	getSlides = (): readonly PptxSlide[] => this.hostSlides.slides(this.store.get().slides);
+	getSlide = (index: number): PptxSlide | undefined =>
+		this.hostSlides.slide(this.store.get().slides[index]);
 	getActiveSlide = (): PptxSlide | undefined => this.getSlide(this.getCurrentSlide());
 	getElements = (index = this.getCurrentSlide()): readonly PptxElement[] =>
 		this.getSlide(index)?.elements ?? [];
@@ -1775,7 +1776,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	setDrawingWidth = this.drawingControls.setDrawingWidth;
 	/** The bridge the built-in assistant uses, for a host's own assistant; needs no `ai` option. */
 	getAiBridge = (): PptxAiBridge =>
-		(this.hostAiBridge ??= gateHostAiBridge(this.getOwnAiBridge(), () => this.canMutate()));
+		(this.hostAiBridge ??= gateHostAiBridge(
+			this.getOwnAiBridge(),
+			() => this.canMutate(),
+			this.hostSlides,
+		));
 	updateElement = (id: string, updates: Partial<PptxElement>): void => {
 		if (this.canMutate()) {
 			this.editor.applyElementPatch(id, updates);
