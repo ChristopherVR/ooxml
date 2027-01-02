@@ -80,7 +80,8 @@ export interface PdfOutlineItem {
 export const num = (value: number): string => {
 	if (Number.isSafeInteger(value)) return String(value);
 	if (!Number.isFinite(value)) return '0';
-	const text = value.toFixed(4);
+	// From 1e21 on JavaScript writes an exponent, which a PDF does not have.
+	const text = Math.max(-1e20, Math.min(1e20, value)).toFixed(4);
 	const decimal = text.indexOf('.');
 	if (decimal === -1) return text;
 	let end = text.length;

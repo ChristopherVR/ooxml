@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { srgbIccProfile } from './pdf-srgb-icc';
+import { pathOperators } from './pdf-path';
 import { num, pdfName } from './pdf-structure';
 import { buildVectorPdf, PdfVectorPage, type PdfStructElement } from './pdf-vector';
 
@@ -9,6 +10,20 @@ it('writes coordinates with up to four fractional digits', () => {
 	expect(
 		[100, 3.125, 0.123456, -0.00001, Infinity, Number('1000000000000000128')].map(num),
 	).toEqual(['100', '3.125', '0.1235', '-0', '0', '1000000000000000128']);
+});
+
+it('writes no exponents, in any number of a page', () => {
+	for (const value of [1e21, -4.99e300, Number.MAX_VALUE, 1e-7, 5e-324, -1e-9]) {
+		expect(num(value)).not.toContain('e');
+		const page = new PdfVectorPage(100, 100);
+		page.concat([value, 0, 0, value, value, 0]);
+		page.rect(value, value, 1, 1);
+		for (const operator of pathOperators([{ t: 'M', x: value, y: value }])) page.op(operator);
+		expect(page.content).not.toMatch(/\de|NaN|Infinity/);
+	}
+	const page = new PdfVectorPage(100, 100);
+	page.rect(0.000001, -1234567.891234, 8_999_999_999, 1e300);
+	expect(page.content).toBe('0.000001 -1234567.891234 8999999999 9000000000 re');
 });
 
 describe('buildVectorPdf navigation and structure', () => {

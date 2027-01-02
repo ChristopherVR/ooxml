@@ -7,8 +7,14 @@ export {
 	type PathSegment,
 } from '../../geometry/index';
 
+/** Past this a number has no exact millionths, and further out JavaScript writes an exponent. */
+const MAX_PDF_NUMBER = 9_000_000_000;
+/** `value` as a PDF can hold it: it has no exponents and no numbers without end. */
+export const pdfRange = (value: number): number =>
+	Number.isFinite(value) ? Math.max(-MAX_PDF_NUMBER, Math.min(MAX_PDF_NUMBER, value)) : 0;
+
 const atPdfPrecision = (value: number) => Math.round(value * 1e6);
-const n = (value: number) => (Number.isFinite(value) ? String(atPdfPrecision(value) / 1e6) : '0');
+const n = (value: number) => String(atPdfPrecision(pdfRange(value)) / 1e6);
 
 // Compare the coordinates the PDF will draw, not the accumulated relative steps.
 const same = (p: number, q: number) => atPdfPrecision(p) - atPdfPrecision(q) === 0;

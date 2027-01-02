@@ -7,6 +7,7 @@
 import { composeAffine, type AffineMatrix } from '../../geometry/affine';
 import { zlibCompress } from '../../opc/zlib';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
+import { pdfRange } from './pdf-path';
 import { simpleFontUnicodeCMap } from './pdf-cid-font';
 import type { PdfCidFont } from './pdf-cid-font';
 import {
@@ -95,8 +96,7 @@ export interface PdfMaskedGroup {
 }
 
 const num = (value: number): string => {
-	if (!Number.isFinite(value)) return '0';
-	const scaled = Math.round(value * 1_000_000);
+	const scaled = Math.round(pdfRange(value) * 1_000_000);
 	if (scaled === 0) return '0';
 	const sign = scaled < 0 ? '-' : '';
 	const abs = scaled < 0 ? -scaled : scaled;
