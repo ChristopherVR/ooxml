@@ -1,4 +1,4 @@
-import { createBackstagePresentation, templateSchemeFromTheme } from 'ooxml-ui/pptx';
+import { createBackstagePresentation, hostSlide, templateSchemeFromTheme } from 'ooxml-ui/pptx';
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
 
@@ -336,7 +336,7 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 		isOverflowMenuOpen: s.isOverflowMenuOpen,
 		onSetOverflowMenuOpen: s.setIsOverflowMenuOpen,
 		layoutOptions: scopedLayoutOptions,
-		currentLayoutPath: activeSlide?.layoutPath,
+		currentLayoutPath: hostSlide(activeSlide)?.layoutPath,
 		loadLayoutPreviews: input.loadLayoutPreviews,
 		onInsertSlideFromLayout: slideOps.handleInsertSlideFromLayout,
 		onInsertSlideFromTemplate: slideOps.handleInsertSlideFromTemplate,

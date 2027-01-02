@@ -3,6 +3,8 @@ import {
 	clampZoomScale,
 	createDrawingControls,
 	gateHostAiBridge,
+	hostSlide,
+	hostSlides,
 	gateViewerEdits,
 	isPendingSlide,
 	prepareElementForInsertion,
@@ -177,9 +179,9 @@ export function useViewerApi(options: UseViewerApiOptions): ViewerApiHandle {
 			getAiBridge: () =>
 				(hostAiBridge ??= gateHostAiBridge(options.aiBridge, () => options.canEdit.value)),
 			// -- Slide access --
-			getSlides: () => slides.value,
-			getSlide: (index: number) => slides.value[index],
-			getActiveSlide: () => activeSlide.value,
+			getSlides: () => hostSlides(slides.value),
+			getSlide: (index: number) => hostSlide(slides.value[index]),
+			getActiveSlide: () => hostSlide(activeSlide.value),
 			// -- Slide manipulation --
 			addSlide: (afterIndex?: number) => slideOps.addSlide(afterIndex),
 			deleteSlides: (indexes: number[]) => {

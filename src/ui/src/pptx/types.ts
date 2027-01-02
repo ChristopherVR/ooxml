@@ -144,6 +144,9 @@ export interface PowerPointViewerAPI {
 	 * internal model with full type information (elements, notes, transitions,
 	 * animations, etc.). The returned reference is a snapshot; mutations are
 	 * not reflected back unless done via the manipulation methods.
+	 *
+	 * `layoutPath` is the part in the open file with the layout a slide is shown on. In a shared
+	 * deck it starts with `room-layout:` while the layout a co-author chose is not in this file yet.
 	 */
 	getSlides: () => readonly PptxSlide[];
 	/** Get a single slide by zero-based index, or undefined if out of range. */

@@ -75,6 +75,22 @@ function useHarness(initialSlides: PptxSlide[] = []) {
 	return { api: useViewerApi(options), options, permission, canEdit, slides, commitPendingText };
 }
 
+it('gives a host the layout path of the file where the room has an untold name', () => {
+	const own = {
+		id: 'slide',
+		rId: 'rId1',
+		slideNumber: 1,
+		elements: [],
+		layoutPath: 'room-layout:0a1b2c3d~:ppt/slideLayouts/slideLayout7.xml',
+	};
+	const { api, slides } = useHarness([own]);
+	const layoutPath = 'ppt/slideLayouts/slideLayout7.xml';
+	expect(api.getSlides()).toStrictEqual([{ ...own, layoutPath }]);
+	expect(api.getSlide(0)).toBe(api.getSlides()[0]);
+	expect(api.getActiveSlide()).toBe(api.getSlides()[0]);
+	expect(slides.value).toStrictEqual([own]);
+});
+
 describe('public viewer mode', () => {
 	it('gates public insertion by the live requested mode and never lifts permission', () => {
 		const element = createTextElement('Insertion source', { x: 20, y: 30, width: 200, height: 50 });

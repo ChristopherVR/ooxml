@@ -71,6 +71,8 @@ import {
 	createCoachController,
 	createDrawingControls,
 	gateHostAiBridge,
+	hostSlide,
+	hostSlides,
 	createNarrationController,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
@@ -1725,8 +1727,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** The host persisted `revision`: the document is clean only if it is still current. */
 	acknowledgeSave = (revision: number): PptxSaveAcknowledgement =>
 		this.editor.acknowledgeSave(revision);
-	getSlides = (): readonly PptxSlide[] => this.store.get().slides;
-	getSlide = (index: number): PptxSlide | undefined => this.store.get().slides[index];
+	getSlides = (): readonly PptxSlide[] => hostSlides(this.store.get().slides);
+	getSlide = (index: number): PptxSlide | undefined => hostSlide(this.store.get().slides[index]);
 	getActiveSlide = (): PptxSlide | undefined => this.getSlide(this.getCurrentSlide());
 	getElements = (index = this.getCurrentSlide()): readonly PptxElement[] =>
 		this.getSlide(index)?.elements ?? [];

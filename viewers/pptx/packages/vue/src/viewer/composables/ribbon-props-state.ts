@@ -1,4 +1,4 @@
-import { canInteractWithElement, templateSchemeFromTheme } from 'ooxml-ui/pptx';
+import { canInteractWithElement, hostSlide, templateSchemeFromTheme } from 'ooxml-ui/pptx';
 
 import type { UseRibbonPropsInput } from './ribbon-props-types';
 
@@ -50,7 +50,7 @@ export function buildRibbonPropsState(input: UseRibbonPropsInput) {
 		snapToShape: input.snapToShape.value,
 		isOverflowMenuOpen: input.overflowOpen.value,
 		layoutOptions: input.layoutOptions.value,
-		currentLayoutPath: input.activeSlide.value?.layoutPath,
+		currentLayoutPath: hostSlide(input.activeSlide.value)?.layoutPath,
 		themeFonts: {
 			heading: input.theme.value?.fontScheme?.majorFont?.latin,
 			body: input.theme.value?.fontScheme?.minorFont?.latin,

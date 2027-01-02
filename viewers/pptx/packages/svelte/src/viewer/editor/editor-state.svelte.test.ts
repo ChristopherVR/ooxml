@@ -181,6 +181,17 @@ describe('public deck element insertion', () => {
 		return { editor, viewer, deps, api: createDeckApi(deps) };
 	}
 
+	it('gives a host the layout path of the file where the room has an untold name', () => {
+		const { editor, api } = harness();
+		const mark = 'room-layout:0a1b2c3d~:ppt/slideLayouts/slideLayout7.xml';
+		editor.setSlides([{ ...slide('a', [shape('e1')]), layoutPath: mark }]);
+		const [shown] = api.getSlides();
+		expect(shown.layoutPath).toBe('ppt/slideLayouts/slideLayout7.xml');
+		expect(api.getSlide(0)).toBe(shown);
+		expect(api.getActiveSlide()).toBe(shown);
+		expect(editor.slides[0].layoutPath).toBe(mark);
+	});
+
 	it('applies isolated cross-slide batches without moving the viewport or selection', async () => {
 		const { editor, viewer, api } = harness();
 		editor.setSlides([

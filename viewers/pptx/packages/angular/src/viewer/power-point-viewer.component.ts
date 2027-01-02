@@ -27,6 +27,8 @@ import {
 	commitElementUpdateBatch,
 	createDrawingControls,
 	gateHostAiBridge,
+	hostSlide,
+	hostSlides,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
@@ -4799,17 +4801,17 @@ export class PowerPointViewerComponent
 
 	/** Get a read-only reference to all slides. */
 	getSlides(): readonly PptxSlide[] {
-		return this.displaySlides();
+		return hostSlides(this.displaySlides());
 	}
 
 	/** Get a single slide by zero-based index. */
 	getSlide(index: number): PptxSlide | undefined {
-		return this.displaySlides()[index];
+		return hostSlide(this.displaySlides()[index]);
 	}
 
 	/** Get the currently active slide. */
 	getActiveSlide(): PptxSlide | undefined {
-		return this.displaySlides()[this.activeSlideIndex()];
+		return hostSlide(this.displaySlides()[this.activeSlideIndex()]);
 	}
 
 	/** Add a blank slide after the given index (or after the active slide). */

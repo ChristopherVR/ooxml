@@ -148,6 +148,25 @@ describe('powerPointViewerComponent API conformance', () => {
 	});
 });
 
+it('gives a host the layout path of the file where the room has an untold name', () => {
+	const own: PptxSlide = {
+		id: 'slide',
+		rId: 'rId1',
+		slideNumber: 1,
+		elements: [],
+		layoutPath: 'room-layout:0a1b2c3d~:ppt/slideLayouts/slideLayout7.xml',
+	};
+	const api = PowerPointViewerComponent.prototype;
+	const viewer = {
+		displaySlides: () => [own],
+		activeSlideIndex: () => 0,
+	} as unknown as PowerPointViewerComponent;
+	const layoutPath = 'ppt/slideLayouts/slideLayout7.xml';
+	expect(api.getSlides.call(viewer)).toStrictEqual([{ ...own, layoutPath }]);
+	expect(api.getActiveSlide.call(viewer)).toBe(api.getSlide.call(viewer, 0));
+	expect(api.getSlide.call(viewer, 0)?.layoutPath).toBe(layoutPath);
+});
+
 describe('public insertion transaction', () => {
 	const element: PptxElement = {
 		id: 'source',

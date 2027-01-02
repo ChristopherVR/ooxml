@@ -681,6 +681,26 @@ describe('public addElement', () => {
 	});
 });
 
+describe('public slides', () => {
+	it('gives a host the layout path of the file where the room has an untold name', () => {
+		const { viewer } = mount({ editable: true });
+		const own = {
+			id: 'slide',
+			rId: 'rId1',
+			slideNumber: 1,
+			elements: [],
+			layoutPath: 'room-layout:0a1b2c3d~:ppt/slideLayouts/slideLayout7.xml',
+		};
+		const { store } = viewer as PptxViewer;
+		store.set({ slides: [own] });
+		const layoutPath = 'ppt/slideLayouts/slideLayout7.xml';
+		expect(viewer.getSlides()).toStrictEqual([{ ...own, layoutPath }]);
+		expect(viewer.getSlide(0)).toBe(viewer.getSlides()[0]);
+		expect(viewer.getActiveSlide()).toBe(viewer.getSlides()[0]);
+		expect(store.get().slides[0]).toBe(own);
+	});
+});
+
 describe('public cross-slide batches', () => {
 	it('keeps batches atomic, individually undoable and separate from ordinary edits', async () => {
 		const { viewer } = mount({ editable: true });

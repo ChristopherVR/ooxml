@@ -23,6 +23,8 @@ import {
 	clampZoomScale,
 	createDrawingControls,
 	gateHostAiBridge,
+	hostSlide,
+	hostSlides,
 	gateViewerEdits,
 	isPendingSlide,
 	createCustomizationController,
@@ -657,13 +659,13 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 					},
 					// -- Slide access --
 					getSlides() {
-						return slides;
+						return hostSlides(slides);
 					},
 					getSlide(index: number) {
-						return slides[index];
+						return hostSlide(slides[index]);
 					},
 					getActiveSlide() {
-						return slides[activeSlideIndex];
+						return hostSlide(slides[activeSlideIndex]);
 					},
 					// -- Slide manipulation --
 					addSlide(afterIndex?: number) {
