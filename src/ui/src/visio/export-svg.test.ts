@@ -239,7 +239,7 @@ describe('embedded raster resources and export bounds', () => {
 			),
 		).toEqual([`#${id}`, `#${id}`]);
 		expect(xml.querySelector('use')?.getAttribute('transform')).toBe(
-			'translate(0.1 0.8999999999999999) scale(1 -1)',
+			'translate(0.1 0.9) scale(1 -1)',
 		);
 		expect(xml.querySelector('symbol')?.getAttribute('preserveAspectRatio')).toBe('none');
 		expect(xml.querySelectorAll('clipPath')).toHaveLength(2);
@@ -360,8 +360,10 @@ describe('embedded raster resources and export bounds', () => {
 	};
 	it('writes as many long outlines as fit the file, each counted once', () => {
 		const { model, length } = longOutlines(60);
-		const { byteLength } = exportPageSvg(model);
+		// All digits are counted, though the exported file rounds them.
+		const { byteLength } = writePageSvg(model, 0);
 		expect(byteLength).toBeGreaterThan(60 * length);
+		expect(exportPageSvg(model).byteLength).toBeLessThan(byteLength);
 		expect(byteLength).toBeLessThan(MAX_SVG_EXPORT_BYTES);
 		expect(() => exportPageSvg(model, 0, { maxBytes: 60 * length })).toThrow('amplification');
 	});

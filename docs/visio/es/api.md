@@ -385,6 +385,10 @@ el texto y la maquetación siguen siendo aproximados. Se conservan las dimension
 los rasterizadores posteriores deben limitar las dimensiones y el área en píxeles de su salida
 antes de reservar una superficie de imagen. Esta función solo escribe SVG; Archivo > Exportar en el visor escribe páginas como imagen en PNG y PDF. Archivo > Imprimir muestra una vista previa de la página actual e imprime esa hoja a través de un marco oculto; la división en páginas de impresión de Visio y los ajustes de impresora guardados no se aplican.
 
+Lo que la mayoría de las formas de una página tienen en común (atributos de relleno, línea y fuente) figura una sola vez, en
+el grupo que rodea la página, y cada forma solo lleva lo que difiere. Para leer el color o la fuente de una forma en el
+SVG exportado, use `getComputedStyle` en lugar de sus atributos.
+
 ### Qué omite una exportación {#what-an-export-leaves-out}
 
 Una capa tiene una marca Visible y una marca Imprimir, y una forma puede estar marcada como `NonPrinting`

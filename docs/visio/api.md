@@ -465,6 +465,10 @@ embedded and text/layout remain approximate. Physical page dimensions are
 preserved; downstream rasterizers must cap their output dimensions and pixel area
 before allocating an image surface. This function writes SVG only; File > Export in the viewer writes picture-page PNG and PDF. File > Print shows a preview of the current page and prints that one sheet through a hidden frame; Visio's print tiling and saved printer settings are not applied.
 
+What most shapes of a page have in common (fill, line and font attributes) stands once, on the group around
+the page, and a shape has only what differs. To read the color or font of a shape in the exported SVG, use
+`getComputedStyle` instead of its attributes.
+
 ### What an export leaves out
 
 A layer has a Visible and a Print flag, and a shape can be marked `NonPrinting` (Behavior > Non-printing

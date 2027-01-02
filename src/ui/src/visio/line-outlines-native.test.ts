@@ -5,7 +5,7 @@ import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { parseVsdx, type VisioStyle } from 'ooxml-core/visio';
 import { loadVisioSolids } from 'ooxml-core/visio/ui';
 import { cssNumbers } from '../../../core/test-support/css-calc';
-import { estimatePageSvgBytes, exportPageSvg } from './export-svg';
+import { estimatePageSvgBytes, writePageSvg } from './export-svg';
 import { withCopies } from './pdf-copies';
 import { glowCoverage } from './glow-coverage.fixtures';
 import { renderPage, type RenderOptions } from './render-svg';
@@ -58,7 +58,7 @@ describe('a compound line', () => {
 		expect([0.01, 0.0134, 0.02].map(width)).toEqual([0, 0.0134, 0.02]);
 		const document = one('compound', 'line type 1', { lineWidth: 0.02 });
 		const strands = (hairline: number) =>
-			exportPageSvg(document, 0, { hairline }).svg.includes('fill-opacity="1" stroke="none"');
+			writePageSvg(document, 0, { hairline }).svg.includes('fill-opacity="1" stroke="none"');
 		expect([strands(0.01), strands(0.02)]).toEqual([true, false]);
 	});
 	it('says so when it is too detailed, and is drawn plain', () => {
@@ -93,7 +93,7 @@ describe('the corners of a line', () => {
 			fillPatternIndex: 0,
 			shadow: { color: '#ff0000', opacity: 1, offsetX: 0.1, offsetY: -0.1, blur: 0 },
 		});
-		const { svg, width, height } = exportPageSvg(document, 0);
+		const { svg, width, height } = writePageSvg(document, 0);
 		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 		const limits = root.querySelectorAll('[stroke-linejoin="miter"][stroke-miterlimit]');
 		expect(limits.length).toBeGreaterThan(1);
@@ -118,7 +118,7 @@ describe('the size of compound lines in an export', () => {
 	};
 	it('leaves room for a thousand double boxes with text', () => {
 		const document = many(1000, 'box cap 0', { lineCompound: 1, fill: '#ffffff' });
-		const { byteLength } = exportPageSvg(document, 0);
+		const { byteLength } = writePageSvg(document, 0);
 		expect(estimatePageSvgBytes(document, document.pages[0]!, 2 ** 24)).toBeGreaterThan(byteLength);
 	});
 	it('leaves room for long triple lines with a shadow, and is never less than they take', () => {
@@ -126,11 +126,11 @@ describe('the size of compound lines in an export', () => {
 		const arcs = Array.from({ length: 1500 }, (_, i) => `A 0.1 0.1 0 0 1 ${(i + 1) / 10} 0`);
 		const path = `M 0 0 ${arcs.join(' ')}`;
 		expect(() =>
-			exportPageSvg(many(6, 'box cap 0', { lineCompound: 4, shadow }, path), 0),
+			writePageSvg(many(6, 'box cap 0', { lineCompound: 4, shadow }, path), 0),
 		).not.toThrow();
 		const short = `M 0 0 ${arcs.slice(0, 500).join(' ')}`;
 		const document = many(2, 'box cap 0', { lineCompound: 4, shadow }, short);
-		const { svg, byteLength } = exportPageSvg(document, 0);
+		const { svg, byteLength } = writePageSvg(document, 0);
 		expect(svg.length).toBeGreaterThan(500_000);
 		expect(estimatePageSvgBytes(document, document.pages[0]!, 2 ** 24)).toBeGreaterThan(byteLength);
 	});
@@ -138,7 +138,7 @@ describe('the size of compound lines in an export', () => {
 
 describe('the dashes of a line', () => {
 	it('start as the core says, in the SVG and the PDF', () => {
-		const { svg, width, height } = exportPageSvg(one('dashes', 'box cap 0'), 0);
+		const { svg, width, height } = writePageSvg(one('dashes', 'box cap 0'), 0);
 		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 		const line = root.querySelector('path[stroke-dasharray]')!;
 		expect(value(line, 'stroke-dashoffset')).toBe('-0.12');
@@ -172,7 +172,7 @@ describe('the arrowheads of unusual sections', () => {
 		},
 	);
 	it('keep the marker of the other end in a PDF', () => {
-		const { svg, width, height } = exportPageSvg(one('arrows', 'stray after'), 0);
+		const { svg, width, height } = writePageSvg(one('arrows', 'stray after'), 0);
 		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 		const page = convertSvgPage(root, width, height, new Map());
 		// The two arrowheads are the only filled areas.
@@ -194,7 +194,7 @@ describe('the glow of a dashed line', () => {
 		);
 	});
 	it('starts its dashes in a PDF where the line has them', () => {
-		const { svg } = exportPageSvg(one('dashes', 'box without fill', { glow }), 0);
+		const { svg } = writePageSvg(one('dashes', 'box without fill', { glow }), 0);
 		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
 		const page = withCopies(root);
 		const halo = page.querySelector('[data-glow]')!;

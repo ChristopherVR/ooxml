@@ -5,7 +5,7 @@ import { cssNumbers } from '../../../core/test-support/css-calc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import native from '../../../core/visio/__fixtures__/metafile-lines-native.json';
 import { ViewerController } from './controller';
-import { exportPageSvg } from './export-svg';
+import { writePageSvg } from './export-svg';
 import { renderPage, type RenderOptions } from './render-svg';
 import { ViewerCanvas } from './viewer-canvas';
 import { createRotationPreview } from './viewer-rotation-preview';
@@ -62,7 +62,7 @@ describe('the lines of a metafile picture', () => {
 	it.each([96, 192])(
 		'distinguish a hairline from a one-unit pen in an enlarged picture at %s dpi',
 		(dpi) => {
-			const { svg: text } = exportPageSvg(drawing, 0, { hairline: 1 / dpi });
+			const { svg: text } = writePageSvg(drawing, 0, { hairline: 1 / dpi });
 			const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
 			const { pixelsPerUnit, pens } = native.measured.find(
 				(item) => item.picture === 'enlarged' && item.dpi === dpi,
@@ -80,7 +80,7 @@ describe('the lines of a metafile picture', () => {
 	);
 
 	it('keep their width in an exported page, in plain SVG', () => {
-		const { svg } = exportPageSvg(drawing, 0);
+		const { svg } = writePageSvg(drawing, 0);
 		expect(svg).not.toMatch(/max\(|vector-effect|--vv-hairline/);
 		const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
 		expect(
@@ -135,7 +135,7 @@ describe('the lines of a metafile picture', () => {
 	});
 
 	it('are at least a pixel wide in a page that becomes a picture', () => {
-		const { svg: text } = exportPageSvg(drawing, 0, { hairline: 1 / 192 });
+		const { svg: text } = writePageSvg(drawing, 0, { hairline: 1 / 192 });
 		const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
 		const recorded = (picture: string) =>
 			native.measured.find((item) => item.picture === picture && item.dpi === 192)!.pens;
@@ -160,7 +160,7 @@ describe('the lines of a metafile picture', () => {
 	});
 
 	it.each([96, 192])('are dashed as in Visio in a picture of %s pixels an inch', (dpi) => {
-		const { svg: text } = exportPageSvg(drawing, 1, { hairline: 1 / dpi });
+		const { svg: text } = writePageSvg(drawing, 1, { hairline: 1 / dpi });
 		const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
 		const lines = [...svg.querySelectorAll('path[stroke-dasharray]')];
 		const recorded = native.measured.find(
@@ -180,7 +180,7 @@ describe('the lines of a metafile picture', () => {
 	it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1e9, '0.01'])(
 		'refuse %s as the size of a pixel',
 		(hairline) => {
-			expect(() => exportPageSvg(drawing, 0, { hairline: hairline as number })).toThrow(
+			expect(() => writePageSvg(drawing, 0, { hairline: hairline as number })).toThrow(
 				'SVG hairline must be',
 			);
 		},

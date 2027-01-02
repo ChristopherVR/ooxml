@@ -428,6 +428,10 @@ näherungsweise. Die physischen Seitenabmessungen bleiben erhalten; nachgelagert
 Rasterisierer müssen ihre Ausgabeabmessungen und Pixelfläche begrenzen, bevor
 sie eine Bildfläche anlegen. Diese Funktion schreibt nur SVG; Datei > Exportieren im Viewer schreibt Bildseiten als PNG und PDF. Datei > Drucken zeigt eine Vorschau der aktuellen Seite und druckt diese eine Seite über einen versteckten Rahmen; Visios Druckkacheln und gespeicherte Druckereinstellungen werden nicht angewendet.
 
+Was die meisten Shapes einer Seite gemeinsam haben (Attribute für Füllung, Linie und Schrift), steht einmal an der
+Gruppe um die Seite, und ein Shape hat nur, was davon abweicht. Um Farbe oder Schrift eines Shapes im exportierten
+SVG zu lesen, verwenden Sie `getComputedStyle` statt seiner Attribute.
+
 ### Was ein Export auslässt {#what-an-export-leaves-out}
 
 Eine Ebene hat ein Kennzeichen für Sichtbar und eines für Drucken, und eine Form kann als `NonPrinting`

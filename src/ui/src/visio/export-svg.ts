@@ -15,6 +15,8 @@ import {
 import { fontStackLength } from './font-stack';
 import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
+import { roundCoordinates } from './round-coordinates';
+import { shareAttributes, shortenTransforms } from './share-attributes';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import {
 	VisioGradientStopCounter,
@@ -71,7 +73,7 @@ export function exportPageSvg(
 	pageIndex = 0,
 	options: SvgExportOptions = {},
 ): SvgExportResult {
-	return writePageSvg(model, pageIndex, options);
+	return writePageSvg(model, pageIndex, { ...options, compact: true });
 }
 
 /**
@@ -82,7 +84,7 @@ export function exportPageSvg(
 export function writePageSvg(
 	model: VisioDocument,
 	pageIndex: number,
-	options: SvgExportOptions,
+	options: PageSvgOptions = {},
 	paintedBytes?: number,
 ): SvgExportResult {
 	const maxBytes = options.maxBytes ?? MAX_SVG_EXPORT_BYTES;
@@ -141,6 +143,7 @@ function serializePage(
 	});
 	try {
 		const { svg } = rendered;
+		if (options.compact) compactSvg(svg);
 		svg.setAttribute('width', `${width}in`);
 		svg.setAttribute('height', `${height}in`);
 		// XML 1.0 cannot represent isolated surrogates or control characters. Keep all valid Unicode.
@@ -186,6 +189,22 @@ function serializePage(
 	} finally {
 		rendered.dispose();
 	}
+}
+
+/** What `writePageSvg` takes besides the options of a host. */
+interface PageSvgOptions extends SvgExportOptions {
+	/** Write what the shapes have in common once. The readers of a page in this library want it on each. */
+	compact?: boolean;
+}
+
+/** @internal Makes the SVG of a page smaller without a change to what it shows. */
+export function compactSvg(svg: SVGSVGElement): void {
+	for (const child of svg.children)
+		if (child.localName === 'g') {
+			shareAttributes(child as SVGElement);
+			shortenTransforms(child);
+			roundCoordinates(svg, child as SVGElement);
+		}
 }
 
 /**

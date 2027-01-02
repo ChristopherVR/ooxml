@@ -40,6 +40,7 @@ import {
 import { SvgClips, writeSvgClips } from './pdf-svg-clip';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
+	inherited,
 	hrefOf,
 	number,
 	parseColor,
@@ -451,17 +452,17 @@ class Converter {
 		if (!segments) throw new PdfFallback('path data');
 		if (!segments.length) return;
 		const bounds = pathBounds(segments);
-		const fillValue = resolveCurrentColor(element, element.getAttribute('fill') ?? '#000000');
+		const fillValue = resolveCurrentColor(element, inherited(element, 'fill') ?? '#000000');
 		const pattern = this.#pattern(fillValue);
 		const regions = pattern ? undefined : this.#regions(fillValue, bounds);
 		const painted = pattern || regions ? null : this.#paint(fillValue, bounds, true);
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
-		const strokeValue = resolveCurrentColor(element, element.getAttribute('stroke'));
+		const strokeValue = resolveCurrentColor(element, inherited(element, 'stroke'));
 		const along = this.#strokeGradient(
 			strokeValue,
 			bounds,
-			number(element.getAttribute('stroke-width'), 1),
+			number(inherited(element, 'stroke-width'), 1),
 		);
 		const tiled = along ? undefined : this.#regions(strokeValue, bounds);
 		const shaded = along ?? tiled;
@@ -470,15 +471,15 @@ class Converter {
 			: (this.#paint(strokeValue) as Rgba | null);
 		// A glow is a halo: the shape's own colour, stroked wide.
 		const stroke = this.#glow !== undefined ? (fill ?? flat) : flat;
-		const fillOpacity = number(element.getAttribute('fill-opacity'), 1);
-		const strokeOpacity = number(element.getAttribute('stroke-opacity'), 1);
+		const fillOpacity = number(inherited(element, 'fill-opacity'), 1);
+		const strokeOpacity = number(inherited(element, 'stroke-opacity'), 1);
 		const width =
 			this.#glow !== undefined
-				? this.#glow + number(element.getAttribute('stroke-width'), 0)
-				: number(element.getAttribute('stroke-width'), 1);
+				? this.#glow + number(inherited(element, 'stroke-width'), 0)
+				: number(inherited(element, 'stroke-width'), 1);
 		const outline = stroke && width > 0 && alpha * stroke.a * strokeOpacity > 0;
-		const join = this.#glow !== undefined ? 'round' : element.getAttribute('stroke-linejoin');
-		const evenOdd = element.getAttribute('fill-rule') === 'evenodd';
+		const join = this.#glow !== undefined ? 'round' : inherited(element, 'stroke-linejoin');
+		const evenOdd = inherited(element, 'fill-rule') === 'evenodd';
 		if (pattern && alpha * fillOpacity > 0) {
 			this.page.save();
 			if (alpha * fillOpacity < 1) this.page.alpha(alpha * fillOpacity);
@@ -501,7 +502,7 @@ class Converter {
 		};
 		this.page.save();
 		// SVG's limit is 4 and PDF's 10, so only one that is given is written.
-		const miter = join !== 'round' && line ? number(element.getAttribute('stroke-miterlimit')) : 0;
+		const miter = join !== 'round' && line ? number(inherited(element, 'stroke-miterlimit')) : 0;
 		if (miter >= 1) this.page.op(`${miter} M`);
 		paintPdfPath(
 			this.page,

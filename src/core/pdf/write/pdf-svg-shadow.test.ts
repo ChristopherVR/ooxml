@@ -47,6 +47,20 @@ describe('soft shadows in the SVG converter', () => {
 		expect(page.alphas.get('GS0')).toEqual({ fill: 0.5, stroke: 0.5 });
 	});
 
+	it.each(['<path d="M 10 10 L 90 10 L 90 60 Z"/>', '<text x="10" y="40" font-size="20">a</text>'])(
+		'casts the shadow of what takes the current color from its group: %s',
+		async (shape) => {
+			const shadowed = (fill: string) =>
+				draw(
+					`<svg ${SVG} color="#336699"><defs><filter id="f"><feDropShadow dx="3" dy="4" stdDeviation="2" flood-color="#000000" flood-opacity="0.4"/></filter></defs>` +
+						`<g filter="url(#f)"><g fill="${fill}">${shape}</g></g></svg>`,
+				);
+			const { notes, content } = await shadowed('currentColor');
+			expect(notes).toEqual([]);
+			expect(content).toBe((await shadowed('#336699')).content);
+		},
+	);
+
 	it('puts a drop shadow beneath the shape it belongs to', async () => {
 		const { page, notes, content } = await draw(
 			`<svg ${SVG}><defs><filter id="s"><feDropShadow dx="3" dy="4" stdDeviation="2" flood-color="#000000" flood-opacity="0.4"/></filter></defs>` +

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { parseVsdx } from 'ooxml-core/visio';
+import { parseVsdx, type VisioFillGradient, type VisioGradientPaint } from 'ooxml-core/visio';
 import {
 	buildVectorPdf,
 	collectSvgImages,
@@ -19,6 +19,25 @@ import { exportPageSvg } from './export-svg';
 import { renderPage } from './render-svg';
 import { createPrintSnapshot } from './print-snapshot';
 
+/** The written stops give every sampled color back, though a stop between two of its own color is left out. */
+function expectSameBlend(list: Element, paint: VisioGradientPaint): number {
+	const written = [...list.children].map((stop) => ({
+		offset: Number(stop.getAttribute('offset')),
+		color: stop.getAttribute('stop-color')!.toLowerCase(),
+	}));
+	for (const { offset, color } of visioRenderedGradientStops(paint)) {
+		const at = written.find((stop) => stop.offset === offset);
+		if (at) expect(at.color).toBe(color.toLowerCase());
+		else {
+			expect(written.filter((stop) => stop.offset < offset).at(-1)!.color).toBe(
+				color.toLowerCase(),
+			);
+			expect(written.find((stop) => stop.offset > offset)!.color).toBe(color.toLowerCase());
+		}
+	}
+	return written.length;
+}
+
 it('renders triangle regions through shared gradient stops and captures immutable print paint', async () => {
 	const zip = await JSZip.loadAsync(await createVsdxFixture('Regions'));
 	zip.file(
@@ -33,9 +52,11 @@ it('renders triangle regions through shared gradient stops and captures immutabl
 	expect(live.svg.querySelectorAll('pattern path')).toHaveLength(4);
 	// The blend of two opaque colors is sampled once for all four.
 	expect(live.svg.querySelectorAll('linearGradient')).toHaveLength(5);
-	expect(live.svg.querySelectorAll('linearGradient stop')).toHaveLength(
-		visioRenderedGradientStops(document.pages[0]!.shapes[0]!.style.fillGradient!).length,
+	const lists = [...live.svg.querySelectorAll('linearGradient')].filter(
+		(list) => list.children.length,
 	);
+	expect(lists).toHaveLength(1);
+	expectSameBlend(lists[0]!, document.pages[0]!.shapes[0]!.style.fillGradient!);
 	// The tile fills the box of the outline wherever that is: no turn about the origin of the page.
 	expect(live.svg.querySelector('pattern')!.hasAttribute('patternTransform')).toBe(false);
 	expect(live.svg.querySelectorAll('pattern path')[2]!.getAttribute('d')).toBe(
@@ -175,4 +196,25 @@ it('shares bounded pattern resources between live rendering, portable exports an
 	expect(() => assertViewableDocument(document)).toThrow();
 	assertViewableDocument(snapshot);
 	live.dispose();
+});
+
+it('writes a gradient between two equal colors with its two ends only', async () => {
+	const document = await parseVsdx(await createVsdxFixture('Flat'));
+	const paint: VisioFillGradient = {
+		type: 'linear',
+		start: [0, 0],
+		end: [1, 0],
+		interpolation: 'sigma-gamma22',
+		stops: [
+			{ offset: 0, color: '#c0c0c0', opacity: 1 },
+			{ offset: 1, color: '#c0c0c0', opacity: 1 },
+		],
+	};
+	document.pages[0]!.shapes[0]!.style.fillGradient = paint;
+	const view = renderPage(document, document.pages[0]!);
+	const list = [...view.svg.querySelectorAll('linearGradient')].find(
+		(item) => item.children.length,
+	)!;
+	expect(expectSameBlend(list, paint)).toBe(2);
+	view.dispose();
 });

@@ -19,11 +19,13 @@ import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf
 import { lineEnds, placedMarkers } from './pdf-svg-line';
 import { basicShapePath } from './pdf-svg-shapes';
 import {
+	inherited,
 	hrefOf,
 	number,
 	parseColor,
 	parseTransform,
 	PdfFallback,
+	resolveCurrentColor,
 	urlId,
 	type Rgba,
 } from './pdf-svg-style';
@@ -235,7 +237,7 @@ export function repeatedId(pattern: Element): string | undefined {
 /** The first picture an element draws, or repeats as its fill. */
 function pictureIn(element: Element, resolve: CollectContext['resolve']): Element | undefined {
 	if (element.localName === 'image') return element;
-	const tile = resolve?.(urlId(element.getAttribute('fill')));
+	const tile = resolve?.(urlId(inherited(element, 'fill')));
 	const source = tile?.localName === 'pattern' && resolve?.(repeatedId(tile));
 	if (source) return pictureIn(source, undefined);
 	for (const child of childElements(element)) {
@@ -310,7 +312,7 @@ export function collect(
 			)
 		)
 			drawSvgText(recorder, element, own, fonts, familyOf);
-		const value = element.getAttribute('fill') ?? '#000000';
+		const value = resolveCurrentColor(element, inherited(element, 'fill') ?? '#000000');
 		const known = urlId(value) ? null : parseColor(value);
 		const color = known && { ...known, a: known.a * own };
 		if (color) into.colors.push(color);
@@ -344,14 +346,14 @@ export function collect(
 			const stops = gradient.shading.stops.map((stop) => ({ ...stop, a: (stop.a ?? 1) * own }));
 			return { ...gradient, shading: { ...gradient.shading, stops } };
 		}
-		const color = parseColor(value);
+		const color = parseColor(resolveCurrentColor(element, value));
 		return color && { ...color, a: color.a * own };
 	};
-	const fill = name === 'line' ? null : paint(even ?? element.getAttribute('fill') ?? '#000000');
-	const width = number(element.getAttribute('stroke-width'), 1);
-	const stroke = width > 0 ? paint(element.getAttribute('stroke')) : null;
+	const fill = name === 'line' ? null : paint(even ?? inherited(element, 'fill') ?? '#000000');
+	const width = number(inherited(element, 'stroke-width'), 1);
+	const stroke = width > 0 ? paint(inherited(element, 'stroke')) : null;
 	const part: SilhouettePart = { segments, matrix, cap: lineEnds(element).cap };
-	if (fill) part.fill = element.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero';
+	if (fill) part.fill = inherited(element, 'fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero';
 	if (stroke) part.stroke = width;
 	if (fill || stroke) {
 		into.parts.push(part);
@@ -369,9 +371,11 @@ export function collect(
 /** The silhouette of letters: hollow ones (`data-letters`) are only their outline. */
 function letterPart(text: Element, segments: PathSegment[], matrix: readonly number[]) {
 	const part: SilhouettePart = { segments, matrix };
-	const outline = text.hasAttribute('data-letters') && parseColor(text.getAttribute('stroke'));
-	if (outline) part.stroke = number(text.getAttribute('stroke-width'), 1);
-	if (!outline || number(text.getAttribute('fill-opacity'), 1) > 0) part.fill = 'nonzero';
+	const outline =
+		text.hasAttribute('data-letters') &&
+		parseColor(resolveCurrentColor(text, inherited(text, 'stroke')));
+	if (outline) part.stroke = number(inherited(text, 'stroke-width'), 1);
+	if (!outline || number(inherited(text, 'fill-opacity'), 1) > 0) part.fill = 'nonzero';
 	return part;
 }
 
