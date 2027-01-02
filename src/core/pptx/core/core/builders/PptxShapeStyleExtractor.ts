@@ -1,6 +1,7 @@
 import { themeColorRefFromColorChoice } from '../../color/theme-color-ref';
 import type { ConnectorArrowType, ShapeStyle, StrokeDashType, XmlObject } from '../../types';
 import { extractColorChoiceXml } from '../../utils/color-xml-preservation';
+import { effectFieldsOf } from '../../utils/effect-dag-paint';
 import {
 	captureStyleBaseline,
 	STYLE_MATRIX_EFFECT_KEYS,
@@ -254,6 +255,10 @@ export class PptxShapeStyleExtractor implements IPptxShapeStyleExtractor {
 				const inheritedKeys = STYLE_MATRIX_EFFECT_KEYS.filter((key) => !authoredBefore.has(key));
 				style.inheritedEffectStyle = captureStyleBaseline(style, inheritedKeys);
 			}
+		}
+
+		if (style.effectDagPaint) {
+			style.effectDagPaint.loaded = effectFieldsOf(style);
 		}
 
 		// Persist `<a:fontRef>` indices and override-color XML so they can be

@@ -27,7 +27,7 @@ import type {
 	StrokeDashType,
 	XmlObject,
 } from './common';
-import type { EffectDagContainer } from './effect-dag';
+import type { EffectDagContainer, EffectDagPaint } from './effect-dag';
 import type { PptxImageLayout } from './image';
 import type { Pptx3DScene, Pptx3DShape } from './three-d';
 
@@ -391,9 +391,15 @@ export interface ShapeStyle {
 	 */
 	effectDagTree?: EffectDagContainer;
 	/**
-	 * What the shared DAG interpretation (`interpretDrawingEffectDag` in `drawingml/effect-dag.ts`)
-	 * simplified or did not apply for this shape's `a:effectDag`, one entry each; absent when the
-	 * graph was painted as written.
+	 * The effect graph to paint instead of the effect fields below, which then only approximate it
+	 * (for the exports, and for an element whose effects were edited). Not saved.
+	 */
+	effectDagPaint?: EffectDagPaint;
+	/**
+	 * What the painted form of this shape's `a:effectDag` simplifies or leaves out, one entry each:
+	 * of its graph (`drawingml/effect-dag-graph.ts`) when `effectDagPaint` has one, else of the one
+	 * list of effects (`interpretDrawingEffectDag` in `drawingml/effect-dag.ts`). Absent when the
+	 * DAG is painted as written. It describes the style as loaded.
 	 */
 	effectDagApproximations?: string[];
 	/** Grayscale flag from effectDag `a:grayscl`. */

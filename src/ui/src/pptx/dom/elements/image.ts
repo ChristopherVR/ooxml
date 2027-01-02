@@ -21,7 +21,11 @@ import {
 import { applyStyleMap, createEl, createSvgEl, setSvgAttrs } from '../dom';
 import type { ElementRenderer } from '../types';
 import { renderCameo } from './cameo-reuse';
-import { renderReflectionOverlay, renderStrokeOutline } from './shape-filter-defs';
+import {
+	renderReflectionOverlay,
+	renderShapeFilterDefs,
+	renderStrokeOutline,
+} from './shape-filter-defs';
 
 /**
  * Renderer for `image` / `picture` elements: an absolutely positioned box with
@@ -73,6 +77,13 @@ export const renderImageElement: ElementRenderer = (element, zIndex, context) =>
 		const outline = renderStrokeOutline(doc, element);
 		if (outline) {
 			el.appendChild(outline);
+		}
+		// An effect graph is a filter of the box that names its definition.
+		const filterDefs = String(layers.box['filter'] ?? '').startsWith('url(')
+			? renderShapeFilterDefs(doc, element)
+			: null;
+		if (filterDefs) {
+			el.appendChild(filterDefs);
 		}
 	}
 

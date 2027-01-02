@@ -206,28 +206,36 @@ function alpha(
 		: { markup: scaledAlpha(input, result, opacity), mask: result };
 }
 
-function glowMarkup(glow: SilhouetteGlow, tag: string, side?: SilhouetteMorphSide): string {
+/** The image `input` grown by `radius` (two rings of offset copies), as the primitive `result`. */
+export function grownSilhouetteMarkup(
+	input: string,
+	radius: number,
+	tag: string,
+	result: string,
+): string {
 	const parts: string[] = [];
 	const names: string[] = [];
-	const ring = (radius: number, steps: number, ringTag: string): void => {
+	const ring = (reach: number, steps: number, ringTag: string): void => {
 		for (let i = 0; i < steps; i++) {
 			const angle = (2 * Math.PI * i) / steps;
 			const name = `${tag}${ringTag}${i}`;
 			names.push(name);
 			parts.push(
-				`<feOffset in="SourceAlpha" dx="${px(Math.cos(angle) * radius)}" dy="${px(Math.sin(angle) * radius)}" result="${name}"/>`,
+				`<feOffset in="${input}" dx="${px(Math.cos(angle) * reach)}" dy="${px(Math.sin(angle) * reach)}" result="${name}"/>`,
 			);
 		}
 	};
-	if (glow.spread > 0.01) {
-		ring(glow.spread, GLOW_RING_STEPS, 'gr');
-		ring(glow.spread / 2, GLOW_INNER_RING_STEPS, 'gi');
+	if (radius > 0.01) {
+		ring(radius, GLOW_RING_STEPS, 'gr');
+		ring(radius / 2, GLOW_INNER_RING_STEPS, 'gi');
 	}
-	const merge = [
-		...names.map((n) => `<feMergeNode in="${n}"/>`),
-		'<feMergeNode in="SourceAlpha"/>',
-	];
-	parts.push(`<feMerge result="${tag}glowGrown">${merge.join('')}</feMerge>`);
+	const merge = [...names, input].map((name) => `<feMergeNode in="${name}"/>`);
+	parts.push(`<feMerge result="${result}">${merge.join('')}</feMerge>`);
+	return parts.join('');
+}
+
+function glowMarkup(glow: SilhouetteGlow, tag: string, side?: SilhouetteMorphSide): string {
+	const parts = [grownSilhouetteMarkup('SourceAlpha', glow.spread, tag, `${tag}glowGrown`)];
 	parts.push(
 		`<feGaussianBlur in="${tag}glowGrown" stdDeviation="${px(glow.blur / 2)}" result="${tag}glowBlur"/>`,
 	);

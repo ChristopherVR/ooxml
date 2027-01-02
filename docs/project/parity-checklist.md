@@ -2011,7 +2011,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       is saved). One list of effects is painted instead of the graph for a shape with 3-D
       formatting or effects of its line, a clipped shape that cannot be drawn unclipped, and after
       an effect or the theme colours were changed. SVG and PDF exports without a browser always
-      paint the list and warn about it. An edited effect is saved as an `a:effectLst` next to the
+      paint the list and warn about it. Morph fades between two graphs instead of moving their layers,
+      and video posters do not paint one. An edited effect is saved as an `a:effectLst` next to the
       old DAG, where the schema allows one of them. DAGs of text runs are kept, not painted. No
       committed deck holds an effect DAG, and nothing was compared with PowerPoint output.
 

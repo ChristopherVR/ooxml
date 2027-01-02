@@ -4595,15 +4595,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       on the shape itself and the shape is painted once between them, a chain feeds each effect the
       result before it, `a:blend` uses its mode (`mult`, `screen`, `darken`, `lighten`), `a:xfrm`
       and `a:relOff` move, `a:alphaMod` masks, and references to named containers resolve. A DAG
-      that one list of effects paints keeps that painting. At most 16 levels and 128 steps, a few
-      glows and a filter region of 1,280 px around the shape; a larger DAG is painted as one list and
+      that one list of effects paints keeps that painting. At most 16 levels, 128 steps and four
+      glows, and a filter region of 1,280 px around the shape; a larger DAG is painted as one list and
       says so. An edited effect retires the graph, nothing of it is saved, and an untouched DAG is
       written back alone (a save used to add an `a:effectLst` next to it once the shape changed).
       Duotones of a DAG use their own two colours instead of black and white. Semantics follow
-      ECMA-376 Part 1, 20.1.8, and were looked at in Chromium; nothing was compared with PowerPoint.
-      What is left is in the checklist. Evidence: `drawingml/effect-dag-graph.test.ts`,
+      ECMA-376 Part 1, 20.1.8. The filters were looked at on a test page in Chromium, not in the
+      five demos, Firefox or Safari, and nothing was compared with PowerPoint. What is left is in the
+      checklist. Evidence: `drawingml/effect-dag-graph.test.ts`,
       `PptxEffectDagExtractor.test.ts`, `effect-dag-paint.test.ts`,
-      `PptxHandlerRuntimeSaveEffectsWriter.test.ts`, `render/effect-graph-filter.test.ts`.
+      `PptxHandlerRuntimeSaveEffectsWriter.test.ts`, `render/effect-graph-filter.test.ts`,
+      `dom/elements/image-frame.test.ts`.
 - [x] **P1** Headless PowerPoint SVG and PDF exports break a word wider than its line in horizontal
       text boxes and table cells. Rows grow with the text, and an explicit no-wrap box keeps the
       word on one line. PowerPoint 16.0 build 20625 split `ABCDEFGHIJKLMNO` in 12 pt Arial across

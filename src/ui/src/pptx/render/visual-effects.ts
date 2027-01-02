@@ -17,7 +17,9 @@
  *  - **Reflection**         → a mirrored sibling's wrapper style (`reflection.ts`)
  *  - **Effect DAG**         → CSS `filter` (grayscale/biLevel/lum/hsl/tint…),
  *                             `opacity`, `mix-blend-mode`, + optional duotone
- *                             `<filter>` SVG markup (high-fidelity path)
+ *                             `<filter>` SVG markup (high-fidelity path); with
+ *                             siblings, blends or offsets one filter in place of
+ *                             all of these (`effect-graph-filter.ts`)
  *
  * Units/precedence match the React implementation: spatial values are already
  * in px on `ShapeStyle` (pre-converted from EMU by core), angles are degrees,
@@ -853,8 +855,10 @@ export function getSoftEdgeSvgFilter(
  * `filter` that references them is already on the container.
  */
 export function getShapeEffectFilterDefs(element: PptxElement): SvgFilterDefinition | undefined {
-	const softEdge = getSoftEdgeSvgFilter(getEffectStyleSource(element), element.id);
 	const silhouette = getSilhouetteEffects(element);
+	const softEdge = silhouette?.paintsAll
+		? undefined
+		: getSoftEdgeSvgFilter(getEffectStyleSource(element), element.id);
 	if (!softEdge && !silhouette) {
 		return undefined;
 	}
@@ -1002,6 +1006,13 @@ export function getComputedEffectStyle(
 		return result;
 	}
 
+	const ownFilter = getSilhouetteEffects(element);
+	if (ownFilter?.paintsAll) {
+		// The effect graph is the whole paint; a reflection mirrors its result.
+		const mirrored = getReflectionWrapperStyle(style, element);
+		return { filter: ownFilter.cssReference, ...(mirrored && { reflection: mirrored }) };
+	}
+
 	// A group has no `shapeStyle` of its own, but `p:grpSpPr/a:effectLst`
 	// (shadow / glow / soft edge / reflection) is parsed through the SAME
 	// extractor as a regular shape's `p:spPr` and lands on
@@ -1036,7 +1047,7 @@ export function getComputedEffectStyle(
 		: undefined;
 	// A shape whose clip-path would cut its box-shadow off paints its outer
 	// shadow and glow as one silhouette filter instead (`silhouette-effects`).
-	const silhouette = shadowsCompositePixels ? undefined : getSilhouetteEffects(element);
+	const silhouette = shadowsCompositePixels ? undefined : ownFilter;
 	const boxShadow = shadowsCompositePixels
 		? undefined
 		: getBoxShadowCss(

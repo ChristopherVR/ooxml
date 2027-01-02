@@ -174,19 +174,80 @@ describe('extractEffectDagStyle through the shared DAG interpretation', () => {
 		]);
 	});
 
-	it('reports what the interpretation approximates', () => {
+	it('makes a graph of siblings and blends, next to the one list of effects', () => {
 		const extractor = new PptxEffectDagExtractor(makeContext());
 		const style = extractor.extractEffectDagStyle({
 			'a:effectDag': {
-				'a:blend': { '@_blend': 'screen', 'a:cont': { 'a:glow': { '@_rad': '9525' } } },
 				'a:effect': { '@_ref': 'fillLine' },
+				'a:blend': {
+					'@_blend': 'screen',
+					'a:cont': { 'a:glow': { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } } },
+				},
 			},
 		});
 		expect(style.glowRadius).toBe(1);
-		expect(style.effectDagApproximations).toEqual([
-			'sibling outputs composited as one paint',
-			'blend screen painted as over',
-			'effect references not applied',
+		expect(style.effectDagApproximations).toBeUndefined();
+		const graph = style.effectDagPaint?.graph;
+		expect(graph?.steps.map((step) => step.kind)).toEqual([
+			'source',
+			'grow',
+			'matrix',
+			'blur',
+			'composite',
 		]);
+		expect(graph?.steps.at(-1)).toEqual({
+			kind: 'composite',
+			layers: [{ image: 3, blend: 'screen' }, { image: 0 }],
+		});
+		// The glow is its colour in the alpha of the grown shape.
+		expect(graph?.steps[2]).toEqual({
+			kind: 'matrix',
+			input: 1,
+			values: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+		});
+	});
+
+	it('makes no graph of what one list of effects paints', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const style = extractor.extractEffectDagStyle({
+			'a:effectDag': { 'a:glow': { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } } },
+		});
+		expect(style.glowRadius).toBe(1);
+		expect(style.effectDagPaint).toEqual({ loaded: {} });
+		expect(style.effectDagApproximations).toBeUndefined();
+	});
+
+	it('names what the graph leaves out', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const style = extractor.extractEffectDagStyle({
+			'a:effectDag': {
+				'a:effect': { '@_ref': 'line' },
+				'a:xfrm': { '@_sx': '50000', '@_tx': '9525' },
+				'a:fill': { 'a:noFill': '' },
+				'a:prstShdw': { '@_prst': 'shdw1' },
+			},
+		});
+		expect(style.effectDagPaint?.graph).toBeDefined();
+		expect([...(style.effectDagApproximations ?? [])].sort()).toEqual([
+			'fill effect not applied',
+			'presetShadow not applied',
+			'reference to line painted as the whole shape',
+			'xfrm scale not applied',
+		]);
+	});
+
+	it('paints one list of effects when the graph would be too large', () => {
+		const extractor = new PptxEffectDagExtractor(makeContext());
+		const glow = { '@_rad': '9525', 'a:srgbClr': { '@_val': 'FF0000' } };
+		for (const count of [5, 500]) {
+			const style = extractor.extractEffectDagStyle({
+				'a:effectDag': { 'a:glow': Array.from({ length: count }, () => glow) },
+			});
+			expect(style.glowRadius).toBe(1);
+			expect(style.effectDagPaint?.graph).toBeUndefined();
+			expect(style.effectDagApproximations).toContain(
+				'effect graph too large, painted as one list of effects',
+			);
+		}
 	});
 });

@@ -14,7 +14,8 @@
  *
  * React already paints pictures this way (an unclipped container with the
  * composite shadow, a clipped image surface, and `ShapeEffectOverlay`'s
- * outline); this is the shared decision the other bindings map.
+ * outline); this is the shared decision the other bindings map. An effect graph
+ * (`effect-graph-filter.ts`) takes the place of the shadow on the same box.
  *
  * @module render/picture-frame
  */
@@ -25,6 +26,7 @@ import { hasShapeProperties, isImageLikeElement } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
 import type { ElementAnimationState } from './animation-timeline-group';
+import { getSilhouetteEffects } from './silhouette-effects';
 import { buildStrokeOutline } from './stroke-outline';
 import { getCompositeOuterShadowFilterCss } from './visual-effects';
 
@@ -84,19 +86,29 @@ export function getPictureShadowFilter(element: PptxElement): string | undefined
 	return getCompositeOuterShadowFilterCss(element.shapeStyle, { rotation: element.rotation });
 }
 
-/** True when the picture paints an outline or an outer shadow past its box. */
+/** The effect graph filter of a picture; each binding mounts its definition beside the picture. */
+function getPictureGraphFilter(element: PptxElement): string | undefined {
+	const effects = getSilhouetteEffects(element);
+	return effects?.paintsAll ? effects.cssReference : undefined;
+}
+
+/** True when the picture paints an outline, an outer shadow or an effect graph past its box. */
 export function hasPictureFrame(element: PptxElement): boolean {
 	if (!isImageLikeElement(element)) {
 		return false;
 	}
-	return buildStrokeOutline(element) !== undefined || getPictureShadowFilter(element) !== undefined;
+	return (
+		buildStrokeOutline(element) !== undefined ||
+		getPictureShadowFilter(element) !== undefined ||
+		getPictureGraphFilter(element) !== undefined
+	);
 }
 
 /**
  * Split a picture's clip between its box and an inner surface.
  *
  * Without a frame the box keeps `clip` exactly as before. With one, the box is
- * unclipped (`overflow: visible`) and carries the shadow `filter`, and `clip`
+ * unclipped (`overflow: visible`) and carries the shadow or graph `filter`, and `clip`
  * moves to a surface layer that fills the box.
  */
 export function getPictureFrameLayers(
@@ -111,9 +123,9 @@ export function getPictureFrameLayers(
 	if (!hasPictureFrame(element)) {
 		return { box: clipStyle, surface: undefined };
 	}
-	const shadow = getPictureShadowFilter(element);
+	const filter = getPictureGraphFilter(element) ?? getPictureShadowFilter(element);
 	return {
-		box: { overflow: 'visible', ...(shadow ? { filter: shadow } : {}) },
+		box: { overflow: 'visible', ...(filter ? { filter } : {}) },
 		surface: { position: 'absolute', inset: '0', ...clipStyle },
 	};
 }

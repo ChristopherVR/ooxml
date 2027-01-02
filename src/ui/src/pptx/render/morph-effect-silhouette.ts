@@ -18,6 +18,7 @@ import { MORPH_PROGRESS_VAR } from './silhouette-effects';
 import type { SilhouetteEffectParams } from './silhouette-effects';
 import {
 	getSilhouetteEffectParams,
+	getSilhouetteEffects,
 	resolveGlow,
 	resolveInnerShadow,
 	resolveOuterShadowLayers,
@@ -89,7 +90,8 @@ export function registerSilhouetteDissolve(
 	painter: 'alone' | 'underGhost' = 'alone',
 ): boolean {
 	const own = getSilhouetteEffectParams(to);
-	if (!own) {
+	// An effect graph is a filter of its own, which has no layers to dissolve.
+	if (!own || getSilhouetteEffects(to)?.paintsAll) {
 		return false;
 	}
 	// A shape arriving from one without effects fades its own in against nothing.

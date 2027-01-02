@@ -63,6 +63,19 @@ describe('renderImageElement picture frame (a:ln + a:outerShdw)', () => {
 		expect(el.querySelector('.pptxv-image-surface .pptxv-reflection')).toBeNull();
 	});
 
+	it('mounts the filter of an effect graph beside the clipped surface', () => {
+		const graph = {
+			steps: [{ kind: 'source' as const }, { kind: 'offset' as const, input: 0, x: 4, y: 4 }],
+			output: 1,
+		};
+		const style = { ...SHADOW, effectDagPaint: { loaded: { ...SHADOW }, graph } };
+		const el = renderImageElement(picture(style), 0, context()) as HTMLElement;
+		const id = el.querySelector(':scope > svg filter')?.id;
+		expect(id).toBe('shape-fx-pic-frame');
+		expect(el.style.filter.replaceAll('"', '')).toBe(`url(#${id})`);
+		expect(el.querySelector('.pptxv-image-surface img')).not.toBeNull();
+	});
+
 	it('keeps the single clipped box for a picture without a frame', () => {
 		const el = renderImageElement(picture(), 0, context()) as HTMLElement;
 		expect(el.style.overflow).toBe('hidden');

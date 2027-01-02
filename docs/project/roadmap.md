@@ -31,7 +31,7 @@ record the byte limits and tests that guard improvements.
   schemes with `phClr` substitution, pattern/picture fill codecs, colour/theme readers and writers,
   and paragraph/run/`a:bodyPr` codecs are live and pinned by corpus parity harnesses. Still to move:
   the pptx object-tree writers of run effects, fills and outlines onto the shared writers; painting
-  approximated effect DAG members remains open.
+  the effect DAG members still listed in the parity checklist remains open.
 - **One XML model and strict TypeScript in `pptx`:** the whole `pptx` model compiles strict; still
   relaxed are `pptx/editor/render`, `pptx/automation`, `pptx/__tests__` and the listed test files. Moving `pptx` off `XmlObject` onto the shared `xml` area goes alongside
   tightening those directories. See [agnostic-core-plan.md](../shared/agnostic-core-plan.md) section 3.9 for

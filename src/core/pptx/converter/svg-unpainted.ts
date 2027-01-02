@@ -1,6 +1,7 @@
 import type { PptxElement } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { effectPaintGraphOf } from '../core/utils/effect-dag-paint';
 import { hasTextPicture } from './svg-text-picture';
 import { usesSvgVerticalText } from './svg-text-runs';
 
@@ -23,6 +24,7 @@ function shapeEffects(style: ShapeStyle): (string | false | undefined)[] {
 		(style.scene3d ?? style.shape3d) && '3-D formatting is drawn flat.',
 		(style.dagDuotone ?? style.dagFillOverlayColor ?? style.shapeFillOverlayColor) &&
 			'Effect overlays are not drawn.',
+		effectPaintGraphOf(style) && 'Combined effects are drawn as one list of effects.',
 		style.lineAlignment === 'in' &&
 			drawn(style.strokeWidth) &&
 			'Lines inside the edge of a shape are drawn on it.',

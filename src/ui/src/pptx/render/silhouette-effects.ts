@@ -30,10 +30,13 @@
  * The shadow and glow of the line itself are not drawn on a clipped shape: its
  * clip-path always cut them off, and drawn on the box they would follow the box.
  *
+ * An effect DAG with siblings, blends or offsets (`effectDagPaint` of the style) is one filter
+ * too, of every element kind; it then stands for all the effects of the element.
+ *
  * @module render/silhouette-effects
  */
-import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
-import { hasShapeProperties } from 'ooxml-core/pptx';
+import type { EffectPaintGraph, PptxElement, ShapeStyle } from 'ooxml-core/pptx';
+import { effectPaintGraphOf, hasShapeProperties, isImageLikeElement } from 'ooxml-core/pptx';
 import { hasReflection } from 'ooxml-core/pptx/editor/render/effect-placement';
 import {
 	buildSilhouetteFilterMarkup,
@@ -43,6 +46,7 @@ import {
 } from 'ooxml-core/pptx/editor/render/silhouette-filter';
 import type { SilhouetteEffectParams } from 'ooxml-core/pptx/editor/render/silhouette-filter';
 
+import { buildEffectGraphFilterMarkup } from './effect-graph-filter';
 import { resolveBaseShapeGeometry } from './shape-geometry-base';
 import { silhouetteMorphFor } from './silhouette-morph-registry';
 import { getSubpathGeometry } from './subpath-geometry';
@@ -73,6 +77,8 @@ export interface SilhouetteEffects {
 	readonly filterMarkup: string;
 	/** The filter also paints the inner shadow, so the box-shadow must not. */
 	readonly paintsInnerShadow: boolean;
+	/** The filter is an effect graph: no other effect of the element itself may be painted. */
+	readonly paintsAll?: boolean;
 }
 
 /** The id of the filter a shape's silhouette effects are painted with. */
@@ -131,11 +137,12 @@ export function getSilhouetteEffectParams(
 	if (!style) {
 		return undefined;
 	}
-	const shadows = resolveOuterShadowLayers(style, element.rotation);
-	const glow = resolveGlow(style);
-	const innerShadow = resolveInnerShadow(style);
+	const graph = effectGraphCandidate(element);
+	const shadows = graph ? [] : resolveOuterShadowLayers(style, element.rotation);
+	const glow = graph ? undefined : resolveGlow(style);
+	const innerShadow = graph ? undefined : resolveInnerShadow(style);
 	const reflected = hasReflection(style);
-	if (shadows.length === 0 && !glow && !innerShadow && !reflected) {
+	if (shadows.length === 0 && !glow && !innerShadow && !reflected && !graph) {
 		return undefined;
 	}
 	// Anything else that rides on the container's box-shadow would draw across
@@ -182,10 +189,42 @@ export function getSilhouetteEffectParams(
 	const inner =
 		innerShadow && geometry.kind === 'clipPath' && !paintsNoFill(style) ? innerShadow : undefined;
 	// Nothing left that the box-shadow cannot paint. A reflection lies outside the clip-path.
-	if (shadows.length === 0 && !glow && !inner && !(reflected && geometry.kind === 'clipPath')) {
+	const unclips = (reflected || graph !== undefined) && geometry.kind === 'clipPath';
+	if (shadows.length === 0 && !glow && !inner && !unclips) {
 		return undefined;
 	}
 	return { shadows, ...(glow ? { glow } : {}), ...(inner ? { inner } : {}) };
+}
+
+/**
+ * The effect graph of an element that holds nothing a graph filter would paint twice or over its
+ * box: 3-D paint, or effects of the line itself. The one list of effects is painted there.
+ */
+function effectGraphCandidate(element: PptxElement): EffectPaintGraph | undefined {
+	const style =
+		element.type === 'group'
+			? element.groupEffectStyle
+			: hasShapeProperties(element)
+				? element.shapeStyle
+				: undefined;
+	const graph = effectPaintGraphOf(style);
+	return graph && !style?.lineShadowColor && !style?.lineGlowColor && !paints3d(element)
+		? graph
+		: undefined;
+}
+
+/** The effect graph of an element whose container is not clipped, or need not be. */
+function effectGraphOf(element: PptxElement): EffectPaintGraph | undefined {
+	const graph = effectGraphCandidate(element);
+	// A picture clips its surface inside the container, and a group clips nothing.
+	if (!graph || isImageLikeElement(element) || element.type === 'group') {
+		return graph;
+	}
+	const { kind } = resolveBaseShapeGeometry(element);
+	if (kind === 'clipPath') {
+		return usesSilhouetteEffects(element) ? graph : undefined;
+	}
+	return kind === 'none' || kind === 'borderRadius' ? graph : undefined;
 }
 
 /**
@@ -193,6 +232,19 @@ export function getSilhouetteEffectParams(
  * ride on its `box-shadow` as before.
  */
 export function getSilhouetteEffects(element: PptxElement): SilhouetteEffects | undefined {
+	const graph = effectGraphOf(element);
+	const graphMarkup =
+		graph && buildEffectGraphFilterMarkup(getSilhouetteFilterId(element.id), graph, element);
+	if (graphMarkup) {
+		const filterId = getSilhouetteFilterId(element.id);
+		return {
+			filterId,
+			cssReference: `url(#${filterId})`,
+			filterMarkup: graphMarkup,
+			paintsInnerShadow: true,
+			paintsAll: true,
+		};
+	}
 	const params = getSilhouetteEffectParams(element);
 	if (!params || (!params.shadows.length && !params.glow && !params.inner)) {
 		return undefined;

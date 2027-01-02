@@ -3,10 +3,15 @@ import {
 	readDrawingEffectContainer,
 	type DrawingDagColorOp,
 } from '../../../../drawingml/effect-dag';
+import {
+	drawingEffectDagGraph,
+	drawingEffectDagNeedsGraph,
+} from '../../../../drawingml/effect-dag-graph';
 import type { DrawingEffectFields } from '../../../../drawingml/effect-read';
 import { OBJECT_DRAWING_VIEW } from '../../color/object-drawing-view';
 import type { ShapeStyle, XmlObject } from '../../types';
 import { buildEffectDagTreeFromXml } from './effect-dag-containers';
+import { buildEffectPaintGraph } from './effect-dag-paint-graph';
 import { extractDagDuotone } from './effect-dag-specific-helpers';
 import {
 	blurStyle,
@@ -40,8 +45,9 @@ const VALID_FILL_OVERLAY_BLENDS = new Set(['over', 'mult', 'screen', 'darken', '
  * effect of each list kind maps onto the same ShapeStyle fields as `a:effectLst`
  * (`effect-style-from-model.ts`); the colour operations (grayscale, biLevel, lum, hsl, tint,
  * duotone, colour replacement) and the combined alpha map onto the `dag*` fields. What the interpretation
- * approximates is listed in `effectDagApproximations`. The raw XML and the typed structural
- * tree are kept for round-trip saving.
+ * approximates is listed in `effectDagApproximations`. A DAG that one list of effects cannot paint
+ * (siblings, blends, offsets) also gets its graph in `effectDagPaint`. The raw XML and the typed
+ * structural tree are kept for round-trip saving.
  */
 export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 	private readonly context: PptxEffectDagExtractorContext;
@@ -66,9 +72,8 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 			style.effectDagTree = tree;
 		}
 
-		const paint = interpretDrawingEffectDag(
-			readDrawingEffectContainer(OBJECT_DRAWING_VIEW, effectDag)!,
-		);
+		const dag = readDrawingEffectContainer(OBJECT_DRAWING_VIEW, effectDag)!;
+		const paint = interpretDrawingEffectDag(dag);
 		const seen = new Set<string>();
 		for (const { effect, source } of paint.effects) {
 			if (seen.has(effect.kind) || !source) {
@@ -83,7 +88,25 @@ export class PptxEffectDagExtractor implements IPptxEffectDagExtractor {
 		if (paint.opacity < 1) {
 			style.dagAlphaModFix = paint.opacity * 100;
 		}
-		const approximations = [...new Set([...paint.approximations, ...unpainted])];
+		const needsGraph = drawingEffectDagNeedsGraph(dag);
+		const steps = needsGraph ? drawingEffectDagGraph(dag) : undefined;
+		const painted =
+			steps &&
+			buildEffectPaintGraph(steps, {
+				...this.context,
+				overlayColorHost: (node) => fillOverlayColorHost(node, this.context),
+			});
+		// `loaded` is completed once every other effect of the shape is known.
+		style.effectDagPaint = { loaded: {}, ...(painted && { graph: painted.graph }) };
+		const simplified = painted?.approximations ?? [
+			...(needsGraph ? ['effect graph too large, painted as one list of effects'] : []),
+			...paint.approximations,
+			...unpainted,
+			...(paint.effects.some(({ effect }) => effect.kind === 'presetShadow')
+				? ['presetShadow not applied']
+				: []),
+		];
+		const approximations = [...new Set(simplified)];
 		if (approximations.length > 0) {
 			style.effectDagApproximations = approximations;
 		}

@@ -649,3 +649,35 @@ describe('3D round-trip: parse -> save', () => {
 		expect(backdrop['a:up']).toStrictEqual({ '@_dx': '0', '@_dy': '1', '@_dz': '0' });
 	});
 });
+
+// ---------------------------------------------------------------------------
+// A shape has an `a:effectLst` or an `a:effectDag`, never both.
+// ---------------------------------------------------------------------------
+describe('effect DAGs survive a save', () => {
+	const dag: XmlObject = { '@_type': 'sib', 'a:glow': { '@_rad': '9525' } };
+	const style = (): ShapeStyle => ({
+		glowColor: '#00FF00',
+		glowRadius: 1,
+		effectDagXml: dag,
+		effectDagPaint: {
+			loaded: { glowColor: '#00FF00', glowRadius: 1 },
+			graph: { steps: [{ kind: 'source' }], output: 0 },
+		},
+	});
+
+	it('writes an untouched DAG back alone, with nothing of its painting', () => {
+		const spPr = writeEffects({ 'a:effectDag': dag }, style());
+		expect(spPr).toEqual({ 'a:effectDag': dag });
+	});
+
+	it('writes the DAG back alone after an edit that is not about effects', () => {
+		const spPr = writeEffects({ 'a:effectDag': dag }, { ...style(), fillColor: '#FF0000' });
+		expect(Object.keys(spPr)).toEqual(['a:effectDag']);
+	});
+
+	it('writes an edited effect', () => {
+		const spPr = writeEffects({ 'a:effectDag': dag }, { ...style(), glowColor: '#FF00FF' });
+		const list = spPr['a:effectLst'] as XmlObject;
+		expect((list['a:glow'] as XmlObject)['a:srgbClr']).toMatchObject({ '@_val': 'FF00FF' });
+	});
+});

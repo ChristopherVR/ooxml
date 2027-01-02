@@ -1,7 +1,8 @@
 import type { Pptx3DScene, ShapeStyle, XmlObject } from '../../types';
+import { effectDagAsLoaded } from '../../utils/effect-dag-paint';
 import { roundCoordinate, scaleVectorToIntegers } from '../../utils/scene3d-coordinate';
 import { serializeEffectDagContainer } from '../builders/effect-dag-containers';
-import { setEffectChild } from '../builders/effect-list-roundtrip';
+import { effectChild, setEffectChild } from '../builders/effect-list-roundtrip';
 import { effectIsPurelyStyleMatrix } from './authored-shape-style';
 import { writeEffectList } from './save-shape-effect-list';
 import { resetSpPrEffectsForStyleMatrix } from './save-shape-style-reset';
@@ -49,7 +50,11 @@ export function writeShapeEffects(
 		return;
 	}
 
-	writeEffectList(spPr, shapeStyle, ctx);
+	// The effect fields of an untouched DAG only approximate it, and a shape has one of the two
+	// (EG_EffectProperties): a list next to the DAG would be invalid.
+	if (!effectDagAsLoaded(shapeStyle) || effectChild(spPr, 'effectLst')) {
+		writeEffectList(spPr, shapeStyle, ctx);
+	}
 	writeEffectDag(spPr, shapeStyle);
 	writeScene3d(spPr, shapeStyle);
 	writeShape3d(spPr, shapeStyle);
