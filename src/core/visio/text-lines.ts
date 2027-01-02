@@ -215,8 +215,11 @@ export function breakVisioLines(
 			const next = stopAfter(at);
 			const place = visioTabPlace(next, text, at, tabEnd());
 			const limit = room(lines.length);
-			// A tab whose stop itself is past the room stays, and only the word goes to the next line.
-			const stays = next.align === 'left' && fits(at, limit) && !fits(next.position, limit);
+			// A tab whose stop itself is past the room stays, and only the word goes to the next line. At
+			// the default spacing, with no stop set there, the tab goes along (`default-tabs-native.md`).
+			const from = start(lines.length) + at;
+			const set = tabs.some(({ position }) => position > from + 1e-9);
+			const stays = set && next.align === 'left' && fits(at, limit) && !fits(next.position, limit);
 			if (!stays && !fits(place + width, limit)) wrap();
 		}
 		tab(waiting);

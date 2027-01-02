@@ -10,7 +10,8 @@ Where Visio 16.0 (build 20625) puts text after a tab when the stop is close to t
   spacing.
 - A right indent leaves out no stops: text at a centre or right stop inside it ends at the indent, and text at a left stop
   there goes to the start of the next line.
-- At a left stop before the edge, text that does not fit goes to the next line with its tab, as before.
+- At a left stop before the edge, text that does not fit goes to the next line with its tab, as before. So it does at the
+  default spacing, wherever that leads (`default-tabs-native.md`).
 
 The boxes are 2.5 inches wide without margins, the text is in Arial, 10 pt.
 
