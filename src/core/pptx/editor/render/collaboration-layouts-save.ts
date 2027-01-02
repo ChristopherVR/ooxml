@@ -11,7 +11,7 @@ import type { ElementCopySource } from '../../core/carried/copy-source';
 import { layoutInFile, LAYOUT_PART, plainLayoutName } from '../../core/carried/shared-layout';
 import type { AddLayout } from '../../core/utils/shared-model';
 import { readRoomLayoutName } from './collaboration-layout-names';
-import { isNewLayoutName } from './collaboration-layouts';
+import { isNewLayoutName, type LayoutEntry } from './collaboration-layouts';
 import { type LayoutTaker, readLayoutEntries, resolveLayouts } from './collaboration-layouts-store';
 import { ownLayoutsOf } from './collaboration-own-layouts';
 import type { DeckParts, RoomParts } from './collaboration-parts';
@@ -26,7 +26,7 @@ export interface LayoutLeftOut {
 	readonly slide: PptxSlide;
 	readonly index: number;
 	readonly tooLarge: boolean;
-	/** Whether somebody told that the layout is another one, and it is of the file of the session. */
+	/** Whether the layout is one of the file of the session, and this file has nothing like it. */
 	readonly isOfFile: boolean;
 }
 
@@ -77,6 +77,14 @@ export function layoutsForSave(
 		slide.packageFingerprint === source.fingerprint &&
 		Object.keys(source.files).some((part) => /^ppt\/media\/.+\.(?:png|jpe?g|gif)$/iu.test(part)) &&
 		(await own!.nameOf(path)) === plainLayoutName(slide.layoutName);
+	/**
+	 * Whether what this file has under `path` is what `entry` tells of, before or after an edit: then
+	 * this is the file of the session, as far as its names and age tell.
+	 */
+	const isLike = async (path: string, entry: LayoutEntry | undefined): Promise<boolean> =>
+		entry !== undefined &&
+		(entry.made === undefined || entry.made === (await own!.made())) &&
+		(entry.name === undefined || entry.name === (await own!.nameOf(path)));
 	return {
 		async look() {
 			if (!own) return;
@@ -106,16 +114,18 @@ export function layoutsForSave(
 				if (slide.layoutPath !== undefined && added.has(slide.layoutPath)) continue;
 				if (place) {
 					const { path, layouts } = place;
-					const isTold = layouts?.described.has(path) ?? true;
+					const entry = layouts?.described.get(path);
+					const isTold = !layouts || entry !== undefined;
 					const isHere = LAYOUT_PART.test(path) && Object.hasOwn(source.files, path);
 					// As with a client of an earlier release: what is under that path here can be right.
-					slide.layoutPath = !isTold && isHere ? path : NOWHERE;
+					const isOwn = isHere && (!isTold || (await isLike(path, entry)));
+					slide.layoutPath = isOwn ? path : NOWHERE;
 					if (isTold || !isHere || !(await isSameFile(slide, path)))
 						tell({
 							slide,
 							index,
 							tooLarge: layouts?.missing.get(path) === true,
-							isOfFile: isTold && !isNewLayoutName(path),
+							isOfFile: !isOwn && isTold && !isNewLayoutName(path),
 						});
 				}
 				slide.layoutPath = (await layoutInFile(slide, source.files, names)) ?? slide.layoutPath;

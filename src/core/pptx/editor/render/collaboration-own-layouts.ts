@@ -87,6 +87,18 @@ export class OwnLayouts {
 		return Object.keys(this.source.files).filter((part) => this.has(part));
 	}
 
+	#made: Promise<string> | undefined;
+
+	/** See `LayoutEntry.made`; empty for a file that does not tell. */
+	made(): Promise<string> {
+		this.#made ??= this.#file.bytes('docProps/core.xml').then((bytes) => {
+			const text = bytes ? new TextDecoder().decode(bytes) : '';
+			const time = /<\w{1,20}:created\b[^>]{0,200}>([^<]{1,64})</u.exec(text)?.[1];
+			return time === undefined ? '' : digestOf(time).slice(0, 32);
+		});
+		return this.#made;
+	}
+
 	nameOf(part: string): Promise<string> {
 		const entry = this.source.files[part];
 		let name = names.get(entry);

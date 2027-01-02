@@ -45,9 +45,9 @@ const LOOK_MS = 150;
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-function refuse(what: string): never {
+function refuse(what: string, help = ''): never {
 	throw new Error(
-		`Cannot save the shared presentation: ${what} needs a part of the original file that this person does not have.`,
+		`Cannot save the shared presentation: ${what} needs a part of the original file that this person does not have.${help}`,
 	);
 }
 
@@ -240,7 +240,8 @@ export async function completeSharedSlides(
 	await layouts.look();
 	await layouts.finish(({ slide, index, tooLarge, isOfFile }) => {
 		// The file would have another layout for everybody.
-		if (forEveryone && isOfFile) refuse(`the layout of slide ${index + 1}`);
+		if (forEveryone && isOfFile)
+			refuse(`the layout of slide ${index + 1}`, ' To save it, give the slide another layout.');
 		warn(slide.id, slide.id, {
 			slide: index + 1,
 			isLayout: true,

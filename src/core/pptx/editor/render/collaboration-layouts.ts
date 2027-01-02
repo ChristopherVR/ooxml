@@ -30,6 +30,11 @@ export interface LayoutEntry {
 	readonly file?: string | undefined;
 	readonly name?: string | undefined;
 	/**
+	 * When that file was first made, as a digest, or empty when it does not tell: a file keeps it,
+	 * whatever becomes of its layouts.
+	 */
+	readonly made?: string | undefined;
+	/**
 	 * What the layout is: first as it was described, then as people's own edits left it. One without a
 	 * master cannot be sent to anybody, and only who has the same file knows it.
 	 */

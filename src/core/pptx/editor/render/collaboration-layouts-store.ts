@@ -28,7 +28,7 @@ export const MAX_UNPACKED = 64 * 1024 * 1024;
 export function readEntry(text: unknown): LayoutEntry | undefined {
 	if (typeof text !== 'string' || text.length > MAX_ENTRY_LENGTH) return undefined;
 	try {
-		const { v, f, n, ids } = JSON.parse(text) as Record<string, unknown>;
+		const { v, f, n, d, ids } = JSON.parse(text) as Record<string, unknown>;
 		if (v !== 1 || !Array.isArray(ids) || ids.length === 0 || ids.length > MAX_IDS)
 			return undefined;
 		const read = (ids as unknown[]).map((pair): LayoutIds | undefined => {
@@ -43,20 +43,22 @@ export function readEntry(text: unknown): LayoutEntry | undefined {
 			ids: read as LayoutIds[],
 			...(typeof f === 'string' && { file: f }),
 			...(typeof n === 'string' && { name: n }),
+			...(typeof d === 'string' && { made: d }),
 		};
 	} catch {
 		return undefined;
 	}
 }
 
-export function newEntry({ file, name, ids }: Omit<LayoutEntry, 'text'>): LayoutEntry {
+export function newEntry({ file, name, made, ids }: Omit<LayoutEntry, 'text'>): LayoutEntry {
 	const text = JSON.stringify({
 		v: 1,
 		...(file !== undefined && file.length <= 256 && { f: file }),
 		...(name && name.length <= 256 && { n: name }),
+		...(made !== undefined && { d: made }),
 		ids: ids.map(({ layout, master }) => [layout, master]),
 	});
-	return { text, file, name, ids };
+	return { text, file, name, made, ids };
 }
 
 /** The layouts slides of the room are on, each with the files these slides are from. */

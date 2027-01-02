@@ -98,7 +98,11 @@ export function createLayoutsPass(
 			const isPlain = path === part && inUse.get(path)!.has(file);
 			entries.set(
 				path,
-				newEntry({ ids: [ids], name: await own.nameOf(part), ...(isPlain && { file }) }),
+				newEntry({
+					ids: [ids],
+					name: await own.nameOf(part),
+					...(isPlain && { file, made: await own.made() }),
+				}),
 			);
 			first.set(path, ids.layout);
 		}
