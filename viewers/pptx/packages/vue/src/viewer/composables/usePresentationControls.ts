@@ -1,6 +1,7 @@
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 import {
 	applyRehearsalTimings,
+	armEditorKeyboard,
 	firstShowSlideIndex,
 	presentationEntrySlideIndex,
 	resolveShowSlideIndexes,
@@ -17,7 +18,7 @@ import {
  */
 import type { PptxCustomShow, PptxSlide } from 'pptx-viewer-core';
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import type { SlideAnnotationMap } from './usePresentationAnnotations';
 import type { UsePresentationModeWiringResult } from './usePresentationModeWiring';
@@ -39,6 +40,8 @@ export interface UsePresentationControlsOptions {
 	 */
 	authoredRange?: () => AuthoredSlideRange | null | undefined;
 	pushHistory: () => void;
+	/** The viewer, which hears the editor's keys: it has the focus again after a show. */
+	root?: () => HTMLElement | null;
 }
 
 export interface UsePresentationControlsResult extends Pick<
@@ -143,6 +146,8 @@ export function usePresentationControls(
 		rehearsal.finish();
 		onPresentClose(payload);
 		startInPresenterView.value = false;
+		// The focus goes with the show or its question about ink, and Undo would reach nothing.
+		void nextTick(() => armEditorKeyboard(options.root?.()));
 	}
 
 	function handlePresentSlideChange(index: number): void {

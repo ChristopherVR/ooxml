@@ -1199,6 +1199,7 @@ const presentation = usePresentationControls({
 	// file has been constructed.
 	authoredRange: () => presentationAuthoredRange.value,
 	pushHistory: history.pushHistory,
+	root: () => viewerRootRef.value,
 });
 
 // The editing canvas stays mounted (hidden) while a show runs, so it draws no

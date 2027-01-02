@@ -1,6 +1,6 @@
 import type { PptxCustomShow, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
-import { ref, shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 
 import { usePresentationControls } from './usePresentationControls';
 
@@ -66,5 +66,26 @@ describe('usePresentationControls: presentation entry slide', () => {
 		});
 		controls.presentFromBeginning();
 		expect(controls.presentationStartIndex.value).toBe(1);
+	});
+
+	it('gives the viewer the focus back when the show closes, so that Undo reaches it', async () => {
+		const root = document.body.appendChild(document.createElement('div'));
+		root.tabIndex = 0;
+		const controls = usePresentationControls({
+			slides: shallowRef(deck(1)),
+			activeSlideIndex: ref(0),
+			customShows: shallowRef<PptxCustomShow[]>([]),
+			activeCustomShowId: () => null,
+			pushHistory: () => {},
+			root: () => root,
+		});
+		try {
+			controls.startPresenting();
+			controls.closePresentation();
+			await nextTick();
+			expect(document.activeElement).toBe(root);
+		} finally {
+			root.remove();
+		}
 	});
 });

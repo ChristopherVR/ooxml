@@ -147,6 +147,9 @@ test.describe('building blocks', () => {
 		await page.keyboard.press('Escape');
 		await expect(discard).toBeHidden();
 		await expect.poll(async () => (await elementIds(page)).length).toBe(before + 1);
+		// The focus is where the keys of the blocks are heard.
+		await page.keyboard.press('Control+z');
+		await expect.poll(async () => (await elementIds(page)).length).toBe(before);
 	});
 
 	test('the dialog groups apply through actions', async ({ page }) => {
