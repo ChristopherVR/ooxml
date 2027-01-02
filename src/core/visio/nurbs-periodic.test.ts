@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizedNurbs, type NurbsControl } from './nurbs';
+import { pathPoints } from './test-fixtures';
 
 type Point = readonly [number, number];
 
@@ -7,10 +8,7 @@ function parsePeriodicPath(path: string): { start: Point; vertices: Point[]; clo
 	const move = /^M ([^ ]+) ([^ ]+) /.exec(path);
 	expect(move).not.toBeNull();
 	const start: Point = [Number(move![1]), Number(move![2])];
-	const vertices: Point[] = Array.from(path.matchAll(/L ([^ ]+) ([^ ]+)/g), (m) => [
-		Number(m[1]),
-		Number(m[2]),
-	]);
+	const vertices: Point[] = pathPoints(path).slice(1);
 	return { start, vertices, closed: path.endsWith(' Z') };
 }
 
@@ -95,7 +93,7 @@ function assertMatchesOracle(
 	const { start, vertices, closed } = parsePeriodicPath(result.path!);
 	expect(closed).toBe(true);
 	expect(vertices.at(-1)).toEqual(start);
-	expect(result.consumed).toBe(vertices.length);
+	expect(result.consumed).toBe(result.path!.match(/[LQC]/g)!.length);
 	const poly: Point[] = [start, ...vertices];
 	for (let j = 0; j <= samples; j++) {
 		const p = periodicReference(controls, knots, degree, j / samples);
@@ -291,8 +289,8 @@ describe('periodic Visio NURBS evaluation', () => {
 		];
 		const result = sample(controls, [0, 0, 0, 1], 2);
 		expect(result.path).toBeDefined();
-		expect(result.path!.startsWith('L ')).toBe(true);
+		expect(result.path!.startsWith('Q ')).toBe(true);
 		expect(result.path!.endsWith(' Z')).toBe(false);
-		expect(result.path!.endsWith('L 2 0')).toBe(true);
+		expect(result.path!.endsWith(' 2 0')).toBe(true);
 	});
 });

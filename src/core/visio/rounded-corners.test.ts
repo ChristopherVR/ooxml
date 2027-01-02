@@ -4,7 +4,7 @@ import { geometryPaths } from './geometry';
 import { readSheet } from './sheet';
 import { roundCorners } from './rounded-corners';
 import { parseVsdx } from './index';
-import { cell, fixture, rectangle, row, section, shape, xml } from './test-fixtures';
+import { cell, fixture, pathPoints, rectangle, row, section, shape, xml } from './test-fixtures';
 
 type Point = readonly [number, number];
 const ccw: Point[] = [
@@ -216,6 +216,21 @@ describe('rounding of outlines that are made to be slow', () => {
 		);
 		expect(round(['M 0 0', ...arcs], 5)).toBeDefined();
 		expect(round(['M 0 0', ...arcs], 0.01)!.added).toBeGreaterThan(10_000);
+	});
+	it('rounds the corners beside a curve of several Beziers, and none between them', () => {
+		const own = 'C 0 1 1 2 2 2 C 3 2 4 1 4 0';
+		const points = pathPoints(`M 0 0 ${own}`).slice(1);
+		const lines = points.map(([x, y]) => `L ${x} ${y}`).join(' ');
+		const arcs = (curve: string) => {
+			const { path, added } = round(['M 0 0', curve, 'L 0 0'], 0.3, [1])!;
+			expect(added).toBe(3);
+			return [...path.matchAll(/A (\S+) \S+ 0 0 \d (\S+) (\S+)/g)].flatMap((m) =>
+				m.slice(1).map(Number),
+			);
+		};
+		const [exact, sampled] = [arcs(own), arcs(lines)];
+		expect(exact).toHaveLength(6);
+		exact.forEach((value, i) => expect(value).toBeCloseTo(sampled[i]!, 3));
 	});
 	it('reads long sampled curves and polylines', () => {
 		const long = Array.from({ length: 100_000 }, (_, i) => `L ${i} ${(i * i) % 97}`).join(' ');

@@ -17,6 +17,7 @@ import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
 import { adjustedPicture } from './picture-cells';
 import { visioPictureClip } from './picture-clip';
+import type { CurveWork } from './nurbs-flatten';
 import type { PolylineBudget } from './polyline-budget';
 import { readConnectorJumps } from './connector-jumps';
 import { VisioPackageError } from './package';
@@ -111,7 +112,7 @@ export interface ShapeContext extends StyleContext {
 	consumeGeometry: () => void;
 	/** Without it a long polyline counts as geometry, vertex by vertex. */
 	polylines?: PolylineBudget | undefined;
-	consumeCurveWork: (units: number) => void;
+	consumeCurveWork: CurveWork;
 	consumeText: (length: number) => void;
 	consumeParagraph: () => void;
 }

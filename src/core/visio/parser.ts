@@ -89,7 +89,7 @@ export interface ParseVsdxOptions {
 	 * Visio saved for its value stays as it is.
 	 */
 	locale?: string;
-	/** Aggregate weighted knot-refinement and curve subdivision work. */
+	/** Work on reading and sampling all curves together. Those that find none left are left out, with a notice. */
 	maxCurveWork?: number;
 	maxGeometryCommands?: number;
 	maxTextCharacters?: number;
@@ -283,12 +283,10 @@ export async function parseVsdxWithSheets(
 		},
 		consumeCurveWork: (units) => {
 			checkTime();
+			// The curve is left out then, with a notice, and not the whole drawing.
+			if (curveWork + units > maxCurveWork) return false;
 			curveWork += units;
-			if (curveWork > maxCurveWork)
-				throw new VisioPackageError(
-					'CURVE_WORK_LIMIT',
-					'Curve refinement/subdivision work limit exceeded.',
-				);
+			return true;
 		},
 		consumeGeometry: () => {
 			checkTime();

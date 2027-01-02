@@ -136,3 +136,24 @@ export async function fixture(
 	options.edit?.(zip);
 	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+/** The points that the lines of path data run to, and 256 points along each of its Beziers. */
+export function pathPoints(path: string): (readonly [number, number])[] {
+	const points: (readonly [number, number])[] = [];
+	for (const [, letter, rest] of path.matchAll(/([MLQC]) ([^A-Z]+)/g)) {
+		const v = rest!.trim().split(' ').map(Number);
+		if (letter === 'Q' || letter === 'C') {
+			const [x, y] = points.at(-1)!;
+			for (let i = 1; i < 256; i++) {
+				const at = (first: number, axis: number) => {
+					let row = [first, ...v.filter((_, k) => k % 2 === axis)];
+					while (row.length > 1)
+						row = row.slice(1).map((value, k) => row[k]! + ((value - row[k]!) * i) / 256);
+					return row[0]!;
+				};
+				points.push([at(x, 0), at(y, 1)]);
+			}
+		}
+		points.push([v.at(-2)!, v.at(-1)!]);
+	}
+	return points;
+}

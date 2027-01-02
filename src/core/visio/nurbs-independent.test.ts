@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizedNurbs, type NurbsControl } from './nurbs';
+import { pathPoints } from './test-fixtures';
 
 type Point = readonly [number, number];
 function sample(controls: NurbsControl[], knots: number[], degree: number) {
@@ -13,7 +14,7 @@ function sample(controls: NurbsControl[], knots: number[], degree: number) {
 		() => consumed++,
 	);
 	const points: Point[] = path
-		? Array.from(path.matchAll(/L ([^ ]+) ([^ ]+)/g), (m) => [Number(m[1]), Number(m[2])])
+		? pathPoints(`M ${controls[0]!.x} ${controls[0]!.y} ${path}`).slice(1)
 		: [];
 	return { path, points, warnings, consumed };
 }

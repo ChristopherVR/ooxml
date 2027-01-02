@@ -1,4 +1,4 @@
-import { flattenNurbs, CURVE_TOLERANCE } from './nurbs-flatten';
+import { flattenNurbs, type CurveWork } from './nurbs-flatten';
 import type { Report } from './sheet';
 
 export type NurbsPoint = { x: number; y: number };
@@ -9,6 +9,9 @@ const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
 const fmt = (p: Point) => `${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 /** Knots closer than this share of the parameter range are one knot. */
 const KNOT_ROUNDING = 1e-9;
+export const MAX_CONTROLS = 512;
+export const CURVE_OMITTED =
+	'NURBS subdivision exceeded its numeric, depth, segment or work bound; its geometry section was omitted.';
 /** Validate and expand Visio's compact n+1 knot sequence before shared bounded sampling. */
 export function normalizedNurbs(
 	controls: NurbsControl[],
@@ -17,7 +20,7 @@ export function normalizedNurbs(
 	report: Report,
 	consume: () => void,
 	kind = 'NURBSTo',
-	consumeWork: (units: number) => void = () => {},
+	consumeWork: CurveWork = () => {},
 	from?: NurbsPoint,
 ): string | undefined {
 	const straight = () => {
@@ -33,10 +36,10 @@ export function normalizedNurbs(
 		degree < 1 ||
 		degree > 25 ||
 		controls.length <= degree ||
-		controls.length > 256
+		controls.length > MAX_CONTROLS
 	)
 		return invalid(
-			'NURBS requires degree 1 to 25 and 2 to 256 control points, more than its degree',
+			`NURBS requires degree 1 to 25 and 2 to ${MAX_CONTROLS} control points, more than its degree`,
 		);
 	// Of a curve that these numbers cannot describe, Visio 16 draws a straight line to its end.
 	const line = kind === 'NURBSTo' && controls.every((p) => validPoint(p) && bounded(p.weight));
@@ -103,7 +106,13 @@ export function normalizedNurbs(
 		for (let i = 0; i < degree; i++) knots.push(lastKnot);
 		evalKnots = knots;
 	}
-	const points = flattenNurbs(
+	// SVG can draw a curve up to degree 3 as it is, unless it has weights. Of a periodic one that goes on
+	// from another point Visio bends only a cubic.
+	const letter =
+		controls.every((p) => p.weight === controls[0]!.weight) && (degree === 3 || !(periodic && from))
+			? ' LQC'[degree]
+			: undefined;
+	const flattened = flattenNurbs(
 		evalControls,
 		evalKnots,
 		degree,
@@ -111,19 +120,31 @@ export function normalizedNurbs(
 		consumeWork,
 		periodic,
 		from,
+		!!letter,
 	);
-	if (!points) {
-		report(
-			'geometry-limit',
-			'NURBS subdivision exceeded its numeric, depth, segment or work bound; its geometry section was omitted.',
-		);
+	if (!flattened) {
+		report('geometry-limit', CURVE_OMITTED);
 		return;
+	}
+	const { points, tolerance } = flattened;
+	const closed = periodic && !from;
+	if (letter) {
+		const start = closed ? `M ${fmt(points.shift()!)} ` : '';
+		const curves: string[] = [];
+		for (let i = 0; i < points.length; i += degree)
+			curves.push(
+				`${letter} ${points
+					.slice(i, i + degree)
+					.map(fmt)
+					.join(' ')}`,
+			);
+		return `${start}${curves.join(' ')}${closed ? ' Z' : ''}`;
 	}
 	report(
 		'geometry-approximation',
-		`${kind} was approximated by line segments with ${CURVE_TOLERANCE}-inch control-hull flatness; floating-point curve parity is not certified.`,
+		`${kind} was approximated by line segments with ${tolerance}-inch control-hull flatness; floating-point curve parity is not certified.`,
 	);
-	if (periodic && !from) {
+	if (closed) {
 		const [first, ...rest] = points;
 		return `M ${fmt(first!)} ${rest.map((p) => `L ${fmt(p)}`).join(' ')} Z`;
 	}

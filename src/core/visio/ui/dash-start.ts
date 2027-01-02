@@ -63,6 +63,7 @@ function lastPiece(before: readonly number[], command: string, to: readonly numb
 	const x = to.at(-2)!,
 		y = to.at(-1)!;
 	if (command === 'C') return (3 * Math.hypot(x - to[2]!, y - to[3]!)) / 16;
+	if (command === 'Q') return Math.hypot(x - to[0]!, y - to[1]!) / 8;
 	if (command !== 'A') return 0;
 	const [fromX, fromY] = before.slice(-2);
 	const arc = svgArcCenter(

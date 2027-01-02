@@ -115,6 +115,14 @@ describe('the dashes of an outline', () => {
 		const { shape, points } = samples('dashes', name);
 		expect(wrong(points, dashesCover(shape))).toBeLessThanOrEqual(3);
 	});
+	it('start with the last piece of a quadratic curve as of the same cubic one', () => {
+		const offset = (path: string) =>
+			visioDashedOutline(path, { lineWidth: 0.1, lineCap: 'butt' }).offset;
+		expect(offset('M 0 0 C 1 0 2 1 2 2 Q 1.5 1.5 0 0')).toBeCloseTo(
+			offset('M 0 0 C 1 0 2 1 2 2 C 1.6666667 1.6666667 1 1 0 0'),
+			6,
+		);
+	});
 	it('start later by what a cap reaches, and at once in an open line', () => {
 		const start = (path: string, lineCap: 'round' | 'square' | 'butt') =>
 			visioDashedOutline(path, { lineWidth: 0.1, lineCap });

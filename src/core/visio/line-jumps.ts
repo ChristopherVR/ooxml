@@ -37,20 +37,56 @@ type Polyline = Point[];
 
 const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/g;
 
-/** Replace the cached semicircles on a right-angle route with their original straight runs. */
+/** Whether the route runs straight on through a point, give or take what rounding does to it. */
+function runsOn(from: Point, through: Point, to: Point): boolean {
+	const [ax, ay] = [through.x - from.x, through.y - from.y];
+	const [bx, by] = [to.x - through.x, to.y - through.y];
+	return (
+		Math.abs(ax * by - ay * bx) <= 1e-4 * Math.hypot(ax + bx, ay + by) && ax * bx + ay * by >= 0
+	);
+}
+
+/**
+ * The path of a route without its saved semicircles: each is part of the run that it lies on. One that
+ * starts or ends where the route turns leaves that corner.
+ */
 function withoutCachedJumps(path: string): string {
 	return path.replace(
-		/ L (-?[\d.]+) (-?[\d.]+) A ([\d.]+) ([\d.]+) 0 [01] [01] (-?[\d.]+) (-?[\d.]+)(?= L )/g,
-		(match, x1: string, y1: string, rx: string, ry: string, x2: string, y2: string) => {
-			const dx = Math.abs(Number(x2) - Number(x1));
-			const dy = Math.abs(Number(y2) - Number(y1));
-			return rx === ry &&
-				Math.min(dx, dy) < 1e-6 &&
-				Math.abs(Math.max(dx, dy) - 2 * Number(rx)) < 1e-5
-				? ` L ${x2} ${y2}`
-				: match;
+		/(?<=(\S+) (\S+)) L (-?[\d.]+) (-?[\d.]+) A ([\d.]+) ([\d.]+) 0 [01] [01] (-?[\d.]+) (-?[\d.]+)(?= L (\S+) (\S+))/g,
+		(match, ...groups: string[]) => {
+			const at = (index: number): Point => ({
+				x: Number(groups[index]),
+				y: Number(groups[index + 1]),
+			});
+			const [before, start, radii, end, after] = [at(0), at(2), at(4), at(6), at(8)];
+			const chord = Math.hypot(end.x - start.x, end.y - start.y);
+			if (radii.x !== radii.y || Math.abs(chord - 2 * radii.x) >= 1e-5) return match;
+			const corners = [
+				...(runsOn(before, start, end) ? [] : [start]),
+				...(runsOn(start, end, after) ? [] : [end]),
+			];
+			return corners.map(({ x, y }) => ` L ${x} ${y}`).join('');
 		},
 	);
+}
+
+/**
+ * Whether the saved line of a straight connector has a bend, which the user can give it by hand: Visio
+ * keeps drawing that (`bent-straight-native.md`). A jump leaves the straight line and comes back to it
+ * before the end, so only a point off the line without inner points on it at both sides is a bend.
+ */
+function isBent(path: string, begin: Point, end: Point): boolean {
+	const points = [...path.matchAll(/[ML] (\S+) (\S+)|A (?:\S+ ){5}(\S+) (\S+)/g)].map(
+		([, x, y, arcX, arcY]) => ({ x: Number(x ?? arcX), y: Number(y ?? arcY) }),
+	);
+	const [dx, dy] = [end.x - begin.x, end.y - begin.y];
+	const length = Math.hypot(dx, dy);
+	const off = points.slice(1, -1).map(({ x, y }) => {
+		const [px, py] = [x - begin.x, y - begin.y];
+		return (length ? Math.abs(dx * py - dy * px) / length : Math.hypot(px, py)) > 1e-4;
+	});
+	const [first, last] = [off.indexOf(false), off.lastIndexOf(false)];
+	return off.some((away, index) => away && (first < 0 || index < first || index > last));
 }
 
 /** Polylines of a path made only of absolute M and L commands; undefined for anything else. */
@@ -258,7 +294,7 @@ export function visioLineJumpPaths(
 		shapes.some((shape) => shape.lineJumpCode === 2 || shape.lineJumpCode === 3);
 	// Visio persists jump decorations inside a dynamic connector's Geometry rows.
 	// A straight route's endpoints are authoritative: rebuild its baseline before
-	// applying current jump settings, including when jumps have been turned off.
+	// applying current jump settings, including when jumps have been turned off. One with a bend stays.
 	for (const shape of shapes) {
 		if (
 			(enabled || rebuildRightAngleCaches) &&
@@ -281,7 +317,12 @@ export function visioLineJumpPaths(
 		const { begin, end } = shape.lineEnds;
 		if (![begin.x, begin.y, end.x, end.y].every(Number.isFinite)) continue;
 		const path = `M ${text(begin)} L ${text(end)}`;
-		if (geometry.path !== path) result.set(shape, [path]);
+		if (geometry.path === path) continue;
+		if (!isBent(geometry.path, begin, end)) result.set(shape, [path]);
+		else if (enabled || rebuildRightAngleCaches) {
+			const route = withoutCachedJumps(geometry.path);
+			if (route !== geometry.path) result.set(shape, [route]);
+		}
 	}
 	if (shapes.length < 2 || !enabled) return result;
 	const lines: {

@@ -1,5 +1,6 @@
 import type { PolylineBudget } from './polyline-budget';
 import { geometryPaths } from './geometry';
+import type { CurveWork } from './nurbs-flatten';
 import { number, type Report, type Section, type Sheet } from './sheet';
 
 /** Bounds on one clip path, on top of the document's own budget for geometry rows. */
@@ -46,7 +47,7 @@ export function visioPictureClip(
 	height: number,
 	report: Report,
 	consume: () => void,
-	consumeWork: (units: number) => void,
+	consumeWork: CurveWork,
 	polylines?: PolylineBudget,
 ): string | undefined {
 	const cell = sheet.cells.get('ClippingPath');

@@ -2362,7 +2362,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       `hole-effects-native.md`): with a `Rounding` near the size of a NURBS, Visio can choose another arc
       at its end; the start of a periodic NURBS that is not cubic or has weights is sampled in other steps
       after a line; a NURBS with as many control points as its degree is left out, with a notice, where Visio
-      draws a closed curve; an arc right after an infinite line is a straight line here;
+      draws a closed curve; a spline of `SplineStart` and `SplineKnot` rows with more than 256 control
+      points (a `NURBSTo` row may have 512), and the curves past what those of a drawing may take
+      together (`maxCurveWork`), are left out, with a notice; an arc right after an infinite line is a
+      straight line here;
       a hole in a solid has no inner walls
       past 1,000 edges or 4,000 pieces between crossings in a shape, or once a page has compared 250
       million pairs of edges, with a notice. A solid that takes the solids of a page past 50,000 paths
@@ -2582,6 +2585,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       are spaced. Moving a box under a vertical connector drawn here can leave the same glue
       and endpoints but a different frame. Visio 16 gave it a guarded width of 0.25 in
       ([guarded move checks](../visio/parity.md#moving-on-one-axis-with-a-guarded-redirect)).
+
+- [ ] **P2** A straight connector that was bent by hand is drawn with its bend, but moving it or one of its
+      ends here makes it a straight line again and the bend is gone from the file.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

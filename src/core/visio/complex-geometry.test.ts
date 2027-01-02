@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { geometryRow } from './complex-geometry';
 import type { Cell, Row } from './sheet';
+import { pathPoints } from './test-fixtures';
 
 function run(
 	type: string,
 	formula: string,
 	options: {
+		saved?: string;
 		values?: Record<string, string | number>;
 		start?: [number, number];
 		width?: number;
@@ -17,7 +19,8 @@ function run(
 	const cells = new Map<string, Cell>(
 		Object.entries(values).map(([k, v]) => [k, { value: String(v) }]),
 	);
-	cells.set(type === 'PolyLineTo' ? 'A' : 'E', { formula });
+	const name = type === 'PolyLineTo' ? 'A' : 'E';
+	cells.set(name, { value: options.saved ?? '', formula });
 	const row: Row = { type, index: '1', cells, deleted: false };
 	const warnings: { code: string; message: string }[] = [];
 	let consumed = 0;
@@ -35,7 +38,9 @@ function run(
 	return { path, warnings, consumed };
 }
 const vertices = (path: string) =>
-	Array.from(path.matchAll(/L ([^ ]+) ([^ ]+)/g), (m) => [Number(m[1]), Number(m[2])]);
+	pathPoints(`M 0 0 ${path}`)
+		.slice(1)
+		.map((point) => [...point]);
 const quadratic = 'NURBS(1,2,1,1,1,1,0,1)';
 
 describe('bounded literal Visio complex geometry', () => {
@@ -55,6 +60,18 @@ describe('bounded literal Visio complex geometry', () => {
 	});
 	it('does not scale local coordinates or repeat a final cached point', () => {
 		expect(run('PolyLineTo', 'POLYLINE(1,1,2,0)').path).toBe('L 2 0');
+	});
+	it.each([
+		['PolyLineTo', 'POLYLINE(1,1,Width*0.5,Controls.Row_1.Y)', 'POLYLINE(1, 1, 2,1)'],
+		['PolyLineTo', 'Inh', 'POLYLINE(1, 1, 2,1)'],
+		['NURBSTo', 'NURBS(1,2,1,1,Width*0.25,25.4 mm,0,1)', quadratic],
+	])('reads the points Visio saved for a %s with the formula %s', (type, formula, saved) => {
+		const { path, warnings } = run(type, saved);
+		expect(path).toBeDefined();
+		expect(run(type, formula, { saved })).toMatchObject({ path, warnings });
+	});
+	it('reads the formula when no points are saved', () => {
+		expect(run('PolyLineTo', 'POLYLINE(1,1,1,1)', { saved: '' }).path).toBe('L 1 1 L 2 0');
 	});
 	it.each([
 		'POLYLINE(1,1,Width,0)',
@@ -101,16 +118,11 @@ describe('bounded literal Visio complex geometry', () => {
 		expect(result.path).toBeUndefined();
 		expect(result.consumed).toBe(0);
 	});
-	it('samples a unit-weight quadratic with an explicit approximation diagnostic', () => {
+	it('writes a unit-weight quadratic as it is', () => {
 		const result = run('NURBSTo', quadratic);
-		const points = vertices(result.path!);
-		expect(points).toContainEqual([1, 0.5]);
-		expect(points.at(-1)).toEqual([2, 0]);
-		expect(result.consumed).toBe(points.length);
-		expect(result.warnings).toEqual([
-			{ code: 'geometry-approximation', message: expect.stringContaining('control-hull flatness') },
-		]);
-		for (const [x, y] of points) expect(y).toBeCloseTo((x! * (2 - x!)) / 2, 10);
+		expect(result.path).toBe('Q 1 1 2 0');
+		expect(result.consumed).toBe(1);
+		expect(result.warnings).toEqual([]);
 	});
 	it('uses rational weights rather than pretending that the curve is polynomial', () => {
 		const result = run('NURBSTo', 'NURBS(1,2,1,1,1,1,0,2)');
@@ -139,7 +151,7 @@ describe('bounded literal Visio complex geometry', () => {
 	it('scales only formula controls, leaving start and cached endpoint in local inches', () => {
 		const result = run('NURBSTo', 'NURBS(1,2,0,0,.5,1,0,1)', { values: { X: 4, Y: 0 } });
 		expect(vertices(result.path!)).toContainEqual([2, 1]);
-		expect(result.path!.endsWith('L 4 0')).toBe(true);
+		expect(result.path!.endsWith(' 4 0')).toBe(true);
 	});
 	it('accepts the documented DrawNURBS nonuniform knot sequence with implied end knots', () => {
 		// Microsoft example: degree 2, compact knots (0,0,0,2,5,8), five controls.
@@ -147,7 +159,7 @@ describe('bounded literal Visio complex geometry', () => {
 			values: { X: 4, Y: 0, A: 5 },
 		});
 		expect(result.path).toBeDefined();
-		expect(result.path!.endsWith('L 4 0')).toBe(true);
+		expect(result.path!.endsWith(' 4 0')).toBe(true);
 		expect(result.consumed).toBeLessThanOrEqual(2048);
 	});
 	it('allows repeated interior knots up to the degree, retaining a sharp corner', () => {
@@ -181,7 +193,7 @@ describe('bounded literal Visio complex geometry', () => {
 		expect(result.path).toBe('L 2 0');
 		expect(result.consumed).toBe(1);
 	});
-	it('evaluates periodic NURBS into a closed loop with approximation diagnostic', () => {
+	it('evaluates periodic NURBS into a closed loop', () => {
 		const result = run('NURBSTo', 'NURBS(1,2,1,1,1,1,.25,1)', { values: { A: 0.75 } });
 		expect(result.path).toBeDefined();
 		expect(result.path).toMatch(/^M .+ Z$/);
@@ -189,13 +201,11 @@ describe('bounded literal Visio complex geometry', () => {
 		const start = [Number(startMatch![1]), Number(startMatch![2])];
 		const points = vertices(result.path!);
 		expect(points.at(-1)).toEqual(start);
-		expect(result.consumed).toBe(points.length);
-		expect(result.warnings).toEqual([
-			{ code: 'geometry-approximation', message: expect.stringContaining('control-hull flatness') },
-		]);
+		expect(result.consumed).toBe(result.path!.match(/Q/g)!.length);
+		expect(result.warnings).toEqual([]);
 	});
 	it('omits pathological curves when bounded sampling cannot reach its flatness target', () => {
-		const result = run('NURBSTo', 'NURBS(1,2,1,1,1e9,1e9,0,1)', { values: { X: 1e9, Y: 0 } });
+		const result = run('NURBSTo', 'NURBS(1,2,1,1,1e9,1e9,0,2)', { values: { X: 1e9, Y: 0 } });
 		expect(result.path).toBeUndefined();
 		expect(result.consumed).toBeLessThanOrEqual(2048);
 		expect(result.warnings.at(-1)!.code).toBe('geometry-limit');
