@@ -6,6 +6,8 @@
 import { buildingBlocksContractDeck } from './building-blocks-contract.mjs';
 
 const OVERLAY = '[data-pptx-annotation-overlay]';
+// Vanilla marks the drawing itself, the others what is around it.
+const DRAWING = `svg${OVERLAY},${OVERLAY} svg`;
 const QUESTION = '[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]';
 
 async function until(harness, check, label) {
@@ -25,6 +27,19 @@ async function until(harness, check, label) {
 	}
 }
 
+/** The first `selector` a user can see: Vanilla makes the toolbar and the dialogs hidden, for later. */
+const shown = (selector) =>
+	[...document.querySelectorAll(selector)].find((found) => {
+		for (let part = found; part; part = part.parentElement) {
+			if (getComputedStyle(part).display === 'none') {
+				return false;
+			}
+		}
+		return true;
+	}) ?? null;
+
+const showToolbar = () => shown('pptx-ui-present-toolbar');
+
 const press = (target, key, init = {}) =>
 	target.dispatchEvent(
 		new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
@@ -36,7 +51,7 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 	const host = document.createElement('div');
 	document.body.append(host);
 	const ink = () => harness.slides()[0].elements.filter((element) => element.type === 'ink').length;
-	const question = () => document.querySelector(QUESTION);
+	const question = () => shown(QUESTION);
 	// The element that has the focus in a running show, as the keys of a user reach it.
 	const focused = () =>
 		document.activeElement && document.activeElement !== document.body
@@ -51,20 +66,12 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 			onDirtyChange: () => undefined,
 		});
 		await until(harness, () => harness.state().slideCount === 2, 'the deck');
-		expect(document.querySelector('pptx-ui-present-toolbar')).toBeNull();
+		expect(showToolbar()).toBeNull();
 
 		await harness.startShow(host);
-		await until(
-			harness,
-			() => document.querySelector('pptx-ui-present-toolbar'),
-			'the show toolbar',
-		);
+		await until(harness, showToolbar, 'the show toolbar');
 		press(focused(), 'p', { ctrlKey: true });
-		const svg = await until(
-			harness,
-			() => document.querySelector(`${OVERLAY} svg`),
-			'the drawing layer',
-		);
+		const svg = await until(harness, () => document.querySelector(DRAWING), 'the drawing layer');
 		// The test page has no layout; the slide is where the pointer is.
 		const rect = () => ({ left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 });
 		for (const surface of [svg, svg.closest(OVERLAY)]) {
@@ -95,11 +102,7 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 
 		press(focused(), 'Escape');
 		if (!canEdit) {
-			await until(
-				harness,
-				() => question() || !document.querySelector('pptx-ui-present-toolbar'),
-				'the end of the show',
-			);
+			await until(harness, () => question() || !showToolbar(), 'the end of the show');
 			expect(question()).toBeNull();
 			expect(ink()).toBe(0);
 			return;
@@ -109,7 +112,7 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 		press(dialog, 'Escape');
 		await until(harness, () => !question(), 'the question to go');
 		expect(ink()).toBe(1);
-		expect(document.querySelector('pptx-ui-present-toolbar')).toBeNull();
+		expect(showToolbar()).toBeNull();
 	} finally {
 		harness.destroy();
 		host.remove();

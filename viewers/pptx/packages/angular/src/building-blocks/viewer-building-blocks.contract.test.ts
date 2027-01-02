@@ -5,7 +5,7 @@
  */
 import path from 'node:path';
 
-import { Component, signal } from '@angular/core';
+import { Component, signal, ViewChild } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -32,6 +32,8 @@ import * as publicApi from '../public-api';
 import { resolveViewerComponentResources } from '../viewer/component-resources.test-support';
 import { EmbeddedFontsService } from '../viewer/embedded-fonts.service';
 import { ExternalContentBarComponent } from '../viewer/external-content-bar.component';
+import { ModalDialogComponent } from '../viewer/modal-dialog.component';
+import { PresentationAnnotationOverlayComponent } from '../viewer/presentation-annotation-overlay.component';
 import { declareSignalFields } from '../viewer/signal-inputs.test-support';
 import { SlideCanvasComponent } from '../viewer/slide-canvas.component';
 import { SlidesPanelComponent } from '../viewer/slides-panel.component';
@@ -88,6 +90,11 @@ const tick = () =>
 
 beforeAll(async () => {
 	declareSignalFields(BlocksHostComponent, path.resolve(import.meta.dirname, '..'));
+	// Plain JIT does not see `viewChild()` either: declare the queries as the Angular CLI does. The
+	// pen takes its place on the slide from one, and the question about the ink its keys from the other.
+	const query = { isSignal: true } as never;
+	ViewChild('svg', query)(PresentationAnnotationOverlayComponent.prototype, 'svgRef');
+	ViewChild('panel', query)(ModalDialogComponent.prototype, 'panel');
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 	await resolveViewerComponentResources();
 });

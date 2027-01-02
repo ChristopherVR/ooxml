@@ -2,38 +2,79 @@
  * presentation-context-menu.component.test.ts: guards for the slide-show
  * right-click menu (Options > Advanced > "Show menu on right mouse click").
  *
- * This package has no TestBed (see `vitest.config.ts`), so these are
- * source-text guards, the same technique `presentation-toolbar.component.test.ts`
- * uses: the wiring here is static markup/bindings, so it is fully decidable
- * from the source.
+ * The menu's items come from the rendered component; the overlay's side is static
+ * markup/bindings, so those are source-text guards (`presentation-toolbar.component.test.ts`).
  */
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 import { getPresentationContextMenuSections } from 'ooxml-ui/pptx';
-import { describe, expect, it } from 'vitest';
+import type { ContextMenuViewState } from 'ooxml-ui/pptx';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { componentSource } from './component-source.test-support';
+import { PresentationContextMenuComponent } from './presentation-context-menu.component';
+import { declareSignalFields } from './signal-inputs.test-support';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const menuSource = componentSource(here, 'presentation-context-menu.component.ts');
 const overlaySource = componentSource(here, 'presentation-overlay.component.ts');
 const toolbarSource = componentSource(here, 'presentation-toolbar.component.ts');
 
+beforeAll(() => {
+	declareSignalFields(PresentationContextMenuComponent, here);
+	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+});
+afterEach(() => TestBed.resetTestingModule());
+
+/** The open menu: the ids of its items, and what picking one does. */
+function open(inputs: Record<string, unknown> = {}) {
+	TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+	const fixture = TestBed.createComponent(PresentationContextMenuComponent);
+	for (const [name, value] of Object.entries({ x: 1, y: 2, ...inputs })) {
+		fixture.componentRef.setInput(name, value);
+	}
+	const seen: string[] = [];
+	fixture.componentInstance.action.subscribe((id) => seen.push(id));
+	fixture.componentInstance.closed.subscribe(() => seen.push('closed'));
+	fixture.detectChanges();
+	const menu = (fixture.nativeElement as HTMLElement).querySelector('pptx-ui-context-menu')!;
+	const { items } = (menu as unknown as { state: ContextMenuViewState }).state;
+	const pick = (id: string) =>
+		menu.dispatchEvent(new CustomEvent('menu-request', { detail: { id } }));
+	return { ids: items.map(({ id }) => id), pick, seen };
+}
+
 describe('presentation-context-menu.component', () => {
 	it('renders every action id the shared descriptor produces (all capabilities on)', () => {
-		// The shared element emits the chosen id; every item the shared descriptor can
-		// produce reaches the same `action` output through request().
-		expect(menuSource).toContain('presentationViewItems(this.sections(), this.t)');
-		expect(menuSource).toContain('this.action.emit(');
-		// The component itself declares every capability true, so it always
-		// requests the fully-populated descriptor.
-		expect(menuSource).toContain('seeAllSlides: true');
-		expect(menuSource).toContain('presenterView: true');
-		expect(menuSource).toContain('pointerTools: true');
-		expect(menuSource).toContain('eraseInk: true');
-		expect(menuSource).toContain('blankBlack: true');
-		expect(menuSource).toContain('blankWhite: true');
+		const { ids, pick, seen } = open({ autoAdvance: 'running' });
+		const produced = getPresentationContextMenuSections({
+			seeAllSlides: true,
+			presenterView: true,
+			pointerTools: true,
+			eraseInk: true,
+			blankBlack: true,
+			blankWhite: true,
+			autoAdvance: 'running',
+		}).flatMap((section) => section.items.map(({ id }) => id));
+		expect(produced).toContain('presenterView');
+		expect(ids).toStrictEqual(produced);
+		// Every chosen id reaches the same output, and the menu closes.
+		for (const id of produced) {
+			pick(id);
+		}
+		expect(seen).toStrictEqual(produced.flatMap((id) => [id, 'closed']));
+	});
+
+	it('leaves Presenter View out of a show that has none', () => {
+		const all = open().ids;
+		TestBed.resetTestingModule();
+		const { ids } = open({ presenterViewAvailable: false });
+		expect(ids).toStrictEqual(all.filter((id) => id !== 'presenterView'));
+		expect(ids).not.toStrictEqual(all);
 	});
 
 	it('renders through the shared element, above the presentation overlay', () => {

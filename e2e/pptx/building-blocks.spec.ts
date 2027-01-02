@@ -124,7 +124,10 @@ test.describe('building blocks', () => {
 		await expect(page.locator('pptx-ui-present-toolbar')).toHaveCount(1);
 		await page.waitForTimeout(500);
 		await page.keyboard.press('Control+p');
-		const surface = page.locator('[data-pptx-annotation-overlay] svg');
+		// Vanilla marks the drawing itself, the others what is around it.
+		const surface = page.locator(
+			'svg[data-pptx-annotation-overlay], [data-pptx-annotation-overlay] svg',
+		);
 		const box = (await surface.boundingBox())!;
 		await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
 		await page.mouse.down();
