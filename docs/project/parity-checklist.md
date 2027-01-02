@@ -514,12 +514,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a sheet, the shared rule of the others does not follow. A plain rule that is given such a
       threshold goes from the sheet of an earlier release, and does not come back there when the
       threshold is taken out again, other than by Undo. One that such a release adds itself is saved
-      by it as a plain rule; everybody sees that one, but a room that this release starts from a
-      file with it does not show it to an earlier release that joins. A plain icon rule of a
+      by it as a plain rule; everybody sees that one, but when this release starts a room
+      from a file with it, an earlier release that joins does not see it, and loses the rule from a
+      file of its own that has it. A plain icon rule of a
       PivotTable stays plain when it is given a threshold on another sheet, since its report finds
-      it only there. In a room that an older release started, an edit of a rule can set the stamp
-      `meta.rules` with an empty list; by reading, somebody who joins later with such rules of
-      their own would then lose them. An `.ods` file leaves out an icon rule whose threshold
+      it only there. In a room that an older release started and where somebody has added such a
+      rule since, a newcomer gets the rules of the room for those of their own file, as with every
+      other list (an empty list leaves them their own). When somebody renames or moves a sheet while
+      another person edits or renumbers a conditional format that names it, before either sees the
+      other's change, one of the two writes wins for the whole rule, which can then keep the old
+      name. An `.ods` file leaves out an icon rule whose threshold
       of the type Number, Percent or Percentile is a formula, with a notice. Rules with a threshold
       on another sheet that were written here have not been opened in Excel.
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and

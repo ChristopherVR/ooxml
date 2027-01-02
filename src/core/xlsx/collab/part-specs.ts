@@ -347,7 +347,7 @@ export const tableSpec: PartSpec<Table> = {
 		}
 		return table;
 	},
-	natural: (e) => String((e as { displayName?: unknown }).displayName),
+	natural: (e) => (e as { displayName?: string }).displayName,
 	adopt: keepLocal(LOCAL_TABLE),
 };
 

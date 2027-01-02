@@ -106,6 +106,13 @@ export const STAMPS = [
 ] as const;
 export type Stamp = (typeof STAMPS)[number];
 
+/**
+ * In `xlsx:meta`: the room had `xlsx:rules` from the start, so an empty one means that there are no
+ * such formats. Without it, somebody can have taken back the first one of a room that an earlier
+ * release started, which was never told of those in its own file.
+ */
+export const ALL_RULES = 'rules:all';
+
 export const isKitList = (name: string): name is KitList =>
 	(KIT_LISTS as readonly string[]).includes(name);
 

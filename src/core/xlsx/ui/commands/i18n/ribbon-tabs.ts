@@ -260,6 +260,14 @@ export const RIBBON_TAB_STRINGS: Translations = {
 			'このモデルの一部 (テクスチャ、マテリアル、曲線など) は変換できなかったため、省略されます。',
 			'텍스처, 재질 또는 곡선 등 이 모델의 일부를 변환할 수 없어 제외됩니다.',
 		],
+	'This model is too large. Choose one with fewer parts, up to 32 MB.': [
+		'Ce modèle est trop volumineux. Choisissez-en un avec moins de pièces, de 32 Mo au maximum.',
+		'Dieses Modell ist zu groß. Wählen Sie eines mit weniger Teilen und höchstens 32 MB.',
+		'Este modelo es demasiado grande. Elija uno con menos piezas, de 32 MB como máximo.',
+		'此模型太大。请选择部件较少且不超过 32 MB 的模型。',
+		'このモデルは大きすぎます。部品がより少ないモデルを選択してください (最大 32 MB)。',
+		'이 모델은 너무 큽니다. 부품 수가 더 적은 모델을 선택하세요(최대 32MB).',
+	],
 	'This model cannot be inserted. Choose one valid GLB 2.0, OBJ, STL, PLY or 3MF file, up to 32 MB.':
 		[
 			'Impossible d’insérer ce modèle. Choisissez un seul fichier GLB 2.0, OBJ, STL, PLY ou 3MF valide, de 32 Mo au maximum.',

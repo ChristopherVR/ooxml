@@ -7,6 +7,24 @@ export const MESSAGE_STRINGS: Translations = {
 	Cancel: ['Annuler', 'Abbrechen', 'Cancelar', '取消', 'キャンセル', '취소'],
 	Close: ['Fermer', 'Schließen', 'Cerrar', '关闭', '閉じる', '닫기'],
 	Yes: ['Oui', 'Ja', 'Sí', '是', 'はい', '예'],
+	'The shared workbook could not be read completely, so it cannot be edited here. Save a copy of what you have, then stop sharing to go on working.':
+		[
+			"Le classeur partagé n'a pas pu être lu entièrement, il ne peut donc pas être modifié ici. Enregistrez une copie de ce que vous avez, puis arrêtez le partage pour continuer à travailler.",
+			'Die freigegebene Arbeitsmappe konnte nicht vollständig gelesen werden und kann hier deshalb nicht bearbeitet werden. Speichern Sie eine Kopie Ihres Stands und beenden Sie dann die Freigabe, um weiterzuarbeiten.',
+			'El libro compartido no se pudo leer por completo, por lo que no se puede editar aquí. Guarde una copia de lo que tiene y deje de compartir para seguir trabajando.',
+			'无法完整读取共享工作簿，因此无法在此处编辑。请先保存您现有内容的副本，然后停止共享以继续工作。',
+			'共有ブックを完全に読み取れなかったため、ここでは編集できません。現在の内容のコピーを保存してから、共有を停止して作業を続けてください。',
+			'공유 통합 문서를 완전히 읽을 수 없어 여기에서 편집할 수 없습니다. 현재 내용의 복사본을 저장한 다음 공유를 중지하고 작업을 계속하세요.',
+		],
+	'The shared workbook has no visible sheet. Wait for the editor with the remaining sheet to reconnect before editing or saving.':
+		[
+			"Le classeur partagé n'a aucune feuille visible. Avant de modifier ou d'enregistrer, attendez que la personne qui a la feuille restante se reconnecte.",
+			'Die freigegebene Arbeitsmappe hat kein sichtbares Blatt. Warten Sie mit dem Bearbeiten oder Speichern, bis die Person mit dem verbleibenden Blatt wieder verbunden ist.',
+			'El libro compartido no tiene ninguna hoja visible. Antes de editar o guardar, espere a que se vuelva a conectar la persona que tiene la hoja restante.',
+			'共享工作簿没有可见的工作表。请等待拥有剩余工作表的编辑者重新连接，然后再编辑或保存。',
+			'共有ブックに表示されているシートがありません。編集または保存する前に、残りのシートを持つ編集者が再接続するまでお待ちください。',
+			'공유 통합 문서에 표시되는 시트가 없습니다. 편집하거나 저장하기 전에 남은 시트가 있는 편집자가 다시 연결될 때까지 기다리세요.',
+		],
 	'Select only embedded objects to copy or cut them together.': [
 		'Sélectionnez uniquement des objets incorporés pour les copier ou les couper ensemble.',
 		'Wählen Sie nur eingebettete Objekte aus, um sie zusammen zu kopieren oder auszuschneiden.',

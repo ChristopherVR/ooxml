@@ -44,6 +44,20 @@ it('shares equal vertices, -0 and 0 among them, while the table grows', () => {
 	expect(builder.indices.at(9999)).toBe(4999);
 });
 
+it('says that a GLB with too many values is too large, not damaged', async () => {
+	const json = `{"asset":{"version":"2.0"},"x":[${'{},'.repeat(2_100_000)}0]}`;
+	const text = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 4) * 4));
+	const bytes = new Uint8Array(20 + text.length);
+	const view = new DataView(bytes.buffer);
+	[0x46546c67, 2, bytes.length, text.length, 0x4e4f534a].forEach((word, n) =>
+		view.setUint32(n * 4, word, true),
+	);
+	bytes.set(text, 20);
+	await expect(importModel([{ name: 'a.glb', bytes }])).rejects.toMatchObject({
+		code: 'too-large',
+	});
+});
+
 it('bounds the namespaces and the depth of a 3MF', async () => {
 	const prefixes = Array.from({ length: 200 }, (_, i) => `xmlns:n${i}="urn:${i}"`).join(' ');
 	const damaged = { code: 'damaged' };

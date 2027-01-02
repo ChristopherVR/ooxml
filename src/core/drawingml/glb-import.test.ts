@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { isSelfContainedGlb } from './glb-import';
+import { glbProblem, isSelfContainedGlb } from './glb-import';
 
 function model(json: string): Uint8Array {
 	const source = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 4) * 4, ' '));
@@ -18,8 +18,23 @@ function model(json: string): Uint8Array {
 test('refuses JSON with more values than a model has before reading it', () => {
 	const json = (count: number) =>
 		model(`{"asset":{"version":"2.0"},"x":[${'{},'.repeat(count)}{}]}`);
-	expect(isSelfContainedGlb(json(100_000))).toBe(true);
-	expect(isSelfContainedGlb(json(600_000))).toBe(false);
+	expect(glbProblem(json(500_000))).toBeUndefined();
+	expect(glbProblem(json(2_100_000))).toBe('too-large');
+	expect(glbProblem(model('{"asset":{"version":"1.0"}}'))).toBe('damaged');
+});
+
+test('admits an assembly of 30,000 parts', () => {
+	const part = (n: number) =>
+		`{"name":"Part ${n}","mesh":${n},"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,${n},0,0,1]}`;
+	const mesh = (n: number) =>
+		`{"primitives":[{"attributes":{"POSITION":${2 * n},"NORMAL":${2 * n + 1}},"indices":0}]}`;
+	const list = (of: (n: number) => string) =>
+		Array.from({ length: 30_000 }, (_, n) => of(n)).join();
+	expect(
+		glbProblem(
+			model(`{"asset":{"version":"2.0"},"nodes":[${list(part)}],"meshes":[${list(mesh)}]}`),
+		),
+	).toBeUndefined();
 });
 
 test('admits GLB 2.0 payloads without external references', () => {

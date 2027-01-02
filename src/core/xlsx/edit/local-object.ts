@@ -1,4 +1,4 @@
-import { isSelfContainedGlb } from '../../drawingml/glb-import';
+import { glbProblem } from '../../drawingml/glb-import';
 import { MAX_LOCAL_OBJECT_BYTES, type EmbeddableOfficePackage } from '../../opc/index';
 import type { DrawingAnchor, Model3DObject, Worksheet } from '../model';
 import { newAssetPart, newMediaPart } from '../media-part';
@@ -131,7 +131,9 @@ export function insertLocalObject(
 				}) - 1,
 		);
 	}
-	if (!isSelfContainedGlb(input.bytes)) throw new RangeError('Select a self-contained GLB model.');
+	const problem = glbProblem(input.bytes);
+	if (problem === 'too-large') throw new RangeError('The selected file is too large.');
+	if (problem) throw new RangeError('Select a self-contained GLB model.');
 	const { metersPerModelUnit } = input;
 	return store(
 		ctx,

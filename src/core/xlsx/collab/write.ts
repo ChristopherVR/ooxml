@@ -25,6 +25,7 @@ import {
 	type ListPart,
 	SCHEMA_VERSION,
 	STAMPS,
+	ALL_RULES,
 	type SharedWorkbook,
 	type Stamp,
 	childMap,
@@ -52,7 +53,7 @@ import { SETTING_CODEC, hasSettings, writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { hasBook, writeBook } from './book';
 import { noteNames } from './table-ids';
-import { StyleBridge, sharedStyleKey } from './styles';
+import { StyleBridge, defaultStyleOf, sharedStyleKey } from './styles';
 
 /** The entries of a list of one sheet. */
 const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): PrefixStore =>
@@ -126,12 +127,7 @@ export function writeDeferredCalculation(
 ): void {
 	const entries = sheetEntries(shared.sheets);
 	const formulas = new SheetFormulas(entries);
-	const styles = new StyleBridge(
-		workbook,
-		shared.styles,
-		String(shared.meta.get('defaultStyle') ?? ''),
-		false,
-	);
+	const styles = new StyleBridge(workbook, shared.styles, defaultStyleOf(shared.meta), false);
 	const pictures = new PictureBridge(workbook, shared.media, false);
 	for (const sheet of workbook.sheets) {
 		const key = keys.find(sheet, entries);
@@ -183,6 +179,7 @@ export function shareAll({ meta, look }: SharedWorkbook): void {
 	setIfChanged(meta, 'v', SCHEMA_VERSION);
 	for (const stamp of STAMPS) if (canShare(stamp)) setIfChanged(meta, stamp, 1);
 	if (canShare('look')) setIfChanged(look, 'whole', 1);
+	setIfChanged(meta, ALL_RULES, 1);
 }
 
 /**
@@ -291,13 +288,13 @@ export function writeWorkbook(
 	const { meta, sheets } = shared;
 	const settings = shares(shared, 'settings');
 	if (settings) writeBook(shared.book, workbook);
-	let defaultKey = meta.get('defaultStyle');
-	if (typeof defaultKey !== 'string') {
+	let defaultKey = defaultStyleOf(meta);
+	if (!defaultKey) {
 		const base = workbook.styles[0];
 		defaultKey = base ? sharedStyleKey(base) : '';
 		meta.set('defaultStyle', defaultKey);
 	}
-	const styles = new StyleBridge(workbook, shared.styles, defaultKey as string, true);
+	const styles = new StyleBridge(workbook, shared.styles, defaultKey, true);
 	styles.keyOf(0);
 	const pictures = new PictureBridge(workbook, shared.media, true);
 	const entries = sheetEntries(sheets);
@@ -377,12 +374,7 @@ export function restoreVisibleSheet(
 	const map = held ?? newSheetMap();
 	if (!held) shared.sheets.set(key, map);
 	writeProps(map, sheet, shares(shared, 'settings'));
-	const styles = new StyleBridge(
-		workbook,
-		shared.styles,
-		String(shared.meta.get('defaultStyle') ?? ''),
-		true,
-	);
+	const styles = new StyleBridge(workbook, shared.styles, defaultStyleOf(shared.meta), true);
 	const pictures = new PictureBridge(workbook, shared.media, true);
 	writeContents(
 		{ shared, keys, styles, pictures, results, formulas: new SheetFormulas(entries) },

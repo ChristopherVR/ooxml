@@ -83,7 +83,7 @@ export const openWorkbook: WorkbookOpener = (bytes, options) =>
 export function reportError(core: EditorCore, cause: unknown): Error {
 	const error = toError(cause);
 	emit(core.host, 'workbook-error', { error, message: error.message });
-	core.shell?.toast(error.message, 'error');
+	core.shell?.toast(core.ctx.t(error.message), 'error');
 	return error;
 }
 

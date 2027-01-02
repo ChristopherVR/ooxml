@@ -7,6 +7,7 @@ import {
 	type DocumentStoredVersion,
 } from 'ooxml-core/embedding';
 import { hasDetachedVbaEdits, type Workbook } from 'ooxml-core/xlsx';
+import { isRoomUnread } from 'ooxml-core/xlsx/ui';
 import type { EditorCore } from './editor-core';
 import {
 	beginSave,
@@ -27,6 +28,8 @@ export function canSaveByItself(core: EditorCore): boolean {
 	return (
 		!!workbook &&
 		!core.readOnly &&
+		// What could not be read would be missing in the file of everybody.
+		!isRoomUnread(workbook) &&
 		!core.startedNew &&
 		core.savePassword === undefined &&
 		!core.customization.commands.has('file.save') &&

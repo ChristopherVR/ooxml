@@ -176,6 +176,7 @@ export class XlsxCollaboration {
 		let leftOutShown = false;
 		const binding = xlsx.bindWorkbookSession(session, edit, {
 			onError: (error) => this.host.error(asError(error)),
+			onUnread: (message) => this.host.toast(this.host.t(message), 'error'),
 			// Once per session: a dismissed notice does not return with every remote change.
 			onLeftOut: () => {
 				if (leftOutShown) return;

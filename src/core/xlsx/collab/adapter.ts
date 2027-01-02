@@ -14,7 +14,7 @@ import { applyShared } from './apply';
 import { emptyDirty } from './dirty';
 import { sharedTypes, sharedWorkbook } from './schema';
 import { missingVisibleSheet, SheetKeys } from './sheets';
-import { isCellStyle } from './styles';
+import { defaultStyleOf, isCellStyle } from './styles';
 import { shareAll, writeWorkbook } from './write';
 
 export interface XlsxAdapterOptions {
@@ -61,7 +61,7 @@ export function readSharedWorkbook(doc: Y.Doc, base?: Workbook): Workbook {
 	if (missingVisibleSheet(shared)) throw new Error(MISSING_SHEET);
 	const workbook = base ? copyBase(base) : createWorkbook();
 	if (!base) {
-		const style = shared.styles.get(String(shared.meta.get('defaultStyle')));
+		const style = shared.styles.get(defaultStyleOf(shared.meta));
 		if (isCellStyle(style)) workbook.styles = [structuredClone(style)];
 	}
 	let leftOut = false;

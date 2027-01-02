@@ -2,7 +2,7 @@
 // Wavefront OBJ (with its MTL and pictures), STL, PLY and 3MF. An entry of its own
 // (`ooxml-core/drawingml/model-import`), loaded when someone picks such a file. Nothing here opens
 // a path or an address that a model names: it reads the bytes it is given and nothing else.
-import { isSelfContainedGlb } from '../glb-import';
+import { glbProblem } from '../glb-import';
 import { buildPrimitives } from './build-primitives';
 import { glbSize } from './glb-size';
 import { readThreeMf } from './read-3mf';
@@ -64,8 +64,9 @@ export async function importModel(files: readonly ModelFile[]): Promise<Imported
 	const losses: ImportLosses = { materials: false, geometry: false };
 	const { name, bytes } = file;
 	if (extension === 'glb') {
-		if (!isSelfContainedGlb(bytes))
-			throw new ModelImportError('damaged', 'Expected a self-contained GLB 2.0 model.');
+		const problem = glbProblem(bytes);
+		if (problem === 'too-large') tooLarge('The model has too many parts.');
+		if (problem) throw new ModelImportError('damaged', 'Expected a self-contained GLB 2.0 model.');
 		return finish(name, bytes, losses);
 	}
 	let model: SourceModel;

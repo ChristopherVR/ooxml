@@ -15,6 +15,7 @@ import type {
 	Workbook,
 	Worksheet,
 } from '../model';
+import { isJson } from '../share/checks';
 import { cloneBook } from '../slicer/book';
 import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { isDay } from '../slicer/follow';
@@ -63,7 +64,7 @@ function readEntries(store: PrefixStore, max: number): Entries {
 	const unread = new Set<string>();
 	for (const [key, entry] of store.entries()) {
 		const raw = isRecord(entry) && isNum(entry.i, -1e9) ? entry.d : undefined;
-		if (isSharedFrame(raw)) read.push({ key, i: (entry as { i: number }).i, raw });
+		if (isSharedFrame(raw) && isJson(raw)) read.push({ key, i: (entry as { i: number }).i, raw });
 		else unread.add(key);
 	}
 	read.sort((a, b) => a.i - b.i || (a.key < b.key ? -1 : 1));

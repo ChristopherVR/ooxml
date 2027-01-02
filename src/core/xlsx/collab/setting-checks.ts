@@ -1,6 +1,7 @@
 // Checks shared by the settings a room carries, and the shape of one setting.
 import type { CellRange } from '../address';
 import type { Worksheet } from '../model';
+import { isJson, jsonText } from '../share/checks';
 import { isRecord } from './schema';
 
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -56,7 +57,7 @@ export const shape =
 		isRecord(raw) && Object.entries(checks).every(([key, check]) => optional(raw[key], check));
 
 /** Plain JSON no larger than `max` characters. */
-export const small = (v: unknown, max: number): boolean => JSON.stringify(v).length <= max;
+export const small = (v: unknown, max: number): boolean => isJson(v) && jsonText(v)!.length <= max;
 
 export interface Setting {
 	key: string;

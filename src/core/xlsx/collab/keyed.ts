@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { CellRange } from '../address';
 import { isRecord, jsonEqual } from './schema';
 import { hash53 } from './styles';
-import { isFit } from '../share/checks';
+import { isFit, isJson, jsonText } from '../share/checks';
 import { isGroup, isMovedLinks, splitLinks, withMovedLinks } from '../share/group-links';
 
 /** The writer's Yjs client, and its clock when the transaction began and now. */
@@ -258,12 +258,14 @@ const isEntry = (raw: unknown): raw is Entry =>
 	isRecord(raw) && typeof raw.i === 'number' && Number.isFinite(raw.i) && 'd' in raw;
 
 /** The natural key of an item. A peer can have written anything as one: only an object has a key. */
-const naturalOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string | undefined =>
-	isRecord(encoded) ? (spec.natural ?? spec.fixedKey)?.(encoded) : undefined;
+const naturalOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string | undefined => {
+	const key: unknown = isRecord(encoded) && (spec.natural ?? spec.fixedKey)?.(encoded);
+	return typeof key === 'string' ? key : undefined;
+};
 
 /** Equal for two items of equal content. */
 const textOf = <T extends object>(spec: PartSpec<T>, encoded: unknown): string =>
-	JSON.stringify(spec.plain ? spec.plain(encoded) : encoded);
+	jsonText(spec.plain ? spec.plain(encoded) : encoded)!;
 
 export function push<K, V>(index: Map<K, V[]>, key: K, value: V): void {
 	const list = index.get(key);
@@ -541,7 +543,7 @@ export function readKeyed<T extends object>(
 			item = counterpart;
 		else {
 			const localItem = counterpart ?? recalled;
-			item = spec.decode(entry.d, refuse, localItem);
+			item = isJson(entry.d) ? spec.decode(entry.d, refuse, localItem) : undefined;
 			if (!item) {
 				refuse?.('entry');
 				return;

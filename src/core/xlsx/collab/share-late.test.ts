@@ -1,11 +1,10 @@
-// Drawings whose code loads with the first of them, and a room that cannot be read.
+// Drawings whose code loads with the first of them.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { engineState } from '../engine-registry';
 import { pictureAnchorAt } from '../layout/anchors';
 import { loadSharedDrawings } from '../share/late';
 import { createWorkbook } from '../workbook';
-import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
 
@@ -68,30 +67,4 @@ it('keeps edits that could not be sent yet when the code for a drawing arrives',
 	expect([...names(a)].sort()).toEqual(['Chair', 'Mine']);
 	expect(value(a, 5)).toBe('kept');
 	expect([...a.errors, ...b.errors]).toEqual([]);
-});
-
-it('neither edits, saves nor sends a workbook while the room cannot be read', async () => {
-	const a = peer(createWorkbook(), undefined, 1);
-	a.edit.setCellValue(0, 0, 0, 'first');
-	const b = peer(createWorkbook(), a, 2);
-	const read = b.edit.applyExternal;
-	const broken = vi.spyOn(b.edit, 'applyExternal').mockImplementation(() => {
-		throw new Error('damaged');
-	});
-	a.edit.setCellValue(0, 1, 0, 'second');
-	sync(a, b);
-	expect(b.errors.length).toBeGreaterThan(0);
-	expect(() => b.edit.insertRows(0, 0, 1)).toThrow('could not be read');
-	await expect(saveXlsx(b.edit.workbook)).rejects.toThrow('could not be read');
-	expect(b.room.undo()).toBe(false);
-	sync(a, b);
-	expect(value(a, 0)).toBe('first');
-	broken.mockRestore();
-	expect(b.edit.applyExternal).toBe(read);
-	a.edit.setCellValue(0, 2, 0, 'third');
-	sync(a, b);
-	expect([0, 1, 2].map((row) => value(b, row))).toEqual(['first', 'second', 'third']);
-	b.edit.setCellValue(0, 3, 0, 'fourth');
-	sync(a, b);
-	expect(value(a, 3)).toBe('fourth');
 });

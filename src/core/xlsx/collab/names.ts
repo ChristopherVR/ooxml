@@ -3,6 +3,7 @@
 import type * as Y from 'yjs';
 import { type DefinedName, NAME_EXTRA_ATTRIBUTES, type Workbook, type Worksheet } from '../model';
 import { isNameText } from '../name-text';
+import { attempt } from '../share/checks';
 import type { SheetFormulas } from './sheet-formulas';
 import { isRecord, setIfChanged } from './schema';
 import { isText, optional } from './setting-checks';
@@ -93,7 +94,7 @@ export function readNames(
 ): DefinedName[] {
 	const out: DefinedName[] = [];
 	for (const key of [...names.keys()].sort()) {
-		const raw = checked(formulas.read(names.get(key)), key);
+		const raw = attempt(() => checked(formulas.read(names.get(key)), key));
 		if (!raw) {
 			refuse?.();
 			continue;

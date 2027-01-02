@@ -12,7 +12,7 @@ export const MISSING_SHEET =
 	'The shared workbook has no visible sheet. Wait for the editor with the remaining sheet to reconnect before editing or saving.';
 
 export const UNREAD_ROOM =
-	'The shared workbook could not be read completely. Leave the shared workbook, or wait for the next change, before editing or saving.';
+	'The shared workbook could not be read completely, so it cannot be edited here. Save a copy of what you have, then stop sharing to go on working.';
 
 function hold(holds: WeakMap<Workbook, number>, book: Workbook, pending: boolean): void {
 	const count = (holds.get(book) ?? 0) + (pending ? 1 : -1);
@@ -27,9 +27,17 @@ export const setSheetRecoveryPending = (book: Workbook, pending: boolean): void 
 export const setRoomUnread = (book: Workbook, pending: boolean): void =>
 	hold(unreadRooms, book, pending);
 
-export function requireSharedSheet(book: Workbook): void {
+export const isRoomUnread = (book: Workbook): boolean => unreadRooms.has(book);
+
+/** What a file needs. One with less than the others have is still this person's own copy. */
+export function requireVisibleSheet(book: Workbook): void {
 	if (missingSheets.has(book)) throw new Error(MISSING_SHEET);
-	if (unreadRooms.has(book)) throw new Error(UNREAD_ROOM);
+}
+
+/** What an edit, or writing to the room, needs. */
+export function requireSharedSheet(book: Workbook): void {
+	requireVisibleSheet(book);
+	if (isRoomUnread(book)) throw new Error(UNREAD_ROOM);
 }
 
 export function sharingWorkbook(book: Workbook): boolean {

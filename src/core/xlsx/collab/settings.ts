@@ -24,6 +24,7 @@ import type * as Y from 'yjs';
 import { isAmount } from './style-checks';
 import type { AutoFilter, SheetProtection, SheetView, Worksheet } from '../model';
 import { createWorksheet } from '../workbook';
+import { attempt } from '../share/checks';
 import { isColumns, isSort } from './filter-checks';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 import {
@@ -330,7 +331,7 @@ export function applySettings(
 		const raw = props.get(setting.key);
 		const before = setting.read(sheet);
 		if (jsonEqual(raw, before) || (own && raw === undefined)) continue;
-		const value = raw === undefined ? undefined : setting.decode(raw, sheet);
+		const value = raw === undefined ? undefined : attempt(() => setting.decode(raw, sheet));
 		if (raw !== undefined && value === undefined) {
 			refuse?.(setting.key);
 			continue;

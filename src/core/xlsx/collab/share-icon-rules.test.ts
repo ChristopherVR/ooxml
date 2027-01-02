@@ -8,7 +8,7 @@ import type { ConditionalFormat, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
-import { sharedWorkbook } from './schema';
+import { ALL_RULES, sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
 
 const ID = '{11111111-2222-4333-8444-555555555555}';
@@ -83,6 +83,7 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		expect(listed(a, 'cf').join()).not.toContain('iconSet');
 
 		c.edit.addConditionalFormat(0, above('5'));
+		sync(...all);
 		b.edit.renameSheet(1, 'Bounds');
 		sync(...all);
 		for (const p of all) expect(order(p)).toEqual(['5', '10', 'Bounds!$A$1', '30']);
@@ -169,6 +170,7 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		const shared = sharedWorkbook(old.doc);
 		old.doc.transact(() => {
 			shared.meta.delete('rules');
+			shared.meta.delete(ALL_RULES);
 			for (const [key, entry] of shared.parts.rules) shared.parts.cf.set(key, entry);
 			shared.parts.rules.clear();
 		});
@@ -202,6 +204,7 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		const shared = sharedWorkbook(old.doc);
 		old.doc.transact(() => {
 			shared.meta.delete('rules');
+			shared.meta.delete(ALL_RULES);
 			shared.parts.rules.clear();
 		});
 		const a = peer(await file(), old, 1);
@@ -218,6 +221,45 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		}
 		expect(a.room.canUndo()).toBe(false);
 		expect(problems(a, b, reader)).toEqual([]);
+	});
+
+	it.each(['undone', 'deleted'])(
+		'of a file stays when one that was added to a room of an earlier release is %s',
+		async (how) => {
+			const old = peer(await file(), undefined, 9);
+			old.room.dispose();
+			const shared = sharedWorkbook(old.doc);
+			old.doc.transact(() => {
+				shared.meta.delete('rules');
+				shared.meta.delete(ALL_RULES);
+				shared.parts.rules.clear();
+			});
+			const a = peer(createWorkbook(), old, 1);
+			a.edit.addConditionalFormat(0, lights('Limits!$C$1'));
+			if (how === 'undone') a.room.undo();
+			else a.edit.removeConditionalFormat(0, iconsAt(a));
+			expect(sharedWorkbook(a.doc).meta.get('rules')).toBe(1);
+			expect(listed(a, 'rules')).toEqual([]);
+			const reader = peer(await file(), a, 4, false);
+			const b = peer(await file(), a, 2);
+			const c = peer(await file(), a, 3);
+			for (const p of [reader, b, c]) expect(order(p)).toEqual(['10', 'Limits!$A$1', '30']);
+			sync(a, b, c, reader);
+			sync(a, b, c, reader);
+			for (const p of [a, b, c, reader]) {
+				expect(order(p)).toEqual(['10', 'Limits!$A$1', '30']);
+				expect(listed(p, 'rules')).toHaveLength(1);
+				expect(problems(p)).toEqual([]);
+			}
+		},
+	);
+
+	it('of a file goes when the room it joins has had the list from its start', async () => {
+		const a = peer(await file(), undefined, 1);
+		a.edit.removeConditionalFormat(0, iconsAt(a));
+		const b = peer(await file(), a, 2);
+		sync(a, b);
+		for (const p of [a, b]) expect(order(p)).toEqual(['10', '30']);
 	});
 
 	it('follows the number an earlier release gives it among the rules it reads', async () => {

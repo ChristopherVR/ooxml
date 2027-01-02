@@ -11,6 +11,8 @@ export interface Peer {
 	room: WorkbookBinding;
 	errors: unknown[];
 	leftOut: string[];
+	/** What was shown because the room could not be read. */
+	unread: string[];
 	changes: WorkbookChange[];
 	/** Each call names the PivotTables that need a refresh. */
 	mixed: (readonly string[])[];
@@ -39,11 +41,13 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 	const edit = createEditSession(workbook, { autoRowHeight: false });
 	const errors: unknown[] = [];
 	const leftOut: string[] = [];
+	const unread: string[] = [];
 	const changes: WorkbookChange[] = [];
 	const mixed: (readonly string[])[] = [];
 	const room = bindWorkbookSession(host, edit, {
 		onError: (error) => errors.push(error),
 		onLeftOut: (values) => leftOut.push(...values.map((v) => `${v.part}.${v.field}`)),
+		onUnread: (message) => unread.push(message),
 		onMixedPivots: (names) => mixed.push(names),
 	});
 	edit.onChange((change) => changes.push(change));
@@ -51,7 +55,7 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 		open = next;
 		if (open) for (const listener of ready) listener();
 	};
-	return { doc, edit, room, errors, leftOut, changes, mixed, gate };
+	return { doc, edit, room, errors, leftOut, unread, changes, mixed, gate };
 }
 
 export function sync(...peers: Peer[]): void {

@@ -10,6 +10,7 @@ const LABELS = {
 	cancel: 'Cancel',
 	insert: 'Insert',
 	error: 'Cannot insert',
+	tooLarge: 'Too large',
 	hint: 'Pick the MTL too',
 	partial: 'Some is left out',
 };
@@ -89,4 +90,13 @@ it('says before Insert that part of a model is left out, and refuses one it cann
 	expect(dialog.text('status')).toBe('a.fbx');
 	expect(dialog.text('alert')).toBe('Cannot insert');
 	expect(dialog.insert().disabled).toBe(true);
+});
+
+it('says that a model is too large rather than that it is no model', async () => {
+	const dialog = open();
+	const big = new File(['x'], 'a.glb');
+	Object.defineProperty(big, 'size', { value: 32 * 1024 * 1024 + 1 });
+	Object.defineProperty(dialog.input, 'files', { configurable: true, value: [big] });
+	dialog.input.dispatchEvent(new Event('change'));
+	await vi.waitFor(() => expect(dialog.text('alert')).toBe('Too large'));
 });

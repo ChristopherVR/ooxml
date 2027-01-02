@@ -38,6 +38,8 @@ interface LocalObjectLabels {
 	cancel: string;
 	insert: string;
 	error: string;
+	/** For a model that is valid, but larger or of more parts than can be inserted; else `error`. */
+	tooLarge?: string;
 	/** For a model: which files go together, and which are not read. */
 	hint?: string;
 	/** For a model: said before Insert when part of the picked model could not be converted. */
@@ -128,8 +130,9 @@ export function pickLocalModelObject(
 				const { item, partial } = await modelObject(doc, files, maxBytes);
 				model = item;
 				if (partial) note.textContent = labels.partial ?? '';
-			} catch {
-				status.textContent = labels.error;
+			} catch (cause) {
+				const { code } = Object(cause) as { code?: unknown };
+				status.textContent = (code === 'too-large' && labels.tooLarge) || labels.error;
 			} finally {
 				busy = false;
 				sync();
@@ -184,7 +187,8 @@ async function modelObject(
 	maxBytes: number,
 ): Promise<{ item: LocalModelObject; partial: boolean }> {
 	const size = files.reduce((sum, file) => sum + file.size, 0);
-	if (size > Math.min(maxBytes, MAX_LOCAL_OBJECT_BYTES)) throw new Error('Invalid file size');
+	if (size > Math.min(maxBytes, MAX_LOCAL_OBJECT_BYTES))
+		throw Object.assign(new Error('Invalid file size'), { code: 'too-large' });
 	const [{ importModel }, picked] = await Promise.all([
 		import('ooxml-core/drawingml/model-import'),
 		Promise.all(

@@ -35,8 +35,36 @@ export const hasOnly = (
 ): boolean =>
 	Object.entries(raw).every(([key, value]) => Object.hasOwn(fields, key) && fields[key]!(value));
 
-export const sameJson = (a: unknown, b: unknown): boolean =>
-	a === b || JSON.stringify(a) === JSON.stringify(b);
+/** What `read` gives; undefined when something a peer wrote makes it fail. */
+export function attempt<T>(read: () => T): T | undefined {
+	try {
+		return read();
+	} catch {
+		return undefined;
+	}
+}
+
+/** What `jsonText` gives for a value that JSON cannot hold. */
+const NOT_JSON = '\0';
+
+/**
+ * A value of a room as JSON. A peer can write what JSON has no words for, such as a BigInt, where
+ * `JSON.stringify` throws: all of those have one text here, which no other value has.
+ */
+export function jsonText(value: unknown): string | undefined {
+	try {
+		return JSON.stringify(value);
+	} catch {
+		return NOT_JSON;
+	}
+}
+
+export const isJson = (value: unknown): boolean => jsonText(value) !== NOT_JSON;
+
+export const sameJson = (a: unknown, b: unknown): boolean => {
+	const text = jsonText(a);
+	return a === b || (text !== NOT_JSON && text === jsonText(b));
+};
 
 const REFERENCE =
 	/^=?(?:(?:'(?:[^'[\]:\\/?*]|''){1,64}'|[^\s'!"[\](),;:\\/?*|]{1,64})!)?(?:#REF!|[$.\w\p{L}\p{N}\\?]{1,255}(?::[$.\w]{1,16})?)$/u;

@@ -6,6 +6,7 @@
 // Read only from a room stamped `meta.settings = 1`, like the sheet settings (settings.ts).
 import type * as Y from 'yjs';
 import type { CustomProperty, ModernPasswordHash, Workbook, WorkbookProperties } from '../model';
+import { isJson } from '../share/checks';
 import { isRecord, jsonEqual, setIfChanged } from './schema';
 import { checkEach, type Checks, clone, every, isBool, isText, pass } from './setting-checks';
 import { isModernHash } from './settings';
@@ -56,7 +57,7 @@ function decodeProperties(
 	if (!isRecord(raw)) return undefined;
 	const out: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(raw)) {
-		if (pass({ [key]: value }, PROPERTIES)) out[key] = clone(value);
+		if (pass({ [key]: value }, PROPERTIES) && isJson(value)) out[key] = clone(value);
 		else refuse?.(`properties.${key}`);
 	}
 	if (out.custom) {
@@ -86,6 +87,7 @@ function applyLock(workbook: Workbook, raw: unknown): boolean {
 	if (
 		!isRecord(raw) ||
 		!isBool(raw.on) ||
+		!isJson(raw) ||
 		(raw.h !== undefined && !isText(raw.h, 16)) ||
 		(raw.m !== undefined && !isModernHash(raw.m))
 	)

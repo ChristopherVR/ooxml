@@ -14,7 +14,15 @@
 // cannot be read, or that the room of an older build never had, is not written over.
 import { DEFAULT_THEME } from '../workbook';
 import type { Workbook, Worksheet } from '../model';
-import { hasOnly, isNumber, isRecord, isWhole, sameJson } from './checks';
+import {
+	attempt,
+	hasOnly,
+	isNumber,
+	isRecord,
+	isWhole,
+	jsonText as text,
+	sameJson,
+} from './checks';
 import { effectsOf, effectsTree } from './look-effects';
 import { isOutline, outlineOf, setOutline } from './look-outline';
 import { backgroundItem, headerPicturesItem, type LookMedia } from './look-pictures';
@@ -70,7 +78,6 @@ function forget({ mine, room }: Agreed, there: ReadonlySet<string>): void {
 }
 
 const WHOLE = 'whole';
-const text = (value: unknown): string | undefined => JSON.stringify(value);
 
 const isCalc = (raw: unknown): raw is { m?: 'manual'; i?: [number, number]; o?: true } =>
 	isRecord(raw) &&
@@ -256,7 +263,7 @@ export function applyLook(workbook: Workbook, host: LookHost, adopt: boolean): b
 		}
 		const before = item.read();
 		if (!sameJson(raw, before)) {
-			if (!item.put(raw)) {
+			if (!attempt(() => item.put(raw))) {
 				refuse?.(item.field ?? key.replace(/\/.*/, ''));
 				mine.set(key, text(before));
 				continue;

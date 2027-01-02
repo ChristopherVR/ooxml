@@ -396,4 +396,32 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: { errors: 0, drawings: 1, cells: [0, 1, 2, 3, 4] },
 	},
+	{
+		name: 'a value of a room that no text can be made of never locks the workbook',
+		// Both threw in the read of every peer, which then refused edits and saves for good.
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const results: unknown[] = [];
+			for (const hostile of ['defaultStyle', 'fonts']) {
+				const doc = new Y.Doc();
+				bindWorkbookSession(hostOf(doc), createEditSession(createWorkbook()));
+				const { meta, look } = sharedWorkbook(doc);
+				if (hostile === 'fonts') look.set('fonts', ['a', 10n]);
+				else meta.set('defaultStyle', { toString: 1 } as never);
+				const errors: unknown[] = [];
+				const joiner = createEditSession(createWorkbook());
+				const room = bindWorkbookSession(hostOf(doc), joiner, {
+					onError: (error) => errors.push(error),
+				});
+				joiner.setCellValue(0, 0, 0, 'typed');
+				const saved = await saveXlsx(joiner.workbook);
+				results.push([errors.length, saved.byteLength > 0, room.undo()]);
+			}
+			return results;
+		},
+		expected: [
+			[0, true, true],
+			[0, true, true],
+		],
+	},
 ];

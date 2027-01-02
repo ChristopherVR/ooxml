@@ -67,6 +67,29 @@ const value = (side: ReturnType<typeof editor>, row: number, col: number) =>
 	getCell(side.core.workbook!.sheets[0]!, row, col)?.value;
 
 describe('<xlsx-editor> collaboration', () => {
+	it('says once that the shared workbook cannot be read, and that it can be edited after leaving', async () => {
+		const { a, b } = await pair();
+		const toasts: string[] = [];
+		const toast = b.core.shell!.toast.bind(b.core.shell);
+		b.core.shell!.toast = (message, kind) => {
+			toasts.push(message);
+			toast(message, kind);
+		};
+		b.edit().applyExternal = () => {
+			throw new Error('damaged');
+		};
+		for (const row of [1, 2]) {
+			a.edit().setCellInput(0, row, 0, 'more');
+			await wait();
+		}
+		expect(toasts.filter((text) => text.includes('could not be read completely'))).toHaveLength(1);
+		expect(() => b.edit().setCellInput(0, 3, 0, 'mine')).toThrow('could not be read completely');
+		expect((await saveXlsx(b.core.workbook!)).length).toBeGreaterThan(0);
+		b.element.stopCollaboration();
+		b.edit().setCellInput(0, 3, 0, 'mine');
+		expect(value(b, 3, 0)).toBe('mine');
+	});
+
 	it('a viewer role stays read-only whatever the host sets, and leaving restores the host', async () => {
 		const hub = createMemoryHub();
 		const a = editor();

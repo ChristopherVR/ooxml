@@ -5,6 +5,7 @@
 // writes the same key. Each peer interns the formats it reads into its own `styles` array.
 import type * as Y from 'yjs';
 import type { CellStyle, Workbook } from '../model';
+import { isJson } from '../share/checks';
 import { internStyle, styleKey } from '../styles';
 import { isFormat } from './style-checks';
 
@@ -35,7 +36,13 @@ export function sharedStyleKey(style: CellStyle): string {
 }
 
 /** Whether a format read from a peer is one this build can use. */
-export const isCellStyle = (value: unknown): value is CellStyle => isFormat(value);
+export const isCellStyle = (value: unknown): value is CellStyle => isFormat(value) && isJson(value);
+
+/** The key of the room's default format; '' when the room has none that can be read. */
+export const defaultStyleOf = (meta: Y.Map<unknown>): string => {
+	const key = meta.get('defaultStyle');
+	return typeof key === 'string' ? key : '';
+};
 
 /**
  * Translates between local style ids and shared keys. A cell whose format equals the room's

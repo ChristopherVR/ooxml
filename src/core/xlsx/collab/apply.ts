@@ -37,7 +37,7 @@ import { drawingShareState } from '../share/state';
 import type { LeftOutValue } from '../../collab/refusal';
 
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
-import { StyleBridge, isCellStyle } from './styles';
+import { StyleBridge, defaultStyleOf, isCellStyle } from './styles';
 
 type Touched = { sheet: number; row: number; col: number };
 
@@ -55,12 +55,25 @@ export function applyShared(
 	/** What this peer has of its own that the room was not told of yet (see `own-items.ts`). */
 	unsent?: Set<unknown>,
 ): ExternalChange | undefined {
-	const defaultKey = shared.meta.get('defaultStyle');
-	const styles = new StyleBridge(workbook, shared.styles, String(defaultKey ?? ''), false);
+	if (!['string', 'undefined'].includes(typeof shared.meta.get('defaultStyle')))
+		refuse?.({ part: 'styles', field: 'default' });
+	const styles = new StyleBridge(workbook, shared.styles, defaultStyleOf(shared.meta), false);
 	const pictures = new PictureBridge(workbook, shared.media, false);
 	const entries = sheetEntries(shared.sheets);
 	const formulas = new SheetFormulas(entries);
 	let structural = false;
+	/**
+	 * For what the workbook is whole without: when it cannot be read it is left out, as one bad item
+	 * is, where a failure in the sheets, their cells or lists ends the read.
+	 */
+	const safely = <T>(part: string, run: () => T): T | undefined => {
+		try {
+			return run();
+		} catch {
+			refuse?.({ part, field: 'entry' });
+			return undefined;
+		}
+	};
 	const completeList = entries.length === shared.sheets.size;
 	const listBefore = [...workbook.sheets];
 	const naming = shares(shared, 'parts') && mayRename(dirty);
@@ -230,7 +243,8 @@ export function applyShared(
 		} else for (const address of part.cells) put(address);
 	}
 	if (naming) {
-		const named = separateTables(workbook, { shared, keys });
+		const named =
+			safely('tables', () => separateTables(workbook, { shared, keys })) ?? new Set<number>();
 		for (const index of named) sheetsTouched.add(index);
 		for (const [key, index] of indexOf) if (named.has(index)) viewed.add(key);
 		followTables?.();
@@ -240,12 +254,14 @@ export function applyShared(
 	for (const key of viewed) {
 		const index = indexOf.get(key)!;
 		if (
-			applyViews(
-				workbook.sheets[index]!,
-				shares(shared, 'views') ? new PrefixStore(shared.parts.views, key) : undefined,
-				keys.ids(key, 'tables'),
-				unsent,
-				(field) => refuse?.({ part: 'views', field }),
+			safely('views', () =>
+				applyViews(
+					workbook.sheets[index]!,
+					shares(shared, 'views') ? new PrefixStore(shared.parts.views, key) : undefined,
+					keys.ids(key, 'tables'),
+					unsent,
+					(field) => refuse?.({ part: 'views', field }),
+				),
 			)
 		)
 			sheetsTouched.add(index);
@@ -269,29 +285,34 @@ export function applyShared(
 	if (reports || slicers) followSharedReports(workbook);
 	let namesChanged = false;
 	if (completeList && (dirty.all || dirty.list || dirty.names || slicers)) {
-		const names = readNames(
-			shared.names,
-			(key) => indexOf.get(key),
-			formulas,
-			() => refuse?.({ part: 'names', field: 'entry' }),
-		);
-		names.push(...ownNames(workbook, listBefore, names));
-		if (slicers) nameSlicerCaches(workbook, names);
-		namesChanged = !jsonEqual(names, workbook.definedNames);
-		if (namesChanged) workbook.definedNames = names;
+		const names = safely('names', () => {
+			const read = readNames(
+				shared.names,
+				(key) => indexOf.get(key),
+				formulas,
+				() => refuse?.({ part: 'names', field: 'entry' }),
+			);
+			read.push(...ownNames(workbook, listBefore, read));
+			if (slicers) nameSlicerCaches(workbook, read);
+			return read;
+		});
+		namesChanged = !!names && !jsonEqual(names, workbook.definedNames);
+		if (names && namesChanged) workbook.definedNames = names;
 	}
 	const bookChanged =
 		(dirty.all || dirty.book) &&
 		shares(shared, 'settings') &&
-		applyBook(
-			shared.book,
-			workbook,
-			(field) => refuse?.({ part: 'book', field }),
-			unsent?.has(workbook),
+		safely('book', () =>
+			applyBook(
+				shared.book,
+				workbook,
+				(field) => refuse?.({ part: 'book', field }),
+				unsent?.has(workbook),
+			),
 		);
 	if (
 		(dirty.all || dirty.look || dirty.list || added.size) &&
-		applyLooks(shared, keys, workbook, entries, dirty.adopt, refuse)
+		safely('look', () => applyLooks(shared, keys, workbook, entries, dirty.adopt, refuse))
 	)
 		// Colours and fonts are in what the views have drawn, and formulas read the calculation mode.
 		structural = true;

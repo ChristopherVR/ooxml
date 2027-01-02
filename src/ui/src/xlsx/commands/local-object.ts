@@ -39,6 +39,7 @@ async function insertModel(ctx: EditorContext): Promise<void> {
 			cancel: t('Cancel'),
 			insert: t('Insert'),
 			error,
+			tooLarge: t('This model is too large. Choose one with fewer parts, up to 32 MB.'),
 			hint: t(
 				'For an OBJ model, select its MTL file and pictures with it. FBX files are not supported.',
 			),

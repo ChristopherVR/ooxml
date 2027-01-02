@@ -19,6 +19,8 @@ import {
 	bindSharedView,
 	REDRAW_PIVOTS,
 	requireDefaultView,
+	UNREAD_ROOM,
+	wasShared,
 } from '../shared-view';
 import { applyShared } from './apply';
 import { withDefaultViews } from './default-state';
@@ -31,6 +33,7 @@ import { drawnListOf, FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn
 import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
+	ALL_RULES,
 	SHARED_TOPS,
 	STAMPS,
 	type Stamp,
@@ -66,11 +69,14 @@ export type WorkbookCollabHost = Pick<
 >;
 
 export interface WorkbookBindingOptions {
-	/**
-	 * A remote change could not be applied. The room is read again in full, at once and after each
-	 * further change; until that succeeds the workbook cannot be edited or saved and sends nothing.
-	 */
+	/** A remote change, or something that followed from it here, failed. */
 	onError?: (error: unknown) => void;
+	/**
+	 * The sheets or cells of the room could not be read. They are read again in full, at once and
+	 * after each further change; until that succeeds the workbook cannot be edited and sends
+	 * nothing, but what is here can be saved. `message` is the English sentence to show for it.
+	 */
+	onUnread?: (message: string) => void;
 	/**
 	 * Values a collaborator wrote that fail their field's check (a script link target, a malformed
 	 * cell) were left out of a remote change, listed once per change.
@@ -138,6 +144,8 @@ export function bindWorkbookSession(
 	const types = sharedTypes(shared);
 	const keys = new SheetKeys(doc.clientID);
 	const workbook = edit.workbook;
+	/** Its file has not been in a room yet, which could have told of what is in it. */
+	const isNew = !wasShared(workbook);
 	requireDefaultView(workbook);
 	// Undo leaves the formats: whoever used one first is not the only one whose cells name it now.
 	const undoManager = new Y.UndoManager(
@@ -326,31 +334,52 @@ export function bindWorkbookSession(
 					began.add(stamp);
 					holdOwnItems(workbook, stamp, ownItems);
 				}
+		if (
+			!settled &&
+			isNew &&
+			shares(shared, 'rules') &&
+			!shared.parts.rules.size &&
+			!shared.meta.has(ALL_RULES)
+		) {
+			began.add('rules');
+			holdOwnItems(workbook, 'rules', ownItems);
+		}
 		stamps = new Set(now);
-		try {
-			edit.applyExternal(() => {
-				const change = applyShared(
-					shared,
-					keys,
-					workbook,
-					pending,
-					undefined,
-					(value) => leftOut.push(value),
-					ownItems,
-				);
+		let [begun, isRead] = [false, false];
+		const read = (): ExternalChange | undefined => {
+			begun = true;
+			const change = applyShared(
+				shared,
+				keys,
+				workbook,
+				pending,
+				undefined,
+				(value) => leftOut.push(value),
+				ownItems,
+			);
+			isRead = true;
+			try {
 				if (kind !== 'remote') movePanes(panesOf(undone), kind === 'undo' ? 'before' : 'after');
 				redrawn = redraw(change, before, transaction);
-				const whole = redrawn ? redrawn.change : change;
-				if (whole) whole.kind = kind;
-				return whole;
-			});
-			setUnreadable(false);
-		} catch (error) {
-			setUnreadable(true);
+			} catch (error) {
+				options.onError?.(error);
+			}
+			const whole = redrawn ? redrawn.change : change;
+			if (whole) whole.kind = kind;
+			return whole;
+		};
+		// A listener can also fail before the read, as a paused calculation ends: once more then.
+		for (let tries = 0; !begun && tries < 2; tries++)
+			try {
+				edit.applyExternal(read);
+			} catch (error) {
+				options.onError?.(error);
+			}
+		setUnreadable(!isRead);
+		if (!isRead) {
 			// The next read is as the first one: nothing of what is here is told to the room before.
 			settled = false;
 			waiting = true;
-			options.onError?.(error);
 			return;
 		}
 		// An unrelated cell edit says nothing about previously missing media.
@@ -370,8 +399,10 @@ export function bindWorkbookSession(
 	};
 
 	const setUnreadable = (now: boolean): void => {
-		if (now !== unreadable) setRoomUnread(workbook, now);
+		if (now === unreadable) return;
 		unreadable = now;
+		setRoomUnread(workbook, now);
+		if (now) options.onUnread?.(UNREAD_ROOM);
 	};
 	/** Once what a list needs has loaded, reads what could not be read and sends what could not be sent. */
 	const awaitLists = (): void => {
@@ -628,8 +659,8 @@ export function bindWorkbookSession(
 	return {
 		undo: () => replay('undo'),
 		redo: () => replay('redo'),
-		canUndo: () => !missingSheet && undoManager.undoStack.length > 0,
-		canRedo: () => !missingSheet && undoManager.redoStack.length > 0,
+		canUndo: () => !missingSheet && !unreadable && undoManager.undoStack.length > 0,
+		canRedo: () => !missingSheet && !unreadable && undoManager.redoStack.length > 0,
 		setSelection: (sheet, range) => {
 			selected = { sheet, range };
 			published = '';

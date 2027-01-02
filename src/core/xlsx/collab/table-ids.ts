@@ -12,6 +12,7 @@ import { formatAddress } from '../address';
 import type { PivotTable, Table, TableColumn, Workbook, Worksheet } from '../model';
 import { markDirty } from '../slicer/book';
 import { numberColumns } from '../slicer/targets';
+import { jsonText } from '../share/checks';
 import { type PartIds, push } from './keyed';
 import { numbering, numberName } from './numbering';
 import { isRecord, setIfChanged, type SharedWorkbook } from './schema';
@@ -140,9 +141,9 @@ function tablesOf(room: TableRoom) {
 type SharedTable = ReturnType<typeof tablesOf>['rows'][number];
 
 const headerOf = (columns: unknown): string =>
-	JSON.stringify(
+	jsonText(
 		Array.isArray(columns) ? columns.map((column) => (isRecord(column) ? column.name : null)) : [],
-	);
+	)!;
 
 /** The PivotTables of the room with the name of the table each was made of. */
 function sourcesOf(room: TableRoom, tables: readonly SharedTable[]) {
@@ -159,7 +160,7 @@ function sourcesOf(room: TableRoom, tables: readonly SharedTable[]) {
 		// The entry of the report can have the name its table was added with. Of the tables that had it,
 		// the fields of the report tell which one it was made of.
 		const all = byName.get(lower(from)) ?? [];
-		const fields = JSON.stringify(raw.fields);
+		const fields = jsonText(raw.fields);
 		const table =
 			(from === own.source
 				? all.find((entry) => named(entry.own, from) && headerOf(entry.raw.columns) === fields)
