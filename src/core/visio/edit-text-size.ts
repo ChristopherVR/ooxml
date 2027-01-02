@@ -195,7 +195,7 @@ async function resizeToText(
 				if (id !== target.pageId && mayNamePage(id, path)) await readRoot(id, path);
 			assertNoCrossPageReaders(roots, target.pageId, changed, check);
 			// The bends of the connectors glued to it are kept by where its box is before it grows.
-			if (hasRouting()) routing().holdBends(copy);
+			if (hasRouting()) routing().copyBends(root, copy, check);
 			for (const write of writes) {
 				const own = write.cell.local;
 				if (own && executableCellFormula(attribute(own, 'F'))) {

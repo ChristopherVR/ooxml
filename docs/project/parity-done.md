@@ -7212,11 +7212,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P2** A straight Visio connector that was bent by hand keeps its bends when one of its ends, a shape it
       is glued to, both its shapes or the whole line move, when a shape is resized and when an end is glued.
+      Both its shapes take it along whole when they move by the same way: selected together, in a group, or one
+      of them in a group.
       Where Visio makes it a straight line again (the line comes to run through its own shape, or
       `ConFixedCode` lets Visio lay it out), it becomes one here too, with the code Visio writes. The preview
-      while dragging shows the bends; it shows them also where the release then straightens the line. What
-      could not be explained is refused, see the checklist. Evidence: 52 steps on 31 pages recorded in Visio
-      16 (`scripts/office/visio/record-visio-bent-straight-moves.ps1`), compared in
+      while dragging a glued shape shows the bends; it shows them also where the release then straightens the
+      line. What could not be explained is refused or listed in the checklist. Evidence: 62 steps on 38 pages
+      recorded in Visio 16 (`scripts/office/visio/record-visio-bent-straight-moves.ps1`), compared in
       `src/core/visio/edit-connector-bend.test.ts`.
 
 - [x] **P1** Connectors of custom line masters that are not built like Visio's Dynamic connector follow the shapes

@@ -60,6 +60,19 @@ $cases = @(
 	@{ name = 'off a far side'; line = 'Two bends'; glue = 'begin'; over = 0.8; steps = @(, @('move', 'a', 5.35, 5.6)) }
 	@{ name = 'off a far side, lines apart sideways'; line = 'Two bends'; glue = 'begin'; over = 0.8; page = @{ LineToLineX = '0.25 in' }; steps = @(, @('move', 'a', 5.35, 5.6)) }
 	@{ name = 'off a far side, lines apart upwards'; line = 'Two bends'; glue = 'begin'; over = 0.8; page = @{ LineToLineY = '0.25 in' }; steps = @(, @('move', 'a', 5.35, 5.6)) }
+	# Both its shapes move by the same way: as one selection, in a group, one of them in a group, or by a formula.
+	@{ name = 'one selection'; steps = @(, @('together', 'a z', 0.5, 1.5)) }
+	@{ name = 'one selection, points'; glue = 'points'; steps = @(, @('together', 'a z', 0.5, 1.5)) }
+	@{ name = 'one group'; steps = @(@('group', 'a z', 0.5, 1), @('group', 'a z', -1, 0.3)) }
+	@{ name = 'one group, points'; glue = 'points'; steps = @(, @('group', 'a z', 0.5, 1)) }
+	@{ name = 'one group, never again'; code = 2; steps = @(, @('group', 'a z', 0.5, 1)) }
+	@{ name = 'a group and the other shape'; steps = @(@('with z', 'a t', 0.5, 1), @('with z', 'a t', 2.2, -0.3)) }
+	@{ name = 'a group and the other shape, never again'; code = 2; steps = @(@('with z', 'a t', 0.5, 1), @('with z', 'a t', 2.2, -0.3)) }
+	@{ name = 'one shape follows the other'; follows = $true; steps = @(, @('move', 'a', 3, 7.5)) }
+	@{ name = 'one shape follows the other, never again'; code = 2; follows = $true; steps = @(, @('move', 'a', 3, 7.5)) }
+	# The last bend comes to lie in the oval, or beside it in its box.
+	@{ name = 'an oval over a bend'; line = 'Two bends'; kind = 'oval'; steps = @(, @('move', 'z', 7.42, 6.55)) }
+	@{ name = 'an oval beside a bend'; line = 'Two bends'; kind = 'oval'; steps = @(, @('move', 'z', 7.93, 6.17)) }
 )
 try {
 	$doc = $app.Documents.OpenEx($file, 8)
@@ -91,6 +104,10 @@ try {
 			if ($case.glue -notin 'none', 'end') { $c.CellsU('BeginX').GlueTo($shapes.a.CellsU('PinX')) }
 			if ($case.glue -notin 'none', 'begin') { $c.CellsU('EndX').GlueTo($shapes.z.CellsU('PinX')) }
 		}
+		if ($case.follows) {
+			$shapes.z.CellsU('PinX').FormulaU = "Sheet.$($shapes.a.ID)!PinX+3 in"
+			$shapes.z.CellsU('PinY').FormulaU = "Sheet.$($shapes.a.ID)!PinY-1 in"
+		}
 		if ($null -ne $case.code) { $c.CellsU('ConFixedCode').FormulaForceU = "$($case.code)" }
 		$results += [ordered]@{ name = $case.name; ids = [ordered]@{ a = $shapes.a.ID; z = $shapes.z.ID; t = $shapes.t.ID; c = $c.ID }; start = Get-State $c; steps = @() }
 	}
@@ -104,8 +121,17 @@ try {
 		$page = $doc.Pages.ItemU($case.name)
 		$c = $page.Shapes.ItemFromID($ids.c)
 		$shapes = @{}; foreach ($name in 'a', 'z', 't') { $shapes[$name] = $page.Shapes.ItemFromID($ids[$name]) }
+		$group = $null
 		foreach ($step in $case.steps) {
 			$what, $which, [double]$x, [double]$y = $step
+			if ($what -in 'together', 'group', 'with z') {
+				$selection = $page.CreateSelection(0)
+				foreach ($name in $which.Split(' ')) { if (-not $group) { $selection.Select($shapes[$name], 2) } }
+				if ($what -ne 'together' -and -not $group) { $group = $selection.Group(); $selection = $page.CreateSelection(0) }
+				if ($group) { $selection.Select($group, 2) }
+				if ($what -eq 'with z') { $selection.Select($shapes.z, 2) }
+				$selection.Move($x, $y)
+			}
 			switch ($what) {
 				'move' { $shapes[$which].SetCenter($x, $y) }
 				'size' { $shapes[$which].CellsU('Width').ResultIU = $x; $shapes[$which].CellsU('Height').ResultIU = $y }

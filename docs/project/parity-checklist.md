@@ -2722,10 +2722,16 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** Some edits of a straight connector that was bent by hand are refused, since what Visio does with the
       bends could not be explained from its output: a run that comes to cross the shape at its other end,
-      a run that lies less than 0.75 in in a shape that is no box, a shape it is glued to that is turned or
-      flipped, both its shapes moved by different ways where a run then crosses one, `ConFixedCode` 1, and
-      a connector in a group that is resized or that is ungrouped while turned
-      (`src/core/visio/edit-connector-bend.ts`).
+      a run that lies less than 0.75 in in a shape that is no box, a bend that comes to lie in the box of the
+      shape, a shape it is glued to that is turned or flipped, both its shapes resized with their group,
+      `ConFixedCode` 1, and a connector in a group that is resized or that is ungrouped while turned
+      (`src/core/visio/edit-connector-bend.ts`). Also refused are both its shapes moved by the same way when the
+      formula of the second one's pin decides where it goes, and one that follows the other by a formula.
+      Saved differently from Visio, without a notice: a last run along the edge of its own shape, whose end
+      Visio sometimes moves to the corner (5 of 180 random pages), and a line of `ConFixedCode` 0 that Visio
+      straightens when a shape it is not glued to is resized (3 of 180). Not compared with Visio: a lane operation
+      that carries the shapes of several lanes moves them one after the other, so a bend between them stays.
+      While an end of such a connector is dragged, the preview is one straight line; the release keeps the bends.
 
 - [ ] **P2** Connectors are spaced by LineToLine, LineToNode and the avenue and block sizes that the page itself
       stores, and by Visio's inch values where it stores none. Visio takes them from the page's style then,

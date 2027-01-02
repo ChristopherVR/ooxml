@@ -85,6 +85,9 @@ export function isCompositeInstanceEdit(
 	);
 }
 
+/** Formulas of a pin that say themselves where a move ends. */
+export const HOLDS_PIN = /^Inh$|\b(BOUND|GUARD|SETATREF)\s*\(/i;
+
 /**
  * Whether a pin of the stencil shape is its master's, or takes the new place into its formula: the
  * move then reads the master, where a plain one only writes two local values.
@@ -99,7 +102,7 @@ export function movesByFormula(
 	);
 	return ['PinX', 'PinY'].some((name) => {
 		const pin = children(shape, 'Cell').find((cell) => attribute(cell, 'N') === name);
-		return !pin || /^Inh$|\b(BOUND|GUARD|SETATREF)\s*\(/i.test(attribute(pin, 'F') ?? '');
+		return !pin || HOLDS_PIN.test(attribute(pin, 'F') ?? '');
 	});
 }
 
