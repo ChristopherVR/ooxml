@@ -217,6 +217,19 @@ describe('convertOmmlToMathMl', () => {
 		expect(result).toContain('<mi>x</mi>');
 	});
 
+	it('draws no delimiter where the character is empty, and no alignment mark', () => {
+		const row = (...texts: string[]) => ({ 'm:r': texts.map((text) => ({ 'm:t': text })) });
+		const omml = {
+			'm:oMath': {
+				'm:d': {
+					'm:dPr': { 'm:begChr': { '@_val': '{' }, 'm:endChr': { '@_val': '' } },
+					'm:e': { 'm:eqArr': { 'm:e': [row('a', '&', 'b'), row('c', '&', 'd')] } },
+				},
+			},
+		} as unknown as OmmlNode;
+		expect(visibleText(convertOmmlToMathMl(omml))).toBe('{abcd');
+	});
+
 	// ── Accent ───────────────────────────────────────────────────────────
 
 	it('converts an accent', () => {
@@ -262,6 +275,8 @@ describe('convertOmmlToMathMl', () => {
 		const result = convertOmmlToMathMl(omml);
 		expect(result).toContain('<mtable>');
 		expect(result).toContain('<mn>1</mn>');
+		// Brackets around it are a delimiter of their own.
+		expect(visibleText(result)).toBe('1001');
 	});
 
 	// ── Function ─────────────────────────────────────────────────────────

@@ -193,8 +193,9 @@ export function convertDelimiter(node: OmmlNode, cc: ChildrenConverter): string 
 	const endChrVal = val(child(dPr, 'm:endChr'));
 	const sepChrVal = val(child(dPr, 'm:sepChr'));
 
-	const open = begChrVal.length > 0 ? begChrVal : '(';
-	const close = endChrVal.length > 0 ? endChrVal : ')';
+	// A character that is written but empty is no delimiter, as on the right of a case distinction.
+	const open = child(dPr, 'm:begChr')['@_val'] === undefined ? '(' : begChrVal;
+	const close = child(dPr, 'm:endChr')['@_val'] === undefined ? ')' : endChrVal;
 	const separator = sepChrVal.length > 0 ? sepChrVal : '';
 
 	// Own entries only, as in convertNary.
@@ -230,7 +231,8 @@ export function convertMatrix(node: OmmlNode, cc: ChildrenConverter): string {
 		tableRows.push(`<mtr>${tdParts.join('')}</mtr>`);
 	}
 
-	return `<mrow><mo>[</mo><mtable>${tableRows.join('')}</mtable><mo>]</mo></mrow>`;
+	// Brackets around a matrix are a delimiter (`m:d`) of their own.
+	return `<mtable>${tableRows.join('')}</mtable>`;
 }
 
 /** m:acc : accent mark (hat, bar, tilde, dot, etc.). */
@@ -291,7 +293,9 @@ export function convertEqArr(node: OmmlNode, cc: ChildrenConverter): string {
 	const rows: string[] = [];
 
 	for (const el of elements) {
-		rows.push(`<mtr><mtd><mrow>${cc(el)}</mrow></mtd></mtr>`);
+		// `&` marks where the rows line up; it is not shown.
+		const row = cc(el).replaceAll('<mi>&amp;</mi>', '');
+		rows.push(`<mtr><mtd><mrow>${row}</mrow></mtd></mtr>`);
 	}
 
 	return `<mtable columnalign="left">${rows.join('')}</mtable>`;

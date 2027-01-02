@@ -60,8 +60,10 @@ export function tokenize(latex: string): Token[] {
 			i++;
 			tokens.push({ type: 'whitespace', value: ' ' });
 		} else {
-			tokens.push({ type: 'text', value: ch! });
-			i++;
+			// Whole characters: PowerPoint writes a variable as 𝑥, which is two UTF-16 units.
+			const value = String.fromCodePoint(latex.codePointAt(i)!);
+			tokens.push({ type: 'text', value });
+			i += value.length;
 		}
 	}
 	return tokens;

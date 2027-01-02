@@ -733,4 +733,9 @@ describe('convertLatexToOmml regressions (equation Update data loss)', () => {
 		expect(convertOmmlToLatex(convertLatexToOmml('x \\quad y'))).toBe('x\\ y');
 		expect(convertOmmlToLatex(convertLatexToOmml('x\\!y'))).toBe('xy');
 	});
+
+	it('keeps a character outside the basic plane whole (PowerPoint writes x as 𝑥)', () => {
+		expect(convertOmmlToLatex({ 'm:oMath': { 'm:r': { 'm:t': '𝑥' } } })).toBe('𝑥');
+		expect(getOmml('𝑥^2')['m:sSup']).toMatchObject({ 'm:e': { 'm:r': { 'm:t': '𝑥' } } });
+	});
 });
