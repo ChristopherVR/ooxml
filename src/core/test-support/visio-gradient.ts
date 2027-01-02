@@ -40,8 +40,11 @@ function positionAt(gradient: VisioFillGradient, [x, y]: readonly number[]): num
 }
 /** The color a gradient has at a point of the shape, over white. */
 export function gradientColorAt(gradient: VisioFillGradient, at: readonly number[]): number[] {
-	const position = Math.max(0, Math.min(1, positionAt(gradient, at)));
 	const stops = visioRenderedGradientStops(gradient);
+	const position = Math.max(
+		stops[0]!.offset,
+		Math.min(stops.at(-1)!.offset, positionAt(gradient, at)),
+	);
 	const next = Math.max(
 		1,
 		stops.findIndex((stop) => stop.offset >= position),

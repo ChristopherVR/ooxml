@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { outlineReaders } from './edit-connector-outline-read';
 import { masterTemplate } from './edit-text-scope';
@@ -32,4 +33,22 @@ it('looks for an outline by the own style of an instance before the cells of its
 		['1', 1],
 		['3', 0],
 	]);
+});
+
+it('leaves out the members that were deleted from an instance, at every level', async () => {
+	const file = new URL('./__fixtures__/removed-members-native.vsdx', import.meta.url);
+	const pkg = await VisioPackage.open(readFileSync(file));
+	const root = await visioXml(pkg, 'visio/pages/page1.xml', 'PageContents');
+	const readers = await outlineReaders(pkg, [['0', root]], masterTemplate(pkg), () => {});
+	const count = (node: Element) => readers.get(root)!.drawn(node, [1, 0, 0, 1, 0, 0]).length;
+	const named = (parent: Element): Element[] =>
+		children(parent, 'Shapes').flatMap((list) =>
+			children(list, 'Shape').filter((node) => attribute(node, 'Del') === undefined),
+		);
+	const instances = named(root).slice(1);
+	// Panel, handle, frame and glass; then without the glass; then without the whole window.
+	expect(instances.map(count)).toEqual([4, 3, 2]);
+	// The window by itself, whose own list does not say that its glass is gone.
+	const window = named(instances[1]!).find((node) => attribute(node, 'Type') === 'Group')!;
+	expect(count(window)).toBe(1);
 });

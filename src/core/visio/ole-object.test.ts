@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
-import { convertMetafile } from 'emf-converter';
+import { convertMetafile, convertMetafileToSvgTree } from 'emf-converter';
 import { describe, expect, it, vi } from 'vitest';
 import { decodePng } from '../drawingml/raster-decode';
 import { WMF } from '../email/test-support/metafiles';
@@ -93,6 +94,49 @@ const codes = (model: Awaited<ReturnType<typeof parseVsdx>>) =>
 	model.diagnostics.map((note) => note.code);
 
 describe('embedded OLE objects', () => {
+	it('draws a form control from its saved picture, and names one without', async () => {
+		const control: Options = {
+			part: 'activeX1.bin',
+			contentType: 'application/vnd.ms-office.activeX',
+			relType: 'http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary',
+			bytes: new Uint8Array(8),
+		};
+		const drawn = await first(await drawing(control));
+		expect(drawn.shape.image).toBeDefined();
+		expect(drawn.shape.oleObject).toMatchObject({ format: 'control', refusal: expect.any(String) });
+		const bare = await first(await drawing({ ...control, preview: null }));
+		expect(bare.shape.image).toBeUndefined();
+		expect(bare.shape.oleObject?.format).toBe('control');
+		expect(codes(bare.model)).toContain('ole-object-no-preview');
+	});
+
+	it('draws the form controls of a drawing made with Visio, and keeps them on save', async () => {
+		const file = new URL('./__fixtures__/form-controls-native.vsdx', import.meta.url);
+		const bytes = new Uint8Array(readFileSync(file));
+		const { pages, diagnostics } = await parseVsdx(bytes, {
+			metafileConverter: convertMetafileToSvgTree,
+		});
+		expect(pages[0]!.shapes.map(({ name, oleObject }) => [name, oleObject?.format])).toEqual([
+			['CheckBox1', 'control'],
+			['CommandButton1', 'control'],
+		]);
+		for (const { image, foreignVector } of pages[0]!.shapes)
+			expect(image ?? foreignVector).toBeDefined();
+		expect(diagnostics.map(({ code }) => code)).not.toContain('ole-object-no-preview');
+		const moved = await editVsdx(bytes, [
+			{ type: 'move-shape', pageId: '0', shapeId: pages[0]!.shapes[0]!.id, x: 1, y: 1 },
+		]);
+		const [before, after] = await Promise.all(
+			[bytes, moved.bytes].map((zip) => JSZip.loadAsync(zip)),
+		);
+		const parts = Object.keys(before!.files).filter((part) => /activeX|media/.test(part));
+		expect(parts.length).toBeGreaterThanOrEqual(6);
+		for (const part of parts)
+			expect(await after!.file(part)?.async('base64')).toBe(
+				await before!.file(part)?.async('base64'),
+			);
+	});
+
 	it('draws an embedded Word document from its saved bitmap preview and offers Open', async () => {
 		const { model, shape: object } = await first(await drawing());
 		expect(object.oleObject).toEqual({

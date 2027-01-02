@@ -12,6 +12,12 @@ import { layerPaintSheet, ownPaint } from './layer-paint';
 import { customPatternCells, hasCustomPattern } from './custom-pattern-cells';
 import type { VisioGeometry, VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
+import {
+	spanGroupGradients,
+	usesGroupGradient,
+	type VisioGradientSpan,
+	type WaitingGradient,
+} from './group-gradient';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
@@ -94,6 +100,8 @@ export interface ShapeContext extends StyleContext {
 	metadataBudget: VisioMetadataBudget;
 	layerBudget: LayerBudget;
 	masters: Map<string, RawShape[]>;
+	/** Fill gradients that span a group which is still being read. */
+	groupGradients?: WaitingGradient[];
 	/** Collects the shapes with a custom pattern, by their geometry, for `custom-patterns.ts`. */
 	patterned?: Map<VisioGeometry[], Cells> | undefined;
 	layers: ReadonlyMap<string, VisioLayer>;
@@ -116,7 +124,23 @@ export interface ShapeContext extends StyleContext {
 	consumeText: (length: number) => void;
 	consumeParagraph: () => void;
 }
-function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): RawShape {
+/** The highest number that a shape or one of its members has as its ID. */
+function lastId(shape: RawShape): number {
+	return shape.children.reduce(
+		(last, child) => (child.deleted ? last : Math.max(last, lastId(child))),
+		Number(shape.id),
+	);
+}
+/**
+ * An instance with what it inherits from its master. `removed` has the members of the master that were
+ * deleted from it: Visio lists those of all levels in the instance itself, not in the group they were in.
+ */
+function mergeShape(
+	base: RawShape,
+	local: RawShape,
+	context: ShapeContext,
+	removed: ReadonlySet<string> = removedMembers(local),
+): RawShape {
 	context.consumeExpansion();
 	const inherited: RawShape[] = [];
 	const used = new Set<RawShape>();
@@ -130,12 +154,29 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		)
 			replacements.set(masterShape, candidate);
 	}
+	// Visio numbers the members in this order. One without a name for its master shape is the one its
+	// number falls on: a member that was replaced.
+	const unnamed = new Map<number, RawShape>();
+	for (const shape of local.children)
+		if (
+			!shape.attributes.has('Master') &&
+			!shape.attributes.has('MasterShape') &&
+			!unnamed.has(Number(shape.id))
+		)
+			unnamed.set(Number(shape.id), shape);
+	let last = Number(local.id);
 	for (const original of base.children) {
-		const replacement = replacements.get(original.id);
+		// A shape the user added can have the number of a member that was deleted.
+		const replacement =
+			replacements.get(original.id) ??
+			(removed.has(original.id) ? undefined : unnamed.get(last + 1));
 		if (replacement) {
 			used.add(replacement);
-			if (!replacement.deleted) inherited.push(mergeShape(original, replacement, context));
-		} else inherited.push(cloneInherited(original, local.id, context));
+			if (replacement.deleted) continue;
+			inherited.push(mergeShape(original, replacement, context, removed));
+			last = lastId(replacement);
+		} else if (!removed.has(original.id))
+			inherited.push(cloneInherited(original, local.id, context, removed));
 	}
 	inherited.push(...local.children.filter((shape) => !used.has(shape) && !shape.deleted));
 	const ownFields = new Set(
@@ -163,13 +204,26 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 	if (local.foreign && !local.leftOut) delete result.leftOut;
 	return result;
 }
-function cloneInherited(shape: RawShape, parentId: string, context: ShapeContext): RawShape {
+const removedMembers = (instance: RawShape): ReadonlySet<string> =>
+	new Set(
+		instance.children
+			.filter((child) => child.deleted)
+			.map((child) => child.attributes.get('MasterShape') ?? ''),
+	);
+function cloneInherited(
+	shape: RawShape,
+	parentId: string,
+	context: ShapeContext,
+	removed: ReadonlySet<string>,
+): RawShape {
 	context.consumeExpansion();
 	const id = metadata(`${parentId}:master:${shape.id}`, 1024, 'Inherited shape ID');
 	return {
 		...shape,
 		id,
-		children: shape.children.map((child) => cloneInherited(child, id, context)),
+		children: shape.children
+			.filter((child) => !removed.has(child.id))
+			.map((child) => cloneInherited(child, id, context, removed)),
 	};
 }
 /** The members of a group, which inherit the theme indices it sets. */
@@ -199,16 +253,19 @@ function inheritMaster(
 ): { shape: RawShape; stack: readonly string[] } {
 	let shape = original;
 	const masterId = original.attributes.get('Master');
-	let stack = masterStack;
+	// Only what comes from masters can go on without end. A shape that is written on the page may be in
+	// another instance of its own master (`nested-instances-native.md`).
+	const outer = original.id.includes(':master:') ? masterStack : [];
+	let stack = outer;
 	if (masterId !== undefined) {
 		const master = context.masters.get(masterId);
-		if (masterStack.includes(masterId))
+		if (outer.includes(masterId))
 			report(
 				'master-inheritance-cycle',
 				`Master ${masterId} has cyclic inheritance; that inheritance was omitted.`,
 			);
 		else if (master) {
-			stack = [...masterStack, masterId];
+			stack = [...outer, masterId];
 			const base = master[0];
 			if (base && master.length === 1) {
 				if (base.attributes.has('Master'))
@@ -373,13 +430,16 @@ export function normalizeShapes(
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));
-			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
-				style: shadowScope(
-					shapeStyle(from, context.resources, note, width, height, geometry, toPage),
+			const { resources } = context;
+			const readStyle = (from: Sheet, note: Report, span?: VisioGradientSpan) =>
+				shadowScope(
+					shapeStyle(from, resources, note, width, height, geometry, toPage, span),
 					from.cells,
 					type === 'Group' || shape.children.length > 0,
 					depth > 0,
-				),
+				);
+			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
+				style: readStyle(from, note),
 				text: shapeText(
 					from,
 					shape.text,
@@ -419,7 +479,9 @@ export function normalizeShapes(
 				paintSheet === themedSheet
 					? undefined
 					: readPaint(themedSheet, () => {}, ownPaintBudget(context));
-			return {
+			const groupGradients = (context.groupGradients ??= []);
+			const outside = groupGradients.length;
+			const result: VisioShape = {
 				...shapeMetadata(sheet, report, context.metadataBudget),
 				...(oneD ? readConnectorJumps(sheet.cells, report) : {}),
 				...structureOf(sheet),
@@ -512,6 +574,24 @@ export function normalizeShapes(
 						}
 					: {}),
 			};
+			// A group that is itself painted over its group leaves its members to that one.
+			const passesOn = depth > 0 && usesGroupGradient(paintSheet.cells);
+			if (!passesOn)
+				spanGroupGradients(result, toPage, groupGradients.splice(outside), context.checkTime);
+			else if (result.style.fillGradient ?? own?.style.fillGradient)
+				groupGradients.push({
+					toPage,
+					turns: number(paintSheet.cells, 'RotateGradientWithShape', 1) !== 0,
+					paint: (span) => {
+						result.style = readStyle(paintSheet, () => {}, span);
+						if (own)
+							result.ownPaint = ownPaint(
+								readStyle(themedSheet, () => {}, span),
+								own.text,
+							);
+					},
+				});
+			return result;
 		});
 }
 

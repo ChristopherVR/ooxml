@@ -38,11 +38,24 @@ export function toneFilter(
 	return filter;
 }
 
+/** What Visio 16 draws for a form control without a saved picture. */
+function crossedBox({ width, height }: VisioShape): SVGGElement {
+	const group = svgElement('g');
+	const path = svgElement('path');
+	path.setAttribute('d', `M0 0H${width}V${height}H0ZL${width} ${height}M0 ${height}L${width} 0`);
+	path.setAttribute('fill', '#ffffff');
+	path.setAttribute('stroke', '#000000');
+	path.setAttribute('stroke-width', '0.005');
+	group.append(path);
+	return group;
+}
+
 /** An object without a usable preview remains selectable. The icon is display
  * only, so Picture Format and image export never treat it as a saved picture. */
 function fileIcon(shape: VisioShape): SVGGElement | undefined {
 	if (!shape.oleObject || shape.foreignVector || shape.embeddedObject) return undefined;
 	const { format } = shape.oleObject;
+	if (format === 'control') return crossedBox(shape);
 	const group = svgElement('g');
 	const scale = Math.min(shape.width, shape.height) / 96;
 	group.setAttribute(
@@ -80,10 +93,10 @@ export function renderImage(
 	// Worked out already, as after an edit elsewhere on the page.
 	if (resources.hold && hasVisioPictureFilter(image))
 		image = picturePainter()?.readyPicture(image, resources.hold) ?? image;
-	const url = resources.imageUrl(image);
-	const node = resources.portable ? svgElement('use') : svgElement('image');
 	const width = image.width ?? shape.width,
 		height = image.height ?? shape.height;
+	const url = resources.imageUrl(image, width, height);
+	const node = resources.portable ? svgElement('use') : svgElement('image');
 	const x = image.x ?? 0,
 		y = image.y ?? 0;
 	if (resources.portable) node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);

@@ -248,7 +248,7 @@ describe('saved horizontal fill gradients', () => {
 		cell('FillGradientAngle', 'Themed'),
 		cell('FillGradientAngle', 'bad'),
 		cell('RotateGradientWithShape', 'Themed'),
-		cell('UseGroupGradient', 1),
+		cell('UseGroupGradient', 2),
 		cell('Width', 0),
 		cell('Height', 0),
 	])('keeps unsupported settings diagnosed: %s', async (overrides) => {
@@ -259,7 +259,6 @@ describe('saved horizontal fill gradients', () => {
 	});
 	it.each([
 		stop(0, 0),
-		stop(0, 0.8) + stop(1, 0.2),
 		stop(0, 0) + stop(1, 1) + row(2, '', ''),
 		stop(0, -0.1) + stop(1, 1),
 		stop(0, 0) + stop(1, 1.1),

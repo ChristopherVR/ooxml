@@ -2,6 +2,7 @@ import type { VisioFillGradient, VisioLinearGradient, VisioGeometry, VisioMatrix
 import { IDENTITY_AFFINE } from '../geometry/affine';
 import { invertAffine } from '../geometry/affine-point';
 import { placeGradient, visioGradientArea } from './gradient-area';
+import type { VisioGradientSpan } from './group-gradient';
 import { pathFillGradient } from './path-fill-gradient';
 import { radialFillGradient } from './radial-fill-gradient';
 import { regionFillGradient } from './region-fill-gradient';
@@ -17,7 +18,8 @@ import { canUseVisioSigmaInterpolation } from './native-gradient-stops';
  * inferred from formulas, legacy pattern numbers, or an unrelated theme.
  * A gradient that does not turn with its shape keeps its direction on the page, whatever turns or
  * mirrors the shape or the groups it is in (`toPage`), and spans the upright bounds of the outline
- * there. Its geometry is given in the shape's own coordinates all the same.
+ * there. One that uses its group spans that (`span`). Its geometry is given in the shape's own
+ * coordinates all the same.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/fill-gradient-section
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/e19c498a-5277-4add-9953-8b85cb2af250
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/64030657-ec1c-4bcd-adbb-701bb24004fa
@@ -31,6 +33,7 @@ export function savedShapeGradient(
 	geometry: readonly VisioGeometry[] = [],
 	paint: 'Fill' | 'Line' = 'Fill',
 	toPage: VisioMatrix = IDENTITY_AFFINE,
+	span?: VisioGradientSpan,
 ): VisioFillGradient | undefined {
 	const cells = sheet.cells;
 	if (number(cells, `${paint}GradientEnabled`, NaN) !== 1) return undefined;
@@ -55,7 +58,9 @@ export function savedShapeGradient(
 	const angle = number(cells, `${paint}GradientAngle`, NaN);
 	const saved = (name: string, fallback: number) =>
 		number(cells, name, paint === 'Fill' && !cells.has(name) ? fallback : NaN);
-	const direction = saved(`${paint}GradientDir`, 0);
+	const savedDirection = saved(`${paint}GradientDir`, 0);
+	// Visio follows the outlines of the group; the rectangular one from the middle comes close.
+	const direction = span && savedDirection === 13 ? 10 : savedDirection;
 	const turns = saved('RotateGradientWithShape', 1);
 	const wrapped = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 	// Native raster paint uses physical projection. Stroke descriptors retain
@@ -64,12 +69,14 @@ export function savedShapeGradient(
 	const orthogonal = Math.abs(wrapped - quarter * (Math.PI / 2)) < 1e-12;
 	// A line gradient turns with its shape here (beside a fill gradient Visio shifts and wraps its
 	// colors instead), and direction 13 follows the outline.
-	const turn = paint === 'Fill' && turns === 0 && direction !== 13 ? turnOf(toPage) : undefined;
+	const turn =
+		span?.turn ??
+		(paint === 'Fill' && turns === 0 && direction !== 13 ? turnOf(toPage) : undefined);
 	const back = turn && invertAffine(turn);
 	// Next to a fill gradient, a line gradient leaves out the sections without a line and its width.
 	const beside = paint === 'Line' && number(cells, 'FillGradientEnabled', 0) === 1;
 	const sections = paint === 'Fill' ? 'fill' : beside ? 'stroke' : 'all';
-	const area = visioGradientArea(geometry, sections, shapeWidth, shapeHeight, turn),
+	const area = span?.area ?? visioGradientArea(geometry, sections, shapeWidth, shapeHeight, turn),
 		{ width, height } = area;
 	if (
 		!Number.isFinite(width) ||
@@ -83,11 +90,11 @@ export function savedShapeGradient(
 		direction > 13 ||
 		![0, 1].includes(turns) ||
 		(turn && !back) ||
-		number(cells, 'UseGroupGradient', NaN) !== 0
+		![0, 1].includes(number(cells, 'UseGroupGradient', NaN))
 	)
 		return reject();
-	// Visio uses only the first ten active stop rows. Do not sort stop positions:
-	// coincident stops are meaningful and decreasing positions are malformed.
+	// Visio uses only the first ten active stop rows, and of these the ones before the first that goes
+	// back. Do not sort stop positions: coincident stops are meaningful.
 	if (rows.length < 2) return reject();
 	const stops: VisioLinearGradient['stops'] = [];
 	for (const row of rows) {
@@ -98,7 +105,6 @@ export function savedShapeGradient(
 			!Number.isFinite(offset) ||
 			offset < 0 ||
 			offset > 1 ||
-			offset < (stops.at(-1)?.offset ?? 0) ||
 			!Number.isFinite(transparency) ||
 			transparency < 0 ||
 			transparency > 1 ||
@@ -108,8 +114,10 @@ export function savedShapeGradient(
 			return reject();
 		const color = resolveColor(row.cells);
 		if (!color) return reject();
+		if (offset < (stops.at(-1)?.offset ?? 0)) break;
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
+	if (stops.length < 2) return reject();
 	const bounds = [area.x, area.y, width, height] as const;
 	const spanned = <T extends VisioFillGradient>(gradient: T | undefined): T | undefined =>
 		gradient && { ...gradient, bounds, ...(beside && { inside: true }) };
@@ -169,6 +177,15 @@ function turnOf([a, b, c, d]: VisioMatrix): VisioMatrix | undefined {
 
 const hasSection = (sheet: Sheet | undefined, name: string) =>
 	[...(sheet?.sections.values() ?? [])].some((section) => section.name === name);
+
+/** Whether the second stop of a gradient goes back: Visio then has one stop left, and paints nothing. */
+export function secondStopGoesBack(sheet: Sheet, paint: 'Fill' | 'Line'): boolean {
+	if (number(sheet.cells, `${paint}GradientEnabled`, 0) !== 1) return false;
+	const [first, second] = sectionRows(sheet, `${paint}Gradient`).map((row) =>
+		number(row.cells, 'GradientStopPosition', NaN),
+	);
+	return second! < first!;
+}
 
 /**
  * The only stop of a gradient where no theme gives the others: Visio 16 paints with its color. A

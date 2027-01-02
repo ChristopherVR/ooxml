@@ -73,6 +73,19 @@ function themeFor(
 	}
 	return index.get(`${key}:${id}`);
 }
+/**
+ * The theme of a shape's colour scheme. One made by the user has 65535 for its ID, and the formula
+ * names it by the unique ID of its hidden master: `USE({29E25617-...})*0+65535`.
+ */
+function colorTheme(cells: Cells, resources: ThemeResources): VisioTheme | undefined {
+	const name = 'ColorSchemeIndex';
+	const { themes, pageCells } = resources;
+	const id = inheritedIndex(cells, pageCells, name, 0);
+	if (id !== 65535) return themeFor(themes, id, 'colorId');
+	const cell = cellNumber(cells, name) === id ? cells.get(name) : pageCells?.get(name);
+	const guid = /^\s*USE\((\{[\dA-F-]{36}\})\)/i.exec(cell?.formula ?? '')?.[1]?.toUpperCase();
+	return guid ? themes?.filter(({ colorGuid }) => colorGuid === guid).at(-1) : undefined;
+}
 const namesTheme = (id: number | undefined): id is number =>
 	id !== undefined && id !== 0 && id < 65534;
 /**
@@ -163,7 +176,7 @@ export function themeSelection(
 	const id = inheritedIndex(cells, pageCells, scheme, 0);
 	const theme = themeFor(themes, id, connector ? 'connectorId' : 'effectId');
 	const colorId = inheritedIndex(cells, pageCells, 'ColorSchemeIndex', 0);
-	const colored = themeFor(themes, colorId, 'colorId');
+	const colored = colorTheme(cells, resources);
 	if (!theme && (id !== 0 || !colored)) return undefined;
 	if (!colored && namesTheme(colorId)) return undefined;
 	let matrix = cellNumber(cells, `QuickStyle${category}Matrix`);
@@ -217,8 +230,7 @@ export function themeBaseColor(
 	category: 'Fill' | 'Line' | 'Font' | 'Shadow',
 	resources: ThemeResources,
 ): { colors: ReadonlyMap<string, ThemeColorSource>; base: string | undefined } {
-	const id = inheritedIndex(cells, resources.pageCells, 'ColorSchemeIndex', 0);
-	const theme = themeFor(resources.themes, id, 'colorId');
+	const theme = colorTheme(cells, resources);
 	if (!theme) return { colors: NO_COLORS, base: undefined };
 	const variant = inheritedIndex(cells, resources.pageCells, 'VariationColorIndex', 0);
 	const name = `QuickStyle${category}Color`;

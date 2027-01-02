@@ -359,7 +359,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Exportación SVG estática {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes, output, hairline })` y el `exportSvg()` de cada manejador montado o nativo
+`exportPageSvg(model, pageIndex, { maxBytes, output, hairline, pictureLineWidth })` y el `exportSvg()` de cada manejador montado o nativo
 devuelven una instantánea de la página actual sin modificar el documento,
 la selección ni la ventana de visualización. La exportación incluye los fondos admitidos, los recursos
 rasterizados incrustados y las notas de compatibilidad visibles en la descripción y los metadatos del SVG. La exportación SVG
@@ -373,6 +373,11 @@ acepta `zoomed: true` de un host que mantiene en el SVG la propiedad CSS `--vv-h
 pantalla en pulgadas; así las líneas finas miden un píxel con cualquier zoom: una línea de menos de píxel y medio
 pasa a medir uno. `--vv-pixel` es, de forma opcional, ese píxel como longitud CSS, para pantallas con más de un píxel por
 píxel CSS; sin ella se usa un píxel CSS.
+
+`pictureLineWidth` es el ancho mínimo de una línea en un metarchivo incrustado, en pulgadas al tamaño en que se muestra
+la imagen. El valor predeterminado es 0,25 pt (`0.25 / 72`); 0 conserva los anchos de la imagen, y con un valor mayor se
+juntan las líneas de las imágenes pequeñas y densas. `renderPage` también la acepta. Una exportación que así superaría
+su límite de bytes conserva los anchos de las imágenes.
 
 El límite en UTF-8 es de 16 MiB; quien llama puede reducirlo. Las comprobaciones preliminares prudentes
 pueden rechazar contenido cuya serialización final sería menor. Las fuentes no se incrustan y

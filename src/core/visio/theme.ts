@@ -23,6 +23,8 @@ export interface VisioTheme {
 	/** Package path of the theme part. */
 	part?: string;
 	colorId: number | undefined;
+	/** Of a colour scheme made by the user (ID 65535): the unique ID of its hidden master. */
+	colorGuid?: string;
 	/** The font scheme ID (`a:fontScheme` extension), when the part has one. */
 	fontId?: number;
 	/** The theme's heading (major) and body (minor) Latin typefaces, when named. */
@@ -128,13 +130,17 @@ export async function loadVisioThemes(
 			value && value.length <= 256 && !/[\u0000-\u001f\u007f]/.test(value) ? value : undefined;
 		const major = face(fontScheme.major.latin);
 		const minor = face(fontScheme.minor.latin);
+		const colorScheme = extension(palette, 'schemeID');
+		const colorId = integer(colorScheme?.getAttribute('schemeEnum'));
+		const colorGuid = colorId === 65535 && colorScheme!.getAttribute('schemeGUID');
 		result.push({
 			...(name ? { name: name.slice(0, 256) } : {}),
 			part: rel.target,
 			...(fontId === undefined ? {} : { fontId }),
 			...(major ? { majorFont: major } : {}),
 			...(minor ? { minorFont: minor } : {}),
-			colorId: integer(extension(palette, 'schemeID')?.getAttribute('schemeEnum')),
+			colorId,
+			...(colorGuid ? { colorGuid: colorGuid.toUpperCase() } : {}),
 			themeId: componentId(extension(base, 'themeScheme')),
 			effectId: componentId(extension(base, 'fmtSchemeEx')),
 			connectorId: componentId(extension(base, 'fmtConnectorSchemeEx')),

@@ -2492,10 +2492,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       the same page.
 
 - [ ] **P2** Thin lines of a metafile that is kept as an SVG picture (one with text, bitmaps, EMF+ or
-      more than 512 records, or a WMF) fade when it is shown smaller than it was drawn, where Visio 16
-      draws them a pixel wide: a line that is black there comes out as light as 218 of 255 at 96 pixels
-      per inch. The width depends on each placement and on the zoom, and an image takes neither from
-      the page. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
+      more than 512 records, or a WMF) are at least 0.25 pt wide at the size it is shown, where Visio 16
+      draws them a pixel wide: at 96 pixels per inch that is a third of a pixel, so they are still paler
+      than there. The zoom does not change them. A page has room for 100 such copies and 8 MiB of them;
+      the metafiles after that, or all in an export that would pass its byte limit, keep their saved
+      widths. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
+
+- [ ] **P3** A fill gradient along the outline (`FillGradientDir` 13) that spans its group
+      (`UseGroupGradient`) is painted as the rectangular one from the middle, which differs from Visio 16
+      where a member ends inside the area of the group (`group-gradients-native.md`).
 
 - [ ] **P3** Bitmaps Visio 16 shows as nothing are drawn as the file says: rows stored from the top, RLE8,
       and V4 or V5 headers with colour masks (`BI_BITFIELDS`). Only output was measured.
