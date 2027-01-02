@@ -126,6 +126,7 @@ describe('formatted text of the on-shape editor', () => {
 			spans: () => [],
 			restored: vi.fn<() => void>(),
 			key: vi.fn<(event: KeyboardEvent) => void>(),
+			clipboard: vi.fn<(event: ClipboardEvent) => void>(),
 			selected: vi.fn<() => void>(),
 		};
 		const show = () =>
@@ -152,9 +153,32 @@ describe('formatted text of the on-shape editor', () => {
 		expect(source.value).toBe('ab©CD');
 		press({ key: 'Escape' });
 		expect(host.key).toHaveBeenCalledTimes(1);
+		const copy = new Event('copy', { bubbles: true, cancelable: true });
+		view.box.dispatchEvent(copy);
+		expect([host.clipboard.mock.calls.length, copy.defaultPrevented]).toEqual([1, true]);
 		view.close();
 		expect(view.box.isConnected).toBe(false);
 		expect(source.hasAttribute('aria-hidden')).toBe(false);
+	});
+
+	it('gives wider and narrower letters the room they take in the drawing', () => {
+		const narrow = run('two words', { fontScale: 0.5, letterSpacing: 0.01 });
+		expect(hasOwnFormats(textOf([narrow]))).toBe(true);
+		const box = boxFor(textOf([narrow, run(' plain')]));
+		const [scaled, plain] = box.children[0]!.children as unknown as HTMLElement[];
+		const words = Array.from(scaled!.children) as HTMLElement[];
+		expect(words.map((word) => word.textContent)).toEqual(['two', 'words']);
+		expect(words[0]!.style.transform).toBe('scale(0.5,1)');
+		expect(words[0]!.style.letterSpacing).toBe('2px');
+		expect(Number.parseFloat(words[0]!.style.marginInline)).toBeLessThan(0);
+		expect(plain!.children).toHaveLength(0);
+		expect(readText(box)).toBe('two words plain');
+		expect(placeIn(box, 5)).toEqual({ node: words[1]!.firstChild, offset: 1 });
+		const vertical = boxFor({ ...textOf([narrow]), vertical: true });
+		expect(vertical.querySelector<HTMLElement>('span span')!.style.transform).toBe('scale(1,0.5)');
+		// Words that run from the right would change places.
+		const hebrew = boxFor(textOf([run('\u05d0 \u05d1', { fontScale: 0.5 })]));
+		expect(hebrew.querySelector('span span')).toBeNull();
 	});
 
 	it('takes a letter with its marks, or an emoji, with one key', () => {

@@ -2,6 +2,7 @@ import { editErrorMessage, loadModule } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import type { PasteSpecialDialog } from './paste-special-dialog';
 import type { RibbonCommand } from './ribbon-parts';
+import type { ViewerInlineText } from './viewer-inline-text';
 
 /** Home > Clipboard > Paste Special. The dialog loads when it is first opened. */
 export class ViewerPasteSpecial {
@@ -13,6 +14,7 @@ export class ViewerPasteSpecial {
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 		private readonly pasteShapes: () => Promise<void>,
+		private readonly inlineText: () => ViewerInlineText | undefined,
 	) {}
 	#reason(state: ViewerState): string | undefined {
 		if (!canEditDiagram(state)) return 'Open a .vsdx file to paste.';
@@ -31,7 +33,13 @@ export class ViewerPasteSpecial {
 					() => import('./paste-special-dialog'),
 				);
 				if (closed !== this.#closed || this.controller.destroyed) return;
-				this.#dialog ??= new Dialog(this.root, this.controller, this.announce, this.pasteShapes);
+				this.#dialog ??= new Dialog(
+					this.root,
+					this.controller,
+					this.announce,
+					this.pasteShapes,
+					this.inlineText,
+				);
 				// The drawing can have changed or gone while the dialog was loading.
 				reason = this.#reason(this.controller.state);
 			} catch (error) {
@@ -47,7 +55,7 @@ export class ViewerPasteSpecial {
 			command.disabled = reason !== undefined;
 			command.title = reason
 				? `Paste Special...: ${reason}`
-				: 'Paste Special...: paste as Visio shapes, unformatted text or a picture.';
+				: 'Paste Special...: paste as Visio shapes, text or a picture.';
 		}
 		if (reason && !state.edit.busy && this.#dialog?.dialog.open) this.#dialog.dialog.close();
 	}

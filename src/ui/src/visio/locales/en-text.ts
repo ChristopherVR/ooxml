@@ -160,6 +160,7 @@ export const enText: Readonly<Record<string, string>> = {
 		'With this change a page would have more than the {limit} shapes that can be edited here. The drawing is unchanged.',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'The text you typed is kept: edit the text of its shape again to get it back.',
+	'The text was pasted without its formats.': 'The text was pasted without its formats.',
 	'The text was saved without the format chosen while typing.':
 		'The text was saved without the format chosen while typing.',
 	'Select one shape.': 'Select one shape.',

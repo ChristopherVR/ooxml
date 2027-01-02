@@ -167,6 +167,9 @@ office-ui-status-bar.status .zoom-controls {
 }
 .inline-text.formatted .bullet::before {
 	content: attr(data-bullet);
+	display: inline-block;
+	transform: var(--bullet-stretch, none);
+	transform-origin: 0 0;
 }
 .inline-text.behind-formatted {
 	opacity: 0;

@@ -1,5 +1,6 @@
 import { markEditedText } from './edited-text';
-import { hasOwnFormats } from './formatted-text-look';
+import { canShowFormats, hasOwnFormats } from './formatted-text-look';
+import { InlineTextClipboard, typeInField } from './inline-text-clipboard';
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
@@ -9,7 +10,9 @@ import {
 	editErrorMessage,
 	isEditCancellation,
 	isEditLimit,
+	VISIO_MAX_FORMAT_CHANGES,
 	visioDraftShape,
+	visioFormatChanges,
 	visioFormatRange,
 	visioFormattedSpansShape,
 	type VisioFormattedSpan,
@@ -19,7 +22,7 @@ import {
 import type { ViewerController, ViewerState } from './controller';
 import { canvasMayTakeFocus, KeptText, TYPED_TEXT_KEPT } from './kept-text';
 import type { TextEditOutcome } from './text-edit-outcome';
-import { TypedTextFormat, type TypedPatch } from './typed-text-format';
+import { type FormattedInsert, TypedTextFormat, type TypedPatch } from './typed-text-format';
 import type { FormattedTextBox } from './viewer-formatted-text';
 
 /** The box for text with several formats, once it was needed. */
@@ -85,6 +88,8 @@ export class ViewerInlineText {
 	 * next commit and never applied.
 	 */
 	#stale: { session: Session; text: string; reason: 'stale-document' | 'read-only' } | undefined;
+	/** Copy, cut and paste of the text being edited. */
+	readonly clipboard: InlineTextClipboard;
 	/** Text refused for the drawing's size that could not go back in its box. */
 	readonly #kept = new KeptText();
 	constructor(
@@ -100,6 +105,17 @@ export class ViewerInlineText {
 		this.input.hidden = true;
 		this.input.setAttribute('aria-label', 'Shape text');
 		this.#format = new TypedTextFormat(this.input);
+		this.clipboard = new InlineTextClipboard({
+			input: this.input,
+			session: () => this.#session,
+			shape: () => {
+				const stored = this.#stored();
+				return stored && this.draftShape(stored);
+			},
+			prepare: () => this.#loadBox(),
+			insert: (pasted) => this.#insert(pasted),
+			announce,
+		});
 	}
 	/** The browser's spell checker underlines mistakes while editing (Options > Proofing). */
 	set spellcheck(value: boolean) {
@@ -145,6 +161,17 @@ export class ViewerInlineText {
 	/** The character format chosen for the text typed next, over that of the character before it. */
 	get caretFormat(): TypedPatch | undefined {
 		return this.#session && this.#format.caret;
+	}
+	focus(): void {
+		if (this.#session) this.#view.focus({ preventScroll: true });
+	}
+	/** Copy or cut the selected text, as the keys for it do; false when none is selected. */
+	copySelection(operation: 'copy' | 'cut'): boolean {
+		const { input } = this;
+		if (!this.#session || input.selectionStart === input.selectionEnd) return false;
+		this.focus();
+		input.ownerDocument.execCommand?.(operation);
+		return true;
 	}
 	/** Give the text typed next a character format, and go back to typing. */
 	formatCaret(patch: TypedPatch): void {
@@ -197,12 +224,16 @@ export class ViewerInlineText {
 	) {
 		const at = [...offsets, ...spans.flatMap(({ start, end }) => [start, end])];
 		const text = correctEditedText(draft, session.initial, this.autoCorrect, at);
-		const moved = spans.map(({ patch }, index) => ({
+		const moved = spans.map((span, index) => ({
+			...span,
 			start: at[offsets.length + index * 2]!,
 			end: at[offsets.length + index * 2 + 1]!,
-			patch,
 		}));
-		return { text, at, spans: moved.filter(({ start, end }) => end > start) };
+		return {
+			text,
+			at,
+			spans: moved.filter(({ start, end, paragraph }) => paragraph || end > start),
+		};
 	}
 	#draftEdits(
 		page: VisioPage,
@@ -215,7 +246,7 @@ export class ViewerInlineText {
 		const stored = spans.length ? visioTextShape(page, shapeId) : undefined;
 		if (!stored) return edits;
 		const shape = this.#draftShape(stored, draft, []);
-		for (const { start, end, patch } of spans)
+		for (const { start, end, patch } of visioFormatChanges(shape, spans))
 			edits.push({
 				type: 'format-text',
 				pageId: page.id,
@@ -264,6 +295,7 @@ export class ViewerInlineText {
 		/** Where the insertion point was last seen; typing moves it without changing its format. */
 		let caret = -1;
 		const selection = () => {
+			if (input.selectionStart !== input.selectionEnd) void this.clipboard.load();
 			if (this.#session && input.selectionStart === input.selectionEnd) {
 				this.#format.follow();
 				if (caret !== input.selectionStart) {
@@ -278,6 +310,8 @@ export class ViewerInlineText {
 		};
 		for (const name of ['select', 'mouseup', 'keyup'])
 			input.addEventListener(name, selection, options);
+		for (const name of ['copy', 'cut', 'paste'] as const)
+			input.addEventListener(name, (event) => this.clipboard.handle(event), options);
 		this.#selected = selection;
 		input.addEventListener('keydown', (event) => this.#key(event), options);
 		// A click inside the editor stays in it; a click elsewhere on the canvas saves, as in Visio.
@@ -308,6 +342,7 @@ export class ViewerInlineText {
 		// The canvas shortcuts (Delete, arrows, tools) must not act while typing.
 		event.stopPropagation();
 		if (event.isComposing) return;
+		this.clipboard.key(event);
 		if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
 			event.preventDefault();
 			void this.commit(true);
@@ -323,21 +358,20 @@ export class ViewerInlineText {
 	}
 	/**
 	 * Show the text as typed so far in its formats. A text of one format stays in the textarea; once a
-	 * text had several, it stays in the box until the edit ends.
+	 * text had several, or is about to (`coming`), it stays in the box until the edit ends.
 	 */
-	#showFormats(): void {
+	#showFormats(coming = false): void {
 		const session = this.#session;
 		if (!session || this.#composing) return;
 		const { state } = this.controller;
-		const page = state.document?.pages.find((item) => item.id === session.pageId);
-		const stored = page && visioTextShape(page, session.shapeId);
+		const stored = this.#stored();
 		if (!stored) return;
 		const { value } = this.input;
 		// Asking for the draft of a long text costs more than looking whether it can have formats.
-		if (!this.#formatted && !this.#format.waiting && !hasOwnFormats(stored.text)) return;
+		if (!this.#formatted && !coming && !this.#format.waiting && !hasOwnFormats(stored.text)) return;
 		const { text } = this.#draftShape(stored, value, this.#format.spans);
 		if (!this.#formatted) {
-			if (!hasOwnFormats(text)) return;
+			if (coming ? !canShowFormats(text) : !hasOwnFormats(text)) return;
 			if (!FormattedText) return void this.#loadFormatted(session);
 			const focused = (this.input.getRootNode() as ShadowRoot).activeElement === this.input;
 			this.#formatted = new FormattedText({
@@ -350,6 +384,7 @@ export class ViewerInlineText {
 					this.onCaret?.();
 				},
 				key: (event) => this.#key(event),
+				clipboard: (event) => this.clipboard.handle(event),
 				selected: () => this.#selected(),
 			});
 			this.#style(stored, state.zoom || 1);
@@ -359,15 +394,59 @@ export class ViewerInlineText {
 		}
 		this.#formatted.show(text, this.#scale(stored, state.zoom || 1));
 	}
-	async #loadFormatted(session: Session): Promise<void> {
+	async #loadBox(): Promise<void> {
 		try {
-			({ FormattedTextBox: FormattedText } = await import('./viewer-formatted-text'));
+			if (!FormattedText)
+				({ FormattedTextBox: FormattedText } = await import('./viewer-formatted-text'));
 		} catch {
-			return; // Offline before it was ever loaded: the textarea does the work.
+			// Offline before it was ever loaded: the textarea does the work.
 		}
-		if (this.#session !== session) return;
+	}
+	async #loadFormatted(session: Session): Promise<void> {
+		await this.#loadBox();
+		if (!FormattedText || this.#session !== session) return;
 		this.#showFormats();
 		this.#layout();
+	}
+	/** The shape being edited, as it is stored. */
+	#stored(): VisioShape | undefined {
+		const session = this.#session;
+		const page = this.controller.state.document?.pages.find((item) => item.id === session?.pageId);
+		return session && page && visioTextShape(page, session.shapeId);
+	}
+	/**
+	 * Put text in with its formats, which are stored with it. Text that looks like what is around it
+	 * goes in as typed text. False when it has more formats than one change can store, and went in
+	 * without them.
+	 */
+	#insert(pasted: FormattedInsert): boolean {
+		const { input } = this;
+		const stored = this.#stored();
+		let { spans } = pasted;
+		let kept = true;
+		if (spans.length && stored) {
+			const { start, end, text } = pasted;
+			const next = input.value.slice(0, start) + text + input.value.slice(end);
+			const own = visioFormatChanges(this.#draftShape(stored, next, []), spans).length;
+			const waiting = this.#format.waiting;
+			if (!own && !waiting) spans = [];
+			else {
+				const others = waiting
+					? visioFormatChanges(this.#draftShape(stored, input.value, []), this.#format.spans).length
+					: 0;
+				kept = own + others <= VISIO_MAX_FORMAT_CHANGES;
+				if (!kept) spans = [];
+			}
+		}
+		if (spans.length) this.#showFormats(true);
+		const box = this.#formatted;
+		this.#format.insert({ ...pasted, spans }, () => {
+			if (box) box.insert(pasted.start, pasted.end, pasted.text);
+			else typeInField(input, pasted);
+		});
+		this.focus();
+		this.#selected();
+		return kept;
 	}
 	/** Pixels to an inch, more than the zoom where text would be too small to type in. */
 	#scale({ text }: VisioShape, zoom: number): number {

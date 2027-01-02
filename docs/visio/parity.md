@@ -2383,8 +2383,9 @@ shape master and its automatic page-name synchronisation are not reproduced.
   or by master ID (master names are not modelled; an instance name labels each).
 - **Home > Paste Special...**: Visio shapes (the viewer's own shape clipboard),
   Unformatted text (a new text box) and Picture (PNG, JPEG or GIF through the
-  picture insertion edit). Needs the browser's clipboard read permission;
-  Picture needs `navigator.clipboard.read`. No other formats.
+  picture insertion edit). While the text of a shape is edited it offers Formatted
+  text and Unformatted text, which go into that text. Needs the browser's clipboard
+  read permission; Picture needs `navigator.clipboard.read`. No other formats.
 - **View > Guides**: page guides (`Type="Guide"` shapes) are drawn when shown;
   drag from the top or left ruler to add one, drag one to move it, click and
   Delete to remove it (`create-guide`, `move-guide`, `delete-guide`). Moving
@@ -2660,7 +2661,11 @@ Underline, Strikethrough, font, size and colour on the ribbon (and Ctrl+B, Ctrl+
 and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
 point, moving it drops them, and they are saved with the text as one undo step
 (`viewer-inline-text.test.ts`). The text is edited in its own formats since 2026-12-29
-(`e2e/visio/formatted-text-editing.spec.ts`); the character scale shows once the edit ends. The Tabs tab writes the stops (see the
+(`e2e/visio/formatted-text-editing.spec.ts`), and since 2027-01-02 with its character scale. Text pasted
+into it keeps its character formats, alignment and bullets, from HTML or RTF of other apps and from
+this editor; Ctrl+Shift+V and Paste Special > Unformatted text take the text alone
+(`inline-text-clipboard.test.ts`). A numbered list becomes typed numbers, and a paste that needs more
+than 100 formatting commands goes in without its formats, with a message. The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough, overline and the bullet font are drawn but not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by

@@ -3,6 +3,7 @@ import { runBaselineShift } from 'ooxml-core/visio/ui';
 import { visioFontStack } from './font-stack';
 import { mixedFontRise } from './paragraph-layout';
 import { safeColor } from './render-svg';
+import { measureBrowserText, measureVerticalText } from './text-layout';
 
 /**
  * The text of a shape as an editable element shows it: a block for each paragraph and in it a span
@@ -38,6 +39,10 @@ function runStyle(run: VisioTextRun, scale: number): Style {
 		'text-decoration-line': lines.join(' '),
 		'text-decoration-style': run.doubleUnderline || run.doubleStrikethrough ? 'double' : '',
 		'letter-spacing': run.letterSpacing ? `${run.letterSpacing * scale}px` : '',
+		// Spaces are made wider or narrower in their place: a line can break at them.
+		'word-spacing': run.fontScale
+			? `${measureBrowserText(' ', { ...run, letterSpacing: 0, fontScale: 1 }) * (run.fontScale - 1) * scale}px`
+			: '',
 		'vertical-align': run.position ? `${-runBaselineShift(run) * scale}px` : '',
 		'text-transform':
 			run.textCase === 'all-caps'
@@ -76,7 +81,11 @@ function paragraphStyle(paragraph: VisioParagraph, text: VisioText, scale: numbe
 }
 
 /** The bullet stands in front of the text without being a part of it. */
-function bulletOf({ bullet, indentFirst }: VisioParagraph, scale: number): HTMLElement | undefined {
+function bulletOf(
+	{ bullet, indentFirst }: VisioParagraph,
+	scale: number,
+	stretch: string,
+): HTMLElement | undefined {
 	if (!bullet) return undefined;
 	const mark = document.createElement('span');
 	mark.className = 'bullet';
@@ -88,6 +97,7 @@ function bulletOf({ bullet, indentFirst }: VisioParagraph, scale: number): HTMLE
 		'font-family': visioFontStack(bullet.glyph?.fontFamily ?? bullet.fontFamily),
 		'font-size': `${bullet.fontSize * scale}px`,
 		'min-width': `${gap * scale}px`,
+		'--bullet-stretch': stretch,
 	});
 	return mark;
 }
@@ -96,7 +106,54 @@ function bulletOf({ bullet, indentFirst }: VisioParagraph, scale: number): HTMLE
 interface Block {
 	key: string;
 	paragraph: VisioParagraph;
-	spans: { style: string; text: string }[];
+	spans: Span[];
+}
+interface Span {
+	style: string;
+	text: string;
+	/** The format of letters that are made wider or narrower. */
+	stretched?: VisioTextRun;
+}
+
+/** A word, or one character of a script that breaks lines anywhere. */
+const PIECES =
+	/\s+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+/** Each word is measured and an element of its own. */
+const MAX_STRETCHED = 20_000;
+/** An element between right-to-left words would end up in another order. */
+const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
+
+const stretchOf = (run: VisioTextRun | undefined, vertical: boolean | undefined): string =>
+	run?.fontScale ? `scale(${vertical ? `1,${run.fontScale}` : `${run.fontScale},1`})` : '';
+
+/**
+ * The words of a run with a character scale. CSS makes the letters wider only where they are, so each
+ * word gets the room that they take then.
+ */
+function stretchedWords(
+	run: VisioTextRun,
+	content: string,
+	text: VisioText,
+	scale: number,
+): Node[] {
+	const measure = text.vertical ? measureVerticalText : measureBrowserText;
+	const { fontScale = 1, letterSpacing = 0 } = run;
+	return (content.match(PIECES) ?? []).map((piece) => {
+		if (!piece.trim()) return document.createTextNode(piece);
+		const word = document.createElement('span');
+		const room = measure(piece, run);
+		const spacing = letterSpacing / fontScale;
+		word.style.cssText = css({
+			display: 'inline-block',
+			'text-indent': '0',
+			'text-decoration': 'inherit',
+			'letter-spacing': letterSpacing ? `${spacing * scale}px` : '',
+			'margin-inline': `${((room - room / fontScale) / 2) * scale}px`,
+			transform: stretchOf(run, text.vertical),
+		});
+		word.textContent = piece;
+		return word;
+	});
 }
 
 function blocksOf(text: VisioText, scale: number): Block[] {
@@ -118,7 +175,11 @@ function blocksOf(text: VisioText, scale: number): Block[] {
 			const last = spans.at(-1);
 			if (last && last.style === styles[index]) last.text += part;
 			else if (part || (!spans.length && at + own.length >= paragraph.end))
-				spans.push({ style: styles[index]!, text: part });
+				spans.push({
+					style: styles[index]!,
+					text: part,
+					...(text.runs[index]!.fontScale && { stretched: { ...text.runs[index]!, text: '' } }),
+				});
 			at += own.length;
 		}
 		if (spans.length > 1 && !spans[0]!.text) spans.shift();
@@ -135,13 +196,25 @@ function blocksOf(text: VisioText, scale: number): Block[] {
 function elementOf(block: Block, text: VisioText, scale: number, rise: number): HTMLElement {
 	const element = document.createElement('div');
 	element.style.cssText = css(paragraphStyle(block.paragraph, text, scale, rise));
-	const bullet = bulletOf(block.paragraph, scale);
+	const bullet = bulletOf(
+		block.paragraph,
+		scale,
+		stretchOf(block.spans[0]?.stretched, text.vertical),
+	);
 	if (bullet) element.append(bullet);
-	for (const { style, text: content } of block.spans) {
+	const stretches =
+		block.spans.reduce((sum, span) => sum + (span.stretched ? span.text.length : 0), 0) <=
+			MAX_STRETCHED && !block.spans.some((span) => RIGHT_TO_LEFT.test(span.text));
+	for (const { style, text: content, stretched } of block.spans) {
 		const span = document.createElement('span');
 		span.style.cssText = style;
-		// A line without characters is as high as its format makes it.
-		span.append(content || document.createElement('br'));
+		if (content && stretched && stretches)
+			span.append(...stretchedWords(stretched, content, text, scale));
+		else {
+			if (stretched) span.style.wordSpacing = '';
+			// A line without characters is as high as its format makes it.
+			span.append(content || document.createElement('br'));
+		}
 		element.append(span);
 	}
 	painted.set(element, block.key);

@@ -47,3 +47,33 @@ it('lets a plain colour replace a theme colour and joins equal neighbours', () =
 	put('', 0);
 	expect(format.waiting).toBe(false);
 });
+
+it('takes inserted text with its own formats, also where it starts like the text it replaces', () => {
+	const { input, format, put } = setup('abc', 3);
+	const insert = {
+		start: 0,
+		end: 3,
+		text: 'abd\ne',
+		spans: [
+			{ start: 0, end: 3, patch: { bold: true } },
+			{ start: 4, end: 5, patch: {}, paragraph: { bulletStyle: 1 } },
+		],
+	};
+	format.insert(insert, () => {
+		Object.assign(input, { value: 'abd\ne', selectionStart: 5, selectionEnd: 5 });
+	});
+	expect(format.spans).toEqual(insert.spans);
+	// A line typed after it is in the list too, and one deleted whole leaves the others as they were.
+	put('abd\ne\nf', 7);
+	expect(format.spans.slice(1)).toEqual([
+		{ start: 4, end: 5, patch: {}, paragraph: { bulletStyle: 1 } },
+		{ start: 6, end: 7, patch: {}, paragraph: { bulletStyle: 1 } },
+	]);
+	put('e\nf', 0);
+	expect(format.spans).toEqual([
+		{ start: 0, end: 1, patch: {}, paragraph: { bulletStyle: 1 } },
+		{ start: 2, end: 3, patch: {}, paragraph: { bulletStyle: 1 } },
+	]);
+	put('', 0);
+	expect(format.waiting).toBe(false);
+});

@@ -38,6 +38,9 @@
 	gap: 6px;
 	align-items: center;
 }
+.viewer-dialog-choice[hidden] {
+	display: none;
+}
 /* Developer > Protection: its check boxes in two columns, then All and None. */
 .shape-protection-locks {
 	display: grid;

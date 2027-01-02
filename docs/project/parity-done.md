@@ -6918,6 +6918,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
       drawing with such rows saved by Visio was at hand to compare with
       (`edit-formatting-range.test.ts`, `viewer-text-dialog-range.test.ts`).
 
+- [x] **P2** While text is edited on a shape, a paste keeps the formats a shape can store: bold,
+      italic, underline, strikethrough, super- and subscript, capitals, colour, size, font, alignment
+      and bullets, from HTML or RTF of other apps and from text copied in this editor. Ctrl+Shift+V and
+      Paste Special > Unformatted text take the text alone; Home > Paste, Copy and Cut act on the text
+      too. Clipboard HTML is read without a DOM, within limits, and only these properties come out of
+      it. The paste is one step of the editor's undo and is stored with the text as one change, as few
+      commands as it needs. The editor also shows the character scale, in vertical text along the
+      line. Checked in Chromium on native drawings; not compared with what Visio puts on the clipboard
+      (`src/core/visio/text-clipboard.test.ts`, `src/core/visio/ui/text-format-changes.test.ts`,
+      `inline-text-clipboard.test.ts`, `formatted-text.test.ts`,
+      `e2e/visio/formatted-text-editing.spec.ts`).
+
 - [x] **P2** The ShapeSheet window also changes plain cells of shapes inside a group, hyperlinks, and
       values of the page (`set-page-cell`): grid, layout and print cells, user-defined cells, Shape
       Data, actions and links. A group is worked out as a whole, and shapes on the page that read a

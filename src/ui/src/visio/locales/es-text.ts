@@ -164,6 +164,7 @@ export const esText: Readonly<Record<string, string>> = {
 		'Con este cambio una página tendría más de las {limit} formas que se pueden editar aquí. El dibujo no ha cambiado.',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'El texto que escribió se conserva: vuelva a editar el texto de su forma para recuperarlo.',
+	'The text was pasted without its formats.': 'El texto se pegó sin su formato.',
 	'The text was saved without the format chosen while typing.':
 		'El texto se guardó sin el formato elegido al escribir.',
 	'Select one shape.': 'Seleccione una forma.',

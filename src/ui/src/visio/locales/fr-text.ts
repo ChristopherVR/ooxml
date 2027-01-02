@@ -169,6 +169,7 @@ export const frText: Readonly<Record<string, string>> = {
 		'Avec cette modification, une page contiendrait plus que les {limit} formes qui peuvent être modifiées ici. Le dessin est inchangé.',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'Le texte saisi est conservé : modifiez à nouveau le texte de sa forme pour le retrouver.',
+	'The text was pasted without its formats.': 'Le texte a été collé sans sa mise en forme.',
 	'The text was saved without the format chosen while typing.':
 		'Le texte a été enregistré sans la mise en forme choisie pendant la saisie.',
 	'Select one shape.': 'Sélectionnez une forme.',

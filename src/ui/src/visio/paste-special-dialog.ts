@@ -10,24 +10,37 @@ import {
 	visioPictureInsertCommand,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController } from './controller';
+import { pasteSpecialText } from './locales/paste-special';
+import { ribbonLocale } from './ribbon-localize';
 import { choice, fieldset, ViewerDialog } from './viewer-dialog';
+import type { ViewerInlineText } from './viewer-inline-text';
 
-type Format = 'shapes' | 'text' | 'picture';
+type Format = 'shapes' | 'rich' | 'text' | 'picture';
+const LABELS: readonly (readonly [Format, string])[] = [
+	['shapes', 'Visio shapes'],
+	['rich', 'Formatted text'],
+	['text', 'Unformatted text'],
+	['picture', 'Picture (PNG, JPEG or GIF)'],
+];
+const HOLDS_SHAPES = 'The clipboard holds Visio shapes.';
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
 
 /**
  * The Paste Special dialog: paste the clipboard as Visio shapes (the viewer's own shape clipboard),
  * as unformatted text in a new text box, or as a picture (PNG, JPEG or GIF through the picture
- * insertion edit). Reading the clipboard needs the browser's permission.
+ * insertion edit). While the text of a shape is edited it pastes into that text instead, with its
+ * formats or without them. Reading the clipboard needs the browser's permission.
  */
 export class PasteSpecialDialog {
 	readonly dialog: ViewerDialog;
 	#inputs = new Map<Format, HTMLInputElement>();
+	readonly #as: HTMLFieldSetElement;
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 		private readonly pasteShapes: () => Promise<void>,
+		private readonly inlineText: () => ViewerInlineText | undefined,
 	) {
 		const doc = root.ownerDocument;
 		this.dialog = new ViewerDialog(
@@ -37,44 +50,64 @@ export class PasteSpecialDialog {
 			['OK', 'Cancel'],
 			(b) => (b === 'OK' ? void this.#apply() : this.dialog.close()),
 		);
-		const rows = (
-			[
-				['shapes', 'Visio shapes'],
-				['text', 'Unformatted text'],
-				['picture', 'Picture (PNG, JPEG or GIF)'],
-			] as const
-		).map(([format, label]) => {
+		const rows = LABELS.map(([format, label]) => {
 			const item = choice(doc, 'radio', 'paste-as', format, label);
 			this.#inputs.set(format, item.input);
 			return item.row;
 		});
-		this.dialog.body.append(fieldset(doc, 'As', ...rows));
+		this.#as = fieldset(doc, 'As', ...rows);
+		this.dialog.body.append(this.#as);
+	}
+	/** The text being edited, which the paste goes to. */
+	get #text(): ViewerInlineText | undefined {
+		const text = this.inlineText();
+		return text?.editing ? text : undefined;
+	}
+	/** The wording in the language of the ribbon, which can have changed since the last time. */
+	#translate(): (text: string) => string {
+		const ribbon = this.root.querySelector('office-ui-ribbon');
+		const t = pasteSpecialText(ribbon ? ribbonLocale(ribbon) : 'en');
+		this.dialog.dialog.setAttribute('heading', t('Paste Special'));
+		for (const [name, button] of this.dialog.buttons) button.setAttribute('label', t(name));
+		this.#as.querySelector('legend')!.textContent = t('As');
+		for (const [format, label] of LABELS)
+			this.#inputs.get(format)!.nextSibling!.textContent = t(label);
+		return t;
 	}
 	get #clipboard(): Clipboard | undefined {
 		return this.root.ownerDocument.defaultView?.navigator.clipboard;
 	}
 	show(): void {
+		const t = this.#translate();
+		const editing = !!this.#text;
+		for (const [format, input] of this.#inputs)
+			input.parentElement!.hidden = format !== 'text' && (format === 'rich') !== editing;
+		const first = this.#inputs.get(editing ? 'rich' : 'shapes')!;
 		const picture = this.#inputs.get('picture')!;
 		const canRead = typeof this.#clipboard?.read === 'function';
 		picture.disabled = !canRead;
 		picture.toggleAttribute('data-unavailable', !canRead);
 		picture.parentElement!.title = canRead
 			? ''
-			: 'This browser cannot read pictures from the clipboard.';
-		this.#inputs.get('shapes')!.checked = true;
+			: t('This browser cannot read pictures from the clipboard.');
+		first.checked = true;
 		this.dialog.show();
-		this.#inputs.get('shapes')!.focus();
+		first.focus();
 	}
 	async #apply(): Promise<void> {
 		const format = [...this.#inputs].find(([, input]) => input.checked)?.[0] ?? 'shapes';
 		const clipboard = this.#clipboard;
+		const text = this.#text;
 		if (!clipboard) return;
 		this.dialog.busy(true);
 		try {
-			if (format === 'shapes') await this.pasteShapes();
-			else if (format === 'text') await this.#text(await clipboard.readText());
+			if (text) {
+				if (!(await text.clipboard.read(format === 'text'))) throw new Error(HOLDS_SHAPES);
+			} else if (format === 'shapes') await this.pasteShapes();
+			else if (format === 'text') await this.#textBox(await clipboard.readText());
 			else await this.#picture(clipboard);
 			this.dialog.close();
+			text?.focus();
 		} catch (error) {
 			if (!isEditCancellation(error) && this.dialog.open)
 				this.dialog.error.textContent =
@@ -85,9 +118,9 @@ export class PasteSpecialDialog {
 			this.dialog.busy(false);
 		}
 	}
-	async #text(text: string): Promise<void> {
+	async #textBox(text: string): Promise<void> {
 		if (text.startsWith(VISIO_CLIPBOARD_MAGIC))
-			throw new Error('The clipboard holds Visio shapes: choose Visio shapes to paste them.');
+			throw new Error(`${HOLDS_SHAPES} Choose Visio shapes to paste them.`);
 		const state = this.controller.state;
 		const page = state.document?.pages[state.pageIndex];
 		const command = page && visioPasteTextCommand(page, text);

@@ -21,6 +21,8 @@ export interface FormattedTextHost {
 	restored(spans: readonly VisioFormattedSpan[]): void;
 	/** Keys that the editor itself acts on. */
 	key(event: KeyboardEvent): void;
+	/** Copy, cut and paste of text. */
+	clipboard(event: ClipboardEvent): void;
 	/** The selection moved. */
 	selected(): void;
 }
@@ -188,18 +190,18 @@ export class FormattedTextBox {
 			},
 			options,
 		);
-		for (const name of ['copy', 'cut'] as const)
-			box.addEventListener(name, (event) => this.#copy(event), options);
-		box.addEventListener(
-			'paste',
-			(event) => {
-				event.preventDefault();
-				event.stopPropagation();
-				const { start, end } = this.#selection();
-				this.#replace(start, end, event.clipboardData?.getData('text/plain') ?? '', 'other');
-			},
-			options,
-		);
+		for (const name of ['copy', 'cut', 'paste'] as const)
+			box.addEventListener(
+				name,
+				(event) => {
+					// The browser would take the painted elements with it, or put some in.
+					event.preventDefault();
+					event.stopPropagation();
+					this.#read();
+					this.#host.clipboard(event);
+				},
+				options,
+			);
 		for (const name of ['pointerdown', 'click', 'dblclick', 'contextmenu'])
 			box.addEventListener(name, (event) => event.stopPropagation(), options);
 		for (const name of ['mouseup', 'keyup'])
@@ -251,6 +253,10 @@ export class FormattedTextBox {
 		this.#syncing = true;
 		selectIn(box, { start, end, backward: selectionDirection === 'backward' });
 		this.#syncing = false;
+	}
+	/** Put text in the place of a part of it, as one step. */
+	insert(start: number, end: number, text: string): void {
+		this.#replace(start, end, text, 'other');
 	}
 	#replace(start: number, end: number, text: string, change: TextChange): void {
 		const { source } = this.#host;
@@ -317,14 +323,6 @@ export class FormattedTextBox {
 		this.#syncing = false;
 		if (!this.#composing) forgetPaint(this.box);
 		source.dispatchEvent(new Event('input', { bubbles: true }));
-	}
-	#copy(event: ClipboardEvent): void {
-		event.stopPropagation();
-		const { start, end } = this.#selection();
-		event.preventDefault();
-		if (start === end) return;
-		event.clipboardData?.setData('text/plain', this.#host.source.value.slice(start, end));
-		if (event.type === 'cut') this.#replace(start, end, '', 'other');
 	}
 	#step(redo: boolean): void {
 		const { source } = this.#host;

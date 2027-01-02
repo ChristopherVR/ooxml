@@ -3,6 +3,7 @@ import type { VisioFormatRange, VisioTextFormatEdit } from '../edit-formatting-c
 import { textExtraCharacterKeys } from '../edit-formatting-text-commands';
 import type { VisioParagraph, VisioShape, VisioTextRun } from '../model';
 import {
+	VISIO_BULLET_STYLES,
 	visioTextDialogValues,
 	type VisioTextDialogPatch,
 	type VisioTextDialogValues,
@@ -46,10 +47,25 @@ export function visioTextRangeShape(shape: VisioShape, start: number, end: numbe
 	};
 }
 
+/** Paragraph properties that go with text from elsewhere. */
+export type VisioParagraphPatch = Pick<
+	VisioTextFormatEdit,
+	| 'horizontalAlign'
+	| 'indentLeft'
+	| 'indentRight'
+	| 'indentFirst'
+	| 'spaceBefore'
+	| 'spaceAfter'
+	| 'bulletStyle'
+	| 'bulletText'
+>;
+
 /** Displayed characters that take a character format of their own. */
 export interface VisioFormattedSpan {
 	start: number;
 	end: number;
+	/** The span is whole paragraphs, from the start of the first to the end of the last. */
+	paragraph?: VisioParagraphPatch;
 	patch: Pick<
 		VisioTextFormatEdit,
 		| 'bold'
@@ -88,13 +104,56 @@ const formattedRun = (run: VisioTextRun, patch: VisioFormattedSpan['patch']): Vi
 	return next;
 };
 
-/** The shape as the spans' formats leave its runs, before they are stored. */
+/** Whether a paragraph is one of those from `start` to `end`. */
+export const visioParagraphIn = (
+	paragraph: Pick<VisioParagraph, 'start' | 'end'>,
+	{ start, end }: Pick<VisioFormattedSpan, 'start' | 'end'>,
+): boolean => paragraph.start <= end && paragraph.end >= start;
+
+const inches = (points: number | undefined, now: number): number =>
+	points === undefined ? now : points / 72;
+
+function formattedParagraph(
+	paragraph: VisioParagraph,
+	patch: VisioParagraphPatch,
+	text: VisioShape['text'],
+): VisioParagraph {
+	const next: VisioParagraph = {
+		...paragraph,
+		horizontalAlign: patch.horizontalAlign ?? paragraph.horizontalAlign,
+		indentLeft: inches(patch.indentLeft, paragraph.indentLeft),
+		indentRight: inches(patch.indentRight, paragraph.indentRight),
+		indentFirst: inches(patch.indentFirst, paragraph.indentFirst),
+		spaceBefore: inches(patch.spaceBefore, paragraph.spaceBefore),
+		spaceAfter: inches(patch.spaceAfter, paragraph.spaceAfter),
+	};
+	const glyph =
+		patch.bulletText ||
+		(patch.bulletStyle === undefined
+			? paragraph.bullet?.text
+			: VISIO_BULLET_STYLES[patch.bulletStyle]?.glyph);
+	if (patch.bulletStyle === 0 || !glyph) delete next.bullet;
+	else if (glyph !== paragraph.bullet?.text) {
+		const { fontFamily, fontSize } = text.runs[0] ?? text;
+		next.bullet = { text: glyph, fontFamily, fontSize, offset: paragraph.bullet?.offset ?? 0 };
+	}
+	return next;
+}
+
+/** The shape as the spans' formats leave its runs and paragraphs, before they are stored. */
 export function visioFormattedSpansShape(
 	shape: VisioShape,
 	spans: readonly VisioFormattedSpan[],
 ): VisioShape {
-	let runs = shape.text.runs;
-	for (const { start, end, patch } of spans) {
+	let { runs, paragraphs } = shape.text;
+	for (const span of spans) {
+		const { start, end, patch, paragraph: format } = span;
+		if (format) {
+			paragraphs = paragraphs?.map((item) =>
+				visioParagraphIn(item, span) ? formattedParagraph(item, format, shape.text) : item,
+			);
+			continue;
+		}
 		let at = 0;
 		runs = runs.flatMap((run) => {
 			const { text } = run;
@@ -109,7 +168,9 @@ export function visioFormattedSpansShape(
 			].filter((part) => part.text);
 		});
 	}
-	return runs === shape.text.runs ? shape : { ...shape, text: { ...shape.text, runs } };
+	return runs === shape.text.runs && paragraphs === shape.text.paragraphs
+		? shape
+		: { ...shape, text: { ...shape.text, runs, ...(paragraphs && { paragraphs }) } };
 }
 
 /**

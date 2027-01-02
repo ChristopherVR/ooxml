@@ -116,7 +116,9 @@ test('selects, formats, copies and pastes across formats', async ({ page, contex
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('bC');
 	await page.keyboard.press('Control+End');
 	await page.keyboard.press('Control+v');
-	await expect.poll(async () => (await shown(editor)).at(-1)).toBe('ghbC//');
+	// The copied text keeps its formats.
+	const pasted = ['gh//', 'b/b/', 'C/b/i'];
+	await expect.poll(async () => (await shown(editor)).slice(-3)).toEqual(pasted);
 	// Cut over the line break joins the lines.
 	await page.keyboard.press('Control+a');
 	await page.keyboard.press('Control+x');
@@ -288,4 +290,70 @@ test('shows vertical text in its formats down the shape', async ({ page }) => {
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.type('z');
 	expect((await shown(editor))[0]).toBe('Hzx/b/');
+});
+
+test('pastes formatted text from elsewhere, or its text alone', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const viewer = await open(page, 'partial-formats-native.vsdx');
+	await page.evaluate(() => {
+		const html =
+			'<p style="text-align:center"><b>Head</b></p><ul><li>one <i>two</i></li></ul><script>1</script>';
+		const blob = (type: string, text: string) => new Blob([text], { type });
+		return navigator.clipboard.write([
+			new ClipboardItem({
+				'text/html': blob('text/html', html),
+				'text/plain': blob('text/plain', 'Head'),
+			}),
+		]);
+	});
+	// A text of one format is edited in a plain field until it gets others.
+	const editor = viewer.locator('#edit-text-formatted');
+	await viewer.evaluate((element) => {
+		const target = element as VisioViewerElement;
+		const { id: pageId, shapes } = target.document!.pages[0]!;
+		const { id, name } = shapes.find((item) => item.id === '11')!;
+		target.selectShapes([{ id, name, pageId }]);
+	});
+	await viewer.locator('.viewport').focus();
+	await page.keyboard.press('F2');
+	await expect(viewer.locator('#edit-text')).toBeFocused();
+	await page.keyboard.press('Control+a');
+	await page.keyboard.press('Control+v');
+	await expect(editor.locator('> div')).toHaveText(['Head', 'one two']);
+	await expect(editor.locator('> div').first()).toHaveCSS('text-align', 'center');
+	await expect(editor.locator('.bullet')).toHaveCount(1);
+	// Ctrl+Shift+V and Paste Special take the text alone; Home > Paste takes the formats too.
+	await page.keyboard.press('Control+Shift+v');
+	await expect(editor.locator('> div').last()).toHaveText('one twoHead');
+	await viewer.locator('[command="paste"] .caret').click();
+	await viewer.locator('[command="paste-special"]').click();
+	await viewer.getByLabel('Unformatted text').check();
+	await viewer.locator('[command="paste-special-dialog-ok"]').click();
+	await expect(editor.locator('> div').last()).toHaveText('one twoHeadHead');
+	await expect(editor).toBeFocused();
+	for (let step = 0; step < 2; step++) await page.keyboard.press('Control+z');
+	await expect(editor.locator('> div').last()).toHaveText('one two');
+	await page.keyboard.press('Escape');
+	await expect.poll(() => stored(viewer, '11')).toEqual(['Head\n/b//11', 'one ///11', 'two//i/11']);
+	await viewer.locator('.viewport').press('Control+z');
+	await expect.poll(() => stored(viewer, '11')).toEqual(['New words///11']);
+});
+
+test('shows the character scale while the text is edited', async ({ page }) => {
+	const viewer = await open(page, 'character-scale-native.vsdx');
+	const width = (locator: Locator) =>
+		locator.evaluateAll((items) => {
+			const boxes = items.map((item) => item.getBoundingClientRect());
+			return Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
+		});
+	const drawn = await width(viewer.locator('svg.paper [data-shape-id="2"] text'));
+	const editor = await edit(viewer, page, '2');
+	const words = editor.locator('> div > span > span');
+	await expect(words).toHaveText(['Red', 'apples', 'and', 'green', 'pears']);
+	expect(Math.abs((await width(words)) - drawn)).toBeLessThan(2);
+	// The insertion point passes each character once.
+	await page.keyboard.press('Control+Home');
+	for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowRight');
+	await page.keyboard.type('x');
+	await expect(editor).toHaveText('Red axpples and green pears');
 });

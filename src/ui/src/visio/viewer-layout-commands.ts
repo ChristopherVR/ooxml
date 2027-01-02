@@ -4,6 +4,7 @@ import type { RibbonCommand } from './ribbon-parts';
 import { ViewerAutoConnect } from './viewer-auto-connect';
 import { ViewerExplorer } from './viewer-explorer';
 import { ViewerGuides } from './viewer-guides';
+import type { ViewerInlineText } from './viewer-inline-text';
 import { ViewerLayerAssign } from './viewer-layer-assign';
 import { ViewerLayerProperties } from './viewer-layer-properties';
 import { ViewerLayout } from './viewer-layout';
@@ -24,6 +25,8 @@ export interface LayoutCommandHost {
 	edit(run: () => Promise<void>, message: string): void;
 	/** Paste the viewer's own shape clipboard, as Ctrl+V does. */
 	pasteShapes(): Promise<void>;
+	/** The editor of shape text: what Paste Special pastes goes to the text being edited. */
+	inlineText?(): ViewerInlineText | undefined;
 	/** Whether the Pointer tool is the current tool (AutoConnect arrows belong to it). */
 	pointerTool(): boolean;
 }
@@ -48,7 +51,9 @@ export class ViewerLayoutCommands {
 		this.layers = new ViewerLayerAssign(root, controller, announce);
 		this.layerProperties = new ViewerLayerProperties(root, controller, announce);
 		this.select = new ViewerSelectType(root, controller, announce);
-		this.paste = new ViewerPasteSpecial(root, controller, announce, host.pasteShapes);
+		this.paste = new ViewerPasteSpecial(root, controller, announce, host.pasteShapes, () =>
+			host.inlineText?.(),
+		);
 		this.guides = new ViewerGuides(root, host.viewport, host.rulers, controller, announce);
 		this.explorer = new ViewerExplorer(root, controller, announce);
 		this.autoConnect = new ViewerAutoConnect({

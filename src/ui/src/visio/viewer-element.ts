@@ -125,6 +125,7 @@ import {
 	TYPED_FORMAT_REFUSED,
 	type ViewerInlineText,
 } from './viewer-inline-text';
+import { PASTED_PLAIN } from './inline-text-clipboard';
 import { TYPED_TEXT_KEPT } from './kept-text';
 import { isEditTooLarge } from './edit-shape-limit';
 import { createCanvasEditing } from './canvas-editing';
@@ -165,6 +166,7 @@ const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
 	MODULE_LOAD_MESSAGE,
 	TYPED_FORMAT_MESSAGE,
 	TYPED_FORMAT_REFUSED,
+	PASTED_PLAIN,
 	FORMATTING_COMPUTED,
 	EDIT_TOOK_TOO_LONG,
 	PROTECTED_SHAPE_MESSAGE,
@@ -631,6 +633,8 @@ export class VisioViewerElement extends BaseElement {
 			selected = next;
 			this.#commands.textSelectionChanged();
 		};
+		this.#edit.clipboard.blocked = (operation) =>
+			visioActionBlocked(this.#custom.resolved, { type: 'clipboard', operation });
 		this.#edit.onCaret = () => this.#commands.textSelectionChanged();
 		this.#edit.onThesaurus = () =>
 			this.#commands.run({ type: 'text-feature', feature: 'thesaurus' });

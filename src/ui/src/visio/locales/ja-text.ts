@@ -170,6 +170,7 @@ export const jaText: Readonly<Record<string, string>> = {
 		'この変更を行うと、1 つのページの図形がここで編集できる {limit} 個を超えます。図面は変更されていません。',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'入力したテキストは保持されています。図形のテキストをもう一度編集すると元に戻ります。',
+	'The text was pasted without its formats.': '書式を除いてテキストを貼り付けました。',
 	'The text was saved without the format chosen while typing.':
 		'入力中に選んだ書式を除いてテキストを保存しました。',
 	'Select one shape.': '図形を 1 つ選択してください。',

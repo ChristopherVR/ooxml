@@ -167,6 +167,7 @@ export const deText: Readonly<Record<string, string>> = {
 		'Mit dieser Änderung hätte eine Seite mehr als die {limit} Shapes, die hier bearbeitet werden können. Die Zeichnung ist unverändert.',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'Der eingegebene Text bleibt erhalten: Bearbeiten Sie den Text des Shapes erneut, um ihn zurückzubekommen.',
+	'The text was pasted without its formats.': 'Der Text wurde ohne seine Formatierung eingefügt.',
 	'The text was saved without the format chosen while typing.':
 		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
 	'Select one shape.': 'Wählen Sie ein Shape aus.',

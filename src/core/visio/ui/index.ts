@@ -140,6 +140,8 @@ export * from './guides';
 export * from './paste-text';
 export * from './text-draft';
 export * from './text-range-format';
+export * from './text-format-changes';
+export { loadVisioTextClipboard } from './text-clipboard-load';
 export * from './text-dialog';
 export * from './text-block';
 export { visioLineMargin } from '../paragraph-insets';

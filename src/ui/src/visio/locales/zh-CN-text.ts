@@ -154,6 +154,7 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'进行此更改后，某一页的形状会超过此处可编辑的 {limit} 个。绘图未更改。',
 	'The text you typed is kept: edit the text of its shape again to get it back.':
 		'已保留您键入的文本：再次编辑该形状的文本即可恢复。',
+	'The text was pasted without its formats.': '文本已粘贴，但未保留其格式。',
 	'The text was saved without the format chosen while typing.':
 		'文本已保存，但未应用键入时选择的格式。',
 	'Select one shape.': '请选择一个形状。',

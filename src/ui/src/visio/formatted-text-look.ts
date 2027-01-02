@@ -17,13 +17,18 @@ const layoutOf = ({ start: _start, end: _end, tabs: _tabs, ...layout }: VisioPar
 const MAX_RUNS = 10_000;
 const MAX_PARAGRAPHS = 5000;
 
+/** Whether the text is short enough to be shown in its formats while it is edited. */
+export const canShowFormats = ({ runs, paragraphs = [] }: VisioText): boolean =>
+	runs.length <= MAX_RUNS && paragraphs.length <= MAX_PARAGRAPHS;
+
 /** Whether the text looks otherwise than a plain text field, which has one style, can show it. */
-export function hasOwnFormats({ runs, paragraphs = [] }: VisioText): boolean {
-	if (runs.length > MAX_RUNS || paragraphs.length > MAX_PARAGRAPHS) return false;
+export function hasOwnFormats(text: VisioText): boolean {
+	const { runs, paragraphs = [] } = text;
+	if (!canShowFormats(text)) return false;
 	const [run, ...others] = runs.filter((item) => item.text);
 	const [first, ...later] = paragraphs;
 	return (
-		(!!run && others.some((item) => lookOf(item) !== lookOf(run))) ||
+		(!!run && (!!run.fontScale || others.some((item) => lookOf(item) !== lookOf(run)))) ||
 		(!!first &&
 			(!!first.bullet ||
 				[

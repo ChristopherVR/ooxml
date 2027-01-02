@@ -232,6 +232,7 @@ export class ViewerCommands {
 				void this.#edit(run, message);
 			},
 			pasteShapes: () => this.#clipboard.run('paste'),
+			inlineText: () => host.inlineText?.(),
 			pointerTool: () => this.#tool === 'pointer',
 		});
 		this.#textFeatures = new ViewerTextFeatures(
@@ -301,7 +302,7 @@ export class ViewerCommands {
 			duplicateSelection: () => this.#duplication.run(),
 			groupSelection: (operation) => this.#grouping.run(operation),
 			clipboard: (action) => {
-				void this.#clipboard.run(action.operation, action.event).catch((error: unknown) => {
+				void this.#copyOrPaste(action.operation, action.event).catch((error: unknown) => {
 					if (!isEditCancellation(error)) host.announce(editErrorMessage(error));
 				});
 			},
@@ -385,6 +386,14 @@ export class ViewerCommands {
 		// The API path honours `capabilities.copy` (and a hidden paste) as the ribbon and keys do.
 		if (this.host.blocked?.({ type: 'clipboard', operation })) return Promise.resolve();
 		return this.#clipboard.run(operation);
+	}
+	/** While text is edited, the ribbon and menus act on it, as the keys do. */
+	async #copyOrPaste(operation: ClipboardOperation, event?: ClipboardEvent): Promise<void> {
+		const text = event ? undefined : this.host.inlineText?.();
+		if (text?.editing)
+			if (operation === 'paste' ? await text.clipboard.read() : text.copySelection(operation))
+				return;
+		await this.#clipboard.run(operation, event);
 	}
 	/** Run one typed action, exactly as a ribbon control or shortcut would. */
 	run(action: VisioRibbonAction): void {
