@@ -340,6 +340,11 @@ describe('masks of svg drawings in mail bodies', () => {
 			`<style>mask > rect { fill: #fff }</style><mask id="m"><rect width="200" height="100"/></mask>`,
 			`<style>svg .w { display: none }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
 			`<style>svg .w { color: #fff }</style><mask id="m"><rect class="w" width="200" height="100" fill="currentColor"/></mask>`,
+			// Rules in blocks that are not applied, though paper may be what they are for.
+			`<style>@media print { .w { fill: #000 } }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
+			`<style>@media (min-width: 9px) { @supports (fill: red) { rect { display: none } } }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
+			`<style>@media screen, print { rect.w { opacity: 0 } }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
+			`<style>mask { x: 0; .w { fill: #000 } }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
 			`<mask id="m"><a>${white}</a></mask>`,
 			gradient('gradientUnits="userSpaceOnUse" x1="0%" x2="100%"'),
 			`<linearGradient id="g"/>${gradient('')}`,
@@ -366,6 +371,20 @@ describe('masks of svg drawings in mail bodies', () => {
 		expect(source).toContain('/SMask');
 		// The rules themselves are reported.
 		expect(omitted).toEqual(['layout']);
+	});
+
+	it.each([
+		'@media only screen and (max-width: 600px) { .w { display: none } }',
+		'@media screen, not print { rect { fill: #000 } }',
+		'@media (max-width: 600px) { .foot { width: 100% } td { display: block } }',
+		'@keyframes k { from { fill: #000 } to { opacity: 0 } }',
+		'@font-face { font-family: A; src: url(a.woff) }',
+	])('keeps a mask beside blocks that do not change it on paper: %s', async (rule) => {
+		const { named, simplified } = await prepare(
+			`<style>${rule}</style><mask id="m"><rect class="w" width="200" height="100" fill="#fff"/></mask><text y="20" mask="url(#m)">Shown</text>`,
+		);
+		expect(named('text')[0]!.hasAttribute('mask')).toBe(true);
+		expect(simplified).toBe(false);
 	});
 
 	it('leaves a mask out that the writer draws in a simpler way', async () => {

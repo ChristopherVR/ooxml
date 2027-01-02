@@ -1,10 +1,11 @@
 // The style of a mail body's elements: browser defaults, presentational attributes (`bgcolor`,
 // `align`, `<font>`), `<style>` rules with simple selectors (`p`, `.MsoNormal`, `p.MsoNormal`,
 // `#id`) and inline `style`, in CSS cascade order. Selectors with combinators or pseudo-classes
-// other than `:link` / `:visited` are not matched, and `@media` blocks are skipped.
+// other than `:link` / `:visited` are not matched, and `@media` blocks are skipped; a mask
+// that one of them may change is left out (`unpainted`).
 
 import { quotedCssUrl } from '../opc/quoted-css-url';
-import { parseDeclarations, readStyleRules } from '../text/css-rules';
+import { parseDeclarations, readNestedStyleRules, readStyleRules } from '../text/css-rules';
 import { fontElementSize } from './css-values';
 import type { HtmlElement } from './html-tree';
 
@@ -24,7 +25,7 @@ export interface EmailStyleSheet {
 	readonly universal: SheetRule[];
 	/** Rules (or selectors) that were not applied because they are not simple. */
 	skipped: number;
-	/** Whether one of them may change how a part of a drawing looks. */
+	/** Whether one of them, or a rule in an `@media` block, may change how a part of a drawing looks. */
 	unpainted: boolean;
 	/** Set once a bound below dropped rules or stopped matching them. */
 	limited: boolean;
@@ -61,6 +62,37 @@ function reachesDrawings(selector: string): boolean {
 	return !tag || DRAWN.test(tag);
 }
 
+/** Whether a rule that is not applied may change how a part of a drawing looks. */
+const repaints = (names: readonly string[], selector: string): boolean =>
+	names.some((name) => PAINTS.test(name)) ||
+	(names.some((name) => SHOWS.test(name)) && reachesDrawings(selector));
+
+/** A media query for what paper is not. */
+const OFF_PAPER =
+	/^(?:(?:only )?(?:screen|speech|tv|tty|handheld|projection|aural|braille|embossed)|not print)\b/i;
+
+/** Whether a printed message never uses the rules in this block; the steps of an animation are none. */
+const neverPrinted = (condition: string): boolean =>
+	/^@(?:-\w+-)?keyframes\b/i.test(condition) ||
+	(/^@media /i.test(condition) &&
+		condition
+			.slice('@media '.length)
+			.split(',')
+			.every((query) => OFF_PAPER.test(query.trim())));
+
+/** Whether a rule inside another block (`@media`, `@supports`) may do so in a printed message. */
+function nestedRulesRepaint(html: string, maxRules: number): boolean {
+	const rules = readNestedStyleRules(html, maxRules);
+	return (
+		rules.length >= maxRules ||
+		rules.some(
+			({ selector, conditions, declarations }) =>
+				!conditions.some(neverPrinted) &&
+				selector.split(',').some((text) => repaints([...declarations.keys()], text.trim())),
+		)
+	);
+}
+
 const declarationList = (map: Map<string, string>): Declarations =>
 	[...map].map(([name, value]) => [name, value.replace(/(?<!\s)\s*!important\s*$/i, '')]);
 
@@ -70,14 +102,17 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 		byKey: new Map(),
 		universal: [],
 		skipped: 0,
-		unpainted: false,
+		unpainted: nestedRulesRepaint(html, maxRules),
 		limited: false,
 		cascade: new Map(),
 		work: MAX_MATCH_WORK,
 	};
 	let order = 0;
 	let selectors = 0;
-	for (const rule of readStyleRules(html, maxRules)) {
+	const rules = readStyleRules(html, maxRules);
+	// Rules past the bound are not read, and may be for a part of a drawing.
+	if (rules.length >= maxRules) sheet.unpainted = true;
+	for (const rule of rules) {
 		if (rule.selector.startsWith('@')) continue;
 		const declarations = declarationList(rule.declarations);
 		if (!declarations.length) continue;
@@ -89,9 +124,10 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 			const parsed = simpleSelector(text.trim());
 			if (!parsed) {
 				sheet.skipped++;
-				sheet.unpainted ||=
-					declarations.some(([name]) => PAINTS.test(name)) ||
-					(declarations.some(([name]) => SHOWS.test(name)) && reachesDrawings(text.trim()));
+				sheet.unpainted ||= repaints(
+					declarations.map(([name]) => name),
+					text.trim(),
+				);
 				continue;
 			}
 			const entry: SheetRule = { ...parsed, order: order++, declarations };

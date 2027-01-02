@@ -178,8 +178,9 @@ An HTML body is laid out the way a browser prints it, in outline:
   `mask-type: alpha`, by opacity. Colours are read as names, `#` values and `rgb()`; any other
   (`hsl()`, `var()`, `color()`) prints black and is reported. A mask is used only when everything
   in it is understood and drawn exactly: an attribute, style, unit or colour that is not read, a
-  picture without a size, a marker, a gradient that is drawn in a simpler way, or an area too large
-  or too fine for a PDF leaves the mask out, and what it covers is drawn whole and reported. What
+  picture without a size, a marker, a gradient that is drawn in a simpler way, a rule in an `@media`
+  or other block that may change it on paper (such blocks are not applied), or an area too large or
+  too fine for a PDF leaves the mask out, and what it covers is drawn whole and reported. What
   cannot be printed, or is drawn in a simpler way, is reported as `drawing`; a drawing that cannot
   be read is replaced by its `aria-label` or `<title>`.
 - **Work in a drawing.** What many shapes inherit or refer to is read again for each of them, so a

@@ -74,9 +74,7 @@ export function parseDeclarations(style: string | undefined): Map<string, string
  */
 export function readStyleRules(html: string, maxRules = Number.POSITIVE_INFINITY): CssRule[] {
 	const rules: CssRule[] = [];
-	for (const block of styleBlocks(html)) {
-		// Comment markers become spaces, so removing one can never form another.
-		const css = stripCssComments(block.split('<!--').join(' ').split('-->').join(' '));
+	for (const css of styleSheets(html)) {
 		if (!readCssRules(css, rules, maxRules)) break;
 	}
 	return rules;
@@ -103,6 +101,77 @@ function readCssRules(css: string, rules: CssRule[], maxRules: number): boolean 
 		rules.push({ selector, declarations: parseDeclarations(body) });
 	}
 	return true;
+}
+
+/** The style sheets of `html`. Comment markers become spaces, so removing one never forms another. */
+const styleSheets = (html: string): string[] =>
+	styleBlocks(html).map((block) =>
+		stripCssComments(block.split('<!--').join(' ').split('-->').join(' ')),
+	);
+
+/** A rule that {@link readStyleRules} leaves out because of the blocks around or within it. */
+export interface NestedCssRule extends CssRule {
+	/** The at-rules around it, outermost first, white space collapsed (`@media print`). */
+	conditions: string[];
+}
+
+/** Blocks within blocks that are followed; deeper ones are read as if they were directly in it. */
+const MAX_NESTING = 16;
+
+/**
+ * The rules inside other blocks (`@media`, `@supports`, rules within rules), in order, in one
+ * linear scan; at most `maxRules`. They are for telling what may have been missed, not for
+ * applying: a selector within another is listed as written.
+ */
+export function readNestedStyleRules(html: string, maxRules: number): NestedCssRule[] {
+	const rules: NestedCssRule[] = [];
+	for (const css of styleSheets(html)) {
+		const open: { selector: string; conditions: string[] }[] = [];
+		let depth = 0;
+		let start = 0;
+		let nested = false;
+		let quote = '';
+		for (let index = 0; index < css.length; index++) {
+			const char = css[index];
+			if (char === '\\') index++;
+			else if (quote) {
+				if (char === quote || char === '\n') quote = '';
+			} else if (char === '"' || char === "'") quote = char;
+			else if (char === '{' || char === '}') {
+				const text = css.slice(start, index);
+				start = index + 1;
+				const own = char === '{' ? text.slice(0, text.lastIndexOf(';') + 1) : text;
+				const block = open.at(-1);
+				if (char === '{' && depth > 0) nested = true;
+				if (block && nested && own.trim()) {
+					if (rules.length >= maxRules) return rules;
+					rules.push({ ...block, declarations: parseDeclarations(own) });
+				}
+				if (char === '{') {
+					depth++;
+					if (open.length < MAX_NESTING) {
+						const prelude = text.slice(own.length).replace(/\s+/g, ' ').trim();
+						const conditions = block?.conditions ?? [];
+						open.push(
+							prelude.startsWith('@')
+								? { selector: block?.selector ?? '', conditions: [...conditions, prelude] }
+								: { selector: prelude, conditions },
+						);
+					}
+				} else if (depth > 0) {
+					depth--;
+					if (open.length > depth) open.pop();
+					if (depth === 0) nested = false;
+				}
+			}
+		}
+		// A block that is not closed ends with the sheet, and `readStyleRules` leaves it out.
+		const last = open.at(-1);
+		const rest = last && css.slice(start);
+		if (last && rest?.trim() && rules.length < maxRules)
+			rules.push({ ...last, declarations: parseDeclarations(rest) });
+	}
+	return rules;
 }
 
 /** Past the block-less at-rules (`@import url(x);`, `@charset "x";`) that start a prelude. */
