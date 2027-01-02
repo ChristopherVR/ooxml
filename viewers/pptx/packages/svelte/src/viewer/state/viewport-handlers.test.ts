@@ -275,6 +275,25 @@ describe('onFullscreenToggle: presentation entry slide', () => {
 		Reflect.deleteProperty(document, 'fullscreenElement');
 		expect(requestFullscreen).not.toHaveBeenCalled();
 	});
+
+	it('runs the show in the page where the browser has no full screen, and ends it', async () => {
+		const root = document.createElement('div');
+		Object.assign(root, { requestFullscreen: undefined });
+		// Such a browser does not say `null`: it lacks the property.
+		expect(document.fullscreenElement).toBeUndefined();
+		const viewer = { isFullscreen: false, current: 0, slideCount: 3, goTo: vi.fn() };
+		const { handlers } = harness({
+			getRootEl: () => root,
+			viewer: viewer as unknown as ViewportHandlersDeps['viewer'],
+			presentation: {
+				entryIndex: (index: number) => index,
+			} as unknown as ViewportHandlersDeps['presentation'],
+		});
+		handlers.onFullscreenToggle();
+		await vi.waitFor(() => expect(viewer.isFullscreen).toBe(true));
+		handlers.onFullscreenToggle();
+		expect(viewer.isFullscreen).toBe(false);
+	});
 });
 
 /**

@@ -9,9 +9,9 @@ export function isFullscreenSupported(): boolean {
 	return typeof document !== 'undefined' && typeof document.exitFullscreen === 'function';
 }
 
-/** Whether any element is currently fullscreen. */
+/** Whether any element is currently fullscreen. Where there is no Fullscreen API (iPhone), none is. */
 export function isFullscreenActive(): boolean {
-	return typeof document !== 'undefined' && document.fullscreenElement !== null;
+	return typeof document !== 'undefined' && Boolean(document.fullscreenElement);
 }
 
 /** Enter fullscreen on `el`, swallowing rejection (user gesture policies). */
