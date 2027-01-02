@@ -1,18 +1,15 @@
 import { createHash } from 'node:crypto';
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { officeObjectFormat } from '../../office-object/index';
 import { pictureAnchorAt } from '../layout/anchors';
 import type { Model3DObject, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { sharedObjectAccepted } from '../share/asset-limit';
-import { loadSharedDrawings } from '../share/late';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
-
-beforeAll(loadSharedDrawings);
 
 const preview = encodePng(2, 1, Uint8Array.of(200, 50, 50, 50, 50, 200));
 const anchor = pictureAnchorAt({ row: 2, col: 3 }, 180, 120);

@@ -4,7 +4,7 @@
 // says nothing of the order, and an older build that brings one picture before another changes the
 // list of pictures only: among the drawings of one kind that list decides.
 import type { DrawingObject, Worksheet } from '../model';
-import type { PartIds, PrefixStore } from '../collab/keyed';
+import type { KeyedStore, PartIds, PrefixStore } from '../collab/keyed';
 import type { XlsxPresence } from '../collab/presence';
 import { isRecord } from './checks';
 import { drawnListOf, type DrawnList } from './drawn';
@@ -12,7 +12,7 @@ import { drawnListOf, type DrawnList } from './drawn';
 export interface StackHost {
 	/** The numbers of one sheet. */
 	stack: PrefixStore;
-	store: (part: DrawnList) => PrefixStore;
+	store: (part: DrawnList) => KeyedStore;
 	ids: (part: DrawnList) => PartIds;
 	/** New numbers that put a sequence of them in order (`collab/sheets.ts`). */
 	reorder: (current: readonly (number | undefined)[]) => Map<number, number>;

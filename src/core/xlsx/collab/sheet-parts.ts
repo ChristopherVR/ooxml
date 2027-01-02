@@ -14,6 +14,7 @@ import type {
 import {
 	type PartIds,
 	type PartSpec,
+	type KeyedStore,
 	type PrefixStore,
 	type WriteOptions,
 	readKeyed,
@@ -43,7 +44,8 @@ import { writeViews } from './view-spec';
 
 /** What the sheet's keyed parts need from the binding: item identity and how to write. */
 export interface PartHost extends WriteOptions {
-	store: (part: ListPart) => PrefixStore;
+	/** Drawings that the kit carries have two values per item (`share/placed-store.ts`). */
+	store: <P extends ListPart>(part: P) => P extends KitList ? KeyedStore : PrefixStore;
 	ids: (part: ListPart) => PartIds;
 	/** The workbook's picture and embedded package bytes by content hash. */
 	media: ObjectMedia;
@@ -51,8 +53,6 @@ export interface PartHost extends WriteOptions {
 	refuse?: (part: ListPart, field: string) => void;
 	/** Items of this peer that the room was not told of yet: reading leaves them. */
 	unsent?: ReadonlySet<unknown>;
-	/** The lists of which only what could not be read before is read (`SheetDirty.unread`). */
-	unread?: Wants;
 	/** Whether the room says nothing about a list: an older release left it. */
 	silent?: (part: ListPart) => boolean;
 }
@@ -194,7 +194,6 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 					// One whose engine or definitions are loading is not left out: the room is read again.
 					(field) => drawingShareState.kit?.pending(part) || host.refuse?.(part, field),
 					host.unsent,
-					host.unread?.(part),
 				)
 			: undefined;
 	const swap = <T extends object>(

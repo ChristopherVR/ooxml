@@ -3,4 +3,4 @@
 import { engineState } from '../engine-registry';
 import type { DrawingShareKit } from './kit';
 
-export const drawingShareState = engineState<DrawingShareKit>('xlsx.drawingShare.v1');
+export const drawingShareState = engineState<DrawingShareKit>('xlsx.drawingShare.v2');

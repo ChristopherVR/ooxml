@@ -5,13 +5,16 @@ import type { PartSpec } from '../collab/keyed';
 import { drawingShareState } from './state';
 import { registerEngineKit } from '../engine-registry';
 import type { DrawingObject, Worksheet } from '../model';
+import { chartExSpec, pendingChartEx } from './chart-ex-share';
 import { controlSpec, isControl } from './control-share';
 import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { AssetCodecs } from './asset-share';
-import { drawnListOf, type KitList, type LateList } from './drawn';
-import { lateSpec, pendingLate, prepareLate } from './late';
+import { drawnListOf, type KitList } from './drawn';
+import { linkedSpec } from './linked-share';
+import { modelSpec } from './model-share';
 import type { ShapeCodecs } from './shape-node';
 import { isObjectDrawing, objectSpec } from './object-share';
+import { missingFits, placedStore } from './placed-store';
 import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
 import { applyLook, noteLook, startLook, writeLook } from './look';
 import { applyNamedStyles, writeNamedStyles } from './named-styles';
@@ -24,31 +27,28 @@ export interface DrawingList {
 }
 
 const list = <T extends DrawingObject>(
-	is: (drawing: DrawingObject) => drawing is T,
+	is: (drawing: DrawingObject) => boolean,
 	spec: (codecs: ShapeCodecs & AssetCodecs) => PartSpec<T>,
 ): DrawingList => ({ is, spec: spec as unknown as DrawingList['spec'] });
-
-const late = (name: LateList): DrawingList => ({
-	is: (drawing) => drawnListOf(drawing) === name,
-	spec: (codecs) => lateSpec(name, codecs),
-});
+const isIn = (name: KitList) => (drawing: DrawingObject) => drawnListOf(drawing) === name;
 
 const LISTS: Record<KitList, DrawingList> = {
 	shapes: list(isShapeDrawing, shapeSpec),
 	controls: list(isControl, controlSpec),
 	diagrams: list(isDiagram, diagramSpec),
 	objects: list(isObjectDrawing, objectSpec),
-	models: late('models'),
-	linked: late('linked'),
-	chartex: late('chartex'),
+	models: list(isIn('models'), modelSpec),
+	linked: list(isIn('linked'), linkedSpec),
+	chartex: list(isIn('chartex'), chartExSpec),
 };
 
-/** What is loading before the entries of a list can be read, after which the room is read again. */
+/**
+ * What is loading before the entries of a list can be read, after which the room is read again. Only
+ * a drawing of someone else waits: with one of its own, a workbook has its definitions or the engine.
+ */
 const PENDING: Partial<Record<KitList, () => Promise<boolean> | undefined>> = {
 	diagrams: pendingDiagrams,
-	models: pendingLate('models'),
-	linked: pendingLate('linked'),
-	chartex: pendingLate('chartex'),
+	chartex: pendingChartEx,
 };
 
 const DRAWING_SHARE_KIT = {
@@ -62,8 +62,9 @@ const DRAWING_SHARE_KIT = {
 	applyNamedStyles,
 	canGroup,
 	noteLook,
-	prepare: prepareLate,
+	missingFits,
 	pending: (list: string) => PENDING[list as KitList]?.(),
+	placedStore,
 	startLook,
 	writeLook,
 	writeNamedStyles,

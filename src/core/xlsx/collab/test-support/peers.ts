@@ -18,6 +18,8 @@ export interface Peer {
 	mixed: (readonly string[])[];
 	/** Opens or closes the write gate; opening announces it as a session does. */
 	gate: (open: boolean) => void;
+	/** Announces that the room is in step once more, as after a lost connection. */
+	syncAgain: () => void;
 }
 
 export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrite = true): Peer {
@@ -27,13 +29,15 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 	if (from) Y.applyUpdate(doc, Y.encodeStateAsUpdate(from.doc));
 	let open = canWrite;
 	const ready = new Set<() => void>();
+	const synced = new Set<(synced: boolean) => void>();
 	const host = {
 		doc,
 		synced: true,
 		canWrite: () => open,
 		on: (event: string, listener: () => void) => {
 			if (event === 'ready') ready.add(listener);
-			return () => ready.delete(listener);
+			if (event === 'synced') synced.add(listener);
+			return () => ready.delete(listener) || synced.delete(listener);
 		},
 		updatePresence: () => undefined,
 		peers: () => [],
@@ -55,7 +59,8 @@ export function peer(workbook: Workbook, from?: Peer, clientID?: number, canWrit
 		open = next;
 		if (open) for (const listener of ready) listener();
 	};
-	return { doc, edit, room, errors, leftOut, unread, changes, mixed, gate };
+	const syncAgain = (): void => synced.forEach((listener) => listener(true));
+	return { doc, edit, room, errors, leftOut, unread, changes, mixed, gate, syncAgain };
 }
 
 export function sync(...peers: Peer[]): void {

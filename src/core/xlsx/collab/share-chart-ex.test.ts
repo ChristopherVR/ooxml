@@ -9,14 +9,13 @@ import { loadXlsxChartEngine } from '../chart-engine';
 import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import { loadXlsx } from '../read/index';
-import { loadSharedDrawings } from '../share/late';
 import { buildChartEx } from '../ui/dialogs/insert-chart-ex-model';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
 
-beforeAll(() => Promise.all([loadSharedDrawings(), loadXlsxChartEngine()]));
+beforeAll(loadXlsxChartEngine);
 
 const PART = 'xl/charts/chartEx1.xml';
 const EXT = '<cx:extLst><cx:ext uri="{A}"><x:keep xmlns:x="urn:x" v="1"/></cx:ext></cx:extLst>';

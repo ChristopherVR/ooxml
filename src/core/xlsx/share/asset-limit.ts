@@ -2,7 +2,8 @@
 import type { EmbeddedObjectUpdate } from '../edit/local-object';
 import type { DrawingObject, EmbeddedDocumentObject, Workbook } from '../model';
 import { type AssetCodecs, type AssetDrawing, pendingAsset, SheetAllowance } from './asset-share';
-import { lateKitFor } from './late';
+import { chartExSpec } from './chart-ex-share';
+import { modelDetails } from './model-share';
 import { objectDetails } from './object-share';
 
 export const isAssetDrawing = (drawing: DrawingObject | undefined): drawing is AssetDrawing =>
@@ -10,19 +11,15 @@ export const isAssetDrawing = (drawing: DrawingObject | undefined): drawing is A
 
 const details = (workbook: Workbook, drawing: AssetDrawing, update?: EmbeddedObjectUpdate) =>
 	drawing.kind === 'model3d'
-		? lateKitFor('models')?.modelDetails(workbook, drawing)
+		? modelDetails(workbook, drawing)
 		: objectDetails(workbook, drawing, update);
 
-/**
- * Reserve space for the other drawings first. Growing the first must not displace the last. What
- * tells about 3D models loads with the first of them: until then the room is what decides.
- */
+/** Reserve space for the other drawings first. Growing the first must not displace the last. */
 export function sharedObjectAccepted(
 	workbook: Workbook,
 	object: AssetDrawing,
 	update?: EmbeddedObjectUpdate,
 ): boolean {
-	if (object.kind === 'model3d' && !lateKitFor('models')) return true;
 	const candidate = details(workbook, object, update);
 	if (!candidate) return false;
 	const sheet = workbook.sheets.find((s) => s.drawings.includes(object));
@@ -44,11 +41,8 @@ export const OBJECT_UPDATE_PENDING =
 export function sharedChartExAccepted(workbook: Workbook, drawing: DrawingObject): boolean {
 	const sheet =
 		workbook.sheets.find(({ drawings }) => drawings.includes(drawing)) ?? workbook.sheets[0]!;
-	const kit = lateKitFor('chartex');
-	if (!kit) return true;
-	return (
-		kit.specs.chartex({ workbook, files: { sheet } } as AssetCodecs).encode(drawing) !== undefined
-	);
+	const spec = chartExSpec({ workbook, files: { sheet } } as AssetCodecs);
+	return spec.encode(drawing as Parameters<typeof spec.encode>[0]) !== undefined;
 }
 
 /** Turning a shared object into a local one would delete it for the other authors. */

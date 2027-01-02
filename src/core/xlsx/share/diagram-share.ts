@@ -119,7 +119,15 @@ function encode(object: SmartArtObject): SharedDiagram | undefined {
 	return isSharedDiagram(out) ? out : undefined;
 }
 
-function definitionsOf(raw: SharedDiagram): Required<SmartArtDefinitions> | undefined {
+const IDENTITY = ['name', 'layoutId', 'colorsId', 'quickStyleId'] as const;
+
+function definitionsOf(
+	raw: SharedDiagram,
+	local: SmartArtObject | undefined,
+): SmartArtDefinitions | undefined {
+	// One that is or was here, as before an undone deletion, keeps what it has (`adopt`).
+	const mine = local && encode(local);
+	if (mine && IDENTITY.every((key) => mine[key] === raw[key])) return local.definitions ?? {};
 	if (!library) return void load();
 	if (
 		!library.findBuiltinSmartArtLayout(raw.layoutId) ||
@@ -138,9 +146,9 @@ export function diagramSpec(): PartSpec<SmartArtObject> {
 	let left = MAX_DIAGRAMS;
 	return {
 		encode,
-		decode: (raw) => {
+		decode: (raw, _refuse, local) => {
 			if (left <= 0 || !isSharedDiagram(raw)) return undefined;
-			const definitions = definitionsOf(raw);
+			const definitions = definitionsOf(raw, local);
 			if (!definitions) return undefined;
 			left--;
 			const object: SmartArtObject = {

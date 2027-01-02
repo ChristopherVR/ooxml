@@ -14,7 +14,6 @@ export {
 	sharedChartExAccepted,
 	sharedObjectAccepted,
 } from '../share/asset-limit';
-export { loadSharedDrawings } from '../share/late';
 export { isRoomUnread } from '../shared-view';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {

@@ -29,7 +29,7 @@ import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
-import { drawnListOf, FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
+import { FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
 import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
@@ -168,7 +168,8 @@ export function bindWorkbookSession(
 	let dirty = emptyDirty();
 	/** A picture or embedded document was named whose bytes are still on their way. */
 	let awaiting = false;
-	/** The lists for which the room is read again once what they need has loaded. */
+	/** The lists that wait for what they need to load, and those to read again as it has. */
+	const waits = new Set<KitList>();
 	const readAgain = new Set<KitList>();
 	/** The last read of the room failed: what is here can lack anything of it. */
 	let unreadable = false;
@@ -236,7 +237,6 @@ export function bindWorkbookSession(
 		if (origin === XLSX_SYNC_ORIGIN) doc.transact(send, origin);
 		else send();
 		undoManager.stopCapturing();
-		awaitLists();
 	};
 	const panesOf = (step: UndoneStep | undefined) => (step && panes.get(step)) ?? [];
 	const publishCalculation = (): void => {
@@ -404,32 +404,28 @@ export function bindWorkbookSession(
 		setRoomUnread(workbook, now);
 		if (now) options.onUnread?.(UNREAD_ROOM);
 	};
-	/** Once what a list needs has loaded, reads what could not be read and sends what could not be sent. */
+	/** Sees to it that a list is read again once what some of its entries need has loaded. */
 	const awaitLists = (): void => {
 		for (const part of KIT_LISTS) {
-			const loading = readAgain.has(part) ? undefined : drawingShareState.kit?.pending(part);
+			const loading = waits.has(part) ? undefined : drawingShareState.kit?.pending(part);
 			if (!loading) continue;
-			readAgain.add(part);
+			waits.add(part);
 			void loading.then((loaded) => {
-				readAgain.delete(part);
-				// A first read, still to come, reads and sends everything.
-				if (disposed || !settled) return;
+				waits.delete(part);
+				if (disposed) return;
 				if (!loaded) return options.onLeftOut?.([{ part, field: 'entry' }]);
-				const entries = sheetEntries(shared.sheets);
-				for (const { key } of entries) sheetDirty(dirty, key).unread.add(part);
-				apply(false);
-				const isHere = workbook.sheets.some((sheet) => {
-					const key = keys.find(sheet, entries);
-					const known = key !== undefined && keys.ids(key, part).byItem;
-					return (
-						known && sheet.drawings.some((item) => drawnListOf(item) === part && !known.has(item))
-					);
-				});
-				if (!isHere || !settled) return;
-				if (host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-				else unsent = true;
+				readAgain.add(part);
+				readLists();
 			});
 		}
+	};
+	const readLists = (): void => {
+		// Edits that are still to be sent come first: reading would take them back.
+		if (!readAgain.size || !settled || (unsent && !host.canWrite())) return;
+		for (const { key } of sheetEntries(shared.sheets))
+			for (const part of readAgain) sheetDirty(dirty, key).parts.add(part);
+		readAgain.clear();
+		apply(false);
 	};
 
 	/** Only removals are sent (see `edit/pivot-redraw.ts`); a peer that may not write sends none. */
@@ -445,11 +441,6 @@ export function bindWorkbookSession(
 
 	const settle = (): void => {
 		if (disposed) return;
-		const preparing = settled ? undefined : drawingShareState.kit?.prepare(workbook);
-		if (preparing) {
-			void preparing.then(settle).catch((error: unknown) => options.onError?.(error));
-			return;
-		}
 		const recovering = missingSheet;
 		if (!ensureVisibleSheet()) {
 			waiting = !settled;
@@ -467,10 +458,12 @@ export function bindWorkbookSession(
 			if (unreadable) return;
 		} else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
 		else if (host.canWrite()) begin();
+		// Synced again while writes are still blocked: nothing was sent.
+		if (!settled || host.canWrite()) unsent = false;
 		settled = true;
 		waiting = false;
-		unsent = false;
 		if (unsentCalculation && host.canWrite()) publishCalculation();
+		readLists();
 	};
 
 	const observers = types.map((type, i) => {

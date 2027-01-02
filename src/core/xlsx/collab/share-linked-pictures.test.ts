@@ -1,17 +1,14 @@
 import JSZip from 'jszip';
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import type { UnsupportedDrawingObject } from '../model';
 import { loadXlsx } from '../read/index';
-import { loadSharedDrawings } from '../share/late';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
-
-beforeAll(loadSharedDrawings);
 
 const url = 'https://pictures.example/logo.png?a=1&b=2';
 const moved = pictureAnchorAt({ row: 8, col: 6 }, 280, 160);

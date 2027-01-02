@@ -45,7 +45,7 @@ import { drawingShareState } from '../share/state';
 import type { LookHost } from '../share/look';
 import type { StackHost } from '../share/stack';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
-import { PlacedStore, PrefixStore } from './keyed';
+import { type KeyedStore, PrefixStore } from './keyed';
 import { type PartHost, ownsLateFormats, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { isRange } from './setting-checks';
@@ -55,11 +55,13 @@ import { hasBook, writeBook } from './book';
 import { noteNames } from './table-ids';
 import { StyleBridge, defaultStyleOf, sharedStyleKey } from './styles';
 
-/** The entries of a list of one sheet. */
-const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): PrefixStore =>
-	isKitList(part)
-		? new PlacedStore(shared.parts[part], sheetKey, part === 'objects' || part === 'models')
-		: new PrefixStore(shared.parts[part], sheetKey);
+/** The entries of a list of one sheet. Without the kit its lists are neither read nor written. */
+const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): KeyedStore => {
+	const store = new PrefixStore(shared.parts[part], sheetKey);
+	return isKitList(part)
+		? drawingShareState.kit!.placedStore(store, part === 'objects' || part === 'models')
+		: store;
+};
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
 export const partHost = (
@@ -69,7 +71,7 @@ export const partHost = (
 	media: PartHost['media'],
 	refuse?: (value: LeftOutValue) => void,
 ): PartHost => ({
-	store: (part) => listStore(shared, part, sheetKey),
+	store: ((part) => listStore(shared, part, sheetKey)) as PartHost['store'],
 	ids: (part) => keys.ids(sheetKey, part),
 	mint: () => keys.mint(),
 	media,
@@ -231,16 +233,10 @@ export function missingFits(
 ): (() => void)[] {
 	if (!shares(shared, 'controls')) return [];
 	return workbook.sheets.flatMap((sheet) => {
-		const controls = sheet.drawings.filter((item) => item.kind === 'formControl' && item.editAs);
-		const sheetKey = controls.length ? keys.find(sheet, sheetEntries(shared.sheets)) : undefined;
-		if (sheetKey === undefined) return [];
-		const store = new PlacedStore(shared.parts.controls, sheetKey);
-		const { byItem } = keys.ids(sheetKey, 'controls');
-		return controls.flatMap((control) => {
-			const key = byItem.get(control);
-			if (key === undefined || control.kind !== 'formControl' || !store.lacksFit(key)) return [];
-			return [() => store.noteFit(key, control.editAs)];
-		});
+		const key = keys.find(sheet, sheetEntries(shared.sheets));
+		if (key === undefined) return [];
+		const store = new PrefixStore(shared.parts.controls, key);
+		return drawingShareState.kit!.missingFits(sheet, keys.ids(key, 'controls'), store);
 	});
 }
 

@@ -8,8 +8,7 @@ import * as Y from 'yjs';
 import type { CellRange } from '../address';
 import { isRecord, jsonEqual } from './schema';
 import { hash53 } from './styles';
-import { isFit, isJson, jsonText } from '../share/checks';
-import { isGroup, isMovedLinks, splitLinks, withMovedLinks } from '../share/group-links';
+import { isJson, jsonText } from '../share/checks';
 
 /** The writer's Yjs client, and its clock when the transaction began and now. */
 export interface WriteClocks {
@@ -134,94 +133,16 @@ export class PrefixStore {
 }
 
 /** What reading and writing a list needs of where its entries are. */
-export type KeyedStore = Pick<
+export interface KeyedStore extends Pick<
 	PrefixStore,
 	'entries' | 'has' | 'keys' | 'clocks' | 'delete' | 'setIfChanged'
->;
-
-const PLACE = '@';
-const MEMBER = '+';
-const BESIDE = '~';
-
-/**
- * A list of drawings with two values per item: `key` what it is, `key@` its place `{ i, a }` (the
- * order and the anchor). Someone moves a drawing, or inserts rows above it, while another person
- * changes its text: both stay. An embedded document can replace both values in one edit (new
- * contents with a new size), so its separate membership key lets a simultaneous delete still win.
- * `key~` is what earlier releases cannot take in either of them: how a control goes with the cells
- * (`editAs`) and where the links of the shapes in a group went (`group-links.ts`). They skip that
- * key, where they would refuse the item for one more field, and do not lose it when they move the
- * drawing, as they would in the place. What a later release wrote there is ignored and left.
- */
-export class PlacedStore extends PrefixStore {
-	constructor(
-		map: Y.Map<unknown>,
-		sheetKey: string,
-		private readonly membership = false,
-	) {
-		super(map, sheetKey);
-	}
-
-	override *entries(): IterableIterator<[string, unknown]> {
-		for (const [key, content] of super.entries()) {
-			if (this.membership && this.get(key + MEMBER) !== true) continue;
-			const place = key.endsWith(PLACE) ? undefined : this.get(key + PLACE);
-			if (!isRecord(place) || !isRecord(content)) continue;
-			const beside = this.get(key + BESIDE);
-			const fit = isFit(beside) ? { editAs: beside } : {};
-			const now = withMovedLinks(content, beside);
-			yield [key, { i: place.i, d: { ...now, anchor: place.a, ...fit } }];
-		}
-	}
-
-	override has(key: string): boolean {
-		return super.has(key) || super.has(key + PLACE) || (this.membership && super.has(key + MEMBER));
-	}
-
-	override delete(key: string): void {
-		super.delete(key);
-		super.delete(key + PLACE);
-		super.delete(key + BESIDE);
-		if (this.membership) super.delete(key + MEMBER);
-	}
-
-	/** Moving an item whose new bytes are missing must leave its content reference intact. */
-	move(key: string, anchor: unknown): void {
-		const place = this.get(key + PLACE);
-		if (isRecord(place))
-			super.setIfChanged(key + PLACE, { i: place.i, a: structuredClone(anchor) });
-	}
-
-	/** Whether the room has the drawing of this key, and nothing on how it goes with the cells. */
-	lacksFit(key: string): boolean {
-		return super.has(key) && !super.has(key + BESIDE);
-	}
-
-	/** Notes how the control of an entry goes with the cells, unless a later release has. */
-	noteFit(key: string, editAs: unknown): void {
-		const beside = this.get(key + BESIDE);
-		if (beside === undefined || isFit(beside)) super.setIfChanged(key + BESIDE, editAs);
-	}
-
-	override setIfChanged(key: string, value: unknown): void {
-		const { i, d } = value as { i: number; d: Record<string, unknown> };
-		const { anchor, editAs, ...content } = d;
-		const beside = this.get(key + BESIDE);
-		if (isGroup(content)) {
-			const isKnown = beside === undefined || isMovedLinks(beside);
-			const split = isKnown ? splitLinks(content, this.get(key), beside) : { content };
-			super.setIfChanged(key, split.content);
-			if (split.moved) super.setIfChanged(key + BESIDE, split.moved);
-			else if (isKnown) super.delete(key + BESIDE);
-		} else super.setIfChanged(key, content);
-		super.setIfChanged(key + PLACE, { i, a: anchor });
-		if (editAs !== undefined) this.noteFit(key, editAs);
-		if (this.membership) super.setIfChanged(key + MEMBER, true);
-	}
+> {
+	/** Changes the place of an item and nothing else of it (`PlacedStore`). */
+	move?: (key: string, anchor: unknown) => void;
 }
 
 /** Entries that were read and left out here: written by a later build, malformed or too many. */
-export const unreadEntries = (store: PrefixStore, ids: PartIds): ReadonlySet<string> =>
+export const unreadEntries = (store: KeyedStore, ids: PartIds): ReadonlySet<string> =>
 	new Set(ids.read ? store.keys().filter((key) => !ids.byKey.has(key)) : []);
 
 /** Item identity of one part of one sheet. */
@@ -348,11 +269,7 @@ export function writeKeyed<T extends object>(
 		const key = ids.pendingKey(item);
 		if (key !== undefined) {
 			used.add(key);
-			if (
-				map instanceof PlacedStore &&
-				'anchor' in item &&
-				!jsonEqual(ids.incomplete.get(key), item.anchor)
-			) {
+			if (map.move && 'anchor' in item && !jsonEqual(ids.incomplete.get(key), item.anchor)) {
 				map.move(key, item.anchor);
 				ids.incomplete.set(key, structuredClone(item.anchor));
 			}
@@ -455,7 +372,6 @@ export function writeKeyed<T extends object>(
 /**
  * The items of `map` in order, reusing the objects of `local` that still match; undefined when
  * unchanged. Items the room says nothing about stay, last: those it cannot carry and those in `own`.
- * With `unread` only the entries without an item here are read, and `local` stays as it is.
  */
 export function readKeyed<T extends object>(
 	map: KeyedStore,
@@ -464,11 +380,9 @@ export function readKeyed<T extends object>(
 	spec: PartSpec<T>,
 	refuse?: RefuseValue,
 	own?: ReadonlySet<unknown>,
-	unread = false,
 ): T[] | undefined {
 	const entries = [...map.entries()]
 		.filter((pair): pair is [string, Entry] => isEntry(pair[1]))
-		.filter(([key]) => !unread || !ids.byKey.has(key))
 		.sort((a, b) => a[1].i - b[1].i || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 	const held = new Set(entries.map(([key]) => ids.byKey.get(key)));
 	const unclaimed = new Set<T>(local);
@@ -485,7 +399,7 @@ export function readKeyed<T extends object>(
 		loose = new Map();
 		for (const item of local) {
 			// One with an entry of its own is not another that looks the same.
-			if (held.has(item) || (unread && ids.byItem.has(item))) continue;
+			if (held.has(item)) continue;
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
 			push(exact, textOf(spec, encoded), item);
@@ -504,7 +418,7 @@ export function readKeyed<T extends object>(
 	};
 	const next: T[] = [];
 	const keep = new Map<string, T>();
-	if (!unread) ids.incomplete.clear();
+	ids.incomplete.clear();
 	const read = (key: string, entry: Entry): void => {
 		let counterpart = ids.byKey.get(key) as T | undefined;
 		if (counterpart && !unclaimed.has(counterpart)) counterpart = undefined;
@@ -528,7 +442,7 @@ export function readKeyed<T extends object>(
 		}
 		if (!counterpart) {
 			index();
-			const nat = unread ? undefined : naturalOf(spec, entry.d);
+			const nat = naturalOf(spec, entry.d);
 			counterpart =
 				claim(exact?.get(textOf(spec, entry.d))) ??
 				claim(nat === undefined ? undefined : loose?.get(nat));
@@ -561,12 +475,7 @@ export function readKeyed<T extends object>(
 			// What a check missed must not keep the rest of the workbook from being read.
 			refuse?.('entry');
 		}
-	ids.overLimit = spec.overLimit === true || (unread && ids.overLimit);
-	if (unread) {
-		for (const [key, item] of keep) ids.set(item, key);
-		const added = next.filter((item) => !local.includes(item));
-		return added.length ? [...local, ...added] : undefined;
-	}
+	ids.overLimit = spec.overLimit === true;
 	if (spec.recall) for (const [key, item] of ids.byKey) if (!keep.has(key)) ids.gone.set(key, item);
 	ids.byKey.clear();
 	for (const [key, item] of keep) ids.set(item, key);

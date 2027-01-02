@@ -5,7 +5,6 @@ import { bindWorkbookSession, type WorkbookCollabHost } from '../../../xlsx/coll
 import { sharedWorkbook } from '../../../xlsx/collab/schema';
 import { createEditSession } from '../../../xlsx/edit/session';
 import { loadXlsx } from '../../../xlsx/read/index';
-import { loadSharedDrawings } from '../../../xlsx/share/late';
 import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
@@ -380,7 +379,6 @@ export const cases: readonly SecurityCase[] = [
 				});
 				parts.linked.set(`${sheet}/x@`, { i: 0, a: { from, ext: { cx: 9525, cy: 9525 } } });
 			});
-			await loadSharedDrawings();
 			const other = new Y.Doc();
 			Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
 			const joiner = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
