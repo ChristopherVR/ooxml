@@ -416,10 +416,16 @@ export async function assertVisioMasterIndependence(
 				// its sheet, and within its own shape it must not name an edited cell.
 				const opaque = (reason: string) => {
 					// Page and document cells are not edited here; a sheet returned by a function
-					// (a container lookup) counts only for the cell read from it.
+					// (a container lookup) is on the same page and counts only for the cell read from it.
 					const own = formula.replace(/\b(ThePage|TheDoc)\s*!/gi, '');
 					for (const match of own.matchAll(/\)\s*!\s*([A-Za-z_][A-Za-z_0-9.]*)/g))
-						if (changed.some((item) => item.cell.toLowerCase() === match[1]!.toLowerCase()))
+						if (
+							changed.some(
+								(item) =>
+									item.pageId === binding.pageId &&
+									item.cell.toLowerCase() === match[1]!.toLowerCase(),
+							)
+						)
 							problem(reason);
 					// A numbered sheet may be a page shape (always, inside a string); its cell must
 					// not be an edited or dependent one.

@@ -19,6 +19,7 @@ export { layoutRoutedStencilLine } from './edit-stencil-routed-line';
 export { outlineReaders } from './edit-connector-outline-read';
 export { shapeOutlines } from './ui/connector-outlines';
 export { recalculateFollowers } from './edit-follow';
+export { lookedUp } from './edit-follow-members';
 export { noteFollowed } from './edit-follow-note';
 export { visioFormulaWriter } from './edit-formula-writer';
 export {
@@ -30,6 +31,7 @@ export { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 export { insertVisioTextField } from './edit-text-field';
 export { splitFormattingRange } from './edit-formatting-range';
 export { saveTextRows, textRowsTarget } from './edit-text-rows';
+export { commitOwnSheetCells } from './edit-sheet-commit';
 export { applySheetCellEdit } from './edit-sheet-cell-write';
 export { editVisioStoredRow, setVisioDocumentCell, setVisioPageCell } from './edit-page-cell';
 export { applySheetRowEdit } from './edit-sheet-row';

@@ -2,10 +2,12 @@ import { executableCellFormula } from './cell-formula';
 import {
 	assertNoCrossPageReaders,
 	assertNoPageDependents,
+	refusePageDependent,
 	storedSheetsOf,
 } from './edit-instance-checks';
 import { effectiveFormula, type InstanceCell, type InstanceSheet } from './edit-instance-sheet';
 import { memberScope } from './edit-sheet-member';
+import { lookedUp } from './edit-follow-members';
 import type { VisioInsertSheetRowEdit, VisioShapeRowEdit } from './edit-sheet-row-commands';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail } from './package-common';
@@ -220,5 +222,6 @@ export async function applySheetRowEdit(
 		storedSheetsOf(roots, edit.pageId),
 	);
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
+	if (await lookedUp(root!, changed, template, check)) refusePageDependent();
 	removeSheetRow(row);
 }

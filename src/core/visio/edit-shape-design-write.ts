@@ -1,6 +1,8 @@
+import { lookedUp } from './edit-follow-members';
 import {
 	assertNoCrossPageReaders,
 	assertNoPageDependents,
+	refusePageDependent,
 	storedSheetsOf,
 } from './edit-instance-checks';
 import { assertOverridable } from './edit-instance-recalculate';
@@ -17,7 +19,7 @@ import type {
 	VisioShapeProtectionEdit,
 	VisioShapeSpecialEdit,
 } from './edit-shape-design';
-import { commitSheetCells } from './edit-sheet-cells';
+import { commitOwnSheetCells, commitSheetCells } from './edit-sheet-commit';
 import { memberScope } from './edit-sheet-member';
 import { effectiveShapeCell } from './edit-style-admission';
 import type { MasterTemplate } from './edit-text-instance';
@@ -184,18 +186,20 @@ async function applySettings(
 		for (const { cell, now } of writes)
 			if (!cell.local) writeInstanceCell({ instance: target.node }, cell, String(now));
 		const scope = await memberScope(root, edit.shapeId, template, check);
-		return commitSheetCells(
+		return commitOwnSheetCells(
 			roots,
 			edit.pageId,
 			edit.shapeId,
 			scope,
 			writes.map(({ cell, value }) => ({ cell: scope.root.byName.get(cell.names[0]!)!, value })),
 			check,
+			template,
 		);
 	}
 	const changed = new Map([[edit.shapeId, new Set(writes.map(({ cell }) => cell.names[0]!))]]);
 	assertNoPageDependents(root, top, changed, check, storedSheetsOf(roots, edit.pageId));
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
+	if (await lookedUp(root, changed, template, check)) refusePageDependent();
 	for (const { cell, value } of writes)
 		writeInstanceCell({ instance: target.node }, cell, String(value));
 	return [edit.pageId];

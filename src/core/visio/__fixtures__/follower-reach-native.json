@@ -1,0 +1,186 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "cases": [
+    {
+      "operation": "resize",
+      "name": "glued part",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "2.5"
+        },
+        "1|Width": {
+          "V": "3"
+        },
+        "1|LocPinX": {
+          "V": "1.5",
+          "F": "Width*0.5"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "3|Width": {
+          "V": "3",
+          "F": "Sheet.1!Width*1"
+        },
+        "3|LocPinX": {
+          "V": "1.5",
+          "F": "Inh"
+        },
+        "3|Connection|0|X": {
+          "V": "3",
+          "F": "Inh"
+        },
+        "3|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Inh"
+        },
+        "3|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Inh"
+        },
+        "5|PinX": {
+          "V": "3.25",
+          "F": "(BeginX+EndX)/2"
+        },
+        "5|Width": {
+          "V": "5.031152949374527",
+          "F": "SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)"
+        },
+        "5|LocPinX": {
+          "V": "2.515576474687264",
+          "F": "Width*0.5"
+        },
+        "5|Angle": {
+          "V": "0.4636476090008061",
+          "F": "ATAN2(EndY-BeginY,EndX-BeginX)"
+        },
+        "5|EndX": {
+          "V": "5.5",
+          "F": "PAR(PNT(Sheet.3!Connections.X1,Sheet.3!Connections.Y1))"
+        },
+        "5|Geometry:0|2|X": {
+          "V": "5.031152949374527",
+          "F": "Width*1"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "name": "following container",
+      "pageId": "4",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "Sheet.1!LineWeight"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1)!LineWeight,1PT)"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "name": "odd member",
+      "pageId": "5",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "operation": "typed-weight",
+      "name": "typed weight",
+      "pageId": "6",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1)!LineWeight,1PT)"
+        }
+      }
+    },
+    {
+      "operation": "typed-width",
+      "name": "typed user",
+      "pageId": "7",
+      "shapeId": "1",
+      "changed": {
+        "1|User|Width|Value": {
+          "V": "5",
+          "U": "IN"
+        },
+        "2|User|Twice|Value": {
+          "V": "10",
+          "U": "IN",
+          "F": "CONTAINERSHEETREF(1)!User.WIDTH*2"
+        }
+      }
+    },
+    {
+      "operation": "resize",
+      "name": "stencil container",
+      "pageId": "8",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "4.5"
+        },
+        "1|Width": {
+          "V": "5"
+        },
+        "1|LocPinX": {
+          "V": "2.5",
+          "F": "Inh"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "5",
+          "F": "Inh"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "5",
+          "F": "Inh"
+        },
+        "2|User|Across|Value": {
+          "V": "1.25",
+          "U": "DL",
+          "F": "IFERROR(CONTAINERSHEETREF(1)!Width/4,0IN)"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "name": "lookups elsewhere",
+      "pageId": "9",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    }
+  ]
+}

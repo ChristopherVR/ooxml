@@ -71,6 +71,12 @@ export function storedSheetsOf(roots: ReadonlyMap<string, Element>, pageId: stri
 	);
 }
 
+export const refusePageDependent = (): never =>
+	fail(
+		'EDIT_UNSUPPORTED_DEPENDENCY',
+		'Another shape computes its cells from this stencil shape; they cannot be recalculated.',
+	);
+
 /**
  * Formulas of other shapes on the page that read the cells this edit changes are not
  * recalculated. `changed` is keyed by page shape ID: the instance and, in a group, its sub-shapes.
@@ -114,11 +120,7 @@ export function assertNoPageDependents(
 			reads = true;
 		}
 		if (reads && followed && root.contains(node)) followed();
-		else if (reads)
-			fail(
-				'EDIT_UNSUPPORTED_DEPENDENCY',
-				'Another shape computes its cells from this stencil shape; they cannot be recalculated.',
-			);
+		else if (reads) refusePageDependent();
 	}
 }
 

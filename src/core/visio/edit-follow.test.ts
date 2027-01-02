@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
-import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { parseXml } from '../xml/index';
 import { editVsdx, type VisioEdit } from './edit';
-import { parseVsdx } from './parser';
-import { attribute, children } from './sheet';
+import {
+	recordedCommand,
+	savedCells,
+	unlikeVisio,
+	type RecordedEdit,
+} from './followed-edit-test-fixtures';
+import { attribute } from './sheet';
 import { cell, fixture, rectangle, section, shape } from './test-fixtures';
 
 /**
@@ -13,118 +16,15 @@ import { cell, fixture, rectangle, section, shape } from './test-fixtures';
  * weight of 4 pt, a fill of RGB(200,40,60), a move by 2.25 and 1 inches, an east handle dragged one
  * inch and a turn by 20 degrees.
  */
-interface Saved {
-	readonly V: string;
-	readonly U?: string;
-	readonly F?: string;
-}
-interface Case {
-	readonly operation: string;
-	readonly kind?: string;
-	readonly name?: string;
-	readonly drawing?: string;
-	readonly pageId: string;
-	readonly shapeId: string;
-	/** `<shape>|<cell>` or `<shape>|<section>|<row>|<cell>`; `null` for a cell Visio removed. */
-	readonly changed: Readonly<Record<string, Saved | null>>;
-}
 const file = (name: string) =>
 	new Uint8Array(readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url)));
 const recorded = JSON.parse(new TextDecoder().decode(file('followed-formulas-native.json'))) as {
-	cases: Case[];
-	charts: Case[];
+	cases: RecordedEdit[];
+	charts: RecordedEdit[];
 };
-const title = (item: Case) =>
+const title = (item: RecordedEdit) =>
 	[item.operation, item.kind, item.name, item.drawing, item.shapeId].filter(Boolean).join(' ');
-const named = (items: readonly Case[]) => items.map((item) => [title(item), item] as const);
-
-const isShape = (node: Element) => node.localName === 'Shape';
-/** The saved cells of page `id`, by the names the recording uses. */
-async function savedCells(bytes: Uint8Array, id: string): Promise<Map<string, Element>> {
-	const zip = await JSZip.loadAsync(bytes);
-	const xml = async (path: string) =>
-		parseXml(await zip.file(path)!.async('string')).documentElement;
-	const page = children(await xml('visio/pages/pages.xml'), 'Page').find(
-		(node) => attribute(node, 'ID') === id,
-	)!;
-	const link = Array.from(children(page, 'Rel')[0]!.attributes).find(
-		(item) => item.localName === 'id',
-	)!.value;
-	const target = children(await xml('visio/pages/_rels/pages.xml.rels'), 'Relationship').find(
-		(node) => attribute(node, 'Id') === link,
-	)!;
-	const root = await xml(`visio/pages/${attribute(target, 'Target')}`);
-	const found = new Map<string, Element>();
-	for (const node of Array.from(root.getElementsByTagName('*')).filter(isShape)) {
-		const shapeId = attribute(node, 'ID')!;
-		for (const item of children(node, 'Cell'))
-			found.set(`${shapeId}|${attribute(item, 'N')}`, item);
-		for (const part of children(node, 'Section')) {
-			const index = attribute(part, 'IX');
-			const name = `${attribute(part, 'N')}${index === undefined ? '' : `:${index}`}`;
-			for (const row of children(part, 'Row'))
-				for (const item of children(row, 'Cell'))
-					found.set(
-						[
-							shapeId,
-							name,
-							attribute(row, 'N') ?? attribute(row, 'IX') ?? '',
-							attribute(item, 'N'),
-						].join('|'),
-						item,
-					);
-		}
-	}
-	return found;
-}
-
-async function command(bytes: Uint8Array, item: Case): Promise<VisioEdit> {
-	const target = { pageId: item.pageId, shapeId: item.shapeId };
-	if (item.operation === 'weight') return { type: 'format-shape', ...target, lineWeight: 4 };
-	if (item.operation === 'fill') return { type: 'format-shape', ...target, fillColor: '#c8283c' };
-	const page = (await parseVsdx(bytes)).pages.find(({ id }) => id === item.pageId)!;
-	const drawn = page.shapes.find(({ id }) => id === item.shapeId)!;
-	const { pinX, pinY, angle } = drawn.rotation!;
-	if (item.operation.endsWith('move'))
-		return { type: 'move-shape', ...target, x: pinX + 2.25, y: pinY + 1 };
-	if (item.operation.endsWith('resize'))
-		return {
-			type: 'resize-shape',
-			...target,
-			width: drawn.width + 1,
-			height: drawn.height,
-			anchor: { x: 0, y: 0.5 },
-		};
-	return { type: 'rotate-shape', ...target, angle: angle + Math.PI / 9 };
-}
-
-/** What the edit leaves in the cells Visio changed, and that it changed no other one. */
-async function matches(bytes: Uint8Array, item: Case) {
-	const before = await savedCells(bytes, item.pageId);
-	const saved = await editVsdx(bytes, [await command(bytes, item)]);
-	const after = await savedCells(saved.bytes, item.pageId);
-	for (const [name, native] of Object.entries(item.changed)) {
-		const own = after.get(name);
-		if (!native) {
-			expect(own, name).toBeUndefined();
-			continue;
-		}
-		const value = attribute(own, 'V')!;
-		if (Number.isFinite(Number(native.V)))
-			expect(Number(value), name).toBeCloseTo(Number(native.V), 6);
-		else expect(value, name).toBe(native.V);
-		// A formula that Visio keeps stays, and `Inh` marks the refreshed cache of an inherited one.
-		if (native.F === 'Inh') expect(attribute(own, 'F'), name).toBe('Inh');
-	}
-	for (const [name, node] of after) {
-		// The gradient and transparency of a plain fill are stated, which Visio leaves to the style.
-		if (name in item.changed || /Fill(Pattern|GradientEnabled|ForegndTrans)$/.test(name)) continue;
-		const old = before.get(name);
-		const [was, is] = [attribute(old, 'V'), attribute(node, 'V')];
-		if (was !== is) expect(Number(is), name).toBeCloseTo(Number(was), 6);
-	}
-	expect(saved.diagnostics.filter(({ code }) => code === 'FORMULA_STALE')).toEqual([]);
-}
+const named = (items: readonly RecordedEdit[]) => items.map((item) => [title(item), item] as const);
 
 describe('what follows an edit by formula is saved as Visio 16 saves it', () => {
 	const native = () => file('followed-formulas-native.vsdx');
@@ -134,17 +34,19 @@ describe('what follows an edit by formula is saved as Visio 16 saves it', () => 
 	});
 	it.each(named(recorded.cases.filter(({ name }) => name !== 'guarded-both')))(
 		'%s',
-		async (_, item) => matches(native(), item),
+		async (_, item) => expect(await unlikeVisio(native(), item)).toEqual([]),
 	);
 	it('refuses a move that two guarded pins stop, where Visio changes nothing', async () => {
 		const item = recorded.cases.find(({ name }) => name === 'guarded-both')!;
 		expect(item.changed).toEqual({});
-		await expect(editVsdx(native(), [await command(native(), item)])).rejects.toMatchObject({
-			code: 'EDIT_PROTECTED_CELL',
-		});
+		await expect(editVsdx(native(), [await recordedCommand(native(), item)])).rejects.toMatchObject(
+			{
+				code: 'EDIT_PROTECTED_CELL',
+			},
+		);
 	});
 	it.each(named(recorded.charts))('%s', async (_, item) =>
-		matches(file(`${item.drawing!}.vsdx`), item),
+		expect(await unlikeVisio(file(`${item.drawing!}.vsdx`), item)).toEqual([]),
 	);
 });
 

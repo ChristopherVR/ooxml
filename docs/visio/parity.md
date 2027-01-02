@@ -2111,11 +2111,18 @@ lanes of a cross-functional flowchart take the line weight of the chart, and its
 of a lane in the chart styles that copy it. Formulas keep their text. An inherited formula gets a
 refreshed cache (`F="Inh"`), as Visio saves it.
 
-Visio 16 recorded 72 such edits (`scripts/office/visio/record-visio-followed-formulas.ps1`). The
-values saved here agree with all of them (`edit-follow.test.ts`), apart from the move that two
-guarded pins stop. Some cells carry another unit name or write the same number in another unit. The
-edit is refused, with the reason, when a follower is on another page, is a connector or container
-that would change its place, is part of a circle, or has a formula the editor cannot evaluate.
+A lookup only finds shapes on its own page, so one on another page no longer stops a format. Lines
+glued to a shape that follows, or to a part of it, are laid out again. Members of a container that look
+nothing up are left alone, whatever their number and even when their master is missing.
+
+Visio 16 recorded 79 such edits (`scripts/office/visio/record-visio-followed-formulas.ps1` and
+`record-visio-follower-reach.ps1`). The values saved here agree with all of them
+(`edit-follow.test.ts`, `edit-follow-reach.test.ts`), apart from the move that two guarded pins stop.
+Some cells carry another unit name or write the same number in another unit. The edit is refused,
+with the reason, when a follower is on another page, is a connector or container that would change
+its place, is part of a circle, or has a formula the editor cannot evaluate. A control handle drag, a
+shape action, a Behavior change and a deleted ShapeSheet row are refused when another shape reads the
+cell, by name or by a lookup.
 
 ### ShapeSheet guards recognize stable saved cell errors, 2026-12-09
 

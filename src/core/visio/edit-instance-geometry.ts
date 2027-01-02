@@ -1,4 +1,5 @@
 import { executableCellFormula } from './cell-formula';
+import { holdsMembers } from './container-relationships';
 import type { VisioGeometryEdit } from './edit-commands';
 import { glueParticipants } from './edit-connector';
 import { registerStencilShape } from './edit-stencil-connector';
@@ -417,6 +418,9 @@ export async function applyInstanceGeometryEdit(
 		() => (followed = true),
 	);
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
+	followed ||=
+		holdsMembers(sheet.instance) &&
+		(await (await loadOnDemand()).lookedUp(root, changed, template, check));
 	writeInstanceResult(sheet, cell, local, writes, check, formulas);
 	for (const { cell: item, value, formula } of taken) {
 		const node = writeInstanceCell(sheet, item, format(value));

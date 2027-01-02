@@ -10,7 +10,7 @@ import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-for
 import { assertFormattingDependencies } from './edit-formatting-scope';
 import { partsFollow } from './edit-formatting-siblings';
 import type { ChangedCells } from './edit-follow-page';
-import { relationTerms } from './container-relationships';
+import { holdsMembers } from './container-relationships';
 import {
 	assertInstanceLayersUnlocked,
 	commitInstanceFormatting,
@@ -71,19 +71,14 @@ export interface FormattingWrite {
 	category: FormattingCategory;
 }
 
-/** What a command formatted, and whether a formula may follow it. */
+/** What a command formatted, and what may follow it by formula. */
 interface Following {
 	readonly changed: ChangedCells;
+	/** A formula on the page, or on another part of the stencil shape. */
 	followed: boolean;
+	/** The lookups of the shapes inside it: its own cells are then settled. */
+	members: boolean;
 }
-/** A container or a list: its members may look up its cells by a formula of their master. */
-const hasMembers = (shape: Element): boolean =>
-	!!relationTerms(
-		attribute(
-			children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'Relationships'),
-			'F',
-		),
-	)?.some(({ kind, ids }) => (kind === 1 || kind === 2) && ids.length);
 
 export async function applyFormattingEdit(
 	pkg: VisioPackage,
@@ -99,13 +94,14 @@ export async function applyFormattingEdit(
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
-	const follow: Following = { changed: new Map(), followed: false };
+	const follow: Following = { changed: new Map(), followed: false, members: false };
 	const settle = async (changed: boolean): Promise<boolean> => {
-		if (changed && follow.followed) {
+		if (changed && (follow.followed || follow.members)) {
 			const { recalculateFollowers } = await loadOnDemand();
 			try {
 				await recalculateFollowers(roots, edit.pageId, follow.changed, masterTemplate(pkg), check, {
 					keepTextSize: edit.type === 'format-text',
+					...(follow.followed ? {} : { settledShape: edit.shapeId }),
 				});
 			} catch (error) {
 				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
@@ -309,8 +305,8 @@ async function formatTarget(
 	if (follow) {
 		const target = instance?.instance ?? shape;
 		follow.changed.set(attribute(target, 'ID')!, new Set([...changed.keys()].map(canonicalCell)));
-		follow.followed ||=
-			(!!instance && partsFollow(instance, changed.keys(), check)) || hasMembers(target);
+		follow.followed ||= !!instance && partsFollow(instance, changed.keys(), check);
+		follow.members ||= holdsMembers(target);
 	} else if (instance && partsFollow(instance, changed.keys(), check))
 		fail(
 			'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',

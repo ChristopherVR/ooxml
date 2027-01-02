@@ -1,3 +1,5 @@
+import { attribute, children } from './sheet';
+
 /**
  * Visio's container relationships, as text. A container's Relationships cell lists its members
  * with `SUM(DEPENDSON(1, Sheet.N!SheetRef(), ...))`; each member's Relationships cell points back
@@ -82,6 +84,18 @@ export function relationTerms(
 		ids: [...call[2]!.matchAll(/Sheet\.(\d+)!/gi)].map((ref) => ref[1]!),
 	}));
 }
+/** A container or a list that holds a shape: its members may look up its cells. */
+export const holdsMembers = (shape: Element): boolean =>
+	!!relationTerms(
+		attribute(
+			children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'Relationships'),
+			'F',
+		),
+	)?.some(
+		({ kind, ids }) =>
+			(kind === VISIO_RELATIONSHIP_MEMBERS || kind === VISIO_RELATIONSHIP_LIST_MEMBERS) &&
+			ids.length,
+	);
 /** `SUM(DEPENDSON(...), ...)` for terms; undefined when there are none. */
 export function relationsFormula(
 	terms: readonly { kind: number; ids: readonly string[] }[],

@@ -1,7 +1,8 @@
 import { executableCellFormula } from './cell-formula';
-import { relationTerms, isRelationshipsOnly } from './container-relationships';
+import { isRelationshipsOnly } from './container-relationships';
 import { isConnectedGlueCell } from './edit-connector-glue';
 import { asksForSheet, followedFormula, PAGE_ID } from './edit-follow-lookups';
+import { looksUp, pageLookups, type PageLookup } from './edit-follow-members';
 import { canonicalCell, namesCell } from './edit-formatting-lookups';
 import { instanceScope, localScope, type InstanceScope } from './edit-instance-scope';
 import { effectiveFormula, instanceSheet, type InstanceSheet } from './edit-instance-sheet';
@@ -33,9 +34,10 @@ interface Source {
 	readonly shape: Element;
 	readonly unit: string;
 	readonly text: string;
-	readonly ast: VisioFormulaAst | undefined;
-	/** Taken from the master: a shape ID it names is the master's, except the one a lookup found. */
-	readonly inherited: boolean;
+	/** Looks a sheet up through the containers and lists: what it reads is worked out when asked. */
+	readonly lookup: boolean;
+	/** The formula cannot be read, or asks for a sheet that is not known here. */
+	readonly vague: boolean;
 }
 export const refuse = (why: string): never => fail('EDIT_UNSUPPORTED_DEPENDENCY', why);
 const members = (shape: Element): Element[] =>
@@ -52,17 +54,10 @@ export const addChanged = (changed: ChangedCells, id: string, names: Iterable<st
 	changed.set(id, set);
 };
 
-const relationsOf = (shape: Element | undefined): string | undefined =>
-	attribute(
-		children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'Relationships'),
-		'F',
-	);
-
 /** Reads the page `edited` was made on. */
 export async function followPage(
 	roots: ReadonlyMap<string, Element>,
 	pageId: string,
-	edited: ChangedCells,
 	template: MasterTemplate,
 	check: () => void,
 ) {
@@ -97,10 +92,18 @@ export async function followPage(
 		}
 		return unit;
 	};
+	const lookups = pageLookups(
+		new Map([...shapes].filter(([id, shape]) => tops.get(id) === shape)),
+		template,
+		check,
+	);
+	/** A shape that is worked out, or the sheet of one that only answers a lookup. */
 	const sheetOf = (id: string): InstanceSheet | undefined => {
 		const top = tops.get(id);
 		const unit = top && units.get(attribute(top, 'ID')!);
-		return unit?.scope.sheets.find((sheet) => attribute(sheet.instance, 'ID') === id);
+		return unit
+			? unit.scope.sheets.find((sheet) => attribute(sheet.instance, 'ID') === id)
+			: lookups.sheet(id);
 	};
 	const topSheet = (id: string) => (tops.get(id) === shapes.get(id) ? sheetOf(id) : undefined);
 	const pageNode = visioRecalculationContext(roots)?.pageSheets.get(pageId);
@@ -127,104 +130,78 @@ export async function followPage(
 		return plain(followedFormula(parseVisioFormula(text, { qualified: true }), id, part, topSheet));
 	};
 
+	const pageIdOf = (shapeId: string) =>
+		shapeId.startsWith(PAGE_ID) ? shapeId.slice(PAGE_ID.length) : shapeId;
 	// The formulas written on the page that read another shape, or look one up.
 	const glue = new WeakMap<Element, ReadonlySet<string>>();
-	const found: {
-		node: Element;
-		shape: Element;
-		text: string;
-		lookup: boolean;
-		inherited?: true;
-	}[] = [];
+	const sources: Source[] = [];
+	const byUnit = new Map<string, Set<string>>();
+	const byRead = new Map<string, { source: Source; cell: string }[]>();
 	for (const node of Array.from(root.getElementsByTagName('*'))) {
 		check();
 		const text = executableCellFormula(attribute(node, 'F'));
 		if (!text?.includes('!') || isConnectedGlueCell(node, text, glue)) continue;
 		if (attribute(node, 'N') === 'Relationships' && isRelationshipsOnly(text)) continue;
 		const shape = closestShape(node);
-		if (shape && tops.has(attribute(shape, 'ID') ?? ''))
-			found.push({ node, shape, text, lookup: /SHEETREF\s*\(/i.test(text) });
-	}
-	/** The shapes a shape is related to, two steps away: a lane, its list, the chart. */
-	const relate = async (id: string) => {
-		let next = [id];
-		for (let step = 0; step < 3; step++) {
-			const ids: string[] = [];
-			for (const each of next) {
-				const cell = (await load(each)) && topSheet(each)?.byName.get('relationships');
-				for (const term of relationTerms(cell && effectiveFormula(cell)) ?? [])
-					if (term.kind === 4 || term.kind === 5) ids.push(...term.ids);
-			}
-			next = ids;
-		}
-	};
-	// Lookups a member inherits from its master stand nowhere on the page.
-	const editedLists = [...edited.keys()].some((id) =>
-		relationTerms(relationsOf(shapes.get(id)))?.some((term) => term.kind === 1 || term.kind === 2),
-	);
-	if (editedLists)
-		for (const [id, top] of tops) {
-			if (shapes.get(id) !== top || !top.hasAttribute('Master')) continue;
-			if (!relationTerms(relationsOf(top))?.some(({ kind }) => kind === 4 || kind === 5)) continue;
-			for (const cell of (await load(id))?.scope.root.cells ?? []) {
-				const text = effectiveFormula(cell);
-				const own = attribute(cell.local, 'F');
-				if (text && (!own || own === 'Inh') && /SHEETREF\s*\(/i.test(text) && text.includes('!'))
-					found.push({ node: cell.local ?? top, shape: top, text, lookup: true, inherited: true });
-			}
-		}
-	const sources: Source[] = [];
-	for (const { node, shape, text, lookup, inherited } of found) {
-		check();
-		const id = attribute(shape, 'ID')!;
-		if (lookup) await relate(attribute(tops.get(id)!, 'ID')!);
+		const top = shape && tops.get(attribute(shape, 'ID') ?? '');
+		if (!top) continue;
+		const unit = attribute(top, 'ID')!;
+		// A callout is never found here, so a formula that asks for one too is judged by its names.
+		const lookup = looksUp(text) && !/\bCALLOUTTARGETREF\s*\(/i.test(text);
 		let ast: VisioFormulaAst | undefined;
 		try {
 			ast = parse(text, shape);
 		} catch {
 			// Judged by the names it holds.
 		}
-		sources.push({
-			node,
-			shape,
-			unit: attribute(tops.get(id)!, 'ID')!,
-			text,
-			ast,
-			inherited: !!inherited,
-		});
-	}
-	const pageIdOf = (shapeId: string) =>
-		shapeId.startsWith(PAGE_ID) ? shapeId.slice(PAGE_ID.length) : shapeId;
-	const byUnit = new Map<string, Set<string>>();
-	const byRead = new Map<string, { source: Source; cell: string }[]>();
-	const vague: Source[] = [];
-	for (const source of sources) {
-		if (!source.ast || asksForSheet(source.ast)) vague.push(source);
-		if (!source.ast) continue;
-		for (const { shapeId, cell } of analyzeVisioFormula(source.ast).references) {
-			check();
+		const source = { node, shape, unit, text, lookup, vague: !ast || asksForSheet(ast) };
+		sources.push(source);
+		for (const { shapeId, cell } of ast ? analyzeVisioFormula(ast).references : []) {
 			if (shapeId === undefined || shapeId === PAGE_SHEET) continue;
-			// A shape ID in a formula of the master is the master's, except the one a lookup found.
-			if (source.inherited && !shapeId.startsWith(PAGE_ID)) continue;
 			const id = pageIdOf(shapeId);
-			if (!byUnit.has(source.unit)) byUnit.set(source.unit, new Set());
-			byUnit.get(source.unit)!.add(id);
-			if (tops.get(id) === tops.get(source.unit)) continue;
+			if (!byUnit.has(unit)) byUnit.set(unit, new Set());
+			byUnit.get(unit)!.add(id);
+			if (tops.get(id) === top) continue;
 			if (!byRead.has(id)) byRead.set(id, []);
 			byRead.get(id)!.push({ source, cell: canonicalCell(cell) });
 		}
 	}
-	/** The sources that read one of `changed` on another shape than their own. */
-	const readersOf = (changed: ChangedCells): Set<Source> => {
+	const mayRead = (node: Element): never =>
+		refuse(`A formula of another shape (${attribute(node, 'N') ?? 'a cell'}) may read this cell.`);
+	/** The formulas that read one of `changed` on another shape than their own. */
+	const readersOf = async (
+		changed: ChangedCells,
+	): Promise<ReadonlySet<Pick<Source, 'shape' | 'unit'>>> => {
 		const names = new Set([...changed.values()].flatMap((set) => [...set]));
-		for (const { node, text } of vague) {
+		const members = lookups.membersOf(changed.keys());
+		const readers = new Set<Pick<Source, 'shape' | 'unit'>>();
+		const found: PageLookup[] = [...(await lookups.inherited(members, names))];
+		for (const source of sources) {
 			check();
-			if (namesCell(text, names))
-				refuse(
-					`A formula of another shape (${attribute(node, 'N') ?? 'a cell'}) may read this cell.`,
-				);
+			if (source.lookup ? !members.has(source.unit) : !source.vague) continue;
+			if (!namesCell(source.text, names)) continue;
+			if (source.lookup) found.push(source);
+			else mayRead(source.node);
 		}
-		const readers = new Set<Source>();
+		for (const { node, shape, text } of found) {
+			check();
+			const unit = attribute(tops.get(attribute(shape, 'ID')!)!, 'ID')!;
+			await lookups.relate(unit);
+			let ast: VisioFormulaAst;
+			try {
+				ast = parse(text, shape);
+			} catch {
+				return mayRead(node);
+			}
+			if (asksForSheet(ast)) mayRead(node);
+			// Only what a lookup found: a plain shape ID in a formula of the master is the master's.
+			for (const { shapeId, cell } of analyzeVisioFormula(ast).references)
+				if (
+					shapeId?.startsWith(PAGE_ID) &&
+					changed.get(pageIdOf(shapeId))?.has(canonicalCell(cell))
+				)
+					readers.add({ shape, unit });
+		}
 		for (const [id, set] of changed)
 			for (const { source, cell } of byRead.get(id) ?? []) if (set.has(cell)) readers.add(source);
 		return readers;
@@ -236,6 +213,11 @@ export async function followPage(
 		sheetOf: (shapeId: string) => sheetOf(pageIdOf(shapeId)),
 		pageSheet,
 		readersOf,
+		/** Loads what the lookups of a top-level shape are answered from, before it is worked out. */
+		relate: async ({ id, scope }: Unit): Promise<void> => {
+			if (scope.root.cells.some((cell) => looksUp(effectiveFormula(cell))))
+				await lookups.relate(id);
+		},
 		/** The sheets of the page that the formulas of a top-level shape read. */
 		readBy: (unit: Unit): Iterable<string> => byUnit.get(unit.id) ?? [],
 	};

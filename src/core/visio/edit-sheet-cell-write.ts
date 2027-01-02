@@ -1,11 +1,12 @@
 import { recalculateFollowers } from './edit-follow';
+import { lookedUp } from './edit-follow-members';
 import type { ChangedCells } from './edit-follow-page';
 import { assertPartsFollow } from './edit-instance-checks';
 import { effectiveNode, type InstanceCell } from './edit-instance-sheet';
 import type { VisioSheetCellEdit } from './edit-sheet-cell';
 import { plainSheetCell } from './edit-sheet-cell-text';
 import { assertNumberCell, numericSheetCell } from './edit-sheet-cell-number';
-import { commitSheetCells } from './edit-sheet-cells';
+import { commitSheetCells } from './edit-sheet-commit';
 import { memberScope, type MemberScope } from './edit-sheet-member';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail, VisioPackageError } from './package-common';
@@ -89,7 +90,8 @@ export async function applySheetCellEdit(
 	const plain = plainSheetCell(scope, cell, edit.formula);
 	if (!plain) assertEditable(scope, root, cell);
 	const write = plain ? { cell, value: 0, plain } : numericSheetCell(scope, cell, edit.formula);
-	let changed: ChangedCells | undefined;
+	let changed!: ChangedCells;
+	let followed = false;
 	const pages = commitSheetCells(
 		roots,
 		edit.pageId,
@@ -97,9 +99,12 @@ export async function applySheetCellEdit(
 		scope,
 		[write],
 		check,
-		(cells) => (changed = cells),
+		(cells, read) => {
+			changed = cells;
+			followed = read;
+		},
 	);
-	if (!changed) return pages;
+	if (!followed && !(await lookedUp(root, changed, template, check))) return pages;
 	const settledShape = attribute((scope.top ?? scope.root).instance, 'ID')!;
 	const followers = await recalculateFollowers(roots, edit.pageId, changed, template, check, {
 		settledShape,

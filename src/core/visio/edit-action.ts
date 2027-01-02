@@ -2,7 +2,6 @@ import { parseActionSteps } from './action-formula';
 import { executableCellFormula } from './cell-formula';
 import {
 	cachedCellNumber,
-	commitSheetCells,
 	readScopeCell,
 	sheetScope,
 	type SheetCellWrite,
@@ -16,6 +15,7 @@ import {
 import type { MasterTemplate } from './edit-text-instance';
 import { evaluateVisioFormula, parseVisioFormula, type VisioFormulaValue } from './formula';
 import { evaluateMenuText } from './action-menu';
+import { loadOnDemand } from './load-on-demand';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 
@@ -90,7 +90,9 @@ export async function applyActionEdit(
 		if (duplicate) duplicate.value = value;
 		else writes.push({ cell: target!, value });
 	}
-	const pages = commitSheetCells(roots, edit.pageId, edit.shapeId, scope, writes, check);
+	const pages = await (
+		await loadOnDemand()
+	).commitOwnSheetCells(roots, edit.pageId, edit.shapeId, scope, writes, check, template);
 	// Menu texts are strings: the numeric recalculation leaves them, so they are refreshed here.
 	for (const cell of sheet.cells) {
 		if (cell.section?.name !== 'Actions' || cell.name !== 'Menu') continue;

@@ -163,7 +163,10 @@ export async function assertFormattingDependencies(
 			if (analysis.dynamic) {
 				const ast = named ? undefined : parseVisioFormula(source, { qualified: true });
 				if (!ast || spellsOutItsCells(ast)) {
-					if ((!(ast && redirectsToItsCells(ast)) && mentions()) || readsChanged()) failure(onPage);
+					// A container or list is looked up on the page of the formula, never on another one.
+					const elsewhere = ast && sourcePageId !== undefined && sourcePageId !== pageId;
+					if ((!elsewhere && !(ast && redirectsToItsCells(ast)) && mentions()) || readsChanged())
+						failure(onPage);
 					continue;
 				}
 			}

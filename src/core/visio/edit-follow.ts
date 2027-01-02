@@ -16,8 +16,7 @@ import {
 	inchTagged,
 	storedSheetsOf,
 } from './edit-instance-checks';
-import { internalConnectors } from './edit-instance-connectors';
-import { followConnectors } from './edit-instance-geometry';
+import { followLines } from './edit-follow-lines';
 import {
 	cacheText,
 	recalculateInstanceCaches,
@@ -35,6 +34,7 @@ import {
 import type { MasterTemplate } from './edit-text-instance';
 import { visioFormulaCachedValue } from './formula';
 import { savedPlainValue, type VisioPlainValue } from './formula-plain';
+import { fail } from './package-common';
 import { attribute } from './sheet';
 
 // What follows an edit by formula on the page it was made on, whatever shape it is on: a part of a
@@ -43,8 +43,13 @@ import { attribute } from './sheet';
 // until nothing changes. Recorded from Visio 16 in `__fixtures__/followed-formulas-native.json`
 // (`scripts/office/visio/record-visio-followed-formulas.ps1`).
 
-/** How often one shape may be worked out again. */
+/**
+ * How often one shape may be worked out again, beside once for each shape that follows: a shape that
+ * reads every link of a chain is worked out after each of them.
+ */
 const MAX_VISITS = 8;
+/** Shapes worked out in one edit, each time counted. */
+const MAX_STEPS = 10_000;
 const TRANSFORM =
 	/^(pin[xy]|width|height|locpin[xy]|angle|flip[xy]|begin[xy]|end[xy]|connections\.[xy]\d+|geometry.*)$/;
 const PLACE = /^(pin[xy]|width|height|locpin[xy]|angle|flip[xy]|begin[xy]|end[xy])$/;
@@ -80,28 +85,32 @@ export async function recalculateFollowers(
 		/** Cells that measure the text of the shape keep their value: they are measured afterwards. */
 		keepTextSize?: boolean;
 		/**
-		 * The shape the edit changed, when it and the ordinary shapes that read it are worked out
-		 * already and `edited` holds all that changed: only what reads another shape is left.
+		 * The shape the edit changed, when its own cells and the ordinary shapes that read it are
+		 * worked out already and `edited` holds all that changed: only what reads another shape is left.
 		 */
 		settledShape?: string;
 	} = {},
 ): Promise<ReadonlySet<string>> {
 	const { settledShape } = options;
 	const root = roots.get(pageId)!;
-	const { tops, load, parse, sheetOf, pageSheet, readersOf, readBy } = await followPage(
+	const { tops, load, parse, sheetOf, pageSheet, readersOf, readBy, relate } = await followPage(
 		roots,
 		pageId,
-		edited,
 		template,
 		check,
 	);
 	const all: ChangedCells = new Map();
 	for (const [id, names] of edited) addChanged(all, id, names);
+	const followers = new Set<Unit>();
+	let steps = 0;
 	const recalculate = async (unit: Unit): Promise<ChangedCells> => {
-		if (++unit.visits > MAX_VISITS)
+		followers.add(unit);
+		if (++steps > MAX_STEPS) fail('LIMIT_FORMULA_STEPS', 'Too many shapes follow this edit.');
+		if (++unit.visits > MAX_VISITS + followers.size)
 			refuse('The shapes that follow this edit depend on each other in a circle.');
 		const { scope } = unit;
 		for (const shapeId of readBy(unit)) await load(shapeId);
+		await relate(unit);
 		const resolve: InstanceScope['resolve'] = (from, name, shapeId, local) => {
 			if (shapeId === PAGE_SHEET) return pageSheet?.byName.get(name.toLowerCase());
 			if (shapeId === undefined || (!local && !shapeId.startsWith(PAGE_ID)))
@@ -158,10 +167,11 @@ export async function recalculateFollowers(
 		return changed;
 	};
 
-	const moved = new Set<Unit>();
+	/** The shapes in a follower that are placed, sized or drawn anew. */
+	const moved = new Map<Unit, Set<string>>();
 	const queue: Unit[] = [];
 	const enqueue = async (changed: ChangedCells) => {
-		for (const source of readersOf(changed)) {
+		for (const source of await readersOf(changed)) {
 			const unit = (await load(source.unit))!;
 			if (!unit.scope.sheets.some(({ instance }) => instance === source.shape))
 				refuse('A shape inside a group follows this cell; it cannot be recalculated.');
@@ -173,12 +183,15 @@ export async function recalculateFollowers(
 			const unit = (await load(id))!;
 			if (!queue.includes(unit)) queue.push(unit);
 		}
-	await enqueue(edited);
+	await enqueue(all);
+	if (!queue.length) return new Set([pageId]);
 	for (let unit = queue.shift(); unit; unit = queue.shift()) {
 		if (unit.id === settledShape) refuse('The shapes that follow this edit place the edited one.');
 		const changed = await recalculate(unit);
 		const place = changed.get(unit.id);
-		if (place && [...place].some((name) => TRANSFORM.test(name))) moved.add(unit);
+		for (const [id, names] of changed)
+			if ([...names].some((name) => TRANSFORM.test(name)))
+				moved.set(unit, (moved.get(unit) ?? new Set()).add(id));
 		if (place && [...place].some((name) => PLACE.test(name))) assertPlaced(unit);
 		for (const [id, names] of changed) addChanged(all, id, names);
 		await enqueue(changed);
@@ -187,10 +200,8 @@ export async function recalculateFollowers(
 	for (const sheet of stored) assertNoPageDependents(sheet, root, all, check);
 	assertNoCrossPageReaders(roots, pageId, all, check);
 	const pages = new Set([pageId]);
-	for (const { id, scope } of moved) {
-		const internal = internalConnectors(root, scope).ids;
-		for (const page of followConnectors(roots, pageId, id, check, internal)) pages.add(page);
-	}
+	for (const [unit, ids] of moved)
+		for (const page of followLines(roots, pageId, unit, ids, all, check)) pages.add(page);
 	return pages;
 }
 

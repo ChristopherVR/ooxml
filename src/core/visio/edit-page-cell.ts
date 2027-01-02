@@ -7,7 +7,7 @@ import { DOCUMENT_PAGE } from './edit-recalculate-context';
 import type { VisioPageCellEdit } from './edit-sheet-cell';
 import { assertNumberCell, numericSheetCell } from './edit-sheet-cell-number';
 import { plainSheetCell } from './edit-sheet-cell-text';
-import { writePlainSheetCell } from './edit-sheet-cells';
+import { writePlainSheetCell } from './edit-sheet-commit';
 import { deletableSheetRow, insertSheetRow, removeSheetRow } from './edit-sheet-row';
 import type { VisioDocumentCellEdit, VisioSheetRowEdit } from './edit-sheet-row-commands';
 import type { VisioPackage } from './package';

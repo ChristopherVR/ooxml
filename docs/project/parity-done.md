@@ -7223,7 +7223,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       refuses formatting. What stays refused is in the checklist. Evidence: 41 edits of 41 pages and
       31 edits of five drawings recorded in Visio 16
       (`scripts/office/visio/record-visio-followed-formulas.ps1`), compared cell by cell in
-      `src/core/visio/edit-follow.test.ts`; lookups in `edit-follow-lookups.test.ts`.
+      `src/core/visio/edit-follow.test.ts`; lookups in `edit-follow-lookups.test.ts`. Seven more edits
+      (`record-visio-follower-reach.ps1`, `edit-follow-reach.test.ts`) cover a line glued to a part that
+      follows, a container that follows and is looked up in turn, cells typed into a container, a
+      resized stencil container, a container with a member that cannot be merged with its master, and
+      lookups on another page than the formatted shape.
 
 - [x] **P1** A Visio shape slides along its free axis past any pin that ends at a guard: through a chain
       of `SETATREF` cells, with a set expression, on another sheet or the page, with a plain `GUARD`,

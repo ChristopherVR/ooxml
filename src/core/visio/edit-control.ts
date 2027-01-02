@@ -1,7 +1,6 @@
 import { rewriteControlFormula } from './control-formula';
 import {
 	cachedCellNumber,
-	commitSheetCells,
 	readScopeCell,
 	sheetScope,
 	type SheetCellWrite,
@@ -9,6 +8,7 @@ import {
 import { effectiveFormula, type InstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
 import { evaluateVisioFormula, type VisioFormulaValue } from './formula';
+import { loadOnDemand } from './load-on-demand';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 
@@ -125,5 +125,13 @@ export async function applyControlEdit(
 		}
 		writes.push({ cell, value, ...(formula ? { formula } : {}) });
 	}
-	return commitSheetCells(roots, edit.pageId, edit.shapeId, scope, writes, check);
+	return (await loadOnDemand()).commitOwnSheetCells(
+		roots,
+		edit.pageId,
+		edit.shapeId,
+		scope,
+		writes,
+		check,
+		template,
+	);
 }
