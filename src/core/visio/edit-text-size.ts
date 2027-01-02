@@ -22,6 +22,7 @@ import type { VisioDocument, VisioShape } from './model';
 import { DEFAULTS, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { parseVsdx } from './parser';
 import { visioXml } from './parts';
+import { hasRouting, routing } from './routing-code';
 import { attribute } from './sheet';
 import { visioFontAssumed } from './style';
 import { visioTextExtents } from './text-extent';
@@ -193,6 +194,8 @@ async function resizeToText(
 			for (const [id, path] of pages)
 				if (id !== target.pageId && mayNamePage(id, path)) await readRoot(id, path);
 			assertNoCrossPageReaders(roots, target.pageId, changed, check);
+			// The bends of the connectors glued to it are kept by where its box is before it grows.
+			if (hasRouting()) routing().holdBends(copy);
 			for (const write of writes) {
 				const own = write.cell.local;
 				if (own && executableCellFormula(attribute(own, 'F'))) {

@@ -2720,8 +2720,17 @@ installed Visio 16 build is used to check that saved files open without repair.
       and endpoints but a different frame. Visio 16 gave it a guarded width of 0.25 in
       ([guarded move checks](../visio/parity.md#moving-on-one-axis-with-a-guarded-redirect)).
 
-- [ ] **P2** A straight connector that was bent by hand is drawn with its bend, but moving it or one of its
-      ends here makes it a straight line again and the bend is gone from the file.
+- [ ] **P2** Some edits of a straight connector that was bent by hand are refused, since what Visio does with the
+      bends could not be explained from its output: a run that comes to cross the shape at its other end,
+      a run that lies less than 0.75 in in a shape that is no box, a shape it is glued to that is turned or
+      flipped, both its shapes moved by different ways where a run then crosses one, `ConFixedCode` 1, and
+      a connector in a group that is resized or that is ungrouped while turned
+      (`src/core/visio/edit-connector-bend.ts`).
+
+- [ ] **P2** Connectors are spaced by LineToLine, LineToNode and the avenue and block sizes that the page itself
+      stores, and by Visio's inch values where it stores none. Visio takes them from the page's style then,
+      which in a metric drawing says 2.5 mm, 2.5 mm, 7.5 mm and 5 mm (read by automation). Only the bends of
+      straight connectors use the style's distance so far.
 
 - [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
       formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in

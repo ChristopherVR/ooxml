@@ -7212,6 +7212,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
       saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
 
+- [x] **P2** A straight Visio connector that was bent by hand keeps its bends when one of its ends, a shape it
+      is glued to, both its shapes or the whole line move, when a shape is resized and when an end is glued.
+      Where Visio makes it a straight line again (the line comes to run through its own shape, or
+      `ConFixedCode` lets Visio lay it out), it becomes one here too, with the code Visio writes. The preview
+      while dragging shows the bends; it shows them also where the release then straightens the line. What
+      could not be explained is refused, see the checklist. Evidence: 52 steps on 31 pages recorded in Visio
+      16 (`scripts/office/visio/record-visio-bent-straight-moves.ps1`), compared in
+      `src/core/visio/edit-connector-bend.test.ts`.
+
 - [x] **P1** What follows a Visio edit by formula is recalculated on the edited page instead of refusing
       the edit: a line weight or fill that a `CONTAINERSHEETREF(...)!` or `LISTSHEETREF()!` formula
       names (the lanes of a cross-functional flowchart take the weight of the chart, also in chart

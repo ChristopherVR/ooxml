@@ -45,6 +45,7 @@ export async function registerConnectorSpacing(
 		const layout = sheet ? readVisioPageLayout(readCells(sheet)) : undefined;
 		policies.set(root, routing().visioConnectorSpacing(layout));
 	}
+	await routing().registerBends(pkg, documentPart, list, roots, commands);
 }
 
 /** A copy of a page keeps the page's spacing policy. */

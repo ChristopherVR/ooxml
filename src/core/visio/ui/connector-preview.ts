@@ -176,6 +176,25 @@ export function visioConnectorMovePreviews(
 		const glued = new Set(rows.map((row) => row.toShapeId));
 		// As the core's `connectorObstacles`: the other local placeable shapes of the page.
 		const obstacles = route === 'right-angle' ? obstaclesExcluding(glued) : [];
+		// A straight connector that was bent by hand keeps its bends; only the moved ends go along.
+		const bent = stencil && route === 'straight' ? connectorRoutePoints(connector) : undefined;
+		if (bent && bent.length > 2) {
+			const goes = (cell: 'BeginX' | 'EndX') =>
+				rows.some((row) => row.fromCell === cell && moved.has(row.toShapeId));
+			const whole = goes('BeginX') && goes('EndX');
+			result.push({
+				connectorId: connector.id,
+				route,
+				points: bent.map(({ x, y }, at) => {
+					const along =
+						whole || (at === 0 ? goes('BeginX') : at === bent.length - 1 && goes('EndX'));
+					return along
+						? { x: x + delta.x, y: page.height - y - delta.y }
+						: { x, y: page.height - y };
+				}),
+			});
+			continue;
+		}
 		try {
 			const chosen = chooseSites(begin, end);
 			// As the core lays a stencil connector out: Visio's side choice, else the router.

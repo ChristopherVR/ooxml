@@ -121,8 +121,10 @@ export function rerouteConnector(
 		free?: Partial<Record<End, VisioRoutePoint>>;
 		route?: VisioConnectorRoute;
 		obstacles?: readonly VisioRouteBox[];
-		/** The right-angle route to lay it out along, in page points, instead of finding one. */
+		/** The route to lay it out along, in page points, instead of finding one. */
 		path?: readonly VisioRoutePoint[];
+		/** The end that was glued just now. */
+		glued?: End;
 	} = {},
 ): readonly string[] {
 	const root = roots.get(pageId)!;
@@ -151,13 +153,31 @@ export function rerouteConnector(
 		const target = glue.ends[end];
 		return target ? glueSites(root, target) : [{ point: options.free?.[end] ?? stored(end) }];
 	};
+	const walk = (end: End) => {
+		const target = glue.ends[end];
+		if (!target || target.point !== undefined) return walkPoint(sites(end)[0]!);
+		const box = glueBox(root, target);
+		return walkShape(box, !hasConnectionPoints(root, target.target), (...line) =>
+			drawnEnd(root, glueShape(root, target.target), box.transform, line),
+		);
+	};
+	const routed = isRoutedStencilLine(shape);
+	const route = options.route ?? current;
+	// A straight connector keeps the bends it was given by hand, as far as Visio keeps them.
+	const bent =
+		stencil &&
+		current === 'straight' &&
+		route === 'straight' &&
+		!options.path &&
+		(routed || !isStencilLine(shape))
+			? routing().keptBends(root, glue, walk, options)
+			: undefined;
 	// An org chart reporting line leaves the bottom of the manager and enters the subordinate's top.
-	const { path } = options;
+	const path = options.path ?? bent?.path;
 	const org = stencil && !path ? orgChartSites(root, shape, glue, sites) : undefined;
 	const chosen = path
 		? { begin: { point: path[0]! }, end: { point: path.at(-1)! } }
 		: (org ?? chooseSites(sites('begin'), sites('end')));
-	const routed = isRoutedStencilLine(shape);
 	if (isStencilLine(shape) && !routed) {
 		// A line master draws one straight run; its style is the master's, not a routing choice.
 		if (options.route && options.route !== 'straight')
@@ -175,15 +195,6 @@ export function rerouteConnector(
 		proveConnectorShape(shape, 'straight');
 		return pages;
 	}
-	const walk = (end: End) => {
-		const target = glue.ends[end];
-		if (!target || target.point !== undefined) return walkPoint(sites(end)[0]!);
-		const box = glueBox(root, target);
-		return walkShape(box, !hasConnectionPoints(root, target.target), (...line) =>
-			drawnEnd(root, glueShape(root, target.target), box.transform, line),
-		);
-	};
-	const route = options.route ?? current;
 	if (
 		route === 'straight' &&
 		current === 'straight' &&
@@ -194,8 +205,10 @@ export function rerouteConnector(
 				sameLineCoordinate(before.y, chosen[end].point.y)
 			);
 		})
-	)
+	) {
+		if (bent?.path) routing().settleBends(root, glue, true);
 		return [];
+	}
 	if (options.route) setRouteCells(shape, options.route);
 	const obstacles =
 		route === 'right-angle' && !path
@@ -252,6 +265,7 @@ export function rerouteConnector(
 			)
 		: layoutConnectorShape(roots, pageId, shape, route, chosen, check, obstacles, space);
 	proveConnectorShape(shape, route);
+	if (bent) routing().settleBends(root, glue, !!bent.path);
 	return pages;
 }
 
@@ -348,7 +362,7 @@ export function glueExistingConnector(
 	unglueConnector(root, glue, [end]);
 	glueEnd(root, shape, end, target);
 	glue.ends[end] = target;
-	const pages = rerouteConnector(roots, edit.pageId, glue, check);
+	const pages = rerouteConnector(roots, edit.pageId, glue, check, { glued: end });
 	return pages.length ? pages : [edit.pageId];
 }
 

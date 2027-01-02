@@ -14,6 +14,7 @@ export {
 	visioWalkWays,
 	visioWayAround,
 } from './connector-route-ways';
+export { holdBends, keptBends, registerBends, settleBends } from './edit-connector-bend';
 export { writeStencilConnector } from './edit-stencil-connector-write';
 export { layoutRoutedStencilLine } from './edit-stencil-routed-line';
 export { outlineReaders } from './edit-connector-outline-read';

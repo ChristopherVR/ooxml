@@ -38,7 +38,7 @@ type Polyline = Point[];
 const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/g;
 
 /** Whether the route runs straight on through a point, give or take what rounding does to it. */
-function runsOn(from: Point, through: Point, to: Point): boolean {
+export function runsOn(from: Point, through: Point, to: Point): boolean {
 	const [ax, ay] = [through.x - from.x, through.y - from.y];
 	const [bx, by] = [to.x - through.x, to.y - through.y];
 	return (
@@ -79,6 +79,10 @@ function isBent(path: string, begin: Point, end: Point): boolean {
 	const points = [...path.matchAll(/[ML] (\S+) (\S+)|A (?:\S+ ){5}(\S+) (\S+)/g)].map(
 		([, x, y, arcX, arcY]) => ({ x: Number(x ?? arcX), y: Number(y ?? arcY) }),
 	);
+	return hasBend(points, begin, end);
+}
+/** As `isBent`, for the points of the line. */
+export function hasBend(points: readonly Point[], begin: Point, end: Point): boolean {
 	const [dx, dy] = [end.x - begin.x, end.y - begin.y];
 	const length = Math.hypot(dx, dy);
 	const off = points.slice(1, -1).map(({ x, y }) => {
