@@ -243,8 +243,8 @@ it('keeps an edited deck whose load fails, says so and offers a copy', async () 
 	const button = alert.querySelector('button')!;
 	button.click();
 	expect(button.disabled).toBe(true);
-	// This handler cannot save, so the notice has to say that there is no copy.
-	await vi.waitFor(() => expect(button.disabled).toBe(false));
+	// This handler cannot save, so the notice has to say that there is no copy. The code for it loads now.
+	await vi.waitFor(() => expect(button.disabled).toBe(false), { timeout: 4000 });
 	expect(alert.querySelector('[role="status"]')?.textContent).not.toBe('');
 	error.mockRestore();
 	controller.drop();

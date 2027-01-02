@@ -7,6 +7,11 @@ import { sessionFor, toBytes, writeSessionEdits } from '../render/session-record
 import { decodeEdits, encodeEdits, sameSettings } from './progressive-edits';
 import type { ProgressiveOpenHost } from './progressive-open-session';
 
+/** How long the binding has to commit an edit before it is looked for. */
+const COMMIT_MS = 120;
+/** How often an edit that is not there yet is looked for again, after twice the time each: 7 seconds. */
+const RETRIES = 5;
+
 /**
  * A short-lived extension of an existing tab session. There is no partial file, no call to Save
  * and no new storage for a host that has not chosen session restore. The incomplete editor keeps
@@ -42,6 +47,9 @@ export function progressiveRecovery(
 			? decodeEdits({ version: link.version, outline, width, height }, link.progressive)
 			: undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let retries = 0;
+	/** Another edit came while the timer ran, and may be committed only after it. */
+	let more = false;
 	let stopped = false;
 	let root: HTMLElement | null | undefined;
 	let target: ReturnType<typeof sessionFor>;
@@ -68,8 +76,10 @@ export function progressiveRecovery(
 				slides === displayed &&
 				!target.progressive &&
 				sameSettings(copy.settings, outline.settings)
-			)
+			) {
+				retry();
 				return;
+			}
 			const encoded = encodeEdits(
 				{ version: target.version, outline, width, height },
 				controller.arrived,
@@ -79,12 +89,18 @@ export function progressiveRecovery(
 				},
 			);
 			if (!encoded) return;
+			if (encoded === (target.pending ?? target.progressive)) {
+				retry();
+				return;
+			}
+			retries = 0;
 			void writeSessionEdits(
 				source,
 				target,
 				encoded,
 				() => (!stopped || controller.getSnapshot().complete) && host.sessionRecovery?.() === true,
 			);
+			if (more) request();
 		} catch {
 			// Recovery is best effort. Keep the previous version if an edit cannot be encoded.
 		}
@@ -92,7 +108,24 @@ export function progressiveRecovery(
 
 	// Give the binding time to commit the edit. Further keystrokes do not postpone the write.
 	function request(): void {
-		if (target && !stopped && timer === undefined) timer = setTimeout(capture, 120);
+		if (!target || stopped) return;
+		if (timer !== undefined) {
+			if (!retries) {
+				more = true;
+				return;
+			}
+			clearTimeout(timer);
+		}
+		retries = 0;
+		more = false;
+		timer = setTimeout(capture, COMMIT_MS);
+	}
+
+	/** Nothing new to keep: a busy machine may not have committed the edit yet. */
+	function retry(): void {
+		if (timer !== undefined || stopped || retries >= RETRIES) return;
+		retries++;
+		timer = setTimeout(capture, COMMIT_MS * 2 ** retries);
 	}
 
 	function watch(editor: HTMLElement | null | undefined): void {

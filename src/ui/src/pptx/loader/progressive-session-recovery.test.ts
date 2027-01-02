@@ -120,8 +120,20 @@ async function open(
 		dirty = true;
 		slides = opening.controller.acceptSlides(slides, next);
 	}
+	/** As a binding on a busy machine: the edit is asked for now and committed `delay` later. */
+	function editLate(note: string, delay: number) {
+		const next = opening.controller.acceptSlides(slides, [
+			{ ...slides[0]!, notes: note },
+			...slides.slice(1),
+		]);
+		setTimeout(() => {
+			dirty = true;
+			slides = next;
+		}, delay);
+	}
 	return {
 		replace,
+		editLate,
 		slides: () => slides,
 		settings: () => settings,
 		dirty: () => dirty,
@@ -256,6 +268,40 @@ it('keeps Undo when it restores the last persisted state during an in-flight wri
 	await first.finish();
 	expect(sessionFor(restored?.data)?.progressive).toContain('Before');
 	expect(sessionFor(restored?.data)?.progressive).not.toContain('Discarded');
+});
+
+it('keeps edits that the binding commits late', async () => {
+	await rememberSessionDeck('talk.pptx', bytes);
+	const first = await open(bytes);
+	first.editLate('Slow start', 300);
+	await recovered('Slow start');
+	// The copy is there already, so an edit that is not committed looks like no change.
+	first.editLate('Slow again', 300);
+	await recovered('Slow again');
+});
+
+it('keeps an edit made just before the one before it is written', async () => {
+	await rememberSessionDeck('talk.pptx', bytes);
+	const first = await open(bytes);
+	first.edit('First');
+	await new Promise((resolve) => setTimeout(resolve, 60));
+	first.editLate('Second', 120);
+	await recovered('Second');
+});
+
+it('stops looking for an edit that never comes', async () => {
+	await rememberSessionDeck('talk.pptx', bytes);
+	const first = await open(bytes);
+	try {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		first.controller().acceptSlides(first.slides(), [...first.slides()]);
+		expect(vi.getTimerCount()).toBe(1);
+		vi.advanceTimersByTime(10_000);
+		expect(vi.getTimerCount()).toBe(0);
+	} finally {
+		vi.useRealTimers();
+	}
+	expect(isRecoveredPresentation((await restoreSessionDeck())?.data)).toBe(false);
 });
 
 async function missingLastSlide() {
