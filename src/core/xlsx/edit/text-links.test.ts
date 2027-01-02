@@ -47,7 +47,7 @@ beforeAll(async () => {
 	for (const drawing of book.sheets[0]!.drawings)
 		if (drawing.kind === 'unsupported')
 			for (const [name, link] of Object.entries(wanted))
-				drawing.sourceXml = drawing.sourceXml?.replace(
+				drawing.sourceXml = (drawing.sourceXml ?? '').replace(
 					new RegExp(`<xdr:sp\\b[^>]*>(?=<xdr:nvSpPr><xdr:cNvPr\\b[^>]*name="${name}")`),
 					`<xdr:sp macro="[0]!Run${name}" textlink="${link}">`,
 				);

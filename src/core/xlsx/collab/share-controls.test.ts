@@ -180,8 +180,10 @@ describe('sharing form controls', () => {
 
 	it('keeps a control of which a later release says something else', async () => {
 		const [a, b, c] = await room();
-		const map = a.doc.getMap<Record<string, unknown>>('xlsx:controls');
-		const key = [...map.keys()].find((name) => map.get(name)?.name === 'Check Box 1') ?? '';
+		const map = a.doc.getMap<Record<string, unknown> | string>('xlsx:controls');
+		const key = [...map.entries()].find(
+			([, entry]) => typeof entry === 'object' && entry.name === 'Check Box 1',
+		)?.[0];
 		a.doc.transact(() => map.set(`${key}~`, 'later'));
 		sync(a, b, c);
 		b.edit.insertRows(0, 0, 1);
