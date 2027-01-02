@@ -162,8 +162,9 @@ async function writeFieldWords<T extends Result>(
 			if (!text || text.fields?.length !== written.length) continue;
 			for (const [at, { start, end, cached }] of text.fields.entries()) {
 				const words = text.plainText.slice(start, end);
-				if (words === cached || written[at]!.textContent !== cached) continue;
-				written[at]!.textContent = words;
+				const field = written.at(at);
+				if (!field || words === cached || field.textContent !== cached) continue;
+				field.textContent = words;
 				changed.add(path);
 			}
 		}
