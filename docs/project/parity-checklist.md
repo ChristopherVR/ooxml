@@ -1662,7 +1662,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       case an owner without the file writes the slide back for everybody on that other layout (also
       with a notice); in the others the write-back is refused. Somebody who opens a file again whose
       master was edited outside the session, or when the session knew eight forms of that layout
-      already, gets the layout a second time. Charts, tables and groups on notes pages are not in the shared
+      already, gets the layout a second time. Somebody who joins after a layout was duplicated, used
+      and then edited can get the unedited one for both. People on an earlier release see a slide
+      without the artwork of its layout when anybody but the page that started the session gave it
+      that layout. Charts, tables and groups on notes pages are not in the shared
       model. View-only participants cannot ask for missing parts and layouts, and when only a client
       of an earlier release has the file, objects are saved from what the slide shows, with a
       notice. A joiner's repeated
