@@ -8,6 +8,9 @@ import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
+import type { LayoutTableRow } from './input';
+import type { RowLayout } from './table-layout';
+import { MergedRowPlan } from './table-merged-rows';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 6, lineHeightOf: () => 20 };
@@ -263,4 +266,26 @@ describe('rows spanned by a vertical merge', () => {
 		);
 		expect(lines.length).toBeGreaterThanOrEqual(120);
 	});
+});
+
+it('lays the rows under a merge out once for each column width', () => {
+	const cell = { paragraphs: [] };
+	const rows: LayoutTableRow[] = Array.from({ length: 50 }, (_, index) => ({
+		cells: [index ? { ...cell, verticalMerge: 'continue' } : { ...cell, rowSpan: 50 }, cell],
+	}));
+	const plan = new MergedRowPlan(rows);
+	let layouts = 0;
+	const layout = () => {
+		layouts++;
+		return {
+			heightPx: 20,
+			cells: [],
+			geometry: [{ xPx: 0, widthPx: 100, heightPx: 20, contentHeightPx: 2000 }],
+		} as unknown as RowLayout;
+	};
+	// Every row changes the column, as pages of two unequal columns do.
+	for (const index of rows.keys()) plan.plan(index, index % 2 ? 300 : 200, layout);
+	expect(layouts).toBe(100);
+	expect(plan.effective(rows[49]!).mergedMinimumHeightPx).toBe(1020);
+	expect(plan.effective(rows[48]!)).toBe(rows[48]);
 });

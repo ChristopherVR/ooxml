@@ -37,38 +37,37 @@ interface RowMerge {
  * (`table-merge-carry.ts`).
  */
 export class MergedRowPlan {
-	private readonly minimum = new Map<LayoutTableRow, number>();
-	private readonly cache = new Map<LayoutTableRow, LayoutTableRow>();
+	/** For each column width, the covered rows that grow. */
+	private plans = new Map<number, Map<LayoutTableRow, LayoutTableRow>>();
+	private grown: ReadonlyMap<LayoutTableRow, LayoutTableRow> | undefined;
 	/** The planned rows: those that merges which share rows cover together. */
 	private start = 0;
+	private merges: RowMerge[] = [];
 	private end = 0;
-	private widthPx: number | undefined;
 
 	constructor(private readonly rows: readonly LayoutTableRow[]) {}
 
 	/** The row to lay out and place (the source row itself when the plan leaves it alone). */
 	effective(source: LayoutTableRow): LayoutTableRow {
-		let row = this.cache.get(source);
-		if (!row) {
-			const minimum = this.minimum.get(source);
-			row = minimum === undefined ? source : { ...source, mergedMinimumHeightPx: minimum };
-			this.cache.set(source, row);
-		}
-		return row;
+		return this.grown?.get(source) ?? source;
 	}
 
 	/** Plans the rows that the merges at `index` cover, once for each width of the column. */
 	plan(index: number, widthPx: number, layout: (row: LayoutTableRow) => RowLayout): void {
-		const inside = index < this.end;
-		if (inside && widthPx === this.widthPx) return;
-		this.widthPx = widthPx;
-		if (!inside) this.start = index;
-		const merges = this.mergesFrom(this.start);
-		if (!merges.length) return;
+		if (index >= this.end) {
+			this.start = index;
+			this.merges = this.mergesFrom(index);
+			this.plans = new Map();
+		}
+		this.grown = this.plans.get(widthPx);
+		if (this.grown || !this.merges.length) return;
+		const grown = new Map<LayoutTableRow, LayoutTableRow>();
+		this.plans.set(widthPx, grown);
+		this.grown = grown;
 		const covered = this.rows.slice(this.start, this.end);
 		const natural = covered.map(layout);
 		const heights = natural.map((item) => item.heightPx);
-		for (const { first, last, cell } of merges) {
+		for (const { first, last, cell } of this.merges) {
 			if (covered[last]!.heightRule === 'exact') continue;
 			const geometry = natural[first]!.geometry[cell];
 			if (!geometry) continue;
@@ -79,11 +78,12 @@ export class MergedRowPlan {
 			if (missing > 0) heights[last]! += missing;
 		}
 		for (const [at, row] of covered.entries()) {
-			this.minimum.delete(row);
-			this.cache.delete(row);
 			const { heightPx, spacing, borderBottomPx } = natural[at]!;
 			if (heights[at]! - heightPx > 1e-6)
-				this.minimum.set(row, heights[at]! - (spacing ? 0 : (borderBottomPx ?? 0)));
+				grown.set(row, {
+					...row,
+					mergedMinimumHeightPx: heights[at]! - (spacing ? 0 : (borderBottomPx ?? 0)),
+				});
 		}
 	}
 
