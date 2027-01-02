@@ -342,23 +342,29 @@ export async function assertVisioMasterIndependence(
 		pageInputs.set(id, result);
 		return result;
 	};
-	const transformEdited = (binding: Binding): boolean => {
-		let shape =
-			binding.instance ??
-			[...binding.context.values()].find((item) => item.instance?.hasAttribute('Master'))?.instance;
-		if (!shape) return true;
-		for (; shape?.localName === 'Shape'; shape = shape.parentElement?.parentElement ?? undefined) {
+	/** Whether the place, size or turn of a page shape, or of a group around it, changes. */
+	const frameEdited = (pageId: string, of: Element | undefined): boolean => {
+		if (!of) return true;
+		for (
+			let shape: Element | null | undefined = of;
+			shape?.localName === 'Shape';
+			shape = shape.parentElement?.parentElement
+		) {
 			const shapeId = attribute(shape, 'ID');
 			if (shapeId === undefined) return true;
 			for (const cell of TRANSFORM_CELLS)
-				if (
-					directAffected(binding.pageId, shapeId, cell) ||
-					query({ pageId: binding.pageId, shapeId, cell }, changed)
-				)
+				if (directAffected(pageId, shapeId, cell) || query({ pageId, shapeId, cell }, changed))
 					return true;
 		}
 		return false;
 	};
+	const transformEdited = (binding: Binding): boolean =>
+		frameEdited(
+			binding.pageId,
+			binding.instance ??
+				[...binding.context.values()].find((item) => item.instance?.hasAttribute('Master'))
+					?.instance,
+		);
 	let steps = 2 * budget;
 	const inspect = (binding: Binding, name: string): void => {
 		check();
@@ -466,7 +472,14 @@ export async function assertVisioMasterIndependence(
 						unnamed!.cells.some((cell) =>
 							query({ pageId: binding.pageId, shapeId, cell }, changed),
 						) ||
-						(unnamed!.around('angle') && transformEdited(pageInput(binding.pageId, shapeId)));
+						// By the page alone: an isolated instance has no effective cells here, though a group
+						// around it can be edited.
+						(unnamed!.around('angle') &&
+							pageShapes.has(JSON.stringify([binding.pageId, shapeId])) &&
+							frameEdited(
+								binding.pageId,
+								pageShapes.get(JSON.stringify([binding.pageId, shapeId])),
+							));
 					if (unnamed && [...sheetsNamed(formula)].some(reads)) {
 						if (!followers) problem('Effective master cache depends on an edited page shape.');
 						followers.add(source.node);
