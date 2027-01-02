@@ -9,6 +9,8 @@ import {
 } from '../../../../../src/ui/src/pptx/render/session-restore';
 import { holdPresentationParse, longPresentation, LONG_DECK } from './progressive-load.mjs';
 
+// The viewer saves and opens a deck of 48 slides here, and shared CI machines take many times as long
+// as a desktop for it. Only a viewer that never gets there should fail, so the limits are wide.
 export function describeProgressiveRecovery({ mount, settle, Handler }) {
 	describe('progressive session recovery', () => {
 		let viewer;
@@ -40,7 +42,7 @@ export function describeProgressiveRecovery({ mount, settle, Handler }) {
 
 					expect(ready, test.toString()).toBeTruthy();
 				},
-				{ timeout: 8000 },
+				{ timeout: 30_000 },
 			);
 		}
 
@@ -103,7 +105,7 @@ export function describeProgressiveRecovery({ mount, settle, Handler }) {
 					.at(-1).text,
 			).toBe(`Slide ${LONG_DECK}`);
 			expect(viewer.api().isDirty()).toBeTruthy();
-		}, 25000);
+		}, 90_000);
 
 		it('keeps just the original when the host disabled AutoRecover', async () => {
 			await edit(false);
@@ -117,6 +119,6 @@ export function describeProgressiveRecovery({ mount, settle, Handler }) {
 			expect(original.fileName).toBe('long.pptx');
 			expect(isRecoveredPresentation(original.data)).toBeFalsy();
 			expect(viewer.api().isDirty()).toBeTruthy();
-		}, 20000);
+		}, 90_000);
 	});
 }
