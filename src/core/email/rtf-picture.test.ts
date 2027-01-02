@@ -191,6 +191,6 @@ describe('the cells of an RTF table', () => {
 		expect(html).toContain('in');
 		expect(html).toContain('two');
 		expect(html).toContain('out');
-		expect(html!.match(/<td/g)).toHaveLength(1);
+		expect(html!.match(/<td/g)).toHaveLength(3);
 	});
 });

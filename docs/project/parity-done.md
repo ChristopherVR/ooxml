@@ -758,6 +758,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (4 masks) and tiles (10,000 per shape) are bounded; each is reported as `drawing`. Rendered with
       one PDF viewer and compared with the SVG specification by eye, not with a browser or Outlook.
       Evidence: `src/core/email/pdf-svg-servers.test.ts`.
+- [x] **P2** An ordinary RTF `.msg` body keeps the tables within its table cells (`\itap`,
+      `\nestcell`, `\nesttableprops`) with their column widths, borders, shading and merged cells, in
+      the PDF and in the message's HTML. Tables nest eight deep; a deeper one
+      joins the one above it. A nested table's own indent, alignment and cell margins are not read, as
+      for outer tables. Checked with RTF written for the tests, not with a message saved by Outlook.
+      Evidence: `src/core/email/rtf-nested.test.ts`.
 - [x] **P2** E-mail to PDF breaks a flex row that wraps (`flex-wrap`) into lines, with its row and
       column gaps, its items growing into the room left on each line up to their `max-width`, and
       `justify-content` applied to every line (`email/layout-wrap.ts`). Boxes set side by side with

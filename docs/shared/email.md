@@ -25,7 +25,7 @@ const { bytes: pdf, report, attachments } = await exportEmailPdf(message, { pdfA
   RTF gives its plain text and its formatting as simple HTML (`htmlSource: 'rtf'`): paragraphs
   with their alignment, indents, spacing and borders, runs with their weight, slant, underline, strike,
   size, colour, shading and font, tables with their column widths, row and cell borders, shading,
-  vertical alignment and merged cells, and PNG, JPEG and supported Windows bitmap pictures. Files attached within RTF text
+  vertical alignment and merged cells, also within the cells of another table, and PNG, JPEG and supported Windows bitmap pictures. Files attached within RTF text
   stand where the text places them: a picture itself, any other file by its name. An
   appointment, meeting request, answer or cancellation (`IPM.Appointment`,
   `IPM.Schedule.Meeting.*`) gives a `calendar`, read from its named properties ([MS-OXOCAL]).
@@ -290,7 +290,7 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   and are skipped within an `<svg>`. The
   HTML export shows the description of a metafile. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
-- Of an ordinary RTF body (not encapsulated HTML), a table within a cell (its text is kept, not its columns), lists' numbering beyond their text and
+- Of an ordinary RTF body (not encapsulated HTML), tables more than eight deep (they join the one above), lists' numbering beyond their text and
   drawings are not kept. Uncompressed Windows `\dibitmap` pictures are wrapped as BMP files.
   Unsupported bitmaps and Macintosh pictures are replaced by a note in the text. EMF and WMF
   pictures are `data:image/x-emf` and `data:image/x-wmf` addresses in `body.html`, which browsers do

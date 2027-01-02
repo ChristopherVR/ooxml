@@ -4,6 +4,10 @@
 
 import { RTF_SIDE_NAMES, RtfBorder, type RtfSide } from './rtf-border';
 
+/** Cells in a row; the text of any more joins the last one. */
+export const MAX_ROW_CELLS = 64;
+/** Rows in one table; the rest go on in a table below it. */
+export const MAX_TABLE_ROWS = 2048;
 const MAX_GRID = 100;
 /** Edges closer than this (twips) are one column edge. */
 const SNAP = 15;
@@ -65,6 +69,7 @@ export class RtfRowFormat {
 		return true;
 	}
 	cellx(right: number): void {
+		if (this.cells.length >= MAX_ROW_CELLS) return;
 		const css = this.#css;
 		const own = new Set<string>();
 		for (const [side, name] of RTF_SIDE_NAMES) {

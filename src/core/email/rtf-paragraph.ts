@@ -10,6 +10,8 @@ export interface RtfParagraph {
 	right?: number;
 	before?: number;
 	after?: number;
+	/** How many tables the paragraph is in (`\itap`), when it says so. */
+	depth?: number;
 	/** The border of each side, and the line between paragraphs that share their borders (`btw`). */
 	borders?: { readonly [side in RtfSide | 'btw']?: RtfBorder };
 }
