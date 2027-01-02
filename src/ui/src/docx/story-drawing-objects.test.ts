@@ -5,7 +5,7 @@ import { runToInlineNodes } from 'ooxml-core/docx/ui';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	everyStory,
 	openPackage,
@@ -19,6 +19,21 @@ import { prepareCopy } from './paste-tools';
 import { insertTextBox } from './text-box-commands';
 
 setUpEditors();
+
+// A paste scrolls to the caret, and jsdom has no layout.
+const LAYOUT = {
+	getClientRects: () => [new DOMRect()],
+	getBoundingClientRect: () => new DOMRect(),
+};
+const names = Object.keys(LAYOUT) as (keyof typeof LAYOUT)[];
+const before = names.map((name) => Object.getOwnPropertyDescriptor(Range.prototype, name));
+beforeAll(() => void Object.assign(Range.prototype, LAYOUT));
+afterAll(() =>
+	names.forEach((name, at) => {
+		if (before[at]) Object.defineProperty(Range.prototype, name, before[at]);
+		else Reflect.deleteProperty(Range.prototype, name);
+	}),
+);
 
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
