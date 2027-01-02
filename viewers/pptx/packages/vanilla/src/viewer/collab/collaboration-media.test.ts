@@ -3,11 +3,14 @@
  * the controller hands the room the URLs the viewer plays its video from (the store's
  * `mediaDataUrls`), and reads the room's slides with the viewer's remote content setting.
  */
+import { configureViewerCollaborationMedia, writeSlidesToYDoc } from 'ooxml-ui/pptx';
 import type { CollaborationConfig, ExternalCollaborationSession } from 'ooxml-ui/pptx';
+import { PptxHandler } from 'pptx-viewer-core';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { sharedLayoutRoom } from '../../../../shared/test-utils/shared-layout-room.mjs';
 import { createInitialViewerState, createStore } from '../state';
 import { createCollaborationController } from './collaboration-controller';
 
@@ -24,8 +27,7 @@ afterEach(() => {
 	}
 });
 
-function room(): { doc: Y.Doc; session: ExternalCollaborationSession } {
-	const doc = new Y.Doc();
+function room(doc = new Y.Doc()): { doc: Y.Doc; session: ExternalCollaborationSession } {
 	docs.push(doc);
 	let state: Record<string, unknown> | null = {};
 	const session: ExternalCollaborationSession = {
@@ -49,7 +51,7 @@ function room(): { doc: Y.Doc; session: ExternalCollaborationSession } {
 	return { doc, session };
 }
 
-function build(slides: PptxSlide[]) {
+function build(slides: PptxSlide[], handler: PptxHandler | null = null) {
 	const store = createStore(createInitialViewerState());
 	store.set({
 		editable: true,
@@ -58,7 +60,7 @@ function build(slides: PptxSlide[]) {
 	});
 	const collab = createCollaborationController({
 		store,
-		getHandler: () => null,
+		getHandler: () => handler,
 		setEditable: (editable) => store.set({ editable }),
 	});
 	return { store, collab };
@@ -84,5 +86,21 @@ describe('collaboration media in the vanilla binding', () => {
 		);
 		expect(JSON.stringify(doc.toJSON())).not.toContain('blob:');
 		collab.stop();
+	});
+
+	it('takes the layouts its file lacks out of the room', async () => {
+		const shared = await sharedLayoutRoom(
+			PptxHandler,
+			{ configureViewerCollaborationMedia, writeSlidesToYDoc },
+			Y,
+		);
+		const { session } = room(shared.doc);
+		const { collab } = build([], shared.handler);
+		await collab.start(config(session));
+		const part = await shared.arrived();
+		expect(shared.addSharedLayout).toHaveBeenCalledOnce();
+		expect(shared.handler.copySource()?.files).toHaveProperty([part]);
+		collab.stop();
+		shared.dispose();
 	});
 });

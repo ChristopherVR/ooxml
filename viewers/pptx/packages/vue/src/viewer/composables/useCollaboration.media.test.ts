@@ -3,12 +3,15 @@
  * the composable hands the room the URLs the viewer plays its video from, and reads the
  * room's slides with the viewer's remote content setting.
  */
+import { configureViewerCollaborationMedia, writeSlidesToYDoc } from 'ooxml-ui/pptx';
 import type { CollaborationConfig, ExternalCollaborationSession } from 'ooxml-ui/pptx';
+import { PptxHandler } from 'pptx-viewer-core';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 import * as Y from 'yjs';
 
+import { sharedLayoutRoom } from '../../../../shared/test-utils/shared-layout-room.mjs';
 import { useCollaboration } from './useCollaboration';
 
 const VIDEO_PATH = 'ppt/media/media1.mp4';
@@ -46,7 +49,7 @@ function hostSession(doc: Y.Doc): ExternalCollaborationSession {
 	};
 }
 
-async function share(initial: PptxSlide[], doc: Y.Doc) {
+async function share(initial: PptxSlide[], doc: Y.Doc, handler?: PptxHandler) {
 	const scope = effectScope();
 	cleanup.push(() => scope.stop());
 	const slides = ref(initial);
@@ -57,6 +60,7 @@ async function share(initial: PptxSlide[], doc: Y.Doc) {
 				slides.value = next;
 			},
 			getMediaDataUrls: () => new Map([[VIDEO_PATH, PLAYED_FROM]]),
+			getHandler: () => handler,
 		}),
 	)!;
 	const config: CollaborationConfig = {
@@ -81,5 +85,18 @@ describe('collaboration media in the Vue binding', () => {
 			/^ooxml-media:[0-9a-f]{32}$/u,
 		);
 		expect(JSON.stringify(doc.toJSON())).not.toContain('blob:');
+	});
+
+	it('takes the layouts its file lacks out of the room', async () => {
+		const room = await sharedLayoutRoom(
+			PptxHandler,
+			{ configureViewerCollaborationMedia, writeSlidesToYDoc },
+			Y,
+		);
+		cleanup.push(room.dispose);
+		await share([], room.doc, room.handler);
+		const part = await room.arrived();
+		expect(room.addSharedLayout).toHaveBeenCalledOnce();
+		expect(room.handler.copySource()?.files).toHaveProperty([part]);
 	});
 });

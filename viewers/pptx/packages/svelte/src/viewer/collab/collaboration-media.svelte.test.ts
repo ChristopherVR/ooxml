@@ -4,11 +4,14 @@
  * room's slides with the viewer's remote content setting. `.svelte.test.ts` so the runes
  * runtime compiles the controller's `$effect`s.
  */
+import { configureViewerCollaborationMedia, writeSlidesToYDoc } from 'ooxml-ui/pptx';
 import type { AwarenessLike, CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import { PptxHandler } from 'pptx-viewer-core';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { sharedLayoutRoom } from '../../../../shared/test-utils/shared-layout-room.mjs';
 import type { CollabSession, CollabSessionFactory } from './collaboration-session';
 import { CollaborationController } from './collaboration.svelte';
 
@@ -97,5 +100,31 @@ describe('collaboration media in the Svelte binding', () => {
 			collab.stop();
 		});
 		doc.destroy();
+	});
+
+	it('takes the layouts its file lacks out of the room', async () => {
+		const room = await sharedLayoutRoom(
+			PptxHandler,
+			{ configureViewerCollaborationMedia, writeSlidesToYDoc },
+			Y,
+		);
+		let slides: PptxSlide[] = [];
+		await inRoot(async () => {
+			const collab = new CollaborationController({
+				getSlides: () => slides,
+				applyRemoteSlides: (next) => {
+					slides = next;
+				},
+				getConfig: () => CONFIG,
+				getHandler: () => room.handler,
+				createSession: sessionOn(room.doc),
+			});
+			await collab.start(CONFIG);
+			const part = await room.arrived();
+			expect(room.addSharedLayout).toHaveBeenCalledOnce();
+			expect(room.handler.copySource()?.files).toHaveProperty([part]);
+			collab.stop();
+		});
+		room.dispose();
 	});
 });
