@@ -458,4 +458,28 @@ describe('presenter view beside an audience window', () => {
 		handlers.onKeydown(new KeyboardEvent('keydown', { key: 'j', cancelable: true }));
 		expect(toggleSubtitles).not.toHaveBeenCalled();
 	});
+
+	it('starts a show only when the viewer itself fills the screen, and ends it after', () => {
+		const root = document.createElement('div');
+		const viewer = { isFullscreen: false };
+		const { handlers } = harness({
+			getRootEl: () => root,
+			viewer: viewer as unknown as ViewportHandlersDeps['viewer'],
+		});
+		const fill = (value: Element | null) => {
+			Object.defineProperty(document, 'fullscreenElement', { configurable: true, value });
+			handlers.onFullscreenChange();
+			return viewer.isFullscreen;
+		};
+		try {
+			expect(fill(document.body)).toBe(false);
+			expect(fill(root)).toBe(true);
+			// A video on the slide, and back.
+			expect(fill(document.createElement('video'))).toBe(true);
+			expect(fill(root)).toBe(true);
+			expect(fill(null)).toBe(false);
+		} finally {
+			Reflect.deleteProperty(document, 'fullscreenElement');
+		}
+	});
 });

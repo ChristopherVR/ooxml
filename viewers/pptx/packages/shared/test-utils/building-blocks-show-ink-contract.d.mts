@@ -14,4 +14,6 @@ export function runShowInkContract(input: {
 	Handler: typeof PptxHandler;
 	/** Whether the blocks may edit the deck, and so keep the ink. Yes when left out. */
 	canEdit?: boolean;
+	/** Whether the browser has full screen and grants it. No when left out. */
+	fullScreen?: boolean;
 }): Promise<void>;

@@ -47,6 +47,9 @@
 	}
 </script>
 
+<!-- The browser tells the document when it enters and leaves full screen: that is the show here. -->
+<svelte:document onfullscreenchange={vs.onFullscreenChange} />
+
 <!-- The canvas is keyboard-focusable for native selection and arrow-key commands. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div

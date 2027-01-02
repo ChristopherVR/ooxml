@@ -74,7 +74,12 @@ function reactHarness(): ExternalContentContractHarness & ShowInkContractHarness
 			});
 		},
 		destroy: () => act(() => root?.unmount()),
-		startShow: () => act(async () => latest!.toolbarProps.onSetMode('present')),
+		// The blocks run the show in the page; the full screen is the host's own element.
+		startShow: (host) =>
+			act(async () => {
+				await host.requestFullscreen?.();
+				latest!.toolbarProps.onSetMode('present');
+			}),
 	};
 }
 
@@ -89,6 +94,15 @@ test('passes the shared security bar contract', async () => {
 
 test('draws the ink of a show and asks about it', async () => {
 	await runShowInkContract({ harness: reactHarness(), expect, Handler: PptxHandler });
+}, 60000);
+
+test('draws and keeps the ink of a show in full screen', async () => {
+	await runShowInkContract({
+		harness: reactHarness(),
+		expect,
+		Handler: PptxHandler,
+		fullScreen: true,
+	});
 }, 60000);
 
 test('asks nothing about the ink of a show in a read-only deck', async () => {

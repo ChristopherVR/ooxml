@@ -34,6 +34,7 @@ import { EmbeddedFontsService } from '../viewer/embedded-fonts.service';
 import { ExternalContentBarComponent } from '../viewer/external-content-bar.component';
 import { ModalDialogComponent } from '../viewer/modal-dialog.component';
 import { PresentationAnnotationOverlayComponent } from '../viewer/presentation-annotation-overlay.component';
+import { PresentationOverlayComponent } from '../viewer/presentation-overlay.component';
 import { declareSignalFields } from '../viewer/signal-inputs.test-support';
 import { SlideCanvasComponent } from '../viewer/slide-canvas.component';
 import { SlidesPanelComponent } from '../viewer/slides-panel.component';
@@ -91,10 +92,12 @@ const tick = () =>
 beforeAll(async () => {
 	declareSignalFields(BlocksHostComponent, path.resolve(import.meta.dirname, '..'));
 	// Plain JIT does not see `viewChild()` either: declare the queries as the Angular CLI does. The
-	// pen takes its place on the slide from one, and the question about the ink its keys from the other.
+	// pen takes its place on the slide from one, the question about the ink its keys from another, and
+	// the show its full screen from the last.
 	const query = { isSignal: true } as never;
 	ViewChild('svg', query)(PresentationAnnotationOverlayComponent.prototype, 'svgRef');
 	ViewChild('panel', query)(ModalDialogComponent.prototype, 'panel');
+	ViewChild('root', query)(PresentationOverlayComponent.prototype, 'rootRef');
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 	await resolveViewerComponentResources();
 });
@@ -222,6 +225,15 @@ describe('angular building blocks', () => {
 
 	it('draws the ink of a show and asks about it', async () => {
 		await runShowInkContract({ harness: angularHarness(), expect, Handler: PptxHandler });
+	}, 60000);
+
+	it('draws and keeps the ink of a show in full screen', async () => {
+		await runShowInkContract({
+			harness: angularHarness(),
+			expect,
+			Handler: PptxHandler,
+			fullScreen: true,
+		});
 	}, 60000);
 
 	it('asks nothing about the ink of a show in a read-only deck', async () => {

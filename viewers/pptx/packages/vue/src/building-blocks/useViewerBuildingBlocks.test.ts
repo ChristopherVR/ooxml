@@ -94,6 +94,15 @@ test('draws the ink of a show and asks about it', async () => {
 	await runShowInkContract({ harness: vueHarness(), expect, Handler: PptxHandler });
 }, 60000);
 
+test('draws and keeps the ink of a show in full screen', async () => {
+	await runShowInkContract({
+		harness: vueHarness(),
+		expect,
+		Handler: PptxHandler,
+		fullScreen: true,
+	});
+}, 60000);
+
 test('asks nothing about the ink of a show in a read-only deck', async () => {
 	await runShowInkContract({
 		harness: vueHarness(),

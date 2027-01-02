@@ -45,8 +45,47 @@ const press = (target, key, init = {}) =>
 		new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
 	);
 
+/** A browser with full screen: the test page has none. Returns what takes it away again. */
+function withFullScreen() {
+	let shownFull = null;
+	const change = (element) => {
+		shownFull = element;
+		document.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
+	};
+	const added = [
+		[document, 'fullscreenElement', { get: () => shownFull }],
+		[document, 'fullscreenEnabled', { value: true }],
+		[document, 'exitFullscreen', { value: async () => change(null) }],
+		[
+			HTMLElement.prototype,
+			'requestFullscreen',
+			{
+				async value() {
+					change(this);
+				},
+			},
+		],
+	].map(([target, name, descriptor]) => {
+		const own = Object.getOwnPropertyDescriptor(target, name);
+		Object.defineProperty(target, name, { configurable: true, ...descriptor });
+		return () =>
+			own ? Object.defineProperty(target, name, own) : Reflect.deleteProperty(target, name);
+	});
+	return () => {
+		for (const remove of added) {
+			remove();
+		}
+	};
+}
+
 /** Run the contract against `harness`; `expect` is the caller's Vitest. */
-export async function runShowInkContract({ harness, expect, Handler, canEdit = true }) {
+export async function runShowInkContract({
+	harness,
+	expect,
+	Handler,
+	canEdit = true,
+	fullScreen = false,
+}) {
 	const content = await buildingBlocksContractDeck(Handler);
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -57,6 +96,7 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 		document.activeElement && document.activeElement !== document.body
 			? document.activeElement
 			: host.querySelector('[data-pptx-viewport]');
+	const removeFullScreen = fullScreen ? withFullScreen() : undefined;
 	try {
 		await harness.mount(host, {
 			content,
@@ -70,6 +110,7 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 
 		await harness.startShow(host);
 		await until(harness, showToolbar, 'the show toolbar');
+		expect(Boolean(document.fullscreenElement)).toBe(fullScreen);
 		press(focused(), 'p', { ctrlKey: true });
 		const svg = await until(harness, () => document.querySelector(DRAWING), 'the drawing layer');
 		// The test page has no layout; the slide is where the pointer is.
@@ -116,5 +157,6 @@ export async function runShowInkContract({ harness, expect, Handler, canEdit = t
 	} finally {
 		harness.destroy();
 		host.remove();
+		removeFullScreen?.();
 	}
 }

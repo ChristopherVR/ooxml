@@ -48,7 +48,8 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
  * renders itself, dialogs, the end screen and the other presentation overlays, mobile
  * chrome, resizable panels, are out of scope here (the ink of a show is not: `SlideCanvas`
  * draws it from `canvasProps.presentationInk`); hosts that need them should
- * render `PowerPointViewer` instead.
+ * render `PowerPointViewer` instead. A show runs in the page: a host that wants it in full screen
+ * requests that on its own element, and the show ends when the browser leaves it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

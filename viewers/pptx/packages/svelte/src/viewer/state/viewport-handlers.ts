@@ -15,7 +15,7 @@ import {
 
 import type { EditorController } from '../editor/editor-controller.svelte';
 import type { PresentationController } from '../presentation/presentation-controller.svelte';
-import { isFullscreenActive, toggleFullscreen } from './fullscreen';
+import { isFullscreenActive, isFullscreenElement, toggleFullscreen } from './fullscreen';
 import type { ViewerState } from './viewer-state.svelte';
 
 export interface ViewportHandlersDeps {
@@ -231,9 +231,14 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 				deps.getRootEl()?.focus();
 				return;
 			}
+			const root = deps.getRootEl();
+			// A page or a video on it that fills the screen by itself starts no show.
+			if (!deps.viewer.isFullscreen && root && !isFullscreenElement(root)) {
+				return;
+			}
 			deps.viewer.isFullscreen = isFullscreenActive();
 			if (deps.viewer.isFullscreen) {
-				deps.getRootEl()?.focus();
+				root?.focus();
 			}
 		},
 		onKeydown(event: KeyboardEvent): void {
