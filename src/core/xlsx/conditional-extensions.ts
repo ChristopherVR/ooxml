@@ -5,7 +5,7 @@ import type { ConditionalFormat, ConditionalRule, Worksheet } from './model';
 import { formatRange } from './address';
 import { readExtendedConditionalFormula } from './read/conditional';
 import { parseSqref } from './read/sheet-props';
-import { boolAttr, descendants, keptElement, numAttr, selfContainedXml } from './read/xml-util';
+import { descendants, keptElement, numAttr, selfContainedXml } from './read/xml-util';
 import { inlineFragment } from './write/xml-out';
 
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';

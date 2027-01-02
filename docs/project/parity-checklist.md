@@ -517,7 +517,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       by it as a plain rule; everybody sees that one, but a room that this release starts from a
       file with it does not show it to an earlier release that joins. A plain icon rule of a
       PivotTable stays plain when it is given a threshold on another sheet, since its report finds
-      it only there. An `.ods` file leaves out an icon rule whose threshold
+      it only there. In a room that an older release started, an edit of a rule can set the stamp
+      `meta.rules` with an empty list; by reading, somebody who joins later with such rules of
+      their own would then lose them. An `.ods` file leaves out an icon rule whose threshold
       of the type Number, Percent or Percentile is a formula, with a notice. Rules with a threshold
       on another sheet that were written here have not been opened in Excel.
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and
