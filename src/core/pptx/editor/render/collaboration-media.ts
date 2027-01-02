@@ -327,6 +327,23 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 		});
 		return total;
 	};
+	/**
+	 * Take layouts out of the room when `size` more bytes fit without them: whoever still needs one
+	 * asks for it again. Gives how much that was.
+	 */
+	const dropLayouts = (size: number, used: number): number => {
+		const parts = doc.getMap(YDOC_PARTS_KEY);
+		const layouts: string[] = [];
+		let freed = 0;
+		parts.forEach((value, key) => {
+			if (!key.startsWith('c:') || !(value instanceof Uint8Array)) return;
+			layouts.push(key);
+			freed += value.length;
+		});
+		if (used + size <= budget() || used + size - freed > budget()) return 0;
+		doc.transact(() => layouts.forEach((key) => parts.delete(key)));
+		return freed;
+	};
 	const hostStoresFiles = (): boolean =>
 		options.storeMedia !== undefined || options.storage === 'host-only';
 
@@ -363,6 +380,7 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 					used ??= bytesUsed();
 					const replaced = held?.replaced ?? 0;
 					const size = url.length - (replaced > MAX_UNCOUNTED_FILE ? replaced : 0);
+					used -= dropLayouts(size, used + added);
 					if (used + added + size <= budget()) {
 						added += size;
 						inline.add(url);
@@ -491,7 +509,8 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 				entries.delete(key);
 			}
 			const size = entry.b?.length ?? 0;
-			const fits = size === 0 || bytesUsed(files) + size <= budget();
+			const used = bytesUsed(files);
+			const fits = size === 0 || used - dropLayouts(size, used) + size <= budget();
 			const stored = fits ? entry : { t: entry.t, n: size };
 			publishedByThisPage.set(id, stored);
 			entries.set(id, stored);

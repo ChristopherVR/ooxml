@@ -10,6 +10,7 @@ import {
 	read,
 	settled,
 } from '../../__tests__/helpers/shared-room';
+import type { PptxElement } from '../../core/types';
 import { shownLayoutPath } from './collaboration-layout-names';
 import { MAX_UNPACKED } from './collaboration-layouts-store';
 import { YDOC_PARTS_KEY } from './collaboration-media';
@@ -62,4 +63,36 @@ it('unpacks an answer that is nothing once, and counts what that took', async ()
 
 	expect(joiner.slides[0]!.notes).toBe('again');
 	expect(unpacked.length).toBe(took);
+}, 30_000);
+
+it('gives the place of layouts that arrived to a picture', async () => {
+	const author = await person(read(DECK), { maxBytes: 30_000 });
+	const joiner = await person(undefined, { maxBytes: 30_000 });
+	connect(author.doc, joiner.doc);
+	author.share();
+	const here = [12, 13, 14, 15].map(layout);
+	await settled(() => expect(pathsOf(joiner)).toStrictEqual(here));
+	expect(author.parts('c').size).toBe(5);
+
+	const bytes = crypto.getRandomValues(new Uint8Array(16_000));
+	const picture = {
+		id: 'picture',
+		type: 'image',
+		x: 0,
+		y: 0,
+		width: 9,
+		height: 9,
+		imageData: `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`,
+	} as unknown as PptxElement;
+	const [first, ...others] = author.slides;
+	author.edit([{ ...first!, elements: [...first!.elements, picture] }, ...others]);
+
+	await settled(() => expect(joiner.slides[0]!.elements.at(-1)!.id).toBe('picture'));
+	expect(author.parts('c').size).toBe(0);
+	const warnings = [author, joiner].flatMap(({ slides }) =>
+		slides.flatMap((s) => s.warnings ?? []),
+	);
+	expect(warnings).toStrictEqual([]);
+	expect(pathsOf(joiner)).toStrictEqual(here);
+	expect((await joiner.save()).lostLayouts).toStrictEqual([]);
 }, 30_000);
