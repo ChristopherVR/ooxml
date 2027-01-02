@@ -228,6 +228,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.findReplace.cancelReplaceAll': 'Cancel Replace All',
 	'pptx.findReplace.replaceAllWaiting':
 		'Replace All runs once every slide has loaded and no text is being edited.',
+	'pptx.findReplace.replaceAllMissed': 'Replace All did not run.',
 	'pptx.findReplace.slidesLoading': 'Slides are still loading. More matches may follow.',
 	'pptx.findReplace.slidesMissing': 'Some slides did not load, so they were not searched.',
 	'pptx.findReplace.matchCount': '{{current}} of {{total}}',
@@ -2215,6 +2216,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.viewer.loadingSlidesAsked':
 		'{{commands}}: runs once every slide has loaded and no text is being edited.',
 	'pptx.viewer.loadingSlidesUnavailable': 'Available once every slide has loaded.',
+	'pptx.viewer.loadingSlidesMissed': 'Did not run: {{commands}}. Try again.',
 	'pptx.viewer.deckIncomplete':
 		'This presentation did not finish loading: {{loaded}} of {{total}} slides are here. Your edits are kept, but they cannot be saved over the file.',
 	'pptx.viewer.deckIncompleteCopy': 'Save the loaded slides as a copy',
@@ -3698,6 +3700,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.undoAction.edit': 'Edit',
 	'pptx.undoAction.group': 'Group',
 	'pptx.undoAction.insert': 'Insert',
+	'pptx.undoAction.keepInkAnnotations': 'Keep ink annotations',
 	'pptx.undoAction.move': 'Move',
 	'pptx.undoAction.moveSlide': 'Move slide',
 	'pptx.undoAction.paste': 'Paste',

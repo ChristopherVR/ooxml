@@ -1,6 +1,6 @@
 import { createProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from './editor-state.svelte';
 
@@ -155,8 +155,25 @@ it('apply to all waits for the rest of the deck, then is one undo step', async (
 	expect(editor.slides[0].transition).toBeUndefined();
 	editor.setSlides([slide('a'), slide('b')]);
 	deck.finish();
-	await new Promise<void>((resolve) => setTimeout(resolve, 0));
+	await vi.waitFor(() => expect(deck.isWaiting()).toBeFalsy());
 	expect(editor.slides.map((one) => one.transition?.type)).toStrictEqual(['fade', 'fade']);
 	editor.undo();
 	expect(editor.slides.map((one) => one.transition)).toStrictEqual([undefined, undefined]);
+});
+
+it('says that apply to all did not run when the deck has become read-only', async () => {
+	const deck = createProgressiveDeckController(2);
+	const editor = new EditorState({
+		getCurrent: () => 0,
+		getHandler: () => null,
+		progressiveDeck: () => deck,
+	});
+	editor.editable = true;
+	editor.setSlides([slide('a'), slide('b')]);
+	editor.transitionOps.applyTransition('fade', 700, true);
+	editor.editable = false;
+	deck.finish();
+	await vi.waitFor(() => expect(deck.isWaiting()).toBeFalsy());
+	expect(editor.slides.every((one) => one.transition === undefined)).toBeTruthy();
+	expect(deck.getSnapshot().missed).toHaveLength(1);
 });

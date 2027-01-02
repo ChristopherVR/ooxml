@@ -170,6 +170,7 @@ export const translations = {
 	'pptx.undoAction.edit': 'Bearbeiten',
 	'pptx.undoAction.group': 'Gruppe',
 	'pptx.undoAction.insert': 'Einfügen',
+	'pptx.undoAction.keepInkAnnotations': 'Freihandanmerkungen beibehalten',
 	'pptx.undoAction.move': 'Bewegen',
 	'pptx.undoAction.moveSlide': 'Folie verschieben',
 	'pptx.undoAction.paste': 'Einfügen',

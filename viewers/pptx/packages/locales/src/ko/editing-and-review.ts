@@ -28,6 +28,7 @@ export const translations = {
 	'pptx.findReplace.cancelReplaceAll': '모두 바꾸기 취소',
 	'pptx.findReplace.replaceAllWaiting':
 		'모든 슬라이드가 로드되고 텍스트를 편집하고 있지 않을 때 모두 바꾸기가 실행됩니다.',
+	'pptx.findReplace.replaceAllMissed': '모두 바꾸기가 실행되지 않았습니다.',
 	'pptx.findReplace.slidesLoading':
 		'슬라이드를 아직 로드하는 중입니다. 일치 항목이 더 있을 수 있습니다.',
 	'pptx.findReplace.slidesMissing': '일부 슬라이드가 로드되지 않아 검색하지 못했습니다.',

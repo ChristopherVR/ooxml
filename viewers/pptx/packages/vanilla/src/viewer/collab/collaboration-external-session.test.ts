@@ -10,6 +10,7 @@ import type {
 	CollaborationState,
 	ExternalCollaborationSession,
 	ExternalCollaborationSnapshot,
+	ProgressiveDeckController,
 } from 'ooxml-ui/pptx';
 import {
 	readSlidesFromYDoc,
@@ -475,7 +476,17 @@ describe('host-owned Vanilla collaboration', () => {
 				}
 				await joining;
 				const { deckLoad } = viewer.store.get();
+				const deck = () =>
+					(
+						viewer as unknown as {
+							loading: { progressiveDeck(): ProgressiveDeckController | null };
+						}
+					).loading.progressiveDeck();
+				const old = deck();
 				await viewer.loadFile(audio);
+				// The room's package replaced the long deck: nothing waits for that one any more.
+				expect(deck()).toBeNull();
+				expect(old?.isWaiting() ?? false).toBe(false);
 				const url = viewer.store.get().mediaDataUrls.get(path);
 				const stockSource = () =>
 					container

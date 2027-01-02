@@ -5015,11 +5015,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       deck. An open search adds the matches of each slide as it arrives (counter, list and marks),
       keeps the current match where it is and says that it is not complete; each slide is searched
       once. Replace All, themes, variants, Slide Size, Header & Footer, Set Up Slide Show and Apply
-      To All wait in one queue and run once, as one undo step or one opened dialog, when the deck is
-      whole and no text is being edited; the bar and the progress line say so and take them back. They
-      lapse when the load fails, another deck is opened, the bar closes, the query changes or the deck
-      becomes read-only. Evidence (written, not yet run): `find-replace-arrivals.test.ts`,
-      `progressive-deck-controller.test.ts`, `progressive-commands.test.ts`, a test per binding and
+      To All wait in one queue and run one after the other, in the order asked, each once, as one undo
+      step or one opened dialog, when the deck is whole and no text is being edited. The next one
+      starts when the edit before it is on screen; the same command asked for again replaces the one
+      that waits; a save waits for what was asked before it (at most ten seconds behind typing). The
+      bar and the progress line say so, take them back, and name one that could not run. They lapse
+      when the load fails, another deck is opened or the deck becomes read-only, and Replace All also
+      when the bar closes or the query or the replacement changes. Evidence (written, not yet run): `find-replace-arrivals.test.ts`,
+      `progressive-deck-controller.test.ts`, `progressive-commands.test.ts`,
+      `waiting-deck-commands.test.tsx` (React), a test per binding and
       `e2e/pptx/progressive-editing.spec.ts`; the shared logic was checked with scripts (2027-01-02).
 - [x] **P3** A slide show started from the headless building blocks has a pen and asks about its ink at
       the end, in all five bindings: React and Svelte in their canvas block, Angular in the optional
@@ -5028,7 +5032,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       building block tests, `e2e/pptx/building-blocks.spec.ts` (2027-01-02).
 - [x] **P3** The question about ink at the end of a show answers alike in all five PowerPoint viewers:
       Escape and the close button keep the ink (one Undo takes it back), a press outside answers
-      nothing, and only Discard removes it. A key still held from the show answers nothing. Desktop
+      nothing, and only Discard removes it. A key still held from the show answers nothing. A read-only
+      deck cannot keep ink: its show ends with no question and without the ink. Desktop
       PowerPoint was not measured. Evidence (written, not yet run): `presentation-ink-question.test.ts`,
       `modal-focus.test.ts`, a dialog test per binding, `e2e/pptx/show-ink-question.spec.ts`
       (2027-01-02).

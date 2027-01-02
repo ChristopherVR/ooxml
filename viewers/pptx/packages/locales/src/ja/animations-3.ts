@@ -133,6 +133,7 @@ export const translations = {
 	'pptx.undoAction.edit': '編集',
 	'pptx.undoAction.group': 'グループ化',
 	'pptx.undoAction.insert': '挿入',
+	'pptx.undoAction.keepInkAnnotations': 'インク注釈を保持',
 	'pptx.undoAction.move': '移動',
 	'pptx.undoAction.moveSlide': 'スライドの移動',
 	'pptx.undoAction.paste': '貼り付け',

@@ -267,8 +267,29 @@ it('apply to all waits for the rest of the deck, then is one undo step', async (
 	expect(store.get().slides[0].transition).toBeUndefined();
 	store.set({ slides: [buildSlide('a'), buildSlide('b')] });
 	deck.finish();
-	await new Promise<void>((resolve) => setTimeout(resolve, 0));
+	await vi.waitFor(() => expect(deck.isWaiting()).toBeFalsy());
 	expect(store.get().slides.map((slide) => slide.transition?.type)).toStrictEqual(['fade', 'fade']);
 	ops.undo();
 	expect(store.get().slides.map((slide) => slide.transition)).toStrictEqual([undefined, undefined]);
+});
+
+it('says that apply to all did not run when the deck has become read-only', async () => {
+	const deck = createProgressiveDeckController(1);
+	const store = createStore({
+		...createInitialViewerState(),
+		slides: [buildSlide('a')],
+		currentSlide: 0,
+		editable: true,
+	});
+	const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+	createTransitionActions({ store, ops, progressiveDeck: () => deck }).applyTransition(
+		'fade',
+		700,
+		true,
+	);
+	store.set({ editable: false });
+	deck.finish();
+	await vi.waitFor(() => expect(deck.isWaiting()).toBeFalsy());
+	expect(store.get().slides[0].transition).toBeUndefined();
+	expect(deck.getSnapshot().missed).toHaveLength(1);
 });

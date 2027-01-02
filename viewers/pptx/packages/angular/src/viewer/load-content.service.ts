@@ -407,14 +407,11 @@ export class LoadContentService {
 
 	/**
 	 * What a save waits for, before it reads the slides to write: the rest of a deck that opened
-	 * early, or a macro that runs; `undefined` when nothing is missing. Rejects when that load fails
+	 * early and the commands asked for before the save, or a macro that runs; `undefined` when nothing is missing. Rejects when that load fails
 	 * or another deck was opened.
 	 */
 	whenDeckLoaded(): Promise<void> | undefined {
-		const deck = this.progressive;
-		return !deck || deck.getSnapshot().complete
-			? presentationMacrosIdle(() => this.handler)
-			: deck.whenComplete(() => undefined);
+		return this.progressive?.whenSettled() ?? presentationMacrosIdle(() => this.handler);
 	}
 
 	/** The deck on screen, when it opened early: commands on the whole deck wait for it. */

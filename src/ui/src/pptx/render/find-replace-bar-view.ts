@@ -8,8 +8,9 @@ import { findReplacementAvailability } from './find-replace';
 import type { FindResult } from './find-replace';
 import type { FindReplaceSession } from './find-replace-session';
 
-/** How far the search has come, and whether Replace All waits: part of the session. */
-export type FindReplaceProgress = Pick<FindReplaceSession, 'partial' | 'replaceAllWaiting'>;
+/** How far the search has come, and whether Replace All waits or did not run: from the session. */
+export type FindReplaceProgress = Pick<FindReplaceSession, 'partial' | 'replaceAllWaiting'> &
+	Partial<Pick<FindReplaceSession, 'replaceAllMissed'>>;
 
 export interface FindReplaceBarView {
 	/** Replace works. */
@@ -50,10 +51,12 @@ export function findReplaceBarView(
 		hasReadOnly,
 		noteKey: waiting
 			? 'pptx.findReplace.replaceAllWaiting'
-			: partial
-				? partial.missing
-					? 'pptx.findReplace.slidesMissing'
-					: 'pptx.findReplace.slidesLoading'
-				: null,
+			: progress?.replaceAllMissed
+				? 'pptx.findReplace.replaceAllMissed'
+				: partial
+					? partial.missing
+						? 'pptx.findReplace.slidesMissing'
+						: 'pptx.findReplace.slidesLoading'
+					: null,
 	};
 }

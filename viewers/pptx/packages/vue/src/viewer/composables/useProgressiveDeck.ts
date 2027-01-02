@@ -147,11 +147,12 @@ export function useProgressiveDeck(
 				installing.value = false;
 			}
 		},
-		/** What a save waits for: `undefined` when nothing is missing. Rejects if the load fails. */
+		/**
+		 * What a save waits for: the slides still to come and the commands asked for before it, or
+		 * `undefined` when nothing is missing. Rejects if the load fails.
+		 */
 		whenLoaded(): Promise<void> | undefined {
-			return !controller || controller.getSnapshot().complete
-				? undefined
-				: controller.whenComplete(() => undefined);
+			return controller?.whenSettled();
 		},
 	};
 }

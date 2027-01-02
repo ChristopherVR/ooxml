@@ -66,7 +66,7 @@ it('waits for the whole deck, and then uses the transition it was pressed with',
 	h.render(true, { type: 'push' });
 	h.arrive();
 	deck.finish();
-	await settle();
+	await vi.waitFor(() => expect(deck.isWaiting()).toBe(false));
 	expect(h.types()).toStrictEqual(['fade', 'fade']);
 	expect(h.updateSlides).toHaveBeenCalledOnce();
 });
@@ -79,4 +79,5 @@ it('lapses when the deck has become read-only meanwhile', async () => {
 	deck.finish();
 	await settle();
 	expect(h.updateSlides).not.toHaveBeenCalled();
+	expect(deck.getSnapshot().missed).toStrictEqual(['Apply To All']);
 });

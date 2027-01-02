@@ -854,9 +854,10 @@ export class EditorState {
 			key,
 			this.#deps.translate?.(labelKey) ?? labelKey,
 			() => {
-				if (this.editable) {
-					run();
+				if (!this.editable) {
+					return false;
 				}
+				run();
 			},
 		);
 	}

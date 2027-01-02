@@ -66,6 +66,8 @@ export interface FindReplaceActions {
 		includeChartTitles?: boolean,
 		includeChartData?: boolean,
 	): number;
+	/** The replacement text was changed: a Replace All that waits with the old one lapses. */
+	setReplacement?(replacement: string): void;
 	/** Go to the next match, wrapping around. */
 	next?(): void;
 	/** Go to the previous match, wrapping around. */
@@ -155,14 +157,6 @@ export function createFindReplaceActions(deps: FindReplaceActionsDeps): FindRepl
 		return true;
 	};
 
-	const pressReplaceAll = (): number => {
-		if (current().replaceAllWaiting) {
-			actions.cancelReplaceAll();
-			return 0;
-		}
-		return actions.replaceAll();
-	};
-
 	return {
 		replacementAvailability(query, matchCase, includeNotes, includeChartTitles, includeChartData) {
 			const options = scopes(matchCase, includeNotes, includeChartTitles, includeChartData);
@@ -189,9 +183,14 @@ export function createFindReplaceActions(deps: FindReplaceActionsDeps): FindRepl
 			return prepare(query, replacement, options) ? actions.replaceCurrent() : 0;
 		},
 		replaceAll(query, replacement, matchCase, includeNotes, includeChartTitles, includeChartData) {
+			if (current().replaceAllWaiting) {
+				actions.cancelReplaceAll();
+				return 0;
+			}
 			const options = scopes(matchCase, includeNotes, includeChartTitles, includeChartData);
-			return prepare(query, replacement, options) ? pressReplaceAll() : 0;
+			return prepare(query, replacement, options) ? actions.replaceAll() : 0;
 		},
+		setReplacement: actions.setReplacement,
 		next: actions.next,
 		previous: actions.previous,
 		status: () => findReplaceStatus(current()),

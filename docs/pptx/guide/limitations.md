@@ -87,12 +87,18 @@ Slides render as HTML/CSS rather than Canvas, giving sharp text at any zoom, nat
 For presentations of 40 slides or more, Find searches the slides already loaded and adds the
 matches of the others as they arrive; the bar says that the search is not complete yet. Replace All,
 a theme or colour variant, Slide Size, Header & Footer, Set Up Slide Show and the transition's Apply
-to All wait for the whole presentation and then run once, as one undo step. A command that opens a
-dialog opens it then. The line with the progress names what waits and takes it back with **Cancel**;
+to All wait for the whole presentation. They then run one after the other, in the order asked, each
+once and as one undo step; the same command asked for again replaces the one that waits. A command that
+opens a dialog opens it then, and the next one does not wait for the dialog to close. The line with the progress names what waits and takes it back with **Cancel**;
 in the Find bar, Replace All turns into **Cancel Replace All**. A waiting command is dropped when
-loading fails, when another presentation is opened, and when the presentation becomes read-only. It
-also waits while text is being edited. New slides, slide layouts, the menus of these groups and
-recording are not available until every slide has loaded. Save, print and export wait as before. If
+loading fails, when another presentation is opened, and when the presentation becomes read-only, and
+a waiting Replace All also when the search or the replacement text changes or the bar closes. The
+progress line or the Find bar names a command that could not run. Commands also wait while text is
+being edited. New slides, slide layouts, the menus of these groups and
+recording are not available until every slide has loaded. Save, print and export
+wait for every slide and for the commands asked before them, but at most ten seconds for a command
+that text editing holds back: the file then lacks that command, and the presentation has unsaved
+changes again once it has run. If
 loading fails,
 the editor can offer a separate copy of the loaded slides only if that copy opens successfully.
 

@@ -125,14 +125,15 @@ export class RibbonTransitionsSectionComponent {
 		const label = this.translation?.instant('pptx.headerFooter.applyToAll') ?? 'Apply to All';
 		// While a long deck still parses it waits, and gives every slide the draft seen now.
 		runDeckCommand(this.loader?.progressiveDeck?.(), 'transitions.timing.applyToAll', label, () => {
-			if (this.canEdit()) {
-				this.editor.applyReplacement(
-					this.editor
-						.slides()
-						.map((slide) => ({ ...slide, transition: applyRibbonTransitionDraft(slide, draft) })),
-					label,
-				);
+			if (!this.canEdit()) {
+				return false;
 			}
+			this.editor.applyReplacement(
+				this.editor
+					.slides()
+					.map((slide) => ({ ...slide, transition: applyRibbonTransitionDraft(slide, draft) })),
+				label,
+			);
 		});
 	}
 }

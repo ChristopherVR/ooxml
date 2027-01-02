@@ -28,6 +28,7 @@ export const translations = {
 	'pptx.findReplace.cancelReplaceAll': 'Cancelar Reemplazar todo',
 	'pptx.findReplace.replaceAllWaiting':
 		'Reemplazar todo se ejecutará cuando se hayan cargado todas las diapositivas y no se esté editando texto.',
+	'pptx.findReplace.replaceAllMissed': 'Reemplazar todo no se ejecutó.',
 	'pptx.findReplace.slidesLoading':
 		'Aún se están cargando diapositivas. Puede haber más coincidencias.',
 	'pptx.findReplace.slidesMissing':

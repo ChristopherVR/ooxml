@@ -28,6 +28,7 @@ export const translations = {
 	'pptx.findReplace.cancelReplaceAll': 'Alle ersetzen abbrechen',
 	'pptx.findReplace.replaceAllWaiting':
 		'„Alle ersetzen“ wird ausgeführt, sobald alle Folien geladen sind und kein Text bearbeitet wird.',
+	'pptx.findReplace.replaceAllMissed': '„Alle ersetzen“ wurde nicht ausgeführt.',
 	'pptx.findReplace.slidesLoading':
 		'Folien werden noch geladen. Es können weitere Ergebnisse folgen.',
 	'pptx.findReplace.slidesMissing':

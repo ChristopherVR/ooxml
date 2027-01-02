@@ -229,7 +229,7 @@ describe('useFindReplace while slides are still loading', () => {
 		expect(h.slides()[0]).toBe(first);
 		h.edit([first, textSlide('b', 'foo')]);
 		controller.finish();
-		await settle();
+		await act(() => vi.waitFor(() => expect(controller.isWaiting()).toBe(false)));
 		expect(texts(h.slides())).toStrictEqual(['bar', 'bar']);
 
 		const other = createProgressiveDeckController(2);

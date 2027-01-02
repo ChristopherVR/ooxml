@@ -132,6 +132,7 @@ export const translations = {
 	'pptx.undoAction.edit': '编辑',
 	'pptx.undoAction.group': '组合',
 	'pptx.undoAction.insert': '插入',
+	'pptx.undoAction.keepInkAnnotations': '保留墨迹注释',
 	'pptx.undoAction.move': '移动',
 	'pptx.undoAction.moveSlide': '移动幻灯片',
 	'pptx.undoAction.paste': '粘贴',

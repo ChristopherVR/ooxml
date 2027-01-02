@@ -21,9 +21,12 @@
  *    order they were asked for. The status shows the parse progress meanwhile.
  *    Commands that change the whole deck wait too: Replace All, Apply To All and
  *    the ribbon's deck-wide buttons (`ask`, `loader/progressive-commands.ts`) run
- *    once, in the order asked for, when the deck is whole and no text is being
- *    edited. Until then they are shown and can be taken back. Menus over deck-wide
- *    parts stay unavailable until then, and a collaboration room is joined only then. Sections, custom shows, the presentation, view and
+ *    once, when the deck is whole and no text is being edited. All of them, saves
+ *    included, form one list that runs in the order asked for
+ *    (`progressive-deck-queue`), and while it runs a new press joins its end. Until
+ *    then they are shown and can be taken back. Menus over deck-wide parts stay
+ *    unavailable until then, and a collaboration room is joined only then.
+ *    Sections, custom shows, the presentation, view and
  *    document properties and the recent colours are read before the slides:
  *    a binding installs them when the deck opens, the user may change them at
  *    once, and the finished load leaves them alone.
@@ -246,7 +249,15 @@ export interface ProgressiveDeckState {
 	refused: number;
 	/** The names of the deck-wide commands that wait (see `ask`), in the order they were asked for. */
 	asked: readonly string[];
+	/** The names of the commands that waited and then could not run, until `clearMissed`. */
+	missed: readonly string[];
 }
+
+/**
+ * A deck-wide command. `false`: it could not run, and the user is told so. `signal` is aborted when
+ * the command is taken back, asked for again or its deck goes before it has ended.
+ */
+export type DeckCommand = (signal?: AbortSignal) => void | boolean | Promise<void | boolean>;
 
 export interface ProgressiveDeckController extends PptxController<ProgressiveDeckState> {
 	/** The slides that have arrived, by load position (for `fillPendingSlides`). */
@@ -270,16 +281,29 @@ export interface ProgressiveDeckController extends PptxController<ProgressiveDec
 	keep(release: () => void): void;
 	/** Another deck replaces this one, or the viewer goes: fail, and free what a kept deck held. */
 	drop(): void;
-	/** Run `task` now when the deck is complete, else when it completes. */
+	/** Run `task` when the deck is complete, behind everything that still waits. */
 	whenComplete<T>(task: () => T | Promise<T>, options?: WhenCompleteOptions): Promise<T>;
 	/**
-	 * Run a command that changes the whole deck once the deck is whole. `key` names the command: asked
-	 * for again, it still runs once, as asked last. `label` is its name on screen. Returns false when
-	 * there is nothing to wait for, and the caller runs it itself. After a failed load it is refused.
+	 * What a save, an export or a room waits for before it reads the deck: the rest of the slides and
+	 * every command asked for before it. `undefined` when there is nothing to wait for. Rejects when
+	 * the load fails or another deck replaces this one.
 	 */
-	ask(key: string, label: string, run: () => void): boolean;
+	whenSettled(): Promise<void> | undefined;
+	/** Whether a command asked for now has to wait: for slides, or behind what still waits. */
+	isWaiting(): boolean;
+	/** Resolves at the next edit of the slides, whoever makes it. */
+	nextEdit(): Promise<void>;
+	/**
+	 * Run a command that changes the whole deck once the deck is whole. `key` names the command: asked
+	 * for again, it still runs once, as asked last and in the place of the last press. `label` is its
+	 * name on screen. Returns false when there is nothing to wait for, and the caller runs it itself.
+	 * After a failed load it is refused.
+	 */
+	ask(key: string, label: string, run: DeckCommand): boolean;
 	/** Take back every command `ask` holds. */
 	cancelAsked(): void;
+	/** The user has read which commands did not run. */
+	clearMissed(): void;
 }
 
 /**
@@ -290,9 +314,9 @@ export function runDeckCommand(
 	deck: ProgressiveDeckController | null | undefined,
 	key: string,
 	label: string,
-	run: () => void,
+	run: DeckCommand,
 ): void {
-	if (!deck?.ask(key, label, run)) run();
+	if (!deck?.ask(key, label, run)) void run();
 }
 
 /** One controller per load; create it with the slide count `onSlideLoaded` reports. */
@@ -301,6 +325,8 @@ export function createProgressiveDeckController(
 	changed?: () => void,
 	/** Whether text on a slide is being edited: no waiting command changes the deck under it. */
 	editing?: () => boolean,
+	/** Whether the host shows every edit made so far (React renders them later). Yes without it. */
+	shown?: () => boolean,
 ): ProgressiveDeckController {
 	const store = createControllerStore<ProgressiveDeckState>({
 		parsed: 0,
@@ -311,13 +337,16 @@ export function createProgressiveDeckController(
 		queued: 0,
 		refused: 0,
 		asked: [],
+		missed: [],
 	});
 	let releaseKept: (() => void) | undefined;
 	const arrived = new Map<number, PptxSlide>();
-	const queue = createProgressiveDeckQueue(
-		() => store.set({ ...store.getSnapshot(), queued: queue.size }),
+	const queue = createProgressiveDeckQueue({
+		changed: () => store.set({ ...store.getSnapshot(), queued: queue.size }),
 		editing,
-	);
+		shown,
+	});
+	const edited: (() => void)[] = [];
 	const asked = new Map<string, { label: string; abort: AbortController }>();
 	const showAsked = () =>
 		store.set({
@@ -339,12 +368,19 @@ export function createProgressiveDeckController(
 		options: WhenCompleteOptions = {},
 	): Promise<T> => {
 		const state = store.getSnapshot();
-		if (state.complete && !queue.holds(options)) return Promise.resolve().then(task);
+		if (state.complete && !queue.busy && !(options.edit && editing?.())) {
+			return Promise.resolve().then(task);
+		}
 		if (state.failed) return Promise.reject(unfinishedDeck());
 		const result = queue.add(task, options);
 		store.set({ ...store.getSnapshot(), queued: queue.size });
 		return result;
 	};
+	const isWaiting = () => !store.getSnapshot().complete || queue.busy;
+	const cancelAsked = () => {
+		for (const { abort } of [...asked.values()]) abort.abort();
+	};
+	if (total === 0) queue.start();
 	return {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
@@ -352,7 +388,10 @@ export function createProgressiveDeckController(
 		acceptSlides(current, next) {
 			const state = store.getSnapshot();
 			if (pendingSlidesIntact(next)) {
-				if (current !== next && !state.complete) changed?.();
+				if (current !== next) {
+					if (!state.complete) changed?.();
+					for (const resolve of edited.splice(0)) resolve();
+				}
 				return fillPendingSlides(next, arrived) as PptxSlide[];
 			}
 			refuse();
@@ -368,9 +407,8 @@ export function createProgressiveDeckController(
 		finish() {
 			const state = store.getSnapshot();
 			if (state.complete || state.failed) return;
-			const run = queue.release();
-			store.set({ ...state, complete: true, queued: queue.size });
-			run();
+			store.set({ ...state, complete: true });
+			queue.start();
 		},
 		fail: () => fail(false),
 		keep(release) {
@@ -385,17 +423,20 @@ export function createProgressiveDeckController(
 		drop() {
 			fail(false);
 			// A whole deck may still hold a command that waits for the user's typing to end.
+			cancelAsked();
 			queue.drop();
 			const state = store.getSnapshot();
-			if (state.kept) store.set({ ...state, kept: false });
+			if (state.kept || state.missed.length > 0) store.set({ ...state, kept: false, missed: [] });
 			releaseKept?.();
 			releaseKept = undefined;
 		},
 		whenComplete,
+		whenSettled: () => (isWaiting() && !queue.saving ? whenComplete(() => undefined) : undefined),
+		isWaiting,
+		nextEdit: () => new Promise((resolve) => edited.push(resolve)),
 		ask(key, label, run) {
-			const state = store.getSnapshot();
-			if (state.complete && !queue.holds({ edit: true })) return false;
-			if (state.failed) {
+			if (!isWaiting() && !editing?.()) return false;
+			if (store.getSnapshot().failed) {
 				refuse();
 				return true;
 			}
@@ -409,21 +450,26 @@ export function createProgressiveDeckController(
 				showAsked();
 			};
 			whenComplete(
-				() => {
-					settled();
+				async () => {
+					let done: void | boolean = false;
 					try {
-						run();
+						done = await run(abort.signal);
 					} catch (error) {
 						console.error(`[pptx-viewer] The waiting command ${label} failed:`, error);
 					}
+					if (done === false && !abort.signal.aborted) {
+						const state = store.getSnapshot();
+						store.set({ ...state, missed: [...state.missed, label] });
+					}
 				},
 				{ edit: true, signal: abort.signal },
-			).catch(settled);
+			).then(settled, settled);
 			showAsked();
 			return true;
 		},
-		cancelAsked() {
-			for (const { abort } of [...asked.values()]) abort.abort();
+		cancelAsked,
+		clearMissed() {
+			store.set({ ...store.getSnapshot(), missed: [] });
 		},
 	};
 }

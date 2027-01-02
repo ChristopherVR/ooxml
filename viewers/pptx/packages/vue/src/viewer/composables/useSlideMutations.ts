@@ -125,9 +125,10 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 			'transitions.timing.applyToAll',
 			input.applyToAllLabel?.() ?? '',
 			() => {
-				if (input.canEdit?.() !== false) {
-					commit(slides.value.map((slide) => ({ ...slide, transition })));
+				if (input.canEdit?.() === false) {
+					return false;
 				}
+				commit(slides.value.map((slide) => ({ ...slide, transition })));
 			},
 		);
 	}

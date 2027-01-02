@@ -9,7 +9,8 @@
  *
  * While a long deck still parses, the search covers the slides that have arrived and says so
  * (`partial`). Each batch of slides adds its matches, searched once, and the current match stays
- * the one it was. Replace All asked for meanwhile waits for the whole deck (`replaceAllWaiting`).
+ * the one it was. Replace All asked for meanwhile waits for the whole deck (`replaceAllWaiting`),
+ * and the session says so when it could not run after all (`replaceAllMissed`).
  *
  * The session is a plain value each host keeps in its own reactive container:
  * {@link reduceFindReplaceSession} is the only place it changes; {@link findReplaceStatus},
@@ -72,6 +73,8 @@ export interface FindReplaceSession {
 	readonly partial: FindReplacePartialSearch | null;
 	/** Replace All was asked for and runs once the whole deck has loaded. */
 	readonly replaceAllWaiting: boolean;
+	/** Replace All waited and then could not run: the deck is read-only or did not load. */
+	readonly replaceAllMissed: boolean;
 }
 
 /** A session before the user has typed anything. */
@@ -84,6 +87,7 @@ export const INITIAL_FIND_REPLACE_SESSION: FindReplaceSession = Object.freeze({
 	pendingRefind: null,
 	partial: null,
 	replaceAllWaiting: false,
+	replaceAllMissed: false,
 });
 
 /** A change to the query or the scopes; whatever it leaves out stays as it is. */
@@ -120,7 +124,12 @@ export type FindReplaceSessionEvent =
 			readonly quiet?: boolean | undefined;
 	  }
 	/** Replace All waits for the rest of the deck, or no longer does. */
-	| { readonly type: 'replaceAllWaiting'; readonly waiting: boolean }
+	| {
+			readonly type: 'replaceAllWaiting';
+			readonly waiting: boolean;
+			/** It ends without having run. */
+			readonly missed?: boolean | undefined;
+	  }
 	/**
 	 * The host's slides are now `slides`. Searches again only while a replace waits for them, and
 	 * takes in the slides that have arrived since a search of a part of the deck.
@@ -158,6 +167,7 @@ export function reduceFindReplaceSession(
 				query,
 				options,
 				pendingRefind: null,
+				replaceAllMissed: false,
 				// A waiting Replace All was asked for with the query and scopes of that moment.
 				replaceAllWaiting:
 					session.replaceAllWaiting &&
@@ -170,11 +180,20 @@ export function reduceFindReplaceSession(
 		case 'setReplacement':
 			return event.replacement === session.replacement
 				? session
-				: { ...session, replacement: event.replacement, replaceAllWaiting: false };
+				: {
+						...session,
+						replacement: event.replacement,
+						replaceAllWaiting: false,
+						replaceAllMissed: false,
+					};
 		case 'replaceAllWaiting':
 			return event.waiting === session.replaceAllWaiting
 				? session
-				: { ...session, replaceAllWaiting: event.waiting };
+				: {
+						...session,
+						replaceAllWaiting: event.waiting,
+						replaceAllMissed: event.missed === true,
+					};
 		case 'step': {
 			const count = session.matches.length;
 			if (count === 0) {
@@ -219,7 +238,8 @@ export function reduceFindReplaceSession(
 				session.current === -1 &&
 				!session.pendingRefind &&
 				!session.partial &&
-				!session.replaceAllWaiting
+				!session.replaceAllWaiting &&
+				!session.replaceAllMissed
 				? session
 				: {
 						...session,
@@ -228,6 +248,7 @@ export function reduceFindReplaceSession(
 						pendingRefind: null,
 						partial: null,
 						replaceAllWaiting: false,
+						replaceAllMissed: false,
 					};
 	}
 }

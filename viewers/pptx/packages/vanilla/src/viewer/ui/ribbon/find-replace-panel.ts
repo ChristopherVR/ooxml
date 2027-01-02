@@ -109,7 +109,10 @@ export function createFindReplacePanel(
 		// A host without the shared session has no deck that is still loading.
 		const session = actions.bar?.getSnapshot?.()?.session;
 		const view = session && findReplaceBarView(session.matches, session.current, session);
-		const progress = session?.partial || session?.replaceAllWaiting ? view : undefined;
+		const progress =
+			session?.partial || session?.replaceAllWaiting || session?.replaceAllMissed
+				? view
+				: undefined;
 		replaceAllBtn.setDisabled(
 			!canEdit || !(progress?.replaceAll ?? availability?.all ?? matchStatus.total > 0),
 		);
@@ -211,6 +214,10 @@ export function createFindReplacePanel(
 	});
 
 	queryInput.addEventListener('input', runFind);
+	replaceInput.addEventListener('input', () => {
+		actions.setReplacement?.(replaceInput.value);
+		render();
+	});
 	matchCaseInput.addEventListener('change', runFind);
 	notesInput.addEventListener('change', runFind);
 	dataInput.addEventListener('change', runFind);

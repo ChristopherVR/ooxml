@@ -144,6 +144,18 @@ describe('transitions ribbon tab', () => {
 		}
 	});
 
+	it('says that Apply to All did not run when the deck has become read-only', async () => {
+		const deck = createProgressiveDeckController(2);
+		const { editor, section, request } = harness(2, deck);
+		request({ kind: 'preset', value: 'cover' });
+		request({ kind: 'applyToAll' });
+		(section as unknown as { canEdit: () => boolean }).canEdit = () => false;
+		deck.finish();
+		await waitFor(() => !deck.isWaiting());
+		expect(editor.slides()[1].transition).toBeUndefined();
+		expect(deck.getSnapshot().missed).toHaveLength(1);
+	});
+
 	it('previews by replaying the transition on the stage, not by starting the show', () => {
 		const { editor, request } = harness();
 		const stage = document.createElement('div');

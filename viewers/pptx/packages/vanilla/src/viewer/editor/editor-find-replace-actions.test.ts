@@ -232,7 +232,7 @@ describe('find and replace while slides are still loading', () => {
 		expect(h.session().replaceAllWaiting).toBeTruthy();
 		h.arrive();
 		h.controller.finish();
-		await settle();
+		await vi.waitFor(() => expect(h.controller.isWaiting()).toBeFalsy());
 		expect(texts(h.store.get().slides)).toStrictEqual(['qux bar qux', 'a qux']);
 		expect(h.ops.pushHistory).toHaveBeenCalledOnce();
 	});

@@ -120,8 +120,8 @@ export interface LoadingController {
 	/** The slides to install when an edit asks for `next` (`ProgressiveDeckController`). */
 	acceptSlides(current: PptxSlide[], next: PptxSlide[]): PptxSlide[];
 	/**
-	 * What a save waits for: the rest of a deck that opened early, `undefined` when nothing is
-	 * missing. Rejects when that load fails.
+	 * What a save waits for: the rest of a deck that opened early and the commands asked for before
+	 * the save, `undefined` when nothing is missing. Rejects when that load fails.
 	 */
 	whenDeckLoaded(): Promise<void> | undefined;
 	/** The deck on screen, when it opened early: commands on the whole deck wait for it. */
@@ -179,6 +179,9 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 	}
 
 	function releaseLoaded(): void {
+		// Also when a room's package replaces the deck: what waited for the old one must not run.
+		progressive?.drop();
+		progressive = null;
 		revokeBlobUrls(blobUrls);
 		revokeBlobUrls(store.get().mediaDataUrls.values());
 		blobUrls = [];
@@ -616,10 +619,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 		releaseLoaded,
 		getHandler: () => handler,
 		acceptSlides: (current, next) => progressive?.acceptSlides(current, next) ?? next,
-		whenDeckLoaded: () =>
-			!progressive || progressive.getSnapshot().complete
-				? undefined
-				: progressive.whenComplete(() => undefined),
+		whenDeckLoaded: () => progressive?.whenSettled(),
 		progressiveDeck: () => progressive,
 		setHandler: (next, keepPrevious = false) => {
 			if (!keepPrevious) {

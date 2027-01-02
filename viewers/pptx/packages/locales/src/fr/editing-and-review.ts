@@ -29,6 +29,7 @@ export const translations = {
 	'pptx.findReplace.cancelReplaceAll': 'Annuler Tout remplacer',
 	'pptx.findReplace.replaceAllWaiting':
 		'Tout remplacer s’exécutera une fois toutes les diapositives chargées et quand aucun texte ne sera en cours de modification.',
+	'pptx.findReplace.replaceAllMissed': 'Tout remplacer n’a pas été exécuté.',
 	'pptx.findReplace.slidesLoading':
 		'Des diapositives sont encore en cours de chargement. D’autres occurrences peuvent suivre.',
 	'pptx.findReplace.slidesMissing':

@@ -132,6 +132,7 @@ export const translations = {
 	'pptx.undoAction.edit': '편집',
 	'pptx.undoAction.group': '그룹화',
 	'pptx.undoAction.insert': '삽입',
+	'pptx.undoAction.keepInkAnnotations': '잉크 주석 유지',
 	'pptx.undoAction.move': '이동',
 	'pptx.undoAction.moveSlide': '슬라이드 이동',
 	'pptx.undoAction.paste': '붙여넣기',

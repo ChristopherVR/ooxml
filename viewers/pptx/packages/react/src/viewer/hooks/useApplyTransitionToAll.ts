@@ -30,10 +30,11 @@ export function useApplyTransitionToAll(input: UseApplyTransitionToAllInput): ()
 		}
 		runDeckCommand(progressiveDeckRef.current, 'transitions.timing.applyToAll', label, () => {
 			const { canEdit, updateSlides, markDirty } = latest.current;
-			if (canEdit) {
-				updateSlides((slides) => slides.map((slide) => ({ ...slide, transition })));
-				markDirty();
+			if (!canEdit) {
+				return false;
 			}
+			updateSlides((slides) => slides.map((slide) => ({ ...slide, transition })));
+			markDirty();
 		});
 	}, []);
 }

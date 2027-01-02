@@ -166,8 +166,7 @@ describe('viewerFindReplaceService while slides are still loading', () => {
 		expect(h.service.session().replaceAllWaiting).toBeTruthy();
 		h.arrive();
 		h.controller.finish();
-		await settle();
-		expect(h.editor.applyReplacement).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(h.editor.applyReplacement).toHaveBeenCalledOnce());
 		expect(texts(h.slides())).toStrictEqual(['qux bar qux', 'a qux']);
 	});
 

@@ -28,6 +28,7 @@ export const translations = {
 	'pptx.findReplace.cancelReplaceAll': 'すべて置換を取り消す',
 	'pptx.findReplace.replaceAllWaiting':
 		'すべて置換は、すべてのスライドの読み込みが終わり、テキストの編集中でなくなると実行されます。',
+	'pptx.findReplace.replaceAllMissed': 'すべて置換は実行されませんでした。',
 	'pptx.findReplace.slidesLoading':
 		'スライドを読み込んでいます。一致する項目がさらに見つかる場合があります。',
 	'pptx.findReplace.slidesMissing':

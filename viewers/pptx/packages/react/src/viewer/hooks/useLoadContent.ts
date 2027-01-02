@@ -176,6 +176,8 @@ export interface UseLoadContentInput {
 				allowed: () => boolean;
 				/** A gesture or a gallery preview is running: nothing is installed under it. */
 				isBusy: () => boolean;
+				/** Every edit made so far has been rendered, so a save would write it. */
+				isShown?: () => boolean;
 				/** The user changed the deck: when its load fails it stays open. */
 				isEdited: () => boolean;
 				sessionRecovery?: () => boolean;
@@ -478,6 +480,7 @@ export function useLoadContent({
 					blobUrls: loadBlobUrls,
 					allowed: () => earlyOpenRef.current?.allowed() ?? false,
 					isBusy: () => earlyOpenRef.current?.isBusy() ?? false,
+					isShown: () => earlyOpenRef.current?.isShown?.() ?? true,
 					isEdited: () => earlyOpenRef.current?.isEdited() ?? false,
 					sessionRecovery: () => earlyOpenRef.current?.sessionRecovery?.() ?? false,
 					copy: () => earlyOpenRef.current?.copy() ?? { slides: [], settings: {} },

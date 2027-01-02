@@ -195,8 +195,9 @@ Open the notes panel with the **Notes** button in the status bar and type. The n
 4. To change text, enter a replacement and click **Replace** or **Replace All**.
 
 While a long presentation is still loading, the counter grows as slides arrive and the bar says that
-more matches may follow. **Replace All** then waits for every slide and runs once; click **Cancel
-Replace All**, or close the bar, to take it back.
+more matches may follow. **Replace All** then waits for every slide and runs once. It is taken back
+when you click **Cancel Replace All**, change the search or the replacement text, or close the bar. If
+it could not run, the bar says so.
 
 ## Comments
 

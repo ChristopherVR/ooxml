@@ -174,12 +174,36 @@ describe('useSlideMutations onApplyTransitionToAll', () => {
 		expect(controller.getSnapshot().asked).toStrictEqual(['Apply To All']);
 		slides.value = [first, { id: 's2', elements: [] } as unknown as PptxSlide];
 		controller.finish();
-		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+		await vi.waitFor(() => expect(controller.isWaiting()).toBe(false));
 		expect(slides.value.map((slide) => slide.transition?.type)).toStrictEqual(['fade', 'fade']);
 		expect(pushHistory).toHaveBeenCalledOnce();
 
 		canEdit.value = false;
 		mutations.onApplyTransitionToAll();
 		expect(pushHistory).toHaveBeenCalledOnce();
+	});
+
+	it('says that it did not run when the deck has become read-only', async () => {
+		const controller = createProgressiveDeckController(1);
+		const first = { id: 's1', elements: [], transition: { type: 'fade' } } as unknown as PptxSlide;
+		const slides = ref<PptxSlide[]>([first]);
+		const pushHistory = vi.fn();
+		const canEdit = ref(true);
+		const mutations = useSlideMutations({
+			slides,
+			activeSlideIndex: ref(0),
+			activeSlide: computed(() => slides.value[0]),
+			pushHistory,
+			selectedElements: computed(() => []),
+			progressiveDeck: () => controller,
+			canEdit: () => canEdit.value,
+			applyToAllLabel: () => 'Apply To All',
+		});
+		mutations.onApplyTransitionToAll();
+		canEdit.value = false;
+		controller.finish();
+		await vi.waitFor(() => expect(controller.isWaiting()).toBe(false));
+		expect(pushHistory).not.toHaveBeenCalled();
+		expect(controller.getSnapshot().missed).toStrictEqual(['Apply To All']);
 	});
 });

@@ -4,10 +4,16 @@ import { findReplaceBarView } from './find-replace-bar-view';
 import type { FindReplaceProgress } from './find-replace-bar-view';
 
 const progress = (
-	over: { waiting?: number; missing?: boolean; replaceAllWaiting?: boolean } = {},
+	over: {
+		waiting?: number;
+		missing?: boolean;
+		replaceAllWaiting?: boolean;
+		replaceAllMissed?: boolean;
+	} = {},
 ): FindReplaceProgress => ({
 	partial: { slides: [], waiting: over.waiting ?? 3, missing: over.missing ?? false },
 	replaceAllWaiting: over.replaceAllWaiting ?? false,
+	replaceAllMissed: over.replaceAllMissed ?? false,
 });
 const match = [{ readOnly: false }];
 
@@ -39,6 +45,15 @@ describe('findReplaceBarView', () => {
 			replaceAllKey: 'pptx.findReplace.cancelReplaceAll',
 			replaceAllLabelKey: 'pptx.findReplace.cancelReplaceAll',
 			noteKey: 'pptx.findReplace.replaceAllWaiting',
+		});
+	});
+
+	it('says that Replace All did not run', () => {
+		expect(findReplaceBarView(match, 0, progress({ replaceAllMissed: true }))).toMatchObject({
+			replaceAll: true,
+			waiting: false,
+			replaceAllKey: 'pptx.findReplace.replaceAll',
+			noteKey: 'pptx.findReplace.replaceAllMissed',
 		});
 	});
 

@@ -201,6 +201,25 @@ it('says that slides are still loading, and turns Replace All into its own cance
 	expect(view.el.textContent).toContain(t('pptx.findReplace.replaceAllWaiting'));
 	button(t('pptx.findReplace.cancelReplaceAll'))!.click();
 	expect(button(t('pptx.findReplace.replaceAllMatches'))).not.toBeNull();
+	// Cancel cancels, also when other text was typed while it waited.
+	const replacement = view.el.querySelector<HTMLInputElement>(
+		`input[aria-label="${t('pptx.findReplace.replacementText')}"]`,
+	)!;
+	const type = (value: string) => {
+		replacement.value = value;
+		replacement.dispatchEvent(new Event('input', { bubbles: true }));
+	};
+	type('half');
+	button(t('pptx.findReplace.replaceAllMatches'))!.click();
+	expect(controller.isWaiting()).toBe(true);
+	replacement.value = 'third';
+	button(t('pptx.findReplace.cancelReplaceAll'))!.click();
+	expect(view.el.textContent).not.toContain(t('pptx.findReplace.replaceAllWaiting'));
+	// Typing other text takes back the one that waits with the old text.
+	button(t('pptx.findReplace.replaceAllMatches'))!.click();
+	expect(view.el.textContent).toContain(t('pptx.findReplace.replaceAllWaiting'));
+	type('fourth');
+	expect(view.el.textContent).not.toContain(t('pptx.findReplace.replaceAllWaiting'));
 	// The counter follows the slide that arrives, with no command of the panel.
 	store.set({ slides: [...deck(), { ...deck()[0]!, id: 's3' }] });
 	expect(status()).not.toBe(before);

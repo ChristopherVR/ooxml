@@ -82,7 +82,9 @@ export interface UseContentLifecycleInput {
 	/** Forwarded to {@link useLoadContent}: the viewer's host fonts (`useHostFonts`). */
 	hostFonts?: UseLoadContentInput['hostFonts'];
 	/** Forwarded to {@link useLoadContent}: opens a long deck before all of it has parsed. */
-	earlyOpen?: Omit<NonNullable<UseLoadContentInput['earlyOpen']>, 'isEdited' | 'copy'> | undefined;
+	earlyOpen?:
+		| Omit<NonNullable<UseLoadContentInput['earlyOpen']>, 'isShown' | 'isEdited' | 'copy'>
+		| undefined;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
 	setReadOnlyRecommendation: React.Dispatch<React.SetStateAction<ReadOnlyRecommendation>>;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
@@ -158,6 +160,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		content,
 		earlyOpen: input.earlyOpen && {
 			...input.earlyOpen,
+			isShown: state.areSlidesShown,
 			isEdited: () =>
 				state.isDirty ||
 				state.inlineEditingElementIdRef.current !== null ||
@@ -295,14 +298,14 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		serializeRef.current = serializeNow;
 	});
 	/**
-	 * While a deck that opened early still parses: settles when all of it is installed. While a macro
+	 * While a deck that opened early still parses, or commands still wait: settles when all of it is
+	 * installed and the commands asked for before this have run. While a macro
 	 * runs: when it has ended, and rejects when another deck was opened.
 	 */
 	const whenDeckLoaded = useCallback((): Promise<void> | undefined => {
-		const deck = progressiveDeckRef.current;
-		return !deck || deck.getSnapshot().complete
-			? presentationMacrosIdle(() => handlerRef.current)
-			: deck.whenComplete(() => undefined);
+		return (
+			progressiveDeckRef.current?.whenSettled() ?? presentationMacrosIdle(() => handlerRef.current)
+		);
 	}, [progressiveDeckRef, handlerRef]);
 	// Save, Save As and `getContent()` never write part of a deck, nor half of a macro's changes.
 	// They read the deck as it is by then, not as this render saw it.

@@ -141,6 +141,8 @@ export interface ViewerCoreState
 	setDeckLoading: React.Dispatch<React.SetStateAction<boolean>>;
 	/** The rules for that deck, kept after the load so a stale placeholder never gets back in. */
 	progressiveDeckRef: React.MutableRefObject<ProgressiveDeckController | null>;
+	/** Whether the slides on screen are those of the last edit (`useSlideState`). */
+	areSlidesShown: () => boolean;
 	/** Webfont download progress while a load waits for its fonts (after a short delay), else `null`. */
 	fontProgress: DeckWebfontProgress | null;
 	setFontProgress: React.Dispatch<React.SetStateAction<DeckWebfontProgress | null>>;

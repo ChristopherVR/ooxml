@@ -133,6 +133,7 @@ export const translations = {
 	'pptx.viewer.deckIncompleteCopyFailed': 'コピーを保存できませんでした。',
 	'pptx.viewer.deckIncompleteRefused':
 		'そのスライドは読み込まれなかったため、変更もコピーもできません。',
+	'pptx.viewer.loadingSlidesMissed': '実行されませんでした: {{commands}}。もう一度お試しください。',
 	'pptx.viewer.loadingSlidesRefused':
 		'このコマンドにはすべてのスライドが必要です。プレゼンテーションの読み込みが終わってから、もう一度お試しください。',
 	'pptx.viewer.loadingFonts': 'フォントをダウンロードしています ({{loaded}}/{{total}})…',

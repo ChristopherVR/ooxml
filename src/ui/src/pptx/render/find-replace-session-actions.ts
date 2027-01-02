@@ -22,6 +22,10 @@ import type {
 	FindReplaceTarget,
 } from './find-replace-session';
 
+/** How often, and how many times, a Replace All whose turn has come looks for the last slides. */
+const SHOWN_WAIT_MS = 50;
+const SHOWN_WAITS = 60;
+
 /** Where a host keeps its session. `get` must return what the last `set` stored. */
 export interface FindReplaceSessionStore {
 	get(): FindReplaceSession;
@@ -37,10 +41,14 @@ export interface FindReplaceSessionHost {
 	/** Show a match: go to its slide and select its element (or nothing, for `null`). */
 	navigate(target: FindReplaceTarget): void;
 	/**
-	 * The controller of a deck that opened before all of it had parsed. Replace All waits for it;
-	 * without it, Replace All is refused until every slide is there.
+	 * The controller of a deck that opened before all of it had parsed. Replace All waits for it, in
+	 * line with the other commands that do; without it, Replace All is refused until every slide is
+	 * there.
 	 */
-	progressiveDeck?(): Pick<ProgressiveDeckController, 'whenComplete'> | null | undefined;
+	progressiveDeck?():
+		| Pick<ProgressiveDeckController, 'whenComplete' | 'isWaiting'>
+		| null
+		| undefined;
 	/** Whether the deck may be changed when a waiting Replace All runs. Yes without it. */
 	canReplace?(): boolean;
 }
@@ -55,10 +63,11 @@ export interface FindReplaceSessionActions {
 	/** Replace the current match; returns how many replacements landed (0 when refused). */
 	replaceCurrent(): number;
 	/**
-	 * Replace every match. While slides are still arriving it returns 0 and runs by itself, once
-	 * and as one step, when the whole deck is there; see `FindReplaceSession.replaceAllWaiting`.
-	 * It lapses when the query, the scopes or the replacement change, the bar closes, the deck
-	 * becomes read-only, or the load fails or is superseded.
+	 * Replace every match. While slides are still arriving, or other commands still wait, it returns
+	 * 0 and runs by itself in its turn, once and as one step; see
+	 * `FindReplaceSession.replaceAllWaiting`. It lapses when the query, the scopes or the replacement
+	 * change or the bar closes. When the deck has become read-only or did not load, it does not run
+	 * and the session says so (`replaceAllMissed`).
 	 */
 	replaceAll(): number;
 	/** Take back a Replace All that waits. */
@@ -85,7 +94,6 @@ export function findReplaceSessionActions(
 ): FindReplaceSessionActions {
 	/** The Replace All that waits for the deck. */
 	let waiting: AbortController | undefined;
-	let loaded = false;
 	/** Apply one event; true when it changed the session. */
 	const apply = (event: FindReplaceSessionEvent): boolean => {
 		const current = store.get();
@@ -120,7 +128,6 @@ export function findReplaceSessionActions(
 		if (changed && pendingRefind && !pendingRefind.quiet) {
 			show();
 		}
-		runWaiting();
 	};
 	const replace = (scope: FindReplaceScope, quiet = false): number => {
 		const slides = host.slides();
@@ -137,46 +144,45 @@ export function findReplaceSessionActions(
 		slidesChanged();
 		return result.replacements;
 	};
-	/** The waiting Replace All, once the whole deck is loaded and the host shows it. */
-	const runWaiting = (): void => {
-		if (!loaded || !waiting || host.slides().some(isPendingSlide)) {
-			return;
+	/** The waiting Replace All, in its turn. False when it could not run. */
+	const runWaiting = async (request: AbortController): Promise<boolean> => {
+		// A host can show the last slides a little after the load has finished.
+		for (let wait = 0; host.slides().some(isPendingSlide) && wait < SHOWN_WAITS; wait++) {
+			await new Promise((resolve) => setTimeout(resolve, SHOWN_WAIT_MS));
+			if (waiting !== request) {
+				return false;
+			}
 		}
-		apply({ type: 'replaceAllWaiting', waiting: false });
-		if (host.canReplace?.() !== false) {
-			replace('all', true);
+		if (host.canReplace?.() === false || host.slides().some(isPendingSlide)) {
+			return false;
 		}
+		replace('all', true);
+		return true;
 	};
 	const replaceAll = (): number => {
+		const deck = host.progressiveDeck?.();
 		// While a long deck still parses, Replace All would reach only the slides read so far.
-		if (!host.slides().some(isPendingSlide)) {
+		if (!host.slides().some(isPendingSlide) && !deck?.isWaiting()) {
 			return replace('all');
 		}
-		if (waiting) {
+		if (waiting || !deck) {
 			return 0;
 		}
 		const request = new AbortController();
-		const whole = host
-			.progressiveDeck?.()
-			?.whenComplete(() => undefined, { edit: true, signal: request.signal });
-		if (!whole) {
-			return 0;
-		}
 		waiting = request;
-		loaded = false;
 		apply({ type: 'replaceAllWaiting', waiting: true });
-		const settle = (run: boolean) => () => {
-			if (waiting !== request) {
-				return;
-			}
-			if (run) {
-				loaded = true;
-				runWaiting();
-			} else {
-				apply({ type: 'replaceAllWaiting', waiting: false });
+		const end = (ran: boolean): void => {
+			if (waiting === request) {
+				waiting = undefined;
+				apply({ type: 'replaceAllWaiting', waiting: false, missed: !ran });
 			}
 		};
-		whole.then(settle(true), settle(false));
+		deck
+			.whenComplete(async () => end(await runWaiting(request)), {
+				edit: true,
+				signal: request.signal,
+			})
+			.catch(() => end(false));
 		return 0;
 	};
 	return {

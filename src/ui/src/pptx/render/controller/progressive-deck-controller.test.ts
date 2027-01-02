@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PptxSlide } from 'ooxml-core/pptx';
 
+import type { ProgressiveDeckController } from './progressive-deck-controller';
 import {
 	createProgressiveDeckController,
 	decideProgressiveOperation,
@@ -216,26 +217,28 @@ describe('settlePendingSlides', () => {
 
 describe('commands that change the whole deck', () => {
 	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+	const idle = (deck: ProgressiveDeckController) =>
+		vi.waitFor(() => expect(deck.isWaiting()).toBe(false));
 
 	it('run once, as asked last, in order, when the deck is whole', async () => {
 		const controller = createProgressiveDeckController(2);
 		const ran: string[] = [];
-		expect(controller.ask('theme', 'Office', () => ran.push('office'))).toBe(true);
-		runDeckCommand(controller, 'apply', 'Apply To All', () => ran.push('apply'));
-		controller.ask('theme', 'Facet', () => ran.push('facet'));
+		expect(controller.ask('theme', 'Office', () => void ran.push('office'))).toBe(true);
+		runDeckCommand(controller, 'apply', 'Apply To All', () => void ran.push('apply'));
+		controller.ask('theme', 'Facet', () => void ran.push('facet'));
 		await settle();
 		expect(controller.getSnapshot()).toMatchObject({
 			asked: ['Apply To All', 'Facet'],
 			queued: 2,
 		});
 		controller.finish();
-		await settle();
+		await idle(controller);
 		expect(ran).toEqual(['apply', 'facet']);
 		expect(controller.getSnapshot()).toMatchObject({ asked: [], queued: 0, complete: true });
 		// Nothing to wait for: the caller runs it.
-		expect(controller.ask('theme', 'Ion', () => ran.push('ion'))).toBe(false);
-		runDeckCommand(controller, 'theme', 'Ion', () => ran.push('now'));
-		runDeckCommand(null, 'theme', 'Ion', () => ran.push('no deck'));
+		expect(controller.ask('theme', 'Ion', () => void ran.push('ion'))).toBe(false);
+		runDeckCommand(controller, 'theme', 'Ion', () => void ran.push('now'));
+		runDeckCommand(null, 'theme', 'Ion', () => void ran.push('no deck'));
 		expect(ran.slice(2)).toEqual(['now', 'no deck']);
 	});
 
@@ -279,7 +282,8 @@ describe('commands that change the whole deck', () => {
 		// Asked for while typing in a whole deck, it waits as well.
 		expect(controller.ask('apply', 'Apply To All', ran)).toBe(true);
 		editing = false;
-		await vi.waitFor(() => expect(ran).toHaveBeenCalledTimes(2));
+		await idle(controller);
+		expect(ran).toHaveBeenCalledTimes(2);
 		expect(controller.getSnapshot()).toMatchObject({ asked: [], queued: 0 });
 	});
 
@@ -292,9 +296,92 @@ describe('commands that change the whole deck', () => {
 		});
 		controller.ask('apply', 'Apply To All', ran);
 		controller.finish();
-		await settle();
+		await idle(controller);
 		expect(ran).toHaveBeenCalledOnce();
 		expect(error).toHaveBeenCalledOnce();
 		error.mockRestore();
+		// The user is told which one did not run, until they have read it.
+		expect(controller.getSnapshot().missed).toEqual(['Office']);
+		controller.clearMissed();
+		expect(controller.getSnapshot().missed).toEqual([]);
+	});
+
+	/** A host that shows, and saves, an edit some time after it was made, as React does. */
+	function laterHost() {
+		let logical: readonly string[] = [];
+		let shown = logical;
+		const edit = (name: string) => () => {
+			logical = [...shown, name];
+			setTimeout(() => (shown = logical), 30);
+		};
+		const deck = createProgressiveDeckController(2, undefined, undefined, () => shown === logical);
+		const saves: string[] = [];
+		const save = () => deck.whenSettled()?.then(() => saves.push(shown.join(' ')));
+		return { deck, edit, save, saves, shown: () => shown.join(' ') };
+	}
+
+	it('run one after the other, each on the edit before it, and a save takes its place', async () => {
+		const { deck, edit, save, saves, shown } = laterHost();
+		deck.ask('theme', 'Facet', edit('theme'));
+		void save();
+		deck.ask('apply', 'Apply To All', edit('fade'));
+		void deck.whenComplete(edit('replace'), { edit: true });
+		void save();
+		deck.finish();
+		// The newer press takes the place of the last one asked for.
+		deck.ask('apply', 'Apply To All', edit('push'));
+		void save();
+		await idle(deck);
+		expect(shown()).toBe('theme replace push');
+		expect(saves).toEqual(['theme', 'theme replace', 'theme replace push']);
+		expect(deck.whenSettled()).toBeUndefined();
+	});
+
+	it('let the newest press win when typing held the older one back', async () => {
+		let editing = true;
+		const deck = createProgressiveDeckController(1, undefined, () => editing);
+		const ran: string[] = [];
+		deck.ask('apply', 'Apply To All', () => void ran.push('fade'));
+		deck.finish();
+		await settle();
+		const changed = vi.fn();
+		const unsubscribe = deck.subscribe(changed);
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		// Looking whether the typing has ended is no news.
+		expect(changed).not.toHaveBeenCalled();
+		unsubscribe();
+		editing = false;
+		expect(deck.ask('apply', 'Apply To All', () => void ran.push('push'))).toBe(true);
+		await idle(deck);
+		expect(ran).toEqual(['push']);
+	});
+
+	it('hold a save back for a limited time only', async () => {
+		vi.useFakeTimers();
+		try {
+			const deck = createProgressiveDeckController(1, undefined, () => true);
+			const ran = vi.fn();
+			const saved = vi.fn();
+			deck.ask('apply', 'Apply To All', ran);
+			void deck.whenSettled()?.then(saved);
+			deck.finish();
+			await vi.advanceTimersByTimeAsync(9_000);
+			expect(saved).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1_500);
+			expect(saved).toHaveBeenCalledOnce();
+			// The command still waits for the typing to end.
+			expect(ran).not.toHaveBeenCalled();
+			expect(deck.getSnapshot().asked).toEqual(['Apply To All']);
+			deck.drop();
+
+			const stuck = createProgressiveDeckController(1);
+			stuck.ask('theme', 'Facet', () => new Promise(() => undefined));
+			void stuck.whenSettled()?.then(saved);
+			stuck.finish();
+			await vi.advanceTimersByTimeAsync(10_500);
+			expect(saved).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

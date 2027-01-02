@@ -26,6 +26,41 @@ describe('runRibbonControl', () => {
 		await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
 	});
 
+	it('picks a gallery tile that is drawn after its gallery, and says when there is none', async () => {
+		const root = document.createElement('div');
+		root.innerHTML = '<div data-ribbon-control="design.themes.gallery"></div>';
+		document.body.append(root);
+		const pressed = vi.fn();
+		runRibbonControl(root, 'ribbon:design.themes.gallery', { item: 'facet', pressed });
+		const tile = document.createElement('button');
+		tile.dataset.galleryItem = 'facet';
+		const click = vi.fn();
+		tile.addEventListener('click', click);
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		root.firstElementChild!.append(tile);
+		await vi.waitFor(() => expect(pressed).toHaveBeenCalledExactlyOnceWith(true));
+		expect(click).toHaveBeenCalledOnce();
+
+		const missing = vi.fn();
+		runRibbonControl(root, 'ribbon:design.themes.gallery', { item: 'ion', pressed: missing });
+		await vi.waitFor(() => expect(missing).toHaveBeenCalledExactlyOnceWith(false), 4000);
+	});
+
+	it('presses nothing once it has been taken back', async () => {
+		const root = document.createElement('div');
+		document.body.append(root);
+		const abort = new AbortController();
+		runRibbonControl(root, 'ribbon:design.customize.slideSize', { signal: abort.signal });
+		abort.abort();
+		const button = document.createElement('button');
+		button.dataset.ribbonControl = 'design.customize.slideSize';
+		const click = vi.fn();
+		button.addEventListener('click', click);
+		root.append(button);
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		expect(click).not.toHaveBeenCalled();
+	});
+
 	it('opens a collapsed group before pressing its control', async () => {
 		const root = document.createElement('div');
 		root.innerHTML = `<div data-ribbon-group="view.zoom" data-collapsed>

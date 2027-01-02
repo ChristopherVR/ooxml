@@ -1,6 +1,6 @@
 import type { ProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SetStateAction } from 'react';
 
 /**
@@ -20,5 +20,12 @@ export function useSlideState() {
 		slidesRef.current = next;
 		setRenderedSlides(next);
 	}, []);
-	return { slides: renderedSlides, setSlides, slidesRef, progressiveDeckRef };
+	// Set after the commit, when a save and the history see these slides too.
+	const shownRef = useRef(renderedSlides);
+	useEffect(() => {
+		shownRef.current = renderedSlides;
+	}, [renderedSlides]);
+	/** Whether every edit made so far has been rendered: what waits for one goes on then. */
+	const areSlidesShown = useCallback(() => shownRef.current === slidesRef.current, []);
+	return { slides: renderedSlides, setSlides, slidesRef, progressiveDeckRef, areSlidesShown };
 }

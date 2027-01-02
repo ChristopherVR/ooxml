@@ -129,6 +129,7 @@ export const translations = {
 		'已将 {{slides}} 张幻灯片保存为 {{name}}。副本中缺少未加载的幻灯片。',
 	'pptx.viewer.deckIncompleteCopyFailed': '无法保存副本。',
 	'pptx.viewer.deckIncompleteRefused': '该幻灯片未加载，因此无法更改或复制。',
+	'pptx.viewer.loadingSlidesMissed': '未执行：{{commands}}。请重试。',
 	'pptx.viewer.loadingSlidesRefused': '此命令需要所有幻灯片。请在演示文稿加载完成后重试。',
 	'pptx.viewer.loadingFonts': '正在下载字体（{{loaded}}/{{total}}）...',
 	'pptx.viewer.encrypted': '该演示文稿受密码保护，无法打开。',

@@ -87,6 +87,11 @@ export interface ProgressiveOpenHost {
 	fill(rewrite: ProgressiveRewrite, assets: ProgressiveAssets): void;
 	/** A drag, resize or similar gesture is running: nothing is installed under it. */
 	isBusy?(): boolean;
+	/**
+	 * Every edit made so far is what the host shows and would save. Yes without it, for a host whose
+	 * state changes at once; React renders an edit later.
+	 */
+	isShown?(): boolean;
 	/** The user has changed something in the deck that opened, or is typing in it. */
 	isEdited(): boolean;
 	/** The live AutoRecover policy and edit rights, before the whole-deck save gate. */
@@ -143,6 +148,7 @@ export function createProgressiveOpenSession(options: SessionOptions): Progressi
 		total,
 		() => recovery?.request(),
 		() => isEditingText(options.getRoot()),
+		() => host.isShown?.() !== false,
 	);
 	let templates: Record<string, PptxElement[]> = {};
 	let mediaUrls = new Map<string, string>();

@@ -139,6 +139,7 @@ export const translations = {
 	'pptx.viewer.deckIncompleteCopyFailed': 'Impossible d’enregistrer la copie.',
 	'pptx.viewer.deckIncompleteRefused':
 		'Cette diapositive n’a pas été chargée : elle ne peut être ni modifiée ni copiée.',
+	'pptx.viewer.loadingSlidesMissed': 'Non exécuté : {{commands}}. Réessayez.',
 	'pptx.viewer.loadingSlidesRefused':
 		'Cette commande nécessite toutes les diapositives. Réessayez une fois la présentation chargée.',
 	'pptx.viewer.loadingFonts': 'Téléchargement des polices ({{loaded}} sur {{total}})…',

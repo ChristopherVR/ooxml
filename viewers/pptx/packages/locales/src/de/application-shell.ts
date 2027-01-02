@@ -138,6 +138,7 @@ export const translations = {
 	'pptx.viewer.deckIncompleteCopyFailed': 'Die Kopie konnte nicht gespeichert werden.',
 	'pptx.viewer.deckIncompleteRefused':
 		'Diese Folie wurde nicht geladen und kann daher nicht geändert oder kopiert werden.',
+	'pptx.viewer.loadingSlidesMissed': 'Nicht ausgeführt: {{commands}}. Versuchen Sie es erneut.',
 	'pptx.viewer.loadingSlidesRefused':
 		'Dieser Befehl benötigt alle Folien. Versuchen Sie es erneut, wenn die Präsentation geladen ist.',
 	'pptx.viewer.loadingFonts': 'Schriftarten werden heruntergeladen ({{loaded}} von {{total}})…',

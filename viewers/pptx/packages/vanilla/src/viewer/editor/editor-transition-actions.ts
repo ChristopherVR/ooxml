@@ -76,7 +76,7 @@ export interface TransitionActionsDeps {
 export function createTransitionActions(deps: TransitionActionsDeps): TransitionActions {
 	const { store } = deps;
 	/** Apply To All: while a long deck still parses it waits for the other slides. */
-	const onWholeDeck = (run: () => void): void =>
+	const onWholeDeck = (run: () => void | boolean): void =>
 		runDeckCommand(
 			deps.progressiveDeck?.(),
 			'transitions.timing.applyToAll',
@@ -103,9 +103,10 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 					...advanceFields,
 				};
 				onWholeDeck(() => {
-					if (store.get().editable) {
-						commitSlidePatch(deps, { slides: updateAllSlides(store.get().slides, { transition }) });
+					if (!store.get().editable) {
+						return false;
 					}
+					commitSlidePatch(deps, { slides: updateAllSlides(store.get().slides, { transition }) });
 				});
 			} else {
 				const transition: PptxSlideTransition = {
@@ -127,10 +128,10 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 				return;
 			}
 			const transition = applyRibbonTransitionDraft(active, draft);
-			const commit = (): void => {
+			const commit = (): void | boolean => {
 				const { slides, currentSlide, editable } = store.get();
 				if (!editable) {
-					return;
+					return false;
 				}
 				const targets = new Set(ribbonTransitionTargets(slides.length, currentSlide, applyToAll));
 				commitSlidePatch(deps, {

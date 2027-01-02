@@ -198,7 +198,7 @@ describe('Replace All while slides arrive', () => {
 		await settle();
 		expect(deck.commit).not.toHaveBeenCalled();
 		deck.show([...deck.slides().slice(0, 2), slide(2, 'foo')]);
-		expect(deck.commit).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(deck.commit).toHaveBeenCalledOnce());
 		expect(texts(deck.slides())).toEqual(['baz bar baz', 'a baz', 'baz']);
 	});
 
@@ -221,6 +221,45 @@ describe('Replace All while slides arrive', () => {
 		await settle();
 		expect(deck.commit).not.toHaveBeenCalled();
 		expect(deck.session().replaceAllWaiting).toBe(false);
+	});
+
+	it('takes its place among the other commands that wait', async () => {
+		const deck = asked();
+		const seen: unknown[] = [];
+		deck.controller.ask('apply', 'Apply To All', () => void seen.push(texts(deck.slides())));
+		deck.arrive(2, 'foo');
+		deck.controller.finish();
+		await vi.waitFor(() => expect(seen).toHaveLength(1));
+		expect(seen).toEqual([['baz bar baz', 'a baz', 'baz']]);
+		// Asked for while another command still waits, it goes behind it.
+		let editing = true;
+		const busy = asked(() => editing);
+		busy.arrive(2, 'foo');
+		busy.actions.cancelReplaceAll();
+		busy.controller.ask('apply', 'Apply To All', () => {
+			busy.show(busy.slides().map((one, at) => (at === 0 ? slide(0, 'foo and foo') : one)));
+		});
+		busy.controller.finish();
+		await settle();
+		expect(busy.actions.replaceAll()).toBe(0);
+		editing = false;
+		await vi.waitFor(() => expect(busy.commit).toHaveBeenCalledOnce());
+		expect(texts(busy.slides())).toEqual(['baz and baz', 'a baz', 'baz']);
+	});
+
+	it.each<[string, (deck: ReturnType<typeof asked>) => void, boolean]>([
+		['the deck has become read-only', (deck) => deck.lock(), true],
+		['the load fails', (deck) => deck.controller.fail(), true],
+		['the user takes it back', (deck) => deck.actions.cancelReplaceAll(), false],
+	])('says that it did not run when %s', async (_, lapse, missed) => {
+		const deck = asked();
+		lapse(deck);
+		deck.arrive(2, 'foo');
+		deck.controller.finish();
+		await settle();
+		expect(deck.session().replaceAllMissed).toBe(missed);
+		deck.actions.setReplacement('other');
+		expect(deck.session().replaceAllMissed).toBe(false);
 	});
 
 	it('waits for text that is being edited', async () => {

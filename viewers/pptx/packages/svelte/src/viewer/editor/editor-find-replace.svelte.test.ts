@@ -201,7 +201,7 @@ describe('findReplaceState while slides are still loading', () => {
 			lock: () => (editable = false),
 			arrive: () => {
 				slides = [first, { ...slide([textEl('b', 'foo')]), id: 's2' }];
-				state.slidesChanged();
+				state.controller.slidesChanged();
 			},
 			texts: () => slides.map((one) => (one.elements[0] as { text?: string }).text),
 		};
@@ -225,7 +225,7 @@ describe('findReplaceState while slides are still loading', () => {
 		expect(h.state.progress.replaceAllWaiting).toBeTruthy();
 		h.arrive();
 		h.controller.finish();
-		await settle();
+		await vi.waitFor(() => expect(h.controller.isWaiting()).toBeFalsy());
 		expect(h.commitSlides).toHaveBeenCalledOnce();
 		expect(h.texts()).toStrictEqual(['bar bar', 'bar']);
 	});

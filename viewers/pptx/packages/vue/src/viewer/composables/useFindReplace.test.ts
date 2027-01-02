@@ -284,7 +284,7 @@ describe('useFindReplace while slides are still loading', () => {
 		expect(h.pushHistory).not.toHaveBeenCalled();
 		await h.arrive();
 		h.controller.finish();
-		await settle();
+		await vi.waitFor(() => expect(h.controller.isWaiting()).toBeFalsy());
 		expect(h.texts()).toStrictEqual(['bar bar', 'bar']);
 		expect(h.pushHistory).toHaveBeenCalledOnce();
 	});

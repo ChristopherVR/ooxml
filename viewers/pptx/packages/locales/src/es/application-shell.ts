@@ -141,6 +141,7 @@ export const translations = {
 	'pptx.viewer.deckIncompleteCopyFailed': 'No se pudo guardar la copia.',
 	'pptx.viewer.deckIncompleteRefused':
 		'Esa diapositiva no se cargó, por lo que no se puede cambiar ni copiar.',
+	'pptx.viewer.loadingSlidesMissed': 'No se ejecutó: {{commands}}. Inténtelo de nuevo.',
 	'pptx.viewer.loadingSlidesRefused':
 		'Ese comando necesita todas las diapositivas. Inténtelo de nuevo cuando la presentación se haya cargado.',
 	'pptx.viewer.loadingFonts': 'Descargando fuentes ({{loaded}} de {{total}})…',

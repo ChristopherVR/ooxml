@@ -10,7 +10,7 @@
 import type { Translator } from '../i18n/translator';
 import type { ProgressiveDeckController } from '../render/controller/progressive-deck-controller';
 import type { IncompleteDeckCopyResult } from './incomplete-deck-copy';
-import { holdDeckCommands } from './progressive-commands';
+import { holdDeckCommands, markDeckCommands, unmarkDeckCommands } from './progressive-commands';
 import type { RibbonControlId, RibbonGroupId } from '../render/customization/ribbon-control-ids';
 
 /** Tabs whose every group works on the whole deck. */
@@ -41,13 +41,16 @@ const SELECTOR = [
 	INERT,
 ].join(',');
 
+/** How soon buttons drawn into a held group are marked for assistive technology. */
+const MARK_MS = 100;
+
 const BUTTON_CSS =
 	'margin:6px 0;padding:4px 10px;border-radius:4px;font:inherit;cursor:pointer;' +
 	'color:inherit;background:transparent;border:1px solid currentColor';
 
 /**
- * Attach to a viewer's root; it removes itself once the load has finished or failed and no command
- * waits any more. When the user
+ * Attach to a viewer's root; it removes itself once the load has finished or failed, no command
+ * waits any more and the user has closed the line that says which ones could not run. When the user
  * had edited the deck that failed, the held commands stay held and a notice says that the deck is
  * incomplete, with a button that runs `copy`.
  */
@@ -59,6 +62,16 @@ export function attachProgressiveChrome(
 ): () => void {
 	const doc = root.ownerDocument;
 	const held = new Map<HTMLElement, string>();
+	const marks: Parameters<typeof markDeckCommands>[1] = new Map();
+	let marking: ReturnType<typeof setTimeout> | undefined;
+	let kept = false;
+	/** A group draws its buttons, and their shadow trees, after it has come into the page. */
+	const markSoon = () => {
+		marking ??= setTimeout(() => {
+			marking = undefined;
+			markDeckCommands(held.keys(), marks, kept ? undefined : t('pptx.viewer.loadingSlidesQueued'));
+		}, MARK_MS);
+	};
 	const hold = () => {
 		for (const element of root.querySelectorAll<HTMLElement>(SELECTOR)) {
 			if (held.has(element) || element.inert) continue;
@@ -66,6 +79,7 @@ export function attachProgressiveChrome(
 			element.inert = element.matches(INERT);
 			element.style.opacity = '0.45';
 		}
+		markSoon();
 	};
 
 	const line = doc.createElement('div');
@@ -82,13 +96,14 @@ export function attachProgressiveChrome(
 	notice.setAttribute('role', 'status');
 	const cancel = doc.createElement('button');
 	cancel.type = 'button';
-	cancel.textContent = t('pptx.common.cancel');
 	cancel.style.cssText = BUTTON_CSS;
 	cancel.hidden = true;
 	cancel.addEventListener('click', () => {
 		// The button goes: the keyboard returns to the editor, not to the page.
 		root.querySelector<HTMLElement>('[data-pptx-editor-chrome]')?.focus({ preventScroll: true });
-		controller.cancelAsked();
+		const { asked } = controller.getSnapshot();
+		controller.clearMissed();
+		if (asked.length > 0) controller.cancelAsked();
 	});
 	line.append(count, notice, cancel);
 
@@ -127,7 +142,6 @@ export function attachProgressiveChrome(
 		line.insertBefore(button, notice);
 	};
 
-	let kept = false;
 	let seenRefused = 0;
 	let detached = false;
 	/** A control that has to wait for the deck was pressed. */
@@ -135,6 +149,8 @@ export function attachProgressiveChrome(
 	let seenQueued = 0;
 	const release = () => {
 		stopHolding();
+		clearTimeout(marking);
+		unmarkDeckCommands(marks);
 		for (const [element, opacity] of held) {
 			element.inert = false;
 			element.style.opacity = opacity;
@@ -151,8 +167,9 @@ export function attachProgressiveChrome(
 	};
 	const show = () => {
 		const state = controller.getSnapshot();
-		const { parsed, total, queued, refused, complete, failed, asked } = state;
-		if ((complete && asked.length === 0) || (failed && !state.kept)) {
+		const { parsed, total, queued, refused, complete, failed, asked, missed } = state;
+		const idle = asked.length === 0 && missed.length === 0;
+		if ((complete && idle) || (failed && !state.kept)) {
 			detach();
 			return;
 		}
@@ -164,6 +181,9 @@ export function attachProgressiveChrome(
 		if (state.kept) {
 			if (!kept) {
 				kept = true;
+				// Nothing waits any more: every held button is unavailable now.
+				unmarkDeckCommands(marks);
+				markSoon();
 				count.textContent = t('pptx.viewer.deckIncomplete', { loaded: parsed, total });
 				notice.textContent = '';
 				cancel.hidden = true;
@@ -177,18 +197,28 @@ export function attachProgressiveChrome(
 		count.textContent = t('pptx.viewer.loadingSlides', { loaded: parsed, total });
 		if (queued > seenQueued) unavailable = false;
 		seenQueued = queued;
-		cancel.hidden = asked.length === 0;
+		cancel.hidden = idle;
+		const action = t(asked.length > 0 ? 'pptx.common.cancel' : 'pptx.common.close');
+		if (cancel.textContent !== action) cancel.textContent = action;
 		line.style.pointerEvents = cancel.hidden ? 'none' : 'auto';
+		const notRun =
+			missed.length > 0
+				? t('pptx.viewer.loadingSlidesMissed', { commands: missed.join(', ') })
+				: '';
 		const text =
 			asked.length > 0
-				? t('pptx.viewer.loadingSlidesAsked', { commands: asked.join(', ') })
-				: unavailable
-					? t('pptx.viewer.loadingSlidesUnavailable')
-					: queued > 0
-						? t('pptx.viewer.loadingSlidesQueued')
-						: refused > 0
-							? t('pptx.viewer.loadingSlidesRefused')
-							: '';
+				? [notRun, t('pptx.viewer.loadingSlidesAsked', { commands: asked.join(', ') })]
+						.filter(Boolean)
+						.join(' ')
+				: notRun
+					? notRun
+					: unavailable
+						? t('pptx.viewer.loadingSlidesUnavailable')
+						: queued > 0
+							? t('pptx.viewer.loadingSlidesQueued')
+							: refused > 0
+								? t('pptx.viewer.loadingSlidesRefused')
+								: '';
 		if (notice.textContent !== text) notice.textContent = text;
 	};
 	const observer = new MutationObserver(() => {
@@ -196,11 +226,17 @@ export function attachProgressiveChrome(
 		if (line.parentNode !== root) root.append(line);
 		if (!controller.getSnapshot().complete) hold();
 	});
-	const stopHolding = holdDeckCommands(root, held, controller, () => {
-		unavailable = true;
-		if (kept) notice.textContent = t('pptx.viewer.deckIncompleteRefused');
-		else show();
-	});
+	const stopHolding = holdDeckCommands(
+		root,
+		held,
+		controller,
+		() => {
+			unavailable = true;
+			if (kept) notice.textContent = t('pptx.viewer.deckIncompleteRefused');
+			else show();
+		},
+		marks,
+	);
 	const unsubscribe = controller.subscribe(show);
 	root.append(line);
 	observer.observe(root, { childList: true, subtree: true });
