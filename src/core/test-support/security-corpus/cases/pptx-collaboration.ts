@@ -870,6 +870,7 @@ export const cases: readonly SecurityCase[] = [
 			const COUNT = 10;
 			// As browsers have it; without it this case is mostly about writing base64.
 			const bytes = Uint8Array.prototype as Uint8Array & { toBase64?: () => string };
+			const isNative = bytes.toBase64 !== undefined;
 			bytes.toBase64 ??= function (this: Uint8Array) {
 				return Buffer.from(this.buffer, this.byteOffset, this.byteLength).toString('base64');
 			};
@@ -937,6 +938,7 @@ export const cases: readonly SecurityCase[] = [
 			leave();
 			doc.destroy();
 			handler.dispose();
+			if (!isNative) delete bytes.toBase64;
 			return { isSomeTaken: count > 0, isLimited: count < COUNT };
 		},
 		expected: { isSomeTaken: true, isLimited: true },
