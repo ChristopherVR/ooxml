@@ -17,6 +17,7 @@ import { rebaseTextSegments } from '../collaboration-reconcile';
 import { keepNotesCaret } from './notes-caret';
 import { applyParagraphCommand, readEditorSegments, resolveNotesSegments } from './notes-editor';
 import type { NotesEditState, NotesParagraphCommand } from './notes-editor';
+import { watchNotesEquations } from './notes-equation-edit';
 import { seedNotesEditor } from './notes-html';
 import { showsNotesOf } from './pending-notes';
 import { editPlainNotes, normalizeSegments, segmentsToPlainText } from './notes-utils';
@@ -132,14 +133,28 @@ export class NotesFieldSession {
 		}
 		this.#held.set(field, now);
 		this.#typedIn = field;
-		this.edit(isPlain(field) ? now : readEditorSegments(field).segments);
+		if (!isPlain(field)) {
+			this.edit(readEditorSegments(field).segments);
+			return true;
+		}
+		const isActive = (field.getRootNode() as Document).activeElement === field;
+		const hadEquation = this.segments.some(({ equationXml }) => equationXml);
+		this.edit(now, isActive ? field.selectionEnd : undefined);
+		// An equation goes as a whole, and is not typed into: show what is left of the edit.
+		if (hadEquation && !this.#isComposing() && this.text.trimEnd() !== now.trimEnd())
+			this.fill(field, this.#style);
 		return true;
 	}
 
-	/** Change the notes: plain text keeps the format of the runs it did not touch. */
-	edit(next: string | TextSegment[]): void {
+	/**
+	 * Change the notes: plain text keeps the format of the runs it did not touch. `caret` is where
+	 * the edit of that text ended, when that is known.
+	 */
+	edit(next: string | TextSegment[], caret?: number): void {
 		this.#set(
-			typeof next === 'string' ? editPlainNotes(this.segments, next) : normalizeSegments(next),
+			typeof next === 'string'
+				? editPlainNotes(this.segments, next, caret)
+				: normalizeSegments(next),
 		);
 		this.#edited = notesKey(this.segments) !== this.#known;
 	}
@@ -224,6 +239,23 @@ export class NotesFieldSession {
 	#watch(field: HTMLElement): void {
 		if (this.#watched.has(field)) return;
 		this.#watched.add(field);
+		if (!isPlain(field)) {
+			const commit = (): void => {
+				this.read(field);
+				this.settled(true);
+			};
+			watchNotesEquations(field, {
+				segments: () => this.segments,
+				slideId: () => this.#slideId,
+				read: () => this.read(field),
+				commit,
+				replace: (segments) => {
+					this.edit(segments);
+					this.fill(field, this.#style);
+					commit();
+				},
+			});
+		}
 		field.addEventListener('compositionstart', () => {
 			this.#composing = field;
 			this.#left = undefined;

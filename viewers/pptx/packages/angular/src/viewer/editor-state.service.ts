@@ -468,7 +468,7 @@ export class EditorStateService {
 	}
 
 	/** The template (master/layout) elements separated out of a slide, by id. */
-	private templatesForSlide(slideId: string): readonly PptxElement[] {
+	templatesForSlide(slideId: string): readonly PptxElement[] {
 		return this.templateElementsBySlideId()[slideId] ?? [];
 	}
 

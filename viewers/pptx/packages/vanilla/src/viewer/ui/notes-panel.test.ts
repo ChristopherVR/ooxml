@@ -400,3 +400,26 @@ describe('createNotesPanel', () => {
 		expect(onToggle).toHaveBeenCalledOnce();
 	});
 });
+
+describe('createNotesPanel with an equation', () => {
+	it('explains it below the field, which the field names', () => {
+		const t = createTranslator();
+		const panel = createNotesPanel(document, t, vi.fn(), vi.fn());
+		const withEquation = buildSlide({
+			notes: 'If [Equation]',
+			notesSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: {}, equationXml: { 'm:oMath': { 'm:r': { 'm:t': 'x' } } } },
+			],
+		});
+		panel.update({ slide: withEquation, editable: true });
+		const hint = panel.el.querySelector<HTMLElement>('.pptxv-notes-hint')!;
+		expect(richEditor(panel.el).getAttribute('aria-describedby')).toBe(hint.id);
+		expect(hint.textContent).toBe(t('pptx.notes.equationEditHint'));
+		toolbarControl(panel.el, '.mode')?.click();
+		expect(hint.textContent).toBe(t('pptx.notes.equationKeptHint'));
+		panel.update({ slide: buildSlide({ notes: 'Plain' }), editable: true });
+		expect(hint.hidden).toBe(true);
+		expect(textarea(panel.el).hasAttribute('aria-describedby')).toBe(false);
+	});
+});

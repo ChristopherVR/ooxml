@@ -17,6 +17,8 @@ export interface EquationPanel {
 	isOpen(): boolean;
 	setEditable(editable: boolean): void;
 	openEdit(id: string, omml: Record<string, unknown>): void;
+	/** Open for the speaker notes: with an equation of theirs, or for a new one. */
+	openNotes(omml?: Record<string, unknown>): void;
 }
 
 /**
@@ -35,6 +37,7 @@ export function createEquationPanel(
 	doc: Document,
 	t: Translator,
 	onSubmit: (omml: Record<string, unknown>, id?: string) => void,
+	onClose?: () => void,
 ): EquationPanel {
 	const el = createEl(doc, 'div', 'pptxv-eqdlg-root');
 	el.hidden = true;
@@ -114,6 +117,7 @@ export function createEquationPanel(
 
 	let editable = true;
 	let editingId: string | undefined;
+	let isEditing = false;
 
 	const footer = createEl(doc, 'footer', 'pptxv-eqdlg-footer');
 	let insertLabel = t('pptx.equation.insert');
@@ -190,30 +194,36 @@ export function createEquationPanel(
 			textarea.focus();
 		} else {
 			editingId = undefined;
+			onClose?.();
 		}
 	};
 	const syncMode = (): void => {
-		const editing = editingId !== undefined;
-		const title = t(editing ? 'pptx.equation.editTitle' : 'pptx.equation.insertTitle');
-		const action = t(editing ? 'pptx.equation.update' : 'pptx.equation.insert');
+		const title = t(isEditing ? 'pptx.equation.editTitle' : 'pptx.equation.insertTitle');
+		const action = t(isEditing ? 'pptx.equation.update' : 'pptx.equation.insert');
 		dialog.setAttribute('aria-label', title);
 		heading.textContent = title;
 		insertLabel = action;
 		syncFooter();
 	};
 	onLatexChanged();
+	const openWith = (omml: Record<string, unknown> | undefined, id?: string): void => {
+		editingId = id;
+		isEditing = omml !== undefined;
+		// A fresh insert session never leaks a previous session's LaTeX.
+		textarea.value = omml ? convertOmmlToLatex(omml) : '';
+		syncMode();
+		onLatexChanged();
+		setOpen(true);
+	};
 
 	return {
 		el,
 		toggle: () => {
-			if (!open) {
-				// Fresh insert session: never leak a previous session's LaTeX.
-				editingId = undefined;
-				textarea.value = '';
-				syncMode();
-				onLatexChanged();
+			if (open) {
+				setOpen(false);
+			} else {
+				openWith(undefined);
 			}
-			setOpen(!open);
 		},
 		setOpen,
 		isOpen: () => open,
@@ -222,12 +232,7 @@ export function createEquationPanel(
 			textarea.disabled = !next;
 			syncFooter();
 		},
-		openEdit(id, omml) {
-			editingId = id;
-			textarea.value = convertOmmlToLatex(omml);
-			syncMode();
-			onLatexChanged();
-			setOpen(true);
-		},
+		openEdit: (id, omml) => openWith(omml, id),
+		openNotes: (omml) => openWith(omml),
 	};
 }

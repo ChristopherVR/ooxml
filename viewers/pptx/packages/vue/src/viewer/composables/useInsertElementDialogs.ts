@@ -1,4 +1,4 @@
-import { buildSmartArtPresetData } from 'ooxml-ui/pptx';
+import { NotesEquationDialog, buildSmartArtPresetData, replaceEquation } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type {
 	PptxElement,
@@ -6,7 +6,7 @@ import type {
 	SmartArtPptxElement,
 	TextSegment,
 } from 'pptx-viewer-core';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { Ref } from 'vue';
 
 import type { EditorOperations } from './useEditorOperations';
@@ -15,6 +15,8 @@ export interface UseInsertElementDialogsInput {
 	ops: EditorOperations;
 	selectedElementIds: Ref<string[]>;
 	findActiveElement: (id: string) => PptxElement | undefined;
+	/** The viewer's root, where the speaker notes ask for the equation editor. */
+	root?: Ref<HTMLElement | null>;
 }
 
 export interface UseInsertElementDialogsResult {
@@ -54,7 +56,7 @@ function newId(prefix: string): string {
 export function useInsertElementDialogs(
 	input: UseInsertElementDialogsInput,
 ): UseInsertElementDialogsResult {
-	const { ops, selectedElementIds, findActiveElement } = input;
+	const { ops, selectedElementIds, findActiveElement, root } = input;
 
 	const showInsertSmartArt = ref(false);
 	const showEquationEditor = ref(false);
@@ -63,7 +65,36 @@ export function useInsertElementDialogs(
 	// targets it even if selection changes while the dialog is open).
 	const editingEquationElementId = ref<string | null>(null);
 
+	// What the editor answers goes into the speaker notes when they asked for it.
+	const notesEquations = new NotesEquationDialog();
+	if (root) {
+		watch(
+			root,
+			(element, _previous, onCleanup) => {
+				if (element) {
+					onCleanup(
+						notesEquations.attach(element, (omml) => {
+							editingEquationElementId.value = null;
+							editingEquationOmml.value = omml ?? null;
+							showEquationEditor.value = true;
+						}),
+					);
+				}
+			},
+			{ immediate: true, flush: 'sync' },
+		);
+	}
+
+	function answersNotes(segment: TextSegment | undefined): boolean {
+		return Boolean(segment?.equationXml && notesEquations.submit(segment.equationXml));
+	}
+
 	function onInsertElement(element: PptxElement): void {
+		const isEquation = showEquationEditor.value && hasTextProperties(element);
+		if (isEquation && answersNotes(element.textSegments?.[0])) {
+			closeEquationEditor();
+			return;
+		}
 		ops.addElement(element);
 		selectedElementIds.value = [element.id];
 		showInsertSmartArt.value = false;
@@ -104,20 +135,23 @@ export function useInsertElementDialogs(
 
 	function onApplyEquation(segment: TextSegment): void {
 		const id = editingEquationElementId.value;
-		if (id) {
+		if (!answersNotes(segment) && id && segment.equationXml) {
 			const el = findActiveElement(id);
-			if (el) {
+			if (el && hasTextProperties(el)) {
 				// Replace only the equation segment, preserving the host element
-				// (id, geometry, everything else). Never remap from the literal
-				// "[Equation]" placeholder text: that was the 2026-07-04 data-loss
-				// bug that discarded the OMML.
-				ops.updateElement(id, { textSegments: [segment] } as Partial<PptxElement>);
+				// (id, geometry, everything else) and the text beside it. Never remap
+				// from the literal "[Equation]" placeholder text: that was the 2026-07-04
+				// data-loss bug that discarded the OMML.
+				ops.updateElement(id, {
+					textSegments: replaceEquation(el.textSegments ?? [], segment.equationXml),
+				} as Partial<PptxElement>);
 			}
 		}
 		closeEquationEditor();
 	}
 
 	function closeEquationEditor(): void {
+		notesEquations.clear();
 		showEquationEditor.value = false;
 		editingEquationOmml.value = null;
 		editingEquationElementId.value = null;

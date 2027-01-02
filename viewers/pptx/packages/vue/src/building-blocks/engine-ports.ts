@@ -2,6 +2,7 @@ import {
 	BUILDING_BLOCK_OK,
 	buildingBlockFailure,
 	hyperlinkEditPatch,
+	replaceEquation,
 	resetSlideLayoutPath,
 	scopeLayoutOptionsToSlide,
 	selectionEquation,
@@ -13,7 +14,7 @@ import type {
 	BuildingBlockSessionPort,
 } from 'ooxml-ui/pptx';
 import { mediaElementFromFile } from 'ooxml-ui/pptx';
-import { createEditorId } from 'pptx-viewer-core';
+import { createEditorId, hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxLayoutOption } from 'pptx-viewer-core';
 
 import type { BuildingBlocksEngineContext as Context } from './engine-context';
@@ -163,9 +164,9 @@ export function createEngineSessionPort(c: Context): EngineSessionPort {
 			} as unknown as PptxElement),
 		updateEquation: (omml) => {
 			const element = selected();
-			if (element) {
+			if (element && hasTextProperties(element)) {
 				c.ops.updateElement(element.id, {
-					textSegments: [{ text: '[Equation]', style: EQUATION_STYLE, equationXml: omml }],
+					textSegments: replaceEquation(element.textSegments ?? [], omml),
 				} as Partial<PptxElement>);
 			}
 		},

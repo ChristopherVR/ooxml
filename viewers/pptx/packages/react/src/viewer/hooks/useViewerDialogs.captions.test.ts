@@ -13,6 +13,7 @@ it('leaves nothing to save after live captions are turned on', () => {
 		mode: 'edit',
 		slides: [],
 		customShows: [],
+		containerRef: { current: null },
 		canvasSize: { width: 960, height: 540 },
 		signatures: undefined,
 		history: { markDirty },

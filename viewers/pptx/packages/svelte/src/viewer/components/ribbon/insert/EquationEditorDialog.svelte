@@ -41,7 +41,9 @@
 	// eslint-disable-next-line prefer-const
 	let textareaEl = $state<HTMLTextAreaElement | null>(null);
 
-	const isEditing = $derived(Boolean(editor.equationOps.editingId));
+	const isEditing = $derived(
+		Boolean(editor.equationOps.editingId ?? editor.equationOps.notes?.omml),
+	);
 
 	/** Live LaTeX -> OMML -> MathML for the preview + the insert payload. */
 	const compiled = $derived(compileLatexEquation(latex));
@@ -64,7 +66,7 @@
 		if (!hasContent) {
 			return;
 		}
-		if (editor.equationOps.editingId) {
+		if (editor.equationOps.editingId || editor.equationOps.notes) {
 			editor.equationOps.apply(compiled.omml);
 		} else {
 			editor.insertElement(buildEquationInsertElement(compiled.omml, canvasSize));

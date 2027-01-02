@@ -1,7 +1,8 @@
 /**
  * Equations that reach a rich notes editor by a paste. The maths the editor shows is markup only,
  * so a piece copied from the notes of another slide, or before the editor was filled again, is
- * found by the random name it carries. Any other maths, such as that of a web page, becomes text.
+ * found by the random name it carries. The maths of a web page gets such a name when it is pasted
+ * (`notes-equation-edit`); any other maths becomes text.
  *
  * @module render/notes/pasted-equations
  */
@@ -15,13 +16,16 @@ const shownEquations = new Map<string, TextSegment>();
 
 /** Remember the equations among the `segments` an editor shows, which it names by `token`. */
 export function rememberEquations(token: string, segments: readonly TextSegment[]): void {
+	let added = 0;
 	for (const [index, segment] of segments.entries()) {
 		if (segment.equationXml) {
 			shownEquations.set(`${token}:${index}`, segment);
+			added += 1;
 		}
 	}
 	for (const name of shownEquations.keys()) {
-		if (shownEquations.size <= MAX_REMEMBERED) {
+		// An editor can show more of them at once than are kept otherwise.
+		if (shownEquations.size <= Math.max(MAX_REMEMBERED, added)) {
 			return;
 		}
 		shownEquations.delete(name);

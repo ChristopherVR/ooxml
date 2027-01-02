@@ -18,7 +18,10 @@ import { newChartElement } from '../viewer/editor-insert';
 import type { LoadNoticesService } from '../viewer/load-notices.service';
 import { buildSmartArtInsertElement } from '../viewer/smart-art-insert-helpers';
 import type { ViewerCollaborationShellService } from '../viewer/viewer-collaboration-shell.service';
-import { buildEquationElement, buildEquationSegment } from '../viewer/viewer-extra-dialogs-helpers';
+import {
+	buildEquationElement,
+	updateElementEquation,
+} from '../viewer/viewer-extra-dialogs-helpers';
 import { insertPublicElement } from '../viewer/viewer-public-insertion';
 import type { ViewerBuildingBlocksOptions } from './types';
 
@@ -157,9 +160,7 @@ export function createAngularPort(source: AngularPortSource): BuildingBlockSessi
 		updateEquation: (omml) => {
 			const element = selected(source);
 			if (element) {
-				editor.updateElement(shell.activeSlideIndex(), element.id, {
-					textSegments: [buildEquationSegment(omml)],
-				});
+				updateElementEquation(editor, shell.activeSlideIndex(), element.id, omml);
 			}
 		},
 		findReplace: () => source.findBar.port(),

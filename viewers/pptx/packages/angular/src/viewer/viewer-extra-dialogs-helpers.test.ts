@@ -6,7 +6,7 @@
 
 import type { SlideDiff } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { AnnotationStroke, SlideAnnotationMap } from './presentation-annotations-helpers';
 import {
@@ -18,6 +18,7 @@ import {
 	countAnnotationStrokes,
 	resolveViewerExtraAddinStatus,
 	withAnnotationInk,
+	updateElementEquation,
 } from './viewer-extra-dialogs-helpers';
 
 function slideWith(elements: PptxElement[]): PptxSlide {
@@ -45,6 +46,49 @@ describe('buildEquationSegment', () => {
 		expect(segment.text).toBe('[Equation]');
 		expect(segment.equationXml).toBe(omml);
 		expect(segment.style).toStrictEqual({ fontSize: 18, fontFamily: 'Cambria Math' });
+	});
+});
+
+describe('updateElementEquation', () => {
+	it('changes the equation of an element, in a group too, and keeps the text beside it', () => {
+		const box = {
+			id: 'box',
+			type: 'text',
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+			textSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: {}, equationXml: { old: 1 }, equationSourceXml: 'old' },
+			],
+		};
+		const group = {
+			id: 'group',
+			type: 'group',
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+			children: [box],
+		};
+		const updateElement = vi.fn();
+		updateElementEquation(
+			{
+				slides: () => [slideWith([group as unknown as PptxElement])],
+				templatesForSlide: () => [],
+				updateElement,
+			} as unknown as Parameters<typeof updateElementEquation>[0],
+			0,
+			'box',
+			{ 'm:oMath': {} },
+		);
+		expect(updateElement).toHaveBeenCalledExactlyOnceWith(0, 'box', {
+			textSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: {}, equationXml: { 'm:oMath': {} } },
+			],
+		});
 	});
 });
 

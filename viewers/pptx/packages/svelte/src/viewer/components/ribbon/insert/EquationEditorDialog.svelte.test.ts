@@ -200,3 +200,36 @@ describe('equationEditorDialog', () => {
 		expect(textarea?.value).toBe('');
 	});
 });
+
+describe('equationEditorDialog for the speaker notes', () => {
+	it('shows the equation they ask for, and gives them the answer', () => {
+		const editor = makeEditor();
+		const insertElement = vi.spyOn(editor, 'insertElement');
+		const root = document.createElement('div');
+		const detach = editor.equationOps.attachNotes(root);
+		const apply = vi.fn(() => true);
+		const ask = (omml?: Record<string, unknown>) =>
+			root
+				.appendChild(document.createElement('div'))
+				.dispatchEvent(
+					new CustomEvent('pptx-notes-equation', { bubbles: true, detail: { omml, apply } }),
+				);
+		const { target, setProps } = mountDialog(editor, false, () => editor.equationOps.close());
+
+		ask({ 'm:oMath': { 'm:r': { 'm:t': 'x' } } });
+		setProps({ open: Boolean(editor.equationOps.notes) });
+		expect(target.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('x');
+		typeLatex(target, 'y');
+		footerButtons(target).at(-1)!.click();
+		flushSync();
+		expect(apply).toHaveBeenCalledOnce();
+		expect(editor.equationOps.notes).toBeNull();
+		expect(insertElement).not.toHaveBeenCalled();
+
+		ask();
+		editor.equationOps.close();
+		editor.equationOps.apply({ 'm:oMath': {} });
+		expect(apply).toHaveBeenCalledOnce();
+		detach();
+	});
+});

@@ -19,6 +19,7 @@ import {
 	isDialogAvailable,
 	isFeatureEnabled,
 	isPanelVisible,
+	NotesEquationDialog,
 	resolveActiveRibbonAddIn,
 	resolveActiveRibbonTab,
 	visibleContextualTabs,
@@ -146,8 +147,21 @@ export function createRibbon(
 		}
 	};
 
-	const equationPanel = createEquationPanel(doc, t, (omml, id) =>
-		id ? handlers.edit.updateEquation(id, omml) : handlers.insert.insertEquation(omml),
+	const notesEquations = new NotesEquationDialog();
+	const equationPanel = createEquationPanel(
+		doc,
+		t,
+		(omml, id) => {
+			if (notesEquations.submit(omml)) {
+				return;
+			}
+			if (id) {
+				handlers.edit.updateEquation(id, omml);
+			} else {
+				handlers.insert.insertEquation(omml);
+			}
+		},
+		() => notesEquations.clear(),
 	);
 	el.appendChild(equationPanel.el);
 	/**
@@ -571,6 +585,16 @@ export function createRibbon(
 				attachEquationPanel();
 				equationPanel.openEdit(id, omml);
 			}
+		},
+		attachNotesEquations: (root) => {
+			notesEquations.attach(root, (omml) => {
+				if (equationAvailable()) {
+					attachEquationPanel();
+					equationPanel.openNotes(omml);
+				} else {
+					notesEquations.clear();
+				}
+			});
 		},
 		toggleEquationPanel: () => {
 			if (equationAvailable()) {

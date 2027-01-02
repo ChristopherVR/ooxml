@@ -16,6 +16,11 @@ export const translations = {
 	'pptx.notes.noSlide': 'Aucune diapositive sélectionnée',
 	'pptx.notes.clickToAddNotes': 'Cliquer pour ajouter des notes',
 	'pptx.notes.noNotes': 'Aucune note',
+	'pptx.notes.equationHint': '[Equation] représente une équation de ces notes.',
+	'pptx.notes.equationKeptHint':
+		'[Equation] représente une équation, qui est conservée. Passez à l’éditeur riche pour la voir et la modifier.',
+	'pptx.notes.equationEditHint':
+		'Double-cliquez sur une équation, ou appuyez sur F2 à côté d’elle, pour la modifier. Alt+= ajoute une équation.',
 	'pptx.slideSorter.title': 'Trieuse de diapositives',
 	'pptx.slideSorter.selectedCount': '{{count}} sélectionnée(s)',
 	'pptx.slideSorter.slideCount': '{{count}} diapositives',

@@ -55,6 +55,8 @@ macOS 中，请将下文的 **Ctrl** 替换为 **Cmd**。
 | 插入或编辑超链接                  | **Ctrl+K**                                                     |
 | 复制 / 粘贴格式（格式刷）         | **Ctrl+Shift+C** / **Ctrl+Shift+V**                            |
 | 清除字符格式                      | **Ctrl+Space**                                                 |
+| 编辑光标旁的公式（备注）          | **F2**                                                         |
+| 添加公式（备注）                  | **Alt+=**                                                      |
 
 ## 导航与视图 {#navigation-and-view}
 

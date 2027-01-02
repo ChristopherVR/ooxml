@@ -90,6 +90,28 @@ export function notesFieldPlaceholderKey(hasSlide: boolean, editable: boolean): 
 	return editable ? 'pptx.notes.addSpeakerNotes' : 'pptx.notes.noNotes';
 }
 
+/** The element id of the hint below; the notes field names it with `aria-describedby`. */
+export const NOTES_EQUATION_HINT_ID = 'slide-notes-equation-hint';
+
+/**
+ * The i18n key of what the notes field says about the equations in it, below the field: how one is
+ * edited in the rich field, and what `[Equation]` stands for in the plain one. Nothing without any,
+ * nor where they are drawn and cannot be changed.
+ */
+export function notesEquationHintKey(
+	segments: readonly TextSegment[] | undefined,
+	isRich: boolean,
+	isEditable = true,
+): string | undefined {
+	if (!segments?.some(({ equationXml }) => equationXml)) {
+		return undefined;
+	}
+	if (!isEditable) {
+		return isRich ? undefined : 'pptx.notes.equationHint';
+	}
+	return isRich ? 'pptx.notes.equationEditHint' : 'pptx.notes.equationKeptHint';
+}
+
 /** Read the live contentEditable DOM back into a segment + plain-text snapshot. */
 export function readEditorSegments(editorEl: HTMLElement): NotesEditState {
 	const segments = parseSegmentsFromRichEditor(editorEl);

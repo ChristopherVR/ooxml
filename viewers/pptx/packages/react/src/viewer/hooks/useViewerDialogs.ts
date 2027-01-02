@@ -1,6 +1,7 @@
 import {
 	describeFontEmbedding,
 	isMobileViewport,
+	NotesEquationDialog,
 	signatureStatusView,
 	toggleCaptions,
 } from 'ooxml-ui/pptx';
@@ -31,6 +32,7 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		mode,
 		activeSlide,
 		canvasSize,
+		containerRef,
 		customShows,
 		activeCustomShowId,
 		setCustomShows,
@@ -72,6 +74,18 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 	const [editingEquationOmml, setEditingEquationOmml] = useState<Record<string, unknown> | null>(
 		null,
 	);
+	/** What the equation dialog answers goes into the speaker notes when they asked for it. */
+	const [notesEquations] = useState(() => new NotesEquationDialog());
+	// On every render: the root is another element once the presentation has loaded.
+	useEffect(() => {
+		const root = containerRef.current;
+		return root
+			? notesEquations.attach(root, (omml) => {
+					setEditingEquationOmml(omml ?? null);
+					setIsEquationDialogOpen(true);
+				})
+			: undefined;
+	});
 	// ── Font embedding ────────────────────────────────────────────────
 	// Keyed on the joined family list because the caller rebuilds the array
 	// every render; the descriptor only has to change when the DECK does.
@@ -261,6 +275,7 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		presentationPassword,
 		editingEquationOmml,
 		setEditingEquationOmml,
+		notesEquations,
 		embedFontsEnabled,
 		setEmbedFontsEnabled,
 		fontEmbedding,

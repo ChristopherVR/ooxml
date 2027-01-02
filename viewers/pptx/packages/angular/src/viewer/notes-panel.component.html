@@ -38,6 +38,7 @@
 				role="textbox"
 				aria-multiline="true"
 				[attr.aria-label]="'pptx.notes.speakerNotes' | translate"
+				[attr.aria-describedby]="equationHint() ? equationHintId : null"
 				(input)="onRichInput()"
 				(keydown)="onRichKeydown($event)"
 				(blur)="onRichBlur()"
@@ -53,12 +54,16 @@
 				[readOnly]="!editable()"
 				[attr.placeholder]="placeholderKey() | translate"
 				[attr.aria-label]="'pptx.notes.speakerNotes' | translate"
+				[attr.aria-describedby]="equationHint() ? equationHintId : null"
 				spellcheck="true"
 				(input)="onPlainInput($event)"
 				(change)="onPlainCommit($event)"
 				(blur)="onPlainCommit($event)"
 				(keydown)="onPlainKeydown($event)"
 			></textarea>
+			@if (equationHint(); as hint) {
+				<p [id]="equationHintId" class="pptx-ng-notes-hint">{{ hint | translate }}</p>
+			}
 		</div>
 	}
 </section>

@@ -326,3 +326,25 @@ describe('handleHyperlinkConfirm', () => {
 		expect(deps.history.markDirty).not.toHaveBeenCalled();
 	});
 });
+
+describe('handleUpdateEquation', () => {
+	it('changes the equation and keeps the text beside it', () => {
+		const selected = {
+			id: 'box',
+			type: 'text',
+			textSegments: [
+				{ text: 'If ', style: { bold: true } },
+				{ text: '[Equation]', style: {}, equationXml: { 'm:oMath': {} }, equationSourceXml: 'old' },
+			],
+		} as unknown as PptxElement;
+		const deps = makeDeps({ selectedElements: [selected] });
+		const omml = { 'm:oMath': { 'm:r': { 'm:t': 'y' } } };
+		createStructuredElementHandlers(deps).handleUpdateEquation(omml);
+		expect(deps.ops.updateElementById).toHaveBeenCalledExactlyOnceWith('box', {
+			textSegments: [
+				{ text: 'If ', style: { bold: true } },
+				{ text: '[Equation]', style: {}, equationXml: omml },
+			],
+		});
+	});
+});

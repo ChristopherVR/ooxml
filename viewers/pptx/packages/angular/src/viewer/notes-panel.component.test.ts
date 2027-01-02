@@ -145,3 +145,22 @@ describe('notes panel on a read-only deck', () => {
 		expect(phoneSheet?.split('/>')[0]).toContain('[editable]="canEdit()"');
 	});
 });
+
+describe('an equation of the notes', () => {
+	it('opens the equation dialog, whose answer goes to the notes before the slide', () => {
+		const source = (name: string) => readFileSync(join(HERE, name), 'utf8');
+		expect(source('power-point-viewer.component.ts')).toContain('attachNotesEquations(root)');
+		const handler = source('viewer-extra-dialogs.component.ts').split('onEquationInsert(omml')[1]!;
+		expect(handler.indexOf('notesEquations.submit(omml)')).toBeGreaterThan(-1);
+		expect(handler.indexOf('notesEquations.submit(omml)')).toBeLessThan(
+			handler.indexOf('updateElementEquation('),
+		);
+		expect(source('viewer-extra-dialogs.component.ts')).toContain('(close)="svc.closeEquation()"');
+	});
+
+	it('is explained below both fields', () => {
+		const template = readFileSync(join(HERE, 'notes-panel.component.html'), 'utf8');
+		expect(template.match(/\[attr\.aria-describedby\]="equationHint\(\)/gu)).toHaveLength(2);
+		expect(template).toContain('{{ hint | translate }}');
+	});
+});

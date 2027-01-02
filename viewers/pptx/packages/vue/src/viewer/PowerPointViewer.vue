@@ -1025,7 +1025,13 @@ const masterInlineEditor = ref<InstanceType<typeof MasterViewOverlay> | null>(nu
 
 // Declared before the pointer wiring below so `requestElementEdit` (the
 // tap/double-click route into element editing) can consult it.
-const insertDialogs = useInsertElementDialogs({ ops, selectedElementIds, findActiveElement });
+const viewerRootRef = ref<HTMLElement | null>(null);
+const insertDialogs = useInsertElementDialogs({
+	ops,
+	selectedElementIds,
+	findActiveElement,
+	root: viewerRootRef,
+});
 
 // -- Canvas pointer routing --------------------------------------------
 const { requestElementEdit, onCanvasDoubleClick, onCanvasPointerDown, onEscape } = useCanvasPointer(
@@ -1868,7 +1874,6 @@ async function compareWithPresentation(): Promise<void> {
 // based `useIsMobile`, which had the same bug - see `deriveViewportBreakpoints`
 // in pptx-viewer-shared). `viewerRootRef` stays bound to the template for
 // other consumers; it just is not fed into breakpoint derivation any more.
-const viewerRootRef = ref<HTMLElement | null>(null);
 const vbaSession = shallowRef<ReturnType<typeof mountPowerPointVba>>();
 watchEffect(
 	(onCleanup) => {

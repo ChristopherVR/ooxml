@@ -207,6 +207,16 @@ function editedRun(
 	return segment;
 }
 
+/** The equation that a locked `piece` of the editor shows, seeded or pasted. */
+export function shownEquation(editor: HTMLElement, piece: HTMLElement): TextSegment | undefined {
+	const { run = '', equation } = piece.dataset;
+	const [token, index] = run.split(':');
+	const seed = seeds.get(editor);
+	const seeded = seed && token === seed.token ? seed.segments[Number(index)] : undefined;
+	if (seeded) return seeded.equationXml ? seeded : undefined;
+	return equation === undefined ? undefined : rememberedEquation(run);
+}
+
 const BLOCK = /^(?:div|p|li|h[1-6]|blockquote|pre)$/u;
 
 interface ReadParagraph {

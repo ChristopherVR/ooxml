@@ -11,6 +11,7 @@ import type { NotesPageArtwork } from '../dom/notes-page-artwork';
 import { loadForCommand } from '../on-demand-loader';
 import { DEBOUNCE_MS, NotesFieldSession, notesSlideIndex } from '../render';
 import type { NotesEdit, NotesPageLayout, NotesPageViewState } from '../render';
+import { notesEquationHintKey } from '../render/notes';
 import { isFaintOnNotesPage, notesPageLayout } from '../render/notes/notes-page';
 import { attachControlStyles } from './control-styles';
 import { NotesPageObjects } from './notes-page-objects';
@@ -26,6 +27,8 @@ const FALLBACK: Record<string, string> = {
 	'pptx.statusBar.normalView': 'Normal view',
 	'pptx.notes.speakerNotes': 'Speaker notes',
 	'pptx.notes.clickToAddNotes': 'Click to add notes',
+	'pptx.notes.equationEditHint':
+		'Double-click an equation, or press F2 beside it, to edit it. Alt+= adds an equation.',
 	'pptx.insert.addTextBox': 'Add text box',
 	'pptx.ribbon.textBox': 'Text Box',
 	'pptx.master.notesMasterSlideImage': 'Slide Image',
@@ -103,6 +106,8 @@ export class NotesPageBody {
 		const { state } = this.host;
 		const index = state?.slideIndex ?? 0;
 		const count = state?.slides.length ?? 0;
+		const equationHint =
+			state?.canEdit && notesEquationHintKey(state.slides[index]?.notesSegments, true);
 		const icon = (path: string) =>
 			html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${path}></path></svg>`;
 		const zoomButton = (action: string, key: string, path: string, zoom: () => void) =>
@@ -181,6 +186,7 @@ export class NotesPageBody {
 								aria-multiline="true"
 								tabindex="0"
 								aria-label=${this.#text('pptx.notes.speakerNotes')}
+								title=${equationHint ? this.#text(equationHint) : nothing}
 								aria-readonly=${String(!state?.canEdit)}
 								contenteditable=${String(Boolean(state?.canEdit))}
 								data-placeholder=${state?.canEdit ? this.#text('pptx.notes.clickToAddNotes') : nothing}

@@ -46,16 +46,18 @@ cursor already in a text box.
 
 While typing inside an element.
 
-| Action                                   | Shortcut                                                       |
-| ---------------------------------------- | -------------------------------------------------------------- |
-| Commit the text edit                     | **Ctrl+Enter**                                                 |
-| Finish the text edit, keeping the text   | **Escape**                                                     |
-| Bold / italic / underline                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                             |
-| Align left / center / right / justify    | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                 |
-| Increase / decrease font size            | **Ctrl+Shift+.** / **Ctrl+Shift+,** or **Ctrl+]** / **Ctrl+[** |
-| Insert or edit hyperlink                 | **Ctrl+K**                                                     |
-| Copy / paste formatting (format painter) | **Ctrl+Shift+C** / **Ctrl+Shift+V**                            |
-| Clear character formatting               | **Ctrl+Space**                                                 |
+| Action                                      | Shortcut                                                       |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| Commit the text edit                        | **Ctrl+Enter**                                                 |
+| Finish the text edit, keeping the text      | **Escape**                                                     |
+| Bold / italic / underline                   | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                             |
+| Align left / center / right / justify       | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                 |
+| Increase / decrease font size               | **Ctrl+Shift+.** / **Ctrl+Shift+,** or **Ctrl+]** / **Ctrl+[** |
+| Insert or edit hyperlink                    | **Ctrl+K**                                                     |
+| Copy / paste formatting (format painter)    | **Ctrl+Shift+C** / **Ctrl+Shift+V**                            |
+| Clear character formatting                  | **Ctrl+Space**                                                 |
+| Edit the equation beside the cursor (notes) | **F2**                                                         |
+| Add an equation (notes)                     | **Alt+=**                                                      |
 
 ## Navigation and view
 

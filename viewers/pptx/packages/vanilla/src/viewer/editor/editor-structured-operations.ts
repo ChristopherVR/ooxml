@@ -1,4 +1,4 @@
-import { getCellText, resolveTableCellEditEnd, withCellText } from 'ooxml-ui/pptx';
+import { getCellText, replaceEquation, resolveTableCellEditEnd, withCellText } from 'ooxml-ui/pptx';
 import type { TableCellEditEnd, TableCellEditOutcome } from 'ooxml-ui/pptx';
 import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
 import { hasTextProperties } from 'pptx-viewer-core';
@@ -129,18 +129,7 @@ export function createStructuredEditorOperations(deps: {
 						hasTextProperties(element)
 							? ({
 									...element,
-									textSegments: element.textSegments?.map((segment) => {
-										if (!segment.equationXml) {
-											return segment;
-										}
-										// Drop any captured `equationSourceXml`: it is the
-										// OLD equation's untouched wrapper, and the writer
-										// prefers it over `equationXml`, so leaving it in
-										// place would keep re-emitting the equation the user
-										// just edited away from.
-										const { equationSourceXml: _dropped, ...rest } = segment;
-										return { ...rest, equationXml: omml };
-									}),
+									textSegments: replaceEquation(element.textSegments ?? [], omml),
 								} as PptxElement)
 							: element,
 					),

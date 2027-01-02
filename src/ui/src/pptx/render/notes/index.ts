@@ -39,6 +39,8 @@ export {
 	resolveNotesSegments,
 	defaultRichEnabled,
 	notesFieldPlaceholderKey,
+	NOTES_EQUATION_HINT_ID,
+	notesEquationHintKey,
 	readEditorSegments,
 	applyParagraphCommand,
 	applyInlineCommand,
@@ -51,4 +53,6 @@ export { NotesFieldSession, notesSlideIndex } from './notes-field-session';
 export type { NotesEdit } from './notes-field-session';
 export { buildNotesPrintHtml } from './notes-print';
 export { handleNotesFieldKey } from './notes-keys';
+export { NotesEquationDialog, replaceEquation } from './notes-equation-edit';
+export type { NotesEquationRequest } from './notes-equation-edit';
 export type { NotesPageChange, NotesPageLayout, NotesPageViewState } from './notes-page';

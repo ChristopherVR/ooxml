@@ -33,6 +33,7 @@
 	import PrintDialog from './PrintDialog.svelte';
 	import ReadingViewOverlay from './ReadingViewOverlay.svelte';
 	import RehearseTimings from './RehearseTimings.svelte';
+	import EquationEditorDialog from './ribbon/insert/EquationEditorDialog.svelte';
 	import SettingsDialog from './SettingsDialog.svelte';
 	import SetUpSlideShowDialog from './SetUpSlideShowDialog.svelte';
 	import ShortcutPanel from './ShortcutPanel.svelte';
@@ -279,6 +280,13 @@
 		onclose={() => (ui.notesPageOpen = false)}
 	/>
 {/if}
+<!-- For an equation of the notes: the one on Insert is there only while that tab shows. -->
+<EquationEditorDialog
+	{editor}
+	{canvasSize}
+	open={Boolean(editor.equationOps.notes) && customization.isDialogAvailable('equation')}
+	onclose={() => editor.equationOps.close()}
+/>
 {#if ui.readingViewOpen}
 	<ReadingViewOverlay
 		{slides}

@@ -16,6 +16,11 @@ export const translations = {
 	'pptx.notes.noSlide': 'スライドが選択されていません',
 	'pptx.notes.clickToAddNotes': 'クリックしてノートを追加',
 	'pptx.notes.noNotes': 'ノートがありません',
+	'pptx.notes.equationHint': '[Equation] は、このノート内の数式を表します。',
+	'pptx.notes.equationKeptHint':
+		'[Equation] は数式を表し、そのまま保持されます。表示して編集するには、リッチ エディターに切り替えてください。',
+	'pptx.notes.equationEditHint':
+		'数式を編集するには、ダブルクリックするか、数式の横で F2 キーを押します。Alt+= で数式を追加できます。',
 	'pptx.slideSorter.title': 'スライド一覧',
 	'pptx.slideSorter.selectedCount': '{{count}} 個を選択',
 	'pptx.slideSorter.slideCount': '{{count}} 枚のスライド',

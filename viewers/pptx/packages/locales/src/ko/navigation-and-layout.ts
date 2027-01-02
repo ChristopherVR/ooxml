@@ -16,6 +16,11 @@ export const translations = {
 	'pptx.notes.noSlide': '선택한 슬라이드 없음',
 	'pptx.notes.clickToAddNotes': '클릭하여 슬라이드 노트 추가',
 	'pptx.notes.noNotes': '슬라이드 노트 없음',
+	'pptx.notes.equationHint': '[Equation]은 이 노트에 있는 수식을 나타냅니다.',
+	'pptx.notes.equationKeptHint':
+		'[Equation]은 수식을 나타내며 그대로 유지됩니다. 수식을 보고 편집하려면 서식 있는 텍스트 편집기로 전환하세요.',
+	'pptx.notes.equationEditHint':
+		'수식을 편집하려면 두 번 클릭하거나 수식 옆에서 F2 키를 누르세요. Alt+=를 누르면 수식이 추가됩니다.',
 	'pptx.slideSorter.title': '여러 슬라이드',
 	'pptx.slideSorter.selectedCount': '{{count}}개 선택됨',
 	'pptx.slideSorter.slideCount': '슬라이드 {{count}}개',

@@ -485,6 +485,11 @@ export const translationsEn: Record<string, string> = {
 	'pptx.notes.noSlide': 'No slide selected',
 	'pptx.notes.clickToAddNotes': 'Click to add notes',
 	'pptx.notes.noNotes': 'No notes',
+	'pptx.notes.equationHint': '[Equation] stands for an equation in these notes.',
+	'pptx.notes.equationKeptHint':
+		'[Equation] stands for an equation, which is kept. Switch to the rich editor to see and edit it.',
+	'pptx.notes.equationEditHint':
+		'Double-click an equation, or press F2 beside it, to edit it. Alt+= adds an equation.',
 
 	// Slide sorter
 	'pptx.slideSorter.title': 'Slide Sorter',

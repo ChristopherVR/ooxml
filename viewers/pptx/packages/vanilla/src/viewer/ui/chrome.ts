@@ -291,6 +291,7 @@ export function buildViewerChrome(
 		);
 		ribbon.setFileName(options.titleBar.fileName);
 		root.appendChild(ribbon.el);
+		ribbon.attachNotesEquations(root);
 		const commentsRibbon = ribbon;
 		root.addEventListener('pptx-comments-visibility', (event) => {
 			commentsRibbon.setCommentsOpen(event instanceof CustomEvent && event.detail === true);

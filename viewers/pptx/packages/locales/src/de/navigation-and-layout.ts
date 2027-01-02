@@ -16,6 +16,11 @@ export const translations = {
 	'pptx.notes.noSlide': 'Keine Folie ausgewählt',
 	'pptx.notes.clickToAddNotes': 'Klicken, um Notizen hinzuzufügen',
 	'pptx.notes.noNotes': 'Keine Notizen',
+	'pptx.notes.equationHint': '[Equation] steht für eine Formel in diesen Notizen.',
+	'pptx.notes.equationKeptHint':
+		'[Equation] steht für eine Formel, die erhalten bleibt. Wechseln Sie zum Rich-Editor, um sie anzuzeigen und zu bearbeiten.',
+	'pptx.notes.equationEditHint':
+		'Doppelklicken Sie auf eine Formel oder drücken Sie daneben F2, um sie zu bearbeiten. Alt+= fügt eine Formel hinzu.',
 	'pptx.slideSorter.title': 'Foliensortierung',
 	'pptx.slideSorter.selectedCount': '{{count}} ausgewählt',
 	'pptx.slideSorter.slideCount': '{{count}} Folien',

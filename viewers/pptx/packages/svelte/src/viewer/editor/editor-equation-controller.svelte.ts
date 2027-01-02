@@ -1,3 +1,4 @@
+import { NotesEquationDialog, replaceEquation } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement } from 'pptx-viewer-core';
 
@@ -6,8 +7,19 @@ import type { EditorState } from './editor-state.svelte';
 /** Existing-equation edit state with history-integrated OMML replacement. */
 export class EditorEquationController {
 	editingId = $state<string | null>(null);
+	/** The speaker notes ask for the dialog: with their equation, or for a new one. */
+	notes = $state.raw<{ omml: Record<string, unknown> | null } | null>(null);
+	readonly #notesDialog = new NotesEquationDialog();
 
 	constructor(private readonly editor: EditorState) {}
+
+	/** Hear the notes fields below the viewer's root. Returns the end of that. */
+	attachNotes(root: HTMLElement): () => void {
+		return this.#notesDialog.attach(root, (omml) => {
+			this.editingId = null;
+			this.notes = { omml: omml ?? null };
+		});
+	}
 
 	open(id: string): boolean {
 		const element = this.editor.activeElements.find((candidate) => candidate.id === id);
@@ -24,6 +36,9 @@ export class EditorEquationController {
 	}
 
 	get omml(): Record<string, unknown> | null {
+		if (this.notes) {
+			return this.notes.omml;
+		}
 		const element = this.editingId
 			? this.editor.activeElements.find((candidate) => candidate.id === this.editingId)
 			: undefined;
@@ -39,6 +54,10 @@ export class EditorEquationController {
 	}
 
 	apply(omml: Record<string, unknown>): void {
+		if (this.#notesDialog.submit(omml)) {
+			this.close();
+			return;
+		}
 		const id = this.editingId;
 		if (!id) {
 			return;
@@ -48,19 +67,7 @@ export class EditorEquationController {
 				if (element.id !== id || !hasTextProperties(element)) {
 					return element;
 				}
-				let replaced = false;
-				const textSegments = (element.textSegments ?? []).map((segment) => {
-					if (!replaced && segment.equationXml) {
-						replaced = true;
-						// Drop any captured `equationSourceXml`: it is the OLD
-						// equation's untouched wrapper, and the writer prefers it
-						// over `equationXml`, so leaving it in place would keep
-						// re-emitting the equation the user just edited away from.
-						const { equationSourceXml: _dropped, ...rest } = segment;
-						return { ...rest, equationXml: omml };
-					}
-					return segment;
-				});
+				const textSegments = replaceEquation(element.textSegments ?? [], omml);
 				return { ...element, textSegments } as PptxElement;
 			}),
 		);
@@ -69,5 +76,7 @@ export class EditorEquationController {
 
 	close(): void {
 		this.editingId = null;
+		this.notes = null;
+		this.#notesDialog.clear();
 	}
 }

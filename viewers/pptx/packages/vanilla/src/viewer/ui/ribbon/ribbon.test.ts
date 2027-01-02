@@ -778,3 +778,50 @@ describe('home font size', () => {
 		group.el.remove();
 	});
 });
+
+describe('an equation of the speaker notes', () => {
+	it('opens the equation panel with it, which answers the notes and not the slide', () => {
+		const handlers = buildHandlers();
+		const ribbon = createRibbon(document, createTranslator(), handlers);
+		const root = document.createElement('div');
+		root.className = 'pptxv';
+		root.append(ribbon.el);
+		document.body.append(root);
+		ribbon.attachNotesEquations(root);
+		const apply = vi.fn(() => true);
+		const ask = (omml?: Record<string, unknown>) =>
+			root
+				.appendChild(document.createElement('div'))
+				.dispatchEvent(
+					new CustomEvent('pptx-notes-equation', { bubbles: true, detail: { omml, apply } }),
+				);
+		const panel = root.querySelector<HTMLElement>('.pptxv-eqdlg-root')!;
+		const input = panel.querySelector<HTMLTextAreaElement>('.pptxv-eqdlg-input')!;
+		const submit = () => {
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+			);
+		};
+
+		ask({ 'm:oMath': { 'm:r': { 'm:t': 'x' } } });
+		expect(panel.hidden).toBe(false);
+		expect(input.value).toBe('x');
+		input.value = 'y';
+		submit();
+		expect(apply).toHaveBeenCalledOnce();
+		expect(panel.hidden).toBe(true);
+		expect(handlers.insert.insertEquation).not.toHaveBeenCalled();
+
+		// Closed without an answer, the next equation is for the slide.
+		ask();
+		expect(input.value).toBe('');
+		panel.querySelector<HTMLButtonElement>('.pptxv-eqdlg-close')!.click();
+		ribbon.toggleEquationPanel();
+		input.value = 'z';
+		submit();
+		expect(apply).toHaveBeenCalledOnce();
+		expect(handlers.insert.insertEquation).toHaveBeenCalledOnce();
+		root.remove();
+	});
+});

@@ -354,3 +354,21 @@ describe('notesPanel', () => {
 		});
 	});
 });
+
+describe('NotesPanel with an equation', () => {
+	it('explains it below the field, which the field names', () => {
+		const withEquation = slide({
+			notes: 'If [Equation]',
+			notesSegments: [
+				{ text: 'If ', style: {} },
+				{ text: '[Equation]', style: {}, equationXml: { 'm:oMath': { 'm:r': { 'm:t': 'x' } } } },
+			],
+		});
+		const { target, setProps } = mountPanel({ slide: withEquation, expanded: true });
+		const textarea = target.querySelector('.pptx-svelte-notes-textarea')!;
+		const hint = target.querySelector(`#${textarea.getAttribute('aria-describedby')}`);
+		expect(hint?.textContent).toBe(translate('en', 'pptx.notes.equationHint'));
+		setProps({ slide: slide({ id: 'slide-2', notes: 'If [Equation]' }) });
+		expect(textarea.getAttribute('aria-describedby')).toBeNull();
+	});
+});

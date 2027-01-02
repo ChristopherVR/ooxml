@@ -212,12 +212,21 @@ export function ViewerDialogGroup(props: ViewerDialogGroupProps) {
 
 			<EquationEditorDialog
 				isOpen={dialogs.isEquationDialogOpen && isDialogAvailable(customization, 'equation')}
-				onClose={() => dialogs.setIsEquationDialogOpen(false)}
-				onInsert={
-					dialogs.editingEquationOmml
-						? insertHandlers.handleUpdateEquation
-						: insertHandlers.handleInsertEquation
-				}
+				onClose={() => {
+					dialogs.notesEquations.clear();
+					dialogs.setEditingEquationOmml(null);
+					dialogs.setIsEquationDialogOpen(false);
+				}}
+				onInsert={(omml) => {
+					if (dialogs.notesEquations.submit(omml)) {
+						return;
+					}
+					if (dialogs.editingEquationOmml) {
+						insertHandlers.handleUpdateEquation(omml);
+					} else {
+						insertHandlers.handleInsertEquation(omml);
+					}
+				}}
 				existingOmml={dialogs.editingEquationOmml}
 			/>
 

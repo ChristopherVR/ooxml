@@ -719,6 +719,7 @@ const CHROME_CSS = `
 	line-height: 1.5;
 	resize: vertical;
 }
+.pptxv-notes-hint { margin: 4px 0 0; color: var(--pptx-muted-foreground); font-size: 11px; }
 .pptxv-notes-textarea:focus-visible { outline: 2px solid var(--pptx-ring); outline-offset: -1px; }
 .pptxv-notes-textarea:disabled,
 .pptxv-notes-textarea:read-only { cursor: default; opacity: 0.85; }

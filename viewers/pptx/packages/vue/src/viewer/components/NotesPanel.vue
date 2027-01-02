@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight } from '@lucide/vue';
-import { handleNotesFieldKey, notesFieldPlaceholderKey } from 'ooxml-ui/pptx';
+import {
+	NOTES_EQUATION_HINT_ID,
+	handleNotesFieldKey,
+	notesEquationHintKey,
+	notesFieldPlaceholderKey,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -121,6 +126,11 @@ const {
  */
 const showRich = computed<boolean>(() => hasSlide.value && isRichEnabled.value);
 
+const equationHint = computed(() =>
+	notesEquationHintKey(props.slide?.notesSegments, showRich.value, !props.readonly),
+);
+const describedBy = computed(() => (equationHint.value ? NOTES_EQUATION_HINT_ID : undefined));
+
 const collapsed = computed<boolean>(() => !(props.expanded ?? false));
 
 function toggle(): void {
@@ -183,6 +193,7 @@ function toggle(): void {
 				role="textbox"
 				aria-multiline="true"
 				:aria-label="t('pptx.presenter.speakerNotes')"
+				:aria-describedby="describedBy"
 				class="pptx-vue-notes-rich box-border min-h-20 w-full resize-y overflow-auto rounded-md border border-border/50 bg-muted/60 p-2 text-[0.8125rem] leading-relaxed text-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30"
 				@input="onRichInput"
 				@keydown="onRichKeydown"
@@ -200,12 +211,16 @@ function toggle(): void {
 				:readonly="readonly"
 				:placeholder="t(notesFieldPlaceholderKey(hasSlide, !readonly))"
 				:aria-label="t('pptx.presenter.speakerNotes')"
+				:aria-describedby="describedBy"
 				spellcheck="true"
 				@input="onPlainInput"
 				@change="onPlainCommit"
 				@blur="onPlainCommit"
 				@keydown="handleNotesFieldKey($event)"
 			/>
+			<p v-if="equationHint" :id="describedBy" class="mt-1 text-[10px] text-muted-foreground">
+				{{ t(equationHint) }}
+			</p>
 		</div>
 	</section>
 </template>

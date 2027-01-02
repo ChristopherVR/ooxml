@@ -15,7 +15,7 @@
  */
 
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { describeFontEmbedding } from 'ooxml-ui/pptx';
+import { NotesEquationDialog, describeFontEmbedding } from 'ooxml-ui/pptx';
 import type { CompareResult } from 'ooxml-ui/pptx';
 
 import { LoadContentService } from './load-content.service';
@@ -29,6 +29,8 @@ export class ViewerDialogsService {
 	readonly editingEquationOmml = signal<Record<string, unknown> | null>(null);
 	/** Id of the element whose equation is being edited (null when inserting). */
 	readonly editingEquationElementId = signal<string | null>(null);
+	/** What the editor answers goes into the speaker notes when they asked for it. */
+	readonly notesEquations = new NotesEquationDialog();
 
 	// ── Set Up Slide Show ──────────────────────────────────────────────────
 	/** Set-up-slide-show dialog visibility. */
@@ -105,9 +107,9 @@ export class ViewerDialogsService {
 	/** Signature-stripped warning dialog visibility. */
 	readonly showSignatureStripped = signal(false);
 
-	/** Open the equation editor for a fresh insert. */
-	openEquationInsert(): void {
-		this.editingEquationOmml.set(null);
+	/** Open the equation editor for a fresh insert, or for an equation that no element has. */
+	openEquationInsert(omml: Record<string, unknown> | null = null): void {
+		this.editingEquationOmml.set(omml);
 		this.editingEquationElementId.set(null);
 		this.showEquation.set(true);
 	}
@@ -117,5 +119,15 @@ export class ViewerDialogsService {
 		this.editingEquationElementId.set(elementId);
 		this.editingEquationOmml.set(omml);
 		this.showEquation.set(true);
+	}
+
+	/** Open the editor when a notes field below the viewer's root asks for it. */
+	attachNotesEquations(root: HTMLElement): () => void {
+		return this.notesEquations.attach(root, (omml) => this.openEquationInsert(omml ?? null));
+	}
+
+	closeEquation(): void {
+		this.notesEquations.clear();
+		this.showEquation.set(false);
 	}
 }

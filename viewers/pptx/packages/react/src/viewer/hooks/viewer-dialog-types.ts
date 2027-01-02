@@ -1,4 +1,4 @@
-import type { FontEmbeddingDescriptor } from 'ooxml-ui/pptx';
+import type { FontEmbeddingDescriptor, NotesEquationDialog } from 'ooxml-ui/pptx';
 import type { MasterViewTab } from 'pptx-viewer-core';
 /**
  * Types for the {@link useViewerDialogs} hook.
@@ -135,6 +135,8 @@ export interface ViewerDialogsResult {
 	/** OMML data for the equation currently being edited, or null. */
 	editingEquationOmml: Record<string, unknown> | null;
 	setEditingEquationOmml: React.Dispatch<React.SetStateAction<Record<string, unknown> | null>>;
+	/** The equation dialog as far as it serves the speaker notes. */
+	notesEquations: NotesEquationDialog;
 	/**
 	 * Whether the saved file will carry the deck's embedded fonts. Read by
 	 * `useSerialize` via `embeddedFontSaveOptions`; false strips

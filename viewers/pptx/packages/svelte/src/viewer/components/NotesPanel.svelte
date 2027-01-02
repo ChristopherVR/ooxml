@@ -19,6 +19,7 @@
 	 * while an edit is in progress. Plain edits commit on `change` / `blur`.
 	 */
 	import {
+		NOTES_EQUATION_HINT_ID,
 		NotesFieldSession,
 		applyInlineCommand,
 		buildNotesPrintHtml,
@@ -27,6 +28,7 @@
 		handleEditorAnchorClick,
 		handleNotesFieldKey,
 		insertHyperlinkAtSelection,
+		notesEquationHintKey,
 		notesFieldPlaceholderKey,
 		observeElementHeight,
 	} from 'ooxml-ui/pptx';
@@ -61,6 +63,10 @@
 	/** The surface that shows the notes; a new one starts empty. */
 	let filledEl: HTMLElement | undefined;
 	let rich = $state(defaultRichEnabled());
+	const equationHint = $derived(
+		notesEquationHintKey(slide?.notesSegments, rich && !readonly, !readonly),
+	);
+	const describedBy = $derived(equationHint ? NOTES_EQUATION_HINT_ID : undefined);
 	// eslint-disable-next-line prefer-const
 	let editorEl: HTMLDivElement | undefined = $state();
 	// eslint-disable-next-line prefer-const
@@ -215,6 +221,7 @@
 				tabindex="0"
 				aria-multiline="true"
 				aria-label={t('pptx.presenter.speakerNotes')}
+				aria-describedby={describedBy}
 				spellcheck="true"
 				oninput={commitRich}
 				onblur={commitRich}
@@ -230,12 +237,16 @@
 				{readonly}
 				placeholder={t(notesFieldPlaceholderKey(hasSlide, !readonly))}
 				aria-label={t('pptx.presenter.speakerNotes')}
+				aria-describedby={describedBy}
 				spellcheck="true"
 				oninput={keep}
 				onchange={commit}
 				onblur={commit}
 				onkeydown={(event) => handleNotesFieldKey(event)}
 			></textarea>
+		{/if}
+		{#if equationHint}
+			<p id={describedBy} class="pptx-svelte-notes-hint">{t(equationHint)}</p>
 		{/if}
 	</div>
 </section>
@@ -294,6 +305,12 @@
 	.pptx-svelte-notes-textarea:focus {
 		outline: 2px solid var(--pptx-ring, var(--office-ring, #2563eb));
 		outline-offset: -1px;
+	}
+
+	.pptx-svelte-notes-hint {
+		margin: 4px 0 0;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
 	}
 
 	.pptx-svelte-notes-textarea:disabled {

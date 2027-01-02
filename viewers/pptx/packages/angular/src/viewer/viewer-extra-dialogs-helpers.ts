@@ -10,7 +10,9 @@
  */
 
 import type { TranslateService } from '@ngx-translate/core';
+import { replaceEquation, slideSpaceElement } from 'ooxml-ui/pptx';
 import type { SlideDiff, ViewerAddinStatus } from 'ooxml-ui/pptx';
+import { hasTextProperties } from 'pptx-viewer-core';
 import type {
 	InkPptxElement,
 	PptxElement,
@@ -19,6 +21,7 @@ import type {
 	TextStyle,
 } from 'pptx-viewer-core';
 
+import type { EditorStateService } from './editor-state.service';
 import { strokeToInkElement } from './ink-drawing-helpers';
 import type { SlideAnnotationMap } from './presentation-annotations-helpers';
 
@@ -38,6 +41,23 @@ export function buildEquationSegment(
 ): TextSegment {
 	const text = translate ? translate.instant('pptx.equation.placeholderText') : EQUATION_TEXT;
 	return { text, style: EQUATION_STYLE, equationXml: omml };
+}
+
+/** Change the equation of a slide element; the text beside it stays. */
+export function updateElementEquation(
+	editor: Pick<EditorStateService, 'slides' | 'templatesForSlide' | 'updateElement'>,
+	slideIndex: number,
+	id: string,
+	omml: Record<string, unknown>,
+): void {
+	const slide = editor.slides()[slideIndex];
+	const element =
+		slide && slideSpaceElement([...editor.templatesForSlide(slide.id), ...slide.elements], id);
+	if (element && hasTextProperties(element)) {
+		editor.updateElement(slideIndex, id, {
+			textSegments: replaceEquation(element.textSegments ?? [], omml),
+		});
+	}
 }
 
 /**

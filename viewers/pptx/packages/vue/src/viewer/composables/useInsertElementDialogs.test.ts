@@ -25,14 +25,19 @@ function textElement(id: string): PptxElement {
 	return { id, type: 'shape', x: 0, y: 0, width: 100, height: 40, text: 'hi' } as PptxElement;
 }
 
-function setup(elements: PptxElement[]) {
+function setup(elements: PptxElement[], root?: HTMLElement) {
 	const selectedElementIds = ref<string[]>([]);
 	const addElement = vi.fn();
 	const updateElement = vi.fn();
 	const ops = { addElement, updateElement } as unknown as EditorOperations;
 	const findActiveElement = (id: string): PptxElement | undefined =>
 		elements.find((el) => el.id === id);
-	const api = useInsertElementDialogs({ ops, selectedElementIds, findActiveElement });
+	const api = useInsertElementDialogs({
+		ops,
+		selectedElementIds,
+		findActiveElement,
+		...(root && { root: ref(root) }),
+	});
 	return { api, selectedElementIds, addElement, updateElement };
 }
 
@@ -88,6 +93,48 @@ describe('useInsertElementDialogs equation re-edit', () => {
 		expect(selectedElementIds.value).toStrictEqual(['shp-new']);
 		expect(api.showEquationEditor.value).toBeFalsy();
 		expect(api.editingEquationOmml.value).toBeNull();
+	});
+});
+
+describe('useInsertElementDialogs for the speaker notes', () => {
+	const ask = (root: HTMLElement, detail: object) =>
+		root
+			.appendChild(document.createElement('div'))
+			.dispatchEvent(new CustomEvent('pptx-notes-equation', { bubbles: true, detail }));
+
+	it('opens with the equation of the notes, and answers them instead of the slide', () => {
+		const root = document.createElement('div');
+		const { api, addElement, updateElement } = setup([], root);
+		const old = { 'm:oMath': { old: true } };
+		const apply = vi.fn(() => true);
+		ask(root, { omml: old, apply });
+		expect(api.showEquationEditor.value).toBe(true);
+		expect(api.editingEquationOmml.value).toStrictEqual(old);
+
+		const omml = { 'm:oMath': { updated: true } };
+		api.onApplyEquation({ text: '[Equation]', style: {}, equationXml: omml });
+		expect(apply).toHaveBeenCalledExactlyOnceWith(omml);
+		expect(api.showEquationEditor.value).toBe(false);
+
+		// A new one comes as an element, which the slide does not get either.
+		ask(root, { apply });
+		expect(api.editingEquationOmml.value).toBeNull();
+		api.onInsertElement(equationElement('shp-new', omml));
+		expect(apply).toHaveBeenCalledTimes(2);
+		expect(addElement).not.toHaveBeenCalled();
+		expect(updateElement).not.toHaveBeenCalled();
+	});
+
+	it('is for the slide again after it was closed', () => {
+		const root = document.createElement('div');
+		const { api, addElement } = setup([], root);
+		const apply = vi.fn(() => true);
+		ask(root, { apply });
+		api.closeEquationEditor();
+		api.showEquationEditor.value = true;
+		api.onInsertElement(equationElement('shp-new', { 'm:oMath': {} }));
+		expect(apply).not.toHaveBeenCalled();
+		expect(addElement).toHaveBeenCalledOnce();
 	});
 });
 

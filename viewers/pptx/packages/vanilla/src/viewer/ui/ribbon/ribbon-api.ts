@@ -44,6 +44,8 @@ export interface Ribbon {
 	/** Close the bar open in `mode`, switch its mode, or open it (Ctrl+F / Ctrl+H). */
 	toggleFindReplace(mode?: 'find' | 'replace'): void;
 	openEquationEditor(id: string, omml: Record<string, unknown>): void;
+	/** Open the equation panel when a notes field below `root` asks for it. */
+	attachNotesEquations(root: HTMLElement): void;
 	/** Title-bar command search: the Insert > Equation panel, SmartArt dialog, Design > Slide Size and Browse Themes. */
 	toggleEquationPanel(): void;
 	openSmartArtDialog(): void;

@@ -16,6 +16,10 @@ export const translations = {
 	'pptx.notes.noSlide': '未选择幻灯片',
 	'pptx.notes.clickToAddNotes': '单击添加备注',
 	'pptx.notes.noNotes': '暂无备注',
+	'pptx.notes.equationHint': '[Equation] 代表备注中的公式。',
+	'pptx.notes.equationKeptHint':
+		'[Equation] 代表一个公式，该公式会保留。切换到富文本编辑器即可查看和编辑。',
+	'pptx.notes.equationEditHint': '双击公式，或在公式旁按 F2，即可编辑。按 Alt+= 可添加公式。',
 	'pptx.slideSorter.title': '幻灯片浏览',
 	'pptx.slideSorter.selectedCount': '已选择 {{count}} 项',
 	'pptx.slideSorter.slideCount': '{{count}} 张幻灯片',

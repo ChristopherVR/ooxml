@@ -8,3 +8,8 @@
 	background: var(--office-surface);
 	color: var(--office-foreground);
 }
+
+/* The viewer's equation dialog, asked for from the notes: dialogs start at 1000. */
+:host([data-under-dialog]) {
+	z-index: 999;
+}

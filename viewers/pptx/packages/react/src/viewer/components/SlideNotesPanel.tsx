@@ -1,4 +1,4 @@
-import { observeElementHeight } from 'ooxml-ui/pptx';
+import { NOTES_EQUATION_HINT_ID, notesEquationHintKey, observeElementHeight } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -106,6 +106,8 @@ export function SlideNotesPanel({
 	});
 
 	const hasNotes = draft.trim().length > 0;
+	const equationHint = notesEquationHintKey(draftSegments, isRichEditEnabled);
+	const describedBy = equationHint ? NOTES_EQUATION_HINT_ID : undefined;
 	const slideLabel = activeSlide
 		? t('pptx.notes.slideN', { n: activeSlide.slideNumber })
 		: t('pptx.notes.noSlide');
@@ -197,6 +199,7 @@ export function SlideNotesPanel({
 										onBlur={handleBlur}
 										onKeyDown={handleKeyDownRich}
 										onClick={handleEditorClick}
+										aria-describedby={describedBy}
 										className='w-full overflow-y-auto rounded-md border border-border/50 bg-muted/60 px-2.5 py-1.5 text-xs text-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors whitespace-pre-wrap'
 										style={{ maxHeight: EXPANDED_MAX_HEIGHT - 8, minHeight: 72 }}
 									/>
@@ -208,10 +211,16 @@ export function SlideNotesPanel({
 										onBlur={handleBlur}
 										onKeyDown={handleKeyDownPlain}
 										placeholder={t('pptx.notes.clickToAddNotes')}
+										aria-describedby={describedBy}
 										rows={4}
 										className='w-full resize-none rounded-md border border-border/50 bg-muted/60 px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors'
 										style={{ maxHeight: EXPANDED_MAX_HEIGHT - 8 }}
 									/>
+								)}
+								{equationHint && (
+									<p id={describedBy} className='mt-1 text-[10px] text-muted-foreground'>
+										{t(equationHint)}
+									</p>
 								)}
 							</>
 						) : (

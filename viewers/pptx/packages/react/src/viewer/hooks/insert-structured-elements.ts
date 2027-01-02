@@ -1,4 +1,9 @@
-import { BUILDING_BLOCK_OK, buildSmartArtPresetData, buildingBlockFailure } from 'ooxml-ui/pptx';
+import {
+	BUILDING_BLOCK_OK,
+	buildSmartArtPresetData,
+	buildingBlockFailure,
+	replaceEquation,
+} from 'ooxml-ui/pptx';
 import type { BuildingBlockResult } from 'ooxml-ui/pptx';
 /**
  * insert-structured-elements: Factory for SmartArt, equation, hyperlink,
@@ -12,11 +17,10 @@ import type {
 	PptxElement,
 	PptxSlide,
 	ShapePptxElement,
-	TextSegment,
 	TextStyle,
 	SmartArtLayout,
 } from 'pptx-viewer-core';
-import { elementActionToPptxAction } from 'pptx-viewer-core';
+import { elementActionToPptxAction, hasTextProperties } from 'pptx-viewer-core';
 
 import type { HyperlinkEditData } from '../components/hyperlink-edit-types';
 import { resolveHyperlinkEditResult } from '../components/hyperlink-edit-utils';
@@ -97,17 +101,10 @@ export function createStructuredElementHandlers(
 
 	const handleUpdateEquation = (omml: Record<string, unknown>) => {
 		const sel = selectedElements[0];
-		if (!sel) {
+		if (!sel || !hasTextProperties(sel) || !sel.textSegments) {
 			return;
 		}
-		const updatedSegments: TextSegment[] = [
-			{
-				text: '[Equation]',
-				style: { fontSize: 18, fontFamily: 'Cambria Math' } as TextStyle,
-				equationXml: omml,
-			},
-		];
-		ops.updateElementById(sel.id, { textSegments: updatedSegments });
+		ops.updateElementById(sel.id, { textSegments: replaceEquation(sel.textSegments, omml) });
 		history.markDirty();
 	};
 

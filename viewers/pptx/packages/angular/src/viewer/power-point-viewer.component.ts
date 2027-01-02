@@ -3975,6 +3975,12 @@ export class PowerPointViewerComponent
 			enterEdit: (id) => this.canvasEditing.onTextEditStart(id),
 			updateElement: (slideIndex, id, patch) => this.editor.updateElement(slideIndex, id, patch),
 		});
+		effect((onCleanup) => {
+			const root = this.viewerRoot()?.nativeElement;
+			if (root) {
+				onCleanup(this.dialogs.attachNotesEquations(root));
+			}
+		});
 		setupViewerInlineProofing(() => this.viewerRoot()?.nativeElement, {
 			getEditingElement: () =>
 				editingElement({

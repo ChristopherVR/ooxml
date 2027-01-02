@@ -2129,12 +2129,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       fits a drawing to the bounds of its shapes, so a shape grown past the others rescales the
       picture instead of reaching out of the frame.
 
-- [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
-      (`runtime/paragraph-equation.ts`). The rich notes editors, the presenter's notes and printed
-      notes draw it as maths. Open: it cannot be changed there, and the plain text field still says
-      `[Equation]`. Maths of a web page is pasted as plain text (x squared as `x 2`), not as an
-      equation. In a shared session an equation a co-author sent is saved without what is not part
-      of an equation (`src/core/math/plain-equation.ts`); the room keeps it whole.
+- [ ] **P3** Insert > Equation always adds a box to the slide: with the focus in the speaker notes,
+      a new equation is added there with Alt+= only (`render/notes/notes-equation-edit.ts`). In a
+      shared session an equation a co-author sent is saved without what is not part of an equation
+      (`src/core/math/plain-equation.ts`); the room keeps it whole.
+
+- [ ] **P2** A new or changed equation is saved as `m:oMath` or `m:oMathPara` right in the
+      paragraph (`runtime/paragraph-child-assembly.ts`), where a file of PowerPoint has `a14:m`
+      inside `mc:AlternateContent`. It opens again here; what PowerPoint makes of it is not checked.
+
+- [ ] **P3** MathML pasted from a web page is an equation in the slide, a text box and the notes.
+      Open: the text editor of a slide closes over an equation, pasted or not, and the text beside
+      it is then only changed from the panes. A box or a strike on part of a formula is saved but
+      not drawn here; spaces set by `mpadded` and the size and colour of single signs are left out.
+      Word and Excel do not read MathML yet (`src/core/math/mathml-to-omml.ts` is there for them).
+      Whether the Paste button, which reads the clipboard itself, gets MathML from each browser is
+      not checked.
 
 - [ ] **P3** What a PowerPoint element pasted from another file still leaves behind, in all five
       bindings. A notice names what was left out (`src/core/pptx/core/carried/`). Still open: a

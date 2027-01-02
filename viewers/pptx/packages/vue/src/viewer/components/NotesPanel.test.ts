@@ -230,3 +230,27 @@ describe('notesPanel', () => {
 		);
 	});
 });
+
+describe('notesPanel with an equation', () => {
+	const slide = makeSlide({
+		notes: 'If [Equation]',
+		notesSegments: [
+			{ text: 'If ', style: {} },
+			{ text: '[Equation]', style: {}, equationXml: { 'm:oMath': { 'm:r': { 'm:t': 'x' } } } },
+		],
+	});
+
+	it('explains it below the field, which the field names', async () => {
+		const wrapper = mount(NotesPanel, { props: { slide } });
+		await nextTick();
+		const rich = wrapper.get('.pptx-vue-notes-rich');
+		const edit = wrapper.get(`#${rich.attributes('aria-describedby')}`).text();
+		toggleButton(wrapper)?.click();
+		await nextTick();
+		const plain = wrapper.get('.pptx-vue-notes-textarea');
+		const kept = wrapper.get(`#${plain.attributes('aria-describedby')}`).text();
+		expect(kept).not.toBe(edit);
+		await wrapper.setProps({ slide: makeSlide({ notes: 'If [Equation]' }) });
+		expect(plain.attributes('aria-describedby')).toBeUndefined();
+	});
+});

@@ -60,11 +60,11 @@ import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import {
 	buildEquationElement,
-	buildEquationSegment,
 	collectUsedFontFamilies,
 	countAnnotationStrokes,
 	resolveViewerExtraAddinStatus,
 	withAnnotationInk,
+	updateElementEquation,
 } from './viewer-extra-dialogs-helpers';
 import { ViewerOptionsService } from './viewer-options.service';
 
@@ -92,7 +92,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 			[open]="svc.showEquation() && customization?.dialogAvailable('equation') !== false"
 			[existingOmml]="svc.editingEquationOmml()"
 			(insert)="onEquationInsert($event)"
-			(close)="svc.showEquation.set(false)"
+			(close)="svc.closeEquation()"
 		/>
 
 		<pptx-set-up-slide-show-dialog
@@ -336,10 +336,12 @@ export class ViewerExtraDialogsComponent {
 	/** Insert a new equation element, or update the one currently being edited. */
 	onEquationInsert(omml: Record<string, unknown>): void {
 		const editingId = this.svc.editingEquationElementId();
+		if (this.svc.notesEquations.submit(omml)) {
+			this.svc.closeEquation();
+			return;
+		}
 		if (editingId) {
-			this.editor.updateElement(this.activeSlideIndex(), editingId, {
-				textSegments: [buildEquationSegment(omml)],
-			});
+			updateElementEquation(this.editor, this.activeSlideIndex(), editingId, omml);
 		} else {
 			this.editor.addElement(this.activeSlideIndex(), buildEquationElement(omml));
 		}

@@ -228,6 +228,10 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 		enterInlineEdit: (id) => controller.enterInlineEdit(id),
 		applyElementPatch: (id, patch) => editor.applyElementPatch(id, patch),
 	});
+	$effect(() => {
+		const root = options.getRootEl();
+		return root ? untrack(() => editor.equationOps.attachNotes(root)) : undefined;
+	});
 	// oxlint-disable-next-line react-hooks/rules-of-hooks
 	useInlineProofing(() => options.getRootEl() ?? null, {
 		getEditingElement: () => controller.editingElement,

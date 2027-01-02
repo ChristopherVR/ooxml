@@ -5959,8 +5959,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `e2e/pptx/inline-edit-formatting.spec.ts`.
 
 - [x] **P3** The rich speaker notes editors draw equations as maths and take one copied from other
-      notes; a web page formula that is also drawn is pasted once, as text. Equations cannot be
-      edited there. Evidence: `src/ui/src/pptx/render/notes/notes-roundtrip.test.ts`.
+      notes; a web page formula that is also drawn is pasted once. Evidence: `src/ui/src/pptx/render/notes/notes-roundtrip.test.ts`.
 
 - [x] **P3** A PowerPoint element pasted from another file brings its pictures, charts with their
       workbook, diagrams, objects, clips, models and cell pictures in all five bindings, with a
@@ -6038,6 +6037,25 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `notes-equations.test.ts`). One that converts to nothing keeps saying `[Equation]`, as do
       notes a host changed as plain text. The size and line pitch of an equation on a PowerPoint
       notes page are not measured.
+
+- [x] **P3** An equation in the speaker notes can be changed in the rich notes field of all five
+      bindings and on the Notes Page: a double click, or F2 beside it, opens the equation dialog of
+      the viewer, whose answer replaces it as one undo step; Alt+= adds one
+      (`render/notes/notes-equation-edit.ts`). The plain field shows `[Equation]` with a line that
+      says what it stands for. It goes as a whole when a character of it is deleted, text typed
+      beside or into it leaves it whole, and the same words typed are text
+      (`editor/render/plain-notes-edit.ts`). The equation dialog also keeps the text beside an
+      equation of a slide now. Evidence: `notes-equation-edit.test.ts`, `notes-segments.test.ts`,
+      `notes-formatting-roundtrip.test.ts` and a test of the dialog in each binding.
+
+- [x] **P3** MathML on the clipboard is pasted as an equation in PowerPoint: in a text box being
+      edited, on the slide and in the notes, from `text/html`, `application/mathml+xml` or a text
+      that is one `<math>` element. It keeps its place in the text, and comes once although web
+      pages have its drawing and its TeX source beside it; over the limits (depth, signs, text,
+      cells of its tables) it is pasted as text. Ctrl+Shift+V stays text. Evidence:
+      `src/core/math/mathml-to-omml.test.ts`, `src/core/drawingml/html-text-paste.test.ts`,
+      `src/ui/src/files/clipboard-math.test.ts`, `src/ui/src/pptx/render/mathml-paste.test.ts`
+      (with a save and reload), and hostile input in the security corpus (`cases/math.ts`).
 
 - [x] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` preserves the envelope with its `mc:Fallback` branch across single and

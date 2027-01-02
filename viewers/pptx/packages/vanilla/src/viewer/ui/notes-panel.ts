@@ -1,4 +1,5 @@
 import {
+	NOTES_EQUATION_HINT_ID,
 	NotesFieldSession,
 	applyInlineCommand,
 	buildNotesPrintHtml,
@@ -6,6 +7,7 @@ import {
 	defaultRichEnabled,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
+	notesEquationHintKey,
 	notesFieldPlaceholderKey,
 	registerPptxWebControls,
 } from 'ooxml-ui/pptx';
@@ -99,6 +101,10 @@ export function createNotesPanel(
 	textarea.setAttribute('aria-label', t('pptx.presenter.speakerNotes'));
 	body.appendChild(textarea);
 
+	const equationHint = createEl(doc, 'p', 'pptxv-notes-hint');
+	equationHint.id = NOTES_EQUATION_HINT_ID;
+	body.appendChild(equationHint);
+
 	let expanded = false;
 	let editable = false;
 	let richEnabled = defaultRichEnabled();
@@ -119,11 +125,24 @@ export function createNotesPanel(
 			translate: t,
 		};
 	};
+	const syncHint = (): void => {
+		const key = notesEquationHintKey(currentSlide?.notesSegments, richEnabled, editable);
+		equationHint.hidden = key === undefined;
+		equationHint.textContent = key ? t(key) : '';
+		for (const field of [richEditor, textarea]) {
+			if (key) {
+				field.setAttribute('aria-describedby', NOTES_EQUATION_HINT_ID);
+			} else {
+				field.removeAttribute('aria-describedby');
+			}
+		}
+	};
 	const setMode = (nextRichEnabled: boolean): void => {
 		richEnabled = nextRichEnabled;
 		richEditor.hidden = !richEnabled;
 		textarea.hidden = richEnabled;
 		syncToolbar();
+		syncHint();
 	};
 
 	/** Report an edit made in `field`, if there is one. */
@@ -217,6 +236,7 @@ export function createNotesPanel(
 			currentSlide = slide;
 			currentNotesStyle = notesStyle;
 			syncToolbar();
+			syncHint();
 			const hasSlide = slide !== undefined;
 			textarea.disabled = !hasSlide;
 			textarea.readOnly = !editable;

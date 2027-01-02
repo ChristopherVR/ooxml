@@ -187,6 +187,8 @@ file stays where you put it. To ship a font _with_ the deck instead, use
 
 Open the notes panel with the **Notes** button in the status bar and type. The notes toolbar offers **Bold**, **Italic**, **Underline**, **Strikethrough**, bullet and numbered lists, indent controls, and link insertion, plus a toggle between the rich and plain text editor. Notes are saved with the presentation and appear in [presenter view](/user/presenting#presenter-view).
 
+To change an equation in the notes, double-click it in the rich text editor, or put the cursor beside it and press **F2**. **Alt+=** adds an equation at the cursor. The plain text editor shows an equation as `[Equation]`, which is kept whatever you type around it; delete it to remove the equation.
+
 ## Find and replace
 
 1. Press **Ctrl+F** (or **Ctrl+H** to start on Replace), or use **Home > Editing > Find** / **Replace**.
@@ -236,6 +238,9 @@ you are editing, it keeps its bold, italic, colours, bullets, numbering and link
 the slide, with no text box being edited, it becomes a new text box in the centre of the
 slide. Press **Ctrl+Shift+V** to paste the text without its formatting. Each paste is one
 undo step; anything you typed just before it stays a separate step.
+
+A formula on a web page that offers MathML, as most that typeset TeX do, is pasted as an
+equation you can edit. **Ctrl+Shift+V** pastes it as text.
 
 Copying slides also offers a picture of the first copied slide to other apps, so pasting
 into an image editor or a chat gives the slide as a picture.

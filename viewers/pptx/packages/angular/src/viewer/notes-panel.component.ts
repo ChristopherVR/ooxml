@@ -52,7 +52,9 @@ import {
 	handleEditorAnchorClick,
 	handleNotesFieldKey,
 	insertHyperlinkAtSelection,
+	NOTES_EQUATION_HINT_ID,
 	normalizeNotesLinkUrl,
+	notesEquationHintKey,
 	notesFieldPlaceholderKey,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
@@ -117,6 +119,11 @@ export class NotesPanelComponent {
 
 	protected readonly placeholderKey = computed(() =>
 		notesFieldPlaceholderKey(this.slide() !== undefined, this.editable()),
+	);
+
+	protected readonly equationHintId = NOTES_EQUATION_HINT_ID;
+	protected readonly equationHint = computed(() =>
+		notesEquationHintKey(this.slide()?.notesSegments, this.showRich(), this.editable()),
 	);
 
 	/** Show the rich surface only when a slide is selected. */

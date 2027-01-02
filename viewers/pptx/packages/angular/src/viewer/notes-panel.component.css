@@ -54,6 +54,11 @@
 	border-color: #6366f1;
 	box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3);
 }
+.pptx-ng-notes-hint {
+	margin: 4px 0 0;
+	font-size: 0.6875rem;
+	color: var(--pptx-muted-foreground, #6b7280);
+}
 .pptx-ng-notes-textarea:disabled {
 	cursor: not-allowed;
 	opacity: 0.6;
