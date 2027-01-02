@@ -142,15 +142,15 @@ class Writer {
 		this.#parts.push('\n');
 		this.html?.paragraph(para);
 	}
-	table(word: 'trowd' | 'cell' | 'row' | 'nestcell', para: RtfParagraph): void {
+	/** A word of a table; `format` is that of the cells of a nested row. */
+	table(
+		word: 'trowd' | 'cell' | 'row' | 'nestcell' | 'nestrow',
+		para: RtfParagraph,
+		format?: RtfRowFormat,
+	): void {
 		this.flush();
-		if (word !== 'trowd') this.#parts.push(word === 'row' ? '\n' : '\t');
-		this.html?.[word](para);
-	}
-	nestrow(para: RtfParagraph, format?: RtfRowFormat): void {
-		this.flush();
-		this.#parts.push('\n');
-		this.html?.nestrow(para, format);
+		if (word !== 'trowd') this.#parts.push(word.endsWith('row') ? '\n' : '\t');
+		this.html?.[word](para, format);
 	}
 	flush(): void {
 		if (!this.#bytes.length) return;
@@ -273,9 +273,8 @@ function readNestedRow(
 	for (const item of group.items) {
 		if (item.kind !== 'control') continue;
 		if (item.word === 'trowd') format = new RtfRowFormat();
-		else if (item.word === 'nestrow') writer.nestrow(para, format);
-		else if (item.word !== 'cellx') format.apply(item.word, item.value, colors[item.value ?? 0]);
-		else if (item.value !== undefined) format.cellx(item.value);
+		else if (item.word === 'nestrow') writer.table('nestrow', para, format);
+		else format.apply(item.word, item.value, colors[item.value ?? 0]);
 	}
 }
 
@@ -355,21 +354,16 @@ function walk(
 			case 'cell':
 			case 'row':
 			case 'nestcell':
+			case 'nestrow':
 				if (state.suppress) break;
 				if (mode === 'rtf') writer.table(item.word, state.para);
 				else if (item.word === 'nestcell') writer.text('\t');
-				break;
-			case 'nestrow':
-				if (!state.suppress && mode === 'rtf') writer.nestrow(state.para);
 				break;
 			case 'objattph': {
 				const attached = writer.attached[writer.placeholder++];
 				if (attached && !state.suppress) writer.markup(attached(writer.pictures));
 				break;
 			}
-			case 'cellx':
-				if (value !== undefined && !state.suppress) writer.html?.cellx(value);
-				break;
 			case 'tab':
 				if (!state.suppress) writer.text('\t', css());
 				break;

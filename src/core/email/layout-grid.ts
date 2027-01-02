@@ -4,10 +4,9 @@
 // layout's.
 
 import { AUTO_TRACK, type EmailGrid } from './css-grid';
-import { placeItems, type PlacedItem } from './grid-place';
+import { itemBlocks, placeItems, type PlacedItem } from './grid-place';
 import type { EmailTable, EmailTableCell, EmailTableRow } from './html-blocks';
 import { columnSizes, definite, expand, sum, trackSizes } from './grid-tracks';
-import { itemBlocks } from './html-flow-style';
 import type { LayoutContext } from './layout-blocks';
 import type { Intrinsic } from './layout-intrinsic';
 

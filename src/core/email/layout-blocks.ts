@@ -27,6 +27,8 @@ export interface LayoutContext {
 	unframed: boolean;
 	/** The narrowest and widest a block can be laid out, margins included (for floats). */
 	intrinsic(block: EmailBlock): { min: number; max: number };
+	/** The layout of grids, for a body that has one. */
+	grid?: typeof import('./grid-layout') | undefined;
 	/** Lays out a table; injected to keep the modules acyclic. */
 	table(
 		block: Extract<EmailBlock, { kind: 'table' }>,

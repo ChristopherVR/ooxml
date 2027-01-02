@@ -14,7 +14,6 @@ import {
 	type Borders,
 	type Frame,
 } from './layout-frame';
-import { gridTable } from './layout-grid';
 import { horizontalFrame } from './layout-intrinsic';
 import { moveOps, stackSlices, type Op, type Slice } from './layout-ops';
 import { boxLines } from './layout-wrap';
@@ -35,8 +34,10 @@ export function layoutTable(
 			...(index && boxes.rowGap ? [{ height: boxes.rowGap, ops: [] }] : []),
 			...layoutTable(line, x, width, background, context),
 		]);
-	if (table.grid)
-		return layoutTable(gridTable(table, table.grid, width, context), x, width, background, context);
+	if (table.grid && context.grid) {
+		const cells = context.grid.gridTable(table, table.grid, width, context);
+		return layoutTable(cells, x, width, background, context);
+	}
 	const layout = grid(table);
 	const spacing = table.cellSpacing;
 	const frame = horizontalFrame(style, false) + spacing * (layout.columns + 1);

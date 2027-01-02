@@ -5,7 +5,6 @@
 import type { EmailTable, EmailTableCell } from './html-blocks';
 import { htmlTableGrid, type HtmlGrid } from '../text/html-table-grid';
 import type { LayoutContext } from './layout-blocks';
-import { gridIntrinsic } from './layout-grid';
 import { horizontalFrame, intrinsic, type Intrinsic } from './layout-intrinsic';
 
 export type Table = EmailTable;
@@ -114,7 +113,7 @@ export function tableBox(table: Table, layout: Grid, context: LayoutContext): In
 
 /** The min and max widths of a table, for the cell that holds it. */
 export function tableIntrinsic(table: Table, context: LayoutContext): Intrinsic {
-	if (table.grid) return gridIntrinsic(table, table.grid, context);
+	if (table.grid && context.grid) return context.grid.gridIntrinsic(table, table.grid, context);
 	const box = tableBox(table, grid(table), context);
 	const margins = (table.style.marginLeft ?? 0) + (table.style.marginRight ?? 0);
 	return { min: box.min + margins, max: box.max + margins };

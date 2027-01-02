@@ -2,33 +2,7 @@
 // reads: units are worked out, and percentages against the view they are in.
 
 import { cssLength } from './css-values';
-
-/** Width, height and mean side of the view box that percentages are of. */
-export type Box = readonly [width: number, height: number, mean: number];
-
-export const viewBox = (width: number, height: number): Box => [
-	width,
-	height,
-	Math.sqrt((width * width + height * height) / 2),
-];
-
-/** The size of an element's view box, when it has a valid one. */
-export function viewSize(element: Element): Box | undefined {
-	const view = (element.getAttribute('viewBox') ?? '')
-		.trim()
-		.split(/[\s,]+/)
-		.map(Number);
-	const valid = view.length === 4 && view.every(Number.isFinite) && view[2]! > 0 && view[3]! > 0;
-	return valid ? viewBox(view[2]!, view[3]!) : undefined;
-}
-
-/** What percentages within a nested `<svg>` with plain sides are of. */
-export const innerView = (element: Element, outer: Box): Box =>
-	viewSize(element) ??
-	viewBox(
-		Number(element.getAttribute('width') ?? outer[0]),
-		Number(element.getAttribute('height') ?? outer[1]),
-	);
+import { isPlain, type Box } from './svg-view';
 
 /** A length in user units (pixels); `em` against `size` pixels. */
 export const pixels = (value: string, size: number): string => {
@@ -41,10 +15,6 @@ export const percent = (value: string): number | undefined => {
 	const match = PERCENT.exec(value);
 	return match ? Number(match[1]) / 100 : undefined;
 };
-
-const PLAIN = /^\s*[+-]?(?:\d{1,20}(?:\.\d{0,20})?|\.\d{1,20})(?:e[+-]?\d{1,2})?\s*$/i;
-/** Whether the writer and a browser read the same number from `value`. */
-export const isPlain = (value: string): boolean => PLAIN.test(value);
 
 /** The side of the view box a percentage is of: its width, its height or their mean. */
 const SIDES: Readonly<Record<string, 0 | 1 | 2>> = {

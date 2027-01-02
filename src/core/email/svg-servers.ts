@@ -11,7 +11,9 @@ import { invertAffine } from '../geometry/affine-point';
 import { movedBounds, serverArea, SvgBounds, tilesOver, type Bounds } from './svg-bounds';
 import { SvgCopies, type CopyBudget } from './svg-copies';
 import { damagedServers } from './svg-damage';
-import { innerView, type Box } from './svg-lengths';
+import { innerView, type Box } from './svg-view';
+
+export { skippedRulesRepaint } from './svg-rules';
 
 /** Where an element stands: on the page, in a mask, in a pattern tile, or in a clip or marker. */
 type Place = 'page' | 'mask' | 'tile' | 'part';

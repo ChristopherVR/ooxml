@@ -6,14 +6,8 @@
 import type { RtfGroup } from '../docx/load/rtf-syntax';
 import { RTF_SIDES, RtfBorder } from './rtf-border';
 import { MAX_TABLE_DEPTH, RtfNestedTables } from './rtf-nested';
-import { RtfFrame, type RtfParagraph } from './rtf-paragraph';
-import {
-	MAX_ROW_CELLS,
-	MAX_TABLE_ROWS,
-	RtfRowFormat,
-	rtfTableHtml,
-	type RtfCell,
-} from './rtf-table';
+import type { RtfParagraph } from './rtf-paragraph';
+import { RtfRowFormat, RtfTable } from './rtf-table';
 
 /** A run's formatting, as CSS needs it. */
 export interface RtfRun {
@@ -164,11 +158,9 @@ export class RtfHtmlOut {
 	#css: string | undefined;
 	// The cells defined (`\cellx`) for the row being read.
 	#format: RtfRowFormat | undefined;
-	#cells: RtfCell[] = [];
-	#rows: RtfCell[][] = [];
-	#cell: string[] = [];
-	/** The borders around the last paragraphs of the cell or of the body. */
-	readonly #frame = new RtfFrame();
+	/** The last table of the body; its frame is also that of the body's own paragraphs. */
+	readonly #table = new RtfTable();
+	readonly #frame = this.#table.frame;
 	readonly #nested = new RtfNestedTables((html) => this.#add(this.#frame.end() + html));
 	run(text: string, css: string): void {
 		if (!text) return;
@@ -197,8 +189,8 @@ export class RtfHtmlOut {
 	}
 	/** Put HTML into the cell being read, or after the last table of the body. */
 	#add(html: string): void {
-		if (this.#format) this.#cell.push(html);
-		else this.#out.push(this.#table() + html);
+		if (this.#format) this.#table.add(html);
+		else this.#out.push(this.#table.html() + html);
 	}
 	/** End a paragraph: an empty one is a blank line. */
 	paragraph(para: RtfParagraph): void {
@@ -229,43 +221,25 @@ export class RtfHtmlOut {
 	define(word: string, value: number | undefined, color: string | undefined): boolean {
 		return this.#format?.apply(word, value, color) ?? false;
 	}
-	cellx(edge: number): void {
-		this.#format?.cellx(edge);
-	}
 	cell(para: RtfParagraph): void {
 		// The cell ends whatever its last paragraph says of its depth.
 		const last = { ...para, depth: 1 };
 		if (!this.#format) return this.paragraph(last);
 		this.#nested.close();
-		if (this.#inner.length || !this.#cell.length) this.paragraph(last);
-		// The last cell allowed also takes the text of the ones after it.
-		if (this.#cells.length < MAX_ROW_CELLS - 1) this.#close();
-	}
-	#close(): void {
-		this.#cell.push(this.#frame.end());
-		const format = this.#format?.cells[this.#cells.length];
-		this.#cells.push({ html: this.#cell.join(''), format });
-		this.#cell = [];
+		this.#table.cell(last, this.#take(), this.#format);
 	}
 	row(para: RtfParagraph): void {
 		if (!this.#format) return;
 		this.#nested.close();
 		if (this.#inner.length) this.paragraph({ ...para, depth: 1 });
-		if (this.#cell.length) this.#close();
-		this.#rows.push(this.#cells);
-		if (this.#rows.length >= MAX_TABLE_ROWS) this.#out.push(this.#table());
-		[this.#cells, this.#cell, this.#format] = [[], [], undefined];
-	}
-	#table(): string {
-		const rows = this.#rows;
-		this.#rows = [];
-		return rtfTableHtml(rows);
+		this.#out.push(this.#table.row(this.#format));
+		this.#format = undefined;
 	}
 	result(): string {
 		if (this.#format) this.row({});
 		else if (this.#inner.length) this.paragraph({});
 		this.#nested.close();
-		const rest = this.#table() + this.#frame.end();
+		const rest = this.#table.html() + this.#frame.end();
 		return this.#out.filter(Boolean).join('\n') + rest;
 	}
 }

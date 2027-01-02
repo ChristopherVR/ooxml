@@ -1,6 +1,7 @@
 // The copies of patterns and masks made for the shapes that use them, and the bounds on them.
 
 import type { PdfWriter } from './pdf-flow';
+import { flatColor } from './svg-plain';
 import { markupLength, USE_LIMITS } from './svg-use';
 
 /** What the drawings of a message may still hold: elements, and characters that are copied. */
@@ -13,7 +14,7 @@ interface Cost {
 	elements: number;
 	length: number;
 	/** The first flat colour it draws with. */
-	color?: string;
+	color?: string | undefined;
 }
 
 export class SvgCopies {
@@ -32,10 +33,7 @@ export class SvgCopies {
 		for (const element of this.writer.descendantElements(source)) {
 			cost.elements++;
 			cost.length += markupLength(element);
-			for (const paint of ['fill', 'stroke']) {
-				const value = element.getAttribute(paint);
-				if (value && !/^(?:none$|currentcolor$|url\()/i.test(value)) cost.color ??= value;
-			}
+			cost.color ??= flatColor(element);
 		}
 		this.#cost.set(source, cost);
 		return cost;

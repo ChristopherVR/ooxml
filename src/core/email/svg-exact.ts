@@ -4,7 +4,7 @@
 // known here leaves the mask out, and what it covers is drawn whole.
 
 import type { PdfWriter } from './pdf-flow';
-import { isPlain } from './svg-lengths';
+import { isPlain } from './svg-view';
 
 type Test = (value: string) => boolean;
 

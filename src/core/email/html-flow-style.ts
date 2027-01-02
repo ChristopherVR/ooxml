@@ -4,7 +4,6 @@
 import type { BoxState, TextState } from './computed-style';
 import type { EmailBackgroundImage } from './css-background';
 import type {
-	EmailBlock,
 	EmailBlockSpacing,
 	EmailBoxRow,
 	EmailBoxStyle,
@@ -22,6 +21,10 @@ export interface FlowContext {
 	/** Tables and cells read so far, against the bounds for hostile markup. */
 	tables: number;
 	cells: number;
+	/** Reads a grid container (`grid-layout`); without it the items are one block under another. */
+	gridBlock?: typeof import('./html-grid').gridBlock | undefined;
+	/** Set when a grid was read without it. */
+	grids?: boolean;
 }
 
 const MONOSPACE = /courier|consolas|mono|menlo|lucida console/i;
@@ -78,12 +81,6 @@ export function boxRow(
 		...(rtl && { rtl }),
 		boxes,
 	};
-}
-
-/** An item of a grid as a block of its own, for one that stands under another. */
-export function itemBlocks({ blocks, style, height }: EmailTableCell): EmailBlock[] {
-	const own = { ...style, ...(height && { height }) };
-	return Object.keys(own).length ? [{ kind: 'box', blocks, style: own }] : blocks;
 }
 
 /** The horizontal padding, borders and margins of a box style. */

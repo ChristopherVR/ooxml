@@ -3,11 +3,12 @@
 // cell spans.
 
 import { RTF_SIDE_NAMES, RtfBorder, type RtfSide } from './rtf-border';
+import { RtfFrame, type RtfParagraph } from './rtf-paragraph';
 
 /** Cells in a row; the text of any more joins the last one. */
-export const MAX_ROW_CELLS = 64;
+const MAX_ROW_CELLS = 64;
 /** Rows in one table; the rest go on in a table below it. */
-export const MAX_TABLE_ROWS = 2048;
+const MAX_TABLE_ROWS = 2048;
 const MAX_GRID = 100;
 /** Edges closer than this (twips) are one column edge. */
 const SNAP = 15;
@@ -28,7 +29,7 @@ interface CellFormat {
 	down?: 'first' | 'next';
 }
 
-export interface RtfCell {
+interface RtfCell {
 	html: string;
 	format?: CellFormat | undefined;
 }
@@ -53,6 +54,8 @@ export class RtfRowFormat {
 			// A paragraph's border: what describes it is not the cell's.
 			this.#border = undefined;
 			return false;
+		} else if (word === 'cellx') {
+			if (value !== undefined) this.#cellx(value);
 		} else if (word === 'trleft') this.#left = value ?? 0;
 		else if (word === 'clmgf' || word === 'clmrg')
 			this.#merge.across = word === 'clmgf' ? 'first' : 'next';
@@ -68,7 +71,8 @@ export class RtfRowFormat {
 		else return this.#border?.apply(word, value, color) ?? false;
 		return true;
 	}
-	cellx(right: number): void {
+	/** The right edge of a cell, which ends its definition. */
+	#cellx(right: number): void {
 		if (this.cells.length >= MAX_ROW_CELLS) return;
 		const css = this.#css;
 		const own = new Set<string>();
@@ -120,7 +124,7 @@ function rowBorders(rows: readonly (readonly RtfCell[])[]): void {
 }
 
 /** The rows as an HTML table; the text of a cell merged into another joins it. */
-export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
+function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 	if (!rows.length) return '';
 	rowBorders(rows);
 	const edges = columnEdges(rows);
@@ -208,4 +212,48 @@ export function rtfTableHtml(rows: readonly (readonly RtfCell[])[]): string {
 				.join('')}</tr>`,
 	);
 	return `<table${bordered ? ' style="border-collapse:collapse"' : ''}>${html.join('')}</table>\n`;
+}
+
+/** A table being read: its finished rows, the finished cells of the next one and the cell after them. */
+export class RtfTable {
+	/** The borders around the last paragraphs of the cell. */
+	readonly frame = new RtfFrame();
+	#rows: RtfCell[][] = [];
+	#cells: RtfCell[] = [];
+	#cell: string[] = [];
+
+	/** Puts HTML into the cell. */
+	add(html: string): void {
+		this.#cell.push(html);
+	}
+
+	/** Ends the cell, whose last paragraph is `html`: an empty cell holds a blank line. */
+	cell(para: RtfParagraph, html: string, format?: RtfRowFormat): void {
+		if (html || !this.#cell.length) this.add(this.frame.add(para, html || '&nbsp;'));
+		// The last cell allowed also takes the text of the ones after it.
+		if (this.#cells.length < MAX_ROW_CELLS - 1) this.#end(format);
+	}
+
+	#end(format: RtfRowFormat | undefined): void {
+		this.add(this.frame.end());
+		this.#cells.push({ html: this.#cell.join(''), format: format?.cells[this.#cells.length] });
+		this.#cell = [];
+	}
+
+	/** Ends a row, whose cells `format` describes; returns the table when it can hold no more. */
+	row(format?: RtfRowFormat): string {
+		if (this.#cell.length) this.#end(format);
+		const cells = this.#cells;
+		if (cells.length) this.#rows.push(cells);
+		this.#cells = [];
+		for (const [index, cell] of cells.entries()) cell.format ??= format?.cells[index];
+		return this.#rows.length < MAX_TABLE_ROWS ? '' : this.html();
+	}
+
+	/** The finished rows, which the next table does not have. */
+	html(): string {
+		const rows = this.#rows;
+		this.#rows = [];
+		return rtfTableHtml(rows);
+	}
 }

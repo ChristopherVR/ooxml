@@ -27,6 +27,7 @@ import type {
 } from './pdf-export';
 import { pageSize, PdfFlow, type PdfWriter } from './pdf-flow';
 import { onDemand } from './on-demand';
+import { OptionalParts } from './optional-parts';
 import { PictureResolver } from './pictures';
 import { readEmailDrawings } from './svg-drawing';
 import { oneLine } from './trim';
@@ -76,12 +77,19 @@ export async function renderEmailPdf(
 	);
 	const omitted = new Map<string, string>();
 	const notes = new Set<string>(message.warnings);
+	const parts = new OptionalParts(notes);
 
 	let body: EmailPdfReport['body'] = 'none';
 	let blocks: EmailBlock[] = [];
 	let sheet: EmailStyleSheet | undefined;
+	let grid: LayoutContext['grid'];
 	if (message.body.html !== undefined) {
-		const html = readEmailHtml(message.body.html, { fontSize });
+		let html = readEmailHtml(message.body.html, { fontSize });
+		if (html.grids) {
+			grid = await parts.load('The layout of grids', () => import('./grid-layout'));
+			// Until then the grids are blocks; they are read again as rows and columns.
+			if (grid) html = readEmailHtml(message.body.html, { fontSize }, grid.gridBlock);
+		}
 		blocks = html.blocks;
 		sheet = html.sheet;
 		body = 'html';
@@ -96,7 +104,7 @@ export async function renderEmailPdf(
 		pictures,
 		(options.fonts ?? []).map(({ data }) => data),
 	);
-	const drawings = sheet && (await readEmailDrawings(blocks, { writer, pictures, sheet }));
+	const drawings = sheet && (await readEmailDrawings(blocks, { writer, pictures, sheet, parts }));
 	const required = requiredWidth(blocks);
 	const scale =
 		required > flow.contentWidth ? Math.max(flow.contentWidth / required, MIN_SCALE) : 1;
@@ -113,6 +121,7 @@ export async function renderEmailPdf(
 		maxImageHeight: flow.contentHeight / scale,
 		frames: 0,
 		unframed: false,
+		grid,
 		table: layoutTable,
 		intrinsic: (block) => intrinsic([block], context, (table) => tableIntrinsic(table, context)),
 	};

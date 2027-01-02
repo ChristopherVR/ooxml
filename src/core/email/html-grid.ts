@@ -5,6 +5,7 @@
 import { computeStyle, type BoxState, type TextState } from './computed-style';
 import {
 	AUTO_TRACK,
+	fixedGridWidth,
 	gridArea,
 	gridAreas,
 	gridLines,
@@ -17,11 +18,13 @@ import {
 	type EmailGridPlace,
 } from './css-grid';
 import { cssTokens } from './css-values';
+import { itemBlocks } from './grid-place';
 import type { EmailBlock, EmailTableCell } from './html-blocks';
 import { gaps, last, VALIGN } from './html-flex';
-import { boxStyle, itemBlocks, spacing, type FlowContext } from './html-flow-style';
+import { blocksOf } from './html-flow';
+import { boxStyle, spacing, type FlowContext } from './html-flow-style';
 import { elementDeclarations, type Declarations } from './html-style';
-import { EMAIL_TABLE_LIMITS, type BlocksOf } from './html-table';
+import { EMAIL_TABLE_LIMITS } from './html-table';
 import type { HtmlElement, HtmlNode } from './html-tree';
 
 /** Items set in rows and columns; the rest of a longer grid follows as blocks. */
@@ -111,10 +114,14 @@ export function gridBlock(
 	text: TextState,
 	container: BoxState,
 	context: FlowContext,
-	blocksOf: BlocksOf,
 ): EmailBlock | undefined {
-	if (context.tables >= EMAIL_TABLE_LIMITS.maxDepth || context.cells >= EMAIL_TABLE_LIMITS.maxCells)
+	if (
+		context.tables >= EMAIL_TABLE_LIMITS.maxDepth ||
+		context.cells >= EMAIL_TABLE_LIMITS.maxCells
+	) {
+		context.simplified.add('Grids nested too deep are printed as one block under another.');
 		return undefined;
+	}
 	const declarations = elementDeclarations(node, context.sheet);
 	const { grid, areas } = readGrid(declarations, text);
 	if (container.display === 'inline-grid') grid.shrink = true;
@@ -167,7 +174,7 @@ export function gridBlock(
 			const placeSelf = cssTokens(last(own, 'place-self') ?? '');
 			const pick = (self: string | undefined, all: string) =>
 				self && self !== 'auto' ? self : all;
-			const cell = itemCell(child, styled, text, context, blocksOf, {
+			const cell = itemCell(child, styled, text, context, {
 				align: pick(last(own, 'align-self') ?? placeSelf[0], align),
 				justify: pick(last(own, 'justify-self') ?? placeSelf.at(-1), justify),
 			});
@@ -191,7 +198,6 @@ function itemCell(
 	{ text: own, box }: { text: TextState; box: BoxState },
 	parent: TextState,
 	context: FlowContext,
-	blocksOf: BlocksOf,
 	{ align, justify }: { align: string; justify: string },
 ): EmailTableCell {
 	const cell: EmailTableCell = {
@@ -249,5 +255,5 @@ const gridRow = (cells: EmailTableCell[], grid: EmailGrid, text: TextState): Ema
 	cellSpacing: 0,
 	collapse: false,
 	...(text.direction === 'rtl' && { rtl: true }),
-	grid,
+	grid: { ...grid, fixed: fixedGridWidth(grid) },
 });

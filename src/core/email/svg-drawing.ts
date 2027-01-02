@@ -8,16 +8,10 @@ import type { PdfImageResource } from '../pdf/write/index';
 import type { EmailBlock, EmailInline } from './html-blocks';
 import type { EmailStyleSheet } from './html-style';
 import type { PdfWriter } from './pdf-flow';
-import { onDemand } from './on-demand';
-import {
-	innerView,
-	percent,
-	pixels,
-	plainLengths,
-	viewBox,
-	viewSize,
-	type Box,
-} from './svg-lengths';
+import { parseDeclarations, readStyleRules, styleSheets } from '../text/css-rules';
+import { simpleSelector } from './html-style';
+import { OptionalParts } from './optional-parts';
+import { percent, pixels, plainLengths } from './svg-lengths';
 import { SVG_MARKUP_LIMITS, svgXml } from './svg-markup';
 import {
 	fontSize,
@@ -31,7 +25,9 @@ import {
 	unreadableStop,
 	type Properties,
 } from './svg-style';
+import { plainMarkers, plainServers } from './svg-plain';
 import { markupLength, UseExpander } from './svg-use';
+import { innerView, viewBox, viewSize, type Box } from './svg-view';
 
 type EmailDrawingInline = Extract<EmailInline, { kind: 'drawing' }>;
 
@@ -46,6 +42,9 @@ interface SvgContext {
 	writer: PdfWriter;
 	sheet: EmailStyleSheet;
 	pictures: { resolve(src: string): PdfImageResource | undefined };
+	parts: OptionalParts;
+	/** Whether rules that are not applied may be for a part of a drawing, once it is asked. */
+	repainted?: boolean;
 	/** Elements the message's drawings may still hold. */
 	elements: number;
 	/** Elements of pattern tiles a reader of the message may still have to draw. */
@@ -96,6 +95,8 @@ const SERVERS = new Set([
 	'linearGradient',
 	'radialGradient',
 ]);
+/** The reader of style sheets, which came with the mail: `svg-rules` is handed it. */
+const STYLES = { parseDeclarations, readStyleRules, simpleSelector, styleSheets };
 const RATIO = 'preserveAspectRatio';
 
 interface Visit {
@@ -426,8 +427,10 @@ async function readDrawing(
 	if (!root) return undefined;
 	const width = inline.width ?? 300;
 	const height = inline.height ?? 150;
-	const exact = /<mask/i.test(inline.markup)
-		? await onDemand(import('./svg-exact'), 'The masks of a drawing')
+	const { parts } = context;
+	const masks = /<mask/i.test(inline.markup);
+	const exact = masks
+		? await parts.load('The reader of masks', () => import('./svg-exact'))
 		: undefined;
 	const preparation = new Preparation(root, context, width, height, exact);
 	preparation.run({
@@ -438,25 +441,31 @@ async function readDrawing(
 		...(inline.italic && { 'font-style': 'italic' }),
 	});
 	if (preparation.served) {
-		const { prepareServers } = await onDemand(
-			import('./svg-servers'),
-			'The patterns and masks of a drawing',
+		const servers = await parts.load(
+			'The painter of patterns and masks',
+			() => import('./svg-servers'),
 		);
 		const { doubtful, incomplete, shares, view } = preparation;
-		// A rule that is not followed may have given a mask its colours.
-		const unsure = context.sheet.limited || context.sheet.unpainted;
-		prepareServers(root, context, {
-			view,
-			width,
-			height,
-			incomplete,
-			doubtful: (element) => unsure || doubtful.has(element),
-			shared: (element) => shares.has(element),
-		});
+		if (servers) {
+			// A rule that is not followed may have given a mask its colours.
+			const unsure =
+				(masks && !exact) ||
+				context.sheet.limited ||
+				(context.repainted ??= servers.skippedRulesRepaint(context.sheet.html, STYLES));
+			servers.prepareServers(root, context, {
+				view,
+				width,
+				height,
+				incomplete,
+				doubtful: (element) => unsure || doubtful.has(element),
+				shared: (element) => shares.has(element),
+			});
+		} else plainServers(root, context);
 	}
 	if (preparation.marked) {
-		const { boundMarkers } = await onDemand(import('./svg-markers'), 'The markers of a drawing');
-		boundMarkers(root, context);
+		const markers = await parts.load('The painter of markers', () => import('./svg-markers'));
+		if (markers) markers.boundMarkers(root, context);
+		else plainMarkers(root, context);
 	}
 	return { root, images: preparation.images, width };
 }
@@ -476,10 +485,11 @@ function* drawingInlines(blocks: readonly EmailBlock[]): Generator<EmailDrawingI
 /** Every drawing of a body that can be read, and whether something was left out of one. */
 export async function readEmailDrawings(
 	blocks: readonly EmailBlock[],
-	options: Pick<SvgContext, 'writer' | 'sheet' | 'pictures'>,
+	options: Pick<SvgContext, 'writer' | 'sheet' | 'pictures'> & { parts?: OptionalParts },
 ): Promise<{ found: Map<EmailInline, EmailDrawing>; simplified: boolean }> {
 	const context: SvgContext = {
 		...options,
+		parts: options.parts ?? new OptionalParts(new Set()),
 		elements: MAX_DRAWING_ELEMENTS,
 		simplified: false,
 		tiled: MAX_TILED_ELEMENTS,

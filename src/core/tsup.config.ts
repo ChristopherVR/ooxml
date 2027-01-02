@@ -105,6 +105,24 @@ const emailEngines: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/**
+ * The parts of the e-mail printer that load on demand are made to import the entry, which has loaded
+ * by then. What they share with it is then one chunk; else esbuild splits the entry into a file for
+ * each set of parts that use the same modules, which every reader of mail would download.
+ */
+const emailPartsShareEntry: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'email-parts-share-entry',
+	setup(build) {
+		build.onLoad(
+			{ filter: /[\\/]email[\\/](?:append-files|grid-layout|html-document|pdf-render)\.ts$/ },
+			async ({ path }) => ({
+				contents: `${await readFile(path, 'utf8')}\nexport { parseEmail as entry } from './index';\n`,
+				loader: 'ts',
+			}),
+		);
+	},
+};
+
 const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'sibling-entries',
 	setup(build) {
@@ -898,7 +916,7 @@ const configs: Options[] = [
 		entry: emailEntry,
 		format: ['esm'],
 		splitting: true,
-		esbuildPlugins: [emailEngines, sharedPdfWriter],
+		esbuildPlugins: [emailEngines, sharedPdfWriter, emailPartsShareEntry],
 		esbuildOptions(options) {
 			options.chunkNames = 'email/chunks/[name]-[hash]';
 			// Printing is on demand already. What is left are the synchronous readers and

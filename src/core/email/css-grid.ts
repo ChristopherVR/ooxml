@@ -50,6 +50,8 @@ export interface EmailGrid {
 	justify?: 'center' | 'end' | 'between' | 'around' | 'evenly' | 'start';
 	/** `inline-grid`: no wider than its content. */
 	shrink?: boolean;
+	/** The least width its tracks ask for in lengths, in points, with the gaps between them. */
+	fixed?: number;
 }
 
 /** A table holds 100 columns: this many tracks and the gaps between them. */

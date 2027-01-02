@@ -4,7 +4,7 @@
 // past the last row kept) joins the content of one that has.
 
 import { MAX_GRID_COLUMNS, type EmailGridLines } from './css-grid';
-import type { EmailTableCell } from './html-blocks';
+import type { EmailBlock, EmailTableCell } from './html-blocks';
 
 export interface PlacedItem {
 	cell: EmailTableCell;
@@ -160,4 +160,10 @@ export function placeItems(
 		(owner ?? found.at(-1) ?? found[0])?.over.push(items[index]!.cell);
 	}
 	return found;
+}
+
+/** An item of a grid as a block of its own, for one that stands under another. */
+export function itemBlocks({ blocks, style, height }: EmailTableCell): EmailBlock[] {
+	const own = { ...style, ...(height && { height }) };
+	return Object.keys(own).length ? [{ kind: 'box', blocks, style: own }] : blocks;
 }

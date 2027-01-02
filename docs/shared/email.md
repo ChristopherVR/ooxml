@@ -251,6 +251,12 @@ look but cannot be edited, and those without a stored look are counted in the no
 starts hidden stays hidden. Pages that a damaged file lists but does not hold are counted, too. With `pdfA`, attached PDF files and any file that could not
 be written as PDF/A are left out. The joined file has not been checked with a PDF/A validator.
 
+The layout of CSS grids and, in drawings, patterns, masks, markers and the check of skipped `@media`
+rules load only for a message that has them. When one of these cannot be loaded, the message still
+prints: grid items one under another, a pattern as a plain colour, and what a mask or marker belongs
+to without it. The report lists them in `omitted` and `notes`. `emailHtmlBlocks`, which is
+synchronous, always gives grid items one under another.
+
 Printing loads its parts on first use. When one cannot be loaded, the export rejects with an
 `EmailLoadError` that names it; for the printer of an attached file, that file is left out with that
 reason instead.

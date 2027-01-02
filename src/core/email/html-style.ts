@@ -1,11 +1,11 @@
 // The style of a mail body's elements: browser defaults, presentational attributes (`bgcolor`,
 // `align`, `<font>`), `<style>` rules with simple selectors (`p`, `.MsoNormal`, `p.MsoNormal`,
 // `#id`) and inline `style`, in CSS cascade order. Selectors with combinators or pseudo-classes
-// other than `:link` / `:visited` are not matched, and `@media` blocks are skipped; a mask
-// that one of them may change is left out (`unpainted`).
+// other than `:link` / `:visited` are not matched, and `@media` blocks are skipped (`svg-rules`
+// tells whether one of those may be for a drawing).
 
 import { quotedCssUrl } from '../opc/quoted-css-url';
-import { parseDeclarations, readNestedStyleRules, readStyleRules } from '../text/css-rules';
+import { parseDeclarations, readStyleRules } from '../text/css-rules';
 import { fontElementSize } from './css-values';
 import type { HtmlElement } from './html-tree';
 
@@ -21,12 +21,12 @@ interface SheetRule {
 }
 
 export interface EmailStyleSheet {
+	/** The body the rules are from, for what reads the skipped ones. */
+	readonly html: string;
 	readonly byKey: Map<string, SheetRule[]>;
 	readonly universal: SheetRule[];
 	/** Rules (or selectors) that were not applied because they are not simple. */
 	skipped: number;
-	/** Whether one of them, or a rule in an `@media` block, may change how a part of a drawing looks. */
-	unpainted: boolean;
 	/** Set once a bound below dropped rules or stopped matching them. */
 	limited: boolean;
 	/** The sheet's declarations per element signature (tag, classes, id): simple selectors see nothing else. */
@@ -47,72 +47,23 @@ export const MAX_MATCH_WORK = 1_000_000;
 /** Distinct element signatures remembered; past it an element's rules are matched afresh. */
 const MAX_SIGNATURES = 4096;
 
-/** Properties that only drawings have. */
-const PAINTS = /^(?:fill|stroke|stop-|mask|clip-)/;
-/** Properties that hide, move or colour a part of a drawing, and any other element. */
-const SHOWS = /^(?:color|display|visibility|opacity|transform|filter|overflow)$/;
-const DRAWN =
-	/^(?:svg|g|use|symbol|mask|pattern|rect|circle|ellipse|line|polyline|polygon|path|text|tspan|image)$/i;
-
-/** Whether a selector that is not simple can match a part of a drawing in a printed message. */
-function reachesDrawings(selector: string): boolean {
-	if (selector.includes('[')) return true;
-	if (/:(?:hover|active|focus)/i.test(selector)) return false;
-	const tag = /^[a-z][\w-]*/i.exec(selector.split(/[\s>+~]+/).at(-1) ?? '')?.[0];
-	return !tag || DRAWN.test(tag);
-}
-
-/** Whether a rule that is not applied may change how a part of a drawing looks. */
-const repaints = (names: readonly string[], selector: string): boolean =>
-	names.some((name) => PAINTS.test(name)) ||
-	(names.some((name) => SHOWS.test(name)) && reachesDrawings(selector));
-
-/** A media query for what paper is not. */
-const OFF_PAPER =
-	/^(?:(?:only )?(?:screen|speech|tv|tty|handheld|projection|aural|braille|embossed)|not print)\b/i;
-
-/** Whether a printed message never uses the rules in this block; the steps of an animation are none. */
-const neverPrinted = (condition: string): boolean =>
-	/^@(?:-\w+-)?keyframes\b/i.test(condition) ||
-	(/^@media /i.test(condition) &&
-		condition
-			.slice('@media '.length)
-			.split(',')
-			.every((query) => OFF_PAPER.test(query.trim())));
-
-/** Whether a rule inside another block (`@media`, `@supports`) may do so in a printed message. */
-function nestedRulesRepaint(html: string, maxRules: number): boolean {
-	const rules = readNestedStyleRules(html, maxRules);
-	return (
-		rules.length >= maxRules ||
-		rules.some(
-			({ selector, conditions, declarations }) =>
-				!conditions.some(neverPrinted) &&
-				selector.split(',').some((text) => repaints([...declarations.keys()], text.trim())),
-		)
-	);
-}
-
 const declarationList = (map: Map<string, string>): Declarations =>
 	[...map].map(([name, value]) => [name, value.replace(/(?<!\s)\s*!important\s*$/i, '')]);
 
 /** The rules of the `<style>` blocks of `html`, indexed by tag, class and id. */
 export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): EmailStyleSheet {
 	const sheet: EmailStyleSheet = {
+		html,
 		byKey: new Map(),
 		universal: [],
 		skipped: 0,
-		unpainted: nestedRulesRepaint(html, maxRules),
 		limited: false,
 		cascade: new Map(),
 		work: MAX_MATCH_WORK,
 	};
 	let order = 0;
 	let selectors = 0;
-	const rules = readStyleRules(html, maxRules);
-	// Rules past the bound are not read, and may be for a part of a drawing.
-	if (rules.length >= maxRules) sheet.unpainted = true;
-	for (const rule of rules) {
+	for (const rule of readStyleRules(html, maxRules)) {
 		if (rule.selector.startsWith('@')) continue;
 		const declarations = declarationList(rule.declarations);
 		if (!declarations.length) continue;
@@ -124,10 +75,6 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 			const parsed = simpleSelector(text.trim());
 			if (!parsed) {
 				sheet.skipped++;
-				sheet.unpainted ||= repaints(
-					declarations.map(([name]) => name),
-					text.trim(),
-				);
 				continue;
 			}
 			const entry: SheetRule = { ...parsed, order: order++, declarations };
@@ -144,7 +91,8 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 	return sheet;
 }
 
-function simpleSelector(text: string) {
+/** The parts of a selector that is matched, or `undefined` for one that is not. */
+export function simpleSelector(text: string) {
 	const match = /^(\*|[a-z][a-z0-9]{0,15})?((?:[.#][\w-]{1,64}){0,8})(?::link|:visited)?$/i.exec(
 		text,
 	);

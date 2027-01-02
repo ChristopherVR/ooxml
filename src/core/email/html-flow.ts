@@ -8,7 +8,6 @@ import type { EmailBlock, EmailHtmlFlow } from './html-blocks';
 import { Builder } from './html-builder';
 import { inlineColumns, isInlineBox, type StyledElement } from './html-columns';
 import { flexBlock } from './html-flex';
-import { gridBlock } from './html-grid';
 import { boxStyle, localPicture, spacing, type FlowContext } from './html-flow-style';
 import { drawing, image, placePicture } from './html-pictures';
 import { elementDeclarations, readEmailStyleSheet, type EmailStyleSheet } from './html-style';
@@ -127,7 +126,9 @@ function place(builder: Builder, element: StyledElement, parent: TextState): voi
 	const display = box.display;
 	const grid = display === 'grid' || display === 'inline-grid';
 	if (grid || display === 'flex' || display === 'inline-flex') {
-		const row = (grid ? gridBlock : flexBlock)(node, text, box, context, blocksOf);
+		const row = grid
+			? context.gridBlock?.(node, text, box, context)
+			: flexBlock(node, text, box, context, blocksOf);
 		if (row) {
 			if (box.float && (row.kind === 'box' || row.kind === 'table')) {
 				row.style = { ...row.style, float: box.float };
@@ -136,7 +137,10 @@ function place(builder: Builder, element: StyledElement, parent: TextState): voi
 			return;
 		}
 	}
-	if (grid) context.simplified.add('Grids nested too deep are printed as one block under another.');
+	if (grid && !context.gridBlock) {
+		context.grids = true;
+		context.simplified.add('Grid layouts are printed as one block under another.');
+	}
 	if (box.float) {
 		// A floated element is a box, whatever its kind.
 		const inner = new Builder(context);
@@ -239,14 +243,25 @@ export function blocksOf(nodes: readonly HtmlNode[], text: TextState, context: F
 	return builder.blocks;
 }
 
-/** The blocks of a mail body, with its style sheet for what is styled later (its drawings). */
+/**
+ * The blocks of a mail body, with its style sheet for what is styled later (its drawings) and
+ * whether it has grids, which need `gridBlock` to be set in rows and columns.
+ */
 export function readEmailHtml(
 	html: string,
 	options: EmailHtmlOptions = {},
-): EmailHtmlFlow & { sheet: EmailStyleSheet } {
+	gridBlock?: FlowContext['gridBlock'],
+): EmailHtmlFlow & { sheet: EmailStyleSheet; grids: boolean } {
 	const base = Math.min(Math.max(options.fontSize ?? 11, 4), 72);
 	const sheet = readEmailStyleSheet(html);
-	const context: FlowContext = { sheet, simplified: new Set(), base, tables: 0, cells: 0 };
+	const context: FlowContext = {
+		sheet,
+		simplified: new Set(),
+		base,
+		tables: 0,
+		cells: 0,
+		gridBlock,
+	};
 	if (sheet.skipped)
 		context.simplified.add('Style rules with descendant or state selectors are not applied.');
 	const root = parseHtmlTree(html, options.maxTokens);
@@ -262,7 +277,7 @@ export function readEmailHtml(
 	const blocks = blocksOf(root.children, text, context);
 	if (sheet.limited)
 		context.simplified.add('The style sheet is too large: some of its rules are not applied.');
-	return { blocks, simplified: [...context.simplified], sheet };
+	return { blocks, simplified: [...context.simplified], sheet, grids: context.grids === true };
 }
 
 /** The printable blocks of an HTML mail body (a number is `maxTokens`, as in 2.10). */

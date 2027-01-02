@@ -41,7 +41,8 @@ const clipChain = (levels: number, shapes: number, both: boolean) => {
 // ids a message could name itself, past the limits on them; what a copy has to be read from was not
 // counted; and every gradient within a masked group read the group again from its start. Whatever
 // shapes inherit or refer to is read again for each of them, so none of it may be long, and what a
-// marker holds is drawn again at each end of a line.
+// marker holds is drawn again at each end of a line. A style rule that is skipped is looked at for what
+// it could do to a mask, once for all of its selectors.
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'an svg marker drawn on its own shape ends',
@@ -179,6 +180,19 @@ export const cases: readonly SecurityCase[] = [
 			return { patterns: page.patterns.size };
 		},
 		expected: { patterns: 8000 },
+	},
+	{
+		name: 'the selectors of a skipped style rule are not each held against its properties',
+		limits: { ms: 2_000, heapMb: 256 },
+		run() {
+			const properties = Array.from({ length: 50_000 }, (_, index) => `x${index}:y;`).join('');
+			const rule = `${'a,'.repeat(50_000)}b{${properties}}`;
+			const mask = '<mask id="m"><rect width="9" height="9" fill="#fff"/></mask>';
+			return print(
+				`<style>@media print{${rule}}</style><svg width="9" height="9">${mask}<rect width="9" height="9" mask="url(#m)"/></svg>`,
+			);
+		},
+		expected: { omitted: [] },
 	},
 	{
 		name: 'a flood of unclosed svg elements is read in one scan',
