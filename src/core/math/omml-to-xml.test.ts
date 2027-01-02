@@ -3,7 +3,8 @@ import { convertLatexToOmml } from './latex-to-omml';
 import { latexToOmmlXml } from './latex-to-omml-xml';
 import { convertOmmlToLatex } from './omml-to-latex';
 import { convertOmmlToMathMl } from './omml-to-mathml';
-import { ommlToFileTree, ommlToXml } from './omml-to-xml';
+import { ommlToFileTree } from './omml-file-tree';
+import { ommlToXml } from './omml-to-xml';
 
 describe('latexToOmmlXml schema order', () => {
 	it('writes run properties before the text and a hidden degree for a square root', () => {

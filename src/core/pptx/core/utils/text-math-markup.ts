@@ -7,7 +7,7 @@
  * @module utils/text-math-markup
  */
 import { withDrawingFormat } from '../../../math/drawing-format';
-import { ommlToFileTree } from '../../../math/omml-to-xml';
+import { ommlToFileTree } from '../../../math/omml-file-tree';
 import type { XmlObject } from '../types';
 import { WELL_KNOWN_NAMESPACES } from './xml-namespace-declarations';
 

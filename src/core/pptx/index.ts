@@ -31,6 +31,7 @@ export * from '../drawingml/plain-raster-header';
 export { canEditRasterDimensions } from '../drawingml/jpeg-header';
 export { decodeTiffToPngBlob } from './core/core/runtime/tiff-to-png';
 // Exported here, where the save already has it: `ooxml-core/math` would load it for every formula.
+export { drawingFormatOf, withDrawingFormat } from '../math/drawing-format';
 export { plainEquation } from '../math/plain-equation';
 export * from './core/utils/powerpoint-baseline';
 export { effectPaintGraphOf } from './core/utils/effect-dag-paint';

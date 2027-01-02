@@ -6,13 +6,9 @@
  *
  * @module render/notes/notes-equation-edit
  */
-import {
-	convertLatexToOmml,
-	convertOmmlToLatex,
-	drawingFormatOf,
-	withDrawingFormat,
-} from 'ooxml-core/math';
+import { convertLatexToOmml, convertOmmlToLatex } from 'ooxml-core/math';
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
+import { drawingFormatOf, withDrawingFormat } from 'ooxml-core/pptx';
 
 import { clipboardMath } from '../../../files/clipboard-math';
 import { htmlToPasteSegments } from '../html-text-paste';

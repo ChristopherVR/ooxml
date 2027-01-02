@@ -6076,7 +6076,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Equations that are new or changed in PowerPoint open in PowerPoint 16. They are written
       from a copy with the names, the order and the prefix Office Math has (`m:val`; before, a matrix
       made PowerPoint refuse the file, and sums and brackets were wrong), by the writer Word uses
-      (`src/core/math/omml-to-xml.ts`, `ommlToFileTree`). Runs, bars and brackets have the size and
+      (`src/core/math/omml-to-xml.ts`, `omml-file-tree.ts`). Runs, bars and brackets have the size and
       colour of the equation they replace or of the text they are in (`math/drawing-format.ts`). One
       whose dialog was answered without a change stays as the file has it. The picture of a changed
       equation that a file keeps for older readers goes, and notes that PowerPoint saved with an
