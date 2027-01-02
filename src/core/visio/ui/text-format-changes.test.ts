@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { VisioParagraph, VisioShape, VisioTextRun } from '../model';
-import { visioFormatChanges } from './text-format-changes';
+import { visioFormatChanges, visioMaxFormatChanges } from './text-format-changes';
 import { visioFormattedSpansShape, type VisioFormattedSpan } from './text-range-format';
 
 const run = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => ({
@@ -78,4 +78,16 @@ it('formats paragraphs that follow each other in one go, empty ones too', () => 
 		['center', undefined],
 		['left', '•'],
 	]);
+});
+
+it('takes fewer commands for a drawing with many shapes, which each of them reads', () => {
+	const drawing = (count: number, inside = 0) => {
+		const plain = { children: [] };
+		const group = { children: Array.from({ length: inside }, () => plain) };
+		return { pages: [{ shapes: Array.from({ length: count }, () => group) }] } as never;
+	};
+	expect(
+		[1, 600, 2000, 20_000, 90_000].map((count) => visioMaxFormatChanges(drawing(count))),
+	).toEqual([100, 100, 30, 3, 1]);
+	expect(visioMaxFormatChanges(drawing(1000, 1))).toBe(30);
 });

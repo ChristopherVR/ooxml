@@ -22,7 +22,16 @@ const LABELS: readonly (readonly [Format, string])[] = [
 	['text', 'Unformatted text'],
 	['picture', 'Picture (PNG, JPEG or GIF)'],
 ];
-const HOLDS_SHAPES = 'The clipboard holds Visio shapes.';
+/** Why nothing was pasted; the dialog shows these in the language of the ribbon. */
+export const PASTE_SPECIAL_ERRORS = {
+	shapes: 'The clipboard holds Visio shapes.',
+	chooseShapes: 'The clipboard holds Visio shapes. Choose Visio shapes to paste them.',
+	refused: 'The browser did not allow reading the clipboard.',
+	noText: 'The clipboard has no text to paste (or too much).',
+	noPicture: 'The clipboard holds no PNG, JPEG or GIF picture.',
+	largePicture: 'The clipboard picture is larger than the 8 MB picture limit.',
+	noPage: 'Open a page first.',
+} as const;
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
 
 /**
@@ -64,9 +73,12 @@ export class PasteSpecialDialog {
 		return text?.editing ? text : undefined;
 	}
 	/** The wording in the language of the ribbon, which can have changed since the last time. */
-	#translate(): (text: string) => string {
+	get #words(): (text: string) => string {
 		const ribbon = this.root.querySelector('office-ui-ribbon');
-		const t = pasteSpecialText(ribbon ? ribbonLocale(ribbon) : 'en');
+		return pasteSpecialText(ribbon ? ribbonLocale(ribbon) : 'en');
+	}
+	#translate(): (text: string) => string {
+		const t = this.#words;
 		this.dialog.dialog.setAttribute('heading', t('Paste Special'));
 		for (const [name, button] of this.dialog.buttons) button.setAttribute('label', t(name));
 		this.#as.querySelector('legend')!.textContent = t('As');
@@ -102,7 +114,8 @@ export class PasteSpecialDialog {
 		this.dialog.busy(true);
 		try {
 			if (text) {
-				if (!(await text.clipboard.read(format === 'text'))) throw new Error(HOLDS_SHAPES);
+				if (!(await text.clipboard.read(format === 'text')))
+					throw new Error(PASTE_SPECIAL_ERRORS.shapes);
 			} else if (format === 'shapes') await this.pasteShapes();
 			else if (format === 'text') await this.#textBox(await clipboard.readText());
 			else await this.#picture(clipboard);
@@ -110,21 +123,21 @@ export class PasteSpecialDialog {
 			text?.focus();
 		} catch (error) {
 			if (!isEditCancellation(error) && this.dialog.open)
-				this.dialog.error.textContent =
+				this.dialog.error.textContent = this.#words(
 					error instanceof DOMException && error.name === 'NotAllowedError'
-						? 'The browser did not allow reading the clipboard.'
-						: editErrorMessage(error);
+						? PASTE_SPECIAL_ERRORS.refused
+						: editErrorMessage(error),
+				);
 		} finally {
 			this.dialog.busy(false);
 		}
 	}
 	async #textBox(text: string): Promise<void> {
-		if (text.startsWith(VISIO_CLIPBOARD_MAGIC))
-			throw new Error(`${HOLDS_SHAPES} Choose Visio shapes to paste them.`);
+		if (text.startsWith(VISIO_CLIPBOARD_MAGIC)) throw new Error(PASTE_SPECIAL_ERRORS.chooseShapes);
 		const state = this.controller.state;
 		const page = state.document?.pages[state.pageIndex];
 		const command = page && visioPasteTextCommand(page, text);
-		if (!page || !command) throw new Error('The clipboard has no text to paste (or too much).');
+		if (!page || !command) throw new Error(PASTE_SPECIAL_ERRORS.noText);
 		const token = this.controller.captureCreationToken(page.id);
 		await this.controller.applyCreationEdits([command], token);
 		this.announce('Pasted the clipboard text as a text box.');
@@ -139,13 +152,12 @@ export class PasteSpecialDialog {
 				break;
 			}
 		}
-		if (!blob) throw new Error('The clipboard holds no PNG, JPEG or GIF picture.');
-		if (blob.size > VISIO_PICTURE_MAX_BYTES)
-			throw new Error('The clipboard picture is larger than the 8 MB picture limit.');
+		if (!blob) throw new Error(PASTE_SPECIAL_ERRORS.noPicture);
+		if (blob.size > VISIO_PICTURE_MAX_BYTES) throw new Error(PASTE_SPECIAL_ERRORS.largePicture);
 		const bytes = new Uint8Array(await blob.arrayBuffer());
 		const state = this.controller.state;
 		const page = state.document?.pages[state.pageIndex];
-		if (!page) throw new Error('Open a page first.');
+		if (!page) throw new Error(PASTE_SPECIAL_ERRORS.noPage);
 		const command = visioPictureInsertCommand(page, inspectVisioRasterImage(bytes), bytes);
 		const token = this.controller.captureCreationToken(page.id);
 		await this.controller.applyCreationEdits([command], token);

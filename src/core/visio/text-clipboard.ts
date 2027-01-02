@@ -6,9 +6,8 @@ import type {
 } from '../drawingml/text-model';
 import { formatAutoNumberMarker } from '../pptx/core/utils/auto-number-format';
 import { EMU_PER_POINT } from '../units';
-import { escapeText } from '../xml/lite-node';
 import type { VisioShape } from './model';
-import { visioFormatValues } from './ui/text-format-changes';
+import { visioCopiedLines, visioLineHtml, type VisioTextLine as Line } from './text-clipboard-copy';
 import type { VisioFormattedSpan, VisioParagraphPatch } from './ui/text-range-format';
 
 // Text of a shape on the clipboard: formatted HTML both ways. HTML from elsewhere is untrusted. It is
@@ -16,14 +15,6 @@ import type { VisioFormattedSpan, VisioParagraphPatch } from './ui/text-range-fo
 // characters and the few properties below, each of them in the range that a format command takes.
 
 type CharacterPatch = VisioFormattedSpan['patch'];
-/** One paragraph with its characters. */
-interface Line {
-	text: string;
-	/** Offsets into `text`. */
-	runs: VisioFormattedSpan[];
-	/** How the paragraph looks; not known where only a part of it was copied. */
-	format?: VisioParagraphPatch;
-}
 
 /** Text to put in, with the offsets of its formats from its own start. */
 export interface VisioPastedText {
@@ -36,6 +27,8 @@ export interface VisioPastePlace {
 	first: boolean;
 	/** The place is at the end of a paragraph. */
 	last: boolean;
+	/** The paragraph of the place has a bullet. */
+	bullet?: boolean;
 }
 
 const MIN_SIZE = 1;
@@ -72,15 +65,18 @@ const ALIGN: Readonly<Record<string, NonNullable<VisioParagraphPatch['horizontal
 	r: 'right',
 	just: 'justify',
 };
-function paragraphPatch(properties: DrawingParagraphProperties | undefined): VisioParagraphPatch {
+function paragraphPatch(
+	properties: DrawingParagraphProperties | undefined,
+	place: VisioPastePlace,
+): VisioParagraphPatch {
 	const { align, bullet, marginLeftEmu, indentEmu } = properties ?? {};
 	const horizontalAlign = align === undefined ? undefined : ALIGN[align];
 	return {
 		...(horizontalAlign && { horizontalAlign }),
-		// A paragraph that is in no list loses the bullet of the one it goes to.
+		// A paragraph that is in no list loses the bullet of the one it goes to, and the room for it.
 		...(bullet?.kind === 'char'
 			? { bulletStyle: 1, bulletText: bullet.char === '\u2022' ? '' : bullet.char }
-			: { bulletStyle: 0 }),
+			: { bulletStyle: 0, ...(place.bullet && { indentLeft: 0, indentFirst: 0 }) }),
 		...(bullet &&
 			marginLeftEmu !== undefined && {
 				indentLeft: marginLeftEmu / EMU_PER_POINT,
@@ -109,12 +105,17 @@ function numbering(): (properties: DrawingParagraphProperties | undefined) => st
 	};
 }
 
-function linesOf(paragraphs: readonly DrawingParagraph[]): Line[] {
+/** `inline`: the text is of no paragraph, so its lines look like the one they go to. */
+function linesOf(
+	paragraphs: readonly DrawingParagraph[],
+	inline: boolean,
+	place: VisioPastePlace,
+): Line[] {
 	const lines: Line[] = [];
 	const numberOf = numbering();
 	for (const { items, properties } of paragraphs) {
-		const format = paragraphPatch(properties);
-		let line: Line = { text: '', runs: [], format };
+		const format = inline ? undefined : paragraphPatch(properties, place);
+		let line: Line = { text: '', runs: [], ...(format && { format }) };
 		const add = (text: string, patch: CharacterPatch) => {
 			if (!text) return;
 			const start = line.text.length;
@@ -124,8 +125,10 @@ function linesOf(paragraphs: readonly DrawingParagraph[]): Line[] {
 		const next = () => {
 			lines.push(line);
 			// The lines after a break have no bullet of their own.
-			line = { text: '', runs: [], format: { ...format, bulletStyle: 0 } };
-			delete line.format!.bulletText;
+			line = { text: '', runs: [] };
+			if (!format) return;
+			line.format = { ...format, bulletStyle: 0 };
+			delete line.format.bulletText;
 		};
 		const first = items.find((item) => item.kind === 'run');
 		add(numberOf(properties), characterPatch(first?.properties));
@@ -154,6 +157,7 @@ function joined(lines: readonly Line[], { first, last }: VisioPastePlace): Visio
 	const spans: VisioFormattedSpan[] = [];
 	const paragraphs: VisioFormattedSpan[] = [];
 	let text = '';
+	let key: string | undefined;
 	for (const [index, { text: own, runs, format }] of lines.entries()) {
 		if (index) {
 			// The break looks like the text in front of it, so that equal lines share a format.
@@ -162,8 +166,13 @@ function joined(lines: readonly Line[], { first, last }: VisioPastePlace): Visio
 			text += '\n';
 		}
 		const at = text.length;
-		for (const { start, end, patch } of runs)
-			spans.push({ start: at + start, end: at + end, patch });
+		for (const { start, end, patch } of runs) {
+			const next = JSON.stringify(patch);
+			const before = spans.at(-1);
+			if (before?.end === at + start && next === key) before.end = at + end;
+			else spans.push({ start: at + start, end: at + end, patch });
+			key = next;
+		}
 		text += own;
 		const whole = index ? own || index < lines.length - 1 : first && (lines.length > 1 || last);
 		if (whole && format && Object.keys(format).length)
@@ -184,116 +193,23 @@ export function readVisioTextHtml(
 	html: string,
 	place: VisioPastePlace,
 ): VisioPastedText | undefined {
-	if (copied && html.includes(`${COPY_MARK}="${copied.mark}"`)) return joined(copied.lines, place);
-	const { paragraphs, truncated } = htmlToDrawingParagraphs(html);
-	if (truncated) return undefined;
-	const pasted = joined(linesOf(paragraphs), place);
+	let lines: readonly Line[];
+	if (copied && html.includes(`${COPY_MARK}="${copied.mark}"`)) ({ lines } = copied);
+	else {
+		const { paragraphs, truncated, inline } = htmlToDrawingParagraphs(html);
+		if (truncated) return undefined;
+		lines = linesOf(paragraphs, inline, place);
+	}
+	const pasted = joined(lines, place);
 	return pasted.text ? pasted : undefined;
-}
-
-const pick = <T extends object>(values: Readonly<Record<string, unknown>>, names: (keyof T)[]): T =>
-	Object.fromEntries(
-		names
-			.filter((name) => values[name as string] !== undefined)
-			.map((name) => [name, values[name as string]]),
-	) as T;
-
-function copiedLines(shape: VisioShape, start: number, end: number): Line[] {
-	const { plainText, runs, paragraphs = [] } = shape.text;
-	let at = 0;
-	const parts = runs.map((run) => {
-		const values = visioFormatValues(shape, run);
-		const patch = pick<CharacterPatch>(values, [
-			'fontFamily',
-			'fontSize',
-			'fontColor',
-			'fontTransparency',
-			'bold',
-			'italic',
-			'underline',
-			'strikethrough',
-			'textCase',
-			'textPosition',
-			'letterSpacing',
-			...(values.language ? (['language'] as const) : []),
-		]);
-		if (!((patch.fontSize ?? 0) >= MIN_SIZE && patch.fontSize! <= MAX_SIZE)) delete patch.fontSize;
-		return { start: at, end: (at += run.text.length), patch };
-	});
-	return paragraphs
-		.filter((item) => item.start <= end && item.end >= start)
-		.map((item) => {
-			const from = Math.max(start, item.start);
-			const to = Math.min(end, item.end);
-			const whole = from === item.start && to === item.end;
-			return {
-				text: plainText.slice(from, to),
-				runs: parts
-					.filter((part) => part.start < to && part.end > from)
-					.map((part) => ({
-						start: Math.max(part.start, from) - from,
-						end: Math.min(part.end, to) - from,
-						patch: part.patch,
-					})),
-				...((whole || from < to) &&
-					(whole || start < item.start || end > item.end) && {
-						format: pick<VisioParagraphPatch>(visioFormatValues(shape, undefined, item), [
-							'horizontalAlign',
-							'indentLeft',
-							'indentRight',
-							'indentFirst',
-							'spaceBefore',
-							'spaceAfter',
-							'bulletStyle',
-							'bulletText',
-						]),
-					}),
-			};
-		});
-}
-
-const FAMILY = /^[\p{L}\p{N} ._-]{1,80}$/u;
-function css(patch: CharacterPatch): string {
-	const { fontFamily, fontSize, fontColor, textCase, textPosition } = patch;
-	const lines = [patch.underline && 'underline', patch.strikethrough && 'line-through'];
-	return [
-		fontFamily && FAMILY.test(fontFamily) && `font-family:'${fontFamily}'`,
-		fontSize && `font-size:${fontSize}pt`,
-		fontColor && `color:${fontColor}`,
-		`font-weight:${patch.bold ? 'bold' : 'normal'}`,
-		`font-style:${patch.italic ? 'italic' : 'normal'}`,
-		`text-decoration:${lines.filter(Boolean).join(' ') || 'none'}`,
-		textCase === 'all-caps' && 'text-transform:uppercase',
-		textCase === 'small-caps' && 'font-variant:small-caps',
-		textPosition === 'superscript' && 'vertical-align:super',
-		textPosition === 'subscript' && 'vertical-align:sub',
-	]
-		.filter(Boolean)
-		.join(';');
-}
-/** Spaces that HTML would otherwise draw as one, or leave out. */
-const spaced = (text: string) =>
-	escapeText(text)
-		.replace(/^ | $| (?= )/g, '\u00a0')
-		.replace(/\t/g, '<span style="white-space:pre">\t</span>');
-
-function lineHtml({ text, runs, format }: Line): string {
-	const content = runs
-		.map(
-			({ start, end, patch }) =>
-				`<span style="${css(patch)}">${spaced(text.slice(start, end))}</span>`,
-		)
-		.join('');
-	if (!format) return content;
-	const style = format.horizontalAlign ? ` style="text-align:${format.horizontalAlign}"` : '';
-	const block = `<p${style}>${content || '<br>'}</p>`;
-	return format.bulletStyle ? `<ul><li${style}>${content || '<br>'}</li></ul>` : block;
 }
 
 /** The text of `shape` between two offsets as HTML for the clipboard, in its formats. */
 export function visioTextHtml(shape: VisioShape, start: number, end: number): string {
-	const lines = copiedLines(shape, start, end);
+	const lines = visioCopiedLines(shape, start, end);
 	const mark = crypto.getRandomValues(new Uint32Array(3)).join('-');
 	copied = { mark, lines };
-	return `<div ${COPY_MARK}="${mark}">${lines.map(lineHtml).join('')}</div>`;
+	// A part of a line is in no block, which would make it a paragraph of its own.
+	const tag = lines.length === 1 && !lines[0]!.format ? 'span' : 'div';
+	return `<${tag} ${COPY_MARK}="${mark}">${lines.map(visioLineHtml).join('')}</${tag}>`;
 }

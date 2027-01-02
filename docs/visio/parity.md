@@ -2665,7 +2665,8 @@ point, moving it drops them, and they are saved with the text as one undo step
 into it keeps its character formats, alignment and bullets, from HTML or RTF of other apps and from
 this editor; Ctrl+Shift+V and Paste Special > Unformatted text take the text alone
 (`inline-text-clipboard.test.ts`). A numbered list becomes typed numbers, and a paste that needs more
-than 100 formatting commands goes in without its formats, with a message. The Tabs tab writes the stops (see the
+than 100 formatting commands (fewer in a drawing of more than 600 shapes) or has more than 1,000 parts of
+different formats goes in without its formats, with a message. The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough, overline and the bullet font are drawn but not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by

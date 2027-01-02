@@ -6923,12 +6923,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and bullets, from HTML or RTF of other apps and from text copied in this editor. Ctrl+Shift+V and
       Paste Special > Unformatted text take the text alone; Home > Paste, Copy and Cut act on the text
       too. Clipboard HTML is read without a DOM, within limits, and only these properties come out of
-      it. The paste is one step of the editor's undo and is stored with the text as one change, as few
-      commands as it needs. The editor also shows the character scale, in vertical text along the
+      it; lines and tabs that its style preserves stay. A word copied from within a paragraph leaves the
+      bullet of its new line alone. It works in a shape that had no text too. The paste is one step of
+      the editor's undo and is stored with the text as one change, as few commands as it needs; when
+      storing the formats takes too long, the text is saved without them, with a message. The editor
+      also shows the character scale, in vertical text along the
       line. Checked in Chromium on native drawings; not compared with what Visio puts on the clipboard
       (`src/core/visio/text-clipboard.test.ts`, `src/core/visio/ui/text-format-changes.test.ts`,
-      `inline-text-clipboard.test.ts`, `formatted-text.test.ts`,
-      `e2e/visio/formatted-text-editing.spec.ts`).
+      `inline-text-clipboard.test.ts`, `formatted-text.test.ts`, the security corpus case
+      `visio-text-clipboard.ts`, `e2e/visio/formatted-text-editing.spec.ts`).
 
 - [x] **P2** The ShapeSheet window also changes plain cells of shapes inside a group, hyperlinks, and
       values of the page (`set-page-cell`): grid, layout and print cells, user-defined cells, Shape

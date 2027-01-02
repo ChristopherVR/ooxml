@@ -77,3 +77,14 @@ it('takes inserted text with its own formats, also where it starts like the text
 	put('', 0);
 	expect(format.waiting).toBe(false);
 });
+
+it('gives each of many paragraphs the format it came with', () => {
+	const { format } = setup('a\n\nbc\nd');
+	const spans = [
+		{ start: 0, end: 1, patch: {}, paragraph: { bulletStyle: 1 } },
+		{ start: 2, end: 2, patch: {}, paragraph: { bulletStyle: 2 } },
+		{ start: 6, end: 7, patch: {}, paragraph: { bulletStyle: 3 } },
+	];
+	format.replace(spans);
+	expect(format.spans).toEqual(spans);
+});

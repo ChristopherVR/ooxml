@@ -2804,10 +2804,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       are in (`edit-formatting-range.test.ts`); with no selected characters a character command
       formats the text typed next (`viewer-inline-text.test.ts`). The editor shows the formats
       (`e2e/visio/formatted-text-editing.spec.ts`, Chromium); a text of more than 10,000 formats is
-      edited plain, and a scaled run in a paragraph with right-to-left letters is shown unscaled. A
-      paste that needs more than 100 formatting commands goes in without its formats, and says so; text
-      dropped on the editor has none; a numbered list becomes typed numbers, as the model has no
-      numbered paragraphs. What Visio itself puts on the clipboard was not compared. In Firefox the
+      edited plain, and a scaled run in a paragraph with right-to-left letters, or in a text of more
+      than 20,000 scaled characters, is shown unscaled. A paste goes in without its formats, and says
+      so, when it needs more than 100 formatting commands (fewer in a drawing of more than 600 shapes:
+      30 in one of 2,000) or has more than 1,000 parts of different formats; text dropped on the editor
+      has none. A numbered list becomes typed numbers, as the model has no numbered paragraphs: a list
+      right after another one counts on from it, and a second paragraph of an item gets a number too. A
+      bullet of several characters is copied as a round one, and an indent below zero is not copied.
+      The first formatted paste loads its code: one whose edit ends meanwhile is dropped without a
+      message, and one after which something was typed goes in behind that and replaces no selection.
+      What Visio itself puts on the clipboard was not compared. In Firefox the
       editor of a shape is larger than the shape, and the arrow keys stop twice where a scaled word
       begins. Not checked with a screen reader or with a real input method; in WebKit the arrow keys
       in vertical text are not. A stencil part

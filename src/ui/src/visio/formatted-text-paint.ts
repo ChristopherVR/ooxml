@@ -107,6 +107,8 @@ interface Block {
 	key: string;
 	paragraph: VisioParagraph;
 	spans: Span[];
+	/** Whether its letters are made wider or narrower; else they are shown as they are. */
+	stretches: boolean;
 }
 interface Span {
 	style: string;
@@ -118,7 +120,7 @@ interface Span {
 /** A word, or one character of a script that breaks lines anywhere. */
 const PIECES =
 	/\s+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
-/** Each word is measured and an element of its own. */
+/** Characters of a text that are stretched: each word is measured and an element of its own. */
 const MAX_STRETCHED = 20_000;
 /** An element between right-to-left words would end up in another order. */
 const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
@@ -161,6 +163,7 @@ function blocksOf(text: VisioText, scale: number): Block[] {
 	const blocks: Block[] = [];
 	const paragraphs = text.paragraphs ?? [];
 	const styles = text.runs.map((run) => css(runStyle(run, scale)));
+	const scaled = text.runs.reduce((sum, own) => sum + (own.fontScale ? own.text.length : 0), 0);
 	let run = 0;
 	let runStart = 0;
 	for (const paragraph of paragraphs) {
@@ -184,10 +187,13 @@ function blocksOf(text: VisioText, scale: number): Block[] {
 		}
 		if (spans.length > 1 && !spans[0]!.text) spans.shift();
 		const style = css(paragraphStyle(paragraph, text, scale, rise));
+		const stretches =
+			scaled > 0 && scaled <= MAX_STRETCHED && !spans.some((span) => RIGHT_TO_LEFT.test(span.text));
 		blocks.push({
-			key: JSON.stringify([style, paragraph.bullet, spans]),
+			key: JSON.stringify([style, paragraph.bullet, spans, stretches]),
 			paragraph,
 			spans,
+			stretches,
 		});
 	}
 	return blocks;
@@ -202,13 +208,10 @@ function elementOf(block: Block, text: VisioText, scale: number, rise: number): 
 		stretchOf(block.spans[0]?.stretched, text.vertical),
 	);
 	if (bullet) element.append(bullet);
-	const stretches =
-		block.spans.reduce((sum, span) => sum + (span.stretched ? span.text.length : 0), 0) <=
-			MAX_STRETCHED && !block.spans.some((span) => RIGHT_TO_LEFT.test(span.text));
 	for (const { style, text: content, stretched } of block.spans) {
 		const span = document.createElement('span');
 		span.style.cssText = style;
-		if (content && stretched && stretches)
+		if (content && stretched && block.stretches)
 			span.append(...stretchedWords(stretched, content, text, scale));
 		else {
 			if (stretched) span.style.wordSpacing = '';

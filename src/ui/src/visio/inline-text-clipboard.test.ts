@@ -2,21 +2,31 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { pointerViewer } from './__fixtures__/pointer-viewer';
 import { PASTED_PLAIN } from './inline-text-clipboard';
 import { PASTE_SPECIAL_STRINGS } from './locales/paste-special';
-import { ViewerInlineText } from './viewer-inline-text';
+import { PASTE_SPECIAL_ERRORS } from './paste-special-dialog';
+import { TYPED_FORMAT_REFUSED, ViewerInlineText } from './viewer-inline-text';
 
 afterEach(() => {
 	document.body.replaceChildren();
 	Reflect.deleteProperty(navigator, 'clipboard');
 });
-async function setup() {
+/** `drawn`: edit a rectangle that was just drawn, which has no text stored. */
+async function setup(drawn = false) {
 	const ui = await pointerViewer(false, true);
+	const id = drawn ? '3' : '1';
+	if (drawn) {
+		const place = { x: 5, y: 5, width: 2, height: 1 };
+		await ui.controller.applyEdits([
+			{ type: 'create-rectangle', pageId: '1', shapeId: id, ...place },
+		]);
+		ui.edits.length = 0;
+	}
 	const messages: string[] = [];
 	const editor = new ViewerInlineText(ui.viewport, ui.controller, (message) =>
 		messages.push(message),
 	);
 	const dispose = editor.wire();
 	const unsubscribe = ui.controller.subscribe((state) => editor.render(state));
-	ui.select(['1']);
+	ui.controller.selectShapes([{ id, name: '', pageId: '1' }]);
 	editor.start();
 	const { input } = editor;
 	const box = () => ui.viewport.querySelector<HTMLElement>('#edit-text-formatted');
@@ -35,7 +45,7 @@ async function setup() {
 		(box() ?? input).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
 	const save = async () => {
 		await editor.commit(false);
-		return ui.controller.state.document!.pages[0]!.shapes.find(({ id }) => id === '1')!.text;
+		return ui.controller.state.document!.pages[0]!.shapes.find((shape) => shape.id === id)!.text;
 	};
 	return {
 		ui,
@@ -134,6 +144,89 @@ it('copies and cuts the selected text with its formats, unless the host does not
 	view.end();
 });
 
+it('cuts and pastes text typed in a shape without any, with its paragraphs', async () => {
+	const view = await setup(true);
+	await view.editor.clipboard.load();
+	view.input.value = 'hello';
+	view.input.setSelectionRange(0, 5);
+	const { contents } = view.send('cut');
+	expect(view.input.value).toBe('');
+	view.send('paste', contents);
+	await vi.waitFor(() => expect(view.input.value).toBe('hello'));
+	view.input.setSelectionRange(0, 5);
+	const html = '<p style="text-align:right"><b>Head</b></p><ul><li>one</li></ul>';
+	view.send('paste', { 'text/html': html, 'text/plain': 'Head one' });
+	await vi.waitFor(() => expect(view.box()?.children).toHaveLength(2));
+	expect(view.box()!.querySelectorAll('.bullet')).toHaveLength(1);
+	const text = await view.save();
+	expect(text.paragraphs!.map((item) => [item.horizontalAlign, item.bullet?.text])).toEqual([
+		['right', undefined],
+		['center', '•'],
+	]);
+	view.end();
+});
+
+it('keeps the bullet of the line that a copied word goes to', async () => {
+	const view = await setup();
+	const list = { 'text/html': '<ul><li>one</li></ul>', 'text/plain': 'one' };
+	view.input.setSelectionRange(0, 7);
+	view.send('paste', list);
+	await vi.waitFor(() => expect(view.box()).not.toBeNull());
+	view.input.setRangeText('\n', 3, 3, 'end');
+	view.input.dispatchEvent(new Event('input', { bubbles: true }));
+	view.send('paste', { 'text/html': '<span>beta</span>', 'text/plain': 'beta' });
+	await vi.waitFor(() => expect(view.input.value).toBe('one\nbeta'));
+	expect(view.box()!.querySelectorAll('.bullet')).toHaveLength(2);
+	view.end();
+});
+
+it('does not keep more parts than it can show, though they need few commands', async () => {
+	const view = await setup();
+	const { fontFamily } = view.ui.controller.state.document!.pages[0]!.shapes[0]!.text;
+	const html = `<b>x</b>${`<span style="font-family:${fontFamily}">a</span>b`.repeat(600)}`;
+	view.send('paste', { 'text/html': html, 'text/plain': 'many' });
+	await vi.waitFor(() => expect(view.messages).toEqual([PASTED_PLAIN]));
+	expect(view.input.value).toHaveLength('Movablex'.length + 1200);
+	expect(view.box()).toBeNull();
+	view.end();
+});
+
+it('stores the text alone when its formats take too long', async () => {
+	const view = await setup();
+	view.send('paste', RICH);
+	await vi.waitFor(() => expect(view.box()).not.toBeNull());
+	const late = Object.assign(new Error('late'), { code: 'LIMIT_RUNTIME' });
+	const apply = vi.spyOn(view.ui.controller, 'applyEdits').mockRejectedValueOnce(late);
+	const text = await view.save();
+	expect([text.plainText, text.runs.length]).toEqual(['Movablebold lean', 1]);
+	expect(view.messages).toEqual([TYPED_FORMAT_REFUSED]);
+	apply.mockRestore();
+	view.end();
+});
+
+it('takes out what the ribbon cuts after the command of the browser, not within it', async () => {
+	const view = await setup();
+	let running = false;
+	const commands: string[] = [];
+	const exec = (command: string) => {
+		// A browser runs no command inside another one.
+		if (running) return false;
+		running = true;
+		commands.push(command);
+		if (command === 'cut') view.send('cut');
+		else view.input.setRangeText('');
+		running = false;
+		return true;
+	};
+	Object.defineProperty(document, 'execCommand', { configurable: true, value: exec });
+	view.input.setSelectionRange(0, 4);
+	expect(view.editor.copySelection('cut')).toBe(true);
+	Reflect.deleteProperty(document, 'execCommand');
+	expect(commands).toEqual(['cut', 'delete']);
+	expect(view.input.value).toBe('ble');
+	view.end();
+});
+
 it('pastes what the browser lets it read, and leaves shapes to the drawing', async () => {
 	const view = await setup();
 	const readText = vi.fn(async () => 'words');
@@ -151,4 +244,5 @@ it('has every text of the Paste Special dialog in every language', () => {
 		Object.keys(texts),
 	);
 	for (const keys of others) expect(keys).toEqual(first);
+	expect(first).toEqual(expect.arrayContaining(Object.values(PASTE_SPECIAL_ERRORS)));
 });

@@ -357,3 +357,28 @@ test('shows the character scale while the text is edited', async ({ page }) => {
 	await page.keyboard.type('x');
 	await expect(editor).toHaveText('Red axpples and green pears');
 });
+
+test('takes back with Ctrl+Z what Home > Cut took out of a plain text', async ({
+	page,
+	context,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const viewer = await open(page, 'partial-formats-native.vsdx');
+	await viewer.evaluate((element) => {
+		const target = element as VisioViewerElement;
+		const { id: pageId, shapes } = target.document!.pages[0]!;
+		const { id, name } = shapes.find((item) => item.id === '11')!;
+		target.selectShapes([{ id, name, pageId }]);
+	});
+	await viewer.locator('.viewport').focus();
+	await page.keyboard.press('F2');
+	const field = viewer.locator('#edit-text');
+	await expect(field).toBeFocused();
+	const text = await field.inputValue();
+	await page.keyboard.press('Control+a');
+	await viewer.locator('[command="cut"] button').click();
+	await expect(field).toHaveValue('');
+	await expect(field).toBeFocused();
+	await page.keyboard.press('Control+z');
+	await expect(field).toHaveValue(text);
+});

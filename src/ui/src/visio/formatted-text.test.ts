@@ -179,6 +179,9 @@ describe('formatted text of the on-shape editor', () => {
 		// Words that run from the right would change places.
 		const hebrew = boxFor(textOf([run('\u05d0 \u05d1', { fontScale: 0.5 })]));
 		expect(hebrew.querySelector('span span')).toBeNull();
+		// The limit is for the whole text, however many paragraphs it has.
+		const long = run(`${'\u4e00'.repeat(7000)}\n`.repeat(3), { fontScale: 0.5 });
+		expect(boxFor(textOf([long])).querySelector('span span')).toBeNull();
 	});
 
 	it('takes a letter with its marks, or an emoji, with one key', () => {

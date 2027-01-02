@@ -30,6 +30,8 @@ export class InlineTextClipboard {
 	#tools: TextTools | undefined;
 	/** Ctrl+Shift+V was pressed: the paste that it starts takes the text alone. */
 	#plain = false;
+	/** Set while the browser runs a command of ours: the text that a cut takes out afterwards. */
+	#command: { cut?: FormattedInsert } | undefined;
 	/** Whether the host refuses the operation (`capabilities.copy`). */
 	blocked: (operation: 'copy' | 'cut') => boolean = () => false;
 	constructor(private readonly host: InlineClipboardHost) {}
@@ -49,6 +51,17 @@ export class InlineTextClipboard {
 			!event.altKey &&
 			event.key.toLowerCase() === 'v';
 	}
+	/** Copy or cut without a key, as the ribbon does. */
+	run(operation: 'copy' | 'cut'): void {
+		const command: { cut?: FormattedInsert } = (this.#command = {});
+		try {
+			this.host.input.ownerDocument.execCommand?.(operation);
+		} finally {
+			this.#command = undefined;
+		}
+		// Within its own command the browser would refuse the one that its undo can take back.
+		if (command.cut) this.host.insert(command.cut);
+	}
 	handle(event: ClipboardEvent): void {
 		const operation = event.type as 'copy' | 'cut' | 'paste';
 		if (operation === 'paste') this.#paste(event);
@@ -65,7 +78,10 @@ export class InlineTextClipboard {
 		const shape = this.#tools && this.host.shape();
 		if (shape?.text.plainText === value)
 			data.setData('text/html', this.#tools!.visioTextHtml(shape, start, end));
-		if (event.type === 'cut') this.host.insert({ start, end, text: '', spans: [] });
+		if (event.type !== 'cut') return;
+		const cut = { start, end, text: '', spans: [] };
+		if (this.#command) this.#command.cut = cut;
+		else this.host.insert(cut);
 	}
 	#paste(event: ClipboardEvent): void {
 		const plain = this.#plain;
@@ -110,11 +126,13 @@ export class InlineTextClipboard {
 			input.selectionEnd === selectionEnd;
 		const end = input.selectionEnd;
 		const start = same ? selectionStart : end;
+		const paragraphs = (html && this.#tools && host.shape()?.text.paragraphs) || [];
 		const pasted =
 			(html &&
 				this.#tools?.readVisioTextHtml(html, {
 					first: !start || input.value[start - 1] === '\n',
 					last: end === input.value.length || input.value[end] === '\n',
+					bullet: !!paragraphs.find((item) => item.end >= start)?.bullet,
 				})) ||
 			undefined;
 		const plain = text.replace(/\r\n?/g, '\n');

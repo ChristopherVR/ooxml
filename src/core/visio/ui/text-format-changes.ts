@@ -1,4 +1,4 @@
-import type { VisioParagraph, VisioShape, VisioTextRun } from '../model';
+import type { VisioDocument, VisioParagraph, VisioShape, VisioTextRun } from '../model';
 import { visioTextDialogValues, type VisioTextDialogPatch } from './text-dialog';
 import type { VisioFormattedSpan } from './text-range-format';
 
@@ -9,10 +9,24 @@ export interface VisioFormatChange {
 	patch: VisioTextDialogPatch;
 }
 /**
- * The most commands one change of a text may take for its formats: each one reads the whole page, and
- * an edit has ten seconds. A text with this many took one to two.
+ * The most commands one change of a text may take for its formats. Each one looks for formulas in the
+ * whole drawing, and an edit has ten seconds: a hundred took 0.6 s in a drawing of one shape, 2 s in
+ * one of 500 and 8 s in one of 2,000. This many take one to four.
  */
-export const VISIO_MAX_FORMAT_CHANGES = 100;
+export function visioMaxFormatChanges({ pages }: Pick<VisioDocument, 'pages'>): number {
+	let shapes = 0;
+	const pending = pages.map((page) => page.shapes);
+	for (const list of pending) {
+		shapes += list.length;
+		for (const { children } of list) if (children.length) pending.push(children);
+	}
+	return Math.min(100, Math.max(1, Math.floor(60_000 / Math.max(1, shapes))));
+}
+/**
+ * The most parts with a format of their own that a text being edited takes from pastes: it is shown
+ * anew for every key. Parts that ask for what the text looks like already need no command.
+ */
+export const VISIO_MAX_FORMAT_SPANS = 1000;
 
 type Values = Readonly<Record<string, unknown>>;
 interface Part {

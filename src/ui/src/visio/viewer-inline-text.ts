@@ -10,11 +10,13 @@ import {
 	editErrorMessage,
 	isEditCancellation,
 	isEditLimit,
-	VISIO_MAX_FORMAT_CHANGES,
+	isEditTimeout,
+	VISIO_MAX_FORMAT_SPANS,
 	visioDraftShape,
 	visioFormatChanges,
 	visioFormatRange,
 	visioFormattedSpansShape,
+	visioMaxFormatChanges,
 	type VisioFormattedSpan,
 	visioTextDraftEdit,
 	visioTextShape,
@@ -170,7 +172,7 @@ export class ViewerInlineText {
 		const { input } = this;
 		if (!this.#session || input.selectionStart === input.selectionEnd) return false;
 		this.focus();
-		input.ownerDocument.execCommand?.(operation);
+		this.clipboard.run(operation);
 		return true;
 	}
 	/** Give the text typed next a character format, and go back to typing. */
@@ -415,6 +417,24 @@ export class ViewerInlineText {
 		return session && page && visioTextShape(page, session.shapeId);
 	}
 	/**
+	 * Whether one change can store these formats with those that wait already; `none` when the text
+	 * looks that way without them.
+	 */
+	#storable(stored: VisioShape, { start, end, text, spans }: FormattedInsert): boolean | 'none' {
+		const { value } = this.input;
+		const { waiting } = this.#format;
+		const others = waiting ? this.#format.spans : [];
+		// Counted first: working out the commands of a hostile paste would take long as well.
+		const parts = [...others, ...spans].filter((span) => !span.paragraph);
+		if (parts.length > VISIO_MAX_FORMAT_SPANS) return false;
+		const changes = (draft: string, formats: readonly VisioFormattedSpan[]) =>
+			visioFormatChanges(this.#draftShape(stored, draft, []), formats).length;
+		const own = changes(value.slice(0, start) + text + value.slice(end), spans);
+		if (!own && !waiting) return 'none';
+		const limit = visioMaxFormatChanges(this.controller.state.document!);
+		return own + (waiting ? changes(value, others) : 0) <= limit;
+	}
+	/**
 	 * Put text in with its formats, which are stored with it. Text that looks like what is around it
 	 * goes in as typed text. False when it has more formats than one change can store, and went in
 	 * without them.
@@ -422,22 +442,8 @@ export class ViewerInlineText {
 	#insert(pasted: FormattedInsert): boolean {
 		const { input } = this;
 		const stored = this.#stored();
-		let { spans } = pasted;
-		let kept = true;
-		if (spans.length && stored) {
-			const { start, end, text } = pasted;
-			const next = input.value.slice(0, start) + text + input.value.slice(end);
-			const own = visioFormatChanges(this.#draftShape(stored, next, []), spans).length;
-			const waiting = this.#format.waiting;
-			if (!own && !waiting) spans = [];
-			else {
-				const others = waiting
-					? visioFormatChanges(this.#draftShape(stored, input.value, []), this.#format.spans).length
-					: 0;
-				kept = own + others <= VISIO_MAX_FORMAT_CHANGES;
-				if (!kept) spans = [];
-			}
-		}
+		const kept = !pasted.spans.length || !stored || this.#storable(stored, pasted);
+		const spans = kept === true ? pasted.spans : [];
 		if (spans.length) this.#showFormats(true);
 		const box = this.#formatted;
 		this.#format.insert({ ...pasted, spans }, () => {
@@ -446,7 +452,7 @@ export class ViewerInlineText {
 		});
 		this.focus();
 		this.#selected();
-		return kept;
+		return !!kept;
 	}
 	/** Pixels to an inch, more than the zoom where text would be too small to type in. */
 	#scale({ text }: VisioShape, zoom: number): number {
@@ -642,7 +648,7 @@ export class ViewerInlineText {
 		this.#kept.keep(session.generation, session.pageId, session.shapeId, { text, spans });
 		return 'kept';
 	}
-	/** Store the text with its formats, or alone where the shape refuses formats of its own. */
+	/** Store the text with its formats, or alone where the shape refuses them or they take too long. */
 	async #store(edits: VisioEdit[], session: Session): Promise<void> {
 		try {
 			await this.controller.applyEdits(edits);
@@ -650,7 +656,7 @@ export class ViewerInlineText {
 			const text = edits.filter((edit) => edit.type !== 'format-text');
 			if (
 				isEditCancellation(error) ||
-				isEditLimit(error) ||
+				(isEditLimit(error) && !isEditTimeout(error)) ||
 				!text.length ||
 				text.length === edits.length ||
 				this.controller.sourceGeneration !== session.generation

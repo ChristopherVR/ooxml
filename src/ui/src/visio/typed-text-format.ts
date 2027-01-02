@@ -123,15 +123,22 @@ export class TypedTextFormat {
 		const caret = this.#caret;
 		this.reset();
 		for (const { start, end, patch, paragraph } of spans)
-			if (paragraph) this.#setParagraphs(start, end, paragraph);
-			else this.#characters.fill(patch, start, end);
+			if (!paragraph) this.#characters.fill(patch, start, end);
+		this.#setParagraphs(spans);
 		if (caret) this.#caret = { ...caret, at: this.input.selectionStart };
 	}
-	#setParagraphs(start: number, end: number, patch: VisioParagraphPatch): void {
-		const first = breaksIn(this.#text, 0, start);
-		const last = first + breaksIn(this.#text, start, end);
-		for (let index = first; index <= last; index++)
-			this.#paragraphs[index] = { ...this.#paragraphs[index], ...patch };
+	/** Give paragraphs their formats, which are in the order of the text. */
+	#setParagraphs(spans: readonly VisioFormattedSpan[]): void {
+		let index = 0;
+		let at = 0;
+		for (const { start, end, paragraph } of spans) {
+			if (!paragraph) continue;
+			index += breaksIn(this.#text, at, start);
+			const last = index + breaksIn(this.#text, start, end);
+			for (let item = index; item <= last; item++)
+				this.#paragraphs[item] = { ...this.#paragraphs[item], ...paragraph };
+			at = start;
+		}
 	}
 	/** Paragraphs made by a line break look like the one it was typed in; joined ones like the first. */
 	#follows(start: number, end: number, typed: string): void {
@@ -169,9 +176,10 @@ export class TypedTextFormat {
 			];
 			this.#follows(start, end, value.slice(start, start + typed));
 			this.#text = value;
-			for (const span of insert?.spans ?? [])
-				if (span.paragraph) this.#setParagraphs(span.start, span.end, span.paragraph);
-				else this.#characters.fill(over(patch, span.patch), span.start, span.end);
+			const spans = insert?.spans ?? [];
+			for (const span of spans)
+				if (!span.paragraph) this.#characters.fill(over(patch, span.patch), span.start, span.end);
+			this.#setParagraphs(spans);
 			this.#caret = continued && { at: start + typed, patch: continued };
 		}
 		if (this.#caret && (selectionStart !== this.#caret.at || selectionEnd !== selectionStart))

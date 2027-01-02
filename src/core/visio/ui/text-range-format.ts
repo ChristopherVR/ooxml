@@ -140,38 +140,115 @@ function formattedParagraph(
 	return next;
 }
 
-/** The shape as the spans' formats leave its runs and paragraphs, before they are stored. */
+/** The runs with the formats of `spans` laid over them, in one pass: a paste can have many of both. */
+function formattedRuns(
+	runs: readonly VisioTextRun[],
+	spans: readonly VisioFormattedSpan[],
+): VisioTextRun[] {
+	const result: VisioTextRun[] = [];
+	let at = 0;
+	let next = 0;
+	for (const run of runs) {
+		const { length } = run.text;
+		const put = (from: number, to: number, patch?: VisioFormattedSpan['patch']) => {
+			if (to <= from) return;
+			const part = { ...run, text: run.text.slice(from, to) };
+			result.push(patch ? formattedRun(part, patch) : part);
+		};
+		let done = 0;
+		for (; next < spans.length && spans[next]!.start < at + length; next++) {
+			const { start, end, patch } = spans[next]!;
+			const from = Math.max(done, start - at);
+			const to = Math.min(length, end - at);
+			if (to > from) {
+				put(done, from);
+				put(from, to, patch);
+				done = to;
+			}
+			// The span goes on in the next run.
+			if (end > at + length) break;
+		}
+		if (done) put(done, length);
+		else result.push(run);
+		at += length;
+	}
+	return result;
+}
+
+/**
+ * The shape as the spans' formats leave its runs and paragraphs, before they are stored. Spans of
+ * characters are in the order of the text and do not overlap, and so are those of paragraphs.
+ */
 export function visioFormattedSpansShape(
 	shape: VisioShape,
 	spans: readonly VisioFormattedSpan[],
 ): VisioShape {
-	let { runs, paragraphs } = shape.text;
-	for (const span of spans) {
-		const { start, end, patch, paragraph: format } = span;
-		if (format) {
-			paragraphs = paragraphs?.map((item) =>
-				visioParagraphIn(item, span) ? formattedParagraph(item, format, shape.text) : item,
-			);
-			continue;
-		}
-		let at = 0;
-		runs = runs.flatMap((run) => {
-			const { text } = run;
-			const from = Math.max(0, Math.min(text.length, start - at));
-			const to = Math.max(from, Math.min(text.length, end - at));
-			at += text.length;
-			if (from === to) return [run];
-			return [
-				{ ...run, text: text.slice(0, from) },
-				formattedRun({ ...run, text: text.slice(from, to) }, patch),
-				{ ...run, text: text.slice(to) },
-			].filter((part) => part.text);
-		});
-	}
-	return runs === shape.text.runs && paragraphs === shape.text.paragraphs
-		? shape
-		: { ...shape, text: { ...shape.text, runs, ...(paragraphs && { paragraphs }) } };
+	if (!spans.length) return shape;
+	const { runs, paragraphs } = shape.text;
+	const layouts = spans.filter((span) => span.paragraph);
+	let next = 0;
+	const formatted = paragraphs?.map((item) => {
+		while (next < layouts.length && layouts[next]!.end < item.start) next++;
+		const span = layouts[next];
+		return span && visioParagraphIn(item, span)
+			? formattedParagraph(item, span.paragraph!, shape.text)
+			: item;
+	});
+	return {
+		...shape,
+		text: {
+			...shape.text,
+			runs: formattedRuns(
+				runs,
+				spans.filter((span) => !span.paragraph),
+			),
+			...(formatted && { paragraphs: formatted }),
+		},
+	};
 }
+
+const RUN_EXTRAS = [
+	'fallbackFont',
+	'opacity',
+	'strikethrough',
+	'doubleUnderline',
+	'doubleStrikethrough',
+	'overline',
+	'letterSpacing',
+	'fontScale',
+	'position',
+	'textCase',
+	'language',
+] as const;
+/** The run that text typed in a shape without any is in. */
+function firstRun(text: VisioShape['text']): VisioTextRun {
+	const { fontFamily, fontSize, color, bold, italic, underline } = text;
+	return {
+		text: '',
+		fontFamily,
+		fontSize,
+		color,
+		bold: !!bold,
+		italic: !!italic,
+		underline: !!underline,
+		...Object.fromEntries(
+			RUN_EXTRAS.filter((name) => text[name] !== undefined).map((name) => [name, text[name]]),
+		),
+	};
+}
+/** The paragraph that text typed in a shape without any is in, as far as the drawing was read. */
+const firstParagraph = ({ horizontalAlign }: VisioShape['text']): VisioParagraph => ({
+	start: 0,
+	end: 0,
+	horizontalAlign,
+	indentLeft: 0,
+	indentRight: 0,
+	indentFirst: 0,
+	spaceBefore: 0,
+	spaceAfter: 0,
+	lineSpacing: { kind: 'multiple', value: 1.2 },
+	direction: 'ltr',
+});
 
 /**
  * The shape as if its one run were the character typed next at `caret`: formatted as the character
@@ -184,17 +261,7 @@ export function visioCaretShape(
 ): VisioShape {
 	const paragraph = visioTextRangeShape(shape, caret, caret);
 	const at = Math.max(1, caret);
-	const { fontFamily, fontSize, color, bold, italic, underline, strikethrough } = shape.text;
-	const run = visioTextRangeShape(shape, at - 1, at).text.runs[0] ?? {
-		text: '',
-		fontFamily,
-		fontSize,
-		color,
-		bold: !!bold,
-		italic: !!italic,
-		underline: !!underline,
-		...(strikethrough !== undefined && { strikethrough }),
-	};
+	const run = visioTextRangeShape(shape, at - 1, at).text.runs[0] ?? firstRun(shape.text);
 	return { ...paragraph, text: { ...paragraph.text, runs: [formattedRun(run, patch)] } };
 }
 
@@ -281,7 +348,12 @@ export function visioDraftShape(
 	edit: Pick<VisioEdit, 'type'>,
 	draft: string,
 ): VisioShape {
-	const { plainText, runs, fields, paragraphs } = shape.text;
+	const { plainText, fields } = shape.text;
+	// A shape without text has neither, but what is typed in it is formatted all the same.
+	const empty = !plainText && !!draft;
+	const runs = empty && !shape.text.runs.length ? [firstRun(shape.text)] : shape.text.runs;
+	const paragraphs =
+		empty && !shape.text.paragraphs?.length ? [firstParagraph(shape.text)] : shape.text.paragraphs;
 	const whole = edit.type === 'replace-plain-text';
 	const limit = Math.min(plainText.length, draft.length);
 	let start = 0;

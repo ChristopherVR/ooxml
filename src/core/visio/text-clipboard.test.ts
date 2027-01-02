@@ -3,7 +3,8 @@ import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
 import { cell, fixture, rectangle, shape as shapeXml } from './test-fixtures';
 import { readVisioTextHtml, visioTextHtml } from './text-clipboard';
-import { visioFormatChanges, visioFormatRange, visioTextShape } from './ui';
+import type { VisioShape } from './model';
+import { visioDraftShape, visioFormatChanges, visioFormatRange, visioTextShape } from './ui';
 
 const ALONE = { first: true, last: true };
 const plain = {
@@ -13,7 +14,18 @@ const plain = {
 	strikethrough: false,
 	textPosition: 'normal',
 };
-const paragraphs = (html: string, place = ALONE) =>
+const LETTERS = {
+	fontFamily: 'Arial',
+	fontSize: 1 / 6,
+	color: '#000000',
+	horizontalAlign: 'center',
+};
+/** A shape as it is drawn: without text, so without runs and paragraphs. */
+const EMPTY = {
+	text: { ...LETTERS, margins: {}, plainText: '', runs: [], paragraphs: [] },
+} as unknown as VisioShape;
+const TYPED = { type: 'replace-plain-text' } as const;
+const paragraphs = (html: string, place: Parameters<typeof readVisioTextHtml>[1] = ALONE) =>
 	readVisioTextHtml(html, place)!.spans.flatMap((span) => (span.paragraph ? [span.paragraph] : []));
 
 describe('formatted text from the clipboard', () => {
@@ -66,6 +78,69 @@ describe('formatted text from the clipboard', () => {
 		// More than is read of it: the plain text is pasted instead.
 		const deep = '<b>'.repeat(50_001) + 'x'.repeat(200_000);
 		expect(readVisioTextHtml(deep, ALONE)).toBeUndefined();
+	});
+
+	it('leaves the bullet of a line alone that a part of a paragraph goes to', () => {
+		const place = { ...ALONE, bullet: true };
+		expect(paragraphs('<span style="color:#000000">beta</span>', place)).toEqual([]);
+		// A paragraph of its own is in no list: the bullet goes, and the room for it.
+		expect(paragraphs('<p>beta</p>', place)).toEqual([
+			{ bulletStyle: 0, indentLeft: 0, indentFirst: 0 },
+		]);
+	});
+
+	it('keeps lines and tabs that are characters', () => {
+		const code = 'if (a) {\n\treturn 1;\n}';
+		const html = `<span style="white-space: pre-wrap">${code}</span>`;
+		expect(readVisioTextHtml(html, ALONE)!.text).toBe(code);
+		const copied = visioTextHtml(visioDraftShape(EMPTY, TYPED, 'Name\tValue'), 0, 10);
+		const elsewhere = copied.replace(/ data-office-copy="[^"]*"/, '');
+		expect(readVisioTextHtml(elsewhere, ALONE)!.text).toBe('Name\tValue');
+	});
+
+	it('copies text typed in a shape that has none stored', () => {
+		const shape = visioDraftShape(EMPTY, TYPED, 'one\ntwo');
+		const html = visioTextHtml(shape, 0, 7);
+		expect(html).toContain('>one</span></p>');
+		const { text, spans } = readVisioTextHtml(html, ALONE)!;
+		expect(text).toBe('one\ntwo');
+		expect(spans.filter((span) => span.paragraph)).toHaveLength(2);
+		// A copy without text leaves the paste to the plain text of the clipboard.
+		expect(readVisioTextHtml(visioTextHtml(EMPTY, 0, 0), ALONE)).toBeUndefined();
+	});
+
+	it('copies only what a format command takes', async () => {
+		const body = cell('Width', 4) + cell('Height', 2) + rectangle;
+		const rows =
+			'<Section N="Paragraph"><Row IX="0"><Cell N="Bullet" V="1"/><Cell N="BulletStr" V="-&gt;"/>' +
+			'<Cell N="IndLeft" V="-0.5"/><Cell N="SpBefore" V="0.1"/></Row></Section>';
+		const bold = '<Section N="Character"><Row IX="0"><Cell N="Style" V="1"/></Row></Section>';
+		const shapes = [
+			shapeXml('1', `${body}${bold}${rows}<Text>from</Text>`),
+			shapeXml('2', `${body}<Text>to</Text>`),
+		];
+		const source = await fixture({
+			pages: [{ id: '0', contents: `<Shapes>${shapes.join('')}</Shapes>` }],
+		});
+		const page = (await parseVsdx(source)).pages[0]!;
+		const html = visioTextHtml(visioTextShape(page, '1')!, 0, 4);
+		const { spans } = readVisioTextHtml(html, ALONE)!;
+		const format = spans.find((span) => span.paragraph)!.paragraph!;
+		expect(format).toMatchObject({ bulletStyle: 1, bulletText: '', spaceBefore: 7.2 });
+		expect(format).not.toHaveProperty('indentLeft');
+		const to = visioDraftShape(visioTextShape(page, '2')!, TYPED, 'from');
+		const target = { pageId: '0', shapeId: '2' };
+		const { bytes } = await editVsdx(source, [
+			{ type: 'replace-plain-text', ...target, text: 'from' },
+			...visioFormatChanges(to, spans).map(({ start, end, patch }) => ({
+				type: 'format-text' as const,
+				...target,
+				...patch,
+				range: visioFormatRange(to, start, end),
+			})),
+		]);
+		const { text } = visioTextShape((await parseVsdx(bytes)).pages[0]!, '2')!;
+		expect([text.runs[0]!.bold, text.paragraphs![0]!.bullet?.text]).toEqual([true, '•']);
 	});
 
 	it('stores a paste as few commands, and copies the text with its formats', async () => {
