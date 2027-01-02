@@ -48,7 +48,8 @@ export function saveEditorModel(
 		copy,
 		// The old format refuses much that has nothing to do with who made it.
 		search: output !== 'doc',
-		tell: (messages) => docxCollaborationStack().reportLeftOut(core, messages),
+		pending: core.inserts.pendingMedia,
+		tell: (messages, names) => docxCollaborationStack().reportLeftOut(core, messages, names),
 	});
 }
 

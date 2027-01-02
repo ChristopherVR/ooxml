@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	CHANGES_REPLACED_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
+	DRAWINGS_NOT_HERE_MESSAGE,
 	LEFT_OUT_MESSAGE,
 	LIST_NOT_RECEIVED_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
@@ -15,6 +16,7 @@ const english = [
 	...Object.values(UPDATE_REFUSAL_MESSAGES),
 	LEFT_OUT_MESSAGE,
 	DRAWINGS_AS_TEXT_MESSAGE,
+	DRAWINGS_NOT_HERE_MESSAGE,
 	LIST_NOT_SHARED_MESSAGE,
 	LIST_NOT_RECEIVED_MESSAGE,
 	CHANGES_REPLACED_MESSAGE,
@@ -26,7 +28,10 @@ describe('collabStrings', () => {
 			expect(Object.keys(table).sort()).toEqual([...english].sort());
 			for (const text of english)
 				if (locale === 'en') expect(table[text]).toBe(text);
-				else expect(table[text]).not.toBe(text);
+				else {
+					expect(table[text]).not.toBe(text);
+					expect(table[text]!.includes('{names}')).toBe(text.includes('{names}'));
+				}
 		}
 	});
 

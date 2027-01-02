@@ -22,11 +22,13 @@ const show = (bar: OfficeUiMessageBar, locale: EditorCore['locale']) =>
  * Says that something a person expects is not in a shared document or its file, such as what a
  * co-author sent: `document-warning`, and unless the host cancels that event because it shows the
  * message itself, a bar under the ribbon that stays until the user closes it. `texts` are keys of
- * `collabStrings`.
+ * `collabStrings`, one about certain drawings with the `names` of them.
  */
-export function reportLeftOut(core: EditorCore, texts: readonly string[]): void {
+export function reportLeftOut(core: EditorCore, texts: readonly string[], names = ''): void {
 	const { element, locale, shell } = core;
-	const messages = texts.map((text) => translateCollabText(text, locale));
+	const messages = texts.map((text) =>
+		translateCollabText(text, locale).replace('{names}', () => names),
+	);
 	const message = messages.join(' ');
 	if (!emit(element, 'document-warning', message, { cancelable: true })) return;
 	const frame = element.shadowRoot?.querySelector('.dve-frame');

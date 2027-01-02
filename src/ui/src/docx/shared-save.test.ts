@@ -1,4 +1,8 @@
-import { DRAWINGS_AS_TEXT_MESSAGE, LEFT_OUT_MESSAGE } from 'ooxml-core/collab';
+import {
+	DRAWINGS_AS_TEXT_MESSAGE,
+	DRAWINGS_NOT_HERE_MESSAGE,
+	LEFT_OUT_MESSAGE,
+} from 'ooxml-core/collab';
 import {
 	createDocument,
 	type DocumentModel,
@@ -63,6 +67,7 @@ const save = (
 		tell,
 		copy: false,
 		search: true,
+		pending: new Map(),
 		...options,
 	});
 };
@@ -98,6 +103,58 @@ describe('a save of a shared document', () => {
 			type: 'paragraph',
 			id: 'bad 1',
 			runs: [{ text: 'bad 1' }],
+		});
+	});
+
+	describe('with drawings that were pasted in the editor of somebody else', () => {
+		const pasted = (id: string, drawingName?: string) => {
+			const { image } = drawing('described');
+			const shape = { preset: 'rect' } as InlineImage['shape'];
+			return { text: '', image: { ...image, drawingId: id, drawingName, shape } as InlineImage };
+		};
+		const holding = (...runs: ReturnType<typeof pasted>[]): DocumentModel => ({
+			...createDocument(),
+			blocks: [{ type: 'paragraph', id: 'p', runs }],
+		});
+
+		it('names them once for the file, and again when it was not saved', async () => {
+			const told = vi.fn();
+			const model = holding(
+				pasted('c1-2-3x', 'Box 1'),
+				pasted('c1-2-4x'),
+				pasted('c1-2-5x', 'Mine'),
+			);
+			const drawings = shared(having(), model);
+			const part = { bytes: new Uint8Array(), contentType: '', drawing: {} as never };
+			const pending = new Map([['c1-2-5x', part]]);
+			await save(drawings, model, async () => new Uint8Array(), told, { pending });
+			expect(told.mock.calls).toEqual([[[DRAWINGS_NOT_HERE_MESSAGE], 'Box 1, described']]);
+			await save(drawings, model, async () => new Uint8Array(), told, { pending });
+			expect(told).toHaveBeenCalledTimes(1);
+			drawings.notSaved();
+			told.mockClear();
+			await save(drawings, model, async () => new Uint8Array(), told, { pending });
+			expect(told).not.toHaveBeenCalled();
+		});
+
+		it('names no more than a message can have', async () => {
+			const told = vi.fn();
+			const many = names(30, 'x'.repeat(100)).map((name, at) => pasted(`c1-2-${at}x`, name));
+			const model = holding(...many);
+			await save(shared(having(), model), model, async () => new Uint8Array(), told);
+			const [[, text]] = told.mock.calls as [[unknown, string]];
+			expect(text.length).toBeLessThan(700);
+			expect(text).toMatch(/, \.\.\.$/);
+		});
+
+		it('says nothing of a drawing of the file, or one that is written anew', async () => {
+			const told = vi.fn();
+			const inFile = pasted('7', 'Of the file');
+			const made = pasted('c1-2-3x', 'Made here');
+			made.image.shape = { ...made.image.shape!, editable: true };
+			const model = holding(inFile, made);
+			await save(shared(model, model), model, async () => new Uint8Array(), told);
+			expect(told).not.toHaveBeenCalled();
 		});
 	});
 

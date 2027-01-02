@@ -6,8 +6,12 @@
 // the save fails, and the file stays as it is. An error that passes (memory, a picture on its way)
 // proves nothing: a save is tried again before anything is left out, and what was left out is tried
 // again with every save. The user is told of what is not in the file.
-import { DRAWINGS_AS_TEXT_MESSAGE, LEFT_OUT_MESSAGE } from 'ooxml-core/collab';
-import type { DocumentModel } from 'ooxml-core/docx';
+import {
+	DRAWINGS_AS_TEXT_MESSAGE,
+	DRAWINGS_NOT_HERE_MESSAGE,
+	LEFT_OUT_MESSAGE,
+} from 'ooxml-core/collab';
+import type { DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import { withOwnMarkup, type OwnMarkup } from 'ooxml-core/docx/ui';
 import {
 	changedDrawings,
@@ -15,6 +19,8 @@ import {
 	drawingRuns,
 	drawingsOf,
 	leftOutOf,
+	listed,
+	pastedElsewhere,
 	withoutDrawings,
 	type LeftOut,
 } from './shared-drawings';
@@ -60,8 +66,10 @@ export interface SharedSave {
 	copy: boolean;
 	/** Whether a drawing can be the reason for an error; else the format is, and nothing is tried. */
 	search: boolean;
-	/** Tells the user what is not in the file, before they get it. */
-	tell(messages: readonly string[]): void;
+	/** What was pasted here, for the save. */
+	pending: ReadonlyMap<string, PendingMediaPart>;
+	/** Tells the user what is not in the file, before they get it; `names` are of drawings in it. */
+	tell(messages: readonly string[], names?: string): void;
 }
 
 /** The drawings of one shared document that came from others, and its saves. */
@@ -141,7 +149,8 @@ export class SharedDrawings {
 	/** The bytes of `model`. The drawings of others that cannot be saved are written as their text. */
 	async save(save: SharedSave): Promise<Uint8Array> {
 		const { own, raw, checked, model, write } = save;
-		const omitted = leftOutOf(raw, checked);
+		const missing = pastedElsewhere(raw, save.pending);
+		const omitted = { ...leftOutOf(raw, checked, missing), missing };
 		this.news = [];
 		if (!save.search) {
 			const bytes = await write(model);
@@ -175,7 +184,9 @@ export class SharedDrawings {
 		// The user is told again of one that was saved after all, should it be lost later.
 		for (const told of Object.values(this.told))
 			for (const drawing of this.written) told.delete(drawing);
-		for (const drawing of left) omitted.drawings.add(drawing);
+		for (const { image } of left.size ? drawingRuns(model) : [])
+			if (left.has(digestOf(image)) && !missing.has(image?.drawingId ?? ''))
+				omitted.drawings.add(digestOf(image));
 		this.report(omitted, save);
 		return bytes;
 	}
@@ -257,18 +268,25 @@ export class SharedDrawings {
 	}
 
 	/** Tells of what the user was not told yet. */
-	private report({ drawings, other }: LeftOut, { copy, tell }: SharedSave): void {
+	private report(
+		{ drawings, other, missing }: LeftOut & { missing: ReadonlyMap<string, string> },
+		{ copy, tell }: SharedSave,
+	): void {
 		const told = copy ? this.told.copy : this.told.file;
-		const news = (items: ReadonlySet<string>) => [...items].some((item) => !told.has(item));
+		const news = (items: Iterable<string>) => [...items].some((item) => !told.has(item));
 		const messages = [
 			...(news(drawings) ? [DRAWINGS_AS_TEXT_MESSAGE] : []),
 			...(news(other) ? [LEFT_OUT_MESSAGE] : []),
+			...(news(missing.keys()) ? [DRAWINGS_NOT_HERE_MESSAGE] : []),
 		];
-		this.news = [...drawings, ...other].filter((item) => !told.has(item));
+		const all = [...drawings, ...other, ...missing.keys()];
+		this.news = all.filter((item) => !told.has(item));
 		for (const known of copy ? [told] : [told, this.told.copy]) {
-			for (const item of [...drawings, ...other]) known.add(item);
+			for (const item of all) known.add(item);
 			trim(known, MAX_TOLD);
 		}
-		if (messages.length) tell(messages);
+		if (!messages.length) return;
+		if (missing.size) tell(messages, listed(missing.values()));
+		else tell(messages);
 	}
 }

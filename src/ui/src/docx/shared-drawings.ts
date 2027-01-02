@@ -1,7 +1,7 @@
 // The drawings of a document model, told apart by a digest: a chart with its picture can be some
 // megabytes, and a shared document sees many versions of it.
-import type { DocumentModel, TextRun } from 'ooxml-core/docx';
-import { runWithDrawingText } from 'ooxml-core/docx/ui';
+import type { DocumentModel, PendingMediaPart, TextRun } from 'ooxml-core/docx';
+import { isKeptDrawing, runWithDrawingText } from 'ooxml-core/docx/ui';
 
 type Image = NonNullable<TextRun['image']>;
 
@@ -108,6 +108,34 @@ export function drawingRuns(part: unknown): TextRun[] {
 export const drawingsOf = (part: unknown): Set<string> =>
 	new Set(drawingRuns(part).map(({ image }) => digestOf(image)));
 
+/** The id of a drawing that was pasted with the parts it needs (`CarriedDrawing.copy`). */
+const PASTED = /^c\d+-\d+-\d+x$/u;
+/** More names, or longer ones, are no help in a message; they can come from others. */
+const MAX_NAMES = 10;
+const MAX_NAME = 60;
+
+/**
+ * The drawings of `model` that were pasted in another person's editor, which alone has the parts they
+ * need: a room holds pictures only. Nothing of them is written. Their names, by their id.
+ */
+export function pastedElsewhere(
+	model: DocumentModel,
+	pending: ReadonlyMap<string, PendingMediaPart>,
+): Map<string, string> {
+	const found = new Map<string, string>();
+	for (const { image } of drawingRuns(model)) {
+		const { drawingId: id = '', drawingName, altText, unsupported } = image!;
+		if (!PASTED.test(id) || pending.get(id)?.drawing || !isKeptDrawing(image!)) continue;
+		found.set(id, (drawingName || altText || unsupported || '?').slice(0, MAX_NAME));
+	}
+	return found;
+}
+/** The names as a message has them. */
+export const listed = (names: Iterable<string>): string => {
+	const all = [...names];
+	return all.slice(0, MAX_NAMES).join(', ') + (all.length > MAX_NAMES ? ', ...' : '');
+};
+
 /** The fields of `model`, and the items of its lists, that `other` does not share. */
 function partsNotIn(model: DocumentModel, other: DocumentModel): unknown[] {
 	const theirs = other as unknown as Fields;
@@ -150,8 +178,15 @@ export interface LeftOut {
 	other: Set<string>;
 }
 
-/** What `checked`, made from `raw` by the check, does not have. Only what it changed is read. */
-export function leftOutOf(raw: unknown, checked: unknown): LeftOut {
+/**
+ * What `checked`, made from `raw` by the check, does not have. Only what it changed is read, and
+ * nothing of the drawings with an id in `except`.
+ */
+export function leftOutOf(
+	raw: unknown,
+	checked: unknown,
+	except: ReadonlyMap<string, unknown> = new Map(),
+): LeftOut {
 	const found: LeftOut = { drawings: new Set(), other: new Set() };
 	const compare = (key: string, one: unknown, other: unknown): void => {
 		if (one === other || one === undefined || one === '') return;
@@ -162,7 +197,13 @@ export function leftOutOf(raw: unknown, checked: unknown): LeftOut {
 			const kept = new Set<unknown>(other);
 			for (const item of one) if (!kept.has(item)) found.other.add(`${key} ${digestOf(item)}`);
 		} else if (lists) one.forEach((item, index) => compare(key, item, other[index]));
-		else if ((one as TextRun).image && !(other as TextRun).image)
+		else if (except.has((one as TextRun).image?.drawingId ?? '')) {
+			const [{ image: _one, ...run }, { image: _other, ...left }] = [one, other] as [
+				TextRun,
+				TextRun,
+			];
+			compare(key, run, left);
+		} else if ((one as TextRun).image && !(other as TextRun).image)
 			found.drawings.add(digestOf((one as TextRun).image));
 		else
 			for (const [name, item] of Object.entries(one)) compare(name, item, (other as Fields)[name]);

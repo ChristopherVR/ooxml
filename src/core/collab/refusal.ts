@@ -57,6 +57,13 @@ export const LEFT_OUT_MESSAGE =
 export const DRAWINGS_AS_TEXT_MESSAGE =
 	'Some drawings added by others could not be saved. The saved file has their text instead.';
 
+/**
+ * The English message shown when a file was saved without drawings whose parts only the editor of the
+ * person who pasted them has; its translation key. `{names}` stands for them.
+ */
+export const DRAWINGS_NOT_HERE_MESSAGE =
+	'The saved file does not have these drawings: {names}. They were pasted before the document was shared, so the person who pasted them has to save it.';
+
 /** The English message shown when a list someone made cannot be shared; its translation key. */
 export const LIST_NOT_SHARED_MESSAGE =
 	'A list you made cannot be shared, because this document has too many lists or the list is too large. Others see its items without bullets or numbers.';
