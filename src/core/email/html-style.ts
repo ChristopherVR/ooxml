@@ -24,6 +24,8 @@ export interface EmailStyleSheet {
 	readonly universal: SheetRule[];
 	/** Rules (or selectors) that were not applied because they are not simple. */
 	skipped: number;
+	/** Whether one of them colours drawings. */
+	unpainted: boolean;
 	/** Set once a bound below dropped rules or stopped matching them. */
 	limited: boolean;
 	/** The sheet's declarations per element signature (tag, classes, id): simple selectors see nothing else. */
@@ -44,6 +46,9 @@ export const MAX_MATCH_WORK = 1_000_000;
 /** Distinct element signatures remembered; past it an element's rules are matched afresh. */
 const MAX_SIGNATURES = 4096;
 
+/** Properties that only drawings have. */
+const PAINTS = /^(?:fill|stroke|stop-|mask|clip-)/;
+
 const declarationList = (map: Map<string, string>): Declarations =>
 	[...map].map(([name, value]) => [name, value.replace(/(?<!\s)\s*!important\s*$/i, '')]);
 
@@ -53,6 +58,7 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 		byKey: new Map(),
 		universal: [],
 		skipped: 0,
+		unpainted: false,
 		limited: false,
 		cascade: new Map(),
 		work: MAX_MATCH_WORK,
@@ -71,6 +77,7 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 			const parsed = simpleSelector(text.trim());
 			if (!parsed) {
 				sheet.skipped++;
+				sheet.unpainted ||= declarations.some(([name]) => PAINTS.test(name));
 				continue;
 			}
 			const entry: SheetRule = { ...parsed, order: order++, declarations };

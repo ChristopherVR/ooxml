@@ -39,7 +39,9 @@ const clipChain = (levels: number, shapes: number, both: boolean) => {
 // reference. A mail body's drawings and direction controls nest and repeat the same way, so what
 // is drawn, referred to and nested there is bounded. The tiles and masks made for a drawing once had
 // ids a message could name itself, past the limits on them; what a copy has to be read from was not
-// counted; and every gradient within a masked group read the group again from its start.
+// counted; and every gradient within a masked group read the group again from its start. Whatever
+// shapes inherit or refer to is read again for each of them, so none of it may be long, and what a
+// marker holds is drawn again at each end of a line.
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'an svg marker drawn on its own shape ends',
@@ -103,6 +105,64 @@ export const cases: readonly SecurityCase[] = [
 			print(
 				`<svg width="9" height="9"><pattern id="p" width="9" height="9"><path d="M0 0h1v1z" transform="${'scale(1)'.repeat(20_000)}"/></pattern>${'<path d="M0 0h1v1z" fill="url(#p)"/>'.repeat(2000)}</svg>`,
 			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'a long transform of a pattern is read once for all shapes that it fills',
+		limits: { ms: 2_000, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><pattern id="p" width="9" height="9" patternTransform="${'scale(1)'.repeat(40_000)}"><path d="M0 0h1v1z"/></pattern>${'<path d="M0 0h1v1z" fill="url(#p)"/>'.repeat(300)}</svg>`,
+			),
+		expected: { omitted: [] },
+	},
+	{
+		name: 'a long transform of a gradient is read once for all shapes that it fills',
+		limits: { ms: 2_000, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><linearGradient id="g" gradientTransform="${'scale(1)'.repeat(20_000)}"><stop/></linearGradient>${'<path d="M0 0h1v1z" fill="url(#g)"/>'.repeat(800)}</svg>`,
+			),
+		expected: { omitted: [] },
+	},
+	{
+		name: 'a long list of dashes is not written for every line that inherits it',
+		limits: { ms: 2_000, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><g stroke="#000" stroke-dasharray="${'1 2 '.repeat(40_000)}">${'<path d="M0 0h9"/>'.repeat(1000)}</g></svg>`,
+			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'the repeating gradients of all drawings of a mail share a budget',
+		limits: { ms: 1_400, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><linearGradient id="g" spreadMethod="repeat" gradientUnits="userSpaceOnUse" x2=".03"><stop/><stop offset="1" stop-color="#fff"/></linearGradient>${'<path d="M0 0h100v1z" fill="url(#g)"/>'.repeat(26)}</svg>`.repeat(
+					60,
+				),
+			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'an element with a flood of attributes is not searched for every shape in it',
+		limits: { ms: 2_000, heapMb: 256 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><g ${Array.from({ length: 50_000 }, (_, index) => `a${index}=1`).join(' ')}>${'<path d="M0 0h1v1z"/>'.repeat(4500)}</g></svg>`,
+			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'markers of many lines are drawn within a budget, also in masks',
+		limits: { ms: 3_000, heapMb: 384 },
+		run() {
+			const line = '<path d="M0 0h1" stroke="#fff" marker-start="url(#k)" marker-end="url(#k)"/>';
+			return print(
+				`<svg width="9" height="9"><marker id="k">${`<path d="M0 0${'h1'.repeat(2000)}"/>`.repeat(31)}</marker><mask id="m">${line.repeat(20)}</mask>${'<path d="M0 0h1v1z" mask="url(#m)"/>'.repeat(20)}${line.repeat(50)}</svg>`,
+			);
+		},
 		expected: { omitted: ['drawing'] },
 	},
 	{

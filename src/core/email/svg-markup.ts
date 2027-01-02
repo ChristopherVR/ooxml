@@ -36,6 +36,8 @@ export const SVG_MARKUP_LIMITS = {
 	maxLength: 1024 * 1024,
 	maxElements: 5000,
 	maxDepth: 48,
+	/** Of one element; every look at one goes through all of them. One more is kept, as a sign. */
+	maxAttributes: 100,
 } as const;
 
 const escapeXml = (text: string) =>
@@ -58,6 +60,7 @@ function attributes(text: string): string {
 		const name = written === 'xlink:href' ? 'href' : cased(written);
 		// Other prefixes name an editor's private data, and `data-` steers the PDF writer.
 		if (name.includes(':') || /^(?:on|data-|xmlns)/.test(name) || seen.has(name)) continue;
+		if (seen.size > SVG_MARKUP_LIMITS.maxAttributes) break;
 		seen.add(name);
 		out += ` ${name}="${escapeXml(decodeHtmlEntities(match[2] ?? match[3] ?? match[4] ?? ''))}"`;
 	}

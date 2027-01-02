@@ -147,5 +147,5 @@ export function paintDrawing(
 	const alpha = writer.number(root.getAttribute('opacity'), 1);
 	const { omitted, notes } = writer.drawSvgLayers(page, root, images, fonts, alpha, family);
 	page.restore();
-	return !omitted.length && !notes.includes(writer.PDF_SVG_NOTES.reflectionDropped);
+	return !omitted.length && !notes.length;
 }

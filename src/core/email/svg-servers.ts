@@ -6,9 +6,12 @@
 // of: what they cover shows whole, so no text is hidden by mistake.
 
 import type { PdfWriter } from './pdf-flow';
-import { serverArea, SvgBounds, tilesOver, type Bounds } from './svg-bounds';
+import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
+import { invertAffine } from '../geometry/affine-point';
+import { movedBounds, serverArea, SvgBounds, tilesOver, type Bounds } from './svg-bounds';
 import { SvgCopies, type CopyBudget } from './svg-copies';
 import { damagedServers } from './svg-damage';
+import { innerView, type Box } from './svg-lengths';
 
 /** Where an element stands: on the page, in a mask, in a pattern tile, or in a clip or marker. */
 type Place = 'page' | 'mask' | 'tile' | 'part';
@@ -21,8 +24,9 @@ const SERVER_LIMITS = {
 	tiles: 10_000,
 } as const;
 
-/** An area nothing on a page reaches past, for what cannot be measured (text). */
-const EVERYWHERE: Bounds = [-1e5, -1e5, 2e5, 2e5];
+/** Areas a PDF holds well: a mask with a larger or a finer one is left out. */
+const LARGEST = 1e6;
+const FINEST = 0.01;
 
 export interface ServerContext extends CopyBudget {
 	writer: PdfWriter;
@@ -31,9 +35,28 @@ export interface ServerContext extends CopyBudget {
 	simplified: boolean;
 }
 
+/** What is known of a drawing whose style is written out. */
+export interface ServerFrame {
+	/** The sides of the view box, for percentages. */
+	view: Box;
+	/** The size it is printed at, in pixels. */
+	width: number;
+	height: number;
+	/** What lost a part: what it covers is drawn without it. */
+	incomplete: ReadonlySet<Element>;
+	/** Whether something may be drawn otherwise than it is written: no mask relies on it. */
+	doubtful: (element: Element) => boolean;
+	/** Whether the sides of something in a mask or pattern are shares of the view of the drawing. */
+	shared: (element: Element) => boolean;
+}
+
 interface Visit {
 	element: Element;
 	place: Place;
+	/** The view that percentages here are of. */
+	view: Box;
+	/** From the space `element` stands in to that of the drawing; `undefined` when it cannot be read. */
+	space: AffineMatrix | undefined;
 	/** The masks this element is a copy inside of, and the element on the page that they cover. */
 	via: readonly Element[];
 	masked?: Element | undefined;
@@ -56,16 +79,13 @@ class Servers {
 	constructor(
 		readonly root: Element,
 		readonly context: ServerContext,
-		/** The sides of the view box, for percentages. */
-		readonly view: readonly number[],
-		/** What lost a part: what it covers is drawn without it. */
-		readonly incomplete: ReadonlySet<Element>,
+		readonly frame: ServerFrame,
 	) {
-		this.#bounds = new SvgBounds(context.writer);
+		this.#bounds = new SvgBounds(context.writer, frame.doubtful);
 		this.#copies = new SvgCopies(context.writer, context);
 		this.#defs = this.#create('defs');
 		const elements = context.writer.descendantElements(root);
-		this.#damaged = damagedServers(elements, incomplete, context.writer);
+		this.#damaged = damagedServers(elements, frame.doubtful, context.writer);
 		for (const element of elements) {
 			for (const { value } of Array.from(element.attributes))
 				if (value.includes(ID))
@@ -82,20 +102,48 @@ class Servers {
 		if (this.root.hasAttribute('mask')) this.#unmask(this.root);
 		const stack: Visit[] = childElements(this.root)
 			.reverse()
-			.map((element): Visit => ({ element, place: 'page', via: [] }));
+			.map((element): Visit => {
+				const { view } = this.frame;
+				return { element, place: 'page', view, space: IDENTITY_AFFINE, via: [] };
+			});
 		for (let visit = stack.pop(); visit; visit = stack.pop()) {
-			const { element, via, masked } = visit;
+			const { element, via, masked, view } = visit;
 			const name = element.localName;
 			if (name === 'pattern' || name === 'mask') continue;
 			const place = name === 'clipPath' || name === 'marker' ? 'part' : visit.place;
 			if (masked && this.#damaged(element)) this.#give(masked);
 			if (element.hasAttribute('mask')) stack.push(...this.#mask({ ...visit, place }));
-			for (const paint of ['fill', 'stroke']) this.#paint(element, paint, place, masked);
+			for (const paint of ['fill', 'stroke']) this.#paint(element, paint, place, view, masked);
+			const nested = name === 'svg';
+			const inner = nested ? innerView(element, view) : view;
+			let space = this.#within(visit);
+			if (space && nested) space = composeAffine(space, this.#bounds.viewport(element));
 			for (const child of childElements(element).reverse())
-				stack.push({ element: child, place, via, masked });
+				stack.push({ element: child, place, view: inner, space, via, masked });
 		}
 		for (const source of this.#unused) source.parentNode?.removeChild(source);
 		this.root.appendChild(this.#defs);
+	}
+
+	/** From the space of a visited element, moved by its own `transform`, to that of the drawing. */
+	#within({ element, space }: Visit): AffineMatrix | undefined {
+		const own = this.#bounds.matrix(element.getAttribute('transform'));
+		return own && space && composeAffine(space, own);
+	}
+
+	/** All of the drawing that can be seen, in the space of a visited element. */
+	#seen(visit: Visit): Bounds | undefined {
+		const { root, frame } = this;
+		const space = this.#within(visit);
+		const fit = this.context.writer.viewBoxMatrix(root, frame.width, frame.height);
+		const back = invertAffine(fit);
+		const inside = space && invertAffine(space);
+		if (!back || !inside) return undefined;
+		// It may be printed at another size: what its view box holds and much around it is taken in.
+		const [width, height] = frame.view;
+		const [x, y, across, down] = movedBounds(back, [0, 0, frame.width, frame.height]);
+		const room = 4 * Math.max(width, height, across, down);
+		return movedBounds(inside, [x - room, y - room, across + 2 * room, down + 2 * room]);
 	}
 
 	#create(name: string): Element {
@@ -115,7 +163,8 @@ class Servers {
 	}
 
 	/** Gives a masked element a mask in its own space; returns the mask's content, still to visit. */
-	#mask({ element, place, via, masked }: Visit): Visit[] {
+	#mask(visit: Visit): Visit[] {
+		const { element, place, view, via, masked } = visit;
 		const { urlId } = this.context.writer;
 		const source = this.#sources.get(urlId(element.getAttribute('mask')) ?? '');
 		if (
@@ -124,7 +173,9 @@ class Servers {
 			source.hasAttribute('clip-path') ||
 			place === 'tile' ||
 			place === 'part' ||
-			this.incomplete.has(source) ||
+			this.frame.incomplete.has(source) ||
+			this.frame.doubtful(source) ||
+			(view !== this.frame.view && this.frame.shared(source)) ||
 			via.includes(source) ||
 			via.length >= SERVER_LIMITS.depth
 		)
@@ -137,13 +188,16 @@ class Servers {
 		if (!user && box && !(box[2] > 0 && box[3] > 0)) return this.#unmask(element, masked);
 		const sides = ['-10%', '-10%', '120%', '120%'];
 		const shares = user ? undefined : (box ?? ([0, 0, 1, 1] as Bounds));
-		let area = serverArea(source, shares, this.view, sides);
+		let area = serverArea(source, shares, view, sides);
 		if (area && !user && !box) {
 			const [x, y, width, height] = area;
-			area = x <= 0 && y <= 0 && x + width >= 1 && y + height >= 1 ? EVERYWHERE : undefined;
+			area = x <= 0 && y <= 0 && x + width >= 1 && y + height >= 1 ? this.#seen(visit) : undefined;
 		}
 		// A size below zero is an error, which leaves the mask out.
 		if (!area || area[2] < 0 || area[3] < 0) return this.#unmask(element, masked);
+		if (area.some((side) => Math.abs(side) > LARGEST)) return this.#unmask(element, masked);
+		if (area.slice(2).some((side) => side > 0 && side < FINEST))
+			return this.#unmask(element, masked);
 		if (!area[2] || !area[3]) {
 			// Nothing shows through a mask without an area.
 			element.parentNode?.removeChild(element);
@@ -152,7 +206,7 @@ class Servers {
 		const content = this.#copies.make(source);
 		if (!content) return this.#unmask(element, masked);
 		const mask = this.#create('mask');
-		const alpha = source.getAttribute('mask-type') === 'alpha';
+		const alpha = source.getAttribute('mask-type')?.toLowerCase() === 'alpha';
 		mask.setAttribute('data-mask', alpha ? 'alpha' : 'luminance');
 		this.#place(mask, area);
 		if (inBox) {
@@ -161,17 +215,32 @@ class Servers {
 		}
 		mask.appendChild(content);
 		element.setAttribute('mask', this.#refer(mask));
-		return [{ element: content, place: 'mask', via: [...via, source], masked: masked ?? element }];
+		return [
+			{
+				element: content,
+				place: 'mask',
+				view,
+				space: this.#within(visit),
+				via: [...via, source],
+				masked: masked ?? element,
+			},
+		];
 	}
 
 	/** Gives a shape filled or stroked with a pattern a tile in its own space. */
-	#paint(element: Element, paint: string, place: Place, masked: Element | undefined): void {
+	#paint(
+		element: Element,
+		paint: string,
+		place: Place,
+		view: Box,
+		masked: Element | undefined,
+	): void {
 		const { childElements, urlId } = this.context.writer;
 		const first = this.#sources.get(urlId(element.getAttribute(paint)) ?? '');
 		if (first?.localName !== 'pattern') return;
 		const chain = this.#chain(first);
 		const source = chain.find((pattern) => childElements(pattern).length);
-		const tile = source && this.#tile(element, paint, chain, source, place, masked);
+		const tile = source && this.#tile(element, paint, chain, source, place, view, masked);
 		if (tile) return element.setAttribute(paint, tile);
 		this.#give(masked);
 		// One colour of a pattern may be that of the paper, which would hide the text.
@@ -199,12 +268,15 @@ class Servers {
 		chain: readonly Element[],
 		source: Element,
 		place: Place,
+		view: Box,
 		masked: Element | undefined,
 	): string | undefined {
 		const { context } = this;
 		const { writer } = context;
 		// A tile holds no text and no tile of its own, and a clip or marker may be drawn many times.
-		if (place === 'tile' || place === 'part' || this.incomplete.has(source)) return undefined;
+		if (place === 'tile' || place === 'part' || this.frame.incomplete.has(source)) return undefined;
+		const shared = view !== this.frame.view && this.frame.shared(source);
+		if (masked && (shared || chain.some(this.frame.doubtful))) this.#give(masked);
 		const box = this.#bounds.of(element);
 		if (!box || TEXT.test(element.localName)) return undefined;
 		const named = (name: string) =>
@@ -215,7 +287,7 @@ class Servers {
 			if (value !== null) merged.setAttribute(name, value);
 		}
 		const user = named('patternUnits') === 'userSpaceOnUse';
-		const area = serverArea(merged, user ? undefined : box, this.view, ['0', '0', '0', '0']);
+		const area = serverArea(merged, user ? undefined : box, view, ['0', '0', '0', '0']);
 		if (!area) return undefined;
 		const [, , width, height] = area;
 		const transform = named('patternTransform');
@@ -230,22 +302,22 @@ class Servers {
 		const tiles = tilesOver(painted, matrix, width, height);
 		const drawn = tiles * this.#copies.of(source).elements;
 		if (!(tiles <= SERVER_LIMITS.tiles && drawn <= context.tiled)) return undefined;
-		const content = this.#copies.make(source);
+		const content = this.#copies.make(source, chain);
 		if (!content) return undefined;
 		context.tiled -= drawn;
-		const view = merged.hasAttribute('viewBox')
+		const fit = merged.hasAttribute('viewBox')
 			? writer.viewBoxMatrix(merged, width, height)
 			: named('patternContentUnits') === 'objectBoundingBox'
 				? [box[2], 0, 0, box[3], 0, 0]
 				: undefined;
-		if (view && !(view[0]! > 0 && view[3]! > 0 && view.every(Number.isFinite))) return 'none';
-		if (view) content.setAttribute('transform', `matrix(${view.join(' ')})`);
+		if (fit && !(fit[0]! > 0 && fit[3]! > 0 && fit.every(Number.isFinite))) return 'none';
+		if (fit) content.setAttribute('transform', `matrix(${fit.join(' ')})`);
 		const outer = this.#create('g');
 		outer.appendChild(content);
 		const tile = this.#create('pattern');
 		tile.setAttribute('data-tile', '');
 		this.#place(tile, area);
-		if (transform) tile.setAttribute('patternTransform', transform);
+		if (transform) tile.setAttribute('patternTransform', `matrix(${matrix.join(' ')})`);
 		tile.appendChild(outer);
 		const stack = [content];
 		for (let next = stack.pop(); next; next = stack.pop()) {
@@ -256,7 +328,7 @@ class Servers {
 			}
 			if (masked && this.#damaged(next)) this.#give(masked);
 			if (next.hasAttribute('mask')) this.#unmask(next, masked);
-			for (const inner of ['fill', 'stroke']) this.#paint(next, inner, 'tile', masked);
+			for (const inner of ['fill', 'stroke']) this.#paint(next, inner, 'tile', view, masked);
 			stack.push(...writer.childElements(next));
 		}
 		return this.#refer(tile);
@@ -278,11 +350,6 @@ class Servers {
 }
 
 /** Makes the patterns and masks of a styled drawing ready for the PDF writer. */
-export function prepareServers(
-	root: Element,
-	context: ServerContext,
-	view: readonly number[],
-	incomplete: ReadonlySet<Element>,
-): void {
-	new Servers(root, context, view, incomplete).run();
+export function prepareServers(root: Element, context: ServerContext, frame: ServerFrame): void {
+	new Servers(root, context, frame).run();
 }

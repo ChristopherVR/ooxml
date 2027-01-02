@@ -49,6 +49,8 @@ export class PdfFlow {
 	simplifiedDrawing = false;
 	/** What the clip paths of all drawings of the message may write, on whatever page they are. */
 	readonly #clipWork = { left: 500_000 };
+	/** What the repeating gradients of all of them may be written out into. */
+	readonly #spreadWork = { stops: 200_000, margin: 0 };
 	readonly #cache = new Map<string, number>();
 	readonly #families = new Map<string, string>();
 	constructor(
@@ -76,6 +78,7 @@ export class PdfFlow {
 			throw new RangeError(`The message needs more than ${this.maxPages} pages.`);
 		this.page = new this.writer.PdfVectorPage(this.box.width, this.box.height);
 		this.page.clipWork = this.#clipWork;
+		this.page.spreadWork = this.#spreadWork;
 		// Lay out in a y-down space in points, like the other exporters.
 		this.page.concat([1, 0, 0, -1, 0, this.box.height]);
 		this.pages.push(this.page);

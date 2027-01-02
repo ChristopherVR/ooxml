@@ -24,11 +24,11 @@ export class SvgCopies {
 		readonly budget: CopyBudget,
 	) {}
 
-	/** What a copy of `source` takes. */
+	/** What a copy of what `source` holds takes; `source` itself is read again for each. */
 	of(source: Element): Cost {
 		let cost = this.#cost.get(source);
 		if (cost) return cost;
-		cost = { elements: 0, length: 0 };
+		cost = { elements: 0, length: markupLength(source) };
 		for (const element of this.writer.descendantElements(source)) {
 			cost.elements++;
 			cost.length += markupLength(element);
@@ -41,10 +41,17 @@ export class SvgCopies {
 		return cost;
 	}
 
-	/** A group holding a copy of what `source` holds, which is counted, or `undefined` past the bounds. */
-	make(source: Element): Element | undefined {
+	/**
+	 * A group holding a copy of what `source` holds, or `undefined` past the bounds. It is counted
+	 * with `chain`, the elements it takes other parts from.
+	 */
+	make(source: Element, chain: readonly Element[] = []): Element | undefined {
 		const { budget } = this;
-		const { elements, length } = this.of(source);
+		const { elements, length: own } = this.of(source);
+		const length = chain.reduce(
+			(sum, element) => (element === source ? sum : sum + markupLength(element)),
+			own,
+		);
 		if (
 			elements > USE_LIMITS.perUse ||
 			this.#elements + elements >= USE_LIMITS.elements ||

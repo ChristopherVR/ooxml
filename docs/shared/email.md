@@ -176,10 +176,17 @@ An HTML body is laid out the way a browser prints it, in outline:
   simple `<style>` rules. A `<pattern>` repeats as a vector tile (its units, `viewBox`,
   `patternTransform` and `href` are read) and a `<mask>` hides by brightness or, with
   `mask-type: alpha`, by opacity. Colours are read as names, `#` values and `rgb()`; any other
-  (`hsl()`, `var()`, `color()`) prints black and is reported. A mask that holds such a colour, or
-  anything else that cannot be drawn as written, is left out and what it covers is drawn whole, so
-  it cannot hide text by mistake. What cannot be printed is left out and reported as `drawing`; a
-  drawing that cannot be read is replaced by its `aria-label` or `<title>`.
+  (`hsl()`, `var()`, `color()`) prints black and is reported. A mask is used only when everything
+  in it is understood and drawn exactly: an attribute, style, unit or colour that is not read, a
+  picture without a size, a marker, a gradient that is drawn in a simpler way, or an area too large
+  or too fine for a PDF leaves the mask out, and what it covers is drawn whole and reported. What
+  cannot be printed, or is drawn in a simpler way, is reported as `drawing`; a drawing that cannot
+  be read is replaced by its `aria-label` or `<title>`.
+- **Work in a drawing.** What many shapes inherit or refer to is read again for each of them, so a
+  value other than path data, points, text positions and pictures may have 1024 characters: a longer
+  transform is written as one matrix, any other is left out and reported. What markers hold counts
+  towards the limit on copies that `<use>`, patterns and masks share, and the repeating gradients of
+  a message share one limit.
 - **Scripts.** Scripts never run, so the content of `<noscript>` is printed.
 - **Width.** A body wider than the page (a 600 to 1200 pixel newsletter) is scaled down to the
   page width, text included, as a browser does when printing; the report says so in `notes`.
@@ -283,10 +290,10 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   read), and other scripts that need shaping, such as Devanagari, are printed letter by letter.
 - In an `<svg>`: filters, text within a pattern, a pattern on text (it prints black) or within
   another pattern or past the limits (one of its colours is used), a mask within a pattern,
-  `<clipPath>` or `<marker>` or past the limits (what it covers is drawn whole), a `<use>` of another file (one of an element or `<symbol>`
-  in the same drawing is drawn, within limits and scaled to the symbol's view box),
-  `<foreignObject>`, animation and right-to-left
-  text. An `<svg>` used as an `<img>` or background picture is not printed.
+  `<clipPath>` or `<marker>`, past the limits or not drawn exactly (what it covers is drawn whole),
+  markers past the limits, a `<use>` of another file (one of an element or `<symbol>` in the same
+  drawing is drawn, within limits and scaled to the symbol's view box), `<foreignObject>`, animation
+  and right-to-left text. An `<svg>` used as an `<img>` or background picture is not printed.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG, the first frame
   of a GIF, BMP, the first image of a TIFF, EMF and WMF. A metafile is drawn as pixels, up to twice the size it is printed at.
   BMP, TIFF and metafiles share a limit of 64 pictures and 24 million pixels per message

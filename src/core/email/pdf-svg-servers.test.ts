@@ -72,7 +72,9 @@ describe('patterns of svg drawings in mail bodies', () => {
 		const shape = named('rect').find((rect) => rect.getAttribute('width') === '100')!;
 		const tile = server(shape, 'fill')!;
 		expect(area(tile)).toEqual([0, 0, 20, 10]);
-		expect(tile.getAttribute('patternTransform')).toBe('rotate(45)');
+		expect(tile.getAttribute('patternTransform')).toMatch(
+			/^matrix\(0\.7071\d+ 0\.7071\d+ -0\.7071\d+ 0\.7071\d+ 0 0\)$/,
+		);
 		// Five units across fit the height of ten, in the middle of the twenty.
 		const content = tile.firstChild!.firstChild as Element;
 		expect(content.getAttribute('transform')).toBe('matrix(2 0 0 2 5 0)');
@@ -138,20 +140,69 @@ ${tiny}${USER}><rect width="1" height="1" fill="#2b6cb0"/></pattern>
 	});
 
 	it('counts all that a copy has to be read from, not only its path', async () => {
-		const long = 'scale(1)'.repeat(20_000);
+		const path = `M0 0${'h1v1'.repeat(40_000)}`;
 		const shapes = '<path d="M0 0h1v1z" fill="url(#p)"/><path d="M0 0h1v1z" mask="url(#m)"/>';
 		const { named, simplified } = await prepare(
-			`<pattern id="p" width="9" height="9" ${USER}><rect width="5" height="5" transform="${long}"/></pattern>
+			`<pattern id="p" width="9" height="9" ${USER}><path fill="#a00" d="${path}"/></pattern>
 <mask id="m"><text y="9" fill="#fff">${'word '.repeat(30_000)}</text></mask>${shapes.repeat(50)}`,
 		);
 		// 160,000 and 150,000 characters each, of the 2,000,000 that are copied in a message.
 		expect(named('pattern').length + named('mask').length).toBeLessThanOrEqual(13);
-		expect(named('path')).toHaveLength(100);
+		expect(named('path').filter((shape) => shape.getAttribute('d') !== path)).toHaveLength(100);
 		expect(simplified).toBe(true);
 		const used = await prepare(
-			`<defs><rect id="r" width="5" height="5" transform="${long}"/></defs>${'<use href="#r"/>'.repeat(100)}`,
+			`<defs><path id="r" d="${path}"/></defs>${'<use href="#r"/>'.repeat(100)}`,
 		);
-		expect(used.named('rect').length).toBeLessThanOrEqual(13);
+		expect(used.named('path').length).toBeLessThanOrEqual(13);
+	});
+
+	it('reads what is long once, however many shapes refer to it or inherit it', async () => {
+		const long = 'scale(1)'.repeat(20_000);
+		const shapes = '<path d="M0 0h1v1z" fill="url(#p)"/>'.repeat(50);
+		const pattern = (attributes: string) =>
+			prepare(
+				`<pattern id="p" width="9" height="9" ${USER} ${attributes}>${DOTS}</pattern>${shapes}`,
+			);
+		const moved = await pattern(`patternTransform="translate(3)${long}"`);
+		expect(moved.named('pattern')).toHaveLength(50);
+		for (const tile of moved.named('pattern'))
+			expect(tile.getAttribute('patternTransform')).toBe('matrix(1 0 0 1 3 0)');
+		expect(moved.simplified).toBe(false);
+		// Spaces do not make a view box, or a list of dashes, any different, but each is read again.
+		const viewed = await pattern(`viewBox="0 0 9 9${' '.repeat(5000)}"`);
+		expect(viewed.simplified).toBe(true);
+		const inherited = await prepare(
+			`<g stroke="#000" stroke-dasharray="${'1 2 '.repeat(5000)}" transform="${long}"><path d="M0 0h9"/></g>
+<linearGradient id="g" gradientTransform="${long}"><stop/></linearGradient>`,
+		);
+		expect(inherited.named('path')[0]!.hasAttribute('stroke-dasharray')).toBe(false);
+		expect(inherited.named('g')[0]!.getAttribute('transform')).toBe('matrix(1 0 0 1 0 0)');
+		expect(inherited.named('linearGradient')[0]!.getAttribute('gradientTransform')).toBe(
+			'matrix(1 0 0 1 0 0)',
+		);
+		expect(inherited.simplified).toBe(true);
+	});
+
+	it('draws markers within the budget of the copies', async () => {
+		const marker = `<marker id="k">${`<path d="M0 0${'h1'.repeat(2000)}"/>`.repeat(31)}</marker>`;
+		const line = '<line x2="9" stroke="#000" marker-start="url(#k)" marker-end="url(#k)"/>';
+		const { named, simplified } = await prepare(marker + line.repeat(300));
+		const marked = named('line').filter((shape) => shape.hasAttribute('marker-start'));
+		// 126,000 characters each time, of the 2,000,000 that are copied in a message.
+		expect(marked.length).toBeGreaterThan(5);
+		expect(marked.length).toBeLessThan(9);
+		expect(simplified).toBe(true);
+		const few = await prepare(`<marker id="k"><path d="M0 0h1"/></marker>${line.repeat(300)}`);
+		expect(few.named('line').every((shape) => shape.hasAttribute('marker-end'))).toBe(true);
+		expect(few.simplified).toBe(false);
+	});
+
+	it('does not draw what a picture holds', async () => {
+		const { named } = await prepare(
+			`<image width="9" height="9" href="https://example.test/a.png"><marker id="k"/></image>
+<line x2="9" stroke="#000" marker-start="url(#k)"/>`,
+		);
+		expect(named('marker')).toEqual([]);
 	});
 });
 
@@ -240,6 +291,99 @@ describe('masks of svg drawings in mail bodies', () => {
 		const below = await drawn('-1');
 		expect(below.named('circle')[0]!.hasAttribute('mask')).toBe(false);
 		expect(below.simplified).toBe(true);
+	});
+
+	it('measures a mask where it is used: in a drawing within a drawing too', async () => {
+		const white = '<mask id="m"><rect width="2000" height="1000" fill="#fff"/></mask>';
+		const text = '<text x="600" y="500" font-size="200">Within</text>';
+		const { named, area, server, simplified } = await prepare(
+			`${white}<mask id="n" maskUnits="userSpaceOnUse" x="25%" y="0" width="50%" height="1000"><circle r="9"/></mask>
+<svg viewBox="0 0 2000 1000"><g mask="url(#m)">${text}</g><path d="M0 0h9v9z" mask="url(#n)"/></svg>
+<svg x="50%" width="1in" height="50%" mask="url(#m)">${text}</svg>`,
+		);
+		const [inner, outer] = named('svg');
+		expect(['width', 'height'].map((side) => inner!.getAttribute(side))).toEqual(['200', '100']);
+		expect(area(outer!)).toEqual([100, 0, 96, 50]);
+		const reaches = (element: Element) => {
+			const [x, y, width, height] = area(server(element, 'mask')!) as [
+				number,
+				number,
+				number,
+				number,
+			];
+			return x <= 0 && y <= 0 && x + width >= 2000 && y + height >= 1000;
+		};
+		expect(reaches(named('text')[0]!.parentNode as Element)).toBe(true);
+		expect(area(server(outer!, 'mask')!)[0]).toBeLessThan(0);
+		const path = named('path').find((shape) => shape.hasAttribute('mask'))!;
+		expect(area(server(path, 'mask')!)).toEqual([500, 0, 1000, 1000]);
+		expect(simplified).toBe(false);
+	});
+
+	it('uses a mask only when all of it is drawn as written', async () => {
+		const white = '<rect width="200" height="100" fill="#fff"/>';
+		const gradient = (attributes: string) =>
+			`<linearGradient id="g" ${attributes}><stop stop-color="#fff"/></linearGradient><mask id="m"><rect width="200" height="100" fill="url(#g)"/></mask>`;
+		for (const mask of [
+			// Areas that a PDF does not hold, and shares of another view than that of the text.
+			`<mask id="m" maskUnits="userSpaceOnUse" x="-1e40" y="-1e40" width="2e40" height="2e40">${white}</mask>`,
+			`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height=".001">${white}</mask>`,
+			`<svg viewBox="0 0 9 9"><mask id="m"><rect width="100%" height="100%" fill="#fff"/></mask></svg>`,
+			// Sides, styles, types and references that are not read.
+			'<mask id="m"><rect width="calc(100%)" height="100" fill="#fff"/></mask>',
+			'<mask id="m"><rect style="width:200px;height:100px" fill="#fff"/></mask>',
+			`<mask id="m"><g style="transform-origin:center" transform="rotate(180)">${white}</g></mask>`,
+			`<mask id="m" mask-type="other">${white}</mask>`,
+			'<mask id="m"><rect width="200" height="100" fill="url(#none) #fff"/></mask>',
+			'<mask id="m"><polygon points="0 0 200 0 200 100px" fill="#fff"/></mask>',
+			`<marker id="k">${white}</marker><mask id="m"><path d="M0 0h1" stroke="#fff" marker-end="url(#k)"/></mask>`,
+			`<style>mask > rect { fill: #fff }</style><mask id="m"><rect width="200" height="100"/></mask>`,
+			gradient('gradientUnits="userSpaceOnUse" x1="0%" x2="100%"'),
+			`<linearGradient id="g"/>${gradient('')}`,
+			// More attributes than are read: the colour may be among the others.
+			`<mask id="m"><rect ${Array.from({ length: 101 }, (_, index) => `aria-a${index}="1"`).join(' ')} width="200" height="100" fill="#fff"/></mask>`,
+		]) {
+			const { named, simplified } = await prepare(
+				`${mask}<text y="20" mask="url(#m)">Shown</text>`,
+			);
+			expect(named('text')[0]!.hasAttribute('mask'), mask).toBe(false);
+			expect(simplified, mask).toBe(true);
+		}
+		const laid = await prepare(
+			`<mask id="m">${white}</mask><text y="20" style="mask:url(#m);mask-mode:alpha">Shown</text>`,
+		);
+		expect(laid.named('text')[0]!.hasAttribute('mask')).toBe(false);
+		expect(laid.simplified).toBe(true);
+	});
+
+	it('leaves a mask out that the writer draws in a simpler way', async () => {
+		const stops = '<stop stop-color="#fff"/><stop offset="1" stop-color="#fff"/>';
+		for (const gradient of [
+			`<radialGradient id="g" spreadMethod="repeat" r=".05">${stops}</radialGradient>`,
+			`<linearGradient id="g" spreadMethod="repeat" x2=".00001">${stops}</linearGradient>`,
+			`<linearGradient id="g" x2="0">${stops}</linearGradient>`,
+		]) {
+			const { source, omitted } = await print(
+				`${gradient}<mask id="m"><rect width="200" height="100" fill="url(#g)"/></mask><text y="20" mask="url(#m)">Shown</text>`,
+			);
+			expect(source, gradient).not.toContain('/SMask');
+			expect(omitted, gradient).toEqual(['drawing']);
+		}
+	});
+
+	it('reads the type of a mask in any case', async () => {
+		const { source, omitted } = await print(
+			'<mask id="m" mask-type="ALPHA"><rect width="99" height="99"/></mask><text y="20" mask="url(#m)">Shown</text>',
+		);
+		expect(source).toContain('/SMask << /S /Alpha /G ');
+		expect(omitted).toEqual([]);
+	});
+
+	it('takes the box of a curve, not of the points it is drawn towards', async () => {
+		const { named, area, server } = await prepare(
+			`<mask id="m" x="0" y="0" width="1" height="1">${DOTS}</mask><path d="M20 20C20 90 180 90 180 20z" mask="url(#m)"/>`,
+		);
+		expect(area(server(named('path')[0]!, 'mask')!).map(Math.round)).toEqual([20, 20, 160, 53]);
 	});
 
 	it('stops masks that nest in themselves or fan out', async () => {

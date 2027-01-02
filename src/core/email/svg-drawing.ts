@@ -4,15 +4,33 @@
 // percentages against the view box and collapsed white space. What the writer cannot draw is
 // taken out and reported. The markup is hostile input: sizes, references and nesting are bounded.
 
-import { DRAWING_PRESET_COLORS } from '../drawingml/preset-colors';
 import type { PdfImageResource } from '../pdf/write/index';
-import { parseDeclarations } from '../text/css-rules';
-import { cssColor, cssLength } from './css-values';
 import type { EmailBlock, EmailInline } from './html-blocks';
-import { sheetDeclarations, type EmailStyleSheet } from './html-style';
+import type { EmailStyleSheet } from './html-style';
 import type { PdfWriter } from './pdf-flow';
 import { onDemand } from './on-demand';
-import { svgXml } from './svg-markup';
+import {
+	innerView,
+	percent,
+	pixels,
+	plainLengths,
+	viewBox,
+	viewSize,
+	type Box,
+} from './svg-lengths';
+import { SVG_MARKUP_LIMITS, svgXml } from './svg-markup';
+import {
+	fontSize,
+	INHERITED,
+	MAX_VALUE,
+	OWN,
+	PROPERTIES,
+	shortTransform,
+	SvgStyles,
+	unreadable,
+	unreadableStop,
+	type Properties,
+} from './svg-style';
 import { markupLength, UseExpander } from './svg-use';
 
 type EmailDrawingInline = Extract<EmailInline, { kind: 'drawing' }>;
@@ -47,17 +65,13 @@ const MAX_GRADIENT_STOPS = 64;
 /** Elements the pattern tiles of a message may hold together, each counted as often as it repeats. */
 const MAX_TILED_ELEMENTS = 500_000;
 const MAX_COPIED_LENGTH = 2_000_000;
-
-const INHERITED = (
-	'color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap ' +
-	'stroke-linejoin stroke-dasharray marker-start marker-end clip-rule visibility font-family ' +
-	'font-size font-weight font-style letter-spacing text-anchor'
-).split(' ');
-const OWN = (
-	'opacity display clip-path mask mask-type filter transform stop-color stop-opacity ' +
-	'text-decoration dominant-baseline'
-).split(' ');
-const PROPERTIES = new Set([...INHERITED, ...OWN]);
+/** What is read once for each shape and may be as long as it is (`MAX_VALUE`). */
+const isLong = (name: string, element: Element): boolean =>
+	name === 'd' ||
+	name === 'points' ||
+	name === 'style' ||
+	(name === 'href' && element.localName === 'image') ||
+	(TEXT.has(element.localName) && (name === 'x' || name === 'y'));
 
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
 const TEXT = new Set(['text', 'tspan']);
@@ -82,29 +96,7 @@ const SERVERS = new Set([
 	'linearGradient',
 	'radialGradient',
 ]);
-const COLORS = new Set(['fill', 'stroke', 'stop-color', 'color']);
-/** Black for a colour that cannot be read. No value a message gives ends with a space. */
-const UNREADABLE = '#000000 ';
-/** The side of the view box a percentage is of: its width, its height or their mean. */
-const PERCENT_OF: readonly [string, 0 | 1 | 2][] = [
-	['x', 0],
-	['y', 1],
-	['width', 0],
-	['height', 1],
-	['cx', 0],
-	['cy', 1],
-	['rx', 0],
-	['ry', 1],
-	['r', 2],
-	['x1', 0],
-	['y1', 1],
-	['x2', 0],
-	['y2', 1],
-];
-
-type Properties = Record<string, string | undefined>;
-/** Width, height and mean side of the view box that percentages are of. */
-type Box = readonly [number, number, number];
+const RATIO = 'preserveAspectRatio';
 
 interface Visit {
 	element: Element;
@@ -116,26 +108,10 @@ interface Visit {
 	via?: readonly string[];
 }
 
-/** A length in user units (pixels); `em` against `size` pixels. */
-const pixels = (value: string, size: number): string => {
-	const points = cssLength(value, size * 0.75);
-	return points === undefined ? value : `${Math.round((points / 0.75) * 1000) / 1000}`;
-};
-
-const viewBox = (width: number, height: number): Box => [
-	width,
-	height,
-	Math.sqrt((width * width + height * height) / 2),
-];
-
-/** The size of an element's view box, when it has a valid one. */
-function viewSize(element: Element): Box | undefined {
-	const view = (element.getAttribute('viewBox') ?? '')
-		.trim()
-		.split(/[\s,]+/)
-		.map(Number);
-	const valid = view.length === 4 && view.every(Number.isFinite) && view[2]! > 0 && view[3]! > 0;
-	return valid ? viewBox(view[2]!, view[3]!) : undefined;
+/** The elements around `element`, itself included, that something else is drawn with. */
+function* serversOf(element: Element): Generator<Element> {
+	for (let up: Node | null = element; up; up = up.parentNode)
+		if (SERVERS.has(up.nodeName)) yield up as Element;
 }
 
 class Preparation {
@@ -144,6 +120,14 @@ class Preparation {
 	served = false;
 	/** The `SERVERS` that lost a part, or a colour, that cannot be drawn. */
 	readonly incomplete = new Set<Element>();
+	/** Whether a line has a marker (`svg-markers`). */
+	marked = false;
+	/** What may be drawn otherwise than it is written, with the `SERVERS` that hold it. */
+	readonly doubtful = new Set<Element>();
+	/** The `SERVERS` with sides or places that are shares of the view of the drawing. */
+	readonly shares = new Set<Element>();
+	readonly #styles: SvgStyles;
+	#nested = false;
 	#stops = 0;
 	#reused = 0;
 	/** The view box of the drawing. */
@@ -156,9 +140,12 @@ class Preparation {
 		readonly context: SvgContext,
 		width: number,
 		height: number,
+		/** What is drawn as written, for a drawing with masks. */
+		readonly exact?: typeof import('./svg-exact'),
 	) {
 		this.view = viewSize(root) ?? viewBox(width, height);
 		this.#uses = new UseExpander(root, context);
+		this.#styles = new SvgStyles(context, (element) => this.#report(element), exact);
 	}
 
 	run(inherited: Properties): void {
@@ -167,6 +154,16 @@ class Preparation {
 			const next = this.#element(visit);
 			for (let index = next.length - 1; index >= 0; index--) stack.push(next[index]!);
 		}
+		// Masks and patterns are measured where they are used; others are in one view or in doubt.
+		if (this.#nested)
+			for (const server of this.shares)
+				if (!/^(?:mask|pattern)$/.test(server.localName)) this.doubtful.add(server);
+	}
+
+	/** `element` may be drawn otherwise than it is written: no mask relies on it. */
+	#doubt(element: Element): void {
+		this.doubtful.add(element);
+		for (const server of serversOf(element)) this.doubtful.add(server);
 	}
 
 	#drop(element: Element, report = true): Visit[] {
@@ -178,8 +175,23 @@ class Preparation {
 	/** Something in or of `element` is left out: what is drawn through it is drawn without it. */
 	#report(element: Element): void {
 		this.context.simplified = true;
-		for (let up: Node | null = element; up; up = up.parentNode)
-			if (SERVERS.has(up.nodeName)) this.incomplete.add(up as Element);
+		this.#doubt(element);
+		for (const server of serversOf(element)) this.incomplete.add(server);
+	}
+
+	/** Takes out or shortens what would be read again and again, however long it is. */
+	#shorten(element: Element): void {
+		if (element.attributes.length > SVG_MARKUP_LIMITS.maxAttributes) this.#report(element);
+		for (const { name, value } of Array.from(element.attributes)) {
+			if (value.length <= MAX_VALUE || isLong(name, element) || PROPERTIES.has(name)) continue;
+			const short = /transform$/i.test(name)
+				? shortTransform(this.context.writer, value)
+				: undefined;
+			if (short) element.setAttribute(name, short);
+			else element.removeAttribute(name);
+			if (short) this.#doubt(element);
+			else if (name !== 'class') this.#report(element);
+		}
 	}
 
 	#create(name: string): Element {
@@ -192,6 +204,7 @@ class Preparation {
 		const name = element.localName;
 		if (UNUSED.has(name)) return this.#drop(element, false);
 		if (--this.context.elements < 0) return this.#drop(element);
+		this.#shorten(element);
 		if (name === 'a') return this.#link(visit);
 		if (name === 'use') return this.#use(visit);
 		const container = name === 'g' || name === 'svg' || RESOURCES.has(name);
@@ -203,7 +216,7 @@ class Preparation {
 				return this.#drop(element);
 		}
 		const symbol = this.#symbols.get(element);
-		const own = symbol ?? this.#declared(element);
+		const own = symbol ?? this.#styles.read(element);
 		// What only others draw with is there even when it is not displayed.
 		const server = name === 'mask' || name === 'pattern';
 		if (own.display === 'none' && !server) return this.#drop(element, false);
@@ -214,23 +227,32 @@ class Preparation {
 		if (!container && /^(?:hidden|collapse)$/.test(values.visibility ?? ''))
 			return this.#drop(element, false);
 		if (own.filter && own.filter !== 'none') this.#report(element);
-		if (name === 'stop' ? own['stop-color'] === UNREADABLE : styled && unreadable(values))
-			this.#report(element);
+		if (name === 'stop' ? unreadableStop(own) : styled && unreadable(values)) this.#report(element);
 		if (own.mask === 'none') delete own.mask;
 		if (own.mask || server) this.served = true;
 		for (const property of PROPERTIES) element.removeAttribute(property);
 		element.removeAttribute('style');
 		for (const property of OWN)
 			if (own[property] && property !== 'filter') element.setAttribute(property, own[property]);
+		if (name === 'marker') this.marked = true;
 		if (styled) this.#inherit(element, values, visit);
-		if (name === 'image') return this.#image(element, visit.box);
+		const nested = name === 'svg' && element !== this.root;
+		if (nested) this.#nest(element, visit.box, size);
+		if (name === 'image') this.#plain(element, visit.box, size);
+		if (
+			this.#styles.strange.has(element) ||
+			this.exact?.isExact(element, this.context.writer) === false
+		)
+			this.#doubt(element);
+		if (name === 'image') return this.#image(element);
 		if (TEXT.has(name)) this.#text(element);
 		const inside = reused || name === 'clipPath' || name === 'marker';
+		const box = nested ? innerView(element, visit.box) : visit.box;
 		return this.context.writer.childElements(element).map((child) => ({
 			element: child,
 			inherited: values,
 			reused: inside,
-			box: (symbol && viewSize(element)) ?? visit.box,
+			box,
 			...(visit.via && { via: visit.via }),
 		}));
 	}
@@ -243,60 +265,38 @@ class Preparation {
 			// A marker drawn on a marker would never end.
 			if (!value || property === 'visibility' || (reused && property.startsWith('marker')))
 				continue;
-			const length = property === 'stroke-width' || property === 'letter-spacing';
-			element.setAttribute(property, length ? pixels(value, size) : value);
+			const length = /^(?:stroke-width|stroke-dashoffset|letter-spacing)$/.test(property);
+			const share = property === 'stroke-width' ? percent(value) : undefined;
+			element.setAttribute(
+				property,
+				share !== undefined ? `${box[2] * share}` : length ? pixels(value, size) : value,
+			);
 		}
-		this.#percentages(element, box);
+		this.#plain(element, box, size);
 	}
 
-	/** Presentation attributes, then style rules, then the `style` attribute. */
-	#declared(element: Element): Properties {
-		const attrs = new Map<string, string>();
-		for (const name of ['class', 'id']) {
+	/** A drawing within a drawing fills the view around it where it does not say its size. */
+	#nest(element: Element, box: Box, size: number): void {
+		this.#nested = true;
+		for (const [side, name] of (['width', 'height'] as const).entries()) {
 			const value = element.getAttribute(name);
-			if (value) attrs.set(name, value);
+			if (value === null || /^\s*auto\s*$/i.test(value)) {
+				element.setAttribute(name, `${box[side as 0 | 1]}`);
+				if (box === this.view) for (const server of serversOf(element)) this.shares.add(server);
+				else this.#doubt(element);
+			}
 		}
-		const own: Properties = {};
-		const take = (property: string, raw: string) => {
-			const value = raw.trim();
-			if (!PROPERTIES.has(property) || !value || /^inherit$/i.test(value)) return;
-			own[property] = COLORS.has(property) ? this.#paint(value) : value;
-		};
-		for (const property of PROPERTIES) take(property, element.getAttribute(property) ?? '');
-		const like = { name: element.localName.toLowerCase(), attrs, children: [] };
-		for (const [property, value] of sheetDeclarations(this.context.sheet, like))
-			take(property, value);
-		const inline = parseDeclarations(element.getAttribute('style') ?? undefined);
-		for (const [property, value] of inline)
-			take(property, value.replace(/(?<!\s)\s*!important\s*$/i, ''));
-		return own;
+		this.#plain(element, box, size);
 	}
 
-	/** A colour the writer reads: one that cannot be read is drawn black and reported. */
-	#paint(value: string): string {
-		// The colour after a reference is for one that cannot be followed.
-		const reference = /^url\([^)]{0,512}\)/i.exec(value);
-		if (reference) return reference[0];
-		if (/^(?:none|currentcolor)$/i.test(value)) return value;
-		try {
-			const color = this.context.writer.parseColor(value);
-			if (!color || Object.values(color).every(Number.isFinite)) return value;
-		} catch {
-			const color = cssColor(value);
-			if (color) return `#${color}`;
-			const name = value.toLowerCase();
-			if (Object.hasOwn(DRAWING_PRESET_COLORS, name)) return DRAWING_PRESET_COLORS[name]!;
-		}
-		this.context.simplified = true;
-		return UNREADABLE;
-	}
-
-	#percentages(element: Element, box: Box): void {
-		for (const [name, side] of PERCENT_OF) {
-			const value = element.getAttribute(name);
-			const percent = value && /^\s*(-?\d+(?:\.\d+)?)%\s*$/.exec(value);
-			if (percent) element.setAttribute(name, `${(box[side] * Number(percent[1])) / 100}`);
-		}
+	/** Writes the sides and places of an element as plain numbers. */
+	#plain(element: Element, box: Box, size: number): void {
+		const { shares, unread } = plainLengths(element, box, size);
+		if (unread) this.#doubt(element);
+		if (!shares) return;
+		// The shares of a mask are of the view around what it covers, which may be another one.
+		if (box !== this.view) this.#doubt(element);
+		else for (const server of serversOf(element)) this.shares.add(server);
 	}
 
 	/** A link draws what it holds. */
@@ -305,6 +305,8 @@ class Preparation {
 		const parent = element.parentNode;
 		if (!parent) return [];
 		const group = this.#create(TEXT.has(parent.nodeName) ? 'tspan' : 'g');
+		if (this.exact?.isExact(element, this.context.writer) === false)
+			this.#styles.strange.add(group);
 		for (const name of ['class', 'style', ...PROPERTIES]) {
 			const value = element.getAttribute(name);
 			if (value) group.setAttribute(name, value);
@@ -324,6 +326,8 @@ class Preparation {
 		const expanded = parent && this.#uses.expand(element, visit.via ?? []);
 		if (!expanded) return this.#drop(element);
 		const { group, id, symbol } = expanded;
+		if (this.exact?.isExact(element, this.context.writer) === false)
+			this.#styles.strange.add(group);
 		const size = Number.parseFloat(visit.inherited['font-size'] ?? '') || 16;
 		const length = (raw: string | null, side: 0 | 1): number | undefined => {
 			const text = raw?.trim();
@@ -347,7 +351,7 @@ class Preparation {
 		if (symbol) {
 			const view = this.#create(viewSize(symbol) ? 'svg' : 'g');
 			// The copy is drawn, whatever hides the symbol itself.
-			this.#symbols.set(view, { ...this.#declared(symbol), display: undefined });
+			this.#symbols.set(view, { ...this.#styles.read(symbol, view), display: undefined });
 			while (group.firstChild) view.appendChild(group.firstChild);
 			group.appendChild(view);
 			if (view.localName === 'svg') {
@@ -367,8 +371,9 @@ class Preparation {
 		return [{ ...visit, element: group, via: [...(visit.via ?? []), id] }];
 	}
 
-	#image(element: Element, box: Box): Visit[] {
-		this.#percentages(element, box);
+	#image(element: Element): Visit[] {
+		// What it holds is not drawn, nor counted.
+		while (element.firstChild) element.removeChild(element.firstChild);
 		const src = element.getAttribute('href') ?? '';
 		// A picture on the web is reported by the resolver, never fetched.
 		const resource = /^(?:cid|data|https?):/i.test(src)
@@ -376,6 +381,13 @@ class Preparation {
 			: undefined;
 		if (!resource) return this.#drop(element);
 		// A short name, so the writer does not compare megabytes of data.
+		const [width, height] = ['width', 'height'].map((side) => Number(element.getAttribute(side)));
+		const fits =
+			Math.abs(width! * resource.height - height! * resource.width) <=
+			0.01 * width! * resource.height;
+		// The writer stretches a picture over its sides, and draws none without them.
+		if (!(width! > 0 && height! > 0 && (fits || /^none/.test(element.getAttribute(RATIO) ?? ''))))
+			this.#doubt(element);
 		const name = `picture-${this.images.size}`;
 		element.setAttribute('href', name);
 		this.images.set(name, resource);
@@ -404,19 +416,6 @@ class Preparation {
 	}
 }
 
-/** Whether what is drawn with `values` has a colour that cannot be read. */
-const unreadable = (values: Properties) =>
-	['fill', 'stroke'].some((paint) => {
-		const value = /^currentcolor$/i.test(values[paint] ?? '') ? values.color : values[paint];
-		return value === UNREADABLE;
-	});
-
-/** A `font-size` in pixels against the parent's. */
-function fontSize(value: string, size: number): string {
-	const percent = /^(\d{1,6}(?:\.\d{1,6})?)%$/.exec(value);
-	return percent ? `${(size * Number(percent[1])) / 100}` : pixels(value, size);
-}
-
 /** The drawing of `inline`, parsed and styled, or `undefined` when it cannot be read. */
 async function readDrawing(
 	inline: EmailDrawingInline,
@@ -426,7 +425,11 @@ async function readDrawing(
 	const root = xml ? await context.writer.parseSvgMarkup(xml) : undefined;
 	if (!root) return undefined;
 	const width = inline.width ?? 300;
-	const preparation = new Preparation(root, context, width, inline.height ?? 150);
+	const height = inline.height ?? 150;
+	const exact = /<mask/i.test(inline.markup)
+		? await onDemand(import('./svg-exact'), 'The masks of a drawing')
+		: undefined;
+	const preparation = new Preparation(root, context, width, height, exact);
 	preparation.run({
 		color: `#${inline.color ?? '000000'}`,
 		'font-size': `${(inline.size ?? 12) / 0.75}`,
@@ -439,7 +442,21 @@ async function readDrawing(
 			import('./svg-servers'),
 			'The patterns and masks of a drawing',
 		);
-		prepareServers(root, context, preparation.view, preparation.incomplete);
+		const { doubtful, incomplete, shares, view } = preparation;
+		// A rule that is not followed may have given a mask its colours.
+		const unsure = context.sheet.limited || context.sheet.unpainted;
+		prepareServers(root, context, {
+			view,
+			width,
+			height,
+			incomplete,
+			doubtful: (element) => unsure || doubtful.has(element),
+			shared: (element) => shares.has(element),
+		});
+	}
+	if (preparation.marked) {
+		const { boundMarkers } = await onDemand(import('./svg-markers'), 'The markers of a drawing');
+		boundMarkers(root, context);
 	}
 	return { root, images: preparation.images, width };
 }

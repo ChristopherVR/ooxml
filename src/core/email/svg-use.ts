@@ -23,7 +23,7 @@ export const USE_LIMITS = {
 export function markupLength(element: Element): number {
 	let length = 0;
 	for (const { name, value } of Array.from(element.attributes))
-		if (name !== 'href') length += value.length;
+		if (name !== 'href' || element.localName !== 'image') length += value.length;
 	for (const node of Array.from(element.childNodes))
 		if (node.nodeType === 3) length += node.nodeValue?.length ?? 0;
 	return length;
@@ -72,7 +72,8 @@ export class UseExpander {
 		const symbol = target.localName === 'symbol' ? target : undefined;
 		const sources = symbol ? children(symbol) : [target];
 		let count = 0;
-		let length = 0;
+		// The style of a symbol is read for each of its copies.
+		let length = symbol ? markupLength(symbol) : 0;
 		const stack = [...sources];
 		for (let next = stack.pop(); next; next = stack.pop()) {
 			if (++count > USE_LIMITS.perUse) return undefined;
