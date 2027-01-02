@@ -625,6 +625,10 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'geometry/chunks/[name]-[hash]';
+			// The shape definitions are one long table that every drawing needs at once, so it ships
+			// without its white space; the names stay readable.
+			options.minifySyntax = true;
+			options.minifyWhitespace = true;
 		},
 	},
 	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline, docxMergeApart], true),
