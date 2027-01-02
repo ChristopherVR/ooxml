@@ -21,7 +21,7 @@ Opened read-only in Microsoft Word 16 through its documented COM object model (`
 - **t10**: one page. Both the header and the footer tables are drawn with their single borders.
 - **t14**: three pages in Word 16. The row moves whole to page 2 and is cut at the bottom of that page: paragraphs 1 to 54 are visible, the rest are clipped and do not appear on any page. Page 3 holds only the paragraph after the table. LibreOffice ignores `w:cantSplit` when a row is taller than the page and splits it across pages so no content is lost. By default (`oversizedCantSplitRow: 'split'`), the layout engine follows LibreOffice so content is never clipped; callers that want Word's clipping behaviour can pass `oversizedCantSplitRow: 'clip'`.
 - **t15**: one page. The centred table fits the text column.
-- **t25**: one page. Word lays the columns out from the grid and ignores the cells' stale widths, so the table fits the text column.
+- **t25**: one page. Every cell claims the table's width, so Word gives all four columns the same width, a quarter of the table (2160 twips each), and the table fits the text column.
 - **t24**: two pages. The whole table, header row included, starts at the top of page 2 and the header row is drawn once there.
 
 `../../table-reports.test.ts` checks the layout engine against these results; `src/ui/src/docx/print-header-footer.test.ts` draws the t10 header and footer, and `e2e/docx/draft-table-width.spec.ts` opens t02 and t15 in Draft view.

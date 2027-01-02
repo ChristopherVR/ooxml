@@ -79,13 +79,50 @@ export function measureColumns(
 	measurer: TextMeasurer,
 	nestedRange: (table: Extract<LayoutBlock, { kind: 'table' }>) => ContentRange,
 ): AutofitGrid {
-	let rows = placedCells(table);
+	const { cellSpacing } = table;
+	const gridRows = placedCells(table);
+	const ranges = new Map<LayoutTableCell, ContentRange>();
+	const rangeOf = (cell: LayoutTableCell) => {
+		let range = ranges.get(cell);
+		if (!range) {
+			range = cellRange(cell, measurer, nestedRange, cellSpacing !== undefined);
+			ranges.set(cell, range);
+		}
+		return range;
+	};
+	const map = mergedGridColumns(gridRows, gridCount);
+	const grid = columnsOn(table, gridRows, map, map ? map[gridCount]! : gridCount, rangeOf);
+	const unsized = grid.unsized.includes(true) && withoutColumns(grid.unsized, map, gridCount);
+	return unsized ? columnsOn(table, gridRows, unsized.map, unsized.count, rangeOf) : grid;
+}
+
+/** The grid boundaries of `map` without the columns that `left` marks. */
+function withoutColumns(
+	left: readonly boolean[],
+	map: readonly number[] | undefined,
+	gridCount: number,
+): { map: number[]; count: number } {
+	let count = 0;
+	const at = [...left.map((out) => (out ? count : count++)), count];
+	return {
+		map: Array.from({ length: gridCount + 1 }, (_, index) => at[map ? map[index]! : index]!),
+		count,
+	};
+}
+
+/** The cells on the `count` columns that `map` leaves of the grid, and what those ask for. */
+function columnsOn(
+	table: LayoutTable,
+	gridRows: PlacedCell[][],
+	map: readonly number[] | undefined,
+	count: number,
+	rangeOf: (cell: LayoutTableCell) => ContentRange,
+): AutofitGrid & { unsized: boolean[] } {
+	let rows = gridRows;
 	const rowEnds = rows.map((row) => {
 		const cell = row.at(-1);
 		return cell ? cell.start + cell.span : 0;
 	});
-	const map = mergedGridColumns(rows, gridCount);
-	const count = map ? map[gridCount]! : gridCount;
 	const columnAt = (gridColumn: number) => (map ? (map[gridColumn] ?? count) : gridColumn);
 	if (map) {
 		rows = rows.map((row) =>
@@ -106,7 +143,7 @@ export function measureColumns(
 		for (const cell of row) {
 			if (cell.start >= count) continue;
 			const placed = cellSpacing?.gridPx ? withoutInnerGaps(cell, cellSpacing.gridPx) : cell;
-			const range = cellRange(placed.cell, measurer, nestedRange, cellSpacing !== undefined);
+			const range = { ...rangeOf(placed.cell) };
 			if (placed.span > 1) {
 				if (cellSpacing?.gridPx) {
 					const gaps = 2 * cellSpacing.gridPx * (placed.span - 1);
@@ -129,11 +166,14 @@ export function measureColumns(
 			const { preferredWidthPx, preferredFraction } = placed.cell;
 			if (preferredWidthPx !== undefined)
 				column.preferredPx = Math.max(column.preferredPx ?? 0, preferredWidthPx);
-			else if (preferredFraction !== undefined)
-				column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
-			// Below a cell with a preferred width, one without counts with its whole text (Word 16).
-			else if (column.preferredPx !== undefined)
-				column.preferredPx = Math.max(column.preferredPx, range.maxPx);
+			else {
+				if (preferredFraction)
+					column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
+				// Below a cell with a preferred width in twips, one without counts with its whole text
+				// (Word 16).
+				if (column.preferredPx !== undefined)
+					column.preferredPx = Math.max(column.preferredPx, range.maxPx);
+			}
 		}
 	}
 	const gaps = rowGaps(table.rows, rowEnds, count, columnAt);
@@ -153,8 +193,13 @@ export function measureColumns(
 		preferred.push({ start: placed.start, end: placed.start + placed.span, widthPx, fraction });
 	}
 	if (preferred.length) applyPreferredSpans(columns, preferred);
+	// A column that only merged cells cover takes no room when they give it no width (Word 16).
+	const unsized = columns.map(
+		(column, index) =>
+			covered[index]! && !ownCell[index] && !column.preferredFraction && needPx(column) === 0,
+	);
 	applySpanContent(columns, spans, ownCell);
-	return { columns, rows };
+	return { columns, rows, unsized };
 }
 
 /** Room for the content of merged cells: their longest words, and their text without wrapping. */

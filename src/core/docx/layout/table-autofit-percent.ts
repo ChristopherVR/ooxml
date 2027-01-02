@@ -15,6 +15,8 @@ export interface PercentColumns {
 	need: number[];
 	/** Shares of the table width, 0 for a column without one. */
 	fractions: number[];
+	/** Columns with a share, which merged cells can make 0. */
+	shared: boolean[];
 	/** Columns with a preferred width in twips that is not a mere need of a percentage column. */
 	fixed: boolean[];
 	/** Columns that only gaps cover, which Word drops. */
@@ -31,20 +33,22 @@ export function percentColumns(
 	if (!columns.some((column) => column.preferredFraction)) return undefined;
 	const min = columns.map((column) => toTwips(column.minPx));
 	const fractions = columns.map((column) => column.preferredFraction ?? 0);
+	const shared = columns.map((column) => column.preferredFraction !== undefined);
 	return {
 		min,
 		need: columns.map((column, index) =>
 			Math.max(min[index]!, toTwips(column.preferredPx ?? column.maxPx)),
 		),
 		fractions,
-		fixed: columns.map(({ preferredPx }, index) => preferredPx !== undefined && !fractions[index]),
-		dropped: columns.map(({ preferredPx }, index) => preferredPx === 0 && !fractions[index]),
+		shared,
+		fixed: columns.map(({ preferredPx }, index) => preferredPx !== undefined && !shared[index]),
+		dropped: columns.map(({ preferredPx }, index) => preferredPx === 0 && !shared[index]),
 	};
 }
 
 /** The width that an automatic table needs for its shares and for the columns beside them. */
-export function percentNeed({ min, need, fractions }: PercentColumns): number {
-	const others = sum(need.filter((_, index) => !fractions[index]));
+export function percentNeed({ min, need, fractions, shared }: PercentColumns): number {
+	const others = sum(need.filter((_, index) => !shared[index]));
 	const left = 1 - sum(fractions);
 	return Math.max(
 		sum(min),
@@ -111,25 +115,27 @@ function otherWidths(
 
 /** Column widths for a table `width` wide, which is more than all the minimums. */
 export function percentWidths(columns: PercentColumns, width: number): number[] {
-	const { min, fractions, dropped } = columns;
+	const { min, fractions, shared, dropped } = columns;
+	const others = shared.map((share, index) => !share && !dropped[index]);
 	let whole = 1;
-	const shares = fractions.map((fraction) => {
+	const cut = fractions.map((fraction) => {
 		const share = Math.min(fraction, whole);
 		whole -= share;
-		return share * width;
+		return share;
 	});
-	const isShare = (index: number) => fractions[index]! > 0;
-	const others = fractions.map((_, index) => !isShare(index) && !dropped[index]);
+	// Shares of less than the whole table grow in proportion when no other column takes the rest.
+	const parts = others.includes(true) ? 1 : sum(cut);
+	const shares = cut.map((share) => (share * width) / parts);
 	const lift = sum(
-		shares.map((share, index) => (isShare(index) ? Math.max(0, min[index]! - share) : 0)),
+		shares.map((share, index) => (shared[index] ? Math.max(0, min[index]! - share) : 0)),
 	);
 	// A share below its minimum takes its room from the other columns in equal parts when one of
 	// them is a share above its own, and otherwise leaves them less to divide.
-	const even = lift > 0 && shares.some((share, index) => isShare(index) && share > min[index]!);
+	const even = lift > 0 && shares.some((share, index) => shared[index] && share > min[index]!);
 	const beside = otherWidths(columns, others, width - sum(shares) - (even ? 0 : lift));
 	const widths = min.map((value, index) => {
 		if (others[index]) return beside[index]!;
-		return isShare(index) ? Math.max(value, shares[index]!) : 0;
+		return shared[index] ? Math.max(value, shares[index]!) : 0;
 	});
 	const over = sum(widths) - width;
 	const equal = even ? Math.min(over, lift) : 0;
@@ -141,8 +147,5 @@ export function percentWidths(columns: PercentColumns, width: number): number[] 
 		widths.map((value) => Number(value > 0)),
 		equal,
 	);
-	if (over >= 0 || others.includes(true)) return widths;
-	// Shares of less than the whole table grow in proportion.
-	const total = sum(widths);
-	return widths.map((value) => (value * width) / total);
+	return widths;
 }

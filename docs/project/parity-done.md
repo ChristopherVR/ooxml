@@ -3800,6 +3800,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and adds the bottom margin below (`docx/layout/table-layout.ts`). Evidence: Word 16.0.20625,
       modes 14 and 15; `table-layout.test.ts`.
 
+- [x] **P2** Column widths as in Word where percentages, widths in twips and merged cells meet: a merged
+      width over a percentage column is shared in proportion, a merged percentage gives the columns
+      without one what the others leave, and a column nothing gives a width is dropped. An AutoFit
+      table inside a fixed-layout table is laid out as a fixed one, as Word does. Fixed tables whose
+      cells do not add up to the table's width grow or shrink to it, and a cell without a width or a
+      `w:gridBefore` gap counts with its grid columns. A fixed `noWrap` cell wider than the text area
+      already matched in all 480 recorded tables. Evidence: 3682 documents recorded from Word
+      16.0.20625, 428 of them kept as fixtures (`__fixtures__/table-autofit/word-percent-merges.json`,
+      `__fixtures__/table-fixed`), 408 equal within 11 twips; 220 of 230 random nested tables
+      recorded after the rules were done; `layout/table-autofit-recorded.test.ts` (2027-01-02).
 - [x] **P2** The text of a merged cell that a page cuts ends and goes on where it does in Word: above
       the bottom margin and border of the last row on the page, below the top margin of the next
       row, over as many pages as it needs (it ran off the second page), and a row that grew for it

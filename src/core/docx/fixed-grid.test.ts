@@ -47,16 +47,51 @@ describe('fixedTableGrid', () => {
 		).toEqual([3120, 3120, 3120]);
 	});
 
-	it('starts a row after the columns its w:gridBefore leaves empty', () => {
+	it('counts the columns a w:gridBefore leaves empty as a cell without a width', () => {
 		const rows = [
 			[cell(1800), cell(1800), cell(1800)],
 			[cell(2400), cell(2400)],
 		];
 		const rowProperties = [{}, { gridBefore: 1 }];
-		expect(fixed(rows, undefined, { rowProperties })).toEqual([1800, 2400, 2400]);
+		expect(fixed(rows, undefined, { rowProperties })).toEqual([3120, 2400, 2400]);
 		const shares = [[cell(1800), cell(2400), cell(3000)], [cell(undefined, { widthPercent: 0.2 })]];
 		const offset = { rowProperties: [{}, { gridBefore: 2 }] };
-		expect(fixed(shares, [1800, 2400, 3000], offset)).toEqual([1800, 2400, 1050]);
+		// Word 16: 3209, 4279 and 1872 twips, in a text column without the table's outer strokes.
+		expect(fixed(shares, [1800, 2400, 3000], offset)).toEqual([3207, 4275, 1870]);
+	});
+
+	it('leaves out cells past the end of the grid', () => {
+		const rows = [[cell(1800), cell(1800), cell(1800), cell(900), cell(900, { gridSpan: 9 })]];
+		expect(fixed(rows)).toEqual([1800, 1800, 1800]);
+	});
+
+	it('fits the widths of the cells to a width of the table that they do not add up to', () => {
+		const own = { widthTwips: twips(2500) };
+		const grid = [1000, 3000, 3000, 3000];
+		// Each column gives in proportion to what it has over its margins and 20 twips.
+		expect(fixed([[cell(200), cell(3500), cell(1000), cell(200)]], grid, own)).toEqual([
+			236, 1497, 531, 236,
+		]);
+		expect(fixed([[cell(800), cell(1000)]], [1500, 300], { widthTwips: twips(6000) })).toEqual([
+			2667, 3333,
+		]);
+	});
+
+	it('takes the widest of a cell and the grid column of a cell without a width', () => {
+		const rows = [
+			[cell(1800), cell(), cell(1800)],
+			[cell(), cell(2000), cell(1800)],
+		];
+		expect(fixed(rows)).toEqual([3120, 3120, 1800]);
+	});
+
+	it('leaves a narrow column that only a gap covers as it is, and a narrow cell not', () => {
+		const rows = [[cell(2000), cell(2000)], [cell(4015, { gridSpan: 3 })]];
+		const rowProperties = [{ gridBefore: 1, widthBeforeTwips: twips(15) }, {}];
+		expect(fixed(rows, [15, 2000, 2000], { rowProperties })).toEqual([15, 2000, 2000]);
+		expect(fixed([[cell(2000), cell(15), cell(2000)]], [2000, 15, 2000])).toEqual([
+			2000, 236, 2000,
+		]);
 	});
 
 	describe('percentage cell widths', () => {

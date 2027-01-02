@@ -1,6 +1,5 @@
 import { spacingAdditions } from './cell-spacing';
 import type { Table } from './model';
-import { NOMINAL_TEXT_COLUMN_TWIPS, OUTER_STROKES_TWIPS } from './fixed-grid-percent';
 import { isWidthFraction, widthFraction } from './table-width';
 import { twips, type Twips } from './units';
 
@@ -16,6 +15,10 @@ export type FixedGridTable = Pick<
 	| 'borders'
 >;
 
+/** The text column `fixedTableGrid` assumes when it is not given one (Letter, 1in margins). */
+export const NOMINAL_TEXT_COLUMN_TWIPS = 9360;
+/** Word's half outer strokes (0.5 pt rules) inside a percentage table width, in twips. */
+export const OUTER_STROKES_TWIPS = 8;
 const DEFAULT_SIDE_MARGIN_TWIPS = 108;
 /** What Word leaves a cell between its margins and borders when a table shrinks. */
 const NARROWEST_CONTENT_TWIPS = 18;

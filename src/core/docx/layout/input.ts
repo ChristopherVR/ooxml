@@ -9,6 +9,7 @@
  */
 import type { SignedTwips, TextRun, Twips } from '../index';
 import type { NumberTypography } from '../number-typography';
+import type { AutofitColumn } from './table-autofit-distribute';
 
 export interface LayoutRun extends NumberTypography {
 	text: string;
@@ -634,13 +635,15 @@ export interface LayoutTable {
 	/** Some row has cell spacing; the first row's (pixels) is part of the grid's columns. */
 	cellSpacing?: { gridPx?: number };
 	/**
-	 * A fixed table with a percentage `w:tblW`: its columns scale to this fraction of the column it
-	 * is laid out in.
+	 * A fixed table with a percentage `w:tblW`: it is this fraction of the column it is laid out in
+	 * wide.
 	 */
 	fixedWidthFraction?: number;
+	/** What the columns of a fixed table that follows the text column ask for, to share out there. */
+	fixedColumns?: AutofitColumn[];
 	/**
 	 * Before compatibility mode 15: the first cell's left and last cell's right margin, added to
-	 * the column before taking `fixedWidthFraction` of it.
+	 * the column that a table with `fixedColumns` follows.
 	 */
 	fixedLegacyMarginsPx?: number;
 	/** `w:tblInd`: offset from the column's left edge. */

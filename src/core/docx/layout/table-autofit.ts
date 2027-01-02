@@ -16,12 +16,12 @@ import type { TextMeasurer } from './measure';
 import { DIRECT_SPAN_SUM } from './grid-sums';
 import { MAX_CONTENT_PX, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { spacingAdditions } from '../cell-spacing';
-import { measureColumns, placedCells } from './table-autofit-columns';
+import { measureColumns } from './table-autofit-columns';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
 import { percentColumns, percentNeed } from './table-autofit-percent';
 import { mirrorTable } from './mirror-table';
 import { nestedFrameProfile } from './nested-frame-profile';
-import { sideEdgePx } from './border-reserve';
+import { fitFixedTable, legacySpacingRoom, outerHalfStrokesPx } from './fixed-table-width';
 
 /**
  * What cell spacing adds to the columns. AutoFit shares out the width without it, and a column
@@ -71,79 +71,6 @@ function tableRange(table: LayoutTable, measurer: TextMeasurer): ContentRange {
 	};
 }
 
-/**
- * Half the first row's outer left and right strokes (the first cell's resolved left border and the
- * last cell's right border, 0 for a side without one), in pixels.
- */
-function outerHalfStrokesPx(table: LayoutTable): number {
-	const cells = table.rows[0]?.cells;
-	return (sideEdgePx(cells?.[0], 'left') + sideEdgePx(cells?.at(-1), 'right')) / 2;
-}
-
-/**
- * Under the legacy cell margins, the text of a table with cell spacing keeps its place too: the space
- * around the outer cells and their strokes run past the text column on both sides.
- */
-const legacySpacingRoom = (table: LayoutTable): number =>
-	table.cellSpacing?.gridPx ? 4 * table.cellSpacing.gridPx + 2 * outerHalfStrokesPx(table) : 0;
-
-/** A fixed table with cell spacing at another width: the boxes scale, the space around them not. */
-function scaleSpacedTable(table: LayoutTable, target: number, spacingPx: number): LayoutTable {
-	const placed = placedCells(table);
-	const count = Math.max(
-		...placed.map((row, index) => {
-			const last = row.at(-1);
-			return (last ? last.start + last.span : 0) + (table.rows[index]!.gridAfter ?? 0);
-		}),
-	);
-	const edges = [0];
-	for (const width of spacingAdditions(count, spacingPx)) edges.push(edges.at(-1)! + width);
-	const total = edges.at(-1)!;
-	const k = Math.max(0, target - total) / Math.max(1e-6, (table.widthPx ?? 0) - total);
-	const move = (x: number, column: number) => (x - edges[column]!) * k + edges[column]!;
-	return {
-		...table,
-		widthPx: move(table.widthPx ?? 0, count),
-		rows: table.rows.map((row, index) => ({
-			...row,
-			cells: row.cells.map((cell, cellIndex) => {
-				if (cell.xPx === undefined || cell.widthPx === undefined) return cell;
-				const { start, span } = placed[index]![cellIndex]!;
-				const xPx = move(cell.xPx, start);
-				return { ...cell, xPx, widthPx: move(cell.xPx + cell.widthPx, start + span) - xPx };
-			}),
-		})),
-	};
-}
-
-/**
- * A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). From
- * mode 15 the share is of the column less the outer half strokes; a table without left and right
- * borders keeps the whole column (#1094).
- */
-function scaleFixedPercentTable(table: LayoutTable, fraction: number, availablePx: number) {
-	const width = table.widthPx ?? 0;
-	const target =
-		table.fixedLegacyMarginsPx !== undefined
-			? fraction * (availablePx + table.fixedLegacyMarginsPx + legacySpacingRoom(table))
-			: fraction * Math.max(0, availablePx - outerHalfStrokesPx(table));
-	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
-	if (table.cellSpacing?.gridPx) return scaleSpacedTable(table, target, table.cellSpacing.gridPx);
-	const k = target / width;
-	return {
-		...table,
-		widthPx: target,
-		rows: table.rows.map((row) => ({
-			...row,
-			cells: row.cells.map((cell) => ({
-				...cell,
-				...(cell.xPx !== undefined ? { xPx: cell.xPx * k } : {}),
-				...(cell.widthPx !== undefined ? { widthPx: cell.widthPx * k } : {}),
-			})),
-		})),
-	};
-}
-
 const cache = new WeakMap<
 	LayoutTable,
 	{ availablePx: number; measurer: TextMeasurer; result: LayoutTable }
@@ -174,8 +101,8 @@ function sizeColumns(table: LayoutTable, availablePx: number, measurer: TextMeas
 	const hit = cache.get(table);
 	if (hit && hit.availablePx === availablePx && hit.measurer === measurer) return hit.result;
 	if (!autofit) {
-		if (table.fixedWidthFraction === undefined) return table;
-		const result = scaleFixedPercentTable(table, table.fixedWidthFraction, availablePx);
+		if (table.fixedWidthFraction === undefined && !table.fixedColumns) return table;
+		const result = fitFixedTable(table, availablePx);
 		cache.set(table, { availablePx, measurer, result });
 		return result;
 	}

@@ -1343,11 +1343,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       table without a distance (its sides are about 5 pt narrower in Word); and in every mode below a
       tight contour as wide as the column when its paragraph has space before. Recorded in
       `__fixtures__/narrow-wrap-sides`.
-- [ ] **P2** Table AutoFit (`layout/table-autofit.ts`) is approximate in these cases: percentage
-      columns mixed with fixed ones, above all with merged cells (159 of 240 random tables within 11
-      twips); a fixed `noWrap` cell wider than the available text area; and an AutoFit table nested
-      in a fixed-layout table, when it is wider than a cell without a width or has percentage
-      columns. The recorded tables that differ are named in `__fixtures__/table-autofit/README.md`.
+- [ ] **P3** Column widths are approximate in these tables: AutoFit ones that mix percentages, merged
+      cells and widths in twips (354 of 400 random tables within 11 twips), where several columns
+      make room for shares below their minimum or a merged width stands above the percentages; and
+      fixed ones with percentage gaps (`w:wBefore`, 208 of 240 random tables with gaps) or with a
+      percentage and a width in twips in one column. The editing view leaves an AutoFit table in a
+      fixed one to the browser's own table layout. The recorded tables that differ are named in the
+      READMEs of `__fixtures__/table-autofit` and `__fixtures__/table-fixed`.
 - [ ] **P2** Cell spacing: the editing view shows one gap for the whole table where rows have their
       own (Print Layout and PDF use each row's), and Table Properties cannot set it for tables in
       headers, notes or cells, or for tables that are not rectangular. Not drawn as in Word: a merge

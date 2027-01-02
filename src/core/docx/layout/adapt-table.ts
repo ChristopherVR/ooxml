@@ -1,4 +1,4 @@
-import { fixedTableGrid } from '../fixed-grid';
+import { fixedTableColumns, fixedTableGrid } from '../fixed-grid';
 import { rowColumnCount, rowSpanOf, tableColumnCount, tableGrid } from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
 import { spanOf } from '../table-grid';
@@ -48,7 +48,7 @@ import {
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
-import { NO_TWIPS, ptToPx } from './units';
+import { NO_TWIPS, ptToPx, pxToTwips } from './units';
 import { reservedBorderPx, sideEdgePx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type { Twips } from '../units';
@@ -300,15 +300,26 @@ export function adaptTable(
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
 	betweenBorders: Map<LayoutParagraph, LayoutParagraphBorders['top']> = new Map(),
+	/** The room the cell around a nested table leaves it, when that cell's width is known. */
+	parentRoomPx?: number,
 ): LayoutTable {
 	table = startOrphanMerges(table);
+	// Word lays every table inside a fixed-layout table out as one too (`__fixtures__/table-fixed`).
+	const inFixedTable = parentLayout === 'fixed';
+	if (inFixedTable && table.layout !== 'fixed') table = { ...table, layout: 'fixed' };
+	const profile = compatibilityProfile(model);
 	// Each row's cell spacing, when the table has any; the first row's is part of the grid.
 	const spacing = tableCellSpacing(table, model.tableStyles);
 	const shading = spacing && cssHex(tableShadingFill(table, model.theme));
-	const fixedGrid = fixedTableGrid(table, undefined, spacing?.[0]);
+	const fixedGrid = fixedTableGrid(
+		table,
+		parentRoomPx === undefined ? undefined : pxToTwips(parentRoomPx),
+		spacing?.[0],
+	);
 	const grid = fixedGrid?.map(twipsToPx);
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
-	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
+	const layoutFor = (index: number) =>
+		inFixedTable ? 'fixed' : (rowOverrides[index]?.layout ?? table.layout);
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
 	const level = resolveTableLevelProperties(table, model.tableStyles);
 	const indent = rowOverrides[0]?.indentTwips ?? level.indentTwips;
@@ -334,7 +345,6 @@ export function adaptTable(
 	const hasVerticalMerge = table.rows.some((row) =>
 		row.some((cell) => cell.verticalMerge === 'continue'),
 	);
-	const profile = compatibilityProfile(model);
 	const addSpacing = addsParagraphSpacing(profile);
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
@@ -398,15 +408,24 @@ export function adaptTable(
 			: undefined;
 	};
 	const firstCellLeftMarginPx = legacyCellPadding(0)?.left ?? 0;
-	// A fixed table with a percentage width takes that share of the column it is laid out in, its
-	// authored grid scaled to it (R-pct-fixe-11/-15: a grid of 6000 twips or of the text width, at
-	// 100 % or 80 %, comes out as wide in Word). Legacy Word takes the share of the column plus the
-	// first cell's left and last cell's right margin, so the cells' text spans the share of the
-	// column (M-87: columns 3-4 of a 100 % table 7.4 and 9 pt further right than its grid gives).
+	// A fixed table with a percentage width takes that share of the column it is laid out in, and one
+	// without a width fits its percentage cells in it: the columns are shared out again there. Legacy
+	// Word takes the share of the column plus the first cell's left and last cell's right margin, so
+	// the cells' text spans the share of the column (M-87: columns 3-4 of a 100 % table 7.4 and 9 pt
+	// further right than its grid gives).
 	const fixedWidthFraction =
 		table.layout === 'fixed' ? widthFraction(table.widthPercent) : undefined;
+	const followsColumn =
+		table.layout === 'fixed' &&
+		!table.widthTwips &&
+		(fixedWidthFraction !== undefined ||
+			table.rows.some((row) => row.some((cell) => isWidthFraction(cell.widthPercent))));
+	const fixedColumns =
+		followsColumn && !autofit && !spacing?.[0] && table.grid?.length
+			? fixedTableColumns(table, table.grid)
+			: undefined;
 	const fixedLegacyMarginsPx =
-		fixedWidthFraction !== undefined && profile.generation === 'legacy'
+		followsColumn && profile.generation === 'legacy' && !inFixedTable
 			? firstCellLeftMarginPx + (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
 			: undefined;
 	const lastCellRightMarginPx = table.floating
@@ -645,6 +664,9 @@ export function adaptTable(
 								adaptParagraph,
 								layoutFor(rowIndex) ?? 'fixed',
 								betweenBorders,
+								width === undefined
+									? undefined
+									: Math.max(0, width - (padding?.left ?? 0) - (padding?.right ?? 0)),
 							),
 				);
 				// Consecutive paragraphs of a cell with identical borders share one box, as in the body
@@ -738,6 +760,7 @@ export function adaptTable(
 			? { cellSpacing: spacing[0] !== undefined ? { gridPx: twipsToPx(spacing[0]) } : {} }
 			: {}),
 		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
+		...(fixedColumns ? { fixedColumns } : {}),
 		...(fixedLegacyMarginsPx !== undefined ? { fixedLegacyMarginsPx } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
