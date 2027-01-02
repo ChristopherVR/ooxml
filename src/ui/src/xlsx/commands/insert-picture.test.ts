@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
-import { LOCAL_PICTURE, insertPicture } from './insert';
+import { insertPicture } from './insert';
+import { LOCAL_PICTURE } from './object-sharing';
 import { createTestContext } from './test-support';
 
 afterEach(() => document.body.replaceChildren());

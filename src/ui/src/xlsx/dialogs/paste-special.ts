@@ -1,5 +1,5 @@
 // Paste Special gathers options; the requesting command applies them once.
-import type { PasteOptions } from 'ooxml-core/xlsx';
+import type { EmbeddedObjectPaste, PasteOptions } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, radios, row } from './fields';
 import { showDialog } from './frame';
@@ -23,7 +23,33 @@ const OPERATIONS: ReadonlyArray<readonly [string, string]> = [
 	['divide', 'Divide'],
 ];
 
-export function openPasteSpecial(ctx: EditorContext): Promise<PasteOptions | undefined> {
+export interface PasteSpecialProps {
+	/** Embedded objects are on the clipboard, and whether their previews can be pasted as pictures. */
+	objects?: { picture: boolean };
+}
+
+/** The choices for cells mean nothing for an object, so it has a list of its own. */
+function openPasteObject(ctx: EditorContext, picture: boolean) {
+	const as = radios(
+		ctx,
+		'Paste',
+		[['object', 'Embedded Object'], ...(picture ? [['picture', 'Picture'] as const] : [])],
+		'object',
+	);
+	return showDialog<EmbeddedObjectPaste>(ctx, {
+		name: 'paste-special',
+		heading: 'Paste Special',
+		body: [as.element],
+		opened: () => as.inputs[0]?.focus(),
+		submit: () => as.get() as EmbeddedObjectPaste,
+	});
+}
+
+export function openPasteSpecial(
+	ctx: EditorContext,
+	{ objects }: PasteSpecialProps = {},
+): Promise<PasteOptions | EmbeddedObjectPaste | undefined> {
+	if (objects) return openPasteObject(ctx, objects.picture);
 	const paste = radios(ctx, 'Paste', PASTE, 'all');
 	const operation = radios(ctx, 'Operation', OPERATIONS, 'none');
 	const skip = checkbox(ctx, 'Skip blanks');

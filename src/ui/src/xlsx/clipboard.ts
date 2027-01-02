@@ -13,9 +13,15 @@ import {
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { readClipboard, writeClipboard, type PasteData } from './system-clipboard';
 import { customizationOf } from './customization';
-import { copyObject, pasteObject, type CopiedObject } from './clipboard-object';
+import {
+	copyObjects,
+	heldObjects,
+	holdObjects,
+	pasteObjects,
+	type CopiedObjects,
+} from './clipboard-object';
 
-type GridCopy = ClipboardPayload | CopiedObject;
+type GridCopy = ClipboardPayload | CopiedObjects;
 
 export interface ClipboardHost {
 	ctx: EditorContext;
@@ -51,23 +57,24 @@ export interface GridClipboard {
 	paste(data: PasteData, mode?: PasteRequest): boolean;
 	clearMarquee(): boolean;
 	internal(): ClipboardPayload | undefined;
+	/** The embedded objects Paste would paste now: still on the system clipboard, if it can be read. */
+	objects(): Promise<CopiedObjects | undefined>;
 	destroy(): void;
 }
+
+const objectMarker = (html: string | undefined): string | undefined =>
+	html?.match(/<span\s+(data-xlsx-object="\d{1,10}(?:-\d{1,10}){3}")/i)?.[1];
 
 const normalize = (text: string): string => text.replace(/\r\n/g, '\n').replace(/\n+$/, '');
 
 export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const { ctx, sink } = host;
-	let internal: GridCopy | undefined;
+	let internal: ClipboardPayload | undefined;
 	let internalSheet = 0;
 	let pendingNative: GridCopy | false | undefined;
 	let writing: GridCopy | undefined;
-	const releaseObject = ctx.onModelChange(() => {
-		if (internal && 'paste' in internal && internal.session !== ctx.session()) {
-			pendingNative = undefined;
-			internal = undefined;
-		}
-	});
+	/** What was copied last. Copying cells in any editor of the page lets go of the objects. */
+	const latest = (): GridCopy | undefined => heldObjects() ?? internal;
 	let marquee = false;
 	let shown: CopyMarquee | undefined;
 	const listeners = new Set<(marquee: CopyMarquee | undefined) => void>();
@@ -96,11 +103,12 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		const sheet = ctx.activeSheet();
 		let payload: ClipboardPayload;
 		try {
-			const object = copyObject(ctx, session, cut);
-			if (object) {
+			const objects = copyObjects(ctx, session, cut);
+			if (objects) {
 				clearMarquee();
-				internal = object;
-				return object;
+				internal = undefined;
+				holdObjects(objects);
+				return objects;
 			}
 			if (!range) return undefined;
 			// Several areas copy when they share rows or columns (Excel's rule); they cannot be cut.
@@ -116,6 +124,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			return undefined;
 		}
 		internal = payload;
+		holdObjects(undefined);
 		internalSheet = sheet;
 		marquee = true;
 		setMarquee(ranges.length > 1 ? (ranges[0] ?? range) : range, sheet);
@@ -125,7 +134,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const clearMarquee = (): boolean => {
 		if (!marquee) return false;
 		marquee = false;
-		if (internal && 'cells' in internal && internal.cut) internal = { ...internal, cut: false };
+		if (internal?.cut) internal = { ...internal, cut: false };
 		setMarquee(undefined, internalSheet);
 		return true;
 	};
@@ -154,22 +163,25 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	};
 
 	const pasteInternal = (mode: PasteRequest): boolean => {
-		if (!internal) return false;
-		return 'paste' in internal ? pasteObject(ctx, internal, mode) : apply(internal, mode);
+		const objects = heldObjects();
+		if (objects) return pasteObjects(ctx, objects, mode);
+		return !!internal && apply(internal, mode);
 	};
 
 	const paste = (data: PasteData, mode: PasteRequest = 'all'): boolean => {
 		// A quick Ctrl+V in Page Layout can still see the previous system clipboard item.
-		if (writing && writing === internal) return pasteInternal(mode);
+		if (writing && writing === latest()) return pasteInternal(mode);
 		const text = data.text ?? '';
-		const marker = data.html?.match(/<span\s+(data-xlsx-object="\d{1,10}(?:-\d{1,10}){3}")/i)?.[1];
-		if (marker)
-			return !!internal && 'paste' in internal && marker === internal.marker && pasteInternal(mode);
-		if (
-			internal &&
-			'cells' in internal &&
-			(text === '' || normalize(text) === normalize(internal.tsv))
-		)
+		const marker = objectMarker(data.html);
+		if (marker) {
+			if (marker === heldObjects()?.marker) return pasteInternal(mode);
+			ctx.toast(
+				ctx.t('This embedded object is no longer available. Copy it again in this window.'),
+				'info',
+			);
+			return false;
+		}
+		if (internal && (text === '' || normalize(text) === normalize(internal.tsv)))
 			return apply(internal, mode);
 		const workbook = ctx.workbook();
 		if (data.html && workbook) {
@@ -237,7 +249,17 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		copy,
 		clearMarquee,
 		paste,
-		internal: () => (internal && 'cells' in internal ? internal : undefined),
+		internal: () => internal,
+		async objects() {
+			const copy = heldObjects();
+			if (!copy || writing === copy) return copy;
+			try {
+				const data = await readClipboard();
+				return !data || objectMarker(data.html) === copy.marker ? copy : undefined;
+			} catch {
+				return copy;
+			}
+		},
 		prepareNativeCopy(cut) {
 			pendingNative = copy(cut) ?? false;
 			if (!pendingNative) return;
@@ -259,13 +281,13 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		},
 		async pasteSystem(mode = 'all') {
 			const session = ctx.session();
-			if (writing && writing === internal) return pasteInternal(mode);
+			if (writing && writing === latest()) return pasteInternal(mode);
 			let data: PasteData | undefined;
 			try {
 				data = await readClipboard();
 			} catch {
 				if (session !== ctx.session()) return false;
-				if (internal) return pasteInternal(mode);
+				if (latest()) return pasteInternal(mode);
 				ctx.toast(
 					ctx.t("The browser didn't allow access to the clipboard. Use Ctrl+V to paste."),
 					'warning',
@@ -276,7 +298,6 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			return data ? paste(data, mode) : pasteInternal(mode);
 		},
 		destroy() {
-			releaseObject();
 			internal = pendingNative = writing = undefined;
 			detachSink();
 			for (const detach of [...attached]) detach();

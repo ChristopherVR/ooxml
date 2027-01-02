@@ -465,6 +465,30 @@ export interface EditSession {
 		sheet: number,
 		index: number,
 	): (sheet: number, at: CellAddress | { drawing: number }) => number;
+	/**
+	 * Captures embedded files with their places relative to each other, in stacking order. The
+	 * result holds no workbook, and a session of any workbook can paste it.
+	 */
+	copyEmbeddedObjects(
+		sheet: number,
+		indices: readonly number[],
+	): import('./object-clipboard').EmbeddedObjectClip;
+	/** Captures the files and takes them off the sheet, in one undo step. */
+	cutEmbeddedObjects(
+		sheet: number,
+		indices: readonly number[],
+	): import('./object-clipboard').EmbeddedObjectClip;
+	/**
+	 * Pastes captured files at a cell, or just beside drawings of the sheet, in one undo step. A file
+	 * from another workbook is checked as Insert > Object would check it. 'picture' pastes only the
+	 * previews, as pictures. Returns the indices of the new drawings.
+	 */
+	pasteEmbeddedObjects(
+		sheet: number,
+		at: CellAddress | { drawings: readonly number[] },
+		clip: import('./object-clipboard').EmbeddedObjectClip,
+		as?: import('./object-clipboard').EmbeddedObjectPaste,
+	): number[];
 	/** Stores an embedded document that was edited, with the picture of its new content. */
 	replaceEmbeddedObject(
 		sheet: number,

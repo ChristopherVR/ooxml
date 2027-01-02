@@ -23,6 +23,7 @@ import {
 	INSERT_CHART_TYPES,
 } from 'ooxml-core/xlsx/ui';
 import { cellPictureCommands, insertCellPicture } from './cell-pictures';
+import { LOCAL_PICTURE } from './object-sharing';
 import { loadDialog } from '../dialogs/on-demand';
 
 /** Picture types the core stores that a browser can also paint. */
@@ -109,9 +110,6 @@ export async function insertPicture(
 	if (ctx.isCollaborating?.() && !sharedPictureAccepted(bytes, file.type))
 		ctx.toast(ctx.t(LOCAL_PICTURE), 'warning');
 }
-
-export const LOCAL_PICTURE =
-	'This picture is only on this device. Collaborators see pictures in PNG, JPEG or GIF up to 4 MB.';
 
 async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 	const current = target(ctx);

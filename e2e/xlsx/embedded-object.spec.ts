@@ -110,3 +110,53 @@ for (const framework of FRAMEWORKS) {
 		await expect.poll(() => cells(page)).toEqual(['Hello', 'Hello']);
 	});
 }
+
+test('a worksheet that was cut moves to another workbook on the page', async ({ page }) => {
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.addInitScript(takeEmbeddedFiles);
+	await newWorkbook(page, 'vanilla');
+	await insertWorksheet(page);
+	await expect.poll(() => page.evaluate(openedFiles)).toHaveLength(1);
+	const empty = await page.evaluate(lastOpenedFile);
+	await page.evaluate(storeEdit, await withFirstCell(empty, 'Moved'));
+	const first = editor(page).first();
+	const picture = first.getByRole('img', { name: 'Excel Worksheet' });
+	await picture.click({ force: true });
+	await page.keyboard.press('Control+x');
+	await expect(picture).toHaveCount(0);
+
+	// The suite keeps an editor for each open workbook in one page.
+	await page.evaluate(() => {
+		const other = document.createElement('xlsx-editor') as HTMLElement & {
+			newWorkbook(): void;
+			focusGrid(): void;
+		};
+		other.id = 'other';
+		other.style.cssText = 'position: fixed; inset: 0; z-index: 9999; display: block';
+		document.body.append(other);
+		other.newWorkbook();
+		other.focusGrid();
+	});
+	const other = page.locator('#other');
+	const moved = other.getByRole('img', { name: 'Excel Worksheet' });
+	await expect(other.locator('[part="grid"]')).toBeVisible();
+	await page.keyboard.press('Control+v');
+	await expect(moved).toHaveCount(1);
+	const saved = () =>
+		other.evaluate(async (node) =>
+			Array.from(await (node as HTMLElement & { saveBytes(): Promise<Uint8Array> }).saveBytes()),
+		);
+	expect(await embeddedCells(await saved())).toEqual(['Moved']);
+
+	// Paste Special has the object and its preview, and none of the choices for cells.
+	await page.keyboard.press('Control+Alt+v');
+	const dialog = other.locator('office-ui-dialog[open]');
+	await expect(dialog.getByRole('radio')).toHaveCount(2);
+	await dialog.getByRole('radio', { name: 'Picture', exact: true }).check();
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	await expect(moved).toHaveCount(2);
+	expect(await embeddedCells(await saved())).toEqual(['Moved']);
+	await page.keyboard.press('Control+z');
+	await page.keyboard.press('Control+z');
+	await expect(moved).toHaveCount(0);
+});

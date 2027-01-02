@@ -8,6 +8,7 @@ import {
 	type Worksheet,
 } from 'ooxml-core/xlsx';
 import type { GridClipboard } from '../clipboard';
+import { heldObjects, pasteObjects, pastesAsPicture } from '../clipboard-object';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext, Selection } from 'ooxml-core/xlsx/ui';
 import { clearRanges, historyOf } from 'ooxml-core/xlsx/ui';
@@ -121,8 +122,16 @@ export function gridCommands(host: CommandHost): Command[] {
 			editing: true,
 			enabled: hasSession,
 			run: async (ctx) => {
-				const result = await ctx.dialogs.open<unknown>('paste-special');
-				if (result !== undefined) await host.clipboard.pasteSystem(resolvePasteOptions(result));
+				const objects = heldObjects() && (await host.clipboard.objects());
+				if (objects) {
+					const as = await ctx.dialogs.open<unknown>('paste-special', {
+						objects: { picture: pastesAsPicture(objects) },
+					});
+					if (as === 'object' || as === 'picture') pasteObjects(ctx, objects, 'all', as);
+				} else {
+					const result = await ctx.dialogs.open<unknown>('paste-special');
+					if (result !== undefined) await host.clipboard.pasteSystem(resolvePasteOptions(result));
+				}
 				ctx.grid()?.focus();
 			},
 		},

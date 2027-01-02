@@ -63,7 +63,8 @@ import * as groups from './group-drawings';
 import * as order from './group-order';
 import * as arrange from './arrange-drawings';
 import * as drawings from './drawings';
-import { copyEmbeddedObject, insertLocalObject, replaceEmbeddedObject } from './local-object';
+import { insertLocalObject, replaceEmbeddedObject } from './local-object';
+import * as objectClipboard from './object-clipboard';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
 import { redrawPivots } from './pivot-redraw';
@@ -601,7 +602,19 @@ export function createEditSession(
 		recoverWorksheetModules: () => sheets.recoverWorksheetModules(ctx),
 		addWordArt: (s, anchor, value) => drawings.addWordArt(ctx, s, anchor, value),
 		insertLocalObject: (s, input) => insertLocalObject(ctx, s, input),
-		copyEmbeddedObject: (s, index) => copyEmbeddedObject(ctx, s, index),
+		copyEmbeddedObject: (s, index) => {
+			const clip = objectClipboard.copyEmbeddedObjects(ctx, s, [index]);
+			return (target, at) =>
+				session.pasteEmbeddedObjects(
+					target,
+					'drawing' in at ? { drawings: [at.drawing] } : at,
+					clip,
+				)[0]!;
+		},
+		copyEmbeddedObjects: (s, indices) => objectClipboard.copyEmbeddedObjects(ctx, s, indices),
+		cutEmbeddedObjects: (s, indices) => objectClipboard.cutEmbeddedObjects(ctx, s, indices),
+		pasteEmbeddedObjects: (s, at, clip, as) =>
+			objectClipboard.pasteEmbeddedObjects(ctx, s, at, clip, as),
 		replaceEmbeddedObject: (s, index, update) => replaceEmbeddedObject(ctx, s, index, update),
 		editWordArt: (s, index, value) => drawings.editWordArt(ctx, s, index, value),
 		editSmartArt: (s, index, edit) => xlsxSmartArtKit().editSmartArt(ctx, s, index, edit),

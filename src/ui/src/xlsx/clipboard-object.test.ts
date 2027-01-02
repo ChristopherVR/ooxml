@@ -4,18 +4,24 @@ import { embeddableOfficePackageFormat } from 'ooxml-core/opc';
 import { createWorkbook, getCell, loadXlsx, pictureAnchorAt, saveXlsx } from 'ooxml-core/xlsx';
 import { clipboardCommands } from 'ooxml-core/xlsx/ui';
 import { createGridClipboard } from './clipboard';
+import { heldObjects, holdObjects } from './clipboard-object';
+import { clickButton, inputByLabel, waitForDialog } from './commands/test-support';
+import { registerToolDialogs } from './dialogs/register-tools';
 import { gridCommands } from './grid/grid-commands';
 import { createTestContext } from './grid/test-context';
 import { provideCustomization, resolveExcelCustomization } from './customization';
 
 afterEach(() => {
 	document.body.replaceChildren();
+	// The page keeps what was copied last.
+	holdObjects(undefined);
 	vi.unstubAllGlobals();
 });
 
 const preview = encodePng(1, 1, Uint8Array.of(20, 95, 140));
 
-async function setup() {
+/** `data` is the system clipboard, which editors on one page share. */
+async function setup(data = new Map<string, string>()) {
 	const ctx = createTestContext(createWorkbook({ sheets: ['From', 'To'] }));
 	const session = ctx.session()!;
 	const book = session.workbook;
@@ -41,7 +47,6 @@ async function setup() {
 		setMarquee: () => undefined,
 		selectRange,
 	});
-	const data = new Map<string, string>();
 	const send = (type: string) => {
 		const event = new Event(type, { cancelable: true });
 		Object.defineProperty(event, 'clipboardData', {
@@ -171,18 +176,164 @@ it('keeps an internal copy for ribbon Paste if the browser refuses clipboard acc
 	copyCells.mockRestore();
 });
 
-it('never takes a cut or a mixed selection from the cells beneath an object', async () => {
-	const { ctx, sheet, send, data, clipboard } = await setup();
+/** A second file below and beside the first one, and a picture after them. */
+async function more({ session }: Awaited<ReturnType<typeof setup>>) {
+	const second = session.insertLocalObject(0, {
+		kind: 'object',
+		name: 'Second.xlsx',
+		format: embeddableOfficePackageFormat('xlsx')!,
+		bytes: await saveXlsx(createWorkbook({ sheets: ['Second'] })),
+		preview,
+		anchor: pictureAnchorAt({ row: 4, col: 2 }, 80, 40),
+	});
+	session.addImage(0, preview, 'image/png', pictureAnchorAt({ row: 9, col: 1 }, 20, 20));
+	return second;
+}
+
+const firstCells = (drawings: readonly { anchor: { from: { row: number; col: number } } }[]) =>
+	drawings.map(({ anchor }) => [anchor.from.row, anchor.from.col]);
+
+it('cuts the selected files, not the cells behind them, and pastes them in one step', async () => {
+	const at = await setup();
+	const { ctx, session, sheet, book, clipboard, send, data } = at;
+	const second = await more(at);
+	ctx.selection.set({ drawing: 0, drawings: [second, 0] });
 	clipboard.prepareNativeCopy(true);
 	send('cut');
-	expect(data.size).toBe(0);
-	expect(clipboard.internal()).toBeUndefined();
+	expect(sheet.drawings.map((drawing) => drawing.kind)).toEqual(['image']);
+	expect(ctx.selection.get().drawing).toBeUndefined();
+	expect([...data.values()].join('')).not.toMatch(/Private cell|Report.xlsx|Second.xlsx/);
 	expect(getCell(sheet, 0, 0)?.value).toBe('Private cell');
-	ctx.selection.set({ drawing: 0, drawings: [1, 0] });
-	send('copy');
+	session.undo();
+	expect(sheet.drawings).toHaveLength(3);
+	session.redo();
+	ctx.setActiveSheet(1);
+	const cell = { row: 10, col: 5 };
+	ctx.selection.set({ sheet: 1, active: cell, ranges: [{ start: cell, end: cell }] });
+	send('paste');
+	const target = book.sheets[1]!;
+	expect(target.drawings).toMatchObject([{ name: 'Report.xlsx' }, { name: 'Second.xlsx' }]);
+	expect(firstCells(target.drawings)).toEqual([
+		[10, 5],
+		[12, 6],
+	]);
+	expect(ctx.selection.get()).toMatchObject({ drawing: 1, drawings: [0, 1] });
+	session.undo();
+	expect(target.drawings).toHaveLength(0);
+	session.undo();
+	expect(sheet.drawings).toHaveLength(3);
+});
+
+it('refuses a selection of files and other drawings together', async () => {
+	const at = await setup();
+	const { ctx, sheet, send, data, clipboard } = at;
+	await more(at);
+	ctx.selection.set({ drawing: 0, drawings: [2, 0] });
+	for (const type of ['copy', 'cut']) send(type);
 	expect(data.size).toBe(0);
 	expect(clipboard.marquee()).toBeUndefined();
+	expect(clipboard.internal()).toBeUndefined();
+	expect(sheet.drawings).toHaveLength(3);
+	expect(ctx.toasts).toEqual(
+		Array(2).fill('Select only embedded objects to copy or cut them together.'),
+	);
+});
+
+it('cuts nothing from a protected sheet, and only copies from a workbook that is read', async () => {
+	const { ctx, sheet, send, data } = await setup();
+	sheet.protection = { sheet: true };
+	send('cut');
+	expect(data.size).toBe(0);
+	expect(ctx.toasts).toEqual(['This sheet or workbook is protected.']);
+	expect(ctx.selection.get().drawing).toBe(0);
+	delete sheet.protection;
+	ctx.setReadOnly(true);
+	send('cut');
+	expect(heldObjects()?.clip).toHaveLength(1);
 	expect(sheet.drawings).toHaveLength(1);
+});
+
+it('keeps the files that were cut when a paste is refused', async () => {
+	const { ctx, sheet, send } = await setup();
+	send('cut');
+	sheet.protection = { sheet: true };
+	send('paste');
+	expect(sheet.drawings).toHaveLength(0);
+	delete sheet.protection;
+	send('paste');
+	expect(sheet.drawings).toMatchObject([{ name: 'Report.xlsx' }]);
+	expect(ctx.toasts).toEqual(['This sheet or workbook is protected.']);
+});
+
+it('pastes in another workbook of the page after the first editor has closed', async () => {
+	const from = await setup();
+	const to = await setup(from.data);
+	from.send('cut');
+	from.clipboard.destroy();
+	from.sheet.drawings.length = 0;
+	from.book.source!.parts.clear();
+	to.ctx.selection.set({ drawing: undefined });
+	to.send('paste');
+	expect(to.sheet.drawings).toMatchObject([{ name: 'Report.xlsx' }, { name: 'Report.xlsx' }]);
+	const pasted = to.sheet.drawings[1]!;
+	if (pasted.kind !== 'embeddedObject') throw new Error('No file');
+	expect(to.book.source?.parts.get(pasted.partName)).toEqual(from.bytes);
+	expect(to.session.undo()).toBe(true);
+	expect(to.sheet.drawings).toHaveLength(1);
+	// Copying cells in any editor lets go of the files. The marker alone then pastes nothing.
+	const stale = { html: from.data.get('text/html')!, text: from.data.get('text/plain')! };
+	to.send('copy');
+	expect(heldObjects()).toBeUndefined();
+	expect(to.clipboard.paste(stale)).toBe(false);
+	expect(to.ctx.toasts).toEqual([
+		'This embedded object is no longer available. Copy it again in this window.',
+	]);
+});
+
+it('offers the object or its preview in Paste Special, and never the choices for cells', async () => {
+	const { ctx, clipboard, sheet, send, data } = await setup();
+	registerToolDialogs(ctx);
+	ctx.commands.registerAll(clipboardCommands());
+	ctx.commands.registerAll(
+		gridCommands({
+			clipboard,
+			cancelEdit() {},
+			isEditing: () => false,
+			selectAll() {},
+			openValidationList: () => false,
+		}),
+	);
+	const read = async () => [
+		{
+			types: [...data.keys()],
+			getType: async (type: string) => new Blob([data.get(type) ?? '']),
+		},
+	];
+	vi.stubGlobal('navigator', { clipboard: { read } });
+	const open = async (id: string) => {
+		const done = ctx.commands.run(id);
+		const dialog = await waitForDialog(ctx, 'paste-special');
+		const labels = [...dialog.querySelectorAll('input')].map((i) => i.getAttribute('aria-label'));
+		return { done, dialog, labels };
+	};
+	send('copy');
+	for (const id of ['home.paste-special', 'edit.paste-special']) {
+		const { done, dialog, labels } = await open(id);
+		expect(labels).toEqual(['Embedded Object', 'Picture']);
+		inputByLabel(dialog, 'Picture').click();
+		clickButton(dialog, 'OK');
+		await done;
+	}
+	const kinds = sheet.drawings.map((drawing) => drawing.kind);
+	expect(kinds).toEqual(['embeddedObject', 'image', 'image']);
+	// Something else was copied since, outside the editor: the choices for cells are back.
+	data.clear();
+	data.set('text/plain', 'Text');
+	const { dialog, done, labels } = await open('home.paste-special');
+	expect(labels).toContain('Formulas');
+	clickButton(dialog, 'Cancel');
+	await done;
+	expect(sheet.drawings).toHaveLength(3);
 });
 
 it('ignores stale object markers and lets a new cell copy replace the object', async () => {

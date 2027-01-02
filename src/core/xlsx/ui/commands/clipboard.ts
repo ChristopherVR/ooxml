@@ -101,6 +101,9 @@ export function clipboardCommands(): Command[] {
 			shortcut: 'Ctrl+Alt+V',
 			lock: false,
 			run: async (ctx) => {
+				// The grid knows whether cells or an object would be pasted.
+				if (delegated(ctx, 'edit.paste-special'))
+					return ctx.commands.run('edit.paste-special').then(() => undefined);
 				const result = await ctx.dialogs.open('paste-special');
 				if (result !== undefined) await pasteWith(ctx, resolvePasteOptions(result));
 				ctx.grid()?.focus();

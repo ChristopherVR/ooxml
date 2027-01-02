@@ -92,7 +92,9 @@ const PROPERTIES = {
 };
 
 /** A file may carry other attributes, even macros. They stay in that file. */
-function propertiesOf(object: EmbeddedDocumentObject): Record<string, string> {
+export function propertiesOf(
+	object: Pick<EmbeddedDocumentObject, 'properties'>,
+): Record<string, string> {
 	const properties: Record<string, string> = {};
 	for (const [key, check] of Object.entries(PROPERTIES)) {
 		const value = object.properties?.[key];
@@ -200,13 +202,16 @@ export const OBJECT_UPDATE_REFUSED =
 export const OBJECT_UPDATE_PENDING =
 	'The latest shared file is unavailable. Save a copy to keep your edits or try again later.';
 
+/** Whether the room has a newer file for the object than the one this editor can show. */
+export const sharedObjectPending = (object: EmbeddedDocumentObject): boolean => pending.has(object);
+
 /** Turning a shared object into a local one would delete it for the other authors. */
 export function checkSharedObjectUpdate(
 	workbook: Workbook,
 	object: EmbeddedDocumentObject,
 	update: EmbeddedObjectUpdate,
 ): void {
-	if (pending.has(object)) throw new RangeError(OBJECT_UPDATE_PENDING);
+	if (sharedObjectPending(object)) throw new RangeError(OBJECT_UPDATE_PENDING);
 	if (details(workbook, object) && !sharedObjectAccepted(workbook, object, update))
 		throw new RangeError(OBJECT_UPDATE_REFUSED);
 }

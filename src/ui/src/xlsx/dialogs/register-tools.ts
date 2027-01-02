@@ -10,7 +10,7 @@ import type { InsertChartProps } from './insert-chart';
 import { openMoveCopySheet } from './move-copy-sheet';
 import { loadDialog } from './on-demand';
 import { type PageSetupProps, openPageSetup } from './page-setup';
-import { openPasteSpecial } from './paste-special';
+import { openPasteSpecial, type PasteSpecialProps } from './paste-special';
 import { openProtectSheet } from './protect-sheet';
 import { openRemoveDuplicates } from './remove-duplicates';
 import { openSymbol } from './symbol';
@@ -67,7 +67,7 @@ export function registerToolDialogs(ctx: EditorContext): void {
 		);
 		return loaded?.[0].openInsertChart(c, props<InsertChartProps>(p));
 	});
-	d.register('paste-special', (c) => openPasteSpecial(c));
+	d.register('paste-special', (c, p) => openPasteSpecial(c, props<PasteSpecialProps>(p)));
 	d.register('page-setup', (c, p) => openPageSetup(c, props<PageSetupProps>(p)));
 	d.register('zoom', (c) => openZoom(c));
 	d.register('move-copy-sheet', (c) => openMoveCopySheet(c));

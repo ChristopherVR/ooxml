@@ -2000,6 +2000,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       See `xlsx/edit/clipboard-object.test.ts`, `src/ui/src/xlsx/clipboard-object.test.ts`
       and `e2e/xlsx/embedded-object.spec.ts` (all six bindings).
 
+- [x] **P2** Embedded Office files in Excel can be cut, and several can be copied or cut at once. They
+      keep their places relative to each other and their stacking order; the cut and each paste are
+      one undo step. Another workbook on the same page can take them, also after the first one was
+      closed. It checks each file as Insert > Object does, so a file with macros is refused. Paste
+      Special offers the object or its preview as a picture. Not compared with desktop Excel. See
+      `xlsx/edit/object-clipboard.test.ts`, `src/ui/src/xlsx/clipboard-object.test.ts` and
+      `e2e/xlsx/embedded-object.spec.ts` (2027-01-02).
+
 - [x] **P1** Insert > 3D Models embeds a self-contained GLB 2.0 with a PNG preview. Insert > Object
       embeds an existing DOCX, XLSX or PPTX as a worksheet icon. The original bytes survive
       save and reopen, and the embedded Office file can be downloaded from its icon.

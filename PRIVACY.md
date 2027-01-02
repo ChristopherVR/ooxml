@@ -165,11 +165,13 @@ and pages that you let read it, can read.
 
 ## Copying embedded files in Excel
 
-Copying a single embedded Office file puts a generic label and an HTML marker on the system
-clipboard. The marker changes on each copy. The workbook session keeps the file, its name
-and the preview in memory. The clipboard contains no file bytes or cell values. Pasting in
-the same workbook makes another embedded file. In a shared workbook the usual sharing rules
-apply to the copy. A host can disable copying with `capabilities.copy: false`.
+Copying or cutting embedded Office files puts a generic label and an HTML marker on the system
+clipboard. The marker changes on each copy. The clipboard contains no file bytes or cell values.
+The page keeps the files, their names and their previews in memory (one copy at a time, up to
+64 MB), so that any workbook open in the same page can paste them, also after the first workbook is
+closed. They are gone when something else is copied in an Excel editor of the page, or when the page
+is closed or loaded again. In a shared workbook the usual sharing rules apply to what is pasted. A
+host can disable copying with `capabilities.copy: false`.
 
 ## Excel linked pictures
 

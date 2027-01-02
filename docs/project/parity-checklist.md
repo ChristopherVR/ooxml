@@ -620,8 +620,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       link-to-file (a page does not know a file's path, so a host must supply it). The model
       formats left are under PowerPoint's Insert line.
 
-- [ ] **P2** Excel can copy one embedded Office file within a workbook. Cut, multiple objects,
-      Paste Special and moving an object through the clipboard to another workbook remain open.
+- [ ] **P2** Embedded Office files in Excel are copied, cut and pasted within one browser page. A
+      workbook in another tab or window cannot take them: the system clipboard gets only a label,
+      never the file. A selection that mixes them with other drawings is refused, because pictures,
+      shapes and charts have no Copy, Cut or Paste of their own yet (`src/ui/src/xlsx/clipboard.ts`).
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a table
