@@ -207,6 +207,10 @@ export function SlideNotesPanel({
 										ref={richEditorRef}
 										contentEditable
 										suppressContentEditableWarning
+										role='textbox'
+										tabIndex={0}
+										aria-multiline='true'
+										aria-label={t('pptx.presenter.speakerNotes')}
 										onInput={handleRichInput}
 										onBlur={handleBlur}
 										onKeyDown={handleKeyDownRich}
@@ -223,6 +227,7 @@ export function SlideNotesPanel({
 										onBlur={handleBlur}
 										onKeyDown={handleKeyDownPlain}
 										placeholder={t('pptx.notes.clickToAddNotes')}
+										aria-label={t('pptx.presenter.speakerNotes')}
 										aria-describedby={describedBy}
 										rows={4}
 										className='w-full resize-none rounded-md border border-border/50 bg-muted/60 px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors'
