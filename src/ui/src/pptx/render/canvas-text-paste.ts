@@ -1,8 +1,10 @@
 import { DEFAULT_HTML_TEXT_PASTE_LIMITS } from 'ooxml-core/drawingml';
-import type { TextPptxElement } from 'ooxml-core/pptx';
+import type { MathmlReader } from 'ooxml-core/math';
+import type { ShapePptxElement, TextPptxElement } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../types';
-import { newTextElement } from './editor-insert';
+import { newEquationElement, newTextElement } from './editor-insert';
 import { htmlToPasteSegments } from './html-text-paste';
+import { isEquationOnlyText } from './text-run-meta';
 import { estimateTextWidth } from './text-wrap-estimate';
 
 /** A canvas paste starts a new paragraph body. Preserve the first paragraph's
@@ -12,6 +14,7 @@ export function clipboardTextBox(
 	plain: string,
 	size: CanvasSize,
 	textOnly: boolean,
+	math?: MathmlReader,
 ): TextPptxElement | undefined {
 	const box = newTextElement();
 	const base = box.textStyle ?? {};
@@ -23,6 +26,8 @@ export function clipboardTextBox(
 					textOnly ? 'keep-text-only' : 'keep-source-formatting',
 					undefined,
 					'text-box',
+					undefined,
+					math,
 				)
 			: undefined;
 	const text = rich?.text ?? plain;
@@ -31,6 +36,12 @@ export function clipboardTextBox(
 	box.text = text.replace(/\r\n?/gu, '\n');
 	if (rich) box.textSegments = rich.segments;
 	box.textStyle = { ...base, autoFit: true, autoFitMode: 'shrink' };
+	if (isEquationOnlyText(rich?.segments)) {
+		// The same box that Insert > Equation makes.
+		const { name, width, height, textStyle } = newEquationElement() as ShapePptxElement;
+		for (const segment of rich!.segments) segment.style = { ...segment.style, ...textStyle };
+		Object.assign(box, { name, width, height, textStyle: { ...box.textStyle, ...textStyle } });
+	}
 	const font =
 		rich?.segments.reduce(
 			(largest, run) => Math.max(largest, run.style?.fontSize ?? 0),

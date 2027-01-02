@@ -10,7 +10,9 @@ import {
 	CANVAS_PASTE_ROOT,
 	pasteFromSystemClipboard,
 	registerCanvasPaste,
+	type ClipboardText,
 } from './system-clipboard-paste';
+import { clipboardMath } from '../../files/clipboard-math';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
@@ -146,17 +148,19 @@ export function attachEditorImagePaste(
 		if (options.insertTextBox && event.clipboardData) {
 			const html = event.clipboardData.getData('text/html');
 			const plain = !file || textOnly ? event.clipboardData.getData('text/plain') : '';
-			const rtf = !file && clipboardRtf(event.clipboardData, html, plain, textOnly);
-			if (rtf) {
+			const converted: Promise<ClipboardText> | undefined =
+				clipboardMath(event.clipboardData, html, plain, textOnly) ??
+				(file ? undefined : clipboardRtf(event.clipboardData, html, plain, textOnly));
+			if (converted) {
 				event.preventDefault();
 				const abort = new AbortController();
 				pending.add(abort);
-				void rtf.then((content) => {
+				void converted.then(({ html, text, math }) => {
 					pending.delete(abort);
 					if (disposed || abort.signal.aborted || !root.isConnected) return;
 					const current = options.getTarget();
 					if (current?.documentId !== documentId || current.slideId !== slideId) return;
-					const box = clipboardTextBox(content.html, content.text, current.canvasSize, textOnly);
+					const box = clipboardTextBox(html, text, current.canvasSize, textOnly, math);
 					if (box) options.insertTextBox?.(box);
 				});
 				return;

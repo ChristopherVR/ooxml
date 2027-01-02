@@ -2,7 +2,7 @@
  * Paste into the inline text editor (`[data-inline-editor]` contenteditable), shared by every
  * binding. One listener on the viewer root:
  *
- * - clipboard HTML with formatting, bullets or alignment becomes runs (`html-text-paste.ts`),
+ * - clipboard HTML with formatting, formulas, bullets or alignment becomes runs (`html-text-paste.ts`),
  *   spliced into the body at the selection; the editor leaves (its blur commits the draft) and
  *   the body is written through the binding's element update (one Undo step); the editor then
  *   reopens with the caret after the pasted text;
@@ -35,7 +35,9 @@ import { remapTextToSegments } from './remap-text';
 import { remapParagraphIndents } from './remap-text-indents';
 import { registerInlinePaste } from './system-clipboard-paste';
 import type { ClipboardText } from './system-clipboard-paste';
+import { clipboardMath } from '../../files/clipboard-math';
 import { clipboardRtf } from '../../files/clipboard-rtf';
+import type { MathmlReader } from 'ooxml-core/math';
 
 /** The body after a rich paste, and where the caret goes. */
 export interface InlineRichPasteResult {
@@ -82,6 +84,7 @@ export function resolveInlineRichPaste(
 	element: PptxElement | null | undefined,
 	html: string,
 	format: TextPasteFormat = 'keep-source-formatting',
+	math?: MathmlReader,
 ): InlineRichPasteResult | undefined {
 	if (!html || format === 'keep-text-only' || !element || !hasTextProperties(element)) {
 		return undefined;
@@ -101,6 +104,7 @@ export function resolveInlineRichPaste(
 		undefined,
 		'inline',
 		element.textStyle,
+		math,
 	);
 	if (!pasted?.rich) {
 		return undefined;
@@ -233,8 +237,8 @@ export function attachInlineRichPaste(
 			)
 				return false;
 		}
-		const { html, text } = pasted ?? { html: '', text: '' };
-		const result = resolveInlineRichPaste(editor, element, html, format);
+		const { html, text, math } = pasted ?? { html: '', text: '' };
+		const result = resolveInlineRichPaste(editor, element, html, format, math);
 		if (result) {
 			// Leave the editor the ordinary way first: its blur commits the draft (which the
 			// result already contains) now, so no blur fired later by unmounting the focused
@@ -251,7 +255,8 @@ export function attachInlineRichPaste(
 				options.enterEdit(result.elementId);
 			};
 			// The binding's own state settles (editor unmounted, model written) before it reopens.
-			setTimeout(reopen, 0);
+			// An editor of text cannot hold an equation, so it stays closed over one.
+			if (!result.textSegments.some(({ equationXml }) => equationXml)) setTimeout(reopen, 0);
 			return true;
 		}
 		if (text) {
@@ -271,8 +276,10 @@ export function attachInlineRichPaste(
 		const data = event.clipboardData;
 		const html = data?.getData('text/html') ?? '';
 		const text = data?.getData('text/plain') ?? '';
-		const rtf = clipboardRtf(data, html, text, format === 'keep-text-only');
-		void pasteInto(editor, format, rtf ?? { html, text });
+		const textOnly = format === 'keep-text-only';
+		const converted =
+			clipboardMath(data, html, text, textOnly) ?? clipboardRtf(data, html, text, textOnly);
+		void pasteInto(editor, format, converted ?? { html, text });
 	};
 	const unregister = registerInlinePaste(root, (content) => {
 		const editor = editorOf(root.ownerDocument.activeElement);

@@ -19,6 +19,7 @@ import type {
 	DrawingRunProperties,
 	HtmlTextPasteLimits,
 } from 'ooxml-core/drawingml';
+import type { MathmlReader } from 'ooxml-core/math';
 import type { BulletInfo, TextSegment, TextStyle } from 'ooxml-core/pptx';
 
 import { paragraphPropertiesFromBody } from './text-style-scope';
@@ -138,13 +139,39 @@ function mergeStyle(destination: TextStyle, source: TextStyle): TextStyle {
 	return { ...merged, ...source };
 }
 
+/** Equations made of one paste; further formulas become text. */
+const MAX_EQUATIONS = 500;
+
+/** The formula `markup` as an equation, or as what it says when it cannot be one. */
+function formulaSegment(
+	markup: string,
+	style: TextStyle,
+	math: MathmlReader,
+	isAlone: boolean,
+): TextSegment {
+	const omml = math.convertMathmlToOmml(markup);
+	if (!omml) return { text: math.mathmlText(markup), style };
+	const isDisplay = isAlone && /^<[^>]{0,2048}\sdisplay\s*=\s*["']?block/iu.test(markup);
+	const equationXml = (isDisplay ? { 'm:oMathPara': omml } : omml) as TextSegment['equationXml'];
+	return { text: '[Equation]', style, equationXml } as TextSegment;
+}
+
+/** The size and colour of a paragraph's text, which the formulas in it have too. */
+function formulaProperties({ items }: DrawingParagraph): DrawingRunProperties {
+	const run = items.find((item) => item.kind === 'run');
+	const { sizePt, fill } = (run?.kind === 'run' && run.properties) || {};
+	return { ...(sizePt !== undefined && { sizePt }), ...(fill && { fill }) };
+}
+
 /** Whether converted paragraphs carry anything a plain-text paste would lose. */
 export function hasRichPasteContent(paragraphs: readonly DrawingParagraph[]): boolean {
 	return paragraphs.some(
 		(p) =>
 			Boolean(p.properties && Object.keys(p.properties).length) ||
 			p.items.some(
-				(item) => 'properties' in item && item.properties && Object.keys(item.properties).length,
+				(item) =>
+					item.kind === 'unknown' ||
+					('properties' in item && item.properties && Object.keys(item.properties).length),
 			),
 	);
 }
@@ -153,7 +180,8 @@ export function hasRichPasteContent(paragraphs: readonly DrawingParagraph[]): bo
  * Pasted clipboard HTML as segments in `format`, every run over `destination` (the style at the
  * caret). Paragraphs after the first carry their own bullets, levels and alignment; the first
  * merges into the destination paragraph. One that brings a property or level takes the rest from
- * `bodyStyle`, the text body's. `undefined` when the HTML holds no text.
+ * `bodyStyle`, the text body's. With `math`, the reader of MathML, formulas become equations.
+ * `undefined` when the HTML holds no text.
  */
 export function htmlToPasteSegments(
 	html: string,
@@ -162,8 +190,12 @@ export function htmlToPasteSegments(
 	limits?: Partial<HtmlTextPasteLimits>,
 	target: 'inline' | 'text-box' = 'inline',
 	bodyStyle?: TextStyle,
+	math?: MathmlReader,
 ): { segments: TextSegment[]; text: string; rich: boolean } | undefined {
-	const { paragraphs, hyperlinks, truncated } = htmlToDrawingParagraphs(html, limits);
+	const { paragraphs, hyperlinks, truncated } = htmlToDrawingParagraphs(html, limits, {
+		math: math !== undefined,
+	});
+	let equations = 0;
 	if (truncated || !paragraphs.some((p) => p.items.length)) {
 		return undefined;
 	}
@@ -181,14 +213,25 @@ export function htmlToPasteSegments(
 			segments.push({ text: '\n', style: { ...destination }, isParagraphBreak: true });
 		}
 		const start = segments.length;
+		const beside = formulaProperties(paragraph);
 		for (const item of paragraph.items) {
-			if (item.kind !== 'run' && item.kind !== 'break') continue;
-			let source = format === 'keep-text-only' ? {} : runStyle(item.properties, hyperlinks);
+			if (item.kind === 'field') continue;
+			const properties = item.kind === 'unknown' ? beside : item.properties;
+			let source = format === 'keep-text-only' ? {} : runStyle(properties, hyperlinks);
 			if (format === 'use-destination-theme') {
 				const { color: _color, fontFamily: _font, ...rest } = source;
 				source = rest;
 			}
 			const style = mergeStyle(destination, source);
+			if (item.kind === 'unknown') {
+				if (!math) continue;
+				segments.push(
+					++equations > MAX_EQUATIONS
+						? { text: math.mathmlText(item.xml), style }
+						: formulaSegment(item.xml, style, math, paragraph.items.length === 1),
+				);
+				continue;
+			}
 			segments.push(
 				item.kind === 'break'
 					? { text: '\n', style, isLineBreak: true }

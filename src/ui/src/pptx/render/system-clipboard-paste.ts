@@ -7,6 +7,8 @@
  *
  * @module render/system-clipboard-paste
  */
+import type { MathmlReader } from 'ooxml-core/math';
+import { readClipboardMath } from '../../files/clipboard-math';
 import { readClipboardContents, type ClipboardContents } from '../../files/clipboard-read';
 import { clipboardTextBox } from './canvas-text-paste';
 import type { CompatibilityWarningToast } from './compatibility-warning-toasts';
@@ -18,6 +20,8 @@ import { createImageElementFromFile } from './image-file-insertion';
 export interface ClipboardText {
 	html: string;
 	text: string;
+	/** What makes equations of the formulas in `html`, when it has any. */
+	math?: MathmlReader;
 }
 
 /**
@@ -71,11 +75,12 @@ export async function pasteFromSystemClipboard(
 		refused = true;
 		return null;
 	});
-	const text = reading.then((contents) =>
-		contents
-			? { html: contents.html || contents.rtf?.html || '', text: contents.text ?? '' }
-			: undefined,
-	);
+	const text = reading.then((contents): ClipboardText | Promise<ClipboardText> | undefined => {
+		if (!contents) return undefined;
+		const html = contents.html || contents.rtf?.html || '';
+		const plain = contents.text ?? '';
+		return readClipboardMath(html, plain) ?? { html, text: plain };
+	});
 	const inline = inlineEditors.get(root)?.(text);
 	if (inline) {
 		const landed = await inline;
@@ -115,9 +120,9 @@ export async function pasteFromSystemClipboard(
 		return;
 	}
 	const { picture } = contents;
-	const { html, text: plain } = (await text)!;
+	const { html, text: plain, math } = (await text)!;
 	// A picture that comes with its address as text is a picture.
-	const box = clipboardTextBox(html, picture ? '' : plain, target.canvasSize, false);
+	const box = clipboardTextBox(html, picture ? '' : plain, target.canvasSize, false, math);
 	const element =
 		box ?? (picture ? await createImageElementFromFile(picture, target.canvasSize) : undefined);
 	const place = destination();
