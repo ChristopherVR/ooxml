@@ -90,6 +90,12 @@ export interface RowSplit {
 	after: RowLayout | null;
 }
 
+/** Whether a cell starts a merge of paragraphs over more rows than this one. */
+const runsThroughRows = (row: RowLayout, index: number): boolean =>
+	(row.geometry[index]?.mergeRows ?? 1) > 1 &&
+	row.cells[index]!.length > 0 &&
+	!row.cellTables?.[index]?.length;
+
 /**
  * Splits a row that does not fit in `cutHeightPx` of remaining page/column
  * space, including bottom padding. Cells normally share the same cut; optional
@@ -115,6 +121,15 @@ export function splitRowAtHeight(
 					}),
 				)
 			: undefined;
+		// The text of a merge runs on through its rows, and is cut at the last one on the page.
+		if (runsThroughRows(row, index))
+			return {
+				before: cell,
+				after: [],
+				beforeHeightPx: 0,
+				afterTrailingPx: 0,
+				beforeTrailingPx: 0,
+			};
 		const split = splitCellAtHeight(
 			cell,
 			(cellCuts?.[index] ?? cutHeightPx) - padding.bottom,
@@ -150,14 +165,19 @@ export function splitRowAtHeight(
 					),
 				}
 			: {}),
-		geometry: row.geometry.map(({ mergeRows: _merge, ...geometry }, index) => ({
-			...geometry,
-			// Word aligns a cell that ends before the cut with its last paragraph's space after.
-			contentHeightPx: splits[index]!.beforeHeightPx + splits[index]!.beforeTrailingPx,
-			...(row.borderBottomPx !== undefined ? { alignmentHeightPx: beforeHeightPx } : {}),
-		})),
+		geometry: row.geometry.map(({ mergeRows, ...geometry }, index) =>
+			mergeRows && runsThroughRows(row, index)
+				? { ...geometry, mergeRows }
+				: {
+						...geometry,
+						// Word aligns a cell that ends before the cut with its last paragraph's space after.
+						contentHeightPx: splits[index]!.beforeHeightPx + splits[index]!.beforeTrailingPx,
+						...(row.borderBottomPx !== undefined ? { alignmentHeightPx: beforeHeightPx } : {}),
+					},
+		),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
+		...(row.marginBottomPx ? { marginBottomPx: row.marginBottomPx } : {}),
 		...(row.spacing ? { spacing: row.spacing } : {}),
 	};
 	// The rest of a merge's text continues below a row that grew to hold it (p08).
@@ -203,6 +223,7 @@ export function splitRowAtHeight(
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.trailingPx ? { trailingPx: splits.map((split) => split.afterTrailingPx) } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
+		...(row.marginBottomPx ? { marginBottomPx: row.marginBottomPx } : {}),
 		...(row.spacing ? { spacing: row.spacing } : {}),
 	};
 	return { before, after };

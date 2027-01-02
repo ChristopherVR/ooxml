@@ -1343,7 +1343,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       table without a distance (its sides are about 5 pt narrower in Word); and in every mode below a
       tight contour as wide as the column when its paragraph has space before. Recorded in
       `__fixtures__/narrow-wrap-sides`.
-
 - [ ] **P2** Table AutoFit (`layout/table-autofit.ts`) is approximate in these cases: percentage
       columns mixed with fixed ones, above all with merged cells (159 of 240 random tables within 11
       twips); a fixed `noWrap` cell wider than the available text area; and an AutoFit table nested
@@ -1357,8 +1356,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       far right), a floating table with a thick border in mode 14 (1.6 pt), and the rest of a row
       cut by the page below repeated headers with a thick border (4.5 pt too high). A row that
       somebody adds while another person changes the spacing keeps the old one.
-- [ ] **P2** Word tables: the text of a merged cell that a page cuts ends about 11 pt later than in
-      Word.
+- [ ] **P2** Word tables at a page break: a table with outer borders and no inside ones is not closed
+      and opened again with its outer borders where a page cuts it, as Word does, and a border that
+      only one of the rows at the cut has is drawn on both pages. Recorded in
+      `__fixtures__/table-page-end`.
 - [ ] **P3** Word tables: columns and rows of a shared table with merged cells cannot be resized
       with the mouse, nor those of a table in a header, footer or note while others edit too. The
       border of only the selected cells cannot be dragged while changes are tracked or others edit

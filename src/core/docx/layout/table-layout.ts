@@ -26,11 +26,15 @@ export interface RowLayout {
 	 * own height: the row may start where its own first line fits and split, as Word does (p08).
 	 */
 	mergedMinimum?: true;
+	/** With `mergedMinimum`: the minimum that the row has without the text of its merges. */
+	ownMinimumHeightPx?: number;
 	cells: LayoutParagraphBox[][];
 	geometry: LayoutCellGeometry[];
 	cellTables?: LayoutTableBox[][];
 	/** Final physical edge reserved until a following row shares it. */
 	borderBottomPx?: number;
+	/** The largest bottom margin of its cells, which the text of a merge that ends here keeps. */
+	marginBottomPx?: number;
 	/** Cell spacing: the row's space around its cells (table-cell-spacing.ts). */
 	spacing?: import('./table-cell-spacing').RowSpacingLayout;
 	/** Vertical cell margins apply to every physical row fragment. */
@@ -298,6 +302,9 @@ export function layoutRow(
 				}
 			}
 		}
+		const trailingPx = content.tables?.length
+			? 0
+			: Math.max(0, content.heightPx - cellContentBottom(content.boxes));
 		geometry.push({
 			xPx: (cell.xPx ?? x) + frameX,
 			widthPx: paintWidth,
@@ -324,12 +331,14 @@ export function layoutRow(
 			...(cell.mergeOriginId ? { mergeOriginId: cell.mergeOriginId } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
-			...(cell.rowSpan ? { mergeRows: cell.rowSpan } : {}),
+			...(cell.rowSpan
+				? {
+						mergeRows: cell.rowSpan,
+						mergeEnd: { spaceAfterPx: trailingPx, marginPx: padding.bottom },
+					}
+				: {}),
 		});
 		x = (cell.xPx ?? x) + widthPx;
-		const trailingPx = content.tables?.length
-			? 0
-			: Math.max(0, content.heightPx - cellContentBottom(content.boxes));
 		return {
 			heightPx,
 			boxes: content.boxes,
@@ -374,7 +383,9 @@ export function layoutRow(
 	return {
 		heightPx,
 		...(minimumHeightPx ? { minimumHeightPx } : {}),
-		...(minimumHeightPx > ownMinimumHeightPx ? { mergedMinimum: true as const } : {}),
+		...(minimumHeightPx > ownMinimumHeightPx
+			? { mergedMinimum: true as const, ownMinimumHeightPx }
+			: {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,
 		...(rotatedCells ? { rotatedCells } : {}),
@@ -383,6 +394,7 @@ export function layoutRow(
 			? { cellTables: laidOut.map((cell) => cell.tables) }
 			: {}),
 		cellPadding: laidOut.map((cell) => cell.padding),
+		...(bottomMargin ? { marginBottomPx: bottomMargin } : {}),
 	};
 }
 

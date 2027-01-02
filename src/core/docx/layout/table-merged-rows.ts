@@ -47,17 +47,22 @@ export class MergedRowPlan {
 			const count = Math.min(span, covered.length);
 			// The merged cell has no bottom edge of its own: the last spanned row's border closes it.
 			const spaced = natural[0]?.spacing;
+			// So does the bottom margin of that row, not of the merge's first one (Word 16,
+			// `__fixtures__/table-page-end`).
+			const first = natural[0]?.geometry[cell];
+			const last = natural[count - 1];
 			const need =
-				(natural[0]?.geometry[cell]?.contentHeightPx ?? 0) +
+				(first?.contentHeightPx ?? 0) +
 				(spaced
-					? insetBelow(natural[count - 1]) - insetBelow(natural[0])
-					: (natural[count - 1]?.borderBottomPx ?? 0));
-			// Rows with cell spacing overlap by the table's borders, which each was laid out with.
+					? insetBelow(last) - insetBelow(natural[0])
+					: (last?.borderBottomPx ?? 0) +
+						(last?.marginBottomPx ?? 0) -
+						(first?.mergeEnd?.marginPx ?? 0));
+			// Rows overlap by the borders between them, which each was laid out with.
 			const have = heights
 				.slice(0, count)
 				.reduce(
-					(sum, h, at) =>
-						sum + h - (spaced && at + 1 < count ? (natural[at]!.borderBottomPx ?? 0) : 0),
+					(sum, h, at) => sum + h - (at + 1 < count ? (natural[at]!.borderBottomPx ?? 0) : 0),
 					0,
 				);
 			if (need > have) {

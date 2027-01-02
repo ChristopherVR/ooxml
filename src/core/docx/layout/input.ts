@@ -541,6 +541,8 @@ export interface LayoutTableCell {
 	/** Cell margins (`w:tcMar`, else the table default); content is inset by them. */
 	padding?: LayoutCellPadding;
 	borders?: LayoutCellBorders;
+	/** The cell's own bottom border, where the top border of a cell below is drawn instead. */
+	ownBottomPx?: number;
 	/**
 	 * With cell spacing, the width of the borders a cell at the table's edges would have there
 	 * without it: Word insets its content by those, and draws the cell's own borders around that.

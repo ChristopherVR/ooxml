@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import type { LayoutBorder, LayoutCellBorders, LayoutTableCell, LayoutTableRow } from './input';
 
 /** ECMA-376 17.4.66 order of border styles for a tie in weight: the earlier one wins. */
@@ -99,6 +100,8 @@ export function resolveSharedCellBorders(
 				const lEnd = lStart + (lower.gridSpan ?? 1);
 				if (lEnd <= uStart) continue;
 				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
+				if (winner !== upper.borders?.bottom)
+					upper.ownBottomPx ??= reservedBorderPx(upper.borders?.bottom);
 				setSide(upper, 'bottom', winner);
 				setSide(lower, 'top', winner);
 			}

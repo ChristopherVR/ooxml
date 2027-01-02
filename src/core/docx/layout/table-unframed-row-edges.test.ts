@@ -46,9 +46,12 @@ describe('rows outside the border frame model', () => {
 		expect(first![0]!.yPx).toBeCloseTo(3);
 	});
 
-	// M-100 p. 1: the two lines of a row fit above the bottom margin, its double bottom rule does
-	// not; Word keeps the row on the page.
-	it('keep a row whose lines fit while its bottom rule runs past the margin', () => {
+	// Word 16 (`__fixtures__/table-page-end`): the two lines of a row fit above the bottom margin and
+	// its bottom rule does not. The row stays when the rule is the top border of the row below.
+	it.each([
+		['its own', undefined, 2],
+		['from the row below', 0, 1],
+	])('count a bottom rule of %s against the page or not', (_, ownBottomPx, count) => {
 		const blocks: LayoutBlock[] = [
 			...Array.from({ length: 36 }, (_, index) => paragraph(`p${index}`)),
 			// 37 lines and 16 px of space after: 756 px.
@@ -64,6 +67,7 @@ describe('rows outside the border frame model', () => {
 								paragraphs: [paragraph('l1'), paragraph('l2')],
 								widthPx: 600,
 								borders: { top: double, bottom: double, left: double, right: double },
+								...(ownBottomPx === undefined ? {} : { ownBottomPx }),
 							},
 						],
 					},
@@ -72,6 +76,6 @@ describe('rows outside the border frame model', () => {
 		];
 		const { pages } = layoutDocument({ sections: [{ page, blocks }] }, measurer);
 		// 756 px, the row's top rule (3) and its two lines (40): 799 of 800 px; its bottom rule ends at 802.
-		expect(pages).toHaveLength(1);
+		expect(pages).toHaveLength(count);
 	});
 });

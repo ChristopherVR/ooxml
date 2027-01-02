@@ -3800,6 +3800,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and adds the bottom margin below (`docx/layout/table-layout.ts`). Evidence: Word 16.0.20625,
       modes 14 and 15; `table-layout.test.ts`.
 
+- [x] **P2** The text of a merged cell that a page cuts ends and goes on where it does in Word: above
+      the bottom margin and border of the last row on the page, below the top margin of the next
+      row, over as many pages as it needs (it ran off the second page), and a row that grew for it
+      ends below its last line. A row's own bottom border now counts against the page; only one that
+      comes from the row below may lie past it. Evidence: 1598 documents recorded from Word
+      16.0.20625 in modes 12, 14 and 15, 86 of them kept as fixtures, of which 82 match in every line
+      (`__fixtures__/table-page-end`); `layout/table-page-end.test.ts` (2027-01-02).
 - [x] **P2** A line goes into a side of 18 pt or more beside a single picture (it took 36 pt). When its
       first word has no room there it starts below the picture from mode 15, and breaks before mode 15,
       as in Word; a paragraph pushed below a picture keeps its space before. Evidence: 87 documents

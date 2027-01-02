@@ -270,6 +270,8 @@ export interface LayoutCellGeometry {
 	box?: { topPx: number; heightPx: number };
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
+	/** What its content height counts below the text of a cell with `mergeRows`. */
+	mergeEnd?: { spaceAfterPx: number; marginPx: number };
 	/** Rotated text origin relative to the cell's outer edge in this page fragment. */
 	textRotation?: LayoutTextRotation;
 	/** Rotated text uses this physical frame in cell coordinates. */
@@ -331,6 +333,8 @@ export interface LayoutTableRowBox {
 	};
 	/** Only while a fragment is built: the row's space around its cells. */
 	spacing?: import('./table-cell-spacing').RowSpacingLayout;
+	/** Only while a fragment is built: the largest bottom margin of the row's cells. */
+	marginBottomPx?: number;
 }
 
 export interface LayoutTableBox {
