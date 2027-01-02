@@ -68,9 +68,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       parents, and a date axis forced onto several levels remain open. 3-D and radar charts still
       join the levels into one label. In the PowerPoint editor a data table and horizontal bars
       show the innermost level only, a date axis reserves no room for the parent rows, and a small
-      chart drops none of them (`src/ui/src/pptx/render/chart-category-labels.ts`). The worksheet does not reproduce
-      combinations with horizontal bars, radar, pie or doughnut
-      plots faithfully: Office's placement of those plots needs a measurement
+      chart drops none of them (`src/ui/src/pptx/render/chart-category-labels.ts`). A parent that
+      the file ends with an explicitly empty label runs on in our PowerPoint editor, while our Excel
+      and Word stop it there. In the PowerPoint editor, removing a category of a ChartEx chart (sunburst, treemap,
+      waterfall) leaves the fill of its points and the subtotals at their old positions. The
+      worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut plots
+      faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).
 
 - [ ] **P1** Legacy OLE equation previews and authoring equations in Visio (Visio previews and keeps equations
@@ -2017,8 +2020,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paints, replaces the DAG by an `a:effectLst`: it keeps one effect of each kind and a
       one-colour overlay, and drops chains, further effects of a kind, blends, offsets, references,
       alpha masks and colour operations (grayscale, duotone, luminance, hue, tint, alpha). Undo
-      brings the DAG back. SVG and PDF exports without a browser always paint the list and warn
-      about it. Morph fades between two graphs instead of moving their layers, and video posters do
+      brings the DAG back. The painting work is bounded per shape, not per slide, so a slide with many
+      such shapes can still paint slowly. An edit of a group's own effects (`groupEffectStyle`) is not
+      saved: the group keeps the effects of the file. SVG and PDF exports without a browser always
+      paint the list and warn about it. Morph fades between two graphs instead of moving their layers, and video posters do
       not paint one. DAGs of text runs are kept, not painted. No committed deck holds an effect DAG,
       and nothing was compared with PowerPoint output.
 

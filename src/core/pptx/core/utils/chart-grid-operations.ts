@@ -15,6 +15,7 @@
  *
  * @module utils/chart-grid-operations
  */
+import { categoryLevelsWithLabel } from '../../../chart/category-levels';
 import { nextChartCategoryName, nextChartSeriesName } from '../../../chart/data-sheet';
 import type { PptxChartData } from '../types/chart';
 import {
@@ -100,6 +101,9 @@ export function chartGridSetCategoryLabel(
 		categories: data.categories.map((category, index) =>
 			index === categoryIndex ? label : category,
 		),
+		...(data.categoryLevels
+			? { categoryLevels: categoryLevelsWithLabel(data.categoryLevels, categoryIndex, label) }
+			: {}),
 	};
 }
 

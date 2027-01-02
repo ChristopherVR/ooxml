@@ -19,6 +19,7 @@ import type {
 	PptxChartStructureEdit,
 	PptxChartType,
 } from '../types/chart';
+import { categoryLevelsWithoutRow, categoryLevelsWithRow } from '../../../chart/category-levels';
 import { at } from '../../../geometry/indexed';
 
 /** Adds `edit` to the structure edits the save of `chartData` replays, in place. */
@@ -284,6 +285,9 @@ export function chartDataAddCategory(
 				chartData.categories.length || row === 0
 					? [...padded(chartData.categories, ''), categoryName]
 					: [],
+			...(chartData.categoryLevels
+				? { categoryLevels: categoryLevelsWithRow(chartData.categoryLevels, row, categoryName) }
+				: {}),
 			series: chartData.series.map((s) => {
 				const blanks =
 					s.blanks || s.values.length < row
@@ -344,6 +348,9 @@ export function chartDataRemoveCategory(
 		{
 			...chartData,
 			categories: chartData.categories.filter((_, i) => i !== categoryIndex),
+			...(chartData.categoryLevels
+				? { categoryLevels: categoryLevelsWithoutRow(chartData.categoryLevels, categoryIndex) }
+				: {}),
 			series: chartData.series.map((s) => ({
 				...s,
 				values: s.values.filter((_, i) => i !== categoryIndex),

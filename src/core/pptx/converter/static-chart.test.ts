@@ -65,7 +65,7 @@ it('starts a parent again under another ancestor', () => {
 	expect(svg.match(/>202[56]</g)).toEqual(['>2025<', '>2026<']);
 });
 
-it('draws the edited categories, not the levels they had before', () => {
+it('draws edited categories under their parents, and labels set on their own without', () => {
 	const element = chart('bar');
 	const data: PptxChartData = Object.assign(element.chartData!, {
 		categories: ['Jan', 'Feb', 'Mar'],
@@ -82,7 +82,14 @@ it('draws the edited categories, not the levels they had before', () => {
 			) ?? []
 		).filter((text) => /[a-z]/i.test(text));
 	expect(names(data)).toEqual(['>Jan', '>Feb', '>Mar', '>Q1', '>Q2']);
-	expect(names(chartGridRemoveCategory(data, 0))).toEqual(['>Feb', '>Mar']);
-	expect(names(chartGridSetCategoryLabel(data, 1, 'May'))).toEqual(['>Jan', '>May', '>Mar']);
-	expect(names(chartGridAddCategory(data))).toHaveLength(4);
+	expect(names(chartGridRemoveCategory(data, 0))).toEqual(['>Feb', '>Mar', '>Q1', '>Q2']);
+	expect(names(chartGridSetCategoryLabel(data, 1, 'May'))).toEqual([
+		...['>Jan', '>May', '>Mar'],
+		...['>Q1', '>Q2'],
+	]);
+	expect(names(chartGridAddCategory(data))).toEqual([
+		...['>Jan', '>Feb', '>Mar', '>Cat 4'],
+		...['>Q1', '>Q2'],
+	]);
+	expect(names({ ...data, categories: ['A', 'B', 'C'] })).toEqual(['>A', '>B', '>C']);
 });

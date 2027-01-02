@@ -81,7 +81,7 @@ describe('multi-level category axes', () => {
 		]);
 	});
 
-	it('shows an edited label and drops the parents the saved axis no longer has', () => {
+	it('leaves the parents out when a host sets the labels without them', () => {
 		const chartData = hierarchyData();
 		expect(parentCategoryRowsHeight(chartData)).toBeGreaterThan(0);
 		chartData.categories = ['Jan', 'May', 'Mar', 'Apr'];

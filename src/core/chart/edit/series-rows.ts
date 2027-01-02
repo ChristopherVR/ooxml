@@ -1,6 +1,7 @@
 // Edits of single points and category rows, on a chart's sparse caches: every point the file holds
 // stays, wherever a view of it ends, and a declared range keeps its count. Semantics follow
 // PowerPoint's chart operations (`updateChartDataPoint`, `addChartCategory`, `removeChartCategory`).
+import { parentCacheWithoutRow } from '../category-levels';
 import type { ChartSeriesValue } from '../data-sheet';
 import type { ChartSpace } from '../model';
 import type { ChartCachePoint, ChartDataCache, ChartDataSource } from '../model-series';
@@ -97,7 +98,12 @@ function withCategoryRow(
 
 /** A source without the row at `slot`; a complete hierarchy declares one row fewer. */
 function withoutRow(source: ChartDataSource, slot: number): ChartDataSource {
-	const next = withCaches(source, (cache) => chartCacheWithoutRow(cache, slot));
+	const leaf = source.levels?.[0];
+	const next = withCaches(source, (cache) =>
+		leaf && cache !== leaf
+			? parentCacheWithoutRow(cache, slot, sourceRows(source))
+			: chartCacheWithoutRow(cache, slot),
+	);
 	if (
 		next.levelPointCount !== undefined &&
 		slot < next.levelPointCount &&

@@ -33,6 +33,15 @@ export function planNeutralDataVectors(
 		probe.categories = before.categories;
 		claim();
 	}
+	const [loaded, ...loadedParents] = before.categoryLevels ?? [];
+	const [leaves, ...parents] = probe.categoryLevels ?? [];
+	// New leaf labels alone leave the parents as the file writes them, each in its first row only.
+	if (
+		loaded?.length === probe.categories.length &&
+		same(leaves, probe.categories) &&
+		same(loadedParents, parents)
+	)
+		probe.categoryLevels = before.categoryLevels;
 	if (!same(before.categoryLevels, probe.categoryLevels) && probe.categoryLevels?.length) {
 		const levels = probe.categoryLevels;
 		edits.push((space) => setChartCategoryLevels(space, levels));

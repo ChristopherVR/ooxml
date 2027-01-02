@@ -165,7 +165,7 @@ export function removeChartSeries(element: ChartPptxElement, seriesIndex: number
 }
 
 /**
- * Update chart categories.
+ * Update chart categories: the innermost labels of a category hierarchy, whose parents stay.
  *
  * @param element - The chart element to modify.
  * @param categories - The new category labels.
@@ -177,7 +177,12 @@ export function removeChartSeries(element: ChartPptxElement, seriesIndex: number
  */
 export function setChartCategories(element: ChartPptxElement, categories: string[]): void {
 	ensureChartData(element);
+	const { categoryLevels } = element.chartData;
 	element.chartData.categories = categories;
+	if (categoryLevels)
+		element.chartData.categoryLevels = categoryLevels.map((level, depth) =>
+			depth ? categories.map((_, index) => level[index] ?? level.at(-1) ?? '') : [...categories],
+		);
 }
 
 /**

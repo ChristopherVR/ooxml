@@ -58,7 +58,7 @@ export function buildCartesianHorizontalAxis(
 		supportsDateScale && primaryAxis?.axisType === 'dateAx'
 			? buildDateAxisPlan(chartData, layout, primaryAxis, rangeAndY(primaryAxis))
 			: undefined;
-	// After an edit of the flat labels the saved axis has one level, so the parents go at once.
+	// Grid edits keep the levels in step; labels a host set on their own have no known parents.
 	const categoryLevels = currentCategoryLevels(chartData.categories, chartData.categoryLevels);
 	const categoryPlan =
 		kind === 'scatter' || kind === 'bubble' || datePlan

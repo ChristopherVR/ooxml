@@ -130,6 +130,22 @@ it('keeps hierarchy parents, accepts a full growth rectangle and rebases it oute
 		'$A$2:$B$4',
 	);
 });
+it('passes the name of a parent on when the category that holds it is removed', () => {
+	const space = setChartCategoryLevels(newChartSpace(data, { kind: 'bar' }), [
+		['A', 'B', 'C'],
+		['Parent', '', 'Other'],
+	]);
+	const parents = (category: number) =>
+		removeChartCategory(
+			space,
+			category,
+		).plotArea.groups[0]!.series[0]!.categories!.levels![1]!.points.map(
+			({ index, value }) => `${index} ${value}`,
+		);
+	expect(parents(0)).toEqual(['0 Parent', '1 Other']);
+	expect(parents(1)).toEqual(['0 Parent', '1 Other']);
+	expect(parents(2)).toEqual(['0 Parent']);
+});
 it('edits independent XY and bubble-size vectors with validation and new-sheet allocation', () => {
 	const space = newChartSpace(data, { kind: 'bubble' });
 	const x = setChartSeriesXValues(space, 0, [10, 20]);

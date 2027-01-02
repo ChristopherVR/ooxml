@@ -1,5 +1,12 @@
-import type { ChartDataSource } from './model-series';
-import { chartDensePoints, chartPointsLength, slottedPoints } from './point-limit';
+import type { ChartCachePoint, ChartDataSource } from './model-series';
+import {
+	chartCacheWithPoint,
+	chartCacheWithoutRow,
+	chartDensePoints,
+	chartPointsLength,
+	slottedPoints,
+	type ChartPointCache,
+} from './point-limit';
 
 export const MAX_CHART_LABEL = 256;
 export const MAX_CATEGORY_LEVELS = 64;
@@ -53,7 +60,59 @@ export function categoryPaths(
 	});
 }
 
-/** `levels` while their leaves are still `categories`; an edit of the flat labels leaves them behind. */
+/** `levels` with the leaf of row `row` renamed. */
+export const categoryLevelsWithLabel = (
+	levels: readonly (readonly string[])[],
+	row: number,
+	label: string,
+): string[][] =>
+	levels.map((level, depth) =>
+		level.map((text, index) => (depth === 0 && index === row ? label : text)),
+	);
+
+/** `levels` with a leaf `label` in the new row `row`, under the parents of the row before it. */
+export const categoryLevelsWithRow = (
+	levels: readonly (readonly string[])[],
+	row: number,
+	label: string,
+): string[][] =>
+	levels.map((level, depth) => {
+		const blank = depth ? (level.at(-1) ?? '') : '';
+		return Array.from({ length: Math.max(row + 1, level.length) }, (_, index) =>
+			depth === 0 && index === row ? label : (level[index] ?? blank),
+		);
+	});
+
+/** `levels` without row `row`. A parent named only there names the row after it instead. */
+export const categoryLevelsWithoutRow = (
+	levels: readonly (readonly string[])[],
+	row: number,
+): string[][] =>
+	levels.map((level, depth) =>
+		level.flatMap((text, index) => {
+			if (index === row) return [];
+			return depth && index === row + 1 && !text ? [level[row] ?? ''] : [text];
+		}),
+	);
+
+/**
+ * A parent level's cache without the row at `slot` of `rows`. Files name a parent in its first row
+ * only, so when that row goes, the next one takes the name unless it starts a parent of its own.
+ */
+export function parentCacheWithoutRow<
+	P extends ChartCachePoint,
+	C extends ChartPointCache<P> = ChartPointCache<P>,
+>(level: C, slot: number, rows: number): C {
+	const points = slottedPoints<P>(level);
+	const named = points.filter(([at]) => at === slot).at(-1)?.[1];
+	const moved =
+		named?.value && slot + 1 < rows && !points.some(([at]) => at === slot + 1)
+			? chartCacheWithPoint<P, C>(level, slot + 1, named)
+			: level;
+	return chartCacheWithoutRow<P, C>(moved, slot);
+}
+
+/** `levels` while their leaves are still `categories`, which a host may set on their own. */
 export const currentCategoryLevels = (
 	categories: readonly string[],
 	levels: string[][] | undefined,
