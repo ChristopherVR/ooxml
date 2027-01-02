@@ -37,7 +37,9 @@ const clipChain = (levels: number, shapes: number, both: boolean) => {
 // A drawing is attacker markup that refers to itself. The PDF writer once followed a marker drawn
 // on its own shape until the stack ran out, and searched a drawing without ids again for every
 // reference. A mail body's drawings and direction controls nest and repeat the same way, so what
-// is drawn, referred to and nested there is bounded.
+// is drawn, referred to and nested there is bounded. The tiles and masks made for a drawing once had
+// ids a message could name itself, past the limits on them; what a copy has to be read from was not
+// counted; and every gradient within a masked group read the group again from its start.
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'an svg marker drawn on its own shape ends',
@@ -84,6 +86,21 @@ export const cases: readonly SecurityCase[] = [
 		limits: { ms: 6_000, heapMb: 512 },
 		run: () => print(`<div>${clipChain(8, 40, false)}</div>`.repeat(40)),
 		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'gradients within a masked group are placed in linear time',
+		limits: { ms: 3_000, heapMb: 384 },
+		run() {
+			const page = new PdfVectorPage(9, 9);
+			const tile = new PdfVectorPage(9, 9);
+			const mask = page.drawnMask(true, () => undefined);
+			page.maskedGroup([0, 0, 9, 9], mask, () => {
+				for (let index = 0; index < 400_000; index++) page.op('0 0 m');
+				for (let index = 0; index < 8000; index++) page.fillPattern(tile);
+			});
+			return { patterns: page.patterns.size };
+		},
+		expected: { patterns: 8000 },
 	},
 	{
 		name: 'a flood of unclosed svg elements is read in one scan',

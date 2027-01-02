@@ -282,6 +282,8 @@ export class PdfVectorPage {
 	#canExtendText = false;
 	#textLinks: PdfTextLinkMark[] | undefined;
 	#readTransform: ReturnType<typeof pdfOperatorTransforms> | undefined;
+	/** The same within the open group, from where it starts. */
+	#readGroup: ReturnType<typeof pdfOperatorTransforms> | undefined;
 	readonly fonts = new Map<string, string>();
 	readonly alphas = new Map<string, PdfAlphaState>();
 	readonly images = new Map<string, PdfImageResource>();
@@ -382,7 +384,7 @@ export class PdfVectorPage {
 			draw();
 		} catch (error) {
 			this.#ops.length = operators;
-			this.#readTransform = undefined;
+			this.#readTransform = this.#readGroup = undefined;
 			this.#fillColor = undefined;
 			this.#canExtendText = false;
 			this.#fontNames.clear();
@@ -410,7 +412,7 @@ export class PdfVectorPage {
 		draw();
 		this.#ops.splice(index, 0, ...this.#ops.splice(end));
 		this.beginTextLine();
-		this.#readTransform = undefined;
+		this.#readTransform = this.#readGroup = undefined;
 	}
 	/** Marked-content ids handed out so far (the next one's value). */
 	get markedContentCount(): number {
@@ -608,11 +610,31 @@ export class PdfVectorPage {
 	}
 	/** A pattern inside a form is placed in the form's space, not the page's. */
 	#patternMatrix(matrices: readonly AffineMatrix[]): AffineMatrix {
-		const current =
-			this.#groupStart === undefined
-				? this.currentTransform()
-				: pdfOperatorTransforms(this.#ops, this.#groupStart)(this.#ops.length);
-		return matrices.reduce(composeAffine, current);
+		if (this.#groupStart === undefined)
+			return matrices.reduce(composeAffine, this.currentTransform());
+		const transform = (this.#readGroup ??= pdfOperatorTransforms(this.#ops, this.#groupStart));
+		return matrices.reduce(composeAffine, transform(this.#ops.length));
+	}
+	/**
+	 * Draws what then leaves the content for a form of its own: `take` gets where it starts and takes
+	 * it out. What was read of the operators before it stays read.
+	 */
+	#apart<T>(draw: () => void, take: (start: number, links: PdfTextLinkMark[]) => T): T {
+		const start = this.#ops.length;
+		const links = this.#textLinks?.length ?? 0;
+		this.beginTextLine();
+		// The form has readers of its own, so those from before do not go past its start.
+		const inner = pdfOperatorTransforms(this.#ops, start, this.currentTransform());
+		const outer = [this.#groupStart, this.#readTransform, this.#readGroup] as const;
+		[this.#groupStart, this.#readTransform, this.#readGroup] = [start, inner, undefined];
+		try {
+			draw();
+		} finally {
+			[this.#groupStart, this.#readTransform, this.#readGroup] = outer;
+		}
+		const taken = take(start, this.#textLinks?.splice(links) ?? []);
+		this.beginTextLine();
+		return taken;
 	}
 	/** Set a repeating vector tile as the fill paint in the current user space. */
 	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
@@ -632,22 +654,11 @@ export class PdfVectorPage {
 	 * must not open marked content of its own: it leaves the page's content stream.
 	 */
 	maskedGroup(box: PdfMaskedGroup['box'], mask: PdfSoftMask, draw: () => void): void {
-		const outer = this.#groupStart;
-		const start = this.#ops.length;
-		const links = this.#textLinks?.length ?? 0;
-		this.beginTextLine();
-		this.#groupStart = start;
-		try {
-			draw();
-		} finally {
-			this.#groupStart = outer;
-		}
-		const marks = this.#textLinks?.splice(links) ?? [];
-		for (const link of transformPdfTextLinks(this.#ops, start, marks))
-			this.#textLinks?.push({ url: link.url, rect: link.rect, afterOperator: start });
-		const content = this.#ops.splice(start).join('\n');
-		this.beginTextLine();
-		this.#readTransform = undefined;
+		const content = this.#apart(draw, (start, marks) => {
+			for (const link of transformPdfTextLinks(this.#ops, start, marks))
+				this.#textLinks?.push({ url: link.url, rect: link.rect, afterOperator: start });
+			return this.#ops.splice(start).join('\n');
+		});
 		const name = `Gr${this.groups.size}`;
 		this.groups.set(name, { content, box, mask });
 		this.save();
@@ -657,21 +668,7 @@ export class PdfVectorPage {
 	}
 	/** Records a drawing in the current space as the mask of a group painted in the same space. */
 	drawnMask(alpha: boolean, draw: () => void): PdfSoftMask {
-		const outer = this.#groupStart;
-		const start = this.#ops.length;
-		const links = this.#textLinks?.length ?? 0;
-		this.beginTextLine();
-		this.#groupStart = start;
-		try {
-			draw();
-		} finally {
-			this.#groupStart = outer;
-		}
-		this.#textLinks?.splice(links);
-		const content = this.#ops.splice(start).join('\n');
-		this.beginTextLine();
-		this.#readTransform = undefined;
-		return { content, alpha };
+		return { content: this.#apart(draw, (start) => this.#ops.splice(start).join('\n')), alpha };
 	}
 	/** Set a gradient as the stroke paint in the current user space; its opacities are ignored. */
 	strokeShading(shading: PdfShading, matrices: readonly AffineMatrix[] = []): void {

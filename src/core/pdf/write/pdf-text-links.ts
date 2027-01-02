@@ -12,8 +12,13 @@ export interface PdfTextLinkMark extends PdfTextLink {
 }
 
 /** Reads the transforms that affect operators appended to a vector content stream. */
-export function pdfOperatorTransforms(ops: readonly string[], start = 0) {
-	let matrix = IDENTITY_AFFINE;
+export function pdfOperatorTransforms(
+	ops: readonly string[],
+	start = 0,
+	/** The transform in force where it starts. */
+	from: AffineMatrix = IDENTITY_AFFINE,
+) {
+	let matrix = from;
 	const stack: AffineMatrix[] = [];
 	let cursor = start;
 	return (end: number) => {

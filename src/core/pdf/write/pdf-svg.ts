@@ -114,9 +114,17 @@ function imageHref(
 	return image ? (hrefOf(image) ?? undefined) : undefined;
 }
 
+/** A tile to paint with, and for one of a message the nodes that each use of it counts as. */
+interface SvgTile {
+	tile: PdfVectorPage;
+	matrices: AffineMatrix[];
+	cost?: number;
+}
+
 class Converter {
 	readonly degraded = new Set<PdfSvgNoteCode>();
-	#nodes = 0;
+	/** The tiles of the patterns drawn so far. */
+	readonly #tiles = new Map<Element, SvgTile | undefined>();
 	constructor(
 		readonly root: Element,
 		readonly page: PdfVectorPage,
@@ -130,6 +138,7 @@ class Converter {
 		/** Shared with the tiles of this drawing's patterns. */
 		readonly clips = new SvgClips(page.clipWork),
 		readonly spread = new SpreadBudget(),
+		readonly work = { nodes: 0 },
 	) {}
 	slot: SvgSlotPainter | undefined;
 	letters: SvgLetters | undefined;
@@ -150,7 +159,7 @@ class Converter {
 	};
 	/** What draws into a pattern tile, which shares the budgets of the drawing. */
 	#tile(root: Element, tile: PdfVectorPage, images: ReadonlyMap<string, PdfImageResource>) {
-		const { clips, spread } = this;
+		const { clips, spread, work } = this;
 		return new Converter(
 			root,
 			tile,
@@ -163,20 +172,38 @@ class Converter {
 			undefined,
 			clips,
 			spread,
+			work,
 		);
 	}
+	/** Counts what the drawing holds, its tiles included. */
+	#count(nodes = 1): void {
+		if ((this.work.nodes += nodes) > MAX_NODES) throw new PdfFallback('too many drawing nodes');
+	}
+	/** The tile of a pattern, recorded once however many shapes it fills. */
+	#pattern(value: string | null): SvgTile | undefined {
+		const pattern = this.allowPatterns ? this.#byId(urlId(value)) : undefined;
+		if (pattern?.localName !== 'pattern') return undefined;
+		if (!this.#tiles.has(pattern)) {
+			const before = this.work.nodes;
+			const recorded = this.#record(pattern);
+			// The file holds the tile again for every shape, so what a message draws counts each time.
+			const cost =
+				recorded && pattern.hasAttribute('data-tile')
+					? this.work.nodes - before + Math.ceil(recorded.tile.content.length / 100)
+					: 0;
+			this.#tiles.set(pattern, recorded && { ...recorded, cost });
+		}
+		const tile = this.#tiles.get(pattern);
+		if (tile?.cost) this.#count(tile.cost);
+		return tile;
+	}
 	/** Office preset geometry, a single image covering the entire repeating tile, or a tiled picture. */
-	#pattern(value: string | null): { tile: PdfVectorPage; matrices: AffineMatrix[] } | undefined {
-		if (!this.allowPatterns) return undefined;
-		const pattern = this.#byId(urlId(value));
-		if (
-			pattern?.localName !== 'pattern' ||
-			!(
-				pattern.hasAttribute('data-office-pattern') ||
-				pattern.hasAttribute('data-tile') ||
-				repeatedId(pattern)
-			)
-		)
+	#record(pattern: Element): SvgTile | undefined {
+		if (!(
+			pattern.hasAttribute('data-office-pattern') ||
+			pattern.hasAttribute('data-tile') ||
+			repeatedId(pattern)
+		))
 			return undefined;
 		const width = number(pattern.getAttribute('width'));
 		const height = number(pattern.getAttribute('height'));
@@ -275,11 +302,11 @@ class Converter {
 		if (!target || !this.allowPatterns || this.#glow !== undefined) return undefined;
 		const paint = this.regions?.regionPaint(target, bounds, this.#byId);
 		if (paint?.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
-		this.#nodes += paint?.regions.length ?? 0;
+		this.work.nodes += paint?.regions.length ?? 0;
 		return paint;
 	}
 	walk(element: Element, alpha: number): void {
-		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
+		this.#count();
 		const name = element.localName;
 		if (SKIPPED.has(name) || element.getAttribute('display') === 'none') return;
 		// Only a group can have a part that is seen all the same.
