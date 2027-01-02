@@ -43,7 +43,7 @@ export function recordAudioClip(
 			status,
 			view,
 			t,
-			constraints: () => ({ audio: true }),
+			open: (devices) => devices.getUserMedia({ audio: true }),
 			streaming(stream) {
 				clearInterval(ticking);
 				elapsed.hidden = !stream;

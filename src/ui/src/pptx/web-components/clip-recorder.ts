@@ -10,7 +10,8 @@ export interface ClipRecorderOptions {
 	t: Translator;
 	/** Leave out for the browser's own choice. */
 	mimeType?: string | undefined;
-	constraints: () => MediaStreamConstraints;
+	/** Ask the browser for the camera or the microphone. */
+	open: (devices: MediaDevices) => Promise<MediaStream>;
 	/** What to record of the stream that was opened, where that is not all of it. */
 	prepare?: ((stream: MediaStream) => Promise<MediaStream>) | undefined;
 	/** Recording started, with the stream shown, or ended. */
@@ -107,7 +108,7 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 		saveRequested = false;
 		let opened = false;
 		try {
-			stream = await view.navigator.mediaDevices.getUserMedia(options.constraints());
+			stream = await options.open(view.navigator.mediaDevices);
 			opened = true;
 			if (!current()) {
 				release();

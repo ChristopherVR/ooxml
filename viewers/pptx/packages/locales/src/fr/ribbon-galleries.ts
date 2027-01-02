@@ -1,6 +1,11 @@
 /** Ribbon style galleries and their contextual tabs. */
 export const translations: Record<string, string> = {
 	'pptx.cameo.unavailable': 'Caméra indisponible',
+	'pptx.cameo.camera': 'Caméra',
+	'pptx.cameo.defaultCamera': 'Caméra par défaut',
+	'pptx.cameo.cameraMissing':
+		'La caméra choisie n’est pas connectée. La caméra par défaut est utilisée.',
+	'pptx.cameo.chooseCamera': 'Choisir une caméra',
 	'pptx.ribbon.tab.shapeFormat': 'Format de la forme',
 	'pptx.ribbon.tab.pictureFormat': "Format de l'image",
 	'pptx.ribbon.tab.tableDesign': 'Création de tableau',

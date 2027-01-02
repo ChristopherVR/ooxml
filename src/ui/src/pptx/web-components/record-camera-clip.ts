@@ -7,7 +7,9 @@ import { pickVideoRecordingFormat, VIDEO_MIME_CANDIDATES } from '../export/video
 import type { Translator } from '../i18n/translator';
 import { mediaElementFromFile } from '../render/building-blocks/media-element-from-file';
 import type { RecordTarget } from '../render/ribbon-record-commands';
+import { openCamera } from './camera-devices';
 import { framedCamera, videoPicture } from './camera-frame';
+import { createCameraSelect } from './camera-select';
 import { createClipRecorder } from './clip-recorder';
 import { definePptxCheckbox } from './office-aliases';
 
@@ -67,6 +69,7 @@ export function recordCameraClip(
 	mic.setAttribute('aria-label', micCaption);
 	const micLabel = doc.createElement('label');
 	micLabel.append(mic, ` ${micCaption}`);
+	const camera = createCameraSelect(view, t);
 	/** A recording lasts, and in a shared session others may edit the slides meanwhile. */
 	const isCurrent = () => {
 		const live = target();
@@ -83,14 +86,25 @@ export function recordCameraClip(
 		view,
 		t,
 		mimeType: format.mimeType,
-		constraints: () => ({ video: ratio ? { aspectRatio: ratio } : true, audio: mic.checked }),
+		async open() {
+			const { stream, missing } = await openCamera(
+				view,
+				mic.checked,
+				ratio ? { aspectRatio: ratio } : {},
+			);
+			camera.opened(missing);
+			return stream;
+		},
 		prepare: async (stream) => (ratio ? framedCamera(stream, ratio, doc) : stream),
 		streaming(stream) {
 			if (stream) poster = undefined;
 			preview.hidden = !stream;
 			preview.srcObject = stream ?? null;
 		},
-		idle: (idle) => (mic.disabled = !idle),
+		idle(idle) {
+			mic.disabled = !idle;
+			camera.enable(idle);
+		},
 		isCurrent,
 		async insert(recorded) {
 			const file = new File(recorded, `camera.${format.container}`, { type: format.blobType });
@@ -114,6 +128,6 @@ export function recordCameraClip(
 		},
 		failure: () => t('pptx.record.cameraClipFailed'),
 	});
-	dialog.append(hint, micLabel, doc.createTextNode(' '), control, preview, status);
+	dialog.append(hint, camera.root, micLabel, doc.createTextNode(' '), control, preview, status);
 	dialog.show();
 }

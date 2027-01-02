@@ -1,5 +1,9 @@
 export const translations = {
 	'pptx.cameo.unavailable': 'カメラを利用できません',
+	'pptx.cameo.camera': 'カメラ',
+	'pptx.cameo.defaultCamera': '既定のカメラ',
+	'pptx.cameo.cameraMissing': '選択したカメラが接続されていません。既定のカメラを使用しています。',
+	'pptx.cameo.chooseCamera': 'カメラの選択',
 	'pptx.ribbon.tab.shapeFormat': '図形の書式',
 	'pptx.ribbon.tab.pictureFormat': '図の形式',
 	'pptx.ribbon.tab.tableDesign': 'テーブル デザイン',

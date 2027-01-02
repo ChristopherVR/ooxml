@@ -1,5 +1,9 @@
 export const translations = {
 	'pptx.cameo.unavailable': '카메라를 사용할 수 없습니다',
+	'pptx.cameo.camera': '카메라',
+	'pptx.cameo.defaultCamera': '기본 카메라',
+	'pptx.cameo.cameraMissing': '선택한 카메라가 연결되어 있지 않습니다. 기본 카메라를 사용합니다.',
+	'pptx.cameo.chooseCamera': '카메라 선택',
 	'pptx.ribbon.tab.shapeFormat': '도형 서식',
 	'pptx.ribbon.tab.pictureFormat': '그림 서식',
 	'pptx.ribbon.tab.tableDesign': '테이블 디자인',

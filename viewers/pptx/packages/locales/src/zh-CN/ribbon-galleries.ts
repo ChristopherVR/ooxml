@@ -1,6 +1,10 @@
 /** Ribbon style galleries and their contextual tabs. */
 export const translations: Record<string, string> = {
 	'pptx.cameo.unavailable': '摄像头不可用',
+	'pptx.cameo.camera': '摄像头',
+	'pptx.cameo.defaultCamera': '默认摄像头',
+	'pptx.cameo.cameraMissing': '所选摄像头未连接。正在使用默认摄像头。',
+	'pptx.cameo.chooseCamera': '选择摄像头',
 	'pptx.ribbon.tab.shapeFormat': '形状格式',
 	'pptx.ribbon.tab.pictureFormat': '图片格式',
 	'pptx.ribbon.tab.tableDesign': '表设计',

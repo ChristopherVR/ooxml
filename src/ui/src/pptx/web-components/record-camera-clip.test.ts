@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { OfficeUiCheckbox } from '../../form/checkbox';
 import { recordCameraClip } from './record-camera-clip';
 import type { RecordTarget } from '../render/ribbon-record-commands';
+import { chooseCamera } from './camera-devices';
 import { framedCamera } from './camera-frame';
 import { mediaElementFromFile } from '../render/building-blocks/media-element-from-file';
 
@@ -23,6 +24,8 @@ afterEach(() => {
 	document.body.replaceChildren();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
+	cameras.length = 0;
+	chooseCamera('');
 });
 
 class TestRecorder extends EventTarget {
@@ -41,11 +44,18 @@ class TestRecorder extends EventTarget {
 	}
 }
 
+const cameras: { kind: string; deviceId: string; label: string }[] = [];
+
 function setup(over: Partial<RecordTarget> = {}, live?: () => RecordTarget) {
 	const stop = vi.fn();
 	const stream = { getTracks: () => [{ stop }] };
 	const getUserMedia = vi.fn().mockResolvedValue(stream);
-	vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+	vi.stubGlobal('navigator', {
+		mediaDevices: Object.assign(new EventTarget(), {
+			getUserMedia,
+			enumerateDevices: async () => cameras,
+		}),
+	});
 	vi.stubGlobal('MediaRecorder', TestRecorder);
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -59,7 +69,14 @@ function setup(over: Partial<RecordTarget> = {}, live?: () => RecordTarget) {
 	};
 	recordCameraClip(host, initial, live ?? (() => initial), (key) => key);
 	const dialog = host.querySelector('office-ui-dialog')!;
-	return { host, dialog, button: dialog.querySelector('button')!, stop, insert, getUserMedia };
+	return {
+		host,
+		dialog,
+		button: dialog.querySelector<HTMLButtonElement>('button:not(p button)')!,
+		stop,
+		insert,
+		getUserMedia,
+	};
 }
 
 it('requests camera permission only on Record and embeds the clip on Stop and Insert', async () => {
@@ -187,4 +204,41 @@ it('keeps what was recorded when the camera goes away', async () => {
 	TestRecorder.last!.stop();
 	await vi.waitFor(() => expect(ui.insert).toHaveBeenCalledOnce());
 	expect(ui.stop).toHaveBeenCalledOnce();
+});
+
+it('asks for the names of the cameras first, then records with the one picked', async () => {
+	const ui = setup();
+	const ask = [...ui.dialog.querySelectorAll('button')].find(
+		({ textContent }) => textContent === 'pptx.cameo.chooseCamera',
+	)!;
+	const select = ui.dialog.querySelector('select')!;
+	expect(select.closest('label')!.hidden).toBe(true);
+	cameras.push({ kind: 'videoinput', deviceId: 'desk', label: 'Desk' });
+	ask.focus();
+	ask.click();
+	await vi.waitFor(() => expect(select.closest('label')!.hidden).toBe(false));
+	expect(ui.stop).toHaveBeenCalledOnce();
+	expect(ask.hidden).toBe(true);
+	select.value = 'desk';
+	select.dispatchEvent(new Event('change'));
+	ui.button.click();
+	await vi.waitFor(() => expect(ui.button.textContent).toBe('pptx.record.stopAndInsert'));
+	expect(ui.getUserMedia).toHaveBeenLastCalledWith({
+		...{ video: { deviceId: { exact: 'desk' } }, audio: false },
+	});
+	expect(select.disabled).toBe(true);
+	ui.dialog.close();
+});
+
+it('records with the default camera and says so when the chosen one is gone', async () => {
+	chooseCamera('desk');
+	const ui = setup();
+	ui.getUserMedia.mockRejectedValueOnce(
+		Object.assign(new Error('gone'), { name: 'OverconstrainedError' }),
+	);
+	ui.button.click();
+	await vi.waitFor(() => expect(ui.button.textContent).toBe('pptx.record.stopAndInsert'));
+	expect(ui.getUserMedia).toHaveBeenLastCalledWith({ video: true, audio: false });
+	expect(ui.dialog.textContent).toContain('pptx.cameo.cameraMissing');
+	ui.dialog.close();
 });

@@ -380,8 +380,19 @@ somebody else has it open in a shared session.
 
 The Cameo button on a live slide surface can activate the device camera after the user
 chooses it and the browser grants permission. Video is displayed locally and the track
-stops when the preview is turned off or removed. The slide file contains a stock poster and
-the live-feed descriptor.
+stops when the preview is turned off or removed, and when another slide is shown. The slide file
+contains a stock poster and the live-feed descriptor.
+
+While the camera is on, the thumbnails and the slide sorter show a small still of it, taken again
+every three seconds. It is kept in the page's memory only, until the camera is turned off or the page
+closes: it is not saved, exported or sent to a shared session.
+
+The list of cameras on a Cameo and in Record camera clip comes from the browser, which tells the
+names after the user allowed the camera. Choose camera in that dialog turns the camera on for a
+moment to ask for this. The names are not kept. The camera a user picks is kept in localStorage
+(`cameraId` in `pptx-viewer-prefs`, the browser's own id of the device for this site) and used by
+both. Picking Default camera, or clearing the preferences under File > Account > Storage & Privacy,
+removes it.
 
 Record > Cameo > Record camera clip requests camera access when the user selects Record.
 Microphone access requires selecting Include microphone. Recording happens locally and the
@@ -1050,8 +1061,8 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   its own for it; where the host carries the data is the host's choice. Preferences, including
   Trust Center choices, are kept in localStorage
   (`pptx-viewer-prefs`). Draw saves pen type, colour and thickness there when a user adds or
-  removes a preset. A host can use `configurePptxDraw` with its own `penPreferences` reader and
-  writer to redirect persistence or keep presets in memory. File > Account > Storage & Privacy
+  removes a preset. The camera picked for a Cameo is there too. A host can use `configurePptxDraw`
+  with its own `penPreferences` reader and writer to redirect persistence or keep presets in memory. File > Account > Storage & Privacy
   shows and clears the built-in preferences. Fonts the
   user adds under File > Options > Custom fonts, and the files a host passes in `fonts` in any
   product, are kept for the session only, in the page's font set.

@@ -24,6 +24,10 @@ import { fillGalleryTranslationsEn } from './translations-en-fill-galleries';
  */
 export const translationsEn: Record<string, string> = {
 	'pptx.cameo.unavailable': 'Camera unavailable',
+	'pptx.cameo.camera': 'Camera',
+	'pptx.cameo.defaultCamera': 'Default camera',
+	'pptx.cameo.cameraMissing': 'The chosen camera is not connected. Using the default camera.',
+	'pptx.cameo.chooseCamera': 'Choose camera',
 	// Animation effect names for both preset vocabularies (278 mechanical
 	// entries), kept in their own module so they don't drown the UI copy here.
 	...animationPresetTranslationsEn,

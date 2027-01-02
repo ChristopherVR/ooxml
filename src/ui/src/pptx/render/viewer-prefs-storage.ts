@@ -25,6 +25,8 @@ export interface StoredViewerPrefs {
 	/** Sparse File > Options diff against `DEFAULT_VIEWER_OPTIONS`. */
 	options?: StoredViewerOptions;
 	inkPens?: DrawPenPreset[];
+	/** The camera chosen for a Cameo and for camera clips (`MediaDeviceInfo.deviceId`). */
+	cameraId?: string | undefined;
 }
 
 function hasLocalStorage(): boolean {
