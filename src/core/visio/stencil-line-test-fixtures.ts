@@ -40,7 +40,7 @@ export const BOX_LINE = (pinX = 'GUARD((BeginX+EndX)/2)') =>
 	c('BeginY', 2) +
 	c('EndX', 2) +
 	c('EndY', 1) +
-	c('ObjType', 2) +
+	c('ObjType', 0) +
 	`<Section N="Geometry" IX="0">${c('NoFill', 1)}${row(1, 'MoveTo', c('X', 0, 'Width*0') + c('Y', 0, 'Height*0'))}${row(2, 'LineTo', c('X', 1.2, 'Width*1') + c('Y', 1.6, 'Height*1'))}</Section>`;
 /** The rotated form: the run's length, and its angle from the ends. */
 export const ROTATED_LINE =
@@ -57,7 +57,7 @@ export const ROTATED_LINE =
 	c('BeginY', 2) +
 	c('EndX', 2) +
 	c('EndY', 1) +
-	c('ObjType', 2) +
+	c('ObjType', 0) +
 	`<Section N="Geometry" IX="0">${c('NoFill', 1)}${row(1, 'MoveTo', c('X', 0, 'Width*0') + c('Y', 0, 'Height*0.5'))}${row(2, 'LineTo', c('X', 1.414213562373095, 'Width*1') + c('Y', 0, 'Height*0.5'))}</Section>`;
 
 const box = (id: string, x: number, y: number) =>
@@ -105,7 +105,7 @@ const ENDS = GLUED.slice(GLUED.indexOf('<Cell N="BeginX"'), GLUED.indexOf('<Sect
 const runRows = (y: number) =>
 	`${row(1, 'MoveTo', c('X', 0, 'Inh') + c('Y', y, 'Inh'))}${row(2, 'LineTo', c('X', LENGTH, 'Inh') + c('Y', y, 'Inh'))}`;
 /** Two rails beside the run, as a double line of a stencil draws them. */
-export const DOUBLE_LINE = ROTATED_LINE.replace(c('ObjType', 2), c('ObjType', 0)).replace(
+export const DOUBLE_LINE = ROTATED_LINE.replace(
 	/<Section N="Geometry".*<\/Section>/,
 	['Height*0.5+0.05', 'Height*0.5-0.05']
 		.map(

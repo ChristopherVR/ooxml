@@ -45,9 +45,8 @@ import {
 	stencilConnectorRoute,
 	stencilTemplate,
 } from './edit-stencil-connector';
-import { isRoutedStencilLine } from './edit-stencil-routed';
 import { routing } from './routing-code';
-import { isStencilLine, layoutStencilLine, proveAnyStencilConnector } from './edit-stencil-line';
+import { isFormulaLine, layoutStencilLine, proveAnyStencilConnector } from './edit-stencil-line';
 import {
 	layoutStencilConnector,
 	stencilConnectorPath,
@@ -61,7 +60,7 @@ const connectorCells = (shape: Element) =>
 	isStencilConnector(shape) ? effectiveCells(shape) : cells(shape);
 /** A connector's route, read from its own cells or, for a stencil connector, the ones in effect. */
 export const routeOf = (shape: Element): VisioConnectorRoute =>
-	isStencilLine(shape) && !isRoutedStencilLine(shape)
+	isFormulaLine(shape)
 		? 'straight'
 		: isStencilConnector(shape)
 			? stencilConnectorRoute(shape)
@@ -161,15 +160,11 @@ export function rerouteConnector(
 			drawnEnd(root, glueShape(root, target.target), box.transform, line),
 		);
 	};
-	const routed = isRoutedStencilLine(shape);
+	const byFormula = isFormulaLine(shape);
 	const route = options.route ?? current;
 	// A straight connector keeps the bends it was given by hand, as far as Visio keeps them.
 	const bent =
-		stencil &&
-		current === 'straight' &&
-		route === 'straight' &&
-		!options.path &&
-		(routed || !isStencilLine(shape))
+		stencil && current === 'straight' && route === 'straight' && !options.path && !byFormula
 			? routing().keptBends(root, glue, walk, options)
 			: undefined;
 	// An org chart reporting line leaves the bottom of the manager and enters the subordinate's top.
@@ -178,7 +173,7 @@ export function rerouteConnector(
 	const chosen = path
 		? { begin: { point: path[0]! }, end: { point: path.at(-1)! } }
 		: (org ?? chooseSites(sites('begin'), sites('end')));
-	if (isStencilLine(shape) && !routed) {
+	if (byFormula) {
 		// A line master draws one straight run; its style is the master's, not a routing choice.
 		if (options.route && options.route !== 'straight')
 			fail(
@@ -191,6 +186,7 @@ export function rerouteConnector(
 			shape,
 			{ begin: inParent(chosen.begin.point), end: inParent(chosen.end.point) },
 			check,
+			ENDS.every((end) => !glue.ends[end] || glue.ends[end].point !== undefined),
 		);
 		proveConnectorShape(shape, 'straight');
 		return pages;
@@ -255,7 +251,7 @@ export function rerouteConnector(
 		return spaced.map(inParent);
 	};
 	const pages = stencil
-		? (routed ? routing().layoutRoutedStencilLine : layoutStencilConnector)(
+		? layoutStencilConnector(
 				root,
 				pageId,
 				shape,

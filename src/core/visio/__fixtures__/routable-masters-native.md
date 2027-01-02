@@ -18,4 +18,4 @@ guards, in which case Visio draws the line away from its ends. A label keeps its
 its distance from it, unless its pin is guarded. When the route becomes a curve, Visio replaces what another
 path read from the first one by constants.
 
-`edit-stencil-routable.test.ts` replays 13 of the 15 cases and checks that the other two are refused.
+`edit-stencil-routable.test.ts` replays all 15 cases.

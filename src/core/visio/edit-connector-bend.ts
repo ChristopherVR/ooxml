@@ -18,8 +18,10 @@ import {
 	effectiveCells,
 	effectiveNumber,
 	effectiveRows,
+	isRoutedConnectorMaster,
 	isStencilConnector,
 	stencilConnectorRoute,
+	stencilTemplate,
 } from './edit-stencil-connector';
 import { stencilPath, stencilRowTypes } from './edit-stencil-path';
 import { transform } from './geometry';
@@ -317,6 +319,9 @@ export function keptBends(
 	if (!bentPath(shape)) return undefined;
 	const code = effectiveNumber(effectiveCells(shape), 'ConFixedCode', 0);
 	if (![1, 2, 3].includes(code)) return {};
+	// What Visio does with the bends of a master with a transform of its own is not recorded.
+	if (isRoutedConnectorMaster(stencilTemplate(shape)!))
+		return refuse('its stencil places it by formulas of its own');
 	const before = held.get(shape);
 	if (!before) return refuse('it was drawn or grouped in the same step, or is part of a group');
 	if (jumps(before.path)) return refuse('a line jump in it cannot be told from its bends');

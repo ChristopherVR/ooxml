@@ -27,6 +27,8 @@ export function followStencilPaths(
 	template: Element,
 	curved: boolean,
 	check: () => void,
+	/** Cells of the transform that stay with the master's formulas. */
+	kept: ReadonlySet<string> = new Set(),
 ): void {
 	const refuse = (): never =>
 		fail(
@@ -41,14 +43,23 @@ export function followStencilPaths(
 			return refuse();
 		throw error;
 	}
+	const own = new Set([...kept].map((name) => name.toLowerCase()));
 	const overrides = new Map<InstanceCell, number>();
 	for (const cell of sheet.cells) {
 		check();
 		if (!LAID_OUT.test(cell.names[0]!)) {
-			// Visio cuts these references off from the path when it becomes a curve.
-			if (curved && /\bGeometry1\s*\./i.test(effectiveFormula(cell) ?? '')) refuse();
+			if (!curved || !/\bGeometry1\s*\./i.test(effectiveFormula(cell) ?? '')) continue;
+			// Visio cuts a further path off from the first one when that becomes a curve: each coordinate
+			// that reads it stays at the value it had.
+			const last = effectiveNode(cell);
+			const value = last?.hasAttribute('E') ? NaN : Number(attribute(last, 'V') ?? NaN);
+			if (cell.section?.name !== 'Geometry' || !/^[XY]$/.test(cell.name) || !Number.isFinite(value))
+				return refuse();
+			writeInstanceCell(sheet, cell, String(value), {});
+			overrides.set(cell, value);
 			continue;
 		}
+		if (own.has(cell.names[0]!)) continue;
 		// A guarded text pin stays with its formula.
 		if (/^txtpin/.test(cell.names[0]!) && effectiveFormula(cell)) continue;
 		const node = effectiveNode(cell);
@@ -63,10 +74,10 @@ export function followStencilPaths(
 		}
 	}
 	for (const write of recalculateInstanceCaches(sheet, overrides, check).writes) {
-		const own = write.cell.local;
-		if (own && executableCellFormula(attribute(own, 'F'))) {
-			own.setAttribute('V', String(write.value));
-			own.removeAttribute('E');
+		const local = write.cell.local;
+		if (local && executableCellFormula(attribute(local, 'F'))) {
+			local.setAttribute('V', String(write.value));
+			local.removeAttribute('E');
 		} else
 			writeInstanceCell(write.sheet, write.cell, String(write.value), {
 				formula: 'Inh',

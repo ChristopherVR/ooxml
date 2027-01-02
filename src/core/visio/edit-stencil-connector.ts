@@ -147,19 +147,15 @@ const END_CELLS = ['BeginX', 'BeginY', 'EndX', 'EndY'] as const;
 const normal = (source: string | undefined) =>
 	executableCellFormula(source)?.replace(/\s+/g, '').toLowerCase();
 
+const ORIENTATION = ['Angle', 'FlipX', 'FlipY'] as const;
 /** A cached zero alone is insufficient if a formula can rotate or flip the next route. */
-function neutralOrientation(cells: ReadonlyMap<string, Element>): boolean {
-	for (const name of ['Angle', 'FlipX', 'FlipY']) {
-		const node = cells.get(name);
-		if (!node) continue;
-		if (node.hasAttribute('E') || Number(attribute(node, 'V') ?? '0') !== 0) return false;
-		const formula = normal(attribute(node, 'F'));
-		const zeros = name === 'Angle' ? ['0', '0da', '0deg', '0rad'] : ['0', 'false'];
-		if (formula && !zeros.some((zero) => formula === zero || formula === `guard(${zero})`))
-			return false;
-	}
-	return true;
-}
+const neutral = (name: (typeof ORIENTATION)[number], node: Element | undefined): boolean => {
+	if (!node) return true;
+	if (node.hasAttribute('E') || Number(attribute(node, 'V') ?? '0') !== 0) return false;
+	const formula = normal(attribute(node, 'F'));
+	const zeros = name === 'Angle' ? ['0', '0da', '0deg', '0rad'] : ['0', 'false'];
+	return !formula || zeros.some((zero) => formula === zero || formula === `guard(${zero})`);
+};
 /** The text pin cells of the stock master, which owns a TextPosition control. */
 const CONTROLLED_TEXT_PIN: readonly (readonly [string, readonly string[]])[] = [
 	['TxtPinX', ['setatref(controls.textposition)']],
@@ -216,41 +212,87 @@ function withinPathLimit(paths: readonly Element[]): boolean {
 	return true;
 }
 
+const routable = (cells: ReadonlyMap<string, Element>) =>
+	Number(attribute(cells.get('ObjType'), 'V')) === 2;
+
 export function isDynamicConnectorMaster(template: Element): boolean {
 	const cells = cellMap(template);
-	if (!END_CELLS.every((name) => cells.has(name))) return false;
-	const controlled = hasTextPositionControl(template);
 	const formula = (name: string) => attribute(cells.get(name), 'F');
-	if (
-		!followsConnectorEnds(formula) ||
-		!matchesConnectorTransform('LocPinX', formula('LocPinX')) ||
-		!matchesConnectorTransform('LocPinY', formula('LocPinY')) ||
-		!neutralOrientation(cells) ||
-		(controlled &&
-			!CONTROLLED_TEXT_PIN.every(([name, forms]) => forms.includes(normal(formula(name)) ?? ''))) ||
-		(!controlled &&
+	return (
+		followsConnectorEnds(formula) &&
+		matchesConnectorTransform('LocPinX', formula('LocPinX')) &&
+		matchesConnectorTransform('LocPinY', formula('LocPinY')) &&
+		ORIENTATION.every((name) => neutral(name, cells.get(name))) &&
+		(hasTextPositionControl(template) ||
 			[
 				['TxtPinX', 'width*0.5'],
 				['TxtPinY', 'height*0.5'],
-			].some(([name, expected]) => {
-				const formula = normal(attribute(cells.get(name!), 'F'));
+			].every(([name, expected]) => {
+				const source = normal(formula(name!));
 				// A guarded pin stays where its formula puts it.
-				return formula && formula !== expected && !formula.startsWith('guard(');
-			}))
+				return !source || source === expected || source.startsWith('guard(');
+			})) &&
+		drawsRoute(template, false)
+	);
+}
+
+/**
+ * A routable master (ObjType 2) with a transform of its own. Visio lays its connectors out like those
+ * of the Dynamic connector: the width, the height and the first path are replaced, and so is every
+ * other cell of the transform that is not guarded (`guardedTransform`).
+ */
+export const isRoutedConnectorMaster = (template: Element): boolean =>
+	routable(cellMap(template)) && !isDynamicConnectorMaster(template) && drawsRoute(template, true);
+
+/**
+ * The cells that a routable master guards against Visio's layout. They keep their formulas, even
+ * when those draw the line away from its ends (`routable-masters-native.json`).
+ */
+export function guardedTransform(template: Element): ReadonlySet<string> {
+	const cells = cellMap(template);
+	return new Set(
+		[...TRANSFORM, ...ORIENTATION].filter((name) => {
+			if (name === 'Width' || name === 'Height') return false;
+			const formula = attribute(cells.get(name), 'F');
+			return normal(formula)?.startsWith('guard(') && !isStockCell(name, cells.get(name));
+		}),
+	);
+}
+/** Whether a cell of a master is what the Dynamic connector has in its place. */
+export const isStockCell = (
+	name: ConnectorTransformCell | (typeof ORIENTATION)[number],
+	node: Element | undefined,
+): boolean =>
+	name === 'Angle' || name === 'FlipX' || name === 'FlipY'
+		? neutral(name, node)
+		: matchesConnectorTransform(name, attribute(node, 'F'));
+
+/** Whether a route can take the place of the first path of a master that has two ends. */
+function drawsRoute(
+	template: Element,
+	/** Points of the first path with any formula: the route replaces them. */
+	anyPoint: boolean,
+): boolean {
+	const cells = cellMap(template);
+	if (!END_CELLS.every((name) => cells.has(name))) return false;
+	if (
+		hasTextPositionControl(template) &&
+		!CONTROLLED_TEXT_PIN.every(([name, forms]) =>
+			forms.includes(normal(attribute(cells.get(name), 'F')) ?? ''),
+		)
 	)
 		return false;
 	const paths = children(template, 'Section').filter((node) => attribute(node, 'N') === 'Geometry');
 	const geometry = paths.filter(isFirstPath);
 	if (geometry.length !== 1 || paths.some(deleted)) return false;
 	// Visio routes what is routable (ObjType 2), whatever else the master draws.
-	if (paths.length > 1 && Number(attribute(cells.get('ObjType'), 'V')) !== 2) return false;
+	if (paths.length > 1 && !routable(cells)) return false;
 	if (paths.length > 1 && !withinPathLimit(paths)) return false;
 	const rows = children(geometry[0]!, 'Row');
 	// A routable master can describe the unit diagonal in relative coordinates. Its
 	// instances override those rows with the absolute bends of their saved routes.
 	const relative = attribute(rows[0], 'T') === 'RelMoveTo';
-	if (relative && (rows.length !== 2 || Number(attribute(cells.get('ObjType'), 'V')) !== 2))
-		return false;
+	if (relative && (rows.length !== 2 || !routable(cells))) return false;
 	if (
 		!rows.length ||
 		(!relative && attribute(rows[0]!, 'T') !== 'MoveTo') ||
@@ -271,7 +313,7 @@ export function isDynamicConnectorMaster(template: Element): boolean {
 					})) ||
 				children(row, 'Cell').some((cell) => {
 					const formula = normal(attribute(cell, 'F'));
-					if (!formula) return false;
+					if (!formula || anyPoint) return false;
 					const dimension =
 						attribute(cell, 'N') === 'X'
 							? 'width'
@@ -312,10 +354,18 @@ export const STENCIL_CONNECTOR_FORM =
 export function proveStencilConnector(shape: Element): Element {
 	const template = stencilTemplate(shape);
 	const refuse = (): never => fail('UNSUPPORTED_GEOMETRY_EDIT', STENCIL_CONNECTOR_FORM);
-	if (!template || !isDynamicConnectorMaster(template)) return refuse();
+	if (!template) return refuse();
+	const routed = isRoutedConnectorMaster(template);
+	if (!routed && !isDynamicConnectorMaster(template)) return refuse();
+	// One whose own ObjType takes it out of Visio's routing is not laid out there.
+	if (routed && !routable(effectiveCells(shape))) return refuse();
 	const local = cellMap(shape);
 	const plainText = !hasTextPositionControl(template);
-	if (!neutralOrientation(local)) refuse();
+	for (const name of ORIENTATION) {
+		const node = local.get(name);
+		if (routed && node && !node.hasAttribute('E') && attribute(node, 'F') === 'Inh') continue;
+		if (!neutral(name, node)) refuse();
+	}
 	for (const name of TRANSFORM) {
 		const node = local.get(name);
 		if (!node) continue;

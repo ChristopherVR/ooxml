@@ -177,20 +177,11 @@ const curve: VisioEdit = {
 	route: 'curved',
 };
 
-/** Visio keeps what these masters guard and draws the route turned or shifted, away from its ends. */
-const GUARDED = ['turned box', 'pin from the begin'];
-
 describe('connectors of routable masters with a drawing of their own', () => {
 	for (const item of cases) {
-		if (GUARDED.includes(item.name)) continue;
 		it(`draws "${item.name}" as Visio 16 does`, async () => {
 			let bytes = await drawing(item);
 			for (const { step, to, state } of item.steps.slice(1)) {
-				if (step === 'curved' && item.name === 'second path from the first') {
-					// Visio cuts the second path off from the first there, which is not done here.
-					expect(await refused(bytes, curve)).toBe('UNSUPPORTED_GEOMETRY_EDIT');
-					return;
-				}
 				bytes = (await editVsdx(bytes, [step === 'curved' ? curve : move(to!)])).bytes;
 				const { cells, drawn } = await saved(bytes);
 				// Between fixed connection points Visio takes ways of its own (see the parity checklist):
@@ -217,11 +208,6 @@ describe('connectors of routable masters with a drawing of their own', () => {
 			}
 		});
 	}
-
-	it.each(GUARDED)('refuses "%s" instead of drawing it away from its ends', async (name) => {
-		const bytes = await drawing(cases.find((item) => item.name === name)!);
-		expect(await refused(bytes, move([9, 9]))).toBe('UNSUPPORTED_GEOMETRY_EDIT');
-	});
 
 	it('leaves a blocked connector as it was when its second path cannot be computed', async () => {
 		const item = cases.find(({ name }) => name === 'second path by formula')!;

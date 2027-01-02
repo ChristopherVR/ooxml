@@ -20,6 +20,7 @@ import {
 	effectiveNumber,
 	isStencilConnector,
 	isDynamicConnectorMaster,
+	isRoutedConnectorMaster,
 	proveStencilConnector,
 	stencilTemplate,
 } from './edit-stencil-connector';
@@ -63,6 +64,15 @@ export function isStencilLine(shape: Element | undefined): boolean {
 	return !!shape && !!template && isStencilConnector(shape) && !isDynamicConnectorMaster(template);
 }
 
+/** A stencil line that is drawn by its master's formulas, not along a route. */
+export function isFormulaLine(shape: Element | undefined): boolean {
+	return isStencilLine(shape) && !isRoutedConnectorMaster(stencilTemplate(shape)!);
+}
+
+/** Whether Visio leaves a line to its formulas: it is not one that it routes (ObjType 0). */
+const isPlainLine = (shape: Element): boolean =>
+	effectiveNumber(effectiveCells(shape), 'ObjType', 0) === 0;
+
 /** Prove the instance can be recalculated from its master and follows its ends at all. */
 export function proveStencilLine(shape: Element): InstanceSheet {
 	const template = stencilTemplate(shape);
@@ -77,12 +87,15 @@ export function proveStencilLine(shape: Element): InstanceSheet {
 	}
 	for (const name of ['pinx', 'piny', 'width', 'beginx', 'beginy', 'endx', 'endy'])
 		if (!sheet.byName.has(name)) return refuse();
-	// The transform has to be computed from the ends, not drawn once and left.
-	for (const name of ['pinx', 'piny', 'width'] as const) {
-		const cell = sheet.byName.get(name)!;
-		const source = cell.local && attribute(cell.local, 'F') !== 'Inh' ? cell.local : cell.inherited;
-		if (!executableCellFormula(attribute(source, 'F'))) return refuse();
-	}
+	// The transform has to be computed from the ends, not drawn once and left. A line that Visio does
+	// not route stays where its constants put it.
+	if (!isPlainLine(shape))
+		for (const name of ['pinx', 'piny', 'width'] as const) {
+			const cell = sheet.byName.get(name)!;
+			const source =
+				cell.local && attribute(cell.local, 'F') !== 'Inh' ? cell.local : cell.inherited;
+			if (!executableCellFormula(attribute(source, 'F'))) return refuse();
+		}
 	return sheet;
 }
 
@@ -304,6 +317,8 @@ export function layoutStencilLine(
 	shape: Element,
 	ends: Readonly<Record<End, VisioRoutePoint>>,
 	check: () => void,
+	/** No end is glued to a whole shape, which Visio does only for lines that it routes. */
+	placed = false,
 ): readonly string[] {
 	const { sheet, width, height, matrix, writes, apply } = recalculateStencilLine(
 		root,
@@ -311,6 +326,12 @@ export function layoutStencilLine(
 		ends,
 		check,
 	);
+	if (placed && isPlainLine(shape)) {
+		// Visio computes such a line by its formulas alone and leaves constants as they are, also where
+		// that draws it away from its ends (`line-masters-native.json`).
+		apply();
+		return [pageId];
+	}
 	// The drawing's two ends have to land on the connector's ends, in either orientation of its box.
 	const at = (x: number, y: number) => ({
 		x: matrix[0] * x + matrix[2] * y + matrix[4],
@@ -382,6 +403,6 @@ function applyLineWrites(
 
 /** Prove a stencil connector of either kind: Visio's Dynamic connector, or a straight line master. */
 export function proveAnyStencilConnector(shape: Element): void {
-	if (isStencilLine(shape)) proveStencilLine(shape);
+	if (isFormulaLine(shape)) proveStencilLine(shape);
 	else proveStencilConnector(shape);
 }

@@ -6814,11 +6814,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`visio/edit-stencil-connector.test.ts`).
 
 - [x] **P1** Shapes glued to a routable connector master with a transform of its own (a pin at
-      BeginX+Width/2, a box turned along the run, a flipped box) can move. The transform is
-      recalculated from the master's formulas and the routed bends are carried back through it, so
-      the drawn path equals the stock connector's for the same moves
-      (`edit-stencil-routed-line.ts`, `edit-stencil-connector.test.ts`). Whether Visio itself gives
-      such a master its quarter-inch box on a level run was not recorded.
+      BeginX+Width/2, a box turned along the run, a flipped box) can move. Since 2027-01-02 as Visio does it,
+      see the item on connectors of custom line masters: the first version drew the stock connector's path
+      also where the master guards its transform, which Visio does not.
 
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle
       (`src/core/visio/ui/shape-resize.ts`; ledger entry of 2026-10-30).
@@ -7220,6 +7218,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       could not be explained is refused, see the checklist. Evidence: 52 steps on 31 pages recorded in Visio
       16 (`scripts/office/visio/record-visio-bent-straight-moves.ps1`), compared in
       `src/core/visio/edit-connector-bend.test.ts`.
+
+- [x] **P1** Connectors of custom line masters that are not built like Visio's Dynamic connector follow the shapes
+      they are glued to as in Visio. Of a routable master (ObjType 2), Visio replaces the width, the height and
+      the first path, and each other cell of the transform that the master does not guard; a guarded turn, flip
+      or pin stays in effect, also where it draws the line away from its ends. Such connectors can be made
+      curved and straight; a further path that reads the first one is cut off at the curve, as in Visio. A line that
+      Visio does not route (ObjType 0), glued to connection points, is computed by its formulas alone and
+      its constants stay where they are. Evidence: 115 steps on 16 pages recorded in Visio 16
+      (`scripts/office/visio/record-visio-line-masters.ps1`), compared in
+      `src/core/visio/edit-stencil-masters.test.ts`, and the 15 masters of `edit-stencil-routable.test.ts`, of which
+      two were refused before. What is still refused is in the checklist.
 
 - [x] **P1** What follows a Visio edit by formula is recalculated on the edited page instead of refusing
       the edit: a line weight or fill that a `CONTAINERSHEETREF(...)!` or `LISTSHEETREF()!` formula

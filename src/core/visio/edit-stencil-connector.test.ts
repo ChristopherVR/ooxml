@@ -672,15 +672,14 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		]);
 	};
 
-	it('reroutes a connector whose master places, turns or flips its own box', async () => {
+	it('reroutes a connector whose master turns its own box without guarding it', async () => {
 		const turned = DYNAMIC()
 			.replace('GUARD(EndX-BeginX)', 'SQRT((EndX-BeginX)^2+(EndY-BeginY)^2)')
 			.replace('GUARD(EndY-BeginY)', 'GUARD(0)')
 			.replace('GUARD(0DA)', 'ATAN2(EndY-BeginY,EndX-BeginX)');
-		const flipped = DYNAMIC()
-			.replace('GUARD(EndY-BeginY)', 'GUARD(ABS(EndY-BeginY))')
-			.replace(c('FlipY', 0, 'GUARD(FALSE)'), c('FlipY', 1, 'GUARD(BeginY>EndY)'));
-		for (const master of [DYNAMIC('GUARD(BeginX+Width/2)'), turned, flipped]) {
+		// Visio replaces what is not guarded; what is, is asserted in edit-stencil-masters.test.ts.
+		{
+			const master = turned;
 			// The instance as it is saved between 1 at (2,6) and 2 at (6,6): only its ends are local.
 			const connector = LEVEL.replace(c('Height', 0.25, 'GUARD(0.25DL)'), c('Height', 0, 'Inh'))
 				.replace(c('Width', 3, 'GUARD(EndX-BeginX)'), c('Width', 3, 'Inh'))
@@ -710,21 +709,16 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 	});
 
 	it('refuses a stencil connector that is not built like the Dynamic connector', async () => {
-		const bytes = await source({ master: DYNAMIC('GUARD(BeginX+Width/2)') });
+		// A first path that is not made of straight runs: its result in Visio is not recorded.
+		const arc = DYNAMIC('GUARD(BeginX+Width/2)').replace(/<Row T="LineTo"/, '<Row T="ArcTo"');
+		const bytes = await source({ master: arc });
 		const before = bytes.slice();
-		const curved = await refused(bytes, [
-			{ type: 'set-connector-route', pageId: '0', shapeId: '3', route: 'curved' },
-		]);
-		expect(curved?.code).toBe('UNSUPPORTED_GEOMETRY_EDIT');
-		expect(curved?.message).toMatch(/from a stencil/);
-		// A second path is not a run this editor can place.
-		for (const master of [
-			DYNAMIC('GUARD(BeginX+Width/2)') +
-				`<Section N="Geometry" IX="1">${row(1, 'MoveTo', c('X', 0) + c('Y', 0.1))}${row(2, 'LineTo', c('X', 1) + c('Y', 0.1))}</Section>`,
+		for (const edit of [
+			move('2', 7, 6),
+			{ type: 'set-connector-route', pageId: '0', shapeId: '3', route: 'curved' } as const,
 		]) {
-			const error = await refused(await source({ master }), [move('2', 7, 6)]);
+			const error = await refused(bytes, [edit]);
 			expect(error?.code).toMatch(/^UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT$/);
-			expect(error?.message).toMatch(/from a stencil|cannot follow it/);
 		}
 		expect(bytes).toEqual(before);
 		// A local cell Visio would not have written on the connector is not overwritten either.

@@ -2732,15 +2732,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       which in a metric drawing says 2.5 mm, 2.5 mm, 7.5 mm and 5 mm (read by automation). Only the bends of
       straight connectors use the style's distance so far.
 
-- [ ] **P1** A line master of several paths whose points all follow the box is laid out by its own
-      formulas even when no path meets the ends, as a double line is (`drawnBesideRun` in
-      `edit-stencil-line.test.ts`). Custom connector masters still
-      block moves when they are not routable (ObjType 0) and a path holds constants that would stay behind
-      or their box is not computed from their ends, when they are routable (ObjType 2) and guard an angle, a flip
-      or a pin of their own (Visio then draws the line away from its ends), when their formulas cannot be
-      evaluated here, when they draw more than 400 rows, or when they are groups, as Visio's Relationship
-      is. Only routable masters can be switched to the curved route, and not when another path reads the first
-      one (Visio cuts those references off).
+- [ ] **P1** Connectors of custom line masters still block a move, with the reason, when their formulas cannot be
+      evaluated here, when they draw more than 400 rows, when they are groups (as Visio's Relationship is),
+      when a routable master (ObjType 2) draws its first path with arcs or curves, when a line that Visio does
+      not route is glued to a whole shape and its drawing does not reach its ends (Visio makes no such glue),
+      and when a straight connector of a routable master with a transform of its own was bent by hand. Only
+      routable masters can be switched to the curved route. An `ObjType` that a master takes from a style
+      other than the default is not read. While dragging, the preview draws the route from end to end, also for
+      masters that Visio, and the release here, draw away from their ends.
 
 - [ ] **P1** Routes between fixed connection points run along the side of a shape where Visio goes 0.1875 in
       (half the avenue) around it. In 316 recorded pairs of boxes, 6 of the first 96 are equal here. Visio's path

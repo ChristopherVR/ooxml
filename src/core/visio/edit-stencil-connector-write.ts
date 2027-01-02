@@ -11,9 +11,12 @@ import {
 	effectiveCells,
 	effectiveNumber,
 	flatConnectorSize,
+	guardedTransform,
 	hasFurtherPaths,
 	hasTextPositionControl,
 	isFirstPath,
+	isRoutedConnectorMaster,
+	isStockCell,
 	proveStencilConnector,
 } from './edit-stencil-connector';
 import { followStencilPaths } from './edit-stencil-paths';
@@ -34,6 +37,17 @@ const cached = (node: Element | undefined): number | undefined => {
 	const value = Number(attribute(node, 'V'));
 	return Number.isFinite(value) ? value : undefined;
 };
+
+/** What Visio writes over the cells of a routable master that are not guarded. */
+const STOCK = {
+	PinX: 'GUARD((BeginX+EndX)/2)',
+	PinY: 'GUARD((BeginY+EndY)/2)',
+	LocPinX: 'GUARD(Width*0.5)',
+	LocPinY: 'GUARD(Height*0.5)',
+	Angle: 'GUARD(0DA)',
+	FlipX: 'GUARD(FALSE)',
+	FlipY: 'GUARD(FALSE)',
+} as const;
 
 function create(parent: Element, name: string): Element {
 	return parent.ownerDocument!.createElementNS(parent.namespaceURI, name);
@@ -159,8 +173,19 @@ export function writeStencilConnector(
 		const source = attribute(localCells.get(name), 'F');
 		return source && matchesConnectorTransform(name, source) ? source : fallback;
 	};
-	put(shape, template, 'PinX', (begin.x + end.x) / 2, formula('PinX'));
-	put(shape, template, 'PinY', (begin.y + end.y) / 2, formula('PinY'));
+	// A master with a transform of its own keeps what it guards; Visio replaces the rest.
+	const routed = isRoutedConnectorMaster(template);
+	const kept: ReadonlySet<string> = routed ? guardedTransform(template) : new Set();
+	const masterCells = cellsOf(template);
+	const setStock = (name: keyof typeof STOCK, value: number) => {
+		if (kept.has(name)) return;
+		const stock = !routed || isStockCell(name, masterCells.get(name));
+		if (name === 'Angle' || name === 'FlipX' || name === 'FlipY') {
+			if (!stock) put(shape, undefined, name, value, STOCK[name]);
+		} else put(shape, template, name, value, formula(name, stock ? 'Inh' : STOCK[name]));
+	};
+	setStock('PinX', (begin.x + end.x) / 2);
+	setStock('PinY', (begin.y + end.y) / 2);
 	put(
 		shape,
 		undefined,
@@ -175,8 +200,9 @@ export function writeStencilConnector(
 		height,
 		flatY ? flatCell(dy)[1] : formula('Height', 'GUARD(EndY-BeginY)'),
 	);
-	put(shape, template, 'LocPinX', width / 2, formula('LocPinX'));
-	put(shape, template, 'LocPinY', height / 2, formula('LocPinY'));
+	setStock('LocPinX', width / 2);
+	setStock('LocPinY', height / 2);
+	for (const name of ['Angle', 'FlipX', 'FlipY'] as const) setStock(name, 0);
 	for (const [name, value] of [
 		['BeginX', begin.x],
 		['BeginY', begin.y],
@@ -235,9 +261,9 @@ export function writeStencilConnector(
 	if (controlled) writeTextPosition(shape, template, middle);
 	// A master formula can evaluate differently at the new size even if its stored value
 	// happens to match the label's coordinate. Keep an explicitly positioned label local.
-	else if (!guarded) placeStencilLabel(shape, place ? undefined : template, middle);
-	if (guarded || hasFurtherPaths(template))
-		followStencilPaths(shape, template, route === 'curved', check);
+	else if (!guarded) placeStencilLabel(shape, place || routed ? undefined : template, middle);
+	if (guarded || kept.size || hasFurtherPaths(template))
+		followStencilPaths(shape, template, route === 'curved', check, kept);
 }
 
 /** One geometry row: its type and its cells (a value, or formula text, and a formula). */

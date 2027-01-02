@@ -97,8 +97,8 @@ describe('a straight line master from a stencil (not the Dynamic connector)', ()
 	});
 
 	/** Two rails 0.1 inch apart along the run, neither of which meets the ends. */
-	const railed = (offset = 'Height*0.5+0.05', objType = 0) =>
-		ROTATED_LINE.replace(c('ObjType', 2), c('ObjType', objType)).replace(
+	const railed = (offset = 'Height*0.5+0.05') =>
+		ROTATED_LINE.replace(
 			/<Section N="Geometry".*<\/Section>/,
 			[offset, 'Height*0.5-0.05']
 				.map(
@@ -121,13 +121,26 @@ describe('a straight line master from a stencil (not the Dynamic connector)', ()
 		expect(body.match(/<Section N="Geometry"/g)).toHaveLength(2);
 		expect((await parseVsdx(saved)).pages[0]!.connectors).toHaveLength(2);
 	});
+	/** The rails glued to whole shapes, which Visio does not do with a line that it does not route. */
+	const WHOLE = {
+		connector: rails
+			.replaceAll(visioPointGlue('1', 1), '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)')
+			.replaceAll(visioPointGlue('2', 0), '_WALKGLUE(EndTrigger,BegTrigger,WalkPreference)'),
+		connects:
+			'<Connects><Connect FromSheet="3" FromCell="EndX" FromPart="12" ToSheet="2" ToCell="PinX" ToPart="3"/><Connect FromSheet="3" FromCell="BeginX" FromPart="9" ToSheet="1" ToCell="PinX" ToPart="3"/></Connects>',
+	};
 	it.each([
 		['a path of constants', railed('')],
-		['a routable connector', railed(undefined, 2)],
 		['paths that stop short of the ends', railed().replaceAll('Width*1', 'Width*0.5')],
-	])('refuses a master of two paths with %s', async (_, master) => {
-		const error = await refused(await source({ master, connector: rails }), [move('2', 6, 7)]);
-		expect(error?.code).toMatch(/^UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT$/);
+	])('leaves %s where its formulas put it, between connection points only', async (_, master) => {
+		// Recorded in line-masters-native.json: Visio draws such a line away from its ends.
+		const moved = await cells(
+			await edited(await source({ master, connector: rails }), move('2', 6, 7)),
+		);
+		expect([number(moved, 'EndX'), number(moved, 'EndY')]).toEqual([5.5, 7]);
+		expect(number(moved, 'Width')).toBeCloseTo(Math.hypot(3, 1), 12);
+		const error = await refused(await source({ master, ...WHOLE }), [move('2', 6, 7)]);
+		expect(error?.message).toMatch(/do not move its drawing by the master's own formulas/);
 	});
 
 	it('moves its own end and unglues it, keeping the other end glued', async () => {
@@ -149,30 +162,22 @@ describe('a straight line master from a stencil (not the Dynamic connector)', ()
 		expect(text.match(/<Connect /g)).toHaveLength(1);
 	});
 
-	it('leaves a straight line straight and refuses to restyle it', async () => {
-		const bytes = await source();
-		const same = await editVsdx(bytes, [
-			{ type: 'set-connector-route', pageId: '0', shapeId: '3', route: 'straight' },
-		]);
-		expect(await cells(same.bytes)).toEqual(await cells(bytes));
-		const error = await refused(bytes, [
+	it('refuses to restyle it, which Visio does only for connectors that it routes', async () => {
+		const error = await refused(await source(), [
 			{ type: 'set-connector-route', pageId: '0', shapeId: '3', route: 'curved' },
 		]);
 		expect(error?.code).toBe('UNSUPPORTED_GEOMETRY_EDIT');
-		expect(error?.message).toMatch(/straight line from a stencil/);
 	});
 
-	it('refuses, leaving the file as it was, a master whose ends do not move its drawing', async () => {
-		// The pin is a constant: the ends could move while the drawing stayed where it is.
-		const fixed = await source({ master: BOX_LINE().replace(' F="GUARD((BeginX+EndX)/2)"', '') });
-		const error = await refused(fixed, [move('2', 6, 7)]);
-		expect(error?.code).toBe('UNSUPPORTED_GEOMETRY_EDIT');
-		expect(error?.message).toMatch(/cannot be rerouted/);
-		// A drawing whose path does not span the ends (the box is not stretched by the geometry).
-		const wrong = await source({
-			master: BOX_LINE().replace('GUARD(EndX-BeginX)', 'GUARD((EndX-BeginX)*2)'),
+	it('refuses, leaving the file as it was, a master with a formula that cannot be computed', async () => {
+		const odd = await source({
+			master: BOX_LINE().replace('GUARD((BeginX+EndX)/2)', 'GUARD((BeginX+EndX)/2+RAND())'),
 		});
-		const mismatch = await refused(wrong, [move('2', 6, 7)]);
-		expect(mismatch?.code).toMatch(/^UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT$/);
+		const before = odd.slice();
+		const error = await refused(odd, [move('2', 6, 7)]);
+		expect(error?.code).toMatch(
+			/^(UNSUPPORTED_(GEOMETRY|INSTANCE)_EDIT|EDIT_UNSUPPORTED_DEPENDENCY)$/,
+		);
+		expect(odd).toEqual(before);
 	});
 });
