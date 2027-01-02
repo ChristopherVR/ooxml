@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEditSession } from '../edit/session';
+import { anchorToPixelBox } from '../layout/anchors';
 import { controlStateIn } from '../layout/form-control-link';
+import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, FormControlObject, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
@@ -97,6 +99,61 @@ describe('sharing form controls', () => {
 		expect(named(a, 'Check Box 1').vmlOnly).toBeUndefined();
 	});
 
+	it('keeps how a control goes with the cells, on screen and in the file of each', async () => {
+		const workbook = await loadXlsx(bytes);
+		named(workbook, 'Option Button 2').editAs = 'absolute';
+		const a = peer(workbook, undefined, 1);
+		const b = peer(createWorkbook(), a, 2);
+		const fits = (p: Peer | Workbook) =>
+			['Check Box 1', 'Option Button 2', 'Button 6'].map((name) => named(p, name).editAs);
+		const sizes = (p: Peer | Workbook) =>
+			['Check Box 1', 'Option Button 2', 'Button 6'].map((name) => {
+				const sheet = bookOf(p).sheets[0]!;
+				const grid = createGridMetrics(sheet, { zoom: 100 });
+				return Math.round(anchorToPixelBox(sheet, named(p, name).anchor, grid, 0).h);
+			});
+		expect(fits(b)).toEqual(['oneCell', 'absolute', undefined]);
+		const before = sizes(a);
+		b.edit.insertRows(0, named(b, 'Check Box 1').anchor.from.row + 1, 2);
+		sync(a, b);
+		expect(sizes(a)).toEqual(sizes(b));
+		expect(sizes(a).slice(0, 2)).toEqual(before.slice(0, 2));
+		expect(sizes(a)[2]).toBeGreaterThan(before[2]!);
+		const file = await saved(b);
+		expect(fits(file)).toEqual(fits(b));
+		expect(sizes(file)).toEqual(sizes(b));
+		expect(b.leftOut).toEqual([]);
+	});
+
+	it('meets a room, and a move, of a release that does not know how a control goes', async () => {
+		const first = peer(await loadXlsx(bytes), undefined, 9);
+		first.room.dispose();
+		const map = first.doc.getMap<Record<string, unknown>>('xlsx:controls');
+		const fits = [...map.keys()].filter((key) => key.endsWith('~'));
+		expect(fits).toHaveLength(7);
+		// What such a release reads: an entry without one more field, which it would refuse.
+		for (const key of fits) expect(map.get(key.slice(0, -1))).not.toHaveProperty('editAs');
+		first.doc.transact(() => fits.forEach((key) => map.delete(key)));
+		const a = peer(await loadXlsx(bytes), first, 1);
+		const b = peer(createWorkbook(), a, 2);
+		expect(named(a, 'Check Box 1')).toMatchObject({ editAs: 'oneCell', shapeId: 1025 });
+		expect(named(a, 'Check Box 1').sourceXml).not.toBe('');
+		expect(named(b, 'Check Box 1').editAs).toBeUndefined();
+		// Whoever has the file brings it with the next edit of the drawings.
+		a.edit.insertRows(0, 0, 1);
+		sync(a, b);
+		expect(named(b, 'Check Box 1').editAs).toBe('oneCell');
+		expect(controls(b)).toHaveLength(9);
+		// Such a release writes the place without it.
+		const key = [...map.keys()].find((name) => map.get(name)?.name === 'Check Box 1') ?? '';
+		const shared = a.doc.getMap<Record<string, unknown>>('xlsx:controls');
+		const old = { i: shared.get(`${key}@`)?.i, a: place(40, 2) };
+		a.doc.transact(() => shared.set(`${key}@`, old));
+		sync(a, b);
+		for (const p of [a, b])
+			expect(named(p, 'Check Box 1')).toMatchObject({ editAs: 'oneCell', anchor: place(40, 2) });
+	});
+
 	it('brings a deleted control back with its markup when that is undone', async () => {
 		const [a, b, c] = await room();
 		b.edit.deleteDrawing(0, indexOf(b, 'Check Box 1'));
@@ -159,6 +216,7 @@ const HOSTILE: [string, object][] = [
 	['a number no file can hold', { value: 1e99 }],
 	['text XML cannot carry', { caption: '\u0001' }],
 	['a shape id', { shapeId: 3 }],
+	['a way to go with the cells nobody knows', { editAs: '<x:Evil/>' }],
 ];
 
 describe('controls a peer made up', () => {

@@ -23,6 +23,7 @@ import * as clipboard from './clipboard';
 import { copyAreas } from './clipboard-areas';
 import { pasteSelection } from './paste-selection';
 import type { EditContext, RunInfo } from './context';
+import { keepControlSizes } from './control-size';
 import { keepsValues } from './kept-values';
 import { createCalcEngine } from '../formula/engine';
 import type { CellPosition } from './deps';
@@ -343,6 +344,8 @@ export function createEditSession(
 		if (outer && info.calc && info.calc.kind !== 'filter') calculator.beforeStructural();
 		const mark = current.step.entries.length;
 		const panes = windowPanes(workbook);
+		const sizes = keepControlSizes(workbook, scopes);
+		if (sizes?.record.length) scopes = [...scopes, ...sizes.record];
 		const befores = scopes.map((scope) => captureScope(workbook, scope));
 		// A shift builds a new rows map, but it can fail before it starts moving
 		// cells or while building that map. Only a completed step has an inverse.
@@ -353,6 +356,7 @@ export function createEditSession(
 		let result: T;
 		try {
 			result = fn(befores.find((snapshot) => snapshot.kind === 'refs')?.data.formulas);
+			sizes?.settle();
 			if (kind !== 'view')
 				for (const scope of scopes) {
 					if (scope.kind !== 'cells') continue;

@@ -88,6 +88,7 @@ interface LegacyControl {
 		| 'dropStyle'
 		| 'linkedCell'
 		| 'listRange'
+		| 'editAs'
 	>;
 }
 
@@ -105,6 +106,9 @@ function readState(data: Element, controlType: FormControlType): LegacyControl['
 	}
 	if (on('FirstButton')) state.firstButton = true;
 	if (on('Horiz')) state.horizontal = true;
+	// Excel writes these for what a control does not do ([MS-OI29500] 2.1.1881).
+	if (on('MoveWithCells')) state.editAs = 'absolute';
+	else if (on('SizeWithCells')) state.editAs = 'oneCell';
 	const style = value('DropStyle')?.toLowerCase();
 	if (style) state.dropStyle = style;
 	for (const [key, tag] of VML_CONTROL_NUMBERS) {

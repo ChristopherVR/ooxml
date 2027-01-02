@@ -7,6 +7,7 @@ import type { CellPosition } from './deps';
 import { rewritePreservedFormulas } from './shift-preserved';
 import { rewriteConditionalRule } from './conditional-formulas';
 import { xlsxChartKit } from '../chart-engine';
+import { changeTextLinks } from './text-links';
 
 /**
  * Rewrites one formula; `formulaSheet` is the sheet unqualified references point at.
@@ -79,8 +80,9 @@ export function rewriteFormulas(
 
 /**
  * The per-sheet part of {@link rewriteFormulas}: cell, conditional-format, validation, table
- * column (calculated and totals) formulas, hyperlink locations, chart series references and the
- * `xm:f` formulas of preserved extensions (sparkline sources, x14 formats and validations).
+ * column (calculated and totals) formulas, hyperlink locations, chart series references, the cells
+ * that form controls and text boxes are linked to, and the `xm:f` formulas of preserved extensions
+ * (sparkline sources, x14 formats and validations).
  */
 export function rewriteSheetFormulas(
 	sheet: Worksheet,
@@ -89,6 +91,8 @@ export function rewriteSheetFormulas(
 	includeCharts = true,
 ): void {
 	rewritePreservedFormulas(sheet, rewrite);
+	for (const drawing of sheet.drawings)
+		changeTextLinks(drawing, (link) => link && safe(rewrite, link, sheet.name));
 	for (const control of sheet.drawings) {
 		if (control.kind !== 'formControl' || control.activeX) continue;
 		for (const key of ['linkedCell', 'listRange'] as const) {

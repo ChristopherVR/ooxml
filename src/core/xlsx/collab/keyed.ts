@@ -126,12 +126,16 @@ export class PrefixStore {
 
 const PLACE = '@';
 const MEMBER = '+';
+const FIT = '~';
 
 /**
  * A list of drawings with two values per item: `key` what it is, `key@` its place `{ i, a }` (the
  * order and the anchor). Someone moves a drawing, or inserts rows above it, while another person
  * changes its text: both stay. An embedded document can replace both values in one edit (new
  * contents with a new size), so its separate membership key lets a simultaneous delete still win.
+ * `key~` is how the drawing goes with the cells (`editAs`). Releases that do not know it skip that
+ * key, where they would refuse the item for one more field, and do not lose it when they move the
+ * drawing, as they would in the place.
  */
 export class PlacedStore extends PrefixStore {
 	constructor(
@@ -146,8 +150,10 @@ export class PlacedStore extends PrefixStore {
 		for (const [key, content] of super.entries()) {
 			if (this.membership && this.get(key + MEMBER) !== true) continue;
 			const place = key.endsWith(PLACE) ? undefined : this.get(key + PLACE);
-			if (isRecord(place) && isRecord(content))
-				yield [key, { i: place.i, d: { ...content, anchor: place.a } }];
+			if (!isRecord(place) || !isRecord(content)) continue;
+			const editAs = this.get(key + FIT);
+			const fit = editAs === undefined ? {} : { editAs };
+			yield [key, { i: place.i, d: { ...content, anchor: place.a, ...fit } }];
 		}
 	}
 
@@ -158,6 +164,7 @@ export class PlacedStore extends PrefixStore {
 	override delete(key: string): void {
 		super.delete(key);
 		super.delete(key + PLACE);
+		super.delete(key + FIT);
 		if (this.membership) super.delete(key + MEMBER);
 	}
 
@@ -170,9 +177,11 @@ export class PlacedStore extends PrefixStore {
 
 	override setIfChanged(key: string, value: unknown): void {
 		const { i, d } = value as { i: number; d: Record<string, unknown> };
-		const { anchor, ...content } = d;
+		const { anchor, editAs, ...content } = d;
 		super.setIfChanged(key, content);
 		super.setIfChanged(key + PLACE, { i, a: anchor });
+		if (editAs === undefined) super.delete(key + FIT);
+		else super.setIfChanged(key + FIT, editAs);
 		if (this.membership) super.setIfChanged(key + MEMBER, true);
 	}
 }

@@ -46,6 +46,7 @@ export function readFormControlFrame(
 	if (!Number.isFinite(shapeId)) return undefined;
 	const name = att(cNvPr, 'name');
 	const assigned = att(shape, 'macro');
+	const editAs = att(anchorEl, 'editAs');
 	return {
 		kind: 'formControl',
 		...frameMacro(assigned),
@@ -53,6 +54,7 @@ export function readFormControlFrame(
 		shapeId,
 		controlType: 'other',
 		...(name ? { name } : {}),
+		...(editAs === 'oneCell' || editAs === 'absolute' ? { editAs } : {}),
 		sourceXml: selfContainedXml(alternate),
 	};
 }

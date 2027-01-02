@@ -19,8 +19,9 @@ import { isXmlText } from './shape-grammar';
 
 const isCount = (v: unknown): boolean => isWhole(v, -2_147_483_648, 2_147_483_647);
 const isTrue = isOneOf(true);
+const isFit = isOneOf(undefined, 'oneCell', 'absolute');
 
-/** What travels of a control besides its place. */
+/** What travels of a control besides its place and how it goes with the cells. */
 const FIELDS: Partial<Record<keyof FormControlObject, (value: unknown) => boolean>> = {
 	kind: isOneOf('formControl'),
 	controlType: (v) => typeof v === 'string' && Object.hasOwn(VML_CONTROL_TYPES, v),
@@ -53,9 +54,10 @@ type SharedControl = Pick<FormControlObject, 'kind' | 'anchor' | 'controlType'> 
 
 const isSharedControl = (raw: unknown): raw is SharedControl => {
 	if (!isRecord(raw)) return false;
-	const { anchor, ...rest } = raw;
+	const { anchor, editAs, ...rest } = raw;
 	return (
 		isAnchor(anchor) &&
+		isFit(editAs) &&
 		anchor.to !== undefined &&
 		rest.kind !== undefined &&
 		rest.controlType !== undefined &&
@@ -71,12 +73,14 @@ function encode(control: FormControlObject): SharedControl | undefined {
 	const { from, to } = control.anchor;
 	const steps = control.controlType === 'spin' || control.controlType === 'scroll';
 	const out: Record<string, unknown> = {
-		anchor: structuredClone({ from, to }),
 		// Without a caption a save would take the name for it, and without a step Excel takes 0.
 		caption: '',
 		...(steps && { step: 1 }),
 	};
 	for (const key of KEYS) if (control[key] !== undefined) out[key] = structuredClone(control[key]);
+	// Last, as `PlacedStore` reads them: equal entries are found by their text.
+	out.anchor = structuredClone({ from, to });
+	if (control.editAs) out.editAs = control.editAs;
 	return isSharedControl(out) ? out : undefined;
 }
 
@@ -101,6 +105,8 @@ export function controlSpec(): PartSpec<FormControlObject> {
 		adopt: (decoded, local) => {
 			const before = local && encode(local);
 			if (!before || local.controlType !== decoded.controlType) return;
+			// An entry of an earlier release says nothing about how the control goes with the cells.
+			if (local.editAs && !decoded.editAs) decoded.editAs = local.editAs;
 			// The markup of the file can follow a move and other references; nothing else of a control can
 			// be edited here, so another change makes it a new one, with the macro this peer has.
 			const linked = (control: SharedControl): unknown[] => [

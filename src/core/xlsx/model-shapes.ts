@@ -129,6 +129,8 @@ export interface FormControlObject {
 	caption?: string;
 	/** Font metadata from the legacy VML caption. */
 	captionFont?: { family?: string; sizePt?: number };
+	/** Moves but does not size with cells, or does neither. Without it, it does both. */
+	editAs?: 'oneCell' | 'absolute';
 	/** Whether Excel's Print Object setting excludes the control from printed pages. */
 	printObject?: false;
 	/** `fmlaLink`, as written (`$C$1`, `Sheet1!$C$1`). */

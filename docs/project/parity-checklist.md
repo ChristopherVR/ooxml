@@ -597,9 +597,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       formatting of single SmartArt nodes stay with their author. Embedded Office files over
       16 MiB or without a supported preview stay local. A peer reads up to 512 embedded files
       totalling 32 MiB per sheet. Form controls received from others
-      lose their move and size setting and sit above other drawings. Two people who group one shape
-      at once leave it in both groups. A text box's formula link does not follow inserted rows
-      (`docs/shared/collab.md`).
+      sit above other drawings in the saved file. Two people who group one shape at once leave it in
+      both groups. When the cell a text box is linked to is deleted, whoever deleted it keeps the
+      link as `#REF!` and the others get the text without a link; a change of the box made at the
+      moment rows are inserted can win with the link from before (`docs/shared/collab.md`).
+- [ ] **P2** A text box linked to a cell shows the text saved in the file, not the value the cell has
+      now. Shapes and charts set to move but not size with cells, or to do neither, are still
+      moved and stretched with the rows and columns of the sheet (form controls are not).
 - [ ] **P2** In a shared workbook begun by an earlier version, undoing a sheet deletion
       while another person sets its background can leave the background with one person.
       A formula written by an older editor can follow the wrong tab if its name is reused.

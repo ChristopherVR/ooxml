@@ -40,6 +40,23 @@ describe('writing a control in VML alone', () => {
 		expect(read).toMatchObject(rest);
 	});
 
+	it.each([
+		[undefined, false, false],
+		['oneCell', false, true],
+		['absolute', true, true],
+	] as const)('says what one that is %s does not do', async (editAs, move, size) => {
+		const book = createWorkbook();
+		book.sheets[0]!.drawings.push({ ...structuredClone(drop), ...(editAs && { editAs }) });
+		const saved = await saveXlsx(book);
+		const zip = await JSZip.loadAsync(saved);
+		const name = Object.keys(zip.files).find((part) => part.endsWith('.vml'))!;
+		const vml = await zip.file(name)!.async('string');
+		// Excel reads them the other way round than their names say.
+		expect(vml.includes('<x:MoveWithCells/>')).toBe(move);
+		expect(vml.includes('<x:SizeWithCells/>')).toBe(size);
+		expect(controls(await loadXlsx(saved))[0]?.editAs).toBe(editAs);
+	});
+
 	it('adds it to the drawing of a file and leaves the controls there alone', async () => {
 		const bytes = readFileSync(
 			path.join(import.meta.dirname, '..', '__fixtures__', 'excel-shapes.xlsx'),

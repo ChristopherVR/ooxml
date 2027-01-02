@@ -27,6 +27,7 @@ import {
 	type SharedNode,
 } from './shape-node';
 import { graft } from './shape-graft';
+import { withLinks } from './shape-links';
 import { find, type Tree } from './shape-tree';
 
 export type ShapeDrawing = UnsupportedDrawingObject & { shape: ShapeNode };
@@ -318,7 +319,10 @@ export function shapeSpec(codecs: ShapeCodecs): PartSpec<ShapeDrawing> {
 				return;
 			}
 			if (!sameJson(before?.p, content.p)) return;
-			const next = keepMarkup(decoded, local, content, before?.node);
+			const linked = before && withLinks(local, before.node, content.node);
+			const next = linked
+				? { ...linked, anchor: decoded.anchor }
+				: keepMarkup(decoded, local, content, before?.node);
 			if (next && sameJson(encodeShape(next, codecs), content)) become(decoded, next, content);
 		},
 		recall: true,

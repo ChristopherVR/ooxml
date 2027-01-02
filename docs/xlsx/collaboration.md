@@ -38,7 +38,7 @@ While `collaboration` is set, a workbook opened later joins the same room; when 
 - Filters and their criteria, the saved sort, frozen panes, split sizes and the view options (gridlines, headings, zero values, right-to-left, formulas), page setup, print options and sheet protection, each setting on its own; document properties and workbook structure protection.
 - Notes and replies, hyperlinks, conditional formats, data validation, tables, charts, ink, PivotTables and pictures (floating and in cells), each item on its own.
 - Shapes, text boxes, WordArt, lines and connectors, and groups of these with the pictures and charts in them; and the order in which all drawings lie on each other. The place of a shape and what it is merge separately, so one person can move a text box while another types in it.
-- Form controls: a check box, option button, list, spinner or scroll bar that one person presses changes for everyone, together with its linked cell.
+- Form controls: a check box, option button, list, spinner or scroll bar that one person presses changes for everyone, together with its linked cell. Whether a control moves and sizes with the cells is the same for everyone.
 - SmartArt with its texts, layout, colours and style.
 - The theme (colours, fonts and effects), named cell styles, manual or automatic calculation and iteration, where outlines have their summary, the background picture of a sheet, the pictures in headers and footers, and custom views.
 - Each person's selection, drawn in the others' grids as an outline in their colour with their name, and the people in the session as avatars in the title bar.

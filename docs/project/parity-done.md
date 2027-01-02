@@ -1713,6 +1713,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `share-*.test.ts` and `older-room.test.ts` in `src/core/xlsx/collab`; random sessions of two
       and three people, also with an earlier version in the room; saved files opened in Excel
       without repair (2026-12-27).
+- [x] **P2** A form control that moves but does not size with cells keeps its size when rows or
+      columns in it are inserted, deleted, resized or hidden, and one that does neither keeps its
+      place. In a shared workbook the others get the setting too, and their saved file has it. In
+      the file Excel wrote for `excel-shapes.xlsx`, `x:SizeWithCells` stands at the controls that do
+      not size, and [MS-OI29500] says Excel reads `x:MoveWithCells` the other way round; the files saved here were read back by this library, not by
+      Excel. Evidence: `xlsx/edit/control-size.test.ts`, `xlsx/write/form-buttons.test.ts`,
+      `xlsx/collab/share-controls.test.ts`.
+- [x] **P2** The cell a text box or shape is linked to, also in a group, follows inserted and deleted
+      rows and columns, moved cells and renamed and deleted sheets, with undo and when saved. Before,
+      it did not, shared or not. In a shared workbook it moves once for everyone, and only the
+      shapes whose link changed are sent. Evidence: `xlsx/edit/text-links.test.ts`.
 - [x] **P2** When two people delete opposite sheets of a two-sheet workbook at once, the
       editors agree on one populated sheet and keep its shared key. A new arrival cannot seed a
       blank workbook while recovery is pending. `src/core/xlsx/collab/last-sheet.test.ts` and

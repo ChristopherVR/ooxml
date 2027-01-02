@@ -58,6 +58,10 @@ export function newButtonDrawing(
 		const id = button.name ? `${vmlName(button.name)}" o:spid="${spid}` : spid;
 		const print = button.printObject === false ? '<x:PrintObject>False</x:PrintObject>' : '';
 		const formula = macro ? `<x:FmlaMacro>[0]!${escapeText(macro)}</x:FmlaMacro>` : '';
+		// Each stands for what the control does not do (see `read/form-button.ts`).
+		const fixed =
+			(button.editAs === 'absolute' ? '<x:MoveWithCells/>' : '') +
+			(button.editAs ? '<x:SizeWithCells/>' : '');
 		const face = isButton ? ' o:button="t" fillcolor="buttonFace [67]"' : ' filled="f" stroked="f"';
 		const fill = isButton ? '<v:fill color2="buttonFace [67]" o:detectmouseclick="t"/>' : '';
 		const align = isButton
@@ -70,7 +74,7 @@ export function newButtonDrawing(
 			`<v:shape${base ? ` ${NAMESPACES}` : ''} id="${id}" type="#_x0000_t201" style="${style}"${face} o:insetmode="auto">` +
 			`${fill}<o:lock v:ext="edit" rotation="t"/>` +
 			`<v:textbox style="mso-direction-alt:auto"><div style="text-align:${isButton ? 'center' : 'left'}">${caption}</div></v:textbox>` +
-			`<x:ClientData ObjectType="${type}"><x:Anchor>${vmlAnchorText(button.anchor)}</x:Anchor>${print}` +
+			`<x:ClientData ObjectType="${type}">${fixed}<x:Anchor>${vmlAnchorText(button.anchor)}</x:Anchor>${print}` +
 			`<x:AutoFill>False</x:AutoFill>${formula}${align}${values}</x:ClientData></v:shape>`
 		);
 	});
