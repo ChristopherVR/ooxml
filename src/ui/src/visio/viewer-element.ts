@@ -1979,7 +1979,10 @@ export class VisioViewerElement extends BaseElement {
 				!!this.#viewport.querySelector('[data-resize-overlay], [data-line-endpoint]'),
 			);
 		}
-		if (changed) this.#announcement = undefined;
+		if (changed) {
+			this.#announcement = undefined;
+			this.#share.repaint();
+		}
 		this.#zoomSlider.value = Math.round(state.zoom * 100);
 		this.#zoomSlider.disabled = !page;
 		this.#renderStatus(state);

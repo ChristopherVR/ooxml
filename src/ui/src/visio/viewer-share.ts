@@ -105,6 +105,10 @@ export class ViewerShare {
 		this.#wanted = null;
 		this.#leave();
 	}
+	/** The page was painted again: the collaborators are drawn over it again. */
+	repaint(): void {
+		this.#joined?.presence.repaint();
+	}
 	reconnect(): void {
 		this.#joined?.session.reconnect();
 	}
