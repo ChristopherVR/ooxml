@@ -48,6 +48,8 @@ export interface RoomLayouts {
 	isShown: boolean;
 	/** Whether this page gave the room its first slides. */
 	hasStarted: boolean;
+	/** The paths in the room this page has looked for in its file. */
+	readonly looked: Set<string>;
 	/** By path in the room, for the layouts it describes. */
 	readonly described: Map<string, LayoutEntry>;
 	/** Path in this page's file, by path in the room. */
@@ -62,6 +64,8 @@ export interface RoomLayouts {
 	readonly shown: Map<string, string>;
 	/** When each path first came from the room. */
 	readonly seen: Map<string, number>;
+	/** What was said of names that people made up, in case the room forgets it. */
+	readonly told: Map<string, string>;
 	/** Paths in the room of which nobody sent the layout, with whether it is too large to be sent. */
 	readonly missing: Map<string, boolean>;
 }
@@ -70,6 +74,7 @@ export const noRoomLayouts = (): RoomLayouts => ({
 	tag: newMediaId().slice(0, 8),
 	isShown: false,
 	hasStarted: false,
+	looked: new Set(),
 	described: new Map(),
 	local: new Map(),
 	names: new Map(),
@@ -77,12 +82,14 @@ export const noRoomLayouts = (): RoomLayouts => ({
 	used: new Map(),
 	shown: new Map(),
 	seen: new Map(),
+	told: new Map(),
 	missing: new Map(),
 });
 
 export function forgetLayouts(layouts: RoomLayouts): void {
 	layouts.hasStarted = false;
-	for (const part of Object.values(layouts) as unknown[]) if (part instanceof Map) part.clear();
+	for (const part of Object.values(layouts) as unknown[])
+		if (part instanceof Map || part instanceof Set) part.clear();
 }
 
 /** What the room gets as the layout of a slide that is about to be written. */
@@ -137,6 +144,21 @@ function roomPathOf(target: LayoutsTarget, taken: ReadonlySet<unknown>, own: str
 	const given = names.get(part);
 	if (given !== undefined && local.get(given) === part) return given;
 	for (const [room, here] of local) if (here === part) return room;
+	// It had a name in this room before the page left it.
+	for (const { local: earlier, described } of known.values())
+		for (const [room, here] of earlier) {
+			const [first] = described.get(room)?.ids ?? [];
+			if (here !== part || !first || local.has(room)) continue;
+			if (!String(map().get(DESCRIBED + room)).includes(first.layout)) continue;
+			local.set(room, part);
+			return room;
+		}
+	if (typeof now === 'string' && layouts.isShown && !layouts.looked.has(now)) {
+		// An old step of Undo, before this page has looked what the layouts of the room are: the slide
+		// keeps its own, and is read again then.
+		shown.set(now, part);
+		return now;
+	}
 	const isFree = !taken.has(part) && map().get(DESCRIBED + part) === undefined;
 	const isFirst = layouts.hasStarted && isFree;
 	// Nobody at this page could say what another name means.

@@ -2,6 +2,7 @@
 import JSZip from 'jszip';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { DECK, editMaster, layout, OWN, withObject } from '../../__tests__/helpers/shared-layouts';
 import {
 	cleanUp,
 	connect,
@@ -18,10 +19,6 @@ import type { PptxSlide } from '../../core/types';
 import { shownLayoutPath } from './collaboration-layout-names';
 import { YDOC_PARTS_KEY } from './collaboration-media';
 
-/** Four slides on the layouts 1, 2, 4 and 3 of one master. */
-const DECK = 'master-layout-inheritance-fills.pptx';
-const layout = (index: number): string => `ppt/slideLayouts/slideLayout${index}.xml`;
-const OWN = [1, 2, 4, 3].map(layout);
 const ADDED = expect.stringMatching(/\/shared-[\da-f]{32}\.xml$/u);
 type Person = Awaited<ReturnType<typeof person>>;
 
@@ -47,44 +44,6 @@ async function savedOn(zip: JSZip) {
 	const { slides } = await handler.load(await zip.generateAsync({ type: 'arraybuffer' }));
 	handler.dispose();
 	return slides.map(({ layoutPath }) => layoutPath);
-}
-
-/** The deck with an embedded object on its master, which nobody gets from somebody else. */
-async function withObject(): Promise<Uint8Array<ArrayBuffer>> {
-	const zip = await JSZip.loadAsync(read(DECK));
-	const types = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-	const change = async (part: string, from: string, to: string) =>
-		zip.file(part, (await zip.file(part)!.async('string')).replace(from, to));
-	await change(
-		'ppt/slideMasters/_rels/slideMaster1.xml.rels',
-		'</Relationships>',
-		`<Relationship Id="rId91" Type="${types}/oleObject" Target="../embeddings/oleObject1.bin"/></Relationships>`,
-	);
-	await change(
-		'ppt/slideMasters/slideMaster1.xml',
-		'</p:spTree>',
-		'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="991" name="Object"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="9" cy="9"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj r:id="rId91" progId="Package" imgW="1" imgH="1"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame></p:spTree>',
-	);
-	await change(
-		'[Content_Types].xml',
-		'<Override',
-		'<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/><Override',
-	);
-	zip.file('ppt/embeddings/oleObject1.bin', new Uint8Array(64));
-	return zip.generateAsync({ type: 'uint8array' });
-}
-
-async function editMaster(one: Person, by: number, replacesSharedFile = false) {
-	const loaded = new PptxHandler();
-	const { slideMasters } = await loaded.load(read(DECK).buffer);
-	loaded.dispose();
-	const [master] = slideMasters!;
-	const [first, ...others] = master!.elements!;
-	return one.handler.save(one.slides, {
-		sharedSession: true,
-		replacesSharedFile,
-		slideMasters: [{ ...master!, elements: [{ ...first!, x: first!.x + by }, ...others] }],
-	});
 }
 
 beforeEach(quiet);
@@ -268,3 +227,68 @@ it('tells the layouts apart that two people add at the same moment', async () =>
 	expect(inRoom(author)).toStrictEqual([...OWN, ADDED, ADDED]);
 	expect(new Set(inRoom(author)).size).toBe(6);
 }, 30_000);
+
+it('keeps the names of layouts when Undo runs right after somebody rejoins', async () => {
+	const author = await person(read(DECK));
+	const first = await person(undefined);
+	connect(author.doc, first.doc);
+	author.share();
+	await settled(() => expect(pathsOf(first)).toStrictEqual([12, 13, 14, 15].map(layout)));
+	const before = first.slides;
+	first.leave();
+
+	const again = await person(undefined, { before: first });
+	connect(author.doc, again.doc);
+	// Before the page has looked at the room.
+	again.edit([...before]);
+
+	expect(inRoom(author)).toStrictEqual(OWN);
+	await settled(() => expect(pathsOf(again)).toStrictEqual(pathsOf(first)));
+	again.edit(again.slides.map((slide) => ({ ...slide, notes: 'later' })));
+	expect(inRoom(author)).toStrictEqual(OWN);
+	expect(author.parts('l').size).toBe(4);
+}, 30_000);
+
+it('keeps them for a page that has not looked at its own file yet', async () => {
+	const author = await person(read(DECK));
+	author.share();
+	await settled(() => expect(author.parts('l').size).toBe(4));
+	const late = await person(read(DECK));
+	connect(author.doc, late.doc);
+	const [one, two, three, four] = late.slides as [PptxSlide, PptxSlide, PptxSlide, PptxSlide];
+	late.edit([one, two, three, { ...four, layoutPath: layout(7) }]);
+
+	expect(inRoom(author)).toStrictEqual(OWN);
+	// What is shown is what the room has.
+	await settled(() => expect(pathsOf(late)).toStrictEqual(OWN));
+}, 30_000);
+
+it('forgets layouts no slide is on any more, and has them again after Undo', async () => {
+	const author = await person(read(DECK));
+	const friend = await person(read(DECK));
+	connect(author.doc, friend.doc);
+	author.share();
+	await settled(() => expect(pathsOf(friend)).toStrictEqual(OWN));
+	friend.edit([...friend.slides, newSlide('new', 7)]);
+	const name = String(inRoom(author)[4]);
+	expect(name).toStrictEqual(ADDED);
+	await settled(() => expect(pathsOf(author)[4]).toBe(layout(7)));
+	const before = author.slides;
+	const text = author.parts('l').get(`l:${name}`);
+	author.edit(before.slice(0, 4));
+	// Forty more since.
+	const map = author.doc.getMap(YDOC_PARTS_KEY);
+	for (let index = 10; index < 50; index += 1)
+		map.set(`l:ppt/slideLayouts/shared-${String(index).repeat(16)}.xml`, text);
+	author.edit(author.slides.map((slide) => ({ ...slide, notes: 'edited' })));
+	await settled(() => expect(author.parts('l').size).toBe(4 + 32));
+	expect(author.parts('l').has(`l:${name}`)).toBe(false);
+	// Whoever described it has left by then.
+	friend.leave();
+
+	author.edit([...before]);
+
+	expect(inRoom(author)[4]).toBe(name);
+	await settled(() => expect(author.parts('l').get(`l:${name}`)).toBe(text));
+	expect(pathsOf(author)[4]).toBe(layout(7));
+}, 40_000);

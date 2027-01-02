@@ -28,6 +28,7 @@ import {
 	readEntry,
 	readLayoutEntries,
 	resolveLayouts,
+	tidyLayoutEntries,
 } from './collaboration-layouts-store';
 import { type OwnLayouts, ownLayoutsOf } from './collaboration-own-layouts';
 import type { PartsViewer, RoomParts } from './collaboration-parts';
@@ -299,8 +300,11 @@ export function createLayoutsPass(
 		if (!source) return;
 		const own = ownLayoutsOf(source);
 		if (viewer.mayWrite) renameDisputed(room, first, write);
+		if (viewer.mayWrite) tidyLayoutEntries(room, write);
+		const inUse = [...layoutsInUse(room).keys()];
 		await resolveLayouts(room, own, taker);
 		if (isDisposed()) return;
+		for (const path of inUse) layouts.looked.add(path);
 		if (viewer.mayWrite) await describe(own);
 		showAgain();
 		await ask(own);

@@ -21,6 +21,7 @@ import { attachRoomParts } from '../../editor/render/collaboration-parts';
 import { reconcileSlidesInYDoc } from '../../editor/render/collaboration-reconcile';
 import { REMOTE_PART_MISSING } from '../../editor/render/collaboration-remote-values';
 import {
+	continueRoomValues,
 	observeYDocSlides,
 	readSlidesFromYDoc,
 	writeSlidesToYDoc,
@@ -52,22 +53,27 @@ interface Options {
 	isHostOnly?: boolean;
 	/** Whether their file is open by now. */
 	isOpen?: () => boolean;
+	/** The same page again, in the next session: somebody whose file is open already. */
+	before?: { handler: PptxHandler; slides: PptxSlide[] };
 	/** A client of a release that knows nothing of parts. */
 	isOld?: boolean;
 }
 
 /** Somebody with `file` open, or with a new presentation. */
 export async function person(file: Uint8Array<ArrayBuffer> | undefined, options: Options = {}) {
-	const { maxBytes, mayWrite = true, isOpen = () => true, isOld, isHostOnly } = options;
-	const opened = file
-		? new PptxHandler()
-		: (await PptxHandler.create({ initialSlideCount: 1 })).handler;
+	const { maxBytes, mayWrite = true, isOpen = () => true, isOld, isHostOnly, before } = options;
+	const opened = before
+		? before.handler
+		: file
+			? new PptxHandler()
+			: (await PptxHandler.create({ initialSlideCount: 1 })).handler;
 	const loaded = file ? (await opened.load(file.slice().buffer)).slides : [];
 	const doc = new Y.Doc();
 	const room = asDoc(doc);
 	if (maxBytes !== undefined) configureCollaborationMedia(room, { maxBytes });
 	if (isHostOnly)
 		configureCollaborationMedia(room, { storage: 'host-only', storeMedia: async () => 'stored' });
+	if (before) continueRoomValues(room, before.slides);
 	const leave = isOld
 		? () => {}
 		: attachRoomParts(room, {
@@ -120,7 +126,7 @@ export async function person(file: Uint8Array<ArrayBuffer> | undefined, options:
 		leave();
 		stop();
 		doc.destroy();
-		opened.dispose();
+		if (!before) opened.dispose();
 	});
 	return me;
 }

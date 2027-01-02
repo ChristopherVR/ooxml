@@ -7,7 +7,7 @@ import { MAX_HEADER_LENGTH } from '../../core/carried/format';
 import { type LayoutIds, MAX_LAYOUT_LENGTH } from '../../core/carried/layout-chain';
 import { isPartDigest } from '../../core/carried/part-manifest';
 import type { AddLayout } from '../../core/utils/shared-model';
-import { DESCRIBED, type LayoutEntry } from './collaboration-layouts';
+import { DESCRIBED, isNewLayoutName, type LayoutEntry } from './collaboration-layouts';
 import type { OwnLayouts } from './collaboration-own-layouts';
 import type { RoomParts } from './collaboration-parts';
 import { MAX_BUNDLE_BYTES, unpackPart } from './collaboration-parts-store';
@@ -19,6 +19,9 @@ const MAX_ENTRY_LENGTH = 4096;
 export const MAX_IDS = 8;
 /** More layouts than this are on no slides of a real deck. */
 const MAX_DESCRIBED = 400;
+/** How many descriptions a page remembers, and how many a room keeps of layouts no slide is on. */
+const MAX_TOLD = 500;
+const MAX_UNUSED = 32;
 /**
  * The most characters of layouts one open deck takes from its rooms, pictures included: a few bytes
  * can unpack to a large one, and a room can hold any number of them, one after the other.
@@ -75,22 +78,50 @@ export function layoutsInUse({ layouts, slides }: RoomParts): Map<string, Set<st
 
 /** Take in what the room says about the layouts of its slides. */
 export function readLayoutEntries(room: RoomParts): void {
-	const { described, local, brought } = room.layouts;
+	const { described, local, brought, told } = room.layouts;
 	const before = new Map(described);
 	described.clear();
 	const inUse = layoutsInUse(room);
 	// A layout that is on no slide now can be on one again, after Undo.
 	for (const path of new Set([...inUse.keys(), ...local.keys()])) {
-		const text = room.map().get(DESCRIBED + path);
+		const text = room.map().get(DESCRIBED + path) ?? told.get(path);
 		const known = before.get(path);
 		const entry = known?.text === text ? known : readEntry(text);
 		const files = inUse.get(path);
 		// A client of an earlier release can have opened another file here, without a word about this.
 		const isOfSlides =
 			entry?.file === undefined || !files || files.has(entry.file) || files.has(undefined);
-		if (entry && isOfSlides) described.set(path, entry);
-		else if (!brought.has(path)) local.delete(path);
+		if (entry && isOfSlides) {
+			described.set(path, entry);
+			if (isNewLayoutName(path) && (told.has(path) || told.size < MAX_TOLD))
+				told.set(path, entry.text);
+		} else if (!brought.has(path)) local.delete(path);
 	}
+}
+
+/**
+ * Put back what the room forgot of layouts that slides are on again, and forget some of those no
+ * slide is on. Whoever can bring a slide back, by Undo, has seen what was said of its layout.
+ */
+export function tidyLayoutEntries(
+	{ map, slideMaps, layouts }: RoomParts,
+	write: (change: () => void) => void,
+): void {
+	const inUse = new Set(slideMaps().map((slide) => slide.get('layoutPath')));
+	const unused: string[] = [];
+	map().forEach((_value, key) => {
+		const path = key.slice(DESCRIBED.length);
+		if (key.startsWith(DESCRIBED) && isNewLayoutName(path) && !inUse.has(path)) unused.push(key);
+	});
+	const isLost = ([path]: [string, string]): boolean =>
+		inUse.has(path) && map().get(DESCRIBED + path) === undefined;
+	const lost = [...layouts.told].filter(isLost);
+	const old = unused.slice(0, -MAX_UNUSED);
+	if (lost.length + old.length === 0) return;
+	write(() => {
+		for (const [path, text] of lost) map().set(DESCRIBED + path, text);
+		for (const key of old) map().delete(key);
+	});
 }
 
 /** The layout in this page's file that the room describes as `entry`, under any name. */
