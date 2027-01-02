@@ -7,8 +7,9 @@ import { CHART_EX_PART_CONTENT_TYPE } from '../chart/ex/part-types';
 import { DIAGRAM_CONTENT_TYPES } from '../diagram/relationships';
 import { plainPicture } from '../drawingml/plain-picture/index';
 import { plainWorkbook } from '../drawingml/plain-picture/plain-workbook';
-import { isStillSvg, svgText } from '../drawingml/plain-picture/still-svg';
+import { isStillSvg } from '../drawingml/plain-picture/still-svg';
 import { namesPath } from '../drawingml/plain-picture/private-traces';
+import { utf8Markup } from '../drawingml/plain-picture/utf8-markup';
 import { PACKAGE_IMAGE_CONTENT_TYPES } from '../opc/package-image';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import {
@@ -157,7 +158,7 @@ export class Carrier {
 		if (!contentType) throw new Error(`No picture: ${name}`);
 		const bytes = await this.allowance.read(this.zip, name, MAX_PICTURE);
 		if (extension === 'svg') {
-			const text = svgText(bytes);
+			const text = utf8Markup(bytes);
 			if (text !== undefined) this.allowance.countMarks(text);
 			if (text === undefined || !isStillSvg(text))
 				throw new Error('A drawing that is more than a picture.');

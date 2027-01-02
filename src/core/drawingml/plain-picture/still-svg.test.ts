@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isStillSvg, svgText } from './still-svg';
+import { isStillSvg } from './still-svg';
+import { utf8Markup } from './utf8-markup';
 
 const svg = (content: string, attributes = '') =>
 	`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${attributes}>${content}</svg>`;
@@ -51,24 +52,24 @@ describe('an SVG file that is only a picture', () => {
 			new TextEncoder().encode(
 				`<?xml version="1.0"${between}encoding="${name}"?>${svg('<rect/>')}`,
 			);
-		expect(svgText(declared(' '))).toBeUndefined();
-		expect(svgText(declared(' '.repeat(1200)))).toBeUndefined();
-		expect(svgText(declared(' '.repeat(2000), 'utf-8'))).toBeUndefined();
-		expect(svgText(declared(' data-encoding="utf-8" '))).toBeUndefined();
-		expect(svgText(declared(' ', 'UTF-8'))).toContain('<rect/>');
+		expect(utf8Markup(declared(' '))).toBeUndefined();
+		expect(utf8Markup(declared(' '.repeat(1200)))).toBeUndefined();
+		expect(utf8Markup(declared(' '.repeat(2000), 'utf-8'))).toBeUndefined();
+		expect(utf8Markup(declared(' data-encoding="utf-8" '))).toBeUndefined();
+		expect(utf8Markup(declared(' ', 'UTF-8'))).toContain('<rect/>');
 		// Not in the declaration.
 		const text = svg('<text>encoding="iso-2022-jp"?></text>');
-		expect(svgText(new TextEncoder().encode(text))).toBe(text);
+		expect(utf8Markup(new TextEncoder().encode(text))).toBe(text);
 	});
 
 	it('is read in one encoding', () => {
 		const text = svg('<script/>');
 		const wide = Uint8Array.from([...text].flatMap((char) => [char.charCodeAt(0), 0]));
-		const utf8 = (source: string) => svgText(new TextEncoder().encode(source));
+		const utf8 = (source: string) => utf8Markup(new TextEncoder().encode(source));
 		expect(utf8(text)).toBe(text);
-		expect(svgText(wide)).toBeUndefined();
-		expect(svgText(Uint8Array.of(0xff, 0xfe, ...wide))).toBeUndefined();
-		expect(svgText(Uint8Array.of(0x3c, 0x80))).toBeUndefined();
+		expect(utf8Markup(wide)).toBeUndefined();
+		expect(utf8Markup(Uint8Array.of(0xff, 0xfe, ...wide))).toBeUndefined();
+		expect(utf8Markup(Uint8Array.of(0x3c, 0x80))).toBeUndefined();
 		expect(utf8(`<?xml version="1.0" encoding="utf-7"?>${text}`)).toBeUndefined();
 		expect(utf8(`<?xml version="1.0" encoding="UTF-8"?>${text}`)).toBeDefined();
 	});

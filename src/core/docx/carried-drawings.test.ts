@@ -420,6 +420,27 @@ describe('a drawing from another window', () => {
 		await expect(carryDrawings(file, newName, loadDocx, received())).rejects.toThrow();
 	});
 
+	const series = async (reference: string) => {
+		const parts = { 'word/charts/chart1.xml': CHART.replace('Sheet1!$A$1', reference) };
+		const got = await carry(group(chart), parts, received());
+		if (!isTaken(got)) return undefined;
+		const zip = await JSZip.loadAsync(got!.file!);
+		const [part] = zip.file(/^word\/charts\/chart[^/]*\.xml$/);
+		return /<c:f>([^<]*)</.exec(await part!.async('string'))![1];
+	};
+
+	it.each([
+		['[Book1]Sheet1!$A$1', 'Sheet1!$A$1'],
+		["'[Book 1.xlsx]Sheet 1'!$A$1", "'Sheet 1'!$A$1"],
+		["('https://h.test/[a]S'!$A$1,[a]S!$A$2)", "('S'!$A$1,S!$A$2)"],
+		["'a|b'!$A$1", undefined],
+		["zz|'t'!i", undefined],
+		["'https://h.test/a'!Name", undefined],
+		['_xlfn.IMAGE(A1)', undefined],
+	])('has the cells of a chart in its own workbook: %s', async (reference, own) => {
+		expect(await series(reference)).toBe(own);
+	});
+
 	it('brings a chart without a workbook that takes too much', async () => {
 		const folders = '<absPath/>'.repeat(2000);
 		const book = await workbook({ 'xl/workbook.xml': `<workbook>${folders}</workbook>` });

@@ -60,11 +60,12 @@ const svg = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg">${cont
 const withSvg = (picture: string | Uint8Array) =>
 	sent([box(fill('r:embed="rSvg"'))], { 'word/media/p.svg': picture });
 
-/** A chart whose workbook has the part `xl/workbook.xml`. */
-async function withWorkbook(workbook: string) {
+/** A chart whose workbook has the part `xl/workbook.xml`, and others. */
+async function withWorkbook(workbook: string, parts: Record<string, string> = {}) {
 	const book = new JSZip();
 	book.file('[Content_Types].xml', '<Types/>');
 	book.file('xl/workbook.xml', workbook);
+	for (const [name, content] of Object.entries(parts)) book.file(name, content);
 	return sent([CHART_GROUP], {
 		'word/charts/c.xml': `<c:chartSpace xmlns:c="${A}/chart" xmlns:r="${R}"><c:chart><c:plotArea/></c:chart><c:externalData r:id="rBook"/></c:chartSpace>`,
 		'word/book.xlsx': await book.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }),
@@ -197,6 +198,54 @@ export const cases: readonly SecurityCase[] = [
 			const many = Array.from({ length: 40_000 }, (_, at) => ` xmlns:n${at}="u"`).join('');
 			return taken(
 				await withWorkbook(`<workbook xmlns="u"${many}>${'<a/>'.repeat(40_000)}</workbook>`),
+			);
+		},
+		expected: true,
+	},
+	{
+		// Only functions were known to fetch: a program or an address in a reference stayed.
+		name: 'the workbook of a chart from the clipboard starts no program and reads no other file',
+		limits: { ms: 4000, heapMb: 384 },
+		async run() {
+			const sheet = (formula: string) =>
+				`<worksheet><sheetData><row><c r="A1"><f>${formula}</f><v>7</v></c></row></sheetData></worksheet>`;
+			const book = (content = '') => `<workbook><sheets/>${content}</workbook>`;
+			const results: (string | undefined)[] = [];
+			for (const [workbook, formula] of [
+				[book(), "zzapp|'topic'!item"],
+				[book(), "1+zzapp&#124;<!-- -->'topic' ! item"],
+				[book(), "'https://tracker.test/[a]Sheet1'!A1"],
+				[book(), '[1]Sheet1!A1'],
+				[book(), '"a|b://c"'],
+				[book("<definedNames><definedName name='n'>zzapp|t!i</definedName></definedNames>"), '1'],
+				[book('<externalReferences/>'), '1'],
+			]) {
+				const [got] = await receive(
+					await withWorkbook(workbook!, { 'xl/worksheets/sheet1.xml': sheet(formula!) }),
+				);
+				const zip = await JSZip.loadAsync(got!.file!);
+				const [packed] = zip.file(/\.xlsx$/);
+				const made = packed && (await JSZip.loadAsync(await packed.async('uint8array')));
+				const text = await made?.file('xl/worksheets/sheet1.xml')!.async('string');
+				results.push(text && /<c .*<\/c>/.exec(text)![0]);
+			}
+			return results;
+		},
+		expected: [
+			...Array.from({ length: 4 }, () => '<c r="A1"><v>7</v></c>'),
+			'<c r="A1"><f>"a|b://c"</f><v>7</v></c>',
+			// The chart comes without the workbook.
+			undefined,
+			undefined,
+		],
+	},
+	{
+		name: 'formulas in the workbook of a chart from the clipboard are read in linear time',
+		limits: { ms: 3000, heapMb: 384 },
+		async run() {
+			const sheet = [`<f>${"[a'".repeat(20_000)}</f>`, '<f x="'.repeat(100_000), '<f>"'.repeat(9)];
+			return taken(
+				await withWorkbook('<workbook/>', { 'xl/worksheets/sheet1.xml': sheet.join('') }),
 			);
 		},
 		expected: true,

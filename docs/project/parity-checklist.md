@@ -1155,7 +1155,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       A shape, group or ink that is refused in a note or a text box gets the message of a paste also
       when a command inserts it, and the message does not name the reason; one that a file has there
       already stays, although Word cannot open or save that file. The workbook of a chart that
-      PowerPoint pastes keeps formulas that fetch from the web.
+      PowerPoint pastes, which is not read again when it arrives, keeps formulas that fetch from the
+      web, start a program (DDE) or name an address without the ending of a workbook.
       Files saved as Strict Open XML are not covered. An equation that holds a tracked change, a
       field or a link is left out of the paste.
 

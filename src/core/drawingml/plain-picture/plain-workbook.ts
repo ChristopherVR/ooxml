@@ -18,6 +18,7 @@ import { declaredEntrySize, openZip } from '../../opc/zip-limits';
 import { buildXml, isElement, parseXml, type XmlElement } from '../../xml/index';
 import { Remover } from '../../xml/remover';
 import { bytesNamePath, isTransferLink, namesPath } from './private-traces';
+import { isMarkup, utf8Markup } from './utf8-markup';
 import { withoutFetching } from './workbook-formulas';
 
 /** Parts about the file: its properties, those of a document library, and the preview of it. */
@@ -166,7 +167,13 @@ export async function plainWorkbook(
 	let isFetching = false;
 	for (const file of Object.values(zip.files)) {
 		if (file.dir) continue;
-		let text = TEXT.test(file.name) ? await file.async('string') : undefined;
+		const packed = await file.async('uint8array');
+		let text: string | undefined;
+		// A part with the formulas of a sheet can have any name.
+		if (TEXT.test(file.name) || isMarkup(packed)) {
+			text = utf8Markup(packed);
+			if (text === undefined) return undefined;
+		}
 		if (text !== undefined && /\.rels$/iu.test(file.name)) allowance?.countMarks(text);
 		else if (text !== undefined && allowance) {
 			allowance.countEscapes(text);
@@ -178,10 +185,7 @@ export async function plainWorkbook(
 			}
 			text = still;
 		}
-		const found =
-			text !== undefined
-				? holdsTraces(file.name, text)
-				: bytesNamePath(await file.async('uint8array'));
+		const found = text !== undefined ? holdsTraces(file.name, text) : bytesNamePath(packed);
 		if (found) return undefined;
 	}
 	if (isFetching) {

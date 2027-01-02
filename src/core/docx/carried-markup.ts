@@ -2,6 +2,7 @@
 // It can come from the clipboard, where any page can write, and from a file of anybody: elements are
 // known by their namespace, and nothing that is kept runs, leads out of the document or names a part
 // of a kind that is not in the table below.
+import { fetches } from '../drawingml/plain-picture/workbook-formulas';
 import { Remover } from '../xml/remover';
 import { MAX_ATTRIBUTES } from './carried-limits';
 import { REL_NS, WORD_NS, elements, isElement, makeW, type XmlElement } from './xml';
@@ -55,6 +56,19 @@ const refuse = (what: string): never => {
 	throw new Error(`Not carried: ${what}`);
 };
 
+/** What names the cells of a chart. */
+const CELLS: ReadonlySet<string> = new Set(['f', 'nf', 'sqref']);
+/** A workbook and its folder before the name of a sheet: the cells are in the workbook that the chart brings. */
+const BOOK = /(^|[(,]\s*)('?)(?:(?<=')[^'[\]]*)?\[[^[\]]+\]/gu;
+
+/** Leaves the name of its workbook out of a reference of a chart, which may lead nowhere else. */
+function keepInWorkbook(reference: XmlElement): void {
+	const text = reference.textContent ?? '';
+	const own = text.replace(BOOK, '$1$2');
+	if (elements(reference).length || fetches(own)) refuse('reference to something outside');
+	if (own !== text) reference.textContent = own;
+}
+
 /**
  * Removes from `root` what another document must not get, and returns the parts it names; throws when
  * the drawing would not be whole without it. What an extension list holds is left out instead.
@@ -84,7 +98,11 @@ export function cleanMarkup(root: XmlElement): PartReference[] {
 					...{ attribute, kinds: ['diagramDrawing'] },
 					...{ ofDrawing: true, optional: extension ?? element },
 				});
-			else if (namespace ? namespace === WP14 || !KNOWN.test(namespace) : localName === 'macro')
+			else if (
+				namespace
+					? namespace === WP14 || !KNOWN.test(namespace)
+					: localName === 'macro' || (localName === 'textlink' && fetches(value))
+			)
 				element.removeAttributeNode(attribute);
 		}
 	};
@@ -120,6 +138,7 @@ export function cleanMarkup(root: XmlElement): PartReference[] {
 				}
 			} else visit(child, extension, declared);
 		}
+		if (CELLS.has(localName)) keepInWorkbook(element);
 	};
 	visit(root);
 	return references;

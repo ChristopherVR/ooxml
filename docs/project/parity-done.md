@@ -3391,8 +3391,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       A copied box no longer repeats its bookmarks; a cut one takes them along. What comes from the
       clipboard must be drawing markup of a known kind within size limits: links, macros, scripts,
       embedded objects, outside addresses and workbooks with any of these are not taken; a cell whose
-      formula fetches from the web (`IMAGE`, `WEBSERVICE` and the like) keeps its value without the
-      formula. Relationships are read strictly, so a repeated id or a type with spaces hides nothing. An SVG
+      formula fetches from the web (`IMAGE`, `WEBSERVICE` and the like), starts a program
+      (`program|topic!item`) or names another workbook, a folder or an address keeps its value without
+      the formula. A workbook with such a name, rule, table column, shape or chart series in it, or
+      with a DDE or OLE link, does not come along, and the chart shows its values without it. A chart
+      whose own series lead to a program or an address is not taken; one that only names its workbook
+      (`[Book1]Sheet1!A1`) loses that name (`plain-picture/workbook-formulas.ts`). Relationships are read strictly, so a repeated id or a type with spaces hides nothing. An SVG
       picture is read as markup in UTF-8, so that an entity, a CSS escape or an animation hides
       none of these (`drawingml/plain-picture/still-svg.ts`). One with a DOCTYPE, a font or a web
       link in it is refused with its drawing. All drawings of one paste share limits for unpacked

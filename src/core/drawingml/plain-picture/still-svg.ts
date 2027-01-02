@@ -1,8 +1,6 @@
 // Whether an SVG file is a picture and nothing else: no script, no animation of an address, nothing
 // that it loads. For a picture that somebody else put on the clipboard. The file is read as markup, not
 // searched as text: an entity, a CSS escape or another encoding would hide what it does from a search.
-import { decodeXmlBytesStrict } from '../../xml/decode-strict';
-import { xmlEncodingOf } from '../../xml/decode';
 import { isElement, parseXml, type XmlElement, type XmlNode } from '../../xml/index';
 import { SVG_NAMESPACE } from '../svg-elements';
 
@@ -20,9 +18,6 @@ const ACTING: ReadonlySet<string> = new Set([
 	'http://www.w3.org/2001/xml-events',
 ]);
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
-/** Characters of an XML declaration; one that is longer is not read. */
-const MAX_DECLARATION = 1024;
-const ENCODING = /\bencoding\s*=\s*["']([^"']*)/giu;
 
 /** An address in the picture itself, or the data of another picture. */
 const OWN_ADDRESS = /^(?:#|data:image\/(?:png|jpe?g|gif)[;,]|$)/iu;
@@ -80,25 +75,6 @@ function* nodesOf(root: XmlNode): Generator<XmlNode> {
 		for (let up: XmlNode | null = node; !next && up && up !== root; up = up.parentNode)
 			next = up.nextSibling;
 		node = next as typeof node;
-	}
-}
-
-/** Whether `text` says that it is in another encoding than UTF-8, or could say so. */
-function declaresOther(text: string): boolean {
-	if (!/^\uFEFF?<\?xml/u.test(text)) return false;
-	const end = text.indexOf('?>');
-	if (end < 0 || end > MAX_DECLARATION) return true;
-	return [...text.slice(0, end).matchAll(ENCODING)].some(([, name]) => !/^utf-?8$/iu.test(name!));
-}
-
-/** `text` of an SVG file when it is markup in UTF-8; `undefined` for another encoding. */
-export function svgText(bytes: Uint8Array): string | undefined {
-	if (xmlEncodingOf(bytes) !== 'utf-8') return undefined;
-	try {
-		const text = decodeXmlBytesStrict(bytes);
-		return declaresOther(text) ? undefined : text;
-	} catch {
-		return undefined;
 	}
 }
 

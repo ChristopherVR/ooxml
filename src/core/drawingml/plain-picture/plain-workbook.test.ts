@@ -13,7 +13,7 @@ const relationship = (id: string, type: string, target: string, more = '') =>
 const relationships = (...entries: string[]) =>
 	`<Relationships xmlns="${PACKAGE}/relationships">${entries.join('')}</Relationships>`;
 
-async function book(parts: Record<string, string>): Promise<Uint8Array> {
+async function book(parts: Record<string, string | Uint8Array>): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file('[Content_Types].xml', `<Types xmlns="${PACKAGE}/content-types"/>`);
 	zip.file('xl/workbook.xml', `<workbook ${MAIN}><sheets/></workbook>`);
@@ -21,7 +21,7 @@ async function book(parts: Record<string, string>): Promise<Uint8Array> {
 	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 const ANY = { unpack() {}, countMarks() {}, countEscapes() {} };
-async function plain(parts: Record<string, string>, allowance?: typeof ANY) {
+async function plain(parts: Record<string, string | Uint8Array>, allowance?: typeof ANY) {
 	const made = await plainWorkbook(await book(parts), allowance);
 	return made && JSZip.loadAsync(made);
 }
@@ -132,6 +132,22 @@ describe('formulas that fetch something', () => {
 		const formulas = cell('<f>SUM(IMAGES,MYIMAGE(1),IMAGINARY(2))</f>') + cell('<f>COPY</f>');
 		expect(await calculated(formulas)).toContain(formulas);
 		expect(await calculated('<c t="inlineStr"><is><t>IMAGE(1)</t></is></c>')).toContain('IMAGE(1)');
+	});
+
+	it('are found in a part of any name, and in UTF-8 alone', async () => {
+		const xml = sheet(cell("<f>zz|'t'!i</f>"));
+		const bytes = (text: string) => new TextEncoder().encode(text);
+		const wide = Uint8Array.from(
+			[...`\uFEFF${xml}`].flatMap((char) => [char.charCodeAt(0) & 255, char.charCodeAt(0) >> 8]),
+		);
+		for (const name of [SHEET, 'xl/worksheets/sheet1.dat']) {
+			const made = await plain({ [name]: bytes(` ${xml}`) }, ANY);
+			expect(await made!.file(name)!.async('string')).not.toContain('|');
+			expect(await plain({ [name]: wide }, ANY)).toBeUndefined();
+			expect(await plain({ [name]: wide.slice(2) }, ANY)).toBeUndefined();
+		}
+		const declared = `<?xml version="1.0" encoding="utf-7"?>${sheet(cell('<f>1</f>'))}`;
+		expect(await plain({ [SHEET]: bytes(declared) }, ANY)).toBeUndefined();
 	});
 
 	it('are not allowed in a name or a rule', async () => {
