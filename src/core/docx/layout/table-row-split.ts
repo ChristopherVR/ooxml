@@ -16,6 +16,16 @@ interface CellSplit {
 	beforeTrailingPx: number;
 }
 
+/** Whether text beside a turned cell keeps a line above the cut. */
+const startsAbove = (turned: LayoutParagraphBox, boxes: LayoutParagraphBox[], cut: number) =>
+	boxes.some(
+		({ turnedText, yPx, lines }) =>
+			!turnedText &&
+			yPx >= turned.yPx &&
+			yPx < turned.yPx + turned.heightPx &&
+			yPx + (lines[0] ? lines[0].yPx + lines[0].heightPx : Infinity) <= cut,
+	);
+
 /** Splits one cell's already-laid-out paragraph boxes at `cutHeightPx`, never mid-line. */
 export function splitCellAtHeight(
 	boxes: LayoutParagraphBox[],
@@ -39,6 +49,13 @@ export function splitCellAtHeight(
 		if (contentBottom + afterSpacing <= cut) {
 			before.push(box);
 			beforeHeightPx = Math.max(beforeHeightPx, contentBottom);
+			continue;
+		}
+		if (box.turnedText && box.heightPx > cut && startsAbove(box, boxes, cut)) {
+			// A turned cell of a nested row that no page can hold stays with the first part of the row.
+			const heightPx = cut - box.yPx;
+			before.push({ ...box, heightPx, lines: box.lines.map((line) => ({ ...line, heightPx })) });
+			beforeHeightPx = Math.max(beforeHeightPx, cut);
 			continue;
 		}
 		const beforeLines = box.lines.filter(
@@ -95,6 +112,27 @@ export const runsThroughRows = (row: RowLayout, index: number): boolean =>
 	(row.geometry[index]?.mergeRows ?? 1) > 1 &&
 	row.cells[index]!.length > 0 &&
 	!row.cellTables?.[index]?.length;
+
+/**
+ * At the top of a page every cell keeps its first line there, however tall, and the rest of its text
+ * goes on below it or on the next page (Word 16). Returns the cut of each cell for that: 0 where the
+ * first line fits `roomPx`, and undefined when all of them do.
+ */
+export function firstLineCuts(row: RowLayout, roomPx: number): number[] | undefined {
+	const cuts = row.cells.map(([box], index) => {
+		const line = box?.lines[0];
+		if (!box || !line || runsThroughRows(row, index)) return 0;
+		const cut =
+			box.yPx +
+			line.yPx +
+			line.heightPx +
+			(box.lines.length > 1 ? 0 : (line.spaceAfterPx ?? 0)) +
+			(box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0) +
+			(row.cellPadding?.[index]?.bottom ?? 0);
+		return cut > roomPx + PAGE_BOTTOM_TOLERANCE_PX ? cut : 0;
+	});
+	return cuts.some(Boolean) ? cuts : undefined;
+}
 
 /**
  * Splits a row that does not fit in `cutHeightPx` of remaining page/column

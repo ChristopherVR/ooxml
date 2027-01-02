@@ -23,9 +23,14 @@ export interface MergeCarry {
 	spaceAfterPx: number;
 }
 
-const sameColumn = (geometry: LayoutCellGeometry, xPx: number, originId?: string) =>
-	Math.abs(geometry.xPx - xPx) < 0.5 ||
-	(originId !== undefined && geometry.mergeOriginId === originId);
+/** The cell of a row that continues a merge: columns without a width share their place. */
+function mergedCellIndex(
+	cells: readonly LayoutCellGeometry[],
+	{ xPx, originId }: Pick<MergeCarry, 'xPx' | 'originId'>,
+): number {
+	const own = originId ? cells.findIndex((cell) => cell.mergeOriginId === originId) : -1;
+	return own < 0 ? cells.findIndex((cell) => Math.abs(cell.xPx - xPx) < 0.5) : own;
+}
 
 /**
  * Word lays a vertical merge's text down through the rows it spans; at a break the lines below
@@ -63,12 +68,16 @@ export function cutMergedText(
 				const continues = rowContinues && index + count >= rows.length;
 				if (covered.length === count && !continues) return;
 				const last = covered.at(-1)!;
+				const origin = {
+					xPx: geometry.xPx,
+					...(geometry.mergeOriginId ? { originId: geometry.mergeOriginId } : {}),
+				};
 				// Cut between two of its rows, the merge closes with its bottom border on this page,
 				// and Word keeps that border's width free below the last line it keeps here.
 				let closingBorderPx = 0;
 				if (covered.length < count) {
 					geometry.mergeRows = covered.length;
-					const edge = last.geometry?.find((item) => sameColumn(item, geometry.xPx));
+					const edge = last.geometry?.[mergedCellIndex(last.geometry, origin)];
 					if (edge?.mergeEdges?.bottom)
 						edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
 					closingBorderPx = reservedBorderPx(edge?.borders?.bottom);
@@ -111,8 +120,7 @@ export function cutMergedText(
 					geometry.verticalAlign = 'top';
 				const first = boxes[0]!;
 				carries.push({
-					xPx: geometry.xPx,
-					...(geometry.mergeOriginId ? { originId: geometry.mergeOriginId } : {}),
+					...origin,
 					boxes: after,
 					rowsLeft: count - covered.length + (continues ? 1 : 0),
 					topPx: first.yPx - (first.spaceBeforePx ?? 0),
@@ -153,7 +161,7 @@ export function settleMergedRow(
 	let layout = exactHeight ? placed : ungrownRow(placed);
 	let needPx = reachPx;
 	for (const carry of carries) {
-		const index = layout.geometry.findIndex((item) => sameColumn(item, carry.xPx, carry.originId));
+		const index = mergedCellIndex(layout.geometry, carry);
 		if (index < 0) continue;
 		layout = withCarriedText(layout, carry, index);
 		// The text of a merge that ends here is the row's own from now on, and splits with it.
@@ -182,9 +190,11 @@ export function withRestOfMerges(
 	const carries = rest.cells.flatMap((boxes, index): MergeCarry[] => {
 		if (!boxes.length || source.cells[index]?.verticalMerge !== 'continue') return [];
 		const topPx = rest.cellPadding?.[index]?.top ?? 0;
+		const { xPx, mergeOriginId } = layout.geometry[index]!;
 		return [
 			{
-				xPx: layout.geometry[index]!.xPx,
+				xPx,
+				...(mergeOriginId ? { originId: mergeOriginId } : {}),
 				boxes: boxes.map((box) => ({ ...box, yPx: box.yPx - topPx })),
 				rowsLeft: 1,
 				topPx,

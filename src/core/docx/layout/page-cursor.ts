@@ -8,6 +8,9 @@ import type { LayoutBlockBox, LayoutColumnBox, LayoutFootnoteBox, LayoutPageBox 
 import { inFlow } from './result';
 import { balancedParagraphBottom, type ColumnBalance } from './balance-columns';
 
+/** Columns left empty in a row, each with more room than the one before, until content stays. */
+const MAX_EMPTY_COLUMNS = 8;
+
 /**
  * Mutable fill-position bookkeeping for one section: which page/column is
  * currently being filled and how much vertical space remains in it. A new
@@ -28,6 +31,9 @@ export class PageCursor {
 	/** Floating tables (by id) that pushed an earlier in-flow table below them, with that page. */
 	readonly tablesPushedByFloat = new Map<string, number>();
 	private readonly footnotes: FootnoteFlow | LegacyFootnoteFlow;
+	/** Whether this column took a line, a whole row or a part of a note. */
+	private progressed = true;
+	private emptyColumns = 0;
 
 	constructor(
 		pages: LayoutPageBox[],
@@ -155,7 +161,26 @@ export class PageCursor {
 		this.columnIndex = 0;
 		this.columnTopPx = 0;
 		this.yPx = 0;
+		this.startColumn();
 		this.footnotes.resume(this.page, this.physicalColumnHeightPx);
+	}
+
+	/** Counts the column left behind; the rest of a note always fills a part of the next one. */
+	private startColumn() {
+		this.emptyColumns = this.progressed ? 0 : this.emptyColumns + 1;
+		this.progressed = this.footnotes.hasContinuation;
+	}
+	/** Whether nothing stayed in the column before this one. */
+	get followsEmptyColumn(): boolean {
+		return this.emptyColumns > 0;
+	}
+	/**
+	 * Moving on has not helped for several columns: what comes next stays in this one, whatever its
+	 * height. Every path that moves content on asks this, so a document has no more pages than its
+	 * content can fill.
+	 */
+	get mustPlace(): boolean {
+		return this.emptyColumns >= MAX_EMPTY_COLUMNS;
 	}
 
 	get page(): LayoutPageBox {
@@ -382,6 +407,7 @@ export class PageCursor {
 		if (this.columnIndex + 1 < this.columns.count) {
 			this.columnIndex++;
 			this.yPx = this.columnTopPx;
+			this.startColumn();
 			if (this.legacyFootnoteColumns)
 				this.footnotes.resume(this.page, this.physicalColumnHeightPx, this.noteColumnIndex);
 		} else {
@@ -392,8 +418,10 @@ export class PageCursor {
 	/**
 	 * Places a box at the current fill position (sets its `yPx`) and advances by `advancePx`. The box
 	 * sits `offsetPx` below the fill position when the advance starts with space above it.
+	 * `progress` is false for a part that shows nothing of its source yet.
 	 */
-	place(box: LayoutBlockBox, advancePx: number, offsetPx = 0): void {
+	place(box: LayoutBlockBox, advancePx: number, offsetPx = 0, progress = true): void {
+		this.progressed ||= progress;
 		if (
 			this.page.sectionIndex !== this.sectionIndex &&
 			!this.page.sectionIndices?.includes(this.sectionIndex)

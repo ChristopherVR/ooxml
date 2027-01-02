@@ -3825,13 +3825,24 @@ An item here works within the scope it describes. It is not a claim of Office pa
       ends below its last line. Of several merges side by side, those that end first grow their last
       row first, and after a cut each is measured again on its page. A row's own bottom border now
       counts against the page; only one that comes from the row below may lie past it. Below a picture
-      in the header a row taller than the room there is placed, where layout never ended. Evidence:
+      in the header a row taller than the room there is placed, where layout never ended. Nor did it
+      end for some tables with a footnote. Now every cell keeps its first line at the top of a page,
+      also a line taller than the page, and the rest of the cell goes on below it, as in Word; a row
+      that is not at the top moves when one of its cells keeps no line. Evidence:
       2404 documents recorded from Word 16.0.20625 in modes 12, 14 and 15, among them 540 random
       tables with several merges that all match; 98 are kept as fixtures, of which 93 match in every
-      line (`__fixtures__/table-page-end`). Pages below a header picture were checked for lost text
-      and for an end, not line by line against Word. `layout/table-page-end.test.ts`,
-      `layout/table-below-header-picture.test.ts` and the security corpus (`docx-table-pages.ts`)
+      line (`__fixtures__/table-page-end`). Pages below a header picture, with footnotes or with lines
+      taller than a page were checked for lost text and for an end in 2,550 random documents, and only
+      some of them against Word, by number of pages: 117 of 154 documents made for these cases have
+      as many as in Word. `layout/table-page-end.test.ts`, `layout/table-below-header-picture.test.ts`,
+      `layout/table-lines-taller-than-page.test.ts` and the security corpus (`docx-table-pages.ts`)
       (2027-01-02). What still differs is in the checklist.
+- [x] **P2** A column width typed on the Table Layout tab, and Distribute Columns, keep the other
+      columns of an AutoFit or percentage table as wide as they are drawn; they jumped to the widths
+      saved in the file. Word 16.0.20625 gives the same widths for `Column.Width` (2027-01-02: three
+      tables). Without a page, the saved widths are fitted to the table's width first. An AutoFit
+      table whose cells all have no width of their own is not fitted then. `table-tab-edits.test.ts`,
+      `table-typed-width.test.ts`.
 - [x] **P2** A line goes into a side of 18 pt or more beside a single picture (it took 36 pt). When its
       first word has no room there it starts below the picture from mode 15, and breaks before mode 15,
       as in Word; a paragraph pushed below a picture keeps its space before. Evidence: 87 documents

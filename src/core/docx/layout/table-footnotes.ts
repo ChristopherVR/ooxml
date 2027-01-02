@@ -219,11 +219,16 @@ export class TableFootnotes {
 							(box.tableFrameInsets?.bottom ?? 0) +
 							(row.cellPadding?.[index]?.bottom ?? 0);
 						if (bottom > available + 1e-6) break;
-						if (bottom > 0) cuts.add(bottom);
+						// A final line stays with its space after (`splitCellAtHeight`).
+						const spaced = bottom + (line.spaceAfterPx ?? 0);
+						if (bottom > 0) cuts.add(spaced > available + 1e-6 ? bottom : spaced);
 					}
 				}
 			for (const cut of [...cuts].sort((a, b) => b - a)) {
-				const candidate = prefix(row, cut);
+				let candidate = prefix(row, cut);
+				// A row that grew for a merge splits below its own text, as the merge does.
+				const grown = candidate === row && row.mergedMinimum;
+				if (grown) candidate = { ...row, heightPx: cut };
 				const included = new Set(this.references(candidate).map((ref) => ref.note.id));
 				const completion =
 					completing > 0 && included.has(pending[0]?.note.id ?? '')
@@ -234,6 +239,7 @@ export class TableFootnotes {
 					// A delayed marker constrains its own cell; neighboring cells without references
 					// can consume the remaining row space (native padded split-row behavior).
 					const space = this.cursor.remainingHeightPx() - this.height();
+					if (grown) return { layout: candidate, cut: space };
 					const cellCuts = row.cells.map((cell, index) =>
 						independent
 							? this.storyCut(

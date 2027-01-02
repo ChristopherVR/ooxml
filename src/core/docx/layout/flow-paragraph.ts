@@ -445,7 +445,10 @@ export function placeParagraph(
 			continue;
 		}
 		if (placedCount === 0) {
-			if (!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap) {
+			if (
+				!cursor.mustPlace &&
+				(!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap)
+			) {
 				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
 					cursor.newPage();
 					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;

@@ -3,7 +3,13 @@ import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
 import { widowControlCellCuts, widowControlCut } from './table-widow-cuts';
 import { widowControlEnabled } from './keep-rules';
-import { keptRowsHeight, tableKeepNext, type TableKeepNext } from './table-keep-next';
+import {
+	firstRowLine,
+	keptRowsHeight,
+	rowStartHeight,
+	tableKeepNext,
+	type TableKeepNext,
+} from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
 import { mirroredTableX } from './mirror-table';
@@ -21,7 +27,7 @@ import {
 } from './table-merge-carry';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
-import { runsThroughRows } from './table-row-split';
+import { firstLineCuts, runsThroughRows } from './table-row-split';
 import { resolveTableAutofit } from './table-autofit';
 import {
 	floatingTablePosition,
@@ -38,9 +44,6 @@ import type { Exclusion } from './wrap';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
 import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
-
-/** Columns left empty in a row, each with more room than the one before, until a row stays. */
-const MAX_EMPTY_COLUMNS_BEFORE_ROW = 8;
 
 /** The first row and any rows that must follow it without a page break. */
 export function tableKeepStartHeight(
@@ -498,6 +501,13 @@ export function placeTable(
 			atColumnTop: cursor.atColumnTop,
 			grownFromPx,
 		});
+		const last = fragmentRows.at(-1);
+		const progress =
+			last !== undefined &&
+			!last.repeated &&
+			(!rowContinues ||
+				fragmentRows.at(-2)?.repeated === false ||
+				last.cells.some((cell) => cell.length));
 		// Text that no row took on this page waits for the next one.
 		mergeCarries.push(...cut);
 		mergesCut ||= cut.length > 0;
@@ -527,7 +537,7 @@ export function placeTable(
 			...(table.mirrored && { mirrored: true as const }),
 		};
 		footnotes?.holdFragment();
-		cursor.place(box, Math.max(0, fragmentHeight + fragmentShift), fragmentShift);
+		cursor.place(box, Math.max(0, fragmentHeight + fragmentShift), fragmentShift, progress);
 		footnotes?.flushed();
 		if (fragmentClosesColumn) cursor.advanceTo(cursor.y + cursor.remainingHeightPx());
 		fragmentRows = [];
@@ -541,20 +551,16 @@ export function placeTable(
 	const repeatedGroupMinimum = new Map<number, number>();
 	// An object at the top of every page (a picture in the header) leaves the table less than a whole
 	// column each time: a row that fits on none of them stays on a page without more room than the last.
-	let roomPx: number | undefined;
-	let rowsPlaced = true;
-	let emptyColumns = 0;
+	let roomPx = 0;
+	let emptyRoomPx = -1;
 	function startNewFragment() {
-		const empty = roomPx !== undefined && !rowsPlaced;
 		flushFragment();
 		cursor.newColumn();
 		moveBelowWrappedObjects();
 		const nextRoomPx = cursor.remainingHeightPx();
-		emptyColumns = empty ? emptyColumns + 1 : 0;
-		noMoreRoom ||=
-			empty && (nextRoomPx <= roomPx! + 1e-6 || emptyColumns >= MAX_EMPTY_COLUMNS_BEFORE_ROW);
+		if (cursor.followsEmptyColumn && nextRoomPx <= roomPx + 1e-6) emptyRoomPx = nextRoomPx;
+		noMoreRoom ||= nextRoomPx <= emptyRoomPx + 1e-6;
 		roomPx = nextRoomPx;
-		rowsPlaced = false;
 		if (headersPlaced) addHeaders();
 	}
 	function addHeaders() {
@@ -612,15 +618,20 @@ export function placeTable(
 					)
 				: layout;
 		// The rest of the row at the width of this column, with the text of merges that end in it.
-		const reflowed = (rest: RowLayout): RowLayout =>
-			withRestOfMerges(
-				layoutRow(continuedRow(row), cursor.columnWidthPx, measurer, note, rest.cells, row),
-				rest,
+		// Its turned text stays with its first part.
+		const reflowed = (rest: RowLayout): RowLayout => {
+			const { rotatedCells: _turned, ...layout } = layoutRow(
+				continuedRow(row),
+				cursor.columnWidthPx,
+				measurer,
+				note,
+				rest.cells,
 				row,
 			);
+			return withRestOfMerges(layout, rest, row);
+		};
 		const putRow = (layout: RowLayout) => {
 			mergeCarries = [];
-			rowsPlaced = true;
 			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));
 			firstFragment = false;
 		};
@@ -631,14 +642,92 @@ export function placeTable(
 			return !mergeCarries.length;
 		};
 		let remainingRow: RowLayout | null = initial;
+		// What is left of the row, in a column where nothing of it was placed yet.
+		const movedOn = (rest: RowLayout, previousWidth: number): RowLayout =>
+			previousWidth === cursor.columnWidthPx
+				? rest
+				: firstFragment
+					? layoutRow(row, cursor.columnWidthPx, measurer, note)
+					: reflowed(rest);
 		// Whether moving the row on would not give it more room.
 		const atTop = () =>
 			(cursor.atColumnTop || noMoreRoom) && fragmentRows.every((item) => item.repeated);
+		const ownLines = (layout: RowLayout, merges = layout) =>
+			layout.cells.some((cell, index) => cell.length && !runsThroughRows(merges, index));
+		// The text of a merge that runs on through the rows below is no progress of this row, unless
+		// the row has no other text and the merge keeps a line here.
+		const keepsPart = (rest: RowLayout, before: RowLayout, cut: number): boolean =>
+			ownLines(before) ||
+			(!ownLines(rest, before) &&
+				before.cells.some(
+					([box]) =>
+						box && box.yPx + (box.lines[0]?.heightPx ?? 0) <= cut + PAGE_BOTTOM_TOLERANCE_PX,
+				));
+		// Whether a cell that no merge goes through keeps no line here.
+		const leavesCellBehind = (before: RowLayout): boolean =>
+			before.cells.some((cell) => cell.length) &&
+			before.cells.some(
+				(cell, index) =>
+					!cell.length &&
+					initial.cells[index]?.length &&
+					!row.cells[index]?.rowSpan &&
+					row.cells[index]?.verticalMerge !== 'continue',
+			);
+		const roomPx = () => Math.max(0, cursor.remainingHeightPx() - fragmentHeight);
+		// Whether the text of a merge that ends in this row has no line above the end of the page.
+		const mergeKeepsNoLine = () =>
+			fragmentRows.some((item, at) =>
+				item.geometry?.some(({ mergeRows = 1 }, cell) => {
+					const box = item.cells[cell]?.[0];
+					return (
+						mergeRows > 1 &&
+						at + mergeRows === fragmentRows.length + 1 &&
+						box &&
+						item.yPx + box.yPx + (box.lines[0]?.heightPx ?? 0) >
+							fragmentHeight + roomPx() + PAGE_BOTTOM_TOLERANCE_PX
+					);
+				}),
+			);
+		const noteTooTall = () =>
+			note(
+				'A table row cannot fit a line in an empty page/column and was placed without splitting.',
+			);
+		const linesTooTall = (rest: RowLayout, room: number) => {
+			const cuts = firstLineCuts(rest, room);
+			if (cuts) noteTooTall();
+			return cuts;
+		};
+		// Leaves a part of the row here; returns the rest, in the next column.
+		const goOn = (before: RowLayout, after: RowLayout | null, reflow = false) => {
+			putRow(before);
+			rowContinues = Boolean(after);
+			if (!after || endsAboveBreak(after)) return null;
+			const previousWidth = cursor.columnWidthPx;
+			startNewFragment();
+			return reflow || previousWidth !== cursor.columnWidthPx ? reflowed(after) : after;
+		};
+		// For a row that no other column has more room for: as much as fits, and a line of each cell.
+		const placeAtTop = (rest: RowLayout): RowLayout | null => {
+			const room = roomPx();
+			const lines = linesTooTall(rest, room);
+			const { before, after } = splitRowAtHeight(
+				rest,
+				room,
+				lines?.map((cut) => Math.max(cut, room)),
+			);
+			if (ownLines(before)) return goOn(before, after);
+			noteTooTall();
+			return goOn(rest, null);
+		};
 		while (remainingRow) {
 			fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
 			// The text of a merge that ends in this row may not fit this page either.
 			const own: RowLayout = remainingRow;
 			remainingRow = settled(own);
+			if (cursor.mustPlace && fragmentRows.every((item) => item.repeated)) {
+				remainingRow = placeAtTop(remainingRow);
+				continue;
+			}
 			const keeps =
 				paragraphKeeps &&
 				cursor.page.columns.length === 1 &&
@@ -670,8 +759,7 @@ export function placeTable(
 				const width = cursor.columnWidthPx;
 				cursor.advancePastFootnotes(fragmentHeight + (Number.isFinite(minimum) ? minimum : 0));
 				if (width !== cursor.columnWidthPx) {
-					remainingRow =
-						own === initial ? layoutRow(row, cursor.columnWidthPx, measurer, note) : reflowed(own);
+					remainingRow = movedOn(own, width);
 					if (fragmentRows.length) {
 						fragmentRows = [];
 						fragmentHeight = 0;
@@ -680,7 +768,20 @@ export function placeTable(
 					continue;
 				}
 			}
+			if (
+				own === initial &&
+				remainingRow.mergedMinimum &&
+				!atTop() &&
+				remainingRow.heightPx > roomPx() + 1e-6 &&
+				mergeKeepsNoLine()
+			) {
+				// Word takes the row along with the text that grows it.
+				startNewFragment();
+				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
+				continue;
+			}
 			if (footnotes && !keeps) {
+				const lines = atTop() ? linesTooTall(remainingRow, roomPx()) : undefined;
 				const selected = footnotes.choose(remainingRow, cantSplit);
 				if (selected) {
 					if (selected.layout === remainingRow) {
@@ -688,35 +789,40 @@ export function placeTable(
 						remainingRow = null;
 						continue;
 					}
+					const cuts = new Map(
+						[...(selected.paragraphCuts ?? [])].map(([id, cut]) => [id, cut + 1e-6]),
+					);
+					remainingRow.cells.forEach(([box], index) => {
+						if (box && cuts.size && lines?.[index]) cuts.set(box.blockId, lines[index]);
+					});
 					const { before, after } = splitRowAtHeight(
 						remainingRow,
 						selected.cut + 1e-6,
-						selected.cellCuts?.map((cut) => cut + 1e-6),
-						selected.paragraphCuts
-							? new Map([...selected.paragraphCuts].map(([id, cut]) => [id, cut + 1e-6]))
-							: undefined,
+						remainingRow.cells.map((_, index) =>
+							Math.max((selected.cellCuts?.[index] ?? selected.cut) + 1e-6, lines?.[index] ?? 0),
+						),
+						cuts.size ? cuts : undefined,
 					);
-					putRow(before);
-					const previousWidth = cursor.columnWidthPx;
-					rowContinues = Boolean(after);
-					if (endsAboveBreak(after)) break;
-					startNewFragment();
-					// Independent inner stories resume at different tokens; source reflow restores each
-					// cell origin and places following direct text after the longest continuation.
-					remainingRow =
-						after && (selected.paragraphCuts || previousWidth !== cursor.columnWidthPx)
-							? reflowed(after)
-							: after;
-					continue;
+					if (own === initial && !atTop() && leavesCellBehind(before)) {
+						startNewFragment();
+						remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
+						continue;
+					}
+					if (lines || keepsPart(remainingRow, before, selected.cut)) {
+						// Independent inner stories resume at different tokens; source reflow restores each
+						// cell origin and places following direct text after the longest continuation.
+						remainingRow = goOn(before, after, Boolean(selected.paragraphCuts));
+						continue;
+					}
+					if (atTop()) {
+						remainingRow = placeAtTop(remainingRow);
+						continue;
+					}
 				}
 				if ((fragmentRows.length || !cursor.atColumnTop) && !(noMoreRoom && atTop())) {
 					const previousWidth = cursor.columnWidthPx;
 					startNewFragment();
-					if (previousWidth !== cursor.columnWidthPx)
-						remainingRow =
-							own === initial
-								? layoutRow(row, cursor.columnWidthPx, measurer, note)
-								: reflowed(own);
+					remainingRow = movedOn(own, previousWidth);
 					continue;
 				}
 			}
@@ -820,13 +926,14 @@ export function placeTable(
 			const widowCellCuts =
 				widowCut === undefined ? undefined : widowControlCellCuts(row, remainingRow, cut);
 			const rowCut = widowCellCuts ? cut : Math.min(cut, widowCut ?? Infinity);
+			const lines = fresh && !paragraphCuts ? linesTooTall(remainingRow, remaining) : undefined;
 			let { before, after } = splitRowAtHeight(
 				remainingRow,
 				Math.max(0, rowCut),
-				widowCellCuts || keepCellCuts
+				widowCellCuts || keepCellCuts || lines
 					? remainingRow.cells.map((_, index) =>
 							Math.max(
-								0,
+								lines?.[index] ?? 0,
 								Math.min(cut, widowCellCuts?.[index] ?? rowCut, keepCellCuts?.[index] ?? Infinity),
 							),
 						)
@@ -844,61 +951,31 @@ export function placeTable(
 				({ before, after } = splitRowAtHeight(remainingRow, Math.max(0, cut)));
 			// Word moves a row whole when one of its cells keeps no line on this page while another
 			// cell does (measured: a single-spaced cell beside cells with space after).
-			if (
-				own === initial &&
-				!fresh &&
-				before.cells.some((cell) => cell.length) &&
-				before.cells.some(
-					(cell, index) =>
-						!cell.length &&
-						initial.cells[index]?.length &&
-						!row.cells[index]?.rowSpan &&
-						row.cells[index]?.verticalMerge !== 'continue',
-				)
-			) {
+			if (own === initial && !fresh && leavesCellBehind(before)) {
 				startNewFragment();
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
 				continue;
 			}
-			// The text of a merge that runs on through the rows below is no progress of this row, unless
-			// the row has no other text and the merge keeps a line here.
-			const ownLines = ({ cells }: RowLayout) =>
-				cells.some((cell, index) => cell.length && !runsThroughRows(before, index));
-			const placedPart =
-				ownLines(before) ||
-				(!ownLines(remainingRow) &&
-					before.cells.some(
-						([box]) =>
-							box && box.yPx + (box.lines[0]?.heightPx ?? 0) <= cut + PAGE_BOTTOM_TOLERANCE_PX,
-					));
+			const placedPart = lines !== undefined || keepsPart(remainingRow, before, cut);
 			if (!placedPart && fresh) {
-				note(
-					'A table row cannot fit a line in an empty page/column and was placed without splitting.',
-				);
-				putRow(remainingRow);
-				remainingRow = null;
+				remainingRow = placeAtTop(remainingRow);
+				continue;
+			}
+			grownFromPx = remainingRow.mergedMinimum && (remainingRow.own?.minimumHeightPx ?? 0);
+			if (placedPart) {
+				remainingRow = goOn(before, after, Boolean(paragraphCuts || nativeFragments.get(row)));
 				continue;
 			}
 			const previousWidth = cursor.columnWidthPx;
-			if (placedPart) putRow(before);
-			rowContinues = placedPart && Boolean(after);
-			grownFromPx = remainingRow.mergedMinimum && (remainingRow.own?.minimumHeightPx ?? 0);
-			if (placedPart && endsAboveBreak(after)) break;
+			rowContinues = false;
 			startNewFragment();
 			// A row that moves whole to the next page is that row again, not a continuation: it keeps
 			// its minimum height and the space before its first paragraphs (#407).
-			if (!placedPart && own === initial) {
-				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
-				continue;
-			}
 			// A row that moves whole to the next page keeps its merge span (a split tail has none).
 			remainingRow =
-				!placedPart && !paragraphCuts && previousWidth === cursor.columnWidthPx
-					? own
-					: after &&
-						  (paragraphCuts || previousWidth !== cursor.columnWidthPx || nativeFragments.get(row))
-						? reflowed(after)
-						: after;
+				own === initial
+					? layoutRow(row, cursor.columnWidthPx, measurer, note)
+					: movedOn(own, previousWidth);
 		}
 	}
 
@@ -1112,28 +1189,4 @@ function paginateFloatingRows(
 				(index === 0 ? bottomPx : page.heightPx - marginBottomPx) - marginTopPx + 1e-6,
 	);
 	return fits ? fragments : undefined;
-}
-
-function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
-	const first = firstRowLine(row);
-	return source.cantSplit || !Number.isFinite(first)
-		? row.heightPx
-		: Math.max(first, row.mergedMinimum ? 0 : (row.minimumHeightPx ?? 0));
-}
-
-function firstRowLine(row: RowLayout): number {
-	let minimum = Infinity;
-	for (const [index, cell] of row.cells.entries())
-		for (const paragraph of cell) {
-			const line = paragraph.lines[0];
-			const bottom =
-				row.borderBottomPx !== undefined
-					? (row.cellPadding?.[index]?.bottom ?? 0) + (paragraph.tableFrameInsets?.bottom ?? 0)
-					: 0;
-			minimum = Math.min(
-				minimum,
-				paragraph.yPx + (line?.yPx ?? 0) + (line?.heightPx ?? 0) + bottom,
-			);
-		}
-	return minimum;
 }

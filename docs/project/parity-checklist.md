@@ -1366,8 +1366,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ends in a row of an exact height runs on below that row, where Word cuts it off. Before mode
       15 Word lets a row that cannot split run past the bottom of the page; here it goes on unless
       `oversizedCantSplitRow` is `clip`. Below a picture in the header, header rows repeat above the
-      rest of a row with a large minimum height, where Word leaves them out. Recorded in part in
-      `__fixtures__/table-page-end`.
+      rest of a row with a large minimum height, where Word leaves them out. Where such a picture
+      leaves no room, Word puts one line on each page, and here it is one in each column of the page.
+      Header rows, rows that cannot split and rows of an exact height still run past the bottom when
+      they are taller than the page, also with a taller table inside them, where Word goes on. A
+      merged cell with a footnote keeps fewer lines on its first page than in Word. Recorded in part
+      in `__fixtures__/table-page-end`.
 - [ ] **P3** Word tables: columns and rows of a shared table with merged cells cannot be resized
       with the mouse, nor those of a table in a header, footer or note while others edit too. The
       border of only the selected cells cannot be dragged while changes are tracked or others edit
@@ -1375,13 +1379,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cells selected equals Word's `Cells.SetWidth` is documented, not measured with the mouse.
       Delete before a table does nothing in a paragraph that ends a section (Word drops the break),
       and does not join two tables that only an emptied paragraph kept apart; what another person
-      types in that paragraph at the same moment goes with it, as in a deleted paragraph.
+      types in that paragraph at the same moment goes with it, as in a deleted paragraph. While
+      others edit, a row that one person adds as two others add columns can come out with fewer cells
+      than the rest, and two people who each delete one of a table's two rows leave an empty table on
+      the screen.
 - [ ] **P3** Word tracked changes: a paragraph with a bookmark (any heading in a table of contents)
       that Enter or pasted paragraphs divide is not marked as divided, so rejecting does not join it
       again; only a table put into it is. Reject All stops with an error, and changes nothing, where
       the last paragraph of the text has an inserted mark and nothing follows it, also once the
       inserted table after it is gone (files of other programs; Word ends the text with a paragraph).
+      Rejecting a tracked table at the very end of a cell or of the document leaves an empty
+      paragraph. Between two tracked tables, rejecting the paragraph mark first is not handled as
+      Word does.
 
+- [ ] **P2** The text of a turned cell in a row without a height can be left out where a page or
+      column cuts the row (some of it is not drawn in 304 of 1,350 random documents, which also have
+      header pictures and footnotes).
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard
       does not say whether Word turns the nested table or picture itself, nor how such a cell sizes
