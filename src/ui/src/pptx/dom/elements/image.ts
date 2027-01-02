@@ -20,6 +20,7 @@ import {
 
 import { applyStyleMap, createEl, createSvgEl, setSvgAttrs } from '../dom';
 import type { ElementRenderer } from '../types';
+import { renderCameo } from './cameo-reuse';
 import { renderReflectionOverlay, renderStrokeOutline } from './shape-filter-defs';
 
 /**
@@ -76,16 +77,7 @@ export const renderImageElement: ElementRenderer = (element, zIndex, context) =>
 	}
 
 	const src = getImageSrc(element, new Map(context.mediaDataUrls));
-	const cameo =
-		(element.type === 'image' || element.type === 'picture') &&
-		element.liveFeed &&
-		(context.interactive || context.presenting)
-			? doc.createElement('pptx-ui-cameo-preview')
-			: undefined;
-	if (cameo) {
-		cameo.cameraLabel = context.t('pptx.insert.cameo');
-		cameo.unavailableLabel = context.t('pptx.cameo.unavailable');
-	}
+	const cameo = renderCameo(element, context);
 	if (!src) {
 		if (isBlockedPicture(element)) {
 			const blocked = createEl(doc, 'div', 'pptxv-image-blocked', BLOCKED_PICTURE_STYLE);

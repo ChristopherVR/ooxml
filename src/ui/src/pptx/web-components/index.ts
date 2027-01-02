@@ -82,6 +82,7 @@ import {
 import { definePptxRibbonInsert } from './ribbon-insert';
 import { definePptxZoomCover } from './zoom-cover-control';
 import { definePptxCameoPreview } from './cameo-preview';
+import { definePptxCameoStill } from './cameo-still';
 import { definePptxRibbonAddIn } from './ribbon-add-in';
 import { definePptxRibbonSection } from './ribbon-section';
 import { definePptxRibbonTransitions } from './ribbon-transitions';
@@ -258,6 +259,7 @@ const controls = [
 	['pptx-ui-ribbon-insert', definePptxRibbonInsert],
 	['pptx-ui-zoom-cover', definePptxZoomCover],
 	['pptx-ui-cameo-preview', definePptxCameoPreview],
+	['pptx-ui-cameo-still', definePptxCameoStill],
 	['pptx-ui-ribbon-home-clipboard', definePptxRibbonHomeClipboard],
 	['pptx-ui-ribbon-home-font', definePptxRibbonHomeFont],
 	['pptx-ui-ribbon-home-paragraph', definePptxRibbonHomeParagraph],

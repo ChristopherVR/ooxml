@@ -27,20 +27,24 @@ function render(element: PptxElement, presenting = false): HTMLElement {
 }
 
 describe('imageBox reflection (regression: ShapeEffectOverlay was never mounted here)', () => {
-	it('renders a Cameo control on the live presentation surface', () => {
-		const target = render(
-			{
-				type: 'image',
-				id: 'camera',
-				x: 0,
-				y: 0,
-				width: 100,
-				height: 100,
-				liveFeed: true,
-			},
-			true,
-		);
-		expect(target.querySelector('pptx-ui-cameo-preview')).not.toBeNull();
+	it('renders a Cameo control on the live surface and its last picture on a still', () => {
+		const camera: PptxElement = {
+			type: 'image',
+			id: 'camera',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 100,
+			liveFeed: true,
+		};
+		const live = render(camera, true);
+		const preview = live.querySelector('pptx-ui-cameo-preview');
+		expect(preview?.getAttribute('cameo-id')).toBe('camera');
+		void unmount(mounted!);
+		const thumbnail = render(camera);
+		expect(thumbnail.querySelector('pptx-ui-cameo-preview')).toBeNull();
+		const still = thumbnail.querySelector('pptx-ui-cameo-still');
+		expect(still?.getAttribute('cameo-id')).toBe('camera');
 	});
 
 	it('mirrors a reflected picture', () => {

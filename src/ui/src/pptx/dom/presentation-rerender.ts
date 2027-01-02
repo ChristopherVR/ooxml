@@ -1,6 +1,7 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { disposeMediaControlBars } from '../render/media-control-bar';
+import { withReusableCameos } from './elements/cameo-reuse';
 import type { ElementRenderContext } from './types';
 import {
 	adoptChartPixelSubscription,
@@ -65,7 +66,7 @@ export function reRenderPresentationElements(
 		if (!found || !old) {
 			continue;
 		}
-		const fresh = context.renderElement(found.element, found.zIndex);
+		const fresh = withReusableCameos(old, () => context.renderElement(found.element, found.zIndex));
 		if (!fresh) {
 			continue;
 		}

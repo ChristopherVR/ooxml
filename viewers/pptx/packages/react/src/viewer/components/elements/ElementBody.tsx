@@ -1,4 +1,5 @@
 import {
+	cameoView,
 	getGroupChildParentFill,
 	isCrossSlideAudio,
 	mediaControlBarEnabled,
@@ -12,6 +13,7 @@ import type {
 	GroupPptxElement,
 	Model3DPptxElement,
 	OlePptxElement,
+	PptxElement,
 	PptxSlide,
 	ZoomPptxElement,
 } from 'pptx-viewer-core';
@@ -40,12 +42,10 @@ import { ZoomElementRenderer } from './ZoomElementRenderer';
 
 export type { RenderBodyOptions } from './element-body-types';
 
-function CameoPreview() {
+function Cameo({ element, live }: { element: PptxElement; live: boolean }) {
 	const { t } = useTranslation();
-	return React.createElement('pptx-ui-cameo-preview', {
-		'camera-label': t('pptx.insert.cameo'),
-		'unavailable-label': t('pptx.cameo.unavailable'),
-	});
+	const view = cameoView(element, live, t);
+	return view ? React.createElement(view.tag, view.attributes) : null;
 }
 
 export function renderBody(options: RenderBodyOptions): React.ReactNode {
@@ -120,9 +120,7 @@ export function renderBody(options: RenderBodyOptions): React.ReactNode {
 		return (
 			<div className='absolute inset-0 pointer-events-none' style={getImageSurfaceStyle(el)}>
 				{renderImg(el, imgStyle, imgFilter, imgAlt, imgOpacity)}
-				{!isStaticSurface && (el.type === 'image' || el.type === 'picture') && el.liveFeed ? (
-					<CameoPreview />
-				) : null}
+				<Cameo element={el} live={!isStaticSurface} />
 				{vecShape ? <div className='pointer-events-none absolute inset-0'>{vecShape}</div> : null}
 			</div>
 		);

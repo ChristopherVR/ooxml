@@ -37,6 +37,7 @@ import {
 	disposePptxRenderStage,
 	renderSlideStage,
 	reRenderPresentationElements,
+	withReusableCameos,
 	withReusableThreeViews,
 } from './render';
 import { buildRenderFieldContext } from './render-field-context';
@@ -430,8 +431,10 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		// the stage itself).
 		let stageNode: HTMLElement | null = null;
 		if (slide) {
-			stageNode = withReusableThreeViews(liveThreeViews, () =>
-				renderStageFor(slide, scale, state.presenting, true, pageSize),
+			stageNode = withReusableCameos(chrome.stageWrap, () =>
+				withReusableThreeViews(liveThreeViews, () =>
+					renderStageFor(slide, scale, state.presenting, true, pageSize),
+				),
 			);
 			// Numbered comment markers, drawn inside the stage whenever an editable
 			// slide has comments (Vue's visibility semantics). The stage is rebuilt

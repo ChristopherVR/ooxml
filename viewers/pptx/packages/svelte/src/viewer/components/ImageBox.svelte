@@ -2,6 +2,7 @@
 	import {
 		BLOCKED_PICTURE_STYLE,
 		BLOCKED_PICTURE_TEXT_KEY,
+		cameoView,
 		getCachedNativeImageSize,
 		getComputedImageStyle,
 		getCropShapeClipPath,
@@ -46,6 +47,7 @@
 		editable = false,
 		presenting = false,
 	}: ElementRendererProps = $props();
+	const cameo = $derived(cameoView(element, interactive || presenting, t));
 	/**
 	 * Interaction-only hit target for a degenerate (sub-MIN_ELEMENT_SIZE)
 	 * picture; see `ElementRenderer`'s identical `hitTarget` doc (issue #285).
@@ -248,10 +250,7 @@
 			></div>
 		{/if}
 	{/if}
-	{#if (interactive || presenting) && isImageLikeElement(element) && element.liveFeed}
-		<pptx-ui-cameo-preview
-			camera-label={t('pptx.insert.cameo')}
-			unavailable-label={t('pptx.cameo.unavailable')}
-		></pptx-ui-cameo-preview>
+	{#if cameo}
+		<svelte:element this={cameo.tag} {...cameo.attributes}></svelte:element>
 	{/if}
 {/snippet}

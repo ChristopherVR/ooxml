@@ -15,17 +15,68 @@ video[hidden] {
 	display: none;
 }
 
-button {
+.controls {
 	position: absolute;
 	top: 50%;
 	left: 50%;
+	display: flex;
 	transform: translate(-50%, -50%);
+	pointer-events: auto;
+}
+
+video:not([hidden]) + .controls {
+	top: auto;
+	bottom: 8%;
+	transform: translateX(-50%);
+}
+
+button,
+.choice {
+	display: flex;
+	align-items: center;
 	border: 1px solid var(--office-border);
 	border-radius: 4px;
 	background: var(--office-background);
 	color: var(--office-foreground);
+}
+
+button {
 	padding: 3px 6px;
-	pointer-events: auto;
+}
+
+button:not(:last-child) {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.choice {
+	position: relative;
+	border-inline-start: 0;
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+
+.choice:focus-within {
+	outline: 2px solid var(--office-ring);
+	outline-offset: 1px;
+}
+
+.choice svg {
+	width: 10px;
+	height: 10px;
+	margin: 0 4px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: var(--office-icon-stroke);
+}
+
+/* The browser draws the list; on the Cameo there is only room for its arrow. */
+select {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	opacity: 0;
+	cursor: pointer;
 }
 
 .camera-icon {
@@ -39,16 +90,16 @@ button {
 }
 
 button[aria-pressed='true'] {
-	top: auto;
-	bottom: 8%;
-	transform: translateX(-50%);
 	border-color: var(--office-selected);
 }
 
 [role='status'] {
 	position: absolute;
-	bottom: 12%;
-	inset-inline: 0;
+	top: 22%;
+	inset-inline: 12%;
+	padding: 2px 4px;
+	border-radius: 4px;
+	font-size: 12px;
 	text-align: center;
 	color: var(--office-foreground);
 	background: var(--office-background);

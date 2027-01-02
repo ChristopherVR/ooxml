@@ -44,6 +44,7 @@ export * from './elements/text-run-content';
 export * from './elements/text-shape';
 export * from './elements/text-warp';
 export * from './elements/three-view-reuse';
+export { withReusableCameos } from './elements/cameo-reuse';
 export * from './elements/three-view';
 export * from './elements/zoom';
 export * from './glyph-outline-cache';

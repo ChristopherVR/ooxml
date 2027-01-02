@@ -87,7 +87,16 @@ describe('react picture frame paints over the picture', () => {
 	it('renders a Cameo control on the interactive surface', () => {
 		const cameo = { ...PICTURE, liveFeed: true };
 		act(() => root.render(<ElementRenderer {...props(cameo)} canInteract />));
-		expect(container.querySelector('pptx-ui-cameo-preview')).not.toBeNull();
+		const preview = container.querySelector('pptx-ui-cameo-preview');
+		expect(preview?.getAttribute('cameo-id')).toBe(PICTURE.id);
+	});
+
+	it('shows the last camera picture on a still of the slide', () => {
+		const cameo = { ...PICTURE, liveFeed: true };
+		act(() => root.render(<StaticElementRenderer element={cameo} zIndex={0} />));
+		const still = container.querySelector('pptx-ui-cameo-still');
+		expect(still?.getAttribute('cameo-id')).toBe(PICTURE.id);
+		expect(container.querySelector('pptx-ui-cameo-preview')).toBeNull();
 	});
 
 	it('keeps its separately animated background frame above the image', () => {

@@ -19,8 +19,11 @@ describe('element image box', () => {
 			props: { element, mediaDataUrls: new Map(), zIndex: 0 },
 		});
 		expect(wrapper.find('pptx-ui-cameo-preview').exists()).toBeFalsy();
+		// A thumbnail shows the last picture of the camera instead.
+		expect(wrapper.get('pptx-ui-cameo-still').attributes('cameo-id')).toBe('camera');
 		await wrapper.setProps({ presenting: true });
-		expect(wrapper.find('pptx-ui-cameo-preview').exists()).toBeTruthy();
+		expect(wrapper.get('pptx-ui-cameo-preview').attributes('cameo-id')).toBe('camera');
+		expect(wrapper.find('pptx-ui-cameo-still').exists()).toBeFalsy();
 		wrapper.unmount();
 	});
 

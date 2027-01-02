@@ -14,6 +14,7 @@ import { TranslateService } from '@ngx-translate/core';
 import {
 	BLOCKED_PICTURE_STYLE,
 	BLOCKED_PICTURE_TEXT_KEY,
+	cameoView,
 	elementHitTargetStyle,
 	getCachedNativeImageSize,
 	getImageOverflow,
@@ -23,7 +24,7 @@ import {
 	shouldRenderHitTarget,
 	strokeOutlineViewBox,
 } from 'ooxml-ui/pptx';
-import type { NativeImageSize, PictureFrameLayers } from 'ooxml-ui/pptx';
+import type { CameoView, NativeImageSize, PictureFrameLayers } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import type { PptxElement } from 'pptx-viewer-core';
 
@@ -132,11 +133,19 @@ import { StrokeOutlineComponent } from './stroke-outline.component';
 			@if (view().colorWashStyle; as washStyle) {
 				<div class="pptx-ng-image-color-wash" [ngStyle]="washStyle"></div>
 			}
-			@if (showCameo()) {
-				<pptx-ui-cameo-preview
-					[attr.camera-label]="translate?.instant('pptx.insert.cameo')"
-					[attr.unavailable-label]="translate?.instant('pptx.cameo.unavailable')"
-				></pptx-ui-cameo-preview>
+			@if (cameo(); as cameo) {
+				@if (cameo.tag === 'pptx-ui-cameo-still') {
+					<pptx-ui-cameo-still [attr.cameo-id]="cameo.attributes['cameo-id']"></pptx-ui-cameo-still>
+				} @else {
+					<pptx-ui-cameo-preview
+						[attr.cameo-id]="cameo.attributes['cameo-id']"
+						[attr.camera-label]="cameo.attributes['camera-label']"
+						[attr.choice-label]="cameo.attributes['choice-label']"
+						[attr.default-label]="cameo.attributes['default-label']"
+						[attr.unavailable-label]="cameo.attributes['unavailable-label']"
+						[attr.missing-label]="cameo.attributes['missing-label']"
+					></pptx-ui-cameo-preview>
+				}
 			}
 		</ng-template>
 	`,
@@ -160,14 +169,12 @@ export class ImageRendererComponent {
 	readonly editable = input<boolean>(false);
 	/** True only on the live presentation stage; see `ElementRendererComponent.presenting`. */
 	readonly presenting = input<boolean>(false);
-	readonly showCameo = computed(() => {
-		const element = this.element();
-		return (
-			(this.interactive() || this.presenting()) &&
-			(element.type === 'image' || element.type === 'picture') &&
-			Boolean(element.liveFeed)
+	/** Not a `computed`, which would keep the names of the language it was first shown in. */
+	protected cameo(): CameoView | undefined {
+		return cameoView(this.element(), this.interactive() || this.presenting(), (key) =>
+			this.translate?.instant(key),
 		);
-	});
+	}
 
 	/** `data-element-id` for this element, or null on a miniature surface. */
 	readonly elementIdAttr = computed<string | null>(() =>

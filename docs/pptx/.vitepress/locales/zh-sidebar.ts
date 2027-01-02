@@ -32,6 +32,7 @@ export const sidebar: DefaultTheme.Sidebar = {
 				{ text: '界面自定义', link: '/zh/guide/customization' },
 				{ text: '视口适配', link: '/zh/guide/viewport-fit' },
 				{ text: '幻灯片链接', link: '/zh/guide/slide-links' },
+				{ text: '幻灯片上的摄像头', link: '/zh/guide/camera' },
 				{ text: '批量更新元素', link: '/zh/guide/element-update-batches' },
 				{ text: '功能区对标（开始到设计）', link: '/zh/guide/ribbon-parity' },
 				{ text: '功能区对标（其他选项卡）', link: '/zh/guide/ribbon-parity-other-tabs' },

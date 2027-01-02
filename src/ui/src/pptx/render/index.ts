@@ -1446,6 +1446,8 @@ export * from './canvas-element-node';
 // Which stages keep `data-element-id` (canvas, show, Morph layers) and the pass
 // that strips it from every static stage, so element ids stay unique.
 export * from './stage-element-ids';
+// The live camera of a Cameo, and its last picture on every still of the slide.
+export * from './cameo-view';
 // Which inspector section a "format object" command (Edit Alt Text, Size and
 // Position, Format Shape) should scroll into view once the properties tab is open.
 export * from './context-menu-inspector-anchor';

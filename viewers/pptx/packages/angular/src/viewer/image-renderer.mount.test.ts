@@ -88,9 +88,13 @@ describe('imageRendererComponent under a picture transparency morph (issue #141)
 	it('renders the Cameo control only when the camera picture is on a live surface', () => {
 		const root = render({ ...to, liveFeed: true } as PptxElement);
 		expect(root.querySelector('pptx-ui-cameo-preview')).toBeNull();
+		// A thumbnail shows the last picture of the camera instead.
+		const still = root.querySelector('pptx-ui-cameo-still');
+		expect(still?.getAttribute('cameo-id')).toBe(to.id);
 		setSignalInput(fixture!.componentInstance, 'presenting', true);
 		fixture!.detectChanges();
-		expect(root.querySelector('pptx-ui-cameo-preview')).not.toBeNull();
+		expect(root.querySelector('pptx-ui-cameo-preview')?.getAttribute('cameo-id')).toBe(to.id);
+		expect(root.querySelector('pptx-ui-cameo-still')).toBeNull();
 	});
 
 	it('paints the <img> the alpha keyframe rule selects', () => {

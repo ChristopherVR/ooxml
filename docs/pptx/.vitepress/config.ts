@@ -72,6 +72,7 @@ export default defineConfig({
 								},
 								{ text: "Ajustement à la fenêtre d'affichage", link: '/fr/guide/viewport-fit' },
 								{ text: 'Liens vers les diapositives', link: '/fr/guide/slide-links' },
+								{ text: 'Caméra sur une diapositive', link: '/fr/guide/camera' },
 								{
 									text: "Mises à jour d'éléments par lot",
 									link: '/fr/guide/element-update-batches',
@@ -166,6 +167,7 @@ export default defineConfig({
 								},
 								{ text: 'Ajuste al área de visualización', link: '/es/guide/viewport-fit' },
 								{ text: 'Vínculos a diapositivas', link: '/es/guide/slide-links' },
+								{ text: 'Cámara en una diapositiva', link: '/es/guide/camera' },
 								{
 									text: 'Actualizaciones de elementos por lotes',
 									link: '/es/guide/element-update-batches',
@@ -263,6 +265,7 @@ export default defineConfig({
 								{ text: 'UI-Anpassung', link: '/de/guide/customization' },
 								{ text: 'Viewport-Anpassung', link: '/de/guide/viewport-fit' },
 								{ text: 'Folienlinks', link: '/de/guide/slide-links' },
+								{ text: 'Kamera auf einer Folie', link: '/de/guide/camera' },
 								{
 									text: 'Stapelweise Elementaktualisierungen',
 									link: '/de/guide/element-update-batches',
@@ -367,6 +370,7 @@ export default defineConfig({
 						{ text: 'UI Customization', link: '/guide/customization' },
 						{ text: 'Viewport Fitting', link: '/guide/viewport-fit' },
 						{ text: 'Slide Links', link: '/guide/slide-links' },
+						{ text: 'Camera on a Slide', link: '/guide/camera' },
 						{ text: 'Element Update Batches', link: '/guide/element-update-batches' },
 						{ text: 'Ribbon parity (Home to Design)', link: '/guide/ribbon-parity' },
 						{ text: 'Ribbon parity (other tabs)', link: '/guide/ribbon-parity-other-tabs' },

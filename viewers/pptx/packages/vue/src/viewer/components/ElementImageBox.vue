@@ -9,6 +9,7 @@
 import {
 	BLOCKED_PICTURE_STYLE,
 	BLOCKED_PICTURE_TEXT_KEY,
+	cameoView,
 	getComputedImageStyle,
 	getCropShapeClipPath,
 	getImageColorWashStyle,
@@ -44,6 +45,10 @@ const props = defineProps<{
 	/** True only on the live presentation stage; see `hitTargetStyle`. */
 	presenting?: boolean;
 }>();
+
+const cameo = computed(() =>
+	cameoView(props.element, Boolean(props.interactive || props.presenting), translate),
+);
 
 /**
  * The mask the picture's own shape geometry (`p:spPr/a:prstGeom` /
@@ -232,16 +237,7 @@ const hitTargetStyle = useElementHitTargetStyle(
 					opacity: colorWash.opacity,
 				}"
 			/>
-			<component
-				:is="'pptx-ui-cameo-preview'"
-				:camera-label="translate?.('pptx.insert.cameo')"
-				:unavailable-label="translate?.('pptx.cameo.unavailable')"
-				v-if="
-					(interactive || presenting) &&
-					(element.type === 'image' || element.type === 'picture') &&
-					element.liveFeed
-				"
-			/>
+			<component :is="cameo.tag" v-if="cameo" v-bind="cameo.attributes" />
 		</div>
 		<!-- DAG fill-overlay tint, `a:reflection` mirror and the picture's own
 		     frame (`a:ln`, the centred outline from `buildStrokeOutline`). It sits
