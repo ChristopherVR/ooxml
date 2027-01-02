@@ -29,6 +29,7 @@ import {
 	modelPartRelationship,
 	previewPartRelationship,
 } from './local-object';
+import { slicerFrameXml } from '../slicer/frame-xml';
 import { XML_HEADER, escapeAttr } from './xml-out';
 import { groupMemberXml } from './group-member';
 import { nativeShapeXml, patchNativeShape } from './native-shape';
@@ -171,6 +172,9 @@ export const savedDrawingShape = (objects: readonly DrawingObject[]): unknown[] 
 						{ kind: 'unsupported', anchor: o.anchor, description: o.kind, sourceXml: o.sourceXml }
 					: o,
 	);
+
+/** Excel sets the fallback of a slicer by its anchor. */
+const EMPTY_BOX = { x: 0, y: 0, cx: 0, cy: 0 };
 
 /**
  * Regenerates a drawing part from the model. Relationships of the source drawing are kept so
@@ -412,6 +416,8 @@ export function writeDrawing(
 				);
 			if (object.sourceXml)
 				throw new Error('The source drawing is missing. Saving would discard a drawing object.');
+			if (object.kind === 'slicer' || object.kind === 'timeline')
+				return slicerFrameXml(object.kind, object.name, newId(), object.anchor, EMPTY_BOX);
 			return '';
 		}
 		if (object.kind === 'image') {

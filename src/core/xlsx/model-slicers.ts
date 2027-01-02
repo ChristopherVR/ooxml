@@ -122,7 +122,10 @@ interface SlicerFrame<K extends 'slicer' | 'timeline'> {
 	anchor: DrawingAnchor;
 	/** Matches `Slicer.name` / `Timeline.name`. */
 	name: string;
-	/** The `xdr:*Anchor` element as read (with its `mc:AlternateContent` fallback). */
+	/**
+	 * The `xdr:*Anchor` element as read (with its `mc:AlternateContent` fallback); empty when it came
+	 * from a shared workbook, and then the save writes it.
+	 */
 	sourceXml: string;
 }
 

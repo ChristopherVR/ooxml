@@ -333,8 +333,10 @@ describe('sharing slicers and timelines', () => {
 			'Slicer_Amount',
 			'Slicer_Category',
 		]);
-		for (const list of frames(b.edit.workbook)) {
-			const ids = list.map((frame) => /cNvPr id="(\d+)"/.exec(frame.sourceXml ?? '')?.[1]);
+		const saved = await loadXlsx(await saveXlsx(b.edit.workbook));
+		for (const list of frames(saved)) {
+			const ids = list.map((frame) => /cNvPr id="(\d+)"/.exec(frame.sourceXml)?.[1]);
+			expect(ids).not.toContain(undefined);
 			expect(new Set(ids).size).toBe(list.length);
 		}
 		expect(b.leftOut).toContain('slicers.entry');

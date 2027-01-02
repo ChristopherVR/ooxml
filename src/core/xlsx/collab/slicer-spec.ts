@@ -17,7 +17,6 @@ import type {
 } from '../model';
 import { isJson } from '../share/checks';
 import { cloneBook } from '../slicer/book';
-import { nextFrameId, slicerFrameXml } from '../slicer/frame-xml';
 import { isDay } from '../slicer/follow';
 import { boundsOfSpan, timelineSpan } from '../slicer/timeline-bounds';
 import { type PartIds, type PrefixStore, push, type WriteOptions, writeKeyed } from './keyed';
@@ -234,7 +233,7 @@ function stepAside(
 		touched.add(index);
 		if (!names.has(frame.name.toLowerCase())) continue;
 		view.name = rename(frame.name);
-		const next = newFrame(frame.kind, view.name, nextFrameId(sheet.drawings), clone(frame.anchor));
+		const next = newFrame(frame.kind, view.name, clone(frame.anchor));
 		sheet.drawings = sheet.drawings.map((drawing) => (drawing === frame ? next : drawing));
 		if (unsent?.delete(frame)) unsent.add(next);
 	}
@@ -323,22 +322,19 @@ function inOrder<T extends { name: string }>(next: T[], before: readonly T[] | u
 }
 
 /** The frame of an entry: the one drawn here while it is the same. */
-function decodeFrame({ raw, local, name }: Item, nextId: () => number): SlicerFrameObject {
+function decodeFrame({ raw, local, name }: Item): SlicerFrameObject {
 	const anchor = clone(raw.anchor);
 	if (local?.name === name)
 		return jsonEqual(clone(local.anchor), anchor) ? local : { ...local, anchor };
-	return newFrame(raw.kind, name, nextId(), anchor);
+	return newFrame(raw.kind, name, anchor);
 }
 
-function newFrame(
+/** The frame of a slicer of somebody else; the save writes its markup. */
+const newFrame = (
 	kind: SlicerFrameObject['kind'],
 	name: string,
-	id: number,
 	anchor: SlicerFrameObject['anchor'],
-): SlicerFrameObject {
-	const box = { x: 0, y: 0, cx: 0, cy: 0 };
-	return { kind, anchor, name, sourceXml: slicerFrameXml(kind, name, id, anchor, box) };
-}
+): SlicerFrameObject => ({ kind, anchor, name, sourceXml: '' });
 
 /**
  * Reads the slicers and timelines of the room into the workbook. Ones the room cannot carry (their
@@ -391,12 +387,9 @@ export function applySlicers(
 			here.flatMap((item) => (item.local ? [[item.local as object, item] as const] : [])),
 		);
 		const placed: { frame: SlicerFrameObject; key: string | undefined }[] = [];
-		let lastId: number | undefined;
-		const nextId = (): number =>
-			(lastId = lastId === undefined ? nextFrameId(sheet.drawings) : lastId + 1);
 		const place = (item: Item): SlicerFrameObject => {
 			const { key } = item;
-			const frame = decodeFrame(item, nextId);
+			const frame = decodeFrame(item);
 			if (frame !== item.local) touched.add(index);
 			if (key === undefined) unsent?.add(frame);
 			placed.push({ frame, key });
