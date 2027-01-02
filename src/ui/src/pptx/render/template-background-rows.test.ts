@@ -14,6 +14,11 @@ describe('resolveTemplateBackgroundRows', () => {
 		expect(rows.master).toBeUndefined();
 	});
 
+	it('returns neither row for a layout of a shared session that is not here', () => {
+		const layoutPath = 'room-layout:x1:ppt/slideLayouts/slideLayout2.xml';
+		expect(resolveTemplateBackgroundRows(slide({ layoutPath }), [], 'L', 'M')).toStrictEqual({});
+	});
+
 	it('returns a layout row using the layout name, falling back to the generic label', () => {
 		const withName = resolveTemplateBackgroundRows(
 			slide({ layoutPath: 'layout1.xml', layoutName: 'Title Slide' }),

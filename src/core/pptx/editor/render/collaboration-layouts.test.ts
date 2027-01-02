@@ -125,7 +125,7 @@ describe('a joiner', () => {
 		joiner.edit(withLayout(joiner, 3, layout(2), 'Title and Content'));
 		await settled(() => expect(pathsOf(author)[3]).toBe(layout(12)));
 		expect(await idsOf(author)).toStrictEqual(await idsOf(joiner));
-		expect([...author.parts('l').keys()].at(-1)).toMatch(/shared-[\da-f]{16}\.xml$/u);
+		expect([...author.parts('l').keys()].at(-1)).toMatch(/shared-[\da-f]{32}\.xml$/u);
 
 		// As Undo does.
 		joiner.edit(withLayout(joiner, 3, layout(3), 'Section Header'));
@@ -155,8 +155,8 @@ describe('the room', () => {
 		connect(author.doc, joiner.doc);
 		author.share();
 		const { zip, lostLayouts } = await joiner.save();
-		// As before: on the layouts of the joiner's file, and nobody can tell that they are others.
-		expect(lostLayouts).toStrictEqual([]);
+		// As before on the layouts of the joiner's file, but the joiner is told that these can be others.
+		expect(lostLayouts).toStrictEqual([1, 2, 3, 4].map((slide) => ({ slide, isLayout: true })));
 		expect(partsIn(zip, 'ppt/slideMasters/')).toHaveLength(1);
 
 		const own = await person(read(DECK));
@@ -255,7 +255,7 @@ it('takes nothing for a layout that is not what was described', async () => {
 
 	const { zip, lostLayouts } = await joiner.save();
 
-	expect(lostLayouts.map((place) => place?.slide)).toStrictEqual([1, 4]);
+	expect(lostLayouts.map((place) => place?.slide)).toStrictEqual([1, 2, 3, 4]);
 	expect(partsIn(zip, 'ppt/slideMasters/')).toHaveLength(1);
 	expect(joiner.parts('k').size).toBeLessThan(5);
 }, 30_000);

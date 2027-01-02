@@ -12,6 +12,7 @@
  * @module render/ribbon-home-commands
  */
 import type { PptxSlide, PptxThemeColorRef, ShapeStyle } from 'ooxml-core/pptx';
+import { readRoomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 import { DEFAULT_STROKE_WIDTH } from './arrange-extras';
 
@@ -22,7 +23,8 @@ import { DEFAULT_STROKE_WIDTH } from './arrange-extras';
  * the control must be inert rather than destructive.
  */
 export function resetSlideLayoutPath(slide: PptxSlide | undefined): string | undefined {
-	const path = slide?.layoutPath;
+	// Nor when the layout is one of a shared session that this presentation lacks.
+	const path = readRoomLayoutName(slide?.layoutPath) ? undefined : slide?.layoutPath;
 	return typeof path === 'string' && path !== '' ? path : undefined;
 }
 

@@ -272,6 +272,22 @@ describe('showing a newer version of the open file', () => {
 		expect(editor.slides[0]!.elements[2]!.id).toBe('mine');
 	});
 
+	it('keeps what a slide says of a layout that is in the shared session and not in the file', async () => {
+		const stored = await deck();
+		const editor = await Editor.open(stored);
+		const layoutPath = 'room-layout:x1:ppt/slideLayouts/slideLayout9.xml';
+		editor.edit((slides) => slides.map((slide) => ({ ...slide, layoutPath })));
+		setText(editor, 2, 'Mine');
+
+		await editor.receive(await remotely(stored, (other) => setText(other, 1, 'Theirs')));
+
+		const all = [layoutPath, layoutPath, layoutPath];
+		expect(editor.slides.map((slide) => slide.layoutPath)).toStrictEqual(all);
+		expect(texts(editor.slides).map(([first]) => first)).toStrictEqual(['One', 'Theirs', 'Mine']);
+		editor.undo();
+		expect(editor.slides.map((slide) => slide.layoutPath)).toStrictEqual(all);
+	});
+
 	it('undoes and redoes only what this person did', async () => {
 		const stored = await deck();
 		const editor = await Editor.open(stored);

@@ -5633,12 +5633,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P2** Somebody who joins a shared deck without the file, or with an older copy, gets the
       layouts of its slides with their master, theme and pictures: the slides show the artwork of
-      their own layout and are saved on it, however often, without a second copy. People who have
-      the file download nothing. Svelte now also reads the artwork of a layout that a co-author gave
+      their own layout and are saved on it, however often, without a second copy. A layout that
+      cannot be sent, or is too large, is named in a notice, and nobody's save changes the layout a
+      slide has for others, except an owner's in a session started by an earlier release (see the
+      open list). People who have the file download nothing. Svelte now also reads the artwork of a layout that a co-author gave
       a slide. Evidence: `src/core/pptx/editor/render/collaboration-layouts.test.ts`,
+      `src/core/pptx/editor/render/collaboration-layouts-owners.test.ts`,
+      `src/core/pptx/editor/render/collaboration-layouts-limits.test.ts`,
       `src/core/pptx/core/carried/place-layout.test.ts`,
-      `viewers/pptx/packages/svelte/src/viewer/editor/editor-room-slides.svelte.test.ts` and the
-      tests of the entry above.
+      `viewers/pptx/packages/svelte/src/viewer/editor/editor-room-slides.svelte.test.ts`, the
+      collaboration media test of each binding and the tests of the entry above.
+
+- [x] **P2** Deleting a slide master in a file that was saved before takes it out of the
+      presentation's list and content types too; the list named a master that was not there. A
+      layout or master that a slide uses is not deleted when only the package knows of it. Evidence:
+      `src/core/pptx/core/builders/sdk/master-layout-crud.test.ts`.
 
 - [x] **P2** Where a selection disagrees, a Format pane checkbox shows a dash, a slider hides its
       thumb, a colour box is crossed out, and the Home tab's Font and size boxes are empty. Some

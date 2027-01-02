@@ -86,6 +86,7 @@ export async function completeSharedSlides(
 ): Promise<SharedParts> {
 	rememberFile(deck, source);
 	const layouts = layoutsForSave(
+		deck,
 		rooms.filter((room) => room.deck === deck),
 		slides,
 		source,
@@ -237,13 +238,15 @@ export async function completeSharedSlides(
 	}
 	// The slides can be from a layout that came with the last look.
 	await layouts.look();
-	await layouts.finish((slide, index, tooLarge) =>
+	await layouts.finish(({ slide, index, tooLarge, isOfFile }) => {
+		// The file would have another layout for everybody.
+		if (forEveryone && isOfFile) refuse(`the layout of slide ${index + 1}`);
 		warn(slide.id, slide.id, {
 			slide: index + 1,
 			isLayout: true,
 			...(tooLarge && { tooLarge: true }),
-		}),
-	);
+		});
+	});
 	const notes = new Map<PptxSlide, NotesObjects>();
 	for (const [index, slide] of slides.entries()) {
 		const objects = notesObjectsOf(slide, index + 1);

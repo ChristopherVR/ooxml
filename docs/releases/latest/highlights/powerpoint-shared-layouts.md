@@ -4,6 +4,6 @@ product: powerpoint
 date: 2027-01-02
 ---
 
-Join a shared presentation without the file, or with an older copy, and every slide now appears on its real layout, with the background, pictures, colors and fonts of its master and theme. Your copy saves on those layouts too, however often you save and also after you leave the session. If you already have the same file, nothing is downloaded.
+Join a shared presentation without the file, or with an older copy, and its slides now appear on their real layouts, with the background, pictures, colors and fonts of the master and theme. Your copy saves on those layouts too, however often you save and also after you leave the session. If you already have the same file, nothing is downloaded.
 
-A layout that is too large for the session is replaced by the one with the same name in your own file, and a notice lists the slides. Changes to the slide master itself still stay with the person who makes them.
+Some layouts cannot travel: those that are too large for the session, those with an embedded object or control, and those of a session started with an earlier version. Your copy then uses a layout of your own file, and a notice lists the slides. Edits you make to a slide master are still not shown to the others in the session, but somebody who joins without the file can get the master as you changed it.

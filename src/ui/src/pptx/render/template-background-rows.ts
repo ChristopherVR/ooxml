@@ -1,4 +1,5 @@
 import type { PptxSlide, PptxSlideMaster } from 'ooxml-core/pptx';
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 /** One editable row in the master/layout background card. */
 export interface TemplateBackgroundRow {
@@ -28,15 +29,16 @@ export function resolveTemplateBackgroundRows(
 ): { layout?: TemplateBackgroundRow; master?: TemplateBackgroundRow } {
 	const result: { layout?: TemplateBackgroundRow; master?: TemplateBackgroundRow } = {};
 
-	if (activeSlide.layoutPath) {
+	const layoutPath = shownLayoutPath(activeSlide.layoutPath);
+	if (layoutPath) {
 		result.layout = {
-			path: activeSlide.layoutPath,
+			path: layoutPath,
 			label: activeSlide.layoutName ?? fallbackLayoutLabel,
-			title: activeSlide.layoutName ?? activeSlide.layoutPath,
+			title: activeSlide.layoutName ?? layoutPath,
 		};
 	}
 
-	const master = slideMasters?.find((m) => m.layoutPaths?.includes(activeSlide.layoutPath ?? ''));
+	const master = slideMasters?.find((m) => m.layoutPaths?.includes(layoutPath ?? ''));
 	if (master) {
 		result.master = {
 			path: master.path,

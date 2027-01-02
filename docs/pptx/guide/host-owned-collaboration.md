@@ -219,7 +219,9 @@ The room carries the bytes of the pictures and media the slides embed (`pptx:med
 They also get the layouts the slides use, with their masters and themes, and the parts of charts
 and embedded files through `pptx:parts` from somebody who has them, within the same limit. Give all
 participants the same source PPTX when nobody who has it may be in the room, and for the layouts
-that no slide uses. Other application data can occupy separate Yjs keys. Do not independently reconcile complete slide snapshots from the host.
+that no slide uses. A layout that is too large or has an embedded object is not shared: a
+participant without it saves their copy on another layout, with a notice, and a write-back by such
+an owner fails, since it would change the slide for everybody. Other application data can occupy separate Yjs keys. Do not independently reconcile complete slide snapshots from the host.
 
 Files inserted during the session, and what an element pasted from another presentation brings
 along (a chart's workbook, for example), count against the same budget. A file that no longer fits

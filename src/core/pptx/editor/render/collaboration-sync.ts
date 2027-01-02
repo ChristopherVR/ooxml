@@ -61,7 +61,7 @@ import {
 	parseInbound,
 } from './collaboration-media-values';
 import { noteSentLayouts, sentLayoutPath, showLayout } from './collaboration-layouts';
-import { noteSlides, roomParts, warnMissingParts } from './collaboration-parts';
+import { noteSlides, roomParts, warnMissingParts, YDOC_SLIDES_KEY } from './collaboration-parts';
 import { isPlainValue } from './collaboration-plain-value';
 import {
 	droppedEditWarning,
@@ -147,7 +147,7 @@ export interface YjsFactories {
 // Y.Doc schema constants
 // ---------------------------------------------------------------------------
 
-export const YDOC_SLIDES_KEY = 'pptx:slides';
+export { YDOC_SLIDES_KEY };
 export const YDOC_META_KEY = 'pptx:meta';
 
 export const SCALAR_ELEMENT_KEYS: ReadonlySet<string> = new Set([
@@ -945,8 +945,8 @@ export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): vo
 	values.publishing(slides);
 	noteSlides(ydoc, slides, values.parts, isNew);
 	// Another file can have other layouts under the paths that the room has now.
-	const inRoom = isNew ? undefined : wireMapsById(ydoc.getArray(YDOC_SLIDES_KEY));
-	noteSentLayouts(roomParts(ydoc).layouts, slides, (id) => inRoom?.get(id)?.get('layoutPath'));
+	const inRoom = wireMapsById(isNew ? undefined : ydoc.getArray(YDOC_SLIDES_KEY));
+	noteSentLayouts({ ...roomParts(ydoc), known: values.parts.layouts, inRoom }, slides);
 }
 
 /**

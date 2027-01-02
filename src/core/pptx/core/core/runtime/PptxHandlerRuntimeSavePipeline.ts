@@ -17,6 +17,7 @@ import { XmlObject, PptxElement, PptxSlide } from '../../types';
 import type { PptxHeaderFooter, PptxSlideSize } from '../../types';
 import type { OoxmlConformanceClass } from '../../utils';
 import { persistModernCommentPackage } from '../../utils/modern-comment-package';
+import { packageFingerprint } from '../../utils/package-fingerprint';
 import { xmlChild } from '../../utils/xml-access';
 import { PptxSaveStateBuilder, type PptxSaveState } from '../builders';
 import { createPptxSaveConstants } from '../factories';
@@ -164,6 +165,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!(this.zip as unknown)) return undefined;
 		return createCopySource({
 			zip: this.zip,
+			fingerprint: this.zipSaveSnapshot ? packageFingerprint(this.zipSaveSnapshot.base) : undefined,
 			removed: this.slideParts.removedRelationships(),
 			pictures: this.imageDataCache,
 			charts: this.chartDataBaselines,

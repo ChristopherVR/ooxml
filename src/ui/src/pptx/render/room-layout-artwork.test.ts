@@ -73,6 +73,19 @@ describe('the layout artwork of slides a room changes', () => {
 		expect(state.writes).toBe(0);
 	});
 
+	it('reads it when a layout of the room has come, and as before when nobody described it', async () => {
+		const { state, handler, adopt } = deck([slide('a', L1)], { a: art(L1) });
+		const lacking = `room-layout:x1:${L2}`;
+		const untold = `room-layout:x1~:${L1}`;
+		adopt([slide('a', untold), slide('new', lacking)]);
+		await settled();
+		expect(handler.followSlideLayout.mock.calls).toStrictEqual([['new', lacking]]);
+		adopt([slide('a', untold), slide('new', L2)]);
+		await settled();
+		expect(handler.followSlideLayout.mock.calls.slice(1)).toStrictEqual([['new', L2]]);
+		expect(state.kept).toStrictEqual({ a: art(L1), new: art(L2) });
+	});
+
 	it('leaves a slide alone that brings its inherited shapes, and one without a layout', async () => {
 		const { handler, adopt } = deck([]);
 		adopt([slide('own', L1, [{ id: 'layout-shape-1', type: 'shape' }]), slide('plain')]);

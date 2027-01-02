@@ -47,6 +47,8 @@ export interface DeckRecord {
 	 * with or was first seen with, and those it got when it or its master was edited here.
 	 */
 	readonly layouts: Map<string, Set<string>>;
+	/** What layouts from shared sessions were unpacked for this deck, which is limited in all. */
+	readonly unpacked: { length: number; readonly entries: WeakSet<object> };
 }
 
 const decks = new WeakMap<JSZip, DeckRecord>();
@@ -55,7 +57,15 @@ const decks = new WeakMap<JSZip, DeckRecord>();
 export function deckRecord(zip: JSZip): DeckRecord {
 	let record = decks.get(zip);
 	if (!record)
-		decks.set(zip, (record = { carriers: new Map(), placed: new Map(), layouts: new Map() }));
+		decks.set(
+			zip,
+			(record = {
+				carriers: new Map(),
+				placed: new Map(),
+				layouts: new Map(),
+				unpacked: { length: 0, entries: new WeakSet() },
+			}),
+		);
 	return record;
 }
 
@@ -92,6 +102,8 @@ export interface ElementCopySource {
 	readonly deck: DeckRecord;
 	/** @internal Entries are never changed, only replaced, so this is a snapshot of the package. */
 	readonly files: Readonly<Record<string, JSZip.JSZipObject>>;
+	/** @internal `packageFingerprint` of the file, as its slides have it. */
+	readonly fingerprint?: string | undefined;
 	/** @internal Relationship tables of deleted slides, whose elements can still be pasted. */
 	readonly removed: ReadonlyMap<string, JSZip.JSZipObject>;
 	/** @internal */
@@ -106,6 +118,7 @@ export interface ElementCopySource {
 
 export interface CopySourceInput {
 	readonly zip: JSZip;
+	readonly fingerprint?: string | undefined;
 	readonly removed: ReadonlyMap<string, JSZip.JSZipObject>;
 	/** URL by picture part. */
 	readonly pictures: ReadonlyMap<string, string | undefined>;
@@ -121,6 +134,7 @@ export function createCopySource(input: CopySourceInput): ElementCopySource {
 	return {
 		deck,
 		files: { ...input.zip.files },
+		fingerprint: input.fingerprint,
 		removed: input.removed,
 		carriers: new Map(deck.carriers),
 		shown,

@@ -26,6 +26,8 @@ import { mediaTokenId } from './collaboration-media-token';
 import { REMOTE_MEDIA_WITHHELD } from './collaboration-remote-values';
 import type { YDocLike, YMapLike } from './collaboration-sync';
 
+export const YDOC_SLIDES_KEY = 'pptx:slides';
+
 /** What an open deck knows of parts, for every room it is in; it ends with the deck. */
 export interface DeckParts {
 	/** Descriptions of slides as rooms have them, by the name of the slide part. */
@@ -36,6 +38,8 @@ export interface DeckParts {
 	readonly files: { readonly source: ElementCopySource; readonly parts: SourceParts }[];
 	/** What nobody sent in time, by its key in the room or its digest; a save does not wait for these. */
 	readonly given: Set<string>;
+	/** The layouts of every room the deck is or was in, by their tag. */
+	readonly layouts: Map<string, RoomLayouts>;
 }
 
 export const noDeckParts = (): DeckParts => ({
@@ -43,6 +47,7 @@ export const noDeckParts = (): DeckParts => ({
 	bundles: new Map(),
 	files: [],
 	given: new Set(),
+	layouts: new Map(),
 });
 
 /** How a viewer takes part. */
@@ -68,6 +73,8 @@ export interface RoomParts {
 	readonly ydoc: YDocLike;
 	readonly map: () => YMapLike;
 	readonly media: CollaborationMedia;
+	/** The slides of the room as it has them. */
+	readonly slideMaps: () => YMapLike[];
 	/** What the room has for a value that may be a token of its media. */
 	readonly file: (value: unknown) => ReturnType<CollaborationMedia['resolve']> | undefined;
 	/** The elements of a slide that are saved, those of its notes page and of groups included. */
@@ -100,6 +107,10 @@ export function roomParts(ydoc: object): RoomParts {
 				const id = mediaTokenId(value);
 				return id === undefined ? undefined : media.resolve(id);
 			},
+			slideMaps: () =>
+				(doc.getArray(YDOC_SLIDES_KEY).toArray() as YMapLike[]).filter(
+					(map) => typeof map?.get === 'function',
+				),
 			elementsOf,
 			known: new Set(),
 			brought: new Set(),
@@ -159,12 +170,14 @@ export function noteSlides(
 	}
 	room.slides = slides;
 	room.deck = deck;
+	deck.layouts.set(room.layouts.tag, room.layouts);
 	room.session?.touch();
 }
 
 /** The room `ydoc` is shown by a viewer from now on, until the function this returns is called. */
 export function attachRoomParts(ydoc: YDocLike, viewer: PartsViewer): () => void {
 	const room = roomParts(ydoc);
+	room.layouts.isShown = true;
 	let left = false;
 	let own: Session | undefined;
 	import('./collaboration-parts-work')

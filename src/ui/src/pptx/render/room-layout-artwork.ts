@@ -7,6 +7,8 @@
  */
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
+
 import { isPendingSlide } from './controller/progressive-deck-controller';
 import { isTemplateElement } from './element';
 import type { TemplateElementMap } from './template-editing';
@@ -34,6 +36,13 @@ export interface RoomLayoutArtwork {
 	roomChanged(): void;
 }
 
+/**
+ * The layout a slide shows. One that the room has and this presentation lacks keeps its name from the
+ * room, which gives no artwork.
+ */
+const layoutOf = ({ layoutPath }: PptxSlide): string | undefined =>
+	shownLayoutPath(layoutPath) ?? layoutPath;
+
 export function createRoomLayoutArtwork(port: RoomLayoutArtworkPort): RoomLayoutArtwork {
 	/** The layout each slide had when its artwork was last right. */
 	let before: Map<string, string | undefined> | undefined;
@@ -47,7 +56,8 @@ export function createRoomLayoutArtwork(port: RoomLayoutArtworkPort): RoomLayout
 		handler: RoomLayoutSource,
 		kept: TemplateElementMap,
 	): boolean {
-		const { id, layoutPath } = slide;
+		const { id } = slide;
+		const layoutPath = layoutOf(slide);
 		// A slide that brings its inherited shapes along has them already.
 		if (!layoutPath || isPendingSlide(slide) || slide.elements.some(isTemplateElement)) {
 			return false;
@@ -74,7 +84,7 @@ export function createRoomLayoutArtwork(port: RoomLayoutArtworkPort): RoomLayout
 				found.push([id, artwork]);
 			}
 		}
-		const layouts = new Map(port.getSlides().map((slide) => [slide.id, slide.layoutPath]));
+		const layouts = new Map(port.getSlides().map((slide) => [slide.id, layoutOf(slide)]));
 		const current = found.filter(
 			([id]) =>
 				port.getHandler() === handler &&
@@ -94,9 +104,9 @@ export function createRoomLayoutArtwork(port: RoomLayoutArtworkPort): RoomLayout
 	return {
 		roomChanging(previous) {
 			before ??= new Map();
-			for (const { id, layoutPath } of previous) {
-				if (!before.has(id)) {
-					before.set(id, layoutPath);
+			for (const slide of previous) {
+				if (!before.has(slide.id)) {
+					before.set(slide.id, layoutOf(slide));
 				}
 			}
 		},
@@ -111,10 +121,11 @@ export function createRoomLayoutArtwork(port: RoomLayoutArtworkPort): RoomLayout
 			const kept = port.getTemplateElements();
 			const wanted = new Map<string, string>();
 			for (const slide of port.getSlides()) {
-				if (slide.layoutPath && needsArtwork(slide, known, handler, kept)) {
-					wanted.set(slide.id, slide.layoutPath);
-					reading.set(slide.id, slide.layoutPath);
-				} else if (reading.get(slide.id) !== slide.layoutPath) {
+				const layoutPath = layoutOf(slide);
+				if (layoutPath && needsArtwork(slide, known, handler, kept)) {
+					wanted.set(slide.id, layoutPath);
+					reading.set(slide.id, layoutPath);
+				} else if (reading.get(slide.id) !== layoutPath) {
 					reading.delete(slide.id);
 				}
 			}

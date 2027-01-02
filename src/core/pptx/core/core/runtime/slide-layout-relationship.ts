@@ -6,7 +6,8 @@ export function updateSlideLayoutRelationship(
 	layoutPath: string | undefined,
 	relationshipType: string,
 ): void {
-	if (!layoutPath) {
+	// A layout of a shared session that this file does not have (`collaboration-layout-names.ts`).
+	if (!layoutPath || layoutPath.startsWith('room-layout:')) {
 		return;
 	}
 	const target = `../${layoutPath.replace(/^\/?ppt\//, '')}`;

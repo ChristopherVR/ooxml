@@ -2,44 +2,59 @@
  * collaboration-layouts.ts: the layouts of a shared deck, where the room and the file of this page
  * call them by different names.
  *
- * A slide in the room has the path its layout has in the file of whoever gave it. In another file
- * that path can be of another layout, or of none. The editor, its history and a save only ever see
- * paths of this page's own file: a slide gets that path as it is read from the room, and the room
- * keeps its own as the slide is written. Which is which, and how a layout that is missing gets
- * here, is worked out in `collaboration-layouts-session.ts`; until then a path stays as it is.
+ * A name in the room means one layout for as long as slides have it, and only who gives the first
+ * slide that name says what it means. Whoever starts a room uses the paths of their file, which
+ * everybody else with that file has too. A layout that anybody adds later gets a name nobody else
+ * can have thought of.
+ *
+ * The editor, its history and a save see paths of this page's own file, or, for a layout that is not
+ * here, a name that is no path (`collaboration-layout-names.ts`). Both lead back to the name in the
+ * room, whichever slide has them. Which layout is which, and how one that is missing gets here, is
+ * worked out in `collaboration-layouts-session.ts`.
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { LayoutIds } from '../../core/carried/layout-chain';
+import { readRoomLayoutName, roomLayoutName } from './collaboration-layout-names';
+import { newMediaId } from './collaboration-media-token';
+import type { YMapLike } from './collaboration-sync';
+
+/** Key of a description in the `pptx:parts` map. */
+export const DESCRIBED = 'l:';
 
 /** What the room says about one of its layouts. */
 export interface LayoutEntry {
-	/** Of the file it is from (`packageFingerprint`). */
+	/** As the room has it. */
+	readonly text: string;
+	/** Of the file it is from (`packageFingerprint`), for the paths of whoever started the room. */
 	readonly file?: string | undefined;
 	readonly name?: string | undefined;
-	/** The same layout before and after edits somebody made to it, the last one at the end. */
+	/**
+	 * What the layout is: first as it was described, then as people's own edits left it. One without a
+	 * master cannot be sent to anybody, and only who has the same file knows it.
+	 */
 	readonly ids: readonly LayoutIds[];
 }
 
-interface Shown {
-	/** The path the room has, and the one the slide has here. */
-	readonly room: string;
-	readonly local: string;
-	/** The one it had here before the layout was known. */
-	readonly before?: string | undefined;
-}
-
 export interface RoomLayouts {
+	/** Names this record in the layout names of slides. */
+	readonly tag: string;
+	/** Whether a viewer shows the room. Whoever only reads it gets the paths as they are. */
+	isShown: boolean;
+	/** Whether this page gave the room its first slides. */
+	hasStarted: boolean;
 	/** By path in the room, for the layouts it describes. */
 	readonly described: Map<string, LayoutEntry>;
 	/** Path in this page's file, by path in the room. */
 	readonly local: Map<string, string>;
-	/** What the room calls a layout of this file whose path has another one there. */
-	readonly renamed: Map<string, string>;
-	/** Paths in the room this page gave slides, until it has described them. */
-	readonly brought: Set<string>;
-	/** By slide. */
-	readonly shown: Map<string, Shown>;
+	/** What this page called a layout of its file, or one from another room, in this room. */
+	readonly names: Map<string, string>;
+	/** Paths in the room this page is yet to describe, with the text when it has that already. */
+	readonly brought: Map<string, string | undefined>;
+	/** Path in the room, by slide. */
+	readonly used: Map<string, string>;
+	/** The path slides were last given here, by path in the room. */
+	readonly shown: Map<string, string>;
 	/** When each path first came from the room. */
 	readonly seen: Map<string, number>;
 	/** Paths in the room of which nobody sent the layout, with whether it is too large to be sent. */
@@ -47,53 +62,107 @@ export interface RoomLayouts {
 }
 
 export const noRoomLayouts = (): RoomLayouts => ({
+	tag: newMediaId().slice(0, 8),
+	isShown: false,
+	hasStarted: false,
 	described: new Map(),
 	local: new Map(),
-	renamed: new Map(),
-	brought: new Set(),
+	names: new Map(),
+	brought: new Map(),
+	used: new Map(),
 	shown: new Map(),
 	seen: new Map(),
 	missing: new Map(),
 });
 
 export function forgetLayouts(layouts: RoomLayouts): void {
-	for (const part of Object.values(layouts) as { clear: () => void }[]) part.clear();
+	layouts.hasStarted = false;
+	for (const part of Object.values(layouts) as unknown[]) if (part instanceof Map) part.clear();
 }
 
 /** What the room gets as the layout of a slide that is about to be written. */
 const sent = new WeakMap<PptxSlide, string>();
 
 export const sentLayoutPath = (slide: PptxSlide): string | undefined =>
-	sent.get(slide) ?? slide.layoutPath;
+	sent.get(slide) ?? readRoomLayoutName(slide.layoutPath)?.path ?? slide.layoutPath;
 
-function roomPathOf({ local, renamed }: RoomLayouts, path: string): string {
-	if (local.get(path) === path) return path;
-	for (const [room, here] of local) if (here === path) return room;
-	const name = renamed.get(path);
-	if (name === undefined) return path;
-	local.set(name, path);
-	return name;
+/** The room some slides are about to be written to. */
+export interface LayoutsTarget {
+	readonly layouts: RoomLayouts;
+	/** Those of every room the deck was in, by their tag. */
+	readonly known: ReadonlyMap<string, RoomLayouts>;
+	/** The `pptx:parts` map. */
+	readonly map: () => YMapLike;
+	/** The slides the room has now. */
+	readonly inRoom: ReadonlyMap<string, YMapLike>;
 }
 
-/** `slides` are about to be written; `inRoom` gives the path the room has for a slide now. */
-export function noteSentLayouts(
-	layouts: RoomLayouts,
-	slides: readonly PptxSlide[],
-	inRoom: (id: string) => unknown,
-): void {
+export const newLayoutName = (): string => `ppt/slideLayouts/shared-${newMediaId()}.xml`;
+/** Whether somebody added the layout after the room was started. */
+export const isNewLayoutName = (path: string): boolean => /\/shared-[\da-f]{32}\.xml$/u.test(path);
+
+function roomPathOf(target: LayoutsTarget, taken: ReadonlySet<unknown>, own: string, now: unknown) {
+	const { layouts, known, map } = target;
+	const { local, names, brought, shown } = layouts;
+	const name = readRoomLayoutName(own);
+	if (name?.tag === layouts.tag) {
+		// The layout came since: the slide gets its path when it is read again.
+		if (local.has(name.path)) shown.set(name.path, own);
+		return name.path;
+	}
+	const before = name && known.get(name.tag);
+	const part = name ? before?.local.get(name.path) : own;
+	if (part === undefined) {
+		const text = before?.described.get(name!.path)?.text;
+		// The same room, entered again.
+		if (now === name!.path && map().get(DESCRIBED + now) === text) return name!.path;
+		const given = names.get(own) ?? newLayoutName();
+		if (!names.has(own)) {
+			names.set(own, given);
+			const nobody = JSON.stringify({ v: 1, ids: [[newMediaId(), '']] });
+			brought.set(given, text ?? nobody);
+		}
+		return given;
+	}
+	if (typeof now === 'string') {
+		if (local.get(now) === part) return now;
+		// It was read before a viewer showed the room.
+		if (now === part && !local.has(now) && (shown.get(now) ?? now) === now) return now;
+	}
+	const given = names.get(part);
+	if (given !== undefined && local.get(given) === part) return given;
+	for (const [room, here] of local) if (here === part) return room;
+	const isFree = !taken.has(part) && map().get(DESCRIBED + part) === undefined;
+	const isFirst = layouts.hasStarted && isFree;
+	// Nobody at this page could say what another name means.
+	if (!isFirst && !layouts.isShown) return part;
+	const room = isFirst ? part : newLayoutName();
+	local.set(room, part);
+	names.set(part, room);
+	brought.set(room, undefined);
+	return room;
+}
+
+/** `slides` are about to be written. */
+export function noteSentLayouts(target: LayoutsTarget, slides: readonly PptxSlide[]): void {
+	const { layouts, inRoom } = target;
+	if (inRoom.size === 0) layouts.hasStarted = true;
+	const taken = new Set([...inRoom.values()].map((slide) => slide.get('layoutPath')));
 	for (const slide of slides) {
 		sent.delete(slide);
 		const { id, layoutPath: own } = slide;
 		if (typeof own !== 'string' || typeof id !== 'string') continue;
-		const now = inRoom(id);
-		const shown = layouts.shown.get(id);
-		// Nobody chose a layout here: the slide can also have the path from before it was known.
-		const isKept = shown?.room === now && (own === shown?.local || own === shown?.before);
-		const room = isKept ? shown!.room : roomPathOf(layouts, own);
-		if (room !== now) layouts.brought.add(room);
+		const room = roomPathOf(target, taken, own, inRoom.get(id)?.get('layoutPath'));
 		if (room !== own) sent.set(slide, room);
-		if (!isKept || own === shown!.local) layouts.shown.set(id, { room, local: own });
+		layouts.used.set(id, room);
 	}
+}
+
+/** The path slides with the layout `path` of the room have here. */
+export function pathHere({ tag, isShown, local, described }: RoomLayouts, path: string): string {
+	const part = local.get(path);
+	if (part !== undefined || !isShown) return part ?? path;
+	return roomLayoutName({ tag, path, isUntold: !described.has(path) });
 }
 
 /** Give a slide that was read from the room the path its layout has here. */
@@ -101,10 +170,7 @@ export function showLayout(layouts: RoomLayouts, slide: PptxSlide): void {
 	const { id, layoutPath: room } = slide;
 	if (typeof room !== 'string' || typeof id !== 'string') return;
 	if (!layouts.seen.has(room)) layouts.seen.set(room, Date.now());
-	const local = layouts.local.get(room) ?? room;
-	const shown = layouts.shown.get(id);
-	const known = shown?.room === room ? shown : undefined;
-	const before = known && known.local !== local ? known.local : known?.before;
-	layouts.shown.set(id, { room, local, before });
-	if (local !== room) slide.layoutPath = local;
+	layouts.used.set(id, room);
+	slide.layoutPath = pathHere(layouts, room);
+	layouts.shown.set(room, slide.layoutPath);
 }

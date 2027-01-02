@@ -17,6 +17,7 @@ import { deepEqual } from '../../../opc/model-equality';
 import { unmarkSlidePart } from '../../core/utils/slide-part-mark';
 import type { PptxElement, PptxSlide } from '../../index';
 import { cloneElement, cloneSlide } from '../render/clone';
+import { readRoomLayoutName } from '../render/collaboration-layout-names';
 import type { TemplateElementMap } from '../render/template-editing';
 import type { IdentifiedDeck } from './deck-identity';
 import { packageNames } from './part-names';
@@ -257,6 +258,9 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 			const own: Rec = { ...result };
 			for (const key of Object.keys({ ...known, ...own })) {
 				if (key === 'elements' || !shown || !deepEqual(own[key], shown[key])) continue;
+				// The layout is not in the file: both versions have one that stands in.
+				const isElsewhere = key === 'layoutPath' && readRoomLayoutName(slide.layoutPath);
+				if (isElsewhere && known.layoutPath === now.layoutPath) continue;
 				own[key] = (known as unknown as Rec)[key];
 				if (own[key] === undefined) delete own[key];
 			}

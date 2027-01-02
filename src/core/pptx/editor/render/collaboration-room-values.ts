@@ -71,6 +71,7 @@ export class RoomValues implements ValueOrigins {
 		for (const room of mine.rooms) known.rooms.add(room);
 		for (const [part, manifest] of mine.parts.manifests) known.parts.manifests.set(part, manifest);
 		for (const [digest, bundle] of mine.parts.bundles) known.parts.bundles.set(digest, bundle);
+		for (const [tag, layouts] of mine.parts.layouts) known.parts.layouts.set(tag, layouts);
 		this.facts = known;
 	}
 

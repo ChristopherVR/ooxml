@@ -5,6 +5,8 @@ import * as Y from 'yjs';
 import { readCarried, writeCarried } from '../../../pptx/core/carried/format';
 import { digestOf } from '../../../pptx/core/carried/chart-digest';
 import { completeElement } from '../../../pptx/core/carried/complete';
+import { layoutTexts } from '../../../pptx/core/carried/layout-chain';
+import { SourceFile } from '../../../pptx/core/carried/source-file';
 import { checkedText, hasMacros } from '../../../pptx/core/carried/source-parts';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
@@ -17,6 +19,7 @@ import type {
 	TextPptxElement,
 	TextSegment,
 } from '../../../pptx/core/types';
+import { PptxHandler } from '../../../pptx/core/PptxHandler';
 import { formatAutoNumberMarker } from '../../../pptx/core/utils/auto-number-format';
 import {
 	listPictureLayouts,
@@ -26,6 +29,8 @@ import { relayoutSmartArt } from '../../../pptx/core/utils/smartart-relayout';
 import { originsOf } from '../../../pptx/core/utils/shared-model';
 import { slidePartMark } from '../../../pptx/core/utils/slide-part-mark';
 import { planEffectGraph } from '../../../pptx/editor/render/effect-graph-plan';
+import { attachRoomParts } from '../../../pptx/editor/render/collaboration-parts';
+import { packPart } from '../../../pptx/editor/render/collaboration-parts-store';
 import { reconcileSlidesInYDoc } from '../../../pptx/editor/render/collaboration-reconcile';
 import {
 	configureCollaborationMedia,
@@ -855,5 +860,83 @@ export const cases: readonly SecurityCase[] = [
 			blends: false,
 			huge: false,
 		},
+	},
+	{
+		name: 'layouts of a room fill an open deck only up to a limit, whatever they unpack to',
+		limits: { ms: 15_000, heapMb: 512 },
+		async run() {
+			const COUNT = 10;
+			// As browsers have it; without it this case is mostly about writing base64.
+			const bytes = Uint8Array.prototype as Uint8Array & { toBase64?: () => string };
+			bytes.toBase64 ??= function (this: Uint8Array) {
+				return Buffer.from(this.buffer, this.byteOffset, this.byteLength).toString('base64');
+			};
+			const types = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+			const layoutOf = (index: number) => `ppt/slideLayouts/slideLayout${index}.xml`;
+			const made = await PresentationBuilder.create();
+			const zip = await JSZip.loadAsync(await made.handler.save(made.data.slides));
+			made.handler.dispose();
+			const layout = await zip.file(layoutOf(1))!.async('string');
+			const rels = await zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels')!.async('string');
+			const shape =
+				'<p:pic><p:nvPicPr><p:cNvPr id="990" name=""/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId90"/></p:blipFill><p:spPr/></p:pic></p:spTree>';
+			zip.file(layoutOf(1), layout.replace('</p:spTree>', shape));
+			zip.file(
+				'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+				rels.replace(
+					'</Relationships>',
+					`<Relationship Id="rId90" Type="${types}/image" Target="../media/a.png"/></Relationships>`,
+				),
+			);
+			const sender = new PptxHandler();
+			zip.file('ppt/media/a.png', new Uint8Array(1));
+			await sender.load(await zip.generateAsync({ type: 'arraybuffer' }));
+			const source = sender.copySource()!;
+
+			// Some kilobytes each, and 8 MB in the file of whoever takes them.
+			const doc = new Y.Doc();
+			const parts = doc.getMap('pptx:parts');
+			const slides: PptxSlide[] = [];
+			for (let index = 0; index < COUNT; index += 1) {
+				const picture = new JSZip().file('a', new Uint8Array(8_000_000 + index)).file('a')!;
+				const files = { ...source.files, 'ppt/media/a.png': picture };
+				const texts = (await layoutTexts(new SourceFile({ ...source, files }), layoutOf(1)))!;
+				const path = `ppt/slideLayouts/x${index}.xml`;
+				const ids = [[texts.layout, texts.master]];
+				parts.set(`l:${path}`, JSON.stringify({ v: 1, ids }));
+				parts.set(`c:${texts.layout}`, packPart(texts.layoutText));
+				parts.set(`c:${texts.master}`, packPart(texts.masterText));
+				slides.push({
+					id: `s${index}`,
+					rId: '',
+					slideNumber: index + 1,
+					elements: [],
+					layoutPath: path,
+				});
+			}
+			sender.dispose();
+			writeSlidesToYDoc(slides, doc as unknown as YDocLike, factories);
+
+			const { handler } = await PresentationBuilder.create();
+			const taken = () =>
+				Object.keys(handler.copySource()!.files).filter((name) => name.includes('/media/')).length;
+			const leave = attachRoomParts(doc as unknown as YDocLike, {
+				source: () => handler.copySource(),
+				mayWrite: true,
+				addLayout: (texts) => handler.addSharedLayout(texts),
+			});
+			const settle = async (): Promise<number> => {
+				for (let before = -1, now = 0; ; before = now, now = taken()) {
+					if (now > 0 && now === before) return now;
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+				}
+			};
+			const count = await settle();
+			leave();
+			doc.destroy();
+			handler.dispose();
+			return { isSomeTaken: count > 0, isLimited: count < COUNT };
+		},
+		expected: { isSomeTaken: true, isLimited: true },
 	},
 ];

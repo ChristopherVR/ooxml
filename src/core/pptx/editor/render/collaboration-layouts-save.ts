@@ -2,25 +2,33 @@
  * collaboration-layouts-save.ts: the layouts of the slides of a shared deck that is being saved.
  *
  * Each slide goes on its own layout, which is put into the file first when it lacks that. Only one
- * that nobody could send is replaced, by the layout of this file with the same name.
+ * that nobody could send is replaced, by the layout of this file with the same name, and that is
+ * told.
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { ElementCopySource } from '../../core/carried/copy-source';
-import { layoutInFile } from '../../core/carried/shared-layout';
+import { layoutInFile, LAYOUT_PART, plainLayoutName } from '../../core/carried/shared-layout';
 import type { AddLayout } from '../../core/utils/shared-model';
-import {
-	type LayoutTaker,
-	readLayoutEntries,
-	resolveLayouts,
-} from './collaboration-layouts-session';
-import { OwnLayouts } from './collaboration-own-layouts';
-import type { RoomParts } from './collaboration-parts';
+import { readRoomLayoutName } from './collaboration-layout-names';
+import { isNewLayoutName } from './collaboration-layouts';
+import { type LayoutTaker, readLayoutEntries, resolveLayouts } from './collaboration-layouts-store';
+import { ownLayoutsOf } from './collaboration-own-layouts';
+import type { DeckParts, RoomParts } from './collaboration-parts';
 
 /** In no file, so that the name decides. */
 const NOWHERE = 'ppt/slideLayouts/-.xml';
 
 const DESCRIBED_MS = 1500;
+
+/** Of a slide that is saved on another layout than its own. */
+export interface LayoutLeftOut {
+	readonly slide: PptxSlide;
+	readonly index: number;
+	readonly tooLarge: boolean;
+	/** Whether somebody told that the layout is another one, and it is of the file of the session. */
+	readonly isOfFile: boolean;
+}
 
 export interface LayoutsForSave {
 	/** Take in what the rooms have by now. */
@@ -28,16 +36,17 @@ export interface LayoutsForSave {
 	/** Whether a layout can still come. */
 	isWaiting: () => boolean;
 	/** Give the slides, private copies, the layouts they are saved on. */
-	finish: (tell: (slide: PptxSlide, index: number, tooLarge: boolean) => void) => Promise<void>;
+	finish: (tell: (left: LayoutLeftOut) => void) => Promise<void>;
 }
 
 export function layoutsForSave(
+	deck: DeckParts,
 	rooms: readonly RoomParts[],
 	slides: readonly PptxSlide[],
 	source: ElementCopySource | undefined,
 	addLayout: AddLayout,
 ): LayoutsForSave {
-	const own = source && new OwnLayouts(source);
+	const own = source && ownLayoutsOf(source);
 	/** Parts that came into the file after `source` was taken, and layouts that cannot come. */
 	const added = new Set<string>();
 	const refused = new Set<string>();
@@ -51,50 +60,65 @@ export function layoutsForSave(
 		isAdded: (part) => added.has(part),
 		isBusy: (id) => refused.has(id),
 	};
-	/** The room a slide is from, and the path of its layout there. */
-	const placeOf = ({ id, layoutPath }: PptxSlide) => {
-		for (const { layouts, session } of rooms) {
-			const shown = layouts.shown.get(id);
-			if (shown && (layoutPath === shown.local || layoutPath === shown.before))
-				return { layouts, path: shown.room, isLive: session !== undefined };
-		}
-		return undefined;
+	/** The layout of a slide that has none of this file, in the room it is from. */
+	const placeOf = ({ layoutPath }: PptxSlide) => {
+		const name = readRoomLayoutName(layoutPath);
+		if (!name) return undefined;
+		const layouts = deck.layouts.get(name.tag);
+		const isLive = rooms.some((room) => room.layouts === layouts && room.session);
+		return { path: name.path, layouts, isLive, part: layouts?.local.get(name.path) };
 	};
-	const unresolved = (slide: PptxSlide) => {
-		const place = placeOf(slide);
-		const isOpen = place?.layouts.described.has(place.path) && !place.layouts.local.has(place.path);
-		return isOpen ? place : undefined;
-	};
+	/**
+	 * Whether the file the slide is from is this one, as far as its pictures tell: two files without
+	 * any look the same.
+	 */
+	const isSameFile = async (slide: PptxSlide, path: string): Promise<boolean> =>
+		source?.fingerprint !== undefined &&
+		slide.packageFingerprint === source.fingerprint &&
+		Object.keys(source.files).some((part) => /^ppt\/media\/.+\.(?:png|jpe?g|gif)$/iu.test(part)) &&
+		(await own!.nameOf(path)) === plainLayoutName(slide.layoutName);
 	return {
 		async look() {
 			if (!own) return;
 			for (const room of rooms) {
 				if (room.session) readLayoutEntries(room);
-				if (await resolveLayouts(room, own, taker)) room.media.readAgain();
+				await resolveLayouts(room, own, taker);
 			}
 		},
 		isWaiting: () =>
 			slides.some((slide) => {
-				const place = placeOf(slide);
-				if (!place?.isLive) return false;
-				const { layouts, path } = place;
+				const { path, layouts, isLive, part } = placeOf(slide) ?? {};
+				if (!isLive || !layouts || part !== undefined) return false;
 				// Whoever gave it the layout describes that a moment later, unless their release cannot.
-				if (!layouts.described.has(path) && !layouts.brought.has(path))
-					return Date.now() - (layouts.seen.get(path) ?? 0) < DESCRIBED_MS;
-				return unresolved(slide) !== undefined && !layouts.missing.has(path);
+				return layouts.described.has(path!)
+					? !layouts.missing.has(path!)
+					: Date.now() - (layouts.seen.get(path!) ?? 0) < DESCRIBED_MS;
 			}),
 		async finish(tell) {
 			if (!source) return;
 			const names = new Map<string, Promise<string>>();
 			for (const [index, slide] of slides.entries()) {
 				const place = placeOf(slide);
-				const local = place?.layouts.local.get(place.path);
-				if (local !== undefined) slide.layoutPath = local;
+				if (place?.part !== undefined) {
+					slide.layoutPath = place.part;
+					continue;
+				}
 				if (slide.layoutPath !== undefined && added.has(slide.layoutPath)) continue;
-				const open = unresolved(slide);
-				if (open) slide.layoutPath = NOWHERE;
+				if (place) {
+					const { path, layouts } = place;
+					const isTold = layouts?.described.has(path) ?? true;
+					const isHere = LAYOUT_PART.test(path) && Object.hasOwn(source.files, path);
+					// As with a client of an earlier release: what is under that path here can be right.
+					slide.layoutPath = !isTold && isHere ? path : NOWHERE;
+					if (isTold || !isHere || !(await isSameFile(slide, path)))
+						tell({
+							slide,
+							index,
+							tooLarge: layouts?.missing.get(path) === true,
+							isOfFile: isTold && !isNewLayoutName(path),
+						});
+				}
 				slide.layoutPath = (await layoutInFile(slide, source.files, names)) ?? slide.layoutPath;
-				if (open) tell(slide, index, open.layouts.missing.get(open.path) === true);
 			}
 		},
 	};

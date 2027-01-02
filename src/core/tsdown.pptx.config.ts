@@ -48,6 +48,8 @@ export default defineConfig({
 			'pptx/editor/render/collaboration-active-session.ts',
 		'pptx/editor/render/collaboration-assets': 'pptx/editor/render/collaboration-assets.ts',
 		'pptx/editor/render/collaboration-departure': 'pptx/editor/render/collaboration-departure.ts',
+		'pptx/editor/render/collaboration-layout-names':
+			'pptx/editor/render/collaboration-layout-names.ts',
 		'pptx/editor/render/collaboration-live-patch-target':
 			'pptx/editor/render/collaboration-live-patch-target.ts',
 		'pptx/editor/render/collaboration-load-origin':

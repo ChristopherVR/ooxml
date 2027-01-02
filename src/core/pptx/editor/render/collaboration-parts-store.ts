@@ -22,9 +22,11 @@ export const MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
 export const packPart = (text: string): Uint8Array =>
 	deflateSync(new TextEncoder().encode(text), { level: 6 });
 
-export function unpackPart(bytes: Uint8Array): string | undefined {
+export function unpackPart(
+	bytes: Uint8Array,
+	most = MAX_CARRIED_LENGTH + MAX_HEADER_LENGTH,
+): string | undefined {
 	try {
-		const most = MAX_CARRIED_LENGTH + MAX_HEADER_LENGTH;
 		const text = inflateRawCapped(bytes, most, () => new Error('too large'));
 		return new TextDecoder('utf-8', { fatal: true }).decode(text);
 	} catch {

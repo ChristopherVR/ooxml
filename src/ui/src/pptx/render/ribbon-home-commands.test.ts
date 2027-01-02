@@ -19,6 +19,9 @@ describe('resetSlideLayoutPath', () => {
 		expect(resetSlideLayoutPath(undefined)).toBeUndefined();
 		expect(resetSlideLayoutPath({} as PptxSlide)).toBeUndefined();
 		expect(resetSlideLayoutPath({ layoutPath: '' } as PptxSlide)).toBeUndefined();
+		// A layout of a shared session that this presentation lacks.
+		const layoutPath = 'room-layout:x1:ppt/slideLayouts/slideLayout2.xml';
+		expect(resetSlideLayoutPath({ layoutPath } as PptxSlide)).toBeUndefined();
 	});
 });
 

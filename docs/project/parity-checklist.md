@@ -1655,10 +1655,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** In a shared PowerPoint deck, a layout that came from the room is missing from the
       layout gallery and the master views until the file is saved and opened again. A joiner
-      without the file saves a slide on the layout of the same name in their own file, else on
-      another, when its layout is larger than the room takes (with a notice), when it cannot be sent
-      (an ActiveX control, an embedded object, over 12 MiB) or when only a client of an earlier
-      release brought the slide (both without one). Charts, tables and groups on notes pages are not in the shared
+      without the file saves their copy of a slide on the layout of the same name in their own file,
+      else on another, with a notice, when its layout is larger than the room takes, when it cannot
+      be sent (an ActiveX control, an embedded object, over 12 MiB, or more than 64 Mi characters of
+      layouts in all) or when only a client of an earlier release brought the slide. In that last
+      case an owner without the file writes the slide back for everybody on that other layout (also
+      with a notice); in the others the write-back is refused. Somebody who opens a file again whose
+      master was edited outside the session, or when the session knew eight forms of that layout
+      already, gets the layout a second time. Charts, tables and groups on notes pages are not in the shared
       model. View-only participants cannot ask for missing parts and layouts, and when only a client
       of an earlier release has the file, objects are saved from what the slide shows, with a
       notice. A joiner's repeated

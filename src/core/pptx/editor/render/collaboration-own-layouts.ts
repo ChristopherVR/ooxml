@@ -2,7 +2,9 @@
  * collaboration-own-layouts.ts: the layouts of this page's file, by what they say
  * (`core/carried/layout-chain.ts`).
  */
-import type { Relationship } from '../../../opc/relationships';
+import { type Relationship, resolvePartPath } from '../../../opc/relationships';
+import { crc32 } from '../../../opc/zip-archive';
+import { digestOf } from '../../core/carried/chart-digest';
 import type { ElementCopySource } from '../../core/carried/copy-source';
 import type { PartReader } from '../../core/carried/gather';
 import {
@@ -27,6 +29,8 @@ interface Known {
 const ids = new WeakMap<object, Map<string, Known>>();
 const names = new WeakMap<object, Promise<string>>();
 
+const MAX_BELOW = 100;
+
 /** Notes which entries of the package are read. */
 class NotedFile implements PartReader {
 	readonly from = new Map<string, object | undefined>();
@@ -48,6 +52,24 @@ class NotedFile implements PartReader {
 	}
 }
 
+/** The bytes of a layout, its master, and what both lead to, whatever that is. */
+async function bytesId(file: PartReader, layout: string): Promise<string | undefined> {
+	const found: string[] = [];
+	const add = async (part: string, depth: number): Promise<void> => {
+		const bytes = await file.bytes(part).catch(() => undefined);
+		found.push(bytes ? `${bytes.length} ${crc32(bytes)}` : '');
+		if (depth === 0) return;
+		const below = [...(await file.relationships(part)).values()].slice(0, MAX_BELOW);
+		for (const { mode, target, type } of below) {
+			const isLayout = type.endsWith('/slideLayout');
+			if (mode === 'External') found.push(target);
+			else if (!isLayout) await add(resolvePartPath(part, target), depth - 1);
+		}
+	};
+	await add(layout, 2);
+	return digestOf(found.join('\n')).slice(0, 32);
+}
+
 /** One state of the file. Later states go on with what is known of the parts that are the same. */
 export class OwnLayouts {
 	readonly #file: SourceFile;
@@ -57,7 +79,8 @@ export class OwnLayouts {
 	}
 
 	has(part: string): boolean {
-		return LAYOUT_PART.test(part) && Object.hasOwn(this.source.files, part);
+		const isLayout = LAYOUT_PART.test(part) || this.source.deck.layouts.has(part);
+		return isLayout && Object.hasOwn(this.source.files, part);
 	}
 
 	parts(): string[] {
@@ -89,17 +112,34 @@ export class OwnLayouts {
 		return id;
 	}
 
-	/** What the layout `part` is now; `undefined` when it cannot be shared. */
-	async idsOf(part: string): Promise<LayoutIds | undefined> {
+	/**
+	 * What the layout `part` is now. One that cannot be sent to anybody has no master, and is known by
+	 * the bytes of its parts. `undefined` when the file has no such part.
+	 */
+	idsOf(part: string): Promise<LayoutIds | undefined> {
+		let found = this.#ids.get(part);
+		if (!found) this.#ids.set(part, (found = this.#readIds(part)));
+		return found;
+	}
+
+	readonly #ids = new Map<string, Promise<LayoutIds | undefined>>();
+
+	async #readIds(part: string): Promise<LayoutIds | undefined> {
+		if (!Object.hasOwn(this.source.files, part)) return undefined;
 		const masterPart = this.has(part) ? await masterPartOf(this.#file, part) : undefined;
 		const master = masterPart && (await this.masterIdOf(masterPart));
-		if (!master) return undefined;
-		const layout = await this.#idOf(part, master, (file) => layoutId(file, part, master));
+		const shared =
+			master && (await this.#idOf(part, master, (file) => layoutId(file, part, master)));
+		const layout = shared || (await this.#idOf(part, 'bytes', (file) => bytesId(file, part)));
 		if (!layout) return undefined;
+		this.remember(part, layout);
+		return { layout, master: (shared && master) || '' };
+	}
+
+	/** `part` is the layout with that id for as long as the deck is open, whatever becomes of it. */
+	remember(part: string, id: string): void {
 		const { layouts } = this.source.deck;
-		const all = layouts.get(part) ?? new Set();
-		layouts.set(part, all.add(layout));
-		return { layout, master };
+		layouts.set(part, (layouts.get(part) ?? new Set()).add(id));
 	}
 
 	masterIdOf(part: string): Promise<string | undefined> {
@@ -113,21 +153,43 @@ export class OwnLayouts {
 		return wanted.some(({ layout }) => all?.has(layout));
 	}
 
+	#masters: Promise<Set<string | undefined>> | undefined;
+
 	async hasMaster(id: string): Promise<boolean> {
-		for (const part of Object.keys(this.source.files))
-			if (/^ppt\/slideMasters\/[^/]+\.xml$/u.test(part) && (await this.masterIdOf(part)) === id)
-				return true;
-		return false;
+		const parts = Object.keys(this.source.files);
+		this.#masters ??= Promise.all(
+			parts
+				.filter((part) => /^ppt\/slideMasters\/[^/]+\.xml$/u.test(part))
+				.map((part) => this.masterIdOf(part)),
+		).then((found) => new Set(found));
+		return (await this.#masters).has(id);
 	}
+
+	/** A layout by its id, or by that of its master, as far as they were looked at. */
+	readonly #byId = new Map<string, string>();
+	#unread: string[] | undefined;
 
 	/** The layout with that id, or one on the master with that id, as it is sent. */
 	async textsOf(id: string): Promise<LayoutTexts | undefined> {
 		// Those that came up before first: most layouts of a file are on no slide.
 		const { layouts } = this.source.deck;
-		for (const part of new Set([...layouts.keys(), ...this.parts()])) {
-			const own = await this.idsOf(part);
-			if (own && (own.layout === id || own.master === id)) return layoutTexts(this.#file, part);
+		this.#unread ??= [...new Set([...layouts.keys(), ...this.parts()])].reverse();
+		while (!this.#byId.has(id)) {
+			const part = this.#unread.pop();
+			if (part === undefined) return undefined;
+			const { layout, master } = (await this.idsOf(part)) ?? {};
+			for (const own of master ? [layout!, master] : [])
+				if (!this.#byId.has(own)) this.#byId.set(own, part);
 		}
-		return undefined;
+		return layoutTexts(this.#file, this.#byId.get(id)!);
 	}
+}
+
+const states = new WeakMap<ElementCopySource, OwnLayouts>();
+
+/** The same object for the same state, which goes on with what it has found. */
+export function ownLayoutsOf(source: ElementCopySource): OwnLayouts {
+	let own = states.get(source);
+	if (!own) states.set(source, (own = new OwnLayouts(source)));
+	return own;
 }
