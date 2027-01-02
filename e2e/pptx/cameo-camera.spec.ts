@@ -6,12 +6,12 @@
  * binding.
  */
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { fixture, loadDeckAt, openRibbonTab, resetTabSession, thumbnail } from './support/deck';
 import { downloadBytes, downloadViaCard, openBackstageExport, PNG_CARD } from './support/exports';
 import { nextPaint, selectSlide } from './support/render-ready';
-import { shownSlideNumber, startPresenting, stopPresenting } from './support/show';
+import { SHOW_STAGE, shownSlideNumber, startPresenting, stopPresenting } from './support/show';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -25,7 +25,8 @@ interface FakeCameras {
 type FakePage = Window & { cameras: FakeCameras };
 
 async function fakeCameras(page: Page): Promise<void> {
-	await page.addInitScript(() => {
+	// For every window: the audience of Presenter View has its own.
+	await page.context().addInitScript(() => {
 		const plugged = new Map([
 			['front', 'Front camera'],
 			['desk', 'Desk camera'],
@@ -65,6 +66,9 @@ async function fakeCameras(page: Page): Promise<void> {
 
 const cameo = (page: Page) => page.locator('[data-pptx-viewport] pptx-ui-cameo-preview');
 const button = (page: Page) => cameo(page).getByRole('button', { name: 'Cameo' });
+/** The arrow of the list of cameras; its options are in the page while it is open. */
+const arrow = (within: Locator) => within.getByRole('combobox', { name: 'Camera' });
+const list = (within: Locator) => within.locator('pptx-ui-select');
 const handles = (page: Page) =>
 	page.locator('[data-pptx-viewport] [data-pptx-handle-kind="resize"]:visible');
 const camerasOn = (page: Page) => page.evaluate(() => (window as unknown as FakePage).cameras.on);
@@ -176,20 +180,21 @@ test('the Cameo can be selected, moved and turned on again after another slide',
 
 test('the list of a Cameo picks the camera, which is remembered', async ({ page }) => {
 	await insertCameo(page);
-	const list = cameo(page).getByRole('combobox', { name: 'Camera' });
-	await expect(list).toHaveCount(0);
+	await expect(list(cameo(page))).toHaveCount(0);
 	await button(page).click();
-	await expect(list.getByRole('option')).toHaveText([
-		...['Default camera', 'Front camera', 'Desk camera'],
-	]);
+	await expect(arrow(cameo(page))).toBeVisible();
 	// By the keyboard, and the arrow keys stay with the list.
 	const before = (await cameo(page).boundingBox())!;
 	await button(page).focus();
 	await page.keyboard.press('Tab');
-	await expect(list).toBeFocused();
+	await expect(arrow(cameo(page))).toBeFocused();
 	await page.keyboard.press('End');
+	await expect(cameo(page).getByRole('option')).toHaveText([
+		...['Default camera', 'Front camera', 'Desk camera'],
+	]);
 	await page.keyboard.press('Enter');
-	await expect(list).toHaveValue('desk');
+	await expect(cameo(page).getByRole('listbox')).toHaveCount(0);
+	await expect(list(cameo(page))).toHaveJSProperty('value', 'desk');
 	await expect.poll(() => asked(page)).toEqual(['default', 'desk']);
 	await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
 	expect(await cameo(page).boundingBox()).toEqual(before);
@@ -202,7 +207,7 @@ test('the list of a Cameo picks the camera, which is remembered', async ({ page 
 	await insertCameo(next);
 	await button(next).click();
 	await expect.poll(() => asked(next)).toEqual(['desk']);
-	await expect(cameo(next).getByRole('combobox', { name: 'Camera' })).toHaveValue('desk');
+	await expect(list(cameo(next))).toHaveJSProperty('value', 'desk');
 	await expect(button(next)).toHaveAttribute('aria-pressed', 'true');
 	await button(next).click();
 	await next.evaluate(() => (window as unknown as FakePage).cameras.unplug('desk'));
@@ -211,6 +216,129 @@ test('the list of a Cameo picks the camera, which is remembered', async ({ page 
 	await expect(button(next)).toHaveAttribute('aria-pressed', 'true');
 	await expect.poll(() => asked(next)).toEqual(['desk', 'desk', 'default']);
 });
+
+/** The open list is whole, inside the window, and not scaled with the slide. */
+async function expectReadable(page: Page, within: Locator): Promise<void> {
+	const popup = within.getByRole('listbox');
+	await expect(popup.getByRole('option')).toHaveCount(3);
+	const box = (await popup.boundingBox())!;
+	const [width, height] = await page.evaluate(() => [innerWidth, innerHeight]);
+	expect(Math.min(box.x, box.y)).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(width!);
+	expect(box.y + box.height).toBeLessThanOrEqual(height!);
+	const row = (await popup.getByRole('option').last().boundingBox())!;
+	expect(row.height).toBeGreaterThan(18);
+	expect(row.height).toBeLessThan(48);
+	expect(await popup.evaluate((menu) => menu.scrollHeight - menu.clientHeight)).toBeLessThan(2);
+}
+
+test('the popup of the list is readable near the edge and keeps presses from the slide', async ({
+	page,
+}) => {
+	await insertCameo(page);
+	// Into the lower right corner, then closer than the window shows at once.
+	const slide = (await page.locator('[aria-roledescription="slide"]').first().boundingBox())!;
+	const { x, y, box } = await middle(page);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(
+		x + slide.x + slide.width - box.x - box.width,
+		y + slide.y + slide.height - box.y - box.height,
+		{ steps: 8 },
+	);
+	await page.mouse.up();
+	await button(page).click();
+	const look = (part: Locator) =>
+		part.evaluate((node) => {
+			const { backgroundColor, color, height } = getComputedStyle(node);
+			return [backgroundColor, color, height];
+		});
+	expect(await look(arrow(cameo(page)))).toEqual(await look(button(page)));
+	const zoom = page.getByRole('button', { name: /^zoom in$/iu }).first();
+	for (const zoomed of [false, true]) {
+		if (zoomed) for (let step = 0; step < 4; step += 1) await zoom.click();
+		await arrow(cameo(page)).scrollIntoViewIfNeeded();
+		await nextPaint(page);
+		await arrow(cameo(page)).click();
+		await expectReadable(page, cameo(page));
+		await arrow(cameo(page)).click();
+		await expect(cameo(page).getByRole('listbox')).toHaveCount(0);
+	}
+
+	await page.keyboard.press('Escape');
+	await page.locator('[data-pptx-viewport]').first().focus();
+	await page.keyboard.press('Escape');
+	await expect(handles(page)).toHaveCount(0);
+	// On the slide: the view may scroll to the arrow.
+	const place = async () => {
+		const own = (await cameo(page).boundingBox())!;
+		const on = (await page.locator('[aria-roledescription="slide"]').first().boundingBox())!;
+		return [own.x - on.x, own.y - on.y, own.width, own.height].map(Math.round);
+	};
+	const before = await place();
+	await arrow(cameo(page)).click();
+	await cameo(page).getByRole('option', { name: 'Desk camera' }).dblclick();
+	await expect.poll(() => asked(page)).toEqual(['default', 'desk']);
+	await nextPaint(page);
+	await expect(handles(page)).toHaveCount(0);
+	expect(await place()).toEqual(before);
+
+	// Another slide takes the popup with it.
+	await arrow(cameo(page)).click();
+	await expect(cameo(page).getByRole('listbox')).toBeVisible();
+	await selectSlide(page, 2);
+	await expect(page.locator('pptx-ui-select[open]')).toHaveCount(0);
+	await selectSlide(page, 1);
+	await expect(cameo(page).getByRole('listbox')).toHaveCount(0);
+});
+
+/** Open the window of the audience from a running show. */
+async function openAudience(page: Page): Promise<Page> {
+	await page.mouse.move(720, 860);
+	await page.mouse.move(721, 858);
+	await page.locator('[data-pptx-present-control="presenter-view"]').first().click({ force: true });
+	const popup = page.waitForEvent('popup');
+	await page.locator('[data-pptx-presenter-control="audience"]').first().click({ force: true });
+	const audience = await popup;
+	await audience.locator(SHOW_STAGE).first().waitFor({ timeout: 60_000 });
+	await expect.poll(() => shownSlideNumber(audience), { timeout: 30_000 }).toBe(1);
+	return audience;
+}
+
+for (const view of ['full screen', 'audience window'] as const)
+	test(`the list picks the camera in a slide show and keeps the slide (${view})`, async ({
+		page,
+	}) => {
+		await insertCameo(page);
+		await startPresenting(page);
+		const show = view === 'full screen' ? page : await openAudience(page);
+		const shown = show.locator(SHOW_STAGE).first().locator('pptx-ui-cameo-preview');
+		const turnOn = shown.getByRole('button', { name: 'Cameo' });
+		await turnOn.click();
+		await arrow(shown).click();
+		await expectReadable(show, shown);
+		await shown.getByRole('option', { name: 'Desk camera' }).dblclick();
+		await expect.poll(() => asked(show)).toEqual(['default', 'desk']);
+		await expect(turnOn).toHaveAttribute('aria-pressed', 'true');
+		await expect(arrow(shown)).toBeFocused();
+		for (const key of ['ArrowDown', 'PageDown', 'End', 'Home', 'Enter'])
+			await show.keyboard.press(key);
+		await expect.poll(() => asked(show)).toEqual(['default', 'desk', 'default']);
+		expect(await shownSlideNumber(show)).toBe(1);
+
+		// The show can go on without this window being used: the popup goes with its slide.
+		await arrow(shown).click();
+		await expect(show.locator('pptx-ui-select[open]')).toHaveCount(1);
+		if (view === 'full screen') {
+			const remote = { key: 'PageDown', code: 'PageDown', bubbles: true, cancelable: true };
+			await page.locator(SHOW_STAGE).first().dispatchEvent('keydown', remote);
+		} else {
+			const next = page.locator('[data-pptx-presenter-control="next"]').first();
+			await next.click({ force: true });
+		}
+		await expect.poll(() => shownSlideNumber(show)).toBe(2);
+		await expect(show.locator('pptx-ui-select[open]')).toHaveCount(0);
+	});
 
 test('the button in a slide show turns the camera on and keeps the slide', async ({ page }) => {
 	await insertCameo(page);

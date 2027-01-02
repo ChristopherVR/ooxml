@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n/translator';
 import { chooseCamera, watchCameras } from './camera-devices';
+import { definePptxSelect } from './office-aliases';
 
 export interface CameraSelect {
 	readonly root: HTMLElement;
@@ -20,8 +21,9 @@ export function createCameraSelect(view: Window & typeof globalThis, t: Translat
 	ask.type = 'button';
 	ask.textContent = t('pptx.cameo.chooseCamera');
 	const label = doc.createElement('label');
-	const select = doc.createElement('select');
-	select.style.maxWidth = '100%';
+	definePptxSelect(view.customElements);
+	const select = doc.createElement('pptx-ui-select');
+	select.setAttribute('aria-label', t('pptx.cameo.camera'));
 	label.append(`${t('pptx.cameo.camera')} `, select);
 	const message = doc.createElement('span');
 	message.setAttribute('role', 'alert');

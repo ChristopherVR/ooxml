@@ -3,7 +3,9 @@ import { OfficeElement, controlStyles } from '../../base';
 import { defineOnce } from '../../registry';
 import css from './cameo-preview.css?raw';
 import { cameoViewer, setCameoPicture } from './cameo-stills';
+import { definePptxSelect } from './office-aliases';
 import { RIBBON_ICON_PATHS } from './ribbon-icons';
+import type { PptxUiSelectElement } from './select-value';
 
 /** A press that moved this far moves the Cameo and leaves the camera as it is. */
 const DRAG_SLOP = 4;
@@ -12,6 +14,18 @@ const FIRST_PICTURE_MS = 600;
 const NEXT_PICTURE_MS = 3000;
 const PICTURE_WIDTH = 320;
 const MISSING_MESSAGE_MS = 8000;
+/** The longest time between the two clicks of a double click. */
+const DOUBLE_CLICK_MS = 500;
+/** What the list of cameras never passes on to the slide under it. */
+const LIST_EVENTS = [
+	...['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick'],
+	...['keydown', 'input', 'change'],
+];
+/** The same while it is open. Closed it is only an arrow, which a drag may pass over. */
+const OPEN_LIST_EVENTS = [
+	...['pointermove', 'pointerup', 'mousemove', 'mouseup', 'touchmove', 'touchend'],
+	...['wheel', 'contextmenu'],
+];
 
 const cameraDevices = () => import('./camera-devices');
 
@@ -53,6 +67,12 @@ export class PptxUiCameoPreview extends OfficeElement {
 	#picture: ReturnType<typeof setTimeout> | undefined;
 	#message: ReturnType<typeof setTimeout> | undefined;
 
+	constructor() {
+		super();
+		for (const type of [...LIST_EVENTS, ...OPEN_LIST_EVENTS])
+			this.renderRoot.addEventListener(type, this.#keepFromSlide, { passive: true });
+	}
+
 	override connectedCallback(): void {
 		super.connectedCallback();
 		// Neither the camera nor its button is part of a picture or a PDF of the slide.
@@ -74,7 +94,9 @@ export class PptxUiCameoPreview extends OfficeElement {
 
 	override updated(changed: PropertyValues): void {
 		// The same element for another Cameo: the camera was asked for on the first one only.
-		if (changed.get('cameoId') && this.active) this.#stop();
+		if (!changed.get('cameoId')) return;
+		if (this.active) this.#stop();
+		this.renderRoot.querySelector('pptx-ui-select')?.removeAttribute('open');
 	}
 
 	override render() {
@@ -97,33 +119,21 @@ export class PptxUiCameoPreview extends OfficeElement {
 				</button>
 				${
 					cameras.length
-						? html`<span class="choice">
-								<select
-									aria-label=${this.choiceLabel ?? 'Camera'}
-									title=${this.choiceLabel ?? 'Camera'}
-									@pointerdown=${(event: Event) => event.stopPropagation()}
-									@click=${(event: Event) => event.stopPropagation()}
-									@dblclick=${(event: Event) => event.stopPropagation()}
-									@keydown=${(event: Event) => event.stopPropagation()}
-									@change=${this.#choose}
-								>
-									<option
-										value=""
-										.selected=${!cameras.some(({ deviceId }) => deviceId === choice)}
-									>
-										${this.defaultLabel ?? 'Default camera'}
-									</option>
-									${cameras.map(
-										({ deviceId, label }) =>
-											html`<option value=${deviceId} .selected=${deviceId === choice}
-												>${label}</option
-											>`,
-									)}
-								</select>
-								<svg viewBox="0 0 10 10" aria-hidden="true">
-									<path d="M2 3.5 5 6.5 8 3.5"></path>
-								</svg>
-							</span>`
+						? html`<pptx-ui-select
+								aria-label=${this.choiceLabel ?? 'Camera'}
+								.options=${[
+									{ value: '', label: this.defaultLabel ?? 'Default camera' },
+									...cameras.map(({ deviceId, label }) => ({ value: deviceId, label })),
+								]}
+								.value=${cameras.some(({ deviceId }) => deviceId === choice) ? choice : ''}
+								@change=${this.#choose}
+							>
+								<span slot="icon" title=${this.choiceLabel ?? 'Camera'}>
+									<svg viewBox="0 0 10 10" aria-hidden="true">
+										<path d="M2 3.5 5 6.5 8 3.5"></path>
+									</svg>
+								</span>
+							</pptx-ui-select>`
 						: ''
 				}
 			</div>
@@ -175,6 +185,34 @@ export class PptxUiCameoPreview extends OfficeElement {
 		if (!event.detail) this.#toggle();
 	};
 
+	/** The popup of the list is drawn over the page, but it is still a part of the slide. */
+	#keepFromSlide = (event: Event) => {
+		const list = (event.target as Element).closest('pptx-ui-select');
+		if (!list) return;
+		if (!list.hasAttribute('open') && OPEN_LIST_EVENTS.includes(event.type)) return;
+		event.stopPropagation();
+		if (event.type !== 'click' || !(event as MouseEvent).detail) return;
+		if ((event.composedPath()[0] as Element).closest('[role=option]'))
+			this.#dropSecondClick(event as MouseEvent);
+	};
+
+	/** The first click on a camera closes the list: the second would be one on the slide. */
+	#dropSecondClick({ clientX, clientY }: MouseEvent) {
+		const view = this.ownerDocument.defaultView;
+		if (!view) return;
+		const drop = (event: Event) => {
+			const { clientX: x, clientY: y } = event as MouseEvent;
+			if (Math.hypot(x - clientX, y - clientY) > DRAG_SLOP) return;
+			event.stopPropagation();
+			event.preventDefault();
+		};
+		const presses = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'];
+		for (const type of presses) view.addEventListener(type, drop, true);
+		setTimeout(() => {
+			for (const type of presses) view.removeEventListener(type, drop, true);
+		}, DOUBLE_CLICK_MS);
+	}
+
 	#toggle() {
 		if (this.pending) return;
 		if (!this.active) {
@@ -187,7 +225,7 @@ export class PptxUiCameoPreview extends OfficeElement {
 	}
 
 	#choose = async (event: Event) => {
-		const id = (event.target as HTMLSelectElement).value;
+		const id = (event.target as PptxUiSelectElement).value;
 		const { chooseCamera } = await cameraDevices();
 		chooseCamera(id);
 		if (this.active) void this.#start();
@@ -259,6 +297,7 @@ export class PptxUiCameoPreview extends OfficeElement {
 }
 
 export function definePptxCameoPreview(registry: CustomElementRegistry): void {
+	definePptxSelect(registry);
 	defineOnce(registry, 'pptx-ui-cameo-preview', () => PptxUiCameoPreview);
 }
 

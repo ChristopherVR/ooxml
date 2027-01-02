@@ -9,6 +9,7 @@ definePptxCameoPreview(customElements);
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
 afterEach(() => {
 	document.body.replaceChildren();
+	vi.runOnlyPendingTimers();
 	chooseCamera('');
 	clearStoredViewerPrefs();
 	vi.useRealTimers();
@@ -51,7 +52,19 @@ function mount(parent: HTMLElement = document.body) {
 }
 
 const pointer = (type: string, clientX: number) =>
-	Object.assign(new MouseEvent(type, { bubbles: true, composed: true, clientX }), { pointerId: 1 });
+	Object.assign(new MouseEvent(type, { bubbles: true, composed: true, clientX, detail: 1 }), {
+		pointerId: 1,
+	});
+/** The list of cameras; its options are drawn once it is open. */
+const cameraList = (root: ShadowRoot) => root.querySelector('pptx-ui-select');
+const shownList = (root: ShadowRoot) =>
+	vi.waitFor(() => {
+		const list = cameraList(root);
+		if (!list) throw new Error('no list yet');
+		return list;
+	});
+const arrow = (list: Element) => list.shadowRoot!.querySelector('button')!;
+const options = (list: Element) => [...list.shadowRoot!.querySelectorAll<HTMLElement>('.option')];
 const settle = () => new Promise<void>((done) => queueMicrotask(done));
 
 it('asks for the camera only when it is turned on and lets it go with its slide', async () => {
@@ -134,19 +147,86 @@ it('changes to the camera picked in its list and remembers it', async () => {
 	const ui = mount();
 	ui.button.click();
 	await vi.waitFor(() => expect(ui.isOn()).toBe(true));
-	const select = await vi.waitFor(() => ui.root.querySelector('select')!);
-	expect([...select.options].map(({ text }) => text.trim())).toEqual([
+	const list = await shownList(ui.root);
+	expect(arrow(list).getAttribute('aria-label')).toBe('Camera');
+	arrow(list).click();
+	expect(options(list).map(({ textContent }) => textContent?.trim())).toEqual([
 		...['Default camera', 'Front', 'Desk'],
 	]);
-	select.value = 'desk';
-	select.dispatchEvent(new Event('change'));
+	options(list)[2]!.click();
+	expect(list.hasAttribute('open')).toBe(false);
 	await vi.waitFor(() => expect(media.getUserMedia).toHaveBeenCalledTimes(2));
 	expect(media.getUserMedia).toHaveBeenLastCalledWith({
 		...{ video: { deviceId: { exact: 'desk' } }, audio: false },
 	});
 	expect(tracks[0]!.stop).toHaveBeenCalled();
 	const next = mount();
-	await vi.waitFor(() => expect(next.root.querySelector('select')?.value).toBe('desk'));
+	await vi.waitFor(() => expect(cameraList(next.root)?.value).toBe('desk'));
+});
+
+it('has no list before the cameras have names', async () => {
+	devices([camera('', '')]);
+	const ui = mount();
+	await vi.dynamicImportSettled();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(cameraList(ui.root)).toBeNull();
+});
+
+const PRESS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'];
+const REACHING = [...PRESS, 'pointermove', 'wheel', 'contextmenu', 'keydown', 'input', 'change'];
+
+it('keeps what happens in the popup of its list from the slide', async () => {
+	devices();
+	const reached = vi.fn(({ type }: Event) => type);
+	const stage = document.createElement('div');
+	for (const type of REACHING) stage.addEventListener(type, reached);
+	document.body.append(stage);
+	const list = await shownList(mount(stage).root);
+	const at = (target: Element, types: string[]) => {
+		for (const type of types) target.dispatchEvent(pointer(type, 10));
+	};
+	// Closed it is only an arrow: a drag of something else passes over it.
+	at(list.querySelector('svg')!, ['pointermove', 'pointerup']);
+	expect(reached.mock.results.map(({ value }) => value)).toEqual(['pointermove', 'pointerup']);
+	reached.mockClear();
+
+	at(list.querySelector('svg')!, ['pointerdown', 'mousedown', 'click']);
+	expect(list.hasAttribute('open')).toBe(true);
+	at(
+		options(list)[1]!,
+		REACHING.filter((type) => type !== 'click'),
+	);
+	at(options(list)[1]!, ['click']);
+	expect(list.value).toBe('front');
+	expect(list.hasAttribute('open')).toBe(false);
+	// The second click of a double click falls on the slide, where the popup was.
+	at(stage, PRESS);
+	expect(reached).not.toHaveBeenCalled();
+	vi.advanceTimersByTime(500);
+	at(stage, ['click']);
+	expect(reached).toHaveBeenCalledOnce();
+});
+
+it('closes its list when the slide is drawn again, goes away or shows another Cameo', async () => {
+	devices();
+	const ui = mount();
+	const list = await shownList(ui.root);
+	const isOpen = () => list.hasAttribute('open');
+	arrow(list).click();
+	expect(isOpen()).toBe(true);
+	const stage = document.createElement('div');
+	stage.append(ui.cameo);
+	document.body.append(stage);
+	await settle();
+	expect(isOpen()).toBe(false);
+	arrow(list).click();
+	expect(isOpen()).toBe(true);
+	expect(options(list)).toHaveLength(3);
+	ui.cameo.setAttribute('cameo-id', 'other');
+	expect(isOpen()).toBe(false);
+	arrow(list).click();
+	ui.cameo.remove();
+	expect(isOpen()).toBe(false);
 });
 
 it('goes on with the default camera and says so when the chosen one is unplugged', async () => {
@@ -164,7 +244,8 @@ it('goes on with the default camera and says so when the chosen one is unplugged
 		expect(ui.root.querySelector('[role=status]')?.textContent).toContain('default camera'),
 	);
 	expect(ui.isOn()).toBe(true);
-	await vi.waitFor(() => expect(ui.root.querySelectorAll('option')).toHaveLength(2));
+	await vi.waitFor(() => expect(cameraList(ui.root)!.options).toHaveLength(2));
+	expect(cameraList(ui.root)!.value).toBe('');
 	vi.advanceTimersByTime(8000);
 	expect(ui.root.querySelector('[role=status]')).toBeNull();
 });

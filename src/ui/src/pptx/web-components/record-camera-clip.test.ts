@@ -211,7 +211,8 @@ it('asks for the names of the cameras first, then records with the one picked', 
 	const ask = [...ui.dialog.querySelectorAll('button')].find(
 		({ textContent }) => textContent === 'pptx.cameo.chooseCamera',
 	)!;
-	const select = ui.dialog.querySelector('select')!;
+	const select = ui.dialog.querySelector('pptx-ui-select')!;
+	const list = select.shadowRoot!;
 	expect(select.closest('label')!.hidden).toBe(true);
 	cameras.push({ kind: 'videoinput', deviceId: 'desk', label: 'Desk' });
 	ask.focus();
@@ -219,14 +220,26 @@ it('asks for the names of the cameras first, then records with the one picked', 
 	await vi.waitFor(() => expect(select.closest('label')!.hidden).toBe(false));
 	expect(ui.stop).toHaveBeenCalledOnce();
 	expect(ask.hidden).toBe(true);
-	select.value = 'desk';
-	select.dispatchEvent(new Event('change'));
+	expect(list.activeElement).toBe(list.querySelector('button'));
+	expect(list.activeElement!.getAttribute('aria-label')).toBe('pptx.cameo.camera');
+	list.querySelector('button')!.click();
+	const options = [...list.querySelectorAll<HTMLElement>('.option')];
+	expect(options.map(({ textContent }) => textContent?.trim())).toEqual([
+		...['pptx.cameo.defaultCamera', 'Desk'],
+	]);
+	options[1]!.click();
+	// A camera that is plugged in joins the list, which keeps the choice.
+	cameras.push({ kind: 'videoinput', deviceId: 'lid', label: 'Lid' });
+	navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+	await vi.waitFor(() => expect(select.options).toHaveLength(3));
+	expect(select.value).toBe('desk');
 	ui.button.click();
 	await vi.waitFor(() => expect(ui.button.textContent).toBe('pptx.record.stopAndInsert'));
 	expect(ui.getUserMedia).toHaveBeenLastCalledWith({
 		...{ video: { deviceId: { exact: 'desk' } }, audio: false },
 	});
 	expect(select.disabled).toBe(true);
+	expect(list.querySelector('button')!.disabled).toBe(true);
 	ui.dialog.close();
 });
 

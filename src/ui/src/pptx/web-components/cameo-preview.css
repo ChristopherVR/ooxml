@@ -22,6 +22,10 @@ video[hidden] {
 	display: flex;
 	transform: translate(-50%, -50%);
 	pointer-events: auto;
+	/* Resolved here: the list has the theme of the viewer, and its arrow looks like the button. */
+	--_border: 1px solid var(--office-border);
+	--_background: var(--office-background);
+	--_foreground: var(--office-foreground);
 }
 
 video:not([hidden]) + .controls {
@@ -31,13 +35,13 @@ video:not([hidden]) + .controls {
 }
 
 button,
-.choice {
+pptx-ui-select::part(trigger) {
 	display: flex;
 	align-items: center;
-	border: 1px solid var(--office-border);
+	border: var(--_border);
 	border-radius: 4px;
-	background: var(--office-background);
-	color: var(--office-foreground);
+	background: var(--_background);
+	color: var(--_foreground);
 }
 
 button {
@@ -49,34 +53,37 @@ button:not(:last-child) {
 	border-end-end-radius: 0;
 }
 
-.choice {
-	position: relative;
+/* On the Cameo there is only room for the arrow of the list. */
+pptx-ui-select {
+	display: flex;
+}
+
+pptx-ui-select::part(trigger) {
+	min-height: 0;
+	padding: 0;
 	border-inline-start: 0;
 	border-start-start-radius: 0;
 	border-end-start-radius: 0;
 }
 
-.choice:focus-within {
-	outline: 2px solid var(--office-ring);
-	outline-offset: 1px;
+pptx-ui-select::part(value),
+pptx-ui-select::part(indicator) {
+	display: none;
 }
 
-.choice svg {
+[slot='icon'] {
+	align-self: stretch;
+	display: flex;
+	align-items: center;
+	padding: 0 4px;
+}
+
+[slot='icon'] svg {
 	width: 10px;
 	height: 10px;
-	margin: 0 4px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: var(--office-icon-stroke);
-}
-
-/* The browser draws the list; on the Cameo there is only room for its arrow. */
-select {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	opacity: 0;
-	cursor: pointer;
 }
 
 .camera-icon {
