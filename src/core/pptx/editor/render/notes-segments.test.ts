@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TextSegment } from '../../core/types';
 import {
 	createPlainNotesSegments,
+	editPlainNotes,
 	normalizeSegments,
 	paragraphsToSegments,
 	parsePt,
@@ -72,5 +73,38 @@ describe('paragraph conversions', () => {
 		]);
 		expect(result[0].bulletInfo?.char).toBe('•');
 		expect(result[0].style.paragraphMarginLeft).toBe(72);
+	});
+});
+
+describe('editPlainNotes with an equation', () => {
+	const equation = (name: string): TextSegment => ({
+		text: '[Equation]',
+		style: {},
+		equationXml: { 'm:oMath': { name } },
+	});
+	const run = (text: string): TextSegment => ({ text, style: {} });
+	/** The notes, with an equation as its name in angle brackets. */
+	const shown = (segments: TextSegment[]) =>
+		segments
+			.map(({ text, equationXml }) =>
+				equationXml ? `<${(equationXml['m:oMath'] as { name: string }).name}>` : text,
+			)
+			.join('');
+	const [one, two] = [equation('1'), equation('2')];
+
+	it.each<[string, TextSegment[], string, number | undefined, string]>([
+		['its like typed before it', [one], '[[Equation]', 1, '[<1>'],
+		['its like typed after it', [one], '[Equation]]', 11, '<1>]'],
+		['typing around it', [run('a '), one, run(' b')], 'an [Equation] big', 2, 'an <1> big'],
+		['the same words typed before it', [one], '[Equation][Equation]', 10, '[Equation]<1>'],
+		['the same words typed after it', [one], '[Equation][Equation]', 20, '<1>[Equation]'],
+		['typing into it', [run('x'), one], 'x[Equaztion]', 7, 'x<1>z'],
+		['the first of two deleted', [one, two], '[Equation]', 0, '<2>'],
+		['the second of two deleted', [one, two], '[Equation]', 10, '<1>'],
+		['a character of it deleted', [run('If '), one], 'If [Equation', 12, 'If '],
+		['it deleted with its text', [run('a'), one, run('b')], '', undefined, ''],
+		['text changed on both sides', [run('a'), one, run('b')], 'c[Equation]d', undefined, 'c<1>d'],
+	])('knows %s', (_name, segments, text, caret, expected) => {
+		expect(shown(editPlainNotes(segments, text, caret))).toBe(expected);
 	});
 });

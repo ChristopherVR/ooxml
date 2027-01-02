@@ -473,6 +473,7 @@ describe('an equation in the notes', () => {
 		]);
 		const broken = editPlainNotes(segments, 'If [Equat]');
 		expect(broken.some(({ equationXml }) => equationXml)).toBe(false);
-		expect(broken.map(({ text }) => text).join('')).toBe('If [Equat]');
+		// What is left of the stand-in is not text of the notes.
+		expect(broken.map(({ text }) => text).join('')).toBe('If ');
 	});
 });

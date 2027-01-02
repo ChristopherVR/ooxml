@@ -13,7 +13,8 @@ export const EQUATION_TAGS = ['a14:m', 'm:oMathPara', 'm:oMath', 'mc:AlternateCo
 
 /**
  * `text` with its equations, for notes a host set as plain text only: each `[Equation]` is still
- * the equation it was read as. `undefined` when it spells more or fewer than there were.
+ * the equation it was read as, in their order, and one more than there were is text. `undefined`
+ * when it has none.
  */
 export function equationTextSegments(
 	text: string,
@@ -21,7 +22,9 @@ export function equationTextSegments(
 ): TextSegment[] | undefined {
 	const equations = segments.filter(({ equationXml }) => equationXml);
 	const pieces = text.split(EQUATION_TEXT);
-	if (equations.length === 0 || pieces.length !== equations.length + 1) return undefined;
+	if (equations.length === 0 || pieces.length === 1) return undefined;
+	if (pieces.length > equations.length)
+		pieces.push(pieces.splice(equations.length).join(EQUATION_TEXT));
 	return pieces.flatMap((piece, index) => {
 		const lines = piece
 			.split('\n')
@@ -29,7 +32,7 @@ export function equationTextSegments(
 				...(at > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
 				...(line ? [{ text: line, style: {} }] : []),
 			]);
-		const equation = equations[index];
+		const equation = index < pieces.length - 1 ? equations[index] : undefined;
 		if (!equation) return lines;
 		const { equationXml, equationSourceXml } = equation;
 		return [
