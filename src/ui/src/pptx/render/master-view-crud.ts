@@ -33,6 +33,7 @@ import {
 	renameLayout,
 	renameSlideMaster,
 } from 'ooxml-core/pptx';
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 import type { MasterViewTarget } from './master-view';
 
@@ -77,14 +78,12 @@ export function masterViewCrudFailureKey(
 }
 
 function layoutInUse(data: PptxData, layoutPath: string): boolean {
-	return data.slides.some((slide) => slide.layoutPath === layoutPath);
+	return data.slides.some((slide) => shownLayoutPath(slide.layoutPath) === layoutPath);
 }
 
 function masterInUse(data: PptxData, master: PptxSlideMaster): boolean {
 	const layoutPaths = new Set((master.layouts ?? []).map((layout) => layout.path));
-	return data.slides.some(
-		(slide) => slide.layoutPath !== undefined && layoutPaths.has(slide.layoutPath),
-	);
+	return data.slides.some((slide) => layoutPaths.has(shownLayoutPath(slide.layoutPath) ?? ''));
 }
 
 /**

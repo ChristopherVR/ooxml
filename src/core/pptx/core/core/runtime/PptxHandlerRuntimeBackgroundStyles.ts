@@ -17,6 +17,7 @@ import { withLeadingBackground } from './master-save-helpers';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeThemeEffects';
 
 import type { BackgroundStyleApplication, BackgroundStyleScope } from '../handler-result-types';
+import { shownLayoutPath } from '../../utils/room-layout-name';
 export type { BackgroundStyleApplication, BackgroundStyleScope } from '../handler-result-types';
 
 interface ResolvedBackground {
@@ -98,16 +99,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (targets && !targets.has(slide.id)) {
 					return slide;
 				}
-				const masterPath = slide.layoutPath
-					? this.findMasterPathForLayoutBase(slide.layoutPath)
-					: undefined;
+				const layoutPath = shownLayoutPath(slide.layoutPath);
+				const masterPath = layoutPath ? this.findMasterPathForLayoutBase(layoutPath) : undefined;
 				this.applyMasterThemeState(masterPath);
 				const previousDark = isDarkColorMap(slide.clrMapOverride ?? this.currentMasterClrMap);
 				const clrMap = backgroundStyleColorMap(preset.dark);
 				this.currentSlideClrMapOverride = clrMap;
 				const resolved = this.resolveBackgroundStyle(preset);
 				const inherited = scope.kind === 'all';
-				const inheritsLayout = this.layoutAuthorsBackground(slide.layoutPath);
+				const inheritsLayout = this.layoutAuthorsBackground(layoutPath);
 				const ref: PptxSlideBackgroundStyleRef = inherited
 					? { kind: 'inherit' }
 					: { kind: 'preset', idx: preset.idx, scheme: preset.scheme };

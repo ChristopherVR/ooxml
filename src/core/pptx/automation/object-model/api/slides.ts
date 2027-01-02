@@ -1,5 +1,6 @@
 /** Slides, slide layouts and slide masters. */
 import type { PptxSlide, PptxSlideLayout, PptxSlideMaster } from '../../../index';
+import { shownLayoutPath } from '../../../core/utils/room-layout-name';
 import { applyLayoutToSlide } from '../../tools/layout-tools';
 import { addSlide, deleteSlides, reorderSlides } from '../../tools/slide-tools';
 import { PowerPointApiError, invalid, notFound, unsupported } from '../errors';
@@ -115,7 +116,7 @@ export class SlideMasterCollection extends ClientCollection<SlideMaster> {
 /** The layout of a slide, with its master. */
 async function layoutOf(slide: PptxSlide, transaction: DeckTransaction): Promise<LayoutModel> {
 	for (const master of await mastersOf(transaction)) {
-		const found = findLayout(master, slide.layoutPath);
+		const found = findLayout(master, shownLayoutPath(slide.layoutPath));
 		if (found) return found;
 	}
 	throw notFound('The slide has no layout in this presentation');
@@ -240,16 +241,16 @@ function layoutFor(
 	previous: PptxSlide | undefined,
 	{ layoutId, slideMasterId }: AddSlideOptions,
 ): PptxSlideLayout {
+	const before = shownLayoutPath(previous?.layoutPath);
 	const master =
 		slideMasterId === undefined
-			? (masters.find((candidate) => findLayout(candidate, previous?.layoutPath)) ?? masters[0])
+			? (masters.find((candidate) => findLayout(candidate, before)) ?? masters[0])
 			: masters.find(({ path }) => path === slideMasterId);
 	if (!master) throw notFound('The presentation has no such slide master');
 	const layout =
 		layoutId === undefined
-			? ((slideMasterId === undefined
-					? findLayout(master, previous?.layoutPath)?.layout
-					: undefined) ?? master.layouts?.[0])
+			? ((slideMasterId === undefined ? findLayout(master, before)?.layout : undefined) ??
+				master.layouts?.[0])
 			: findLayout(master, layoutId)?.layout;
 	if (!layout) throw notFound('The slide master has no such layout');
 	return layout;

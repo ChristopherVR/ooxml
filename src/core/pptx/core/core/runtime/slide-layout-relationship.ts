@@ -1,4 +1,5 @@
 import type { XmlObject } from '../../types';
+import { readRoomLayoutName } from '../../utils/room-layout-name';
 
 /** Persist the selected layout for both newly attached and existing slides. */
 export function updateSlideLayoutRelationship(
@@ -6,8 +7,7 @@ export function updateSlideLayoutRelationship(
 	layoutPath: string | undefined,
 	relationshipType: string,
 ): void {
-	// A layout of a shared session that this file does not have (`collaboration-layout-names.ts`).
-	if (!layoutPath || layoutPath.startsWith('room-layout:')) {
+	if (!layoutPath || readRoomLayoutName(layoutPath)) {
 		return;
 	}
 	const target = `../${layoutPath.replace(/^\/?ppt\//, '')}`;

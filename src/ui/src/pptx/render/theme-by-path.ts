@@ -21,6 +21,7 @@ import {
 	reResolveSlideFonts,
 } from 'ooxml-core/pptx';
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 import type { DeckStyleHandler } from './deck-style';
 import type { ThemePartSchemes, ThemePartWriter } from './theme-history';
@@ -171,7 +172,7 @@ export function applyThemeByPath<M extends ThemeByPathMaster, T extends ThemeLik
 		}
 		// A slide whose layout no master lists draws with the deck theme, the first master's.
 		const fromOf = (slide: PptxSlide): ThemePartSchemes | undefined => {
-			const layoutMaster = slide.layoutPath ? masterOfLayout.get(slide.layoutPath) : undefined;
+			const layoutMaster = masterOfLayout.get(shownLayoutPath(slide.layoutPath) ?? '');
 			const masterPath = layoutMaster ?? slideMasters[0]?.path;
 			return masterPath ? previous.get(masterPath) : undefined;
 		};

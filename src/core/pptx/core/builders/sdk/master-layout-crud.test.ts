@@ -20,6 +20,7 @@ import { importSlidePackage } from './import-slide-package';
 import { createLayout } from './layout-operations';
 import { PresentationBuilder } from './PresentationBuilder';
 import { at } from '../../../test-support/access';
+import { roomLayoutName } from '../../utils/room-layout-name';
 
 /** Every `p:sldMasterId` and `p:sldLayoutId` id in the package, which must be unique together. */
 async function masterAndLayoutIds(zip: JSZip): Promise<string[]> {
@@ -122,6 +123,14 @@ describe('master-layout-crud: layouts', () => {
 
 			const result = await deleteLayout(handler, data, target.path);
 			expect(result).toStrictEqual({ ok: false, reason: 'inUse' });
+
+			// As it is called in a shared session, where nobody says which layout it is.
+			data.slides[0]!.layoutPath = roomLayoutName({
+				tag: 'a1b2c3d4',
+				path: target.path,
+				isUntold: true,
+			});
+			expect(await deleteLayout(handler, data, target.path)).toStrictEqual(result);
 		});
 
 		it('returns notFound for an unknown layout id', async () => {

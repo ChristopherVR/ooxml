@@ -1,3 +1,4 @@
+import { roomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { describe, it, expect } from 'vitest';
 
 import { isCurrentLayout, scopeLayoutOptionsToSlide } from './layout-gallery';
@@ -50,6 +51,17 @@ describe('scopeLayoutOptionsToSlide', () => {
 		expect(scopeLayoutOptionsToSlide(withMasters, 'missing')).toHaveLength(2);
 		// Core resolved no master metadata for any option.
 		expect(scopeLayoutOptionsToSlide([option('l1', 'A'), option('l2', 'B')], 'l1')).toHaveLength(2);
+	});
+
+	it('scopes to the own layout that stands in for one of a shared session', () => {
+		const options = [option('l1', 'A', OFFICE), option('l2', 'B', IMPORTED)];
+		const inRoom = (isUntold: boolean) => roomLayoutName({ tag: 'a1b2c3d4', path: 'l2', isUntold });
+
+		expect(scopeLayoutOptionsToSlide(options, inRoom(true))).toStrictEqual([options[1]]);
+		expect(isCurrentLayout(options[1]!, inRoom(true))).toBeTruthy();
+		// Another layout has that path in the session.
+		expect(scopeLayoutOptionsToSlide(options, inRoom(false))).toBe(options);
+		expect(isCurrentLayout(options[1]!, inRoom(false))).toBeFalsy();
 	});
 
 	it('returns the input array itself when no scoping applies', () => {

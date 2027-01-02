@@ -1,6 +1,12 @@
+import { roomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { describe, expect, it } from 'vitest';
 
-import { canRequestInsert, insertLabel, INSERT_COMMANDS } from './ribbon-insert-state';
+import {
+	canRequestInsert,
+	insertLabel,
+	INSERT_COMMANDS,
+	resolveInsertSlideLayout,
+} from './ribbon-insert-state';
 import type { RibbonInsertState } from './ribbon-insert-state';
 
 const state: RibbonInsertState = {
@@ -56,6 +62,12 @@ describe('insert ribbon state', () => {
 		).toBeFalsy();
 		expect(canRequestInsert(host, { kind: 'command', value: 'comment' })).toBeTruthy();
 		expect(canRequestInsert(state, { kind: 'command', value: 'comment' })).toBeFalsy();
+	});
+
+	it('repeats the layout a slide of a shared session is shown with', () => {
+		const layouts = ['a.xml', 'b.xml'].map((path) => ({ path, name: path }));
+		const current = roomLayoutName({ tag: 'a1b2c3d4', path: 'b.xml', isUntold: true });
+		expect(resolveInsertSlideLayout(layouts, null, current)).toBe(layouts[1]);
 	});
 
 	it('keeps public control ids and falls back to English labels', () => {

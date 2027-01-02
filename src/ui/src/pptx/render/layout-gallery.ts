@@ -12,6 +12,7 @@
  *
  * @module render/layout-gallery
  */
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 /** The parts of a layout option this module needs. */
 export interface GalleryLayoutOption {
@@ -34,15 +35,16 @@ export interface GalleryLayoutOption {
  * share a name.
  *
  * @param options - Every layout in the presentation.
- * @param activeLayoutPath - `layoutPath` of the slide being edited.
+ * @param activeLayout - `layoutPath` of the slide being edited.
  * @returns The layouts to offer, in document order. The input array itself is
  *   returned when no scoping applies, so callers memoising on the result keep
  *   a stable reference and do not re-render the menu on every pass.
  */
 export function scopeLayoutOptionsToSlide<T extends GalleryLayoutOption>(
 	options: T[],
-	activeLayoutPath: string | undefined,
+	activeLayout: string | undefined,
 ): T[] {
+	const activeLayoutPath = shownLayoutPath(activeLayout);
 	if (!activeLayoutPath || !options.some((option) => option.masterPath)) {
 		return options;
 	}
@@ -87,5 +89,5 @@ export function isCurrentLayout(
 	option: Pick<GalleryLayoutOption, 'path'>,
 	activeLayoutPath: string | undefined,
 ): boolean {
-	return Boolean(activeLayoutPath) && option.path === activeLayoutPath;
+	return Boolean(activeLayoutPath) && option.path === shownLayoutPath(activeLayoutPath);
 }

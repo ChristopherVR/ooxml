@@ -1,3 +1,4 @@
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { interpolate } from 'ooxml-core/i18n';
 import { canCaptureDisplay } from '../../form/display-capture';
 import type { Translator } from '../i18n/translator';
@@ -38,7 +39,7 @@ export function resolveInsertSlideLayout(
 	requested: string | null,
 	currentPath?: string,
 ): InsertSlideLayout | undefined {
-	const wanted = requested ?? currentPath;
+	const wanted = requested ?? shownLayoutPath(currentPath);
 	return layouts.find((item) => item.path === wanted) ?? layouts[0];
 }
 

@@ -5,6 +5,7 @@ import { xmlPath } from '../../utils/xml-access';
 import { shapeTreeTagOf } from './added-template-shapes';
 import { noteRemovedTemplateShape, replaceTemplateShapePosition } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveMediaTimingWrite';
+import { shownLayoutPath } from '../../utils/room-layout-name';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -189,7 +190,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		elementId: string,
 	): string | undefined {
 		// A layout picked this session is on the slide before its relationship is written.
-		const layout = slide.layoutPath || this.resolveLayoutPathForSlide(slide.id);
+		const layout = shownLayoutPath(slide.layoutPath) || this.resolveLayoutPathForSlide(slide.id);
 		return layout && elementId.startsWith('master-')
 			? this.resolveMasterPathForLayout(layout)
 			: layout;

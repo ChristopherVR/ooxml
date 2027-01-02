@@ -1,5 +1,6 @@
 import { PresentationBuilder } from 'ooxml-core/pptx';
 import type { PptxData } from 'ooxml-core/pptx';
+import { roomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { describe, expect, it } from 'vitest';
 
 import type { MasterViewTarget } from './master-view';
@@ -59,6 +60,13 @@ describe('masterViewCrudActions', () => {
 		const actions = actionMap(data, layoutTarget);
 		expect(actions.deleteLayout.enabled).toBeFalsy();
 		expect(actions.deleteLayout.disabledReasonKey).toBe('pptx.masterView.layoutInUse');
+
+		// Shown with it in a shared session, where nobody says which layout it is.
+		const path = data.slides[0]!.layoutPath!;
+		data.slides[0]!.layoutPath = roomLayoutName({ tag: 'a1b2c3d4', path, isUntold: true });
+		expect(actionMap(data, layoutTarget).deleteLayout.enabled).toBeFalsy();
+		data.slides[0]!.layoutPath = roomLayoutName({ tag: 'a1b2c3d4', path, isUntold: false });
+		expect(actionMap(data, layoutTarget).deleteLayout.enabled).toBeTruthy();
 	});
 
 	it('disables deleteMaster with lastMaster when there is only one master', async () => {

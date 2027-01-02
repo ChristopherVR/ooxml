@@ -6,6 +6,7 @@ import {
 	INSERT_GROUPS,
 	SHAPE_PRESET_DEFS,
 	canRequestInsert,
+	isCurrentLayout,
 	insertControlStatus,
 	insertLabel,
 } from '../render';
@@ -309,7 +310,7 @@ export function definePptxMobileInsert(registry: CustomElementRegistry): void {
 				rows.className = 'rows';
 				for (const item of this.model.layouts ?? []) {
 					const row = this.button('row', item.name, doc.createTextNode(item.name));
-					row.toggleAttribute('aria-current', item.path === this.model.currentLayoutPath);
+					row.toggleAttribute('aria-current', isCurrentLayout(item, this.model.currentLayoutPath));
 					row.addEventListener('click', () => this.request({ kind: 'newSlide', value: item.path }));
 					rows.append(row);
 				}

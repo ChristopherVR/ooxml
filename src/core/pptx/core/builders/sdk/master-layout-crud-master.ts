@@ -11,6 +11,7 @@ import { clonePart, clonePartGraph, relativePartTarget } from '../../../../opc/c
 import type { Relationship } from '../../../../opc/relationships';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
 import type { PptxHandler } from '../../PptxHandler';
+import { shownLayoutPath } from '../../utils/room-layout-name';
 import type { PptxData } from '../../types/presentation';
 import {
 	addLayoutContentType,
@@ -119,8 +120,8 @@ export async function deleteSlideMaster(
 		return NOT_FOUND;
 	}
 	const layoutPaths = new Set((master.layouts ?? []).map((l) => l.path));
-	const inUse = data.slides.some(
-		(slide) => slide.layoutPath !== undefined && layoutPaths.has(slide.layoutPath),
+	const inUse = data.slides.some((slide) =>
+		layoutPaths.has(shownLayoutPath(slide.layoutPath) ?? ''),
 	);
 	if (inUse) {
 		return { ok: false, reason: 'inUse' };

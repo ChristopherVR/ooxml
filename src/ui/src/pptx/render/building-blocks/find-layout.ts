@@ -6,6 +6,7 @@
  * @module render/building-blocks/find-layout
  */
 import type { PptxLayoutOption, PptxSlide } from 'ooxml-core/pptx';
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 import { BUILDING_BLOCK_OK, buildingBlockFailure } from '../building-block-actions';
 import type { BuildingBlockResult } from '../building-block-actions';
@@ -108,10 +109,11 @@ export function buildLayoutActions(deps: LayoutActionDeps): {
 		}
 		return deps.refuse('resetLayout') ?? apply(path, false);
 	};
+	const currentPath = shownLayoutPath(deps.activeSlide?.layoutPath);
 	return {
 		layout: {
-			current: deps.scopedLayouts.find((layout) => layout.path === deps.activeSlide?.layoutPath),
-			currentPath: deps.activeSlide?.layoutPath,
+			current: deps.scopedLayouts.find((layout) => layout.path === currentPath),
+			currentPath,
 			available: deps.scopedLayouts,
 			apply: (path) => apply(path, true),
 			reset,

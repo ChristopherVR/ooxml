@@ -1,5 +1,6 @@
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { roomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
@@ -140,6 +141,22 @@ describe('applyThemeByPath', () => {
 			theme1.path,
 			theme1.path,
 		]);
+	});
+
+	it('takes a slide of a shared session by the own layout it is shown with', async () => {
+		const deck = await open();
+		const slides = deck.slides.map((slide) => ({
+			...slide,
+			layoutPath: roomLayoutName({ tag: 'a1b2c3d4', path: slide.layoutPath!, isUntold: true }),
+		}));
+		const change = await applyThemeByPath(deck.handler, {
+			themePath: theme1.path,
+			applyToAllMasters: true,
+			...deck,
+			slides,
+		});
+		expect(change!.slides[0]).toBe(slides[0]);
+		expect(fillOf(change!.slides[2]?.elements, shapeName)).toBe(theme1.colors.accent1);
 	});
 
 	it('does nothing for a part the masters use already, or one the package lacks', async () => {

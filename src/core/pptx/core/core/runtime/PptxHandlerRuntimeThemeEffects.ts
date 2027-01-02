@@ -25,6 +25,7 @@ import { HeldFormatSchemes } from './held-format-schemes';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeStyleMatrixResolve';
 
 import type { StyleReferenceReResolution } from '../handler-result-types';
+import { shownLayoutPath } from '../../utils/room-layout-name';
 export type { StyleReferenceReResolution } from '../handler-result-types';
 
 /** Copy `keys` of `from` onto a copy of `style`, dropping the keys `from` leaves unset. */
@@ -255,8 +256,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		try {
 			const templates: Record<string, PptxElement[]> = {};
 			const resolved = slides.map((slide) => {
+				const layoutPath = shownLayoutPath(slide.layoutPath);
 				this.applyMasterThemeState(
-					slide.layoutPath ? this.findMasterPathForLayoutBase(slide.layoutPath) : undefined,
+					layoutPath ? this.findMasterPathForLayoutBase(layoutPath) : undefined,
 				);
 				this.currentSlideClrMapOverride = slide.clrMapOverride ?? null;
 				if (override) {

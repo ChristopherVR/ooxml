@@ -1,4 +1,5 @@
 import type { PptxElement, PptxLayoutOption, PptxSlide } from 'ooxml-core/pptx';
+import { roomLayoutName } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { BuildingBlockAvailabilityInput } from '../building-block-actions';
@@ -158,6 +159,15 @@ describe('createPptxBuildingBlockSession', () => {
 		setAvailability({ canEdit: false });
 		expect(session.actions().equation.insert({})).toEqual({ ok: false, code: 'read-only' });
 		expect(port.insertEquation).not.toHaveBeenCalled();
+	});
+
+	it('names the own layout that stands in for one of a shared session', () => {
+		const { session, port } = setup();
+		const layoutPath = roomLayoutName({ tag: 'a1b2c3d4', path: 'l2', isUntold: true });
+		Object.assign(port, { activeSlide: () => ({ id: 's1', elements: [], layoutPath }) });
+		const { current, currentPath } = session.actions().layout;
+		expect(currentPath).toBe('l2');
+		expect(current?.name).toBe('Blank');
 	});
 
 	it('runs layout apply only for a listed layout, and reset to the slide own layout', async () => {

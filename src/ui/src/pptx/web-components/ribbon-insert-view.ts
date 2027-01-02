@@ -9,6 +9,7 @@ import {
 	INSERT_GROUP_CAPTIONS,
 	INSERT_GROUP_SCALING,
 	canRequestInsert,
+	isCurrentLayout,
 	SHAPE_THUMB_VIEW_BOX,
 	insertControlStatus,
 	pushRecentShape,
@@ -287,7 +288,7 @@ export function createRibbonInsertView(
 						id: item.path,
 						label: item.name,
 						section: text(['pptx.ribbon.groupLayouts', 'Layouts']),
-						current: item.path === state.currentLayoutPath,
+						current: isCurrentLayout(item, state.currentLayoutPath),
 					})),
 					// PowerPoint has no Slide Templates button: it ends the New Slide menu.
 					...(state.slideTemplatesAvailable

@@ -18,6 +18,7 @@
  * @module render/master-view-crud-history
  */
 import type { PptxData, PptxSlide, PptxSlideMaster } from 'ooxml-core/pptx';
+import { shownLayoutPath } from 'ooxml-core/pptx/editor/render/collaboration-layout-names';
 
 /** The part of an undo or redo step that can refer to a slide master or layout. */
 export interface SlideMasterHistoryStep {
@@ -57,7 +58,7 @@ export function historyStepUsesParts(
 	removed: ReadonlySet<string>,
 ): boolean {
 	return (
-		step.slides.some((slide) => slide.layoutPath !== undefined && removed.has(slide.layoutPath)) ||
+		step.slides.some((slide) => removed.has(shownLayoutPath(slide.layoutPath) ?? '')) ||
 		partPaths(step.slideMasters).some((path) => removed.has(path))
 	);
 }

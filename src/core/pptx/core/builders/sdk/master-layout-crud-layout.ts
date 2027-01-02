@@ -16,6 +16,7 @@ import { removeContentTypeOverride } from '../../../../opc/package';
 import { clonePartGraph } from '../../../../opc/clone-part-graph';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
 import type { PptxHandler } from '../../PptxHandler';
+import { shownLayoutPath } from '../../utils/room-layout-name';
 import type { PptxData } from '../../types/presentation';
 import { addLayoutToSlideMaster, createLayout } from './layout-operations';
 import type { LayoutDefinition, PlaceholderDefinition } from './layout-operations';
@@ -157,7 +158,7 @@ export async function deleteLayout(
 	if (!owner) {
 		return NOT_FOUND;
 	}
-	if (data.slides.some((slide) => slide.layoutPath === layoutId)) {
+	if (data.slides.some((slide) => shownLayoutPath(slide.layoutPath) === layoutId)) {
 		return { ok: false, reason: 'inUse' };
 	}
 
