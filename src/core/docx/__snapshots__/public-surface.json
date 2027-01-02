@@ -633,6 +633,7 @@
 	"suppressesContextualSpacing",
 	"tableOfFiguresInstruction",
 	"tablePropertyRevisions",
+	"textColumnTwips",
 	"themeCatalogColorScheme",
 	"themeRunFont",
 	"tocBookmarks",
