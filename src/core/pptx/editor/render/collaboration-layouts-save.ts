@@ -26,8 +26,8 @@ export interface LayoutLeftOut {
 	readonly slide: PptxSlide;
 	readonly index: number;
 	readonly tooLarge: boolean;
-	/** Whether the layout is one of the file of the session, and this file has nothing like it. */
-	readonly isOfFile: boolean;
+	/** Whether the file of the session can have the layout while this file has none at its path. */
+	readonly isElsewhere: boolean;
 }
 
 export interface LayoutsForSave {
@@ -68,6 +68,8 @@ export function layoutsForSave(
 		const isLive = rooms.some((room) => room.layouts === layouts && room.session);
 		return { path: name.path, layouts, isLive, part: layouts?.local.get(name.path) };
 	};
+	const isNamed = async ({ layoutName }: PptxSlide, path: string): Promise<boolean> =>
+		(await own!.nameOf(path)) === plainLayoutName(layoutName);
 	/**
 	 * Whether the file the slide is from is this one, as far as its pictures tell: two files without
 	 * any look the same.
@@ -76,7 +78,7 @@ export function layoutsForSave(
 		source?.fingerprint !== undefined &&
 		slide.packageFingerprint === source.fingerprint &&
 		Object.keys(source.files).some((part) => /^ppt\/media\/.+\.(?:png|jpe?g|gif)$/iu.test(part)) &&
-		(await own!.nameOf(path)) === plainLayoutName(slide.layoutName);
+		(await isNamed(slide, path));
 	/**
 	 * Whether what this file has under `path` is what `entry` tells of, before or after an edit: then
 	 * this is the file of the session, as far as its names and age tell.
@@ -116,16 +118,20 @@ export function layoutsForSave(
 					const { path, layouts } = place;
 					const entry = layouts?.described.get(path);
 					const isTold = !layouts || entry !== undefined;
-					const isHere = LAYOUT_PART.test(path) && Object.hasOwn(source.files, path);
+					const isPath = LAYOUT_PART.test(path);
+					const isHere = isPath && Object.hasOwn(source.files, path);
 					// As with a client of an earlier release: what is under that path here can be right.
-					const isOwn = isHere && (!isTold || (await isLike(path, entry)));
+					const isOwn =
+						isHere && (!isTold || (await isLike(path, entry)) || (await isNamed(slide, path)));
 					slide.layoutPath = isOwn ? path : NOWHERE;
 					if (isTold || !isHere || !(await isSameFile(slide, path)))
 						tell({
 							slide,
 							index,
 							tooLarge: layouts?.missing.get(path) === true,
-							isOfFile: !isOwn && isTold && !isNewLayoutName(path),
+							// Anybody can write a wrong description, at any time: that alone keeps nobody's work
+							// out of the file.
+							isElsewhere: !isHere && isPath && isTold && !isNewLayoutName(path),
 						});
 				}
 				slide.layoutPath = (await layoutInFile(slide, source.files, names)) ?? slide.layoutPath;

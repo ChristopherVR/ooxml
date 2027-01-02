@@ -238,9 +238,9 @@ export async function completeSharedSlides(
 	}
 	// The slides can be from a layout that came with the last look.
 	await layouts.look();
-	await layouts.finish(({ slide, index, tooLarge, isOfFile }) => {
+	await layouts.finish(({ slide, index, tooLarge, isElsewhere }) => {
 		// The file would have another layout for everybody.
-		if (forEveryone && isOfFile)
+		if (forEveryone && isElsewhere)
 			refuse(`the layout of slide ${index + 1}`, ' To save it, give the slide another layout.');
 		warn(slide.id, slide.id, {
 			slide: index + 1,

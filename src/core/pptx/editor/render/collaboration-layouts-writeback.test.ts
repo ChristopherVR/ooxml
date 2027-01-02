@@ -36,18 +36,33 @@ async function layoutsIn(bytes: ArrayBuffer) {
 beforeEach(quiet);
 afterEach(cleanUp);
 
-it('goes on for an owner with the file when a description is wrong', async () => {
-	const author = await startedBy(read(DECK));
-	const text = JSON.stringify({ v: 1, ids: [[NOBODY, NOBODY]] });
-	author.doc.getMap(YDOC_PARTS_KEY).set(`l:${layout(1)}`, text);
-	const owner = await person(read(DECK));
-	connect(author.doc, owner.doc);
+type Entry = { set: (key: string, value: unknown) => void };
+const described = (more: object) => JSON.stringify({ v: 1, ids: [[NOBODY, NOBODY]], ...more });
 
-	const { zip, lostLayouts } = await owner.save(true);
+it.each<[string, unknown, string?]>([
+	['tells of another layout', described({})],
+	['has another name', described({ n: 'zzz' })],
+	['has another age', described({ n: 'zzz', d: 'x' })],
+	['cannot be read', 5],
+	['is for a name no file can have', described({}), '__proto__'],
+	['is for a path that leads elsewhere', described({}), 'ppt/slideLayouts/../../x.xml'],
+])(
+	'goes on for an owner with the file when a description %s',
+	async (_name, text, path = layout(1)) => {
+		const author = await startedBy(read(DECK));
+		author.doc.getMap(YDOC_PARTS_KEY).set(`l:${path}`, text);
+		const [first] = author.doc.getArray('pptx:slides').toArray() as Entry[];
+		if (path !== layout(1)) first!.set('layoutPath', path);
+		const owner = await person(read(DECK));
+		connect(author.doc, owner.doc);
 
-	expect(lostLayouts).toStrictEqual(SLIDE_1);
-	expect(await layoutsIn(await zip.generateAsync({ type: 'arraybuffer' }))).toStrictEqual(OWN);
-}, 30_000);
+		const { zip, lostLayouts } = await owner.save(true);
+
+		expect(lostLayouts).toStrictEqual(SLIDE_1);
+		expect(await layoutsIn(await zip.generateAsync({ type: 'arraybuffer' }))).toStrictEqual(OWN);
+	},
+	30_000,
+);
 
 it('goes on for an owner who edited a master that cannot be shared', async () => {
 	const file = await withObject();
@@ -66,7 +81,7 @@ it.each([
 	['says when it was made', true],
 	['does not', false],
 ])(
-	'is refused for an owner with another file, whose first one %s',
+	'tells an owner with another file, whose first one %s, that it goes on the layout there',
 	async (_name, isDated) => {
 		// Two new presentations: every layout has the same path and name.
 		const { handler, data } = await PptxHandler.create({
@@ -83,19 +98,16 @@ it.each([
 		author.share();
 		await settled(() => expect(author.parts('c').size).toBe(2));
 
-		await expect(owner.save(true)).rejects.toThrow('the layout of slide 1');
+		expect((await owner.save(true)).lostLayouts).toStrictEqual([{ ...SLIDE_1[0], tooLarge: true }]);
 	},
 	30_000,
 );
 
-it('is refused for a layout no file has, until the slide gets another one', async () => {
+it('is refused for a layout this file has no part for, until the slide gets another one', async () => {
 	const author = await startedBy(read(DECK));
 	const madeUp = 'ppt/slideLayouts/other.xml';
-	const text = JSON.stringify({ v: 1, ids: [[NOBODY, NOBODY]] });
-	author.doc.getMap(YDOC_PARTS_KEY).set(`l:${madeUp}`, text);
-	const [first] = author.doc.getArray('pptx:slides').toArray() as {
-		set: (key: string, value: unknown) => void;
-	}[];
+	author.doc.getMap(YDOC_PARTS_KEY).set(`l:${madeUp}`, described({}));
+	const [first] = author.doc.getArray('pptx:slides').toArray() as Entry[];
 	first!.set('layoutPath', madeUp);
 	const owner = await person(read(DECK));
 	connect(author.doc, owner.doc);

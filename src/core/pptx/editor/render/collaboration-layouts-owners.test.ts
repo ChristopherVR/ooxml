@@ -71,10 +71,10 @@ it('keeps the slides of an author whose layouts cannot be shared, and tells the 
 
 	// Nobody pretends that the joiner has them.
 	expect(pathsOf(joiner).slice(0, 4).map(shownLayoutPath)).toStrictEqual(Array(4).fill(undefined));
-	expect((await joiner.save()).lostLayouts.map((place) => place?.slide)).toStrictEqual([
-		1, 2, 3, 4,
-	]);
-	await expect(joiner.save(true)).rejects.toThrow('the layout of slide 1');
+	for (const isForEveryone of [false, true]) {
+		const { lostLayouts } = await joiner.save(isForEveryone);
+		expect(lostLayouts.map((place) => place?.slide)).toStrictEqual([1, 2, 3, 4]);
+	}
 
 	// The author is still known by that file after an edit of the master and a reload.
 	const bytes = await editMaster(author, 7);
