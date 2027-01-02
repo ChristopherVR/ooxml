@@ -35,6 +35,8 @@ export interface UseViewerDialogsInput {
 	canvasSize: CanvasSize;
 	/** Ref to the container element (used for viewport width detection). */
 	containerRef: React.RefObject<HTMLDivElement | null>;
+	/** False when the host removed the equation dialog. */
+	hasEquationDialog?: boolean;
 	/** Custom shows defined in the presentation. */
 	customShows: Array<{ id: string; name: string; slideRIds: string[] }>;
 	/** ID of the currently active custom show. */

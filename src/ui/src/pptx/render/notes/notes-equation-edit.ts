@@ -11,59 +11,20 @@ import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 import { clipboardMath } from '../../../files/clipboard-math';
 import { htmlToPasteSegments } from '../html-text-paste';
 import { isEquationOnlyText } from '../text-run-meta';
-import { segmentsToEditorHtml, shownEquation } from './notes-html';
-import { rememberEquations, rememberedEquation } from './pasted-equations';
+import { type NotesEquationRequest, REQUEST_EVENT } from './notes-equation-dialog';
+import { parseSegmentsFromRichEditor, shownEquation } from './notes-html';
+import {
+	LOCKED,
+	type NotesPlace,
+	insertSegments,
+	notesPlace,
+	placeIn,
+	pointIn,
+} from './notes-place';
+import { segmentsToPlainText } from './notes-utils';
+import { rememberedEquation } from './pasted-equations';
 
 type Omml = Record<string, unknown>;
-
-/** The equation that the dialog is to show, and where its answer goes. */
-export interface NotesEquationRequest {
-	/** The equation to change; absent for a new one. */
-	omml?: Omml;
-	/** False when the equation, or the slide whose notes had it, is gone by now. */
-	apply(omml: Omml): boolean;
-}
-
-const REQUEST_EVENT = 'pptx-notes-equation';
-
-/**
- * The equation dialog of a viewer, as far as it serves the notes. `submit` comes first when the
- * dialog is answered; without a request of the notes the answer is for the slide.
- */
-export class NotesEquationDialog {
-	#request: NotesEquationRequest | undefined;
-	#asked: Element | undefined;
-
-	/** Listen on the viewer's root; `open` shows the dialog. Returns the end of that. */
-	attach(root: EventTarget, open: (omml: Omml | undefined) => void): () => void {
-		const onRequest = (event: Event): void => {
-			event.stopPropagation();
-			this.clear();
-			this.#request = (event as CustomEvent<NotesEquationRequest>).detail;
-			// The Notes Page covers the viewer, and its stylesheet lets the dialog above it.
-			this.#asked = event.target instanceof Element ? event.target : undefined;
-			this.#asked?.setAttribute('data-under-dialog', '');
-			open(this.#request.omml);
-		};
-		root.addEventListener(REQUEST_EVENT, onRequest);
-		return () => root.removeEventListener(REQUEST_EVENT, onRequest);
-	}
-
-	/** Whether the answer was for the notes. */
-	submit(omml: Omml): boolean {
-		const request = this.#request;
-		this.clear();
-		request?.apply(omml);
-		return request !== undefined;
-	}
-
-	/** The dialog was closed, or opened for the slide. */
-	clear(): void {
-		this.#request = undefined;
-		this.#asked?.removeAttribute('data-under-dialog');
-		this.#asked = undefined;
-	}
-}
 
 /** `segments` with `omml` in the place of the equation at `index`: in the text if that was. */
 export function replaceEquation(
@@ -82,19 +43,29 @@ export function replaceEquation(
 	});
 }
 
+/** `omml` as an equation in the text. */
+const inText = (omml: Omml): TextSegment =>
+	replaceEquation(
+		[
+			{ text: '[Equation]', style: {}, equationXml: {} },
+			{ text: 'x', style: {} },
+		],
+		omml,
+		0,
+	)[0]!;
+
 /** The notes that a field shows, for the edits below. */
 export interface EquationNotes {
 	segments(): TextSegment[];
 	slideId(): string | undefined;
 	/** Take over what the field holds now. */
 	read(): void;
-	/** Change the notes, show them and commit that. */
+	/** Change the notes and show them. */
 	replace(segments: TextSegment[]): void;
 	/** Commit what the field holds. */
 	commit(): void;
 }
 
-const LOCKED = '[contenteditable="false"]';
 const isEditable = (field: HTMLElement): boolean =>
 	field.getAttribute('contenteditable') !== 'false' && field.hasAttribute('contenteditable');
 
@@ -118,8 +89,11 @@ function selectionIn(field: HTMLElement): Range | undefined {
 	return range && field.contains(range.commonAncestorContainer) ? range : undefined;
 }
 
-/** The equation that is selected, or has the caret at one of its sides. */
-function equationAtCaret(field: HTMLElement): HTMLElement | undefined {
+/**
+ * The equation that the selection has to do with: that is all of it (`only`), or else is in it or
+ * beside the caret.
+ */
+function equationAtCaret(field: HTMLElement, only: boolean): HTMLElement | undefined {
 	const selected = selectionIn(field);
 	if (!selected) return undefined;
 	const gap = field.ownerDocument.createRange();
@@ -130,98 +104,127 @@ function equationAtCaret(field: HTMLElement): HTMLElement | undefined {
 		return gap.toString() === '' && gap.cloneContents().querySelector('div, br') === null;
 	};
 	return shownEquations(field).find(({ piece }) => {
-		if (!selected.collapsed) return selected.intersectsNode(piece);
 		const parent = piece.parentNode!;
 		const at = Array.prototype.indexOf.call(parent.childNodes, piece);
-		const { startContainer: node, startOffset: offset } = selected;
-		return selected.comparePoint(parent, at) >= 0
-			? isNextTo([node, offset], [parent, at])
-			: isNextTo([parent, at + 1], [node, offset]);
+		const { startContainer, startOffset, endContainer, endOffset, collapsed } = selected;
+		if (collapsed) {
+			if (only) return false;
+			return selected.comparePoint(parent, at) >= 0
+				? isNextTo([startContainer, startOffset], [parent, at])
+				: isNextTo([parent, at + 1], [startContainer, startOffset]);
+		}
+		if (!selected.intersectsNode(piece)) return false;
+		return (
+			!only ||
+			(isNextTo([startContainer, startOffset], [parent, at]) &&
+				isNextTo([parent, at + 1], [endContainer, endOffset]))
+		);
 	})?.piece;
-}
-
-/** Put `segments` in the field at `place`, as the person typing could. */
-function insertAt(field: HTMLElement, place: Range, segments: TextSegment[]): void {
-	const doc = field.ownerDocument;
-	const token = crypto.getRandomValues(new Uint32Array(2)).join('-');
-	rememberEquations(token, segments);
-	const holder = doc.createElement('div');
-	// The serialiser escapes text and allow-lists links and CSS values.
-	holder.innerHTML = segmentsToEditorHtml(segments, token);
-	const [line] = holder.children;
-	const html = holder.children.length === 1 ? line!.innerHTML : holder.innerHTML;
-	field.focus({ preventScroll: true });
-	const { startContainer, startOffset, endContainer, endOffset } = place;
-	selectionOf(field)?.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
-	if (selectionIn(field) && doc.execCommand?.('insertHTML', false, html)) return;
-	place.deleteContents();
-	const content = doc.createRange().createContextualFragment(html);
-	const last = content.lastChild;
-	place.insertNode(content);
-	if (last) place.setStartAfter(last);
-	place.collapse(true);
-	field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 /** Watch a rich notes field for everything above. Once for each field. */
 export function watchNotesEquations(field: HTMLElement, notes: EquationNotes): void {
 	const ask = (request: NotesEquationRequest): void => {
 		field.dispatchEvent(
-			new CustomEvent(REQUEST_EVENT, { bubbles: true, composed: true, detail: request }),
+			new CustomEvent(REQUEST_EVENT, {
+				bubbles: true,
+				composed: true,
+				cancelable: true,
+				detail: request,
+			}),
 		);
+	};
+	const textNow = (): string => segmentsToPlainText(notes.segments());
+
+	const select = (from: [Node, number], to = from): void => {
+		field.focus({ preventScroll: true });
+		selectionOf(field)?.setBaseAndExtent(...from, ...to);
+	};
+
+	/** Show `segments` with the caret at `offset`, as one edit. */
+	const show = (segments: TextSegment[], offset: number): void => {
+		notes.replace(segments);
+		select(pointIn(field, notes.segments(), offset));
+		notes.commit();
+	};
+
+	/** Put `inserted` where the reader was, also when the notes have changed since. */
+	const insert = (place: NotesPlace, inserted: TextSegment[]): void => {
+		notes.read();
+		const { segments, end } = insertSegments(notes.segments(), placeIn(place, textNow()), inserted);
+		show(segments, end);
+	};
+
+	/** The selection, for after the dialog, and how to come back to it. */
+	const leave = (): { place: NotesPlace; back(): void } | undefined => {
+		const range = selectionIn(field)?.cloneRange();
+		if (!range) return undefined;
+		notes.read();
+		const place = notesPlace(field, range, textNow());
+		const { firstChild } = field;
+		const back = (): void => {
+			if (!field.isConnected) return;
+			const { startContainer, startOffset, endContainer, endOffset } = range;
+			if (field.firstChild === firstChild) {
+				select([startContainer, startOffset], [endContainer, endOffset]);
+				return;
+			}
+			// Filled again meanwhile.
+			select(pointIn(field, notes.segments(), placeIn(place, textNow()).end));
+		};
+		return { place, back };
 	};
 
 	const change = (piece: HTMLElement): void => {
-		notes.read();
+		const parent = piece.parentNode!;
+		const at = Array.prototype.indexOf.call(parent.childNodes, piece);
+		select([parent, at + 1]);
+		const left = leave();
 		const shown = shownEquations(field);
-		const at = shown.findIndex((each) => each.piece === piece);
-		const equation = shown[at]?.equation;
-		if (!equation) return;
+		const ordinal = shown.findIndex((each) => each.piece === piece);
+		const equation = shown[ordinal]?.equation;
+		if (!left || !equation) return;
 		const wanted = key(equation);
 		/** Equations can be equal: it is the one with as many of them before it. */
-		const before = shown.slice(0, at).filter((each) => key(each.equation) === wanted).length;
+		const before = shown.slice(0, ordinal).filter((each) => key(each.equation) === wanted).length;
+		const { place, back } = left;
+		place.start = place.end - equation.text.length;
 		const slide = notes.slideId();
 		ask({
 			omml: equation.equationXml as Omml,
+			closed: back,
 			apply: (omml) => {
 				if (notes.slideId() !== slide) return false;
 				notes.read();
 				const segments = notes.segments();
+				const offsets: number[] = [];
+				let length = 0;
+				for (const { text } of segments) offsets.push((length += text.length));
 				const equal = segments.flatMap((segment, index) =>
 					segment.equationXml && key(segment) === wanted ? [index] : [],
 				);
-				const index = equal[before] ?? equal.at(-1);
-				if (index === undefined) return false;
-				notes.replace(replaceEquation(segments, omml, index));
-				field.focus({ preventScroll: true });
+				const { end } = placeIn(place, textNow());
+				// Someone else changed it meanwhile: the answer is for the one that is there now.
+				const there = offsets.findIndex(
+					(offset, index) => offset === end && segments[index]!.equationXml,
+				);
+				const index = equal[before] ?? equal.at(-1) ?? there;
+				if (index >= 0) show(replaceEquation(segments, omml, index), offsets[index]!);
+				else insert({ ...place, start: place.end }, [inText(omml)]);
 				return true;
 			},
 		});
 	};
 
 	const add = (): void => {
-		const place = selectionIn(field)?.cloneRange();
-		if (!place) return;
+		const left = leave();
+		if (!left) return;
 		const slide = notes.slideId();
-		const { firstChild } = field;
 		ask({
+			closed: left.back,
 			apply: (omml) => {
 				if (notes.slideId() !== slide) return false;
-				// Filled again meanwhile, the field no longer has that place: the end is left.
-				if (field.firstChild !== firstChild) {
-					place.selectNodeContents(field.lastElementChild ?? field);
-					place.collapse(false);
-				}
-				const [inline] = replaceEquation(
-					[
-						{ text: '[Equation]', style: {}, equationXml: {} },
-						{ text: 'x', style: {} },
-					],
-					omml,
-					0,
-				);
-				insertAt(field, place, [inline!]);
-				notes.commit();
+				insert(left.place, [inText(omml)]);
 				return true;
 			},
 		});
@@ -242,7 +245,7 @@ export function watchNotesEquations(field: HTMLElement, notes: EquationNotes): v
 		// Option and = type another sign on a Mac.
 		const isNew = event.altKey && (event.key === '=' || event.key === '\u2260');
 		if (!isNew && (event.key !== 'F2' || event.altKey || event.shiftKey)) return;
-		const piece = equationAtCaret(field);
+		const piece = equationAtCaret(field, isNew);
 		if (!piece && !isNew) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -254,24 +257,28 @@ export function watchNotesEquations(field: HTMLElement, notes: EquationNotes): v
 		const textOnly = isTextOnly;
 		isTextOnly = false;
 		const { clipboardData: data } = event;
-		const place = selectionIn(field)?.cloneRange();
-		if (!data || !place || event.defaultPrevented || !isEditable(field)) return;
+		if (!data || event.defaultPrevented || !isEditable(field)) return;
 		const html = data.getData('text/html');
 		// A piece of the notes names its equations, and they come back as they were.
-		for (const [, name] of html.matchAll(/\sdata-run="([\d:-]{1,64})"/gu))
-			if (rememberedEquation(name)) return;
+		const names = Array.from(html.matchAll(/\sdata-run="([\d:-]{1,64})"/gu), ([, name]) => name);
+		if (!textOnly && names.some((name) => rememberedEquation(name))) {
+			const here = leave();
+			if (!here) return;
+			event.preventDefault();
+			insert(here.place, copiedSegments(field, html));
+			return;
+		}
 		const read = clipboardMath(data, html, data.getData('text/plain'), textOnly);
-		if (!read) return;
+		const left = read && leave();
+		if (!left) return;
 		event.preventDefault();
 		const slide = notes.slideId();
-		const { firstChild } = field;
-		void read.then((content) => {
-			// Never into other notes, or to a place that is no longer there.
-			if (notes.slideId() !== slide || !field.isConnected || field.firstChild !== firstChild)
-				return;
-			const segments = content.math && pastedSegments(content.html, content.math);
-			if (segments) insertAt(field, place, segments);
-			else if (content.text) insertAt(field, place, [{ text: content.text, style: {} }]);
+		void read.then(({ html: markup, math, text }) => {
+			// Never into the notes of another slide.
+			if (notes.slideId() !== slide || !field.isConnected) return;
+			const segments = math && pastedSegments(markup, math);
+			if (segments) insert(left.place, segments);
+			else if (text) insert(left.place, [{ text, style: {} }]);
 		});
 	});
 }
@@ -285,6 +292,14 @@ function notesStyle({ bold, italic, underline, strikethrough, hyperlink }: TextS
 		...(strikethrough && { strikethrough }),
 		...(hyperlink && { hyperlink }),
 	};
+}
+
+/** What `html`, a piece of a notes field, shows; runs of `field` are the ones they were. */
+function copiedSegments(field: HTMLElement, html: string): TextSegment[] {
+	const fragment = /<!--StartFragment-->([^]*)<!--EndFragment-->/u.exec(html)?.[1] ?? html;
+	// A document of its own, in which nothing loads or runs.
+	const { body } = new DOMParser().parseFromString(fragment, 'text/html');
+	return parseSegmentsFromRichEditor(body, field, notesStyle);
 }
 
 const pastedSegments = (

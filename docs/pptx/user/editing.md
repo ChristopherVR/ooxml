@@ -187,7 +187,7 @@ file stays where you put it. To ship a font _with_ the deck instead, use
 
 Open the notes panel with the **Notes** button in the status bar and type. The notes toolbar offers **Bold**, **Italic**, **Underline**, **Strikethrough**, bullet and numbered lists, indent controls, and link insertion, plus a toggle between the rich and plain text editor. Notes are saved with the presentation and appear in [presenter view](/user/presenting#presenter-view).
 
-To change an equation in the notes, double-click it in the rich text editor, or put the cursor beside it and press **F2**. **Alt+=** adds an equation at the cursor. The plain text editor shows an equation as `[Equation]`, which is kept whatever you type around it; delete it to remove the equation.
+To change an equation in the notes, double-click it in the rich text editor, or put the cursor beside it and press **F2**. **Alt+=** adds an equation at the cursor. The plain text editor shows an equation as `[Equation]`, which is kept whatever you type around it; delete it to remove the equation, and undo to bring it back.
 
 ## Find and replace
 

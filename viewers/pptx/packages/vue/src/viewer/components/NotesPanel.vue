@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from '@lucide/vue';
 import {
 	NOTES_EQUATION_HINT_ID,
 	handleNotesFieldKey,
+	isDialogAvailable,
 	notesEquationHintKey,
 	notesFieldPlaceholderKey,
 } from 'ooxml-ui/pptx';
@@ -10,6 +11,7 @@ import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-co
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useResolvedCustomization } from '../composables/useViewerCustomization';
 import { useRegion } from '../composables/useViewerRegions';
 import NotesToolbar from './NotesToolbar.vue';
 import { useNotesEditor } from './useNotesEditor';
@@ -126,8 +128,14 @@ const {
  */
 const showRich = computed<boolean>(() => hasSlide.value && isRichEnabled.value);
 
+const customization = useResolvedCustomization();
 const equationHint = computed(() =>
-	notesEquationHintKey(props.slide?.notesSegments, showRich.value, !props.readonly),
+	notesEquationHintKey(
+		props.slide?.notesSegments,
+		showRich.value,
+		!props.readonly,
+		isDialogAvailable(customization.value, 'equation'),
+	),
 );
 const describedBy = computed(() => (equationHint.value ? NOTES_EQUATION_HINT_ID : undefined));
 

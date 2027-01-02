@@ -107,7 +107,13 @@ export class NotesPageBody {
 		const index = state?.slideIndex ?? 0;
 		const count = state?.slides.length ?? 0;
 		const equationHint =
-			state?.canEdit && notesEquationHintKey(state.slides[index]?.notesSegments, true);
+			state &&
+			notesEquationHintKey(
+				state.slides[index]?.notesSegments,
+				true,
+				state.canEdit,
+				state.hasEquationDialog,
+			);
 		const icon = (path: string) =>
 			html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${path}></path></svg>`;
 		const zoomButton = (action: string, key: string, path: string, zoom: () => void) =>

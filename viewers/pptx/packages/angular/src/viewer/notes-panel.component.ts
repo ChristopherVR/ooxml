@@ -60,6 +60,7 @@ import {
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 
 import { NotesToolbarComponent } from './notes-toolbar.component';
+import { ViewerCustomizationService } from './viewer-customization.service';
 
 @Component({
 	selector: 'pptx-notes-panel',
@@ -121,9 +122,15 @@ export class NotesPanelComponent {
 		notesFieldPlaceholderKey(this.slide() !== undefined, this.editable()),
 	);
 
+	private readonly customization = inject(ViewerCustomizationService, { optional: true });
 	protected readonly equationHintId = NOTES_EQUATION_HINT_ID;
 	protected readonly equationHint = computed(() =>
-		notesEquationHintKey(this.slide()?.notesSegments, this.showRich(), this.editable()),
+		notesEquationHintKey(
+			this.slide()?.notesSegments,
+			this.showRich(),
+			this.editable(),
+			this.customization?.dialogAvailable('equation') !== false,
+		),
 	);
 
 	/** Show the rich surface only when a slide is selected. */

@@ -591,9 +591,8 @@ export function createRibbon(
 				if (equationAvailable()) {
 					attachEquationPanel();
 					equationPanel.openNotes(omml);
-				} else {
-					notesEquations.clear();
 				}
+				return equationAvailable();
 			});
 		},
 		toggleEquationPanel: () => {

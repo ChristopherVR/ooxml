@@ -49,6 +49,8 @@ export interface NotesPageViewState {
 	/** Linked web pictures are drawn only when the viewer allows them. */
 	linkedContent?: boolean | undefined;
 	canEdit: boolean;
+	/** False when the host removed the equation dialog: equations are then not changed here. */
+	hasEquationDialog?: boolean | undefined;
 	translate?: ((key: string) => string) | undefined;
 }
 

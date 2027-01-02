@@ -12,6 +12,7 @@
 	import type { PptxElement, TextSegment } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 
 	const {
 		deck,
@@ -20,14 +21,19 @@
 		onselectslide,
 		onclose,
 	}: {
-		deck: Omit<NotesPageViewState, 'translate'>;
+		deck: Omit<NotesPageViewState, 'translate' | 'hasEquationDialog'>;
 		onnotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 		onobjects: (slideIndex: number, notesShapes: PptxElement[]) => void;
 		onselectslide: (index: number) => void;
 		onclose: () => void;
 	} = $props();
 	const t = useTranslator();
-	const state = $derived<NotesPageViewState>({ ...deck, translate: t });
+	const customization = useViewerCustomization();
+	const state = $derived<NotesPageViewState>({
+		...deck,
+		hasEquationDialog: customization.isDialogAvailable('equation'),
+		translate: t,
+	});
 </script>
 
 <pptx-ui-notes-page

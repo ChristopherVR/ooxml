@@ -5,6 +5,7 @@
  */
 import type { TextSegment, XmlObject } from '../../types';
 import { selectAlternateContentBranch } from '../../utils/alternate-content';
+import { matchEquations } from './match-equations';
 
 /** What an equation spells in plain text. */
 export const EQUATION_TEXT = '[Equation]';
@@ -13,18 +14,31 @@ export const EQUATION_TAGS = ['a14:m', 'm:oMathPara', 'm:oMath', 'mc:AlternateCo
 
 /**
  * `text` with its equations, for notes a host set as plain text only: each `[Equation]` is still
- * the equation it was read as, in their order, and one more than there were is text. `undefined`
- * when it has none.
+ * the equation it was read as. When there are fewer now, the text beside them tells which are left;
+ * one more than there were is text. `undefined` when it has none.
  */
 export function equationTextSegments(
 	text: string,
 	segments: readonly TextSegment[],
 ): TextSegment[] | undefined {
 	const equations = segments.filter(({ equationXml }) => equationXml);
-	const pieces = text.split(EQUATION_TEXT);
-	if (equations.length === 0 || pieces.length === 1) return undefined;
-	if (pieces.length > equations.length)
-		pieces.push(pieces.splice(equations.length).join(EQUATION_TEXT));
+	const written = text.split(EQUATION_TEXT);
+	if (equations.length === 0 || written.length === 1) return undefined;
+	const old = [''];
+	for (const segment of segments) {
+		if (segment.equationXml) old.push('');
+		else old[old.length - 1] += segment.isParagraphBreak ? '\n' : segment.text;
+	}
+	const pieces = [written[0]!];
+	const found: TextSegment[] = [];
+	for (const [index, match] of matchEquations(written, old).entries()) {
+		const next = written[index + 1]!;
+		if (match === undefined) pieces[pieces.length - 1] += EQUATION_TEXT + next;
+		else {
+			found.push(equations[match]!);
+			pieces.push(next);
+		}
+	}
 	return pieces.flatMap((piece, index) => {
 		const lines = piece
 			.split('\n')
@@ -32,7 +46,7 @@ export function equationTextSegments(
 				...(at > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
 				...(line ? [{ text: line, style: {} }] : []),
 			]);
-		const equation = index < pieces.length - 1 ? equations[index] : undefined;
+		const equation = found[index];
 		if (!equation) return lines;
 		const { equationXml, equationSourceXml } = equation;
 		return [

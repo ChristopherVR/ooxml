@@ -4,6 +4,7 @@ import type { TextSegment } from '../../core/types';
 import {
 	createPlainNotesSegments,
 	editPlainNotes,
+	plainEditEnd,
 	normalizeSegments,
 	paragraphsToSegments,
 	parsePt,
@@ -106,5 +107,13 @@ describe('editPlainNotes with an equation', () => {
 		['text changed on both sides', [run('a'), one, run('b')], 'c[Equation]d', undefined, 'c<1>d'],
 	])('knows %s', (_name, segments, text, caret, expected) => {
 		expect(shown(editPlainNotes(segments, text, caret))).toBe(expected);
+	});
+
+	it.each<[string, TextSegment[], string, number | undefined, number]>([
+		['in text, where the field has it', [run('ab')], 'aXb', 2, 2],
+		['after an equation that was typed into', [run('If '), one], 'If [Eqaauation]', 8, 15],
+		['before one', [one], '[[Equation]', 1, 1],
+	])('tells where an edit %s ended', (_name, segments, text, caret, expected) => {
+		expect(plainEditEnd(segments, text, caret)).toBe(expected);
 	});
 });

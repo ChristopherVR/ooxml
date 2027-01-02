@@ -206,14 +206,17 @@ describe('equationEditorDialog for the speaker notes', () => {
 		const editor = makeEditor();
 		const insertElement = vi.spyOn(editor, 'insertElement');
 		const root = document.createElement('div');
-		const detach = editor.equationOps.attachNotes(root);
+		let isAvailable = true;
+		const detach = editor.equationOps.attachNotes(root, () => isAvailable);
 		const apply = vi.fn(() => true);
+		const closed = vi.fn();
 		const ask = (omml?: Record<string, unknown>) =>
-			root
-				.appendChild(document.createElement('div'))
-				.dispatchEvent(
-					new CustomEvent('pptx-notes-equation', { bubbles: true, detail: { omml, apply } }),
-				);
+			root.appendChild(document.createElement('div')).dispatchEvent(
+				new CustomEvent('pptx-notes-equation', {
+					bubbles: true,
+					detail: { omml, apply, closed },
+				}),
+			);
 		const { target, setProps } = mountDialog(editor, false, () => editor.equationOps.close());
 
 		ask({ 'm:oMath': { 'm:r': { 'm:t': 'x' } } });
@@ -228,8 +231,15 @@ describe('equationEditorDialog for the speaker notes', () => {
 
 		ask();
 		editor.equationOps.close();
+		expect(closed).toHaveBeenCalledOnce();
 		editor.equationOps.apply({ 'm:oMath': {} });
 		expect(apply).toHaveBeenCalledOnce();
+
+		// A host that removed the dialog.
+		isAvailable = false;
+		ask();
+		expect(editor.equationOps.notes).toBeNull();
+		expect(root.querySelector('[data-under-dialog]')).toBeNull();
 		detach();
 	});
 });

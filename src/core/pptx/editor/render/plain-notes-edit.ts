@@ -103,6 +103,17 @@ function apply(segments: readonly TextSegment[], { start, end, inserted }: Edit)
 	);
 }
 
+/** Where the edit of `text` ended, in the text of the runs that `editTextAroundEquations` returns. */
+export function plainEditEnd(
+	segments: readonly TextSegment[],
+	text: string,
+	caret?: number,
+): number {
+	const old = segmentsPlainText(segments);
+	const edit = withWholePieces(findEdit(old, text, caret), placesOf(segments), old, text);
+	return edit.start + edit.inserted.length;
+}
+
 /**
  * The runs after their text was edited as plain text: text that was not edited keeps its format.
  * `caret` is where the edit ended in `text`, when that is known.

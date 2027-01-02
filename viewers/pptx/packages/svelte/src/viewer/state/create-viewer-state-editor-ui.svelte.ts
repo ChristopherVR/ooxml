@@ -1,6 +1,7 @@
 import type { GoogleFontsOption, InlineTextDraftSink } from 'ooxml-ui/pptx';
 import {
 	computeGridSpacingPx,
+	isDialogAvailable,
 	resolveAllowExternalContent,
 	resolveEffectiveGoogleFonts,
 	resolveAuthoredCustomShowId,
@@ -230,7 +231,11 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 	});
 	$effect(() => {
 		const root = options.getRootEl();
-		return root ? untrack(() => editor.equationOps.attachNotes(root)) : undefined;
+		const isAvailable = (): boolean => {
+			const resolved = options.getCustomization?.();
+			return !resolved || isDialogAvailable(resolved, 'equation');
+		};
+		return root ? untrack(() => editor.equationOps.attachNotes(root, isAvailable)) : undefined;
 	});
 	// oxlint-disable-next-line react-hooks/rules-of-hooks
 	useInlineProofing(() => options.getRootEl() ?? null, {

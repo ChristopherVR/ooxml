@@ -13,11 +13,18 @@ export class EditorEquationController {
 
 	constructor(private readonly editor: EditorState) {}
 
-	/** Hear the notes fields below the viewer's root. Returns the end of that. */
-	attachNotes(root: HTMLElement): () => void {
+	/**
+	 * Hear the notes fields below the viewer's root, unless the host removed the dialog. Returns the
+	 * end of that.
+	 */
+	attachNotes(root: HTMLElement, isAvailable: () => boolean = () => true): () => void {
 		return this.#notesDialog.attach(root, (omml) => {
+			if (!isAvailable()) {
+				return false;
+			}
 			this.editingId = null;
 			this.notes = { omml: omml ?? null };
+			return true;
 		});
 	}
 

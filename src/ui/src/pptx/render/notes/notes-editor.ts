@@ -96,17 +96,19 @@ export const NOTES_EQUATION_HINT_ID = 'slide-notes-equation-hint';
 /**
  * The i18n key of what the notes field says about the equations in it, below the field: how one is
  * edited in the rich field, and what `[Equation]` stands for in the plain one. Nothing without any,
- * nor where they are drawn and cannot be changed.
+ * nor where they are drawn and cannot be changed, as in a viewer whose host removed the equation
+ * dialog (`hasDialog`).
  */
 export function notesEquationHintKey(
 	segments: readonly TextSegment[] | undefined,
 	isRich: boolean,
 	isEditable = true,
+	hasDialog = true,
 ): string | undefined {
 	if (!segments?.some(({ equationXml }) => equationXml)) {
 		return undefined;
 	}
-	if (!isEditable) {
+	if (!isEditable || !hasDialog) {
 		return isRich ? undefined : 'pptx.notes.equationHint';
 	}
 	return isRich ? 'pptx.notes.equationEditHint' : 'pptx.notes.equationKeptHint';

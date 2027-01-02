@@ -64,13 +64,15 @@ export interface OutlineDismissTarget {
  * slide sorter, so the key is seen even with focus still on the ribbon button
  * that opened the view, and is stopped before the editor's own Escape (clear
  * the selection) runs underneath the overlay. Returns the detach function.
+ * While the view `isCovered` by a dialog the key is the dialog's.
  */
 export function listenForOutlineViewDismiss(
 	target: OutlineDismissTarget,
 	onDismiss: () => void,
+	isCovered: () => boolean = () => false,
 ): () => void {
 	const onKeyDown = (event: KeyboardEvent): void => {
-		if (!isOutlineViewDismissKey(event)) {
+		if (!isOutlineViewDismissKey(event) || isCovered()) {
 			return;
 		}
 		event.preventDefault();

@@ -6,7 +6,13 @@ import type {
 	RunProgramNotice,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
-import { observeEditorChromeState, observeElementHeight, signatureStatusView } from 'ooxml-ui/pptx';
+import {
+	EMPTY_RESOLVED_CUSTOMIZATION,
+	isDialogAvailable,
+	observeEditorChromeState,
+	observeElementHeight,
+	signatureStatusView,
+} from 'ooxml-ui/pptx';
 import type { SignatureSummary, TextSegment } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
@@ -410,7 +416,12 @@ export function buildViewerChrome(
 
 	// Docked below the slide area (thumbnails + viewport), spanning the full
 	// chrome width, so it stays visible regardless of the thumbnail rail.
-	const notes = createNotesPanel(doc, t, options.onToggleNotes, options.onCommitNotes);
+	const notes = createNotesPanel(doc, t, options.onToggleNotes, options.onCommitNotes, () =>
+		isDialogAvailable(
+			options.ribbonHandlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION,
+			'equation',
+		),
+	);
 	root.appendChild(notes.el);
 	if (options.showNotes === false) {
 		notes.el.style.display = 'none';

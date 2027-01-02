@@ -54,6 +54,7 @@ export function createNotesPanel(
 	t: Translator,
 	onToggle: () => void,
 	onCommit: (notes: string, notesSegments?: TextSegment[], slideId?: string) => void,
+	hasEquationDialog: () => boolean = () => true,
 ): NotesPanel {
 	const el = createEl(doc, 'div', 'pptxv-notes');
 	el.dataset.pptxChrome = 'notes';
@@ -126,7 +127,12 @@ export function createNotesPanel(
 		};
 	};
 	const syncHint = (): void => {
-		const key = notesEquationHintKey(currentSlide?.notesSegments, richEnabled, editable);
+		const key = notesEquationHintKey(
+			currentSlide?.notesSegments,
+			richEnabled,
+			editable,
+			hasEquationDialog(),
+		);
 		equationHint.hidden = key === undefined;
 		equationHint.textContent = key ? t(key) : '';
 		for (const field of [richEditor, textarea]) {

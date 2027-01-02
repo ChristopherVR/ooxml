@@ -23,6 +23,7 @@ export {
 	paragraphMargin,
 	paragraphsToSegments,
 	parsePt,
+	plainEditEnd,
 	segmentsToParagraphs,
 	segmentsToPlainText,
 	withoutEquation,

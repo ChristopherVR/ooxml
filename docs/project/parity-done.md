@@ -6040,17 +6040,23 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P3** An equation in the speaker notes can be changed in the rich notes field of all five
       bindings and on the Notes Page: a double click, or F2 beside it, opens the equation dialog of
-      the viewer, whose answer replaces it as one undo step; Alt+= adds one
-      (`render/notes/notes-equation-edit.ts`). The plain field shows `[Equation]` with a line that
-      says what it stands for. It goes as a whole when a character of it is deleted, text typed
-      beside or into it leaves it whole, and the same words typed are text
-      (`editor/render/plain-notes-edit.ts`). The equation dialog also keeps the text beside an
-      equation of a slide now. Evidence: `notes-equation-edit.test.ts`, `notes-segments.test.ts`,
-      `notes-formatting-roundtrip.test.ts` and a test of the dialog in each binding.
+      the viewer, whose answer replaces it as one undo step; Alt+= adds one at the caret, in the
+      same paragraph, also beside another equation (`render/notes/notes-equation-edit.ts`,
+      `notes-place.ts`). Notes changed by someone else meanwhile still get the answer, and Escape
+      closes the dialog before the Notes Page and gives the caret back. The plain field shows
+      `[Equation]` with a line that says what it stands for. It goes as a whole when a character of
+      it is deleted, and comes back with undo, redo, cut and paste in that field; text typed or
+      composed beside or into it goes after it, and the same words typed are text
+      (`editor/render/plain-notes-edit.ts`, `render/notes/plain-notes-field.ts`). A host that hides
+      the equation dialog gets neither the dialog nor the line that names its keys. The equation
+      dialog also keeps the text beside an equation of a slide now. Evidence:
+      `notes-equation-edit.test.ts`, `notes-place.test.ts`, `plain-notes-field.test.ts`,
+      `notes-segments.test.ts`, `notes-formatting-roundtrip.test.ts`, `match-equations.test.ts`, a
+      test of the dialog in each binding and `e2e/pptx/notes-equations.spec.ts`.
 
 - [x] **P3** MathML on the clipboard is pasted as an equation in PowerPoint: in a text box being
       edited, on the slide and in the notes, from `text/html`, `application/mathml+xml` or a text
-      that is one `<math>` element. It keeps its place in the text, and comes once although web
+      that is one `<math>` element, with or without a namespace prefix. It keeps its place in the text, and comes once although web
       pages have its drawing and its TeX source beside it; over the limits (depth, signs, text,
       cells of its tables) it is pasted as text. Ctrl+Shift+V stays text. Evidence:
       `src/core/math/mathml-to-omml.test.ts`, `src/core/drawingml/html-text-paste.test.ts`,

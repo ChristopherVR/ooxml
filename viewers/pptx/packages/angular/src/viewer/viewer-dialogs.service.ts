@@ -19,6 +19,7 @@ import { NotesEquationDialog, describeFontEmbedding } from 'ooxml-ui/pptx';
 import type { CompareResult } from 'ooxml-ui/pptx';
 
 import { LoadContentService } from './load-content.service';
+import { ViewerCustomizationService } from './viewer-customization.service';
 
 @Injectable()
 export class ViewerDialogsService {
@@ -31,6 +32,7 @@ export class ViewerDialogsService {
 	readonly editingEquationElementId = signal<string | null>(null);
 	/** What the editor answers goes into the speaker notes when they asked for it. */
 	readonly notesEquations = new NotesEquationDialog();
+	private readonly customization = inject(ViewerCustomizationService, { optional: true });
 
 	// ── Set Up Slide Show ──────────────────────────────────────────────────
 	/** Set-up-slide-show dialog visibility. */
@@ -123,7 +125,13 @@ export class ViewerDialogsService {
 
 	/** Open the editor when a notes field below the viewer's root asks for it. */
 	attachNotesEquations(root: HTMLElement): () => void {
-		return this.notesEquations.attach(root, (omml) => this.openEquationInsert(omml ?? null));
+		return this.notesEquations.attach(root, (omml) => {
+			const isAvailable = this.customization?.dialogAvailable('equation') !== false;
+			if (isAvailable) {
+				this.openEquationInsert(omml ?? null);
+			}
+			return isAvailable;
+		});
 	}
 
 	closeEquation(): void {

@@ -20,6 +20,7 @@ import type { NotesEditState, NotesParagraphCommand } from './notes-editor';
 import { watchNotesEquations } from './notes-equation-edit';
 import { seedNotesEditor } from './notes-html';
 import { showsNotesOf } from './pending-notes';
+import { PlainNotesField } from './plain-notes-field';
 import { editPlainNotes, normalizeSegments, segmentsToPlainText } from './notes-utils';
 
 /** The notes as text that does not depend on the order of an object's keys. */
@@ -85,6 +86,10 @@ export class NotesFieldSession {
 	/** What each field held when it was last filled or read. */
 	readonly #held = new WeakMap<HTMLElement, string>();
 	readonly #watched = new WeakSet<HTMLElement>();
+	readonly #plain = new PlainNotesField({
+		segments: () => this.segments,
+		slideId: () => this.#slideId,
+	});
 
 	/**
 	 * `settled` runs when a composition is over and read. `asked`: the edit was to be committed
@@ -114,6 +119,7 @@ export class NotesFieldSession {
 		this.#style = notesStyle;
 		this.#watch(field);
 		if (this.#isComposing() && this.#composing === field) return;
+		if (isPlain(field)) this.#plain.filled(this.text, this.segments);
 		keepNotesCaret(field, () => {
 			if (isPlain(field)) {
 				field.value = this.text;
@@ -138,11 +144,15 @@ export class NotesFieldSession {
 			return true;
 		}
 		const isActive = (field.getRootNode() as Document).activeElement === field;
-		const hadEquation = this.segments.some(({ equationXml }) => equationXml);
-		this.edit(now, isActive ? field.selectionEnd : undefined);
+		const caret = isActive ? field.selectionEnd : undefined;
+		const isComposing = this.#isComposing();
+		const { segments, end } = this.#plain.read(now, caret, isComposing);
+		this.edit(segments);
 		// An equation goes as a whole, and is not typed into: show what is left of the edit.
-		if (hadEquation && !this.#isComposing() && this.text.trimEnd() !== now.trimEnd())
+		if (!isComposing && this.text.trimEnd() !== now.trimEnd()) {
 			this.fill(field, this.#style);
+			if (isActive) field.setSelectionRange(end, end);
+		}
 		return true;
 	}
 
@@ -240,24 +250,25 @@ export class NotesFieldSession {
 		if (this.#watched.has(field)) return;
 		this.#watched.add(field);
 		if (!isPlain(field)) {
-			const commit = (): void => {
-				this.read(field);
-				this.settled(true);
-			};
 			watchNotesEquations(field, {
 				segments: () => this.segments,
 				slideId: () => this.#slideId,
 				read: () => this.read(field),
-				commit,
+				commit: () => {
+					this.read(field);
+					this.settled(true);
+				},
 				replace: (segments) => {
 					this.edit(segments);
 					this.fill(field, this.#style);
-					commit();
 				},
 			});
+		} else {
+			this.#plain.watch(field);
 		}
 		field.addEventListener('compositionstart', () => {
 			this.#composing = field;
+			if (isPlain(field)) this.#plain.compositionStarted();
 			this.#left = undefined;
 			this.#asked = false;
 		});
@@ -282,6 +293,8 @@ export class NotesFieldSession {
 				this.fill(field, this.#style);
 				return;
 			}
+			// Read again in any case: the word may have gone into an equation, which is shown whole now.
+			if (isPlain(field)) this.#held.set(field, '\0');
 			this.read(field);
 			if (!this.#edited && this.#theirs) {
 				this.#adopt(this.#theirs, notesKey(this.#theirs));

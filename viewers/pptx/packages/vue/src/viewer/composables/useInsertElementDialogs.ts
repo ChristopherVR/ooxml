@@ -17,6 +17,8 @@ export interface UseInsertElementDialogsInput {
 	findActiveElement: (id: string) => PptxElement | undefined;
 	/** The viewer's root, where the speaker notes ask for the equation editor. */
 	root?: Ref<HTMLElement | null>;
+	/** False when the host removed the equation editor. */
+	hasEquationEditor?: () => boolean;
 }
 
 export interface UseInsertElementDialogsResult {
@@ -56,7 +58,7 @@ function newId(prefix: string): string {
 export function useInsertElementDialogs(
 	input: UseInsertElementDialogsInput,
 ): UseInsertElementDialogsResult {
-	const { ops, selectedElementIds, findActiveElement, root } = input;
+	const { ops, selectedElementIds, findActiveElement, root, hasEquationEditor } = input;
 
 	const showInsertSmartArt = ref(false);
 	const showEquationEditor = ref(false);
@@ -74,9 +76,11 @@ export function useInsertElementDialogs(
 				if (element) {
 					onCleanup(
 						notesEquations.attach(element, (omml) => {
+							if (hasEquationEditor?.() === false) return false;
 							editingEquationElementId.value = null;
 							editingEquationOmml.value = omml ?? null;
 							showEquationEditor.value = true;
+							return true;
 						}),
 					);
 				}

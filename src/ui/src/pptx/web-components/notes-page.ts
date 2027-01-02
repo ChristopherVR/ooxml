@@ -44,10 +44,14 @@ export class PptxUiNotesPage extends OfficeElement {
 		if (code) this.#body ??= new code.NotesPageBody(this);
 		super.connectedCallback();
 		this.ownerDocument.addEventListener('keydown', this.#strayKeyDown, true);
-		this.#unlisten = listenForOutlineViewDismiss(this.ownerDocument, () => {
-			// Escape gives up a drag or leaves a text box before it leaves the view.
-			if (!this.#body?.cancel()) this.#close();
-		});
+		this.#unlisten = listenForOutlineViewDismiss(
+			this.ownerDocument,
+			() => {
+				// Escape gives up a drag or leaves a text box before it leaves the view.
+				if (!this.#body?.cancel()) this.#close();
+			},
+			() => this.#isUnderDialog(),
+		);
 		if (this.#body) this.#show();
 		else void this.#load();
 	}
@@ -103,6 +107,11 @@ export class PptxUiNotesPage extends OfficeElement {
 		else emit(this, 'notes-page-close', undefined);
 	};
 
+	/** The viewer's equation dialog is open for the notes: the keys are for that. */
+	#isUnderDialog(): boolean {
+		return this.hasAttribute('data-under-dialog');
+	}
+
 	#keyDown = (event: KeyboardEvent): void => {
 		// The page is modal over the editor: only Save goes on, with the notes typed so far.
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -126,6 +135,7 @@ export class PptxUiNotesPage extends OfficeElement {
 
 	/** With no focus anywhere (a header button was disabled, the page was clicked) keys are ours too. */
 	#strayKeyDown = (event: KeyboardEvent): void => {
+		if (this.#isUnderDialog()) return;
 		const { body, documentElement } = this.ownerDocument;
 		if (event.target === body || event.target === documentElement) this.#keyDown(event);
 	};

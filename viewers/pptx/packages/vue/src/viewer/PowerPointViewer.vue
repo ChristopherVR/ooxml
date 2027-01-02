@@ -34,6 +34,7 @@ import {
 	resolveCollaborationConfig,
 	trackCollaborationSave,
 	confirmExternalHyperlinkDialog,
+	isDialogAvailable,
 	isPanelVisible,
 	signatureLoadNotice,
 	signatureStatusView,
@@ -1031,6 +1032,7 @@ const insertDialogs = useInsertElementDialogs({
 	selectedElementIds,
 	findActiveElement,
 	root: viewerRootRef,
+	hasEquationEditor: () => isDialogAvailable(customization.resolved.value, 'equation'),
 });
 
 // -- Canvas pointer routing --------------------------------------------

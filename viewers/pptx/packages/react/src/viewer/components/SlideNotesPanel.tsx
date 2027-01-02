@@ -1,4 +1,9 @@
-import { NOTES_EQUATION_HINT_ID, notesEquationHintKey, observeElementHeight } from 'ooxml-ui/pptx';
+import {
+	NOTES_EQUATION_HINT_ID,
+	isDialogAvailable,
+	notesEquationHintKey,
+	observeElementHeight,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide, PptxTextStyleLevels, TextSegment } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -10,6 +15,7 @@ import { EXPANDED_MAX_HEIGHT } from './notes/notes-utils';
 import { NotesPrintDialog } from './notes/NotesPrintDialog';
 import { NotesToolbar } from './notes/NotesToolbar';
 import { useSlideNotes } from './notes/useSlideNotes';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -106,7 +112,13 @@ export function SlideNotesPanel({
 	});
 
 	const hasNotes = draft.trim().length > 0;
-	const equationHint = notesEquationHintKey(draftSegments, isRichEditEnabled);
+	const customization = useViewerCustomizationContext();
+	const equationHint = notesEquationHintKey(
+		draftSegments,
+		isRichEditEnabled,
+		canEdit,
+		isDialogAvailable(customization, 'equation'),
+	);
 	const describedBy = equationHint ? NOTES_EQUATION_HINT_ID : undefined;
 	const slideLabel = activeSlide
 		? t('pptx.notes.slideN', { n: activeSlide.slideNumber })

@@ -207,6 +207,27 @@ describe('pptx-ui-notes-page', () => {
 		document.removeEventListener('keydown', seen);
 	});
 
+	it('leaves the keys to an equation dialog above it', async () => {
+		const { view, closed } = mount();
+		await view.updateComplete;
+		const seen = vi.fn();
+		document.addEventListener('keydown', seen);
+		const press = (key: string) =>
+			document.body.dispatchEvent(
+				new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+			);
+		view.setAttribute('data-under-dialog', '');
+		expect(press('Escape')).toBe(true);
+		expect(press('PageDown')).toBe(true);
+		expect(seen).toHaveBeenCalledTimes(2);
+		expect(closed).not.toHaveBeenCalled();
+		expect(view.state!.slideIndex).toBe(0);
+		view.removeAttribute('data-under-dialog');
+		press('Escape');
+		expect(closed).toHaveBeenCalledOnce();
+		document.removeEventListener('keydown', seen);
+	});
+
 	it('reports pending notes on request', () => {
 		const { type, view, changes } = mount();
 		type('Last words');

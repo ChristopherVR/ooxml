@@ -28,7 +28,7 @@ let root: Root;
 let dialogs: ViewerDialogsResult;
 const onUpdateNotes = vi.fn<(notes: string, segments?: TextSegment[]) => void>();
 
-function Viewer(): React.ReactElement {
+function Viewer({ hasDialog = true }: { hasDialog?: boolean }): React.ReactElement {
 	const containerRef = useRef<HTMLDivElement>(null);
 	dialogs = useViewerDialogs({
 		mode: 'edit',
@@ -38,6 +38,7 @@ function Viewer(): React.ReactElement {
 		signatures: undefined,
 		history: { markDirty: vi.fn() },
 		containerRef,
+		hasEquationDialog: hasDialog,
 	} as unknown as UseViewerDialogsInput);
 	return (
 		<div ref={containerRef}>
@@ -79,6 +80,16 @@ describe('an equation in the notes panel', () => {
 			'If ',
 			omml('y'),
 		]);
+	});
+
+	it('stays as it is in a viewer without the equation dialog', () => {
+		act(() => root.render(<Viewer hasDialog={false} />));
+		const piece = container.querySelector('[contenteditable="true"] [contenteditable="false"]')!;
+		act(() => {
+			piece.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+		});
+		expect(dialogs.isEquationDialogOpen).toBe(false);
+		expect(container.querySelector('[data-under-dialog]')).toBeNull();
 	});
 
 	it('is explained below the field, which the field names', () => {

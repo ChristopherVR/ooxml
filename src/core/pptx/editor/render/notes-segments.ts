@@ -5,6 +5,8 @@
 import type { TextSegment, XmlObject } from '../../core/types';
 import { editTextAroundEquations } from './plain-notes-edit';
 
+export { plainEditEnd } from './plain-notes-edit';
+
 /** Paragraph metadata derived from segments. */
 export interface NotesParagraph {
 	segments: TextSegment[];

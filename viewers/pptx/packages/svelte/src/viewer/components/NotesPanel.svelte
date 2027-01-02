@@ -36,6 +36,7 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { useNotesBarHeightSink } from '../state/notes-bar-height.svelte';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import NotesFormattingToolbar from './NotesFormattingToolbar.svelte';
 	import type { NotesPanelProps } from './props';
 
@@ -63,8 +64,14 @@
 	/** The surface that shows the notes; a new one starts empty. */
 	let filledEl: HTMLElement | undefined;
 	let rich = $state(defaultRichEnabled());
+	const customization = useViewerCustomization();
 	const equationHint = $derived(
-		notesEquationHintKey(slide?.notesSegments, rich && !readonly, !readonly),
+		notesEquationHintKey(
+			slide?.notesSegments,
+			rich && !readonly,
+			!readonly,
+			customization.isDialogAvailable('equation'),
+		),
 	);
 	const describedBy = $derived(equationHint ? NOTES_EQUATION_HINT_ID : undefined);
 	// eslint-disable-next-line prefer-const

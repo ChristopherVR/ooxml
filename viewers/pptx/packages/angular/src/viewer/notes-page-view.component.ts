@@ -21,9 +21,13 @@ import type {
 } from 'ooxml-ui/pptx';
 
 import { injectLinkedContentAllowed } from './external-content.service';
+import { ViewerCustomizationService } from './viewer-customization.service';
 
 /** What the viewer supplies; this component adds the translations and linked content rule. */
-export type NotesPageDeck = Omit<NotesPageViewState, 'translate' | 'linkedContent'>;
+export type NotesPageDeck = Omit<
+	NotesPageViewState,
+	'translate' | 'linkedContent' | 'hasEquationDialog'
+>;
 
 @Component({
 	selector: 'pptx-notes-page-view',
@@ -42,6 +46,7 @@ export type NotesPageDeck = Omit<NotesPageViewState, 'translate' | 'linkedConten
 export class NotesPageViewComponent {
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly linkedContentAllowed = injectLinkedContentAllowed();
+	private readonly customization = inject(ViewerCustomizationService, { optional: true });
 
 	readonly deck = input.required<NotesPageDeck>();
 	readonly notesChange = output<NotesPageChange>();
@@ -52,6 +57,7 @@ export class NotesPageViewComponent {
 	protected readonly state = computed<NotesPageViewState>(() => ({
 		...this.deck(),
 		linkedContent: this.linkedContentAllowed(),
+		hasEquationDialog: this.customization?.dialogAvailable('equation') !== false,
 		translate: (key: string) => this.translation?.instant(key) ?? key,
 	}));
 

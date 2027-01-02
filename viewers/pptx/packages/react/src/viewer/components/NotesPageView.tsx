@@ -4,6 +4,7 @@ import type {
 	NotesPageSelectEvent,
 	NotesPageViewState,
 } from 'ooxml-ui/pptx';
+import { isDialogAvailable } from 'ooxml-ui/pptx';
 /**
  * View > Notes Page: a thin adapter around the shared `pptx-ui-notes-page`, which owns the page,
  * its pictures and the notes editor.
@@ -14,9 +15,10 @@ import React, { useContext, useRef } from 'react';
 import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 import { useTranslation } from '../i18n/use-translation';
 import { LinkedContentContext } from './linked-content-context';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 
 export interface NotesPageViewProps {
-	state: Omit<NotesPageViewState, 'translate' | 'linkedContent'>;
+	state: Omit<NotesPageViewState, 'translate' | 'linkedContent' | 'hasEquationDialog'>;
 	onUpdateNotes: (notes: string, segments: TextSegment[], slideIndex: number) => void;
 	onUpdateNotesShapes: (slideIndex: number, notesShapes: PptxElement[]) => void;
 	onSelectSlide: (index: number) => void;
@@ -26,12 +28,13 @@ export interface NotesPageViewProps {
 export function NotesPageView(props: NotesPageViewProps): React.ReactElement {
 	const { t } = useTranslation();
 	const linkedContent = useContext(LinkedContentContext);
+	const hasEquationDialog = isDialogAvailable(useViewerCustomizationContext(), 'equation');
 	const ref = useRef<HTMLElementTagNameMap['pptx-ui-notes-page']>(null);
 	const latest = useRef(props);
 	useIsomorphicLayoutEffect(() => {
 		latest.current = props;
 		if (ref.current) {
-			ref.current.state = { ...props.state, linkedContent, translate: t };
+			ref.current.state = { ...props.state, linkedContent, hasEquationDialog, translate: t };
 		}
 	});
 	useIsomorphicLayoutEffect(() => {

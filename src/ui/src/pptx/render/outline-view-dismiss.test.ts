@@ -19,6 +19,20 @@ describe('isOutlineViewDismissKey', () => {
 });
 
 describe('listenForOutlineViewDismiss', () => {
+	it('leaves the key to a dialog above it', () => {
+		const onDismiss = vi.fn();
+		const detach = listenForOutlineViewDismiss(document, onDismiss, () => true);
+		const dialog = vi.fn();
+		document.body.addEventListener('keydown', dialog);
+		const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+		document.body.dispatchEvent(event);
+		detach();
+		document.body.removeEventListener('keydown', dialog);
+		expect(onDismiss).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+		expect(dialog).toHaveBeenCalledOnce();
+	});
+
 	it('closes on Escape from anywhere in the document and stops the key there', () => {
 		const onDismiss = vi.fn();
 		const detach = listenForOutlineViewDismiss(document, onDismiss);

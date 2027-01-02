@@ -33,6 +33,7 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		activeSlide,
 		canvasSize,
 		containerRef,
+		hasEquationDialog = true,
 		customShows,
 		activeCustomShowId,
 		setCustomShows,
@@ -81,8 +82,11 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 		const root = containerRef.current;
 		return root
 			? notesEquations.attach(root, (omml) => {
-					setEditingEquationOmml(omml ?? null);
-					setIsEquationDialogOpen(true);
+					if (hasEquationDialog) {
+						setEditingEquationOmml(omml ?? null);
+						setIsEquationDialogOpen(true);
+					}
+					return hasEquationDialog;
 				})
 			: undefined;
 	});

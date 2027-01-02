@@ -789,12 +789,14 @@ describe('an equation of the speaker notes', () => {
 		document.body.append(root);
 		ribbon.attachNotesEquations(root);
 		const apply = vi.fn(() => true);
+		const closed = vi.fn();
 		const ask = (omml?: Record<string, unknown>) =>
-			root
-				.appendChild(document.createElement('div'))
-				.dispatchEvent(
-					new CustomEvent('pptx-notes-equation', { bubbles: true, detail: { omml, apply } }),
-				);
+			root.appendChild(document.createElement('div')).dispatchEvent(
+				new CustomEvent('pptx-notes-equation', {
+					bubbles: true,
+					detail: { omml, apply, closed },
+				}),
+			);
 		const panel = root.querySelector<HTMLElement>('.pptxv-eqdlg-root')!;
 		const input = panel.querySelector<HTMLTextAreaElement>('.pptxv-eqdlg-input')!;
 		const submit = () => {
@@ -817,6 +819,7 @@ describe('an equation of the speaker notes', () => {
 		ask();
 		expect(input.value).toBe('');
 		panel.querySelector<HTMLButtonElement>('.pptxv-eqdlg-close')!.click();
+		expect(closed).toHaveBeenCalledOnce();
 		ribbon.toggleEquationPanel();
 		input.value = 'z';
 		submit();

@@ -1237,6 +1237,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			activeSlideIndex,
 			canvasSize,
 			containerRef,
+			hasEquationDialog: isDialogAvailable(customizationResolved, 'equation'),
 			customShows: state.customShows,
 			activeCustomShowId: state.activeCustomShowId,
 			setCustomShows: state.setCustomShows,

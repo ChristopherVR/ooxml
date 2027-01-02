@@ -2,7 +2,9 @@ import type {
 	NotesPageChangeEvent,
 	NotesPageObjectsEvent,
 	NotesPageSelectEvent,
+	ResolvedCustomization,
 } from 'ooxml-ui/pptx';
+import { isDialogAvailable } from 'ooxml-ui/pptx';
 
 import type { EditorController } from './editor';
 import type { Translator } from './i18n';
@@ -16,6 +18,7 @@ export interface NotesPageWorkflowHost {
 	root(): HTMLElement;
 	goToSlide(index: number): void;
 	getLinkedContentAllowed?(): boolean;
+	getCustomization?(): ResolvedCustomization;
 }
 
 /**
@@ -50,6 +53,8 @@ export function createNotesPageWorkflow(host: NotesPageWorkflowHost): {
 					fieldSources: state,
 					linkedContent: host.getLinkedContentAllowed?.() === true,
 					canEdit: state.editable,
+					hasEquationDialog:
+						!host.getCustomization || isDialogAvailable(host.getCustomization(), 'equation'),
 					translate: host.t,
 				};
 			};

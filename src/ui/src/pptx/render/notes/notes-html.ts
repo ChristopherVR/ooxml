@@ -227,8 +227,16 @@ interface ReadParagraph {
 	last?: { run: number | undefined; format: string } | undefined;
 }
 
-export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
-	const seed = seeds.get(root);
+/**
+ * @param seeded The editor that `root` is a piece of a copy of.
+ * @param styleOf What is taken of the style of text that was not seeded.
+ */
+export function parseSegmentsFromRichEditor(
+	root: HTMLElement,
+	seeded: HTMLElement = root,
+	styleOf: (style: TextStyle) => TextStyle = (style) => style,
+): TextSegment[] {
+	const seed = seeds.get(seeded);
 	const seededIndex = (value: string | undefined): number | undefined => {
 		const [token, index] = value?.split(':') ?? [];
 		return seed && token === seed.token && seed.segments[Number(index)] ? Number(index) : undefined;
@@ -300,7 +308,7 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 		const { run } = inherited;
 		add(
 			run === undefined
-				? { text, style: ownStyle(inherited) }
+				? { text, style: styleOf(ownStyle(inherited)) }
 				: editedRun(seed!.segments[run]!, seed!.shown[run]!, text, inherited),
 			inherited,
 		);
@@ -348,7 +356,7 @@ export function parseSegmentsFromRichEditor(root: HTMLElement): TextSegment[] {
 		const pasted =
 			node.dataset.equation === undefined ? undefined : rememberedEquation(node.dataset.run);
 		if (pasted) {
-			const style = ownStyle(readFormat(node, inherited));
+			const style = styleOf(ownStyle(readFormat(node, inherited)));
 			add({ ...pasted, style }, style);
 			return;
 		}

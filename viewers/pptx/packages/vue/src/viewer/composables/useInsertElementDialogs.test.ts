@@ -25,7 +25,7 @@ function textElement(id: string): PptxElement {
 	return { id, type: 'shape', x: 0, y: 0, width: 100, height: 40, text: 'hi' } as PptxElement;
 }
 
-function setup(elements: PptxElement[], root?: HTMLElement) {
+function setup(elements: PptxElement[], root?: HTMLElement, hasEquationEditor = true) {
 	const selectedElementIds = ref<string[]>([]);
 	const addElement = vi.fn();
 	const updateElement = vi.fn();
@@ -37,6 +37,7 @@ function setup(elements: PptxElement[], root?: HTMLElement) {
 		selectedElementIds,
 		findActiveElement,
 		...(root && { root: ref(root) }),
+		hasEquationEditor: () => hasEquationEditor,
 	});
 	return { api, selectedElementIds, addElement, updateElement };
 }
@@ -107,7 +108,8 @@ describe('useInsertElementDialogs for the speaker notes', () => {
 		const { api, addElement, updateElement } = setup([], root);
 		const old = { 'm:oMath': { old: true } };
 		const apply = vi.fn(() => true);
-		ask(root, { omml: old, apply });
+		const closed = vi.fn();
+		ask(root, { omml: old, apply, closed });
 		expect(api.showEquationEditor.value).toBe(true);
 		expect(api.editingEquationOmml.value).toStrictEqual(old);
 
@@ -117,7 +119,7 @@ describe('useInsertElementDialogs for the speaker notes', () => {
 		expect(api.showEquationEditor.value).toBe(false);
 
 		// A new one comes as an element, which the slide does not get either.
-		ask(root, { apply });
+		ask(root, { apply, closed });
 		expect(api.editingEquationOmml.value).toBeNull();
 		api.onInsertElement(equationElement('shp-new', omml));
 		expect(apply).toHaveBeenCalledTimes(2);
@@ -129,12 +131,22 @@ describe('useInsertElementDialogs for the speaker notes', () => {
 		const root = document.createElement('div');
 		const { api, addElement } = setup([], root);
 		const apply = vi.fn(() => true);
-		ask(root, { apply });
+		const closed = vi.fn();
+		ask(root, { apply, closed });
 		api.closeEquationEditor();
+		expect(closed).toHaveBeenCalledOnce();
 		api.showEquationEditor.value = true;
 		api.onInsertElement(equationElement('shp-new', { 'm:oMath': {} }));
 		expect(apply).not.toHaveBeenCalled();
 		expect(addElement).toHaveBeenCalledOnce();
+	});
+
+	it('does not open when the host removed the editor', () => {
+		const root = document.createElement('div');
+		const { api } = setup([], root, false);
+		ask(root, { apply: vi.fn(), closed: vi.fn() });
+		expect(api.showEquationEditor.value).toBe(false);
+		expect(root.querySelector('[data-under-dialog]')).toBeNull();
 	});
 });
 

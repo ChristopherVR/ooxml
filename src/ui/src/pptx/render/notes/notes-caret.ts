@@ -48,6 +48,16 @@ function pointAt(field: HTMLElement, offset: number): Point {
 	return [field, 0];
 }
 
+/** The place that `offset` in the text `before` has in `now`: beside the same characters. */
+export function shiftedOffset(offset: number, before: string, now: string): number {
+	const start = commonPrefixLength(before, now);
+	if (offset <= start) return offset;
+	const tail = commonSuffixLength(before, now, start);
+	return offset >= before.length - tail
+		? offset + now.length - before.length
+		: Math.min(offset, now.length - tail);
+}
+
 /** Run `fill`, which replaces what the field shows, and select the same words again. */
 export function keepNotesCaret(field: HTMLElement, fill: () => void): void {
 	const root = field.getRootNode() as Document;
@@ -74,15 +84,7 @@ export function keepNotesCaret(field: HTMLElement, fill: () => void): void {
 		return;
 	}
 	const now = textOf();
-	const start = commonPrefixLength(before, now);
-	const tail = commonSuffixLength(before, now, start);
-	const [from, to] = ends.map((end) =>
-		end <= start
-			? end
-			: end >= before.length - tail
-				? end + now.length - before.length
-				: Math.min(end, now.length - tail),
-	) as [number, number];
+	const [from, to] = ends.map((end) => shiftedOffset(end, before, now)) as [number, number];
 	if (plain) {
 		plain.setSelectionRange(from, to, direction);
 		return;

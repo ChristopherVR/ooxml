@@ -5,8 +5,8 @@ date: 2027-01-02
 ---
 
 An equation in a slide's speaker notes used to read `[Equation]`. The notes pane, the Notes Page,
-the presenter's notes, printed notes and a PDF of the notes pages now draw it, and you can type
-around it without losing it.
+the presenter's notes, printed notes and a PDF of the notes pages now draw it. Typing around it,
+also in the plain text field, leaves it as it is, and undo brings a deleted one back.
 
 Double-click an equation in the notes, or press **F2** beside it, to change it in the equation
-editor; **Alt+=** adds a new one.
+editor; **Alt+=** adds a new one where the cursor is.
