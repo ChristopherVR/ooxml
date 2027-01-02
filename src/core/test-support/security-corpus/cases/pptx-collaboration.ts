@@ -5,7 +5,9 @@ import * as Y from 'yjs';
 import { readCarried, writeCarried } from '../../../pptx/core/carried/format';
 import { digestOf } from '../../../pptx/core/carried/chart-digest';
 import { completeElement } from '../../../pptx/core/carried/complete';
+import { createCopySource } from '../../../pptx/core/carried/copy-source';
 import { layoutTexts } from '../../../pptx/core/carried/layout-chain';
+import { placeSharedLayout } from '../../../pptx/core/carried/place-layout';
 import { SourceFile } from '../../../pptx/core/carried/source-file';
 import { checkedText, hasMacros } from '../../../pptx/core/carried/source-parts';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
@@ -938,5 +940,38 @@ export const cases: readonly SecurityCase[] = [
 			return { isSomeTaken: count > 0, isLimited: count < COUNT };
 		},
 		expected: { isSomeTaken: true, isLimited: true },
+	},
+	{
+		name: 'a layout PowerPoint would refuse does not get from a room into the file of another person',
+		limits: { ms: 10_000, heapMb: 192 },
+		async run() {
+			const layout = 'ppt/slideLayouts/slideLayout1.xml';
+			const made = await PresentationBuilder.create();
+			const bytes = await made.handler.save(made.data.slides);
+			made.handler.dispose();
+			const placed: boolean[] = [];
+			for (const markup of [
+				'',
+				'<p:bogus/>',
+				'<p:sp><p:nvSpPr><p:cNvPr id="x"/></p:nvSpPr></p:sp>',
+			]) {
+				const zip = await JSZip.loadAsync(bytes);
+				const xml = await zip.file(layout)!.async('string');
+				// Another layout in each case, or the file would have it.
+				const changed = xml.replace(/(<p:cSld)[^>]*/u, '$1 name="Sent"');
+				zip.file(layout, changed.replace('</p:spTree>', `${markup}</p:spTree>`));
+				const source = createCopySource({
+					zip,
+					removed: new Map(),
+					pictures: new Map(),
+					charts: new Map(),
+				});
+				const texts = (await layoutTexts(new SourceFile(source), layout))!;
+				const target = await JSZip.loadAsync(bytes);
+				placed.push((await placeSharedLayout(target, texts)) !== undefined);
+			}
+			return placed;
+		},
+		expected: [true, false, false],
 	},
 ];

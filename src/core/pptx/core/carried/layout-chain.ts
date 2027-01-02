@@ -47,6 +47,13 @@ export interface LayoutTexts extends LayoutIds {
 	readonly masterText: string;
 }
 
+/** The root elements of the parts whose structure is looked at. */
+const STRUCTURES: Readonly<Record<string, 'p:sldLayout' | 'p:sldMaster' | 'theme'>> = {
+	slideLayout: 'p:sldLayout',
+	slideMaster: 'p:sldMaster',
+	theme: 'theme',
+};
+
 const isXml = (part: string): boolean => extensionOf(part) === 'xml';
 
 /**
@@ -271,16 +278,32 @@ class TextFile implements PartReader {
 	}
 }
 
-/** `text`, sent as the master `id`, read again; `undefined` when it is not that one. */
+/** Whether a file with these parts can be opened: a fault in one of them is one in the whole file. */
+async function isSound(text: string): Promise<boolean> {
+	const parts = [...(readCarried(text)?.parts.values() ?? [])];
+	const { hasStructure } = await import('./layout-structure');
+	return parts.every(({ type, data = '' }) => {
+		const root = STRUCTURES[relationshipKind(type)];
+		const bytes = root && parseDataUrlToBytes(`data:;base64,${data}`)?.bytes;
+		const document = bytes && readXmlPart(bytes)?.document;
+		return !root || (document !== undefined && hasStructure(document, root));
+	});
+}
+
+/**
+ * `text`, sent as the master `id`, read again; `undefined` when it is not that one, or nothing a
+ * file can have.
+ */
 export async function readMasterText(text: string, id: string): Promise<string | undefined> {
 	const read = readCarried(text);
 	const own = read && (await gatherText(new TextFile(read), MASTER_ROOT, true, true));
-	return own?.id === id ? own.text : undefined;
+	return own?.id === id && (await isSound(own.text)) ? own.text : undefined;
 }
 
-/** `text`, sent as the layout `ids.layout`, read again; `undefined` when it is not that one. */
+/** The same for a text sent as the layout `ids.layout`. */
 export async function readLayoutText(text: string, ids: LayoutIds): Promise<string | undefined> {
 	const read = readCarried(text);
 	const own = read && (await gatherText(new TextFile(read), LAYOUT_ROOT, false, true));
-	return own && onMaster(own.id, ids.master) === ids.layout ? own.text : undefined;
+	const isIt = own && onMaster(own.id, ids.master) === ids.layout;
+	return isIt && (await isSound(own.text)) ? own.text : undefined;
 }

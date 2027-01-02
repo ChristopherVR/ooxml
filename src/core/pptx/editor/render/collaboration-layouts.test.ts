@@ -47,7 +47,7 @@ async function opened(zip: JSZip) {
 async function olderCopy(): Promise<Uint8Array<ArrayBuffer>> {
 	const zip = await JSZip.loadAsync(read(DECK));
 	const xml = await zip.file(layout(2))!.async('string');
-	zip.file(layout(2), xml.replace('<p:cSld', '<p:cSld xmlns:z="urn:z" z:old="1"'));
+	zip.file(layout(2), xml.replace('<p:sldLayout ', '<p:sldLayout matchingName="old" '));
 	return zip.generateAsync({ type: 'uint8array' });
 }
 

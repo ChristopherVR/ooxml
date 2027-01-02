@@ -133,6 +133,19 @@ describe('a layout that was sent', () => {
 			expect(await readLayoutText(withMarkup(markup), sent)).toBeUndefined();
 	});
 
+	it.each([
+		['an element nobody knows', LAYOUT, '</p:spTree>', '<p:bogus/></p:spTree>'],
+		['a theme with a colour too few', 'ppt/theme/theme1.xml', /<a:accent6>.*?<\/a:accent6>/su, ''],
+		['a master without its colours', MASTER, /<p:clrMap [^>]*>/u, ''],
+	])('changes nothing when it has %s', async (_name, part, from, to) => {
+		const wrong = await textsOf(await edited(await source(), part, (xml) => xml.replace(from, to)));
+		const zip = await target();
+		const before = Object.keys(zip.files);
+		expect(wrong?.layout).not.toBe(sent.layout);
+		expect(await placeSharedLayout(zip, wrong!)).toBeUndefined();
+		expect(Object.keys(zip.files)).toStrictEqual(before);
+	});
+
 	it('is not read when its markup has a document type', async () => {
 		const text = sent.layoutText.replace(/"data":"([^"]+)"/u, (_all, data: string) => {
 			const xml = atob(data).replace(/<\?xml[^>]*\?>/u, '');
