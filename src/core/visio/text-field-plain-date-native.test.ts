@@ -23,14 +23,22 @@ const VISIO = {
 const row = (index: number, language: string) =>
 	`<Row IX="${index}"><Cell N="LangID" V="${language}"/></Row>`;
 /** The text of a shape whose only field has this value; `before` is a run in its own language. */
-const field = async (value: string, picture: string, language: string, before?: string) => {
+const field = async (
+	value: string,
+	picture: string,
+	language: string,
+	unit = '',
+	before?: string,
+	stored = 'stored',
+	formula = '',
+) => {
 	const bytes = await fixture({
 		pages: [
 			{
 				id: '0',
 				contents: `<Shapes>${shape(
 					'1',
-					`<Section N="Field"><Row IX="0"><Cell N="Value" V="${value}"/><Cell N="Format" V="${picture}" U="STR"/></Row></Section><Section N="Character">${row(0, before ?? language)}${row(1, language)}</Section><Text>${before === undefined ? '' : 'On '}<cp IX="1"/><fld IX="0">stored</fld></Text>`,
+					`<Section N="Field"><Row IX="0"><Cell N="Value" V="${value}"${unit && ` U="${unit}"`}${formula && ` F="${formula}"`}/><Cell N="Format" V="${picture}" U="STR"/></Row></Section><Section N="Character">${row(0, before ?? language)}${row(1, language)}</Section><Text>${before === undefined ? '' : 'On '}<cp IX="1"/><fld IX="0">${stored}</fld></Text>`,
 				)}</Shapes>`,
 			},
 		],
@@ -60,9 +68,48 @@ describe('dates saved as plain numbers', () => {
 		expect(await field('2958465', '{{M/d/yyyy}}', 'en-US')).toBe('');
 		expect(await field('0', '{{M/d/yyyy}}', 'en-US')).toBe('12/30/1899');
 	});
-	it('keeps the stored text for names in another language', async () => {
-		expect(await field('40463', '{{d MMMM yyyy}}', 'de-DE')).toBe('stored');
-		expect(await field('40463', '{{dd.MM.yyyy}}', 'de-DE')).toBe('12.10.2010');
+	// Recorded with Visio 16, which wrote these in 31 languages.
+	it.each([
+		['ru-RU', "{{d MMMM yyyy 'г.'}}", '12 октября 2010 г.'],
+		['1049', '{{dddd, dd MMMM}}', 'вторник, 12 октября'],
+		['pl-PL', '{{d MMMM yyyy}}', '12 października 2010'],
+		['pl-PL', '{{MMMM yyyy}}', 'październik 2010'],
+		['de-DE', '{{dddd, d. MMMM yyyy}}', 'Dienstag, 12. Oktober 2010'],
+		['fr-FR', '{{d MMMM yyyy}}', '12 octobre 2010'],
+		['de-DE', '{{dd.MM.yyyy}}', '12.10.2010'],
+	])('writes names in the language of the text: %s %s', async (language, picture, shown) => {
+		expect(await field('40463', picture.replaceAll("'", '&apos;'), language)).toBe(shown);
+		expect(
+			await field('2010-10-12T00:00:00', picture.replaceAll("'", '&apos;'), language, 'DATE'),
+		).toBe(shown);
+	});
+	it.each([
+		// Visio's own short names and signs for the half of the day, and its capital month.
+		['de-DE', '{{d MMM yyyy}}'],
+		['ru-RU', '{{ddd d}}'],
+		['fr-FR', '{{d MMMM h:mm tt}}'],
+		['ru-RU', '{{MMMM yyyy}}'],
+		// The second form of the month, which Visio takes before a day too.
+		['ru-RU', '{{MMMM d}}'],
+		['el-GR', '{{MMMM yyyy}}'],
+		['zh-TW', '{{d MMMM}}'],
+	])(
+		'keeps the stored text for names that are not known here: %s %s',
+		async (language, picture) => {
+			expect(await field('40463', picture, language)).toBe('stored');
+		},
+	);
+	it.each([
+		['de-DE', '{{d MMM yyyy}}', '12 Okt 2010'],
+		['fr-FR', '{{d MMM yyyy}}', '12 oct. 2010'],
+		['ru-RU', '{{MMMM yyyy}}', '\u041e\u043a\u0442\u044f\u0431\u0440\u044c 2010'],
+	])('keeps them for a date with its unit too: %s %s', async (language, picture, saved) => {
+		const shown = (value: string, text = saved, formula = '') =>
+			field(value, picture, language, 'DATE', undefined, text, formula);
+		expect(await shown('2010-10-12T00:00:00')).toBe(saved);
+		// Not the text of another date, nor one a formula gives now.
+		expect(await shown('2011-11-15T00:00:00')).toMatch(/Nov\w* 2011$/);
+		expect(await shown('2010-10-12T00:00:00', saved, 'NOW()')).toMatch(/^(?!.*2010).*\d{4}$/);
 	});
 	it.each(['1033', '2057', 'en-GB'])(
 		'writes English names for the language %s',
@@ -73,8 +120,10 @@ describe('dates saved as plain numbers', () => {
 		},
 	);
 	it("takes the language of the field's own run", async () => {
-		expect(await field('40463', '{{d MMMM yyyy}}', 'en-US', 'de-DE')).toBe('On 12 October 2010');
-		expect(await field('40463', '{{d MMMM yyyy}}', '1031', '1033')).toBe('On stored');
+		expect(await field('40463', '{{d MMMM yyyy}}', 'en-US', '', 'de-DE')).toBe(
+			'On 12 October 2010',
+		);
+		expect(await field('40463', '{{d MMMM yyyy}}', '1031', '', '1033')).toBe('On 12 Oktober 2010');
 	});
 	it.each([
 		'{{M/d/yyyy}} {{h:mm}}',

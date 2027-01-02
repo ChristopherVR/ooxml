@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
 import type { CollaborationRole } from 'ooxml-core/collab';
 import { createVsdx, editVsdx, parseVsdx, type VisioEdit } from 'ooxml-core/visio';
-import { sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
+import { demoDocument, sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
 import { createBackstage } from './backstage';
+import { mountViewer } from './binding';
 import { ViewerController } from './controller';
 import { registerViewerControls } from './office-ui';
 import { renderPage } from './render-svg';
@@ -182,6 +183,37 @@ describe('live cursors and selections', () => {
 		ada.share.stop();
 		await vi.waitFor(() => expect(grace.cursors()).toEqual([]));
 		expect(ada.viewport.querySelector('[data-presence-overlay]')).toBeNull();
+	});
+
+	it('keeps the selection of a peer when a font that loads paints the page again', async () => {
+		const previous = Object.getOwnPropertyDescriptor(document, 'fonts');
+		const fonts = new EventTarget();
+		Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+		disposers.push(() => {
+			if (previous) Object.defineProperty(document, 'fonts', previous);
+			else Reflect.deleteProperty(document, 'fonts');
+		});
+		const hub = createMemoryHub();
+		const host = document.createElement('div');
+		document.body.append(host);
+		const viewer = mountViewer(host, { document: demoDocument });
+		disposers.push(() => viewer.destroy());
+		viewer.element.collaboration = { session: hostSession(hub, 'Ada') };
+		const peer = hostSession(hub, 'Grace');
+		disposers.push(() => peer.destroy());
+		const page = demoDocument.pages[0]!;
+		const { id } = page.shapes[0]!;
+		const paper = () => viewer.element.shadowRoot!.querySelector('svg.paper')!;
+		const outline = () => paper().querySelector(`[data-presence-selection="${id}"]`);
+		await until(() => viewer.element.collaborationState.active);
+		peer.updatePresence({ page: page.id, selection: [id] });
+		await until(() => outline() !== null);
+
+		const before = paper();
+		fonts.dispatchEvent(new Event('loadingdone'));
+		expect(paper()).not.toBe(before);
+		await Promise.resolve();
+		expect(outline()).not.toBeNull();
 	});
 
 	it('does not crash when the host session was made without the Visio sanitiser', async () => {

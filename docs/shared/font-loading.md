@@ -29,6 +29,19 @@ in `ooxml-core/text` and a generic family, in every place that measures or paint
   Serif and MS Serif, which Windows browsers take for Arial, Times New Roman and so on, come after Calibri in the
   list unless the host's `fonts` option supplies them. PDF export writes such text as Calibri too, in the font
   supplied for it or the standard Helvetica. `load()` waits before showing the drawing; later faces re-render the page.
+  - **Faces of its own** (`src/ui/src/visio/named-faces.ts`). `"<font> (face)"` finds a font that Windows lists under the
+    name of one of its styles (Gill Sans Ultra Bold), which a browser knows only as the full name of a face.
+    `"<font> (like)"` stands in for a common font of Windows or Office that is missing: Arial, Times New Roman, Courier
+    New or a free copy of one of them, in the width of the missing font (`size-adjust`), for the letters that font has. It
+    comes after the font itself and after a free copy with the same widths (Carlito, Caladea, Gelasio, Liberation
+    Sans Narrow, Selawik). Both have only `local()` sources, so they request nothing. They are added to
+    `document.fonts` the first time a drawing names the font and stay there; no other editor names these families. An
+    exported SVG carries the same rules in a `<style>`; where a page's Content Security Policy or a sanitizer
+    drops it, the text falls back to the rest of the list.
+  - **The second font of a text** (`Char.AsianFont`, else `Char.ComplexScriptFont`) comes before Calibri where the first
+    one is missing and has no substitutes of its own, as in Visio. Where the first one is there, the letters it lacks come from
+    Calibri and not from the second. Which of the two it is is asked again when the fonts of the page change. With
+    downloads on, the second font is not requested.
 
 The fonts a file uses are collected by `collectDocxWebfontRuns` (`ooxml-core/docx/layout`),
 `collectWorkbookWebfontRuns` (`ooxml-core/xlsx`) and `collectVisioWebfontRuns`

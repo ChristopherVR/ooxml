@@ -111,7 +111,14 @@ export function placeVisioLine(
 		return { parts, width, decimal, end: Math.max(0, ...parts.map((part) => part.end)) };
 	});
 	const { stops, origin, spacing } = line.tabs ?? { stops: [], origin: 0 };
-	const starts = visioTabStarts(segments satisfies VisioTabSegment[], stops, origin, 0, spacing);
+	const starts = visioTabStarts(
+		segments satisfies VisioTabSegment[],
+		stops,
+		origin,
+		0,
+		spacing,
+		room - origin,
+	);
 	const tail = segments.at(-1)!;
 	const free = Math.max(0, room - starts.at(-1)! - tail.width);
 	const ending = tail.parts.find((part) => part.end === tail.end);

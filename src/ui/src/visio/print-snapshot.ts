@@ -322,7 +322,7 @@ function validationCost(model: VisioDocument): {
 			}
 			for (const run of shape.text.runs) {
 				work += 8;
-				strings(run.text, run.fontFamily, run.color);
+				strings(run.text, run.fontFamily, run.fallbackFont, run.color);
 			}
 			for (const paragraph of shape.text.paragraphs ?? []) {
 				work += 16;

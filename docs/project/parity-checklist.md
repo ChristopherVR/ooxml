@@ -2418,9 +2418,14 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16
       (`text-lines-native.test.ts`), measured with browser fonts, so lines break elsewhere where
-      a font is drawn in another than Visio's (a missing one on a system with neither Calibri nor Carlito),
+      a font is drawn in another than Visio's. A missing font of Windows or Office is drawn in Arial, Times New Roman or Courier New
+      in about its width, so few lines do,
       and text can run past its saved text-box height, which the viewer reports.
-      Open: missing Chinese, Japanese and Korean fonts with substitutes of their own (SimHei, MS Mincho) draw Latin
+      Open: where the font of the text and its Asian font are both missing, Visio tries the font for complex scripts, which is
+      not tried here, and with downloads on, a missing second font is not requested; bold text in a font without a bold (MS Gothic,
+      SimSun, Lucida Console) is exported with its letters 0.02 em closer, to take back what Chrome adds, so it is that much too
+      narrow in a PDF and on a device that has a real bold; a tab to a right stop that does not fit takes the word
+      before it along to the next line in Visio, and not here; missing Chinese, Japanese and Korean fonts with substitutes of their own (SimHei, MS Mincho) draw Latin
       letters in those; a PDF without fonts from the host writes Calibri, and what is drawn in it, in the standard
       Helvetica, with its lines broken for Calibri; a real Helvetica, Times or Courier that a reader has installed is not
       used unless the host supplies it, since a browser does not tell it from the font Windows gives for the name; in vertical text
@@ -2509,12 +2514,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       text or pictures) shows its thin lines pale when it is much smaller than its natural size: it is
       drawn once, at three times that size, and scaled down.
 
-- [ ] **P3** Date fields in text. Names of months and days and the am/pm sign are only written in English: a date saved
-      as a plain number, as in timelines, keeps its saved text where the run is in another language or has none
-      (`Char.LangID` 0), and an instance of a stencil shape can then show the date of the stencil. The same goes for
-      format pictures that Visio 16 reads in its own way (`ddddd`, `MMMMM`, `t`, `y`, quotes, several `{{...}}` parts;
-      `field-plain-date-native.md`). Fields with the unit `DATE` do not have these two checks yet: they are always
-      written in English, and such a picture comes out wrong. Just before midnight Visio writes `24:00:00`, not copied.
+- [ ] **P3** Date fields in text. Full names of months and days are written in English and 17 other languages in which
+      they are those of Visio 16. In any other language, for short names and for the am/pm sign, a date keeps its saved
+      text where the run is in another language than English or has none (`Char.LangID` 0), and an instance of a stencil
+      shape can then show the date of the stencil. The same goes for format pictures that Visio 16 reads in its own way
+      (`ddddd`, `MMMMM`, `t`, `y`, several `{{...}}` parts; `field-plain-date-native.md`). A field with the unit `DATE`
+      keeps its saved text there only while the numbers in it are those of the date; after an edit, and for a date
+      a formula gives (`NOW()`), it is written in English, and a picture of the second kind comes out wrong. Just before
+      midnight Visio writes `24:00:00`, not copied.
 
 ### Editing and behaviour
 

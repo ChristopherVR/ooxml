@@ -50,6 +50,7 @@ const exact = (width: number, room: number) => width < room - ROUNDING;
 
 const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.fontFamily === b.fontFamily &&
+	a.fallbackFont === b.fallbackFont &&
 	a.fontSize === b.fontSize &&
 	a.color === b.color &&
 	a.opacity === b.opacity &&
@@ -134,11 +135,13 @@ export function breakVisioLines(
 		}
 		count(run, text);
 	};
+	/** Where text at a tab stop has to end: just before the edge, so that it counts as inside. */
+	const tabEnd = () => room(lines.length) - 2 * ROUNDING;
 	/** The line's width with `more` text after what it holds, hanging spaces included. */
 	const reach = (more: number) => {
 		const width = segment + more;
 		return stop
-			? visioTabPlace(stop, { width, decimal: decimal ?? width }, edge) + width
+			? visioTabPlace(stop, { width, decimal: decimal ?? width }, edge, tabEnd()) + width
 			: line.width + line.hanging + more;
 	};
 	const advance = (text: string, run: VisioTextRun, width: number) => {
@@ -209,7 +212,12 @@ export function breakVisioLines(
 		if (line.runs.length) {
 			const at = line.width + line.hanging;
 			const text = { width, decimal: width };
-			if (!fits(visioTabPlace(stopAfter(at), text, at) + width, room(lines.length))) wrap();
+			const next = stopAfter(at);
+			const place = visioTabPlace(next, text, at, tabEnd());
+			const limit = room(lines.length);
+			// A tab whose stop itself is past the room stays, and only the word goes to the next line.
+			const stays = next.align === 'left' && fits(at, limit) && !fits(next.position, limit);
+			if (!stays && !fits(place + width, limit)) wrap();
 		}
 		tab(waiting);
 		waiting = undefined;

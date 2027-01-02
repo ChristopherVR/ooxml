@@ -178,6 +178,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 		if (shape.text.vertical !== undefined) member(shape.text.vertical, [true], 'text direction');
 		label(shape.name);
 		label(shape.text.fontFamily, 1024);
+		label(shape.text.fallbackFont ?? '', 1024);
 		label(shape.style.fill, 256);
 		label(shape.style.lineColor, 256);
 		label(shape.text.color, 256);
@@ -352,6 +353,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 			if (run.strikethrough !== undefined)
 				member(run.strikethrough, [true, false], 'strikethrough style');
 			label(run.fontFamily, 1024);
+			label(run.fallbackFont ?? '', 1024);
 			label(run.color, 256);
 			if (run.opacity !== undefined) finite(run.opacity, 'text run opacity', 0, 1);
 			assertRunExtras(run);

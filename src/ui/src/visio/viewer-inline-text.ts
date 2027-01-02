@@ -667,7 +667,7 @@ export class ViewerInlineText {
 	#style(shape: VisioShape, zoom: number): void {
 		const text = shape.text;
 		const style = this.input.style;
-		style.fontFamily = text?.fontFamily ? visioFontStack(text.fontFamily) : '';
+		style.fontFamily = text?.fontFamily ? visioFontStack(text.fontFamily, text.fallbackFont) : '';
 		const inches = text?.fontSize || 12 / 72;
 		const size = inches * this.#scale(shape, zoom);
 		style.fontSize = `${size}px`;

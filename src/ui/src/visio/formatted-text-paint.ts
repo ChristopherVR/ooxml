@@ -30,7 +30,7 @@ function runStyle(run: VisioTextRun, scale: number): Style {
 	const opacity = run.opacity ?? 1;
 	const color = safeColor(run.color);
 	return {
-		'font-family': visioFontStack(run.fontFamily),
+		'font-family': visioFontStack(run.fontFamily, run.fallbackFont),
 		'font-size': `${size * small}px`,
 		color: opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color,
 		'font-weight': run.bold ? 'bold' : 'normal',

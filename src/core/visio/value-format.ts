@@ -1,6 +1,7 @@
 import { formatDatePicture } from '../text/date-picture';
 import { visioIsoDateSerial } from './date-cache';
 import type { VisioFormulaUnit } from './formula';
+import { proofingLanguages } from './languages';
 import { fractionalFieldNumber } from './text-field-fraction';
 
 /**
@@ -34,11 +35,9 @@ export function visioResultUnit(
 ): string | undefined {
 	const own = /^(?:DL|DP|F_I)$/.test(name ?? '')
 		? 'length'
-		: name === 'DA'
-			? 'angle'
-			: visioDisplayUnit(name)?.[0];
+		: visioDisplayUnit(name === 'DA' ? 'DEG' : name)?.[0];
 	if (own === dimension) return name;
-	return dimension === 'length' ? 'IN' : dimension === 'angle' ? 'DEG' : undefined;
+	return { length: 'IN', angle: 'DEG' }[dimension as string];
 }
 
 /** The digits of a number by a picture of `0`, `#`, `,` and `.`; undefined for any other picture. */
@@ -123,21 +122,52 @@ export function numericFieldPicture(
 /** The runs of equal letters in a picture that the date formatter writes as Visio does. */
 const DATE_TOKENS = /^(?:yyyy|yy|M{1,4}|d{1,4}|HH?|hh?|mm?|ss?|tt)$/;
 
-/** What stands in a `{{...}}` picture; undefined for other letters, quotes or parts. */
+/** The runs of equal letters in a date picture, without its quoted text. */
+const dateRuns = (body: string): string[] =>
+	body.replace(/'[^']*'/g, ' ').match(/([A-Za-z])\1*/g) ?? [];
+
+/** What stands in a `{{...}}` picture; undefined for other letters or parts. */
 export function visioDatePicture(picture: string): string | undefined {
-	const body = /^\{\{([^{}'"\\]+)\}\}$/.exec(picture)?.[1]?.replaceAll('am/pm', 'tt');
-	const known = body?.match(/([A-Za-z])\1*/g)?.every((run) => DATE_TOKENS.test(run));
-	return known ? body : undefined;
+	const body = /^\{\{((?:[^{}'"\\]|'[^'{}]*')+)\}\}$/.exec(picture)?.[1]?.replaceAll('am/pm', 'tt');
+	const runs = body === undefined ? [] : dateRuns(body);
+	return runs.length && runs.every((run) => DATE_TOKENS.test(run)) ? body : undefined;
+}
+
+/** Languages whose full names of months and days a browser writes as Visio 16 does. */
+const SAME_NAMES = /^(?:(?:af|da|de|es|fi|fr|it|ja|ko|nb|nl|pl|pt|ru|sv|tr)(?:-|$)|zh-CN$)/i;
+
+/**
+ * The locale to write the names of a date picture in, for a language of `Char.LangID`; undefined
+ * where Visio's names are not known here. Short names and am/pm differ in most languages. A month has
+ * its second form next to a day (`5 мая`), in Visio also before it; alone it is capital in Russian.
+ */
+export function visioDateLocale(body: string, language = ''): string | undefined {
+	const runs = dateRuns(body);
+	if (!runs.some((run) => /^(?:MMMM?|dddd?|tt)$/.test(run))) return 'en-US';
+	// Visio 16 saves the tag (`en-US`), older files and this editor the Windows number (1033).
+	const id = Number(language);
+	const tag = id ? proofingLanguages.find((item) => item.id === id)?.tag : language;
+	if (/^en(?:-|$)/i.test(tag ?? '') || (id & 0x3ff) === 9) return 'en-US';
+	if (!tag || !SAME_NAMES.test(tag) || runs.some((run) => /^(?:MMM|ddd|tt)$/.test(run)))
+		return undefined;
+	const month = runs.indexOf('MMMM');
+	const day = runs.findIndex((run) => /^dd?$/.test(run));
+	return month >= 0 && (day > month || (day < 0 && /^ru/i.test(tag))) ? undefined : tag;
 }
 
 /**
- * A serial day by a date picture, in English. Visio rounds it to the second and shows nothing for
- * days before 30 December 1899 or after 31 December 4095.
+ * A serial day by a date picture, in English or another `locale`. Visio rounds it to the second and
+ * shows nothing for days before 30 December 1899 or after 31 December 4095.
  */
-export function visioDateText(serial: number, picture: string): string {
+export function visioDateText(serial: number, picture: string, locale = 'en-US'): string {
 	if (!(serial >= 0 && serial < 802_075)) return '';
 	const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86_400) * 1000);
-	return formatDatePicture(date, picture, { utc: true, uppercasePeriod: true });
+	return formatDatePicture(date, picture, {
+		utc: true,
+		uppercasePeriod: true,
+		monthAfterDay: true,
+		locale,
+	});
 }
 
 /**
@@ -167,8 +197,8 @@ function writeNumber(
 	plain: boolean,
 ): string | undefined {
 	let { unit } = cell;
-	const [, prefix, digits, space, labelled] =
-		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.0*#*)?)( *)(u?)$/i.exec(picture) ?? [];
+	const [, prefix, digits, decimals = '', space, labelled] =
+		/^(?:<,(%|deg|FEET\/INCH)>)?([#0,]+(?:\.(0*#*))?)( *)(u?)$/i.exec(picture) ?? [];
 	if (unit === 'DL' || unit === 'DP') unit = lengthUnit;
 	if (prefix === '%') unit = 'PER';
 	if (prefix === 'deg' || unit === 'DA') unit = 'DEG';
@@ -176,12 +206,11 @@ function writeNumber(
 	if (unit === 'BOOL' && (!picture || picture === '@')) return internal ? 'TRUE' : 'FALSE';
 	const [, size, label] = visioDisplayUnit(unit) ?? ['', 1, ''];
 	const write = (number: number, digits: string) => writeVisioNumber(number, digits) ?? '';
-	const decimals = /\.(.*)/.exec(digits ?? '')?.[1]?.length ?? 0;
 	// `toFixed` writes no more; a longer picture is one that is not known.
-	if (digits && decimals <= 100) {
+	if (digits && decimals.length <= 100) {
 		if (prefix && prefix.length > 3)
 			return feetAndInches(
-				Number(internal.toFixed(decimals)),
+				Number(internal.toFixed(decimals.length)),
 				(rest) => write(rest, digits),
 				labelled ? [`${space}ft`, `${space}in`] : undefined,
 			);
@@ -274,7 +303,8 @@ export function formatVisioValue(
 	let unit = cell.unit;
 	// The short date of the PC, without the time.
 	const short = picture === 'ddddd';
-	const code = short ? 0 : picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
+	if (short) picture = 'esc(0)';
+	const code = picture ? Number(/^esc\((\d+)\)$/.exec(picture)?.[1] ?? Number.NaN) : 1;
 	const date = visioDatePicture(picture);
 	if (unit === 'DATE' || date !== undefined || short) {
 		let serial = visioIsoDateSerial(saved) ?? (Number.parseFloat(saved) || 0);

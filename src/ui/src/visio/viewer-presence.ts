@@ -85,6 +85,10 @@ export class ViewerPresence {
 			inside ? { x: point.x, y: point.y } : { x: undefined, y: undefined },
 		);
 	}
+	/** Draws the collaborators again after a render that no change of state caused, as for a font. */
+	repaint(): void {
+		this.#schedule();
+	}
 	/** Paints after the viewer's own render of the same state, which replaces the page SVG. */
 	#schedule(): void {
 		if (this.#queued) return;
