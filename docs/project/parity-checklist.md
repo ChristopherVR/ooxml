@@ -2359,6 +2359,15 @@ installed Visio 16 build is used to check that saved files open without repair.
         line glued inside a stencil shape to a part that follows, shapes that follow each other in a
         circle, and a follower whose formula this editor cannot evaluate or that cannot be merged with
         its master.
+      - A follower that takes a point, an angle, a path or the text of the edited shape (`PAR`, `LOC`,
+        `LOCTOLOC`, `LOCTOPAR`, `ANGLETOLOC`, `ANGLETOPAR`, `PATHLENGTH`, `POINTALONGPATH`,
+        `PATHSEGMENT`, `ANGLEALONGPATH`, `NEARESTPOINTONPATH`, `TEXTWIDTH`, `TEXTHEIGHT`) when what
+        these follow unnamed changes, and one that uses `EVALCELL` with arguments or an unknown
+        function. Between two shapes without a master, a move, turn or flip goes through and the
+        point or angle keeps its old value, with the `FORMULA_STALE` notice.
+      - The cells of the edited stencil shape itself that take a point, an angle or a path of it, and
+        value cells (`User`, `Prop`) of it that no formula here can work out, keep their old value
+        without a notice.
       - A control handle drag, a shape action, a Behavior change and a deleted ShapeSheet row do not
         work out other shapes that read them, also through a lookup. Deleting a shape that a stencil
         shape reads is refused.
@@ -2742,7 +2751,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       evaluated here, when they draw more than 400 rows, when they are groups (as Visio's Relationship is),
       when a routable master (ObjType 2) draws its first path with arcs or curves, when a line that Visio does
       not route is glued to a whole shape and its drawing does not reach its ends (Visio makes no such glue),
-      and when a straight connector of a routable master with a transform of its own was bent by hand. Only
+      and when a straight connector of a routable master with a transform of its own was bent by hand.
+      The elbow of a right-angled connector whose routable master turns its transform can differ from
+      Visio's after a move. Only
       routable masters can be switched to the curved route. An `ObjType` that a master takes from a style
       other than the default is not read. While dragging, the preview draws the route from end to end, also for
       masters that Visio, and the release here, draw away from their ends.

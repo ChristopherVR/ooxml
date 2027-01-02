@@ -323,6 +323,8 @@ export function evaluateVisioFormula(
 			return { value: components[explicitRgbReaders.indexOf(name)]!, unit: 'scalar' };
 		}
 		if (name === 'ANGLETOLOC') {
+			if (node.args.length === 3)
+				return formulaFailure('unsupported', 'ANGLETOLOC between two shapes');
 			arity(2);
 			const angle = arg(1);
 			if (angle.unit !== 'angle' && angle.unit !== 'scalar')

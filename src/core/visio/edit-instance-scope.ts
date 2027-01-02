@@ -224,7 +224,29 @@ export async function instanceScope(
 			: [];
 	const instance = candidates.length === 1 ? candidates[0]! : undefined;
 	if (!instance || !instance.hasAttribute('Master')) return undefined;
-	if (isGroupInstance(instance)) return groupScope(instance, template, code);
+	const shapes = children(containers[0], 'Shape');
+	if (isGroupInstance(instance)) return besides(await groupScope(instance, template, code), shapes);
 	const target = await instanceTarget(root, shapeId, template, code);
-	return target && singleScope(instanceSheet(target.instance, target.template));
+	return target && besides(singleScope(instanceSheet(target.instance, target.template)), shapes);
 }
+
+/** Lets formulas written on the page read the values that the other shapes on it hold themselves. */
+const besides = (scope: InstanceScope, shapes: readonly Element[]): InstanceScope => ({
+	...scope,
+	resolve(from, name, shapeId, local) {
+		const own = scope.resolve(from, name, shapeId, local);
+		if (own || !local || shapeId === undefined) return own;
+		const shape = shapes.find((item) => attribute(item, 'ID') === shapeId);
+		if (!shape || shape === scope.root.instance) return undefined;
+		const cell = children(shape, 'Cell').find(
+			(item) => attribute(item, 'N')?.toLowerCase() === name.toLowerCase(),
+		);
+		if (!cell?.hasAttribute('V')) return undefined;
+		return {
+			names: [name.toLowerCase()],
+			name: attribute(cell, 'N')!,
+			relative: false,
+			local: cell,
+		};
+	},
+});

@@ -26,6 +26,7 @@ import {
 import { masterLayers } from './edit-master-layers';
 import { masterIsolation } from './edit-master-isolated';
 import { canonicalCell, formulaNames } from './edit-formatting-lookups';
+import { sheetsNamed, unnamedReads } from './formula-unnamed-reads';
 
 interface Binding {
 	id: string;
@@ -453,6 +454,24 @@ export async function assertVisioMasterIndependence(
 					);
 				}
 				if (analysis?.dynamic) opaque('Effective master formula has unknown dynamic dependencies.');
+				if (source.kind === 'instance') {
+					const unnamed = unnamedReads(formula);
+					const reads = (shapeId: string) =>
+						changed.some(
+							(item) =>
+								item.pageId === binding.pageId &&
+								item.shapeId === shapeId &&
+								unnamed!.known(item.cell.toLowerCase()),
+						) ||
+						unnamed!.cells.some((cell) =>
+							query({ pageId: binding.pageId, shapeId, cell }, changed),
+						) ||
+						(unnamed!.around('angle') && transformEdited(pageInput(binding.pageId, shapeId)));
+					if (unnamed && [...sheetsNamed(formula)].some(reads)) {
+						if (!followers) problem('Effective master cache depends on an edited page shape.');
+						followers.add(source.node);
+					}
+				}
 				for (const ref of analysis?.references ?? []) {
 					if (
 						analysis!.readsText &&

@@ -2120,7 +2120,21 @@ Visio 16 recorded 79 such edits (`scripts/office/visio/record-visio-followed-for
 (`edit-follow.test.ts`, `edit-follow-reach.test.ts`), apart from the move that two guarded pins stop.
 Some cells carry another unit name or write the same number in another unit. The edit is refused,
 with the reason, when a follower is on another page, is a connector or container that would change
-its place, is part of a circle, or has a formula the editor cannot evaluate. A control handle drag, a
+its place, is part of a circle, or has a formula the editor cannot evaluate.
+
+Some functions follow more of a shape than the cells their formula names. In Visio 16 a point or an angle
+taken into or out of a shape (`PAR`, `LOC`, `LOCTOLOC`, `LOCTOPAR`, `ANGLETOLOC`, `ANGLETOPAR`) follows
+the pin, turn and flip of that shape and of the groups around it, a path function (`PATHLENGTH`,
+`POINTALONGPATH`, `PATHSEGMENT`, `ANGLEALONGPATH`, `NEARESTPOINTONPATH`) its size and geometry, and
+`TEXTWIDTH`, `TEXTHEIGHT` and `SHAPETEXT` its text and, for the first two, the format of it. `EVALCELL`
+with arguments follows whatever the named formula reads. These are not worked out between shapes here:
+the edit is refused when one of them may change, and goes through when none does. Between two shapes
+without a master a move, turn or flip keeps the old value with the `FORMULA_STALE` notice.
+`EVALCELL(cell)` is the value of the cell, and `DEPENDSON` is always FALSE. The values are in
+`edit-follow-unnamed.test.ts`. A size that a following shape takes from its own text is measured
+again, as after a text edit.
+
+A control handle drag, a
 shape action, a Behavior change and a deleted ShapeSheet row are refused when another shape reads the
 cell, by name or by a lookup.
 

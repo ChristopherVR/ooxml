@@ -3,6 +3,7 @@ import { relationTerms } from './container-relationships';
 import { canonicalCell, namesCell } from './edit-formatting-lookups';
 import { effectiveFormula, instanceSheet, type InstanceSheet } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
+import { readsOne, unnamedReads } from './formula-unnamed-reads';
 import { VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
 
@@ -13,6 +14,10 @@ import { attribute, children } from './sheet';
 /** Whether a formula looks a sheet up through the containers and lists of the page. */
 export const looksUp = (formula: string | undefined): formula is string =>
 	!!formula && /\b(?:CONTAINER|LIST)SHEETREF\s*\(/i.test(formula);
+
+/** Whether a formula may read one of `cells` (canonical names) on the sheet it looks up. */
+export const mayName = (text: string, cells: ReadonlySet<string>): boolean =>
+	namesCell(text, cells) || readsOne(unnamedReads(text)?.known, cells);
 
 /** A formula on a top-level shape, written on the page or taken from its master. */
 export interface PageLookup {
@@ -136,11 +141,11 @@ export function pageLookups(
 				check();
 				const shape = tops.get(id)!;
 				const master = await masterOf(shape);
-				if (!master || !inheritedLookups(master).some((text) => namesCell(text, cells))) continue;
+				if (!master || !inheritedLookups(master).some((text) => mayName(text, cells))) continue;
 				for (const cell of (await load(id))!.cells) {
 					const own = attribute(cell.local, 'F');
 					const text = effectiveFormula(cell);
-					if ((cell.local && own !== 'Inh') || !looksUp(text) || !namesCell(text, cells)) continue;
+					if ((cell.local && own !== 'Inh') || !looksUp(text) || !mayName(text, cells)) continue;
 					found.push({ node: cell.local ?? shape, shape, text });
 				}
 			}
@@ -170,7 +175,7 @@ export async function lookedUp(
 	const cells = new Set([...changed.values()].flatMap((names) => [...names].map(canonicalCell)));
 	for (const id of members) {
 		check();
-		if (lookupsOf(tops.get(id)!).some((text) => namesCell(text, cells))) return true;
+		if (lookupsOf(tops.get(id)!).some((text) => mayName(text, cells))) return true;
 	}
 	return (await page.inherited(members, cells)).length > 0;
 }

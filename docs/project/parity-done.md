@@ -7255,7 +7255,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       with the cells only its master defines, and shapes that read a stencil shape or a cell typed in
       the ShapeSheet window. A formula keeps its text and gets the new value, and an inherited one
       gets a refreshed cache, as Visio saves it. A page that holds an unglued connector no longer
-      refuses formatting. What stays refused is in the checklist. Evidence: 41 edits of 41 pages and
+      refuses formatting. A formula that follows more of a shape than the cells it names (a point
+      through `PAR`, the length of a path, the size of a text) is refused where that changes and cannot be
+      worked out, so no follower keeps an old value unsaid
+      (`edit-follow-unnamed.test.ts`, with the values of Visio 16). What stays refused is in the
+      checklist. Evidence: 41 edits of 41 pages and
       31 edits of five drawings recorded in Visio 16
       (`scripts/office/visio/record-visio-followed-formulas.ps1`), compared cell by cell in
       `src/core/visio/edit-follow.test.ts`; lookups in `edit-follow-lookups.test.ts`. Seven more edits

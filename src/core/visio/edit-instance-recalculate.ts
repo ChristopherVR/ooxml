@@ -23,7 +23,9 @@ import {
 	savedPlainValue,
 	type VisioPlainValue,
 } from './formula-plain';
-import { textSizeFormula } from './edit-text-size-formula';
+import { visioPointGlueTarget } from './edit-connector-glue';
+import { deferTextSize, textSizeFormula } from './edit-text-size-formula';
+import { framesBetween, readsOne, sheetsNamed, unnamedReads } from './formula-unnamed-reads';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 
@@ -151,6 +153,28 @@ export function recalculateInstanceCaches(
 	const overrides = new Map(changed);
 	const pinned = new Map<InstanceCell, number>();
 	const dependencies = new Map<InstanceCell, Dependencies | undefined>();
+	/** What the formula reads on the shapes of this scope without naming the cell. */
+	const unnamedInputs = (
+		cell: InstanceCell,
+		source: string,
+		find: (name: string, shapeId: string) => InstanceCell[],
+	): InstanceCell[] => {
+		const unnamed = visioPointGlueTarget(source) ? undefined : unnamedReads(source);
+		if (!unnamed) return [];
+		const ids = [...sheetsNamed(source)];
+		const named = ids.flatMap((id) => find('PinX', id)).filter((pin) => scope.cells.includes(pin));
+		const own = new Set([scope.owner(cell), ...named.map((pin) => scope.owner(pin))]);
+		const frames = framesBetween(
+			[...own].map(({ instance }) => instance),
+			named.length < ids.length,
+		);
+		return scope.sheets.flatMap((sheet) => {
+			const reads = own.has(sheet) ? unnamed.known : unnamed.around;
+			return frames.has(sheet.instance)
+				? sheet.cells.filter((item) => item !== cell && readsOne(reads, item.names))
+				: [];
+		});
+	};
 	const dependenciesOf = (cell: InstanceCell): Dependencies | undefined => {
 		if (dependencies.has(cell)) return dependencies.get(cell);
 		const source = effectiveFormula(cell);
@@ -170,7 +194,11 @@ export function recalculateInstanceCaches(
 			try {
 				const ast = scope.follow?.parse(cell, source, local) ?? parseVisioFormula(source);
 				const analysis = analyzeVisioFormula(ast);
-				const sized = analysis.dynamic && (text || keepTextSize) ? textSizeFormula(ast) : undefined;
+				let sized = analysis.dynamic && (text || keepTextSize) ? textSizeFormula(ast) : undefined;
+				// The text size pass works out a shape by itself.
+				if (scope.follow && sized?.references.some(({ shapeId }) => shapeId !== undefined))
+					sized = undefined;
+				const inputs = () => analysis.references.flatMap((ref) => found(ref.cell, ref.shapeId));
 				// A formula with functions this editor cannot follow is never evaluated.
 				result = sized
 					? {
@@ -180,16 +208,22 @@ export function recalculateInstanceCaches(
 							references: sized.references.flatMap((ref) => found(ref.cell, ref.shapeId)),
 						}
 					: analysis.dynamic
-						? { local, references: mentioned(), parsed: ast }
+						? // Beside the names: what a theme function reads, the Quick Style cells.
+							{
+								local,
+								references: [...mentioned(), ...(scope.follow ? inputs() : [])],
+								parsed: ast,
+							}
 						: {
 								parsed: ast,
 								ast,
 								local,
-								references: analysis.references.flatMap((ref) => found(ref.cell, ref.shapeId)),
+								references: inputs(),
 							};
 			} catch {
 				result = { local, references: mentioned() };
 			}
+			if (scope.follow) result.references.push(...unnamedInputs(cell, source, found));
 		}
 		dependencies.set(cell, result);
 		return result;
@@ -343,6 +377,10 @@ export function recalculateInstanceCaches(
 		// Without a measurer the saved text extent stays; the text size pass measures it afterwards.
 		if (own?.deferText) {
 			sawDeferred = true;
+			if (scope.follow) {
+				const { instance } = scope.owner(cell);
+				deferTextSize(instance, attribute(instance, 'ID')!);
+			}
 			return cached(cell);
 		}
 		const ast = own?.ast;

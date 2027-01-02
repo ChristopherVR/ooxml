@@ -66,7 +66,7 @@ function find(node: VisioFormulaAst | undefined, id: string, top: TopSheet): Fou
 
 /**
  * `ast` as it is worked out: a lookup stands for the cell of the shape it finds, or for an error
- * when it finds none, `SETATREF` for the cell it names and `THEMEGUARD` for its argument. A lookup
+ * when it finds none, `SETATREF` and `EVALCELL` for the cell they name and `THEMEGUARD` for its argument. A lookup
  * whose shape is not known stays. `id` is the page shape the formula belongs to.
  */
 export function followedFormula(
@@ -94,7 +94,13 @@ export function followedFormula(
 				};
 			return node;
 		}
-		return { ...node, args: node.args.map(walk) };
+		const args = node.args.map(walk);
+		const cells = args.length > 0 && args.every(({ kind }) => kind === 'reference');
+		// Without arguments for the formula of the cell this is the value of the cell.
+		if (node.name === 'EVALCELL' && cells && args.length === 1) return args[0]!;
+		// Always FALSE: it only says when to work the formula out again.
+		if (node.name === 'DEPENDSON' && cells) return { kind: 'number', value: 0, unit: 'scalar' };
+		return { ...node, args };
 	};
 	return walk(ast);
 }

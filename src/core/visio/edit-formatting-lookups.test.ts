@@ -53,6 +53,9 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 	it.each([
 		'IFERROR(CONTAINERSHEETREF(1)!User.Style,1)',
 		'1+DEPENDSON(User.Other)',
+		// FALSE in Visio 16, also when what it names has changed.
+		'1+DEPENDSON(Sheet.1!FillForegnd)',
+		'1+DEPENDSON(Sheet.1!FillForegnd,Width)',
 		'SETATREF(User.Other)',
 		// No container holds the shape, so the lookup finds no cell.
 		'CONTAINERSHEETREF(1)!FillForegnd',
@@ -62,10 +65,12 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 		expect(xml).toContain('RGB(255,0,0)');
 		expect(xml).toContain(`V="1" F="${formula}"`);
 	});
-	it.each(['SETATREF(Sheet.1!FillForegnd)', '1+DEPENDSON(Sheet.1!FillForegnd)', 'UNKNOWNFN()'])(
+	it.each(['SETATREF(Sheet.1!FillForegnd)', 'UNKNOWNFN()'])(
 		'still refuses beside %s',
 		async (formula) => {
-			await expect(editVsdx(await source(formula), [fill])).rejects.toThrow(/depend/i);
+			await expect(editVsdx(await source(formula), [fill])).rejects.toMatchObject({
+				code: expect.stringMatching(/^EDIT_\w+_DEPENDENCY$/),
+			});
 		},
 	);
 	it.each([

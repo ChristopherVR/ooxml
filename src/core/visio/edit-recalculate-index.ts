@@ -24,6 +24,7 @@ import {
 	bound,
 	cellContexts,
 	isBooleanLiteral,
+	key,
 	type IndexedCell,
 	type VisioRecalculationOptions,
 } from './edit-recalculate-types';
@@ -42,6 +43,7 @@ export {
 import { VisioCellIndex, plainCell, type IndexedSheet, type NamedCell } from './edit-cell-index';
 import { followStoredFormula } from './edit-recalculate-stored';
 import { registerInheritedInputs } from './edit-recalculate-inherited';
+import { framesBetween, sheetsNamed, unnamedReads } from './formula-unnamed-reads';
 
 /**
  * A formula with each `SETATREF(cell, ...)` replaced by the cell: that is what it evaluates to, and
@@ -256,9 +258,25 @@ export function indexCells(
 								'opaque' in analysis && analysis.opaque,
 							);
 						}
+						const own = { pageId, shapeId: sheet.shapeId };
 						item.dependencies = analysis.references
 							.filter((ref) => !isBooleanLiteral(ref))
-							.map((ref) => referenceKey(ref, { pageId, shapeId: sheet.shapeId }, context));
+							.map((ref) => referenceKey(ref, own, context));
+						const unnamed = follows ? unnamedReads(source!) : undefined;
+						if (unnamed) {
+							const named = [...sheetsNamed(source!)].filter((id) => ids.has(id));
+							const elsewhere = analysis.references.filter(({ page }) => page !== undefined);
+							const inputs = [{}, ...named.map((shapeId) => ({ shapeId })), ...elsewhere];
+							const reads = inputs.flatMap((ref) =>
+								unnamed.cells.map((cell) => referenceKey({ ...ref, cell }, own, context)),
+							);
+							const shapes = sheets.filter((item) => named.includes(item.shapeId));
+							for (const around of framesBetween([sheet.node, ...shapes.map(({ node }) => node)]))
+								for (const cell of unnamed.cells)
+									if (unnamed.around(cell.toLowerCase()))
+										reads.push(key({ pageId, shapeId: attribute(around, 'ID') ?? '', cell }));
+							item.dependencies = [...new Set([...item.dependencies, ...reads])];
+						}
 					} catch (error) {
 						if (error instanceof UnresolvedReference && options.follow === true && lenient) {
 							// Another page or the document that cannot be followed: the cache stands in, reported.

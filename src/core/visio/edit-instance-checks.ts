@@ -14,6 +14,7 @@ import {
 	visioRecalculationContext,
 } from './edit-recalculate-context';
 import { readPageQualifier } from './formula-page-qualifier';
+import { framesBetween, readsOne, sheetsNamed, unnamedReads } from './formula-unnamed-reads';
 
 /**
  * Formulas on other pages (their shapes, page sheets) and on the document sheet that read a cell
@@ -58,7 +59,13 @@ export function assertNoCrossPageReaders(
 				// A cell name that is missing or cut off by a quote is computed (INDIRECT, string
 				// joins): any changed cell of the shape may be the one read.
 				const cut = !read[2] || /^["']/.test(formula.slice(qualifier.end + read[0].length));
-				if (cut || changed.get(read[1]!)!.has(read[2]!.toLowerCase())) refuse();
+				const cells = changed.get(read[1]!)!;
+				if (
+					cut ||
+					cells.has(read[2]!.toLowerCase()) ||
+					readsOne(unnamedReads(formula)?.known, cells)
+				)
+					refuse();
 			}
 		}
 }
@@ -98,6 +105,16 @@ export function assertNoPageDependents(
 		...sheets.flatMap((sheet) => [sheet, ...Array.from(sheet.getElementsByTagName('*'))]),
 	];
 	const glueMemo = new WeakMap<Element, ReadonlySet<string>>();
+	// A part of a shape that is moved or turned goes with it, though none of its own cells change.
+	const around = new Map<string, string[]>();
+	for (const shape of own)
+		if (shape.localName === 'Shape')
+			around.set(
+				attribute(shape, 'ID') ?? '',
+				[...framesBetween([shape], true)].flatMap((node) =>
+					node === shape ? [] : [...(changed.get(attribute(node, 'ID') ?? '') ?? [])],
+				),
+			);
 	for (const node of nodes) {
 		check();
 		if (own.has(node)) continue;
@@ -105,19 +122,23 @@ export function assertNoPageDependents(
 		if (!source || !source.includes('!') || isConnectedGlueCell(node, source, glueMemo)) continue;
 		// A container's member list reads none of its members' cells.
 		if (attribute(node, 'N') === 'Relationships' && isRelationshipsOnly(source)) continue;
-		if (![...source.matchAll(/\bSheet\.(\d+)!/gi)].some((match) => changed.has(match[1]!)))
-			continue;
-		let reads: boolean;
+		const sheets = [...sheetsNamed(source)].filter((id) => changed.has(id) || around.has(id));
+		if (!sheets.length) continue;
+		const unnamed = unnamedReads(source);
+		let reads = sheets.some(
+			(id) =>
+				readsOne(unnamed?.named, changed.get(id)) || readsOne(unnamed?.around, around.get(id)),
+		);
 		try {
 			const analysis = analyzeVisioFormula(source);
-			reads =
-				analysis.dynamic ||
+			reads ||=
+				(analysis.dynamic && sheets.some((id) => changed.has(id))) ||
 				analysis.references.some(
 					(ref) =>
 						ref.shapeId !== undefined && !!changed.get(ref.shapeId)?.has(ref.cell.toLowerCase()),
 				);
 		} catch {
-			reads = true;
+			reads ||= sheets.some((id) => changed.has(id));
 		}
 		if (reads && followed && root.contains(node)) followed();
 		else if (reads) refusePageDependent();

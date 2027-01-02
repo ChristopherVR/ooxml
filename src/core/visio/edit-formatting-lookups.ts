@@ -7,7 +7,7 @@ import type { VisioFormulaAst } from './formula';
  * at run time, but the cell is spelled out.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/containersheetref-function
  */
-const SPELLED =
+export const SPELLED =
 	/^(CONTAINER(SHEETREF|(MEMBER)?COUNT)|LIST(SHEETREF|MEMBERCOUNT|ORDER)|CALLOUT(TARGETREF|COUNT)|DEPENDSON|_SHEETC(E|A)LL|SETF|GETREF|SETATREF(EXPR|EVAL)?)$/;
 
 /**

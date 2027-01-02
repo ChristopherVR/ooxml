@@ -6,6 +6,7 @@ import {
 	PAGE_SHEET,
 	refuse,
 	type ChangedCells,
+	type Reader,
 	type Unit,
 } from './edit-follow-page';
 import { settleAffected } from './edit-follow-settle';
@@ -48,6 +49,8 @@ import { attribute } from './sheet';
  * reads every link of a chain is worked out after each of them.
  */
 const MAX_VISITS = 8;
+/** How often a change may come back to the formula that caused it: once more can still settle. */
+const MAX_ROUNDS = 2;
 /** Shapes worked out in one edit, each time counted. */
 const MAX_STEPS = 10_000;
 const TRANSFORM =
@@ -167,14 +170,32 @@ export async function recalculateFollowers(
 		return changed;
 	};
 
+	/** Why a shape is worked out: the one formula of it that reads what changed, and what changed it. */
+	interface Cause {
+		reader: Reader | undefined;
+		from: Cause | undefined;
+	}
+	const causes = new Map<Unit, Cause>();
+	const assertNoCircle = ({ reader, from }: Cause) => {
+		if (!reader) return;
+		let rounds = 0;
+		for (let cause = from; cause; cause = cause.from)
+			if (cause.reader?.node === reader.node && cause.reader.unit === reader.unit) rounds++;
+		if (rounds >= MAX_ROUNDS)
+			refuse('The shapes that follow this edit depend on each other in a circle.');
+	};
 	/** The shapes in a follower that are placed, sized or drawn anew. */
 	const moved = new Map<Unit, Set<string>>();
 	const queue: Unit[] = [];
-	const enqueue = async (changed: ChangedCells) => {
+	const enqueue = async (changed: ChangedCells, from?: Cause) => {
 		for (const source of await readersOf(changed)) {
 			const unit = (await load(source.unit))!;
 			if (!unit.scope.sheets.some(({ instance }) => instance === source.shape))
 				refuse('A shape inside a group follows this cell; it cannot be recalculated.');
+			const waiting = causes.get(unit);
+			// Of two formulas either may be the cause of what changes next.
+			const single = !waiting || waiting.reader?.node === source.node;
+			causes.set(unit, single ? { reader: source, from } : { reader: undefined, from: undefined });
 			if (!queue.includes(unit)) queue.push(unit);
 		}
 	};
@@ -187,6 +208,9 @@ export async function recalculateFollowers(
 	if (!queue.length) return new Set([pageId]);
 	for (let unit = queue.shift(); unit; unit = queue.shift()) {
 		if (unit.id === settledShape) refuse('The shapes that follow this edit place the edited one.');
+		const cause = causes.get(unit);
+		causes.delete(unit);
+		if (cause && unit.visits > 1) assertNoCircle(cause);
 		const changed = await recalculate(unit);
 		const place = changed.get(unit.id);
 		for (const [id, names] of changed)
@@ -194,7 +218,7 @@ export async function recalculateFollowers(
 				moved.set(unit, (moved.get(unit) ?? new Set()).add(id));
 		if (place && [...place].some((name) => PLACE.test(name))) assertPlaced(unit);
 		for (const [id, names] of changed) addChanged(all, id, names);
-		await enqueue(changed);
+		await enqueue(changed, cause);
 	}
 	const stored = storedSheetsOf(roots, pageId);
 	for (const sheet of stored) assertNoPageDependents(sheet, root, all, check);
