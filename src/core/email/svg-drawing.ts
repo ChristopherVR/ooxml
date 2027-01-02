@@ -10,6 +10,7 @@ import { cssColor, cssLength } from './css-values';
 import type { EmailBlock, EmailInline } from './html-blocks';
 import { sheetDeclarations, type EmailStyleSheet } from './html-style';
 import type { PdfWriter } from './pdf-flow';
+import { onDemand } from './on-demand';
 import { svgXml } from './svg-markup';
 import { UseExpander } from './svg-use';
 
@@ -28,6 +29,8 @@ interface SvgContext {
 	pictures: { resolve(src: string): PdfImageResource | undefined };
 	/** Elements the message's drawings may still hold. */
 	elements: number;
+	/** Elements of pattern tiles a reader of the message may still have to draw. */
+	tiled: number;
 	/** Set when something was left out of a drawing. */
 	simplified: boolean;
 }
@@ -38,6 +41,8 @@ export const MAX_DRAWING_ELEMENTS = 10_000;
 const MAX_REUSED_PATH = 4096;
 const MAX_REUSED_CHILDREN = 32;
 const MAX_GRADIENT_STOPS = 64;
+/** Elements the pattern tiles of a message may hold together, each counted as often as it repeats. */
+const MAX_TILED_ELEMENTS = 500_000;
 
 const INHERITED = (
 	'color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap ' +
@@ -45,8 +50,8 @@ const INHERITED = (
 	'font-size font-weight font-style letter-spacing text-anchor'
 ).split(' ');
 const OWN = (
-	'opacity display clip-path mask filter transform stop-color stop-opacity text-decoration ' +
-	'dominant-baseline'
+	'opacity display clip-path mask mask-type filter transform stop-color stop-opacity ' +
+	'text-decoration dominant-baseline'
 ).split(' ');
 const PROPERTIES = new Set([...INHERITED, ...OWN]);
 
@@ -59,9 +64,11 @@ const RESOURCES = new Set([
 	'linearGradient',
 	'radialGradient',
 	'stop',
+	'mask',
+	'pattern',
 ]);
 /** Drawn only where something refers to them; what refers to them is reported. */
-const UNUSED = new Set(['symbol', 'mask', 'filter', 'pattern', 'view']);
+const UNUSED = new Set(['symbol', 'filter', 'view']);
 const COLORS = new Set(['fill', 'stroke', 'stop-color', 'color']);
 /** The side of the view box a percentage is of: its width, its height or their mean. */
 const PERCENT_OF: readonly [string, 0 | 1 | 2][] = [
@@ -118,9 +125,14 @@ function viewSize(element: Element): Box | undefined {
 
 class Preparation {
 	readonly images = new Map<string, PdfImageResource>();
+	/** Whether a shape is filled with a pattern or seen through a mask (`svg-servers`). */
+	served = false;
+	/** Masks and patterns that lost a part that cannot be drawn. */
+	readonly incomplete = new Set<Element>();
 	#stops = 0;
 	#reused = 0;
-	readonly #box: Box;
+	/** The view box of the drawing. */
+	readonly view: Box;
 	/** The style of a symbol, for the element that stands for it: no rule names that one. */
 	readonly #symbols = new Map<Element, Properties>();
 	readonly #uses: UseExpander;
@@ -130,12 +142,12 @@ class Preparation {
 		width: number,
 		height: number,
 	) {
-		this.#box = viewSize(root) ?? viewBox(width, height);
+		this.view = viewSize(root) ?? viewBox(width, height);
 		this.#uses = new UseExpander(root);
 	}
 
 	run(inherited: Properties): void {
-		const stack: Visit[] = [{ element: this.root, inherited, reused: false, box: this.#box }];
+		const stack: Visit[] = [{ element: this.root, inherited, reused: false, box: this.view }];
 		for (let visit = stack.pop(); visit; visit = stack.pop()) {
 			const next = this.#element(visit);
 			for (let index = next.length - 1; index >= 0; index--) stack.push(next[index]!);
@@ -143,9 +155,16 @@ class Preparation {
 	}
 
 	#drop(element: Element, report = true): Visit[] {
-		if (report) this.context.simplified = true;
+		if (report) this.#report(element);
 		element.parentNode?.removeChild(element);
 		return [];
+	}
+
+	/** Something in or of `element` is left out: what is drawn through it is drawn without it. */
+	#report(element: Element): void {
+		this.context.simplified = true;
+		for (let up: Node | null = element; up; up = up.parentNode)
+			if (up.nodeName === 'mask' || up.nodeName === 'pattern') this.incomplete.add(up as Element);
 	}
 
 	#create(name: string): Element {
@@ -171,19 +190,22 @@ class Preparation {
 		}
 		const symbol = this.#symbols.get(element);
 		const own = symbol ?? this.#declared(element);
-		if (own.display === 'none') return this.#drop(element, false);
+		// What only others draw with is there even when it is not displayed.
+		const server = name === 'mask' || name === 'pattern';
+		if (own.display === 'none' && !server) return this.#drop(element, false);
 		const values: Properties = { ...inherited };
 		for (const property of INHERITED) if (own[property]) values[property] = own[property];
 		const size = Number.parseFloat(inherited['font-size'] ?? '') || 16;
 		if (own['font-size']) values['font-size'] = fontSize(own['font-size'], size);
 		if (!container && /^(?:hidden|collapse)$/.test(values.visibility ?? ''))
 			return this.#drop(element, false);
-		if (own.mask || own.filter) this.context.simplified = true;
+		if (own.filter) this.context.simplified = true;
+		if (own.mask === 'none') delete own.mask;
+		if (own.mask || server) this.served = true;
 		for (const property of PROPERTIES) element.removeAttribute(property);
 		element.removeAttribute('style');
 		for (const property of OWN)
-			if (own[property] && property !== 'mask' && property !== 'filter')
-				element.setAttribute(property, own[property]);
+			if (own[property] && property !== 'filter') element.setAttribute(property, own[property]);
 		if (styled) this.#inherit(element, values, visit);
 		if (name === 'image') return this.#image(element, visit.box);
 		if (TEXT.has(name)) this.#text(element);
@@ -236,7 +258,10 @@ class Preparation {
 
 	/** A colour the writer reads: one it does not know is drawn black and reported. */
 	#paint(value: string): string {
-		if (/^(?:none|currentcolor|url\()/i.test(value)) return value;
+		// The colour after a reference is for one that cannot be followed.
+		const reference = /^url\([^)]{0,512}\)/i.exec(value);
+		if (reference) return reference[0];
+		if (/^(?:none|currentcolor)$/i.test(value)) return value;
 		try {
 			this.context.writer.parseColor(value);
 			return value;
@@ -383,6 +408,13 @@ async function readDrawing(
 		...(inline.bold && { 'font-weight': 'bold' }),
 		...(inline.italic && { 'font-style': 'italic' }),
 	});
+	if (preparation.served) {
+		const { prepareServers } = await onDemand(
+			import('./svg-servers'),
+			'The patterns and masks of a drawing',
+		);
+		prepareServers(root, context, preparation.view, preparation.incomplete);
+	}
 	return { root, images: preparation.images, width };
 }
 
@@ -403,7 +435,12 @@ export async function readEmailDrawings(
 	blocks: readonly EmailBlock[],
 	options: Pick<SvgContext, 'writer' | 'sheet' | 'pictures'>,
 ): Promise<{ found: Map<EmailInline, EmailDrawing>; simplified: boolean }> {
-	const context: SvgContext = { ...options, elements: MAX_DRAWING_ELEMENTS, simplified: false };
+	const context: SvgContext = {
+		...options,
+		elements: MAX_DRAWING_ELEMENTS,
+		simplified: false,
+		tiled: MAX_TILED_ELEMENTS,
+	};
 	const found = new Map<EmailInline, EmailDrawing>();
 	for (const inline of drawingInlines(blocks)) {
 		const drawing = await readDrawing(inline, context);

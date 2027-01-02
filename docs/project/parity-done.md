@@ -750,6 +750,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       read, an item over another is printed under it, and counts are bounded (50 columns, 1000 named
       rows, 5000 items). Compared with the CSS specification, not with Outlook or a browser.
       Evidence: `src/core/email/pdf-layout-grid.test.ts`, `src/core/email/html-export.test.ts`.
+- [x] **P2** E-mail to PDF draws the patterns and masks of inline `<svg>` drawings: patterns as
+      repeating vector tiles for fills and strokes (`patternUnits`, `patternContentUnits`, `viewBox`,
+      `patternTransform` and a chain of `href`), and masks by luminance or alpha with their units,
+      also within masks. Limits: text in a tile is left out, a pattern on text or in a pattern is one
+      of its colours, a mask within a pattern, clip path or marker is not applied, and copies, nesting
+      (4 masks) and tiles (10,000 per shape) are bounded; each is reported as `drawing`. Rendered with
+      one PDF viewer and compared with the SVG specification by eye, not with a browser or Outlook.
+      Evidence: `src/core/email/pdf-svg-servers.test.ts`.
 - [x] **P2** E-mail to PDF breaks a flex row that wraps (`flex-wrap`) into lines, with its row and
       column gaps, its items growing into the room left on each line up to their `max-width`, and
       `justify-content` applied to every line (`email/layout-wrap.ts`). Boxes set side by side with
@@ -4582,6 +4590,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P2** Effect DAGs (`a:effectDag`) with sibling effects, blends or offsets are painted through
+      one SVG filter per shape, picture, text box or group in all five bindings: each sibling works
+      on the shape itself and the shape is painted once between them, a chain feeds each effect the
+      result before it, `a:blend` uses its mode (`mult`, `screen`, `darken`, `lighten`), `a:xfrm`
+      and `a:relOff` move, `a:alphaMod` masks, and references to named containers resolve. A DAG
+      that one list of effects paints keeps that painting. At most 16 levels and 128 steps, a few
+      glows and a filter region of 1,280 px around the shape; a larger DAG is painted as one list and
+      says so. An edited effect retires the graph, nothing of it is saved, and an untouched DAG is
+      written back alone (a save used to add an `a:effectLst` next to it once the shape changed).
+      Duotones of a DAG use their own two colours instead of black and white. Semantics follow
+      ECMA-376 Part 1, 20.1.8, and were looked at in Chromium; nothing was compared with PowerPoint.
+      What is left is in the checklist. Evidence: `drawingml/effect-dag-graph.test.ts`,
+      `PptxEffectDagExtractor.test.ts`, `effect-dag-paint.test.ts`,
+      `PptxHandlerRuntimeSaveEffectsWriter.test.ts`, `render/effect-graph-filter.test.ts`.
 - [x] **P1** Headless PowerPoint SVG and PDF exports break a word wider than its line in horizontal
       text boxes and table cells. Rows grow with the text, and an explicit no-wrap box keeps the
       word on one line. PowerPoint 16.0 build 20625 split `ABCDEFGHIJKLMNO` in 12 pt Arial across

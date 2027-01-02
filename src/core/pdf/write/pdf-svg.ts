@@ -7,7 +7,7 @@
  */
 import type { PdfFontSet } from './pdf-embedded-font';
 import type { AffineMatrix } from '../../geometry/affine';
-import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
+import { PdfVectorPage, type PdfImageResource, type PdfSoftMask } from './pdf-vector';
 import { pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
@@ -171,7 +171,11 @@ class Converter {
 		const pattern = this.#byId(urlId(value));
 		if (
 			pattern?.localName !== 'pattern' ||
-			!(pattern.hasAttribute('data-office-pattern') || repeatedId(pattern))
+			!(
+				pattern.hasAttribute('data-office-pattern') ||
+				pattern.hasAttribute('data-tile') ||
+				repeatedId(pattern)
+			)
 		)
 			return undefined;
 		const width = number(pattern.getAttribute('width'));
@@ -193,7 +197,7 @@ class Converter {
 		}
 		const tile = new PdfVectorPage(width, height);
 		if (!pattern.hasAttribute('data-office-pattern')) {
-			// A picture that repeats, with copies of it mirrored in place.
+			// A picture that repeats, with copies of it mirrored in place, or the one group of a tile.
 			const converter = this.#tile(this.root, tile, this.images);
 			for (const copy of childElements(pattern)) {
 				tile.save();
@@ -283,7 +287,12 @@ class Converter {
 		const shadow = element.hasAttribute('data-shadow');
 		const glow = element.hasAttribute('data-glow');
 		const fade = this.#fadeMask(element);
-		if (element.hasAttribute('data-reflection') ? !fade : element.hasAttribute('mask') && !fade) {
+		const drawn = fade ? undefined : this.#drawnMask(element);
+		if (
+			element.hasAttribute('data-reflection')
+				? !fade
+				: element.hasAttribute('mask') && !fade && !drawn
+		) {
 			this.degraded.add('reflectionDropped');
 			return;
 		}
@@ -351,7 +360,8 @@ class Converter {
 			if (wrap) this.page.restore();
 			return;
 		}
-		if (fade) this.page.maskedGroup(fade.box, fade.mask, content);
+		const mask = fade ?? drawn?.();
+		if (mask) this.page.maskedGroup(mask.box, mask.mask, content);
 		else content();
 		if (wrap) this.page.restore();
 		if (glow) this.#glow = undefined;
@@ -360,6 +370,32 @@ class Converter {
 	#fadeMask(element: Element): ReturnType<typeof readFadeMask> {
 		const id = this.allowPatterns ? urlId(element.getAttribute('mask')) : undefined;
 		return id ? readFadeMask(this.#byId(id), (ref) => this.#byId(ref)) : undefined;
+	}
+	/**
+	 * A mask that says itself (`data-mask`) whether its brightness or its opacity counts, with its area
+	 * and content in the space of what it covers. Drawn when called; one that cannot be drawn hides
+	 * nothing.
+	 */
+	#drawnMask(element: Element): (() => ReturnType<typeof readFadeMask>) | undefined {
+		const target = this.allowPatterns ? this.#byId(urlId(element.getAttribute('mask'))) : undefined;
+		const kind = target?.localName === 'mask' && target.getAttribute('data-mask');
+		if (!target || !kind) return undefined;
+		return () => {
+			const side = (name: string) => number(target.getAttribute(name));
+			let mask!: PdfSoftMask;
+			try {
+				this.page.paint(() => {
+					mask = this.page.drawnMask(kind === 'alpha', () => {
+						for (const child of childElements(target)) this.walk(child, 1);
+					});
+				});
+			} catch (error) {
+				if (!(error instanceof PdfFallback)) throw error;
+				this.degraded.add('reflectionDropped');
+				return undefined;
+			}
+			return { box: [side('x'), side('y'), side('width'), side('height')], mask };
+		};
 	}
 	/** What an element draws, inside its transform, clip and effects. */
 	#content(element: Element, opacity: number): void {
@@ -465,7 +501,11 @@ class Converter {
 			number(inherited(element, 'stroke-width'), 1),
 		);
 		const tiled = along ? undefined : this.#regions(strokeValue, bounds);
-		const shaded = along ?? tiled;
+		const tile =
+			along || tiled || !this.#byId(urlId(strokeValue))?.hasAttribute('data-tile')
+				? undefined
+				: this.#pattern(strokeValue);
+		const shaded = along ?? tiled ?? (tile && { opacity: 1 });
 		const flat = shaded
 			? { r: 0, g: 0, b: 0, a: shaded.opacity ?? 1 }
 			: (this.#paint(strokeValue) as Rgba | null);
@@ -524,7 +564,9 @@ class Converter {
 		this.page.restore();
 		const setPaint = along
 			? () => this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices)
-			: tiled && this.regions?.regionStroke(this.page, tiled, this.pathPaint);
+			: tile
+				? () => this.page.strokePattern(tile.tile, tile.matrices)
+				: tiled && this.regions?.regionStroke(this.page, tiled, this.pathPaint);
 		if (setPaint && line && stroke) {
 			const asked = alpha * stroke.a * strokeOpacity;
 			const opacity = this.pathPaint?.mapOpacity?.(asked) ?? asked;

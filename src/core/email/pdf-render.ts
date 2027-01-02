@@ -140,7 +140,7 @@ export async function renderEmailPdf(
 	if (drawings?.simplified || flow.simplifiedDrawing)
 		omitted.set(
 			'drawing',
-			'Parts of an SVG drawing that cannot be printed (filters, masks, patterns, some reused elements) are left out.',
+			'Parts of an SVG drawing that cannot be printed (filters, some patterns, masks and reused elements) are left out or drawn plain.',
 		);
 	if (flow.missingGlyphs)
 		omitted.set(

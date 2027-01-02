@@ -129,7 +129,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       joined Arabic letters (#1141), inline `<svg>` drawings (#1143; `<use>` of an element of the
       same drawing, with bounded depth and copies, a symbol scaled to its view box) and `<noscript>`
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
-      Still open: Arabic mark positioning, SVG filters, masks and patterns, text wrapping inside a
+      Still open: Arabic mark positioning, SVG filters, text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
       GIF, supported BMP and TIFF, EMF and WMF (web pictures are never fetched). TIFF pages after
       the first and BMP and TIFF inside SVG are skipped. An ordinary RTF `.msg` body keeps its paragraph and
@@ -2001,19 +2001,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       slides it was opened with, and the Update Slides button is only visible while the slide show
       toolbar is.
 
-- [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
-      (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
-      inside `a:cont` and `a:blend` containers are found, `alphaModFix` and `alphaRepl` alpha
-      multiplies, `clrRepl` paints the shape in its one colour, solid `a:fill/a:solidFill` extracts
-      onto `paint.fill`, `clrChange` and alpha threshold/invert ops preserve in `colorOps`, and the
-      first of each list effect and colour operation is painted. Still approximated, and listed per shape in
-      `effectDagApproximations`: sibling outputs are not composited separately, `a:alphaMod` masks
-      are reduced to their alpha, non-`over` blends paint as `over`, `a:xfrm`/`a:relOff` are
-      reported but not applied, and `a:effect` references, non-solid `a:fill`, and renderer-side
-      `clrChange`/alpha-threshold painting remain unapplied. Compositing siblings, blends and offsets needs a filter
-      graph per shape in place of the one effect list the model holds. The committed decks hold no
-      effect DAG, so this is unit-tested against the schema (`effect-dag.test.ts`), not checked
-      against PowerPoint output.
+- [ ] **P2** Effect DAGs (`a:effectDag`): siblings, blends and offsets are painted by a filter graph
+      (see the done list). Not painted as written, and listed per shape in
+      `effectDagApproximations`: the scale and skew of `a:xfrm` and of an outer shadow, `a:effect`
+      references to only the fill, line or children, `a:fill` and overlays that are not one solid
+      colour, `clrChange`, `alphaInv`, `alphaOutset`, preset shadows, and a reflection inside a
+      chain (it mirrors the finished picture). Not listed: a DAG with the same effect twice around
+      another one loses that order, because the object tree groups elements of one name (also when it
+      is saved). One list of effects is painted instead of the graph for a shape with 3-D
+      formatting or effects of its line, a clipped shape that cannot be drawn unclipped, and after
+      an effect or the theme colours were changed. SVG and PDF exports without a browser always
+      paint the list and warn about it. An edited effect is saved as an `a:effectLst` next to the
+      old DAG, where the schema allows one of them. DAGs of text runs are kept, not painted. No
+      committed deck holds an effect DAG, and nothing was compared with PowerPoint output.
 
 - [ ] **P2** A non-rectangular shape with a 3-D bevel, extrusion, material, light or turned camera
       still loses its outer shadow and glow (a clip-path cuts them off). One whose line has a shadow

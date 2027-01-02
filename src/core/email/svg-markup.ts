@@ -9,7 +9,8 @@ import { decodeHtmlEntities } from '../text/html-tokens';
 const CASED = new Map(
 	(
 		'clipPath clipPathUnits gradientTransform gradientUnits linearGradient lengthAdjust ' +
-		'markerHeight markerUnits markerWidth patternUnits preserveAspectRatio radialGradient ' +
+		'markerHeight markerUnits markerWidth maskContentUnits maskUnits patternContentUnits ' +
+		'patternTransform patternUnits preserveAspectRatio radialGradient ' +
 		'refX refY spreadMethod textLength textPath viewBox'
 	)
 		.split(' ')

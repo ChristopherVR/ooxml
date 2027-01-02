@@ -82,7 +82,9 @@ export type PdfSoftMask =
 	/** An 8-bit `DeviceGray` picture of the opacity; `y` is its top edge (y down). */
 	| { image: PdfImageResource; x: number; y: number; width: number; height: number }
 	/** The stop opacities (`a`) of a gradient. */
-	| { shading: PdfShading; matrices: readonly AffineMatrix[] };
+	| { shading: PdfShading; matrices: readonly AffineMatrix[] }
+	/** What `PdfVectorPage.drawnMask` recorded: its brightness, or with `alpha` only its opacity. */
+	| { content: string; alpha: boolean };
 
 /** Content composited as one group through a soft mask (a form XObject). */
 export interface PdfMaskedGroup {
@@ -653,6 +655,24 @@ export class PdfVectorPage {
 		this.op(`/${name} Do`);
 		this.restore();
 	}
+	/** Records a drawing in the current space as the mask of a group painted in the same space. */
+	drawnMask(alpha: boolean, draw: () => void): PdfSoftMask {
+		const outer = this.#groupStart;
+		const start = this.#ops.length;
+		const links = this.#textLinks?.length ?? 0;
+		this.beginTextLine();
+		this.#groupStart = start;
+		try {
+			draw();
+		} finally {
+			this.#groupStart = outer;
+		}
+		this.#textLinks?.splice(links);
+		const content = this.#ops.splice(start).join('\n');
+		this.beginTextLine();
+		this.#readTransform = undefined;
+		return { content, alpha };
+	}
 	/** Set a gradient as the stroke paint in the current user space; its opacities are ignored. */
 	strokeShading(shading: PdfShading, matrices: readonly AffineMatrix[] = []): void {
 		const name = `P${this.patterns.size}`;
@@ -949,6 +969,17 @@ export function buildVectorPdfChunks(
 			);
 			xobjects.push(`/${name} ${id} 0 R`);
 			const maskId = next++;
+			if ('content' in mask) {
+				stream(
+					maskId,
+					`/Type /XObject /Subtype /Form ${bounds} /Group << /S /Transparency /CS /DeviceRGB /I true >> /Resources ${resourcesId} 0 R`,
+					latin1(mask.content),
+				);
+				states.push(
+					`/${name}Mask << /SMask << /S /${mask.alpha ? 'Alpha' : 'Luminosity'} /G ${maskId} 0 R >> >>`,
+				);
+				continue;
+			}
 			const [resources, draw] =
 				'image' in mask
 					? [

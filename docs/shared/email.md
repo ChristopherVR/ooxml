@@ -173,8 +173,10 @@ An HTML body is laid out the way a browser prints it, in outline:
   cover the script.
 - **Drawings.** An `<svg>` element prints as vector shapes and text at its size (or at the ratio of
   its `viewBox`, as wide as the line), styled by its attributes, inline `style` and the body's
-  simple `<style>` rules. What cannot be printed is left out and reported as `drawing`; a drawing
-  that cannot be read is replaced by its `aria-label` or `<title>`.
+  simple `<style>` rules. A `<pattern>` repeats as a vector tile (its units, `viewBox`,
+  `patternTransform` and `href` are read) and a `<mask>` hides by brightness or, with
+  `mask-type: alpha`, by opacity. What cannot be printed is left out and reported as `drawing`; a
+  drawing that cannot be read is replaced by its `aria-label` or `<title>`.
 - **Scripts.** Scripts never run, so the content of `<noscript>` is printed.
 - **Width.** A body wider than the page (a 600 to 1200 pixel newsletter) is scaled down to the
   page width, text included, as a browser does when printing; the report says so in `notes`.
@@ -276,7 +278,9 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   pictures on the web are not printed; their colour is.
 - Arabic marks (harakat) keep the place their glyph gives them (the font's mark positioning is not
   read), and other scripts that need shaping, such as Devanagari, are printed letter by letter.
-- In an `<svg>`: filters, masks, patterns, a `<use>` of another file (one of an element or `<symbol>`
+- In an `<svg>`: filters, text within a pattern, a pattern on text or within another pattern (one of
+  its colours is used), a mask within a pattern, `<clipPath>` or `<marker>` or past the limits (what
+  it covers is drawn whole), a `<use>` of another file (one of an element or `<symbol>`
   in the same drawing is drawn, within limits and scaled to the symbol's view box),
   `<foreignObject>`, animation and right-to-left
   text. An `<svg>` used as an `<img>` or background picture is not printed.
