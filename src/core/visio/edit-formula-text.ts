@@ -1,4 +1,4 @@
-import type { VisioFormulaAst, VisioFormulaValue } from './formula';
+import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
 
 // Changes to the text and the tree of a formula that takes a new value (`edit-formula-writer.ts`,
 // `edit-instance-formula.ts`): the arguments of BOUND, SETATREF and SETATREFEXPR.
@@ -71,6 +71,21 @@ export function redirectCalls(ast: VisioFormulaAst): Call[] {
 		return call;
 	});
 	return found;
+}
+
+/** Whether a formula keeps or redirects a value that is written to its cell; any other gives way. */
+export const holdsItsCell = (source: string | undefined): boolean =>
+	/\b(BOUND|GUARD|SETATREF)\s*\(/i.test(source ?? '');
+
+/** The cell the one SETATREF of a formula names, when nothing but arithmetic stands around it. */
+export function soleRedirect(ast: VisioFormulaAst): VisioFormulaReference | undefined {
+	const find = (node: VisioFormulaAst): Call | undefined => {
+		if (node.kind === 'unary') return find(node.operand);
+		if (node.kind === 'binary') return find(node.left) ?? find(node.right);
+		return node.kind === 'call' && node.name === 'SETATREF' ? node : undefined;
+	};
+	const target = redirectCalls(ast).length === 1 ? find(ast)?.args[0] : undefined;
+	return target?.kind === 'reference' ? target.reference : undefined;
 }
 
 /**

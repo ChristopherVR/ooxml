@@ -82,6 +82,8 @@ export function assertNoPageDependents(
 	check: () => void,
 	/** The page sheet and document sheet formulas, which sit outside the page and read it as well. */
 	sheets: readonly Element[] = [],
+	/** Told of a formula on the page that reads the cells: the caller works it out (`edit-follow.ts`). */
+	followed?: () => void,
 ): void {
 	// The instance's own cells were recalculated with it.
 	const own = new Set<Element>(Array.from(instance.getElementsByTagName('*')));
@@ -111,7 +113,8 @@ export function assertNoPageDependents(
 		} catch {
 			reads = true;
 		}
-		if (reads)
+		if (reads && followed && root.contains(node)) followed();
+		else if (reads)
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				'Another shape computes its cells from this stencil shape; they cannot be recalculated.',

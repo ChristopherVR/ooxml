@@ -75,7 +75,7 @@ describe('independent active master locality review', () => {
 			),
 		).resolves.toHaveProperty('bytes');
 	});
-	it('refuses a local instance override that brings a master dependency into the edited page closure', async () => {
+	it('works out a local instance override that brings a master dependency into the edited page closure', async () => {
 		const extra =
 			cell('LocPinX', 1, 'SETATREF(User.target)') +
 			section('User', '<Row N="target">' + cell('Value', 1) + '</Row>');
@@ -83,7 +83,10 @@ describe('independent active master locality review', () => {
 			'User',
 			'<Row N="target">' + cell('Value', 2, 'Sheet.1!PinX') + '</Row>',
 		);
-		await refused(editVsdx(await source(master(extra), instance(override)), [move]));
+		const { bytes } = await editVsdx(await source(master(extra), instance(override)), [move]);
+		const xml = await (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
+		expect(xml).toContain('<Cell N="Value" V="4" F="Sheet.1!PinX"/>');
+		expect(xml).toContain('<Cell N="LocPinX" V="4" U="IN" F="Inh"/>');
 	});
 	// A formula the proof cannot follow reads its own shape unless it names another sheet. Every
 	// Visio stencil shape carries some (menus, add-on calls, container lookups).
@@ -193,17 +196,18 @@ describe('independent active master locality review', () => {
 			),
 		).resolves.toHaveProperty('bytes');
 	});
-	it('refuses an affected indexed Controls override reached through a template named alias', async () => {
+	it('works out an indexed Controls override reached through a template named alias', async () => {
 		const controls =
 			'<Section N="Controls"><Row IX="0" N="Row_1"><Cell N="X" V="1"/><Cell N="Y" V="1"/></Row></Section>';
 		const override =
 			'<Section N="Controls"><Row IX="0"><Cell N="X" V="2" F="Sheet.1!PinX"/></Row></Section>';
-		await refused(
-			editVsdx(
-				await source(master(controls + cell('LocPinX', 1, 'Controls.Row_1')), instance(override)),
-				[move],
-			),
+		const { bytes } = await editVsdx(
+			await source(master(controls + cell('LocPinX', 1, 'Controls.Row_1')), instance(override)),
+			[move],
 		);
+		const xml = await (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
+		expect(xml).toContain('<Cell N="X" V="4" F="Sheet.1!PinX"/>');
+		expect(xml).toContain('<Cell N="LocPinX" V="4" U="IN" F="Inh"/>');
 	});
 	const manyCells =
 		'<Section N="User">' +

@@ -113,16 +113,16 @@ describe('proven local master rotation-pin moves', () => {
 		const bytes = await source({ document: '<StyleSheets><StyleSheet ID="0"/></StyleSheets>' });
 		await expect(editVsdx(bytes, [command()])).resolves.toBeDefined();
 	});
-	it.each(['GUARD(2)', 'SETATREF(User.Pin)'])(
-		'refuses a protected local PinX, or one that names a missing cell: %s',
-		async (formula) => {
-			await rejected(
-				await source({
-					local: dimensions(true).replace(cell('PinX', 2), cell('PinX', 2, formula)) + rectangle,
-				}),
-			);
-		},
-	);
+	it('refuses a local PinX that names a missing cell, and slides past a guarded one', async () => {
+		const pinned = (formula: string) =>
+			source({
+				local: dimensions(true).replace(cell('PinX', 2), cell('PinX', 2, formula)) + rectangle,
+			});
+		await rejected(await pinned('SETATREF(User.Pin)'));
+		const { bytes } = await editVsdx(await pinned('GUARD(2)'), [command()]);
+		const xml = await (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
+		expect(xml).toContain('<Cell N="PinX" V="2" F="GUARD(2)"/><Cell N="PinY" V="6"/>');
+	});
 	it('refuses a guarded inherited master pin despite an unguarded local override', async () => {
 		expect(
 			(

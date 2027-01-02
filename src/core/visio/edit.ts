@@ -204,6 +204,16 @@ export interface EditVsdxResult {
 	changedParts: readonly string[];
 	diagnostics: readonly { code: string; message: string }[];
 }
+type WholeShapeMove = Extract<
+	VisioEdit,
+	{ type: 'move-shape' | 'resize-shape' | 'rotate-shape' | 'flip-shape' }
+>;
+const movesWholeShape = (edit: VisioEdit): edit is WholeShapeMove =>
+	edit.type === 'move-shape' ||
+	edit.type === 'resize-shape' ||
+	edit.type === 'rotate-shape' ||
+	edit.type === 'flip-shape';
+
 function positive(value: number): number {
 	if (!Number.isSafeInteger(value) || value <= 0)
 		fail('INVALID_LIMITS', 'Edit limits must be positive safe integers.');
@@ -986,8 +996,20 @@ async function runTransaction(
 			const local = geometryCommands.filter(
 				(command) => !instanceCommands.has(command) && !connectorCommands.has(command),
 			);
+			// What a formula ties to the place of a shape that stays on the page is worked out with it.
+			const followers = new Set<Element>();
 			if (local.length)
-				masterMovePins = await assertGeometryPackageScope(pkg, pagePaths, local, check, roots);
+				masterMovePins = {
+					...(await assertGeometryPackageScope(
+						pkg,
+						pagePaths,
+						local,
+						check,
+						roots,
+						local.every(movesWholeShape) ? followers : undefined,
+					)),
+					followers,
+				};
 		};
 		try {
 			await scope();
@@ -1313,17 +1335,16 @@ async function runTransaction(
 				for (const resize of run) provenResizes.add(resize);
 				await assertGeometryPackageScope(pkg, pagePaths, run, check, roots);
 			}
-			const mayBlock =
-				command.type === 'move-shape' ||
-				command.type === 'resize-shape' ||
-				command.type === 'rotate-shape' ||
-				command.type === 'flip-shape';
+			const mayBlock = movesWholeShape(command);
 			const obstacle = mayBlock ? topShape(root, command.shapeId) : undefined;
 			const previous = obstacle && obstacleBox(obstacle);
 			const target =
 				command.type === 'move-line-endpoint' ? topShape(root, command.shapeId) : obstacle;
 			const writer = takesNewValue(target)
 				? (await loadOnDemand()).visioFormulaWriter(roots, target, command, check)
+				: undefined;
+			const follow = masterMovePins.followers?.size
+				? (await loadOnDemand()).noteFollowed(root)
 				: undefined;
 			const changedPages =
 				instanceCommands.has(command) && isInstanceGeometryEdit(roots, command)
@@ -1337,6 +1358,8 @@ async function runTransaction(
 							formulaDiagnostics,
 							writer,
 						);
+			for (const pageId of (await follow?.(roots, command, masterTemplate(pkg), check)) ?? [])
+				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 			for (const pageId of changedPages) dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 			// A shape moved, resized or turned onto a right-angle connector's path pushes it aside.
 			if (changedPages.length && mayBlock)

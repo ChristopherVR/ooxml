@@ -50,13 +50,13 @@ function overwrittenFormula(node: Element | undefined): VisioFormulaAst | undefi
 }
 /**
  * A page shape, line or group without a master, with a transform formula that takes a new value instead of giving way to
- * it: `BOUND` or `SETATREF`. Such a value is written by `edit-formula-writer.ts`, loaded on demand.
+ * it: `BOUND` or `SETATREF`, or that keeps a pin where it is: `GUARD`. Such a value is written by `edit-formula-writer.ts`, loaded on demand.
  */
 export const takesNewValue = (shape: Element | undefined): shape is Element =>
 	!!shape &&
 	!shape.hasAttribute('Master') &&
 	children(shape, 'Cell').some((cell) =>
-		/\b(BOUND|SETATREF)\s*\(/i.test(attribute(cell, 'F') ?? ''),
+		/\b(BOUND|SETATREF)\s*\(|^\s*GUARD\s*\(/i.test(attribute(cell, 'F') ?? ''),
 	);
 /** Whether the formula of a cell takes a new value, written on demand, instead of giving way to it. */
 export const formulaTakesValue = (node: Element | undefined): boolean =>

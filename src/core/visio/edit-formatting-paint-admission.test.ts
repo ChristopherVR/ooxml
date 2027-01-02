@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
 import { editVsdx } from './edit';
@@ -89,24 +90,39 @@ describe('paint formatting admission and atomic refusal', () => {
 		const bytes = await source(extra);
 		await expect(editVsdx(bytes, [{ ...target, linePattern: 3 }])).rejects.toThrow();
 	});
-	it.each(['LinePattern', 'LineColorTrans', 'FillBkgnd', 'FillForegndTrans', 'FillBkgndTrans'])(
-		'refuses retained dependencies on changed %s',
-		async (name) => {
+	it.each([
+		['LinePattern', '2'],
+		['LineColorTrans', '0.5'],
+		['FillForegndTrans', '0.25'],
+		['FillBkgndTrans', '0.25'],
+		// A colour behind a cell saved as a plain number.
+		['FillBkgnd', undefined],
+	])(
+		'works out a cell that follows the changed %s, or refuses what it cannot',
+		async (name, expected) => {
 			const bytes = await source(
 				`<Section N="User"><Row N="dependency"><Cell N="Value" V="0" F="${name}"/></Row></Section>`,
 			);
-			await expect(
-				editVsdx(bytes, [
-					{
-						...target,
-						linePattern: 2,
-						fillPattern: 3,
-						fillTransparency: 25,
-						lineTransparency: 50,
-						fillBackgroundColor: '#0000ff',
-					},
-				]),
-			).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+			const saved = editVsdx(bytes, [
+				{
+					...target,
+					linePattern: 2,
+					fillPattern: 3,
+					fillTransparency: 25,
+					lineTransparency: 50,
+					fillBackgroundColor: '#0000ff',
+				},
+			]);
+			if (expected === undefined)
+				await expect(saved).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+			else
+				expect(
+					await (
+						await JSZip.loadAsync((await saved).bytes)
+					)
+						.file('visio/pages/page1.xml')!
+						.async('string'),
+				).toContain(`<Cell N="Value" V="${expected}" F="${name}"/>`);
 		},
 	);
 	it('admits a narrowly scoped line-pattern change without overwriting protected unrelated fill', async () => {

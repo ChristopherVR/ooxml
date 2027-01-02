@@ -64,7 +64,7 @@ describe('connector jump formatting', () => {
 			]),
 		).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
 	});
-	it('preserves native self-transform triggers but refuses foreign or nested trigger dependencies', async () => {
+	it('preserves the triggers of its ends but refuses a nested one', async () => {
 		const trigger = cell('BegTrigger', 1, '_XFTRIGGER(Sheet.1!EventXFMod)');
 		const saved = await editVsdx(await source(trigger), [{ ...target, lineJumpCode: 2 }]);
 		const xml = await (
@@ -73,16 +73,19 @@ describe('connector jump formatting', () => {
 			.file('visio/pages/page1.xml')!
 			.async('string');
 		expect(xml).toContain('_XFTRIGGER(Sheet.1!EventXFMod)');
-		for (const extra of [
-			cell('BegTrigger', 1, '_XFTRIGGER(Sheet.2!EventXFMod)'),
-			`<Section N="User"><Row N="x">${trigger}</Row></Section>`,
-		]) {
-			await expect(
-				editVsdx(await source(extra), [{ ...target, lineJumpCode: 2 }]),
-			).rejects.toMatchObject({
-				code: expect.stringMatching(/^EDIT_(UNSUPPORTED_FORMAT|UNKNOWN)_DEPENDENCY$/),
-			});
-		}
+		// The trigger of an end follows the place of the shape it names, whichever that is.
+		await expect(
+			editVsdx(await source(cell('BegTrigger', 1, '_XFTRIGGER(Sheet.2!EventXFMod)')), [
+				{ ...target, lineJumpCode: 2 },
+			]),
+		).resolves.toBeDefined();
+		await expect(
+			editVsdx(await source(`<Section N="User"><Row N="x">${trigger}</Row></Section>`), [
+				{ ...target, lineJumpCode: 2 },
+			]),
+		).rejects.toMatchObject({
+			code: expect.stringMatching(/^EDIT_(UNSUPPORTED_FORMAT|UNKNOWN)_DEPENDENCY$/),
+		});
 	});
 	it('overrides a master policy without changing the master or the other instance', async () => {
 		const bytes = await fixture({

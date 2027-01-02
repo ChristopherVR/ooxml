@@ -121,13 +121,30 @@ describe('a plain edit of a cell that holds a formula', () => {
 		if (value(item.before, item.cell) !== value(item.after, item.cell))
 			expect((await read(bytes, item.shapeId, item.cell)).formula).toBeUndefined();
 	});
-	it.each(named(cases.filter((item) => item.name === 'guard')))(
-		'%s: refuses, as Visio keeps the formula',
-		async (_, item) => {
-			expect(item.after[item.cell]!.formula).toBe(item.before[item.cell]!.formula);
-			await refused(native(), [command(item)]);
-		},
-	);
+	it('resize guard: refuses, as Visio keeps the formula', async () => {
+		const item = cases.find((entry) => title(entry) === 'resize guard')!;
+		expect(item.after.Width!.formula).toBe(item.before.Width!.formula);
+		await refused(native(), [command(item)]);
+	});
+	it('move guard: slides along the other axis, as Visio does', async () => {
+		const item = cases.find((entry) => title(entry) === 'move guard')!;
+		const { bytes } = await editVsdx(native(), [command(item)]);
+		for (const name of ['PinX', 'PinY'])
+			expect((await read(bytes, item.shapeId, name)).value, name).toBeCloseTo(
+				value(item.after, name),
+				9,
+			);
+		expect((await read(bytes, item.shapeId, 'PinX')).formula).toBeTruthy();
+		await refused(native(), [
+			{
+				type: 'move-shape',
+				pageId: '0',
+				shapeId: item.shapeId,
+				x: 5,
+				y: value(item.before, 'PinY'),
+			},
+		]);
+	});
 	it.each(named(cases.filter((item) => takes(item) && item.operation !== 'rotate')))(
 		'%s: writes the value where Visio writes it',
 		async (_, item) => {
@@ -322,32 +339,36 @@ describe('a plain edit of a cell that holds a formula', () => {
 		const local = sheet({ PinX: 'GUARD(SETATREF(User.To))' }, user('To', 3));
 		await refused(await page(shape('1', local)), [{ ...move, y: 3 }]);
 	});
-	it.each(['Inh', 'Width + 1 IN'])(
-		'refuses to replace a second pin formula (%s) when one pin is guarded',
-		async (PinY) => {
-			const local = sheet({ PinX: 'SETATREF(User.To)', PinY }, user('To', 3, 'GUARD(3 IN)'));
-			await refused(await page(shape('1', local)), [move]);
-		},
-	);
+	it('replaces a second pin formula when one pin is guarded, unless it is inherited', async () => {
+		const local = (PinY: string) =>
+			page(shape('1', sheet({ PinX: 'SETATREF(User.To)', PinY }, user('To', 3, 'GUARD(3 IN)'))));
+		const { bytes } = await editVsdx(await local('Width + 1 IN'), [move]);
+		expect(await read(bytes, '1', 'PinX')).toEqual({ value: 3, formula: 'SETATREF(User.To)' });
+		expect(await read(bytes, '1', 'PinY')).toEqual({ value: 4, formula: undefined });
+		await refused(await local('Inh'), [move]);
+	});
+	it.each([
+		['with an expression', 'GUARD(SETATREF(User.To,SETATREFEXPR()))', user('To', 3)],
+		[
+			'at the end of a chain',
+			'SETATREF(User.To)',
+			user('To', 3, 'SETATREF(User.Next)') + user('Next', 3, 'GUARD(3 IN)'),
+		],
+	])('slides past a guarded redirect %s', async (_, PinX, rows) => {
+		const { bytes } = await editVsdx(await page(shape('1', sheet({ PinX }, rows))), [move]);
+		expect(await read(bytes, '1', 'PinX')).toEqual({ value: 3, formula: PinX });
+		expect((await read(bytes, '1', 'PinY')).value).toBe(4);
+		expect((await read(bytes, '1', 'User.To')).value).toBe(3);
+	});
 	it.each([
 		['a missing cell', 'SETATREF(User.Missing)', ''],
 		['another shape', 'SETATREF(Sheet.2!PinX)', ''],
 		['a missing guarded redirect', 'GUARD(SETATREF(User.Missing))', ''],
 		['a guarded redirect to another shape', 'GUARD(SETATREF(Sheet.2!User.Missing))', ''],
 		[
-			'a guarded redirect with an expression',
-			'GUARD(SETATREF(User.To,SETATREFEXPR()))',
-			user('To', 3),
-		],
-		[
 			'a guarded cell with an unresolved reference',
 			'SETATREF(User.To)',
 			user('To', 3, 'GUARD(Sheet.19!Width)'),
-		],
-		[
-			'a guarded cell at the end of a chain',
-			'SETATREF(User.To)',
-			user('To', 3, 'SETATREF(User.Next)') + user('Next', 3, 'GUARD(3 IN)'),
 		],
 		['a circle', 'SETATREF(User.To)', user('To', 3, 'SETATREF(User.To)')],
 		['itself', 'SETATREF(PinX)', ''],
@@ -474,9 +495,9 @@ describe('a plain edit of a cell that holds a formula', () => {
 		expect((await read(saved.bytes, '3', 'User.Sum')).value).toBe(11);
 	});
 	it.each([
-		['GUARD(3)', [move, { ...move, shapeId: '2' }]],
+		['GUARD(3)', [move, { ...move, shapeId: '2', y: 3 }]],
 		['BOUND(3,0,FALSE,0,4)', [move, { ...move, shapeId: '2' }]],
-		['GUARD(3)', [{ ...move, shapeId: '2' }, move]],
+		['GUARD(3)', [{ ...move, shapeId: '2', y: 3 }, move]],
 	] as [string, VisioEdit[]][])(
 		'moves nothing of a selection when %s holds one of its shapes',
 		async (formula, edits) => {

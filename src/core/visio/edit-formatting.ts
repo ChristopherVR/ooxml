@@ -8,7 +8,9 @@ import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './ed
 import type { FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
-import { assertNoStaleParts, holdsPartsTogether, StalePartError } from './edit-formatting-siblings';
+import { partsFollow } from './edit-formatting-siblings';
+import type { ChangedCells } from './edit-follow-page';
+import { relationTerms } from './container-relationships';
 import {
 	assertInstanceLayersUnlocked,
 	commitInstanceFormatting,
@@ -16,6 +18,7 @@ import {
 	type FormattingInstance,
 } from './edit-instance-format';
 import { masterTemplate } from './edit-text-scope';
+import { canonicalCell } from './edit-formatting-lookups';
 import { formulaTakesValue } from './edit-geometry-admission';
 import type { VisioSettingWrite } from './edit-setting-formula';
 import { loadOnDemand } from './load-on-demand';
@@ -68,6 +71,20 @@ export interface FormattingWrite {
 	category: FormattingCategory;
 }
 
+/** What a command formatted, and whether a formula may follow it. */
+interface Following {
+	readonly changed: ChangedCells;
+	followed: boolean;
+}
+/** A container or a list: its members may look up its cells by a formula of their master. */
+const hasMembers = (shape: Element): boolean =>
+	!!relationTerms(
+		attribute(
+			children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'Relationships'),
+			'F',
+		),
+	)?.some(({ kind, ids }) => (kind === 1 || kind === 2) && ids.length);
+
 export async function applyFormattingEdit(
 	pkg: VisioPackage,
 	pagePaths: ReadonlySet<string>,
@@ -82,7 +99,24 @@ export async function applyFormattingEdit(
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
-	const staleChecks: (() => void)[] = [];
+	const follow: Following = { changed: new Map(), followed: false };
+	const settle = async (changed: boolean): Promise<boolean> => {
+		if (changed && follow.followed) {
+			const { recalculateFollowers } = await loadOnDemand();
+			try {
+				await recalculateFollowers(roots, edit.pageId, follow.changed, masterTemplate(pkg), check, {
+					keepTextSize: edit.type === 'format-text',
+				});
+			} catch (error) {
+				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+				fail(
+					'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
+					`A cell that follows this formatting by formula cannot be worked out. ${error.message}`,
+				);
+			}
+		}
+		return changed;
+	};
 	const format = (instance: FormattingInstance | undefined, lenient: boolean) =>
 		formatTarget(
 			pkg,
@@ -94,9 +128,9 @@ export async function applyFormattingEdit(
 			instance,
 			root,
 			lenient ? (cellSeen ?? (() => {})) : undefined,
-			lenient ? staleChecks : undefined,
+			edit.type === 'format-text' && edit.range ? undefined : follow,
 		);
-	if (!instances || instances.length === 1) return format(instances?.[0], false);
+	if (!instances || instances.length === 1) return settle(await format(instances?.[0], false));
 	if (edit.type === 'format-text' && edit.range)
 		fail('UNSUPPORTED_TEXT_RANGE', 'Select one part of the stencil group to format its text.');
 	// A group and its sub-shapes, as Visio formats them: a part that is protected or cannot take
@@ -111,7 +145,6 @@ export async function applyFormattingEdit(
 		} catch (error) {
 			if (
 				!(error instanceof VisioPackageError) ||
-				error instanceof StalePartError ||
 				error.code.startsWith('LIMIT_') ||
 				error.code === 'INVALID_EDIT'
 			)
@@ -121,8 +154,7 @@ export async function applyFormattingEdit(
 	}
 	if (!accepted && refusal) throw refusal;
 	// Only now: a part that read a formatted cell may have been given a value of its own as well.
-	for (const assertNotStale of staleChecks) assertNotStale();
-	return changed;
+	return settle(changed);
 }
 
 async function formatTarget(
@@ -136,8 +168,8 @@ async function formatTarget(
 	root: Element,
 	/** A member of a group: a protected cell is passed over instead of refusing the command. */
 	cellSeen: ((name: string, kept: boolean) => void) | undefined,
-	/** A member of a group: takes the check that no other part is left stale, for when all are done. */
-	staleChecks: (() => void)[] | undefined,
+	/** Takes what was formatted, for the formulas that follow it. Without it such a formula refuses. */
+	follow: Following | undefined,
 ): Promise<boolean> {
 	const shape = instance?.view ?? targetShape(root, edit.shapeId);
 	if (
@@ -221,10 +253,6 @@ async function formatTarget(
 			cellSeen(write.name, attribute(effective, 'V') !== write.value);
 			continue;
 		}
-		if (cellSeen && instance && holdsPartsTogether(instance, write.name, effective, check)) {
-			cellSeen(write.name, attribute(effective, 'V') !== write.value);
-			continue;
-		}
 		if (
 			/^(ConLineJump(?:Code|Style|DirX|DirY)|LinePattern|FillPattern|FillGradientEnabled|LineGradientEnabled|LineColorTrans|FillForegndTrans|FillBkgndTrans|FillBkgnd|ShdwPattern|ShdwForegndTrans|ShapeShdwType|GlowColorTrans|ReflectionTrans|ReflectionSize|QuickStyle[A-Za-z]+)$/.test(
 				write.name,
@@ -276,12 +304,18 @@ async function formatTarget(
 		changed,
 		check,
 		instance?.view,
+		{ followed: follow && (() => (follow.followed = true)) },
 	);
-	if (instance) {
-		const assertNotStale = () => assertNoStaleParts(instance, changed.keys(), check);
-		if (staleChecks) staleChecks.push(assertNotStale);
-		else assertNotStale();
-	}
+	if (follow) {
+		const target = instance?.instance ?? shape;
+		follow.changed.set(attribute(target, 'ID')!, new Set([...changed.keys()].map(canonicalCell)));
+		follow.followed ||=
+			(!!instance && partsFollow(instance, changed.keys(), check)) || hasMembers(target);
+	} else if (instance && partsFollow(instance, changed.keys(), check))
+		fail(
+			'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
+			'Another part of the stencil shape reads a formatted cell; select the whole text to format it.',
+		);
 	if (taken.size > 1) {
 		const settled = (await loadOnDemand()).settleSettingWrites([...taken.values()]);
 		for (const [at, name] of [...taken.keys()].entries()) taken.set(name, settled[at]!);

@@ -7,6 +7,7 @@ import {
 } from './edit-instance-sheet';
 import { isNativeGlueCell } from './edit-connector-glue';
 import type { MasterTemplate } from './edit-text-instance';
+import type { VisioFormulaAst } from './formula';
 import { fail, VisioPackageError } from './package-common';
 import { attribute, children } from './sheet';
 
@@ -31,6 +32,19 @@ export interface InstanceScope {
 		shapeId: string | undefined,
 		local: boolean,
 	): InstanceCell | undefined;
+	/** The edit's effect on other shapes is worked out too (`edit-follow.ts`): nothing is left stale. */
+	follow?: {
+		/** The formula of a cell as it is evaluated. */
+		parse(cell: InstanceCell, source: string, local: boolean): VisioFormulaAst;
+		/** Takes the cells out of `affected` that only an unused branch or a theme lookup puts there. */
+		settle(
+			affected: Set<InstanceCell>,
+			seeds: ReadonlySet<InstanceCell>,
+			formula: (
+				cell: InstanceCell,
+			) => { ast: VisioFormulaAst | undefined; local: boolean } | undefined,
+		): void;
+	};
 }
 
 function scopeOf(

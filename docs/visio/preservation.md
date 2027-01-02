@@ -78,8 +78,8 @@ covers:
   and properties; Shape Data, hyperlinks, screen tips, alt text, comments, Shape Name, Protection,
   Protect Document, Check Diagram validation rules and admitted ShapeSheet cell edits.
 
-When `GUARD` protects a pin's direct `SETATREF` formula or the constant User value
-it names, a diagonal move can still change the free coordinate of an ordinary shape.
+When `GUARD` protects a pin, its `SETATREF` formula or the cell that formula ends at, a
+diagonal move can still change the free coordinate of the shape.
 The protected pin and its target keep their values and formulas.
 See [moving on one axis](./parity.md#moving-on-one-axis-with-a-guarded-redirect).
 

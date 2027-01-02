@@ -31,6 +31,8 @@ export interface VisioRecalculationOptions {
 	lineEditShapes?: ReadonlySet<Element>;
 	/** Internal authorization of proven owned dynamic-glue connectors and their 2D targets. */
 	glueShapes?: ReadonlySet<Element>;
+	/** Formulas of stencil shapes the caller works out after this (`edit-follow.ts`). */
+	followers?: ReadonlySet<Element> | undefined;
 	/** Internal authorization of the proven local parent-group Angle leaf only. */
 	groupRotationCells?: ReadonlySet<Element>;
 	/** Internal group-resize scope: read-only dependency discovery, or a proven local writer. */

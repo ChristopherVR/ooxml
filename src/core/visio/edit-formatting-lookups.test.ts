@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
@@ -55,20 +54,20 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 		'IFERROR(CONTAINERSHEETREF(1)!User.Style,1)',
 		'1+DEPENDSON(User.Other)',
 		'SETATREF(User.Other)',
+		// No container holds the shape, so the lookup finds no cell.
+		'CONTAINERSHEETREF(1)!FillForegnd',
 	])('formats a shape beside %s and keeps that formula and its value', async (formula) => {
 		const { bytes } = await editVsdx(await source(formula), [fill]);
 		const xml = await (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
 		expect(xml).toContain('RGB(255,0,0)');
 		expect(xml).toContain(`V="1" F="${formula}"`);
 	});
-	it.each([
-		'CONTAINERSHEETREF(1)!FillForegnd',
-		'SETATREF(Sheet.1!FillForegnd)',
-		'1+DEPENDSON(Sheet.1!FillForegnd)',
-		'UNKNOWNFN()',
-	])('still refuses beside %s', async (formula) => {
-		await expect(editVsdx(await source(formula), [fill])).rejects.toThrow(/depend/i);
-	});
+	it.each(['SETATREF(Sheet.1!FillForegnd)', '1+DEPENDSON(Sheet.1!FillForegnd)', 'UNKNOWNFN()'])(
+		'still refuses beside %s',
+		async (formula) => {
+			await expect(editVsdx(await source(formula), [fill])).rejects.toThrow(/depend/i);
+		},
+	);
 	it.each([
 		['IF(CONTAINERCOUNT()>0,THEMEVAL(&quot;FillColor&quot;),0)', 'a theme colour'],
 		['DEPENDSON(User.Other)+THEMEVAL(&quot;LineWeight&quot;)', 'a theme width'],
@@ -122,43 +121,5 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 		await expect(
 			styled('IF(CONTAINERCOUNT()&gt;0,THEMEVAL(&quot;FillColor&quot;),0)'),
 		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
-	});
-	it('fills a swimlane of a cross-functional flowchart, and refuses its line weight', async () => {
-		const chart = new Uint8Array(
-			readFileSync(new URL('./__fixtures__/cross-functional-native.vsdx', import.meta.url)),
-		);
-		const { bytes } = await editVsdx(chart, [{ ...fill, shapeId: '6' } as VisioEdit]);
-		expect(bytes.length).toBeGreaterThan(0);
-		// The lanes copy a line weight through CONTAINERSHEETREF(...)!LineWeight.
-		await expect(
-			editVsdx(chart, [{ type: 'format-shape', pageId: '0', shapeId: '6', lineWeight: 2 }]),
-		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
-	});
-	it.each([
-		['1', true],
-		['0', false],
-		['4', false],
-	])('keeps the parts of a lane true to its fill in chart style %s', async (style, admitted) => {
-		// The lane body inherits User.FillForegnd = IF(style 1 to 3, theme, Sheet.5!FillForegnd).
-		// Visio 16 changes that value with the lane's fill in every other style.
-		const zip = await JSZip.loadAsync(
-			readFileSync(new URL('./__fixtures__/cross-functional-native.vsdx', import.meta.url)),
-		);
-		// The page or, where it says nothing, the master holds the part's copy of the style.
-		let written = 0;
-		for (const path of ['visio/pages/page1.xml', 'visio/masters/master4.xml'])
-			zip.file(
-				path,
-				(await zip.file(path)!.async('string')).replace(
-					/(<Row N='CFFStyle'><Cell N='Value' V=)'1'/g,
-					(_, start: string) => `${start}'${(written++, style)}'`,
-				),
-			);
-		expect(written).toBeGreaterThan(0);
-		const edit = editVsdx(await zip.generateAsync({ type: 'uint8array' }), [
-			{ ...fill, shapeId: '6' } as VisioEdit,
-		]);
-		if (admitted) await expect(edit).resolves.toBeDefined();
-		else await expect(edit).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
 	});
 });

@@ -1,3 +1,5 @@
+import { recalculateFollowers } from './edit-follow';
+import type { ChangedCells } from './edit-follow-page';
 import { assertPartsFollow } from './edit-instance-checks';
 import { effectiveNode, type InstanceCell } from './edit-instance-sheet';
 import type { VisioSheetCellEdit } from './edit-sheet-cell';
@@ -87,5 +89,20 @@ export async function applySheetCellEdit(
 	const plain = plainSheetCell(scope, cell, edit.formula);
 	if (!plain) assertEditable(scope, root, cell);
 	const write = plain ? { cell, value: 0, plain } : numericSheetCell(scope, cell, edit.formula);
-	return commitSheetCells(roots, edit.pageId, edit.shapeId, scope, [write], check);
+	let changed: ChangedCells | undefined;
+	const pages = commitSheetCells(
+		roots,
+		edit.pageId,
+		edit.shapeId,
+		scope,
+		[write],
+		check,
+		(cells) => (changed = cells),
+	);
+	if (!changed) return pages;
+	const settledShape = attribute((scope.top ?? scope.root).instance, 'ID')!;
+	const followers = await recalculateFollowers(roots, edit.pageId, changed, template, check, {
+		settledShape,
+	});
+	return [...new Set([...pages, ...followers])];
 }

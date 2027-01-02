@@ -18,6 +18,8 @@ export { writeStencilConnector } from './edit-stencil-connector-write';
 export { layoutRoutedStencilLine } from './edit-stencil-routed-line';
 export { outlineReaders } from './edit-connector-outline-read';
 export { shapeOutlines } from './ui/connector-outlines';
+export { recalculateFollowers } from './edit-follow';
+export { noteFollowed } from './edit-follow-note';
 export { visioFormulaWriter } from './edit-formula-writer';
 export {
 	applySettingWrites,

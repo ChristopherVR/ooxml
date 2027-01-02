@@ -285,15 +285,14 @@ describe('resizing stencil (master) instances', () => {
 				[resize(2, 1)],
 			),
 		).toBe('UNSUPPORTED_INSTANCE_EDIT');
-		// Another shape that computes from this one cannot be recalculated.
-		expect(
-			await refused(
-				await source({
-					page: instance() + shape('2', len('Width', 1, 'Sheet.1!Width') + len('Height', 1)),
-				}),
-				[resize(2, 1)],
-			),
-		).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
+		// Another shape that computes from this one follows it, unless it cannot be worked out.
+		const read = (formula: string) =>
+			source({ page: instance() + shape('2', len('Width', 1, formula) + len('Height', 1)) });
+		const followed = await editVsdx(await read('Sheet.1!Width'), [resize(2, 1)]);
+		expect(await part(followed.bytes, PAGE)).toMatch(/V="2"[^>]* F="Sheet\.1!Width"/);
+		expect(await refused(await read('MOD(Sheet.1!Width,0)'), [resize(2, 1)])).toBe(
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+		);
 		expect(await refused(await source(), [resize(0, 1)])).toBeDefined();
 	});
 });
@@ -403,11 +402,13 @@ describe('formatting stencil (master) instances', () => {
 			),
 		).toBe('EDIT_PROTECTED_CELL');
 		expect(await refused(await source({ lock: 1 }), [edit])).toBe('EDIT_PROTECTED_CELL');
-		// A master cell computed from the fill cannot be refreshed.
+		// A master cell computed from the fill in a way this editor cannot follow.
 		expect(
 			await refused(
 				await source({
-					definition: master({ cells: transform + c('LineColor', '#000000', 'FillForegnd') }),
+					definition: master({
+						cells: transform + c('LineColor', '#000000', 'NOSUCH(FillForegnd)'),
+					}),
 				}),
 				[edit],
 			),

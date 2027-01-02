@@ -602,8 +602,10 @@ an explicit formatting choice creates a local override even if its value is
 unchanged. Top-level inherited protection and transform cells remain guarded.
 Formatting and page settings replace the formula of the cell they write, whatever it
 reads. A `BOUND` takes the value as its first argument, within its limits, and a `SETATREF` passes it
-to the `User` or `Prop` cell it names, as Visio does. A cell whose whole formula is `GUARD`, a `SETATREF` to
-a guarded cell or to another sheet, and either function on a stencil shape are refused.
+to the `User` or `Prop` cell it names, through its set expression when it has one, as Visio does. A cell
+whose whole formula is `GUARD`, a `SETATREF` to a guarded cell or to another sheet, and either function on
+a stencil shape are refused. Cells that read the new format by formula are recalculated on the same page;
+one that cannot be worked out refuses the edit.
 Fonts must already exist in the source drawing. Stacking commands support
 front/back/forward/backward on one ordinary top-level shape in display band zero.
 

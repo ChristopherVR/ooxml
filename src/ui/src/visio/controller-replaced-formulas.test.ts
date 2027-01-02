@@ -68,7 +68,11 @@ it('changes nothing and adds no undo step when one shape of a selection is refus
 	const { controller, page } = await open();
 	const before = await page();
 	await expect(
-		controller.applyEdits([move('own-cell', 5), move('guard', 5), move('other-sheet', 6)]),
+		controller.applyEdits([
+			move('own-cell', 5),
+			{ ...resize, shapeId: shapeOf('resize', 'guard') },
+			move('other-sheet', 6),
+		]),
 	).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
 	expect(await page()).toBe(before);
 	expect(controller.state.edit.canUndo).toBe(false);

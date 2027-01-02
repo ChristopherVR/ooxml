@@ -15,6 +15,7 @@ import {
 	type VisioFormulaValue,
 } from './formula';
 import {
+	holdsItsCell,
 	literal,
 	redirectCalls,
 	replaceFirstArgument,
@@ -207,7 +208,7 @@ export function visioFormulaWriter(
 						calls.length > 1 ||
 						target.reference.sheet ||
 						(target.reference.shapeId ?? cell.shapeId) !== cell.shapeId ||
-						executableCellFormula(attribute(targetNode, 'F'))
+						holdsItsCell(executableCellFormula(attribute(targetNode, 'F')))
 					)
 						return refuse(`${item.cell} redirects a formula that is not supported here.`);
 					outcome = write(targetId, evaluate(cell, withNewValue(expression, given)), depth + 1);

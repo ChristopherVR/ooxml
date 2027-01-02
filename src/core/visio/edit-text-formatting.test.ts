@@ -173,23 +173,31 @@ describe('extended whole-shape text formatting', () => {
 		).rejects.toThrow(/layer|inherited/i);
 	});
 
-	it.each(['Char.Color', 'Char.Strikethru', 'Para.Bullet', 'Para.IndLeft', 'Para.HorzAlign'])(
-		'refuses stale dependent formula cache for %s',
-		async (name) => {
-			await expect(
-				editVsdx(await source(cell('UserCache', 1, `${name}*2`)), [
-					{
-						...command,
-						fontColor: '#112233',
-						strikethrough: true,
-						bullets: true,
-						indentLeft: 18,
-						horizontalAlign: 'justify',
-					},
-				]),
-			).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
-		},
-	);
+	it.each([
+		['Char.Strikethru', 2],
+		['Para.Bullet', 2],
+		['Para.HorzAlign', 6],
+		// A colour has no double, and a length does not fit a cell saved without a unit.
+		['Char.Color', undefined],
+		['Para.IndLeft', undefined],
+	])('works out a cell that follows %s, or refuses what it cannot', async (name, expected) => {
+		const edit = editVsdx(await source(cell('UserCache', 1, `${name}*2`)), [
+			{
+				...command,
+				fontColor: '#112233',
+				strikethrough: true,
+				bullets: true,
+				indentLeft: 18,
+				horizontalAlign: 'justify',
+			},
+		]);
+		if (expected === undefined)
+			await expect(edit).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+		else
+			expect(await xml((await edit).bytes)).toContain(
+				`<Cell N="UserCache" V="${expected}" F="${name}*2"/>`,
+			);
+	});
 
 	it.each([
 		{ fontColor: '#fff' },

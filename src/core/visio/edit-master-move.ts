@@ -25,6 +25,8 @@ const dimensions = ['PinX', 'PinY', 'Width', 'Height', 'LocPinX', 'LocPinY'];
 export interface MasterMoveProof {
 	pins: ReadonlySet<Element>;
 	dimensions: ReadonlyMap<Element, { width: number; height: number }>;
+	/** Formulas on the page that place a stencil shape by an edited one (`edit-follow.ts`). */
+	followers?: ReadonlySet<Element>;
 }
 export const emptyMasterMoveProof = (): MasterMoveProof => ({
 	pins: new Set(),

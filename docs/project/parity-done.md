@@ -7212,6 +7212,27 @@ An item here works within the scope it describes. It is not a claim of Office pa
       places, recorded in Visio 16 (`scripts/office/visio/record-visio-straight-glue.ps1`) and compared,
       saved and shown, within 0.0002 in in `src/core/visio/edit-straight-glue-native.test.ts`.
 
+- [x] **P1** What follows a Visio edit by formula is recalculated on the edited page instead of refusing
+      the edit: a line weight or fill that a `CONTAINERSHEETREF(...)!` or `LISTSHEETREF()!` formula
+      names (the lanes of a cross-functional flowchart take the weight of the chart, also in chart
+      styles other than 1 to 3), a fill or line that another part of a stencil shape copies, a
+      stencil shape placed, sized or turned by the shape that is moved, resized, turned or flipped,
+      with the cells only its master defines, and shapes that read a stencil shape or a cell typed in
+      the ShapeSheet window. A formula keeps its text and gets the new value, and an inherited one
+      gets a refreshed cache, as Visio saves it. A page that holds an unglued connector no longer
+      refuses formatting. What stays refused is in the checklist. Evidence: 41 edits of 41 pages and
+      31 edits of five drawings recorded in Visio 16
+      (`scripts/office/visio/record-visio-followed-formulas.ps1`), compared cell by cell in
+      `src/core/visio/edit-follow.test.ts`; lookups in `edit-follow-lookups.test.ts`.
+
+- [x] **P1** A Visio shape slides along its free axis past any pin that ends at a guard: through a chain
+      of `SETATREF` cells, with a set expression, on another sheet or the page, with a plain `GUARD`,
+      on stencil shapes, and when the other pin has a formula of its own. A `SETATREF` with a set
+      expression (`SETATREFEXPR`, `SETATREFEVAL`) and one inside arithmetic take a new line weight or
+      pin as Visio writes it. Evidence: the same recording (23 moves and the line weights on pages
+      26 to 28) in `src/core/visio/edit-follow.test.ts`. A move that two guarded pins stop is refused
+      where Visio changes nothing.
+
 - [x] **P1** An ordinary Visio shape can move along its free axis when the other pin points
       straight to a guarded User value or `GUARD` wraps that `SETATREF`. Visio 16 confirmed
       both formulas, the resulting pin values and their readers on pages 7 and 16 of

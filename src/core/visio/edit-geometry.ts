@@ -135,6 +135,7 @@ export function applyGeometryEdit(
 				glueShapes,
 				diagnostics,
 				writer && { ...writer, asked: asked as typeof edit },
+				masterMoveProof.followers,
 			),
 		);
 	const groupRotation = proveLocalGroupRotation(root, edit, check);
@@ -403,6 +404,7 @@ export function applyGeometryEdit(
 		check,
 		...(diagnostics ? { diagnostics } : {}),
 		masterMovePins,
+		followers: masterMoveProof.followers,
 		lineEditShapes,
 		glueShapes,
 		groupRotationCells: groupRotation.angleCells,

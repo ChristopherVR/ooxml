@@ -33,7 +33,11 @@ export async function assertFormattingDependencies(
 	 */
 	instanceView?: Element,
 	/** `textReads`: formulas that only read the text through text functions are recalculated by the caller. */
-	options: { textReads?: boolean } = {},
+	options: {
+		textReads?: boolean;
+		/** Told of a formula of this page that may read the formatted cells, which is then worked out. */
+		followed?: (() => void) | undefined;
+	} = {},
 ): Promise<void> {
 	const replaced = new Set(changed.values());
 	// Formulas that cannot be followed on this page might read the formatted cells; other pages cannot.
@@ -54,22 +58,23 @@ export async function assertFormattingDependencies(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				`Cannot prove ShapeSheet dependency closure: ${item.refusal}`,
 			);
+	// Formatting leaves the words alone: `SHAPETEXT(Sheet.8!TheText)` then reads nothing that changes.
+	const reads = { shapeTextReads: !changed.has('TheText') };
 	const shapeId = attribute(shape, 'ID')!;
 	const changedNames = new Set([...changed.keys()].map((name) => name.toLowerCase()));
-	const jumpOnly = [...changedNames].every((name) =>
-		/^conlinejump(code|style|dirx|diry)$/.test(name),
-	);
 	// Text, characters, paragraphs, margins and the text block decide what the text measures.
 	const textEdit = [...changedNames].some((name) =>
 		/^(thetext$|char\.|para\.|character\.|paragraph\.|(left|right|top|bottom)margin$|txt)/.test(
 			name,
 		),
 	);
-	const failure = (): never =>
+	const failure = (onPage = false): void => {
+		if (onPage && options.followed) return options.followed();
 		fail(
 			'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
 			'Formatting has affected or unknown formula dependencies; dependent caches cannot be recalculated safely.',
 		);
+	};
 	// `named`: a formula this editor cannot follow counts only when it names a changed cell.
 	// Stencil masters carry such formulas (menus, container lookups, text-driven sizes that
 	// Visio recalculates when it opens the file) on every shape.
@@ -88,16 +93,11 @@ export async function assertFormattingDependencies(
 			if (attribute(node, 'V') === 'Themed' && isThemeLookupFormula(source)) continue;
 			// Dynamic glue follows geometry only; text and formatting never feed it.
 			if (isConnectedGlueCell(node, source, glueMemo)) continue;
-			// Native unglued dynamic connectors retain self transform triggers. Jump decoration
-			// does not change endpoint geometry; keep these triggers and their caches intact.
-			const owner = node.parentNode as Element | null;
+			// The trigger of a connector's end, glued or not, follows the place of the shape it names.
 			if (
-				jumpOnly &&
-				node.localName === 'Cell' &&
 				/^(BegTrigger|EndTrigger)$/.test(attribute(node, 'N') ?? '') &&
-				owner?.localName === 'Shape' &&
-				(owner.parentNode?.parentNode as Element | undefined)?.localName === 'PageContents' &&
-				visioGlueTriggerTarget(source) === attribute(owner, 'ID')
+				(node.parentNode as Element | null)?.localName === 'Shape' &&
+				visioGlueTriggerTarget(source) !== undefined
 			)
 				continue;
 			let localShapeId: string | undefined;
@@ -112,23 +112,24 @@ export async function assertFormattingDependencies(
 				pageSheet ||= (parent as Element).localName === 'PageSheet';
 				parent = parent.parentNode;
 			}
+			const onPage = localShapeId !== undefined && sourcePageId === pageId;
 			const mentions = () => namesCell(source, changedNames);
 			let analysis: ReturnType<typeof analyzeVisioFormula>;
 			try {
-				analysis = analyzeVisioFormula(source);
+				analysis = analyzeVisioFormula(source, reads);
 			} catch (error) {
 				// ThePage!, TheDoc! and Pages[..]! need the qualified reader; what they read is judged
 				// by its names, and a page or document cell is never one the edit changes (a page-qualified
 				// shape reference is kept, whatever its page, to stay conservative).
 				try {
-					analysis = analyzeVisioFormula(parseVisioFormula(source, { qualified: true }));
+					analysis = analyzeVisioFormula(parseVisioFormula(source, { qualified: true }), reads);
 					analysis = {
 						...analysis,
 						references: analysis.references.filter((ref) => ref.sheet === undefined),
 					};
 				} catch {
 					if (!named) throw error;
-					if (mentions()) failure();
+					if (mentions()) failure(onPage);
 					continue;
 				}
 			}
@@ -162,17 +163,17 @@ export async function assertFormattingDependencies(
 			if (analysis.dynamic) {
 				const ast = named ? undefined : parseVisioFormula(source, { qualified: true });
 				if (!ast || spellsOutItsCells(ast)) {
-					if ((!(ast && redirectsToItsCells(ast)) && mentions()) || readsChanged()) failure();
+					if ((!(ast && redirectsToItsCells(ast)) && mentions()) || readsChanged()) failure(onPage);
 					continue;
 				}
 			}
 			// A dynamic formula that names what it reads is judged by those names; one that may read
 			// anything refuses on the edited page and elsewhere only when it mentions a changed cell.
 			if (analysis.dynamic && analysis.opaque) {
-				if (sourcePageId === pageId || mentions()) failure();
+				if (sourcePageId === pageId || mentions()) failure(onPage && named);
 				continue;
 			}
-			if (readsChanged()) failure();
+			if (readsChanged()) failure(onPage);
 		}
 	};
 	for (const [id, root] of roots) inspect(root, id);

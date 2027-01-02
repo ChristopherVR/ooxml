@@ -16,7 +16,11 @@ import {
 	storedSheetsOf,
 	assertNoCrossPageReaders,
 } from './edit-instance-checks';
-import { instanceFormulaWrites, type InstanceFormulaWrite } from './edit-instance-formula';
+import {
+	guardedInstancePin,
+	instanceFormulaWrites,
+	type InstanceFormulaWrite,
+} from './edit-instance-formula';
 import { internalConnectors, scaleInternalEnds } from './edit-instance-connectors';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
@@ -26,6 +30,7 @@ import {
 	type InstanceSheet,
 } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
+import { loadOnDemand } from './load-on-demand';
 import { visioFormulaCachedValue } from './formula';
 import { transform } from './geometry';
 import { fail, VisioPackageError } from './package-common';
@@ -93,7 +98,7 @@ export function movesByFormula(
 	);
 	return ['PinX', 'PinY'].some((name) => {
 		const pin = children(shape, 'Cell').find((cell) => attribute(cell, 'N') === name);
-		return !pin || /^Inh$|\b(BOUND|SETATREF)\s*\(/i.test(attribute(pin, 'F') ?? '');
+		return !pin || /^Inh$|\b(BOUND|GUARD|SETATREF)\s*\(/i.test(attribute(pin, 'F') ?? '');
 	});
 }
 
@@ -323,13 +328,18 @@ export async function applyInstanceGeometryEdit(
 		const pinX = number('PinX'),
 			pinY = number('PinY');
 		if (close(pinX, edit.x) && close(pinY, edit.y)) return [];
+		// Moved along both axes, a shape keeps the one whose pin is guarded and goes along the other.
+		const both = !close(pinX, edit.x) && !close(pinY, edit.y);
+		const [heldX, heldY] = ['PinX', 'PinY'].map(
+			(name) => both && guardedInstancePin(sheet, cell(name)),
+		);
 		if (!close(pinX, edit.x)) {
 			unlocked('LockMoveX', 'moving sideways');
-			set('PinX', edit.x, 'The position');
+			if (!heldX || heldY) set('PinX', edit.x, 'The position');
 		}
 		if (!close(pinY, edit.y)) {
 			unlocked('LockMoveY', 'moving up or down');
-			set('PinY', edit.y, 'The position');
+			if (!heldY || heldX) set('PinY', edit.y, 'The position');
 		}
 	} else if (edit.type === 'pose-shape') {
 		for (const [name, value, what] of [
@@ -397,7 +407,15 @@ export async function applyInstanceGeometryEdit(
 	touch(sheet, [...local.keys(), ...taken.flatMap((write) => write.cell.names)]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
 	for (const item of ends.keys()) touch(scope.owner(item), item.names);
-	assertNoPageDependents(root, target.instance, changed, check, storedSheetsOf(roots, edit.pageId));
+	let followed = false;
+	assertNoPageDependents(
+		root,
+		target.instance,
+		changed,
+		check,
+		storedSheetsOf(roots, edit.pageId),
+		() => (followed = true),
+	);
 	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
 	writeInstanceResult(sheet, cell, local, writes, check, formulas);
 	for (const { cell: item, value, formula } of taken) {
@@ -406,11 +424,17 @@ export async function applyInstanceGeometryEdit(
 	}
 	for (const [item, value] of ends)
 		writeInstanceCell(scope.owner(item), item, format(value), { formula: 'Inh' });
-	if (edit.type === 'pose-shape') return [edit.pageId];
+	// What another shape on the page takes from this one by formula.
+	const pages = followed
+		? await (
+				await loadOnDemand()
+			).recalculateFollowers(roots, edit.pageId, changed, template, check, {
+				settledShape: edit.shapeId,
+				keepTextSize: true,
+			})
+		: [edit.pageId];
+	if (edit.type === 'pose-shape') return [...pages];
 	return [
-		...new Set([
-			edit.pageId,
-			...followConnectors(roots, edit.pageId, edit.shapeId, check, inner.ids),
-		]),
+		...new Set([...pages, ...followConnectors(roots, edit.pageId, edit.shapeId, check, inner.ids)]),
 	];
 }

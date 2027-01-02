@@ -1,0 +1,1589 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "weight": "4 pt",
+  "color": "RGB(200,40,60)",
+  "cases": [
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "chain-guarded",
+      "pageId": "0",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "chain-guarded-cell",
+      "pageId": "4",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guard-around-chain",
+      "pageId": "5",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "chain-guard-inside",
+      "pageId": "6",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "evaluated-guarded",
+      "pageId": "7",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "written-guarded",
+      "pageId": "8",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guard-around-evaluated",
+      "pageId": "9",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "other-sheet-guarded",
+      "pageId": "10",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "page-guarded",
+      "pageId": "11",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-other-formula",
+      "pageId": "12",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-other-bound",
+      "pageId": "13",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "2.5",
+          "F": "BOUND(3DL,0,FALSE,0IN,2.5IN)"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-other-redirect",
+      "pageId": "14",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3",
+          "F": "SETATREF(User.Next)"
+        },
+        "2|User|Next|Value": {
+          "V": "3",
+          "U": "DL"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-both",
+      "pageId": "15",
+      "shapeId": "2",
+      "changed": {}
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "guarded-scaled",
+      "pageId": "16",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "shape",
+      "name": "plain-guard",
+      "pageId": "17",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "guarded",
+      "pageId": "18",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "guarded-chain",
+      "pageId": "19",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "evaluated",
+      "pageId": "20",
+      "shapeId": "2",
+      "changed": {
+        "2|PinX": {
+          "V": "4.25",
+          "U": "IN",
+          "F": "SETATREF(User.Target,SETATREFEVAL(SETATREFEXPR(4.25DL)-1IN))+1IN"
+        },
+        "2|PinY": {
+          "V": "3"
+        },
+        "2|User|Target|Value": {
+          "V": "3.25",
+          "U": "IN"
+        },
+        "2|User|Next|Value": {
+          "V": "2.625",
+          "U": "IN",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "written",
+      "pageId": "21",
+      "shapeId": "2",
+      "changed": {
+        "2|PinX": {
+          "V": "4.25",
+          "U": "IN",
+          "F": "SETATREF(User.Target,SETATREFEXPR(4.25DL)-1IN)+1IN"
+        },
+        "2|PinY": {
+          "V": "3"
+        },
+        "2|User|Target|Value": {
+          "V": "3.25",
+          "U": "IN",
+          "F": "4.25DL-1IN"
+        },
+        "2|User|Next|Value": {
+          "V": "2.625",
+          "U": "IN",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "stencil",
+      "name": "plain-guard",
+      "pageId": "22",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "guarded",
+      "name": "guarded-inherited",
+      "pageId": "23",
+      "shapeId": "2",
+      "changed": {
+        "2|PinY": {
+          "V": "3"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "evaluated",
+      "name": "evaluated-inherited",
+      "pageId": "24",
+      "shapeId": "2",
+      "changed": {
+        "2|PinX": {
+          "V": "4.25",
+          "U": "IN",
+          "F": "SETATREF(User.Target,SETATREFEVAL(SETATREFEXPR(4.25DL)-1IN))+1IN"
+        },
+        "2|PinY": {
+          "V": "3"
+        },
+        "2|User|Target|Value": {
+          "V": "3.25",
+          "U": "IN"
+        }
+      }
+    },
+    {
+      "operation": "move",
+      "kind": "written",
+      "name": "written-inherited",
+      "pageId": "25",
+      "shapeId": "2",
+      "changed": {
+        "2|PinX": {
+          "V": "4.25",
+          "U": "IN",
+          "F": "SETATREF(User.Target,SETATREFEXPR(4.25DL)-1IN)+1IN"
+        },
+        "2|PinY": {
+          "V": "3"
+        },
+        "2|User|Target|Value": {
+          "V": "3.25",
+          "U": "IN",
+          "F": "4.25DL-1IN"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "shape",
+      "name": "evaluated",
+      "pageId": "26",
+      "shapeId": "2",
+      "changed": {
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "SETATREF(User.Target,SETATREFEVAL(SETATREFEXPR(4PT)*2))/2"
+        },
+        "2|User|Target|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "shape",
+      "name": "written",
+      "pageId": "27",
+      "shapeId": "2",
+      "changed": {
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "SETATREF(User.Target,SETATREFEXPR(4PT)*2)/2"
+        },
+        "2|User|Target|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "4PT*2"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "shape",
+      "name": "chain-evaluated",
+      "pageId": "28",
+      "shapeId": "2",
+      "changed": {
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "SETATREF(User.Target)"
+        },
+        "2|User|Target|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "SETATREF(User.Next,SETATREFEVAL(SETATREFEXPR(4PT)*2))/2"
+        },
+        "2|User|Next|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "shape",
+      "name": "own-reader",
+      "pageId": "29",
+      "shapeId": "2",
+      "changed": {
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|User|Target|Value": {
+          "V": "0.1666666666666667",
+          "U": "PT",
+          "F": "LineWeight*3"
+        },
+        "2|User|Next|Value": {
+          "V": "0.1805555555555556",
+          "U": "PT",
+          "F": "User.Target+1PT"
+        }
+      }
+    },
+    {
+      "operation": "fill",
+      "kind": "shape",
+      "name": "own-reader",
+      "pageId": "30",
+      "shapeId": "2",
+      "changed": {
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "2|LineColor": {
+          "V": "#c8283c",
+          "F": "User.Target"
+        },
+        "2|User|Target|Value": {
+          "V": "#c8283c",
+          "U": "COLOR",
+          "F": "FillForegnd"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "shape",
+      "name": "other-reader",
+      "pageId": "31",
+      "shapeId": "2",
+      "changed": {
+        "1|User|Next|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "Sheet.2!LineWeight*2"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "operation": "fill",
+      "kind": "shape",
+      "name": "other-reader",
+      "pageId": "32",
+      "shapeId": "2",
+      "changed": {
+        "1|FillForegnd": {
+          "V": "#c8283c",
+          "F": "Sheet.2!FillForegnd"
+        },
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "copies",
+      "name": "part",
+      "pageId": "33",
+      "shapeId": "3",
+      "changed": {
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "4|LineWeight": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "4|User|Target|Value": {
+          "V": "0.125",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "5|LineWeight": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "5|User|Target|Value": {
+          "V": "1",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "fill",
+      "kind": "copies",
+      "name": "part",
+      "pageId": "34",
+      "shapeId": "3",
+      "changed": {
+        "3|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "4|FillForegnd": {
+          "V": "#c8283c",
+          "F": "Inh"
+        },
+        "4|User|Next|Value": {
+          "V": "#c8283c",
+          "U": "COLOR",
+          "F": "Inh"
+        },
+        "5|FillForegnd": {
+          "V": "#c8283c",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "weight",
+      "kind": "copies",
+      "name": "whole",
+      "pageId": "35",
+      "shapeId": "2",
+      "changed": {
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "4|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "4|User|Target|Value": {
+          "V": "0.06944444444444445",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "5|LineWeight": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "5|User|Target|Value": {
+          "V": "1",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "fill",
+      "kind": "copies",
+      "name": "whole",
+      "pageId": "36",
+      "shapeId": "2",
+      "changed": {
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "3|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "4|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "4|User|Next|Value": {
+          "V": "#c8283c",
+          "U": "COLOR",
+          "F": "Inh"
+        },
+        "5|FillForegnd": {
+          "V": "#c8283c",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-move",
+      "kind": "stencil",
+      "name": "user",
+      "pageId": "37",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "4.25"
+        },
+        "1|PinY": {
+          "V": "8.5"
+        },
+        "2|User|Target|Value": {
+          "V": "8.5",
+          "U": "DL",
+          "F": "Sheet.1!PinX*2"
+        },
+        "2|User|Next|Value": {
+          "V": "5.25",
+          "U": "DL",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-move",
+      "kind": "stencil",
+      "name": "pin",
+      "pageId": "38",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "4.25"
+        },
+        "1|PinY": {
+          "V": "8.5"
+        },
+        "2|PinX": {
+          "V": "5.25",
+          "U": "IN",
+          "F": "Sheet.1!PinX+1IN"
+        }
+      }
+    },
+    {
+      "operation": "source-resize",
+      "kind": "stencil",
+      "name": "width",
+      "pageId": "39",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "2.5"
+        },
+        "1|Width": {
+          "V": "3"
+        },
+        "1|LocPinX": {
+          "V": "1.5",
+          "F": "Width*0.5"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "2|Width": {
+          "V": "4.5",
+          "F": "Sheet.1!Width*1.5"
+        },
+        "2|Height": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|LocPinX": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|LocPinY": {
+          "V": "1.125",
+          "F": "Inh"
+        },
+        "2|User|Next|Value": {
+          "V": "3.25",
+          "U": "IN",
+          "F": "Inh"
+        },
+        "2|Geometry:0|2|X": {
+          "V": "4.5",
+          "F": "Inh"
+        },
+        "2|Geometry:0|3|X": {
+          "V": "4.5",
+          "F": "Inh"
+        },
+        "2|Geometry:0|3|Y": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|Geometry:0|4|Y": {
+          "V": "2.25",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-resize",
+      "kind": "stencil",
+      "name": "inherited-chain",
+      "pageId": "40",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "2.5"
+        },
+        "1|Width": {
+          "V": "3"
+        },
+        "1|LocPinX": {
+          "V": "1.5",
+          "F": "Width*0.5"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "2|User|Target|Value": {
+          "V": "3",
+          "U": "DL",
+          "F": "Sheet.1!Width*1"
+        },
+        "2|User|Next|Value": {
+          "V": "2.5",
+          "U": "DL",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-resize",
+      "kind": "copies",
+      "name": "width",
+      "pageId": "41",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "2.5"
+        },
+        "1|Width": {
+          "V": "3"
+        },
+        "1|LocPinX": {
+          "V": "1.5",
+          "F": "Width*0.5"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "2|Width": {
+          "V": "4.5",
+          "F": "Sheet.1!Width*1.5"
+        },
+        "2|LocPinX": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "3|PinX": {
+          "V": "0.6750000000000005",
+          "F": "Inh"
+        },
+        "3|Width": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "3|LocPinX": {
+          "V": "0.675",
+          "F": "Inh"
+        },
+        "3|Geometry:0|2|X": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "3|Geometry:0|3|X": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "4|PinX": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "4|Width": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "4|LocPinX": {
+          "V": "0.675",
+          "F": "Inh"
+        },
+        "4|Geometry:0|2|X": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "4|Geometry:0|3|X": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "5|PinX": {
+          "V": "3.825",
+          "F": "Inh"
+        },
+        "5|Width": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "5|LocPinX": {
+          "V": "0.675",
+          "F": "Inh"
+        },
+        "5|Geometry:0|2|X": {
+          "V": "1.35",
+          "F": "Inh"
+        },
+        "5|Geometry:0|3|X": {
+          "V": "1.35",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-resize",
+      "kind": "stencil",
+      "name": "guarded-width",
+      "pageId": "42",
+      "shapeId": "1",
+      "changed": {
+        "1|PinX": {
+          "V": "2.5"
+        },
+        "1|Width": {
+          "V": "3"
+        },
+        "1|LocPinX": {
+          "V": "1.5",
+          "F": "Width*0.5"
+        },
+        "1|Geometry:0|2|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "1|Geometry:0|3|X": {
+          "V": "3",
+          "F": "Width*1"
+        },
+        "2|Width": {
+          "V": "4.5",
+          "F": "GUARD(Sheet.1!Width*1.5)"
+        },
+        "2|Height": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|LocPinX": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|LocPinY": {
+          "V": "1.125",
+          "F": "Inh"
+        },
+        "2|User|Next|Value": {
+          "V": "3.25",
+          "U": "IN",
+          "F": "Inh"
+        },
+        "2|Geometry:0|2|X": {
+          "V": "4.5",
+          "F": "Inh"
+        },
+        "2|Geometry:0|3|X": {
+          "V": "4.5",
+          "F": "Inh"
+        },
+        "2|Geometry:0|3|Y": {
+          "V": "2.25",
+          "F": "Inh"
+        },
+        "2|Geometry:0|4|Y": {
+          "V": "2.25",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "operation": "source-rotate",
+      "kind": "stencil",
+      "name": "angle",
+      "pageId": "43",
+      "shapeId": "1",
+      "changed": {
+        "1|Angle": {
+          "V": "0.3490658503988667",
+          "U": "DEG"
+        },
+        "2|Angle": {
+          "V": "0.6981317007977334",
+          "U": "DEG",
+          "F": "Sheet.1!Angle*2"
+        }
+      }
+    }
+  ],
+  "charts": [
+    {
+      "drawing": "cross-functional-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "6|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "9|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "12|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "4",
+      "changed": {
+        "4|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "8|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "12",
+      "changed": {
+        "12|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "13|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "14|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "3|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "8|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "6|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "9|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "12|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "4",
+      "changed": {
+        "4|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "8|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "8|User|Inset|Value": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|1|X": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|1|Y": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|2|X": {
+          "V": "1.153324584426946",
+          "U": "MM",
+          "F": "Inh"
+        },
+        "8|Geometry:0|2|Y": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|3|X": {
+          "V": "1.153324584426946",
+          "U": "MM",
+          "F": "Inh"
+        },
+        "8|Geometry:0|3|Y": {
+          "V": "0.365923009623797",
+          "U": "MM",
+          "F": "Inh"
+        },
+        "8|Geometry:0|4|X": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|4|Y": {
+          "V": "0.365923009623797",
+          "U": "MM",
+          "F": "Inh"
+        },
+        "8|Geometry:0|5|X": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:0|5|Y": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:2|1|X": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:2|1|Y": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        },
+        "8|Geometry:2|2|X": {
+          "V": "1.153324584426946",
+          "U": "MM",
+          "F": "Inh"
+        },
+        "8|Geometry:2|2|Y": {
+          "V": "0.02777777777777778",
+          "U": "PT",
+          "F": "Inh"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "12",
+      "changed": {
+        "12|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "13|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "14|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "3|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "8|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style3",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "6|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "9|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "12|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "4",
+      "changed": {
+        "4|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "8|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "12",
+      "changed": {
+        "12|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "13|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "14|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "2|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "2|User|FillForegnd|Value": {
+          "V": "#c8283c",
+          "U": "COLOR",
+          "F": "Inh"
+        },
+        "3|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        },
+        "7|User|FillForegnd|Value": {
+          "V": "#c8283c",
+          "U": "COLOR",
+          "F": "Inh"
+        },
+        "8|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-style4",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-lookups",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "2|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "3|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "4|User|FindFirst|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1)!LineWeight*2,0PT)"
+        },
+        "4|User|FindFrame|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1,\"CFF Container\")!LineWeight*2,0PT)"
+        },
+        "6|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "6|User|FindOfList|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1)!LineWeight*2,0PT)"
+        },
+        "6|User|FindOfListFrame|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight*2,0PT)"
+        },
+        "9|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        },
+        "12|User|LineWeight|Value": {
+          "V": "0.05555555555555555",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(LISTSHEETREF(),1,\"CFF Container\")!LineWeight,THEMEVAL(\"LineWeight\"))"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-lookups",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "4",
+      "changed": {
+        "4|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "6|User|FindList|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(LISTSHEETREF()!LineWeight*2,0PT)"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-lookups",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "6",
+      "changed": {
+        "6|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "8|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "15|User|FindFirst|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1)!LineWeight*2,0PT)"
+        },
+        "15|User|FindLane|Value": {
+          "V": "0.1111111111111111",
+          "U": "PT",
+          "F": "IFERROR(CONTAINERSHEETREF(1,\"Swimlane\")!LineWeight*2,0PT)"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-lookups",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "7",
+      "changed": {
+        "7|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "cross-functional-native-lookups",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "12",
+      "changed": {
+        "12|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "13|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        },
+        "14|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "bent-straight-native",
+      "operation": "weight",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|LineWeight": {
+          "V": "0.05555555555555555",
+          "U": "PT"
+        }
+      }
+    },
+    {
+      "drawing": "bent-straight-native",
+      "operation": "fill",
+      "pageId": "0",
+      "shapeId": "1",
+      "changed": {
+        "1|FillForegnd": {
+          "V": "#c8283c"
+        }
+      }
+    }
+  ]
+}

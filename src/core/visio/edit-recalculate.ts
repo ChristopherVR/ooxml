@@ -63,7 +63,8 @@ export function dependentCells(
 	// A set visits what is added to it while it is walked.
 	for (const id of affected) {
 		options.check?.();
-		for (const reader of readers(id)) affected.add(reader);
+		for (const reader of readers(id))
+			if (!options.followers?.has(cells.get(reader)?.node as Element)) affected.add(reader);
 		if (affected.size > maxAffected)
 			fail('LIMIT_FORMULA_AFFECTED', 'Affected ShapeSheet cell limit exceeded.');
 	}

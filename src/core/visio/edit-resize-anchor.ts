@@ -43,6 +43,8 @@ export function resizeVisioShapeAtAnchor(
 	diagnostics?: { code: string; message: string }[],
 	/** Writes into formulas that take a new value; `asked` is the edit before their limits. */
 	writer?: VisioFormulaWriter & { asked: Resize },
+	/** Left for the caller: what a stencil shape takes from this one by formula. */
+	followers?: ReadonlySet<Element>,
 ): readonly string[] {
 	const asked = writer?.asked ?? edit;
 	check();
@@ -77,6 +79,7 @@ export function resizeVisioShapeAtAnchor(
 	const options: VisioRecalculationOptions = {
 		check,
 		glueShapes,
+		followers,
 		...(diagnostics ? { diagnostics } : {}),
 		...(group ? { groupResizeShapes: group.shapes } : {}),
 	};

@@ -2035,12 +2035,12 @@ documentation and is not yet checked against Visio.
 
 ### Moving on one axis with a guarded redirect
 
-An ordinary shape can move along one axis when you drag it diagonally. The editor
-keeps a pin in place when it contains `SETATREF(User.Target)` and the target holds
-a guarded constant, or when it contains `GUARD(SETATREF(User.Target))` and the target
-is a constant. The other pin must be writable and free of formulas. Both
-position locks still apply. Chained redirects and redirects with a set expression do
-not get this exception.
+A shape can move along one axis when you drag it diagonally. The editor keeps a pin in
+place when its value ends at a `GUARD`: in the pin itself, around its `SETATREF`, in the
+cell that the `SETATREF` names or at the end of a chain of such cells, with or without a
+set expression. The other pin moves by its own rule. Both position locks still apply.
+Stencil shapes do the same. When both pins are guarded, Visio changes nothing and the
+editor refuses the move.
 
 On 2026-12-30, Visio 16.0 build 20625 ran `Shape.SetCenter(4.25, 3)` on shape 2 of
 pages 7 and 16 in `redirected-values-native.vsdx`. Only PinY changed, from 2 to 3 in.
@@ -2052,7 +2052,8 @@ ends at (2, 3.5) and (2, 7). Visio rebuilt the line's frame with a guarded width
 0.25 in even on a vertical move to (2, 3). The editor kept its own line formulas.
 The regression tests cover the pins, their readers, the endpoints, undo and redo,
 plus refusals for stale caches and locks (`edit-redirected-values.test.ts`,
-`edit-replaced-formulas.test.ts`).
+`edit-replaced-formulas.test.ts`). On 2027-01-02, 23 more moves were recorded for the
+chains, set expressions, other sheets and stencil shapes (`edit-follow.test.ts`).
 
 ### Plain edits replace formulas as Visio does, 2026-12-19
 
@@ -2098,10 +2099,23 @@ are unchanged. A movement or size lock that no sheet mentions counts as off, Vis
 Fill, line and text formatting passes formulas such as `CONTAINERSHEETREF(1)!User.Style`,
 `DEPENDSON(cell)` and `SETF(GetRef(cell), LISTMEMBERCOUNT())`, whose cells are spelled out even
 though the sheet is found at run time, unless they name a cell the edit changes or take it from a
-theme function (`THEMEVAL` reads the Quick Style cells unnamed). A stencil shape is
-refused as a whole when another of its parts inherits a formula that reads a formatted cell. The
-parts of a cross-functional flowchart do this with the fill in styles other than 1 to 3, where
-Visio changes `User.FillForegnd` with it and the saved value would have stayed as it was.
+theme function (`THEMEVAL` reads the Quick Style cells unnamed).
+
+### Shapes that follow an edit by formula, 2027-01-02
+
+A cell that reads what an edit changes is recalculated on the edited page, whatever shape it is on
+and also when only its master defines it. This covers fill, line and text formatting of whole
+shapes, moves, resizes, turns and flips, and cells typed in the ShapeSheet window.
+`CONTAINERSHEETREF` and `LISTSHEETREF` find their shape through the saved relationships, so the
+lanes of a cross-functional flowchart take the line weight of the chart, and its parts take the fill
+of a lane in the chart styles that copy it. Formulas keep their text. An inherited formula gets a
+refreshed cache (`F="Inh"`), as Visio saves it.
+
+Visio 16 recorded 72 such edits (`scripts/office/visio/record-visio-followed-formulas.ps1`). The
+values saved here agree with all of them (`edit-follow.test.ts`), apart from the move that two
+guarded pins stop. Some cells carry another unit name or write the same number in another unit. The
+edit is refused, with the reason, when a follower is on another page, is a connector or container
+that would change its place, is part of a circle, or has a formula the editor cannot evaluate.
 
 ### ShapeSheet guards recognize stable saved cell errors, 2026-12-09
 

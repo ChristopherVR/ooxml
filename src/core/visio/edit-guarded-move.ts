@@ -1,16 +1,22 @@
 import { executableCellFormula } from './cell-formula';
 import type { VisioGeometryEdit } from './edit-commands';
+import { soleRedirect } from './edit-formula-text';
 import { cells, isLineSheet } from './edit-geometry-admission';
 import { indexReachedCells } from './edit-recalculate';
+import { referenceKey } from './edit-recalculate-context';
 import { key } from './edit-recalculate-index';
 import { createVisioCellEvaluator, ordinaryLocalShape } from './edit-recalculate-values';
 import { parseVisioFormula } from './formula';
 import { attribute } from './sheet';
 
+/** SETATREF may name a cell that redirects in turn. */
+const MAX_REDIRECTS = 8;
+
 /**
- * Visio SetCenter keeps one pin and moves the other when the pin redirects to a guarded
- * User value or GUARD wraps the redirect (redirected-values-native.json). Only a direct
- * local reference to a constant is proven here. Other redirects still need the full writer.
+ * The pin a move leaves as it is. Visio moves a shape along the other axis when the value of one pin
+ * ends at a GUARD: around the pin's own formula, around a cell it redirects to, or further along a
+ * chain of redirects, with or without a set expression and on whichever sheet of the page the cell is
+ * (`redirected-values-native.json`, `followed-formulas-native.json`).
  */
 export function guardedMovePin(
 	roots: ReadonlyMap<string, Element>,
@@ -27,50 +33,34 @@ export function guardedMovePin(
 		edit.y === Number(attribute(local.get('PinY'), 'V'))
 	)
 		return;
-	for (const pin of ['PinX', 'PinY'] as const) {
+	const held = (['PinX', 'PinY'] as const).filter((pin) => {
 		const formula = executableCellFormula(attribute(local.get(pin), 'F'));
-		if (!formula || !/\bSETATREF\s*\(/i.test(formula)) continue;
-		const ast = parseVisioFormula(formula, { qualified: true });
-		const wrapped = ast.kind === 'call' && ast.name === 'GUARD' && ast.args.length === 1;
-		const call = wrapped ? ast.args[0] : ast;
-		if (call?.kind !== 'call' || call.name !== 'SETATREF' || call.args.length !== 1) continue;
-		const arg = call.args[0];
-		if (arg?.kind !== 'reference') continue;
-		const { shapeId, page, sheet, cell } = arg.reference;
-		if (shapeId || page || sheet || !/^User\./i.test(cell)) continue;
-		const other = local.get(pin === 'PinX' ? 'PinY' : 'PinX');
-		const otherFormula = attribute(other, 'F');
-		if (!other || otherFormula === 'Inh' || executableCellFormula(otherFormula)) continue;
+		if (!formula || !/\b(GUARD|SETATREF)\s*\(/i.test(formula)) return false;
 		const own = { pageId: edit.pageId, shapeId: edit.shapeId, cell: pin };
-		const { cells: graph } = indexReachedCells(roots, [own], { check, glueShapes });
+		const { cells: graph, context } = indexReachedCells(roots, [own], { check, glueShapes });
 		const source = graph.get(key(own));
-		const target = graph.get(key({ ...own, cell }));
-		if (
-			!source ||
-			ordinaryLocalShape(graph, source) !== shape ||
-			!target?.node ||
-			target.unsafe ||
-			target.keepCache ||
-			attribute(target.node, 'F') === 'Inh'
-		)
-			continue;
-		const value = target.formula;
-		if (
-			wrapped
-				? executableCellFormula(attribute(target.node, 'F')) !== undefined
-				: value?.kind !== 'call' ||
-					value.name !== 'GUARD' ||
-					value.args.length !== 1 ||
-					value.args[0]?.kind !== 'number'
-		)
-			continue;
-		// A retained coordinate must agree with its source before it can anchor the move.
-		const evaluate = createVisioCellEvaluator(
-			graph,
-			{ check, follow: true, affected: new Set() },
-			true,
-		);
-		if (evaluate(key(own)).unit === 'length') return pin;
-	}
-	return;
+		if (!source || ordinaryLocalShape(graph, source) !== shape) return false;
+		let next: string | undefined = key(own);
+		for (let step = 0; next !== undefined && step <= MAX_REDIRECTS; step++) {
+			const item = graph.get(next);
+			const text = executableCellFormula(attribute(item?.node, 'F'));
+			if (!item || !text || text === 'Inh' || item.pageId !== edit.pageId) return false;
+			const ast = parseVisioFormula(text, { qualified: true });
+			if (ast.kind === 'call' && ast.name === 'GUARD') {
+				// A retained coordinate must agree with its source before it can anchor the move.
+				const evaluate = createVisioCellEvaluator(
+					graph,
+					{ check, follow: true, affected: new Set() },
+					true,
+				);
+				return evaluate(key(own)).unit === 'length';
+			}
+			const target = soleRedirect(ast);
+			if (!target) return false;
+			next = referenceKey(target, item, context);
+		}
+		return false;
+	});
+	// With both pins guarded Visio moves nothing, and the writer says why.
+	return held.length === 1 ? held[0] : undefined;
 }

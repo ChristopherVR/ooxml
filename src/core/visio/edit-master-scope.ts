@@ -72,6 +72,8 @@ export async function assertVisioMasterIndependence(
 	roots: ReadonlyMap<string, Element>,
 	commands: readonly VisioGeometryEdit[],
 	check: () => void,
+	/** Collects the formulas on the page that follow an edited shape, which the caller then works out. */
+	followers?: Set<Element>,
 ): Promise<MasterMoveProof> {
 	const instances = [...roots].flatMap(([pageId, root]) =>
 		masterShapes(root)
@@ -471,8 +473,12 @@ export async function assertVisioMasterIndependence(
 						if (
 							directAffected(binding.pageId, ref.shapeId, ref.cell) ||
 							query({ pageId: binding.pageId, shapeId: ref.shapeId, cell: ref.cell }, changed)
-						)
-							problem('Effective master cache depends on an edited page shape.');
+						) {
+							if (!followers || source.kind !== 'instance')
+								problem('Effective master cache depends on an edited page shape.');
+							followers.add(source.node);
+							continue;
+						}
 						// What an isolated instance holds follows no edited cell.
 						if (isolated.has(JSON.stringify([binding.pageId, ref.shapeId]))) continue;
 						inspect(pageInput(binding.pageId, ref.shapeId), ref.cell);

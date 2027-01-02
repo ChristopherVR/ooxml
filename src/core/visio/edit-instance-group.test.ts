@@ -291,11 +291,11 @@ describe('instances of group masters', () => {
 			page: instance('', shape('9', c('PinX', 1) + c('PinY', 1) + c('Width', 1) + c('Height', 1))),
 		});
 		expect(await refused(added, [resize()])).toBe('UNSUPPORTED_INSTANCE_EDIT');
-		// Another shape on the page that reads a sub-shape's size would go stale.
+		// Another shape on the page that reads a sub-shape's size follows it.
 		const read = await source({
 			page: instance() + shape('9', c('PinX', 1) + c('PinY', 1) + c('Width', 2, 'Sheet.2!Width')),
 		});
-		expect(await refused(read, [resize()])).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
+		expect(await refused(read, [resize()])).toBe('accepted');
 		// Sub-shapes are sized and placed by their group, not on their own.
 		expect(await refused(await source(), [resize('2')])).not.toBe('accepted');
 	});

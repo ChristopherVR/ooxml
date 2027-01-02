@@ -136,6 +136,8 @@ export function commitSheetCells(
 	scope: InstanceScope & { top?: InstanceSheet },
 	writes: readonly SheetCellWrite[],
 	check: () => void,
+	/** Told what changed when a formula of another shape on the page reads it; without it that refuses. */
+	followed?: (changed: Map<string, Set<string>>) => void,
 ): readonly string[] {
 	const root = roots.get(pageId)!;
 	const sheet = scope.top ?? scope.root;
@@ -179,7 +181,14 @@ export function commitSheetCells(
 		touch(write.plain ? scope.root : scope.owner(write.cell), write.cell.names);
 	for (const cache of caches) touch(cache.sheet, cache.cell.names);
 	// The page sheet of this page and the document sheet may read the shape too.
-	assertNoPageDependents(root, sheet.instance, changed, check, storedSheetsOf(roots, pageId));
+	assertNoPageDependents(
+		root,
+		sheet.instance,
+		changed,
+		check,
+		storedSheetsOf(roots, pageId),
+		followed && (() => followed(changed)),
+	);
 	assertNoCrossPageReaders(roots, pageId, changed, check);
 	for (const write of writes) {
 		if (write.plain) {

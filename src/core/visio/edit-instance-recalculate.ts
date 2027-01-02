@@ -168,7 +168,7 @@ export function recalculateInstanceCaches(
 					found(match[2]!, match[1]),
 				);
 			try {
-				const ast = parseVisioFormula(source);
+				const ast = scope.follow?.parse(cell, source, local) ?? parseVisioFormula(source);
 				const analysis = analyzeVisioFormula(ast);
 				const sized = analysis.dynamic && (text || keepTextSize) ? textSizeFormula(ast) : undefined;
 				// A formula with functions this editor cannot follow is never evaluated.
@@ -214,6 +214,10 @@ export function recalculateInstanceCaches(
 		check();
 		for (const reader of readers.get(cell) ?? []) affected.add(reader);
 	}
+	scope.follow?.settle(affected, new Set([...overrides.keys(), ...plains.keys()]), (cell) => {
+		const own = dependenciesOf(cell);
+		return own && { ast: own.parsed ?? own.ast, local: own.local };
+	});
 	for (const [cell, value] of pins) {
 		if (overrides.has(cell) || !affected.has(cell)) continue;
 		overrides.set(cell, value);
@@ -383,6 +387,7 @@ export function recalculateInstanceCaches(
 		values.set(cell, result);
 		return result;
 	};
+	const strict = plains.size > 0 || !!scope.follow;
 	const writes: InstanceCacheWrite[] = [];
 	for (const cell of scope.cells) {
 		if (overrides.has(cell) || plains.has(cell) || !affected.has(cell)) continue;
@@ -399,7 +404,7 @@ export function recalculateInstanceCaches(
 				writes.push({ sheet: scope.owner(cell), cell, value: NaN, length: false, plain });
 				continue;
 			}
-			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size && !units.size) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !strict && !units.size) continue;
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				cell.section?.name === 'Field'
@@ -418,7 +423,7 @@ export function recalculateInstanceCaches(
 			if (tainted.has(cell) && cell.section && PASSIVE.has(cell.section.name)) continue;
 		} catch (error) {
 			if (!(error instanceof Unevaluable)) throw error;
-			if (cell.section && PASSIVE.has(cell.section.name) && !plains.size) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !strict) continue;
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				`The shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,

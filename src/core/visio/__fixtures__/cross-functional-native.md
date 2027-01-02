@@ -17,6 +17,12 @@ Swimlane List. `edit-swimlane-cff.test.ts` replays the same changes with the edi
 every cell Visio changed. The ribbon's Direction command (add-in `/cmd=4`, an orientation dialog)
 blocks an automated Visio and was not run.
 
+`-style4` has chart style 4, and `-lookups` has User formulas with `CONTAINERSHEETREF` and
+`LISTSHEETREF` on the frame, a lane and its parts. Both are made by
+`scripts/office/visio/record-visio-followed-formulas.ps1`, which then records in
+`followed-formulas-native.json` what one line weight or fill changes in them and in the other charts.
+The author name was blanked in both files afterwards.
+
 The editor's own output (no masters, the same User rows and Relationships formulas as direct
 cells) was opened the same way; Visio reported the same container, list and lane structure for it.
 No stencil content was edited or copied into the runtime; the file only checks that the reader

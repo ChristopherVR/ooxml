@@ -258,7 +258,6 @@ describe('formatting a cell that holds a formula', () => {
 		['LineWeight', 'SETATREF(User.To)', user(cell('Value', 0.02, 'SETATREF(User.To)')), weight],
 		['LineWeight', 'SETATREF(Sheet.2!User.To)', '', weight],
 		['LineWeight', 'SETATREF(User.Missing)', '', weight],
-		['LineWeight', 'SETATREF(User.To)*2', user(cell('Value', 0.01)), weight],
 		['LineWeight', 'BOUND(0.02 in,0,FALSE,0 in,User.To)', user(cell('Value', 1)), weight],
 	] as [string, string, string, VisioEdit][])(
 		'refuses %s F="%s" when the value cannot be written',
@@ -268,17 +267,28 @@ describe('formatting a cell that holds a formula', () => {
 		},
 	);
 	it.each(['Sheet.1!User.To', 'Sheet.1!User.To.Value', 'SETATREF(Sheet.1!User.To)'])(
-		'refuses when %s reads the cell that takes the value',
+		'works out a shape on the page whose %s reads the cell that takes the value',
 		async (formula) => {
 			const bytes = await page(
 				box(cell('LineWeight', 0.02, 'SETATREF(User.To)') + user(cell('Value', 0.02))) +
 					shape('2', cell('Width', 1) + cell('Height', 1) + cell('LineWeight', 0.02, formula)),
 			);
-			await expect(editVsdx(bytes, [weight])).rejects.toMatchObject({
-				code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
-			});
+			const { bytes: after } = await editVsdx(bytes, [weight]);
+			const follower = await shapeCell(after, 'visio/pages/page1.xml', '2', 'LineWeight');
+			expect(Number(attribute(follower, 'V'))).toBeCloseTo(3 / 72, 12);
+			expect(attribute(follower, 'F')).toBe(formula);
 		},
 	);
+	it('writes the value as it is where arithmetic surrounds a SETATREF', async () => {
+		const bytes = await page(
+			box(cell('LineWeight', 0.02, 'SETATREF(User.To)*2') + user(cell('Value', 0.01))),
+		);
+		const { bytes: after } = await editVsdx(bytes, [weight]);
+		const read = async (name: string) =>
+			Number(attribute(await shapeCell(after, 'visio/pages/page1.xml', '1', name), 'V'));
+		expect(await read('User.To')).toBeCloseTo(3 / 72, 12);
+		expect(await read('LineWeight')).toBeCloseTo(6 / 72, 12);
+	});
 	it('sizes a page beside a shape that passes its line weight on', async () => {
 		const bytes = await page(
 			box(cell('LineWeight', 0.02, 'SETATREF(User.To)') + user(cell('Value', 0.02))),
@@ -294,16 +304,17 @@ describe('formatting a cell that holds a formula', () => {
 			'SETATREF(User.To)',
 		);
 	});
-	it('still refuses when another formula reads the formatted cell', async () => {
+	it('works out another formula that reads the formatted cell', async () => {
 		const bytes = await page(
 			box(
 				cell('LineWeight', 0.02, 'Width*0.01') +
 					section('User', `<Row N="Twice">${cell('Value', 0.04, 'LineWeight*2')}</Row>`),
 			),
 		);
-		await expect(
-			editVsdx(bytes, [{ type: 'format-shape', pageId: '0', shapeId: '1', lineWeight: 3 }]),
-		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+		const { bytes: after } = await editVsdx(bytes, [weight]);
+		const twice = await shapeCell(after, 'visio/pages/page1.xml', '1', 'User.Twice');
+		expect(Number(attribute(twice, 'V'))).toBeCloseTo(6 / 72, 12);
+		expect(attribute(twice, 'F')).toBe('LineWeight*2');
 	});
 	it('ends a page width that follows the height, also when its value stays', async () => {
 		const settings =

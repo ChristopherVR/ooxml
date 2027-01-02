@@ -1,5 +1,13 @@
 import { executableCellFormula } from './cell-formula';
-import { redirectCalls, replaceFirstArgument } from './edit-formula-text';
+import {
+	holdsItsCell,
+	literal as literalText,
+	redirectCalls,
+	replaceFirstArgument,
+	setExpression,
+	withCalls,
+	withNewValue,
+} from './edit-formula-text';
 import {
 	evaluateVisioFormula,
 	parseVisioFormula,
@@ -26,6 +34,8 @@ export interface VisioSettingWrite {
 	readonly name: string;
 	readonly node: Element;
 	readonly values: Readonly<Record<'V' | 'F' | 'U', string | null>>;
+	/** The value was worked out with the set expression of a `SETATREF`. */
+	readonly expressed?: true;
 }
 const MAX_REDIRECTS = 8;
 const refuse = (why: string): never =>
@@ -61,8 +71,7 @@ export function visioSettingWrites(
 	if (!cell || !source || cell.hasAttribute('E') || !/\b(BOUND|SETATREF)\s*\(/i.test(source))
 		return;
 	const ast = parseVisioFormula(source, { qualified: true });
-	if (ast.kind !== 'call') return;
-	if (ast.name === 'BOUND') {
+	if (ast.kind === 'call' && ast.name === 'BOUND') {
 		const { formula } = setting;
 		const { value, unit } = visioFormulaCachedValue(setting.value, setting.unit);
 		if (
@@ -99,9 +108,12 @@ export function visioSettingWrites(
 			return refuse('sets limits that cannot be computed');
 		}
 	}
-	if (ast.name !== 'SETATREF') return;
-	const target = ast.args.length === 1 ? ast.args[0] : undefined;
-	const { reference } = target?.kind === 'reference' ? target : {};
+	const calls = redirectCalls(ast);
+	if (!calls.length) return;
+	const [target, expression] = calls[0]!.args;
+	if (calls.length > 1 || calls[0]!.args.length > 2)
+		return refuse('passes its value on in a way that is not supported');
+	const reference = target?.kind === 'reference' ? target.reference : undefined;
 	const node =
 		reference && reference.shapeId === undefined && !reference.sheet && reference.page === undefined
 			? valueCell(sheet, reference.cell)
@@ -115,13 +127,19 @@ export function visioSettingWrites(
 	// Only a plain color was recorded: a theme color or a picture stays refused.
 	if (setting.formula && !/^RGB\(\d+,\d+,\d+\)$/.test(setting.formula))
 		return refuse('passes a plain value on');
-	const passed = visioSettingWrites(sheet, reference.cell, node, setting, depth + 1) ?? [
+	const plain = ast === calls[0] && !expression;
+	const expressed = plain ? undefined : settingExpression(source, ast, setting);
+	const next = expressed?.next ?? setting;
+	// Without SETATREFEVAL Visio writes the expression itself as the formula of the cell.
+	if (expressed?.formula && holdsItsCell(old))
+		return refuse('passes a formula on to a cell that has one');
+	const passed = visioSettingWrites(sheet, reference.cell, node, next, depth + 1) ?? [
 		{
 			name: reference.cell,
 			node,
 			values: {
-				V: setting.value,
-				F: setting.formula ?? null,
+				V: next.value,
+				F: expressed?.formula ?? setting.formula ?? null,
 				U: setting.formula ? 'COLOR' : (setting.unit ?? null),
 			},
 		},
@@ -130,10 +148,59 @@ export function visioSettingWrites(
 		{
 			name,
 			node: cell,
-			values: { V: passed[0]!.values.V, F: attribute(cell, 'F')!, U: attribute(cell, 'U') ?? null },
+			values: {
+				V: expressed ? expressed.result(passed[0]!.values) : passed[0]!.values.V,
+				F: expressed?.kept ?? attribute(cell, 'F')!,
+				U: attribute(cell, 'U') ?? null,
+			},
+			...(expressed && { expressed: true as const }),
 		},
 		...passed,
 	];
+}
+
+/**
+ * What `SETATREF(cell, expression)`, alone or in a larger formula, makes of a new number, as Visio 16
+ * saves it (`__fixtures__/followed-formulas-native.json`): the value for the cell it names, the formula
+ * that goes with it, and the value the setting then has.
+ */
+function settingExpression(source: string, ast: VisioFormulaAst, setting: VisioSetting) {
+	const given = setting.formula ? undefined : visioFormulaCachedValue(setting.value, setting.unit);
+	if (!given || !Number.isFinite(given.value)) return refuse('works out a value that is no number');
+	const work = (node: VisioFormulaAst): string => {
+		try {
+			const { value, unit } = evaluateVisioFormula(node, () =>
+				refuse('works its value out from other cells'),
+			);
+			return unit === given.unit ? String(value) : refuse('works its value out in another unit');
+		} catch (error) {
+			if (!(error instanceof VisioFormulaError)) throw error;
+			return refuse('works its value out in a way that cannot be computed');
+		}
+	};
+	const expression = redirectCalls(ast)[0]!.args[1];
+	const text = literalText(given);
+	const evaluated = expression?.kind === 'call' && expression.name === 'SETATREFEVAL';
+	if (evaluated && expression.args.length !== 1) return refuse('holds an invalid SETATREFEVAL');
+	const value = expression
+		? work(withNewValue(evaluated ? expression.args[0]! : expression, given))
+		: setting.value;
+	const formula = expression && !evaluated ? setExpression(source, text) : undefined;
+	if (expression && !evaluated && !formula) return refuse('passes a formula on');
+	return {
+		next: { ...setting, value } satisfies VisioSetting,
+		formula,
+		/** The formula holds the value it was given last. */
+		kept: replaceFirstArgument(source, 'SETATREFEXPR', text),
+		result: ({ V, U }: VisioSettingWrite['values']) =>
+			work(
+				withCalls(ast, (call) =>
+					call.name === 'SETATREF'
+						? { kind: 'number', ...visioFormulaCachedValue(V ?? '', U ?? setting.unit) }
+						: undefined,
+				),
+			),
+	};
 }
 
 /**
@@ -147,6 +214,9 @@ export function settleSettingWrites(
 	const final = new Map(plans.map((plan) => [plan.at(-1)!.node, plan.at(-1)!]));
 	return plans.map((plan) => {
 		const last = final.get(plan.at(-1)!.node)!;
+		if (last === plan.at(-1)) return [...plan];
+		if (plan.some((write) => write.expressed))
+			return refuse('passes its value on to a cell that another setting writes');
 		if (last.values.U !== plan.at(-1)!.values.U)
 			return refuse(
 				'passes its value on to a cell that another setting gives another kind of value',

@@ -129,6 +129,7 @@ export async function assertGeometryPackageScope(
 	commands: readonly VisioGeometryEdit[],
 	check: () => void,
 	roots: ReadonlyMap<string, Element>,
+	followers?: Set<Element>,
 ): Promise<MasterMoveProof> {
 	const changed = commands.flatMap((command) => {
 		const target = children(children(roots.get(command.pageId), 'Shapes')[0], 'Shape').find(
@@ -323,7 +324,7 @@ export async function assertGeometryPackageScope(
 			)
 				fail('UNSUPPORTED_GEOMETRY_EDIT', 'Master moves require explicit local rotation pins.');
 		}
-		movePins = await assertVisioMasterIndependence(pkg, roots, commands, check);
+		movePins = await assertVisioMasterIndependence(pkg, roots, commands, check, followers);
 	}
 	if (!documentRoot) return movePins;
 	const styles = new Map<string, Element>();

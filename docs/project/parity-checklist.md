@@ -2348,37 +2348,29 @@ installed Visio 16 build is used to check that saved files open without repair.
       labelled shapes takes up to 20 seconds to open and about four to zoom, on the main thread.
       Firefox and Safari report no heap limit, so they stop at about 10,000 shapes.
 
-- [ ] **P1** Formulas that still stop an edit. A move or resize of an ordinary page shape replaces
-      the formula of its pin or size as Visio does, stencil drawings with many instances no longer
-      exhaust the master proof, and fill and line edits pass container and list lookups that name
-      their cells (`edit-replaced-formulas.test.ts`, `edit-formatting-lookups.test.ts`,
-      `edit-master-review.test.ts`). A move, resize or rotation of an ordinary page shape also
-      writes into the formulas that take the value: the first argument of a `BOUND` that is the
-      whole formula, with its limits applied, and the cell a `SETATREF` names, through its
-      `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded Visio 16
-      results in `edit-replaced-formulas.test.ts` and `edit-redirected-values.test.ts`), also on lines,
-      groups, stencil shapes, flips, line ends, format cells and page settings. A guarded redirect
-      still blocks a move if it passes through a chain, has a set expression, depends on another
-      sheet, or the other pin also has a formula. A request to move only the guarded axis is
-      refused. So is a `SETATREF` to the transform or format of another shape or to another page.
-      A format cell or page setting can target only a `User` or `Prop` value of the same sheet.
-      Both functions are refused on a local pin (Visio keeps the local pin and moves the side
-      that should stay) and on the format of a stencil shape. The editor also refuses a line move
-      that a limit would shorten, an angle limit below zero and an edit of a stencil shape that
-      a formula of another shape reads. A container or list
-      that the editor moves itself refuses both functions on its members (Visio moves members only
-      from its own window, so nothing was recorded); a resize is refused when a size, pin or local pin that keeps its formula cannot be
-      proven to still hold (`edit-resize-paths.test.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula names is refused instead
-      of recalculated, and so is a fill or line that another part of the stencil shape copies (such
-      as a frame or lane in chart styles other than 1 to 3); moving the swimlane list or phase list
-      of a cross-functional flowchart is refused because a formula may read its master pin
-      (`edit-master-move.ts`); resizing refuses stencil geometry it cannot evaluate; an axis that a
-      move leaves in place keeps its formula, as `Selection.Move` does in Visio, where `SetCenter`
-      drops it; and a cache kept with
-      `FORMULA_STALE` stays out of date until Visio recalculates. A cell that only the master
-      defines is read as an input (`edit-recalculate-inherited.ts`), but one the edit changes, or
-      whose master formula names another sheet, still refuses the edit. So does a formula that reads
-      a line, fill or text cell which a stencil shape has from a style of its own.
+- [ ] **P1** Formulas that still stop an edit. What was closed is in
+      [parity-done.md](parity-done.md) (formula followers, guarded redirects, `BOUND` and `SETATREF`).
+      Refused, with the reason: - A cell that follows the edit by formula on another page, on the page sheet when the edited
+      shape is a stencil shape or is formatted, or inside a group of the page that holds stencil
+      shapes; a follower that is a connector, a container or a member of one when its place would
+      change; shapes that follow each other in a circle; and a follower whose formula this editor
+      cannot evaluate. A control handle drag and a shape action do not work out other shapes
+      that read them. Deleting a shape that a stencil shape reads is refused. - A `CONTAINERSHEETREF` or `LISTSHEETREF` lookup on a shape in several containers, with a
+      category that differs only in case, with a computed number, or for the container of a
+      container (nothing was recorded for these), when it names a cell the edit changes. - A move when both pins are guarded, where Visio changes nothing, and a request to move only
+      the guarded axis. - A `SETATREF` to the transform or format of another shape or to another page. A format cell
+      or page setting can target only a `User` or `Prop` value of the same sheet, and two
+      settings that share a target through set expressions are refused. - `BOUND` and `SETATREF` on a local pin (Visio keeps the local pin and moves the side that
+      should stay) and on the format of a stencil shape; a line move that a limit would shorten
+      and an angle limit below zero. - A container or list that the editor moves itself refuses both functions on its members (Visio
+      moves members only from its own window, so nothing was recorded). - A resize when a size, pin or local pin that keeps its formula cannot be proven to still hold
+      (`edit-resize-paths.test.ts`), and stencil geometry that cannot be evaluated. - Moving the swimlane list or phase list of a cross-functional flowchart, because a formula may
+      read its master pin (`edit-master-move.ts`). - A text range whose format another cell reads, and a formula that reads a line, fill or text
+      cell which a stencil shape has from a style of its own.
+
+      An axis that a move leaves in place keeps its formula, as `Selection.Move` does in Visio, where
+      `SetCenter` drops it. A cache kept with `FORMULA_STALE` stays out of date until Visio
+      recalculates.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
       (`fills-shadows-native.md` and `shadow-kinds-native.md` have the recorded behaviour). The

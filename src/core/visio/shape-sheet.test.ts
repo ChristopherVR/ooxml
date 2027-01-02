@@ -247,12 +247,16 @@ describe('editing a ShapeSheet cell', () => {
 		);
 	});
 
-	it('refuses a cell another shape reads', async () => {
-		const reader = shape(
-			'3',
-			c('PinX', 1) + c('PinY', 1) + c('Width', 2, 'Sheet.1!Width') + c('Height', 1),
-		);
-		expect(await refusal(set('Width', '3 in'), '', reader)).toBeDefined();
+	it('works out the shapes that read a cell, or refuses', async () => {
+		const reader = (formula: string) =>
+			shape('3', c('PinX', 1) + c('PinY', 1) + c('Width', 2, formula) + c('Height', 1));
+		const { bytes } = await editVsdx(await source('', reader('Sheet.1!Width')), [
+			set('Width', '3 in'),
+		]);
+		expect(
+			cellOf((await readVisioShapeSheet(bytes, { pageId: '0', shapeId: '3' }))!, 'Width'),
+		).toMatchObject({ formula: 'Sheet.1!Width', value: '3 in' });
+		expect(await refusal(set('Width', '3 in'), '', reader('NOSUCH(Sheet.1!Width)'))).toBeDefined();
 	});
 
 	it('changes a group and a picture drawn on the page', async () => {
