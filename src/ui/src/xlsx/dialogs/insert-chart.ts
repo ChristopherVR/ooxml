@@ -5,6 +5,7 @@
 import { type ChartObject, type ChartType, chartView, renderChartSvg } from 'ooxml-core/xlsx';
 import { activeChart, editChart } from 'ooxml-core/xlsx/ui';
 import { CHART_TYPES } from '../commands/insert';
+import { warnLocalObject } from '../commands/object-sharing';
 import { regionOf, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { showDialog } from './frame';
@@ -145,7 +146,9 @@ export function openInsertChart(
 			const family = familyOf(value.type);
 			if (family) {
 				const built = extended(value, family);
-				ctx.selection.set({ drawing: t.session.addChartEx(t.sheet, built) });
+				const drawing = t.session.addChartEx(t.sheet, built);
+				ctx.selection.set({ drawing });
+				warnLocalObject(ctx, built);
 				return built.chartEx!;
 			}
 			const chart = current(value);

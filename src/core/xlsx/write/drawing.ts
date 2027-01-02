@@ -370,20 +370,13 @@ export function writeDrawing(
 				);
 			}
 		}
-		if (
-			object.kind === 'unsupported' &&
-			object.chartExSpace &&
-			!object.chartExPartName &&
-			!object.sourceXml
-		) {
-			const frame = xlsxChartKit().writeInsertedChartEx(
-				writer,
-				object.chartExSpace,
-				rels,
-				(part) => relativeTarget(partName, part),
-				newId(),
-			);
-			return anchorXml(object.anchor, frame);
+		if (object.kind === 'unsupported' && object.chartExSpace && !object.chartExPartName) {
+			const kit = xlsxChartKit();
+			const target = (part: string) => relativeTarget(partName, part);
+			const args = [writer, object.chartExSpace, rels, target, newId()] as const;
+			return object.sourceXml
+				? kit.writeSharedChartEx(...args, reanchor(object.sourceXml, object.anchor))
+				: anchorXml(object.anchor, kit.writeInsertedChartEx(...args));
 		}
 		if (object.kind === 'unsupported' && object.chartExSpace && object.chartExPartName) {
 			const original = source?.text(object.chartExPartName);

@@ -1,6 +1,7 @@
 // Someone else's change to a shape of this peer's file goes onto the markup the file has, so what
 // a room does not carry (a macro, a link, connection ids, extensions) stays with the shape here.
 import { elements, parseXml, type XmlElement } from '../../xml/index';
+import { shapeGrammar } from './shape-grammar';
 import {
 	takenAttributes,
 	takenChildren,
@@ -11,7 +12,12 @@ import {
 } from './shape-tree';
 
 /** Children the grammar leaves out whose place among the others is known: these may stay. */
-const KEPT = new Set('xfrm extLst hlinkClick hlinkHover hlinkMouseOver stCxn endCxn'.split(' '));
+const KEPT = new Set(
+	(
+		'xfrm extLst hlinkClick hlinkHover hlinkMouseOver stCxn endCxn ' +
+		'geoCache clrMapOvr fmtOvrs printSettings userShapes'
+	).split(' '),
+);
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -24,10 +30,6 @@ const built = (tree: Tree, like: XmlElement): XmlElement =>
  */
 export function graft(element: XmlElement, rule: string, tree: Tree): boolean {
 	const [, attrs, ...content] = tree;
-	if (rule === 't') {
-		element.textContent = typeof content[0] === 'string' ? content[0] : '';
-		return true;
-	}
 	if (rule.startsWith('m:') || rule === 'a14:m' || rule === 'blip')
 		return same(
 			treeOf(element, rule).slice(rule === 'blip' ? 2 : 1),
@@ -39,6 +41,10 @@ export function graft(element: XmlElement, rule: string, tree: Tree): boolean {
 		if (!Object.hasOwn(next, name)) element.removeAttribute(name);
 	for (const [name, value] of Object.entries(next))
 		if (before[name] !== value) element.setAttribute(name, value);
+	if (shapeGrammar().rules.get(rule)?.text) {
+		element.textContent = typeof content[0] === 'string' ? content[0] : '';
+		return true;
+	}
 	const old = takenChildren(element, rule);
 	const want = content as Tree[];
 	const equal = (a: Taken | undefined, b: Tree | undefined): boolean =>

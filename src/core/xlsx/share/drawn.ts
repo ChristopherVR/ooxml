@@ -3,7 +3,15 @@
 import type { DrawingObject } from '../model';
 
 /** The lists whose readers and writers belong to the workbook entry (`kit.ts`). */
-export const KIT_LISTS = ['shapes', 'controls', 'diagrams', 'objects', 'models', 'linked'] as const;
+export const KIT_LISTS = [
+	'shapes',
+	'controls',
+	'diagrams',
+	'objects',
+	'models',
+	'linked',
+	'chartex',
+] as const;
 export type KitList = (typeof KIT_LISTS)[number];
 
 /** The lists of files in one limit: what does not fit beside the first is of the second. */
@@ -27,7 +35,8 @@ const LIST_OF: Record<Exclude<DrawingObject['kind'], 'unsupported'>, DrawnList> 
 export function drawnListOf(drawing: DrawingObject): DrawnList | undefined {
 	if (drawing.kind !== 'unsupported') return LIST_OF[drawing.kind];
 	if (drawing.shape) return 'shapes';
-	return drawing.linkedPicture ? 'linked' : undefined;
+	if (drawing.linkedPicture) return 'linked';
+	return drawing.chartExSpace ? 'chartex' : undefined;
 }
 
 const DRAWN: ReadonlySet<string> = new Set([...KIT_LISTS, ...Object.values(LIST_OF)]);

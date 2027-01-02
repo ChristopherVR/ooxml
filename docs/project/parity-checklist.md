@@ -604,22 +604,29 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
       minimum margins of a printer driver) are not modelled; out of scope for a web editor.
-- [ ] **P2** Shared workbooks: ActiveX controls and extended charts are not shared, nor are page
-      breaks of custom views and theme effects with pictures. Links and macros of shapes and linked
-      pictures, the recolouring of linked pictures, connector attachments, effect graphs, custom
-      SmartArt definitions and the formatting of single SmartArt nodes stay with their author.
-      Embedded Office files over 16 MiB or without a supported preview stay local, and 3D models
-      likewise. A peer reads up to 512 of them totalling 32 MiB per sheet. The camera, lights and
-      rotation of a 3D model stay with the person whose file has them; the others save the default
-      scene. Form controls received from others sit above other drawings in the saved file. Two
-      people who group one shape at once leave it in both groups. When the cell a text box is linked
-      to is deleted, whoever deleted it keeps the link as `#REF!` and the others get the text
-      without a link; a change of a box that is in no group, made at the moment rows are inserted,
-      can win with the link from before. Members with an earlier release stretch every control when
-      they insert rows, and do not move the links of boxes in groups (`docs/shared/collab.md`).
+- [ ] **P2** Shared workbooks: ActiveX controls are not shared, nor are page breaks of custom views
+      and theme effects with pictures. An extended chart stays local when its data are not one range
+      or name of this workbook, when a fill in it is a picture, or when it holds content this editor
+      does not read. Chart styles, map outlines, print settings and extensions of an extended chart
+      stay with the person whose file has them. Links and macros of shapes and linked pictures, the
+      recolouring of linked pictures, connector attachments, effect graphs, custom SmartArt
+      definitions and the formatting of single SmartArt nodes stay with their author. Embedded
+      Office files over 16 MiB or without a supported preview stay local, and 3D models likewise. A
+      peer reads up to 512 of them totalling 32 MiB per sheet. The camera, lights and rotation of a
+      3D model stay with the person whose file has them; the others save the default scene. Form
+      controls received from others sit above other drawings in the saved file. Two people who group
+      one shape at once leave it in both groups. When the cell a text box is linked to is deleted,
+      whoever deleted it keeps the link as `#REF!` and the others get the text without a link; a
+      change of a box that is in no group, made at the moment rows are inserted, can win with the
+      link from before. Members with an earlier release stretch every control when they insert rows,
+      and do not move the links of boxes in groups (`docs/shared/collab.md`).
 - [ ] **P2** A text box linked to a cell shows the text saved in the file, not the value the cell has
       now. Shapes and charts set to move but not size with cells, or to do neither, are still
       moved and stretched with the rows and columns of the sheet (form controls are not).
+- [ ] **P2** The ranges of a waterfall, funnel or other extended chart inserted here do not follow
+      inserted or deleted rows and columns or a renamed sheet (`edit/shift-formulas.ts` rewrites
+      classic charts only). Charts of a file that name hidden defined names, as Excel writes them,
+      do.
 - [ ] **P2** In a shared workbook begun by an earlier version, undoing a sheet deletion
       while another person sets its background can leave the background with one person.
       A formula written by an older editor can follow the wrong tab if its name is reused.

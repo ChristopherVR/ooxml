@@ -5,10 +5,7 @@ export function activeChartEx(ctx: EditorContext) {
 	const book = ctx.workbook();
 	if (index === undefined || !book) return undefined;
 	const drawing = book.sheets[ctx.activeSheet()]?.drawings[index];
-	return drawing?.kind === 'unsupported' &&
-		drawing.chartExSpace &&
-		drawing.chartExPartName &&
-		!drawing.chartExIssues?.length
+	return drawing?.kind === 'unsupported' && drawing.chartExSpace && !drawing.chartExIssues?.length
 		? { drawing, index }
 		: undefined;
 }

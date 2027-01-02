@@ -1735,6 +1735,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       rows and columns, moved cells and renamed and deleted sheets, with undo and when saved. Before,
       it did not, shared or not. In a shared workbook it moves once for everyone, only what changed
       is sent, and members of groups keep the macros each file has. Evidence: `xlsx/edit/text-links.test.ts`.
+- [x] **P2** Shared workbooks carry extended charts (waterfall, histogram, Pareto, box and whisker,
+      treemap, sunburst, funnel and map): the chart travels as checked data, each editor writes its
+      own parts, and an edit, move, hide, delete or undo reaches everybody. Styles, map outlines and
+      extensions stay with the file that has them, also through another person's edit. A chart that
+      cannot travel keeps its slot, and the editor says so when it is inserted or edited. An
+      inserted chart can be edited before it is saved, and a hidden one in a file opens hidden.
+      Evidence: `src/core/xlsx/collab/share-chart-ex.test.ts` (saved files are read back by our
+      reader, not opened in Excel).
 - [x] **P2** Shared workbooks carry pictures linked to a web address: the address and the look of the
       frame, with moves, hiding, deletes and undo. Receiving one requests nothing; it is drawn under
       the same `allowExternalContent` rule as one in a file. Recolouring, macros and click links stay

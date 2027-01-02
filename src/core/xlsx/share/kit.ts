@@ -5,6 +5,7 @@ import type { PartSpec } from '../collab/keyed';
 import { drawingShareState } from './state';
 import { registerEngineKit } from '../engine-registry';
 import type { DrawingObject, Worksheet } from '../model';
+import { chartExSpec, isChartEx, pendingChartEx } from './chart-ex-share';
 import { controlSpec, isControl } from './control-share';
 import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { AssetCodecs } from './asset-share';
@@ -36,6 +37,13 @@ const LISTS: Record<KitList, DrawingList> = {
 	objects: list(isObjectDrawing, objectSpec),
 	models: list(isModel, modelSpec),
 	linked: list(isLinkedPicture, linkedSpec),
+	chartex: list(isChartEx, chartExSpec),
+};
+
+/** What is loading before the entries of a list can be read, after which the room is read again. */
+const PENDING: Partial<Record<KitList, () => Promise<boolean> | undefined>> = {
+	diagrams: pendingDiagrams,
+	chartex: pendingChartEx,
 };
 
 const DRAWING_SHARE_KIT = {
@@ -49,7 +57,7 @@ const DRAWING_SHARE_KIT = {
 	applyNamedStyles,
 	canGroup,
 	noteLook,
-	pendingDiagrams,
+	pending: (list: string) => PENDING[list as KitList]?.(),
 	startLook,
 	writeLook,
 	writeNamedStyles,

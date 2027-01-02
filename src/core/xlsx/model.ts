@@ -932,11 +932,12 @@ export interface UnsupportedDrawingObject {
 	wordArtEdited?: true;
 	/**
 	 * An extended chart (waterfall, histogram) the chart painter draws: its summary, read for
-	 * display only. The frame is still saved from `sourceXml`.
+	 * display only. The frame is still saved from `sourceXml`, if it has one.
 	 */
 	chartEx?: ChartObject;
 	/** Editable neutral ChartEx part; the original drawing anchor remains verbatim. */
 	chartExSpace?: ChartExSpace;
+	/** The part it was read from; a chart inserted here or received from a room has none. */
 	chartExPartName?: string;
 	chartExIssues?: ChartParseIssue[];
 }

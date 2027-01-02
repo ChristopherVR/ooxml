@@ -29,11 +29,13 @@ import {
 } from './edit/pivot-charts';
 import { chartObjectFromSpace, parseChart } from './read/chart';
 import { readChartPaletteId, readChartStylePart } from './read/chart-colors';
+import { chartExSpec } from './share/chart-ex-codec';
 import { chartWithCurrentCaches } from './write/chart-cache';
 import {
 	writeChart,
 	writeChartExSpaceOverSource,
 	writeInsertedChartEx,
+	writeSharedChartEx,
 } from './write/drawing-chart-parts';
 
 export const XLSX_CHART_KIT = {
@@ -70,8 +72,11 @@ export const XLSX_CHART_KIT = {
 	// Writing.
 	writeChart,
 	writeInsertedChartEx,
+	writeSharedChartEx,
 	writeChartExSpaceOverSource,
 	chartWithCurrentCaches,
+	// Shared workbooks.
+	chartExSpec,
 };
 
 export type XlsxChartKit = typeof XLSX_CHART_KIT;

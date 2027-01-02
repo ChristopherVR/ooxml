@@ -189,10 +189,8 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 					list,
 					host.ids(part),
 					spec,
-					// SmartArt whose definitions are loading is not left out: the room is read again then.
-					(field) =>
-						(part === 'diagrams' && drawingShareState.kit?.pendingDiagrams()) ||
-						host.refuse?.(part, field),
+					// One whose engine or definitions are loading is not left out: the room is read again.
+					(field) => drawingShareState.kit?.pending(part) || host.refuse?.(part, field),
 					host.unsent,
 				)
 			: undefined;

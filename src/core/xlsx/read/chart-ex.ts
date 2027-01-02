@@ -8,7 +8,9 @@
 import { xlsxChartKit } from '../chart-engine';
 import { NS, children, first, relAttr, type XmlElement } from '../../xml/index';
 import type { DrawingAnchor, UnsupportedDrawingObject } from '../model';
+import { nonVisual } from './drawing-frames';
 import type { SourceIndex } from './package';
+import { boolAttr } from './xml-util';
 
 /** The `xdr:graphicFrame` inside the `mc:Choice` of an alternate-content anchor. */
 function choiceFrame(content: XmlElement): XmlElement | undefined {
@@ -33,7 +35,7 @@ export function readChartExFrame(
 ): UnsupportedDrawingObject | undefined {
 	const frame = choiceFrame(content);
 	const data = first(first(frame, 'graphic', NS.a), 'graphicData', NS.a);
-	if (!data?.getAttribute('uri')?.includes('chartex')) return undefined;
+	if (!frame || !data?.getAttribute('uri')?.includes('chartex')) return undefined;
 	const chart = first(data, 'chart', NS.cx);
 	const rel = source.rels(partName).get(relAttr(chart, 'id') ?? '');
 	const target = rel ? source.target(partName, rel) : undefined;
@@ -44,6 +46,7 @@ export function readChartExFrame(
 		description: 'chart (newer type)',
 		sourceXml,
 	};
+	if (boolAttr(nonVisual(frame), 'hidden')) object.hidden = true;
 	if (!xml) return object;
 	try {
 		const { parseChartExSpace, chartExSummaryFromModel } = xlsxChartKit();

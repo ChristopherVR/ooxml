@@ -13,6 +13,7 @@ export {
 	OBJECT_UPDATE_REFUSED,
 	sharedObjectAccepted,
 } from '../share/asset-limit';
+export { sharedChartExAccepted } from '../share/chart-ex-share';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

@@ -25,12 +25,8 @@ function at(
 	index: number,
 ): UnsupportedDrawingObject & { chartExSpace: ChartExSpace } {
 	const drawing = sheetDrawingAt(book, s, index);
-	// A chart inserted in this session has no part yet (`chartExPartName`); saving writes one.
-	if (
-		drawing?.kind !== 'unsupported' ||
-		!drawing.chartExSpace ||
-		(!drawing.chartExPartName && drawing.sourceXml)
-	)
+	// One inserted here or received from a room has no part (`chartExPartName`) until a save.
+	if (drawing?.kind !== 'unsupported' || !drawing.chartExSpace)
 		throw new Error('No extended chart at this drawing index.');
 	if (drawing.chartExIssues?.length)
 		throw new Error('This extended chart contains unsupported content.');
@@ -72,6 +68,22 @@ function reader(book: Workbook, scope: number) {
 		return { rows, columns, values };
 	};
 	return { read, target, resolve };
+}
+/** Makes `space` the model of `chart`, with what the painter needs of it. */
+export function showChartEx(chart: UnsupportedDrawingObject, space: ChartExSpace): void {
+	const { layoutId, summary } = chartExSummaryFromModel(space);
+	const name = chart.chartEx?.name;
+	chart.chartExSpace = space;
+	if (layoutId) chart.description = `chart (${layoutId})`;
+	if (summary)
+		chart.chartEx = {
+			...summary,
+			kind: 'chart',
+			anchor: chart.anchor,
+			...(name !== undefined && { name }),
+			...(chart.chartExPartName ? { partName: chart.chartExPartName } : {}),
+		};
+	else delete chart.chartEx;
 }
 /** Current data, resolved from local sheet cells and hidden chart defined names. */
 export function xlsxChartExSpace(book: Workbook, s: number, index: number): ChartExSpace {
@@ -172,16 +184,7 @@ export function editChartEx(
 				ctx.workbook.sheets.push(sheet);
 				layout.rows.forEach((row, r) => row.forEach((value, c) => writeValue(sheet, r, c, value)));
 			}
-			chart.chartExSpace = next;
-			const summary = chartExSummaryFromModel(next);
-			if (summary.summary)
-				chart.chartEx = {
-					...summary.summary,
-					kind: 'chart',
-					anchor: chart.anchor,
-					...(chart.chartExPartName ? { partName: chart.chartExPartName } : {}),
-				};
-			else delete chart.chartEx;
+			showChartEx(chart, next);
 		},
 		{ sheet: s, ...(newSheetName && { structural: true }) },
 	);

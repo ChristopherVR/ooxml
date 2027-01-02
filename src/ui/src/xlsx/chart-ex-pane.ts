@@ -27,6 +27,7 @@ import { chartExSpaceFormatSource } from '../chart/format-pane-chartex';
 import { chartDataSheetLabels } from '../chart/data-sheet-locales';
 import { workbookChartTheme } from './chart-format-source';
 import { activeChartEx } from './commands/chart-format';
+import { warnLocalObject } from './commands/object-sharing';
 
 export function createChartExPane(ctx: EditorContext) {
 	const doc = ctx.host.ownerDocument;
@@ -43,6 +44,8 @@ export function createChartExPane(ctx: EditorContext) {
 	closeButton.type = 'button';
 	const error = doc.createElement('p');
 	error.setAttribute('role', 'status');
+	/** Whether this editing session was told that others do not see the chart. */
+	let told = false;
 	const close = () => {
 		element.hidden = true;
 		ctx.grid()?.focus();
@@ -78,6 +81,7 @@ export function createChartExPane(ctx: EditorContext) {
 		try {
 			ctx.session()?.editChartEx(ctx.activeSheet(), found.index, operation);
 			error.textContent = '';
+			told ||= warnLocalObject(ctx, found.drawing);
 		} catch {
 			error.textContent = ctx.t('This chart element cannot take that setting.');
 		}
@@ -102,6 +106,7 @@ export function createChartExPane(ctx: EditorContext) {
 	const open = () => {
 		if (!activeChartEx(ctx) || ctx.readOnly()) return;
 		element.hidden = false;
+		told = false;
 		error.textContent = '';
 		refresh();
 	};

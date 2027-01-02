@@ -11,12 +11,13 @@
 //   and groups, share/shape-share.ts), xlsx:controls (form controls, share/control-share.ts),
 //   xlsx:diagrams (SmartArt, share/diagram-share.ts), xlsx:objects (embedded Office documents,
 //   share/object-share.ts), xlsx:models (3D models, share/model-share.ts), xlsx:linked (pictures at a
-//   web address, share/linked-share.ts), xlsx:rules (conditional formats that earlier releases keep
-//   as read or would save as rules Excel refuses, `isLateFormat` in part-specs.ts; the others are in
+//   web address, share/linked-share.ts), xlsx:chartex (waterfall, treemap and the other extended
+//   charts, share/chart-ex-share.ts), xlsx:rules (conditional formats that earlier releases keep as
+//   read or would save as rules Excel refuses, `isLateFormat` in part-specs.ts; the others are in
 //   xlsx:cf, and both are one list with one key per format, format-store.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
-//                Those from xlsx:shapes to xlsx:linked have two values per item: what it
-//                is, and under `${item key}@` its place `{ i, a }` (`PlacedStore`), so moving one and
+//                Those from xlsx:shapes to xlsx:chartex have two values per item: what it is, and
+//                under `${item key}@` its place `{ i, a }` (`PlacedStore`), so moving one and
 //                changing it are two changes.
 //                A control or a group can have a third under `${item key}~`, for what earlier
 //                releases cannot take in these (`PlacedStore`).
@@ -33,8 +34,8 @@
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
 //   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines;
 //   `meta.rules = 1` the conditional formats of `xlsx:rules`;
-//   `meta.shapes`, `meta.controls`, `meta.diagrams`, `meta.objects`, `meta.models` and `meta.linked`
-//   those lists, `meta.look = 1` the look (see `STAMPS`).
+//   `meta.shapes`, `meta.controls`, `meta.diagrams`, `meta.objects`, `meta.models`, `meta.linked`
+//   and `meta.chartex` those lists, `meta.look = 1` the look (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
 // settings.ts), `cells` (`A1` ->

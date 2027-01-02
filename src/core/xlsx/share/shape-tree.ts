@@ -22,6 +22,7 @@ function nameOf(element: XmlElement): string | undefined {
 	if (namespaceURI === NS.a) return shapeGrammar().sheet.has(localName) ? undefined : localName;
 	if (namespaceURI === NS.xdr) return shapeGrammar().sheet.has(localName) ? localName : undefined;
 	if (namespaceURI === NS.m || namespaceURI === STRICT_MATH) return `m:${localName}`;
+	if (namespaceURI === NS.cx) return `cx:${localName}`;
 	return namespaceURI === DRAWING_MATH && localName === 'm' ? MATH_WRAPPER : undefined;
 }
 
@@ -99,7 +100,7 @@ export function treeOf(
 	const attrs = takenAttributes(element, rule, picture);
 	const tree: Tree = [name, Object.keys(attrs).length ? attrs : 0];
 	if (depth > MAX_DEPTH) return tree;
-	if (rule === 't' || (rule === 'm:t' && !elements(element).length)) {
+	if (shapeGrammar().rules.get(rule)?.text || (rule === 'm:t' && !elements(element).length)) {
 		if (element.textContent) tree.push(element.textContent);
 		return tree;
 	}
@@ -124,9 +125,9 @@ export function isTree(raw: unknown, rule: string): raw is Tree {
 		// The place where an equation is still to be typed is a field.
 		const typed = by === 'm:t' && content.length === 1 && Array.isArray(content[0]);
 		if (typed) return !fields.length && check(content[0], 'fld', 'fld', depth + 1);
-		if (by === 't' || by === 'm:t')
+		if (by === 'm:t')
 			return (
-				(by === 't' ? !fields.length : mathFields(fields)) &&
+				mathFields(fields) &&
 				content.length <= 1 &&
 				content.every((text) => isXmlText(text, MAX_TEXT))
 			);
@@ -149,6 +150,10 @@ export function isTree(raw: unknown, rule: string): raw is Tree {
 		if (!found || found.required.some((key) => !Object.hasOwn(attrs || {}, key))) return false;
 		for (const [key, value] of fields)
 			if (typeof value !== 'string' || !found.attrs.get(key)?.(value)) return false;
+		if (found.text) {
+			const [text = ''] = content;
+			return content.length <= 1 && typeof text === 'string' && found.text(text);
+		}
 		let at = 0;
 		const missing = (upTo: number, from: number): boolean =>
 			found.slots.slice(from, upTo).some((slot) => slot.required);
@@ -179,6 +184,7 @@ export function treeXml([name, attrs, ...content]: Tree, root = false, xfrm = ''
 	const math = isMath(name);
 	const tag = name.includes(':') ? name : `${shapeGrammar().sheet.has(name) ? 'xdr' : 'a'}:${name}`;
 	let out = `<${tag}${root ? ` ${PREFIXES}` : ''}`;
+	if (root && tag.startsWith('cx:')) out += ` xmlns:cx="${NS.cx}"`;
 	if (name === MATH_WRAPPER) out += ` xmlns:a14="${DRAWING_MATH}" xmlns:m="${NS.m}"`;
 	// The writer numbers the shapes of a drawing (`nativeShapeXml`).
 	if (name === 'cNvPr') out += ' id="1"';

@@ -26,7 +26,7 @@ import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
-import { FILE_LISTS } from '../share/drawn';
+import { FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
 import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
@@ -156,8 +156,8 @@ export function bindWorkbookSession(
 	let dirty = emptyDirty();
 	/** A picture or embedded document was named whose bytes are still on their way. */
 	let awaiting = false;
-	/** The room is read again once the definitions of the SmartArt in it have loaded. */
-	let readAgain = false;
+	/** The lists for which the room is read again once what they need has loaded. */
+	const readAgain = new Set<KitList>();
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
 	const joined = Date.now();
@@ -347,14 +347,17 @@ export function bindWorkbookSession(
 				({ part, field }) =>
 					['pictures', 'shapes', 'objects', 'models'].includes(part) || field === 'picture',
 			);
-		const definitions = readAgain ? undefined : drawingShareState.kit?.pendingDiagrams();
-		void definitions?.then((loaded) => {
-			readAgain = false;
-			if (disposed) return;
-			if (loaded) apply(true);
-			else options.onLeftOut?.([{ part: 'diagrams', field: 'entry' }]);
-		});
-		readAgain ||= !!definitions;
+		for (const part of KIT_LISTS) {
+			const loading = readAgain.has(part) ? undefined : drawingShareState.kit?.pending(part);
+			if (!loading) continue;
+			readAgain.add(part);
+			void loading.then((loaded) => {
+				readAgain.delete(part);
+				if (disposed) return;
+				if (loaded) apply(true);
+				else options.onLeftOut?.([{ part, field: 'entry' }]);
+			});
+		}
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
 		if (host.canWrite()) {

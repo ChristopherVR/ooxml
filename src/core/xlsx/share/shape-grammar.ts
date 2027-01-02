@@ -17,8 +17,8 @@ export interface Rule {
 	attrs: ReadonlyMap<string, (value: string) => boolean>;
 	required: readonly string[];
 	slots: readonly Slot[];
-	/** The element holds text and nothing else. */
-	text: boolean;
+	/** The element holds text and nothing else: the check of it. */
+	text?: (value: string) => boolean;
 }
 
 const NON_XML = /[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/u;
@@ -29,8 +29,10 @@ export const isXmlText = (value: unknown, max: number): value is string =>
 const matches = (pattern: RegExp) => (value: string) => pattern.test(value);
 let presets: ReadonlySet<string> | undefined;
 
+type Types = Readonly<Record<string, (value: string) => boolean>>;
+
 /** The checks an attribute names; any other check is a list of the words it may be. */
-const TYPES: Record<string, (value: string) => boolean> = {
+const TYPES: Types = {
 	b: matches(/^(?:0|1|true|false)$/),
 	i: matches(/^-?\d{1,13}$/),
 	p: matches(/^-?(?:\d{1,13}|\d{1,6}(?:\.\d{1,6})?%)$/),
@@ -188,7 +190,7 @@ const expand = (text: string): string => {
 
 const words = (text: string | undefined): string[] => (text ? expand(text).split(' ') : []);
 
-function slotOf(text: string): Slot {
+function slotOf(text: string, prefix: string): Slot {
 	const [, list = '', flag] = /^(.*?)([!*]?)$/.exec(text) ?? [];
 	return {
 		many: flag === '*',
@@ -196,13 +198,13 @@ function slotOf(text: string): Slot {
 		names: new Map(
 			list.split('/').map((entry) => {
 				const [name = '', rule = name] = entry.split('=');
-				return [name, rule];
+				return [prefix + name, prefix + rule];
 			}),
 		),
 	};
 }
 
-function parse(text: string, into: Map<string, Rule>): Set<string> {
+function parse(text: string, into: Map<string, Rule>, types = TYPES, prefix = ''): Set<string> {
 	const names = new Set<string>();
 	for (const line of text.trim().split('\n')) {
 		const [heads = '', attributes, children] = line.split('|');
@@ -213,20 +215,27 @@ function parse(text: string, into: Map<string, Rule>): Set<string> {
 				const name = spelled.replace('!', '');
 				if (name !== spelled) required.push(name);
 				const list = type.split(',');
-				return [name, TYPES[type] ?? ((value: string) => list.includes(value))] as const;
+				return [name, types[type] ?? ((value: string) => list.includes(value))] as const;
 			}),
 		);
-		const rule: Rule = { attrs, required, slots: words(children).map(slotOf), text: false };
+		// `#` and a check: the element holds text.
+		const textOf = children?.startsWith('#') ? types[children.slice(1)] : undefined;
+		const rule: Rule = {
+			attrs,
+			required,
+			slots: textOf ? [] : words(children).map((slot) => slotOf(slot, prefix)),
+			...(textOf && { text: textOf }),
+		};
 		for (const head of heads.split(',')) {
 			names.add(head);
-			into.set(head, rule);
+			into.set(prefix + head, rule);
 		}
 	}
 	return names;
 }
 
 export interface Grammar {
-	rules: ReadonlyMap<string, Rule>;
+	rules: Map<string, Rule>;
 	/** The elements of the worksheet drawing's own namespace; every other one is DrawingML's. */
 	sheet: ReadonlySet<string>;
 }
@@ -238,6 +247,21 @@ export function shapeGrammar(): Grammar {
 	const rules = new Map<string, Rule>();
 	parse(RULES, rules);
 	const sheet = parse(SHEET_RULES, rules);
-	rules.set('t', { attrs: new Map(), required: [], slots: [], text: true });
+	rules.set('t', { attrs: new Map(), required: [], slots: [], text: TYPES.t! });
 	return (grammar = { rules, sheet });
+}
+
+/**
+ * Adds the elements of another namespace, named with its prefix. `like` gives those that hold what
+ * a DrawingML element does.
+ */
+export function addRules(
+	prefix: string,
+	text: string,
+	types: Types,
+	like: Readonly<Record<string, string>>,
+): void {
+	const { rules } = shapeGrammar();
+	parse(text, rules, { ...TYPES, ...types }, prefix);
+	for (const [name, rule] of Object.entries(like)) rules.set(prefix + name, rules.get(rule)!);
 }
