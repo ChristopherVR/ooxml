@@ -37,7 +37,8 @@
 		"security/no-unchecked-pasted-json": "error",
 		"security/no-unguarded-dom-spec": "error",
 		"security/no-raw-css-url": "error",
-		"security/no-text-escape-in-attribute": "error"
+		"security/no-text-escape-in-attribute": "error",
+		"security/no-repeated-namespace-lookup": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -81,7 +82,8 @@
 				"security/no-unguarded-dom-spec": "off",
 				"security/no-unchecked-part-write": "off",
 				"security/no-raw-css-url": "off",
-				"security/no-text-escape-in-attribute": "off"
+				"security/no-text-escape-in-attribute": "off",
+				"security/no-repeated-namespace-lookup": "off"
 			}
 		},
 		{

@@ -83,7 +83,7 @@ export function selfContainedXml(element: XmlElement): string {
 	const visit = (node: XmlElement) => {
 		const requires = node.getAttribute('Requires');
 		if (requires) {
-			for (const prefix of requires.split(/\s+/).filter(Boolean)) {
+			for (const prefix of new Set(requires.split(/\s+/).filter(Boolean))) {
 				const uri = element.lookupNamespaceURI(prefix) ?? node.lookupNamespaceURI(prefix);
 				if (uri && !clone.hasAttribute(`xmlns:${prefix}`))
 					clone.setAttribute(`xmlns:${prefix}`, uri);

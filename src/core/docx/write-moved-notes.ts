@@ -92,7 +92,8 @@ function convertMarkup(note: XmlElement, from: NoteKind, to: NoteKind, model: Do
 /** The prefixes the source part declares, on `note` where its new part does not have them. */
 function declarePrefixes(note: XmlElement, source: XmlElement): void {
 	const doc = note.ownerDocument;
-	const ignorable = (source.getAttributeNS(MC, 'Ignorable') ?? '').split(/\s+/).filter(Boolean);
+	const ignorable = new Set((source.getAttributeNS(MC, 'Ignorable') ?? '').split(/\s+/));
+	ignorable.delete('');
 	for (const prefix of ignorable) {
 		const uri = source.lookupNamespaceURI(prefix);
 		if (uri) declareIgnorableExtension(doc, uri, prefix);

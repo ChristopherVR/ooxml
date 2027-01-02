@@ -14,9 +14,9 @@ export function effectiveBuiltInChartStyle(
 export function readBuiltInChartStyle(root: XmlElement): number | undefined {
 	for (const content of children(root, 'AlternateContent', NS.mc)) {
 		for (const choice of children(content, 'Choice', NS.mc)) {
-			const requires = choice.getAttribute('Requires')?.trim().split(/\s+/);
+			const requires = [...new Set(choice.getAttribute('Requires')?.trim().split(/\s+/))];
 			if (
-				!requires?.length ||
+				!requires.length ||
 				!requires.every((prefix) => choice.lookupNamespaceURI(prefix) === C14)
 			)
 				continue;

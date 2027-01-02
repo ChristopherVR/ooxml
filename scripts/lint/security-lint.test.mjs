@@ -188,6 +188,21 @@ describe('security lint rules', () => {
 			"export function escapeXml(x: string) { return x.replace(/</g, '&lt;').replace(/\"/g, '&quot;'); }",
 		],
 		[
+			'no-repeated-namespace-lookup',
+			"export const f = (e: Element, x: string) => { for (const p of x.split(' ')) e.lookupNamespaceURI(p); };",
+			"export const f = (e: Element, x: string) => { for (const p of new Set(x.split(' '))) e.lookupNamespaceURI(p); };",
+		],
+		[
+			'no-repeated-namespace-lookup',
+			"export const f = (e: Element, x?: string) => { const all = x?.split(' '); return all?.every((p) => e.lookupNamespaceURI(p) === 'u'); };",
+			"export const f = (e: Element, x: string) => { const all = [...new Set(x.split(' '))]; return all.every((p) => e.lookupNamespaceURI(p) === 'u'); };",
+		],
+		[
+			'no-repeated-namespace-lookup',
+			"export const f = (e: Element, x: string) => x.split(' ').filter(Boolean).map((p) => e.lookupPrefix(p));",
+			"export const f = (e: Element, p: string) => 'a b'.split(' ').map((q) => q + e.lookupPrefix(p));",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',

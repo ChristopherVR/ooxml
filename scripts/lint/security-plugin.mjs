@@ -1904,6 +1904,61 @@ const noTextEscapeInAttribute = {
 	},
 };
 
+const NAMESPACE_LOOKUPS = new Set(['lookupNamespaceURI', 'lookupPrefix']);
+const LIST_CALLBACKS = new Set('every some map filter forEach flatMap find reduce'.split(' '));
+
+/** The list that the variable `name` goes through at `node`: of a `for` loop or a callback. */
+function iteratedList(node, name) {
+	for (let inner = node, scope = node.parent; scope; [inner, scope] = [scope, scope.parent]) {
+		if (scope.type === 'ForOfStatement' && inner === scope.body) {
+			const [declared] = scope.left.declarations ?? [];
+			if (bindsName(declared?.id, name)) return scope.right;
+		}
+		if (!FUNCTION_TYPES.has(scope.type)) continue;
+		if (!scope.params.some((parameter) => bindsName(parameter, name))) continue;
+		const call = scope.parent;
+		const isCallback =
+			call?.type === 'CallExpression' && LIST_CALLBACKS.has(propertyName(call.callee));
+		return isCallback && call.arguments[0] === scope ? call.callee.object : undefined;
+	}
+	return undefined;
+}
+
+const noRepeatedNamespaceLookup = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Look up each prefix of a list in markup once.' },
+		messages: {
+			repeated:
+				'Each name of this list is looked up through all the elements around it, and a small file can repeat one a million times. Go through the distinct names: new Set(value.split(...)).',
+		},
+		schema: [],
+	},
+	create(context) {
+		/** What `list` is made from, through the constant that holds it. */
+		const madeFrom = (list) => {
+			if (list?.type !== 'Identifier') return list;
+			for (let scope = list.parent; scope; scope = scope.parent) {
+				if (scope.type !== 'BlockStatement' && scope.type !== 'Program') continue;
+				const init = constDeclarator(scope.body, list.name)?.init;
+				if (init) return init;
+			}
+			return undefined;
+		};
+		return {
+			CallExpression(node) {
+				const [prefix] = node.arguments;
+				if (!NAMESPACE_LOOKUPS.has(propertyName(unwrap(node.callee)))) return;
+				if (prefix?.type !== 'Identifier') return;
+				const list = madeFrom(iteratedList(node, prefix.name));
+				const text = list ? context.sourceCode.getText(list) : '';
+				if (/\.split\(/u.test(text) && !/\bnew Set\(/u.test(text))
+					context.report({ node, messageId: 'repeated' });
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1934,5 +1989,6 @@ export default {
 		'no-unchecked-part-write': noUncheckedPartWrite,
 		'no-raw-css-url': noRawCssUrl,
 		'no-text-escape-in-attribute': noTextEscapeInAttribute,
+		'no-repeated-namespace-lookup': noRepeatedNamespaceLookup,
 	},
 };
