@@ -20,11 +20,10 @@ export function extractDagDuotone(
 		return;
 	}
 
-	const colorNodes: XmlObject[] = [
-		...context.ensureArray(duotone['a:srgbClr']),
-		...context.ensureArray(duotone['a:schemeClr']),
-		...context.ensureArray(duotone['a:prstClr']),
-	];
+	// `parseColor` reads the element that holds a colour, not the colour element itself.
+	const colorNodes: XmlObject[] = ['a:srgbClr', 'a:schemeClr', 'a:prstClr'].flatMap((element) =>
+		context.ensureArray(duotone[element]).map((node) => ({ [element]: node })),
+	);
 	if (colorNodes.length >= 2) {
 		style.dagDuotone = {
 			color1: context.parseColor(colorNodes[0]) || '#000000',

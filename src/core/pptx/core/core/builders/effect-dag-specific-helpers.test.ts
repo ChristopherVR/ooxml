@@ -11,7 +11,9 @@ function makeContext(overrides: Partial<DagSpecificContext> = {}): DagSpecificCo
 			if (!colorNode) {
 				return undefined;
 			}
-			const val = colorNode['@_val'];
+			// The element that holds the colour, as the runtime's colour codec takes it.
+			const color = (colorNode['a:srgbClr'] ?? colorNode['a:schemeClr']) as XmlObject | undefined;
+			const val = color?.['@_val'];
 			if (val) {
 				return `#${val}`;
 			}
