@@ -45,7 +45,7 @@ import type { LookHost } from '../share/look';
 import type { StackHost } from '../share/stack';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PlacedStore, PrefixStore } from './keyed';
-import { type PartHost, writeSheetParts } from './sheet-parts';
+import { type PartHost, ownsLateFormats, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { isRange } from './setting-checks';
 import { SETTING_CODEC, hasSettings, writeSettings } from './settings';
@@ -72,6 +72,7 @@ export const partHost = (
 	ids: (part) => keys.ids(sheetKey, part),
 	mint: () => keys.mint(),
 	media,
+	silent: (part) => !shares(shared, stampOf(part)),
 	...(refuse && { refuse: (part, field) => refuse({ part, field }) }),
 });
 
@@ -199,14 +200,20 @@ export function beginSharing(
 ): void {
 	// A trial in a room of its own: what gets no entry there cannot be shared.
 	const { parts, media, stack } = sharedWorkbook(new Y.Doc());
-	const lists = new Set(stamps.filter((stamp) => stamp !== 'settings'));
+	const lists = new Set(stamps.filter((stamp) => stamp !== 'settings' && stamp !== 'rules'));
 	writeOwnItems({ ...shared, parts, media, stack }, keys, workbook, lists);
 	const entries = sheetEntries(shared.sheets);
 	const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
 	const { kit } = drawingShareState;
 	const pictures = new PictureBridge(workbook, shared.media, true);
+	const lateFormats = workbook.sheets.some((sheet, index) => {
+		const key = sheetKeys[index];
+		return key !== undefined && ownsLateFormats(sheet, partHost(shared, keys, key, pictures));
+	});
 	const own = stamps.filter(
 		(stamp) =>
+			// One that the room has in `xlsx:cf` is nothing of its own.
+			(stamp === 'rules' && lateFormats) ||
 			// Only by a change: whose theme an older room has, nobody can say.
 			(stamp === 'look' && kit?.startLook(workbook, lookHost(shared, sheetKeys, pictures))) ||
 			LIST_PARTS.some((part) => stampOf(part) === stamp && parts[part].size > 0) ||

@@ -207,14 +207,15 @@ export function replySpec(
 }
 
 /**
- * Whether a format goes in `xlsx:rules`, and not with the others in `xlsx:cf`: one with an icon rule
+ * Whether a format of `sheet` goes in `xlsx:rules`, and not with the others in `xlsx:cf`: one with an icon rule
  * that is in the `x14` extension for a threshold on another sheet. Earlier releases keep such a rule
  * as read, so in `xlsx:cf` they would have it twice, and save it there as a plain rule, which Excel
  * does not allow.
  */
-export const isLateFormat = ({ rules }: ConditionalFormat): boolean => rules.some(isSheetIconRule);
+export const isLateFormat = (raw: unknown, sheet: string): boolean =>
+	isConditionalFormat(raw) && raw.rules.some((rule) => isSheetIconRule(rule, sheet));
 
-const isConditionalFormat = (raw: unknown): boolean =>
+const isConditionalFormat = (raw: unknown): raw is ConditionalFormat =>
 	isRecord(raw) && rangeList(raw.ranges) && every(raw.rules, 1024, isConditionalRule);
 
 export const conditionalSpec: PartSpec<ConditionalFormat> = {

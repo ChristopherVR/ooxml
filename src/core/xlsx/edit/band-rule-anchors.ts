@@ -15,7 +15,7 @@ import type { ConditionalFormat, DataValidation, Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { crossesBand, deletedCells } from './band-guards';
 import { joinRuleAreas, ruleAreas, type RuleArea } from './band-rule-ranges';
-import { rewriteConditionalRule } from './conditional-formulas';
+import { renewRuleIds, rewriteConditionalRule } from './conditional-formulas';
 import { tokenize } from './deps';
 import { type AxisShift, sameRange, shiftRangeInBand, subtractRange } from './range-math';
 import type { Band } from './shift-sheet';
@@ -184,7 +184,9 @@ export function splitFormatInBand(
 	shift: AxisShift,
 	band: Band,
 ): ConditionalFormat[] {
-	return splitRule(format, formatKind, sheet, shift, band);
+	const parts = splitRule(format, formatKind, sheet, shift, band);
+	parts.slice(1).forEach(renewRuleIds);
+	return parts;
 }
 
 /** The rules a validation becomes when a band shift moves its ranges unevenly. */

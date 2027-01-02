@@ -148,7 +148,11 @@ export function applyShared(
 			sheetsTouched.add(index);
 		}
 		const wants = (name: ListPart): boolean =>
-			shares(shared, stampOf(name)) && (full || part.parts.has(name));
+			shares(shared, stampOf(name)) &&
+			(full ||
+				part.parts.has(name) ||
+				// Without a number in `kept` any more, a rule has the one of its entry again.
+				(name === 'rules' && part.settings));
 		if (wants('pivots')) reports = true;
 		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);

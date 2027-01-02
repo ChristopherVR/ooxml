@@ -51,20 +51,36 @@ export const hasX14Icons = (rule: IconRule): boolean =>
 	isX14IconSet(rule.iconSet) || rule.icons !== undefined || rule.formula !== undefined;
 
 /**
- * Whether a threshold is on another sheet. A `!` outside quotes says so, and it is in the error that
- * a deleted sheet leaves (`#REF!`) too: the extension can hold anything a plain rule can, so what is
- * not clear goes there.
+ * Whether a threshold is on another sheet than `sheet`. A `!` after anything but its name says so,
+ * and it is in the error that a deleted sheet leaves (`#REF!`) too: the extension can hold anything
+ * a plain rule can, so what is not clear goes there.
  */
-const isOnSheet = ({ value }: CfvoThreshold): boolean =>
-	!!value?.includes('!') && value.replace(/"[^"]*"|'[^']*'/g, '').includes('!');
+const isOnOther = ({ value }: CfvoThreshold, sheet: string): boolean =>
+	!!value?.includes('!') &&
+	value
+		.replace(
+			/"[^"]*"|'((?:[^']|'')*)'(!?)|([^\s"'!(),;+\-*/^&=<>{}]+)(!?)/g,
+			(_text, quoted?: string, mark?: string, bare?: string, bareMark?: string) => {
+				if (!mark && !bareMark) return '';
+				const name = bare ?? quoted!.replaceAll("''", "'");
+				return name.toLowerCase() === sheet.toLowerCase() ? '' : '!';
+			},
+		)
+		.includes('!');
 
-/** A rule of an older set that is in the `x14` extension for nothing but its thresholds. */
-export const isSheetIconRule = (rule: ConditionalRule): rule is IconRule =>
-	rule.type === 'iconSet' && !hasX14Icons(rule) && rule.thresholds.some(isOnSheet);
+/**
+ * A rule of an older set that is in the `x14` extension of `sheet` for nothing but its thresholds.
+ * One of a PivotTable that the sheet has as a plain rule stays one: its report finds it only there.
+ */
+export const isSheetIconRule = (rule: ConditionalRule, sheet: string): rule is IconRule =>
+	rule.type === 'iconSet' &&
+	rule.pivot === undefined &&
+	!hasX14Icons(rule) &&
+	rule.thresholds.some((threshold) => isOnOther(threshold, sheet));
 
-/** A rule only the `x14` extension of the sheet can hold. */
-export const isX14IconRule = (rule: IconRule): boolean =>
-	hasX14Icons(rule) || isSheetIconRule(rule);
+/** A rule only the `x14` extension of `sheet` can hold. */
+export const isX14IconRule = (rule: IconRule, sheet: string): boolean =>
+	hasX14Icons(rule) || isSheetIconRule(rule, sheet);
 
 /** Whether one of the conditional formats shows icons of a set. */
 export const showsIconSet = (formats: readonly ConditionalFormat[], set: string): boolean =>

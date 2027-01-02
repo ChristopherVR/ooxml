@@ -143,7 +143,7 @@ function keptIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 			const ranges = parseSqref(first(group, 'sqref', NS.xm)?.textContent ?? undefined);
 			const rules = children(group, 'cfRule', NS.x14)
 				.flatMap((node) =>
-					node.getAttribute('type') === 'iconSet' ? (readIconRule(node) ?? []) : [],
+					node.getAttribute('type') === 'iconSet' ? (readIconRule(node, sheet.name) ?? []) : [],
 				)
 				.map((rule) => keptNow(numbers, rule));
 			if (ranges.length && rules.length) formats.push({ ranges, rules });
@@ -187,13 +187,14 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 			const type = node.getAttribute('type');
 			const read =
 				type === 'iconSet' && isSheetGroup(parent as XmlElement | null)
-					? readIconRule(node)
+					? readIconRule(node, sheet.name)
 					: undefined;
 			// What a rule holds decides where a save puts it, so it has to say why it is here: an icon, a
 			// formula or a threshold that only the extension can hold. A rule without any of those is
 			// here for a reason we do not know, which a plain rule would lose: it stays as read, and
 			// `keptIconFormats` draws it.
-			const icons = read && isX14IconRule(read) && isWholeIconRule(node) ? read : undefined;
+			const icons =
+				read && isX14IconRule(read, sheet.name) && isWholeIconRule(node) ? read : undefined;
 			const rule = rules.get(node.getAttribute('id') ?? '');
 			if (icons) {
 				const group = parent as XmlElement | null;
@@ -304,7 +305,7 @@ export function conditionalExtensionsXml(
 		for (const rule of format.rules) {
 			const bar = rule.type === 'dataBar' && rule.extensionId ? rule : undefined;
 			const root =
-				rule.type === 'iconSet' && isX14IconRule(rule)
+				rule.type === 'iconSet' && isX14IconRule(rule, sheet.name)
 					? parseXml(iconRuleXml(rule)).documentElement
 					: keptElement(bar?.extensionXml, 'cfRule');
 			if (!root || !format.ranges.length) continue;

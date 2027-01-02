@@ -59,6 +59,11 @@ describe('FILTERXML browser loading', () => {
 				],
 			});
 			expect(prepareWorkbookFormulas(threshold), 'conditional format threshold').toBe(ready);
+			// The type of a limit says nothing about what its value is.
+			const typed = structuredClone(threshold);
+			const [rule] = typed.sheets[0]!.conditionalFormats[0]!.rules;
+			if (rule?.type === 'colorScale') rule.thresholds[0]!.type = 'num';
+			expect(prepareWorkbookFormulas(typed), 'threshold of the type Number').toBe(ready);
 			const validation = book();
 			validation.sheets[0]!.dataValidations.push({
 				ranges: [],

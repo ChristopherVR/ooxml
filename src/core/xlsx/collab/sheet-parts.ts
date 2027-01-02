@@ -34,6 +34,7 @@ import {
 import { pivotShareable } from '../pivot/share-limit';
 import { pivotSpec } from './pivot-spec';
 import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec';
+import { FormatStore } from './format-store';
 import type { ListPart } from './schema';
 import { drawingShareState } from '../share/state';
 import type { ObjectMedia } from '../share/object-share';
@@ -50,6 +51,8 @@ export interface PartHost extends WriteOptions {
 	refuse?: (part: ListPart, field: string) => void;
 	/** Items of this peer that the room was not told of yet: reading leaves them. */
 	unsent?: ReadonlySet<unknown>;
+	/** Whether the room says nothing about a list: an older release left it. */
+	silent?: (part: ListPart) => boolean;
 }
 
 /** Whether to write or read a list. */
@@ -77,18 +80,43 @@ const picturesOf = (sheet: Worksheet, media: PictureMedia): ImageObject[] =>
 const chartsOf = (sheet: Worksheet): ChartObject[] =>
 	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
 
-/**
- * The conditional formats of `xlsx:cf` and those of `xlsx:rules`. One with an entry stays in its
- * list: an earlier release can have put any rule in the first.
- */
-function formatsOf(sheet: Worksheet, { ids }: PartHost) {
-	const [cf, rules] = [ids('cf').byItem, ids('rules').byItem];
-	const isLate = (format: ConditionalFormat): boolean =>
-		rules.has(format) || (!cf.has(format) && isLateFormat(format));
-	return {
-		cf: sheet.conditionalFormats.filter((format) => !isLate(format)),
-		rules: sheet.conditionalFormats.filter(isLate),
-	};
+/** The list a format that has no entry yet goes in. */
+const formatList = (sheet: Worksheet, format: ConditionalFormat): ListPart =>
+	isLateFormat(format, sheet.name) ? 'rules' : 'cf';
+
+/** The one list that both maps of conditional formats are; its items have their keys under `cf`. */
+const formatStore = (sheet: Worksheet, { store }: PartHost): FormatStore =>
+	new FormatStore(store('cf'), store('rules'), sheet.name);
+
+/** Whether `sheet` has icon rules for `xlsx:rules` that the room has in neither map. */
+export const ownsLateFormats = (sheet: Worksheet, { ids }: PartHost): boolean =>
+	sheet.conditionalFormats.some(
+		(format) =>
+			formatList(sheet, format) === 'rules' &&
+			!ids('cf').byItem.has(format) &&
+			conditionalSpec.encode(format) !== undefined,
+	);
+
+/** Reads the conditional formats into `sheet`; returns whether any changed. */
+function applyFormats(sheet: Worksheet, host: PartHost): boolean {
+	const ids = host.ids('cf');
+	const formats = sheet.conditionalFormats;
+	// Its own are those the room was not told of, and those of a kind it says nothing about.
+	const own = formats.filter(
+		(format) =>
+			!ids.byItem.has(format) &&
+			(host.unsent?.has(format) || host.silent?.(formatList(sheet, format))),
+	);
+	const next = readKeyed(
+		formatStore(sheet, host),
+		formats,
+		ids,
+		conditionalSpec,
+		(field) => host.refuse?.('cf', field),
+		new Set(own),
+	);
+	if (next) formats.splice(0, formats.length, ...next);
+	return next !== undefined;
 }
 
 /** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
@@ -119,9 +147,12 @@ export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 		() => allReplies(sheet.comments),
 		replySpec(repliesOwners(sheet.comments), new Map()),
 	);
-	const formats = wants('cf') || wants('rules') ? formatsOf(sheet, host) : undefined;
-	put('cf', () => formats!.cf, conditionalSpec);
-	put('rules', () => formats!.rules, conditionalSpec);
+	if (wants('cf') || wants('rules')) {
+		const formats = host.own
+			? sheet.conditionalFormats.filter((format) => wants(formatList(sheet, format)))
+			: sheet.conditionalFormats;
+		writeKeyed(formatStore(sheet, host), formats, host.ids('cf'), conditionalSpec, host);
+	}
 	put('dv', () => sheet.dataValidations, validationSpec);
 	put('links', () => sheet.hyperlinks, linkSpec);
 	put('tables', () => sheet.tables, tableSpec);
@@ -206,19 +237,7 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 			changed = true;
 		}
 	}
-	// Everybody has the formats of the second list after those of the first.
-	if (wants('cf')) {
-		const { cf, rules } = formatsOf(sheet, host);
-		swap('cf', cf, conditionalSpec, (next) =>
-			inPlace(sheet.conditionalFormats)([...next, ...rules]),
-		);
-	}
-	if (wants('rules')) {
-		const { cf, rules } = formatsOf(sheet, host);
-		swap('rules', rules, conditionalSpec, (next) =>
-			inPlace(sheet.conditionalFormats)([...cf, ...next]),
-		);
-	}
+	if ((wants('cf') || wants('rules')) && applyFormats(sheet, host)) changed = true;
 	swap('dv', sheet.dataValidations, validationSpec, inPlace(sheet.dataValidations));
 	swap('links', sheet.hyperlinks, linkSpec, inPlace(sheet.hyperlinks));
 	// Two added at once can have one id or name: `separateTables` tells them apart after this.

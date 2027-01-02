@@ -510,8 +510,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       started, the list of rules has none of the `x14` rules with icons or a formula, and it
       replaces the one of a newcomer. A rule with a threshold on another sheet goes around that: an
       earlier release in the room keeps the copy of its own file and does not see it edited, deleted
-      or added, nor the other rules of the same format, and one that such a release adds itself is
-      saved by that release as a plain rule. An `.ods` file leaves out an icon rule whose threshold
+      or added, nor the other rules of the same format; when somebody there inserts rows or renames
+      a sheet, the shared rule of the others does not follow. A plain rule that is given such a
+      threshold goes from the sheet of an earlier release, and does not come back there when the
+      threshold is taken out again, other than by Undo. One that such a release adds itself is saved
+      by it as a plain rule; everybody sees that one, but a room that this release starts from a
+      file with it does not show it to an earlier release that joins. A plain icon rule of a
+      PivotTable stays plain when it is given a threshold on another sheet, since its report finds
+      it only there. An `.ods` file leaves out an icon rule whose threshold
       of the type Number, Percent or Percentile is a formula, with a notice. Rules with a threshold
       on another sheet that were written here have not been opened in Excel.
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and

@@ -97,6 +97,8 @@ export function isConditionalRule(raw: unknown): boolean {
 	const count = Number((raw.iconSet as string)[0]);
 	return (
 		(raw.thresholds as unknown[]).length === count &&
+		// Such a rule is named in the settings of the sheet by its number (`kept`), which takes no other.
+		(raw.extensionId === undefined || (raw.priority as number) > 0) &&
 		optional(raw.icons, (v) => areIconChoices(v, count))
 	);
 }

@@ -56,7 +56,7 @@ export function writtenRules(sheet: Worksheet): WrittenRules {
 				!reports ||
 				rule.pivot === undefined ||
 				links.has(rule.pivot) ||
-				(rule.type === 'iconSet' && isX14IconRule(rule))
+				(rule.type === 'iconSet' && isX14IconRule(rule, sheet.name))
 			) {
 				delete next.pivot;
 				others.push(next);

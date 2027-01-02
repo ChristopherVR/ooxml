@@ -41,8 +41,8 @@ export function isWholeIconRule(node: XmlElement): boolean {
 	);
 }
 
-/** An icon rule of the extension, or undefined for one that cannot be drawn. */
-export function readIconRule(node: XmlElement): IconRule | undefined {
+/** An icon rule of the extension of `sheet`, or undefined for one that cannot be drawn. */
+export function readIconRule(node: XmlElement, sheet: string): IconRule | undefined {
 	const set = first(node, 'iconSet', NS.x14);
 	const iconSet = set?.getAttribute('iconSet') ?? '3TrafficLights1';
 	const priority = numAttr(node, 'priority') ?? 0;
@@ -50,6 +50,7 @@ export function readIconRule(node: XmlElement): IconRule | undefined {
 	if (
 		!set ||
 		!isIconSet(iconSet) ||
+		!Number.isInteger(priority) ||
 		priority <= 0 ||
 		formulas.length > 1 ||
 		elements(node).length > formulas.length + 1
@@ -79,7 +80,7 @@ export function readIconRule(node: XmlElement): IconRule | undefined {
 			const value = first(cfvo, 'f', NS.xm)?.textContent;
 			return {
 				type: (cfvo.getAttribute('type') ?? 'num') as CfvoThreshold['type'],
-				...(value ? { value } : {}),
+				...(value ? { value: readFormulaText(value) } : {}),
 				...(boolAttr(cfvo, 'gte') === false ? { gte: false } : {}),
 			};
 		}),
@@ -92,7 +93,7 @@ export function readIconRule(node: XmlElement): IconRule | undefined {
 	};
 	// Earlier releases keep such a rule as read and go by its id in a room (`numberRules`).
 	const id = node.getAttribute('id');
-	if (id && isRuleId(id) && isSheetIconRule(rule)) rule.extensionId = id;
+	if (id && isRuleId(id) && isSheetIconRule(rule, sheet)) rule.extensionId = id;
 	return rule;
 }
 
@@ -126,7 +127,7 @@ export const iconRuleXml = (rule: IconRule): string =>
 						el(
 							'x14:cfvo',
 							{ type, gte: gte === false ? false : undefined },
-							value === undefined ? '' : `<xm:f>${escapeText(value)}</xm:f>`,
+							value === undefined ? '' : `<xm:f>${escapeText(writeFormulaText(value))}</xm:f>`,
 						),
 					)
 					.join('') +

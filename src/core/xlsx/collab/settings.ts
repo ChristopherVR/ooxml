@@ -263,7 +263,9 @@ const KEPT: Setting = {
 	read: (sheet) => {
 		const kept = Object.entries(sheet.keptRules ?? {}).map(([id, [, now]]) => [id, now] as const);
 		const all = [...kept, ...namedRules(sheet).map(([id, rule]) => [id, rule.priority] as const)];
-		return all.length ? Object.fromEntries(all) : undefined;
+		// One number that is none would have the others refused with it.
+		const sound = all.filter(([, now]) => isPriority(now));
+		return sound.length ? Object.fromEntries(sound) : undefined;
 	},
 	decode: (raw) => (isKept(raw) ? raw : undefined),
 	put: (sheet, value) => {

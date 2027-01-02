@@ -312,6 +312,22 @@ describe.each([
 		expect(xml).toMatch(/<x14:cfRule [^>]*priority="2"/);
 	});
 
+	it.each(['Limits!$A$1', 'SUMMARY!$A$1'])(
+		'leaves a plain icon rule with the limit %s with its report',
+		async (limit) => {
+			const cfvos = `<cfvo type="percent" val="0"/><cfvo type="num" val="4"/><cfvo type="formula" val="${limit}"/>`;
+			const workbook = await workbookWith({
+				rules: `<conditionalFormatting pivot="1" sqref="B3:C4"><cfRule type="iconSet" priority="1"><iconSet>${cfvos}</iconSet></cfRule></conditionalFormatting>`,
+				links: link(1),
+			});
+			const file = await saved(workbook);
+			expect(file.sheet).toContain('<conditionalFormatting pivot="1" sqref="B3:C4">');
+			expect(file.sheet).toContain(`val="${limit}"`);
+			expect(file.sheet).not.toContain('x14:cfRule');
+			expect(file.links).toEqual([1]);
+		},
+	);
+
 	it('writes ordinary rules on a sheet that has no report', async () => {
 		// As a room can bring them to a workbook of its own.
 		const workbook = createWorkbook();

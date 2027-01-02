@@ -34,9 +34,9 @@ const lights = (limit: string): ConditionalFormat => ({
 });
 
 /** A file with a rule above the icons and one below them. */
-async function file(): Promise<Workbook> {
+async function file(limit = 'Limits!$A$1'): Promise<Workbook> {
 	const workbook = createWorkbook({ sheets: ['Data', 'Limits'] });
-	workbook.sheets[0]!.conditionalFormats = [above('10'), above('30', 3), lights('Limits!$A$1')];
+	workbook.sheets[0]!.conditionalFormats = [above('10'), above('30', 3), lights(limit)];
 	return loadXlsx(await saveXlsx(workbook));
 }
 
@@ -107,6 +107,94 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		expect(problems(...all)).toEqual([]);
 	});
 
+	it.each([
+		[1, 2],
+		[2, 1],
+	])('stays one rule when the reference goes and comes (%i, %i)', async (first, second) => {
+		const two = async (limit?: string): Promise<[Peer, Peer]> => {
+			const a = peer(await file(limit), undefined, first);
+			return [a, peer(await file(limit), a, second)];
+		};
+		const setLimit = (p: Peer, value: string) =>
+			p.edit.replaceConditionalFormat(0, iconsAt(p), lights(value));
+		const agree = (a: Peer, b: Peer, ...limits: string[]) => {
+			sync(a, b);
+			expect(sheetOf(a).conditionalFormats).toEqual(sheetOf(b).conditionalFormats);
+			const icons = order(a).filter((text) => !/^\d\d?$/.test(text!) || text === '70');
+			expect(icons).toHaveLength(1);
+			expect(limits).toContain(icons[0]);
+			expect(problems(a, b)).toEqual([]);
+		};
+
+		// An undo after somebody else gave the rule another number.
+		let [a, b] = await two();
+		setLimit(a, '70');
+		sync(a, b);
+		b.edit.addConditionalFormat(0, above('5'));
+		sync(a, b);
+		a.room.undo();
+		agree(a, b, '70');
+
+		// At the same time as a rule that gives it another number, and as another limit.
+		[a, b] = await two();
+		setLimit(a, '70');
+		b.edit.addConditionalFormat(0, above('5'));
+		agree(a, b, '70', 'Limits!$A$1');
+		[a, b] = await two();
+		setLimit(a, '70');
+		setLimit(b, 'Limits!$C$1');
+		agree(a, b, '70', 'Limits!$C$1');
+
+		// A plain rule gets the reference, which moves its entry to the other list.
+		[a, b] = await two('70');
+		setLimit(a, 'Limits!$A$1');
+		b.edit.addConditionalFormat(0, above('5'));
+		agree(a, b, 'Limits!$A$1');
+		b.edit.addConditionalFormat(0, above('6'));
+		agree(a, b, 'Limits!$A$1');
+		expect(listed(a, 'cf').join()).not.toContain('iconSet');
+	});
+
+	it('leaves a rule of this kind that an earlier release made in the list that one reads', async () => {
+		// That release writes it as a plain rule, without an id.
+		const plain = async (): Promise<Workbook> => {
+			const zip = await JSZip.loadAsync(await saveXlsx(await file('70')));
+			const path = 'xl/worksheets/sheet1.xml';
+			const xml = await zip.file(path)!.async('string');
+			zip.file(path, xml.replace('type="num" val="70"', 'type="formula" val="Limits!$A$1"'));
+			return loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		};
+		const old = peer(await plain(), undefined, 9);
+		old.room.dispose();
+		const shared = sharedWorkbook(old.doc);
+		old.doc.transact(() => {
+			shared.meta.delete('rules');
+			for (const [key, entry] of shared.parts.rules) shared.parts.cf.set(key, entry);
+			shared.parts.rules.clear();
+		});
+		const a = peer(await plain(), old, 1);
+		const b = peer(await plain(), old, 2);
+		sync(a, b);
+		sync(a, b);
+		const inCf = () => listed(a, 'cf').filter((entry) => entry.includes('iconSet'));
+		const check = (limit: string) => {
+			for (const p of [a, b]) {
+				expect(order(p)).toEqual(['10', limit, '30']);
+				expect(listed(p, 'rules')).toEqual([]);
+			}
+			expect(inCf()).toHaveLength(1);
+		};
+		check('Limits!$A$1');
+		a.edit.insertRows(0, 0, 1);
+		sync(a, b);
+		check('Limits!$A$1');
+		expect(inCf()[0]).toContain('"row":1');
+		b.edit.replaceConditionalFormat(0, iconsAt(b), lights('Limits!$B$1'));
+		sync(a, b);
+		check('Limits!$B$1');
+		expect(problems(a, b)).toEqual([]);
+	});
+
 	it('is added once to a room of an earlier release by those who have it', async () => {
 		const old = peer(await file(), undefined, 9);
 		// Someone of this build would bring the list back.
@@ -143,6 +231,10 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 			expect(order(p)).toEqual(['10', '30', 'Limits!$A$1']);
 			expect(sheetOf(p).keptRules ?? {}).toEqual({});
 		}
+		// Undone there: the number of the rule itself counts again, for everybody alike.
+		a.doc.transact(() => propsOf(a).delete('kept'), 'an earlier release');
+		sync(a, b);
+		for (const p of [a, b]) expect(order(p)).toEqual(['10', 'Limits!$A$1', '30']);
 		expect(problems(a, b)).toEqual([]);
 	});
 
@@ -157,5 +249,16 @@ describe('an icon rule with a threshold on another sheet in a room', () => {
 		const b = peer(createWorkbook(), a, 2);
 		expect(order(b)).toEqual(['10', '30']);
 		expect(b.errors).toEqual([]);
+
+		// Nor with a number that `kept` cannot hold.
+		const { d } = entry as { d: ConditionalFormat };
+		for (const priority of [0, -1, 1.5]) {
+			const rule = { ...d.rules[0], priority };
+			a.doc.transact(
+				() => rules.set(key, { ...entry, d: { ...d, rules: [rule] } }),
+				'someone else',
+			);
+			expect(order(peer(createWorkbook(), a, 3))).toEqual(['10', '30']);
+		}
 	});
 });

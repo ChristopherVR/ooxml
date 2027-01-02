@@ -1,11 +1,10 @@
 import { boundingStart, rangesIntersect, type CellRange, type CellAddress } from '../address';
 import type { ConditionalFormat, Worksheet } from '../model';
 import type { ClipboardCells } from './types';
-import { rewriteConditionalRule } from './conditional-formulas';
+import { renewRuleIds, rewriteConditionalRule } from './conditional-formulas';
 import { detachFromPivot, renumber, rulesByPriority } from './conditional-formats';
 import { moveValidationFormula } from './validation-ranges';
 import { subtractRange } from './range-math';
-import { createOfficeGuid } from '../../crypto/uuid';
 
 /** Rebase relative formulas when clipping or splitting changes a rule's first range. */
 export function rebaseConditionalFormat(
@@ -78,10 +77,7 @@ export function pasteConditionalFormats(
 	});
 	const copied = cells.conditionalFormats.map((format) => {
 		const next = structuredClone(format);
-		// Copies need independent identities for their linked x14 settings.
-		for (const rule of next.rules)
-			if (rule.type === 'dataBar' && rule.extensionXml) rule.extensionId = createOfficeGuid();
-			else if (rule.type === 'dataBar' || rule.type === 'iconSet') delete rule.extensionId;
+		renewRuleIds(next);
 		const height = transpose ? cells.cols : cells.rows;
 		const width = transpose ? cells.rows : cells.cols;
 		next.ranges = format.ranges.flatMap((r) => {

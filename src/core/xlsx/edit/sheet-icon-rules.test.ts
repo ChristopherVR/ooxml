@@ -190,6 +190,38 @@ describe('an icon rule with a threshold on another sheet', () => {
 		expect(icons()).toEqual([0, 1, 2]);
 	});
 
+	it('keeps its id on one rule when inserted cells split it', async () => {
+		const { sheet, edit } = await lights({ sqref: 'A1:A3 C1:C3', limit: 'Limits!A1' });
+		edit.insertCellsShift(0, parseRange('A1:A2')!, 'down');
+		const ids = sheet.conditionalFormats.flatMap(({ rules }) =>
+			rules.map((rule) => rule.type === 'iconSet' && rule.extensionId),
+		);
+		expect(ids).toEqual([ID, undefined]);
+	});
+
+	it('stores the functions of a limit as the file does', async () => {
+		const stored = '_xlfn.XLOOKUP(1,Limits!$A$1:$A$9,Limits!$B$1:$B$9)';
+		const { xml, limits } = await lights({ limit: stored });
+		expect(limits()).toEqual([stored.slice('_xlfn.'.length)]);
+		expect(await xml()).toContain(`<xm:f>${stored}</xm:f>`);
+	});
+
+	it('is a plain rule when the sheet it names is its own', async () => {
+		const { sheet, edit, xml } = await lights();
+		for (const [limit, isPlain] of [
+			['Data!$A$1', true],
+			["'data'!$A$1", true],
+			['[1]Data!$A$1', false],
+			['Data!$A$1+Limits!$A$1', false],
+		] as const) {
+			const format = structuredClone(sheet.conditionalFormats[0]!);
+			const [rule] = format.rules;
+			if (rule?.type === 'iconSet') rule.thresholds[2]!.value = limit;
+			edit.replaceConditionalFormat(0, 0, format);
+			expect([limit, !(await xml()).includes('x14:cfRule')]).toEqual([limit, isPlain]);
+		}
+	});
+
 	it('moves a limit of the type Number on its own sheet with the rows', async () => {
 		const { sheet, edit } = await lights();
 		edit.addConditionalFormat(0, {

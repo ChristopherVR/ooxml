@@ -11,7 +11,8 @@
 //   and groups, share/shape-share.ts), xlsx:controls (form controls, share/control-share.ts),
 //   xlsx:diagrams (SmartArt, share/diagram-share.ts), xlsx:objects (embedded Office documents,
 //   share/object-share.ts), xlsx:rules (conditional formats that earlier releases keep as read or
-//   would save as rules Excel refuses, `isLateFormat` in part-specs.ts; the others are in xlsx:cf)
+//   would save as rules Excel refuses, `isLateFormat` in part-specs.ts; the others are in xlsx:cf,
+//   and both are one list with one key per format, format-store.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
 //                Shapes, controls, SmartArt and documents have two values per item: what it is, and
 //                under `${item key}@` its place `{ i, a }` (`PlacedStore`), so moving one and

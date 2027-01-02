@@ -131,6 +131,12 @@ export class PrefixStore {
 	}
 }
 
+/** What reading and writing a list needs of where its entries are. */
+export type KeyedStore = Pick<
+	PrefixStore,
+	'entries' | 'has' | 'keys' | 'clocks' | 'delete' | 'setIfChanged'
+>;
+
 const PLACE = '@';
 const MEMBER = '+';
 const BESIDE = '~';
@@ -320,7 +326,7 @@ export type RefuseValue = (field: string) => unknown;
 
 /** Writes `items` into `map` where they differ; keys of vanished items are deleted. */
 export function writeKeyed<T extends object>(
-	map: PrefixStore,
+	map: KeyedStore,
 	items: readonly T[],
 	ids: PartIds,
 	spec: PartSpec<T>,
@@ -447,7 +453,7 @@ export function writeKeyed<T extends object>(
  * unchanged. Items the room says nothing about stay, last: those it cannot carry and those in `own`.
  */
 export function readKeyed<T extends object>(
-	map: PrefixStore,
+	map: KeyedStore,
 	local: readonly T[],
 	ids: PartIds,
 	spec: PartSpec<T>,

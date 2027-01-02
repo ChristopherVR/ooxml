@@ -50,7 +50,12 @@ const TEXT_OPERATORS: Record<string, string> = {
 	endsWith: 'endsWith',
 };
 
-function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): string {
+function ruleXml(
+	rule: ConditionalRule,
+	styles: StyleWriter,
+	anchor: string,
+	sheet: string,
+): string {
 	const base = { type: rule.type, priority: rule.priority };
 	// `stopIfTrue` is written for every rule type that carries it, after `dxfId` as Excel does.
 	const stop = { stopIfTrue: rule.stopIfTrue || undefined };
@@ -94,7 +99,7 @@ function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): st
 		}
 		case 'iconSet':
 			// Written with the sheet's extensions (`conditionalExtensionsXml`).
-			if (isX14IconRule(rule)) return '';
+			if (isX14IconRule(rule, sheet)) return '';
 			return el(
 				'cfRule',
 				{ ...base, ...stop },
@@ -161,13 +166,14 @@ function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): st
 export function conditionalFormatsXml(
 	formats: readonly ConditionalFormat[],
 	styles: StyleWriter,
+	sheet: string,
 ): string {
 	return formats
 		.filter((format) => format.ranges.length && format.rules.length)
 		.map((format) => {
 			const first = boundingStart(format.ranges);
 			const anchor = first ? formatAddress(first) : 'A1';
-			const rules = format.rules.map((rule) => ruleXml(rule, styles, anchor)).join('');
+			const rules = format.rules.map((rule) => ruleXml(rule, styles, anchor, sheet)).join('');
 			if (!rules) return '';
 			// `writtenRules` puts the rules of reports in blocks of their own.
 			const pivot = format.rules[0]?.pivot === undefined ? '' : ' pivot="1"';

@@ -49,7 +49,7 @@ export function usesCubeConnection(workbook: Workbook, name: string): boolean {
 						: rule.type === 'colorScale' || rule.type === 'iconSet'
 							? rule.thresholds
 							: [];
-				if (thresholds.some((t) => t.type === 'formula' && uses(t.value))) return true;
+				if (thresholds.some((t) => uses(t.value))) return true;
 			}
 	}
 	return false;

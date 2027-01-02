@@ -18,7 +18,8 @@ function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {
 	if (stamp === 'views') for (const view of sheet.namedSheetViews ?? []) yield view.id;
 	// Stands for the settings of the sheet that the room has not got.
 	if (stamp === 'settings') yield sheet;
-	if (stamp === 'rules') yield* sheet.conditionalFormats.filter(isLateFormat);
+	if (stamp === 'rules')
+		yield* sheet.conditionalFormats.filter((format) => isLateFormat(format, sheet.name));
 	if (stamp !== 'parts') return;
 	for (const comment of sheet.comments) {
 		yield comment;

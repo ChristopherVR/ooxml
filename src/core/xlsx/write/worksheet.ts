@@ -145,7 +145,7 @@ export function writeWorksheet(
 	blocks.set('mergeCells', mergeCellsXml(sheet));
 	blocks.set('ignoredErrors', ignoredErrorsXml(sheet.ignoredErrors));
 	const rules = writtenRules(sheet);
-	blocks.set('conditionalFormatting', conditionalFormatsXml(rules.formats, ctx.styles));
+	blocks.set('conditionalFormatting', conditionalFormatsXml(rules.formats, ctx.styles, sheet.name));
 	blocks.set('dataValidations', dataValidationsXml(sheet.dataValidations));
 	const links = sheet.hyperlinks.map((link) => {
 		const id = link.target ? rels.add(RELATIONSHIP_TYPES.hyperlink, link.target, true) : undefined;

@@ -21,8 +21,8 @@ export function prepareFormula(formula: string): Promise<void> | undefined {
 	if (usesFilterXml(formula)) return prepareXPath();
 }
 
-const thresholdUsesFilterXml = (threshold: CfvoThreshold): boolean =>
-	threshold.type === 'formula' && usesFilterXml(threshold.value);
+/** A threshold of any type can have a formula. */
+const thresholdUsesFilterXml = ({ value }: CfvoThreshold): boolean => usesFilterXml(value);
 
 function ruleUsesFilterXml(rule: ConditionalRule): boolean {
 	switch (rule.type) {
