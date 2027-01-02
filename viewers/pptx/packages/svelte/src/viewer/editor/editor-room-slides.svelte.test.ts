@@ -56,6 +56,15 @@ it('reads the pictures of a layout that somebody gave a slide', async () => {
 	expect(idsIn(editor.roomSlides.current)).toStrictEqual([['own'], ['new']]);
 });
 
+it('sends the pictures of a slide in another file that is opened after', () => {
+	const { editor } = open(slide('s1', 'one', 'layout-pic', 'own'));
+	editor.applyRemoteSlides([slide('s1', 'one', 'own')]);
+
+	editor.setSlides([slide('s1', 'one', 'layout-pic', 'other')]);
+
+	expect(idsIn(editor.roomSlides.current)).toStrictEqual([['layout-pic', 'other']]);
+});
+
 it('takes the pictures a slide brings along, and sends them back', () => {
 	const { editor, followSlideLayout } = open(slide('s1', 'one', 'own'));
 	const theirs = [slide('s1', 'two', 'layout-theirs', 'own')];

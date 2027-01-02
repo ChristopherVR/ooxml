@@ -32,6 +32,11 @@ export class EditorRoomSlides {
 		});
 	}
 
+	/** Another file was opened: its slides are its own, whatever they are called. */
+	reset(): void {
+		this.#bare.clear();
+	}
+
 	/** The deck itself, not what a Design gallery hover preview shows. */
 	get #deck(): Pick<EditorState, 'slides' | 'templateElementsBySlideId'> {
 		const { heldDeck } = this.#state;

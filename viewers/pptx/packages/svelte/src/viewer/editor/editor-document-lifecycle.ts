@@ -71,6 +71,7 @@ export type LoadDocumentArgs = [
 export function loadEditorDocument(state: EditorState, ...args: LoadDocumentArgs): void {
 	const [slides] = args;
 	const partition = partitionTemplateElements(slides);
+	state.roomSlides.reset();
 	state.slides = partition.slides;
 	state.templateElementsBySlideId = partition.templateElementsBySlideId;
 	adoptDocumentParts(state, ...args);
