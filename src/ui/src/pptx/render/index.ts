@@ -2140,3 +2140,4 @@ export * from './find-replace-bar-view';
 export * from './viewer-api-guard';
 export * from './viewer-host-controls';
 export * from './host-slides';
+export * from './show-full-screen';

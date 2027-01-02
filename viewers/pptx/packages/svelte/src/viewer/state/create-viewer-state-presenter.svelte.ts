@@ -4,6 +4,7 @@ import {
 	endAudienceDisplay,
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
+	fillsScreen,
 } from 'ooxml-ui/pptx';
 import type { LiveDocumentController } from 'ooxml-ui/pptx';
 import { onDestroy, onMount, untrack } from 'svelte';
@@ -127,8 +128,7 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 		},
 		endPresenterShow(): void {
 			closePresenter();
-			const root = options.getRootEl();
-			if (root?.contains(root.ownerDocument.fullscreenElement)) {
+			if (fillsScreen(options.getRootEl(), true)) {
 				void exitFullscreen();
 			}
 		},

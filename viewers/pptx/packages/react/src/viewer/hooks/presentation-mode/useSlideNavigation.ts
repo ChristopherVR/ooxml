@@ -244,15 +244,6 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			// Past the last slide. Rehearsal ends with its summary.
 			if (rehearsing) {
 				finishRehearsal();
-				try {
-					if (document.fullscreenElement) {
-						void document.exitFullscreen().catch(() => {
-							/* ignore */
-						});
-					}
-				} catch {
-					/* ignore */
-				}
 				onSetMode('edit');
 				return undefined;
 			}

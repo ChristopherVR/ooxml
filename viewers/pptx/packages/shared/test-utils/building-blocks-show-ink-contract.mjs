@@ -45,23 +45,37 @@ const press = (target, key, init = {}) =>
 		new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
 	);
 
-/** A browser with full screen: the test page has none. Returns what takes it away again. */
-function withFullScreen() {
-	let shownFull = null;
-	const change = (element) => {
-		shownFull = element;
-		document.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
-	};
+/**
+ * A browser with full screen: the test page has none. An element can fill the screen over another
+ * one, which comes back after it. `grants` says for which it is allowed. Returns what takes it away
+ * again.
+ */
+function withFullScreen(grants = () => true) {
+	const full = [];
+	const changed = () => document.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
 	const added = [
-		[document, 'fullscreenElement', { get: () => shownFull }],
+		[document, 'fullscreenElement', { get: () => full.at(-1) ?? null }],
 		[document, 'fullscreenEnabled', { value: true }],
-		[document, 'exitFullscreen', { value: async () => change(null) }],
+		[
+			document,
+			'exitFullscreen',
+			{
+				async value() {
+					full.pop();
+					changed();
+				},
+			},
+		],
 		[
 			HTMLElement.prototype,
 			'requestFullscreen',
 			{
 				async value() {
-					change(this);
+					if (!grants(this)) {
+						throw new TypeError('Permissions check failed');
+					}
+					full.push(this);
+					changed();
 				},
 			},
 		],
@@ -158,5 +172,60 @@ export async function runShowInkContract({
 		harness.destroy();
 		host.remove();
 		removeFullScreen?.();
+	}
+}
+
+/**
+ * Run a show in a host page that fills the screen already, and one in the page because the browser
+ * refuses it the screen, with a video on the slide that fills it for a while.
+ */
+export async function runShowFullScreenContract({ harness, expect, Handler, refused = false }) {
+	const content = await buildingBlocksContractDeck(Handler);
+	const host = document.createElement('div');
+	document.body.append(host);
+	const page = document.documentElement;
+	const removeFullScreen = withFullScreen(
+		(element) => !refused || element === page || element.matches('video'),
+	);
+	try {
+		await harness.mount(host, {
+			content,
+			canEdit: true,
+			googleFonts: false,
+			onRequest: () => undefined,
+			onDirtyChange: () => undefined,
+		});
+		await until(harness, () => harness.state().slideCount === 2, 'the deck');
+		if (!refused) {
+			await page.requestFullscreen();
+		}
+		await harness.startShow(host);
+		const toolbar = await until(harness, showToolbar, 'the show toolbar');
+		const show = document.fullscreenElement;
+		if (refused) {
+			expect(show).toBeNull();
+		} else {
+			// Over the page, which has not left the screen for it.
+			expect(show).not.toBe(page);
+			expect(show.contains(toolbar)).toBe(true);
+		}
+
+		const video = document.createElement('video');
+		(toolbar.closest('[data-pptx-viewport]') ?? toolbar.parentElement).append(video);
+		await video.requestFullscreen();
+		await harness.settle();
+		await document.exitFullscreen();
+		await harness.settle();
+		video.remove();
+		expect(showToolbar()).not.toBeNull();
+		expect(document.fullscreenElement).toBe(show);
+
+		press(showToolbar(), 'Escape');
+		await until(harness, () => !showToolbar(), 'the end of the show');
+		expect(document.fullscreenElement).toBe(refused ? null : page);
+	} finally {
+		harness.destroy();
+		host.remove();
+		removeFullScreen();
 	}
 }

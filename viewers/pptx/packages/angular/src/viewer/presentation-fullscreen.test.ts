@@ -9,7 +9,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
 	exitPresentationFullscreen,
-	hasExitedFullscreen,
 	requestPresentationFullscreen,
 } from './presentation-fullscreen';
 
@@ -62,72 +61,48 @@ describe('requestPresentationFullscreen', () => {
 // ---------------------------------------------------------------------------
 
 describe('exitPresentationFullscreen', () => {
-	it('calls exitFullscreen when the document is currently in fullscreen', () => {
+	/** The show in a document where `full` fills the screen. */
+	function show(full: 'show' | 'page' | 'video' | undefined, exitFullscreen?: () => unknown) {
+		const doc = document.implementation.createHTMLDocument();
+		const root = doc.createElement('div');
+		const video = doc.createElement('video');
+		root.append(video);
+		doc.body.append(root);
+		const elements = { show: root, page: doc.documentElement, video };
+		Object.defineProperties(doc, {
+			fullscreenElement: { value: full ? elements[full] : null },
+			exitFullscreen: { value: exitFullscreen },
+		});
+		return root;
+	}
+
+	it.each([
+		['show', 1],
+		['video', 1],
+		['page', 0],
+		[undefined, 0],
+	] as const)('leaves the full screen of the show only: %s', (full, calls) => {
 		const exitFullscreen = vi.fn().mockResolvedValue(undefined);
-		const doc = {
-			fullscreenElement: {} as Element,
-			exitFullscreen,
-		} as unknown as Document;
-
-		exitPresentationFullscreen(doc);
-
-		expect(exitFullscreen).toHaveBeenCalledOnce();
+		exitPresentationFullscreen(show(full, exitFullscreen));
+		expect(exitFullscreen).toHaveBeenCalledTimes(calls);
 	});
 
-	it('does nothing when the document is not in fullscreen', () => {
-		const exitFullscreen = vi.fn();
-		const doc = { fullscreenElement: null, exitFullscreen } as unknown as Document;
-
-		exitPresentationFullscreen(doc);
-
-		expect(exitFullscreen).not.toHaveBeenCalled();
-	});
-
-	it('does nothing when passed a null/undefined document', () => {
+	it('does nothing without an element or the API', () => {
 		expect(() => exitPresentationFullscreen(null)).not.toThrow();
 		expect(() => exitPresentationFullscreen(undefined)).not.toThrow();
+		expect(() => exitPresentationFullscreen(show('show'))).not.toThrow();
 	});
 
-	it('does nothing when exitFullscreen is unsupported', () => {
-		const doc = { fullscreenElement: {} as Element } as unknown as Document;
-		expect(() => exitPresentationFullscreen(doc)).not.toThrow();
-	});
-
-	it('swallows a rejected exitFullscreen promise', async () => {
-		const exitFullscreen = vi.fn().mockRejectedValue(new Error('failed'));
-		const doc = { fullscreenElement: {} as Element, exitFullscreen } as unknown as Document;
-
-		expect(() => exitPresentationFullscreen(doc)).not.toThrow();
-		await Promise.resolve();
-		await Promise.resolve();
-	});
-
-	it('swallows a synchronous throw from exitFullscreen', () => {
-		const exitFullscreen = vi.fn(() => {
+	it('swallows a rejection and a synchronous throw', async () => {
+		const rejects = vi.fn().mockRejectedValue(new Error('failed'));
+		const throws = vi.fn(() => {
 			throw new Error('synchronous failure');
 		});
-		const doc = { fullscreenElement: {} as Element, exitFullscreen } as unknown as Document;
-
-		expect(() => exitPresentationFullscreen(doc)).not.toThrow();
-	});
-});
-
-// ---------------------------------------------------------------------------
-// hasExitedFullscreen
-// ---------------------------------------------------------------------------
-
-describe('hasExitedFullscreen', () => {
-	it('returns true when there is no fullscreenElement', () => {
-		expect(hasExitedFullscreen({ fullscreenElement: null } as unknown as Document)).toBeTruthy();
-	});
-
-	it('returns true for a null/undefined document', () => {
-		expect(hasExitedFullscreen(null)).toBeTruthy();
-		expect(hasExitedFullscreen(undefined)).toBeTruthy();
-	});
-
-	it('returns false when a fullscreenElement is present', () => {
-		const doc = { fullscreenElement: {} as Element } as unknown as Document;
-		expect(hasExitedFullscreen(doc)).toBeFalsy();
+		expect(() => exitPresentationFullscreen(show('show', rejects))).not.toThrow();
+		expect(() => exitPresentationFullscreen(show('show', throws))).not.toThrow();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(rejects).toHaveBeenCalledOnce();
+		expect(throws).toHaveBeenCalledOnce();
 	});
 });

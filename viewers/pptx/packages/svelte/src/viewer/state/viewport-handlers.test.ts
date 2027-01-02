@@ -475,7 +475,9 @@ describe('presenter view beside an audience window', () => {
 			expect(fill(document.body)).toBe(false);
 			expect(fill(root)).toBe(true);
 			// A video on the slide, and back.
-			expect(fill(document.createElement('video'))).toBe(true);
+			const video = document.createElement('video');
+			root.append(video);
+			expect(fill(video)).toBe(true);
 			expect(fill(root)).toBe(true);
 			expect(fill(null)).toBe(false);
 		} finally {

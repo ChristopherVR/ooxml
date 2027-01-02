@@ -205,6 +205,8 @@ export interface UsePresentationModeResult {
 	 * current active slide. Also a user-gesture handler.
 	 */
 	enterPresentModeFromBeginning: () => void;
+	/** Leave the full screen of the show, if it fills the screen; a page that does stays so. */
+	leaveFullScreen: () => void;
 	/** Whether presenter view (split-screen with notes) is active instead of fullscreen. */
 	presenterMode: boolean;
 	/** Enter presenter view mode (no fullscreen, shows notes panel). */

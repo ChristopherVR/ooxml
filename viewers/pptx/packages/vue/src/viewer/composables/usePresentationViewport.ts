@@ -7,7 +7,7 @@
  * the Fullscreen API degrades gracefully to the fixed `inset: 0` overlay, so
  * every call here is defensive rather than feature-detected once.
  */
-import { createPresenterShowGuard } from 'ooxml-ui/pptx';
+import { createPresenterShowGuard, fillsScreen } from 'ooxml-ui/pptx';
 import type { ComputedRef, CSSProperties, Ref } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -86,8 +86,7 @@ export function usePresentationViewport(
 	}
 
 	function ownsFullscreen(): boolean {
-		const overlay = options.overlayRef.value;
-		return Boolean(overlay?.contains(ownerDocument?.fullscreenElement ?? null));
+		return fillsScreen(options.overlayRef.value, wasFullscreen);
 	}
 
 	function handleFullscreenChange(): void {
@@ -109,7 +108,11 @@ export function usePresentationViewport(
 	}
 
 	function exitFullscreen(): void {
-		if (!ownerDocument || !ownsFullscreen() || typeof ownerDocument.exitFullscreen !== 'function') {
+		if (
+			!ownerDocument ||
+			!fillsScreen(options.overlayRef.value, true) ||
+			typeof ownerDocument.exitFullscreen !== 'function'
+		) {
 			return;
 		}
 		try {

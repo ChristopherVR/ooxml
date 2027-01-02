@@ -12,6 +12,7 @@ import {
 	runPresentationAction,
 	safeOpenUrl,
 	toggleStageElementMedia,
+	fillsScreen,
 } from 'ooxml-ui/pptx';
 /**
  * presentation-input-controller.ts: turns raw keyboard and pointer events during
@@ -187,8 +188,9 @@ export class PresentationInputController {
 
 	/** Left-click on the slide area advances to the next visible slide. */
 	handleBodyClick(event: MouseEvent): void {
-		if (typeof document !== 'undefined' && !document.fullscreenElement) {
-			requestPresentationFullscreen(this.deps.root());
+		const root = this.deps.root();
+		if (!fillsScreen(root, true)) {
+			requestPresentationFullscreen(root);
 		}
 		// button 0 = primary (left); right-click / middle-click are ignored. An
 		// audience display mirrors the presenter: its click only takes it back to

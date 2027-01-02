@@ -66,10 +66,12 @@ export function setupPresentationTouchGestures(
  */
 export function setupPresentationFullscreen(root: OverlayRootRef): void {
 	const destroyRef = inject(DestroyRef);
+	let show: HTMLElement | null | undefined;
 	afterNextRender(() => {
-		requestPresentationFullscreen(root());
+		show = root();
+		requestPresentationFullscreen(show);
 	});
 	destroyRef.onDestroy(() => {
-		exitPresentationFullscreen(typeof document === 'undefined' ? null : document);
+		exitPresentationFullscreen(show);
 	});
 }

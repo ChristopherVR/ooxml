@@ -11,11 +11,12 @@ import {
 	mapSlideShowStartKey,
 	mayLeaveSlideShow,
 	takePresenterControlKey,
+	fillsScreen,
 } from 'ooxml-ui/pptx';
 
 import type { EditorController } from '../editor/editor-controller.svelte';
 import type { PresentationController } from '../presentation/presentation-controller.svelte';
-import { isFullscreenActive, isFullscreenElement, toggleFullscreen } from './fullscreen';
+import { enterFullscreen, exitFullscreen } from './fullscreen';
 import type { ViewerState } from './viewer-state.svelte';
 
 export interface ViewportHandlersDeps {
@@ -160,6 +161,8 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 	const isShowRunning = () => deps.viewer.isFullscreen || deps.isPresenterView?.() === true;
 	// A show in the window, because full screen was refused: the browser has none to leave.
 	let windowedShow = false;
+	/** As the last `fullscreenchange` left it. */
+	let didFill = false;
 	return {
 		onWheel(event: WheelEvent): void {
 			// Only a running show navigates on the wheel; the editor lets the
@@ -186,14 +189,15 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			if (deps.viewer.isFullscreen && !mayLeaveSlideShow()) {
 				return;
 			}
-			if (windowedShow && deps.viewer.isFullscreen) {
-				windowedShow = false;
-				deps.viewer.isFullscreen = false;
-				return;
-			}
-			// Escape pressed twice: the page has left full screen and is about to be told. Toggling
-			// again would start the show anew.
-			if (deps.viewer.isFullscreen && !isFullscreenActive()) {
+			const root = deps.getRootEl();
+			if (deps.viewer.isFullscreen) {
+				if (windowedShow) {
+					windowedShow = false;
+					deps.viewer.isFullscreen = false;
+				} else if (fillsScreen(root, true)) {
+					void exitFullscreen();
+				}
+				// Else Escape was pressed twice: the page has left full screen and is about to be told.
 				return;
 			}
 			// Entering the show (every path funnels through here: the status-bar
@@ -202,19 +206,16 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			// raw active slide (wave-4 B1). "From Beginning" instead calls
 			// `presentation.firstSlide()` before reaching this toggle, so the active
 			// slide is already the show's first slide and this is a no-op there.
-			const entering = !deps.viewer.isFullscreen;
-			if (entering) {
-				windowedShow = false;
-				const entry = deps.presentation.entryIndex(deps.viewer.current);
-				if (entry !== deps.viewer.current) {
-					deps.viewer.goTo(entry);
-				}
+			windowedShow = false;
+			const entry = deps.presentation.entryIndex(deps.viewer.current);
+			if (entry !== deps.viewer.current) {
+				deps.viewer.goTo(entry);
 			}
-			const root = deps.getRootEl();
 			if (root) {
-				void toggleFullscreen(root).then(() => {
-					if (entering && !isFullscreenActive()) {
-						windowedShow = true;
+				// Also when the host page fills the screen: it does so again after the show.
+				void enterFullscreen(root).then(() => {
+					windowedShow = !fillsScreen(root);
+					if (!deps.viewer.isFullscreen) {
 						deps.viewer.isFullscreen = true;
 						root.focus();
 					}
@@ -231,13 +232,16 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 				deps.getRootEl()?.focus();
 				return;
 			}
+			// A page that fills the screen, or a video on it, neither starts nor ends a show.
 			const root = deps.getRootEl();
-			// A page or a video on it that fills the screen by itself starts no show.
-			if (!deps.viewer.isFullscreen && root && !isFullscreenElement(root)) {
+			const fills = fillsScreen(root, didFill);
+			if (fills === didFill) {
 				return;
 			}
-			deps.viewer.isFullscreen = isFullscreenActive();
-			if (deps.viewer.isFullscreen) {
+			didFill = fills;
+			windowedShow = false;
+			deps.viewer.isFullscreen = fills;
+			if (fills) {
 				root?.focus();
 			}
 		},

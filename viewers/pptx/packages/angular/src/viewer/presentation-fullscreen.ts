@@ -13,6 +13,8 @@
  * overlay rather than throwing.
  */
 
+import { fillsScreen } from 'ooxml-ui/pptx';
+
 /** An element augmented with the (still not universally supported) Fullscreen API. */
 type FullscreenCapableElement = HTMLElement & {
 	requestFullscreen?: () => Promise<void>;
@@ -47,37 +49,17 @@ export function requestPresentationFullscreen(element: HTMLElement | null | unde
 	}
 }
 
-/**
- * Exit fullscreen if the given document is currently in it and the Fullscreen
- * API is available. No-ops otherwise.
- */
-export function exitPresentationFullscreen(doc: Document | null | undefined): void {
-	if (!doc) {
-		return;
-	}
-	const d = doc as FullscreenCapableDocument;
-	if (!d.fullscreenElement || typeof d.exitFullscreen !== 'function') {
+/** Exit fullscreen if `element`, the show, fills the screen. A page that fills it stays as it is. */
+export function exitPresentationFullscreen(element: HTMLElement | null | undefined): void {
+	const doc = element?.ownerDocument as FullscreenCapableDocument | undefined;
+	if (!doc || !fillsScreen(element, true) || typeof doc.exitFullscreen !== 'function') {
 		return;
 	}
 	try {
-		void d.exitFullscreen().catch(() => {
+		void doc.exitFullscreen().catch(() => {
 			/* ignore */
 		});
 	} catch {
 		/* ignore */
 	}
-}
-
-/**
- * Whether `doc` is currently NOT in fullscreen (i.e. fullscreen was just
- * exited, or was never entered, e.g. because the API is unsupported).
- *
- * Fed a `fullscreenchange` event on `document`; combined with the overlay's
- * own "did I just cause this?" guard, distinguishes an external exit (Esc
- * consumed by the browser before reaching the overlay's own keydown handler,
- * the Android back gesture, swiping away on iOS) from our own close flow.
- */
-export function hasExitedFullscreen(doc: Document | null | undefined): boolean {
-	const d = doc as FullscreenCapableDocument | null | undefined;
-	return !d?.fullscreenElement;
 }

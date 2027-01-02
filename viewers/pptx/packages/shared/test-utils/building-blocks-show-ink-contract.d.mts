@@ -17,3 +17,11 @@ export function runShowInkContract(input: {
 	/** Whether the browser has full screen and grants it. No when left out. */
 	fullScreen?: boolean;
 }): Promise<void>;
+
+/** A show in a host page that fills the screen; `refused`: one the browser gives no full screen. */
+export function runShowFullScreenContract(input: {
+	harness: ShowInkContractHarness;
+	expect: (actual: unknown, message?: string) => unknown;
+	Handler: typeof PptxHandler;
+	refused?: boolean;
+}): Promise<void>;

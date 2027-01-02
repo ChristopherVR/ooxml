@@ -8,7 +8,10 @@ import {
 	buildingBlocksContractDeck,
 	runBuildingBlocksContract,
 } from '../../../shared/test-utils/building-blocks-contract.mjs';
-import { runShowInkContract } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import {
+	runShowFullScreenContract,
+	runShowInkContract,
+} from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import type { ShowInkContractHarness } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
@@ -93,6 +96,19 @@ describe('vanilla building blocks', () => {
 			fullScreen: true,
 		});
 	}, 60000);
+
+	it.each([false, true])(
+		'ends only the full screen of the show (refused: %s)',
+		async (refused) => {
+			await runShowFullScreenContract({
+				harness: vanillaHarness(),
+				expect,
+				Handler: PptxHandler,
+				refused,
+			});
+		},
+		60000,
+	);
 
 	it('asks nothing about the ink of a show in a read-only deck', async () => {
 		await runShowInkContract({

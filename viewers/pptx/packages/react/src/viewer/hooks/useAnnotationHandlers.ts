@@ -106,9 +106,7 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 					pendingModeAfterAnnotationsRef.current = nextMode;
 					setShowKeepAnnotationsDialog(true);
 					// A full screen shows the slide only, not the question.
-					if (document.fullscreenElement) {
-						void document.exitFullscreen().catch(() => undefined);
-					}
+					presentation.leaveFullScreen();
 				} else {
 					// Option off, or a deck that cannot keep ink: discard it, no dialog.
 					annotations.clearAllAnnotations();

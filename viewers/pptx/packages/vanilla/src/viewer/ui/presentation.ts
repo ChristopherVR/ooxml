@@ -1,9 +1,11 @@
+import { fillsScreen } from 'ooxml-ui/pptx';
+
 export interface PresentationController {
 	/** Enter presentation mode (real Fullscreen API on the target element). */
 	enter(): Promise<void>;
 	/** Exit presentation mode. */
 	exit(): Promise<void>;
-	/** True while the target is the fullscreen element. */
+	/** True while the show runs, over the whole screen or in the page. */
 	isActive(): boolean;
 	/** Remove listeners. */
 	dispose(): void;
@@ -15,7 +17,8 @@ export interface PresentationController {
  * the `fullscreenchange` event rather than the promise result.
  *
  * In environments without the Fullscreen API (older browsers, tests) it
- * degrades to a plain state toggle so the viewer still hides its chrome.
+ * degrades to a plain state toggle so the viewer still hides its chrome. So it does where the
+ * browser refuses; such a show does not end when something else leaves full screen.
  */
 export function createPresentationController(
 	target: HTMLElement,
@@ -24,11 +27,19 @@ export function createPresentationController(
 	const doc = target.ownerDocument;
 	const supported = typeof target.requestFullscreen === 'function';
 	let fallbackActive = false;
+	/** As the last `fullscreenchange` left it. */
+	let didFill = false;
 
-	const isActive = () => (supported ? doc.fullscreenElement === target : fallbackActive);
+	const isActive = () => fallbackActive || fillsScreen(target, didFill);
 
 	const handleChange = () => {
-		onChange(isActive());
+		const fills = fillsScreen(target, didFill);
+		if (fills === didFill) {
+			return;
+		}
+		didFill = fills;
+		fallbackActive = false;
+		onChange(fills);
 	};
 	if (supported) {
 		doc.addEventListener('fullscreenchange', handleChange);
@@ -53,13 +64,13 @@ export function createPresentationController(
 			target.focus();
 		},
 		async exit() {
-			if (supported && doc.fullscreenElement === target) {
-				await doc.exitFullscreen();
-				return;
-			}
 			if (fallbackActive) {
 				fallbackActive = false;
 				onChange(false);
+				return;
+			}
+			if (fillsScreen(target, true)) {
+				await doc.exitFullscreen();
 			}
 		},
 		isActive,

@@ -13,7 +13,6 @@ export {
 	exitFullscreen,
 	isFullscreenActive,
 	isFullscreenSupported,
-	toggleFullscreen,
 } from './fullscreen';
 export {
 	resolveLazyImages,

@@ -34,6 +34,7 @@ import {
 	playDeckSound,
 	slideContinuity,
 	slideShowChrome,
+	fillsScreen,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
@@ -45,7 +46,6 @@ import { PresentationAnnotationOverlayComponent } from './presentation-annotatio
 import { PresentationAnnotationsService } from './presentation-annotations.service';
 import type { SlideAnnotationMap } from './presentation-annotations.service';
 import { PresentationContextMenuComponent } from './presentation-context-menu.component';
-import { hasExitedFullscreen } from './presentation-fullscreen';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresentationInputController } from './presentation-input-controller';
 import {
@@ -692,9 +692,15 @@ export class PresentationOverlayComponent implements OnInit {
 		this.input.handleWheel(event);
 	}
 
+	/** As the last `fullscreenchange` left it: a show that never filled the screen cannot leave it. */
+	private didFillScreen = false;
+
 	@HostListener('document:fullscreenchange')
 	protected onFullscreenChange(): void {
-		if (hasExitedFullscreen(typeof document === 'undefined' ? null : document)) {
+		const fills = fillsScreen(this.rootRef()?.nativeElement, this.didFillScreen);
+		const hasLeft = this.didFillScreen && !fills;
+		this.didFillScreen = fills;
+		if (hasLeft) {
 			this.emitClosed();
 		}
 	}

@@ -43,7 +43,7 @@ function makeController(): {
 		goToLastViewed: vi.fn(),
 	} as unknown as PresentationShowNavigator;
 	const requestFullscreen = vi.fn().mockResolvedValue(undefined);
-	const root = { requestFullscreen } as unknown as HTMLElement;
+	const root = Object.assign(document.createElement('div'), { requestFullscreen });
 	const deps: PresentationInputDeps = {
 		slides: () => [slide],
 		currentSlide: () => slide,

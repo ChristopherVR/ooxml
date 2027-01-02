@@ -30,6 +30,7 @@ import { usePresenterConsole } from './presentation-mode/usePresenterConsole';
 import { usePresenterWindow } from './presentation-mode/usePresenterWindow';
 import { useRehearsalTimings } from './presentation-mode/useRehearsalTimings';
 import { useShowAutoAdvance } from './presentation-mode/useShowAutoAdvance';
+import { useShowScreen } from './presentation-mode/useShowScreen';
 import { useSlideNavigation } from './presentation-mode/useSlideNavigation';
 import { useZoomNavigation } from './presentation-mode/useZoomNavigation';
 
@@ -97,6 +98,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 	// latch first, as a private ref; it is now shared so the other four bindings
 	// classify the same exit the same way (see `presenter-show-lifecycle`).
 	const showGuard = useMemo(() => createPresenterShowGuard(), []);
+	const { isFilled, leave: leaveFullScreen } = useShowScreen(containerRef);
 
 	// -----------------------------------------------------------------------
 	// Sub-hooks
@@ -396,15 +398,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 			// Arm the guard so the fullscreenchange listener doesn't exit
 			// present mode when it sees fullscreen disappear.
 			showGuard.expectAudienceBounce();
-			try {
-				if (document.fullscreenElement) {
-					void document.exitFullscreen().catch(() => {
-						/* ignore */
-					});
-				}
-			} catch {
-				/* fullscreen not supported */
-			}
+			leaveFullScreen();
 			setPresenterMode(true);
 			if (!presentationStartTime) {
 				setPresentationStartTime(Date.now());
@@ -423,7 +417,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 				/* fullscreen not supported */
 			}
 		}
-	}, [presenterMode, presentationStartTime, containerRef, showGuard]);
+	}, [presenterMode, presentationStartTime, containerRef, showGuard, leaveFullScreen]);
 
 	// -----------------------------------------------------------------------
 	// Keyboard navigation
@@ -558,18 +552,8 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		if (mode !== 'present') {
 			return;
 		}
-		return () => {
-			try {
-				if (document.fullscreenElement) {
-					void document.exitFullscreen().catch(() => {
-						/* ignore */
-					});
-				}
-			} catch {
-				/* fullscreen not supported */
-			}
-		};
-	}, [mode]);
+		return leaveFullScreen;
+	}, [mode, leaveFullScreen]);
 
 	// Sync mode when user exits fullscreen via browser chrome / Escape.
 	// We track whether fullscreen was actually entered so we don't
@@ -583,16 +567,16 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 			return;
 		}
 
-		let wasFullscreen = Boolean(document.fullscreenElement);
+		let wasFullscreen = isFilled(false);
 
 		const handleFullscreenChange = () => {
 			// When toggling to presenter view, we intentionally exit fullscreen.
 			// Don't treat that as "user wants to leave present mode".
 			if (showGuard.classifyFullscreenExit() === 'restore-show') {
-				wasFullscreen = Boolean(document.fullscreenElement);
+				wasFullscreen = isFilled(wasFullscreen);
 				return;
 			}
-			const isFullscreen = Boolean(document.fullscreenElement);
+			const isFullscreen = isFilled(wasFullscreen);
 			if (wasFullscreen && !isFullscreen) {
 				// Transitioned FROM fullscreen TO non-fullscreen → exit present mode
 				finishRehearsal();
@@ -604,7 +588,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		return () => {
 			document.removeEventListener('fullscreenchange', handleFullscreenChange);
 		};
-	}, [mode, onSetMode, presenterMode, finishRehearsal, showGuard]);
+	}, [mode, onSetMode, presenterMode, finishRehearsal, showGuard, isFilled]);
 
 	// -----------------------------------------------------------------------
 	// Cleanup on unmount
@@ -713,6 +697,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		handleHoverEnd,
 		enterPresentMode,
 		enterPresentModeFromBeginning,
+		leaveFullScreen,
 		presenterMode,
 		enterPresenterView,
 		togglePresenterView,

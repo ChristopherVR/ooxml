@@ -14,13 +14,6 @@ export function isFullscreenActive(): boolean {
 	return typeof document !== 'undefined' && Boolean(document.fullscreenElement);
 }
 
-/** Whether `el` itself is what fills the screen; inside a shadow root the document names its host. */
-export function isFullscreenElement(el: HTMLElement): boolean {
-	const tree = el.getRootNode();
-	const shown = tree instanceof ShadowRoot ? tree.fullscreenElement : document.fullscreenElement;
-	return shown === el;
-}
-
 /** Enter fullscreen on `el`, swallowing rejection (user gesture policies). */
 export async function enterFullscreen(el: HTMLElement): Promise<void> {
 	try {
@@ -39,14 +32,5 @@ export async function exitFullscreen(): Promise<void> {
 		await document.exitFullscreen();
 	} catch {
 		// Already exited or unsupported.
-	}
-}
-
-/** Toggle fullscreen for `el`. */
-export async function toggleFullscreen(el: HTMLElement): Promise<void> {
-	if (isFullscreenActive()) {
-		await exitFullscreen();
-	} else {
-		await enterFullscreen(el);
 	}
 }
