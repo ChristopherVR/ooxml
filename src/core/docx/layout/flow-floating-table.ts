@@ -204,9 +204,9 @@ export function placeFloatingTable(
 	const rotatedCells = new WeakMap<LayoutTableRowBox, ReadonlyMap<number, RotatedTableCell>>();
 	let heightPx = 0;
 	for (const [index, source] of table.rows.entries()) {
-		merged.plan(index, (row, owner) =>
+		merged.plan(index, widthPx, (row) =>
 			layoutBorderedRow(
-				deferRotatedCellText(row, owner),
+				deferRotatedCellText(row, row),
 				widthPx,
 				measurer,
 				() => {},

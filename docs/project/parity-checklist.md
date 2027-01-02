@@ -1347,7 +1347,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cells and widths in twips (354 of 400 random tables within 11 twips), where several columns
       make room for shares below their minimum or a merged width stands above the percentages; and
       fixed ones with percentage gaps (`w:wBefore`, 208 of 240 random tables with gaps) or with a
-      percentage and a width in twips in one column. The editing view leaves an AutoFit table in a
+      percentage and a width in twips in one column. An AutoFit table without a saved grid
+      (`w:tblGrid`) inside a fixed one fills its cell in equal parts, where Word gave the columns
+      their minimum width in the one table recorded. The editing view leaves an AutoFit table in a
       fixed one to the browser's own table layout. The recorded tables that differ are named in the
       READMEs of `__fixtures__/table-autofit` and `__fixtures__/table-fixed`.
 - [ ] **P2** Cell spacing: the editing view shows one gap for the whole table where rows have their
@@ -1359,7 +1361,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the spacing keeps the old one.
 - [ ] **P2** Word tables at a page break: a table with outer borders and no inside ones is not closed
       and opened again with its outer borders where a page cuts it, as Word does, and a border that
-      only one of the rows at the cut has is drawn on both pages. Recorded in
+      only one of the rows at the cut has is drawn on both pages. A merge whose paragraphs keep with
+      the next moves to the next page in Word; here its first row stays. The text of a merge that
+      ends in a row of an exact height runs on below that row, where Word cuts it off. Before mode
+      15 Word lets a row that cannot split run past the bottom of the page; here it goes on unless
+      `oversizedCantSplitRow` is `clip`. Below a picture in the header, header rows repeat above the
+      rest of a row with a large minimum height, where Word leaves them out. Recorded in part in
       `__fixtures__/table-page-end`.
 - [ ] **P3** Word tables: columns and rows of a shared table with merged cells cannot be resized
       with the mouse, nor those of a table in a header, footer or note while others edit too. The

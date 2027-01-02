@@ -66,8 +66,13 @@ export function layoutBorderedRow(
 		...layout,
 		heightPx: layout.heightPx + bottom,
 		...(layout.minimumHeightPx ? { minimumHeightPx: layout.minimumHeightPx + bottom } : {}),
-		...(layout.ownMinimumHeightPx
-			? { ownMinimumHeightPx: layout.ownMinimumHeightPx + bottom }
+		...(layout.own
+			? {
+					own: {
+						minimumHeightPx: layout.own.minimumHeightPx && layout.own.minimumHeightPx + bottom,
+						heightPx: layout.own.heightPx + bottom,
+					},
+				}
 			: {}),
 		borderBottomPx: bottom,
 		cellPadding:

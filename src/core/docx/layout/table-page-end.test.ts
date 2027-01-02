@@ -19,6 +19,7 @@ const DIFFERENT = new Set([
 	'ownBot-568.5-m15',
 	'ownBotNextNil-568.5-m15',
 	'cslong-560-m14',
+	'merges-cs-keep-m15',
 ]);
 
 /** The top of the lowest border of the table on a page, in points. */
@@ -48,5 +49,11 @@ describe('a table that the end of a page cuts', () => {
 			const lowest = Math.max(...lines.map(([, , y]) => y));
 			expect(Math.abs(lastRule(layout, index) - lowest)).toBeLessThan(0.7);
 		}
+	});
+
+	it.each(cases)('keeps the text of %s above the bottom margin', async (_name, entry) => {
+		const { layout } = await layOutCase(entry);
+		const bottoms = drawnLines(layout).flatMap((texts) => texts.map(([, , y]) => y));
+		expect(Math.max(...bottoms)).toBeLessThan(720);
 	});
 });

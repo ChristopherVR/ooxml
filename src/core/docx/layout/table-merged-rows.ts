@@ -1,82 +1,104 @@
 import type { LayoutTableRow } from './input';
 import type { RowLayout } from './table-layout';
-import type { LayoutTableRowBox } from './result';
+import type { LayoutCellGeometry, LayoutTableRowBox } from './result';
 import { spacedClosingPx } from './table-cell-spacing';
 
-const insetBelow = (row: RowLayout | undefined) =>
-	row?.spacing ? spacedClosingPx(row.spacing) : 0;
+type MergeRow = Pick<RowLayout, 'spacing' | 'borderBottomPx' | 'marginBottomPx'>;
+
+/** What a row keeps clear below the text of a merge that ends in it. */
+export function mergeClosingPx(row: MergeRow): number {
+	// The merged cell has no bottom edge of its own: the last spanned row's border closes it, below
+	// the bottom margin of that row (Word 16, `__fixtures__/table-page-end`).
+	return row.spacing
+		? spacedClosingPx(row.spacing)
+		: (row.borderBottomPx ?? 0) + (row.marginBottomPx ?? 0);
+}
+
+/** How far the text of a merge reaches below the top of its first row, without what closes it. */
+export function mergeTextPx(first: LayoutCellGeometry, row: MergeRow): number {
+	return (
+		first.contentHeightPx -
+		(row.spacing ? spacedClosingPx(row.spacing) : (first.mergeEnd?.marginPx ?? 0))
+	);
+}
+
+/** A merge by the indexes of its first and last row, and of its cell in the first one. */
+interface RowMerge {
+	first: number;
+	last: number;
+	cell: number;
+}
 
 /**
  * Heights of rows that a vertical merge spans. Word sizes every row from its own cells, then lets
  * the text of a merged cell that is taller than the rows it covers grow the LAST spanned row
- * (measured in `word-table.test.ts`). Across a page break the text continues in the merge's
- * next row there and the grown row splits (`table-merge-carry.ts`).
+ * (measured in `word-table.test.ts`), the merges that end first before those that go on past them.
+ * Across a page break the text continues in the merge's next row there and the grown row splits
+ * (`table-merge-carry.ts`).
  */
 export class MergedRowPlan {
 	private readonly minimum = new Map<LayoutTableRow, number>();
 	private readonly cache = new Map<LayoutTableRow, LayoutTableRow>();
+	/** The planned rows: those that merges which share rows cover together. */
+	private start = 0;
+	private end = 0;
+	private widthPx: number | undefined;
 
 	constructor(private readonly rows: readonly LayoutTableRow[]) {}
-
-	private apply(source: LayoutTableRow): LayoutTableRow {
-		const minimum = this.minimum.get(source);
-		return minimum === undefined ? source : { ...source, mergedMinimumHeightPx: minimum };
-	}
 
 	/** The row to lay out and place (the source row itself when the plan leaves it alone). */
 	effective(source: LayoutTableRow): LayoutTableRow {
 		let row = this.cache.get(source);
 		if (!row) {
-			row = this.apply(source);
+			const minimum = this.minimum.get(source);
+			row = minimum === undefined ? source : { ...source, mergedMinimumHeightPx: minimum };
 			this.cache.set(source, row);
 		}
 		return row;
 	}
 
-	/** Plans the rows a merge starting at `index` covers. */
-	plan(index: number, layout: (row: LayoutTableRow, source: LayoutTableRow) => RowLayout): void {
-		const start = this.rows[index];
-		const spans = start?.cells.map((cell) => cell.rowSpan ?? 1) ?? [];
-		const longest = Math.max(1, ...spans);
-		if (!start || longest < 2) return;
-		const covered = this.rows.slice(index, index + longest);
-		const natural = covered.map((row) => layout(this.apply(row), row));
+	/** Plans the rows that the merges at `index` cover, once for each width of the column. */
+	plan(index: number, widthPx: number, layout: (row: LayoutTableRow) => RowLayout): void {
+		const inside = index < this.end;
+		if (inside && widthPx === this.widthPx) return;
+		this.widthPx = widthPx;
+		if (!inside) this.start = index;
+		const merges = this.mergesFrom(this.start);
+		if (!merges.length) return;
+		const covered = this.rows.slice(this.start, this.end);
+		const natural = covered.map(layout);
 		const heights = natural.map((item) => item.heightPx);
-		spans.forEach((span, cell) => {
-			if (span < 2) return;
-			const count = Math.min(span, covered.length);
-			// The merged cell has no bottom edge of its own: the last spanned row's border closes it.
-			const spaced = natural[0]?.spacing;
-			// So does the bottom margin of that row, not of the merge's first one (Word 16,
-			// `__fixtures__/table-page-end`).
-			const first = natural[0]?.geometry[cell];
-			const last = natural[count - 1];
-			const need =
-				(first?.contentHeightPx ?? 0) +
-				(spaced
-					? insetBelow(last) - insetBelow(natural[0])
-					: (last?.borderBottomPx ?? 0) +
-						(last?.marginBottomPx ?? 0) -
-						(first?.mergeEnd?.marginPx ?? 0));
+		for (const { first, last, cell } of merges) {
+			if (covered[last]!.heightRule === 'exact') continue;
+			const geometry = natural[first]!.geometry[cell];
+			if (!geometry) continue;
+			let missing = mergeTextPx(geometry, natural[first]!) + mergeClosingPx(natural[last]!);
 			// Rows overlap by the borders between them, which each was laid out with.
-			const have = heights
-				.slice(0, count)
-				.reduce(
-					(sum, h, at) => sum + h - (at + 1 < count ? (natural[at]!.borderBottomPx ?? 0) : 0),
-					0,
-				);
-			if (need > have) {
-				heights[count - 1] = (heights[count - 1] ?? 0) + need - have;
+			for (let at = first; at <= last; at++)
+				missing -= heights[at]! - (at < last ? (natural[at]!.borderBottomPx ?? 0) : 0);
+			if (missing > 0) heights[last]! += missing;
+		}
+		for (const [at, row] of covered.entries()) {
+			this.minimum.delete(row);
+			this.cache.delete(row);
+			const { heightPx, spacing, borderBottomPx } = natural[at]!;
+			if (heights[at]! - heightPx > 1e-6)
+				this.minimum.set(row, heights[at]! - (spacing ? 0 : (borderBottomPx ?? 0)));
+		}
+	}
+
+	/** The merges from row `start` on that share rows, in the order in which they end. */
+	private mergesFrom(start: number): RowMerge[] {
+		const merges: RowMerge[] = [];
+		this.end = start + 1;
+		for (let at = start; at < this.end; at++)
+			for (const [cell, { rowSpan = 1 }] of this.rows[at]?.cells.entries() ?? []) {
+				if (rowSpan < 2) continue;
+				const end = Math.min(at + rowSpan, this.rows.length);
+				merges.push({ first: at - start, last: end - 1 - start, cell });
+				this.end = Math.max(this.end, end);
 			}
-		});
-		covered.forEach((row, at) => {
-			const grown = heights[at]! - natural[at]!.heightPx;
-			if (grown > 1e-6 && row.heightRule !== 'exact')
-				this.minimum.set(
-					row,
-					heights[at]! - (natural[at]!.spacing ? 0 : (natural[at]!.borderBottomPx ?? 0)),
-				);
-		});
+		return merges.sort((a, b) => a.last - b.last || a.first - b.first);
 	}
 }
 

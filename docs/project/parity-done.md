@@ -3822,10 +3822,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** The text of a merged cell that a page cuts ends and goes on where it does in Word: above
       the bottom margin and border of the last row on the page, below the top margin of the next
       row, over as many pages as it needs (it ran off the second page), and a row that grew for it
-      ends below its last line. A row's own bottom border now counts against the page; only one that
-      comes from the row below may lie past it. Evidence: 1598 documents recorded from Word
-      16.0.20625 in modes 12, 14 and 15, 86 of them kept as fixtures, of which 82 match in every line
-      (`__fixtures__/table-page-end`); `layout/table-page-end.test.ts` (2027-01-02).
+      ends below its last line. Of several merges side by side, those that end first grow their last
+      row first, and after a cut each is measured again on its page. A row's own bottom border now
+      counts against the page; only one that comes from the row below may lie past it. Below a picture
+      in the header a row taller than the room there is placed, where layout never ended. Evidence:
+      2404 documents recorded from Word 16.0.20625 in modes 12, 14 and 15, among them 540 random
+      tables with several merges that all match; 98 are kept as fixtures, of which 93 match in every
+      line (`__fixtures__/table-page-end`). Pages below a header picture were checked for lost text
+      and for an end, not line by line against Word. `layout/table-page-end.test.ts`,
+      `layout/table-below-header-picture.test.ts` and the security corpus (`docx-table-pages.ts`)
+      (2027-01-02). What still differs is in the checklist.
 - [x] **P2** A line goes into a side of 18 pt or more beside a single picture (it took 36 pt). When its
       first word has no room there it starts below the picture from mode 15, and breaks before mode 15,
       as in Word; a paragraph pushed below a picture keeps its space before. Evidence: 87 documents

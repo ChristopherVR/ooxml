@@ -1,10 +1,12 @@
 import { reservedBorderPx } from './border-reserve';
 import { cellContentBottom } from './table-content';
+import type { LayoutTableRow } from './input';
 import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableRowBox } from './result';
 import type { RowLayout } from './table-layout';
 import { keepNextCellCut } from './table-keep-next';
 import { splitCellAtHeight } from './table-row-split';
 import { spacedClosingPx } from './table-cell-spacing';
+import { mergeClosingPx, mergeTextPx } from './table-merged-rows';
 import { paragraphWidowCut } from './table-widow-cuts';
 
 /** The text of a vertical merge that did not fit above a page or column break. */
@@ -19,8 +21,6 @@ export interface MergeCarry {
 	topPx: number;
 	/** The space after the merge's last paragraph. */
 	spaceAfterPx: number;
-	/** Height the carried text still needs below the rows placed so far (set once placed). */
-	needPx?: number;
 }
 
 const sameColumn = (geometry: LayoutCellGeometry, xPx: number, originId?: string) =>
@@ -41,151 +41,178 @@ export function cutMergedText(
 		widowParagraphs,
 		keepNextParagraphs,
 		atColumnTop,
-		grownRow,
+		grownFromPx,
 	}: {
 		widowParagraphs: ReadonlySet<string>;
 		keepNextParagraphs: ReadonlySet<string>;
 		atColumnTop: boolean;
-		/** The row that splits is as high as it is for the text of a merge alone. */
-		grownRow: boolean;
+		/** The minimum height of the row that splits, when it is higher for the text of a merge alone. */
+		grownFromPx: number | undefined;
 	},
 ): MergeCarry[] {
 	const carries: MergeCarry[] = [];
 	let grownBottomPx: number | undefined;
-	rows.forEach((row, index) => {
-		if (row.repeated) return;
-		row.geometry?.forEach((geometry, cellIndex) => {
-			const count = geometry.mergeRows ?? 1;
-			const boxes = row.cells[cellIndex];
-			if (count < 2) return;
-			const covered = rows.slice(index, index + count);
-			const continues = rowContinues && index + count >= rows.length;
-			if (covered.length === count && !continues) return;
-			const last = covered.at(-1)!;
-			// Cut between two of its rows, the merge closes with its bottom border on this page,
-			// and Word keeps that border's width free below the last line it keeps here.
-			let closingBorderPx = 0;
-			if (covered.length < count) {
-				geometry.mergeRows = covered.length;
-				const edge = last.geometry?.find((item) => sameColumn(item, geometry.xPx));
-				if (edge?.mergeEdges?.bottom)
-					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
-				closingBorderPx = reservedBorderPx(edge?.borders?.bottom);
-			}
-			// So does the row that splits at the merge's end.
-			else if (!last.spacing)
-				closingBorderPx = Math.max(
-					0,
-					...(last.geometry ?? []).map((item) => reservedBorderPx(item.borders?.bottom)),
-				);
-			// With cell spacing every fragment closes its cells above the gap and the table's border.
-			if (last.spacing) closingBorderPx = spacedClosingPx(last.spacing);
-			if (!boxes?.length) return;
-			// The text keeps that row's bottom margin above the cut (`__fixtures__/table-page-end`).
-			if (!last.spacing) closingBorderPx += last.marginBottomPx ?? 0;
-			const available = last.yPx + last.heightPx - row.yPx - closingBorderPx;
-			const cut = keepNextParagraphs.size
-				? keepNextCellCut(boxes, keepNextParagraphs, available, {
-						fresh: atColumnTop && row.yPx === 0,
-					})
-				: available;
-			let paragraphCuts: Map<string, number> | undefined;
-			for (const box of boxes) {
-				if (!widowParagraphs.has(box.blockId)) continue;
-				const widowCut = paragraphWidowCut(box, cut);
-				if (widowCut !== undefined) (paragraphCuts ??= new Map()).set(box.blockId, widowCut);
-			}
-			const { before, after } = splitCellAtHeight(boxes, cut, 0, paragraphCuts);
-			if (!after.length) return;
-			row.cells[cellIndex] = before;
-			geometry.contentHeightPx = cellContentBottom(before, 0);
-			if (continues && grownRow && !last.spacing)
-				grownBottomPx = Math.max(
-					grownBottomPx ?? 0,
-					row.yPx + geometry.contentHeightPx + closingBorderPx,
-				);
-			// When the last row itself splits, the merge is full rather than short enough
-			// to centre. Slack after its last fitting line belongs at the bottom (#801).
-			if (continues && covered.length === count && geometry.verticalAlign === 'center')
-				geometry.verticalAlign = 'top';
-			const first = boxes[0]!;
-			carries.push({
-				xPx: geometry.xPx,
-				...(geometry.mergeOriginId ? { originId: geometry.mergeOriginId } : {}),
-				boxes: after,
-				rowsLeft: count - covered.length + (continues ? 1 : 0),
-				topPx: first.yPx - (first.spaceBeforePx ?? 0),
-				spaceAfterPx: geometry.mergeEnd?.spaceAfterPx ?? 0,
+	const cutMerges = (endingHere: boolean) =>
+		rows.forEach((row, index) => {
+			if (row.repeated) return;
+			row.geometry?.forEach((geometry, cellIndex) => {
+				const count = geometry.mergeRows ?? 1;
+				const boxes = row.cells[cellIndex];
+				if (count < 2 || (rowContinues && index + count === rows.length) !== endingHere) return;
+				const covered = rows.slice(index, index + count);
+				const continues = rowContinues && index + count >= rows.length;
+				if (covered.length === count && !continues) return;
+				const last = covered.at(-1)!;
+				// Cut between two of its rows, the merge closes with its bottom border on this page,
+				// and Word keeps that border's width free below the last line it keeps here.
+				let closingBorderPx = 0;
+				if (covered.length < count) {
+					geometry.mergeRows = covered.length;
+					const edge = last.geometry?.find((item) => sameColumn(item, geometry.xPx));
+					if (edge?.mergeEdges?.bottom)
+						edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
+					closingBorderPx = reservedBorderPx(edge?.borders?.bottom);
+				}
+				// So does the row that splits at the merge's end.
+				else if (!last.spacing)
+					closingBorderPx = Math.max(
+						0,
+						...(last.geometry ?? []).map((item) => reservedBorderPx(item.borders?.bottom)),
+					);
+				// With cell spacing every fragment closes its cells above the gap and the table's border.
+				if (last.spacing) closingBorderPx = spacedClosingPx(last.spacing);
+				if (!boxes?.length) return;
+				// The text keeps that row's bottom margin above the cut (`__fixtures__/table-page-end`).
+				if (!last.spacing) closingBorderPx += last.marginBottomPx ?? 0;
+				const available = last.yPx + last.heightPx - row.yPx - closingBorderPx;
+				const cut = keepNextParagraphs.size
+					? keepNextCellCut(boxes, keepNextParagraphs, available, {
+							fresh: atColumnTop && row.yPx === 0,
+						})
+					: available;
+				let paragraphCuts: Map<string, number> | undefined;
+				for (const box of boxes) {
+					if (!widowParagraphs.has(box.blockId)) continue;
+					const widowCut = paragraphWidowCut(box, cut);
+					if (widowCut !== undefined) (paragraphCuts ??= new Map()).set(box.blockId, widowCut);
+				}
+				const { before, after } = splitCellAtHeight(boxes, cut, 0, paragraphCuts);
+				if (!after.length) return;
+				row.cells[cellIndex] = before;
+				geometry.contentHeightPx = cellContentBottom(before, 0);
+				if (endingHere && grownFromPx !== undefined && !last.spacing)
+					grownBottomPx = Math.max(
+						grownBottomPx ?? 0,
+						row.yPx + geometry.contentHeightPx + closingBorderPx,
+					);
+				// When the last row itself splits, the merge is full rather than short enough
+				// to centre. Slack after its last fitting line belongs at the bottom (#801).
+				if (continues && covered.length === count && geometry.verticalAlign === 'center')
+					geometry.verticalAlign = 'top';
+				const first = boxes[0]!;
+				carries.push({
+					xPx: geometry.xPx,
+					...(geometry.mergeOriginId ? { originId: geometry.mergeOriginId } : {}),
+					boxes: after,
+					rowsLeft: count - covered.length + (continues ? 1 : 0),
+					topPx: first.yPx - (first.spaceBeforePx ?? 0),
+					spaceAfterPx: geometry.mergeEnd?.spaceAfterPx ?? 0,
+				});
 			});
 		});
-	});
-	if (grownBottomPx !== undefined) closeGrownRow(rows.at(-1)!, grownBottomPx);
+	// The merges that end in the split row close it; those that go on below are cut where it ends.
+	cutMerges(true);
+	if (grownBottomPx !== undefined) closeGrownRow(rows.at(-1)!, grownBottomPx, grownFromPx!);
+	cutMerges(false);
 	return carries;
 }
 
 /** Ends a row that grew for a merge below the last line of the merge that the page keeps. */
-function closeGrownRow(row: LayoutTableRowBox, bottomPx: number): void {
+function closeGrownRow(row: LayoutTableRowBox, bottomPx: number, minimumPx: number): void {
 	const own = (row.geometry ?? [])
 		.filter((cell) => !cell.mergeContinuation && !cell.mergeRows)
 		.map((cell) => cell.contentHeightPx);
-	row.heightPx = Math.min(row.heightPx, Math.max(bottomPx - row.yPx, ...own));
+	row.heightPx = Math.min(row.heightPx, Math.max(bottomPx - row.yPx, minimumPx, ...own));
 	for (const cell of row.geometry ?? [])
 		if (cell.alignmentHeightPx !== undefined) cell.alignmentHeightPx = row.heightPx;
 }
 
 /**
- * Puts carried merge text at the top of its column in the first row after the break, and grows
- * the merge's last row there when the text needs more than the rows give. Returns the carries
- * still waiting for that last row.
+ * A row below a cut with the merges as they are on its page: the text that the cut carried here
+ * goes at the top of its column, and the row grows where a merge that ends in it needs more than
+ * the rows give. The height planned before the cut no longer holds: both the carried text and the
+ * rows above it start at the top of the page. `reachPx` is how far the merges that began above on
+ * this page and end here reach below the row's top, without what closes them.
  */
-export function placeMergeCarry(
+export function settleMergedRow(
 	placed: RowLayout,
 	carries: readonly MergeCarry[],
-): { layout: RowLayout; pending: MergeCarry[] } {
-	let layout = placed;
-	const pending: MergeCarry[] = [];
-	// Rows overlap by this border, which each was laid out with.
-	const borderPx = placed.borderBottomPx ?? 0;
-	// What the last row of a merge keeps clear below its text.
-	const closingPx = placed.spacing ? 0 : borderPx + (placed.marginBottomPx ?? 0);
+	reachPx: number | undefined,
+	exactHeight: boolean,
+): RowLayout {
+	let layout = exactHeight ? placed : ungrownRow(placed);
+	let needPx = reachPx;
 	for (const carry of carries) {
 		const index = layout.geometry.findIndex((item) => sameColumn(item, carry.xPx, carry.originId));
 		if (index < 0) continue;
-		let { needPx } = carry;
-		if (needPx === undefined) {
-			layout = withCarriedText(carry.rowsLeft > 1 ? layout : ungrownRow(layout), carry, index);
-			needPx = layout.geometry[index]!.contentHeightPx;
-			if (carry.rowsLeft <= 1)
-				layout = { ...layout, heightPx: Math.max(layout.heightPx, needPx + closingPx) };
-		} else if (carry.rowsLeft <= 1 && needPx + closingPx > layout.heightPx + 1e-6) {
-			const heightPx = needPx + closingPx;
-			layout = { ...layout, heightPx, minimumHeightPx: heightPx, mergedMinimum: true };
+		layout = withCarriedText(layout, carry, index);
+		// The text of a merge that ends here is the row's own from now on, and splits with it.
+		if (carry.rowsLeft <= 1 && !exactHeight) {
+			const textPx = mergeTextPx(layout.geometry[index]!, layout) + mergeClosingPx(layout);
+			layout = withHeight(layout, Math.max(layout.heightPx, textPx));
 		}
-		if (carry.rowsLeft > 1)
-			pending.push({
-				...carry,
-				rowsLeft: carry.rowsLeft - 1,
-				needPx: needPx - layout.heightPx + borderPx,
-			});
 	}
-	return { layout, pending };
+	if (needPx === undefined || exactHeight) return layout;
+	needPx += mergeClosingPx(layout);
+	if (needPx <= layout.heightPx + 1e-6) return layout;
+	return {
+		...withHeight(layout, needPx),
+		minimumHeightPx: needPx,
+		mergedMinimum: true,
+		own: { minimumHeightPx: layout.minimumHeightPx ?? 0, heightPx: layout.heightPx },
+	};
 }
 
-/** A row at the height of its own cells: the merge that it grew for goes on in the row itself. */
-function ungrownRow(layout: RowLayout): RowLayout {
-	if (!layout.mergedMinimum || layout.spacing) return layout;
-	const { minimumHeightPx: _grown, mergedMinimum: _merged, ownMinimumHeightPx, ...row } = layout;
-	const contents = layout.geometry.map((cell, at) =>
-		Math.max(
-			cell.contentHeightPx,
-			cellContentBottom(layout.cells[at] ?? [], layout.cellPadding?.[at]?.bottom ?? 0) +
-				(layout.trailingPx?.[at] ?? 0),
-		),
+/** A row laid out again from its source, which has no text in the cells that continue a merge. */
+export function withRestOfMerges(
+	layout: RowLayout,
+	rest: RowLayout,
+	source: LayoutTableRow,
+): RowLayout {
+	const carries = rest.cells.flatMap((boxes, index): MergeCarry[] => {
+		if (!boxes.length || source.cells[index]?.verticalMerge !== 'continue') return [];
+		const topPx = rest.cellPadding?.[index]?.top ?? 0;
+		return [
+			{
+				xPx: layout.geometry[index]!.xPx,
+				boxes: boxes.map((box) => ({ ...box, yPx: box.yPx - topPx })),
+				rowsLeft: 1,
+				topPx,
+				spaceAfterPx: rest.trailingPx?.[index] ?? 0,
+			},
+		];
+	});
+	return carries.length ? settleMergedRow(layout, carries, undefined, false) : layout;
+}
+
+function withHeight(layout: RowLayout, heightPx: number): RowLayout {
+	if (heightPx === layout.heightPx) return layout;
+	const grownPx = heightPx - layout.heightPx;
+	const geometry = layout.geometry.map((cell) =>
+		cell.alignmentHeightPx === undefined
+			? cell
+			: { ...cell, alignmentHeightPx: cell.alignmentHeightPx + grownPx },
 	);
+	return { ...layout, heightPx, geometry };
+}
+
+/** A row at the height of its own cells, without what it grew for the text of a merge. */
+function ungrownRow(layout: RowLayout): RowLayout {
+	if (!layout.mergedMinimum || !layout.own) return layout;
+	const { minimumHeightPx: _grown, mergedMinimum: _merged, own, ...row } = layout;
 	return {
-		...row,
-		heightPx: Math.max(ownMinimumHeightPx ?? 0, ...contents),
-		...(ownMinimumHeightPx ? { minimumHeightPx: ownMinimumHeightPx } : {}),
+		...withHeight(row, own.heightPx),
+		...(own.minimumHeightPx ? { minimumHeightPx: own.minimumHeightPx } : {}),
 	};
 }
 
@@ -220,12 +247,8 @@ function withCarriedText(layout: RowLayout, carry: MergeCarry, index: number): R
 		...layout,
 		cells: layout.cells.map((cell, at) => (at === index ? boxes : cell)),
 		geometry,
-		...(carry.spaceAfterPx
-			? {
-					trailingPx: layout.cells.map((_, at) =>
-						at === index ? carry.spaceAfterPx : (layout.trailingPx?.[at] ?? 0),
-					),
-				}
-			: {}),
+		trailingPx: layout.cells.map((_, at) =>
+			at === index ? carry.spaceAfterPx : (layout.trailingPx?.[at] ?? 0),
+		),
 	};
 }

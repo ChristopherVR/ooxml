@@ -26,8 +26,8 @@ export interface RowLayout {
 	 * own height: the row may start where its own first line fits and split, as Word does (p08).
 	 */
 	mergedMinimum?: true;
-	/** With `mergedMinimum`: the minimum that the row has without the text of its merges. */
-	ownMinimumHeightPx?: number;
+	/** With `mergedMinimum`: the minimum and the height of the row without the text of its merges. */
+	own?: { minimumHeightPx: number; heightPx: number };
 	cells: LayoutParagraphBox[][];
 	geometry: LayoutCellGeometry[];
 	cellTables?: LayoutTableBox[][];
@@ -384,7 +384,13 @@ export function layoutRow(
 		heightPx,
 		...(minimumHeightPx ? { minimumHeightPx } : {}),
 		...(minimumHeightPx > ownMinimumHeightPx
-			? { mergedMinimum: true as const, ownMinimumHeightPx }
+			? {
+					mergedMinimum: true as const,
+					own: {
+						minimumHeightPx: ownMinimumHeightPx,
+						heightPx: Math.max(content, ownMinimumHeightPx),
+					},
+				}
 			: {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,

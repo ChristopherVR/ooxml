@@ -91,7 +91,7 @@ export interface RowSplit {
 }
 
 /** Whether a cell starts a merge of paragraphs over more rows than this one. */
-const runsThroughRows = (row: RowLayout, index: number): boolean =>
+export const runsThroughRows = (row: RowLayout, index: number): boolean =>
 	(row.geometry[index]?.mergeRows ?? 1) > 1 &&
 	row.cells[index]!.length > 0 &&
 	!row.cellTables?.[index]?.length;
@@ -184,8 +184,11 @@ export function splitRowAtHeight(
 	const mergeContinues = row.mergedMinimum && (row.minimumHeightPx ?? 0) > beforeHeightPx + 1e-6;
 	if (!anyAfter && !mergeContinues) return { before, after: null };
 	// The tail of a cell story ends with the space after its last paragraph.
+	// The rest of a row has its whole minimum height again, but what the row grew for a merge is
+	// measured anew on the next page (`settleMergedRow`).
+	const minimumHeightPx = (row.mergedMinimum ? row.own?.minimumHeightPx : row.minimumHeightPx) ?? 0;
 	const afterHeightPx = Math.max(
-		row.mergedMinimum ? (row.minimumHeightPx ?? 0) - beforeHeightPx : (row.minimumHeightPx ?? 0),
+		minimumHeightPx,
 		...splits.map(
 			(split, index) =>
 				cellContentBottom(split.after, row.cellPadding?.[index]?.bottom ?? 0) +
@@ -194,7 +197,7 @@ export function splitRowAtHeight(
 	);
 	const after: RowLayout = {
 		heightPx: afterHeightPx,
-		...(row.minimumHeightPx && !row.mergedMinimum ? { minimumHeightPx: row.minimumHeightPx } : {}),
+		...(minimumHeightPx ? { minimumHeightPx } : {}),
 		cells: splits.map((split) => split.after),
 		...(row.cellTables
 			? {
