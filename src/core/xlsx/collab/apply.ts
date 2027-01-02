@@ -14,13 +14,13 @@ import { readSharedCell } from './cached-cell';
 import { SheetFormulas } from './sheet-formulas';
 import { type Dirty, mayRename, touches, sheetDirty } from './dirty';
 import { PrefixStore } from './keyed';
+import { isDrawnList } from '../share/drawn';
 import { applyColumns, applyMerges, applyRows } from './lines';
 import { ownNames, readNames } from './names';
 import {
 	type ListPart,
 	type SharedWorkbook,
 	childMap,
-	isDrawnList,
 	isRecord,
 	jsonEqual,
 	shares,

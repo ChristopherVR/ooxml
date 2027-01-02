@@ -3,14 +3,14 @@
 // would read as "everybody deleted them". So what another peer has of its own at that moment is held
 // here: reading leaves it, and the peer publishes it at once, or as soon as it may write.
 import type { Workbook, Worksheet } from '../model';
-import { DRAWN_LISTS } from '../share/drawn';
+import { drawnListOf } from '../share/drawn';
 import { isLateFormat } from './part-specs';
 import { type Stamp, stampOf } from './schema';
 
 function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {
 	// Drawings that nobody can share are of these kinds too: holding those does no harm.
 	for (const drawing of sheet.drawings) {
-		const list = DRAWN_LISTS[drawing.kind];
+		const list = drawnListOf(drawing);
 		if (list && stampOf(list) === stamp) yield drawing;
 	}
 	if (stamp === 'pivots') yield* sheet.pivotTables ?? [];

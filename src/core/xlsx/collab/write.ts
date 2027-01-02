@@ -28,7 +28,6 @@ import {
 	type SharedWorkbook,
 	type Stamp,
 	childMap,
-	isDrawnList,
 	isKitList,
 	isRecord,
 	jsonEqual,
@@ -40,6 +39,7 @@ import {
 	stampOf,
 	canShare,
 } from './schema';
+import { isDrawnList } from '../share/drawn';
 import { drawingShareState } from '../share/state';
 import type { LookHost } from '../share/look';
 import type { StackHost } from '../share/stack';

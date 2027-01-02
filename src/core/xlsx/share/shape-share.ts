@@ -66,7 +66,7 @@ const encodings = new WeakMap<object, Encoded>();
 const stateOf = ({ shape, shapeEdit, wordArtEdited, placement }: ShapeDrawing): string =>
 	JSON.stringify([shape, shapeEdit, wordArtEdited, placement]);
 
-const isPlacement = (raw: unknown): raw is DrawingPlacement =>
+export const isPlacement = (raw: unknown): raw is DrawingPlacement =>
 	isRecord(raw) &&
 	hasOnly(raw, {
 		editAs: (v) => v === 'twoCell' || v === 'oneCell' || v === 'absolute',
@@ -75,7 +75,7 @@ const isPlacement = (raw: unknown): raw is DrawingPlacement =>
 	});
 
 /** The placement in the anchor's markup; none where it is as this editor writes one by itself. */
-function placementOf(root: XmlElement, group: boolean): DrawingPlacement | undefined {
+export function placementOf(root: XmlElement, group: boolean): DrawingPlacement | undefined {
 	const client = root.getElementsByTagNameNS(NS.xdr, 'clientData')[0];
 	const editAs =
 		root.localName === 'twoCellAnchor' ? (att(root, 'editAs') ?? 'twoCell') : 'oneCell';
@@ -259,7 +259,7 @@ function keepMarkup(
 }
 
 /** Markup of a new shape uses the prefixes of the drawing it goes into. */
-const own = (xml: string): string =>
+export const own = (xml: string): string =>
 	xml.includes('xmlns:xdr=')
 		? xml
 		: xml.replace(/^<([\w:]+)/, `<$1 xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}"`);

@@ -7,7 +7,7 @@ import type { DrawingObject, Worksheet } from '../model';
 import type { PartIds, PrefixStore } from '../collab/keyed';
 import type { XlsxPresence } from '../collab/presence';
 import { isRecord } from './checks';
-import { DRAWN_LISTS, type DrawnList } from './drawn';
+import { drawnListOf, type DrawnList } from './drawn';
 
 export interface StackHost {
 	/** The numbers of one sheet. */
@@ -20,7 +20,7 @@ export interface StackHost {
 
 /** Whether the room has this drawing. */
 const isInRoom = (drawing: DrawingObject, ids: StackHost['ids']): boolean => {
-	const list = DRAWN_LISTS[drawing.kind];
+	const list = drawnListOf(drawing);
 	return list !== undefined && ids(list).byItem.has(drawing);
 };
 
@@ -50,7 +50,7 @@ interface Placed {
 function placed(sheet: Worksheet, host: StackHost): Placed[] {
 	const known = new Map<DrawnList, Map<string, unknown>>();
 	return sheet.drawings.flatMap((drawing) => {
-		const list = DRAWN_LISTS[drawing.kind];
+		const list = drawnListOf(drawing);
 		const key = list && host.ids(list).byItem.get(drawing);
 		if (list === undefined || key === undefined) return [];
 		let entries = known.get(list);

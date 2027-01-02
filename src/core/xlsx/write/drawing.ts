@@ -50,7 +50,7 @@ export { relativeTarget };
 const marker = (name: string, m: DrawingAnchor['from']) =>
 	`<xdr:${name}><xdr:col>${m.col}</xdr:col><xdr:colOff>${Math.round(m.colOffset)}</xdr:colOff><xdr:row>${m.row}</xdr:row><xdr:rowOff>${Math.round(m.rowOffset)}</xdr:rowOff></xdr:${name}>`;
 
-function anchorXml(
+export function anchorXml(
 	anchor: DrawingAnchor,
 	content: string,
 	editAs?: string,
@@ -348,6 +348,18 @@ export function writeDrawing(
 				object.placement?.editAs ?? (object.shape.kind === 'group' ? undefined : 'oneCell'),
 				object.placement,
 			);
+		}
+		// One that came from a shared workbook has no link in its markup: the address is in the model.
+		if (
+			object.kind === 'unsupported' &&
+			object.linkedPicture &&
+			object.sourceXml &&
+			!/\br:(?:link|embed)=/.test(object.sourceXml)
+		) {
+			const more = context?.onDemand;
+			if (!more) throw new Error('Cannot save a linked picture without its link.');
+			const link = rels.add(RELATIONSHIP_TYPES.image, object.linkedPicture.url, true);
+			return more.linkPicture(reanchor(object.sourceXml, object.anchor), link, newId());
 		}
 		if (object.kind === 'unsupported' && object.shape?.wordArt) {
 			if (object.wordArtEdited && object.sourceXml) {

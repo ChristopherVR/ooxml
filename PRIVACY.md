@@ -179,7 +179,8 @@ the usual sharing rules apply to what is pasted. A host can disable copying with
 A workbook can link a picture at a web address instead of embedding it.
 
 - **Trigger:** showing a sheet with such a picture, only when the host sets
-  `customization.allowExternalContent: true` on the Excel editor.
+  `customization.allowExternalContent: true` on the Excel editor. The picture can be one of the
+  file or one that a co-author's file brought into a shared workbook.
 - **Sent:** a request to the linked `http:` or `https:` address, without a referrer, which tells that
   server that the workbook was opened. Cookies follow the browser's own rules for images.
 - **Default:** off. The frame then says that the picture was not downloaded. There is no bar and no
@@ -188,7 +189,9 @@ A workbook can link a picture at a web address instead of embedding it.
   make the browser send requests to `localhost` and to servers on the reader's own network. Set the
   option only for workbooks and co-authors you trust. Addresses with a user name or password are
   never requested directly; where a server redirects a request cannot be checked.
-- **Shared rooms:** the address travels with the workbook; each participant's host decides.
+- **Shared rooms:** the address travels with the workbook, which by itself requests nothing. Each
+  participant's host decides, so with the option on, opening the sheet tells the linked server
+  about every participant.
 
 ## Excel data connections and external links
 

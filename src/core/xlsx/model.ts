@@ -890,7 +890,8 @@ export interface InkObject {
 	truncated?: true;
 }
 
-/** A picture whose image is a web address (`a:blip r:link`). The file's own XML keeps the link;
+/** A picture whose image is a web address (`a:blip r:link`). The file's own XML keeps the link (one
+ * from a shared workbook has none there: a save adds it);
  * nothing requests it unless the host allows external content. */
 export interface LinkedPicture {
 	url: string;

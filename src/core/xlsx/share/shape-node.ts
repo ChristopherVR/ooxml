@@ -25,7 +25,7 @@ export interface ShapeCodecs {
 	partOfHash: (h: unknown) => { partName: string; contentType: string } | undefined;
 }
 
-type Frame = [x: number, y: number, width: number, height: number];
+export type Frame = [x: number, y: number, width: number, height: number];
 
 export interface SharedNode {
 	/** The element, without its transform and, for a group, without its children. */
@@ -52,7 +52,9 @@ const TAGS = { shape: 'sp', connector: 'cxnSp', group: 'grpSp' } as const;
 const frameOf = ({ x, y, width, height }: ShapeNode['frame']): Frame => [x, y, width, height];
 const toFrame = ([x, y, width, height]: Frame): ShapeNode['frame'] => ({ x, y, width, height });
 
-const place = (node: ShapeNode): SharedNode => ({
+export const placeOf = (
+	node: Pick<ShapeNode, 'frame' | 'rotation' | 'flipH' | 'flipV'>,
+): SharedNode => ({
 	f: frameOf(node.frame),
 	...(node.rotation && { r: node.rotation }),
 	...((node.flipH || node.flipV) && { v: `${node.flipH ? 'h' : ''}${node.flipV ? 'v' : ''}` }),
@@ -75,7 +77,7 @@ export function encodeNode(
 	depth = 0,
 ): SharedNode | undefined {
 	if (depth > MAX_DEPTH) return undefined;
-	const out = place(node);
+	const out = placeOf(node);
 	if (node.kind === 'picture' || node.kind === 'graphicFrame') {
 		const { member } = node;
 		const m =
@@ -130,27 +132,29 @@ const isFrame = (raw: unknown): boolean =>
 	Array.isArray(raw) && raw.length === 4 && raw.every((n) => isNumber(n, -LIMIT, LIMIT));
 const isLabel = (raw: unknown): boolean => isXmlText(raw, 32_767);
 
+/** The checks of what `placeOf` gives. */
+export const PLACE = {
+	f: isFrame,
+	r: (v: unknown) => isNumber(v, -36_000, 36_000),
+	v: (v: unknown) => v === 'h' || v === 'v' || v === 'hv',
+};
+
 /** Whether `raw` is a shape as `encodeNode` makes it. */
 export function isSharedNode(raw: unknown, depth = 0): raw is SharedNode {
 	if (depth > MAX_DEPTH || !isRecord(raw) || !isFrame(raw.f)) return false;
 	const { t, m, b, g } = raw;
-	const placed = {
-		f: () => true,
-		r: (v: unknown) => isNumber(v, -36_000, 36_000),
-		v: (v: unknown) => v === 'h' || v === 'v' || v === 'hv',
-	};
 	if (m !== undefined)
 		// The picture or chart is checked when it is read.
-		return hasOnly(raw, { ...placed, m: isRecord, n: isLabel, s: isLabel, x: (v) => v === true });
+		return hasOnly(raw, { ...PLACE, m: isRecord, n: isLabel, s: isLabel, x: (v) => v === true });
 	if (Array.isArray(g))
 		return (
-			hasOnly(raw, { ...placed, t: (v) => isTree(v, 'grpSp'), c: isFrame, g: () => true }) &&
+			hasOnly(raw, { ...PLACE, t: (v) => isTree(v, 'grpSp'), c: isFrame, g: () => true }) &&
 			t !== undefined &&
 			g.every((child) => isSharedNode(child, depth + 1))
 		);
 	const tag = Array.isArray(t) && t[0] === 'cxnSp' ? 'cxnSp' : 'sp';
 	return (
-		hasOnly(raw, { ...placed, t: (v) => isTree(v, tag), b: (v) => isTree(v, tag) }) &&
+		hasOnly(raw, { ...PLACE, t: (v) => isTree(v, tag), b: (v) => isTree(v, tag) }) &&
 		t !== undefined &&
 		(b === undefined || !!find(t as Tree, 'a14:m'))
 	);
@@ -161,13 +165,19 @@ const hashIn = (tree: Tree): string | undefined => {
 	return attrs ? attrs.h : undefined;
 };
 
+const flipsOf = (raw: Pick<SharedNode, 'r' | 'v'>) => ({
+	...(raw.r && { rotation: raw.r }),
+	...(raw.v?.includes('h') && { flipH: true }),
+	...(raw.v?.includes('v') && { flipV: true }),
+});
+
+/** The transform that `placeOf` took apart. */
+export const placeXml = (raw: Pick<SharedNode, 'f' | 'r' | 'v'>): string =>
+	transform({ kind: 'shape', geometry: '', frame: toFrame(raw.f), ...flipsOf(raw) });
+
 /** The shape of checked data; undefined when a picture or chart of it cannot be read. */
 export function decodeNode(raw: SharedNode, codecs: ShapeCodecs): ShapeNode | undefined {
-	const flips = {
-		...(raw.r && { rotation: raw.r }),
-		...(raw.v?.includes('h') && { flipH: true }),
-		...(raw.v?.includes('v') && { flipV: true }),
-	};
+	const flips = flipsOf(raw);
 	const frame = toFrame(raw.f);
 	if (raw.m !== undefined) {
 		const image = (raw.m as { kind?: unknown }).kind === 'image';

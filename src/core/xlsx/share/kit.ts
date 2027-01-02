@@ -10,6 +10,7 @@ import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { AssetCodecs } from './asset-share';
 import type { KitList } from './drawn';
 import type { ShapeCodecs } from './shape-node';
+import { isLinkedPicture, linkedSpec } from './linked-share';
 import { isModel, modelSpec } from './model-share';
 import { isObjectDrawing, objectSpec } from './object-share';
 import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
@@ -34,6 +35,7 @@ const LISTS: Record<KitList, DrawingList> = {
 	diagrams: list(isDiagram, diagramSpec),
 	objects: list(isObjectDrawing, objectSpec),
 	models: list(isModel, modelSpec),
+	linked: list(isLinkedPicture, linkedSpec),
 };
 
 const DRAWING_SHARE_KIT = {

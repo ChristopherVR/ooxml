@@ -16,7 +16,16 @@ export function readLinkedPicture(
 ): LinkedPicture | undefined {
 	const fill = first(content, 'blipFill', NS.xdr);
 	const url = linkedPictureAddress(rels.get(relAttr(first(fill, 'blip', NS.a), 'link') ?? ''));
-	if (!url) return undefined;
+	return url ? linkedPictureAt(url, content, nonVisual) : undefined;
+}
+
+/** How the `xdr:pic` of the picture at `url`, a checked address, is placed. */
+export function linkedPictureAt(
+	url: string,
+	content: XmlElement,
+	nonVisual: XmlElement | undefined,
+): LinkedPicture {
+	const fill = first(content, 'blipFill', NS.xdr);
 	const crop = parsePictureCrop(fill);
 	const transform = parseTransform(first(first(content, 'spPr', NS.xdr), 'xfrm', NS.a));
 	const description = att(nonVisual, 'descr') || att(nonVisual, 'name');
