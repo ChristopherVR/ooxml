@@ -15,7 +15,7 @@ const SHAPE = '<path d="M0 0h1v1z" fill="url(#p)"/>';
 it('records the tile of a pattern once for all shapes it fills', async () => {
 	const { page, omitted } = await draw(tile('<rect width="5" height="5"/>') + SHAPE.repeat(3));
 	expect(omitted).toEqual([]);
-	const tiles = [...page.patterns.values()].map((pattern) => pattern.tile);
+	const tiles = [...page.patterns.values()].map((pattern) => 'tile' in pattern && pattern.tile);
 	expect(tiles).toHaveLength(3);
 	expect(new Set(tiles).size).toBe(1);
 });

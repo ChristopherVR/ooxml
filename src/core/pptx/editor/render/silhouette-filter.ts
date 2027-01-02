@@ -221,7 +221,7 @@ export function grownSilhouetteMarkup(
 			const name = `${tag}${ringTag}${i}`;
 			names.push(name);
 			parts.push(
-				`<feOffset in="${input}" dx="${px(Math.cos(angle) * reach)}" dy="${px(Math.sin(angle) * reach)}" result="${name}"/>`,
+				`<feOffset in="${escapeSvgXml(input)}" dx="${px(Math.cos(angle) * reach)}" dy="${px(Math.sin(angle) * reach)}" result="${name}"/>`,
 			);
 		}
 	};
@@ -230,7 +230,7 @@ export function grownSilhouetteMarkup(
 		ring(radius / 2, GLOW_INNER_RING_STEPS, 'gi');
 	}
 	const merge = [...names, input].map((name) => `<feMergeNode in="${name}"/>`);
-	parts.push(`<feMerge result="${result}">${merge.join('')}</feMerge>`);
+	parts.push(`<feMerge result="${escapeSvgXml(result)}">${merge.join('')}</feMerge>`);
 	return parts.join('');
 }
 

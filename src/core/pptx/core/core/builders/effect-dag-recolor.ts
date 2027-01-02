@@ -34,8 +34,10 @@ export function recolorEffectDag(
 		...recolored,
 		...read,
 		effectDagXml,
-		effectDagTree: style.effectDagTree,
-		effectDagApproximations: style.effectDagApproximations,
+		...(style.effectDagTree && { effectDagTree: style.effectDagTree }),
+		...(style.effectDagApproximations && {
+			effectDagApproximations: style.effectDagApproximations,
+		}),
 	};
 	next.effectDagPaint = { loaded: effectFieldsOf(next), ...(graph && { graph }) };
 	return next;

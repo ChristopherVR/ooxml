@@ -186,7 +186,7 @@ class Servers {
 		for (let next: Element | undefined = first; next;) {
 			if (next.localName !== 'pattern' || chain.includes(next)) break;
 			if (chain.push(next) >= SERVER_LIMITS.hrefs) break;
-			const href = next.getAttribute('href') ?? '';
+			const href: string = next.getAttribute('href') ?? '';
 			next = href.startsWith('#') ? this.#sources.get(href.slice(1)) : undefined;
 		}
 		return chain;

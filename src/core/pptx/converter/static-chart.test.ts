@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { PptxChartData } from '../core/types/chart';
 import type { ChartPptxElement } from '../core/types/elements';
 import {
 	chartGridAddCategory,
@@ -66,7 +67,7 @@ it('starts a parent again under another ancestor', () => {
 
 it('draws the edited categories, not the levels they had before', () => {
 	const element = chart('bar');
-	const data = Object.assign(element.chartData!, {
+	const data: PptxChartData = Object.assign(element.chartData!, {
 		categories: ['Jan', 'Feb', 'Mar'],
 		categoryLevels: [
 			['Jan', 'Feb', 'Mar'],
@@ -74,7 +75,7 @@ it('draws the edited categories, not the levels they had before', () => {
 		],
 		series: [{ name: 'Sales', values: [3, 5, 6] }],
 	});
-	const names = (chartData: typeof data | null) =>
+	const names = (chartData: PptxChartData | null) =>
 		(
 			renderStaticChart({ ...element, chartData: chartData! }, undefined)?.match(
 				/>[^<>]+(?=<\/text>)/g,

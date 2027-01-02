@@ -34,7 +34,7 @@ async function deckWith(element: string) {
 }
 
 const styleOf = (slides: PptxSlide[]): ShapeStyle =>
-	(slides[0]?.elements[0] as PptxElementWithShapeStyle).shapeStyle ?? {};
+	(slides[0]?.elements[0] as PptxElementWithShapeStyle | undefined)?.shapeStyle ?? {};
 
 function edited(slides: PptxSlide[], edit: (style: ShapeStyle) => void): PptxSlide[] {
 	const copy = structuredClone(slides);

@@ -31,7 +31,9 @@ export function extractDagDuotone(
 	const colorNodes: XmlObject[] = Object.keys(duotone)
 		.filter((element) => COLOR_ELEMENTS.has(element))
 		.flatMap((element) =>
-			context.ensureArray(duotone[element]).map((node) => ({ [element]: node })),
+			context
+				.ensureArray(duotone[element])
+				.map((node): XmlObject => ({ [element]: node }) as XmlObject),
 		);
 	if (colorNodes.length >= 2) {
 		style.dagDuotone = {
