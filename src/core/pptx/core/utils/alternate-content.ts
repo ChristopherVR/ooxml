@@ -16,6 +16,7 @@ import {
 	isAlternateContentChoiceXmlSupported,
 	isNamespaceSupported,
 } from './mc-capabilities';
+import { hasWrittenMath } from './text-math-markup';
 import { VML_SHAPE_TAGS } from './vml-parser';
 
 export {
@@ -218,6 +219,14 @@ export function unwrapAlternateContent(
 }
 
 /**
+ * Whether the other branch of `block` shows the equation that `node`, its only shape, had before.
+ * Without the envelope, a reader that knows no equations still has the text beside the new one.
+ */
+export function hasOutdatedFallback(block: AlternateContentBlock, node: XmlObject): boolean {
+	return block.childRefs.length === 1 && hasWrittenMath(node['p:txBody']);
+}
+
+/**
  * A branch of an envelope with `children` in place of its own shapes. Its other keys (`@_Requires`,
  * extension lists) stay. An envelope inside it goes when it was resolved: its shapes are among
  * `children` then, and would be there twice.
@@ -293,7 +302,7 @@ export function reapplyAlternateContentToTree(
 	for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
 		for (const node of ensureArray(working[tag])) {
 			const block = blockByNode.get(node);
-			if (!block) {
+			if (!block || hasOutdatedFallback(block, node)) {
 				continue;
 			}
 			let entries = blockGroups.get(block);

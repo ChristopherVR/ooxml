@@ -1,4 +1,4 @@
-import type { OmmlNode } from './omml-node';
+import { mathAttribute, type OmmlNode } from './omml-node';
 import { FUNC_NAMES } from './latex-omml-symbols';
 import {
 	child,
@@ -194,8 +194,8 @@ export function convertDelimiter(node: OmmlNode, cc: ChildrenConverter): string 
 	const sepChrVal = val(child(dPr, 'm:sepChr'));
 
 	// A character that is written but empty is no delimiter, as on the right of a case distinction.
-	const open = child(dPr, 'm:begChr')['@_val'] === undefined ? '(' : begChrVal;
-	const close = child(dPr, 'm:endChr')['@_val'] === undefined ? ')' : endChrVal;
+	const open = mathAttribute(child(dPr, 'm:begChr'), 'val') === undefined ? '(' : begChrVal;
+	const close = mathAttribute(child(dPr, 'm:endChr'), 'val') === undefined ? ')' : endChrVal;
 	const separator = sepChrVal.length > 0 ? sepChrVal : '';
 
 	// Own entries only, as in convertNary.

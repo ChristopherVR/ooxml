@@ -9,7 +9,7 @@ import { XmlObject, PptxComment, PptxSlide } from '../../types';
 import type { MediaPptxElement, PptxElement, PptxElementAnimation } from '../../types';
 import type { AlternateContentBlock } from '../../utils';
 import { applyActiveXControlsToSlide } from '../../utils';
-import { withBranchChildren } from '../../utils/alternate-content';
+import { hasOutdatedFallback, withBranchChildren } from '../../utils/alternate-content';
 import { usesModernCommentFormat } from '../../utils/comment-thread-format';
 import { saveModernSlideComments } from '../../utils/modern-comment-package';
 import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
@@ -913,7 +913,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					this.alternateContentBlockByRawXml,
 					alternateContentByIdentity,
 				);
-				if (!block) {
+				if (!block || hasOutdatedFallback(block, node)) {
 					continue;
 				}
 				let entries = blockGroups.get(block);

@@ -6,15 +6,50 @@
  *
  * @module utils/text-math-markup
  */
+import { withDrawingFormat } from '../../../math/drawing-format';
+import { ommlToFileTree } from '../../../math/omml-to-xml';
 import type { XmlObject } from '../types';
 import { WELL_KNOWN_NAMESPACES } from './xml-namespace-declarations';
 
-/** `equation`, of which the file has no markup yet, as the child of a paragraph that says it. */
-export function textMathMarkup(equation: Record<string, unknown>): XmlObject {
+/** What `textMathMarkup` made: an older picture of such an equation shows another one. */
+const written = new WeakSet<object>();
+
+/** The font of every equation; PowerPoint writes it on each of its runs. */
+const MATH_FONT = { '@_typeface': 'Cambria Math' };
+/** What comes after the Latin font in run properties (ECMA-376 Part 1, 21.1.2.3.9). */
+const AFTER_FONT = /^a:(?:ea|cs|sym|hlink|rtl|extLst)/u;
+
+/** `properties` of a run of text, for one of an equation. */
+function mathRunProperties(properties: XmlObject): XmlObject {
+	const entries = Object.entries(properties).filter(([key]) => key !== 'a:latin');
+	const at = entries.findIndex(([key]) => AFTER_FONT.test(key));
+	entries.splice(at < 0 ? entries.length : at, 0, ['a:latin', MATH_FONT]);
+	return Object.fromEntries(entries) as XmlObject;
+}
+
+/**
+ * `equation`, of which the file has no markup yet, as the child of a paragraph that says it. What
+ * has no format in it gets `properties`, those of a run of text in its place.
+ */
+export function textMathMarkup(
+	equation: Record<string, unknown>,
+	properties?: XmlObject,
+): XmlObject {
 	if (equation['a14:m'] || equation['mc:AlternateContent']) return equation as XmlObject;
 	const name = ['m:oMathPara', 'm:oMath'].find((key) => equation[key]);
 	// An equation read from a bare `m:oMath` is what is in that element.
-	return { 'a14:m': name ? { [name]: equation[name] } : { 'm:oMath': equation } } as XmlObject;
+	const tree = name ? { [name]: equation[name] } : { 'm:oMath': equation };
+	const math = ommlToFileTree(
+		properties ? withDrawingFormat(tree, mathRunProperties(properties)) : tree,
+	) as XmlObject;
+	written.add(math);
+	return { 'a14:m': math };
+}
+
+/** Whether `node` holds an equation that {@link textMathMarkup} wrote. */
+export function hasWrittenMath(node: unknown): boolean {
+	if (!node || typeof node !== 'object') return false;
+	return written.has(node) || Object.values(node).some(hasWrittenMath);
 }
 
 const MC = WELL_KNOWN_NAMESPACES['mc']!;

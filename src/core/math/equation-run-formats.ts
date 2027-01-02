@@ -7,6 +7,7 @@
 import { orderedEntries, plainRun, rebuild } from './equation-canonical';
 import { readRunText } from './index';
 import type { OmmlNode } from './index';
+import { mathAttribute } from './omml-node';
 
 /** A run's math alphabet (`m:scr`, such as `double-struck`) and style (`m:sty`, such as `b`). */
 interface MathStyle {
@@ -37,7 +38,7 @@ function mathStyle(props: unknown): MathStyle | undefined {
 	// Normal text takes no math style: such a run is left for the notation to refuse.
 	if (!isNode(props) || props['m:nor'] !== undefined) return undefined;
 	const of = (key: string) => {
-		const value = isNode(props[key]) ? props[key]['@_val'] : undefined;
+		const value = isNode(props[key]) ? mathAttribute(props[key], 'val') : undefined;
 		return typeof value === 'string' ? value : undefined;
 	};
 	const [script, style] = [of('m:scr'), of('m:sty')];

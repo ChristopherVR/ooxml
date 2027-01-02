@@ -1,4 +1,4 @@
-import type { OmmlNode } from './omml-node';
+import { mathAttribute, type OmmlNode } from './omml-node';
 export type ChildrenConverter = (node: OmmlNode) => string;
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -30,14 +30,11 @@ export function ensureArray(value: OmmlNode[keyof OmmlNode]): OmmlNode[] {
 
 /** Read a string attribute from a node. */
 export function attr(node: OmmlNode | undefined, name: string): string {
-	if (!node) {
-		return '';
-	}
-	const v = node[`@_${name}`];
+	const v = mathAttribute(node, name);
 	return typeof v === 'string' ? v : v !== undefined ? String(v) : '';
 }
 
-/** Read the `@_val` attribute (extremely common in OMML property nodes). */
+/** Read the `m:val` attribute (extremely common in OMML property nodes). */
 export function val(node: OmmlNode | undefined): string {
 	return attr(node, 'val');
 }

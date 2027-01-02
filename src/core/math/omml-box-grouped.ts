@@ -14,7 +14,7 @@ import {
 } from './omml-box';
 import { pointsOf } from './omml-box-legacy';
 import { child, ensureArray, val } from './omml-mathml-helpers';
-import type { OmmlNode } from './omml-node';
+import { mathAttribute, type OmmlNode } from './omml-node';
 
 const NARY = new Set(['∑', '∏', '∐', '⋀', '⋁', '⋂', '⋃']);
 
@@ -77,8 +77,10 @@ const MATCHING_OPEN: Record<string, string> = {
 
 export function delimiter(node: OmmlNode, style: MathStyle, ctx: LayoutContext): Box {
 	const pr = child(node, 'm:dPr');
-	const begin = child(pr, 'm:begChr')['@_val'] === undefined ? '(' : val(child(pr, 'm:begChr'));
-	const end = child(pr, 'm:endChr')['@_val'] === undefined ? ')' : val(child(pr, 'm:endChr'));
+	const begin =
+		mathAttribute(child(pr, 'm:begChr'), 'val') === undefined ? '(' : val(child(pr, 'm:begChr'));
+	const end =
+		mathAttribute(child(pr, 'm:endChr'), 'val') === undefined ? ')' : val(child(pr, 'm:endChr'));
 	const separator = val(child(pr, 'm:sepChr')) || '|';
 	const cells = ensureArray(node['m:e']).map((cell) => ctx.layout(cell, style));
 	const parts: Box[] = [];

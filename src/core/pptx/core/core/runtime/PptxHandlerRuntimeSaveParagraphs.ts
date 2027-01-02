@@ -245,11 +245,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// priority over `equationXml` (the rendering-shaped content) so an
 				// unedited equation round-trips byte-for-byte. An edited or newly
 				// inserted equation carries no `equationSourceXml`: its freshly
-				// generated `equationXml` goes into the `a14:m` a paragraph needs.
+				// generated `equationXml` goes into the `a14:m` a paragraph needs,
+				// with the style of the segment where it has none of its own.
 				if (segment.equationXml && typeof segment.equationXml === 'object') {
 					const eqNode = {
 						__isEquation: true,
-						__equationXml: segment.equationSourceXml ?? textMathMarkup(segment.equationXml),
+						__equationXml:
+							segment.equationSourceXml ??
+							textMathMarkup(
+								segment.equationXml,
+								this.createRunPropertiesFromTextStyle(segmentStyle, resolveHyperlinkRelationshipId),
+							),
 					} as unknown as XmlObject;
 					currentRuns.push(eqNode);
 					return;

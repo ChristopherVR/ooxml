@@ -2,7 +2,7 @@
  * omml-to-latex-helpers: node-access and text helpers for the OMML -> LaTeX
  * reverse converter (`omml-to-latex.ts`).
  */
-import { stripXmlOrderSuffix } from './omml-node';
+import { mathAttribute, stripXmlOrderSuffix } from './omml-node';
 
 import { REVERSE_ESCAPE, REVERSE_GREEK, REVERSE_OPERATOR } from './latex-omml-symbols';
 
@@ -36,10 +36,7 @@ export function childNode(node: XmlRecord | undefined, key: string): XmlRecord {
 }
 
 export function attrVal(node: XmlRecord | undefined): string {
-	if (!node) {
-		return '';
-	}
-	const v = node['@_val'];
+	const v = mathAttribute(node, 'val');
 	if (typeof v === 'string') {
 		return v;
 	}
@@ -48,7 +45,7 @@ export function attrVal(node: XmlRecord | undefined): string {
 
 /** True when the property node exists (even with an empty `m:val`). */
 export function hasAttr(node: XmlRecord | undefined): boolean {
-	return Boolean(node) && node!['@_val'] !== undefined;
+	return mathAttribute(node, 'val') !== undefined;
 }
 
 /** OMML boolean property: `1`, `on`, `true` (or a bare presence) are truthy. */

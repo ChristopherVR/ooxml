@@ -3,6 +3,12 @@ import type JSZip from 'jszip';
 
 import type { CompatibilityWarningInput } from '../../services';
 import type { PptxSlide, XmlObject } from '../../types';
+import {
+	type AlternateContentBlock,
+	reapplyAlternateContentToTree,
+	selectAlternateContentBranch,
+	unwrapAlternateContent,
+} from '../../utils/alternate-content';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { notesObjects } from '../../utils/shared-model';
 import { canonicalJson } from '../runtime/table-style-xml-helpers';
@@ -61,6 +67,38 @@ function shapeTree(notes: XmlObject): XmlObject | undefined {
 	return (root?.['p:cSld'] as XmlObject | undefined)?.['p:spTree'] as XmlObject | undefined;
 }
 
+/** The envelope that a shape of a notes page was in. */
+const envelopes = new WeakMap<XmlObject, AlternateContentBlock>();
+
+/**
+ * Take the text shapes of `tree` out of their `mc:AlternateContent`: PowerPoint puts the notes in
+ * one when they have an equation.
+ */
+function unwrapShapes(tree: XmlObject): void {
+	const all = [tree['mc:AlternateContent'] ?? []].flat() as XmlObject[];
+	const isText = (envelope: XmlObject): boolean => {
+		const branch = selectAlternateContentBranch(envelope);
+		return [branch?.['p:sp'] ?? []].flat().length === 1 && !branch?.['mc:AlternateContent'];
+	};
+	const shapes = all.filter(isText);
+	if (shapes.length === 0) return;
+	const others = all.filter((envelope) => !shapes.includes(envelope));
+	tree['mc:AlternateContent'] = shapes;
+	for (const block of unwrapAlternateContent(tree))
+		for (const { node } of block.childRefs) envelopes.set(node, block);
+	if (others.length > 0) tree['mc:AlternateContent'] = others;
+}
+
+/** `notes` with its shapes in the envelopes they were read from. */
+function withEnvelopes(notes: XmlObject): XmlObject {
+	const tree = shapeTree(notes);
+	if (!tree) return notes;
+	const root = notes['p:notes'] as XmlObject;
+	const slide = { ...(root['p:cSld'] as XmlObject) };
+	slide['p:spTree'] = reapplyAlternateContentToTree(tree, envelopes);
+	return { ...notes, 'p:notes': { ...root, 'p:cSld': slide } };
+}
+
 /**
  * A notes part whose objects each have an id of their own, for an edit to find the object it means.
  * The loader and the save read it alike, so both give the same new ids to what shares one.
@@ -71,6 +109,7 @@ export function parseNotesPart(parser: Pick<XMLParser, 'parse'>, xml: string): X
 	if (tree) {
 		const list = (value: unknown) => (value === undefined ? [] : [value].flat());
 		new PptxShapeIdValidator().repairShapeIds(tree, list, part, 0, 'first');
+		unwrapShapes(tree);
 	}
 	return part;
 }
@@ -199,7 +238,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			}
 		}
 
-		const written = String(init.xmlBuilder.build(withAuthoredParagraphOrder(notesXmlObject)));
+		const written = String(
+			init.xmlBuilder.build(withAuthoredParagraphOrder(withEnvelopes(notesXmlObject))),
+		);
 		init.zip.file(notesPath, written);
 		init.readNotesParts.set(notesPath, { xml: written, content, shapes: placed });
 		if (relationships.length > known) {

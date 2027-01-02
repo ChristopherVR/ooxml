@@ -4,7 +4,7 @@
  * (U+2B1A), as Word's linear format does; saved Office Math keeps the argument empty.
  */
 import type { OmmlNode } from './omml-node';
-import { stripXmlOrderSuffix } from './omml-node';
+import { mathAttribute, stripXmlOrderSuffix } from './omml-node';
 import { contentKeys } from './omml-to-latex-helpers';
 
 export const EQUATION_PLACEHOLDER = '⬚';
@@ -26,7 +26,7 @@ const firstNode = (value: unknown): OmmlNode | undefined =>
 function flagIn(node: OmmlNode, pr: string, flag: string): boolean {
 	const value = firstNode(node[pr])?.[flag];
 	if (value === undefined || value === null) return false;
-	const setting = firstNode(value)?.['@_val'];
+	const setting = mathAttribute(firstNode(value), 'val');
 	if (setting === undefined) return true;
 	const text = setting === null ? '' : String(setting);
 	return text === '1' || text === 'on' || text === 'true';

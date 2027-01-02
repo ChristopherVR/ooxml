@@ -7,6 +7,7 @@
  */
 import { mergeSiblings, readRunText, stripXmlOrderSuffix, ommlToXml } from './index';
 import type { OmmlNode } from './index';
+import { mathAttribute, STRUCTURES } from './omml-node';
 
 type Entry = [string, unknown];
 
@@ -121,7 +122,8 @@ function centredColumns(mcs: unknown): boolean {
 	const groups = isNode(mcs) ? orderedEntries(mcs) : [];
 	if (groups.length !== 1 || groups[0]![0] !== 'm:mc' || !isNode(groups[0]![1])) return false;
 	const props = groups[0]![1]['m:mcPr'];
-	const jc = isNode(props) && isNode(props['m:mcJc']) ? props['m:mcJc']['@_val'] : undefined;
+	const jc =
+		isNode(props) && isNode(props['m:mcJc']) ? mathAttribute(props['m:mcJc'], 'val') : undefined;
 	return jc === undefined || jc === 'center';
 }
 
@@ -131,7 +133,7 @@ function canonicalProps(tag: string, value: OmmlNode): OmmlNode | undefined {
 		if (key === 'm:ctrlPr') continue;
 		if (tag === 'm:mPr' && key === 'm:mcs' && centredColumns(item)) continue;
 		const node = isNode(item) ? item : {};
-		const val = node['@_val'];
+		const val = mathAttribute(node, 'val');
 		if (val !== undefined && DEFAULTS[tag]?.[key] === val) continue;
 		const off = typeof val === 'string' && OFF.has(val);
 		if (FLAGS.has(key)) {
@@ -236,29 +238,6 @@ export function hasTrackedChanges(node: OmmlNode): boolean {
 		([key, value]) => REVISIONS.has(key) || (isNode(value) && hasTrackedChanges(value)),
 	);
 }
-
-/** Elements whose properties Word gives a control-character format (`m:ctrlPr`). */
-export const STRUCTURES: ReadonlySet<string> = new Set([
-	'm:acc',
-	'm:bar',
-	'm:borderBox',
-	'm:box',
-	'm:d',
-	'm:eqArr',
-	'm:f',
-	'm:func',
-	'm:groupChr',
-	'm:limLow',
-	'm:limUpp',
-	'm:m',
-	'm:nary',
-	'm:phant',
-	'm:rad',
-	'm:sPre',
-	'm:sSub',
-	'm:sSubSup',
-	'm:sSup',
-]);
 
 /** `math` with `format` as every run's `w:rPr` and `control` in every structure's properties. */
 export function withRunFormat(

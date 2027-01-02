@@ -5,10 +5,11 @@
  * for the source structure of the same kind it shares most characters with; one that is new takes
  * the format of the structure before it, as a new character does.
  */
-import { orderedEntries, rebuild, STRUCTURES } from './equation-canonical';
+import { orderedEntries, rebuild } from './equation-canonical';
 import { characterFormats, matched } from './equation-run-formats';
 import { readRunText } from './index';
 import type { OmmlNode } from './index';
+import { STRUCTURES } from './omml-node';
 
 /** A structure, its control format, and the characters it spans (`from` up to `to`). */
 interface Structure {

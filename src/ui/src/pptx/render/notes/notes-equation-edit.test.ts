@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { convertLatexToOmml, convertOmmlToLatex } from 'ooxml-core/math';
+import {
+	convertLatexToOmml,
+	convertOmmlToLatex,
+	getOmmlMathColor,
+	getOmmlMathFontSize,
+} from 'ooxml-core/math';
 import type { PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -241,6 +246,35 @@ describe('replaceEquation', () => {
 		expect(
 			shown(replaceEquation([run('a '), equation('x'), equation('x')], convertLatexToOmml('y'))),
 		).toBe('a <y><x>');
+	});
+
+	it('leaves an equation that was not changed as it is, whatever the dialog cannot show', () => {
+		const bold = { 'm:sty': { '@_m:val': 'b' } };
+		const root = {
+			'm:radPr': { 'm:degHide': { '@_m:val': '1' } },
+			'm:deg': {},
+			'm:e': { 'm:r': { 'm:rPr': bold, 'm:t': 'x' } },
+		};
+		const segments = [
+			run('a '),
+			{ ...equation('x'), equationXml: { 'm:oMath': { 'm:rad': root } } },
+		];
+		const again = convertLatexToOmml(convertOmmlToLatex(segments[1]!.equationXml!));
+		expect(replaceEquation(segments, again)[1]).toBe(segments[1]);
+		expect(
+			replaceEquation(segments, convertLatexToOmml(String.raw`\sqrt{y}`))[1],
+		).not.toHaveProperty('equationSourceXml');
+	});
+
+	it('gives the new one the size and colour of the former one', () => {
+		const look = { '@_sz': '4000', 'a:solidFill': { 'a:srgbClr': { '@_val': 'FFFFFF' } } };
+		const white = {
+			...equation('x'),
+			equationXml: { 'm:oMath': { 'm:r': { 'a:rPr': look, 'm:t': 'x' } } },
+		};
+		const [changed] = replaceEquation([white], convertLatexToOmml(String.raw`\frac{a}{b}`));
+		expect(getOmmlMathColor(changed!.equationXml)).toBe('#FFFFFF');
+		expect(getOmmlMathFontSize(changed!.equationXml)).toBe(40);
 	});
 });
 

@@ -6,6 +6,12 @@
  *
  * @module render/notes/notes-equation-edit
  */
+import {
+	convertLatexToOmml,
+	convertOmmlToLatex,
+	drawingFormatOf,
+	withDrawingFormat,
+} from 'ooxml-core/math';
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
 import { clipboardMath } from '../../../files/clipboard-math';
@@ -26,7 +32,17 @@ import { rememberedEquation } from './pasted-equations';
 
 type Omml = Record<string, unknown>;
 
-/** `segments` with `omml` in the place of the equation at `index`: in the text if that was. */
+/** Whether `omml` is what the dialog makes of `equation` when nothing is changed in it. */
+function isUnchanged(equation: Omml, omml: Omml): boolean {
+	const latex = convertOmmlToLatex(equation).trim();
+	return latex !== '' && JSON.stringify(convertLatexToOmml(latex)) === JSON.stringify(omml);
+}
+
+/**
+ * `segments` with `omml` in the place of the equation at `index`: in the text if that was, and with
+ * its size, colour and font. The dialog has no way to show everything an equation can hold, so one
+ * that was not changed there stays as it is.
+ */
 export function replaceEquation(
 	segments: readonly TextSegment[],
 	omml: Omml,
@@ -35,11 +51,18 @@ export function replaceEquation(
 	const display = omml['m:oMathPara'] as Omml | undefined;
 	return segments.map((segment, at) => {
 		if (at !== index) return segment;
+		const before = segment.equationXml as Omml | undefined;
+		if (before && isUnchanged(before, omml)) return segment;
 		// The source markup is what a save writes, so it goes with the equation it was of.
 		const { equationSourceXml: _source, ...rest } = segment;
 		const isInText = !segment.equationXml?.['m:oMathPara'] && !isEquationOnlyText(segments);
 		const math = isInText ? display?.['m:oMath'] : undefined;
-		return { ...rest, equationXml: (math ? { 'm:oMath': math } : omml) as Omml } as TextSegment;
+		const equationXml = (math ? { 'm:oMath': math } : omml) as Omml;
+		const format = before && drawingFormatOf(before);
+		return {
+			...rest,
+			equationXml: format ? withDrawingFormat(equationXml, format) : equationXml,
+		} as TextSegment;
 	});
 }
 
