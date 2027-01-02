@@ -847,7 +847,7 @@ const configs: Options[] = [
 		entry: { ...xlsxEntries, ...xlsxLocaleEntries, ...xlsxPdfEntry },
 		format: ['esm'],
 		splitting: true,
-		esbuildPlugins: [xlsxCommandLocales, sharedPdfWriter],
+		esbuildPlugins: [xlsxCommandLocales, sharedPdfWriter, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/chunks/[name]-[hash]';
 			options.minifySyntax = true;
@@ -858,6 +858,7 @@ const configs: Options[] = [
 		entry: xlsbEntry,
 		format: ['esm'],
 		splitting: true,
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/xlsb/chunks/[name]-[hash]';
 			options.minifySyntax = true;
