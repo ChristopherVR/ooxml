@@ -2,11 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCollabSession, createMemoryHub, transportProvider } from 'ooxml-core/collab';
 import type { CollaborationRole } from 'ooxml-core/collab';
 import { createVsdx, editVsdx, parseVsdx, type VisioEdit } from 'ooxml-core/visio';
-import {
-	demoDocument,
-	sanitizeVisioPresence,
-	VISIO_INITIAL_PRESENCE,
-} from 'ooxml-core/visio/ui';
+import { demoDocument, sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
 import { createBackstage } from './backstage';
 import { mountViewer } from './binding';
 import { ViewerController } from './controller';
