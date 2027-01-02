@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { createWorkbook, getCell, putCell, type Workbook } from 'ooxml-core/xlsx';
+import { embeddableOfficePackageFormat } from 'ooxml-core/opc';
+import { createWorkbook, getCell, pictureAnchorAt, putCell, type Workbook } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { editBridge } from 'ooxml-core/xlsx/ui';
+import { heldObjects, holdObjects } from '../clipboard-object';
 import { setExcelProofing } from '../proofing-options';
 import { mountGrid } from './index';
 import { createTestContext, type TestContext } from './test-context';
@@ -10,6 +12,7 @@ let dispose: (() => void) | undefined;
 afterEach(() => {
 	dispose?.();
 	dispose = undefined;
+	holdObjects(undefined);
 	document.body.replaceChildren();
 });
 
@@ -189,6 +192,40 @@ describe('mountGrid', () => {
 		alert.querySelector<HTMLButtonElement>('[data-answer="cancel"]')!.click();
 		await Promise.resolve();
 		expect(ctx.grid()?.isEditing()).toBe(false);
+	});
+
+	it('cuts an embedded file with the cut event, and nothing more while Ctrl+X is held', () => {
+		const wb = createWorkbook();
+		putCell(wb.sheets[0]!, 0, 0, { value: 'behind' });
+		const { ctx, sink, key } = setup(wb);
+		const drawing = ctx.session()!.insertLocalObject(0, {
+			kind: 'object',
+			name: 'Report.xlsx',
+			format: embeddableOfficePackageFormat('xlsx')!,
+			bytes: Uint8Array.of(1),
+			preview: Uint8Array.of(2),
+			anchor: pictureAnchorAt({ row: 2, col: 1 }, 80, 40),
+		});
+		const drawings = () => ctx.workbook()!.sheets[0]!.drawings;
+		ctx.selection.set({ drawing, drawings: [drawing] });
+		// A Mac sends no cut event for Ctrl+X, so the key alone must take nothing.
+		expect(key('x', { ctrlKey: true })).toBe(true);
+		expect(drawings()).toHaveLength(1);
+		const data = new Map<string, string>();
+		const cut = new Event('cut', { bubbles: true, cancelable: true });
+		Object.defineProperty(cut, 'clipboardData', {
+			value: { setData: (type: string, text: string) => data.set(type, text) },
+		});
+		sink.dispatchEvent(cut);
+		expect(drawings()).toHaveLength(0);
+		const copied = heldObjects();
+		expect(data.get('text/html')).toContain(copied!.marker);
+		// The browser fires no further cut event for a key press that was handled.
+		expect(key('x', { ctrlKey: true, repeat: true })).toBe(false);
+		expect(heldObjects()).toBe(copied);
+		expect(ctx.root.querySelector('.xg-ants:not([hidden])')).toBeNull();
+		ctx.session()!.undo();
+		expect(drawings()).toHaveLength(1);
 	});
 
 	it('copies and pastes through native clipboard events with the internal payload', async () => {

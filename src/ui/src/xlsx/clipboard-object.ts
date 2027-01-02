@@ -6,13 +6,15 @@ import {
 	type EmbeddedObjectPaste,
 	type PasteRequest,
 } from 'ooxml-core/xlsx';
-import { sharedPictureAccepted, type EditorContext } from 'ooxml-core/xlsx/ui';
+import { activeView, sharedPictureAccepted, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { LOCAL_PICTURE, warnLocalObject } from './commands/object-sharing';
 import { selectedDrawings, setDrawingSelection } from './drawing-selection';
 import { objectsLocked } from './grid/drawing-keys';
 import { escapeHtml } from './print-cell';
 
 const LOCKED = 'This sheet or workbook is protected.';
+/** The browser refused the clipboard, or the objects changed in the meantime. */
+export const NOT_CUT = 'The selected objects could not be cut. Try again with Ctrl+X.';
 
 export interface CopiedObjects {
 	clip: EmbeddedObjectClip;
@@ -24,11 +26,29 @@ export interface CopiedObjects {
 /**
  * The objects last copied or cut in any editor of this page, so a workbook next to theirs can take
  * them, even after theirs was closed. There is one such copy at a time, of limited size, and it
- * holds no workbook. It goes when an editor of the page copies something else.
+ * holds no workbook. It goes when an editor of the page copies something else, and with the last
+ * editor of the page.
  */
 let held: CopiedObjects | undefined;
 export const heldObjects = (): CopiedObjects | undefined => held;
 export const holdObjects = (copy: CopiedObjects | undefined): void => void (held = copy);
+
+/** The editors on the page. One that only moves to another parent stays in here. */
+export const pageEditors = new Set<object>();
+export function editorLeft(editor: object): void {
+	pageEditors.delete(editor);
+	if (!pageEditors.size) held = undefined;
+}
+
+/** The selected drawings the reader can see: Page Layout shows none of them as selected. */
+const shownSelection = (ctx: EditorContext): number[] =>
+	activeView(ctx)?.mode === 'pageLayout' ? [] : selectedDrawings(ctx);
+
+export interface ObjectCopy {
+	copied: CopiedObjects;
+	/** Of a cut: takes the objects off the sheet, once the clipboard has the marker. */
+	remove?: () => boolean;
+}
 
 /**
  * Keeps the files and their previews in this page. Only a label and a per-copy marker reach the
@@ -38,29 +58,50 @@ export function copyObjects(
 	ctx: EditorContext,
 	session: EditSession,
 	cut: boolean,
-): CopiedObjects | undefined {
-	const indices = selectedDrawings(ctx);
+): ObjectCopy | undefined {
+	const indices = shownSelection(ctx);
 	const sheet = ctx.activeSheet();
-	const drawings = session.workbook.sheets[sheet]?.drawings;
-	const objects = indices.filter((i) => drawings?.[i]?.kind === 'embeddedObject');
-	if (!objects.length) return;
+	const ws = session.workbook.sheets[sheet];
+	const objects = indices.flatMap((index) => {
+		const drawing = ws?.drawings[index];
+		return drawing?.kind === 'embeddedObject' ? [drawing] : [];
+	});
+	if (!ws || !objects.length) return;
 	if (objects.length !== indices.length)
 		throw new RangeError('Select only embedded objects to copy or cut them together.');
-	const clip =
-		// As with cells, Cut in a workbook that is only read makes a copy.
-		cut && !ctx.readOnly() ? cutObjects() : session.copyEmbeddedObjects(sheet, objects);
+	// As with cells, Cut in a workbook that is only read makes a copy.
+	const take = cut && !ctx.readOnly();
+	if (take && objectsLocked(ctx)) throw new RangeError(LOCKED);
+	const clip = session.copyEmbeddedObjects(sheet, indices);
 	const marker = `data-xlsx-object="${crypto.getRandomValues(new Uint32Array(4)).join('-')}"`;
 	const tsv = ctx.t('Embedded Object');
-	return { clip, marker, tsv, html: `<span ${marker}>${escapeHtml(tsv)}</span>` };
+	const copied = { clip, marker, tsv, html: `<span ${marker}>${escapeHtml(tsv)}</span>` };
+	return take ? { copied, remove } : { copied };
 
-	function cutObjects(): EmbeddedObjectClip {
-		if (objectsLocked(ctx)) throw new RangeError(LOCKED);
+	function remove(): boolean {
+		// A later copy took its place, so the files would be nowhere.
+		if (held !== copied) return false;
+		// A co-author or an undo can have moved or replaced them while the clipboard was written.
+		const now = objects.map((object) => ws!.drawings.indexOf(object));
+		if (
+			ctx.session() !== session ||
+			ctx.activeSheet() !== sheet ||
+			session.workbook.sheets[sheet] !== ws ||
+			now.includes(-1) ||
+			objectsLocked(ctx)
+		) {
+			ctx.toast(ctx.t(NOT_CUT), 'warning');
+			return false;
+		}
+		const selected = selectedDrawings(ctx);
 		ctx.selection.set({ drawing: undefined });
 		try {
-			return session.cutEmbeddedObjects(sheet, objects);
+			session.cutEmbeddedObjects(sheet, now);
+			return true;
 		} catch (error) {
-			setDrawingSelection(ctx, indices);
-			throw error;
+			if (selected.length) setDrawingSelection(ctx, selected);
+			ctx.toast(ctx.t(error instanceof Error ? error.message : String(error)), 'warning');
+			return false;
 		}
 	}
 }
@@ -88,7 +129,7 @@ export function pasteObjects(
 	}
 	const sheet = ctx.activeSheet();
 	const all = () => session.workbook.sheets[sheet]?.drawings ?? [];
-	const selected = selectedDrawings(ctx).filter((index) => all()[index]);
+	const selected = shownSelection(ctx).filter((index) => all()[index]);
 	try {
 		const pasted = session.pasteEmbeddedObjects(
 			sheet,

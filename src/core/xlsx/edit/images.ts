@@ -3,7 +3,7 @@ import type { DrawingAnchor, ImageObject } from '../model';
 import { newMediaPart } from '../media-part';
 import { type EditContext, sheetAt } from './context';
 
-export { IMAGE_EXTENSIONS, newMediaPart } from '../media-part';
+export { IMAGE_EXTENSIONS, newMediaPart, PICTURE_TYPES } from '../media-part';
 
 /**
  * Inserts a picture. Its bytes are stored in the workbook's package (created when the workbook

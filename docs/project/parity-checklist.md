@@ -624,6 +624,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       workbook in another tab or window cannot take them: the system clipboard gets only a label,
       never the file. A selection that mixes them with other drawings is refused, because pictures,
       shapes and charts have no Copy, Cut or Paste of their own yet (`src/ui/src/xlsx/clipboard.ts`).
+      Paste Special cannot paste an EMF or WMF preview as a picture, because the grid does not draw
+      such pictures.
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a table

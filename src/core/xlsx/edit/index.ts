@@ -37,7 +37,7 @@ export {
 } from './text-columns';
 export { validateDefinedName } from './view';
 export { uniqueHeaders } from './tables';
-export { IMAGE_EXTENSIONS, newMediaPart } from './images';
+export { IMAGE_EXTENSIONS, newMediaPart, PICTURE_TYPES } from './images';
 export { chartSpaceOf, type ChartPatch } from './charts';
 export { workbookChartRangeNumbers } from './chart-range-numbers';
 export type { EmbeddedObjectUpdate, LocalObjectInsertion } from './local-object';

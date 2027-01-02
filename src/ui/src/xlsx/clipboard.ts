@@ -17,11 +17,18 @@ import {
 	copyObjects,
 	heldObjects,
 	holdObjects,
+	NOT_CUT,
 	pasteObjects,
 	type CopiedObjects,
 } from './clipboard-object';
 
 type GridCopy = ClipboardPayload | CopiedObjects;
+
+interface Taken {
+	payload: GridCopy;
+	/** Takes cut objects off the sheet. Cut cells go when they are pasted. */
+	remove?: (() => boolean) | undefined;
+}
 
 export interface ClipboardHost {
 	ctx: EditorContext;
@@ -50,7 +57,9 @@ export interface GridClipboard {
 	/** The marquee now shown, and a subscription to its changes (returns the unsubscribe function). */
 	marquee(): CopyMarquee | undefined;
 	onMarquee(listener: (marquee: CopyMarquee | undefined) => void): () => void;
+	/** Keeps the selection for a paste. Objects that are cut stay until the clipboard has them. */
 	copy(cut: boolean): GridCopy | undefined;
+	/** On the key press: makes sure the browser fires its copy or cut event, which does the work. */
 	prepareNativeCopy(cut: boolean): void;
 	writeSystem(cut: boolean): Promise<boolean>;
 	pasteSystem(mode?: PasteRequest): Promise<boolean>;
@@ -71,7 +80,6 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const { ctx, sink } = host;
 	let internal: ClipboardPayload | undefined;
 	let internalSheet = 0;
-	let pendingNative: GridCopy | false | undefined;
 	let writing: GridCopy | undefined;
 	/** What was copied last. Copying cells in any editor of the page lets go of the objects. */
 	const latest = (): GridCopy | undefined => heldObjects() ?? internal;
@@ -94,7 +102,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	const refused = (cut: boolean) =>
 		customizationOf(ctx).commands.has(cut ? 'edit.cut' : 'edit.copy');
 
-	const copy = (cut: boolean): GridCopy | undefined => {
+	const copy = (cut: boolean): Taken | undefined => {
 		if (refused(cut)) return undefined;
 		const session = ctx.session();
 		const range = lastRange();
@@ -107,8 +115,8 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			if (objects) {
 				clearMarquee();
 				internal = undefined;
-				holdObjects(objects);
-				return objects;
+				holdObjects(objects.copied);
+				return { payload: objects.copied, remove: objects.remove };
 			}
 			if (!range) return undefined;
 			// Several areas copy when they share rows or columns (Excel's rule); they cannot be cut.
@@ -128,7 +136,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		internalSheet = sheet;
 		marquee = true;
 		setMarquee(ranges.length > 1 ? (ranges[0] ?? range) : range, sheet);
-		return payload;
+		return { payload };
 	};
 
 	const clearMarquee = (): boolean => {
@@ -202,13 +210,13 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			return;
 		}
 		if (host.isEditing()) return;
-		const payload = pendingNative ?? copy(event.type === 'cut');
-		pendingNative = undefined;
+		const taken = copy(event.type === 'cut');
 		sink.value = '';
 		event.preventDefault();
-		if (!payload || !event.clipboardData) return;
-		event.clipboardData.setData('text/plain', payload.tsv);
-		event.clipboardData.setData('text/html', payload.html);
+		if (!taken || !event.clipboardData) return;
+		event.clipboardData.setData('text/plain', taken.payload.tsv);
+		event.clipboardData.setData('text/html', taken.payload.html);
+		taken.remove?.();
 	};
 	const onPaste = (event: ClipboardEvent) => {
 		if (host.isEditing()) return;
@@ -246,7 +254,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			listeners.add(listener);
 			return () => void listeners.delete(listener);
 		},
-		copy,
+		copy: (cut) => copy(cut)?.payload,
 		clearMarquee,
 		paste,
 		internal: () => internal,
@@ -261,20 +269,26 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			}
 		},
 		prepareNativeCopy(cut) {
-			pendingNative = copy(cut) ?? false;
-			if (!pendingNative) return;
+			if (refused(cut)) return;
 			// A non-empty selection in the focused textarea makes every browser fire copy / cut.
-			sink.value = pendingNative.tsv || ' ';
+			sink.value = ' ';
 			sink.select();
 		},
 		async writeSystem(cut) {
 			// `capabilities.copy` off: Ctrl+C in Page Layout view writes here, past the copy event
 			// gate; `copy` refuses it.
-			const payload = copy(cut);
-			if (!payload) return false;
+			const taken = copy(cut);
+			if (!taken) return false;
+			const { payload, remove } = taken;
 			writing = payload;
 			try {
-				return await writeClipboard(payload);
+				const written = await writeClipboard(payload);
+				// Without the marker, Ctrl+V could not bring the objects back. They stay.
+				if (remove && written !== 'html') {
+					ctx.toast(ctx.t(NOT_CUT), 'warning');
+					return false;
+				}
+				return remove ? remove() : !!written;
 			} finally {
 				if (writing === payload) writing = undefined;
 			}
@@ -298,7 +312,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			return data ? paste(data, mode) : pasteInternal(mode);
 		},
 		destroy() {
-			internal = pendingNative = writing = undefined;
+			internal = writing = undefined;
 			detachSink();
 			for (const detach of [...attached]) detach();
 			listeners.clear();

@@ -4,7 +4,13 @@ import { embeddableOfficePackageFormat } from 'ooxml-core/opc';
 import { createWorkbook, getCell, loadXlsx, pictureAnchorAt, saveXlsx } from 'ooxml-core/xlsx';
 import { clipboardCommands } from 'ooxml-core/xlsx/ui';
 import { createGridClipboard } from './clipboard';
-import { heldObjects, holdObjects } from './clipboard-object';
+import {
+	editorLeft,
+	heldObjects,
+	holdObjects,
+	pageEditors,
+	pastesAsPicture,
+} from './clipboard-object';
 import { clickButton, inputByLabel, waitForDialog } from './commands/test-support';
 import { registerToolDialogs } from './dialogs/register-tools';
 import { gridCommands } from './grid/grid-commands';
@@ -222,6 +228,105 @@ it('cuts the selected files, not the cells behind them, and pastes them in one s
 	expect(target.drawings).toHaveLength(0);
 	session.undo();
 	expect(sheet.drawings).toHaveLength(3);
+});
+
+/** The async clipboard of the ribbon's Cut: `write` decides when and whether it works. */
+function stubWrite(write: () => Promise<void>) {
+	vi.stubGlobal('ClipboardItem', class {});
+	vi.stubGlobal('navigator', { clipboard: { write } });
+}
+const NOT_CUT = 'The selected objects could not be cut. Try again with Ctrl+X.';
+
+it.each([
+	['refuses the write', { write: () => Promise.reject(new Error('Blocked')) }],
+	['takes only text', { writeText: async () => undefined }],
+	['has no clipboard', undefined],
+])('ribbon Cut leaves the files in place when the browser %s', async (_name, clipboardApi) => {
+	const { ctx, session, sheet, clipboard } = await setup();
+	vi.stubGlobal('ClipboardItem', class {});
+	vi.stubGlobal('navigator', { clipboard: clipboardApi });
+	expect(await clipboard.writeSystem(true)).toBe(false);
+	expect(sheet.drawings).toMatchObject([{ name: 'Report.xlsx' }]);
+	expect(ctx.selection.get().drawing).toBe(0);
+	expect(ctx.toasts).toEqual([NOT_CUT]);
+	// The step before the cut is still the insertion, and the page can paste what it holds.
+	expect(heldObjects()?.clip).toHaveLength(1);
+	session.undo();
+	expect(sheet.drawings).toHaveLength(0);
+});
+
+it('ribbon Cut takes the files it copied, wherever they are once the clipboard is written', async () => {
+	const at = await setup();
+	const { ctx, session, sheet, clipboard } = at;
+	const second = await more(at);
+	ctx.selection.set({ drawing: second, drawings: [second] });
+	stubWrite(async () => {
+		expect(sheet.drawings).toHaveLength(3);
+		session.deleteDrawing(0, 0);
+	});
+	expect(await clipboard.writeSystem(true)).toBe(true);
+	expect(sheet.drawings.map((drawing) => drawing.kind)).toEqual(['image']);
+	expect(ctx.selection.get().drawing).toBeUndefined();
+	expect(ctx.toasts).toEqual([]);
+	expect(heldObjects()?.clip).toMatchObject([{ object: { name: 'Second.xlsx' } }]);
+});
+
+it('ribbon Cut takes nothing when the file or the sheet changed during the wait', async () => {
+	const { ctx, session, sheet, clipboard } = await setup();
+	const later = await saveXlsx(createWorkbook({ sheets: ['Later'] }));
+	stubWrite(async () => session.replaceEmbeddedObject(0, 0, { bytes: later, preview }));
+	expect(await clipboard.writeSystem(true)).toBe(false);
+	stubWrite(async () => ctx.setActiveSheet(1));
+	expect(await clipboard.writeSystem(true)).toBe(false);
+	ctx.setActiveSheet(0);
+	ctx.selection.set({ drawing: 0, drawings: [0] });
+	stubWrite(async () => void (sheet.protection = { sheet: true }));
+	expect(await clipboard.writeSystem(true)).toBe(false);
+	expect(sheet.drawings).toHaveLength(1);
+	expect(ctx.toasts).toEqual([NOT_CUT, NOT_CUT, NOT_CUT]);
+});
+
+it('ribbon Cut leaves the files when something else was copied during the wait', async () => {
+	const { ctx, sheet, clipboard } = await setup();
+	stubWrite(async () => holdObjects(undefined));
+	expect(await clipboard.writeSystem(true)).toBe(false);
+	expect(sheet.drawings).toHaveLength(1);
+	expect(ctx.toasts).toEqual([]);
+});
+
+it('does nothing on the key press alone, as when a Mac gets Ctrl+X', async () => {
+	const { clipboard, sheet, send } = await setup();
+	clipboard.prepareNativeCopy(true);
+	expect(sheet.drawings).toHaveLength(1);
+	expect(heldObjects()).toBeUndefined();
+	send('cut');
+	expect(sheet.drawings).toHaveLength(0);
+});
+
+it('offers no picture for a preview that the grid cannot draw as one', async () => {
+	const { ctx, sheet, send } = await setup();
+	const offered = (type: string) => {
+		const [object] = sheet.drawings;
+		if (object?.kind !== 'embeddedObject') throw new Error('No file');
+		object.previewContentType = type;
+		send('copy');
+		return pastesAsPicture(heldObjects()!);
+	};
+	expect(['image/x-emf', 'image/x-wmf'].map(offered)).toEqual([false, false]);
+	expect(['image/png', 'image/jpeg', 'image/tiff'].map(offered)).toEqual([true, true, true]);
+	expect(ctx.toasts).toEqual([]);
+});
+
+it('lets go of the files with the last editor of the page', async () => {
+	const { send } = await setup();
+	pageEditors.clear();
+	const [one, two] = [{}, {}];
+	pageEditors.add(one).add(two);
+	send('copy');
+	editorLeft(one);
+	expect(heldObjects()).toBeDefined();
+	editorLeft(two);
+	expect(heldObjects()).toBeUndefined();
 });
 
 it('refuses a selection of files and other drawings together', async () => {

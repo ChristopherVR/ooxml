@@ -5,7 +5,7 @@ import {
 	drawingSchemeColors,
 	shapeWordArtStyle,
 	getCell,
-	IMAGE_EXTENSIONS,
+	PICTURE_TYPES,
 	pictureAnchorAt,
 	type ChartType,
 } from 'ooxml-core/xlsx';
@@ -25,11 +25,6 @@ import {
 import { cellPictureCommands, insertCellPicture } from './cell-pictures';
 import { LOCAL_PICTURE } from './object-sharing';
 import { loadDialog } from '../dialogs/on-demand';
-
-/** Picture types the core stores that a browser can also paint. */
-const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/bmp', 'image/webp'].filter(
-	(type) => type in IMAGE_EXTENSIONS,
-);
 
 const CHART_GLYPHS: Partial<Record<ChartType, string>> = {
 	column: 'chartColumn',

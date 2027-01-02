@@ -15,7 +15,7 @@ import {
 } from '../layout/anchors';
 import { objectGridMetrics, type GridMetrics } from '../layout/metrics';
 import { pointsToPixels } from '../layout/units';
-import { IMAGE_EXTENSIONS } from '../media-part';
+import { IMAGE_EXTENSIONS, PICTURE_TYPES } from '../media-part';
 import type { DrawingAnchor, EmbeddedDocumentObject, Workbook } from '../model';
 import { matchesOfficePackage } from '../read/local-object';
 import { OBJECT_UPDATE_PENDING, propertiesOf, sharedObjectPending } from '../share/object-share';
@@ -38,7 +38,7 @@ const NOT_ALLOWED = 'This object cannot be pasted in this workbook.';
 export type EmbeddedObjectPaste = 'object' | 'picture';
 
 interface ClipItem {
-	readonly object: Readonly<Omit<EmbeddedDocumentObject, 'anchor' | 'sourceXml'>>;
+	readonly object: Readonly<Omit<EmbeddedDocumentObject, 'anchor' | 'sourceXml' | 'localOnly'>>;
 	/** In pixels at 100%, from the first corner of all the objects together. */
 	readonly box: Readonly<PixelBox>;
 	readonly anchor: AnchorKind;
@@ -83,7 +83,8 @@ export function copyEmbeddedObjects(
 		.map((index): ClipItem => {
 			const drawing = sheetDrawingAt(workbook, s, index);
 			if (drawing?.kind !== 'embeddedObject') throw new RangeError('The drawing is not an object.');
-			const { sourceXml: _source, anchor, ...object } = drawing;
+			// Whether a room has space for it is for the paste to find out.
+			const { sourceXml: _source, localOnly: _local, anchor, ...object } = drawing;
 			const bytes = parts?.get(object.partName);
 			const preview = parts?.get(object.previewPartName);
 			if (
@@ -137,9 +138,12 @@ export function cutEmbeddedObjects(
 	return clip;
 }
 
-/** Whether a preview is in a format that Insert > Pictures could store. */
+/**
+ * Whether the grid can draw a preview as a picture of its own: the types of Insert > Pictures, and
+ * TIFF, which it converts. Previews in EMF and WMF are drawn only as part of their object.
+ */
 export const previewIsPicture = (type: string): boolean =>
-	Object.hasOwn(IMAGE_EXTENSIONS, type) && type !== 'image/svg+xml';
+	PICTURE_TYPES.includes(type) || type === 'image/tiff';
 
 /**
  * Files from elsewhere pass the checks of a new object: a package of the kind it claims to be,
@@ -154,7 +158,8 @@ function admit(clip: EmbeddedObjectClip): EmbeddedObjectClip {
 		if (
 			!isXmlText(name, 255) ||
 			!preview.length ||
-			!previewIsPicture(previewContentType) ||
+			!Object.hasOwn(IMAGE_EXTENSIONS, previewContentType) ||
+			previewContentType === 'image/svg+xml' ||
 			!matchesOfficePackage(partName, contentType, progId) ||
 			!isShareableOfficePackage(bytes, extension) ||
 			![box.x, box.y, box.w, box.h].every((n) => n >= 0 && n <= MAX_PIXELS)

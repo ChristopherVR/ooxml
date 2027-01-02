@@ -15,6 +15,15 @@ export const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
 	'image/x-wmf': 'wmf',
 };
 
+/** The picture types above that every browser paints, which Insert > Pictures offers. */
+export const PICTURE_TYPES: readonly string[] = [
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/bmp',
+	'image/webp',
+];
+
 /** Local files never take a package path from another workbook or from a peer. */
 export function newAssetPart(
 	workbook: Workbook,

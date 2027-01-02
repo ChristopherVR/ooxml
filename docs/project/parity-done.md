@@ -2003,8 +2003,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Embedded Office files in Excel can be cut, and several can be copied or cut at once. They
       keep their places relative to each other and their stacking order; the cut and each paste are
       one undo step. Another workbook on the same page can take them, also after the first one was
-      closed. It checks each file as Insert > Object does, so a file with macros is refused. Paste
-      Special offers the object or its preview as a picture. Not compared with desktop Excel. See
+      closed, while an Excel editor stays on the page. It checks each file as Insert > Object does, so
+      a file with macros is refused. Cut on the ribbon leaves the files in place if the browser refuses
+      the clipboard. Paste Special offers the object or, unless it is EMF or WMF, its preview as a
+      picture. Not compared with desktop Excel. See
       `xlsx/edit/object-clipboard.test.ts`, `src/ui/src/xlsx/clipboard-object.test.ts` and
       `e2e/xlsx/embedded-object.spec.ts` (2027-01-02).
 

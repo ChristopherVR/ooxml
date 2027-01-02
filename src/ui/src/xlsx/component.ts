@@ -19,6 +19,7 @@ import {
 } from './editor-attributes';
 import { watchExcelAddIns } from './add-in-mount';
 import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
+import { editorLeft, pageEditors } from './clipboard-object';
 import { closeContextMenu } from './context-menu';
 import { buildShell, type Shell } from './editor-shell';
 import { XlsxEditorApi } from './element-api';
@@ -91,6 +92,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 	connectedCallback(): void {
 		clearTimeout(this.leaving);
 		this.leaving = undefined;
+		pageEditors.add(this);
 		this.core.collab.resume();
 		installOfficeUiThemeFor(this);
 		this.core.webfonts.connect();
@@ -149,6 +151,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.leaving ??= setTimeout(() => {
 			this.leaving = undefined;
 			if (this.isConnected) return;
+			editorLeft(this);
 			this.core.vba.dispose();
 			this.core.live.sync();
 			this.core.collab.park();

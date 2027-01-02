@@ -195,6 +195,24 @@ describe('pasting in another workbook', () => {
 	});
 });
 
+it('decides again whether a pasted file can be shared, whatever the copied one was', async () => {
+	const a = peer(createWorkbook(), undefined, 1);
+	const bytes = await file('Kept here');
+	insert(a.edit, 'Kept here', bytes, 0, 0);
+	const local = a.edit.workbook.sheets[0]!.drawings[0]!;
+	if (local.kind !== 'embeddedObject') throw new Error('No file');
+	local.localOnly = true;
+	const b = peer(createWorkbook(), a, 2);
+	const [pasted] = a.edit.pasteEmbeddedObjects(
+		0,
+		{ row: 5, col: 5 },
+		a.edit.copyEmbeddedObjects(0, [0]),
+	);
+	sync(a, b);
+	expect(a.edit.workbook.sheets[0]!.drawings[pasted!]).not.toHaveProperty('localOnly');
+	expect(fileOf(b.edit.workbook, b.edit.workbook.sheets[0]!.drawings.length - 1)).toEqual(bytes);
+});
+
 it('cuts for everyone in a room and never takes a file whose newer version is on its way', async () => {
 	const a = peer(createWorkbook(), undefined, 1);
 	const bytes = await file('Shared');

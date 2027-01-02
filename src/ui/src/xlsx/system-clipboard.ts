@@ -4,7 +4,11 @@ export interface PasteData {
 	text?: string;
 }
 
-export async function writeClipboard(payload: { tsv: string; html: string }): Promise<boolean> {
+/** What reached the system clipboard: only the HTML can carry the marker of an embedded file. */
+export async function writeClipboard(payload: {
+	tsv: string;
+	html: string;
+}): Promise<'html' | 'text' | undefined> {
 	const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
 	try {
 		if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
@@ -14,16 +18,16 @@ export async function writeClipboard(payload: { tsv: string; html: string }): Pr
 					'text/html': new Blob([payload.html], { type: 'text/html' }),
 				}),
 			]);
-			return true;
+			return 'html';
 		}
 		if (clipboard?.writeText) {
 			await clipboard.writeText(payload.tsv);
-			return true;
+			return 'text';
 		}
 	} catch {
 		// The grid can still paste the internal copy.
 	}
-	return false;
+	return undefined;
 }
 
 /** An unavailable API, a permission error and an empty clipboard are distinct outcomes. */

@@ -15,6 +15,14 @@ export const MESSAGE_STRINGS: Translations = {
 		'まとめてコピーまたは切り取るには、埋め込みオブジェクトだけを選択してください。',
 		'함께 복사하거나 잘라내려면 포함된 개체만 선택하세요.',
 	],
+	'The selected objects could not be cut. Try again with Ctrl+X.': [
+		"Les objets sélectionnés n'ont pas pu être coupés. Réessayez avec Ctrl+X.",
+		'Die ausgewählten Objekte konnten nicht ausgeschnitten werden. Versuchen Sie es mit Strg+X erneut.',
+		'No se pudieron cortar los objetos seleccionados. Inténtelo de nuevo con Ctrl+X.',
+		'无法剪切所选对象。请使用 Ctrl+X 重试。',
+		'選択したオブジェクトを切り取れませんでした。Ctrl+X でもう一度お試しください。',
+		'선택한 개체를 잘라낼 수 없습니다. Ctrl+X로 다시 시도하세요.',
+	],
 	'The clipboard holds an embedded object. Use Paste or Paste Special.': [
 		'Le Presse-papiers contient un objet incorporé. Utilisez Coller ou Collage spécial.',
 		'Die Zwischenablage enthält ein eingebettetes Objekt. Verwenden Sie Einfügen oder Inhalte einfügen.',

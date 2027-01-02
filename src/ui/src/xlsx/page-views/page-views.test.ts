@@ -8,9 +8,11 @@ import {
 	pageBreakPreview,
 	pageViewCellRect,
 	pageViewLayout,
+	pictureAnchorAt,
 	putCell,
 	type Workbook,
 } from 'ooxml-core/xlsx';
+import { embeddableOfficePackageFormat } from 'ooxml-core/opc';
 import { bindWorkbookSession, type WorkbookCollabHost } from 'ooxml-core/xlsx/collab';
 import { columnHeaderHeight } from 'ooxml-core/xlsx/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -413,6 +415,33 @@ describe('Page Layout view clipboard', () => {
 		const inner = clipboardEvent('copy');
 		input.dispatchEvent(inner.event);
 		expect(inner.event.defaultPrevented).toBe(false);
+	});
+
+	it('cuts the cell, not an embedded file selected earlier in Normal view', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		const drawing = ctx.session()!.insertLocalObject(0, {
+			kind: 'object',
+			name: 'Report.xlsx',
+			format: embeddableOfficePackageFormat('xlsx')!,
+			bytes: Uint8Array.of(1),
+			preview: Uint8Array.of(2),
+			anchor: pictureAnchorAt({ row: 2, col: 1 }, 80, 40),
+		});
+		ctx.selection.set({ drawing, drawings: [drawing] });
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		const cut = clipboardEvent('cut');
+		root.dispatchEvent(cut.event);
+		expect(cut.store['text/plain']).toMatch(/^1\s*$/);
+		const key = (repeat: boolean) =>
+			root.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'x', ctrlKey: true, repeat, cancelable: true }),
+			);
+		expect([key(false), key(true)]).toEqual([false, false]);
+		await frame();
+		expect(wb.sheets[0]!.drawings).toHaveLength(1);
 	});
 
 	it('keeps each view own zoom and the slider edits the view shown', async () => {

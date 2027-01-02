@@ -7,6 +7,7 @@ import {
 	resetRibbonTabs,
 	ribbonTabs,
 } from 'ooxml-core/xlsx/ui';
+import { heldObjects, holdObjects, pageEditors } from './clipboard-object';
 import type { EditorCore } from './editor-core';
 import { mountPopover } from './ribbon/popover';
 import { defineXlsxEditor, XlsxEditorElement } from './component';
@@ -50,6 +51,21 @@ describe('<xlsx-editor> lifecycle', () => {
 		expect(panel(editor, 'while-removed')).not.toBeNull();
 		registerRibbonTabs([tab('after-return')]);
 		expect(panel(editor, 'after-return')).not.toBeNull();
+	});
+
+	it('keeps copied files while it moves, and lets go of them when it is gone', async () => {
+		const task = () => new Promise((resolve) => setTimeout(resolve, 5));
+		pageEditors.clear();
+		const editor = mount();
+		holdObjects({ clip: [], marker: '', tsv: '', html: '' });
+		const parent = document.createElement('div');
+		document.body.append(parent);
+		parent.append(editor);
+		await task();
+		expect(heldObjects()).toBeDefined();
+		editor.remove();
+		await task();
+		expect(heldObjects()).toBeUndefined();
 	});
 
 	it('keeps its ribbon when it reconnects with nothing new to show', () => {

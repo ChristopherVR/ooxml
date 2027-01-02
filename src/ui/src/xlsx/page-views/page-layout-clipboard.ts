@@ -88,7 +88,7 @@ export function createPageLayoutClipboard(options: {
 			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
 				if (key === 'c' || key === 'x') {
 					event.preventDefault();
-					void clipboard.writeSystem(key === 'x');
+					if (!event.repeat) void clipboard.writeSystem(key === 'x');
 					return true;
 				}
 			}

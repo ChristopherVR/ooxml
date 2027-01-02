@@ -135,6 +135,8 @@ export function readyKeyDown(host: KeyHost, event: KeyboardEvent): void {
 			return;
 		}
 		if (key === 'c' || key === 'x') {
+			// A held key must not go on to cut the cell behind an object that is gone.
+			if (event.repeat) return consume(event);
 			// Let the native copy/cut happen on the sink; the clipboard module fills its data.
 			event.stopPropagation();
 			host.prepareCopy(key === 'x');

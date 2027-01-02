@@ -190,7 +190,10 @@ Select an embedded Office file and press Ctrl+C, then Ctrl+V to place a copy bes
 to move it. Ctrl+click selects several files, which keep their places relative to each other.
 To choose a location, select a cell on any sheet before pasting, also in another workbook that is
 open on the same page. Each copy keeps its own file and preview, and you can edit or delete it
-separately. Paste Special can paste the preview as a picture instead.
+separately. Paste Special can paste the preview as a picture instead, except an EMF or WMF preview.
+
+If a file is open for editing when its object is cut, its editor can no longer store changes in the
+workbook: save it as a copy there.
 
 Another workbook refuses a file that contains macros. Files cannot be pasted in another browser tab
 or window, and cannot be copied together with pictures, shapes or charts. One copy can hold up to
