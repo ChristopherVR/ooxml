@@ -101,8 +101,8 @@ table. Formulas may give text or a colour (`IF(Width>2 in,"big","small")`, `User
 turn into each other was recorded from Visio 16 (`__fixtures__/sheet-values-native.md`). A number with
 a unit or a percentage inside text, a `FORMAT` picture with `%`, `TINT` and `HSL` are refused. `EventDblClick` takes `OPENTEXTWIN()` or
 `DEFAULTEVENT()`, and `EventDblClick`, `EventDrop`, `EventMultiDrop` and an action take
-`SETF(GetRef(cell),value)` steps on cells of the shape. A change that a text field or a formula which
-cannot be worked out reads is refused, because that reader would keep its old result
+`SETF(GetRef(cell),value)` steps on cells of the shape. A change that a text field shows as
+text, or that a formula which cannot be worked out reads, is refused, because that reader would keep its old result
 (`shape-sheet.test.ts`, `sheet-values.test.ts`). `EventXFMod`, `TheText`, `TheData` and other
 commands, the type of a Shape Data row, date values, guarded cells and the placement and geometry of
 connectors and containers are read only.
@@ -2132,7 +2132,8 @@ the edit is refused when one of them may change, and goes through when none does
 without a master a move, turn or flip keeps the old value with the `FORMULA_STALE` notice.
 `EVALCELL(cell)` is the value of the cell, and `DEPENDSON` is always FALSE. The values are in
 `edit-follow-unnamed.test.ts`. A size that a following shape takes from its own text is measured
-again, as after a text edit.
+again, as after a text edit. A text field that shows a number which follows the edit is saved with
+the words Visio writes for it (`edit-field-words.test.ts`).
 
 A control handle drag, a
 shape action, a Behavior change and a deleted ShapeSheet row are refused when another shape reads the

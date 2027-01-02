@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { editVsdx, type VisioFormatEdit } from './edit';
+import { VisioPackageError } from './package-common';
 import { parseVsdx } from './parser';
 import { snapshotEdits } from './ui/edit-commands';
 import { copySnapshotScene } from './ui/snapshot-scene';
@@ -313,16 +314,49 @@ describe('formatting admission', () => {
 				editVsdx(await source(extra), [{ ...formatText, fontSize: 20 }]),
 			).rejects.toThrow(/error|unit|unique|noncanonical/i);
 	});
-	it.each(['Character.0.Size', 'Char.Size'])(
-		'rejects dependent page formulas for %s',
-		async (name) => {
-			await expect(
-				editVsdx(await source(cell('UserCache', 0.5, `Sheet.1!${name}*2`)), [
-					{ ...formatText, fontSize: 20 },
-				]),
-			).rejects.toThrow(/dependent caches/i);
-		},
-	);
+	// Visio 16: `Char.Size*2` follows a size of 20 pt to 40 pt. It does not know `Character.0.Size`, drops
+	// such a formula when it opens the file and keeps the value, whatever the size becomes.
+	it.each([
+		['Char.Size', 40 / 72],
+		['Character.0.Size', 0.5],
+	])('saves what Visio has for a formula with %s', async (name, expected) => {
+		const user = section('User', `<Row N="Twice">${cell('Value', 0.5, `Sheet.1!${name}*2`)}</Row>`);
+		const saved = await editVsdx(await source(character(cell('Size', 0.25)) + user), [
+			{ ...formatText, fontSize: 20 },
+		]);
+		const xml = await (
+			await JSZip.loadAsync(saved.bytes)
+		)
+			.file('visio/pages/page1.xml')!
+			.async('string');
+		const value = /<Row N="Twice"><Cell N="Value" V="([^"]+)" F="([^"]+)"/.exec(xml)!;
+		expect(Number(value[1])).toBeCloseTo(expected, 12);
+		expect(value[2]).toBe(`Sheet.1!${name}*2`);
+		expect((await read(saved.bytes)).text.fontSize).toBeCloseTo(20 / 72, 12);
+	});
+	it('rejects a dependent cell that no application defines', async () => {
+		await expect(
+			editVsdx(await source(cell('UserCache', 0.5, 'Sheet.1!Char.Size*2')), [
+				{ ...formatText, fontSize: 20 },
+			]),
+		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+	});
+	it('reads past a formula of another page that it cannot parse', async () => {
+		const page = (id: string, extra: string) => ({
+			id,
+			contents: `<Shapes>${shape('1', content + extra + text)}</Shapes>`,
+		});
+		const user = (formula: string) =>
+			section('User', `<Row N="Twice">${cell('Value', 0.5, formula)}</Row>`);
+		const drawing = (formula: string) =>
+			fixture({ document: fonts, pages: [page('0', ''), page('4', user(formula))] });
+		const edits = [{ ...formatText, fontSize: 20 }];
+		const saved = await editVsdx(await drawing('Char.Size[2]*2'), edits);
+		expect(saved.changedParts).toEqual(['visio/pages/page1.xml']);
+		await expect(
+			editVsdx(await drawing('Pages[Page-1]!Sheet.1!Char.Size[2]*2'), edits),
+		).rejects.toBeInstanceOf(VisioPackageError);
+	});
 	it('rejects dependent package metadata and dynamic expressions', async () => {
 		await expect(
 			editVsdx(await source('', '', cell('UserCache', 1, 'Sheet.1!LineWeight')), [

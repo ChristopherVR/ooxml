@@ -258,6 +258,8 @@ const editClock = () => ({
 	deadline: 0,
 	autoSize: new Set<string>(),
 	textSizes: [] as TextSizeTarget[],
+	/** Shapes with a text field whose value changed. */
+	fields: [] as TextSizeTarget[],
 	jumpPages: new Set<string>(),
 	jumpSource: undefined as Uint8Array | undefined,
 	noDataGraphics: false,
@@ -466,9 +468,15 @@ async function editVisioPrepared(
 	const edited = cff
 		? { ...first, changedParts: [...new Set([...cff.changedParts, ...first.changedParts])] }
 		: first;
+	// The words of a field whose value followed the edit, which the text below is measured with.
+	const worded = clock.fields.length
+		? await step(async () =>
+				(await loadOnDemand()).refreshFieldWords(clock.fields, edited, options, clock.deadline),
+			)
+		: edited;
 	// Shapes that size themselves from their text follow it, as far as it can be measured.
 	const resized = await step(() =>
-		refreshTextSizes(clock.textSizes, edited, options, clock.deadline),
+		refreshTextSizes(clock.textSizes, worded, options, clock.deadline),
 	);
 	const result = await step(() =>
 		refreshLineJumpCaches(clock.jumpPages, clock.jumpSource, resized, options, clock.deadline),
@@ -801,6 +809,7 @@ async function runTransaction(
 	const dirty = new Map<string, Element>();
 	const changedMedia = new Set<string>();
 	const roots = new Map<string, Element>();
+	let changedFields: (() => TextSizeTarget[]) | undefined;
 	const geometryCommands = commands.filter(
 		(command): command is VisioGeometryEdit =>
 			command.type !== 'replace-plain-text' &&
@@ -889,6 +898,8 @@ async function runTransaction(
 			if (hasAuthoredCff) unstampCffMasters(root, cffMasters);
 			roots.set(pageId, root);
 		}
+		if ([...roots.values()].some((root) => root.getElementsByTagName('fld').length))
+			changedFields = (await loadOnDemand()).noteFields(roots);
 		// Formulas too long to parse are scanned for page reads within the size of the package.
 		await registerVisioRecalculationContext(
 			pkg,
@@ -1384,6 +1395,10 @@ async function runTransaction(
 		commands.every(isVisioFormatEdit)
 	)
 		fail('EDIT_PROTECTED_CELL', FORMATTING_COMPUTED);
+	// A text field shows its new value, and takes the room that needs.
+	const fields = changedFields?.() ?? [];
+	clock.fields.push(...fields);
+	clock.textSizes.push(...fields);
 	// Cells that measure text kept their caches while geometry was recalculated.
 	for (const [pageId, root] of roots)
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });

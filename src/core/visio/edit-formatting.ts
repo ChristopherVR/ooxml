@@ -8,7 +8,7 @@ import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './ed
 import type { FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
-import { partsFollow } from './edit-formatting-siblings';
+import { partsFollow, worksOutForParts } from './edit-formatting-siblings';
 import type { ChangedCells } from './edit-follow-page';
 import { holdsMembers } from './container-relationships';
 import {
@@ -78,7 +78,15 @@ interface Following {
 	followed: boolean;
 	/** The lookups of the shapes inside it: its own cells are then settled. */
 	members: boolean;
+	/** A cell of a part that it works out itself, and that other parts read, keeps its formula. */
+	readonly keepsComputed: boolean;
 }
+const following = (keepsComputed: boolean): Following => ({
+	changed: new Map(),
+	followed: false,
+	members: false,
+	keepsComputed,
+});
 
 export async function applyFormattingEdit(
 	pkg: VisioPackage,
@@ -94,7 +102,7 @@ export async function applyFormattingEdit(
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
-	const follow: Following = { changed: new Map(), followed: false, members: false };
+	let follow = following(false);
 	const settle = async (changed: boolean): Promise<boolean> => {
 		if (changed && (follow.followed || follow.members)) {
 			const { recalculateFollowers } = await loadOnDemand();
@@ -131,26 +139,51 @@ export async function applyFormattingEdit(
 		fail('UNSUPPORTED_TEXT_RANGE', 'Select one part of the stencil group to format its text.');
 	// A group and its sub-shapes, as Visio formats them: a part that is protected or cannot take
 	// the formatting is passed over, and the command fails only when every part refused it.
-	let changed = false;
-	let accepted = false;
-	let refusal: unknown;
-	for (const instance of instances) {
-		try {
-			changed = (await format(instance, true)) || changed;
-			accepted = true;
-		} catch (error) {
-			if (
-				!(error instanceof VisioPackageError) ||
-				error.code.startsWith('LIMIT_') ||
-				error.code === 'INVALID_EDIT'
-			)
-				throw error;
-			refusal ??= error;
+	const formatParts = async (parts: readonly FormattingInstance[]): Promise<boolean> => {
+		let changed = false;
+		let accepted = false;
+		let refusal: unknown;
+		for (const instance of parts) {
+			try {
+				changed = (await format(instance, true)) || changed;
+				accepted = true;
+			} catch (error) {
+				if (
+					!(error instanceof VisioPackageError) ||
+					error.code.startsWith('LIMIT_') ||
+					error.code === 'INVALID_EDIT'
+				)
+					throw error;
+				refusal ??= error;
+			}
 		}
+		if (!accepted && refusal) throw refusal;
+		// Only now: a part that read a formatted cell may have been given a value of its own as well.
+		return settle(changed);
+	};
+	const restore = (await loadOnDemand()).rememberTree(root);
+	try {
+		return await formatParts(instances);
+	} catch (error) {
+		if (
+			!(follow.followed || follow.members) ||
+			!(error instanceof VisioPackageError) ||
+			error.code !== 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY'
+		)
+			throw error;
+		// What follows a cell cannot be worked out. One that is worked out itself is then kept too, and
+		// the rest formatted, unless something follows that as well.
+		restore();
+		follow = following(true);
+		try {
+			const again = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
+			const changed = await formatParts(again ?? []);
+			if (!follow.followed) return changed;
+		} catch {
+			// The first reason is the one to tell.
+		}
+		throw error;
 	}
-	if (!accepted && refusal) throw refusal;
-	// Only now: a part that read a formatted cell may have been given a value of its own as well.
-	return settle(changed);
 }
 
 async function formatTarget(
@@ -236,6 +269,15 @@ async function formatTarget(
 				}
 				continue;
 			}
+		}
+		if (
+			follow?.keepsComputed &&
+			cellSeen &&
+			instance &&
+			worksOutForParts(instance, write.name, effective, check)
+		) {
+			cellSeen(write.name, attribute(effective, 'V') !== write.value);
+			continue;
 		}
 		try {
 			assertEditableFormattingCell(effective);

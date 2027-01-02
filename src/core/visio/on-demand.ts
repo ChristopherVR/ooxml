@@ -30,6 +30,8 @@ export {
 } from './edit-setting-formula';
 export { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 export { insertVisioTextField } from './edit-text-field';
+export { noteFields, refreshFieldWords } from './edit-field-words';
+export { rememberTree } from './edit-page-restore';
 export { splitFormattingRange } from './edit-formatting-range';
 export { saveTextRows, textRowsTarget } from './edit-text-rows';
 export { commitOwnSheetCells } from './edit-sheet-commit';

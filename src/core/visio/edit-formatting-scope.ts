@@ -117,7 +117,7 @@ export async function assertFormattingDependencies(
 			let analysis: ReturnType<typeof analyzeVisioFormula>;
 			try {
 				analysis = analyzeVisioFormula(source, reads);
-			} catch (error) {
+			} catch {
 				// ThePage!, TheDoc! and Pages[..]! need the qualified reader; what they read is judged
 				// by its names, and a page or document cell is never one the edit changes (a page-qualified
 				// shape reference is kept, whatever its page, to stay conservative).
@@ -128,8 +128,10 @@ export async function assertFormattingDependencies(
 						references: analysis.references.filter((ref) => ref.sheet === undefined),
 					};
 				} catch {
-					if (!named) throw error;
-					if (mentions()) failure(onPage);
+					// Such a formula of this page was refused above; one of another page reads this page
+					// only when it names a page.
+					const elsewhere = sourcePageId !== undefined && !/\bPages\s*\[/i.test(source);
+					if (named ? mentions() : !elsewhere) failure(onPage);
 					continue;
 				}
 			}

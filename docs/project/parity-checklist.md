@@ -2392,11 +2392,19 @@ installed Visio 16 build is used to check that saved files open without repair.
         read its master pin (`edit-master-move.ts`).
       - A text range whose format another cell reads, and a formula that reads a line, fill or text
         cell which a stencil shape has from a style of its own.
+      - Formatting on a page with a formula that names the format of a later run (`Char.Size[2]`),
+        which Visio works out.
+      - Bold, italic or a line or fill colour on an org chart position, whose text size formulas
+        (`User.CharResize`) read the formatted text. Visio takes bold
+        and a line colour there.
 
       Saved without working out the lookup: an ordinary container that is resized keeps the value of
       an ordinary member's `CONTAINERSHEETREF(1)!Width` with a `FORMULA_STALE` notice. Change Shape on
       a container, and text that makes a container grow, do not look for such members and give no
       notice.
+
+      A text field whose value follows an edit is saved with its new words. With a picture that is not
+      known here it keeps the old words until Visio opens the file.
 
       An axis that a move leaves in place keeps its formula, as `Selection.Move` does in Visio, where
       `SetCenter` drops it. A cache kept with `FORMULA_STALE` stays out of date until Visio

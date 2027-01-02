@@ -1,6 +1,8 @@
 import { executableCellFormula } from './cell-formula';
 import type { FormattingInstance } from './edit-instance-format';
+import { isThemeLookupFormula } from './edit-formatting-cell-admission';
 import { namesCell } from './edit-formatting-lookups';
+import { analyzeVisioFormula } from './formula';
 import { masterCells, masterShapes } from './edit-master-index';
 import { attribute } from './sheet';
 
@@ -42,4 +44,17 @@ export function partsFollow(
 	return crossReaders(masterRoot, check).some(
 		(reader) => reader.sheetId !== editedId && namesCell(reader.source, names),
 	);
+}
+
+/** Whether the part works this cell out from other cells, and another part may read it. */
+export function worksOutForParts(
+	target: FormattingInstance,
+	name: string,
+	cell: Element | undefined,
+	check: () => void,
+): boolean {
+	const formula = executableCellFormula(attribute(cell, 'F'));
+	if (!formula || isThemeLookupFormula(formula)) return false;
+	const { references, dynamic } = analyzeVisioFormula(formula, { qualified: true });
+	return (!!references.length || dynamic) && partsFollow(target, [name], check);
 }

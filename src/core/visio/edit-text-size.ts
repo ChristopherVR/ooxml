@@ -135,6 +135,20 @@ async function resizeToText(
 		}
 		return known;
 	};
+	const masterOf = async ({ masterId, masterShapeId }: ReturnType<typeof textTarget>) =>
+		masterId === undefined ? undefined : template(masterId, masterShapeId);
+	/** Asked before the page is copied. A target that cannot be read is told about below. */
+	const measuresText = async (root: Element, shapeId: string): Promise<boolean> => {
+		try {
+			const found = textTarget(root, shapeId, check);
+			if (measures(found.node)) return true;
+			const master = await masterOf(found);
+			return !!master && measures(master);
+		} catch (error) {
+			if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+			return true;
+		}
+	};
 	const dirty = new Set<string>();
 	let resized = 0;
 	for (const target of targets) {
@@ -142,6 +156,7 @@ async function resizeToText(
 		const path = pages.get(target.pageId);
 		if (!path) continue;
 		const root = await readRoot(target.pageId, path);
+		if (!(await measuresText(root, target.shapeId))) continue;
 		const copy = copies
 			? (root.ownerDocument!.cloneNode(true) as Document).documentElement
 			: writeLikeCopy(root);
@@ -150,11 +165,7 @@ async function resizeToText(
 		if (copies) await registerStencilShapes(new Map([[target.pageId, copy]]), template, check);
 		try {
 			const found = textTarget(copy, target.shapeId, check);
-			const master =
-				found.masterId === undefined
-					? undefined
-					: await template(found.masterId, found.masterShapeId);
-			if (!measures(found.node) && !(master && measures(master))) continue;
+			const master = await masterOf(found);
 			const sheet = instanceSheet(
 				found.node,
 				master ?? copy.ownerDocument!.createElementNS(copy.namespaceURI, 'Shape'),

@@ -7258,7 +7258,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       refuses formatting. A formula that follows more of a shape than the cells it names (a point
       through `PAR`, the length of a path, the size of a text) is refused where that changes and cannot be
       worked out, so no follower keeps an old value unsaid
-      (`edit-follow-unnamed.test.ts`, with the values of Visio 16). What stays refused is in the
+      (`edit-follow-unnamed.test.ts`, with the values of Visio 16). A text field that shows a number
+      which follows is saved with its new words (`edit-field-words.test.ts`). What stays refused is in the
       checklist. Evidence: 41 edits of 41 pages and
       31 edits of five drawings recorded in Visio 16
       (`scripts/office/visio/record-visio-followed-formulas.ps1`), compared cell by cell in
